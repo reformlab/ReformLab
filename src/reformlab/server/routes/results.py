@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import io
 import logging
-from typing import Any, Literal, cast
+from typing import Literal, cast
 
 import pyarrow.csv as pa_csv
 import pyarrow.parquet as pq
@@ -90,7 +90,6 @@ def _metadata_to_detail(
     sim_result = cache.get_or_load(meta.run_id, store)
     data_available = sim_result is not None and sim_result.panel_output is not None
 
-    indicators: dict[str, Any] | None = None
     columns: list[str] | None = None
     column_count: int | None = None
 
@@ -98,9 +97,6 @@ def _metadata_to_detail(
         table = sim_result.panel_output.table
         columns = table.schema.names
         column_count = len(columns)
-        # Build a lightweight indicator summary (field names only for now)
-        indicators = {"columns": columns, "row_count": table.num_rows}
-
 
     return ResultDetailResponse(
         run_id=meta.run_id,
@@ -121,7 +117,6 @@ def _metadata_to_detail(
         template_name=meta.template_name,
         policy_type=meta.policy_type,
         portfolio_name=meta.portfolio_name,
-        indicators=indicators,
         columns=columns,
         column_count=column_count,
         population_source=cast(

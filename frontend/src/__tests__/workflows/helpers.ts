@@ -71,7 +71,6 @@ export function mockResultDetailResponse(overrides: Partial<ResultDetailResponse
     adapter_version: "1.0.0",
     started_at: "2026-03-08T00:00:00Z",
     finished_at: "2026-03-08T00:00:10Z",
-    indicators: null,
     columns: null,
     column_count: null,
     ...overrides,

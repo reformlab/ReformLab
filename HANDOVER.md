@@ -2,7 +2,7 @@
 
 État au 30 décembre 2026. Ce fichier est la mémoire du projet entre deux sessions : un agent qui arrive doit pouvoir reprendre avec `CLAUDE.md` et lui, sans lire de conversation. À supprimer après le premier déploiement réussi, une fois les lots finis.
 
-**En cas de contradiction, ce fichier prime sur `design/`**, qui décrit plus que ce qui marche.
+`design/architecture.md` décrit le code tel qu'il est. **Pour le reste de `design/`, ce fichier prime** : exigences, epics et UX décrivent plus que ce qui marche.
 
 ## Où en est le projet
 
@@ -16,8 +16,11 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 3 | Corriger les limites connues de l'écran | Fait |
 | 4 | Brancher les décisions d'investissement | Fait |
 | 5 | Vérifier les images Docker | Fait |
-| 5 bis | Simplifier : moins de code, moins de tests, rien en double | À faire |
+| 5 bis | Simplifier : moins de code, moins de tests, rien en double | Fait |
 | 6 | Données de chacun, populations synthétiques détaillées et tracées, résultats complets ou agrégés | À faire |
+| 7 | Retrouver les résultats d'articles publiés | À faire |
+| 8 | Un écran clair pour une administration | À faire |
+| 9 | Une réforme fiscale hors environnement, pour valider la plateforme | À faire |
 
 Un lot à la fois, dans cet ordre. Un lot marqué « Fait » l'est quand cette ligne est dans `master`.
 
@@ -29,9 +32,9 @@ Prises le 30 décembre 2026. Elles ne sont plus à redemander.
 2. **Décisions d'investissement** (véhicule, chauffage) : les brancher, de l'écran aux résultats.
 3. **Publication** : l'agent ouvre et fusionne les pull requests quand les tests et le juge sont d'accord. Mettre en ligne reste un geste de Lucas (GitHub, onglet Actions, Deploy, Run workflow).
 4. **Source publique introuvable** : avancer avec une hypothèse signalée comme telle à l'écran et dans le manifeste, avec sa fourchette. Jamais de valeur silencieuse.
-5. **Un code auditable, simple, sans redondance.** Lot de simplification avant le lot 6 : retirer le code que rien n'utilise, les tests qui se répètent et les commentaires d'historique. Les tests sur le vrai serveur et ceux des chiffres publiés restent.
+5. **Un code auditable, simple, sans redondance.** Un test par règle, un seul chemin par calcul, aucun commentaire d'historique. Vaut pour tous les lots.
 6. **Un juge allégé** : voir « Le juge ».
-7. **Lot 6** : un agent Fable conçoit la méthode, un autre juge le résultat, Opus écrit le code. L'outil doit pouvoir simuler une population synthétique détaillée, même sans fichier détaillé de l'INSEE ou du SDES.
+7. **Lot 6** : un agent Fable a conçu la méthode, un autre juge le résultat, Opus écrit le code. L'outil doit pouvoir simuler une population synthétique détaillée, même sans fichier détaillé de l'INSEE ou du SDES.
 
 Plus anciennes :
 
@@ -128,34 +131,85 @@ Une case dans l'étape Scénario : les ménages achètent des voitures électriq
 - L'écran transmet `/api/` à `api.reform-lab.eu` et ne démarre pas si cette adresse n'existe pas encore : la créer avant la première mise en ligne.
 - Dans le cloud, le Docker de la machine doit être démarré (`dockerd`), et les images ne se construisent pas telles quelles à cause du proxy. S'en remettre à GitHub.
 
-### Lot 5 bis. Simplifier
+### Lot 5 bis. Simplifier (fait)
 
-Décidé par Lucas le 30 décembre 2026 : un code qu'un auditeur lit en entier, sans redondance. Mesuré ce jour-là : 74 000 lignes de code (Python et écran) et 107 000 lignes de tests, pour simuler des taxes carbone. Les tests d'acceptation, sur le vrai serveur, en font 1 200, et n'exécutent que 46 % des instructions Python : le reste est la première liste à examiner (`pytest tests/acceptance --cov=reformlab`).
+| Lignes | Avant | Après |
+| --- | --- | --- |
+| Python | 56 019 | 17 639 |
+| Tests Python | 89 399 | 20 254 |
+| Écran | 17 771 | 16 551 |
+| Tests de l'écran | 17 607 | 14 588 |
 
-- **Modèle d'investissement**. Lucas, le 30 décembre 2026 : c'est un logit, donc un module à part ; tout le reste est dans le calibrage, c'est-à-dire quels paramètres on prend et ce qu'on utilise. Enlever le redondant, sans rien perdre d'utile.
-  - Fait : `investment/` sépare le logit (`logit.py`), les valeurs et leur rôle (`calibration.py`), les achats de chaque année (`purchases.py`) et le calcul (`run.py`). Les chiffres n'ont pas changé.
-  - `discrete_choice/`, `calibration/` et `vintage/` refaisaient ce logit ménage par ménage, en 7 100 lignes, avec des coûts et des valeurs sans source. Retirés ; le dernier commit qui les contient est `4859c9e`.
-  - Repris dans `logit.py`, pour une population de vrais ménages (lot 6) : le choix entre plusieurs options (`shares`), les constantes calées sur des parts observées, par équipement de départ si besoin (`calibrate`), le tirage reproductible (`draw`). Mêmes probabilités que l'ancien code à 10⁻¹⁵ près. Le contrôle sur des années laissées de côté est dans `tests/investment/` : calé sur 2022 et 2023, le modèle annonce le parc électrique de 2026.
-  - À écrire quand la population portera l'âge des équipements : chaque année ils vieillissent d'un an, une part est remplacée, et seuls ceux qui remplacent ou achètent choisissent.
-  - Non repris, exprès : la sensibilité au coût calée sur des parts observées, qui ne la disent pas. Elle vient d'études.
-  - Les champs `taste_parameters` et `technology_set` du manifeste sont toujours vides. Les retirer quand le lot 6 change ce format : les calculs déjà enregistrés ne se reliraient plus.
-- **Code que rien n’utilise** : ce que seuls les `__init__` importent encore. L’historique git le garde. Fait : `templates/{feebate,rebate,subsidy}/`, qui additionnaient les lignes sans leur poids.
-- **Tests** : un test par règle. Retirer ceux qui répètent un autre, qui vérifient un appel simulé plutôt qu'un résultat, ou qui portent sur du code retiré. Ne jamais retirer le seul test d'une règle.
-- **Redondances** : l'export d'un résultat était écrit quatre fois, il l'est une seule fois (`/api/results/{id}/export/{csv ou parquet}`).
-- **Commentaires d'historique** (« Story 25.3 », « AC-4 ») : environ 1 600 dans le code. Garder ce qui explique pourquoi, retirer le reste.
+Un tiers du Python restant est `src/reformlab/population/`, que le lot 6 remplace.
 
-**Fini quand** : il n'y a plus qu'un logit ; chaque module de `src/reformlab` sert au serveur, à l'API Python ou à un guide ; les tests d'acceptation passent sans avoir changé ; la couverture demandée par GitHub tient ; le nombre de lignes avant et après est écrit ici.
+**Contrôlé** : 18 simulations de référence, refaites sur le vrai serveur après chaque étape, donnent les mêmes lignes de résultats au chiffre près. Seule la médiane change (0,09 % au plus) : elle était approchée, elle est exacte.
+
+**Modèle d'investissement.** Lucas : c'est un logit, donc un module à part ; tout le reste est dans le calibrage, c'est-à-dire quels paramètres on prend et ce qu'on utilise. `investment/` suit ce découpage : le logit (`logit.py`), les valeurs et leur rôle (`calibration.py`), les achats de chaque année (`purchases.py`), le calcul (`run.py`).
+
+- `discrete_choice/`, `calibration/` et `vintage/` refaisaient ce logit ménage par ménage, en 7 100 lignes, avec des coûts et des valeurs sans source. Le dernier commit qui les contient est `4859c9e`.
+- Repris dans `logit.py`, pour une population de vrais ménages : le choix entre plusieurs options (`shares`), les constantes calées sur des parts observées, par équipement de départ si besoin (`calibrate`), le tirage reproductible (`draw`). Mêmes probabilités que l'ancien code à 10⁻¹⁵ près. Calé sur 2022 et 2023, le modèle annonce le parc électrique de 2026 (`tests/investment/`).
+- À écrire quand la population portera l'âge des équipements : chaque année ils vieillissent d'un an, une part est remplacée, et seuls ceux qui remplacent ou achètent choisissent.
+- Non repris, exprès : la sensibilité au coût calée sur des parts observées, qui ne la disent pas. Elle vient d'études.
+
+**Retiré, et par quoi c'est remplacé.** Tout reste dans l'historique git.
+
+- Registre, énumération et fichiers à part pour chaque type de politique : une classe avec son nom (`templates/schema.py`). Une réforme écrite comme différence d'une autre : `dataclasses.replace`.
+- Scénarios enregistrés sur le serveur, versions de schéma, fichiers de workflow, table des versions d'OpenFisca acceptées : rien ne les lisait. L'écran garde les scénarios dans le navigateur.
+- Variables OpenFisca de l'aide, du malus et du chèque énergie : montants inventés. À récrire avec un barème publié quand ces politiques seront simulées.
+- Mode « replay » et avertissement « non validé » : toute simulation passe par le vrai moteur.
+- Comparaisons deux à deux et classement du « meilleur » ensemble : une comparaison de deux à cinq calculs (`/api/comparison`).
+- Indicateur par région, avec sa table de régions : tout indicateur se groupe par une colonne au choix.
+- Champs du manifeste jamais remplis, journaux d'étapes : retirés. Un calcul enregistré avant s'ouvre encore.
+- Paquet de réplication en dossier avec index : un seul fichier ZIP, refait et comparé par les tests.
+- Sept guides de `demos/` et huit documents d'architecture : `notebooks/quickstart.ipynb`, exécuté par les tests, et `design/architecture.md`.
+
+**Changé** : un mode de redistribution inconnu est refusé, au lieu d'être ignoré ; les dixièmes sont toujours pondérés et faits année par année ; `tests/server/test_api_reference.py` compare la page publique de l'API aux vraies routes.
+
+**Laissé exprès** : au lot 6, `population/`, `data/synthetic.py`, `server/routes/populations.py` et `data_fusion.py` ; au lot 8, `utils/naming.ts` et les deux plus gros tests de l'écran (`PoliciesStageScreen`, `PortfolioCompositionPanel`).
 
 ### Lot 6. Données de chacun, et populations synthétiques
 
 But donné par Lucas le 30 décembre 2026 : l'outil ne dépend pas des données d'entrée. Chacun peut apporter les siennes ; une population synthétique, construite à partir de statistiques publiques, permet des scénarios plausibles à ceux qui n'en ont pas.
 
+La méthode est conçue et essayée : voir `design/lot-6.md` (sources, étapes, chiffres obtenus, format de la table, ordre de travail). À trancher en codant : publier la population tirée de l'enquête, ou la construire par un script. Par défaut, le script.
+
+- **Personnes, foyers fiscaux, familles.** Le lot 9 en a besoin. Le format d'entrée doit les prévoir dès le départ, même si la taxe carbone n'utilise que le ménage.
 - **Import d'un fichier** : le bouton « Upload » de l'écran n'envoie rien au serveur et affiche un nombre de lignes deviné d'après la taille du fichier. À réparer en premier.
 - **Format d'entrée** documenté et vérifié au chargement : colonnes, unités, poids. Aujourd'hui, un fichier chargé se simule s'il a un identifiant, un revenu et des énergies ou des émissions. La loi actuelle est française dans le code, et `investment.json` ne se charge pas.
-- **Population synthétique détaillée**, un ménage par ligne, calée sur des totaux publiés (INSEE, SDES), à la place de `fr-synthetic-2024` dont les formules sont inventées. Principe posé par Lucas : elle doit pouvoir se construire sans fichier détaillé d'enquête. Ces fichiers existent pourtant, en accès libre, et relient mieux les variables entre elles. SDES, enquête mobilité 2018-2019 : 13 825 ménages avec dixième de revenu, voitures, énergie et kilomètres, ouvert et vérifié. INSEE, recensement, logements 2023 : combustible de chauffage et nombre de voitures, sans revenu, d'après son dictionnaire.
+- **Population synthétique détaillée**, un ménage par ligne, calée sur des totaux publiés (INSEE, SDES), à la place de `fr-synthetic-2024` dont les formules sont inventées et de `french-household-example-2024`. Principe posé par Lucas : elle doit pouvoir se construire sans fichier détaillé d'enquête. Ces fichiers existent pourtant, en accès libre, et relient mieux les variables entre elles. SDES, enquête mobilité 2018-2019 : 13 825 ménages avec dixième de revenu, voitures, énergie et kilomètres, ouvert et vérifié. INSEE, recensement, logements 2023 : combustible de chauffage et nombre de voitures, sans revenu, d'après son dictionnaire.
 - **Plusieurs méthodes, entièrement tracées.** Le tirage uniforme, le tirage par groupes et le calage (IPF) existent dans `population/methods/`. Une population fusionnée garde sa recette et ses hypothèses. Il manque l'empreinte et la date de chaque fichier source, et la recette dans le manifeste du calcul.
 - **Contrôle** : la comparer à des chiffres publiés qui n'ont pas servi à la construire. Les liens entre variables que les totaux ne donnent pas (revenu, chauffage et voiture d'un même ménage) sont des hypothèses, à montrer avec leur fourchette.
 - **Résultats : tout, ou des agrégats au choix.** Demande de Lucas : pouvoir garder chaque ménage, ou seulement des résultats groupés selon quelques dimensions choisies, pour gagner de la place. Aujourd'hui, un calcul garde toujours une ligne par ménage et par an (`panel.parquet`), et l'écran ne groupe que par dixième de revenu.
+
+### Lot 7. Retrouver des articles publiés
+
+Un test par article : la même réforme, simulée ici, l'écart avec le chiffre publié et sa cause. Cela valide un profil et un ordre de grandeur, pas chaque ménage. Demande la population du lot 6. Déjà en place : la note de l'OFCE de janvier 2020 (176 € par ménage).
+
+Candidats, dont je n'ai lu que les résumés : [Bureau 2011](https://hal.archives-ouvertes.fr/hal-00530054), [Berry 2019](https://ui.adsabs.harvard.edu/abs/2019EnPol.124...81B), [Douenne 2020](https://halshs.archives-ouvertes.fr/halshs-02973076).
+
+**Fini quand** : au moins deux articles ont leur test, avec un écart dans la tolérance du lot 6 ou expliqué.
+
+### Lot 8. Un écran clair pour une administration
+
+Vu en se servant de l'écran le 30 décembre 2026 :
+
+- La démonstration montre +187 € pour tous les dixièmes : elle simule le taux d'aujourd'hui avec un dividende égal, alors que l'État garde la recette dans la loi. Exact, mais illisible sans explication.
+- Des mots du code sont affichés (`RATE_SCHEDULE`, « 0 PARAMS », l'identifiant d'un modèle comme titre).
+- Les populations de test sont mêlées à la vraie.
+- L'étape 1 n'est pas cochée alors qu'une politique est choisie. Au premier lancement, « Run Simulation » reste grisé tant qu'on n'a pas cliqué sur la démonstration.
+- Une politique créée de zéro montre des champs que le serveur ignore.
+- Le paquet de réplication ne se télécharge pas depuis l'écran.
+- « New Scenario » et « Load » effacent sans demander des politiques non enregistrées.
+- Avec plusieurs taxes, le message ne dit pas laquelle n'a pas de taux.
+- Tout est en anglais. **À demander à Lucas au début du lot** : français, anglais, ou les deux.
+
+**Fini quand** : une personne qui ne connaît pas l'outil choisit une taxe, la lance et dit qui paie, sans aide ni mot de code.
+
+### Lot 9. Une réforme fiscale hors environnement
+
+Demande de Lucas : montrer que la plateforme n'est pas liée au carbone. Une réforme qu'OpenFisca sait calculer (impôt sur le revenu, prestation), comparée à un chiffrage publié. Demande des personnes, des foyers fiscaux et des familles dans la population. Aujourd'hui, une telle table ne calcule que la loi en vigueur.
+
+**Fini quand** : un test sans mock retrouve un chiffrage officiel, source et écart affichés.
 
 ### Plus tard, une fois l'outil en ligne
 
@@ -174,9 +228,7 @@ Un serveur MCP au-dessus de l'API, pour brancher un assistant sur l'outil (deman
 - La fourchette montre l'effet de données différentes, une à la fois. Ce n'est pas un intervalle de confiance.
 - Dix ménages moyens : aucune différence à l'intérieur d'un dixième, donc pas de gagnants et de perdants au sein d'un même dixième.
 - Hors TVA.
-- Les variables OpenFisca de l'epic 29 (aide de 150 € sous 20 000 €, malus au-delà de 118 g/km) ont des montants inventés. Elles sont refusées au lancement et doivent le rester tant que leurs montants n'ont pas de source.
 - Une population qui décrit des personnes et des familles, et non une ligne par ménage, ne calcule que la loi en vigueur.
-- L'indicateur de bien-être et `indicators/portfolio_comparison.py` restent à revoir : poids de la référence seulement pour le premier, comparaisons croisées sans signification pour le second.
 - Les simulations d'un ensemble de politiques enregistrées avant ces changements n'ont pas de fourchette.
 
 ## Nettoyage
@@ -185,9 +237,9 @@ Fait : BMAD, ses copies pour les autres assistants, les fiches de stories et le 
 
 - **`_bmad-output/grant-applications/`** : dossier NLnet, ignoré par git. Le Mac de Lucas en a peut-être la seule copie. Ne jamais supprimer `_bmad-output/` en entier.
 - `_bmad-output/{strategy,communication,presentations}/`, `ideas.md` et `project-context.md` : à garder ou non, au choix de Lucas.
-- Quelques fonctions de `frontend/src/api/` ne servent plus qu'à des tests.
+- Le site public (`website/`) promet plus que l'outil ne fait : suivi des équipements par âge, aides sociales, balayage de paramètres. Son texte est à revoir par Lucas.
+- `scripts/check_ai_usage.py` ne concerne pas le projet : à garder ou non, au choix de Lucas.
 
 ## Pièges
 
-- Sur un ordinateur, les guides de `demos/` ouvrent des fenêtres et attendent qu'on les ferme : lancer avec `MPLBACKEND=Agg`.
 - Le hook Stop (`.claude/settings.json`) lance les tests du frontend dès qu'un fichier de `frontend/src` a changé sans être commité.

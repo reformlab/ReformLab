@@ -27,7 +27,6 @@ const mockDetail = (overrides: Partial<ResultDetailResponse> = {}): ResultDetail
   adapter_version: "1.0.0",
   started_at: "2026-03-07T22:15:00Z",
   finished_at: "2026-03-07T22:15:30Z",
-  indicators: { row_count: 600000, columns: ["income", "tax"] },
   columns: ["income", "tax", "dividend"],
   column_count: 3,
   ...overrides,

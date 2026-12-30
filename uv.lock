@@ -2093,6 +2093,7 @@ source = { editable = "." }
 dependencies = [
     { name = "matplotlib" },
     { name = "numpy" },
+    { name = "psutil" },
     { name = "pyarrow" },
     { name = "pyyaml" },
 ]
@@ -2129,6 +2130,7 @@ requires-dist = [
     { name = "numpy", specifier = ">=2.0" },
     { name = "openfisca-core", marker = "extra == 'openfisca'", specifier = ">=44.0.0,<45" },
     { name = "openfisca-france", marker = "extra == 'openfisca'", specifier = ">=175.0.0" },
+    { name = "psutil", specifier = ">=5.9" },
     { name = "pyarrow", specifier = ">=18.0.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.3.3" },
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=4.1.0" },

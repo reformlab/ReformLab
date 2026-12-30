@@ -192,22 +192,6 @@ class BlankPolicyResponse(BaseModel):
     rate_schedule: dict[str, float]  # Empty year-indexed schedule
 
 
-class PopulationItem(BaseModel):
-    id: str
-    name: str
-    households: int
-    source: str
-    year: int  # 0 when the file does not say
-
-
-class ErrorResponse(BaseModel):
-    error: str
-    what: str
-    why: str
-    fix: str
-    status_code: int
-
-
 # ---------------------------------------------------------------------------
 # Data fusion models
 # ---------------------------------------------------------------------------
@@ -474,7 +458,7 @@ class ResultListItem(BaseModel):
     end_year: int
     row_count: int
     status: str
-    data_available: bool  # True if SimulationResult is in cache
+    data_available: bool  # the table of the run can be read
     template_name: str | None = None  # scenario runs only
     policy_type: str | None = None  # scenario runs only
     portfolio_name: str | None = None  # portfolio runs only
@@ -503,8 +487,7 @@ class ResultDetailResponse(BaseModel):
     policy_type: str | None = None
     portfolio_name: str | None = None
     population_source: Literal["bundled", "uploaded", "generated"] | None = None
-    # Populated only when data_available is True:
-    indicators: dict[str, Any] | None = None
+    # Only when data_available is true:
     columns: list[str] | None = None
     column_count: int | None = None
 

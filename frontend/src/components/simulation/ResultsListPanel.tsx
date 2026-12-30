@@ -157,9 +157,9 @@ export function ResultsListPanel({
                   {item.status}
                 </Badge>
 
-                {/* Cache indicator */}
+                {/* The table of the run can no longer be read */}
                 {!item.data_available && item.status === "completed" ? (
-                  <span className="text-xs text-slate-400 shrink-0">(evicted)</span>
+                  <span className="text-xs text-slate-400 shrink-0">(data missing)</span>
                 ) : null}
               </button>
 

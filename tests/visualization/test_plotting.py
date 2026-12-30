@@ -15,10 +15,8 @@ import matplotlib.pyplot as plt  # noqa: E402
 
 from reformlab.indicators import statistics_by_group  # noqa: E402
 from reformlab.visualization import (  # noqa: E402
-    create_figure_grid,
     plot_bar_series,
     plot_comparison,
-    plot_histogram,
     plot_yearly,
 )
 
@@ -73,11 +71,11 @@ def test_what_is_not_there_is_named() -> None:
         statistics_by_group(YEAR).plot_deciles("missing")
 
 
-def test_a_grid_holds_several_charts() -> None:
-    figure, (left, right) = create_figure_grid(1, 2)
+def test_several_charts_in_one_figure() -> None:
+    figure, (left, right) = plt.subplots(1, 2)
     plot_bar_series(["a", "b"], [1.0, 2.0], ax=left)
-    plot_histogram([1.0, 1.0, 5.0], bins=2, ax=right)
+    plot_bar_series(["a", "b"], [3.0, 4.0], ax=right)
 
     assert [bar.get_height() for bar in left.patches] == [1.0, 2.0]
-    assert [bar.get_height() for bar in right.patches] == [2.0, 1.0]
+    assert [bar.get_height() for bar in right.patches] == [3.0, 4.0]
     assert left.get_figure() is right.get_figure() is figure

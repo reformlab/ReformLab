@@ -326,8 +326,8 @@ export interface PortfolioPolicyRequest {
   name: string;
   policy_type: string;
   rate_schedule: Record<string, number>;
-  exemptions: string[];
-  thresholds: number[];
+  exemptions: Record<string, unknown>[];
+  thresholds: Record<string, unknown>[];
   covered_categories: string[];
   extra_params: Record<string, unknown>;
   // Optional fields for from-scratch policies
@@ -447,7 +447,6 @@ export interface ResultDetailResponse extends ResultListItem {
   adapter_version: string;
   started_at: string;
   finished_at: string;
-  indicators: Record<string, unknown> | null;
   columns: string[] | null;
   column_count: number | null;
 }

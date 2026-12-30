@@ -42,7 +42,6 @@ function makeDetail(overrides: Partial<ResultDetailResponse> = {}): ResultDetail
     adapter_version: "1.0.0",
     started_at: "2026-03-22T11:59:00Z",
     finished_at: "2026-03-22T12:00:00Z",
-    indicators: null,
     columns: null,
     column_count: null,
     ...overrides,

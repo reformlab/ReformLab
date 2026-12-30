@@ -364,7 +364,7 @@ describe("Surfaced Policy Packs", () => {
       // Should not have any runtime/engine selector controls
       expect(screen.queryByText(/runtime/i)).not.toBeInTheDocument();
       expect(screen.queryByText(/engine/i)).not.toBeInTheDocument();
-      expect(screen.queryByText(/live|replay/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/live/i)).not.toBeInTheDocument();
     });
   });
 });

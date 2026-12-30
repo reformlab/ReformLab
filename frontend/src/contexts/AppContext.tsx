@@ -545,7 +545,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     // Clear the flag after the effect completes
     isDefaultPopulationSelection.current = false;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     // activeScenario object reference is intentionally omitted to avoid stale closure.
     // Individual derived fields (id, portfolioName, populationIds) are in the dep array.
     // We use functional updater to read prev.name instead of activeScenario.name.

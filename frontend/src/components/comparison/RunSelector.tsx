@@ -107,8 +107,8 @@ export function RunSelector({
         <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
           {completed.map((item) => {
             const isSelected = selectedIds.includes(item.run_id);
-            const isEvicted = !item.data_available;
-            const isDisabled = isEvicted || (!isSelected && selectedIds.length >= MAX_RUNS);
+            const isMissing = !item.data_available;
+            const isDisabled = isMissing || (!isSelected && selectedIds.length >= MAX_RUNS);
             const isReference = isSelected && selectedIds[0] === item.run_id;
 
             return (
@@ -138,8 +138,8 @@ export function RunSelector({
                 <Badge variant={statusVariant(item.status)} className="shrink-0 text-xs">
                   {item.status}
                 </Badge>
-                {isEvicted ? (
-                  <span className="shrink-0 text-xs text-slate-400">(evicted)</span>
+                {isMissing ? (
+                  <span className="shrink-0 text-xs text-slate-400">(data missing)</span>
                 ) : null}
                 {isReference ? (
                   <Badge variant="default" className="shrink-0 text-xs">

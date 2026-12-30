@@ -5,8 +5,8 @@
 ```bash
 git clone https://github.com/reformlab/ReformLab.git
 cd ReformLab
-uv sync --all-extras
-cd frontend && npm install
+uv sync --locked --all-extras --dev
+cd frontend && npm ci
 ```
 
 ## Standards
@@ -25,6 +25,8 @@ npm run typecheck
 npm run lint
 npm test
 ```
+
+`bash .claude/check.sh` runs all of them, with the tests on the real server.
 
 ## Submitting
 

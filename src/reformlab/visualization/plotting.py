@@ -17,41 +17,6 @@ if TYPE_CHECKING:
     from matplotlib.figure import Figure
 
 
-def create_figure_grid(
-    nrows: int, ncols: int, *, figsize: tuple[float, float] = (10, 6)
-) -> tuple[Figure, list[Axes]]:
-    """Create a grid of charts, and return its axes in one list."""
-    import matplotlib.pyplot as plt
-
-    fig, axes = plt.subplots(nrows, ncols, figsize=figsize, squeeze=False)
-    fig.tight_layout(pad=3.0)
-    return fig, list(axes.flat)
-
-
-def show_figure(fig: Figure) -> None:
-    """Show a figure in a notebook."""
-    import matplotlib.pyplot as plt
-
-    plt.show()
-
-
-def plot_histogram(
-    values: Sequence[float],
-    *,
-    title: str = "",
-    xlabel: str = "",
-    ylabel: str = "Count",
-    bins: int | range | list[int] = 10,
-    color: str = "steelblue",
-    ax: Axes | None = None,
-) -> tuple[Figure, Axes]:
-    """Draw how many values fall in each interval."""
-    fig, ax = _axes(ax)
-    ax.hist(values, bins=bins, color=color, alpha=0.8, edgecolor="white")
-    style_axes(ax, title=title, xlabel=xlabel, ylabel=ylabel)
-    return fig, ax
-
-
 def plot_bar_series(
     labels: Sequence[object],
     values: Sequence[float],

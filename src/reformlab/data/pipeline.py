@@ -118,12 +118,6 @@ class DatasetRegistry:
         """Return all registered manifests."""
         return tuple(self._entries.values())
 
-    def find_by_source(self, source_name: str) -> tuple[DatasetManifest, ...]:
-        """Return all manifests whose source name matches *source_name*."""
-        return tuple(
-            m for m in self._entries.values() if m.source.name == source_name
-        )
-
     def to_dict(self) -> dict[str, Any]:
         """Serialize registry to a JSON-compatible dict for manifest inclusion."""
         return {

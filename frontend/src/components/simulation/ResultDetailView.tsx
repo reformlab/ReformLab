@@ -46,8 +46,8 @@ function IndicatorsTab({ detail }: { detail: ResultDetailResponse }) {
         <RefreshCcw className="mx-auto mb-2 h-6 w-6 text-slate-400" />
         <p className="text-sm font-medium text-slate-700">Full data not available</p>
         <p className="text-xs text-slate-500 mt-1">
-          The simulation result was evicted from the in-memory cache.
-          Re-run the simulation to access indicators and export data.
+          The results of this simulation are no longer on the server.
+          Run it again to see its effects and export it.
         </p>
       </div>
     );

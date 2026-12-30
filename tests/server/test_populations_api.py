@@ -1,11 +1,6 @@
-# SPDX-License-Identifier: ACSEL-1.0
+# SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""Tests for population explorer API endpoints.
-
-Population API Endpoints Exist and Match Frontend Contracts
-Validation/Preflight Endpoint Returns Pass/Fail with Check-Level Detail
-All New Endpoints Return Typed Responses Matching Frontend Model Contracts
-"""
+"""Routes of the populations: list, preview, profile, crosstab, upload, delete."""
 
 from __future__ import annotations
 
@@ -693,10 +688,6 @@ class TestPopulationDeleteEndpoint:
         response = client.delete("/api/populations/nonexistent", headers=auth_headers)
         assert response.status_code == 404
 
-
-# =============================================================================
-# POST /api/validation/preflight
-# =============================================================================
 
 
 # =============================================================================

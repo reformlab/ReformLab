@@ -168,7 +168,7 @@ describe("ResultsListPanel", () => {
       expect(screen.getByText("Policy B")).toBeInTheDocument();
     });
 
-    it("shows evicted label for completed run without data_available", () => {
+    it("says when the data of a completed run is missing", () => {
       render(
         <ResultsListPanel
           results={[mockItem({ data_available: false })]}
@@ -177,7 +177,7 @@ describe("ResultsListPanel", () => {
           onDelete={vi.fn()}
         />,
       );
-      expect(screen.getByText("(evicted)")).toBeInTheDocument();
+      expect(screen.getByText("(data missing)")).toBeInTheDocument();
     });
 
     it("shows Past Runs count in header", () => {
