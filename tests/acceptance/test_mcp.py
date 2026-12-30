@@ -23,7 +23,7 @@ pytestmark = pytest.mark.usefixtures("api")
 _FUELS = ["transport_fuel", "heating_fuel", "natural_gas"]
 _PARAMETERS = {"covered_categories": _FUELS, "rate_schedule": 100}
 _TAX = {"policy": "carbon_tax", "name": "tax", "parameters": _PARAMETERS}
-_STUDY = {"population": "fr-types-2019", "policies": [_TAX], "first_year": 2026}
+_STUDY = {"population": "fr-types-2019", "policies": [_TAX], "start_year": 2026}
 
 
 def _call(tool: str, server: Any = mcp, **arguments: Any) -> Any:
@@ -83,6 +83,15 @@ def test_one_call_tries_every_combination_and_reports_what_is_done() -> None:
     assert sum("not a confidence interval" in limit for limit in answer["limits"]) == 1
 
 
+def test_a_policy_can_be_left_out_of_some_combinations() -> None:
+    law = _TAX | {"name": "law", "parameters": _PARAMETERS | {"rate_schedule": 44.6}}
+    vary = {"tax": [True, False], "tax.rate_schedule": [10, 20]}
+    runs = _call("simulate", **_STUDY | {"policies": [law, _TAX], "vary": vary})["runs"]
+    tried = [(run["tax"], run.get("tax.rate_schedule")) for run in runs]
+    assert tried == [(True, 10), (True, 20), (False, None)]  # without the tax, its rate changes nothing
+    assert runs[2]["budget"] == [0, 0, 0]
+
+
 def test_a_sweep_can_be_stopped_and_keeps_what_is_done() -> None:
     async def stop_after_the_first() -> None:
         async with Client(mcp) as client:
@@ -134,7 +143,7 @@ def test_a_combination_that_cannot_be_computed_does_not_stop_the_others() -> Non
 
 
 def test_the_whole_table_goes_to_a_new_file() -> None:
-    study = _STUDY | {"last_year": 2027, "vary": {"tax.rate_schedule": [60, 100]}, "save_table": "rates"}
+    study = _STUDY | {"end_year": 2027, "vary": {"tax.rate_schedule": [60, 100]}, "save_table": "rates"}
     path = Path(_call("simulate", **study)["table"])
     with path.open(encoding="utf-8") as file:
         rows = list(csv.DictReader(file))
