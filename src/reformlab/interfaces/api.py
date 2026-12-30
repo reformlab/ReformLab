@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Any, Literal
 import yaml
 
 from reformlab.interfaces.result import SimulationResult
-from reformlab.text import Refusal
+from reformlab.text import Refusal, Written, read_written
 
 if TYPE_CHECKING:
     from reformlab.computation.adapter import ComputationAdapter
@@ -386,7 +386,7 @@ def _simulate(
     population: PopulationData,
     steps: tuple[Step, ...],
     *,
-    warnings: list[str],
+    warnings: list[Written],
     initial_state: dict[str, Any] | None = None,
 ) -> SimulationResult:
     """Run the steps for each year, and write the manifest. ``scenario.policy`` is recorded as it is."""
@@ -406,7 +406,7 @@ def _simulate(
     recipe = recipe_of(path, data_hashes["population"]) if path else None
     if path and recipe:
         data_hashes["recipe"] = hash_file(path.parent / RECIPE_FILE)
-        warnings = list(dict.fromkeys([*warnings, *recipe.get("warnings", [])]))
+        warnings = list(dict.fromkeys([*warnings, *map(read_written, recipe.get("warnings", []))]))
 
     try:
         states = run_years(

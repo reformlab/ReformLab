@@ -92,10 +92,13 @@ def _run_id(response: Any) -> str:
     return str(response.json()["run_id"])
 
 
-def _revenue(api: TestClient, run_id: str) -> list[float]:
+def _total(api: TestClient, run_id: str, metric: str) -> list[float]:
     data = api.post("/api/indicators/fiscal", json={"run_id": run_id}).json()["data"]
-    pairs = zip(data["metric"], data["value"], strict=True)
-    return [value for metric, value in pairs if metric == "revenue"]
+    return [value for name, value in zip(data["metric"], data["value"], strict=True) if name == metric]
+
+
+def _revenue(api: TestClient, run_id: str) -> list[float]:
+    return _total(api, run_id, "revenue")
 
 
 def test_the_example_shows_who_gains_and_who_loses(api: TestClient) -> None:
@@ -119,16 +122,19 @@ def test_the_example_shows_who_gains_and_who_loses(api: TestClient) -> None:
     assert min(losses, key=losses.__getitem__) == "oil"
 
 
-def test_every_carbon_tax_can_be_saved_then_run(api: TestClient) -> None:
-    catalogue = api.get("/api/templates").json()["templates"]
-    templates = [item["id"] for item in catalogue if item["type"] == "carbon_tax"]
-    assert len(templates) >= 5
+def test_every_template_can_be_saved_then_run(api: TestClient) -> None:
+    """On households. The other one needs tax households: ``tests/computation/test_income_tax_reform.py``."""
+    templates = [t["id"] for t in api.get("/api/templates").json()["templates"]]
+    templates.remove("income-tax-cut-2020")
+    assert len(templates) >= 6
     for template in templates:
+        voucher = template == "energy-voucher-france"
+        metric, population = ("cost", "fr-types-2019") if voucher else ("revenue", _POPULATION)
         _save(api, template, [_add_template(api, template)])
-        saved = _revenue(api, _run_id(_launch(api, portfolio_name=template)))
-        direct = _revenue(api, _run_id(_launch(api, template_name=template)))
+        saved = _total(api, _run_id(_launch(api, population, portfolio_name=template)), metric)
+        direct = _total(api, _run_id(_launch(api, population, template_name=template)), metric)
         assert saved == pytest.approx(direct)
-        assert min(saved) > 1e9
+        assert min(saved) > 5e8
 
 
 def test_a_policy_set_opened_and_saved_again_gives_the_same_result(api: TestClient) -> None:

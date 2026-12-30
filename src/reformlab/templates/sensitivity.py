@@ -259,10 +259,11 @@ def outcome(
     entitled: np.ndarray | None = None,
 ) -> VariantResult:
     """Add up what each row pays, what the policy changes for it, and who is entitled to a voucher."""
+    households = np.bincount(deciles, weights, 11)[1:]
 
     def by_decile(amounts: np.ndarray) -> tuple[float, ...]:
-        groups = [np.where(deciles == decile, weights, 0.0) for decile in range(1, 11)]
-        return tuple(float(amounts @ g) / float(g.sum()) if g.sum() else 0.0 for g in groups)
+        totals = np.bincount(deciles, amounts * weights, 11)[1:]
+        return tuple((totals / np.where(households > 0, households, 1)).tolist())
 
     return VariantResult(
         variant=variant,

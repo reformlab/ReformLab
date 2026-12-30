@@ -15,7 +15,7 @@ from typing import Any, Literal, Self
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
 from reformlab.templates.current_law import ComparisonPoint
-from reformlab.text import Written
+from reformlab.text import Text, Written
 
 _SAFE_IDENTIFIER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
 _MIN_RUN_YEAR = 1900
@@ -365,12 +365,12 @@ class PopulationLibraryItem(BaseModel):
     id: str
     name: str
     origin: Literal["bundled", "uploaded"]
-    description: str = ""
+    description: Written = ""
     years: list[int] = []
     rows: int | None = None
     households: int | None = None  # the rows, each counted for the households it stands for
     unit: Literal["household", "tax_household"] = "household"  # what ``households`` counts
-    warnings: list[str] = []
+    warnings: list[Written] = []
     checks_passed: int = 0
     checks_total: int = 0
     problem: Problem | None = None
@@ -380,47 +380,55 @@ class RecipeSource(BaseModel):
     """A public file or page that a population comes from."""
 
     id: str
-    title: str
+    title: Written
     url: str
     file: str | None = None
     sha256: str | None = None
-    published: str | None = None
-    downloaded: str | None = None
-    licence: str | None = None
+    published: Written | None = None
+    downloaded: Written | None = None
+    licence: Written | None = None
+
+
+class RecipeFigure(BaseModel):
+    """One figure among several, with the words that say which one."""
+
+    label: Text
+    value: Any
 
 
 class RecipeStep(BaseModel):
     """One operation in the making of a population."""
 
-    method: str
-    description: str
+    method: Written
+    description: Written
     seed: int | None = None
-    counts: dict[str, Any] | None = None
+    counts: dict[str, Any] | list[RecipeFigure] | None = None
 
 
 class RecipeAssumption(BaseModel):
     """A value chosen to make a population, with the range of the other plausible ones."""
 
     name: str
-    label: str
+    label: Written
     value: Any
-    unit: str = ""
+    unit: Written = ""
     range: Any = None
-    source: str | None = None
-    assumption: str | None = None  # why it had to be supposed, when no source gives it
+    source: Written | None = None
+    assumption: Written | None = None  # why it had to be supposed, when no source gives it
 
 
 class RecipeCheck(BaseModel):
     """A total of the population next to the published one."""
 
-    name: str
+    name: Written
     obtained: float
     published: float
-    unit: str = ""
-    source: str = ""
+    unit: Written = ""
+    source: Written = ""
     tolerance: float | None = None
     passed: bool
-    explanation: str = ""
+    explanation: Written = ""
+    policy: str = ""  # the type of the only policy that this check is about
 
 
 class PopulationDetailResponse(PopulationLibraryItem):

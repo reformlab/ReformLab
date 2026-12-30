@@ -191,5 +191,65 @@
         0.8358
       ]
     }
+  },
+  {
+    "name": "voucher_half_of_income",
+    "label": {
+      "en": "In a home with several tax households, the one with the electricity contract has half of the income",
+      "fr": "Dans un logement o\u00f9 vivent plusieurs foyers fiscaux, celui du contrat d'\u00e9lectricit\u00e9 a la moiti\u00e9 du revenu"
+    },
+    "source": {
+      "en": "assumption: no open file gives this value",
+      "fr": "hypoth\u00e8se : aucun fichier ouvert ne donne cette valeur"
+    },
+    "data": "voucher_half_of_income.parquet"
+  },
+  {
+    "name": "voucher_all_income",
+    "label": {
+      "en": "In a home with several tax households, the one with the electricity contract has all the income",
+      "fr": "Dans un logement o\u00f9 vivent plusieurs foyers fiscaux, celui du contrat d'\u00e9lectricit\u00e9 a tout le revenu"
+    },
+    "source": {
+      "en": "assumption: no open file gives this value",
+      "fr": "hypoth\u00e8se : aucun fichier ouvert ne donne cette valeur"
+    },
+    "data": "voucher_all_income.parquet"
+  },
+  {
+    "name": "voucher_taxed_85",
+    "label": {
+      "en": "The reference tax income is 85 % of the declared income, instead of 90 %",
+      "fr": "Le revenu fiscal de r\u00e9f\u00e9rence est de 85 % du revenu d\u00e9clar\u00e9, au lieu de 90 %"
+    },
+    "source": {
+      "en": "assumption: no open file gives this value",
+      "fr": "hypoth\u00e8se : aucun fichier ouvert ne donne cette valeur"
+    },
+    "data": "voucher_taxed_85.parquet"
+  },
+  {
+    "name": "voucher_taxed_95",
+    "label": {
+      "en": "The reference tax income is 95 % of the declared income, instead of 90 %",
+      "fr": "Le revenu fiscal de r\u00e9f\u00e9rence est de 95 % du revenu d\u00e9clar\u00e9, au lieu de 90 %"
+    },
+    "source": {
+      "en": "assumption: no open file gives this value",
+      "fr": "hypoth\u00e8se : aucun fichier ouvert ne donne cette valeur"
+    },
+    "data": "voucher_taxed_95.parquet"
+  },
+  {
+    "name": "voucher_other_ranks",
+    "label": {
+      "en": "Homes do not have the same rank by declared and by disposable income: correlation of 0.9",
+      "fr": "Les m\u00e9nages n'ont pas le m\u00eame rang selon le revenu d\u00e9clar\u00e9 et selon le revenu disponible : corr\u00e9lation de 0,9"
+    },
+    "source": {
+      "en": "assumption: no open file gives this value",
+      "fr": "hypoth\u00e8se : aucun fichier ouvert ne donne cette valeur"
+    },
+    "data": "voucher_other_ranks.parquet"
   }
 ]

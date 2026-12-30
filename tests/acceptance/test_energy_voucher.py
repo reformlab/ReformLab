@@ -153,3 +153,40 @@ def test_a_table_with_one_of_the_two_columns_is_refused(api: TestClient) -> None
 
     assert answer.status_code == 422, answer.text
     assert answer.json()["fix"]["fr"] == "Ajoutez tax_units, ou retirez tax_income"
+
+
+def test_on_french_households_it_gives_the_cost_its_range_and_its_known_errors(api: TestClient) -> None:
+    run_id = _run(api, "fr-types-2019", _voucher(), compare_with="no_carbon_tax")
+    effects = _effects(api, run_id)
+
+    data, about = effects["data"], effects["metadata"]["energy_voucher"]
+    entitled, spending = data["entitled"][0], data["spending"][0]
+    assert entitled == pytest.approx(5.115e6, rel=1e-3)
+    assert spending == pytest.approx(764.5e6, rel=1e-3)
+    # The mean voucher is near the one of those sent in 2025, the number is not: some must ask for it
+    assert spending / entitled == pytest.approx(151.43, rel=0.05)
+    assert entitled > 1.2 * about["sent"]["vouchers"]
+    assert [check["obtained"] for check in about["failed_checks"]] == [73.4, 6.8, 28.6]
+    assert all({"en", "fr"} <= set(check["explanation"]) for check in about["failed_checks"])
+
+    answer = api.post("/api/indicators/sensitivity", json={"run_id": run_id})
+    assert answer.status_code == 200, answer.text
+    ranges = answer.json()["data"]
+    assert (
+        min(ranges["entitled_households"]) / 1e6,
+        max(ranges["entitled_households"]) / 1e6,
+    ) == pytest.approx((4.30, 5.51), abs=0.01)
+    assert (min(ranges["budget"]) / 1e6, max(ranges["budget"]) / 1e6) == pytest.approx((-816, -656), abs=1)
+    assert len(ranges["variant"]) == 6  # those of the carbon tax change nothing here
+
+
+def test_a_tax_at_100_euros_and_doubled_vouchers_on_french_households(api: TestClient) -> None:
+    run_id = _run(api, "fr-types-2019", _tax(100), _voucher(2))
+    data = _effects(api, run_id)["data"]
+
+    everyone, first, second, *others = data["mean_effect"][:11]
+    assert first > 0 > second and max(others) < 0
+    # The tax comes back to the State, less what the vouchers cost more than today
+    tax_alone = _effects(api, _run(api, "fr-types-2019", _tax(100)))["data"]["budget"][0]
+    assert data["budget"][0] == pytest.approx(tax_alone - 764.5e6, rel=1e-3)
+    assert data["losers"][1] / data["households"][1] == pytest.approx(0.286, abs=0.001)
