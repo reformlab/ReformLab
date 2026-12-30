@@ -133,7 +133,7 @@ def compute_effects(
             "official_cost": _official_cost(metadata, -balance[rows[0]["year"]]),
             "energy_voucher": _about_vouchers(about) if "entitled" in rows[0] else None,
         },
-        warnings=_not_by(about, body.group_by) if "entitled" in rows[0] else [],
+        warnings=_not_by(about, columns) if "entitled" in rows[0] else [],
     )
 
 
@@ -162,9 +162,9 @@ def _about_vouchers(recipe: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _not_by(recipe: dict[str, Any], column: str | None) -> list[Text]:
-    """Warn when the groups of a column say nothing about who is entitled to a voucher."""
-    if column not in recipe.get("energy_voucher", {}).get("not_by", []):
+def _not_by(recipe: dict[str, Any], columns: list[str]) -> list[Text]:
+    """Warn when the groups of these columns say nothing about who is entitled to a voucher."""
+    if not {*columns} & {*recipe.get("energy_voucher", {}).get("not_by", [])}:
         return []
     return [
         Text(

@@ -27,15 +27,15 @@ from reformlab.server.dependencies import (
 )
 from reformlab.server.models import EffectsRequest, IndicatorRequest, IndicatorResponse
 from reformlab.server.routes.indicators import compute_effects, compute_sensitivity, read_investment
-from reformlab.templates.carbon_tax.current_law import COMPARISON_POINT
-from reformlab.templates.carbon_tax.sensitivity import CENTRAL
+from reformlab.templates.current_law import COMPARISON_POINT
+from reformlab.templates.sensitivity import CENTRAL
 from reformlab.text import Refusal, Text
 
 Answer = dict[str, Any]
 DECILE = "decile"
 EVERYONE = "all"
 # The columns of ``Reading.rows`` that are amounts, with the ends of their ranges
-_AMOUNTS = ("mean_income", "mean_effect", "mean_gain", "mean_loss", "revenue", "budget")
+_AMOUNTS = ("mean_income", "mean_effect", "mean_gain", "mean_loss", "revenue", "spending", "budget")
 IN_EUR = {f"{name}{end}" for name in _AMOUNTS for end in ("", "_lowest", "_highest")}
 # Sentences of a run that say how it is computed. The other ones say what it leaves out
 _HOW_IT_IS_COMPUTED = {"emission_factors_source", "household_weights", "income_concept", "tenths"}
@@ -58,7 +58,7 @@ class Reading:
         """Return the rounded figures of a year: those of the whole country, then those of each group."""
         rows = {row["group"]: row for row in self.rows if row["year"] == year}
         figures = {group: self._figures(row) for group, row in rows.items()}
-        money = {name: _figure(rows[EVERYONE], name, 1e6) for name in ("revenue", "budget")}
+        money = {name: _figure(rows[EVERYONE], name, 1e6) for name in ("revenue", "spending", "budget")}
         return figures.pop(EVERYONE) | money, figures
 
     def _figures(self, row: Answer) -> Answer:
@@ -73,6 +73,7 @@ class Reading:
             "losers_pct": _rounded(100 * row["losers"] / count),
             "mean_gain": _figure(row, "mean_gain"),
             "mean_loss": _figure(row, "mean_loss"),
+            **({"entitled": _figure(row, "entitled")} if "entitled" in row else {}),
         }
 
 
@@ -100,13 +101,18 @@ def read(run_id: str, group_by: Sequence[str]) -> Reading:
         limits += [] if by_tenth else ["Groups other than tenths have no range."]
     except Refusal as exc:
         limits = [f"The figures have no range. {exc.why}."]
+    limits += [] if by_tenth else english(asked.warnings)
     unit = f"{effects.metadata['unit']}s"
     rows = [{"group": row["group"], "year": row["year"], unit: row.pop("households")} | row for row in rows]
     for row in rows if variants else ():
         columns = {"revenue": "revenue", "budget": "budget"}
         if row["group"] == EVERYONE or by_tenth:
             columns["mean_effect"] = f"mean_effect_d{row['group'].replace(EVERYONE, '0')}"
+        if row["group"] == EVERYONE:
+            columns["entitled"] = "entitled_households"
         for name, column in columns.items():
+            if row.get(name) is None:  # no policy of the run is a tax, or a voucher
+                continue
             ends = [variant[column] for variant in variants if variant["year"] == row["year"]]
             row |= {f"{name}_lowest": min(ends), f"{name}_highest": max(ends)}
     told = effects.metadata
@@ -132,11 +138,12 @@ def read(run_id: str, group_by: Sequence[str]) -> Reading:
             "Without `official_cost`, a result is not verified: no source says what the State expected these "
             "very policies to cost."
         )
-    limits += _limits(result_of(run_id, cache, store).manifest, recipe_of(metadata.population_id))
+    types = {policy["policy_type"] for policy in metadata.policies}
+    limits += _limits(result_of(run_id, cache, store).manifest, recipe_of(metadata.population_id), types)
     return Reading(run_id, about, rows, variants, limits)
 
 
-def _limits(manifest: RunManifest, recipe: Answer) -> list[str]:
+def _limits(manifest: RunManifest, recipe: Answer, types: set[str]) -> list[str]:
     """Say what the figures leave out, from the record of the run and the checks of its population."""
     limits = [
         entry["value"]
@@ -152,9 +159,9 @@ def _limits(manifest: RunManifest, recipe: Answer) -> list[str]:
         limits += assumptions_of([read_decision(written) for written in bought["decisions"]])
     limits += manifest.warnings
     for check in recipe.get("checks", []):
-        if not check["passed"]:
-            gap = f"{check['obtained'] / check['published'] - 1:+.0%}"
-            limits.append(f"{english(check['name'])}: {gap} from the published figure.")
+        if not check["passed"] and check.get("policy") in (None, *types):
+            figures = f"{check['obtained']:.3g} here, {check['published']:.3g} published"
+            limits.append(f"{english(check['name'])}: {figures}, in {english(check['unit'])}.")
     return [*dict.fromkeys(english(limit) for limit in limits)]  # the population can say one of them too
 
 
