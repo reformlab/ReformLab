@@ -174,7 +174,8 @@ def _run_again(
 def _recorded_policy_set(recorded: dict[str, Any]) -> PolicyPortfolio:
     """Rebuild the policy set that ``run_policy_set`` recorded in the manifest."""
     from reformlab.templates.policy_format import policy_from_dict
-    from reformlab.templates.portfolios.portfolio import PolicyConfig, PolicyPortfolio
+    from reformlab.templates.portfolios.portfolio import PolicyPortfolio
+    from reformlab.templates.schema import PolicyConfig
 
     return PolicyPortfolio(
         name=recorded["name"],

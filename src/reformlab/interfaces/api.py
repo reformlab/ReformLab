@@ -31,7 +31,7 @@ if TYPE_CHECKING:
     from reformlab.interfaces.errors import SimulationError
     from reformlab.orchestrator.runner import Step, StepError, YearState
     from reformlab.templates.portfolios.portfolio import PolicyPortfolio
-    from reformlab.templates.schema import BaselineScenario, PolicyParameters
+    from reformlab.templates.schema import PolicyParameters, Scenario
 
 logger = logging.getLogger(__name__)
 
@@ -150,7 +150,7 @@ def _estimate_population_size(population_path: Path | None) -> int:
 
 
 def run_scenario(
-    config: ScenarioConfig | BaselineScenario | Mapping[str, Any] | Path,
+    config: ScenarioConfig | Scenario | Mapping[str, Any] | Path,
     adapter: ComputationAdapter | None = None,
     *,
     population: PopulationData | Path | None = None,
@@ -177,7 +177,7 @@ def run_scenario(
 
     Example::
 
-        >>> scenario = BaselineScenario(
+        >>> scenario = Scenario(
         ...     name="carbon-tax",
         ...     year_schedule=YearSchedule(2026, 2027),
         ...     policy=CarbonTaxParameters(rate_schedule={2026: 50.0, 2027: 60.0}),
@@ -185,14 +185,13 @@ def run_scenario(
         >>> population = load_population("data/populations/demo-quickstart-100.csv")
         >>> result = run_scenario(scenario, population=population, adapter=adapter, seed=42)
     """
-    from reformlab.computation.types import PolicyConfig
     from reformlab.interfaces.errors import ConfigurationError
     from reformlab.orchestrator.steps import policy_step
     from reformlab.templates.policy_format import policy_to_dict
-    from reformlab.templates.schema import BaselineScenario
+    from reformlab.templates.schema import PolicyConfig, Scenario
 
     _check_steps(steps)
-    if isinstance(config, BaselineScenario):
+    if isinstance(config, Scenario):
         if population is None:
             raise ConfigurationError(
                 field_path="population",
@@ -217,7 +216,9 @@ def run_scenario(
 
     memory_warnings = _check_before_run(scenario, skip_memory_check)
     # The names given by the caller are recorded too, even those the typed policy does not know.
-    recorded = _with_policy_type({**scenario.policy, **policy_to_dict(policy)}, policy)
+    recorded = {**scenario.policy, **policy_to_dict(policy)}
+    if policy.policy_type:
+        recorded["policy_type"] = policy.policy_type
     adapter = adapter or create_adapter()
     computation = policy_step(
         adapter,
@@ -252,7 +253,7 @@ def run_policy_set(
     policies = [
         {
             "name": config.name,
-            "policy_type": config.policy_type.value if config.policy_type else None,
+            "policy_type": config.policy.policy_type,
             "policy": policy_to_dict(config.policy),
         }
         for config in portfolio.policies
@@ -530,23 +531,12 @@ def resolve_policy(scenario: ScenarioConfig) -> PolicyParameters:
     from reformlab.templates.policy_format import policy_from_dict, policy_to_dict
 
     template = find_template(scenario.template_name)
-    if template is None or template.policy_type is None:
+    if template is None:
         return policy_from_dict(scenario.policy, scenario.policy_type)
     return policy_from_dict(
         {**policy_to_dict(template.policy), **scenario.policy},
-        template.policy_type.value,
+        template.policy.policy_type,
     )
-
-
-def _with_policy_type(parameters: dict[str, Any], policy: PolicyParameters) -> dict[str, Any]:
-    """Add the type of the policy to its recorded parameters: a replication needs it."""
-    from reformlab.templates.exceptions import TemplateError
-    from reformlab.templates.schema import infer_policy_type
-
-    try:
-        return {**parameters, "policy_type": infer_policy_type(policy).value}
-    except TemplateError:  # The type was never given
-        return parameters
 
 
 def _computed_assumptions(states: dict[int, YearState]) -> list[AssumptionEntry]:

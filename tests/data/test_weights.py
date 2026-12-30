@@ -20,10 +20,11 @@ from reformlab.data.weights import (
 from reformlab.indicators import budget, statistics_by_group, winners_and_losers
 from reformlab.orchestrator.steps import add_up
 from reformlab.templates.carbon_tax import simulate_household_carbon_tax
-from reformlab.templates.portfolios.portfolio import PolicyConfig, PolicyPortfolio
+from reformlab.templates.portfolios.portfolio import PolicyPortfolio
 from reformlab.templates.portfolios.store import PolicySetStore
 from reformlab.templates.schema import (
     CarbonTaxParameters,
+    PolicyConfig,
     PolicyParameters,
     RebateParameters,
 )

@@ -1,5 +1,3 @@
-version: "1.0"
-
 name: "Carbon Tax - Flat Rate with Lump-Sum Dividend"
 description: >
   Uniform carbon tax with equal dividend per household. 100% of

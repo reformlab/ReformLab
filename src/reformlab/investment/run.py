@@ -37,8 +37,9 @@ from reformlab.templates.schema import CarbonTaxParameters
 
 if TYPE_CHECKING:
     from reformlab.computation.adapter import ComputationAdapter
-    from reformlab.computation.types import ComputationResult, PolicyConfig, PopulationData
+    from reformlab.computation.types import ComputationResult, PopulationData
     from reformlab.governance.manifest import AssumptionEntry
+    from reformlab.templates.schema import PolicyConfig
 
 INVESTMENT_DECISIONS = "investment_decisions"  # key of the manifest entry
 

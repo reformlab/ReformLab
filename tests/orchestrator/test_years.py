@@ -15,13 +15,13 @@ import pytest
 
 from reformlab.computation.mock_adapter import MockAdapter
 from reformlab.computation.result_normalizer import NormalizationError
-from reformlab.computation.types import ComputationResult, PolicyConfig, PopulationData
+from reformlab.computation.types import ComputationResult, PopulationData
 from reformlab.orchestrator.panel import PanelOutput
 from reformlab.orchestrator.runner import StepError, YearState, run_years, step_name
 from reformlab.orchestrator.steps import COMPUTATION_RESULT_KEY, add_up, policy_set_step, policy_step
 from reformlab.templates.portfolios.portfolio import PolicyConfig as PolicyOfASet
 from reformlab.templates.portfolios.portfolio import PolicyPortfolio
-from reformlab.templates.schema import CarbonTaxParameters
+from reformlab.templates.schema import CarbonTaxParameters, PolicyConfig
 
 HOUSEHOLDS = PopulationData.from_table(pa.table({"household_id": [1, 2]}))
 

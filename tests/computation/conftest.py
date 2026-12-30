@@ -9,8 +9,8 @@ import pyarrow.csv as pcsv
 import pyarrow.parquet as pq
 import pytest
 
-from reformlab.computation.types import PolicyConfig, PopulationData
-from reformlab.templates.schema import CarbonTaxParameters
+from reformlab.computation.types import PopulationData
+from reformlab.templates.schema import CarbonTaxParameters, PolicyConfig
 
 FIXTURES_DIR = Path(__file__).parent.parent / "fixtures"
 

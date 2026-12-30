@@ -11,8 +11,9 @@ from typing import TYPE_CHECKING, Any
 import pyarrow as pa
 import pyarrow.compute as pc
 
-from reformlab.computation.types import ComputationResult, PolicyConfig
+from reformlab.computation.types import ComputationResult
 from reformlab.data.weights import WEIGHT_COLUMN
+from reformlab.templates.schema import PolicyConfig
 
 if TYPE_CHECKING:
     from reformlab.computation.adapter import ComputationAdapter
@@ -41,7 +42,7 @@ def policy_set_step(
     adapter: ComputationAdapter, population: PopulationData, policy_set: PolicyPortfolio
 ) -> Step:
     """Return the step that computes each policy alone, then adds up their effects on income."""
-    types = [str(config.policy_type.value) for config in policy_set.policies if config.policy_type]
+    types = [config.policy.policy_type for config in policy_set.policies]
     policies = [
         PolicyConfig(policy=config.policy, name=config.name or type_)
         for config, type_ in zip(policy_set.policies, types, strict=True)

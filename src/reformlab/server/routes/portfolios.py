@@ -25,7 +25,8 @@ from reformlab.server.models import (
 )
 from reformlab.templates.exceptions import PolicyError
 from reformlab.templates.policy_format import policy_from_dict, policy_to_dict
-from reformlab.templates.portfolios import PolicyConfig, PolicyPortfolio, find_overlaps
+from reformlab.templates.portfolios import PolicyPortfolio, find_overlaps
+from reformlab.templates.schema import PolicyConfig
 
 logger = logging.getLogger(__name__)
 
@@ -100,7 +101,7 @@ def _detail(name: str) -> PortfolioDetailResponse:
         items.append(
             PortfolioPolicyItem(
                 name=config.name,
-                policy_type=config.policy_type.value if config.policy_type else "",
+                policy_type=config.policy.policy_type,
                 rate_schedule=rate_schedule,
                 parameters={key: value for key, value in parameters.items() if value not in ([], {})},
                 **{field: details[field] for field in _SCREEN_FIELDS if field in details},

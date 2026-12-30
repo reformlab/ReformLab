@@ -1,5 +1,3 @@
-version: "1.0"
-
 name: "Rebate - Progressive Income Dividend"
 description: "Progressive rebate distributed based on income decile weights. Lower-income households receive higher rebates than higher-income households. Designed for redistributing environmental policy revenues."
 policy_type: rebate

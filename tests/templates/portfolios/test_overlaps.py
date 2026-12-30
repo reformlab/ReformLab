@@ -6,9 +6,10 @@ from __future__ import annotations
 
 import pytest
 
-from reformlab.templates.portfolios import PolicyConfig, PolicyPortfolio, find_overlaps
+from reformlab.templates.portfolios import PolicyPortfolio, find_overlaps
 from reformlab.templates.schema import (
     CarbonTaxParameters,
+    PolicyConfig,
     PolicyParameters,
     RebateParameters,
     SubsidyParameters,

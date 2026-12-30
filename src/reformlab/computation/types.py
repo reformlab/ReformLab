@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any
 import pyarrow as pa
 
 if TYPE_CHECKING:
-    from reformlab.templates.schema import PolicyParameters
+    pass
 
 
 @dataclass(frozen=True)
@@ -37,14 +37,6 @@ class PopulationData:
 
     def __repr__(self) -> str:
         return f"PopulationData(entities={list(self.tables)}, rows={self.row_count})"
-
-
-@dataclass(frozen=True)
-class PolicyConfig:
-    """A policy, and the name that messages and results give it."""
-
-    policy: PolicyParameters
-    name: str = ""
 
 
 @dataclass(frozen=True)

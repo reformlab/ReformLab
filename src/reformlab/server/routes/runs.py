@@ -298,9 +298,9 @@ def _policy_type(template_name: str) -> str | None:
     from reformlab.templates.packs import find_template
 
     template = find_template(template_name)
-    if template is None or template.policy_type is None:
+    if template is None:
         return None
-    return template.policy_type.value
+    return template.policy.policy_type
 
 
 def _persist_run_outputs(
@@ -394,7 +394,7 @@ def _ensure_live_ready(portfolio: PolicyPortfolio) -> None:
 
     unavailable: list[str] = []
     for index, policy_cfg in enumerate(portfolio.policies):
-        policy_type = policy_cfg.policy_type.value if policy_cfg.policy_type else "missing policy_type"
+        policy_type = policy_cfg.policy.policy_type
         if policy_type not in LIVE_READY_TYPES:
             unavailable.append(f"policy[{index}] '{policy_cfg.name or policy_type}' ({policy_type})")
 

@@ -22,8 +22,8 @@ from openfisca_core.variables import Variable
 
 from reformlab.computation.exceptions import ApiMappingError, EngineNotInstalledError
 from reformlab.computation.openfisca_api_adapter import OpenFiscaApiAdapter
-from reformlab.computation.types import ComputationResult, PolicyConfig, PopulationData
-from reformlab.templates.schema import CarbonTaxParameters, PolicyParameters, SubsidyParameters
+from reformlab.computation.types import ComputationResult, PopulationData
+from reformlab.templates.schema import CarbonTaxParameters, PolicyConfig, PolicyParameters, SubsidyParameters
 
 _CURRENT_LAW = PolicyConfig(policy=PolicyParameters(rate_schedule={}), name="current law")
 

@@ -11,12 +11,12 @@ import yaml
 
 from reformlab.templates.exceptions import PolicyError
 from reformlab.templates.policy_format import policy_from_dict, policy_to_dict
-from reformlab.templates.schema import BaselineScenario, YearSchedule
+from reformlab.templates.schema import Scenario, YearSchedule
 
 _REQUIRED = ("name", "policy_type", "year_schedule", "policy")
 
 
-def load_scenario_template(path: str | Path) -> BaselineScenario:
+def load_scenario_template(path: str | Path) -> Scenario:
     """Read a scenario, or raise a PolicyError that names the file and the field to correct."""
     path = Path(path)
     data = read_yaml(path)
@@ -38,23 +38,20 @@ def load_scenario_template(path: str | Path) -> BaselineScenario:
             fix="Give year_schedule a start_year and an end_year",
             invalid_fields=("year_schedule",),
         ) from None
-    return BaselineScenario(
+    return Scenario(
         name=str(data["name"]),
         year_schedule=years,
         policy=policy,
         description=str(data.get("description", "")),
-        version=str(data.get("version", "1.0")),
     )
 
 
-def dump_scenario_template(scenario: BaselineScenario, path: str | Path) -> None:
+def dump_scenario_template(scenario: Scenario, path: str | Path) -> None:
     """Write a scenario so that ``load_scenario_template`` reads the same one."""
-    assert scenario.policy_type is not None  # set by __post_init__
     data = {
-        "version": scenario.version,
         "name": scenario.name,
         "description": scenario.description,
-        "policy_type": scenario.policy_type.value,
+        "policy_type": scenario.policy.policy_type,
         "year_schedule": {
             "start_year": scenario.year_schedule.start_year,
             "end_year": scenario.year_schedule.end_year,

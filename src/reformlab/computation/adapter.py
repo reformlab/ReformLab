@@ -6,7 +6,8 @@ from __future__ import annotations
 
 from typing import Protocol, runtime_checkable
 
-from reformlab.computation.types import ComputationResult, PolicyConfig, PopulationData
+from reformlab.computation.types import ComputationResult, PopulationData
+from reformlab.templates.schema import PolicyConfig
 
 
 @runtime_checkable

@@ -24,7 +24,8 @@ from typing import Any
 import pyarrow as pa
 
 from reformlab.computation.exceptions import ApiMappingError, EngineNotInstalledError
-from reformlab.computation.types import ComputationResult, PolicyConfig, PopulationData
+from reformlab.computation.types import ComputationResult, PopulationData
+from reformlab.templates.schema import PolicyConfig
 
 # OpenFisca adds up these periods to give the amount of a year.
 _SHORTER_THAN_A_YEAR = ("month", "week", "weekday", "day")

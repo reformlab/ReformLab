@@ -12,7 +12,7 @@ import pyarrow as pa
 import pytest
 
 from reformlab.computation.mock_adapter import MockAdapter
-from reformlab.computation.types import PolicyConfig, PopulationData
+from reformlab.computation.types import PopulationData
 from reformlab.governance.errors import ReplicationPackageError
 from reformlab.governance.replication import (
     export_replication_package,
@@ -23,7 +23,7 @@ from reformlab.interfaces.api import run_policy_set, run_scenario
 from reformlab.interfaces.result import SimulationResult
 from reformlab.templates.portfolios.portfolio import PolicyConfig as PolicyOfASet
 from reformlab.templates.portfolios.portfolio import PolicyPortfolio
-from reformlab.templates.schema import CarbonTaxParameters
+from reformlab.templates.schema import CarbonTaxParameters, PolicyConfig
 
 
 def engine(error: float = 0.0) -> MockAdapter:

@@ -13,18 +13,11 @@ from reformlab.templates import (
     PolicyConfig,
     PolicyError,
     PolicyPortfolio,
-    PolicyType,
     RebateParameters,
 )
 from reformlab.templates.portfolios import portfolio_from_dict, portfolio_to_dict
 
 _TAX = CarbonTaxParameters(rate_schedule={2026: 50.0})
-
-
-def test_the_type_of_a_policy_comes_from_its_parameters() -> None:
-    assert PolicyConfig(policy=_TAX).policy_type is PolicyType.CARBON_TAX
-    with pytest.raises(PolicyError, match="given as subsidy, with the parameters of a carbon_tax"):
-        PolicyConfig(policy=_TAX, policy_type=PolicyType.SUBSIDY)
 
 
 def test_a_set_has_at_least_one_policy() -> None:

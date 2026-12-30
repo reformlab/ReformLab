@@ -29,8 +29,8 @@ Error types:
 Example, run as a test (``tests/interfaces/test_api.py``):
 
     >>> from reformlab import SimpleCarbonTaxAdapter, load_population, run_scenario
-    >>> from reformlab.templates.schema import BaselineScenario, CarbonTaxParameters, YearSchedule
-    >>> scenario = BaselineScenario(
+    >>> from reformlab.templates.schema import Scenario, CarbonTaxParameters, YearSchedule
+    >>> scenario = Scenario(
     ...     name="carbon-tax",
     ...     year_schedule=YearSchedule(2026, 2027),
     ...     policy=CarbonTaxParameters(rate_schedule={2026: 50.0, 2027: 60.0}),  # EUR per tCO2

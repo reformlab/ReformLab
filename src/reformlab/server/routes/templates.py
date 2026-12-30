@@ -54,7 +54,7 @@ def _describe(name: str) -> TemplateDetailResponse | None:
     if template is None:
         return None
     policy = asdict(template.policy)
-    type_ = template.policy_type.value if template.policy_type else ""
+    type_ = template.policy.policy_type
     simulated = type_ in LIVE_READY_TYPES
     return TemplateDetailResponse(
         id=name,

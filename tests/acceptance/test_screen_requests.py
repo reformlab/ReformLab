@@ -26,12 +26,7 @@ from reformlab.governance.replication import (
     reproduce_from_package,
 )
 from reformlab.server import dependencies as deps
-from reformlab.templates.schema import (
-    PolicyParameters,
-    register_custom_template,
-    register_policy_type,
-    unregister_policy_type,
-)
+from reformlab.templates import schema
 
 _ROOT = Path(__file__).resolve().parents[2]
 _POPULATION = "fr-deciles-2017"
@@ -289,19 +284,18 @@ def test_rows_without_a_value_are_counted_too(api: TestClient) -> None:
     assert counts == {("75", "gas"): 1, (None, "oil"): 2}
 
 
-@dataclass(frozen=True)
-class _Amount(PolicyParameters):
-    amount: float = 0.0
-
-
 def test_a_policy_set_of_a_forgotten_type_does_not_hide_the_others(api: TestClient) -> None:
-    """A type that a Python program registered is unknown to the next server."""
-    register_custom_template(register_policy_type("forgotten_type"), _Amount)
+    """A type that a Python program added is unknown to the next server."""
+
+    @dataclass(frozen=True)
+    class Amount(schema.PolicyParameters, policy_type="forgotten_type"):
+        amount: float = 1.0
+
     try:
         _save(api, "lost", [{"type": "forgotten_type", "rates": {"2026": 1}, "parameters": {"amount": 2.0}}])
         _save(api, "kept", [_add_template(api, "carbon-tax-flat-no-redistribution")])
     finally:
-        unregister_policy_type("forgotten_type")
+        del schema._CLASSES["forgotten_type"]
     assert [entry["name"] for entry in api.get("/api/portfolios").json()] == ["kept"]
     lost = api.get("/api/portfolios/lost")
     assert lost.status_code == 422

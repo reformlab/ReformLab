@@ -7,7 +7,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from reformlab.templates.loader import load_scenario_template
-from reformlab.templates.schema import BaselineScenario
+from reformlab.templates.schema import Scenario
 
 PACKS_DIR = Path(__file__).parent
 
@@ -17,7 +17,7 @@ def list_templates(policy_type: str = "*") -> list[str]:
     return [path.stem for path in sorted(PACKS_DIR.glob(f"{policy_type}/*.yaml"))]
 
 
-def find_template(name: str) -> BaselineScenario | None:
+def find_template(name: str) -> Scenario | None:
     """Return the shipped template called *name* (its file name), or None."""
     for path in PACKS_DIR.glob("*/*.yaml"):
         if path.stem == name:
@@ -25,7 +25,7 @@ def find_template(name: str) -> BaselineScenario | None:
     return None
 
 
-def load_template(name: str) -> BaselineScenario:
+def load_template(name: str) -> Scenario:
     """Return the shipped template called *name*, or raise FileNotFoundError with the names that exist."""
     template = find_template(name)
     if template is None:

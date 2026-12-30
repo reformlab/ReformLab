@@ -8,12 +8,11 @@ from reformlab.templates.portfolios.composition import (
     portfolio_from_dict,
     portfolio_to_dict,
 )
-from reformlab.templates.portfolios.portfolio import PolicyConfig, PolicyPortfolio
+from reformlab.templates.portfolios.portfolio import PolicyPortfolio
 from reformlab.templates.portfolios.store import PolicySetStore
 
 __all__ = [
     "Overlap",
-    "PolicyConfig",
     "PolicyPortfolio",
     "PolicySetStore",
     "find_overlaps",

@@ -82,7 +82,7 @@ def test_quickstart_notebook_includes_story_key_sections() -> None:
     source = _all_sources(_load_notebook())
     assert "## 1. Define a Policy" in source
     assert "CarbonTaxParameters(" in source
-    assert "BaselineScenario(" in source
+    assert "Scenario(" in source
     assert "Modify the Policy and Compare" in source
     assert "result.manifest" in source
     assert "import matplotlib.pyplot as plt" in source

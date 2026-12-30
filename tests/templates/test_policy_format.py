@@ -20,9 +20,8 @@ from reformlab.templates import (
     policy_from_dict,
     policy_to_dict,
 )
-from reformlab.templates.energy_poverty_aid import EnergyPovertyAidParameters
 from reformlab.templates.packs import list_templates, load_template
-from reformlab.templates.vehicle_malus import VehicleMalusParameters
+from reformlab.templates.schema import EnergyPovertyAidParameters, VehicleMalusParameters
 
 _POLICIES: dict[str, PolicyParameters] = {
     "carbon_tax": CarbonTaxParameters(
@@ -57,10 +56,8 @@ def test_a_policy_written_then_read_is_the_same(policy_type: str, text: Any) -> 
 
 @pytest.mark.parametrize("name", list_templates())
 def test_a_shipped_policy_written_then_read_is_the_same(name: str) -> None:
-    template = load_template(name)
-    assert template.policy_type is not None
-
-    assert policy_from_dict(policy_to_dict(template.policy), template.policy_type.value) == template.policy
+    policy = load_template(name).policy
+    assert policy_from_dict(policy_to_dict(policy), policy.policy_type) == policy
 
 
 def test_every_parameter_is_written_even_when_it_has_its_default() -> None:

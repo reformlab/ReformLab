@@ -8,18 +8,17 @@ from typing import Any
 
 import pytest
 
-from reformlab.templates.energy_poverty_aid import EnergyPovertyAidParameters
 from reformlab.templates.exceptions import TemplateError
 from reformlab.templates.packs import PACKS_DIR, find_template, list_templates, load_template
 from reformlab.templates.schema import (
     CarbonTaxParameters,
+    EnergyPovertyAidParameters,
     FeebateParameters,
     PolicyParameters,
     RebateParameters,
     SubsidyParameters,
-    infer_policy_type,
+    VehicleMalusParameters,
 )
-from reformlab.templates.vehicle_malus import VehicleMalusParameters
 
 _SHIPPED: dict[str, tuple[str, type[PolicyParameters], dict[str, Any]]] = {
     "carbon-tax-flat-no-redistribution": ("carbon_tax", CarbonTaxParameters, {"redistribution_type": ""}),
@@ -75,10 +74,9 @@ def test_a_shipped_template(name: str) -> None:
     template = load_template(name)
 
     assert name in list_templates(policy_type)
-    assert template.policy_type is not None and template.policy_type.value == policy_type
     assert type(template.policy) is parameters
-    assert infer_policy_type(template.policy).value == policy_type
-    assert template.year_schedule.duration >= 10
+    assert template.policy.policy_type == policy_type
+    assert template.year_schedule.end_year - template.year_schedule.start_year >= 9
     assert {field: getattr(template.policy, field) for field in values} == values
     assert (PACKS_DIR / policy_type / "README.md").exists()
 

@@ -11,8 +11,8 @@ from typing import Any
 
 from reformlab.templates.exceptions import PolicyError
 from reformlab.templates.policy_format import policy_from_dict, policy_to_dict
-from reformlab.templates.portfolios.portfolio import PolicyConfig, PolicyPortfolio
-from reformlab.templates.schema import PolicyParameters
+from reformlab.templates.portfolios.portfolio import PolicyPortfolio
+from reformlab.templates.schema import PolicyConfig, PolicyParameters
 
 
 def portfolio_to_dict(portfolio: PolicyPortfolio) -> dict[str, Any]:
@@ -23,7 +23,7 @@ def portfolio_to_dict(portfolio: PolicyPortfolio) -> dict[str, Any]:
         "policies": [
             {
                 "name": config.name,
-                "policy_type": config.policy_type.value if config.policy_type else None,
+                "policy_type": config.policy.policy_type,
                 "policy": policy_to_dict(config.policy),
             }
             for config in portfolio.policies
@@ -81,7 +81,7 @@ def find_overlaps(portfolio: PolicyPortfolio) -> tuple[Overlap, ...]:
         years = tuple(sorted(set(first.policy.rate_schedule) & set(second.policy.rate_schedule)))
         covered = [_categories(first.policy), _categories(second.policy)]
         categories = tuple(sorted(covered[0] & covered[1]))
-        same_type = first.policy_type == second.policy_type and not all(covered)
+        same_type = first.policy.policy_type == second.policy.policy_type and not all(covered)
         if not years or not (categories or same_type):
             continue
         names = " and ".join(f"{index + 1} ({config.name})" for index, config in ((i, first), (j, second)))

@@ -9,7 +9,8 @@ from typing import Any
 
 import pyarrow as pa
 
-from reformlab.computation.types import ComputationResult, PolicyConfig, PopulationData
+from reformlab.computation.types import ComputationResult, PopulationData
+from reformlab.templates.schema import PolicyConfig
 
 ComputeFn = Callable[[PopulationData, PolicyConfig, int], pa.Table]
 

@@ -9,9 +9,9 @@ from pathlib import Path
 import pytest
 
 from reformlab.templates import (
-    BaselineScenario,
     CarbonTaxParameters,
     PolicyError,
+    Scenario,
     YearSchedule,
     dump_scenario_template,
     load_scenario_template,
@@ -26,12 +26,11 @@ policy: {rate_schedule: {2026: 50}}
 
 
 def test_a_scenario_written_then_read_is_the_same(tmp_path: Path) -> None:
-    scenario = BaselineScenario(
+    scenario = Scenario(
         name="Taxe carbone à 50 €",
         year_schedule=YearSchedule(2026, 2027),
         policy=CarbonTaxParameters(rate_schedule={2026: 50.0}, redistribution_type="lump_sum"),
         description="Deux ans",
-        version="2.1",
     )
     dump_scenario_template(scenario, tmp_path / "tax.yaml")
 

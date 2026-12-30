@@ -24,12 +24,12 @@ from reformlab import (
 )
 from reformlab.computation.exceptions import ApiMappingError
 from reformlab.computation.mock_adapter import MockAdapter
-from reformlab.computation.types import PolicyConfig, PopulationData
+from reformlab.computation.types import PopulationData
 from reformlab.governance.hashing import hash_file
 from reformlab.governance.manifest import RunManifest
 from reformlab.orchestrator.panel import PanelOutput
 from reformlab.orchestrator.runner import YearState
-from reformlab.templates.schema import BaselineScenario, CarbonTaxParameters, YearSchedule
+from reformlab.templates.schema import CarbonTaxParameters, PolicyConfig, Scenario, YearSchedule
 
 
 def _result(tax: float = 150.0, *, success: bool = True) -> SimulationResult:
@@ -211,7 +211,7 @@ class TestRunScenario:
 
         config: Any = SCENARIO
         if typed:
-            config = BaselineScenario(
+            config = Scenario(
                 name="test", year_schedule=YearSchedule(2025, 2026), policy=CarbonTaxParameters({2025: 50.0})
             )
         with pytest.raises(SimulationError) as error:
@@ -266,7 +266,7 @@ class TestRunScenario:
         assert result.manifest.data_hashes == {"population": before}
 
     def test_a_typed_scenario_needs_its_households(self) -> None:
-        scenario = BaselineScenario(
+        scenario = Scenario(
             name="test", year_schedule=YearSchedule(2025, 2025), policy=CarbonTaxParameters({2025: 50.0})
         )
         with pytest.raises(ConfigurationError, match="population"):
@@ -284,7 +284,8 @@ class TestSimpleCarbonTaxAdapter:
     @staticmethod
     def _compute(policy: object, rows: int = 3) -> pa.Table:
         from reformlab import SimpleCarbonTaxAdapter
-        from reformlab.computation.types import PolicyConfig, PopulationData
+        from reformlab.computation.types import PopulationData
+        from reformlab.templates.schema import PolicyConfig
 
         households = pa.table(
             {
