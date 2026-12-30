@@ -448,8 +448,8 @@ async def memory_check(body: MemoryCheckRequest) -> MemoryCheckResponse:
             pass  # The run itself will say why; the estimate then takes the default size
 
     scenario_config = ScenarioConfig(
-        template_name=body.template_name,
-        policy=body.policy,
+        template_name="",  # The policy does not change the size of a run
+        policy={},
         start_year=body.start_year,
         end_year=body.end_year,
         population_path=population_path,

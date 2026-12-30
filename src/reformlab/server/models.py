@@ -97,8 +97,6 @@ class RunRequest(BaseModel):
 
 
 class MemoryCheckRequest(BaseModel):
-    template_name: str
-    policy: dict[str, Any] = {}
     start_year: int
     end_year: int
     population_id: str | None = None
