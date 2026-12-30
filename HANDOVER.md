@@ -200,7 +200,6 @@ But donné par Lucas le 30 décembre 2026 : l'outil ne dépend pas des données 
 - Les seuils des avertissements (3 000 € de revenu médian, 20 000 litres) sont des garde-fous, sans source.
 - Dans un CSV, une ligne vide n'est pas comptée : les numéros de ligne des refus qui suivent sont décalés d'autant.
 - La fourchette va jusqu'à l'estimation officielle, dont une variante reprend le total. Que ce chiffre soit dans la fourchette ne prouve donc rien, et `_sources.md` le dit.
-- `persons.parquet` est réservé au lot 9, et rien ne le lit.
 
 ### Lot 7. Refaire des études à données ouvertes
 
@@ -229,9 +228,14 @@ L'enquête espagnole (170 Mo) se télécharge : son test ne tourne que dans `che
 
 ### Lot 9. Une réforme fiscale hors environnement
 
-Demande de Lucas : montrer que la plateforme n'est pas liée au carbone. Une réforme qu'OpenFisca sait calculer (impôt sur le revenu, prestation), comparée à un chiffrage publié. Demande des personnes, des foyers fiscaux et des familles dans la population. Aujourd'hui, une telle table ne calcule que la loi en vigueur.
+Demande de Lucas : montrer que la plateforme n'est pas liée au carbone. **Le calcul est fait et accepté par un juge ; l'écran reste à écrire, après le lot 8 bis.** Méthode : `design/lot-9.md`.
 
-**Fini quand** : un test sans mock retrouve un chiffrage officiel, source et écart affichés.
+- **La réforme** : baisse de l'impôt sur le revenu de 2020, calculée par OpenFisca sur `fr-foyers-2019` (153 706 types de foyers fiscaux faits de données ouvertes).
+- **La loi est exacte** : les neuf familles du rapport du Sénat sont retrouvées à un euro près.
+- **Le chiffrage est approché** : coût de 5 502 M€ pour 5 040 publiés (+9,2 %, tolérance 10 %), gagnants +6,1 %, gain moyen +1,5 %. Écrire « comparé à un chiffrage officiel, écart de 9 % », jamais « validé ».
+- **Ne pas conclure** sur le niveau de l'impôt (+24 %), les hauts revenus ni les familles nombreuses. Les quelques foyers perdants sont un artefact de la population.
+
+**Fini quand** : la réforme se choisit et se lit à l'écran, dans les deux langues, avec ses écarts.
 
 ### Lots 10 et suivants. Toutes les politiques publiques
 
@@ -261,6 +265,7 @@ Un serveur MCP au-dessus de l'API, pour brancher un assistant sur l'outil (deman
 - La fourchette montre l'effet de données différentes, une à la fois. Ce n'est pas un intervalle de confiance.
 - `fr-deciles-2017` a dix ménages moyens : aucune différence à l'intérieur d'un dixième, donc pas de gagnants et de perdants au sein d'un même dixième. Les populations de 2019 en montrent, mais tous les ménages d'un dixième y ont le même niveau de vie.
 - Hors TVA.
+- Réforme de l'impôt : revenus de 2019, sans crédits d'impôt, par foyer fiscal et non par ménage.
 - Une population qui décrit des personnes et des familles, et non une ligne par ménage, ne calcule que la loi en vigueur.
 - Les simulations d'un ensemble de politiques enregistrées avant ces changements n'ont pas de fourchette.
 
