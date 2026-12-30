@@ -228,7 +228,7 @@ sequenceDiagram
 
     O-->>I: OrchestratorResult (yearly_states)
     I->>I: Stack → PanelOutput (pa.Table)
-    I->>G: capture_assumptions() + hash_artifacts()
+    I->>G: hash_input_artifacts() + RunManifest
     G-->>I: RunManifest
     I-->>S: SimulationResult
     S->>S: Store in ResultCache + ResultStore
@@ -423,7 +423,6 @@ Year 2026: state₁ → [step] → [step] → state₂
 | `/api/runs` | `POST /` execute, `POST /memory-check` preflight |
 | `/api/indicators/{type}` | `POST /` compute indicators |
 | `/api/comparison` | `POST /` baseline vs reform, `POST /portfolios` multi-run |
-| `/api/scenarios` | `GET /`, `GET /{name}`, `POST /`, `POST /{name}/clone` |
 | `/api/templates` | `GET /`, `GET /{name}`, `POST /custom`, `DELETE /custom/{id}`, `POST /from-scratch` |
 | `/api/categories` | `GET /` API-driven policy categories with formula-help metadata (Epic 25) |
 | `/api/portfolios` | `GET /`, `POST /`, `PUT /{name}`, `DELETE /{name}`, `POST /{name}/clone`, `POST /validate` |

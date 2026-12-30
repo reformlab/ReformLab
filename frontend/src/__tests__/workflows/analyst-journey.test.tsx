@@ -34,13 +34,6 @@ vi.mock("@/api/populations", () => ({
 }));
 vi.mock("@/api/templates", () => ({ listTemplates: vi.fn(), getTemplate: vi.fn() }));
 vi.mock("@/api/categories", () => ({ listCategories: vi.fn() }));
-vi.mock("@/api/scenarios", () => ({
-  listScenarios: vi.fn(),
-  getScenario: vi.fn(),
-  createScenario: vi.fn(),
-  cloneScenario: vi.fn(),
-  deleteScenario: vi.fn(),
-}));
 vi.mock("@/api/results", () => ({
   listResults: vi.fn(),
   getResult: vi.fn(),
@@ -433,11 +426,6 @@ describe("Analyst Journey — cross-screen navigation", () => {
       await waitFor(() => {
         expect(createPortfolio).toHaveBeenCalledTimes(1);
       });
-
-      // Verify no scenario API calls were made (only portfolio endpoints)
-      const { createScenario, cloneScenario } = await import("@/api/scenarios");
-      expect(createScenario).not.toHaveBeenCalled();
-      expect(cloneScenario).not.toHaveBeenCalled();
     });
   });
 

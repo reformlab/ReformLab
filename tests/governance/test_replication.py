@@ -107,17 +107,13 @@ def _make_result(
     success: bool = True,
     manifest_id: str = "test-manifest-001",
     calibration: bool = False,
-    child_manifests_meta: dict[int, str] | None = None,
 ) -> Any:
     """Build a minimal SimulationResult for tests."""
-    from reformlab.interfaces.api import SimulationResult
+    from reformlab.interfaces.result import SimulationResult
     from reformlab.orchestrator.types import YearState
 
     panel = _make_panel_output() if success else None
     manifest = _make_manifest(manifest_id=manifest_id, calibration=calibration)
-    meta: dict[str, Any] = {}
-    if child_manifests_meta is not None:
-        meta["child_manifests"] = child_manifests_meta
 
     return SimulationResult(
         success=success,
@@ -125,7 +121,7 @@ def _make_result(
         yearly_states={2025: YearState(year=2025)},
         panel_output=panel,
         manifest=manifest,
-        metadata=meta,
+        metadata={},
     )
 
 
@@ -507,7 +503,7 @@ class TestExportValidation:
 
     def test_missing_panel_output_raises_error(self, tmp_path: Path) -> None:
         # Build a "success" result but with no panel_output
-        from reformlab.interfaces.api import SimulationResult
+        from reformlab.interfaces.result import SimulationResult
 
         manifest = _make_manifest()
         result = SimulationResult(
@@ -597,62 +593,6 @@ class TestManifestIndexIntegrity:
         assert disk_index.package_id == meta.index.package_id
         assert disk_index.source_manifest_id == meta.index.source_manifest_id
         assert len(disk_index.artifacts) == len(meta.index.artifacts)
-
-
-# ============================================================
-# TestExportWithChildManifests
-# ============================================================
-
-
-class TestExportWithChildManifests:
-    """Story 16.1: child manifest JSON strings written when available."""
-
-    def test_child_manifest_json_written_when_present(self, tmp_path: Path) -> None:
-        # Build a child manifest JSON string
-        child_manifest = RunManifest(
-            manifest_id="22345678-1234-1234-1234-123456789abc",
-            created_at="2026-03-07T10:00:00Z",
-            engine_version="0.1.0",
-            openfisca_version="44.0.0",
-            adapter_version="1.0.0",
-            scenario_version="v1.0",
-            parent_manifest_id="12345678-1234-1234-1234-123456789abc",
-        )
-        child_json = child_manifest.to_json()
-
-        result = _make_result(child_manifests_meta={2025: child_json})
-        meta = export_replication_package(result, tmp_path)
-
-        year_path = meta.package_path / "manifests" / "year-2025.json"
-        assert year_path.exists()
-        # Should be valid RunManifest JSON
-        loaded = RunManifest.from_json(year_path.read_text(encoding="utf-8"))
-        assert loaded.manifest_id == "22345678-1234-1234-1234-123456789abc"
-
-    def test_child_manifest_written_in_artifact_index(self, tmp_path: Path) -> None:
-        child_manifest = RunManifest(
-            manifest_id="22345678-1234-1234-1234-123456789abc",
-            created_at="2026-03-07T10:00:00Z",
-            engine_version="0.1.0",
-            openfisca_version="44.0.0",
-            adapter_version="1.0.0",
-            scenario_version="v1.0",
-            parent_manifest_id="12345678-1234-1234-1234-123456789abc",
-        )
-        result = _make_result(child_manifests_meta={2025: child_manifest.to_json()})
-        meta = export_replication_package(result, tmp_path)
-
-        paths = {a.path for a in meta.index.artifacts}
-        assert "manifests/year-2025.json" in paths
-
-    def test_uuid_child_manifest_ids_not_written_as_files(self, tmp_path: Path) -> None:
-        # Regular manifest has child_manifests as UUID IDs (not JSON strings)
-        result = _make_result(child_manifests_meta={2025: "22345678-1234-1234-1234-123456789abc"})
-        meta = export_replication_package(result, tmp_path)
-
-        # UUIDs are not JSON strings, so no file should be written
-        year_path = meta.package_path / "manifests" / "year-2025.json"
-        assert not year_path.exists()
 
 
 # ============================================================

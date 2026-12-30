@@ -16,7 +16,6 @@ import copy
 import json
 import os
 import sys
-import time
 import urllib.error
 import urllib.request
 from typing import Any
@@ -26,10 +25,6 @@ POPULATION_ID = "fr-deciles-2017"
 
 class SmokeTestError(RuntimeError):
     """Raised when a smoke test step fails."""
-
-
-def _now_ms() -> int:
-    return int(time.time() * 1000)
 
 
 def _join_url(base_url: str, path: str) -> str:
@@ -149,43 +144,21 @@ def main() -> int:
         raise SmokeTestError("Invalid templates payload shape")
 
     if not templates:
-        scenario_name = f"rest-smoke-{_now_ms()}"
-        create_body = {
-            "name": scenario_name,
-            "policy_type": "carbon_tax",
-            "policy": {"rate_schedule": {"2026": 44.6, "2027": 55.0, "2028": 65.0}},
-            "start_year": 2026,
-            "end_year": 2028,
-            "description": "Auto-created by API smoke test",
-        }
-        _request(
-            method="POST",
-            base_url=base_url,
-            path="/api/scenarios",
-            timeout=timeout,
-            token=token,
-            body=create_body,
-            expected_statuses=(201,),
-        )
-        template_id = scenario_name
-        default_policy = create_body["policy"]
-        print(f"[smoke] no templates found; created scenario '{scenario_name}'")
-    else:
-        first = templates[0]
-        template_id = first.get("id")
-        if not isinstance(template_id, str) or not template_id:
-            raise SmokeTestError("First template has no usable 'id'")
-        _, detail_data, _ = _request(
-            method="GET",
-            base_url=base_url,
-            path=f"/api/templates/{template_id}",
-            timeout=timeout,
-            token=token,
-        )
-        default_policy = detail_data.get("default_policy", {})
-        if not isinstance(default_policy, dict):
-            raise SmokeTestError("Template detail has invalid default_policy")
-        print(f"[smoke] using template '{template_id}'")
+        raise SmokeTestError("The server lists no template")
+    template_id = templates[0].get("id")
+    if not isinstance(template_id, str) or not template_id:
+        raise SmokeTestError("First template has no usable 'id'")
+    _, detail_data, _ = _request(
+        method="GET",
+        base_url=base_url,
+        path=f"/api/templates/{template_id}",
+        timeout=timeout,
+        token=token,
+    )
+    default_policy = detail_data.get("default_policy", {})
+    if not isinstance(default_policy, dict):
+        raise SmokeTestError("Template detail has invalid default_policy")
+    print(f"[smoke] using template '{template_id}'")
 
     baseline_policy = copy.deepcopy(default_policy)
     reform_policy = _bump_rate_schedule(baseline_policy, increment=10.0)

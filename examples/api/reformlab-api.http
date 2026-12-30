@@ -34,32 +34,6 @@ Authorization: Bearer {{login.response.body.$.token}}
 GET {{baseUrl}}/api/populations
 Authorization: Bearer {{login.response.body.$.token}}
 
-### List scenarios
-GET {{baseUrl}}/api/scenarios
-Authorization: Bearer {{login.response.body.$.token}}
-
-### Create a scenario (optional)
-# @name createScenario
-@scenarioName = rest-client-scenario-{{$timestamp}}
-POST {{baseUrl}}/api/scenarios
-Authorization: Bearer {{login.response.body.$.token}}
-Content-Type: application/json
-
-{
-  "name": "{{scenarioName}}",
-  "policy_type": "carbon_tax",
-  "policy": {
-    "rate_schedule": {
-      "2026": 44.6,
-      "2027": 55.0,
-      "2028": 65.0
-    }
-  },
-  "start_year": 2026,
-  "end_year": 2028,
-  "description": "Created from VS Code REST Client"
-}
-
 ### Run baseline simulation
 # @name runBaseline
 POST {{baseUrl}}/api/runs

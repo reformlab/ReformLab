@@ -122,20 +122,6 @@ class ComparisonRequest(BaseModel):
     threshold: float = 0.0
 
 
-class CreateScenarioRequest(BaseModel):
-    name: str
-    policy_type: str | None = None  # carbon_tax | subsidy | rebate | feebate
-    policy: dict[str, Any]
-    start_year: int
-    end_year: int
-    description: str = ""
-    baseline_ref: str | None = None
-
-
-class CloneRequest(BaseModel):
-    new_name: str
-
-
 # ---------------------------------------------------------------------------
 # Response models
 # ---------------------------------------------------------------------------
@@ -172,16 +158,6 @@ class IndicatorResponse(BaseModel):
     metadata: dict[str, Any]
     warnings: list[str]
     excluded_count: int
-
-
-class ScenarioResponse(BaseModel):
-    name: str
-    policy_type: str
-    description: str
-    version: str
-    policy: dict[str, Any]
-    year_schedule: dict[str, int]
-    baseline_ref: str | None = None
 
 
 class TemplateListItem(BaseModel):
@@ -806,7 +782,5 @@ class PopulationComparisonResponse(BaseModel):
     common_numeric_columns: list[str]
     numeric_comparison: dict[str, NumericColumnComparison]
     trust_labels: dict[str, dict[str, str]]  # Per-asset governance fields
-
-
 
 

@@ -13,13 +13,8 @@ Import from the `reformlab` package top-level (`from reformlab import ...`).
 
 | Function | Description |
 |----------|-------------|
-| `run_scenario(config)` | Execute a complete multi-year simulation; returns `SimulationResult` |
+| `run_scenario(config, adapter, ...)` | Simulate one policy, year by year; returns `SimulationResult`. `config` is a typed scenario, a `ScenarioConfig`, or its fields in a dict or a YAML file |
 | `load_population(path)` | Load population data from CSV or Parquet; returns `PopulationData` |
-| `create_scenario(name, template, policy, ...)` | Create and optionally register a scenario; returns `ScenarioConfig` |
-| `clone_scenario(name, new_name)` | Clone an existing registered scenario; returns `ScenarioConfig` |
-| `list_scenarios()` | List all registered scenario names; returns `list[str]` |
-| `get_scenario(name)` | Get a scenario from the registry; returns `ScenarioConfig` |
-| `generate_population(sources, merge_method, ...)` | Generate synthetic population via data fusion; returns `PopulationData` |
 | `check_memory_requirements(config)` | Preflight memory-risk check; returns `MemoryCheckResult` |
 
 <details>
@@ -30,8 +25,8 @@ Import from the `reformlab` package top-level (`from reformlab import ...`).
 | Attribute / Method | Type | Description |
 |--------------------|------|-------------|
 | `success` | `bool` | Whether the run completed without error |
-| `panel_output` | `pa.Table` | Household-by-year panel dataset |
-| `manifest` | `dict` | Full run manifest (seeds, hashes, assumptions) |
+| `panel_output` | `PanelOutput` | One row per household and year, in `.table` |
+| `manifest` | `RunManifest` | Policies, data, seeds, hashes, assumptions and warnings of the run |
 | `.indicators()` | method | Compute indicators from panel output |
 | `.export_csv(path)` | method | Export panel to CSV |
 | `.export_parquet(path)` | method | Export panel to Parquet |
@@ -124,48 +119,6 @@ estimated_gb: float
 available_gb: float
 message: str
 ```
-
-</details>
-
----
-
-### Scenarios — `/api/scenarios`
-
-| Method | Path | Description |
-|--------|------|-------------|
-| `GET` | `/api/scenarios/` | List all registered scenarios |
-| `GET` | `/api/scenarios/{name}` | Get scenario detail |
-| `POST` | `/api/scenarios/` | Create a new scenario |
-| `POST` | `/api/scenarios/{name}/clone` | Clone an existing scenario |
-
-<details>
-<summary>Request and response models</summary>
-
-**CreateScenarioRequest**
-
-```python
-name: str
-policy_type: str | None         # carbon_tax | subsidy | rebate | feebate
-policy: dict[str, Any]
-start_year: int
-end_year: int
-description: str = ""
-baseline_ref: str | None
-```
-
-**ScenarioResponse**
-
-```python
-name: str
-policy_type: str
-description: str
-version: str
-policy: dict[str, Any]
-year_schedule: dict[str, int]
-baseline_ref: str | None
-```
-
-**CloneRequest** — `new_name: str`
 
 </details>
 

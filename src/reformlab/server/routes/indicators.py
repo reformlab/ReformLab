@@ -29,7 +29,7 @@ from reformlab.server.models import (
 from reformlab.server.result_store import ResultNotFound
 
 if TYPE_CHECKING:
-    from reformlab.interfaces.api import SimulationResult
+    from reformlab.interfaces.result import SimulationResult
     from reformlab.server.population_resolver import PopulationResolver
     from reformlab.server.result_store import ResultMetadata, ResultStore
 

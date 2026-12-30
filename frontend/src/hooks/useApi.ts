@@ -10,7 +10,7 @@ import {
   getPopulationProfile,
   getPopulationCrosstab,
 } from "@/api/populations";
-import { listTemplates, getTemplate } from "@/api/templates";
+import { listTemplates } from "@/api/templates";
 import {
   listDataSources,
   listMergeMethods,
@@ -98,40 +98,6 @@ function mapTemplate(item: TemplateListItem): Template {
     // Story 25.1 / Task 2.4: Pass category_id through mapping
     category_id: item.category_id,
   };
-}
-
-// ============================================================================
-// Template details (parameters)
-// ============================================================================
-
-export function useTemplateDetails(templateId: string) {
-  const [parameters, setParameters] = useState<Parameter[]>([]);
-  const [defaultValues, setDefaultValues] = useState<Record<string, number>>({});
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
-
-  const fetch = useCallback(async () => {
-    if (!templateId) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const detail = await getTemplate(templateId);
-      const mapped = mapTemplateParameters(detail);
-      if (mapped.length > 0) {
-        setParameters(mapped);
-        setDefaultValues(
-          Object.fromEntries(mapped.map((p) => [p.id, p.value])),
-        );
-      }
-    } catch (err) {
-      if (err instanceof AuthError) throw err;
-      setError(err instanceof Error ? err : new Error(String(err)));
-    } finally {
-      setLoading(false);
-    }
-  }, [templateId]);
-
-  return { parameters, defaultValues, loading, error, refetch: fetch };
 }
 
 /** Map template detail response to Parameter[] with group field — exported for template policy scaffolding (Story 27.4). */

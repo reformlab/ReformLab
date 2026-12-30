@@ -6,19 +6,11 @@ This module exports the stable Python API for running simulations
 and managing scenarios, including memory preflight checks.
 """
 
+from reformlab.computation.simple_carbon_tax_adapter import SimpleCarbonTaxAdapter
 from reformlab.interfaces.api import (
     MemoryCheckResult,
-    PopulationResult,
-    RunConfig,
     ScenarioConfig,
-    SimpleCarbonTaxAdapter,
-    SimulationResult,
     check_memory_requirements,
-    clone_scenario,
-    create_scenario,
-    generate_population,
-    get_scenario,
-    list_scenarios,
     load_population,
     run_scenario,
 )
@@ -29,6 +21,7 @@ from reformlab.interfaces.errors import (
     ValidationErrors,
     ValidationIssue,
 )
+from reformlab.interfaces.result import SimulationResult
 
 __all__ = [
     # Core API functions
@@ -36,16 +29,9 @@ __all__ = [
     "load_population",
     "check_memory_requirements",
     "SimpleCarbonTaxAdapter",
-    "create_scenario",
-    "clone_scenario",
-    "generate_population",
-    "list_scenarios",
-    "get_scenario",
     # Result types
-    "PopulationResult",
     "SimulationResult",
     # Configuration types
-    "RunConfig",
     "ScenarioConfig",
     "MemoryCheckResult",
     # Error types

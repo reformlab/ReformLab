@@ -68,8 +68,6 @@ select = ["E", "F", "I", "W"]
 "tests/computation/test_openfisca_api_adapter.py" = ["E402"]
 "tests/computation/test_openfisca_integration.py" = ["E402"]
 "tests/templates/carbon_tax/test_performance.py" = ["E402"]
-"src/reformlab/interfaces/api.py" = ["E501"]
-"tests/interfaces/test_api.py" = ["E501"]
 
 [tool.mypy]
 python_version = "3.13"

@@ -37,13 +37,6 @@ vi.mock("@/api/populations", () => ({
   deletePopulation: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@/api/templates", () => ({ listTemplates: vi.fn(), getTemplate: vi.fn() }));
-vi.mock("@/api/scenarios", () => ({
-  listScenarios: vi.fn(),
-  getScenario: vi.fn(),
-  createScenario: vi.fn(),
-  cloneScenario: vi.fn(),
-  deleteScenario: vi.fn(),
-}));
 vi.mock("@/api/results", () => ({
   listResults: vi.fn(),
   getResult: vi.fn(),

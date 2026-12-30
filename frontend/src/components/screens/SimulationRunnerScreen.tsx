@@ -47,7 +47,6 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
     loadFullDemo,
     refetchResults,
     templates,
-    updateExecutionCell,
     updateScenarioField,
   } = useAppState();
 
@@ -125,12 +124,6 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
     const tickMs = estimatedMs / totalYears;
     let currentYear = activeScenario.engineConfig.startYear;
 
-    // Update matrix cell to RUNNING
-    updateExecutionCell(activeScenario.id, populationId, {
-      status: "RUNNING",
-      startedAt: new Date().toISOString(),
-    });
-
     timerRef.current = setInterval(() => {
       currentYear++;
       if (currentYear <= activeScenario.engineConfig.endYear) {
@@ -158,13 +151,6 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
       setCurrentStep("Complete");
       setLastRunId(result.run_id);
 
-      // Update matrix cell to COMPLETED
-      updateExecutionCell(activeScenario.id, populationId, {
-        status: "COMPLETED",
-        runId: result.run_id,
-        finishedAt: new Date().toISOString(),
-      });
-
       // Update activeScenario.lastRunId
       if (activeScenario) {
         updateScenarioField("lastRunId", result.run_id);
@@ -189,12 +175,6 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
     } catch (err: unknown) {
       clearTimer();
 
-      // Update matrix cell to FAILED
-      updateExecutionCell(activeScenario.id, populationId, {
-        status: "FAILED",
-        error: err instanceof Error ? err.message : String(err),
-      });
-
       if (err && typeof err === "object" && "what" in err) {
         const apiErr = err as { what: string; why: string; fix: string };
         setError({ what: apiErr.what, why: apiErr.why, fix: apiErr.fix });
@@ -207,7 +187,6 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
     activeScenario,
     templates,
     currentPopulationId,
-    updateExecutionCell,
     updateScenarioField,
     clearTimer,
     fetchResults,

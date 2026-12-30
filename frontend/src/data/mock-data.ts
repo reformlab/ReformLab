@@ -38,18 +38,6 @@ export interface Parameter {
 }
 
 // @deprecated — use WorkspaceScenario (pending 20.3–20.6)
-export interface Scenario {
-  id: string;
-  name: string;
-  status: "draft" | "ready" | "running" | "completed" | "failed";
-  isBaseline: boolean;
-  parameterChanges: number;
-  linkedBaseline?: string;
-  lastRun?: string;
-  templateId?: string;
-  templateName?: string;
-}
-
 export const mockPopulations: Population[] = [
   {
     id: "quick-test-population",

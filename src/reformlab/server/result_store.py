@@ -26,7 +26,7 @@ from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from reformlab.governance.manifest import RunManifest
-    from reformlab.interfaces.api import SimulationResult
+    from reformlab.interfaces.result import SimulationResult
     from reformlab.orchestrator.panel import PanelOutput
 
 logger = logging.getLogger(__name__)
@@ -371,7 +371,7 @@ class ResultStore:
         Returns:
             SimulationResult with panel_output and manifest, or None.
         """
-        from reformlab.interfaces.api import SimulationResult
+        from reformlab.interfaces.result import SimulationResult
 
         if not self.has_panel(run_id):
             return None

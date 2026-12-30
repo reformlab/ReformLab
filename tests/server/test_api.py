@@ -185,151 +185,6 @@ class TestPopulationRoutes:
         assert "year" in item
 
 
-class TestScenarioRoutes:
-    """AC-1, AC-2: Scenario CRUD operations."""
-
-    def test_list_scenarios(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        response = client.get("/api/scenarios", headers=auth_headers)
-        assert response.status_code == 200
-        data = response.json()
-        assert "scenarios" in data
-        assert isinstance(data["scenarios"], list)
-        # Scenarios are user-created — empty list is valid, but shape must be correct
-        for scenario in data["scenarios"]:
-            assert "name" in scenario
-            assert "policy_type" in scenario
-
-    def test_get_scenario_not_found(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        response = client.get(
-            "/api/scenarios/nonexistent-scenario", headers=auth_headers
-        )
-        assert response.status_code == 404
-
-    def test_create_scenario_accepts_valid_request(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """Verify that a valid create request is accepted by the route handler.
-
-        The response code depends on whether the registry can persist the
-        scenario (201) or raises RegistryError (404). Either way the
-        request itself must not be rejected with 422.
-        """
-        response = client.post(
-            "/api/scenarios",
-            headers=auth_headers,
-            json={
-                "name": "test-scenario-create",
-                "policy_type": "carbon_tax",
-                "policy": {"rate_schedule": {"2025": 44.6}},
-                "start_year": 2025,
-                "end_year": 2030,
-                "description": "Test scenario",
-            },
-        )
-        # Must not be a validation error — request shape is correct
-        assert response.status_code != 422
-        if response.status_code == 201:
-            data = response.json()
-            assert "version_id" in data
-
-    def test_create_scenario_invalid_policy_type(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        response = client.post(
-            "/api/scenarios",
-            headers=auth_headers,
-            json={
-                "name": "test-bad-type",
-                "policy_type": "invalid_type",
-                "policy": {},
-                "start_year": 2025,
-                "end_year": 2030,
-            },
-        )
-        assert response.status_code == 422
-
-    def test_create_scenario_unknown_parameters_rejected(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        response = client.post(
-            "/api/scenarios",
-            headers=auth_headers,
-            json={
-                "name": "test-unknown-params",
-                "policy_type": "carbon_tax",
-                "policy": {
-                    "rate_schedule": {2025: 44.6},
-                    "totally_fake_field": 999,
-                },
-                "start_year": 2025,
-                "end_year": 2030,
-            },
-        )
-        assert response.status_code == 422
-
-    def test_create_scenario_with_type_discriminator(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """policy_type inferred from _type discriminator in policy dict."""
-        response = client.post(
-            "/api/scenarios",
-            headers=auth_headers,
-            json={
-                "name": "test-type-discriminator",
-                "policy": {
-                    "_type": "carbon_tax",
-                    "rate_schedule": {"2025": 44.6},
-                },
-                "start_year": 2025,
-                "end_year": 2030,
-            },
-        )
-        # Must not be a 422 — _type discriminator provides the policy_type
-        assert response.status_code != 422
-
-    def test_create_scenario_no_policy_type_returns_422(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """Missing both policy_type and _type discriminator returns 422."""
-        response = client.post(
-            "/api/scenarios",
-            headers=auth_headers,
-            json={
-                "name": "test-no-type",
-                "policy": {"rate_schedule": {"2025": 44.6}},
-                "start_year": 2025,
-                "end_year": 2030,
-            },
-        )
-        assert response.status_code == 422
-        detail = response.json()["detail"]
-        assert set(detail.keys()) >= {"what", "why", "fix"}
-
-    def test_create_scenario_rejects_private_field_injection(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """Private _*_set fields in policy body are rejected as unknown."""
-        response = client.post(
-            "/api/scenarios",
-            headers=auth_headers,
-            json={
-                "name": "test-inject",
-                "policy_type": "feebate",
-                "policy": {
-                    "rate_schedule": {},
-                    "_pivot_point_set": True,
-                },
-                "start_year": 2025,
-                "end_year": 2030,
-            },
-        )
-        assert response.status_code == 422
-
-
 class TestIndicatorRoutes:
     """AC-3, AC-4: Indicator and comparison endpoints."""
 
@@ -381,82 +236,11 @@ class TestErrorHandling:
         self, client: TestClient, auth_headers: dict[str, str]
     ) -> None:
         response = client.post(
-            "/api/scenarios",
+            "/api/runs",
             headers=auth_headers,
             content=b"not json",
         )
         assert response.status_code == 422
-
-
-class TestScenarioDetail:
-    """AC-1: GET /api/scenarios/{name} — success and error paths."""
-
-    def test_get_scenario_after_create_returns_scenario_response(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """Create a scenario via POST then GET it back — verify round-trip."""
-        create_response = client.post(
-            "/api/scenarios",
-            headers=auth_headers,
-            json={
-                "name": "test-detail-scenario-17-6",
-                "policy_type": "carbon_tax",
-                "policy": {"rate_schedule": {"2025": 44.6}},
-                "start_year": 2025,
-                "end_year": 2030,
-                "description": "Story 17.6 test scenario",
-            },
-        )
-        if create_response.status_code != 201:
-            pytest.skip("Scenario creation failed — registry may not be writable")
-
-        response = client.get(
-            "/api/scenarios/test-detail-scenario-17-6",
-            headers=auth_headers,
-        )
-        if response.status_code == 404:
-            body = response.json()
-            detail = body.get("detail", body) if isinstance(body, dict) else body
-            if isinstance(detail, dict) and "integrity" in detail.get("what", "").lower():
-                pytest.skip("Registry integrity check prevents round-trip in test")
-            # Non-integrity 404 is a real failure
-            pytest.fail(f"Unexpected 404: {response.text}")
-        assert response.status_code == 200, (
-            f"GET after successful POST should return 200, got {response.status_code}: "
-            f"{response.text}"
-        )
-        data = response.json()
-        assert data["name"] == "test-detail-scenario-17-6"
-        assert data["policy_type"] == "carbon_tax"
-        assert "policy" in data
-        assert "year_schedule" in data
-
-    def test_get_scenario_not_found_returns_404_with_structured_error(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        response = client.get(
-            "/api/scenarios/no-such-scenario-17-6",
-            headers=auth_headers,
-        )
-        assert response.status_code == 404
-        detail = response.json()["detail"]
-        assert set(detail.keys()) >= {"what", "why", "fix"}
-
-
-class TestScenarioClone:
-    """AC-1: POST /api/scenarios/{name}/clone — error path test."""
-
-    def test_clone_of_nonexistent_scenario_returns_404_with_structured_error(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        response = client.post(
-            "/api/scenarios/no-such-scenario-clone-17-6/clone",
-            headers=auth_headers,
-            json={"new_name": "any-name"},
-        )
-        assert response.status_code == 404
-        detail = response.json()["detail"]
-        assert set(detail.keys()) >= {"what", "why", "fix"}
 
 
 class TestTemplateDetail:
@@ -594,7 +378,7 @@ class TestCatalogWithRuntimeAvailability:
         assert response.status_code == 200
         templates = response.json()["templates"]
 
-        # Verify all expected IDs are present (user-saved scenarios may add more)
+        # Verify all expected IDs are present
         expected_ids = {
             "carbon-tax-flat-lump-sum-dividend",
             "carbon-tax-flat-no-redistribution",
@@ -636,38 +420,6 @@ class TestCatalogWithRuntimeAvailability:
         # Verify group order is deterministic (alphabetical by type name)
         group_names = list(groups.keys())
         assert group_names == sorted(group_names), "Groups not sorted by type"
-
-    def test_scenario_compatibility_after_catalog_expansion(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """AC-4: Scenarios referencing previously visible packs load correctly after catalog expansion."""
-        # Create a scenario referencing a visible pack (carbon-tax)
-        scenario_data = {
-            "name": "test-scenario-visible-pack-24-1",
-            "policy_type": "carbon_tax",
-            "policy": {
-                "rate_schedule": {"2026": 50.0, "2027": 55.0},
-                "exemptions": [],
-                "thresholds": [],
-                "covered_categories": ["heating_fuel", "transport_fuel"],
-            },
-            "start_year": 2026,
-            "end_year": 2030,
-            "description": "Test scenario with visible pack after catalog expansion",
-        }
-
-        # Create the scenario — may return 201 or 404 depending on registry state
-        create_response = client.post(
-            "/api/scenarios",
-            headers=auth_headers,
-            json=scenario_data,
-        )
-        # Must not be a validation error — request shape is correct
-        assert create_response.status_code != 422
-
-        # Verify catalog listing still succeeds (no crash from expanded catalog)
-        templates_response = client.get("/api/templates", headers=auth_headers)
-        assert templates_response.status_code == 200
 
     def test_portfolio_validation_after_catalog_expansion(
         self, client: TestClient, auth_headers: dict[str, str]

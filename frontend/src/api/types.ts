@@ -44,20 +44,6 @@ export interface IndicatorRequest {
   by_year?: boolean;
 }
 
-export interface CreateScenarioRequest {
-  name: string;
-  policy_type: string;
-  policy: Record<string, unknown>;
-  start_year: number;
-  end_year: number;
-  description?: string;
-  baseline_ref?: string | null;
-}
-
-export interface CloneRequest {
-  new_name: string;
-}
-
 // ============================================================================
 // Response types
 // ============================================================================
@@ -162,16 +148,6 @@ export interface SensitivityResponse {
     budget: number[];
   } & Record<`mean_effect_d${number}`, number[]>;
   metadata: { population_id: string | null };
-}
-
-export interface ScenarioResponse {
-  name: string;
-  policy_type: string;
-  description: string;
-  version: string;
-  policy: Record<string, unknown>;
-  year_schedule: Record<string, number>;
-  baseline_ref?: string | null;
 }
 
 export interface TemplateListItem {
@@ -632,16 +608,6 @@ export interface PopulationLibraryItem extends PopulationItem {
 // ============================================================================
 
 export type ExecutionStatus = "NOT_EXECUTED" | "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED";
-
-export interface ExecutionMatrixCell {
-  scenarioId: string;
-  populationId: string;
-  status: ExecutionStatus;
-  runId?: string;
-  error?: string;
-  startedAt?: string;
-  finishedAt?: string;
-}
 
 // ============================================================================
 // Population comparison types — Story 21.4

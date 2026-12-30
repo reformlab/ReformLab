@@ -31,7 +31,8 @@ from reformlab.server.routes.portfolios import _build_portfolio
 
 if TYPE_CHECKING:
     from reformlab.computation.adapter import ComputationAdapter
-    from reformlab.interfaces.api import ScenarioConfig, SimulationResult
+    from reformlab.interfaces.api import ScenarioConfig
+    from reformlab.interfaces.result import SimulationResult
     from reformlab.investment import InvestmentRun
     from reformlab.server.result_store import ResultStore
     from reformlab.templates.portfolios.portfolio import PolicyPortfolio
@@ -230,14 +231,10 @@ def _run_single_scenario(
     population_source: str | None,
 ) -> SimulationResult:
     """Execute the single-policy scenario path."""
-    from reformlab.interfaces.api import RunConfig, run_scenario
+    from reformlab.interfaces.api import run_scenario
 
-    run_config = RunConfig(
-        scenario=_scenario_config(body, population_path, population_source),
-        seed=body.seed,
-        runtime_mode=body.runtime_mode,
-    )
-    return run_scenario(run_config, adapter=adapter)
+    scenario = _scenario_config(body, population_path, population_source)
+    return run_scenario(scenario, adapter, runtime_mode=body.runtime_mode)
 
 
 def _scenario_config(

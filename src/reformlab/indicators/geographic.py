@@ -232,7 +232,7 @@ def aggregate_by_region(
             "region": agg_result.column(region_field),
             "count": agg_result.column(f"{field_name}_count"),
             "mean": agg_result.column(f"{field_name}_mean"),
-            "median": agg_result.column(f"{field_name}_approximate_median"),
+            "median": agg_result.column(f"{field_name}_median"),
             "sum": agg_result.column(f"{field_name}_sum"),
             "min": agg_result.column(f"{field_name}_min"),
             "max": agg_result.column(f"{field_name}_max"),

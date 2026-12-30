@@ -14,7 +14,7 @@ import pyarrow.parquet as pq
 import pytest
 from fastapi.testclient import TestClient
 
-from reformlab.interfaces.api import SimulationResult
+from reformlab.interfaces.result import SimulationResult
 from reformlab.orchestrator.panel import PanelOutput
 from reformlab.server.dependencies import ResultCache, get_result_cache, get_result_store
 from reformlab.server.result_store import ResultMetadata, ResultStore

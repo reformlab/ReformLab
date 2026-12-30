@@ -13,7 +13,6 @@ This script walks through it step by step:
 4. Saving to the registry — versioned, immutable storage with content-addressable IDs
 5. Cloning and linking — copying scenarios and navigating baseline/reform relationships
 6. Schema migration — upgrading old scenario files to newer schema versions
-7. Workflow configuration — describing a complete analysis pipeline in YAML or JSON
 
 Usage:
     python demos/guides/02_scenario_templates.py
@@ -411,86 +410,6 @@ except ValueError as e:
 
 
 # ---------------------------------------------------------------------------
-# 7. Workflow Configuration
-# ---------------------------------------------------------------------------
-#
-# A single scenario tells you what policy to model. A workflow configuration
-# tells you how to run the full analysis: which data to use, which scenarios
-# to compare, how many years to project, and what outputs to produce.
-
-from reformlab.templates import DataSourceConfig, OutputConfig, RunConfig, ScenarioRef, WorkflowConfig, dump_workflow_config, load_workflow_config, workflow_to_json, workflow_to_yaml
-
-# Build a workflow configuration programmatically
-workflow = WorkflowConfig(
-    name="carbon_tax_comparison",
-    version="1.0",
-    description="Compare baseline carbon tax with progressive dividend redistribution",
-    data_sources=DataSourceConfig(
-        population="synthetic_french_2024",
-        emission_factors="default",
-    ),
-    scenarios=(
-        ScenarioRef(role="baseline", reference="french-carbon-tax-2026"),
-        ScenarioRef(role="reform", reference="progressive-dividend"),
-    ),
-    run_config=RunConfig(
-        projection_years=10,
-        start_year=2026,
-        output_format="csv",
-    ),
-    outputs=(
-        OutputConfig(type="distributional_indicators", by=("income_decile",), format="csv", path=""),
-        OutputConfig(type="comparison_table", by=(), format="csv", path="outputs/comparison.csv"),
-        OutputConfig(type="summary_report", by=(), format="yaml", path="outputs/summary.yaml"),
-    ),
-)
-
-# Show the YAML representation
-print("=== Workflow as YAML ===")
-print(workflow_to_yaml(workflow))
-
-
-# Save as YAML and JSON
-yaml_wf = TEMPLATES_DIR / "workflow-comparison.yaml"
-json_wf = TEMPLATES_DIR / "workflow-comparison.json"
-
-dump_workflow_config(workflow, yaml_wf)
-dump_workflow_config(workflow, json_wf)
-
-loaded_yaml = load_workflow_config(yaml_wf)
-loaded_json = load_workflow_config(json_wf)
-
-# Core content is identical — only the "format" field differs
-print(f"Name match:       {loaded_yaml.name == workflow.name}")
-print(f"Scenarios match:  {loaded_yaml.scenarios == workflow.scenarios}")
-print(f"Run config match: {loaded_yaml.run_config == workflow.run_config}")
-print(f"Outputs match:    {loaded_yaml.outputs == workflow.outputs}")
-print(f"Format field:     YAML={loaded_yaml.format!r}, JSON={loaded_json.format!r}  (tracks source format)")
-
-
-# Show the JSON representation for comparison
-print("=== Workflow as JSON ===")
-print(workflow_to_json(workflow))
-
-
-# Load one of the example workflows shipped with ReformLab
-example_dir = Path(__file__).parent.parent.parent / "examples" / "workflows"
-if not example_dir.exists():
-    # Handle running from different working directories
-    from importlib.resources import files
-    example_dir = Path(str(files("reformlab"))).parent.parent / "examples" / "workflows"
-
-if example_dir.exists():
-    example_wf = load_workflow_config(example_dir / "scenario_comparison.yaml")
-    print(f"Loaded example workflow: {example_wf.name}")
-    print(f"  Description: {example_wf.description}")
-    print(f"  Scenarios:   {[(s.role, s.reference) for s in example_wf.scenarios]}")
-    print(f"  Outputs:     {[o.type for o in example_wf.outputs]}")
-else:
-    print("(Example workflows directory not found \u2014 skipping)")
-
-
-# ---------------------------------------------------------------------------
 # What We Built (Summary)
 # ---------------------------------------------------------------------------
 #
@@ -503,7 +422,6 @@ else:
 # | Scenario registry       | Immutable, versioned storage                        |
 # | Cloning and linking     | Copy scenarios; navigate baseline/reform links      |
 # | Schema migration        | Upgrade old scenario files automatically             |
-# | Workflow configuration  | Describe a complete analysis pipeline               |
 
 # Clean up the registry
 import shutil

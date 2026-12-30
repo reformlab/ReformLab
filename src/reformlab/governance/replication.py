@@ -57,7 +57,7 @@ from reformlab.governance.manifest import RunManifest
 
 if TYPE_CHECKING:
     from reformlab.computation.adapter import ComputationAdapter
-    from reformlab.interfaces.api import SimulationResult
+    from reformlab.interfaces.result import SimulationResult
     from reformlab.investment import InvestmentRun
     from reformlab.orchestrator.types import PipelineStep
     from reformlab.templates.portfolios.portfolio import PolicyPortfolio
@@ -467,29 +467,6 @@ def export_replication_package(
         run_manifest_path = manifests_dir / "run-manifest.json"
         run_manifest_path.write_text(manifest.to_json(), encoding="utf-8")
 
-        # AC-4: child manifests if available in metadata (year → manifest JSON string)
-        child_manifests_meta: Any = result.metadata.get("child_manifests", {})
-        child_manifests_written: list[Path] = []
-        if isinstance(child_manifests_meta, dict) and child_manifests_meta:
-            any_written = False
-            for year_raw, manifest_value in sorted(child_manifests_meta.items()):
-                if isinstance(manifest_value, str) and manifest_value.startswith("{"):
-                    try:
-                        year_int = int(year_raw)
-                    except (TypeError, ValueError):
-                        continue
-                    child_path = manifests_dir / f"year-{year_int}.json"
-                    child_path.write_text(manifest_value, encoding="utf-8")
-                    child_manifests_written.append(child_path)
-                    any_written = True
-            if not any_written:
-                logger.debug(
-                    "event=child_manifests_absent package_id=%s reason=no_json_manifest_strings",
-                    package_id,
-                )
-        else:
-            logger.debug("event=child_manifests_absent package_id=%s", package_id)
-
         # ── Provenance artifacts (Story 16.3) ──────────────────────────────────
         if population_provenance is not None or calibration_provenance is not None:
             provenance_dir = package_dir / "provenance"
@@ -524,12 +501,6 @@ def export_replication_package(
             (scenario_meta_path, "config", "scenario", "Seeds, step pipeline, assumptions, mappings"),
             (run_manifest_path, "metadata", "manifest", "Immutable run manifest with full provenance"),
         ]
-        for child_path in child_manifests_written:
-            year_label = child_path.stem  # e.g. "year-2025"
-            artifacts_info.append(
-                (child_path, "metadata", "manifest", f"Year manifest: {year_label}"),
-            )
-
         # Add provenance files to artifact list AFTER writing them so hashes can be computed
         if population_provenance is not None:
             pop_prov_path = package_dir / "provenance" / "population-generation.json"

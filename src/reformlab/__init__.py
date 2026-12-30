@@ -10,20 +10,15 @@ Public API:
 The stable Python API for running simulations and managing scenarios.
 
 Core functions:
-    - run_scenario: Execute a complete simulation (accepts typed scenarios or RunConfig)
+    - run_scenario: Simulate one policy, year by year
     - load_population: Load population data from CSV/Parquet
     - check_memory_requirements: Preflight memory-risk check before execution
-    - create_scenario: Create and optionally register a scenario
-    - clone_scenario: Clone an existing scenario
-    - list_scenarios: List all registered scenarios
-    - get_scenario: Get a scenario from the registry
 
 Result types:
     - SimulationResult: Result of a simulation run
 
 Configuration types:
-    - RunConfig: Configuration for running a simulation (legacy path)
-    - ScenarioConfig: Configuration for a scenario (legacy path)
+    - ScenarioConfig: A run described by values, instead of a typed scenario
     - MemoryCheckResult: Result payload from memory preflight checks
 
 Error types:
@@ -53,8 +48,6 @@ from reformlab.interfaces import (
     ConfigurationError,
     MemoryCheckResult,
     MemoryWarning,
-    PopulationResult,
-    RunConfig,
     ScenarioConfig,
     SimpleCarbonTaxAdapter,
     SimulationError,
@@ -62,11 +55,6 @@ from reformlab.interfaces import (
     ValidationErrors,
     ValidationIssue,
     check_memory_requirements,
-    clone_scenario,
-    create_scenario,
-    generate_population,
-    get_scenario,
-    list_scenarios,
     load_population,
     run_scenario,
 )
@@ -80,16 +68,9 @@ __all__ = [
     "load_population",
     "check_memory_requirements",
     "SimpleCarbonTaxAdapter",
-    "create_scenario",
-    "clone_scenario",
-    "generate_population",
-    "list_scenarios",
-    "get_scenario",
     # Result types
-    "PopulationResult",
     "SimulationResult",
     # Configuration types
-    "RunConfig",
     "ScenarioConfig",
     "MemoryCheckResult",
     # Error types

@@ -110,26 +110,6 @@ def test_check_memory_requirements_large_population(
     assert "skip_memory_check=True" in result.message
 
 
-def test_check_memory_requirements_skip_check(large_population_config):
-    """skip_check=True suppresses warning."""
-    result = check_memory_requirements(large_population_config, skip_check=True)
-
-    assert isinstance(result, MemoryCheckResult)
-    assert not result.should_warn
-    assert result.message == ""
-
-
-def test_check_memory_requirements_env_var_skip(large_population_config, monkeypatch):
-    """REFORMLAB_SKIP_MEMORY_WARNING env var suppresses warning."""
-    monkeypatch.setenv("REFORMLAB_SKIP_MEMORY_WARNING", "true")
-
-    result = check_memory_requirements(large_population_config)
-
-    assert isinstance(result, MemoryCheckResult)
-    assert not result.should_warn
-    assert result.message == ""
-
-
 def test_check_memory_requirements_env_var_variations(
     large_population_config, monkeypatch
 ):
@@ -226,7 +206,7 @@ def test_memory_warning_integration_with_mock_adapter(
 def test_memory_warning_is_captured_in_manifest(
     large_population_config, monkeypatch
 ):
-    """Preflight memory warning is persisted to workflow metadata and manifest."""
+    """The memory warning is written in the manifest."""
     monkeypatch.setattr(
         "reformlab.governance.memory.get_available_memory",
         lambda: 8 * (1024**3),
@@ -235,13 +215,6 @@ def test_memory_warning_is_captured_in_manifest(
     result = run_scenario(large_population_config, adapter=MockAdapter())
     assert result.success
 
-    metadata_warnings = result.metadata.get("warnings")
-    assert isinstance(metadata_warnings, list)
-    assert any(
-        "Memory warning — Population of 600,000 households" in w
-        for w in metadata_warnings
-    )
-    assert result.manifest.warnings == metadata_warnings
     assert any(
         "Memory warning — Population of 600,000 households" in w
         for w in result.manifest.warnings

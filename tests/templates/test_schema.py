@@ -451,32 +451,3 @@ class TestReformScenarioInference:
             )
         assert scenario.policy_type == PolicyType.SUBSIDY
         assert "does not match inferred type" in caplog.text
-
-
-class TestServerCreateScenarioInference:
-    """Tests for CreateScenarioRequest with policy_type=None (Story 10.2, Task 6.6)."""
-
-    def test_create_scenario_request_policy_type_optional(self) -> None:
-        """AC#1: CreateScenarioRequest accepts policy_type=None."""
-        from reformlab.server.models import CreateScenarioRequest
-
-        request = CreateScenarioRequest(
-            name="test",
-            policy={"rate_schedule": {2026: 44.60}},
-            start_year=2026,
-            end_year=2036,
-        )
-        assert request.policy_type is None
-
-    def test_create_scenario_request_with_explicit_policy_type(self) -> None:
-        """CreateScenarioRequest still accepts explicit policy_type."""
-        from reformlab.server.models import CreateScenarioRequest
-
-        request = CreateScenarioRequest(
-            name="test",
-            policy_type="carbon_tax",
-            policy={"rate_schedule": {2026: 44.60}},
-            start_year=2026,
-            end_year=2036,
-        )
-        assert request.policy_type == "carbon_tax"

@@ -13,8 +13,6 @@ Public API:
 - YearStep: Type alias for step callables
 - PipelineStep: Union type for callable and protocol-based steps
 - OrchestratorError: Structured error with execution context
-- OrchestratorRunner: Runner adapter for run_workflow() integration
-- from_workflow_config: Factory to create config from WorkflowConfig
 - OrchestratorStep: Protocol for pipeline steps
 - ComputationStep: Adapter invocation step for tax-benefit computation
 - ComputationStepError: Error during computation step execution
@@ -49,8 +47,6 @@ from reformlab.orchestrator.runner import (
     SEED_LOG_KEY,
     STEP_EXECUTION_LOG_KEY,
     Orchestrator,
-    OrchestratorRunner,
-    from_workflow_config,
 )
 from reformlab.orchestrator.step import OrchestratorStep
 from reformlab.orchestrator.types import (
@@ -67,11 +63,9 @@ __all__ = [
     "OrchestratorConfig",
     "OrchestratorError",
     "OrchestratorResult",
-    "OrchestratorRunner",
     "PipelineStep",
     "YearState",
     "YearStep",
-    "from_workflow_config",
     # Step interface
     "OrchestratorStep",
     # Computation step

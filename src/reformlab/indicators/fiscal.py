@@ -126,7 +126,7 @@ def _compute_annual_totals(
 
     # Group and aggregate
     if group_keys:
-        grouped = panel_with_totals.group_by(group_keys)
+        grouped = panel_with_totals.group_by(group_keys, use_threads=False)
         agg_result = grouped.aggregate(
             [
                 ("_revenue", "sum"),

@@ -10,7 +10,6 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException
 
-from reformlab.server.dependencies import get_registry
 from reformlab.server.models import (
     BlankPolicyResponse,
     CreateBlankPolicyRequest,
@@ -20,8 +19,6 @@ from reformlab.server.models import (
 )
 from reformlab.templates import packs
 from reformlab.templates.exceptions import ScenarioError, TemplateError
-from reformlab.templates.portfolios.exceptions import PortfolioValidationError
-from reformlab.templates.registry import RegistryError
 
 logger = logging.getLogger(__name__)
 
@@ -159,27 +156,7 @@ async def list_templates() -> dict[str, list[TemplateListItem]]:
             items.append(_template_to_list_item(name, template, is_builtin=True))
             seen_names.add(name)
 
-    # 2. User-saved scenarios from the registry
-    registry = get_registry()
-    for name in registry.list_scenarios():
-        if name in seen_names:
-            continue
-        try:
-            template = registry.get(name)
-            # Story 24.1 / AC-1: User-saved scenarios have is_builtin=False
-            items.append(_template_to_list_item(name, template, is_builtin=False))
-            seen_names.add(name)
-        except (
-            KeyError,
-            FileNotFoundError,
-            ValueError,
-            AttributeError,
-            RegistryError,
-            PortfolioValidationError,
-        ):
-            logger.warning("Failed to load template '%s', skipping", name)
-
-    # 3. In-memory custom registrations not already listed
+    # 2. In-memory custom registrations not already listed
     from reformlab.templates.schema import list_custom_registrations
 
     for type_name, params_class in list_custom_registrations().items():
@@ -224,22 +201,13 @@ async def list_templates() -> dict[str, list[TemplateListItem]]:
 @router.get("/{name}", response_model=TemplateDetailResponse)
 async def get_template(name: str) -> TemplateDetailResponse:
     """Get a template with full parameter details."""
-    # 1. Try the scenario registry (user-saved scenarios)
-    registry = get_registry()
-    try:
-        template = registry.get(name)
-        # Story 24.1 / AC-1: User-saved scenarios have is_builtin=False
-        return _template_to_detail(name, template, is_builtin=False)
-    except (KeyError, FileNotFoundError, ValueError, RegistryError, PortfolioValidationError):
-        pass
-
-    # 2. Try built-in template packs (YAML files)
+    # 1. Try built-in template packs (YAML files)
     builtin_template = _shipped_template(name)
     if builtin_template is not None:
         # Story 24.1 / AC-1: Built-in templates have is_builtin=True
         return _template_to_detail(name, builtin_template, is_builtin=True)
 
-    # 3. Try in-memory custom registrations
+    # 2. Try in-memory custom registrations
     from reformlab.templates.schema import list_custom_registrations
 
     custom = list_custom_registrations()
@@ -278,7 +246,7 @@ async def get_template(name: str) -> TemplateDetailResponse:
         status_code=404,
         detail={
             "what": f"Template '{name}' not found",
-            "why": f"No built-in, saved, or custom template named '{name}'",
+            "why": f"No template named '{name}' is shipped with ReformLab",
             "fix": "Check the template name",
         },
     )

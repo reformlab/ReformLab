@@ -58,7 +58,6 @@ vi.mock("@/contexts/AppContext", () => ({
       policyType: "carbon_tax",
       lastRunId: null,
     },
-    updateExecutionCell: vi.fn(),
     refetchResults: vi.fn(() => Promise.resolve()),
     updateScenarioField: vi.fn(),
   }),

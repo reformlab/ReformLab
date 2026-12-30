@@ -31,7 +31,6 @@ from reformlab.server.routes.populations import router as populations_router
 from reformlab.server.routes.portfolios import router as portfolios_router
 from reformlab.server.routes.results import router as results_router
 from reformlab.server.routes.runs import router as runs_router
-from reformlab.server.routes.scenarios import router as scenarios_router
 from reformlab.server.routes.templates import router as templates_router
 
 logger = logging.getLogger(__name__)
@@ -87,7 +86,6 @@ def create_app() -> FastAPI:
     # Register route groups
     app.include_router(auth_router, prefix="/api/auth")
     app.include_router(categories_router, prefix="/api/categories")
-    app.include_router(scenarios_router, prefix="/api/scenarios")
     app.include_router(runs_router, prefix="/api/runs")
     app.include_router(indicators_router, prefix="/api/indicators")
     app.include_router(comparison_router, prefix="/api/comparison")
