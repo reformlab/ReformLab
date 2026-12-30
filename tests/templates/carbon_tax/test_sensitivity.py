@@ -69,7 +69,8 @@ def test_two_taxes_add_up_and_households_react_to_what_they_pay_on_each_fuel() -
     on_diesel = CarbonTaxParameters(
         rate_schedule={2018: 100.0},
         covered_categories=("transport_fuel",),
-        income_weights={"decile_1": 0.5, "decile_6": 1.5},  # rates; the richer half starts at 6
+        # The richer half starts at 6
+        thresholds=({"name": "progressive_rate_multipliers", "decile_1": 0.5, "decile_6": 1.5},),
     )
     on_both = CarbonTaxParameters(
         rate_schedule={2018: 40.0},

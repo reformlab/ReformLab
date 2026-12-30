@@ -16,7 +16,7 @@ from typing import Any, Literal, Self
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
 from reformlab.templates.current_law import ComparisonPoint
-from reformlab.text import Text, Written, said
+from reformlab.text import Refusal, Text, Written, said
 
 _SAFE_IDENTIFIER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
 _MIN_RUN_YEAR = 1900
@@ -68,6 +68,15 @@ def why_wrong(errors: Iterable[Mapping[str, Any]]) -> Text:
         why = said(cause) if isinstance(cause, Exception) else Text(english, french)
         problems.append(Text(f"{field}: {why.en}", f"{field} : {why.fr}"))
     return Text("; ".join(one.en for one in problems), " ; ".join(one.fr for one in problems))
+
+
+def wrong_fields(errors: Iterable[Mapping[str, Any]]) -> Refusal:
+    """Refuse a request, and name the fields that are wrong."""
+    return Refusal(
+        Text("The server does not accept this request", "Le serveur n'accepte pas cette demande"),
+        why_wrong(errors),
+        Text("Correct the fields named above", "Corrigez les champs nommés ci-dessus"),
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -148,6 +157,12 @@ class MemoryCheckRequest(BaseModel):
     start_year: int
     end_year: int
     population_id: str | None = None
+
+
+class EffectsRequest(BaseModel):
+    run_id: str
+    # Tenths of households ("decile"), a column of the results, or several to cross them
+    group_by: str | list[str] = "decile"
 
 
 class IndicatorRequest(BaseModel):

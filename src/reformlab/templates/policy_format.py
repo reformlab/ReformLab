@@ -14,6 +14,7 @@ from reformlab.templates.schema import (
     PolicyParameters,
     TaxBenefitParameters,
     parameters_class,
+    policy_types,
 )
 from reformlab.templates.tax_benefit import TAX_PARAMETERS
 from reformlab.text import Text, said
@@ -55,7 +56,8 @@ def policy_from_dict(
     try:
         cls = parameters_class(policy_type) if policy_type else PolicyParameters
     except TemplateError as exc:
-        fix = Text("Use one of the types of the catalogue", "Prenez un des types du catalogue")
+        types = ", ".join(policy_types())
+        fix = Text(f"Use one of: {types}", f"Prenez un de ceux-ci : {types}")
         raise _wrong(f"{where}_type", said(exc), fix) from None
 
     data = _mapping(data, where)
@@ -68,6 +70,13 @@ def policy_from_dict(
     kinds = get_type_hints(cls)
     if policy_type:
         names_known = [field.name for field in fields(cls)]
+        if misplaced := [parameter.name for parameter in cls.can_change if parameter.name in data]:
+            name = misplaced[0]
+            raise _wrong(
+                f"{where}.{name}",
+                Text("A reform keeps its new values in changes", "Les nouvelles valeurs sont dans changes"),
+                Text(f"Give changes.{name}", f"Donnez changes.{name}"),
+            )
         # The manifest of a run writes the type among the parameters
         _check_names([name for name in data if name != "policy_type"], names_known, where)
     values = {
@@ -109,7 +118,7 @@ def _read(value: Any, kind: Any, where: str) -> Any:
     """Convert a value to the type that the class of the policy declares."""
     if get_origin(kind) is dict:
         key_kind, item_kind = get_args(kind)
-        items = _mapping(value, where).items()
+        items = _mapping(value, where, by_year=key_kind is int).items()
         return {_read(key, key_kind, where): _read(item, item_kind, where) for key, item in items}
     if get_origin(kind) is tuple:
         if not isinstance(value, (list, tuple)):
@@ -135,13 +144,15 @@ _EXPECTED = {
 }
 
 
-def _mapping(value: Any, where: str) -> Mapping[str, Any]:
+def _mapping(value: Any, where: str, by_year: bool = False) -> Mapping[str, Any]:
     if not isinstance(value, Mapping):
+        each = Text("year", "année") if by_year else Text("name", "nom")
+        example = '{"2026": 44.6}' if by_year else '{"decile_1": 1.5}'
         why = Text(
-            f"It must give a value for each name, not {value!r}",
-            f"Il faut une valeur pour chaque nom, pas {value!r}",
+            f"It must give a value for each {each.en}, not {value!r}",
+            f"Il faut une valeur pour chaque {each.fr}, pas {value!r}",
         )
-        raise _wrong(where, why, Text("Give names and values", "Donnez des noms et des valeurs"))
+        raise _wrong(where, why, Text(f"Write it as {example}", f"Écrivez-le comme {example}"))
     return value
 
 

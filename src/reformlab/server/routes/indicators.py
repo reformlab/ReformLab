@@ -28,6 +28,7 @@ from reformlab.server.dependencies import (
 from reformlab.server.models import (
     ComparisonRequest,
     ComparisonResponse,
+    EffectsRequest,
     IndicatorRequest,
     IndicatorResponse,
 )
@@ -54,12 +55,12 @@ _OLDER_VERSION = Text(
 
 @router.post("/effects", response_model=IndicatorResponse)
 def compute_effects(
-    body: IndicatorRequest,
+    body: EffectsRequest,
     cache: ResultCache = Depends(get_result_cache),
     store: ResultStore = Depends(get_result_store),
     library: PopulationLibrary = Depends(get_population_library),
 ) -> IndicatorResponse:
-    """Mean change in household income, by year and tenth of households, or by year and a column.
+    """Mean change in household income, by year and tenth of households, or by year and other columns.
 
     Tenth 0 stands for all households.
     """
@@ -74,8 +75,9 @@ def compute_effects(
     result = result_of(body.run_id, cache, store)
     assert result.kept is not None
     try:
-        groups = result.by_group(body.group_by)
-        rows = effects(groups, body.group_by).to_pylist()
+        columns = [body.group_by] if isinstance(body.group_by, str) else [*dict.fromkeys(body.group_by)]
+        groups = result.by_group(*columns)
+        rows = effects(groups, *columns).to_pylist()
     except ValueError as exc:
         raise Refusal(
             Text("This run has no effect to show", "Cette simulation n'a pas d'effet à montrer"),
@@ -132,7 +134,7 @@ def compute_effects(
             "official_cost": _official_cost(metadata, -balance[rows[0]["year"]]),
             "energy_voucher": _about_vouchers(about) if "entitled" in rows[0] else None,
         },
-        warnings=_not_by(about, body.group_by) if "entitled" in rows[0] else [],
+        warnings=_not_by(about, columns) if "entitled" in rows[0] else [],
     )
 
 
@@ -161,9 +163,9 @@ def _about_vouchers(recipe: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _not_by(recipe: dict[str, Any], column: str | None) -> list[Text]:
-    """Warn when the groups of a column say nothing about who is entitled to a voucher."""
-    if column not in recipe.get("energy_voucher", {}).get("not_by", []):
+def _not_by(recipe: dict[str, Any], columns: list[str]) -> list[Text]:
+    """Warn when the groups of these columns say nothing about who is entitled to a voucher."""
+    if not {*columns} & {*recipe.get("energy_voucher", {}).get("not_by", [])}:
         return []
     return [
         Text(
@@ -228,7 +230,10 @@ def compute_sensitivity(
     store: ResultStore = Depends(get_result_store),
     library: PopulationLibrary = Depends(get_population_library),
 ) -> IndicatorResponse:
-    """Rerun the policies with each documented variant of the population's inputs."""
+    """Rerun the policies with each documented variant of the population's inputs.
+
+    It is computed once: for a reform of the income tax, this takes longer than the run.
+    """
     from reformlab.computation.tax_sensitivity import tax_reform_sensitivity
     from reformlab.governance.hashing import hash_file
     from reformlab.indicators.groups import DECILE, put_together
@@ -249,6 +254,8 @@ def compute_sensitivity(
     )
 
     metadata = metadata_of(body.run_id, store)
+    if kept := store.load_range(body.run_id):
+        return IndicatorResponse.model_validate_json(kept)
     result = cache.get_or_load(body.run_id, store)
 
     def unavailable(why: Text, fix: Text = RUN_AGAIN) -> Refusal:
@@ -371,7 +378,7 @@ def compute_sensitivity(
                 }
             )
 
-    return IndicatorResponse(
+    answer = IndicatorResponse(
         indicator_type="sensitivity",
         data={key: [row[key] for row in rows] for key in rows[0]},
         metadata={
@@ -381,6 +388,11 @@ def compute_sensitivity(
         },
         warnings=[],
     )
+    try:
+        store.save_range(body.run_id, answer.model_dump_json())
+    except OSError:  # a full disk does not lose the answer
+        logger.exception("event=range_save_failed run_id=%s", body.run_id)
+    return answer
 
 
 @router.post("/{indicator_type}", response_model=IndicatorResponse)

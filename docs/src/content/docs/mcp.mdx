@@ -1,0 +1,69 @@
+---
+title: Ask an Assistant
+description: Connect Claude or another assistant to ReformLab on your computer, and let it try combinations of policies.
+---
+
+ReformLab has an [MCP](https://modelcontextprotocol.io) server. An assistant such as Claude connects to it, tries many combinations of policies in one call, and explains the results with their range and their limits. It runs on your computer, with the same figures as the screen and the same folder of runs: what the assistant simulates appears in the list on screen, and it can read what you simulated there.
+
+## Install
+
+You need [uv](https://docs.astral.sh/uv/getting-started/installation/) and the code:
+
+```bash
+git clone https://github.com/reformlab/ReformLab.git
+cd ReformLab
+uv sync --extra mcp
+pwd   # the full path to write below, instead of /path/to/ReformLab
+```
+
+The assistant starts the server itself. You do not need to open the app.
+
+## Connect
+
+**Claude Code**, in a terminal. Then type `/mcp` in Claude Code to see that it is connected.
+
+```bash
+claude mcp add reformlab -- uv run --directory /path/to/ReformLab --extra mcp reformlab-mcp
+```
+
+**Claude Desktop**: edit the file `claude_desktop_config.json`, in `~/Library/Application Support/Claude/` on a Mac and `%APPDATA%\Claude\` on Windows, then quit the application and open it again. If it does not find `uv`, write the full path that `which uv` gives.
+
+```json
+{
+  "mcpServers": {
+    "reformlab": {
+      "command": "uv",
+      "args": ["run", "--directory", "/path/to/ReformLab", "--extra", "mcp", "reformlab-mcp"]
+    }
+  }
+}
+```
+
+**Another client**: give it the same command and arguments. Cursor reads the same text in `.cursor/mcp.json`. VS Code reads it in `.vscode/mcp.json`, with `servers` instead of `mcpServers`, and `"type": "stdio"` before `"command"`.
+
+## Ask
+
+- "The carbon tax must bring the State one billion euros more a year, and the poorest tenth must not lose. Which rise, and how much of it should be paid back?"
+- "At 80 euros per tonne, what changes if heating oil and gas are exempted, for each type of heating?"
+- "Would a tax of 150 euros per tonne change how many cars are electric in 2035?"
+- "With a carbon tax of 100 euros per tonne, by how much must the energy voucher rise so that the poorest tenth does not lose on average?"
+- "What would the income tax cut of 2020 have cost with a first rate of 10% instead of 11%, and who would have gained?"
+
+The assistant has five tools:
+
+| Tool | What it does |
+| --- | --- |
+| `list_policies_and_populations` | What can be simulated, the values that each policy takes, and the law in force |
+| `simulate` | One policy, or up to 60 combinations, in a table to compare. After five minutes, it says which ones are left. It can also save the whole table as a CSV file, with amounts in euros |
+| `read_run` | One run, year by year and by group of households, or of tax households. Groups can cross two columns, such as tenth and heating |
+| `explain_run` | What is behind a run: assumptions, sources, causes of the range, comparison with published figures |
+| `list_runs` | The runs on this computer |
+
+An amount comes with its range: the lowest and the highest result when one documented input changes at a time. Ask for it if the assistant leaves it out, and check an important figure on screen: an assistant can misread a table.
+
+## What it cannot do
+
+- Simulate a policy that is not on the list. The assistant then has to say so.
+- Delete a run, add a population or open a file of yours. It writes only its runs, and its tables in `~/.reformlab/tables`.
+- Work from another computer: there is no remote access yet.
+- Keep your questions on your computer: what you ask and what the tools answer go to the company that runs the assistant. For a table that you uploaded, this means the names of its columns, the values that can form groups, and the results by group, but never its lines.

@@ -1553,8 +1553,12 @@
       "fr": "France métropolitaine seulement. Les deux-roues motorisés ne sont pas comptés."
     },
     {
-      "en": "Tenths 9 and 10 pay 18 to 25% less here than in a published study (S12): do not conclude on them.",
-      "fr": "Les 9e et 10e dixièmes paient ici 18 à 25 % de moins que dans une étude publiée (S12) : ne tirez pas de conclusion à leur sujet."
+      "en": "Tenths 9 and 10 pay less here than in a published study (S12): do not conclude on them.",
+      "fr": "Les 9e et 10e dixièmes paient ici moins que dans une étude publiée (S12) : ne tirez pas de conclusion à leur sujet."
+    },
+    {
+      "en": "No public file gives both the income and the heating of a household: here, heating does not depend directly on income. Do not conclude on the two together.",
+      "fr": "Aucun fichier public ne donne à la fois le revenu et le chauffage d'un ménage : ici, le chauffage ne dépend pas directement du revenu. Ne tirez pas de conclusion sur les deux à la fois."
     },
     {
       "en": "Energy voucher: in a tenth, all types of households have the same tax incomes. Do not conclude on who is entitled to it by car, home or heating.",

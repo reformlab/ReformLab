@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
+
 def _describe(name: str) -> TemplateItem | None:
     """Describe a shipped template, or return None if it does not exist or cannot be read."""
     try:

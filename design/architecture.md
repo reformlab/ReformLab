@@ -63,7 +63,7 @@ React, in `frontend/src`. Everything the user chooses is one object, the `Scenar
 | `data/` | Weights of households, emission factors | `weights.py`, `emission_factors.py` |
 | `population/` | Columns and units of a table, what is refused, the folder of each population, methods to build one | `table.py`, `library.py`, `synthesis.py` |
 | `interfaces/` | Python API | `api.py`, `result.py` |
-| `server/` | HTTP routes over the Python API, saved runs, uploaded populations | `app.py`, `routes/` |
+| `server/` | HTTP routes over the Python API, saved runs, uploaded populations, and the tools of an assistant, which call the functions of the routes | `app.py`, `routes/`, `mcp.py` |
 | `visualization/` | Charts and tables for notebooks | `plotting.py` |
 
 ## Choices that hold everything together
@@ -106,11 +106,12 @@ Each household is split between its possible situations (`situations.py`): nobod
 
 1. A class with its values and its name in `templates/schema.py`. Files, saved sets and manifests then know it.
 2. Its formula, a function `(households, policy, year) -> (results, assumptions)`, in the list of `templates/household_policies.py`.
-3. The law in force, in `law_in_force` of `templates/current_law.py`: without it, the policy is compared with nothing.
-4. The columns it needs from a population, in `population/table.py`.
-5. An example in `templates/packs/`: the catalogue of the screen shows it.
-6. What a user can change: `can_change`, a list of `Parameter` (`templates/parameters.py`), and `changes`, the new values by name, in the class. The form on screen needs no more code: `/api/templates` gives the list and `ParametersForm.tsx` draws it.
-7. On screen, only words: the kind of policy (`t.policies.kinds`), and what its effects are compared with (`kindsOf` in `utils/policies.ts`, `t.run.compareWith`, `t.points`, `t.under`). Without them, the screen speaks of a carbon tax.
+3. The text of the class says the unit, the bounds and the possible values of each value: an assistant reads it to use the policy.
+4. The law in force, in `law_in_force` of `templates/current_law.py`: without it, the policy is compared with nothing.
+5. The columns it needs from a population, in `population/table.py`.
+6. An example in `templates/packs/`: the catalogue of the screen shows it.
+7. What a user can change: `can_change`, a list of `Parameter` (`templates/parameters.py`), and `changes`, the new values by name, in the class. The form on screen needs no more code: `/api/templates` gives the list and `ParametersForm.tsx` draws it.
+8. On screen, only words: the kind of policy (`t.policies.kinds`), and what its effects are compared with (`kindsOf` in `utils/policies.ts`, `t.run.compareWith`, `t.points`, `t.under`). Without them, the screen speaks of a carbon tax.
 
 ```python
 @dataclass(frozen=True)
@@ -142,4 +143,4 @@ class ParkingLevyParameters(PolicyParameters, policy_type="parking_levy"):
 
 1. Read `what`, `why` and `fix` in the answer of the server: they name the column, the year or the value refused.
 2. If the message is "An internal error occurred", the log of the server has the trace.
-3. A run saved is in `~/.reformlab/results/<run_id>/`: `metadata.json` has its status, its policies and the name of its population, `manifest.json` its inputs, `groups.parquet` its results by group, `panel.parquet` its rows if the run kept them.
+3. A run saved is in `~/.reformlab/results/<run_id>/`: `metadata.json` has its status, its policies and the name of its population, `manifest.json` its inputs, `groups.parquet` its results by group, `panel.parquet` its rows if the run kept them, `range.json` its range once somebody has asked for it. A run that is refused leaves nothing there.

@@ -12,6 +12,7 @@ Turnkey microsimulation of environmental policies on public data: "given today's
 - Everything else (subsidy, rebate, feebate, vehicle malus, energy aid) is refused with a reason.
 - **Populations** are folders with `data.*` and `recipe.json`: sources, steps, assumptions, checks against published figures. `fr-deciles-2017` (ten average households) and `fr-types-2019` (1,680 types) are compared with published amounts, gaps included (`tests/acceptance/test_published_figures.py`). `fr-foyers-2019` holds 153,761 types of tax households. A script builds `fr-households-2019`, 485,602 lines, outside the repository. A user can also upload a table: `population/table.py` holds its columns, units and refusals. Small tables for tests are in `tests/fixtures/populations/`.
 - **Results** in full or by group: a run keeps every household, or only sums by tenth and up to three columns of the population.
+- **An assistant** such as Claude tries up to 60 combinations of policies in one call, through a local MCP server. Same functions, figures and runs as the screen. How to connect it: `docs/src/content/docs/mcp.mdx`.
 
 ## Where things are
 
@@ -26,7 +27,7 @@ src/reformlab/
   indicators/    results by group of households: effects, revenue, welfare
   governance/    manifest of each run
   interfaces/    Python API
-  server/        FastAPI
+  server/        FastAPI; mcp.py holds the tools of an assistant, reading.py what they say of a run
 frontend/        React 19, TypeScript, Vite, Tailwind 4
 examples/populations/  scripts that build the populations from public files
 notebooks/       guide of the Python API, run by the tests
@@ -48,6 +49,7 @@ uv run pytest -n auto                             # default suite on every core;
 uv run pytest -m integration tests/computation    # real OpenFisca, slow; up to 4 GB for one test, one process per test is safer
 uv run ruff check src tests && uv run mypy src
 REFORMLAB_PASSWORD=x uv run uvicorn reformlab.server.app:create_app --factory   # server on :8000; without a password every login fails
+uv run --extra mcp reformlab-mcp                  # MCP server, for an assistant; tests/acceptance/test_mcp.py calls it
 cd frontend && npm run dev                        # screen on :5173, talks to that server
 cd frontend && npm ci && npm run typecheck && npm run lint && npm test && npm run build
 ```
@@ -58,6 +60,7 @@ cd frontend && npm ci && npm run typecheck && npm run lint && npm test && npm ru
 - Give the public source of every economic assumption and amount. When none exists, show the value as an assumption on screen and in the manifest, with its range. Never a silent one.
 - Units: emissions in tCO2 per year, `income` is disposable income before the policy, `household_weight` is the number of households a row stands for. Tenths sort households by `income / consumption_units`, or by `income` without that column. A table with `tax_parts` holds tax households, never to be called households: `income` is then the reference tax income, and tenths use `income / tax_parts`.
 - Runs are reproducible, and each one records its policies, data and assumptions in a manifest.
+- The MCP server computes nothing and holds no rule of its own: correct the route or the engine, never only `mcp.py`. A wrong name is refused, never ignored.
 - Error answers say `what`, `why` and `fix`, in words a non-developer understands.
 - What a person reads is in English and in French, side by side: `Text(en, fr)` in Python (`text.py`), `{"en": ..., "fr": ...}` in data files, `frontend/src/language/en.ts` and `fr.ts` for the screen, which chooses with `say()`. A text in one language fails the checks. French keeps one word per thing: ménage, dixième, fourchette, hypothèse, énergies (fuels), simulation (a run).
 - Nobody uses the product yet: simplify rather than keep compatibility.

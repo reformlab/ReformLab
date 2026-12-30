@@ -44,6 +44,7 @@ You can also use [your own table of households](docs/src/content/docs/your-own-t
 - **On screen**, in four steps: policy, population, run, results.
 - **From Python**: [`notebooks/quickstart.ipynb`](notebooks/quickstart.ipynb) goes from a policy to a result that someone else can check.
 - **Over HTTP**: the screen calls a FastAPI server that other programs can call too. See [the API reference](docs/src/content/docs/api-reference.mdx).
+- **With an assistant**: Claude, or another one that speaks MCP, tries up to 60 combinations of policies in one call on your computer, and explains the results with their range and their limits. See [how to connect it](docs/src/content/docs/mcp.mdx).
 
 ## Read the code
 

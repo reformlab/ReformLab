@@ -8,7 +8,8 @@
 - ``manifest.json``: the policies, the data and the assumptions;
 - ``groups.parquet``: the results by group of households, see ``indicators/groups.py``. Runs saved
   before it existed do not have it: it is computed from the households;
-- ``panel.parquet``: one row per household and year, unless the run only kept the groups.
+- ``panel.parquet``: one row per household and year, unless the run only kept the groups;
+- ``range.json``: the results with each other value of the inputs, once somebody has asked for them.
 """
 
 from __future__ import annotations
@@ -102,8 +103,8 @@ class ResultStore:
     """The folder of saved runs."""
 
     def __init__(self, base_dir: Path | None = None) -> None:
-        self._base_dir = base_dir or Path.home() / ".reformlab" / "results"
-        self._base_dir.mkdir(parents=True, exist_ok=True)
+        self.folder = base_dir or Path.home() / ".reformlab" / "results"
+        self.folder.mkdir(parents=True, exist_ok=True)
 
     def save_metadata(self, run_id: str, metadata: ResultMetadata) -> None:
         text = json.dumps(asdict(metadata), indent=2)
@@ -118,13 +119,20 @@ class ResultStore:
     def save_manifest(self, run_id: str, manifest_json: str) -> None:
         self._write(run_id, "manifest.json", lambda path: path.write_text(manifest_json, encoding="utf-8"))
 
+    def save_range(self, run_id: str, range_json: str) -> None:
+        self._write(run_id, "range.json", lambda path: path.write_text(range_json, encoding="utf-8"))
+
+    def load_range(self, run_id: str) -> str | None:
+        path = self._folder(run_id) / "range.json"
+        return path.read_text(encoding="utf-8") if path.exists() else None
+
     def get_metadata(self, run_id: str) -> ResultMetadata:
         return _read_metadata(self._file(run_id, "metadata.json"))
 
     def list_results(self) -> list[ResultMetadata]:
         """Return all the runs, the last one first. One that cannot be read is left out."""
         results = []
-        for path in self._base_dir.glob("*/metadata.json"):
+        for path in self.folder.glob("*/metadata.json"):
             try:
                 results.append(_read_metadata(path))
             except Exception:
@@ -203,8 +211,8 @@ class ResultStore:
 
     def _folder(self, run_id: str) -> Path:
         """Return the folder of a run, which can only be directly in the store."""
-        folder = (self._base_dir / run_id).resolve()
-        if folder.parent != self._base_dir.resolve():
+        folder = (self.folder / run_id).resolve()
+        if folder.parent != self.folder.resolve():
             raise ResultStoreError(f"Invalid run_id: {run_id!r}")
         return folder
 
