@@ -109,7 +109,7 @@ describe("step 3", () => {
     expect(sentTo("POST /api/runs")).toEqual([{
       ...exampleRun,
       portfolio_name: { en: expect.stringMatching(/^Carbon tax in force today/), fr: expect.stringMatching(/^Taxe carbone en vigueur/) },
-      start_year: 2027, end_year: 2029, compare_with: "no_carbon_tax", investment_decisions: true, keep: "groups", group_by: ["dwelling"],
+      start_year: 2027, end_year: 2029, compare_with: "none", investment_decisions: true, keep: "groups", group_by: ["dwelling"],
     }]);
   });
 

@@ -5,7 +5,7 @@
 import type { ResultListItem, Template } from "@/api/types";
 import { say, t } from "@/language";
 import { formatTimestamp } from "@/utils/formatters";
-import { policiesText } from "@/utils/policies";
+import { pointOf, policiesText } from "@/utils/policies";
 
 /** What a run computed: its policies, with their rates and their fuels, or with the values they change. */
 export const computedText = (run: ResultListItem, templates: Template[]): string =>
@@ -28,7 +28,9 @@ const populationText = (run: ResultListItem): string =>
 /** The choices of step 3 that are not the usual ones. */
 const choicesOf = (run: ResultListItem): string[] => [
   ...(run.investment_decisions ? [t.runs.purchases] : []),
-  ...(run.compare_with === "no_carbon_tax" ? [t.runs.noTax] : []),
+  ...(run.compare_with === "none"
+    ? [t.runs.comparedWith(t.points[pointOf(run.compare_with, run.policies.map(({ policy_type }) => policy_type))])]
+    : []),
 ];
 
 /** The population, the years simulated, the choices of step 3 and when the run was made. */

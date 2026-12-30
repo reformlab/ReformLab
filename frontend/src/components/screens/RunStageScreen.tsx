@@ -23,7 +23,7 @@ import { sizeOf } from "@/utils/population";
 import { scenarioTitle, whyNoRun } from "@/utils/scenario";
 
 const YEARS = [{ field: "startYear", name: "firstYear" }, { field: "endYear", name: "lastYear" }] as const;
-const POINTS: ComparisonPoint[] = ["current_law", "no_carbon_tax"];
+const POINTS: ComparisonPoint[] = ["current_law", "none"];
 
 function Change({ step }: { step: StageKey }) {
   const { navigateTo } = useAppState();

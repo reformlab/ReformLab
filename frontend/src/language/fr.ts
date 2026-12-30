@@ -344,7 +344,7 @@ export const fr: Texts = {
     comparedWith: "Effets mesurés par rapport à",
     compareWith: {
       current_law: "La loi actuelle : la taxe carbone déjà comprise dans les prix",
-      no_carbon_tax: "L'absence de toute taxe carbone",
+      none: "L'absence de toute taxe carbone",
     },
     comparedWithLaw: (year) => `La loi appliquée aux revenus de ${year}, sans la réforme`,
     keptOnServer: "Résultats conservés sur le serveur",
@@ -417,7 +417,7 @@ export const fr: Texts = {
     noName: "Simulation sans nom",
     noPopulation: "Population non notée",
     purchases: "avec achats de voitures et de chauffages",
-    noTax: "par rapport à l'absence de taxe carbone",
+    comparedWith: (point) => `par rapport à ${point}`,
     onlyGroups: "groupes seulement",
     notFinished: "non terminée",
     gone: "résultats supprimés du serveur",
@@ -433,8 +433,14 @@ export const fr: Texts = {
     goToRun: "Aller à l'étape 3",
   },
 
-  points: { current_law: "la loi actuelle", no_carbon_tax: "l'absence de taxe carbone", tax_law: "la loi avant la réforme" },
-  under: { current_law: "avec la loi actuelle", no_carbon_tax: "sans taxe carbone", tax_law: "avant la réforme" },
+  points: {
+    current_law: "la loi actuelle", no_tax: "l'absence de taxe carbone", no_voucher: "l'absence de chèque énergie",
+    no_tax_nor_voucher: "l'absence de taxe carbone et de chèque énergie", tax_law: "la loi avant la réforme",
+  },
+  under: {
+    current_law: "avec la loi actuelle", no_tax: "sans taxe carbone", no_voucher: "sans chèque énergie",
+    no_tax_nor_voucher: "sans taxe carbone ni chèque énergie", tax_law: "avant la réforme",
+  },
   sorted: {
     standard_of_living: {
       lowest: "niveau de vie le plus bas",
@@ -527,6 +533,30 @@ export const fr: Texts = {
     listed: "Les sources figurent à l'étape 2, sous « Sources et vérifications ».",
     official: (gap, amount) => `Comparé à un chiffrage officiel, écart de ${gap} : ${amount}. Source :`,
     notVerified: "Non vérifié : ReformLab n'a pas de chiffrage officiel auquel comparer ce résultat.",
+  },
+
+  voucher: {
+    effects: {
+      allGain: (statePays) => `le revenu augmente dans tous les dixièmes de ménages${statePays ? " : l'État paie" : ""}`,
+    },
+    alone: {
+      title: "Qui gagne, qui perd ?",
+      budget: "Variation du budget de l'État",
+      leftOut: "Ni les impôts ni les autres aides ne changent.",
+      taxByInput: "Ménages qui ont droit au chèque selon chaque hypothèse",
+      estimates: (years) =>
+        `La population décrit ${years}, quelle que soit l'année simulée : la fourchette ne tient pas compte de ce qui a changé depuis.`,
+    },
+    todayStart: "Effets mesurés par rapport à la loi actuelle, comptée pour chaque année simulée comme le chèque énergie de 2025. La politique le remplace.",
+    noneStart: "Effets mesurés par rapport à l'absence de tout chèque énergie, et non à la loi actuelle, qui en prévoit un.",
+    neitherStart: "Effets mesurés par rapport à l'absence de toute taxe carbone et de tout chèque énergie, et non à la loi actuelle, qui prévoit les deux.",
+    alsoToday: "La loi actuelle comprend aussi le chèque énergie de 2025.",
+    bothReplaced: "Les politiques remplacent cette taxe et ce chèque.",
+    eachReplaces: "Chaque simulation remplace la taxe, le chèque ou les deux, selon ses politiques. Une taxe remplace aussi l'actuelle sur les énergies qu'elle ne taxe pas.",
+    cost: "Coût des chèques",
+    entitled: "Ménages qui ont droit au chèque",
+    knownErrors: "Erreurs connues sur le chèque énergie, expliquées à l'étape 2, sous « Sources et vérifications » :",
+    knownError: (name, ours, published, unit) => `${name} : ${ours} ici, ${published} publié (${unit})`,
   },
 
   taxReform: {
