@@ -17,12 +17,14 @@ import { sizeOf } from "@/utils/population";
 interface PopulationCardProps {
   population: PopulationLibraryItem;
   chosen: boolean;
+  /** Why the policies of the scenario cannot be simulated on it, or null. */
+  whyNot: string | null;
   onChoose: () => void;
   onOpen: (tab: ExplorerTab) => void;
   onDelete: () => void;
 }
 
-export function PopulationCard({ population, chosen, onChoose, onOpen, onDelete }: PopulationCardProps) {
+export function PopulationCard({ population, chosen, whyNot, onChoose, onOpen, onDelete }: PopulationCardProps) {
   const { origin, description, years, warnings, checks_passed: passed, checks_total: total, problem } = population;
   const name = say(population.name);
 
@@ -47,10 +49,11 @@ export function PopulationCard({ population, chosen, onChoose, onOpen, onDelete 
       {description ? <p className="text-xs text-slate-600">{say(description)}</p> : null}
       <PopulationWarnings warnings={warnings} />
 
-      <div className="mt-auto flex flex-wrap items-center gap-1.5 border-t border-slate-200 pt-3">
+      {whyNot ? <p className="mt-auto text-xs text-amber-800">{whyNot}</p> : null}
+      <div className={`${whyNot ? "" : "mt-auto "}flex flex-wrap items-center gap-1.5 border-t border-slate-200 pt-3`}>
         {problem ? null : (
           <>
-            <Button size="sm" variant={chosen ? "default" : "outline"} aria-pressed={chosen} onClick={onChoose}>
+            <Button size="sm" variant={chosen ? "default" : "outline"} aria-pressed={chosen} disabled={whyNot !== null} onClick={onChoose}>
               {chosen ? <CheckCircle2 className="h-3.5 w-3.5" /> : null}
               {chosen ? t.populations.chosen : t.populations.choose}
             </Button>

@@ -1,0 +1,38 @@
+{
+  "portfolio_name": {
+    "en": "Income tax cut of 2020 (France)",
+    "fr": "Baisse de l'impôt sur le revenu de 2020"
+  },
+  "policies": [
+    {
+      "name": {
+        "en": "Income tax cut of 2020 (France)",
+        "fr": "Baisse de l'impôt sur le revenu de 2020"
+      },
+      "policy_type": "tax_benefit",
+      "rate_schedule": {},
+      "exemptions": [],
+      "thresholds": [],
+      "covered_categories": [],
+      "extra_params": {
+        "changes": {
+          "first_rate": 0.11,
+          "second_threshold": 25659.0,
+          "third_threshold": 73369.0,
+          "discount_single": 777.0,
+          "discount_couple": 1286.0,
+          "discount_slope": 0.4525,
+          "modest_income_reduction": 0.0
+        },
+        "source": "Loi de finances pour 2020, article 2, d'après Sénat, rapport général n° 140 (2019-2020), tome II, https://www.senat.fr/rap/l19-140-21-1/l19-140-21-1_mono.html"
+      }
+    }
+  ],
+  "start_year": 2019,
+  "end_year": 2019,
+  "population_id": "fr-foyers-2019",
+  "compare_with": "current_law",
+  "investment_decisions": false,
+  "keep": "households",
+  "group_by": []
+}
