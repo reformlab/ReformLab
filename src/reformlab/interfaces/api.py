@@ -30,7 +30,7 @@ if TYPE_CHECKING:
     from reformlab.interfaces.errors import SimulationError
     from reformlab.orchestrator.types import OrchestratorResult, PipelineStep, YearState
     from reformlab.templates.portfolios.portfolio import PolicyPortfolio
-    from reformlab.templates.schema import BaselineScenario, PolicyParameters, ReformScenario, YearSchedule
+    from reformlab.templates.schema import BaselineScenario, PolicyParameters
 
 logger = logging.getLogger(__name__)
 
@@ -149,7 +149,7 @@ def _estimate_population_size(population_path: Path | None) -> int:
 
 
 def run_scenario(
-    config: ScenarioConfig | BaselineScenario | ReformScenario | Mapping[str, Any] | Path,
+    config: ScenarioConfig | BaselineScenario | Mapping[str, Any] | Path,
     adapter: ComputationAdapter | None = None,
     *,
     population: PopulationData | Path | None = None,
@@ -157,7 +157,6 @@ def run_scenario(
     steps: tuple[PipelineStep, ...] | None = None,
     initial_state: dict[str, Any] | None = None,
     skip_memory_check: bool = False,
-    baseline: BaselineScenario | None = None,
     runtime_mode: Literal["live", "replay"] = "live",
 ) -> SimulationResult:
     """Simulate one policy, year by year.
@@ -171,7 +170,6 @@ def run_scenario(
         steps: Steps to run each year after the computation, in this order.
         initial_state: Data that the steps find in the first year.
         skip_memory_check: Do not compare the size of the run with the memory of the machine.
-        baseline: What a ``ReformScenario`` changes. Read from the registry if None.
         runtime_mode: "live" computes; "replay" reads outputs computed elsewhere.
 
     Raises:
@@ -188,14 +186,15 @@ def run_scenario(
         >>> population = load_population("data/populations/demo-quickstart-100.csv")
         >>> result = run_scenario(scenario, population=population, adapter=adapter, seed=42)
     """
-    from reformlab.computation.types import PolicyConfig, serialize_policy
+    from reformlab.computation.types import PolicyConfig
     from reformlab.interfaces.errors import ConfigurationError
     from reformlab.orchestrator.computation_step import ComputationStep
-    from reformlab.templates.schema import BaselineScenario, ReformScenario
+    from reformlab.templates.policy_format import policy_to_dict
+    from reformlab.templates.schema import BaselineScenario
 
     _check_steps(steps)
     version = "1.0.0"
-    if isinstance(config, (BaselineScenario, ReformScenario)):
+    if isinstance(config, BaselineScenario):
         if population is None:
             raise ConfigurationError(
                 field_path="population",
@@ -203,13 +202,13 @@ def run_scenario(
                 actual="None",
                 fix="Give the households: run_scenario(scenario, population=load_population(path), ...)",
             )
-        policy, schedule = _policy_and_years(config, baseline)
+        policy = config.policy
         version = config.version
         scenario = ScenarioConfig(
             template_name=config.name,
             policy={},
-            start_year=schedule.start_year,
-            end_year=schedule.end_year,
+            start_year=config.year_schedule.start_year,
+            end_year=config.year_schedule.end_year,
         )
     else:
         scenario = _read_scenario(config)
@@ -220,9 +219,8 @@ def run_scenario(
         scenario = replace(scenario, seed=seed)
 
     memory_warnings = _check_before_run(scenario, skip_memory_check)
-    policy = _translate_policy_for_live_execution(policy, scenario.template_name)
     # The names given by the caller are recorded too, even those the typed policy does not know.
-    recorded = _with_policy_type({**scenario.policy, **serialize_policy(policy)}, policy)
+    recorded = _with_policy_type({**scenario.policy, **policy_to_dict(policy)}, policy)
     adapter = adapter or _default_adapter(runtime_mode)
     computation = ComputationStep(
         adapter=adapter,
@@ -254,14 +252,14 @@ def run_policy_set(
     skip_memory_check: bool = False,
 ) -> SimulationResult:
     """Simulate several policies together, and record all of them in the manifest."""
-    from reformlab.computation.types import serialize_policy
     from reformlab.orchestrator.portfolio_step import PortfolioComputationStep
+    from reformlab.templates.policy_format import policy_to_dict
 
     policies = [
         {
             "name": config.name,
             "policy_type": config.policy_type.value if config.policy_type else None,
-            "policy": serialize_policy(config.policy),
+            "policy": policy_to_dict(config.policy),
         }
         for config in portfolio.policies
     ]
@@ -280,7 +278,6 @@ def run_policy_set(
         adapter=adapter,
         population=_load_population_data(population_path),
         portfolio=portfolio,
-        runtime_mode=runtime_mode,
     )
     return _simulate(
         scenario, adapter, (computation,), runtime_mode=runtime_mode, memory_warnings=memory_warnings
@@ -304,7 +301,6 @@ def compare_with_current_law(
 
     ``rate`` is the one in force, in EUR per tonne of CO2, unless an earlier run is reproduced.
     """
-    from reformlab.computation.types import serialize_policy
     from reformlab.interfaces.errors import SimulationError
     from reformlab.templates.carbon_tax.current_law import (
         CURRENT_LAW_INCOME,
@@ -312,6 +308,7 @@ def compare_with_current_law(
         comparison_entry,
         current_law,
     )
+    from reformlab.templates.policy_format import policy_to_dict
 
     keys = ("household_id", "year")
     if result.panel_output is None:
@@ -325,7 +322,7 @@ def compare_with_current_law(
     law = run_scenario(
         ScenarioConfig(
             template_name="current-law",
-            policy=serialize_policy(current_law(years, rate)),
+            policy=policy_to_dict(current_law(years, rate)),
             policy_type="carbon_tax",
             start_year=years[0],
             end_year=years[-1],
@@ -362,8 +359,8 @@ def _simulate(
 ) -> SimulationResult:
     """Run the steps for each year, and write the manifest. ``scenario.policy`` is recorded as it is."""
     from reformlab import __version__
-    from reformlab.computation.result_normalizer import NormalizationError, create_live_normalizer
-    from reformlab.governance.capture import long_horizon_warning, not_validated_warning
+    from reformlab.computation.result_normalizer import NormalizationError, normalize_computation_result
+    from reformlab.governance.capture import long_horizon_warning
     from reformlab.governance.hashing import hash_input_artifacts
     from reformlab.governance.manifest import RunManifest
     from reformlab.interfaces.errors import SimulationError
@@ -391,7 +388,7 @@ def _simulate(
         panel = PanelOutput.from_orchestrator_result(
             outcome,
             # Outputs computed elsewhere already have the names used here
-            normalizer=create_live_normalizer(mapping_config=None) if runtime_mode == "live" else None,
+            normalizer=normalize_computation_result if runtime_mode == "live" else None,
         )
     except NormalizationError as exc:
         raise SimulationError(exc.what, cause=exc, fix=exc.fix, status_code=422) from exc
@@ -407,11 +404,7 @@ def _simulate(
         policy=scenario.policy,
         seeds={"master": scenario.seed} if scenario.seed is not None else {},
         assumptions=_computed_assumptions(outcome.yearly_states),  # type: ignore[arg-type]
-        warnings=[
-            not_validated_warning(scenario.template_name),
-            *memory_warnings,
-            *long_horizon_warning(scenario.end_year - scenario.start_year + 1),
-        ],
+        warnings=[*memory_warnings, *long_horizon_warning(scenario.end_year - scenario.start_year + 1)],
         step_pipeline=outcome.metadata["step_pipeline"],
         data_hashes=data_hashes,
         runtime_mode=runtime_mode,
@@ -548,35 +541,6 @@ def _check_before_run(scenario: ScenarioConfig, skip_memory_check: bool) -> list
     return [check.message]
 
 
-def _policy_and_years(
-    scenario: BaselineScenario | ReformScenario, baseline: BaselineScenario | None
-) -> tuple[PolicyParameters, YearSchedule]:
-    """Return the parameters and the years of a typed scenario; a reform takes the rest from its baseline."""
-    from reformlab.interfaces.errors import ConfigurationError
-    from reformlab.templates.reform import resolve_reform_definition
-    from reformlab.templates.registry import RegistryError, ScenarioRegistry
-    from reformlab.templates.schema import BaselineScenario
-
-    if isinstance(scenario, BaselineScenario):
-        return scenario.policy, scenario.year_schedule
-    if baseline is None:
-        try:
-            saved = ScenarioRegistry().get(scenario.baseline_ref)
-        except RegistryError:
-            saved = None
-        if not isinstance(saved, BaselineScenario):
-            raise ConfigurationError(
-                field_path="baseline",
-                expected="BaselineScenario (via baseline= or registry lookup)",
-                actual=type(saved).__name__ if saved else "None",
-                fix="Provide baseline= argument explicitly, or register the "
-                f"baseline scenario '{scenario.baseline_ref}' before running",
-            )
-        baseline = saved
-    policy = resolve_reform_definition(scenario, baseline).policy
-    return policy, scenario.year_schedule or baseline.year_schedule
-
-
 _ERROR_PREFIX_RE = re.compile(r"\b[A-Za-z_][A-Za-z0-9_]*Error:\s*")
 
 
@@ -593,14 +557,14 @@ def _sanitize_error_text(value: str) -> str:
 
 def resolve_policy(scenario: ScenarioConfig) -> PolicyParameters:
     """Build the typed policy: the template's parameters, then the scenario's."""
-    from reformlab.computation.types import deserialize_policy, serialize_policy
     from reformlab.templates.packs import find_template
+    from reformlab.templates.policy_format import policy_from_dict, policy_to_dict
 
     template = find_template(scenario.template_name)
     if template is None or template.policy_type is None:
-        return deserialize_policy(scenario.policy, scenario.policy_type)
-    return deserialize_policy(
-        {**serialize_policy(template.policy), **scenario.policy},
+        return policy_from_dict(scenario.policy, scenario.policy_type)
+    return policy_from_dict(
+        {**policy_to_dict(template.policy), **scenario.policy},
         template.policy_type.value,
     )
 
@@ -630,46 +594,6 @@ def _computed_assumptions(yearly_states: dict[int, YearState]) -> list[dict[str,
         {"key": key, "value": value, "source": "computation", "is_default": True}
         for key, value in sorted(collected.items())
     ]
-
-
-def _translate_policy_for_live_execution(
-    policy: Any,
-    template_name: str,
-) -> Any:
-    """Translate domain policy for live OpenFisca execution.
-
-    Story 24.2: Domain-layer translation boundary. Validates and passes
-    through PolicyParameters for adapter consumption. Wraps TranslationError
-    as ConfigurationError for API consistency.
-
-    Args:
-        policy: Domain policy parameters (SubsidyParameters, etc.).
-        template_name: Template name for error messages.
-
-    Returns:
-        The validated policy, ready for adapter consumption.
-
-    Raises:
-        ConfigurationError: If policy cannot be translated or is unsupported.
-    """
-    from reformlab.computation.translator import TranslationError, translate_policy
-    from reformlab.interfaces.errors import ConfigurationError
-    from reformlab.templates.exceptions import TemplateError
-
-    try:
-        return translate_policy(policy, template_name)
-    except TemplateError:
-        # Policy type cannot be inferred (e.g. base PolicyParameters from
-        # deserialization without policy_type). Pass through — existing
-        # adapters handle these directly.
-        return policy
-    except TranslationError as exc:
-        raise ConfigurationError(
-            field_path=f"policy.{template_name}",
-            expected="Translatable policy parameters",
-            actual=exc.why,
-            fix=exc.fix,
-        ) from exc
 
 
 def _unwrap_original_error(exc: Exception) -> Exception:
@@ -711,11 +635,11 @@ def _create_live_adapter() -> ComputationAdapter:
 
     try:
         from reformlab.computation.openfisca_api_adapter import OpenFiscaApiAdapter
-        from reformlab.computation.result_normalizer import _DEFAULT_LIVE_OUTPUT_VARIABLES
+        from reformlab.computation.result_normalizer import LIVE_OUTPUT_VARIABLES
 
         return OpenFiscaApiAdapter(
             country_package="openfisca_france",
-            output_variables=_DEFAULT_LIVE_OUTPUT_VARIABLES,
+            output_variables=LIVE_OUTPUT_VARIABLES,
         )
     except Exception as exc:
         raise ConfigurationError(

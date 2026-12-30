@@ -21,7 +21,6 @@ import pyarrow as pa
 import pyarrow.csv as pa_csv
 import pyarrow.parquet as pq
 
-from reformlab.computation.result_normalizer import MAPPING_APPLIED_KEY, NORMALIZED_KEY
 from reformlab.orchestrator.computation_step import COMPUTATION_RESULT_KEY
 from reformlab.orchestrator.runner import SEED_LOG_KEY, STEP_EXECUTION_LOG_KEY
 
@@ -82,10 +81,6 @@ class PanelOutput:
             result.metadata
         )
 
-        # Determine if normalization was applied
-        normalized = normalizer is not None
-        mapping_applied = False  # Set to True only if columns actually change
-
         # Process years in sorted order for deterministic output
         for year in sorted(result.yearly_states.keys()):
             year_state = result.yearly_states[year]
@@ -95,15 +90,7 @@ class PanelOutput:
             if comp_result is None:
                 continue
 
-            # Apply normalization if provided
-            if normalizer is not None:
-                original_columns = set(comp_result.output_fields.column_names)
-                output_table = normalizer(comp_result)
-                if set(output_table.column_names) != original_columns:
-                    mapping_applied = True
-            else:
-                output_table = comp_result.output_fields
-
+            output_table = normalizer(comp_result) if normalizer else comp_result.output_fields
             output_table = _ensure_household_id_column(
                 output_table,
                 configured_household_id_field,
@@ -124,14 +111,7 @@ class PanelOutput:
         else:
             panel_table = pa.concat_tables(yearly_tables, promote_options="permissive")
 
-        # Build metadata from orchestrator result
-        metadata = _build_panel_metadata(result)
-
-        # Add normalization metadata (Story 23.3)
-        metadata[NORMALIZED_KEY] = normalized
-        metadata[MAPPING_APPLIED_KEY] = mapping_applied
-
-        return cls(table=panel_table, metadata=metadata)
+        return cls(table=panel_table, metadata=_build_panel_metadata(result))
 
     def to_csv(self, path: str | Path) -> Path:
         """Export panel to CSV file.

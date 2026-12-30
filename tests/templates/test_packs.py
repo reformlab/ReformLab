@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""The templates shipped with ReformLab. test_registry.py checks that each one is saved and read back."""
+"""The templates shipped with ReformLab. test_store.py checks that each one is saved and read back."""
 
 from __future__ import annotations
 

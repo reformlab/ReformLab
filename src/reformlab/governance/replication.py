@@ -977,7 +977,7 @@ def reproduce_from_package(
 
 def _recorded_policy_set(recorded: dict[str, Any]) -> PolicyPortfolio:
     """Rebuild the policy set that ``run_policy_set`` recorded in the manifest."""
-    from reformlab.computation.types import deserialize_policy  # noqa: PLC0415
+    from reformlab.templates.policy_format import policy_from_dict  # noqa: PLC0415
     from reformlab.templates.portfolios.portfolio import (  # noqa: PLC0415
         PolicyConfig,
         PolicyPortfolio,
@@ -986,7 +986,7 @@ def _recorded_policy_set(recorded: dict[str, Any]) -> PolicyPortfolio:
     return PolicyPortfolio(
         name=recorded["name"],
         policies=tuple(
-            PolicyConfig(name=item["name"], policy=deserialize_policy(item["policy"], item["policy_type"]))
+            PolicyConfig(name=item["name"], policy=policy_from_dict(item["policy"], item["policy_type"]))
             for item in recorded["policies"]
         ),
     )
@@ -996,15 +996,15 @@ def _recorded_purchases(
     decisions: dict[str, Any], policy: dict[str, Any], population_path: Path | None, years: range
 ) -> InvestmentRun:
     """Rebuild what households bought during the run, from the values in its manifest."""
-    from reformlab.computation.types import deserialize_policy  # noqa: PLC0415
     from reformlab.interfaces.api import load_population  # noqa: PLC0415
     from reformlab.investment import recorded_run  # noqa: PLC0415
+    from reformlab.templates.policy_format import policy_from_dict  # noqa: PLC0415
     from reformlab.templates.schema import CarbonTaxParameters  # noqa: PLC0415
 
     if population_path is None:
         raise ValueError("this run has investment decisions: give the population file it used")
     entries = policy.get("policies") or [{"policy": policy, "policy_type": policy.get("policy_type")}]
-    policies = [deserialize_policy(entry["policy"], entry["policy_type"]) for entry in entries]
+    policies = [policy_from_dict(entry["policy"], entry["policy_type"]) for entry in entries]
     taxes = [tax for tax in policies if isinstance(tax, CarbonTaxParameters)]
     return recorded_run(decisions, load_population(population_path).tables["default"], taxes, years)
 

@@ -2,50 +2,9 @@
 # Copyright 2026 Lucas Vivier
 from __future__ import annotations
 
-import logging
-
 import pyarrow as pa
 
 from reformlab.computation.ingestion import DataSchema
-
-logger = logging.getLogger(__name__)
-
-# Energy columns used for carbon tax computation
-ENERGY_COLUMNS = (
-    "energy_transport_fuel",
-    "energy_heating_fuel",
-    "energy_natural_gas",
-)
-
-
-def fill_missing_energy_columns(table: pa.Table) -> pa.Table:
-    """Fill missing energy columns with zeros.
-
-    This function ensures that a population table has all required energy
-    consumption columns for carbon tax computation. Missing columns are
-    added with all values set to 0.0.
-
-    Args:
-        table: A PyArrow table that may or may not have energy columns.
-
-    Returns:
-        A table with all energy columns present. Existing values are preserved.
-    """
-    result = table
-    num_rows = table.num_rows
-    filled: list[str] = []
-    for col_name in ENERGY_COLUMNS:
-        if col_name not in table.column_names:
-            zeros = pa.array([0.0] * num_rows, type=pa.float64())
-            result = result.append_column(col_name, zeros)
-            filled.append(col_name)
-    if filled:
-        logger.warning(
-            "Energy columns filled with zeros (tax burden will be zero): %s",
-            ", ".join(filled),
-        )
-    return result
-
 
 SYNTHETIC_POPULATION_SCHEMA = DataSchema(
     schema=pa.schema(

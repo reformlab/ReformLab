@@ -15,7 +15,7 @@ from typing import Any, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator, model_validator
 
 # Story 21.2 / AC7: Import canonical evidence literal types from reformlab.data
-from reformlab.data import (  # type: ignore[attr-defined]
+from reformlab.data import (
     DataAssetAccessMode,
     DataAssetOrigin,
     DataAssetTrustStatus,

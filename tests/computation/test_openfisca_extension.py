@@ -231,7 +231,7 @@ class TestIntegrationWithAdapter:
             OpenFiscaApiAdapter,
         )
         from reformlab.computation.result_normalizer import (
-            _DEFAULT_LIVE_OUTPUT_VARIABLES,
+            LIVE_OUTPUT_VARIABLES,
         )
         from reformlab.computation.types import (
             PolicyConfig,
@@ -241,7 +241,7 @@ class TestIntegrationWithAdapter:
         # Create adapter with all default output variables
         adapter = OpenFiscaApiAdapter(
             country_package="openfisca_france",
-            output_variables=_DEFAULT_LIVE_OUTPUT_VARIABLES,
+            output_variables=LIVE_OUTPUT_VARIABLES,
             skip_version_check=True,
         )
 

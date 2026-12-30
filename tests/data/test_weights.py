@@ -12,7 +12,6 @@ import pyarrow.compute as pc
 import pytest
 
 from reformlab.computation.types import ComputationResult
-from reformlab.data.emission_factors import household_fuel_emission_index
 from reformlab.data.weights import (
     WEIGHT_COLUMN,
     aggregate_field,
@@ -36,13 +35,9 @@ from reformlab.orchestrator.portfolio_step import (
     PortfolioComputationStepError,
     _merge_policy_results,
 )
-from reformlab.templates.carbon_tax import (
-    aggregate_by_decile,
-    compute_carbon_tax,
-    simulate_household_carbon_tax,
-)
+from reformlab.templates.carbon_tax import simulate_household_carbon_tax
 from reformlab.templates.portfolios.portfolio import PolicyConfig, PolicyPortfolio
-from reformlab.templates.registry import ScenarioRegistry
+from reformlab.templates.portfolios.store import PolicySetStore
 from reformlab.templates.schema import (
     CarbonTaxParameters,
     PolicyParameters,
@@ -187,30 +182,6 @@ def test_unknown_changes_are_left_out_of_the_welfare_counts() -> None:
     assert counts == [1, 1, 0]
 
 
-def test_template_deciles_cover_the_whole_population() -> None:
-    policy = CarbonTaxParameters(
-        rate_schedule={2026: 100.0},
-        covered_categories=("transport_fuel", "heating_fuel", "natural_gas"),
-        redistribution_type="lump_sum",
-    )
-    result = compute_carbon_tax(_population(False), policy, household_fuel_emission_index(2026), 2026)
-    deciles = aggregate_by_decile(result)
-    assert sum(deciles.household_count) == _COPIES.sum()
-    assert sum(deciles.total_tax_burden) == pytest.approx(result.total_revenue)
-    assert sum(deciles.total_net_impact) == pytest.approx(0.0, abs=1e-6)
-    for mean, total, count in zip(
-        deciles.mean_tax_burden, deciles.total_tax_burden, deciles.household_count, strict=True
-    ):
-        assert mean == pytest.approx(total / count)
-
-
-@pytest.mark.parametrize("covered", [(), ("natural_gas",)])
-def test_total_emissions_cannot_be_taxed_by_fuel(covered: tuple[str, ...]) -> None:
-    policy = CarbonTaxParameters(rate_schedule={2026: 100.0}, covered_categories=covered)
-    with pytest.raises(ValueError, match="emissions by fuel"):
-        compute_carbon_tax(_population(False), policy, household_fuel_emission_index(2026), 2026)
-
-
 @pytest.mark.parametrize(
     ("values", "weights", "expected"),
     [
@@ -298,6 +269,6 @@ def test_two_policies_keep_one_weight_and_one_income() -> None:
 )
 def test_a_saved_policy_is_read_back_unchanged(tmp_path: Path, policy: PolicyParameters) -> None:
     portfolio = PolicyPortfolio(name="one", policies=(PolicyConfig(policy=policy, name="a"),))
-    registry = ScenarioRegistry(tmp_path)
-    registry.save(portfolio, "one")
-    assert registry.get("one") == portfolio
+    store = PolicySetStore(tmp_path)
+    store.save(portfolio, "one")
+    assert store.get("one") == portfolio

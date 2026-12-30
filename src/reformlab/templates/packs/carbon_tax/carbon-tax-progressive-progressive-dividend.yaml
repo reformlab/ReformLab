@@ -1,4 +1,3 @@
-$schema: "../../../schema/scenario-template.schema.json"
 version: "1.0"
 
 name: "Carbon Tax - Progressive Rate with Progressive Dividend"

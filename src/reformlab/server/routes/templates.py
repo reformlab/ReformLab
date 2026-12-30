@@ -18,7 +18,7 @@ from reformlab.server.models import (
     TemplateListItem,
 )
 from reformlab.templates import packs
-from reformlab.templates.exceptions import ScenarioError, TemplateError
+from reformlab.templates.exceptions import PolicyError, TemplateError
 
 logger = logging.getLogger(__name__)
 
@@ -138,7 +138,7 @@ def _shipped_template(name: str) -> Any | None:
     """Return a template shipped with ReformLab, or None if it does not exist or cannot be read."""
     try:
         return packs.find_template(name)
-    except (TemplateError, ScenarioError, OSError):
+    except (TemplateError, PolicyError):
         logger.warning("Failed to load shipped template '%s', skipping", name)
         return None
 

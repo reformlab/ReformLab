@@ -110,7 +110,7 @@ def _register_exception_handlers(app: FastAPI) -> None:
         SimulationError,
         ValidationErrors,
     )
-    from reformlab.templates.registry import RegistryError
+    from reformlab.templates.exceptions import PolicyError, PolicySetNotFoundError
 
     @app.exception_handler(RequestValidationError)
     async def request_validation_handler(
@@ -201,17 +201,17 @@ def _register_exception_handlers(app: FastAPI) -> None:
             },
         )
 
-    @app.exception_handler(RegistryError)
-    async def registry_error_handler(
-        request: object, exc: RegistryError
-    ) -> JSONResponse:
+    @app.exception_handler(PolicyError)
+    async def policy_error_handler(request: object, exc: PolicyError) -> JSONResponse:
+        missing = isinstance(exc, PolicySetNotFoundError)
+        status_code = 404 if missing else 422
         return JSONResponse(
-            status_code=404,
+            status_code=status_code,
             content={
-                "error": "Not found",
+                "error": "Not found" if missing else "Policy refused",
                 "what": exc.summary,
                 "why": exc.reason,
                 "fix": exc.fix,
-                "status_code": 404,
+                "status_code": status_code,
             },
         )

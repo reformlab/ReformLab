@@ -1,672 +1,201 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""Tests for portfolio CRUD API routes — Story 17.2.
-
-Tests cover all endpoints in /api/portfolios:
-- GET /api/portfolios (list)
-- GET /api/portfolios/{name} (detail)
-- POST /api/portfolios (create)
-- PUT /api/portfolios/{name} (update)
-- DELETE /api/portfolios/{name} (delete)
-- POST /api/portfolios/{name}/clone (clone)
-- POST /api/portfolios/validate (validate)
-"""
+"""The addresses of the policy sets saved by the user, under /api/portfolios."""
 
 from __future__ import annotations
 
-import shutil
-from contextlib import suppress
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
-# ---------------------------------------------------------------------------
-# Test fixtures for cleanup
-# ---------------------------------------------------------------------------
-
-@pytest.fixture(autouse=True)
-def _isolate_portfolio_registry(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """Run portfolio API tests against an isolated registry and custom type set."""
-    from reformlab.server import dependencies
-    from reformlab.templates.registry import ScenarioRegistry
-    from reformlab.templates.schema import (
-        TemplateError,
-        list_custom_registrations,
-        unregister_policy_type,
-    )
-
-    registry_path = tmp_path / "registry"
-    registry = ScenarioRegistry(registry_path=registry_path)
-    initial_custom_types = set(list_custom_registrations())
-
-    monkeypatch.setenv("REFORMLAB_REGISTRY_PATH", str(registry_path))
-    monkeypatch.setattr(dependencies, "_registry", registry)
-
-    yield
-
-    for type_name in set(list_custom_registrations()) - initial_custom_types:
-        with suppress(TemplateError):
-            unregister_policy_type(type_name)
-
-    dependencies._registry = None
-    shutil.rmtree(registry_path, ignore_errors=True)
+_TAX = {
+    "name": "Carbon Tax",
+    "policy_type": "carbon_tax",
+    "rate_schedule": {"2025": 50, "2026": 60.5},
+    "covered_categories": ["transport_fuel"],
+    "extra_params": {"redistribution_type": "lump_sum"},
+    "parameter_groups": ["Mechanism"],
+    "editable_parameter_groups": [{"id": "g1", "name": "Rates", "parameter_ids": ["rate"]}],
+}
+_SUBSIDY = {"name": "Subsidy", "policy_type": "subsidy", "rate_schedule": {"2025": 5000.0}}
+_BODY = {"name": "my-set", "description": "Two policies", "policies": [_TAX, _SUBSIDY]}
 
 
-@pytest.fixture(autouse=True)
-def _cleanup_test_portfolio(_isolate_portfolio_registry: None) -> None:
-    """Clean up test portfolios after each test to avoid 409 conflicts."""
-    yield
-    # Cleanup after test
-    from reformlab.server.dependencies import get_registry
-
-    registry = get_registry()
-    # Clean up common test portfolio names
-    test_names = [
-        "test-portfolio",
-        "test-error",
-        "test-sum",
-        "test-first-wins",
-        "test-last-wins",
-        "test-max",
-        "test-vehicle-malus-portfolio",
-        "test-energy-poverty-aid-portfolio",
-        "test-clone-source",
-        "cloned-portfolio",
-        "test-energy-aid-portfolio",
-    ]
-    for name in test_names:
-        portfolio_path = registry.path / name
-        if portfolio_path.exists():
-            shutil.rmtree(portfolio_path)
+@pytest.fixture()
+def api(
+    client: TestClient, auth_headers: dict[str, str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> TestClient:
+    """A logged-in client, on an empty store."""
+    monkeypatch.setenv("REFORMLAB_REGISTRY_PATH", str(tmp_path))
+    client.headers.update(auth_headers)
+    return client
 
 
-# ---------------------------------------------------------------------------
-# Shared payload helpers
-# ---------------------------------------------------------------------------
+def test_a_login_is_needed(client: TestClient) -> None:
+    assert client.get("/api/portfolios").status_code == 401
 
-_VALID_POLICIES = [
-    {
+
+def test_a_saved_set_comes_back_as_the_screen_sent_it(api: TestClient) -> None:
+    created = api.post("/api/portfolios", json=_BODY)
+    assert created.status_code == 201
+
+    detail = api.get("/api/portfolios/my-set").json()
+    tax, subsidy = detail.pop("policies")
+    assert detail == {
+        "name": "my-set",
+        "description": "Two policies",
+        "version_id": created.json()["version_id"],
+        "policy_count": 2,
+    }
+    assert tax == {
         "name": "Carbon Tax",
         "policy_type": "carbon_tax",
-        "rate_schedule": {"2025": 50.0, "2026": 60.0},
-        "exemptions": [],
-        "thresholds": [],
-        "covered_categories": [],
-        "extra_params": {},
-    },
-    {
-        "name": "Energy Subsidy",
-        "policy_type": "subsidy",
-        "rate_schedule": {"2025": 5000.0},
-        "exemptions": [],
-        "thresholds": [],
-        "covered_categories": [],
-        "extra_params": {},
-    },
-]
-
-_CREATE_BODY = {
-    "name": "test-portfolio",
-    "description": "Test portfolio",
-    "policies": _VALID_POLICIES,
-}
+        "rate_schedule": {"2025": 50.0, "2026": 60.5},
+        "parameters": {"covered_categories": ["transport_fuel"], "redistribution_type": "lump_sum"},
+        "category_id": None,
+        "parameter_groups": ["Mechanism"],
+        "editable_parameter_groups": _TAX["editable_parameter_groups"],
+    }
+    assert (subsidy["policy_type"], subsidy["parameters"], subsidy["parameter_groups"]) == ("subsidy", {}, [])
+    assert api.get("/api/portfolios").json() == [detail]
 
 
-# ---------------------------------------------------------------------------
-# Validate endpoint (static route — must be matched before /{name})
-# ---------------------------------------------------------------------------
+def test_the_policies_of_a_set_are_replaced(api: TestClient) -> None:
+    first = api.post("/api/portfolios", json=_BODY).json()["version_id"]
+
+    updated = api.put("/api/portfolios/my-set", json={"policies": [_TAX]})
+
+    assert updated.status_code == 200
+    assert updated.json() == api.get("/api/portfolios/my-set").json()
+    assert updated.json()["policies"][0]["parameter_groups"] == ["Mechanism"]
+    assert (updated.json()["description"], updated.json()["policy_count"]) == ("Two policies", 1)
+    assert updated.json()["version_id"] != first
+    renamed = api.put("/api/portfolios/my-set", json={"description": "One policy", "policies": [_TAX]})
+    assert renamed.json()["description"] == "One policy"
 
 
-class TestValidateEndpoint:
-    """AC-6: check of a set without saving it."""
+def test_a_copy_does_not_depend_on_its_source(api: TestClient) -> None:
+    api.post("/api/portfolios", json=_BODY)
+    copy = api.post("/api/portfolios/my-set/clone", json={"new_name": "copy"})
+    assert copy.status_code == 201
+    api.delete("/api/portfolios/my-set")
 
-    def test_validate_single_policy_succeeds(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """AC-2: Single-policy portfolio validate returns 200 + valid: true."""
-        response = client.post(
-            "/api/portfolios/validate",
-            json={"policies": [_VALID_POLICIES[0]]},
-            headers=auth_headers,
-        )
-        assert response.status_code == 200
-        assert response.json() == {"overlaps": []}
-
-    def test_validate_policies_with_nothing_in_common(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        response = client.post(
-            "/api/portfolios/validate",
-            json={"policies": _VALID_POLICIES},
-            headers=auth_headers,
-        )
-        assert response.status_code == 200
-        assert response.json() == {"overlaps": []}
-
-    def test_validate_names_two_taxes_that_add_up(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        tax = {**_VALID_POLICIES[0], "covered_categories": ["transport_fuel"]}
-        body = {"policies": [tax, tax]}
-        response = client.post("/api/portfolios/validate", json=body, headers=auth_headers)
-        assert response.status_code == 200
-        (overlap,) = response.json()["overlaps"]
-        assert overlap["policy_indices"] == [0, 1]
-        assert overlap["categories"] == ["transport_fuel"]
-        assert "their amounts add up" in overlap["description"]
-
-    def test_validate_requires_min_1_policy(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """AC-3: Empty policy portfolio returns 400 with new message."""
-        response = client.post(
-            "/api/portfolios/validate",
-            json={"policies": []},
-            headers=auth_headers,
-        )
-        assert response.status_code == 400
-        detail = response.json()["detail"]
-        assert detail["what"] == "Insufficient policies"
-        assert "at least 1 policy" in detail["why"]
-        assert "got 0" in detail["why"]
-
-    def test_validate_invalid_policy_type(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        bad_policies = [
-            {**_VALID_POLICIES[0], "policy_type": "not_a_type"},
-            _VALID_POLICIES[1],
-        ]
-        response = client.post(
-            "/api/portfolios/validate",
-            json={"policies": bad_policies},
-            headers=auth_headers,
-        )
-        assert response.status_code == 422
+    detail = api.get("/api/portfolios/copy").json()
+    assert detail == copy.json()
+    assert (detail["name"], detail["policy_count"]) == ("copy", 2)
+    assert detail["policies"][0]["editable_parameter_groups"] == _TAX["editable_parameter_groups"]
 
 
-# ---------------------------------------------------------------------------
-# List portfolios
-# ---------------------------------------------------------------------------
+def test_a_deleted_set_is_gone(api: TestClient) -> None:
+    api.post("/api/portfolios", json=_BODY)
+
+    assert api.delete("/api/portfolios/my-set").status_code == 204
+    assert api.get("/api/portfolios").json() == []
 
 
-class TestListPortfolios:
-    """GET /api/portfolios — returns list of portfolio summaries."""
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    [
+        ("GET", "/absent", None),
+        ("PUT", "/absent", {"policies": [_TAX]}),
+        ("DELETE", "/absent", None),
+        ("POST", "/absent/clone", {"new_name": "copy"}),
+    ],
+)
+def test_a_set_that_does_not_exist(
+    api: TestClient, method: str, path: str, body: dict[str, Any] | None
+) -> None:
+    response = api.request(method, f"/api/portfolios{path}", json=body)
 
-    def test_list_returns_list(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        response = client.get("/api/portfolios", headers=auth_headers)
-        assert response.status_code == 200
-        assert isinstance(response.json(), list)
-
-    def test_list_unauthenticated_returns_401(self, client: TestClient) -> None:
-        response = client.get("/api/portfolios")
-        assert response.status_code == 401
-
-
-# ---------------------------------------------------------------------------
-# Create portfolio
-# ---------------------------------------------------------------------------
+    assert response.status_code == 404
+    assert response.json()["what"] == "Policy set 'absent' not found"
 
 
-class TestCreatePortfolio:
-    """POST /api/portfolios — creates and saves a portfolio."""
+def test_a_name_already_taken(api: TestClient) -> None:
+    api.post("/api/portfolios", json=_BODY)
 
-    def test_create_single_policy_succeeds(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """AC-1: Single-policy portfolio build returns 201."""
-        body = {**_CREATE_BODY, "policies": [_VALID_POLICIES[0]]}
-        response = client.post("/api/portfolios", json=body, headers=auth_headers)
-        assert response.status_code == 201
-        assert "version_id" in response.json()
-
-    def test_create_returns_version_id(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """AC-1: Portfolio creation returns version_id."""
-        response = client.post(
-            "/api/portfolios",
-            json=_CREATE_BODY,
-            headers=auth_headers,
-        )
-        assert response.status_code == 201
-        data = response.json()
-        assert "version_id" in data
-        assert isinstance(data["version_id"], str)
-        assert len(data["version_id"]) > 0
-
-    def test_create_requires_min_1_policy(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """AC-3: Empty policy portfolio returns 400 with new message."""
-        body = {**_CREATE_BODY, "policies": []}
-        response = client.post("/api/portfolios", json=body, headers=auth_headers)
-        assert response.status_code == 400
-        detail = response.json()["detail"]
-        assert detail["what"] == "Insufficient policies"
-        assert "at least 1 policy" in detail["why"]
-        assert "got 0" in detail["why"]
-
-    def test_create_rejects_invalid_name(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        body = {**_CREATE_BODY, "name": "INVALID_NAME"}
-        response = client.post("/api/portfolios", json=body, headers=auth_headers)
-        assert response.status_code == 422
-
-    def test_create_rejects_reserved_name_validate(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        body = {**_CREATE_BODY, "name": "validate"}
-        response = client.post("/api/portfolios", json=body, headers=auth_headers)
-        assert response.status_code == 422
-
-    def test_create_rejects_reserved_name_clone(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        body = {**_CREATE_BODY, "name": "clone"}
-        response = client.post("/api/portfolios", json=body, headers=auth_headers)
-        assert response.status_code == 422
-
-    def test_create_invalid_policy_type(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        bad_policies = [{**_VALID_POLICIES[0], "policy_type": "unknown"}, _VALID_POLICIES[1]]
-        body = {**_CREATE_BODY, "policies": bad_policies}
-        response = client.post("/api/portfolios", json=body, headers=auth_headers)
-        assert response.status_code == 422
-
-    def test_create_conflict_409_on_duplicate_name(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """POST /api/portfolios returns 409 when portfolio name already exists."""
-        # First create
-        r1 = client.post("/api/portfolios", json=_CREATE_BODY, headers=auth_headers)
-        assert r1.status_code == 201
-        # Second create same name
-        r2 = client.post("/api/portfolios", json=_CREATE_BODY, headers=auth_headers)
-        assert r2.status_code == 409
-
-
-# ---------------------------------------------------------------------------
-# Get portfolio
-# ---------------------------------------------------------------------------
-
-
-class TestGetPortfolio:
-    """GET /api/portfolios/{name} — returns portfolio detail."""
-
-    def test_get_nonexistent_returns_404(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """GET /api/portfolios/{name} returns 404 for nonexistent portfolio."""
-        response = client.get("/api/portfolios/does-not-exist", headers=auth_headers)
-        assert response.status_code == 404
-
-    def test_get_returns_portfolio_detail(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """GET /api/portfolios/{name} returns portfolio detail."""
-        # Create first
-        client.post("/api/portfolios", json=_CREATE_BODY, headers=auth_headers)
-        # Then get
-        response = client.get("/api/portfolios/test-portfolio", headers=auth_headers)
-        assert response.status_code == 200
-        data = response.json()
-        assert data["name"] == "test-portfolio"
-        assert "version_id" in data
-        assert "policies" in data
-        assert data["policy_count"] == 2
-
-    def test_get_detail_policy_structure(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """GET /api/portfolios/{name} returns policy structure in detail."""
-        client.post("/api/portfolios", json=_CREATE_BODY, headers=auth_headers)
-        response = client.get("/api/portfolios/test-portfolio", headers=auth_headers)
-        data = response.json()
-        policy = data["policies"][0]
-        assert "name" in policy
-        assert "policy_type" in policy
-        assert "rate_schedule" in policy
-        assert "parameters" in policy
-
-
-# ---------------------------------------------------------------------------
-# Update portfolio
-# ---------------------------------------------------------------------------
-
-
-class TestUpdatePortfolio:
-    """PUT /api/portfolios/{name} — updates portfolio."""
-
-    def test_update_nonexistent_returns_404(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """PUT /api/portfolios/{name} returns 404 for nonexistent portfolio."""
-        body = {"policies": _VALID_POLICIES}
-        response = client.put("/api/portfolios/does-not-exist", json=body, headers=auth_headers)
-        assert response.status_code == 404
-
-    def test_update_returns_updated_detail(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """PUT /api/portfolios/{name} returns updated portfolio detail."""
-        # Create
-        client.post("/api/portfolios", json=_CREATE_BODY, headers=auth_headers)
-        # Update with new description
-        update_body = {
-            "description": "Updated description",
-            "policies": _VALID_POLICIES,
-        }
-        response = client.put("/api/portfolios/test-portfolio", json=update_body, headers=auth_headers)
-        assert response.status_code == 200
-        data = response.json()
-        assert data["description"] == "Updated description"
-
-    def test_update_requires_min_1_policy(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """AC-3: Empty policy portfolio update returns 400 with new message."""
-        client.post("/api/portfolios", json=_CREATE_BODY, headers=auth_headers)
-        body = {"policies": []}
-        response = client.put("/api/portfolios/test-portfolio", json=body, headers=auth_headers)
-        assert response.status_code == 400
-        detail = response.json()["detail"]
-        assert detail["what"] == "Insufficient policies"
-        assert "at least 1 policy" in detail["why"]
-        assert "got 0" in detail["why"]
-
-
-# ---------------------------------------------------------------------------
-# Delete portfolio
-# ---------------------------------------------------------------------------
-
-
-class TestDeletePortfolio:
-    """DELETE /api/portfolios/{name} — removes a portfolio."""
-
-    def test_delete_nonexistent_returns_404(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """DELETE /api/portfolios/{name} returns 404 for nonexistent portfolio."""
-        response = client.delete("/api/portfolios/does-not-exist", headers=auth_headers)
-        assert response.status_code == 404
-
-    def test_delete_returns_204(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """DELETE /api/portfolios/{name} removes portfolio and returns 204."""
-        # Create
-        client.post("/api/portfolios", json=_CREATE_BODY, headers=auth_headers)
-        # Delete
-        response = client.delete("/api/portfolios/test-portfolio", headers=auth_headers)
-        assert response.status_code == 204
-        # Confirm gone
-        get_resp = client.get("/api/portfolios/test-portfolio", headers=auth_headers)
-        assert get_resp.status_code == 404
-
-
-# ---------------------------------------------------------------------------
-# Clone portfolio
-# ---------------------------------------------------------------------------
-
-
-class TestClonePortfolio:
-    """POST /api/portfolios/{name}/clone — clones a portfolio."""
-
-    def test_clone_source_not_found_returns_404(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """POST /api/portfolios/{name}/clone returns 404 for nonexistent source."""
-        response = client.post(
-            "/api/portfolios/does-not-exist/clone",
-            json={"new_name": "cloned-portfolio"},
-            headers=auth_headers,
-        )
-        assert response.status_code == 404
-
-    def test_clone_returns_201_with_detail(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """POST /api/portfolios/{name}/clone returns 201 with cloned portfolio detail."""
-        client.post("/api/portfolios", json=_CREATE_BODY, headers=auth_headers)
-        response = client.post(
-            "/api/portfolios/test-portfolio/clone",
-            json={"new_name": "cloned-portfolio"},
-            headers=auth_headers,
-        )
-        assert response.status_code == 201
-        data = response.json()
-        assert data["name"] == "cloned-portfolio"
-        assert data["policy_count"] == 2
-
-    def test_clone_conflict_409_if_target_exists(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """POST /api/portfolios/{name}/clone returns 409 if target name already exists."""
-        client.post("/api/portfolios", json=_CREATE_BODY, headers=auth_headers)
-        second_body = {**_CREATE_BODY, "name": "second-portfolio"}
-        client.post("/api/portfolios", json=second_body, headers=auth_headers)
-        # Clone to existing name
-        response = client.post(
-            "/api/portfolios/test-portfolio/clone",
-            json={"new_name": "second-portfolio"},
-            headers=auth_headers,
-        )
+    for path, body in (("", _BODY), ("/my-set/clone", {"new_name": "my-set"})):
+        response = api.post(f"/api/portfolios{path}", json=body)
         assert response.status_code == 409
+        assert "'my-set-2'" in response.json()["detail"]["fix"]
 
-    def test_clone_invalid_new_name_returns_422(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """POST /api/portfolios/{name}/clone returns 422 for invalid new name."""
-        client.post("/api/portfolios", json=_CREATE_BODY, headers=auth_headers)
-        response = client.post(
-            "/api/portfolios/test-portfolio/clone",
-            json={"new_name": "INVALID"},
-            headers=auth_headers,
-        )
+
+@pytest.mark.parametrize("name", ["a", "a1", "green-transition-2030", "a" * 64])
+def test_a_valid_name(api: TestClient, name: str) -> None:
+    assert api.post("/api/portfolios", json={**_BODY, "name": name}).status_code == 201
+
+
+@pytest.mark.parametrize(
+    "name", ["", "UPPER", "has space", "-dash", "dash-", "a/b", "..", "a" * 65, "validate", "clone"]
+)
+def test_an_invalid_name(api: TestClient, name: str) -> None:
+    api.post("/api/portfolios", json=_BODY)
+
+    assert api.post("/api/portfolios", json={**_BODY, "name": name}).status_code == 422
+    assert api.post("/api/portfolios/my-set/clone", json={"new_name": name}).status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("policies", "why"),
+    [
+        ([], "nothing to simulate"),
+        ([_SUBSIDY, {**_TAX, "policy_type": "window_tax"}], "window_tax"),
+        ([{**_TAX, "rate_schedule": {"next year": 50}}], "'next year' is not a whole number"),
+        ([{**_TAX, "extra_params": {"income_weights": "equal"}}], "'equal'"),
+    ],
+)
+def test_policies_that_cannot_be_read(api: TestClient, policies: list[dict[str, Any]], why: str) -> None:
+    api.post("/api/portfolios", json=_BODY)
+
+    for response in (
+        api.post("/api/portfolios", json={**_BODY, "name": "other", "policies": policies}),
+        api.put("/api/portfolios/my-set", json={"policies": policies}),
+        api.post("/api/portfolios/validate", json={"policies": policies}),
+    ):
         assert response.status_code == 422
+        assert why in response.json()["why"]
+        assert response.json()["what"] and response.json()["fix"]
 
 
-# ---------------------------------------------------------------------------
-# Name validation
-# ---------------------------------------------------------------------------
+@pytest.mark.parametrize(
+    ("policy_type", "parameters"),
+    [
+        ("vehicle_malus", {"emission_threshold": 100.0, "threshold_schedule": {"2026": 90.0}}),
+        ("energy_poverty_aid", {"income_ceiling": 12000.0, "base_aid_amount": 200.0}),
+    ],
+)
+def test_a_policy_that_is_not_simulated_can_be_saved(
+    api: TestClient, policy_type: str, parameters: dict[str, Any]
+) -> None:
+    policy = {
+        "name": "Other",
+        "policy_type": policy_type,
+        "rate_schedule": {"2025": 1},
+        "extra_params": parameters,
+    }
+    assert api.post("/api/portfolios", json={**_BODY, "policies": [policy]}).status_code == 201
+
+    saved = api.get("/api/portfolios/my-set").json()["policies"][0]["parameters"]
+    assert parameters.items() <= saved.items()
 
 
-class TestPortfolioNameValidation:
-    """Portfolio name slug validation."""
+def test_two_taxes_on_the_same_thing_are_pointed_out(api: TestClient) -> None:
+    answer = api.post("/api/portfolios/validate", json={"policies": [_TAX, _SUBSIDY]})
+    assert answer.json() == {"overlaps": []}
 
-    @pytest.mark.parametrize("valid_name", [
-        "abc",
-        "my-portfolio",
-        "green-transition-2030",
-        "a1",
-        "ab",
-    ])
-    def test_valid_names_accepted(
-        self, client: TestClient, auth_headers: dict[str, str], valid_name: str
-    ) -> None:
-        """Valid portfolio names are accepted (201) or conflict with existing (409)."""
-        body = {**_CREATE_BODY, "name": valid_name}
-        response = client.post("/api/portfolios", json=body, headers=auth_headers)
-        assert response.status_code in {201, 409}  # 409 if name already exists
+    (overlap,) = api.post("/api/portfolios/validate", json={"policies": [_TAX, _TAX]}).json()["overlaps"]
 
-    @pytest.mark.parametrize("invalid_name", [
-        "UPPERCASE",
-        "has spaces",
-        "-starts-with-dash",
-        "ends-with-dash-",
-        "has/slash",
-        "",
-        "validate",
-        "clone",
-    ])
-    def test_invalid_names_rejected(
-        self, client: TestClient, auth_headers: dict[str, str], invalid_name: str
-    ) -> None:
-        body = {**_CREATE_BODY, "name": invalid_name}
-        response = client.post("/api/portfolios", json=body, headers=auth_headers)
-        assert response.status_code in {422, 400}
+    assert (overlap["policy_indices"], overlap["categories"]) == ([0, 1], ["transport_fuel"])
+    assert "their amounts add up" in overlap["description"]
 
 
-# =============================================================================
-# Story 24.3: CustomPolicyType Support in Portfolio Routes
-# =============================================================================
+def test_a_damaged_set_does_not_hide_the_others(api: TestClient, tmp_path: Path) -> None:
+    api.post("/api/portfolios", json=_BODY)
+    version = api.post("/api/portfolios", json={**_BODY, "name": "damaged"}).json()["version_id"]
+    (tmp_path / "damaged" / "versions" / f"{version}.yaml").write_text("name: other")
 
-
-class TestCustomPolicyTypeSupport:
-    """Tests for CustomPolicyType support in portfolio routes (Story 24.3).
-
-    Tests that vehicle_malus and energy_poverty_aid can be used in portfolios
-    through the portfolio API.
-    """
-
-    def test_create_portfolio_with_vehicle_malus_succeeds(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """AC: Portfolio creation with vehicle_malus (CustomPolicyType) succeeds."""
-        import reformlab.templates.vehicle_malus  # noqa: F401
-
-        vehicle_malus_policy = {
-            "name": "Vehicle Malus",
-            "policy_type": "vehicle_malus",
-            "rate_schedule": {"2025": 50.0},
-            "exemptions": [],
-            "thresholds": [],
-            "covered_categories": [],
-            "extra_params": {
-                "emission_threshold": 118.0,
-                "malus_rate_per_gkm": 50.0,
-            },
-        }
-
-        body = {
-            "name": "test-vehicle-malus-portfolio",
-            "description": "Portfolio with vehicle malus",
-            "policies": [_VALID_POLICIES[0], vehicle_malus_policy],
-        }
-
-        response = client.post("/api/portfolios", json=body, headers=auth_headers)
-        assert response.status_code == 201
-
-    def test_create_portfolio_with_energy_poverty_aid_succeeds(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """AC: Portfolio creation with energy_poverty_aid (CustomPolicyType) succeeds."""
-        import reformlab.templates.energy_poverty_aid  # noqa: F401
-
-        energy_aid_policy = {
-            "name": "Energy Poverty Aid",
-            "policy_type": "energy_poverty_aid",
-            "rate_schedule": {"2025": 150.0},
-            "exemptions": [],
-            "thresholds": [],
-            "covered_categories": [],
-            "extra_params": {
-                "income_ceiling": 11000.0,
-                "energy_share_threshold": 0.08,
-                "base_aid_amount": 150.0,
-            },
-        }
-
-        body = {
-            "name": "test-energy-aid-portfolio",
-            "description": "Portfolio with energy poverty aid",
-            "policies": [_VALID_POLICIES[0], energy_aid_policy],
-        }
-
-        response = client.post("/api/portfolios", json=body, headers=auth_headers)
-        assert response.status_code == 201
-
-    def test_create_portfolio_with_invalid_custom_type_fails(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """AC: Portfolio creation with unavailable custom type fails with 422."""
-        invalid_policy = {
-            "name": "Invalid Policy",
-            "policy_type": "unavailable_custom_type",
-            "rate_schedule": {"2025": 100.0},
-            "exemptions": [],
-            "thresholds": [],
-            "covered_categories": [],
-            "extra_params": {},
-        }
-
-        body = {
-            "name": "test-invalid-custom-portfolio",
-            "description": "Portfolio with unavailable type",
-            "policies": [_VALID_POLICIES[0], invalid_policy],
-        }
-
-        response = client.post("/api/portfolios", json=body, headers=auth_headers)
-        assert response.status_code == 422
-        detail = response.json()["detail"]
-        assert "Invalid policy_type" in detail["what"]
-        assert "unavailable_custom_type" in detail["what"]
-
-    def test_error_message_identifies_unavailable_policy(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """AC: Error message clearly identifies the unavailable policy type.
-
-        Story 24.3 code review fix: runtime availability is now enforced at
-        preflight time (test_preflight_runtime.py), not at portfolio creation.
-        This test verifies that portfolio creation with a custom type succeeds
-        when the type is properly registered.
-        """
-        import uuid
-
-        unique_suffix = uuid.uuid4().hex[:8]
-        portfolio_name = f"test-unavail-rt-{unique_suffix}"
-
-        # Create a new custom type for testing
-        from dataclasses import dataclass
-
-        from reformlab.templates.schema import (
-            PolicyParameters,
-            register_custom_template,
-            register_policy_type,
-        )
-
-        custom_type = register_policy_type("test_unavailable_runtime")
-
-        @dataclass(frozen=True)
-        class TestUnavailableParams(PolicyParameters):
-            rate_schedule: dict[int, float]
-            exemptions: tuple = ()
-            thresholds: tuple = ()
-            covered_categories: tuple = ()
-
-        register_custom_template(custom_type, TestUnavailableParams)
-
-        unavailable_policy = {
-            "name": "Test Unavailable",
-            "policy_type": "test_unavailable_runtime",
-            "rate_schedule": {"2025": 100.0},
-            "exemptions": [],
-            "thresholds": [],
-            "covered_categories": [],
-            "extra_params": {},
-        }
-
-        body = {
-            "name": portfolio_name,
-            "description": "Portfolio with custom type",
-            "policies": [_VALID_POLICIES[0], unavailable_policy],
-        }
-
-        # Portfolio creation should succeed — runtime availability is
-        # enforced at preflight time, not at portfolio creation
-        response = client.post("/api/portfolios", json=body, headers=auth_headers)
-        assert response.status_code == 201
-
-        # Clean up
-        from reformlab.templates.schema import unregister_policy_type
-
-        unregister_policy_type("test_unavailable_runtime")
+    assert [item["name"] for item in api.get("/api/portfolios").json()] == ["my-set"]
+    assert api.get("/api/portfolios/damaged").status_code == 422
+    assert api.delete("/api/portfolios/damaged").status_code == 204

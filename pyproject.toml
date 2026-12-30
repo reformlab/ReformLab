@@ -67,7 +67,6 @@ select = ["E", "F", "I", "W"]
 [tool.ruff.lint.per-file-ignores]
 "tests/computation/test_openfisca_api_adapter.py" = ["E402"]
 "tests/computation/test_openfisca_integration.py" = ["E402"]
-"tests/templates/carbon_tax/test_performance.py" = ["E402"]
 
 [tool.mypy]
 python_version = "3.13"

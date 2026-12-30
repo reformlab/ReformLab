@@ -19,18 +19,6 @@ from reformlab.computation.ingestion import (
     ingest_csv,
     ingest_parquet,
 )
-from reformlab.computation.mapping import (
-    FieldMapping,
-    MappingConfig,
-    MappingError,
-    MappingValidationResult,
-    apply_input_mapping,
-    apply_output_mapping,
-    load_mapping,
-    load_mappings,
-    merge_mappings,
-    validate_mapping,
-)
 from reformlab.computation.openfisca_api_adapter import OpenFiscaApiAdapter
 from reformlab.computation.types import (
     ComputationResult,
@@ -38,8 +26,6 @@ from reformlab.computation.types import (
     PolicyConfig,
     PopulationData,
     RuntimeMode,
-    deserialize_policy,
-    serialize_policy,
 )
 
 __all__ = [
@@ -51,28 +37,16 @@ __all__ = [
     "OpenFiscaApiAdapter",
     "DEFAULT_OPENFISCA_OUTPUT_SCHEMA",
     "DataSchema",
-    "FieldMapping",
     "IngestionError",
     "IngestionResult",
-    "MappingConfig",
-    "MappingError",
-    "MappingValidationResult",
     "OutputFields",
     "PolicyConfig",
     "PopulationData",
     "RuntimeMode",
     "TypeMismatch",
-    "apply_input_mapping",
-    "apply_output_mapping",
     "ingest",
     "ingest_csv",
     "ingest_parquet",
-    "load_mapping",
-    "load_mappings",
-    "merge_mappings",
-    "validate_mapping",
     "get_compatibility_info",
     "load_matrix",
-    "deserialize_policy",
-    "serialize_policy",
 ]

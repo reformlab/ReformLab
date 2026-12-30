@@ -21,9 +21,6 @@ from fastapi.testclient import TestClient
 @pytest.fixture()
 def client() -> Generator[TestClient, Any, None]:
     """TestClient with custom types registered."""
-    import shutil
-
-    from reformlab.server.dependencies import get_registry
     from reformlab.templates.schema import (
         _CUSTOM_PARAMETERS_TO_POLICY_TYPE,
         _CUSTOM_POLICY_TYPES,
@@ -40,12 +37,6 @@ def client() -> Generator[TestClient, Any, None]:
 
     app = create_app()
     yield TestClient(app)
-
-    # Clean up test-template from registry
-    registry = get_registry()
-    test_template_path = registry.path / "test-template"
-    if test_template_path.exists():
-        shutil.rmtree(test_template_path)
 
     # Restore registrations
     _CUSTOM_POLICY_TYPES.clear()
@@ -106,156 +97,6 @@ class TestNonRegression:
             assert t["runtime_availability"] == "live_ready", (
                 f"Carbon tax template '{t['id']}' should remain live_ready"
             )
-
-
-# ============================================================================
-# Translation integration in the API layer
-# ============================================================================
-
-
-class TestTranslationAPIIntegration:
-    """Tests for translation integration in the execution path."""
-
-    def test_translate_policy_for_live_execution_subsidy(self) -> None:
-        """AC #2: Subsidy policy is translated for adapter consumption."""
-        from reformlab.interfaces.api import _translate_policy_for_live_execution
-        from reformlab.templates.schema import SubsidyParameters
-
-        policy = SubsidyParameters(
-            rate_schedule={2025: 5000.0},
-            income_caps={2025: 30000.0},
-            eligible_categories=("low_income",),
-        )
-        result = _translate_policy_for_live_execution(policy, "test-subsidy")
-        assert result is policy
-
-    def test_translate_policy_for_live_execution_vehicle_malus(self) -> None:
-        """AC #2: Vehicle malus policy is translated for adapter consumption."""
-        from reformlab.interfaces.api import _translate_policy_for_live_execution
-        from reformlab.templates.vehicle_malus import VehicleMalusParameters
-
-        policy = VehicleMalusParameters(
-            rate_schedule={2025: 50.0},
-            emission_threshold=118.0,
-            malus_rate_per_gkm=50.0,
-        )
-        result = _translate_policy_for_live_execution(policy, "test-malus")
-        assert result is policy
-
-    def test_translate_policy_for_live_execution_energy_poverty_aid(self) -> None:
-        """AC #2: Energy poverty aid policy is translated for adapter consumption."""
-        from reformlab.interfaces.api import _translate_policy_for_live_execution
-        from reformlab.templates.energy_poverty_aid import (
-            EnergyPovertyAidParameters,
-        )
-
-        policy = EnergyPovertyAidParameters(
-            rate_schedule={2025: 150.0},
-            income_ceiling=11000.0,
-            base_aid_amount=150.0,
-        )
-        result = _translate_policy_for_live_execution(policy, "test-aid")
-        assert result is policy
-
-    def test_translate_policy_carbon_tax_passthrough(self) -> None:
-        """AC #8: Carbon tax passes through translation unchanged."""
-        from reformlab.interfaces.api import _translate_policy_for_live_execution
-        from reformlab.templates.schema import CarbonTaxParameters
-
-        policy = CarbonTaxParameters(rate_schedule={2025: 44.6})
-        result = _translate_policy_for_live_execution(policy, "test-ct")
-        assert result is policy
-
-    def test_translate_policy_invalid_subsidy_raises_configuration_error(self) -> None:
-        """AC #4: Invalid subsidy parameters raise ConfigurationError."""
-        from reformlab.interfaces.api import _translate_policy_for_live_execution
-        from reformlab.interfaces.errors import ConfigurationError
-        from reformlab.templates.schema import SubsidyParameters
-
-        policy = SubsidyParameters(rate_schedule={})
-        with pytest.raises(ConfigurationError, match="rate_schedule"):
-            _translate_policy_for_live_execution(policy, "test-bad-subsidy")
-
-
-# ============================================================================
-# Normalization mapping tests
-# ============================================================================
-
-
-class TestNormalizationMappings:
-    """Tests for subsidy-family output variable normalization."""
-
-    def test_default_mapping_includes_subsidy_amount(self) -> None:
-        from reformlab.computation.result_normalizer import _DEFAULT_OUTPUT_MAPPING
-
-        assert "montant_subvention" in _DEFAULT_OUTPUT_MAPPING
-        assert _DEFAULT_OUTPUT_MAPPING["montant_subvention"] == "subsidy_amount"
-
-    def test_default_mapping_includes_subsidy_eligible(self) -> None:
-        from reformlab.computation.result_normalizer import _DEFAULT_OUTPUT_MAPPING
-
-        assert "eligible_subvention" in _DEFAULT_OUTPUT_MAPPING
-        assert _DEFAULT_OUTPUT_MAPPING["eligible_subvention"] == "subsidy_eligible"
-
-    def test_default_mapping_includes_vehicle_malus(self) -> None:
-        from reformlab.computation.result_normalizer import _DEFAULT_OUTPUT_MAPPING
-
-        assert "malus_ecologique" in _DEFAULT_OUTPUT_MAPPING
-        assert _DEFAULT_OUTPUT_MAPPING["malus_ecologique"] == "vehicle_malus"
-
-    def test_default_mapping_includes_energy_poverty_aid(self) -> None:
-        from reformlab.computation.result_normalizer import _DEFAULT_OUTPUT_MAPPING
-
-        assert "aide_energie" in _DEFAULT_OUTPUT_MAPPING
-        assert _DEFAULT_OUTPUT_MAPPING["aide_energie"] == "energy_poverty_aid"
-
-    def test_live_output_variables_include_new_french_names(self) -> None:
-        from reformlab.computation.result_normalizer import _DEFAULT_LIVE_OUTPUT_VARIABLES
-
-        assert "montant_subvention" in _DEFAULT_LIVE_OUTPUT_VARIABLES
-        assert "eligible_subvention" in _DEFAULT_LIVE_OUTPUT_VARIABLES
-        assert "malus_ecologique" in _DEFAULT_LIVE_OUTPUT_VARIABLES
-        assert "aide_energie" in _DEFAULT_LIVE_OUTPUT_VARIABLES
-
-    def test_normalization_renames_subsidy_columns(self) -> None:
-        """AC #7: Subsidy-family outputs are normalized correctly."""
-        import pyarrow as pa
-
-        from reformlab.computation.result_normalizer import _apply_default_mapping
-
-        table = pa.table({
-            "montant_subvention": pa.array([1000.0, 2000.0]),
-            "eligible_subvention": pa.array([1.0, 0.0]),
-            "salaire_net": pa.array([30000.0, 50000.0]),
-        })
-        result = _apply_default_mapping(table)
-        assert "subsidy_amount" in result.column_names
-        assert "subsidy_eligible" in result.column_names
-        assert "income" in result.column_names
-
-    def test_normalization_renames_vehicle_malus_column(self) -> None:
-        import pyarrow as pa
-
-        from reformlab.computation.result_normalizer import _apply_default_mapping
-
-        table = pa.table({
-            "malus_ecologique": pa.array([500.0, 0.0]),
-            "salaire_net": pa.array([30000.0, 50000.0]),
-        })
-        result = _apply_default_mapping(table)
-        assert "vehicle_malus" in result.column_names
-
-    def test_normalization_renames_energy_poverty_aid_column(self) -> None:
-        import pyarrow as pa
-
-        from reformlab.computation.result_normalizer import _apply_default_mapping
-
-        table = pa.table({
-            "aide_energie": pa.array([150.0, 0.0]),
-            "salaire_net": pa.array([30000.0, 50000.0]),
-        })
-        result = _apply_default_mapping(table)
-        assert "energy_poverty_aid" in result.column_names
 
 
 # ============================================================================

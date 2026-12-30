@@ -20,7 +20,7 @@ import pyarrow.parquet as pq
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 
 # Story 21.2 / AC7: Import canonical evidence literal types from reformlab.data
-from reformlab.data import (  # type: ignore[attr-defined]
+from reformlab.data import (
     DataAssetAccessMode,
     DataAssetOrigin,
     DataAssetTrustStatus,
@@ -138,36 +138,12 @@ def _get_population_origin(
     return "built-in"
 
 
-def _map_to_canonical_evidence(
-    legacy_origin: Literal["built-in", "generated", "uploaded"],
-) -> tuple[DataAssetOrigin, DataAssetAccessMode, DataAssetTrustStatus]:
-    """Map legacy origin tag to canonical evidence classification.
-
-    Story 21.2 / AC4: Mapping rules for population evidence fields.
-    Legacy origin field is preserved separately for UI compatibility.
-
-    Returns:
-        (canonical_origin, access_mode, trust_status) tuple
-
-    Raises:
-        HTTPException: If legacy_origin is not a recognized value (fail-fast)
-    """
-    if legacy_origin == "built-in":
-        return ("synthetic-public", "bundled", "exploratory")
-    elif legacy_origin == "generated":
-        return ("synthetic-public", "bundled", "exploratory")
-    elif legacy_origin == "uploaded":
-        # User-uploaded data lacks official provenance, classified as synthetic-public
-        return ("synthetic-public", "bundled", "exploratory")
-    else:
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "what": "Unknown population origin",
-                "why": f"Legacy origin {legacy_origin!r} is not recognized",
-                "fix": "Use one of: built-in, generated, uploaded",
-            },
-        )
+# What is said of a population that does not describe itself, such as an uploaded one.
+_UNDESCRIBED: tuple[DataAssetOrigin, DataAssetAccessMode, DataAssetTrustStatus] = (
+    "synthetic-public",
+    "bundled",
+    "exploratory",
+)
 
 
 def _load_population_table(file_path: Path) -> pa.Table:
@@ -220,48 +196,6 @@ def _read_uploaded_metadata(population_id: str) -> dict[str, Any] | None:
         return result
     except (json.JSONDecodeError, OSError):
         return None
-
-
-def _get_canonical_evidence_from_metadata(
-    metadata: dict[str, Any] | None,
-    legacy_origin: Literal["built-in", "generated", "uploaded"],
-) -> tuple[DataAssetOrigin, DataAssetAccessMode, DataAssetTrustStatus]:
-    """Get canonical evidence fields from metadata with defaults for legacy files.
-
-    Story 21.2 / Task 9: Legacy metadata without canonical fields loads with
-    appropriate defaults via the mapping function.
-    """
-    if metadata and all(k in metadata for k in ("canonical_origin", "access_mode", "trust_status")):
-        canonical_origin = metadata["canonical_origin"]
-        access_mode = metadata["access_mode"]
-        trust_status = metadata["trust_status"]
-
-        valid_origins = DataAssetOrigin.__args__
-        valid_modes = DataAssetAccessMode.__args__
-        valid_statuses = DataAssetTrustStatus.__args__
-
-        if canonical_origin not in valid_origins:
-            logger.warning(
-                "event=invalid_metadata field=canonical_origin value=%s using_fallback=true",
-                canonical_origin,
-            )
-            return _map_to_canonical_evidence(legacy_origin)
-        if access_mode not in valid_modes:
-            logger.warning(
-                "event=invalid_metadata field=access_mode value=%s using_fallback=true",
-                access_mode,
-            )
-            return _map_to_canonical_evidence(legacy_origin)
-        if trust_status not in valid_statuses:
-            logger.warning(
-                "event=invalid_metadata field=trust_status value=%s using_fallback=true",
-                trust_status,
-            )
-            return _map_to_canonical_evidence(legacy_origin)
-
-        return (canonical_origin, access_mode, trust_status)
-
-    return _map_to_canonical_evidence(legacy_origin)
 
 
 def _read_descriptor_from_folder(population_id: str, data_dir: Path) -> dict[str, Any] | None:
@@ -339,7 +273,7 @@ def _scan_populations_with_origin() -> list[PopulationLibraryItem]:
                 if descriptor.get("name"):
                     name = descriptor["name"]
             else:
-                canonical_origin, access_mode, trust_status = _map_to_canonical_evidence("built-in")
+                canonical_origin, access_mode, trust_status = _UNDESCRIBED
 
             # Folder-based populations are treated as "built-in" origin
             origin: Literal["built-in", "generated", "uploaded"] = "built-in"
@@ -402,7 +336,7 @@ def _scan_populations_with_origin() -> list[PopulationLibraryItem]:
                 trust_status = descriptor["trust_status"]
             else:
                 # Story 21.2 / AC3, AC4: Map legacy origin to canonical evidence fields
-                canonical_origin, access_mode, trust_status = _map_to_canonical_evidence(origin)
+                canonical_origin, access_mode, trust_status = _UNDESCRIBED
 
             items.append(
                 PopulationLibraryItem(
@@ -449,12 +383,7 @@ def _scan_populations_with_origin() -> list[PopulationLibraryItem]:
                 data_path = uploaded_dir / f"{pop_id}.parquet"
             households, column_count = _table_size(data_path)
 
-            # Story 21.2 / Task 9: Get canonical evidence from metadata with defaults
-            # for legacy files
-            canonical_origin, access_mode, trust_status = _get_canonical_evidence_from_metadata(
-                meta,
-                "uploaded",
-            )
+            canonical_origin, access_mode, trust_status = _UNDESCRIBED
             origin = "generated" if meta.get("origin") == "generated" else "uploaded"
 
             items.append(
@@ -1298,7 +1227,7 @@ async def upload_population(
         valid = len(missing_required) == 0
 
         # Create metadata sidecar with evidence fields (Story 21.2 / AC3)
-        canonical_origin, access_mode, trust_status = _map_to_canonical_evidence("uploaded")
+        canonical_origin, access_mode, trust_status = _UNDESCRIBED
         meta = {
             "id": population_id,
             "origin": "uploaded",  # Legacy field preserved
@@ -1352,7 +1281,7 @@ def save_generated_population(table: pa.Table, name: str, how: dict[str, Any]) -
     population_id = f"merged-{uuid.uuid4()}"
     taken = {item.name for item in _scan_populations_with_origin()}
     names = itertools.chain([name], (f"{name} ({number})" for number in itertools.count(2)))
-    canonical_origin, access_mode, trust_status = _map_to_canonical_evidence("generated")
+    canonical_origin, access_mode, trust_status = _UNDESCRIBED
     meta = {
         "id": population_id,
         "origin": "generated",

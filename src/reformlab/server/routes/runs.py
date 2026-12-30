@@ -16,8 +16,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from reformlab.server.dependencies import (
     ResultCache,
     get_adapter,
+    get_policy_sets,
     get_population_resolver,
-    get_registry,
     get_result_cache,
     get_result_store,
 )
@@ -27,7 +27,7 @@ from reformlab.server.models import (
     RunRequest,
     RunResponse,
 )
-from reformlab.server.routes.portfolios import _build_portfolio
+from reformlab.server.routes.portfolios import build_policy_set
 
 if TYPE_CHECKING:
     from reformlab.computation.adapter import ComputationAdapter
@@ -36,7 +36,6 @@ if TYPE_CHECKING:
     from reformlab.investment import InvestmentRun
     from reformlab.server.result_store import ResultStore
     from reformlab.templates.portfolios.portfolio import PolicyPortfolio
-    from reformlab.templates.registry import ScenarioRegistry
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +47,6 @@ async def run_simulation(
     body: RunRequest,
     cache: ResultCache = Depends(get_result_cache),
     store: ResultStore = Depends(get_result_store),
-    registry: ScenarioRegistry = Depends(get_registry),
 ) -> RunResponse:
     """Execute a simulation synchronously and return the result.
 
@@ -64,7 +62,7 @@ async def run_simulation(
     """
     _validate_run_dispatch(body)
 
-    policy_set = _requested_policy_set(body, registry)
+    policy_set = _requested_policy_set(body)
     if policy_set and body.runtime_mode == "live":
         _ensure_live_ready(policy_set)
 
@@ -435,41 +433,11 @@ def _build_run_response(
     )
 
 
-def _requested_policy_set(body: RunRequest, registry: ScenarioRegistry) -> PolicyPortfolio | None:
+def _requested_policy_set(body: RunRequest) -> PolicyPortfolio | None:
     """Return the policies composed on screen, or else the saved set the request names."""
-    from reformlab.templates.portfolios.portfolio import PolicyPortfolio
-    from reformlab.templates.registry import ScenarioNotFoundError
-
     if body.policies is not None:
-        return _build_portfolio(
-            name=body.portfolio_name or "Unsaved policy set",
-            description="",
-            policies=body.policies,
-        )
-    if not body.portfolio_name:
-        return None
-
-    try:
-        entry = registry.get(body.portfolio_name)
-    except ScenarioNotFoundError:
-        raise HTTPException(
-            status_code=404,
-            detail={
-                "what": f"Policy set '{body.portfolio_name}' not found",
-                "why": "It was deleted, or never saved",
-                "fix": "Choose or compose another policy set in step 1, then run again",
-            },
-        )
-    if not isinstance(entry, PolicyPortfolio):
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "what": "Not a portfolio",
-                "why": f"Registry entry '{body.portfolio_name}' is a scenario, not a portfolio",
-                "fix": "Use template_name for single-policy scenarios",
-            },
-        )
-    return entry
+        return build_policy_set(body.portfolio_name or "Unsaved policy set", "", body.policies)
+    return get_policy_sets().get(body.portfolio_name) if body.portfolio_name else None
 
 
 def _ensure_live_ready(portfolio: PolicyPortfolio) -> None:

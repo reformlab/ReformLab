@@ -76,12 +76,72 @@ def test_lump_sum_dividend_returns_all_revenue() -> None:
     assert result["disposable_income"].to_pylist() == [20_150.0, 29_850.0]
 
 
+def test_a_weight_counts_a_row_for_several_households() -> None:
+    """2 t for 3 households and 5 t for 1: 1100 EUR shared between 4."""
+    population = _emissions(2.0, 5.0).append_column("household_weight", pa.array([3.0, 1.0]))
+    result, _ = simulate_household_carbon_tax(population, _policy(redistribution_type="lump_sum"), 2026)
+
+    assert result["redistribution"].to_pylist() == [275.0, 275.0]
+    assert result["household_weight"].to_pylist() == [3.0, 1.0]
+
+
+def test_a_progressive_dividend_gives_more_to_the_tenths_with_a_higher_share() -> None:
+    """The richer half starts at tenth 6; a tenth without a share has 1."""
+    shares = {"decile_1": 1.5, "decile_6": 0.5}
+    policy = _policy(redistribution_type="progressive_dividend", income_weights=shares)
+    result, _ = simulate_household_carbon_tax(_emissions(2.0, 5.0), policy, 2026)
+
+    assert result["redistribution"].to_pylist() == pytest.approx([700 * 0.75, 700 * 0.25])
+    assert result["carbon_tax"].to_pylist() == [200.0, 500.0]
+
+
+@pytest.mark.parametrize(
+    "multipliers",
+    [
+        {"income_weights": {"decile_1": 0.5, "decile_6": 1.5}},
+        {
+            "thresholds": ({"name": "progressive_rate_multipliers", "decile_1": 0.5, "decile_6": 1.5},),
+            "redistribution_type": "progressive_dividend",
+            "income_weights": {"decile_1": 9.0},
+        },
+    ],
+)
+def test_the_rate_can_depend_on_the_tenth(multipliers: dict[str, Any]) -> None:
+    result, _ = simulate_household_carbon_tax(_emissions(2.0, 5.0), _policy(**multipliers), 2026)
+    assert result["carbon_tax"].to_pylist() == [100.0, 750.0]
+
+
+def test_an_exemption_lowers_the_rate_of_one_fuel() -> None:
+    policy = _policy(
+        exemptions=(
+            {"category": "heating_fuel", "rate_reduction": 1.0},
+            {"category": "transport_fuel", "rate_reduction": 0.25},
+        )
+    )
+    result, _ = simulate_household_carbon_tax(_fuels(), policy, 2026)
+    assert result["carbon_tax"].to_pylist() == pytest.approx([232.0 * 0.75 + 0.8 * 208.6])
+
+
+def test_a_table_without_households_pays_nothing() -> None:
+    policy = _policy(redistribution_type="lump_sum")
+    result, _ = simulate_household_carbon_tax(_emissions(1.0).slice(0, 0), policy, 2026)
+    assert result.num_rows == 0
+
+
 @pytest.mark.parametrize(
     ("population", "policy", "message"),
     [
         (_emissions(2.0).drop_columns(["income"]), _policy(), "missing column"),
         (_emissions(2.0).drop_columns(["carbon_emissions"]), _policy(), "carbon_emissions"),
         (_emissions(2.0, None), _policy(), "missing values"),
+        (_emissions(2.0), _policy(rate_schedule={2025: 1.0, 2027: 1.0}), "only for 2025, 2027"),
+        (_emissions(2.0), _policy(rate_schedule={2026: -1.0}), "negative rate for 2026"),
+        (_emissions(2.0), _policy(redistribution_type="by_region"), "unknown redistribution 'by_region'"),
+        (
+            _emissions(2.0),
+            _policy(redistribution_type="progressive_dividend", income_weights={"decile_1": 0.0}),
+            "nobody would get the dividend",
+        ),
         (_emissions(2.0), _policy(covered_categories=()), "covered_categories is empty"),
         (_emissions(2.0), _policy(covered_categories=("natural_gas",)), "partial coverage"),
         (

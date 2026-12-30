@@ -20,7 +20,7 @@ if TYPE_CHECKING:
     from reformlab.interfaces.result import SimulationResult
     from reformlab.server.population_resolver import PopulationResolver
     from reformlab.server.result_store import ResultStore
-    from reformlab.templates.registry import ScenarioRegistry
+    from reformlab.templates.portfolios import PolicySetStore
 
 logger = logging.getLogger(__name__)
 
@@ -79,7 +79,6 @@ class ResultCache:
 _result_cache = ResultCache(max_size=10)
 _adapter: ComputationAdapter | None = None
 _result_store: ResultStore | None = None
-_registry: ScenarioRegistry | None = None
 _population_resolver: PopulationResolver | None = None
 
 
@@ -98,14 +97,11 @@ def get_result_store() -> ResultStore:
     return _result_store
 
 
-def get_registry() -> ScenarioRegistry:
-    """Return the global scenario registry (lazy-initialized)."""
-    global _registry  # noqa: PLW0603
-    if _registry is None:
-        from reformlab.templates.registry import ScenarioRegistry
+def get_policy_sets() -> PolicySetStore:
+    """Return the store of the policy sets saved by the user."""
+    from reformlab.templates.portfolios import PolicySetStore
 
-        _registry = ScenarioRegistry()
-    return _registry
+    return PolicySetStore()
 
 
 def get_population_resolver() -> PopulationResolver:
@@ -181,11 +177,11 @@ def _create_live_adapter() -> ComputationAdapter:
     output variables matching the normalizer's mapping.
     """
     from reformlab.computation.openfisca_api_adapter import OpenFiscaApiAdapter
-    from reformlab.computation.result_normalizer import _DEFAULT_LIVE_OUTPUT_VARIABLES
+    from reformlab.computation.result_normalizer import LIVE_OUTPUT_VARIABLES
 
     return OpenFiscaApiAdapter(
         country_package="openfisca_france",
-        output_variables=_DEFAULT_LIVE_OUTPUT_VARIABLES,
+        output_variables=LIVE_OUTPUT_VARIABLES,
     )
 
 

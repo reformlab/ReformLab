@@ -13,7 +13,6 @@ Run with: uv run pytest tests/computation/test_openfisca_integration.py -m integ
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any
 
 import pyarrow as pa
@@ -21,7 +20,6 @@ import pytest
 
 openfisca_france = pytest.importorskip("openfisca_france")
 
-from reformlab.computation.mapping import apply_output_mapping, load_mapping
 from reformlab.computation.openfisca_api_adapter import OpenFiscaApiAdapter
 from reformlab.computation.types import ComputationResult, PolicyConfig, PopulationData
 from reformlab.templates.schema import PolicyParameters
@@ -330,86 +328,6 @@ class TestMultiEntityPopulation:
 
 # ---------------------------------------------------------------------------
 # AC-5: Variable mapping round-trip (Task 6)
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.integration
-class TestVariableMappingRoundTrip:
-    """AC-5: Variable mapping correctly renames OpenFisca columns to project names."""
-
-    def test_mapping_renames_columns_correctly(self, tbs: Any, tmp_path: Path) -> None:
-        """AC-5: apply_output_mapping renames OpenFisca variable names to project names."""
-        from openfisca_core.simulation_builder import SimulationBuilder
-
-        mapping_yaml = tmp_path / "test_mapping.yaml"
-        mapping_yaml.write_text(
-            "version: 1\n"
-            "mappings:\n"
-            "  - openfisca_name: impot_revenu_restant_a_payer\n"
-            "    project_name: income_tax\n"
-            "    direction: output\n"
-            "    type: float64\n"
-            "  - openfisca_name: salaire_net\n"
-            "    project_name: net_salary\n"
-            "    direction: output\n"
-            "    type: float64\n"
-        )
-
-        config = load_mapping(mapping_yaml)
-
-        entities_dict = _build_entities_dict()
-        builder = SimulationBuilder()
-        simulation = builder.build_from_entities(tbs, entities_dict)
-
-        irpp_val = simulation.calculate("impot_revenu_restant_a_payer", "2024")
-        salaire_net_val = simulation.calculate_add("salaire_net", "2024")
-
-        original_table = pa.table({
-            "impot_revenu_restant_a_payer": pa.array(irpp_val),
-            "salaire_net": pa.array(salaire_net_val),
-        })
-
-        mapped_table = apply_output_mapping(original_table, config)
-
-        assert "income_tax" in mapped_table.column_names
-        assert "net_salary" in mapped_table.column_names
-        assert "impot_revenu_restant_a_payer" not in mapped_table.column_names
-        assert "salaire_net" not in mapped_table.column_names
-
-    def test_mapped_values_are_numerically_identical(self, tbs: Any, tmp_path: Path) -> None:
-        """AC-5: Mapped values are numerically identical to unmapped values."""
-        from openfisca_core.simulation_builder import SimulationBuilder
-
-        mapping_yaml = tmp_path / "test_mapping.yaml"
-        mapping_yaml.write_text(
-            "version: 1\n"
-            "mappings:\n"
-            "  - openfisca_name: impot_revenu_restant_a_payer\n"
-            "    project_name: income_tax\n"
-            "    direction: output\n"
-            "    type: float64\n"
-        )
-
-        config = load_mapping(mapping_yaml)
-
-        entities_dict = _build_entities_dict()
-        builder = SimulationBuilder()
-        simulation = builder.build_from_entities(tbs, entities_dict)
-
-        irpp_val = simulation.calculate("impot_revenu_restant_a_payer", "2024")
-
-        original_table = pa.table({
-            "impot_revenu_restant_a_payer": pa.array(irpp_val),
-        })
-        mapped_table = apply_output_mapping(original_table, config)
-
-        original_value = original_table.column("impot_revenu_restant_a_payer")[0].as_py()
-        mapped_value = mapped_table.column("income_tax")[0].as_py()
-        assert original_value == mapped_value
-
-
-# ---------------------------------------------------------------------------
-# AC-6: Output quality validation (Task 7)
 # ---------------------------------------------------------------------------
 
 

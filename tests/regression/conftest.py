@@ -149,19 +149,17 @@ def tmp_store(tmp_path: Path) -> Any:
 
 @pytest.fixture()
 def client(tmp_path: Path, tmp_store: Any, monkeypatch: pytest.MonkeyPatch) -> TestClient:
-    """Create a FastAPI test client with isolated store, registry, and adapter."""
+    """Create a FastAPI test client with isolated results, policy sets and adapter."""
     import reformlab.server.dependencies as deps
     from reformlab.computation.mock_adapter import MockAdapter
-    from reformlab.server.dependencies import ResultCache, get_registry, get_result_cache, get_result_store
-    from reformlab.templates.registry import ScenarioRegistry
+    from reformlab.server.dependencies import ResultCache, get_result_cache, get_result_store
 
-    registry = ScenarioRegistry(registry_path=tmp_path / "registry")
     adapter = MockAdapter(compute_fn=_surfaced_pack_output)
 
     monkeypatch.setattr(deps, "_adapter", adapter)
     monkeypatch.setattr(deps, "_result_store", tmp_store)
     monkeypatch.setattr(deps, "_result_cache", ResultCache(max_size=20))
-    monkeypatch.setattr(deps, "_registry", registry)
+    monkeypatch.setenv("REFORMLAB_REGISTRY_PATH", str(tmp_path / "registry"))
     monkeypatch.setenv("REFORMLAB_ENV", "dev")
 
     from reformlab.server.app import create_app
@@ -169,7 +167,6 @@ def client(tmp_path: Path, tmp_store: Any, monkeypatch: pytest.MonkeyPatch) -> T
     app = create_app()
     app.dependency_overrides[get_result_store] = lambda: tmp_store
     app.dependency_overrides[get_result_cache] = lambda: deps._result_cache
-    app.dependency_overrides[get_registry] = lambda: registry
     return TestClient(app)
 
 

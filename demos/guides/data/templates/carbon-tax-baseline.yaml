@@ -1,4 +1,3 @@
-$schema: ./schema/scenario-template.schema.json
 version: '1.0'
 name: French Carbon Tax 2026
 description: Standard French carbon tax trajectory with agricultural exemption

@@ -29,7 +29,7 @@ Public API:
     reproduce_from_package: Re-execute simulation from an imported package
 """
 
-from reformlab.governance.capture import TESTED_MAX_HORIZON_YEARS, long_horizon_warning, not_validated_warning
+from reformlab.governance.capture import TESTED_MAX_HORIZON_YEARS, long_horizon_warning
 from reformlab.governance.errors import (
     ManifestIntegrityError,
     ManifestValidationError,
@@ -65,7 +65,6 @@ __all__ = [
     "ManifestValidationError",
     "TESTED_MAX_HORIZON_YEARS",
     "long_horizon_warning",
-    "not_validated_warning",
     "hash_file",
     "hash_input_artifacts",
     "hash_output_artifacts",

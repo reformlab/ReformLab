@@ -633,15 +633,13 @@ class TestRunScenario:
         assert "ApiMappingError" not in message
         assert error.value.status_code == 422
 
-    def test_the_manifest_warns_about_the_scenario_and_long_runs(self) -> None:
-        short = run_scenario(SCENARIO, adapter=MockAdapter()).manifest.warnings
-        assert len(short) == 1
-        assert "test-scenario" in short[0] and "not marked as validated" in short[0]
+    def test_the_manifest_warns_about_long_runs(self) -> None:
+        def warnings(end_year: int) -> list[str]:
+            return run_scenario({**SCENARIO, "end_year": end_year}, adapter=MockAdapter()).manifest.warnings
 
-        longer = run_scenario({**SCENARIO, "end_year": 2045}, adapter=MockAdapter()).manifest.warnings
-        assert longer[0] == short[0]
-        assert "21 years exceeds tested range" in longer[1]
-        assert len(run_scenario({**SCENARIO, "end_year": 2044}, adapter=MockAdapter()).manifest.warnings) == 1
+        assert warnings(2025) == warnings(2044) == []
+        (warning,) = warnings(2045)
+        assert "21 years exceeds tested range" in warning
 
     def test_the_manifest_describes_the_file_as_it_was_before_the_run(self, tmp_path: Path) -> None:
         path = tmp_path / "population.csv"

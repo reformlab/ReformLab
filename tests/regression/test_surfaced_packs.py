@@ -439,7 +439,7 @@ class TestRuntimeAvailabilityGuard:
                     ),
                 ),
             )
-            deps.get_registry().save(portfolio, portfolio_name)
+            deps.get_policy_sets().save(portfolio, portfolio_name)
 
             live_response = client.post(
                 "/api/runs",

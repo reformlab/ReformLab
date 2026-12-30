@@ -15,10 +15,6 @@ from reformlab.data.descriptor import (
     DataAssetTrustStatus,
     DatasetDescriptor,
 )
-from reformlab.data.emission_factors import (
-    EmissionFactorIndex,
-    build_emission_factor_index,
-)
 from reformlab.data.errors import EvidenceAssetError
 from reformlab.data.pipeline import (
     DatasetManifest,
@@ -42,12 +38,10 @@ __all__ = [
     "DatasetManifest",
     "DatasetRegistry",
     "DataSourceMetadata",
-    "EmissionFactorIndex",
     "EvidenceAssetError",
     "NumericColumnComparison",
     "PopulationComparison",
     "SYNTHETIC_POPULATION_SCHEMA",
-    "build_emission_factor_index",
     "compare_populations",
     "generate_synthetic_population",
     "hash_file",

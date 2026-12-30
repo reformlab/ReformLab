@@ -15,12 +15,11 @@ from __future__ import annotations
 
 import logging
 from dataclasses import replace
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any
 
 import pyarrow as pa
 import pyarrow.compute as pc
 
-from reformlab.computation.translator import TranslationError, translate_policy
 from reformlab.data.weights import WEIGHT_COLUMN
 from reformlab.orchestrator.computation_step import (
     COMPUTATION_METADATA_KEY,
@@ -50,14 +49,6 @@ logger = logging.getLogger(__name__)
 
 PORTFOLIO_METADATA_KEY = "portfolio_metadata"
 PORTFOLIO_RESULTS_KEY = "portfolio_results"
-
-_LIVE_TRANSLATED_POLICY_TYPES = frozenset({
-    "subsidy",
-    "vehicle_malus",
-    "energy_poverty_aid",
-})
-_LIVE_PASSTHROUGH_POLICY_TYPES = frozenset({"carbon_tax", "rebate", "feebate"})
-
 
 # Household characteristics that every policy result repeats
 _HOUSEHOLD_COLUMNS = ("income", WEIGHT_COLUMN)
@@ -341,7 +332,6 @@ class PortfolioComputationStep:
         "_adapter",
         "_population",
         "_portfolio",
-        "_runtime_mode",
         "_name",
     )
 
@@ -350,7 +340,6 @@ class PortfolioComputationStep:
         adapter: ComputationAdapter,
         population: PopulationData,
         portfolio: PolicyPortfolio,
-        runtime_mode: Literal["live", "replay"] = "live",
         name: str = "portfolio_computation",
     ) -> None:
         """Initialize the portfolio computation step.
@@ -368,7 +357,6 @@ class PortfolioComputationStep:
         self._adapter = adapter
         self._population = population
         self._portfolio = portfolio
-        self._runtime_mode = runtime_mode
         self._name = name
 
         # Defensive validation (should be guaranteed by PolicyPortfolio.__post_init__)
@@ -421,40 +409,10 @@ class PortfolioComputationStep:
             policy_name = policy_cfg.name or policy_cfg.policy_type.value
             policy_type_value = policy_cfg.policy_type.value
 
-            if self._runtime_mode == "replay" or _can_skip_live_translation(policy_type_value):
-                comp_policy = _to_computation_policy(policy_cfg)
-            else:
-                # Story 24.3: Translate domain policy for live execution.
-                try:
-                    translated_policy = translate_policy(
-                        policy_cfg.policy, f"{self._portfolio.name}[{i}]"
-                    )
-                    translated_cfg = replace(policy_cfg, policy=translated_policy)
-                    comp_policy = _to_computation_policy(translated_cfg)
-                except TranslationError as exc:
-                    logger.error(
-                        "event=portfolio_translation_error year=%d "
-                        "policy_index=%d policy_type=%s adapter_version=%s what=%s",
-                        year,
-                        i,
-                        policy_type_value,
-                        adapter_version,
-                        exc.what,
-                    )
-                    raise PortfolioComputationStepError(
-                        f"Translation failed: {exc.what}",
-                        year=year,
-                        adapter_version=adapter_version,
-                        policy_index=i,
-                        policy_name=policy_name,
-                        policy_type=policy_type_value,
-                        original_error=exc,
-                    ) from exc
-
             try:
                 result = self._adapter.compute(
                     population=self._population,
-                    policy=comp_policy,
+                    policy=_to_computation_policy(policy_cfg),
                     period=year,
                 )
             except Exception as e:
@@ -581,14 +539,6 @@ def _get_adapter_version(
             adapter_version,
         )
     return adapter_version
-
-
-def _can_skip_live_translation(policy_type_value: str) -> bool:
-    """Return whether live execution can pass policy parameters to the adapter as-is."""
-    return (
-        policy_type_value in _LIVE_PASSTHROUGH_POLICY_TYPES
-        or policy_type_value not in _LIVE_TRANSLATED_POLICY_TYPES
-    )
 
 
 def _validate_policy_type(

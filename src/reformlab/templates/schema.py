@@ -125,11 +125,6 @@ class FeebateParameters(PolicyParameters):
     pivot_point: float = 0.0
     fee_rate: float = 0.0
     rebate_rate: float = 0.0
-    # Track whether numeric fields were explicitly provided in source config.
-    # This allows reform merges to distinguish "unset" from explicit zero values.
-    _pivot_point_set: bool = field(default=False, repr=False, compare=False)
-    _fee_rate_set: bool = field(default=False, repr=False, compare=False)
-    _rebate_rate_set: bool = field(default=False, repr=False, compare=False)
 
 
 # ====================================================================
@@ -337,10 +332,13 @@ def list_custom_registrations() -> dict[str, type[PolicyParameters]]:
     return result
 
 
-def _reset_custom_registrations() -> None:
-    """Reset all custom type registrations. For test teardown only."""
-    _CUSTOM_POLICY_TYPES.clear()
-    _CUSTOM_PARAMETERS_TO_POLICY_TYPE.clear()
+def parameters_class(policy_type: str) -> type[PolicyParameters]:
+    """Return the class that holds the parameters of a type of policy, shipped or registered."""
+    for known in (_PARAMETERS_TO_POLICY_TYPE, _CUSTOM_PARAMETERS_TO_POLICY_TYPE):
+        for cls, registered in known.items():
+            if registered.value == policy_type:
+                return cls
+    raise TemplateError(f"No parameters are known for the policy type {policy_type!r}.")
 
 
 def infer_policy_type(policy: PolicyParameters) -> PolicyType | CustomPolicyType:
@@ -401,17 +399,10 @@ def _resolve_policy_type(
 
 
 @dataclass(frozen=True)
-class ScenarioTemplate:
-    """Base scenario template shape shared by baseline and reform variants.
+class BaselineScenario:
+    """A policy and the years it is simulated for.
 
-    ``policy_type`` can be omitted when constructing instances with a typed
-    ``policy`` object — it will be inferred automatically from the parameter
-    class (e.g. ``CarbonTaxParameters`` → ``PolicyType.CARBON_TAX``).
-
-    Custom policy types registered via ``register_policy_type()`` and
-    ``register_custom_template()`` are also supported. The JSON Schema
-    validation only covers built-in types; custom types bypass JSON Schema
-    and are validated at runtime by the registration registry.
+    ``policy_type`` comes from the class of ``policy`` when it is left out.
     """
 
     name: str
@@ -420,46 +411,8 @@ class ScenarioTemplate:
     policy_type: PolicyType | CustomPolicyType | None = None
     description: str = ""
     version: str = "1.0"
-    schema_ref: str = ""
 
     def __post_init__(self) -> None:
-        resolved = _resolve_policy_type(self.policy, self.policy_type)
-        if resolved is not self.policy_type:
-            object.__setattr__(self, "policy_type", resolved)
-
-
-@dataclass(frozen=True)
-class BaselineScenario(ScenarioTemplate):
-    """A baseline scenario template configuration.
-
-    Immutable dataclass representing a complete baseline policy scenario
-    with all parameters specified.
-    """
-
-
-@dataclass(frozen=True)
-class ReformScenario:
-    """A reform scenario that overrides a baseline.
-
-    Reform scenarios inherit unspecified parameters from their baseline.
-    The baseline_ref links to the baseline scenario ID.
-
-    ``policy_type`` can be omitted — it will be inferred from the ``policy``
-    parameter class.
-    """
-
-    name: str
-    baseline_ref: str
-    policy: PolicyParameters
-    policy_type: PolicyType | CustomPolicyType | None = None
-    description: str = ""
-    version: str = "1.0"
-    schema_ref: str = ""
-    year_schedule: YearSchedule | None = None  # Optionally override baseline schedule
-
-    def __post_init__(self) -> None:
-        if not self.baseline_ref or not self.baseline_ref.strip():
-            raise ValueError("baseline_ref is required for ReformScenario")
         resolved = _resolve_policy_type(self.policy, self.policy_type)
         if resolved is not self.policy_type:
             object.__setattr__(self, "policy_type", resolved)

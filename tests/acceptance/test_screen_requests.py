@@ -225,7 +225,7 @@ def test_mistakes_are_explained(api: TestClient) -> None:
 
     deleted = _launch(api, portfolio_name="my-taxes")
     assert deleted.status_code == 404
-    assert deleted.json()["detail"]["what"] == "Policy set 'my-taxes' not found"
+    assert deleted.json()["what"] == "Policy set 'my-taxes' not found"
     assert "/api/" not in deleted.text
 
     no_policy = _launch(api)
@@ -307,7 +307,9 @@ def test_a_policy_set_of_a_forgotten_type_does_not_hide_the_others(api: TestClie
     finally:
         unregister_policy_type("forgotten_type")
     assert [entry["name"] for entry in api.get("/api/portfolios").json()] == ["kept"]
-    assert api.get("/api/portfolios/lost").status_code == 404
+    lost = api.get("/api/portfolios/lost")
+    assert lost.status_code == 422
+    assert "forgotten_type" in lost.json()["why"]
 
 
 def test_a_run_is_reproduced_from_its_package(api: TestClient, tmp_path: Path) -> None:
@@ -352,8 +354,8 @@ def test_a_composed_policy_set_is_simulated_without_being_saved(api: TestClient)
     assert overlap["description"].endswith("their amounts add up.")
 
     empty = _launch(api, **_composed([]))
-    assert empty.status_code == 400
-    assert empty.json()["detail"]["fix"] == "Add at least 1 policy to the portfolio"
+    assert empty.status_code == 422
+    assert empty.json()["fix"] == "Add at least one policy"
 
 
 def test_a_setting_that_a_run_would_ignore_is_refused(api: TestClient) -> None:

@@ -565,54 +565,6 @@ class TestPanelBuilderWithNormalizer:
         assert "revenu_disponible" not in panel.table.column_names
         assert "irpp_economique" not in panel.table.column_names
 
-    def test_panel_metadata_records_normalization(self) -> None:
-        """Metadata includes 'normalized': true when normalizer is provided."""
-        years = [2020, 2021]
-        yearly_states: dict[int, YearState] = {}
-
-        for year in years:
-            table = pa.table({
-                "household_id": pa.array([1, 2, 3], type=pa.int64()),
-                "income": pa.array([50000.0 + year, 60000.0 + year, 70000.0 + year]),
-            })
-            comp_result = ComputationResult(
-                output_fields=table,
-                adapter_version="test-1.0.0",
-                period=year,
-            )
-            yearly_states[year] = YearState(
-                year=year,
-                data={COMPUTATION_RESULT_KEY: comp_result},
-                seed=42 + year,
-                metadata={},
-            )
-
-        result = OrchestratorResult(
-            success=True,
-            yearly_states=yearly_states,
-            errors=[],
-            failed_year=None,
-            metadata={
-                "start_year": 2020,
-                "end_year": 2021,
-                "seed": 42,
-                "step_pipeline": ["computation"],
-            },
-        )
-
-        # Normalizer is provided
-        def normalizer(comp_result: ComputationResult) -> pa.Table:
-            return comp_result.output_fields  # Identity normalizer
-
-        panel = PanelOutput.from_orchestrator_result(result, normalizer=normalizer)
-
-        # Metadata should record normalization
-        assert "normalized" in panel.metadata
-        assert panel.metadata["normalized"] is True
-        assert "mapping_applied" in panel.metadata
-        # Identity normalizer does not rename columns, so mapping_applied is False
-        assert panel.metadata["mapping_applied"] is False
-
     def test_no_normalizer_preserves_current_behavior(self) -> None:
         """Without normalizer, behavior is unchanged (regression)."""
         years = [2020, 2021]
@@ -628,11 +580,6 @@ class TestPanelBuilderWithNormalizer:
         assert "year" in panel.table.column_names
         assert "household_id" in panel.table.column_names
 
-        # Metadata should indicate no normalization
-        assert "normalized" in panel.metadata
-        assert panel.metadata["normalized"] is False
-        assert "mapping_applied" in panel.metadata
-        assert panel.metadata["mapping_applied"] is False
 
 
 # ============================================================================

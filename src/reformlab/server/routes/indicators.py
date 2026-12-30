@@ -194,7 +194,6 @@ async def compute_sensitivity(
     resolver: PopulationResolver = Depends(get_population_resolver),
 ) -> IndicatorResponse:
     """Rerun carbon taxes with each documented variant of the population's inputs."""
-    from reformlab.computation.types import deserialize_policy
     from reformlab.governance.hashing import hash_file
     from reformlab.interfaces.api import load_population
     from reformlab.interfaces.errors import ConfigurationError
@@ -206,6 +205,7 @@ async def compute_sensitivity(
         load_variants,
     )
     from reformlab.templates.carbon_tax.current_law import current_law, current_law_rate
+    from reformlab.templates.policy_format import policy_from_dict
     from reformlab.templates.schema import CarbonTaxParameters
 
     metadata = _metadata_or_404(body.run_id, store)
@@ -225,7 +225,7 @@ async def compute_sensitivity(
         raise unavailable("This run did not record its policies", "Run the simulation again")
     policies: list[CarbonTaxParameters] = []
     for entry in entries:
-        policy = deserialize_policy(entry["policy"], entry["policy_type"])
+        policy = policy_from_dict(entry["policy"], entry["policy_type"])
         if not isinstance(policy, CarbonTaxParameters):
             raise unavailable("Only carbon taxes have one", "Select a run with only carbon taxes")
         policies.append(policy)

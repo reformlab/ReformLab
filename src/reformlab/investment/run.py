@@ -47,7 +47,7 @@ def added_rates(
     policies: Sequence[CarbonTaxParameters], years: Iterable[int], law_rate: float
 ) -> dict[int, Scale]:
     """Return what the policies add to the tax in force on one tonne of CO2, by fuel and tenth."""
-    tenths = pa.array(range(1, TENTHS + 1), type=pa.int64())
+    tenths = np.arange(1, TENTHS + 1)
     one_row_per_tenth = pa.table({"household_id": tenths})
     return {
         year: {
@@ -98,8 +98,7 @@ class InvestmentRun:
 
     @property
     def _tenths(self) -> np.ndarray:
-        incomes = self.population.column("income").combine_chunks()
-        return np.asarray(assign_income_deciles(incomes, household_weights(self.population)))
+        return assign_income_deciles(self.population.column("income"), household_weights(self.population))
 
     @property
     def _households(self) -> np.ndarray:

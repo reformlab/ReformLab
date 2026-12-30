@@ -405,24 +405,17 @@ class TestPortfolioExecution:
         tmp_store: ResultStore,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """404 when portfolio_name not in registry."""
+        """404 when no policy set has this name."""
         import reformlab.server.dependencies as deps
 
         monkeypatch.setattr(deps, "_adapter", MockAdapter())
         monkeypatch.setattr(deps, "_result_store", tmp_store)
 
-        # Create an empty registry backed by tmp_path
-        from reformlab.templates.registry import ScenarioRegistry
-
-        empty_registry = ScenarioRegistry(registry_path=tmp_store._base_dir / "empty_registry")
-        monkeypatch.setattr(deps, "_registry", empty_registry)
-
         from reformlab.server.app import create_app
-        from reformlab.server.dependencies import get_registry, get_result_store
+        from reformlab.server.dependencies import get_result_store
 
         app = create_app()
         app.dependency_overrides[get_result_store] = lambda: tmp_store
-        app.dependency_overrides[get_registry] = lambda: empty_registry
 
         client = TestClient(app)
         login = client.post("/api/auth/login", json={"password": "test-password-123"})
@@ -438,7 +431,7 @@ class TestPortfolioExecution:
             },
         )
         assert response.status_code == 404
-        assert "not found" in response.json()["detail"]["what"].lower()
+        assert "not found" in response.json()["what"].lower()
 
     def test_existing_template_runs_unchanged(
         self, client_with_store: TestClient, auth_headers: dict[str, str]

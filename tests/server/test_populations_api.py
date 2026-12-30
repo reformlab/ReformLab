@@ -595,6 +595,12 @@ class TestPopulationUploadEndpoint:
         assert meta["origin"] == "uploaded"
         assert meta["id"] == population_id
 
+        # Nothing says where the file comes from, so the screen must not show it as official data
+        library = client.get("/api/populations", headers=auth_headers).json()["populations"]
+        (item,) = [population for population in library if population["id"] == population_id]
+        evidence = [item[key] for key in ("canonical_origin", "access_mode", "trust_status")]
+        assert evidence == ["synthetic-public", "bundled", "exploratory"]
+
     def test_upload_rejects_non_csv_parquet_files(
         self,
         client: TestClient,
