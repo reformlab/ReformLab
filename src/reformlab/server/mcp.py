@@ -32,6 +32,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from reformlab.interfaces.api import ScenarioConfig, resolve_policy
 from reformlab.investment import CALIBRATION_FILE
+from reformlab.investment.run import INVESTMENT_DECISIONS
 from reformlab.server.dependencies import (
     get_population_library,
     get_result_cache,
@@ -68,12 +69,13 @@ from reformlab.templates.schema import parameters_class
 from reformlab.text import Refusal, Text
 
 MAX_COMBINATIONS = 60
-MAX_ROWS = 25_000_000  # rows of the population x years x combinations: a few minutes
+MAX_ROWS = 25_000_000  # rows of the population x years x combinations: about two minutes
 MAX_ROWS_KEPT = 100_000  # above it, a run keeps its results by group, not each household
 _ONE_BY_ONE = anyio.CapacityLimiter(1)  # even when the assistant asks for several at once
 
 mcp = MCPServer(
     "reformlab",
+    log_level="WARNING",
     instructions=(
         "ReformLab simulates what a public policy changes for French households and for the State, on public "
         "data. Start with list_policies_and_populations, then simulate: one call tries many combinations. "
@@ -297,12 +299,13 @@ async def explain_run(run_id: str) -> Answer:
     run = await anyio.to_thread.run_sync(read, run_id, DECILE, limiter=_ONE_BY_ONE)
     manifest = result_of(run_id, get_result_cache(), get_result_store()).manifest
     recipe = recipe_of(run.about["population"])
+    assumptions = {entry["key"].removeprefix("population."): entry["value"] for entry in manifest.assumptions}
+    if bought := assumptions.get(INVESTMENT_DECISIONS):  # read_run and `range` give the rest
+        assumptions[INVESTMENT_DECISIONS] = {key: bought[key] for key in ("assumptions", "parameters")}
     return {
         **run.about,
         "range": causes_of_range(run),
-        "assumptions": {
-            entry["key"].removeprefix("population."): entry["value"] for entry in manifest.assumptions
-        },
+        "assumptions": assumptions,
         "published_figures": [
             {key: check.get(key) for key in ("name", "obtained", "published", "unit", "source", "passed")}
             for check in recipe.get("checks", [])
