@@ -77,6 +77,26 @@ L'agent décide seul de tout ce qui est réversible et le note ici. Il ne s'arr�
 6. Ouvrir la pull request, avec le verdict du juge dans sa description et le tableau des lots à jour dans ses fichiers. `gh pr` est refusé dans le cloud : passer par `gh api repos/reformlab/ReformLab/pulls`.
 7. Avant de fusionner : `check`, `frontend` et `images` verts sur GitHub, verdict « accepté », et aucun `push` parmi les déclencheurs de `deploy.yml` et `docs.yml` sur la branche. Sinon, fusionner mettrait en ligne. `tests/test_ci_quality_gates.py` le contrôle pour tous les workflows.
 
+### Travail en autonomie du 30 au 31 décembre 2026
+
+Lucas demande au moins 12 heures de travail sans lui : « si jamais tu es bloqué sur une étape, continue sur une autre ». Ce qui peut avancer en même temps, et ce que chaque travail attend :
+
+| Travail | Attend |
+| --- | --- |
+| 8 bis, écran en deux langues | Rien |
+| 9, écran de l'impôt sur le revenu | 8 bis |
+| OpenFisca version de décembre 2026 | Rien |
+| 10, chèque énergie : calcul | Rien. Son écran attend 8 bis |
+| 10 bis, modèle de décision : étude, puis code | Rien. Son écran attend 10 quater |
+| 10 ter, ménages synthétiques : étude, puis code | 10, qui change les mêmes scripts |
+| 10 quater, graphiques | 8 bis |
+| 10 quinquies, serveur MCP | Rien |
+| 11 et 12, voiture et rénovation | 10 et 10 bis |
+| 13, personnes et familles | 9, 10 et 10 ter |
+| 14, prestations familiales | 13 et OpenFisca |
+
+Un travail bloqué : écrire ici pourquoi, puis passer à un autre de la liste.
+
 ### Le juge
 
 Un sous-agent qui n'a pas vu le travail se faire. Lui donner le lot tel qu'écrit ici et la branche, jamais les explications de l'auteur. Il ne modifie rien. Il doit :
