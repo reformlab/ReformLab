@@ -5,7 +5,7 @@ Every comparison between ReformLab and figures published by others, kept with it
 | Study | What it checks | Computed by ReformLab | Figures |
 | --- | --- | --- | --- |
 | OFCE, January 2020: French carbon tax at 44.6 EUR/t | Tax by tenth of households and on average | Yes | [Sources and gaps](../data/populations/fr-deciles-2017/_sources.md), checked by `tests/acceptance/test_published_figures.py` |
-| Train and Croissant: heating systems in California | The logit of the investment decisions: constants, then a cost that changes. Not the French values | Yes, `investment/logit.py` | [Result](heating_california/result.md), checked by `tests/acceptance/test_open_studies.py` |
+| Train and Croissant: heating systems in California | The logit of the investment decisions: constants, then a cost that changes. Not the French values | Yes, `investment/model.py` | [Result](heating_california/result.md), checked by `tests/acceptance/test_open_studies.py` |
 | Tomás et al. 2023: tax on diesel in Spain | A tax on a survey of real households, in another country: loss by tenth, revenue paid back, inequality | Yes | [Result](spain_diesel/result.md), checked by the same file, in `check.sh full` |
 | Sénat, report 140 of 2019-2020: French income tax cut of 2020 | A reform outside the environment, on tax households: cost, winners, gain by tenth, nine families | Yes, with OpenFisca | [Result](income_tax_2020/result.md), checked by `tests/computation/test_income_tax_reform.py`, in `check.sh full` |
 

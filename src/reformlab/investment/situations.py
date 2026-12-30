@@ -45,15 +45,19 @@ class Situations:
         columns = {name: column[kept] for name, column in self.columns.items()}
         return Situations(self.household[kept], self.chance[kept], self.weight[kept], columns)
 
-    def with_chance(self, chance: np.ndarray, **columns: np.ndarray) -> Situations:
-        """Multiply the chance of each row, and change some of its columns. Rows without a chance go away."""
-        changed = replace(self, chance=self.chance * chance, columns={**self.columns, **columns})
+    def with_columns(self, columns: Mapping[str, np.ndarray]) -> Situations:
+        """Change some columns, or add them."""
+        return replace(self, columns={**self.columns, **columns})
+
+    def with_chance(self, factor: np.ndarray) -> Situations:
+        """Multiply the chance of each row. Those without a chance any more go away."""
+        changed = replace(self, chance=self.chance * factor)
         return changed.where(changed.chance > 0)
 
     def share(self, met: np.ndarray, count: np.ndarray | float = 1.0) -> float:
-        """Return the share of all households in some rows. ``count`` weighs them, by number of cars for example."""
+        """Return the share of some rows among all households, or among all cars with their ``count``."""
         weight = self.weight * self.chance * count
-        return float((weight * met).sum() / weight.sum())
+        return float(weight[met].sum() / weight.sum())
 
     def by_household(self, amounts: np.ndarray) -> np.ndarray:
         """Return what each household can expect: the mean of its situations."""
@@ -71,10 +75,12 @@ class Situations:
             key = key * (values.max() + 1) + values
         _, first, group = np.unique(key, return_index=True, return_inverse=True)
         chance = np.bincount(group, self.chance)
-        merged = {
-            name: np.bincount(group, self.chance * column) / chance if column.dtype.kind == "f" else column[first]
-            for name, column in self.columns.items()
-        }
+
+        def together(column: np.ndarray) -> np.ndarray:
+            is_a_number = column.dtype.kind == "f"
+            return np.bincount(group, self.chance * column) / chance if is_a_number else column[first]
+
+        merged = {name: together(column) for name, column in self.columns.items()}
         return Situations(self.household[first], chance, self.weight[first], merged)
 
 

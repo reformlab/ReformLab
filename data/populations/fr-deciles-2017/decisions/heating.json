@@ -1,0 +1,309 @@
+{
+  "id": "heating",
+  "name": {"en": "Heating system", "fr": "Chauffage"},
+  "first_year": 2023,
+  "owned": {
+    "column": "heating",
+    "states": {
+      "gas": {
+        "share": {"value": "gas_homes", "year": 2023},
+        "in_the_data": {"value": "gas_homes", "year": 2017},
+        "by_year": {"value": "gas_homes", "then": {"change": "gas_homes_change"}},
+        "burns": ["energy_natural_gas"]
+      },
+      "oil": {
+        "share": {"value": "oil_homes", "year": 2023},
+        "in_the_data": {"value": "oil_homes", "year": 2017},
+        "by_year": {"value": "oil_homes", "then": {"change": "oil_homes_change"}},
+        "burns": ["energy_heating_fuel"]
+      },
+      "other": {}
+    }
+  },
+  "who": {"heating": ["gas"]},
+  "rate": "gas_replaced",
+  "options": [
+    {
+      "id": "gas",
+      "name": {"en": "gas again", "fr": "gaz de nouveau"},
+      "share": "gas_kept",
+      "sets": {"heating": "gas"}
+    },
+    {
+      "id": "other",
+      "name": {"en": "another system", "fr": "un autre chauffage"},
+      "sets": {"heating": "other"}
+    }
+  ],
+  "sensitivity": "heating_sensitivity",
+  "interest": "heating_interest_rate",
+  "years": "heating_years",
+  "shown": {"gas_homes": {"heating": ["gas"]}, "oil_homes": {"heating": ["oil"]}},
+  "values": [
+    {
+      "name": "gas_homes",
+      "role": "owned",
+      "label": {"en": "Homes heated with gas", "fr": "Logements chauffés au gaz"},
+      "unit": {
+        "en": "% of main homes, by year",
+        "fr": "% des résidences principales, par année"
+      },
+      "value": {
+        "2017": 35.71,
+        "2018": 35.86,
+        "2019": 36.01,
+        "2020": 36.18,
+        "2021": 36.21,
+        "2022": 36.11,
+        "2023": 35.79,
+        "2024": 35.14
+      },
+      "source": {
+        "en": "CEREN and SDES, main homes by heating energy 2016-2024, sheet parc_residences, https://www.statistiques.developpement-durable.gouv.fr/media/6410/download?inline",
+        "fr": "CEREN et SDES, résidences principales par énergie de chauffage de 2016 à 2024, feuille parc_residences, https://www.statistiques.developpement-durable.gouv.fr/media/6410/download?inline"
+      },
+      "assumption": {
+        "en": "The same share and the same pace in every tenth. In 2019, 35 to 43% of the homes of each tenth used gas (CGDD, Document de travail 70, 2025, figure 3-A, read on the chart).",
+        "fr": "La même part et le même rythme dans chaque dixième. En 2019, de 35 à 43 % des logements de chaque dixième utilisaient le gaz (CGDD, Document de travail 70, 2025, figure 3-A, valeurs lues sur le graphique)."
+      }
+    },
+    {
+      "name": "oil_homes",
+      "role": "owned",
+      "label": {
+        "en": "Homes heated with oil or bottled gas",
+        "fr": "Logements chauffés au fioul ou au gaz en bouteille"
+      },
+      "unit": {
+        "en": "% of main homes, by year",
+        "fr": "% des résidences principales, par année"
+      },
+      "value": {
+        "2017": 12.37,
+        "2018": 12.06,
+        "2019": 11.63,
+        "2020": 11.02,
+        "2021": 10.37,
+        "2022": 9.67,
+        "2023": 8.76,
+        "2024": 7.94
+      },
+      "source": {
+        "en": "CEREN and SDES, main homes by heating energy 2016-2024, sheet parc_residences, https://www.statistiques.developpement-durable.gouv.fr/media/6410/download?inline",
+        "fr": "CEREN et SDES, résidences principales par énergie de chauffage de 2016 à 2024, feuille parc_residences, https://www.statistiques.developpement-durable.gouv.fr/media/6410/download?inline"
+      },
+      "assumption": {
+        "en": "The same pace in every tenth.",
+        "fr": "Le même rythme dans chaque dixième."
+      }
+    },
+    {
+      "name": "gas_replaced",
+      "role": "owned",
+      "label": {
+        "en": "Gas heating systems replaced in a year",
+        "fr": "Chauffages au gaz remplacés en un an"
+      },
+      "unit": {"en": "% of homes heated with gas", "fr": "% des logements chauffés au gaz"},
+      "value": 4.07,
+      "source": {
+        "en": "SDES, La rénovation énergétique des maisons individuelles, survey Tremi 2020, table 4, https://www.statistiques.developpement-durable.gouv.fr/media/6281/download?inline: 658,010 systems in 16,169,000 houses, all energies",
+        "fr": "SDES, La rénovation énergétique des maisons individuelles, enquête Tremi 2020, tableau 4, https://www.statistiques.developpement-durable.gouv.fr/media/6281/download?inline : 658 010 chauffages dans 16 169 000 maisons, toutes énergies"
+      },
+      "assumption": {
+        "en": "The rate of houses, for all energies, applies to every home heated with gas.",
+        "fr": "Le rythme des maisons, toutes énergies confondues, s'applique à chaque logement chauffé au gaz."
+      }
+    },
+    {
+      "name": "gas_kept",
+      "role": "chosen",
+      "label": {
+        "en": "Owners who replace a gas system by another gas system",
+        "fr": "Propriétaires qui remplacent un chauffage au gaz par un autre chauffage au gaz"
+      },
+      "unit": {"en": "% of replacements", "fr": "% des remplacements"},
+      "value": 68.6,
+      "source": {
+        "en": "SDES, survey Trelo 2023, houses, figure 3, https://www.statistiques.developpement-durable.gouv.fr/media/9929/download?inline, 2022 and 2023",
+        "fr": "SDES, enquête Trelo 2023, maisons, figure 3, https://www.statistiques.developpement-durable.gouv.fr/media/9929/download?inline, années 2022 et 2023"
+      },
+      "assumption": {
+        "en": "The share seen in houses applies to every home, in every tenth.",
+        "fr": "La part observée dans les maisons s'applique à chaque logement, dans chaque dixième."
+      }
+    },
+    {
+      "name": "heating_sensitivity",
+      "role": "reaction",
+      "label": {
+        "en": "How a cost of 1,000 euros changes the choice of a heating system",
+        "fr": "Effet d'un coût de 1 000 euros sur le choix d'un chauffage"
+      },
+      "unit": {"en": "change in log-odds", "fr": "variation du logit"},
+      "value": -0.0964,
+      "source": {
+        "en": "CIRED, model Res-IRF 4, https://github.com/CIRED/Res-IRF4, project/input/investment/stated_preferences_heater.csv",
+        "fr": "CIRED, modèle Res-IRF 4, https://github.com/CIRED/Res-IRF4, project/input/investment/stated_preferences_heater.csv"
+      },
+      "assumption": {
+        "en": "It comes from a survey on intentions, not from purchases, and is the same for every tenth.",
+        "fr": "Vient d'une enquête sur des intentions, pas d'achats observés, et vaut pour chaque dixième."
+      }
+    },
+    {
+      "name": "heating_interest_rate",
+      "role": "reaction",
+      "label": {
+        "en": "Interest rate applied to future gas costs",
+        "fr": "Taux d'intérêt appliqué aux dépenses futures de gaz"
+      },
+      "unit": {"en": "% a year", "fr": "% par an"},
+      "value": [19, 19, 10.3, 10.3, 5.2, 5.2, 5.2, 5.2, 3.2, 3.2],
+      "source": {
+        "en": "CIRED, model Res-IRF 4, https://github.com/CIRED/Res-IRF4, project/input/investment/present_discount_rate.csv",
+        "fr": "CIRED, modèle Res-IRF 4, https://github.com/CIRED/Res-IRF4, project/input/investment/present_discount_rate.csv"
+      }
+    },
+    {
+      "name": "heating_years",
+      "role": "reaction",
+      "label": {"en": "Years a heating system lasts", "fr": "Durée de vie d'un chauffage"},
+      "unit": {"en": "years", "fr": "ans"},
+      "value": 17,
+      "source": {
+        "en": "Ministry in charge of energy, energy savings certificates, sheets BAR-TH-104 and BAR-TH-106",
+        "fr": "Ministère chargé de l'énergie, certificats d'économies d'énergie, fiches BAR-TH-104 et BAR-TH-106"
+      }
+    },
+    {
+      "name": "gas_homes_change",
+      "role": "later",
+      "label": {
+        "en": "Change of the share of homes heated with gas, without a change in the carbon tax",
+        "fr": "Évolution de la part des logements chauffés au gaz, si la taxe carbone ne change pas"
+      },
+      "unit": {"en": "% a year after 2024", "fr": "% par an après 2024"},
+      "value": -1.8,
+      "source": {
+        "en": "Last year observed, 2024: CEREN and SDES, main homes by heating energy 2016-2024, sheet parc_residences, https://www.statistiques.developpement-durable.gouv.fr/media/6410/download?inline",
+        "fr": "Dernière année observée, 2024 : CEREN et SDES, résidences principales par énergie de chauffage de 2016 à 2024, feuille parc_residences, https://www.statistiques.developpement-durable.gouv.fr/media/6410/download?inline"
+      },
+      "assumption": {"en": "The change of 2024 goes on.", "fr": "L'évolution de 2024 se poursuit."}
+    },
+    {
+      "name": "oil_homes_change",
+      "role": "later",
+      "label": {
+        "en": "Change of the share of homes heated with oil or bottled gas",
+        "fr": "Évolution de la part des logements chauffés au fioul ou au gaz en bouteille"
+      },
+      "unit": {"en": "% a year after 2024", "fr": "% par an après 2024"},
+      "value": -9.4,
+      "source": {
+        "en": "Last year observed, 2024: CEREN and SDES, main homes by heating energy 2016-2024, sheet parc_residences, https://www.statistiques.developpement-durable.gouv.fr/media/6410/download?inline",
+        "fr": "Dernière année observée, 2024 : CEREN et SDES, résidences principales par énergie de chauffage de 2016 à 2024, feuille parc_residences, https://www.statistiques.developpement-durable.gouv.fr/media/6410/download?inline"
+      },
+      "assumption": {
+        "en": "The change of 2024 goes on, whatever the tax: oil boilers have been barred, with exceptions, since July 2022 (decree 2022-8).",
+        "fr": "L'évolution de 2024 se poursuit, quelle que soit la taxe : les chaudières au fioul sont interdites, sauf exceptions, depuis juillet 2022 (décret n° 2022-8)."
+      }
+    }
+  ],
+  "variants": [
+    {
+      "name": "gas_homes_slow",
+      "label": {
+        "en": "Homes leave gas and oil at the average pace of 2019 to 2024",
+        "fr": "Les logements abandonnent le gaz et le fioul au rythme moyen de 2019 à 2024"
+      },
+      "source": {
+        "en": "CEREN and SDES, main homes by heating energy 2016-2024, sheet parc_residences, https://www.statistiques.developpement-durable.gouv.fr/media/6410/download?inline",
+        "fr": "CEREN et SDES, résidences principales par énergie de chauffage de 2016 à 2024, feuille parc_residences, https://www.statistiques.developpement-durable.gouv.fr/media/6410/download?inline"
+      },
+      "set": {"gas_homes_change": -0.5, "oil_homes_change": -7.3}
+    },
+    {
+      "name": "gas_homes_fast",
+      "label": {
+        "en": "No gas system is replaced by another gas system",
+        "fr": "Aucun chauffage au gaz n'est remplacé par un autre chauffage au gaz"
+      },
+      "source": {
+        "en": "Upper bound: every gas system replaced in a year (SDES, La rénovation énergétique des maisons individuelles, survey Tremi 2020, table 4, https://www.statistiques.developpement-durable.gouv.fr/media/6281/download?inline) leaves gas",
+        "fr": "Borne haute : chaque chauffage au gaz remplacé dans l'année (SDES, La rénovation énergétique des maisons individuelles, enquête Tremi 2020, tableau 4, https://www.statistiques.developpement-durable.gouv.fr/media/6281/download?inline) abandonne le gaz"
+      },
+      "set": {"gas_homes_change": -4.07, "gas_kept": 0}
+    },
+    {
+      "name": "heating_replaced_more",
+      "label": {
+        "en": "Heating systems are replaced more often",
+        "fr": "Les chauffages sont remplacés plus souvent"
+      },
+      "source": {
+        "en": "SDES, survey Trelo 2023: 27% of 12.7 million works from 2020 to 2023, for about 16.7 million houses, is 5.1% a year",
+        "fr": "SDES, enquête Trelo 2023 : 27 % de 12,7 millions de travaux de 2020 à 2023, pour environ 16,7 millions de maisons, soit 5,1 % par an"
+      },
+      "set": {"gas_replaced": 5.1}
+    },
+    {
+      "name": "heating_kept_more",
+      "label": {
+        "en": "As many owners keep gas in houses as in flats with their own system",
+        "fr": "Les propriétaires gardent le gaz dans les maisons aussi souvent que dans les appartements à chauffage individuel"
+      },
+      "source": {
+        "en": "SDES, survey Trelo 2023, flats, figure 8, https://www.statistiques.developpement-durable.gouv.fr/media/9912/download?inline",
+        "fr": "SDES, enquête Trelo 2023, appartements, figure 8, https://www.statistiques.developpement-durable.gouv.fr/media/9912/download?inline"
+      },
+      "set": {"gas_kept": 89.1}
+    },
+    {
+      "name": "heating_buyers_low",
+      "label": {
+        "en": "Heating buyers react less to costs",
+        "fr": "Les acheteurs de chauffages réagissent moins aux coûts"
+      },
+      "source": {
+        "en": "Achtnicht, Do Environmental Benefits Matter?, ZEW Discussion Paper 10-094, 2010, table 4, West Germany",
+        "fr": "Achtnicht, Do Environmental Benefits Matter?, ZEW Discussion Paper 10-094, 2010, tableau 4, Allemagne de l'Ouest"
+      },
+      "set": {"heating_sensitivity": -0.0401}
+    },
+    {
+      "name": "heating_buyers_high",
+      "label": {
+        "en": "Heating buyers react more to costs",
+        "fr": "Les acheteurs de chauffages réagissent plus aux coûts"
+      },
+      "source": {
+        "en": "Stolyarova, Le Cadre, Osso and Allibe, Stated Preferences for Space Heating Investment, 2015, table 4, https://ecomod.net/system/files/Stolyarova_heating_inv_V3.pdf, flats",
+        "fr": "Stolyarova, Le Cadre, Osso et Allibe, Stated Preferences for Space Heating Investment, 2015, tableau 4, https://ecomod.net/system/files/Stolyarova_heating_inv_V3.pdf, appartements"
+      },
+      "set": {"heating_sensitivity": -0.172}
+    }
+  ],
+  "assumptions": [
+    {
+      "en": "Buyers expect the carbon tax of the year they buy to stay the same.",
+      "fr": "Les acheteurs s'attendent à ce que la taxe carbone de l'année de leur achat ne change plus."
+    },
+    {
+      "en": "The tax changes which car or heating system is bought, not when it is replaced nor how much it is used.",
+      "fr": "La taxe change la voiture ou le chauffage choisi, pas la date du remplacement ni l'usage qui en est fait."
+    },
+    {
+      "en": "What is bought in a year counts from the next 1 January.",
+      "fr": "Ce qui est acheté une année compte à partir du 1er janvier suivant."
+    },
+    {
+      "en": "The effect on income counts the carbon tax only: neither the price of the new car or system, nor the energy it saves or uses.",
+      "fr": "L'effet sur le revenu ne compte que la taxe carbone : ni le prix de la voiture ou du chauffage, ni l'énergie économisée ou consommée."
+    },
+    {
+      "en": "Homes that leave gas or oil no longer pay the carbon tax on heating. Their electricity is not taxed.",
+      "fr": "Les logements qui abandonnent le gaz ou le fioul ne paient plus la taxe carbone sur le chauffage. Leur électricité n'est pas taxée."
+    }
+  ]
+}
