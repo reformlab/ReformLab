@@ -27,7 +27,6 @@ tests/acceptance the real server without mocks: the judge of what works
 website/, docs/  public site and documentation (Astro)
 design/          product requirements, architecture, UX, guides: they describe more than what works
 branding/        colours and logos, used by the frontend build
-_bmad*, .agents, .gemini, .opencode   former method, to be removed
 ```
 
 ## Commands

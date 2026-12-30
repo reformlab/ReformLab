@@ -178,7 +178,6 @@ export function formatTimestamp(
 
 /**
  * Format a large number compactly with B/M/k suffixes.
- * Matches MultiRunChart.tsx behavior exactly.
  * @example formatLargeNumber(2100000000) // "2.1B"
  * @example formatLargeNumber(1500000) // "1.5M"
  * @example formatLargeNumber(2500) // "2.5k"

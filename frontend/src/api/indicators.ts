@@ -4,7 +4,6 @@
 
 import { apiFetch } from "./client";
 import type {
-  ComparisonRequest,
   EffectsResponse,
   IndicatorRequest,
   IndicatorResponse,
@@ -36,16 +35,6 @@ export async function getIndicators(
   request: IndicatorRequest,
 ): Promise<IndicatorResponse> {
   return apiFetch<IndicatorResponse>(`/api/indicators/${type}`, {
-    method: "POST",
-    body: JSON.stringify(request),
-  });
-}
-
-/** Compute welfare comparison between baseline and reform runs. */
-export async function compareScenarios(
-  request: ComparisonRequest,
-): Promise<IndicatorResponse> {
-  return apiFetch<IndicatorResponse>("/api/comparison", {
     method: "POST",
     body: JSON.stringify(request),
   });

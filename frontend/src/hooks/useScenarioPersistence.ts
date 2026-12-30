@@ -222,17 +222,3 @@ export function saveManuallyEditedNames(ids: Set<string>): void {
     // Storage quota exceeded — silently ignore
   }
 }
-
-/** Add a scenario ID to the manually edited names set. */
-export function addManuallyEditedName(id: string): void {
-  const current = getManuallyEditedNames();
-  current.add(id);
-  saveManuallyEditedNames(current);
-}
-
-/** Remove a scenario ID from the manually edited names set. */
-export function removeManuallyEditedName(id: string): void {
-  const current = getManuallyEditedNames();
-  current.delete(id);
-  saveManuallyEditedNames(current);
-}

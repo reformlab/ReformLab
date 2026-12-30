@@ -4,38 +4,14 @@
  * Extracted from ComparisonDashboardScreen.tsx — Story 18.5, AC-2.
  */
 
-import type { ResultListItem, PortfolioComparisonResponse } from "@/api/types";
-import { CHART_COLORS, type SeriesSpec } from "@/components/simulation/chart-theme";
+import type { ResultListItem } from "@/api/types";
 import { statusVariant } from "@/lib/status-variants";
-
-// ============================================================================
-// Types
-// ============================================================================
-
-export type ViewMode = "absolute" | "relative";
-export type ActiveTab = "distributional" | "fiscal" | "welfare";
-
-export interface DetailTarget {
-  indicator: string;
-  label: string;
-  values: Record<string, unknown>;
-  methodology: string;
-}
 
 // ============================================================================
 // Constants
 // ============================================================================
 
 export const MAX_RUNS = 5;
-
-export const METHODOLOGY_DESCRIPTIONS: Record<string, string> = {
-  distributional:
-    "Mean disposable income per decile after applying the policy reform. Households are sorted by pre-reform income and grouped into 10 equal-sized deciles.",
-  fiscal:
-    "Annual fiscal revenue/cost/balance aggregated across all households. Revenue: taxes collected. Cost: transfers paid. Balance: revenue minus cost.",
-  welfare:
-    "Winner/loser household counts and net welfare change. A household is a winner if disposable income increases post-reform.",
-};
 
 // ============================================================================
 // Helpers
@@ -50,15 +26,6 @@ export function runLabel(item: ResultListItem): string {
 // Re-export from consolidated module (Story 27.10, AC-8)
 export { statusVariant };
 
-/** Build series specs for a given ordered list of portfolio labels. */
-export function buildSeries(labels: string[]): SeriesSpec[] {
-  return labels.map((label, i) => ({
-    key: label,
-    label,
-    color: CHART_COLORS[i] ?? CHART_COLORS[0],
-  }));
-}
-
 /** Escape a CSV field: quote if it contains commas/quotes/newlines; prefix formula characters. */
 export function escapeCsvField(val: unknown): string {
   if (typeof val === "number") return String(val); // -58 is a number, not a formula
@@ -72,31 +39,4 @@ export function escapeCsvField(val: unknown): string {
     s = `"${s.replace(/"/g, '""')}"`;
   }
   return s;
-}
-
-/** Export comparison data as CSV client-side. */
-export function exportComparisonCsv(
-  response: PortfolioComparisonResponse,
-  indicatorType: string,
-) {
-  const compData = response.comparisons[indicatorType];
-  if (!compData) return;
-
-  const { columns, data } = compData;
-  const rowCount = data[columns[0]]?.length ?? 0;
-
-  const rows: string[] = [columns.map(escapeCsvField).join(",")];
-  for (let i = 0; i < rowCount; i++) {
-    const row = columns.map((col) => escapeCsvField(data[col]?.[i]));
-    rows.push(row.join(","));
-  }
-
-  const csv = rows.join("\n");
-  const blob = new Blob([csv], { type: "text/csv" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `comparison_${indicatorType}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
 }

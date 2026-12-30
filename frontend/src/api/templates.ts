@@ -6,8 +6,6 @@ import { apiFetch } from "./client";
 import type {
   BlankPolicyResponse,
   CreateBlankPolicyRequest,
-  CreateCustomTemplateRequest,
-  CustomTemplateResponse,
   TemplateDetailResponse,
   TemplateListItem,
 } from "./types";
@@ -27,23 +25,6 @@ export async function getTemplate(
   return apiFetch<TemplateDetailResponse>(
     `/api/templates/${encodeURIComponent(name)}`,
   );
-}
-
-/** Create a custom template. */
-export async function createCustomTemplate(
-  request: CreateCustomTemplateRequest,
-): Promise<CustomTemplateResponse> {
-  return apiFetch<CustomTemplateResponse>("/api/templates/custom", {
-    method: "POST",
-    body: JSON.stringify(request),
-  });
-}
-
-/** Delete a custom template. */
-export async function deleteCustomTemplate(name: string): Promise<void> {
-  await apiFetch<void>(`/api/templates/custom/${encodeURIComponent(name)}`, {
-    method: "DELETE",
-  });
 }
 
 /** Create a blank policy from scratch — Story 25.3. */

@@ -1,79 +1,49 @@
 # Handover ReformLab
 
-État au 30 décembre 2026. Fichier de travail : à supprimer une fois le nettoyage fait.
+État au 30 décembre 2026. Fichier de travail : à supprimer après le premier déploiement réussi, une fois les décisions prises.
 
-**En cas de contradiction, ce fichier prime sur `design/` et `sprint-status.yaml`**, qui décrivent plus que ce qui marche.
+**En cas de contradiction, ce fichier prime sur `design/`**, qui décrit plus que ce qui marche.
 
 ## L'essentiel
 
 La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'écran comme en Python, sur des ménages tirés de statistiques publiques. Le résultat retrouve des chiffres publiés, écarts expliqués ou signalés comme inexpliqués (`data/populations/fr-deciles-2017/_sources.md`).
 
-**Rien n'est commité ni poussé.** Le travail part du commit `8efd8175`.
+**Commité sur `master`, pas poussé.** Le travail part du commit `8efd8175`.
 
 | Étape | État |
 | --- | --- |
 | 1. Une vraie simulation | Fait |
 | 2. Un résultat crédible | Fait, relu par un juge indépendant |
 | 3. CI bloquante et lancement depuis l'écran | Fait, relu deux fois ; CI jamais exécutée sur GitHub |
-| 4. Nettoyage | Préparé, suppressions en attente de l'accord de Lucas |
+| 4. Nettoyage | Fait, sauf le code qui dépend des deux décisions ci-dessous |
 | 5. Epic 30 (`design/epics.md`), interface seulement | Pas commencé |
 
 ## Ce que Lucas doit décider
 
-1. **Commiter ?** Un commit sur `master` ne déploie rien ; c'est le push qui déploie. Il y a de nouveaux fichiers : `git add -A`, pas seulement `git commit -a`.
-2. **Supprimer l'ancienne méthode et le code mort ?** Liste plus bas.
-3. **Décisions d'investissement** (véhicule, chauffage) : le calcul existe, mais le serveur ne l'a jamais utilisé. Les réglages ont été retirés de l'écran. Les brancher, ou supprimer aussi leur code ?
-4. **Prochaine politique après la taxe carbone ?** Chacune demande des paramètres sourcés, pas les montants actuels.
+1. **Décisions d'investissement** (véhicule, chauffage) : le calcul existe, mais le serveur ne l'a jamais utilisé. Les réglages ont été retirés de l'écran. Les brancher, ou supprimer aussi leur code ?
+2. **Prochaine politique après la taxe carbone ?** Chacune demande des paramètres sourcés, pas les montants actuels.
 
 ## Décisions prises
 
 - Le revenu vient de sources réelles. Les autres populations fournies ne sont que des données de test.
 - Tonnes de CO2 par an partout.
 - Les administrations d'abord.
-- Retrait de BMAD à l'étape 4, en gardant les documents utiles.
 - Travail direct sur `master`, aucune compatibilité à préserver.
 
-## Nettoyage restant
+## Nettoyage
 
-Déjà déplacés : `branding/` (sert au build du frontend) et `design/` (PRD, architecture, UX, guides, epics).
+Fait : BMAD, ses copies pour les autres assistants, les fiches de stories et le code web jamais affiché. Tout reste dans l'historique git (`git show 8efd8175:<chemin>`). `design/epics.md` cite encore des fiches retirées.
 
-**Commiter d'abord** : git refuse sinon, et `sprint-status.yaml` contient des changements de Lucas sur l'epic 30 qui ne sont pas encore dans git.
+Gardé exprès :
 
-**1. Ancienne méthode.** Tout est dans l'historique git, donc récupérable.
+- **`_bmad-output/grant-applications/`** : dossier NLnet, ignoré par git. Ce Mac en a peut-être la seule copie. Ne jamais supprimer `_bmad-output/` en entier.
+- `_bmad-output/{strategy,communication,presentations}/`, `ideas.md` et `project-context.md` : à garder ou non, au choix de Lucas.
+- Les écrans des décisions d'investissement, jamais affichés, selon la décision 1 : `frontend/src/components/engine/{InvestmentDecisions*,TechnologyStep,CalibrationPanel}`, `ui/switch`, `api/technology-sets.ts` et leurs tests.
+- `src/reformlab/calibration/` et `src/reformlab/templates/{feebate,rebate,subsidy}/`, que ni le serveur ni l'API Python n'utilisent, selon la décision 2. Des tests et le guide 10 de `demos/` s'en servent.
 
-```bash
-git rm -r -q _bmad .agents .gemini .opencode .claude/skills bmad-assist.yaml bmad-assist-anthropic.yaml bmad-assist-zai.yaml _bmad-output/implementation-artifacts _bmad-output/planning-artifacts _bmad-output/archive tests/test_overnight_build.sh data/populations/fr-synthetic-2024/data.parquet.bak
-```
+Quelques fonctions de `frontend/src/api/` ne servent plus qu'à des tests.
 
-Cette commande enlève aussi `tests/test_overnight_build.sh` et la sauvegarde `data.parquet.bak`, qui ne servent plus. Il restera des fichiers ignorés par git dans ces dossiers (dont des scripts BMAD, absents de l'historique mais publiés par leur auteur), à effacer à la main. Retirer ensuite les lignes BMAD de `.gitignore`, `CLAUDE.md` et `.vscode/tasks.json`.
-
-**Ne jamais supprimer `_bmad-output/` en entier** : `_bmad-output/grant-applications/` (dossier NLnet, 10 fichiers) est ignoré par git, et ce Mac en a peut-être la seule copie. `strategy/`, `communication/`, `presentations/` et `ideas.md` ne relèvent pas de la méthode : à garder ou non, au choix de Lucas.
-
-**2. Code web jamais affiché** : 36 fichiers (environ 4 300 lignes) et leurs 14 fichiers de tests. Essayé sur une copie : le site se construit et les 879 tests restants passent. La liste comprend les réglages des décisions d'investissement (`InvestmentDecisions*`, `TechnologyStep`, `technology-sets`) : les retirer de la commande si la décision 3 est de les brancher.
-
-```bash
-cd frontend/src
-git rm -q api/{exogenous,technology-sets}.ts \
-  components/comparison/{DetailPanel,DimensionRegistry,ExecutionMatrix,ExogenousDimension,FiscalTab,WelfareTab}.tsx components/comparison/index.ts \
-  components/comparison/__tests__/{DimensionRegistry.test.ts,ExecutionMatrix.test.tsx} \
-  components/engine/{CalibrationPanel,InvestmentDecisionsAccordion,InvestmentDecisionsWizard,TechnologyStep}.tsx \
-  components/engine/__tests__/{InvestmentDecisionsWizard,TechnologyStep}.test.tsx \
-  components/population/PopulationComparisonView.tsx \
-  components/screens/{AssumptionsReview,Configuration,ParameterEditing,PopulationSelection,TemplateSelection}Screen.tsx \
-  components/screens/__tests__/ConfigurationScreen.test.tsx \
-  components/simulation/{CrossMetricPanel,DistributionalChart,ModelConfigStepper,MultiRunChart,PopulationDistributionChart,ScenarioCard,SelectionGrid,SummaryStatCard}.tsx \
-  components/simulation/__tests__/{CrossMetricPanel,DistributionalChart,ModelConfigStepper,MultiRunChart,PopulationDistributionChart,ScenarioCard,SelectionGrid}.test.tsx \
-  components/ui/{card,dialog,sheet,switch,table}.tsx \
-  hooks/{useExecutionMatrix,usePortfolioCloneDialog,usePortfolioLoadDialog,usePortfolioSaveDialog}.ts \
-  hooks/__tests__/usePortfolioSaveDialog.nameFreeze.test.ts \
-  __tests__/workflows/investment-decisions-journey.test.tsx
-```
-
-Il reste ensuite des fonctions d'`api/`, des parties d'`AppContext.tsx` et des données de `data/mock-data.ts` sans usage.
-
-**3. Python atteint ni par le serveur ni par l'API Python** : `calibration/` (environ 2 100 lignes) et `templates/{feebate,rebate,subsidy}/`. Des tests et le guide 10 de `demos/` les utilisent : à retirer avec eux. À garder si l'une de ces politiques est la prochaine.
-
-**4. Restes locaux ignorés par git** : `logs/`, `scratch/`, `dist/`, `site/`, dossiers vides `frontend/frontend/` et `frontend/data/`.
+Restes locaux, hors de git : des fichiers BMAD dans `_bmad/`, `.agents/`, `.gemini/`, `.opencode/` et `.claude/skills/`, puis `logs/`, `scratch/`, `dist/`, `site/`.
 
 ## Limites connues
 

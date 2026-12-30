@@ -37,13 +37,6 @@ export interface Parameter {
   max?: number;
 }
 
-export interface DecileData {
-  decile: string;
-  baseline: number;
-  reform: number;
-  delta: number;
-}
-
 // @deprecated — use WorkspaceScenario (pending 20.3–20.6)
 export interface Scenario {
   id: string;
@@ -55,14 +48,6 @@ export interface Scenario {
   lastRun?: string;
   templateId?: string;
   templateName?: string;
-}
-
-export interface SummaryStatistic {
-  id: string;
-  label: string;
-  value: string;
-  trend: "up" | "down" | "neutral";
-  trendValue: string;
 }
 
 export const mockPopulations: Population[] = [
@@ -210,148 +195,6 @@ export const mockTemplates: Template[] = [
     is_custom: true,
     runtime_availability: "live_ready",
     availability_reason: null,
-  },
-];
-
-export const mockParameters: Parameter[] = [
-  {
-    id: "tax_rate",
-    label: "Carbon tax rate",
-    value: 44,
-    baseline: 44,
-    unit: "EUR/tCO2",
-    group: "Tax Rates",
-    type: "slider",
-    min: 0,
-    max: 200,
-  },
-  {
-    id: "tax_rate_growth",
-    label: "Annual rate increase",
-    value: 10,
-    baseline: 10,
-    unit: "EUR/yr",
-    group: "Tax Rates",
-    type: "number",
-  },
-  {
-    id: "exemption_threshold",
-    label: "Exemption threshold",
-    value: 15000,
-    baseline: 15000,
-    unit: "EUR/yr",
-    group: "Thresholds",
-    type: "slider",
-    min: 0,
-    max: 50000,
-  },
-  {
-    id: "phase_in_years",
-    label: "Phase-in period",
-    value: 3,
-    baseline: 3,
-    unit: "years",
-    group: "Thresholds",
-    type: "number",
-  },
-  {
-    id: "dividend_per_capita",
-    label: "Dividend per capita",
-    value: 120,
-    baseline: 0,
-    unit: "EUR/year",
-    group: "Redistribution",
-    type: "slider",
-    min: 0,
-    max: 500,
-  },
-  {
-    id: "means_test_ceiling",
-    label: "Means-test ceiling",
-    value: 30000,
-    baseline: 30000,
-    unit: "EUR/yr",
-    group: "Redistribution",
-    type: "number",
-  },
-  {
-    id: "rebate_rate",
-    label: "Rebate rate",
-    value: 0.15,
-    baseline: 0.15,
-    unit: "%",
-    group: "Redistribution",
-    type: "slider",
-    min: 0,
-    max: 1,
-  },
-  {
-    id: "simulation_years",
-    label: "Simulation horizon",
-    value: 5,
-    baseline: 5,
-    unit: "years",
-    group: "Thresholds",
-    type: "number",
-  },
-];
-
-export const mockDecileData: DecileData[] = [
-  { decile: "D1", baseline: -120, reform: -80, delta: 40 },
-  { decile: "D2", baseline: -180, reform: -150, delta: 30 },
-  { decile: "D3", baseline: -240, reform: -210, delta: 30 },
-  { decile: "D4", baseline: -310, reform: -290, delta: 20 },
-  { decile: "D5", baseline: -400, reform: -390, delta: 10 },
-  { decile: "D6", baseline: -520, reform: -520, delta: 0 },
-  { decile: "D7", baseline: -680, reform: -690, delta: -10 },
-  { decile: "D8", baseline: -890, reform: -920, delta: -30 },
-  { decile: "D9", baseline: -1200, reform: -1260, delta: -60 },
-  { decile: "D10", baseline: -1800, reform: -1950, delta: -150 },
-];
-
-export const mockScenarios: Scenario[] = [
-  {
-    id: "baseline",
-    name: "Baseline (No Policy)",
-    status: "completed",
-    isBaseline: true,
-    parameterChanges: 0,
-    lastRun: "2026-02-27 14:32",
-  },
-  {
-    id: "reform-a",
-    name: "Carbon Tax + Dividend",
-    status: "completed",
-    isBaseline: false,
-    parameterChanges: 3,
-    linkedBaseline: "baseline",
-    lastRun: "2026-02-27 14:35",
-    templateId: "carbon-tax-flat-lump-sum-dividend",
-    templateName: "Carbon Tax \u2014 With Dividend",
-  },
-];
-
-export const mockSummaryStats: SummaryStatistic[] = [
-  {
-    id: "gini",
-    label: "Gini coefficient",
-    value: "0.289",
-    trend: "down",
-    trendValue: "-0.012",
-  },
-  {
-    id: "fiscal-cost",
-    label: "Net fiscal cost",
-    value: "\u20AC2.1B",
-    trend: "up",
-    trendValue: "+\u20AC0.3B",
-  },
-  {
-    id: "affected-pop",
-    label: "Affected population",
-    value: "78.4%",
-    trend: "neutral",
-    trendValue: "0.0%",
   },
 ];
 
@@ -576,78 +419,6 @@ export const mockPortfolios: MockPortfolio[] = [
 ];
 
 // ============================================================================
-// Results mock data — Story 17.3
-// ============================================================================
-
-export interface MockResultItem {
-  run_id: string;
-  timestamp: string;
-  run_kind: string;
-  template_name: string | null;
-  policy_type: string | null;
-  portfolio_name: string | null;
-  start_year: number;
-  end_year: number;
-  row_count: number;
-  status: string;
-  data_available: boolean;
-}
-
-export const mockResults: MockResultItem[] = [
-  {
-    run_id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
-    timestamp: "2026-03-07T22:15:30Z",
-    run_kind: "scenario",
-    template_name: "Carbon Tax \u2014 With Dividend",
-    policy_type: "carbon_tax",
-    portfolio_name: null,
-    start_year: 2025,
-    end_year: 2030,
-    row_count: 600000,
-    status: "completed",
-    data_available: true,
-  },
-  {
-    run_id: "b2c3d4e5-f6a7-8901-bcde-f12345678901",
-    timestamp: "2026-03-07T21:45:12Z",
-    run_kind: "portfolio",
-    template_name: null,
-    policy_type: null,
-    portfolio_name: "green-transition-2030",
-    start_year: 2025,
-    end_year: 2035,
-    row_count: 1100000,
-    status: "completed",
-    data_available: false,
-  },
-  {
-    run_id: "c3d4e5f6-a7b8-9012-cdef-123456789012",
-    timestamp: "2026-03-07T20:30:00Z",
-    run_kind: "scenario",
-    template_name: "Carbon Tax \u2014 Uniform Rate",
-    policy_type: "carbon_tax",
-    portfolio_name: null,
-    start_year: 2025,
-    end_year: 2027,
-    row_count: 0,
-    status: "failed",
-    data_available: false,
-  },
-];
-
-/** Simulated progress steps for RunProgressBar */
-export const mockSimulationSteps = [
-  "Initializing population data...",
-  "Computing year 2025...",
-  "Computing year 2026...",
-  "Computing year 2027...",
-  "Computing year 2028...",
-  "Computing year 2029...",
-  "Aggregating indicators...",
-  "Finalizing results...",
-];
-
-// ============================================================================
 // Comparison mock data — Story 17.4
 // ============================================================================
 
@@ -702,56 +473,5 @@ export const mockComparisonResponse: PortfolioComparisonResponse = {
   ],
   portfolio_labels: ["Run A", "Run B"],
   metadata: { baseline_label: "Run A", indicator_types: ["distributional", "fiscal"] },
-  warnings: [],
-};
-
-// ============================================================================
-// Decision viewer mock data — Story 17.5
-// ============================================================================
-
-import type { DecisionSummaryResponse } from "../api/types";
-
-export const mockDecisionSummaryResponse: DecisionSummaryResponse = {
-  run_id: "mock-decision-run",
-  domains: [
-    {
-      domain_name: "vehicle",
-      alternative_ids: ["keep_current", "buy_petrol", "buy_diesel", "buy_hybrid", "buy_ev", "buy_no_vehicle"],
-      alternative_labels: {
-        keep_current: "Keep Current",
-        buy_petrol: "Petrol",
-        buy_diesel: "Diesel",
-        buy_hybrid: "Hybrid",
-        buy_ev: "Electric (EV)",
-        buy_no_vehicle: "No Vehicle",
-      },
-      yearly_outcomes: [
-        { year: 2025, total_households: 10000, counts: { keep_current: 7000, buy_petrol: 800, buy_diesel: 400, buy_hybrid: 600, buy_ev: 1000, buy_no_vehicle: 200 }, percentages: { keep_current: 70, buy_petrol: 8, buy_diesel: 4, buy_hybrid: 6, buy_ev: 10, buy_no_vehicle: 2 }, mean_probabilities: null },
-        { year: 2026, total_households: 10000, counts: { keep_current: 6200, buy_petrol: 700, buy_diesel: 300, buy_hybrid: 700, buy_ev: 1800, buy_no_vehicle: 300 }, percentages: { keep_current: 62, buy_petrol: 7, buy_diesel: 3, buy_hybrid: 7, buy_ev: 18, buy_no_vehicle: 3 }, mean_probabilities: null },
-        { year: 2027, total_households: 10000, counts: { keep_current: 5500, buy_petrol: 600, buy_diesel: 200, buy_hybrid: 800, buy_ev: 2600, buy_no_vehicle: 300 }, percentages: { keep_current: 55, buy_petrol: 6, buy_diesel: 2, buy_hybrid: 8, buy_ev: 26, buy_no_vehicle: 3 }, mean_probabilities: null },
-        { year: 2028, total_households: 10000, counts: { keep_current: 4800, buy_petrol: 500, buy_diesel: 100, buy_hybrid: 900, buy_ev: 3400, buy_no_vehicle: 300 }, percentages: { keep_current: 48, buy_petrol: 5, buy_diesel: 1, buy_hybrid: 9, buy_ev: 34, buy_no_vehicle: 3 }, mean_probabilities: null },
-        { year: 2029, total_households: 10000, counts: { keep_current: 4000, buy_petrol: 400, buy_diesel: 50, buy_hybrid: 1000, buy_ev: 4250, buy_no_vehicle: 300 }, percentages: { keep_current: 40, buy_petrol: 4, buy_diesel: 0.5, buy_hybrid: 10, buy_ev: 42.5, buy_no_vehicle: 3 }, mean_probabilities: null },
-      ],
-      eligibility: { n_total: 10000, n_eligible: 7000, n_ineligible: 3000 },
-    },
-    {
-      domain_name: "heating",
-      alternative_ids: ["keep_current", "gas_boiler", "heat_pump", "electric", "wood_pellet"],
-      alternative_labels: {
-        keep_current: "Keep Current",
-        gas_boiler: "Gas Boiler",
-        heat_pump: "Heat Pump",
-        electric: "Electric",
-        wood_pellet: "Wood/Pellet",
-      },
-      yearly_outcomes: [
-        { year: 2025, total_households: 10000, counts: { keep_current: 8000, gas_boiler: 500, heat_pump: 1000, electric: 300, wood_pellet: 200 }, percentages: { keep_current: 80, gas_boiler: 5, heat_pump: 10, electric: 3, wood_pellet: 2 }, mean_probabilities: null },
-        { year: 2026, total_households: 10000, counts: { keep_current: 7200, gas_boiler: 400, heat_pump: 1700, electric: 400, wood_pellet: 300 }, percentages: { keep_current: 72, gas_boiler: 4, heat_pump: 17, electric: 4, wood_pellet: 3 }, mean_probabilities: null },
-        { year: 2027, total_households: 10000, counts: { keep_current: 6500, gas_boiler: 300, heat_pump: 2400, electric: 500, wood_pellet: 300 }, percentages: { keep_current: 65, gas_boiler: 3, heat_pump: 24, electric: 5, wood_pellet: 3 }, mean_probabilities: null },
-      ],
-      eligibility: null,
-    },
-  ],
-  metadata: { start_year: 2025, end_year: 2029 },
   warnings: [],
 };

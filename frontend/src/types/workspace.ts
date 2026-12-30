@@ -22,13 +22,7 @@ export type SubView =
   | "decisions"
   | "runner"
   | "source"  // Story 27.8: New Source sub-view for Population
-  | "inspect"; // Story 27.8: New Inspect sub-view for Population
-
-// ============================================================================
-// Population sub-step types — Story 27.8 (restructured from Story 22.4)
-// ============================================================================
-
-export type PopulationSubStep = "source" | "inspect";
+  | "inspect";
 
 export const POPULATION_SUB_STEPS = [
   { key: "source" as const, label: "Source", subView: null as const | "source" },

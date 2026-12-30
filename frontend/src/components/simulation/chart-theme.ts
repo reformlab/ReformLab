@@ -5,8 +5,7 @@
  * Story 18.8: Chart polish and color palette refinement.
  *
  * Centralizes all Recharts styling to ensure visual consistency across
- * DistributionalChart, MultiRunChart, TransitionChart,
- * PopulationDistributionChart, and YearDetailPanel.
+ * RunEffects, TransitionChart and YearDetailPanel.
  */
 
 import { brand } from "@/lib/brand-tokens";
@@ -25,15 +24,6 @@ export const CHART_COLORS = [
   "var(--chart-reform-c)", // index 4 (emerald-500)
 ] as const;
 
-/** One series of a comparison chart. */
-export interface SeriesSpec {
-  /** Column key in the data array. */
-  key: string;
-  /** Human-readable label for legend and tooltip. */
-  label: string;
-  /** Optional CSS color override. Defaults to CHART_COLORS[index]. */
-  color?: string;
-}
 
 /** Extended palette for decision/transition charts (6 colors). */
 export const DECISION_COLORS = [

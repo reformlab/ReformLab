@@ -4,11 +4,20 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { listPopulations, getPopulationPreview, getPopulationProfile, getPopulationCrosstab } from "@/api/populations";
+import {
+  listPopulations,
+  getPopulationPreview,
+  getPopulationProfile,
+  getPopulationCrosstab,
+} from "@/api/populations";
 import { listTemplates, getTemplate } from "@/api/templates";
-import { listScenarios as apiListScenarios } from "@/api/scenarios";
-import { listDataSources, listMergeMethods, getDataSourcePreview, getDataSourceProfile } from "@/api/data-fusion";
-import { listPortfolios as apiListPortfolios, validatePortfolio as apiValidatePortfolio } from "@/api/portfolios";
+import {
+  listDataSources,
+  listMergeMethods,
+  getDataSourcePreview,
+  getDataSourceProfile,
+} from "@/api/data-fusion";
+import { listPortfolios as apiListPortfolios } from "@/api/portfolios";
 import { listResults as apiListResults, deleteResult as apiDeleteResult } from "@/api/results";
 import { AuthError } from "@/api/client";
 import { reasonOf } from "@/components/simulation/effects";
@@ -17,8 +26,6 @@ import type {
   TemplateListItem,
   TemplateDetailResponse,
   PortfolioListItem,
-  ValidatePortfolioRequest,
-  ValidatePortfolioResponse,
   ResultListItem,
 } from "@/api/types";
 import type { Template, Parameter, MockDataSource, MockMergeMethod } from "@/data/mock-data";
@@ -168,32 +175,6 @@ function inferGroup(key: string, groups: string[]): string {
   if (key.includes("threshold") || key.includes("year") || key.includes("period") || key.includes("phase")) return groups.find((g) => g.toLowerCase().includes("threshold")) ?? "Thresholds";
   if (key.includes("dividend") || key.includes("rebate") || key.includes("subsidy") || key.includes("means") || key.includes("ceiling")) return groups.find((g) => g.toLowerCase().includes("redistribution")) ?? "Redistribution";
   return groups[0] ?? "General";
-}
-
-// ============================================================================
-// Scenario list
-// ============================================================================
-
-export function useScenarioList() {
-  const [scenarioNames, setScenarioNames] = useState<string[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
-
-  const fetch = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const names = await apiListScenarios();
-      setScenarioNames(names);
-    } catch (err) {
-      if (err instanceof AuthError) throw err;
-      setError(err instanceof Error ? err : new Error(String(err)));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  return { scenarioNames, loading, error, refetch: fetch };
 }
 
 // ============================================================================
@@ -369,29 +350,4 @@ export function useDataSourcePreview(provider: string | null, datasetId: string 
 
 export function useDataSourceProfile(provider: string | null, datasetId: string | null) {
   return useDataset(getDataSourceProfile, provider, datasetId);
-}
-
-export function useValidatePortfolio() {
-  const [result, setResult] = useState<ValidatePortfolioResponse | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
-
-  const validate = useCallback(async (request: ValidatePortfolioRequest) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const response = await apiValidatePortfolio(request);
-      setResult(response);
-      return response;
-    } catch (err) {
-      if (err instanceof AuthError) throw err;
-      const e = err instanceof Error ? err : new Error(String(err));
-      setError(e);
-      return null;
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  return { result, loading, error, validate };
 }
