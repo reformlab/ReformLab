@@ -16,12 +16,12 @@ Six objects lead from a policy to its effects. Click any of them, or take the gu
 
 ## Population
 
-A table with one row per household: its income, the energy it burns, and `household_weight`, the number of real households it stands for. ReformLab ships French households built from public statistics, with the source of each figure. You can also upload your own table.
+A table with one row per household: its income, the energy it burns, and `household_weight`, the number of real households it stands for. ReformLab ships French households built from public statistics, with the source of each figure. You can also upload [your own table](/your-own-table/).
 
 <details>
 <summary>In the code</summary>
 
-`PopulationData` holds PyArrow tables. `load_population(path)` reads a CSV or Parquet file. A folder of `data/populations/` adds the description of the columns, the sources and the uncertain inputs.
+`load_population(path)` reads a CSV or Parquet file into a `PopulationData`, and refuses one that would give wrong results. Each population is a folder with its table and a `recipe.json`: sources, steps, assumptions, and comparison with published figures.
 
 </details>
 

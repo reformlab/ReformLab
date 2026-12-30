@@ -48,7 +48,7 @@ class ScenarioConfig:
         population_path: File of the population, CSV or Parquet.
         seed: Seed of random draws.
         population_id: Name of the population, for the manifest.
-        population_source: "bundled", "uploaded" or "generated", for the manifest.
+        population_source: "bundled" or "uploaded", for the manifest.
         policy_type: Type of the policy (e.g. "carbon_tax"). Only needed when
             ``template_name`` is not a shipped template, which has its own type.
     """
@@ -126,15 +126,15 @@ def _estimate_population_size(population_path: Path | None) -> int:
         return 100_000
 
     # Try to read row count from file metadata without loading entire file
-    suffixes = tuple(part.lower() for part in population_path.suffixes)
+    extension = population_path.suffix.lower()
     try:
-        if suffixes[-1:] in ((".parquet",), (".pq",)):
+        if extension == ".parquet":
             # Read Parquet metadata for fast row count
             import pyarrow.parquet as pq
 
             metadata = pq.read_metadata(population_path)
             return int(metadata.num_rows)
-        elif suffixes[-2:] == (".csv", ".gz") or suffixes[-1:] == (".csv",):
+        elif extension == ".csv":
             # For CSV, estimate based on file size
             # Rough heuristic: ~200 bytes per row on average
             file_size = population_path.stat().st_size
@@ -220,17 +220,14 @@ def run_scenario(
     if policy.policy_type:
         recorded["policy_type"] = policy.policy_type
     adapter = adapter or create_adapter()
-    computation = policy_step(
-        adapter,
-        population or _load_population_data(scenario.population_path),
-        PolicyConfig(policy=policy, name=scenario.template_name),
-    )
+    households = population or _load_population_data(scenario.population_path)
+    computation = policy_step(adapter, households, PolicyConfig(policy=policy, name=scenario.template_name))
     return _simulate(
         replace(scenario, policy=recorded),
         adapter,
         (computation, *(steps or ())),
         initial_state=initial_state,
-        memory_warnings=memory_warnings,
+        warnings=[*memory_warnings, *households.metadata.get("warnings", [])],
     )
 
 
@@ -269,8 +266,10 @@ def run_policy_set(
         population_source=population_source,
     )
     memory_warnings = _check_before_run(scenario, skip_memory_check)
-    computation = policy_set_step(adapter, _load_population_data(population_path), portfolio)
-    return _simulate(scenario, adapter, (computation,), memory_warnings=memory_warnings)
+    households = _load_population_data(population_path)
+    computation = policy_set_step(adapter, households, portfolio)
+    found = [*memory_warnings, *households.metadata.get("warnings", [])]
+    return _simulate(scenario, adapter, (computation,), warnings=found)
 
 
 def compare_with_current_law(
@@ -341,7 +340,7 @@ def _simulate(
     adapter: ComputationAdapter,
     steps: tuple[Step, ...],
     *,
-    memory_warnings: list[str],
+    warnings: list[str],
     initial_state: dict[str, Any] | None = None,
 ) -> SimulationResult:
     """Run the steps for each year, and write the manifest. ``scenario.policy`` is recorded as it is."""
@@ -353,10 +352,15 @@ def _simulate(
     from reformlab.interfaces.errors import SimulationError
     from reformlab.orchestrator.panel import PanelOutput
     from reformlab.orchestrator.runner import StepError, run_years, step_name
+    from reformlab.population.library import RECIPE_FILE, recipe_of
 
     # Hash the file first: one edited during the run must not pass for the one used.
     path = scenario.population_path
     data_hashes = {"population": hash_file(path)} if path else {}
+    recipe = recipe_of(path, data_hashes["population"]) if path else None
+    if path and recipe:
+        data_hashes["recipe"] = hash_file(path.parent / RECIPE_FILE)
+        warnings = list(dict.fromkeys([*warnings, *recipe.get("warnings", [])]))
 
     try:
         states = run_years(
@@ -378,8 +382,8 @@ def _simulate(
         adapter_version=adapter.version(),
         policy=scenario.policy,
         seeds={"master": scenario.seed} if scenario.seed is not None else {},
-        assumptions=_computed_assumptions(states),
-        warnings=[*memory_warnings, *long_horizon_warning(scenario.end_year - scenario.start_year + 1)],
+        assumptions=[*_computed_assumptions(states), *_population_assumptions(recipe)],
+        warnings=[*warnings, *long_horizon_warning(scenario.end_year - scenario.start_year + 1)],
         step_pipeline=[step_name(step) for step in steps],
         data_hashes=data_hashes,
         population_id=scenario.population_id or "",
@@ -552,6 +556,19 @@ def _computed_assumptions(states: dict[int, YearState]) -> list[AssumptionEntry]
     ]
 
 
+def _population_assumptions(recipe: dict[str, Any] | None) -> list[AssumptionEntry]:
+    """Return what was supposed to make the population, one entry for each value."""
+    return [
+        {
+            "key": f"population.{assumption['name']}",
+            "value": assumption,
+            "source": "population",
+            "is_default": True,
+        }
+        for assumption in (recipe or {}).get("assumptions", [])
+    ]
+
+
 def create_adapter() -> ComputationAdapter:
     """Start OpenFisca. Nothing replaces it silently: another engine would give other figures."""
     from reformlab.interfaces.errors import ConfigurationError
@@ -577,19 +594,13 @@ def create_adapter() -> ComputationAdapter:
 
 
 def load_population(path: Path | str) -> PopulationData:
-    """Load population data from a CSV or Parquet file.
+    """Read the households of a CSV or Parquet file, one row each.
 
-    This is the public helper for loading population data for direct-scenario
-    execution. It normalizes file paths into ``PopulationData`` objects.
-
-    Args:
-        path: Path to a population file (.csv, .csv.gz, .parquet, .pq).
-
-    Returns:
-        PopulationData wrapping the loaded table.
+    ``reformlab.population.table.COLUMNS`` lists the columns, with their units. What may be a
+    mistake in the file is in ``metadata["warnings"]``, and in the manifest of the runs.
 
     Raises:
-        ConfigurationError: If the file format is unsupported or unreadable.
+        PopulationError: If the file cannot be used, with the lines to correct.
 
     Example::
 
@@ -597,52 +608,22 @@ def load_population(path: Path | str) -> PopulationData:
         >>> result = run_scenario(scenario, population=population, adapter=adapter)
     """
     from reformlab.computation.types import PopulationData
+    from reformlab.population.table import read_table
 
-    result = _load_population_data(Path(path))
-    if not isinstance(result, PopulationData):
-        return PopulationData(tables={"default": result}, metadata={"source": str(path)})
-    return result
+    table = read_table(Path(path))
+    return PopulationData(
+        tables={"default": table.households},
+        metadata={"source": str(path), "warnings": list(table.warnings)},
+    )
 
 
-def _load_population_data(population_path: Path | None) -> Any:
-    """Load population input as PopulationData for the computation step."""
+def _load_population_data(path: Path | None) -> PopulationData:
+    """Read the households of a run, or give a table without any when it names no file."""
     import pyarrow as pa
-    import pyarrow.csv as pa_csv
-    import pyarrow.parquet as pq
 
     from reformlab.computation.types import PopulationData
-    from reformlab.interfaces.errors import ConfigurationError
 
-    if population_path is None:
-        return PopulationData(
-            tables={"default": pa.table({"household_id": pa.array([], type=pa.int64())})},
-            metadata={"source": "empty"},
-        )
-
-    suffixes = tuple(part.lower() for part in population_path.suffixes)
-    try:
-        if suffixes[-2:] == (".csv", ".gz") or suffixes[-1:] == (".csv",):
-            table = pa_csv.read_csv(population_path)
-        elif suffixes[-1:] in ((".parquet",), (".pq",)):
-            table = pq.read_table(population_path)
-        else:
-            raise ConfigurationError(
-                field_path="scenario.population_path",
-                expected=".csv, .csv.gz, .parquet, or .pq file",
-                actual=str(population_path),
-                fix="Provide a population file in CSV, CSV.GZ, or Parquet format",
-            )
-    except ConfigurationError:
-        raise
-    except Exception as exc:
-        raise ConfigurationError(
-            field_path="scenario.population_path",
-            expected="readable population dataset",
-            actual=str(population_path),
-            fix=f"Ensure {population_path} is a valid and readable population dataset file",
-        ) from exc
-
-    return PopulationData(
-        tables={"default": table},
-        metadata={"source": str(population_path)},
-    )
+    if path is not None:
+        return load_population(path)
+    nobody = pa.table({"household_id": pa.array([], type=pa.int64())})
+    return PopulationData(tables={"default": nobody}, metadata={"source": "empty"})

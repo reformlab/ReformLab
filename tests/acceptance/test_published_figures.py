@@ -194,7 +194,6 @@ def editable_population(api: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_pa
     folder = tmp_path / "data" / "populations" / _POPULATION
     shutil.copytree(_FOLDER, folder)
     monkeypatch.setenv("REFORMLAB_DATA_DIR", str(tmp_path / "data"))
-    monkeypatch.setattr(deps, "_population_resolver", None)
     return folder
 
 
@@ -265,7 +264,7 @@ def test_range_is_refused_without_documented_alternatives(api: TestClient) -> No
             "template_name": "carbon-tax-flat-no-redistribution",
             "start_year": 2026,
             "end_year": 2026,
-            "population_id": "demo-quickstart-100",
+            "population_id": "made-up-100",
         },
     )
     answer = api.post("/api/indicators/sensitivity", json={"run_id": response.json()["run_id"]})

@@ -23,8 +23,8 @@ _TIMEOUT_SECONDS = 300
 def download_file(url: str, *, source: str, columns: tuple[str, ...] = ()) -> bytes:
     """Return the content of ``url``.
 
-    A failure of the network is an ``OSError``, for which ``CachedLoader`` can use an older copy. A
-    request that the publisher refuses is a ``DataSourceValidationError`` with the publisher's answer.
+    A failure of the network is an ``OSError``: an older copy can be used. A request that the
+    publisher refuses is a ``DataSourceValidationError`` with the publisher's answer.
     ``columns`` are the column names that the address asks for: an answer that lists the columns
     allowed, so holds at least half of them, gives the names of those that are gone.
     """
@@ -49,14 +49,14 @@ def _refused(exc: urllib.error.HTTPError, source: str, columns: tuple[str, ...])
             summary="The publisher changed the format of the file",
             reason=f"{source} has no column {', '.join(repr(name) for name in missing)}. "
             f"The publisher answers: {answer}",
-            fix="Update the column names of this dataset in reformlab/population/loaders",
+            fix="Update the names of the columns in the program that builds this population",
         )
     reason = f"{source}: HTTP {exc.code} {exc.reason}"
     return DataSourceValidationError(
         summary="The publisher no longer serves this file at its address",
         reason=f"{reason}. The publisher answers: {answer}" if answer else reason,
-        fix="Look for the new address or edition on the publisher's site, then update this dataset in "
-        "reformlab/population/loaders",
+        fix="Look for the new address or edition on the publisher's site, then update the program that "
+        "builds this population",
     )
 
 

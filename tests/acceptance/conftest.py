@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import shutil
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -18,18 +19,18 @@ _PASSWORD = "acceptance-test"
 
 @pytest.fixture()
 def api(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[TestClient]:
-    """Authenticated client on a fresh server that uses its default adapter."""
+    """Authenticated client on a fresh server: its own engine, the shipped and the test populations."""
     from reformlab.server.app import create_app
     from reformlab.server.result_store import ResultStore
 
     monkeypatch.setenv("REFORMLAB_PASSWORD", _PASSWORD)
     monkeypatch.setenv("REFORMLAB_DATA_DIR", str(_REPO_ROOT / "data"))
+    shutil.copytree(_REPO_ROOT / "tests/fixtures/populations", tmp_path / "uploaded")
     monkeypatch.setenv("REFORMLAB_UPLOADED_POPULATIONS_DIR", str(tmp_path / "uploaded"))
     monkeypatch.delenv("REFORMLAB_RUNTIME_MODE", raising=False)
 
     # Fresh singletons, so no adapter injected by another test can leak in here.
     monkeypatch.setattr(deps, "_adapter", None)
-    monkeypatch.setattr(deps, "_population_resolver", None)
     monkeypatch.setattr(deps, "_result_store", ResultStore(base_dir=tmp_path / "results"))
     monkeypatch.setenv("REFORMLAB_REGISTRY_PATH", str(tmp_path / "registry"))
 

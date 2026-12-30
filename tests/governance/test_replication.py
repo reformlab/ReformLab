@@ -25,6 +25,12 @@ from reformlab.templates.portfolios.portfolio import PolicyConfig as PolicyOfASe
 from reformlab.templates.portfolios.portfolio import PolicyPortfolio
 from reformlab.templates.schema import CarbonTaxParameters, PolicyConfig
 
+# The region of the second household is not known: the same absence must be found again
+HOUSEHOLDS = (
+    "household_id,household_weight,income,carbon_emissions,region\n"
+    "1,1,20000,2,north\n2,1,30000,2,\n3,1,40000,2,south\n"
+)
+
 
 def engine(error: float = 0.0) -> MockAdapter:
     """Return an engine whose tax depends on the policy and the year, wrong by ``error``."""
@@ -41,7 +47,7 @@ def engine(error: float = 0.0) -> MockAdapter:
 @pytest.fixture
 def population(tmp_path: Path) -> Path:
     path = tmp_path / "population.csv"
-    path.write_text("household_id,income\n1,20000\n2,\n3,40000\n", encoding="utf-8")
+    path.write_text(HOUSEHOLDS, encoding="utf-8")
     return path
 
 
@@ -111,7 +117,7 @@ def test_a_run_that_fails_is_a_difference(run: SimulationResult, population: Pat
 
 def test_another_population_is_refused(run: SimulationResult, population: Path, tmp_path: Path) -> None:
     package = import_replication_package(run.export_replication_package(tmp_path))
-    population.write_text("household_id,income\n1,1\n2,1\n3,1\n", encoding="utf-8")
+    population.write_text(HOUSEHOLDS.replace("40000", "40001"), encoding="utf-8")
 
     with pytest.raises(ReplicationPackageError, match="not the population file"):
         reproduce_from_package(package, engine(), population_path=population)

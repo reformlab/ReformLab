@@ -1,0 +1,62 @@
+---
+title: Your Own Table
+description: "How to prepare a table of households: columns, units, an example, and what is refused."
+---
+
+ReformLab simulates a carbon tax on your own households. Prepare a CSV or Parquet file with **one line per household**, then use the upload box of the Population screen. From Python, `load_population(path)` applies the same rules.
+
+## Columns
+
+| Column | Unit | Rule |
+|---|---|---|
+| `household_id` | — | Required. A name or a number, used once |
+| `household_weight` | households | Required, above 0. How many real households the line stands for. Write 1 if each line is one household |
+| `income` | EUR per year | Required. Disposable income before the policy: what the household has left after taxes and benefits |
+| `consumption_units` | units | Optional, above 0. The size of the household on the scale that statistics institutes use to compare standards of living |
+| `energy_transport_fuel` | litres per year | Petrol, 0 or more |
+| `energy_transport_diesel` | litres per year | Diesel, 0 or more |
+| `energy_heating_fuel` | litres per year | Heating oil, 0 or more |
+| `energy_natural_gas` | m³ per year | Natural gas, 0 or more |
+| `carbon_emissions` | tCO2 per year | Only if you do not know the energy: CO₂ from all fuels, 0 or more |
+
+At least one of the four energy columns is needed, or `carbon_emissions`. Spell the names exactly like this.
+
+Any other column is kept: region, age, type of housing.
+
+## Example
+
+```csv
+household_id,household_weight,income,energy_transport_fuel,energy_transport_diesel,energy_heating_fuel,energy_natural_gas,region
+1,1000,18000,600,0,0,900,North
+2,2000,30000,0,800,1200,0,South
+3,500,52000,900,700,0,1500,South
+```
+
+These three households are invented. The first one stands for 1,000 households, drives on petrol and heats with gas.
+
+In a spreadsheet, choose "CSV UTF-8" when you save. The columns must be separated by commas, and decimals written with a point: `1234.5`.
+
+## What is refused
+
+The message names the first lines to correct. Nothing is kept until the table is right.
+
+- A required column is missing, or no column gives the energy.
+- A cell of a column above is empty, or is not a number. An empty cell is never read as zero.
+- A weight is zero or negative, or a quantity of energy is negative.
+- Two lines have the same `household_id`. This often means one line per person: bring each household together on one line.
+- The file is larger than 100 MB, or is neither CSV nor Parquet.
+
+## What is only pointed out
+
+The table is used as it is, and the warning stays with the population and with each of its runs.
+
+- **An energy column is absent.** That fuel counts as zero for every household.
+- **Half of the households have less than 3,000 EUR of income.** It is probably a monthly amount.
+- **A household uses more than 20,000 litres.** It is probably in kWh.
+- **The table has both energy columns and `carbon_emissions`.** Only the energy is used.
+
+ReformLab never converts a unit by itself: a wrong guess would change your results without a word.
+
+## Who can see your table
+
+An uploaded table is stored on the server that you use, and anyone who can log in to that server can open it. Do not upload names, addresses or confidential microdata to a server that you share.

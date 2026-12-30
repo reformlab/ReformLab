@@ -18,7 +18,7 @@ from fastapi import HTTPException
 if TYPE_CHECKING:
     from reformlab.computation.adapter import ComputationAdapter
     from reformlab.interfaces.result import SimulationResult
-    from reformlab.server.population_resolver import PopulationResolver
+    from reformlab.population.library import PopulationLibrary
     from reformlab.server.result_store import ResultStore
     from reformlab.templates.portfolios import PolicySetStore
 
@@ -79,7 +79,6 @@ class ResultCache:
 _result_cache = ResultCache(max_size=10)
 _adapter: ComputationAdapter | None = None
 _result_store: ResultStore | None = None
-_population_resolver: PopulationResolver | None = None
 
 
 def get_result_cache() -> ResultCache:
@@ -104,26 +103,15 @@ def get_policy_sets() -> PolicySetStore:
     return PolicySetStore()
 
 
-def get_population_resolver() -> PopulationResolver:
-    """Return the global population resolver (lazy-initialized).
+def get_population_library() -> PopulationLibrary:
+    """Return the shipped populations (``REFORMLAB_DATA_DIR``) and those that users uploaded."""
+    from reformlab.population.library import PopulationLibrary
 
-    Reads directory paths from environment variables:
-    - ``REFORMLAB_DATA_DIR`` (default: ``data``) — bundled populations
-    - ``REFORMLAB_UPLOADED_POPULATIONS_DIR`` (default: ``~/.reformlab/uploaded-populations``)
-    """
-    global _population_resolver  # noqa: PLW0603
-    if _population_resolver is None:
-        from reformlab.server.population_resolver import PopulationResolver
-
-        data_dir = Path(os.environ.get("REFORMLAB_DATA_DIR", "data")) / "populations"
-        uploaded_dir = Path(
-            os.environ.get(
-                "REFORMLAB_UPLOADED_POPULATIONS_DIR",
-                "~/.reformlab/uploaded-populations",
-            )
-        ).expanduser()
-        _population_resolver = PopulationResolver(data_dir, uploaded_dir)
-    return _population_resolver
+    uploaded = os.environ.get("REFORMLAB_UPLOADED_POPULATIONS_DIR", "~/.reformlab/uploaded-populations")
+    return PopulationLibrary(
+        shipped=Path(os.environ.get("REFORMLAB_DATA_DIR", "data")) / "populations",
+        uploaded=Path(uploaded).expanduser(),
+    )
 
 
 def get_adapter() -> ComputationAdapter:

@@ -22,9 +22,9 @@ _GB = 1024**3
 
 def _config(tmp_path: Path, households: int, end_year: int) -> ScenarioConfig:
     path = tmp_path / "population.parquet"
-    pq.write_table(
-        pa.table({"household_id": range(households), "income": pa.array([30000.0] * households)}), path
-    )
+    amounts = {"household_weight": 1.0, "income": 30_000.0, "carbon_emissions": 2.0}
+    columns = {name: [amount] * households for name, amount in amounts.items()}
+    pq.write_table(pa.table({"household_id": range(households), **columns}), path)
     return ScenarioConfig(
         template_name="test", policy={}, start_year=2025, end_year=end_year, population_path=path
     )

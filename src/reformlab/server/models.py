@@ -12,14 +12,8 @@ import math
 import re
 from typing import Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, computed_field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
-# Import canonical evidence literal types from reformlab.data
-from reformlab.data import (
-    DataAssetAccessMode,
-    DataAssetOrigin,
-    DataAssetTrustStatus,
-)
 from reformlab.templates.carbon_tax.current_law import ComparisonPoint
 
 # Runtime availability literal type
@@ -130,7 +124,7 @@ class RunResponse(BaseModel):
     years: list[int]
     row_count: int
     manifest_id: str
-    population_source: Literal["bundled", "uploaded", "generated"] | None = None
+    population_source: Literal["bundled", "uploaded"] | None = None
 
 
 class MemoryCheckResponse(BaseModel):
@@ -190,156 +184,6 @@ class BlankPolicyResponse(BaseModel):
     parameters: dict[str, Any]  # Placeholder parameters with defaults
     parameter_groups: list[str]  # Default groups based on type
     rate_schedule: dict[str, float]  # Empty year-indexed schedule
-
-
-# ---------------------------------------------------------------------------
-# Data fusion models
-# ---------------------------------------------------------------------------
-
-
-class DataFusionSourceSelection(BaseModel):
-    """A single data source selection for a fusion request."""
-
-    provider: str  # "insee" | "eurostat" | "ademe" | "sdes"
-    dataset_id: str
-
-
-class IPFConstraintRequest(BaseModel):
-    """An IPF marginal constraint specification."""
-
-    dimension: str
-    targets: dict[str, float]
-
-
-class GeneratePopulationRequest(BaseModel):
-    """Request body for POST /api/data-fusion/generate."""
-
-    sources: list[DataFusionSourceSelection]
-    merge_method: str = "uniform"  # "uniform" | "ipf" | "conditional"
-    seed: int = 42
-    ipf_constraints: list[IPFConstraintRequest] = []
-    strata_columns: list[str] = []
-
-
-class ColumnInfo(BaseModel):
-    """Column metadata for a data source."""
-
-    name: str
-    type: str = ""
-    description: str
-
-
-class DataSourceItem(BaseModel):
-    """Metadata for a single data source dataset.
-
-    Includes evidence classification fields for data fusion sources.
-    """
-
-    id: str
-    provider: str
-    name: str
-    description: str
-    variable_count: int
-    record_count: int | None = None
-    source_url: str
-    # Evidence classification fields using canonical Literal types
-    # Removed defaults for Literal types - must be explicit
-    origin: DataAssetOrigin  # All current providers are open-official
-    access_mode: DataAssetAccessMode  # All current providers are fetched
-    trust_status: DataAssetTrustStatus  # Official sources are production-safe
-    data_class: Literal["structural"] = "structural"  # All fusion sources are structural in current phase
-
-
-class DataSourceDetail(DataSourceItem):
-    """Extended dataset metadata including column schema."""
-
-    columns: list[ColumnInfo]
-
-
-class MergeMethodParamSpec(BaseModel):
-    """Parameter specification for a merge method."""
-
-    name: str
-    type: str
-    description: str
-    required: bool = False
-
-
-class MergeMethodInfo(BaseModel):
-    """Merge method metadata with plain-language descriptions."""
-
-    id: str
-    name: str
-    what_it_does: str
-    assumption: str
-    when_appropriate: str
-    tradeoff: str
-    parameters: list[MergeMethodParamSpec]
-
-
-class StepLogItem(BaseModel):
-    """Log entry for one pipeline step."""
-
-    step_index: int
-    step_type: str
-    label: str
-    input_labels: list[str]
-    output_rows: int
-    output_columns: list[str]
-    method_name: str | None = None
-    duration_ms: float
-
-
-class AssumptionRecordItem(BaseModel):
-    """A single assumption from the pipeline assumption chain."""
-
-    step_index: int
-    step_label: str
-    method: str
-    description: str
-
-
-class MarginalResultItem(BaseModel):
-    """Validation result for a single marginal constraint."""
-
-    dimension: str
-    passed: bool
-    max_deviation: float
-    tolerance: float
-    observed: dict[str, float]
-    expected: dict[str, float]
-    deviations: dict[str, float]
-
-
-class ValidationResultResponse(BaseModel):
-    """Overall population validation result."""
-
-    all_passed: bool
-    total_constraints: int
-    failed_count: int
-    marginal_results: list[MarginalResultItem]
-
-
-class PopulationSummary(BaseModel):
-    """Summary statistics for a generated population."""
-
-    record_count: int
-    column_count: int
-    columns: list[str]
-
-
-class GeneratePopulationResponse(BaseModel):
-    """Response for POST /api/data-fusion/generate."""
-
-    success: bool
-    summary: PopulationSummary
-    step_log: list[StepLogItem]
-    assumption_chain: list[AssumptionRecordItem]
-    validation_result: ValidationResultResponse | None = None
-    # The server keeps the population: this ID opens it and runs it like any other
-    population_id: str
-    # Columns it lacks to simulate a carbon tax
-    missing_columns: list[str]
 
 
 # ---------------------------------------------------------------------------
@@ -486,7 +330,7 @@ class ResultDetailResponse(BaseModel):
     template_name: str | None = None
     policy_type: str | None = None
     portfolio_name: str | None = None
-    population_source: Literal["bundled", "uploaded", "generated"] | None = None
+    population_source: Literal["bundled", "uploaded"] | None = None
     # Only when data_available is true:
     columns: list[str] | None = None
     column_count: int | None = None
@@ -547,39 +391,95 @@ class InvestmentDecisionsResponse(BaseModel):
 # ---------------------------------------------------------------------------
 
 
+class Problem(BaseModel):
+    """What prevents something from being used, in words for the person at the screen."""
+
+    what: str
+    why: str
+    fix: str
+
+
 class PopulationLibraryItem(BaseModel):
-    """Extended population item with dual-field evidence classification.
-
-    Preserves legacy origin for UI behavior compatibility
-    while adding canonical evidence governance.
-
-    Dual-field design:
-    - Legacy origin field: Preserved for edit/delete button visibility and backward compatibility
-    - Canonical fields: Added for evidence governance (canonical_origin, access_mode, trust_status)
-
-    Added is_synthetic boolean field for easier UI filtering.
-    """
+    """A population in the list. One that cannot be used gives its ``problem`` and no figures."""
 
     id: str
     name: str
-    households: int
-    source: str
-    year: int  # 0 when the file does not say
-    # Legacy field preserved for UI compatibility (edit/delete button logic)
-    origin: Literal["built-in", "generated", "uploaded"]
-    # New canonical fields for evidence governance
-    canonical_origin: DataAssetOrigin  # "open-official" | "synthetic-public"
-    access_mode: DataAssetAccessMode  # "bundled" | "fetched"
-    trust_status: DataAssetTrustStatus  # "production-safe" | "exploratory" | ...
-    column_count: int
-    created_date: str | None = None  # ISO 8601 UTC for generated/uploaded, null for built-in
-    # What a population merged on screen assumes, one sentence per merge, with the rows left out
-    merge_assumptions: list[str] = []
+    origin: Literal["bundled", "uploaded"]
+    description: str = ""
+    years: list[int] = []
+    rows: int | None = None
+    households: int | None = None  # the rows, each counted for the households it stands for
+    warnings: list[str] = []
+    checks_passed: int = 0
+    checks_total: int = 0
+    problem: Problem | None = None
 
-    @computed_field
-    def is_synthetic(self) -> bool:
-        """Computed field - True if canonical_origin is synthetic-public."""
-        return bool(self.canonical_origin == "synthetic-public")
+
+class RecipeSource(BaseModel):
+    """A public file or page that a population comes from."""
+
+    id: str
+    title: str
+    url: str
+    file: str | None = None
+    sha256: str | None = None
+    published: str | None = None
+    downloaded: str | None = None
+    licence: str | None = None
+
+
+class RecipeStep(BaseModel):
+    """One operation in the making of a population."""
+
+    method: str
+    description: str
+    seed: int | None = None
+    counts: dict[str, Any] | None = None
+
+
+class RecipeAssumption(BaseModel):
+    """A value chosen to make a population, with the range of the other plausible ones."""
+
+    name: str
+    label: str
+    value: Any
+    unit: str = ""
+    range: Any = None
+    source: str | None = None
+    assumption: str | None = None  # why it had to be supposed, when no source gives it
+
+
+class RecipeCheck(BaseModel):
+    """A total of the population next to the published one."""
+
+    name: str
+    obtained: float
+    published: float
+    unit: str = ""
+    source: str = ""
+    tolerance: float | None = None
+    passed: bool
+    explanation: str = ""
+
+
+class PopulationDetailResponse(PopulationLibraryItem):
+    """A population and its recipe. A table that a user uploaded only has warnings."""
+
+    sources: list[RecipeSource] = []
+    steps: list[RecipeStep] = []
+    assumptions: list[RecipeAssumption] = []
+    checks: list[RecipeCheck] = []
+
+
+class TableColumn(BaseModel):
+    """A column that the simulation reads in a table."""
+
+    name: str
+    label: str
+    unit: str
+    rule: str
+    required: bool
+    energy: bool
 
 
 class PopulationPreviewColumnInfo(BaseModel):
@@ -587,7 +487,7 @@ class PopulationPreviewColumnInfo(BaseModel):
 
     name: str
     type: str  # "integer" | "float" | "string" | "boolean"
-    description: str
+    description: str  # what the simulation reads in it, with its unit; empty for any other column
 
 
 class PopulationPreviewResponse(BaseModel):
@@ -612,12 +512,12 @@ class ColumnProfileNumeric(BaseModel):
     mean: float
     median: float
     std: float
-    percentiles: dict[str, float]  # p1, p5, p25, p50, p75, p95, p99
+    percentiles: dict[str, float]  # p1, p5, p10, p25, p50, p75, p90, p95, p99
     histogram_buckets: list[dict[str, Any]]  # [{"bin_start": 0, "bin_end": 10, "count": 123}, ...]
 
 
 class ColumnProfileCategorical(BaseModel):
-    """Categorical column profile with value counts."""
+    """Counts of the most frequent values of a column that holds no numbers, or nothing."""
 
     type: Literal["categorical"]
     count: int
@@ -627,18 +527,7 @@ class ColumnProfileCategorical(BaseModel):
     value_counts: list[dict[str, Any]]  # [{"value": "x", "count": 123}, ...]
 
 
-class ColumnProfileBoolean(BaseModel):
-    """Boolean column profile with true/false counts."""
-
-    type: Literal["boolean"]
-    count: int
-    nulls: int
-    null_pct: float
-    true_count: int
-    false_count: int
-
-
-ColumnProfile = ColumnProfileNumeric | ColumnProfileCategorical | ColumnProfileBoolean
+ColumnProfile = ColumnProfileNumeric | ColumnProfileCategorical
 
 
 class ColumnProfileEntry(BaseModel):
@@ -646,7 +535,7 @@ class ColumnProfileEntry(BaseModel):
 
     name: str
     profile: ColumnProfile  # counts the rows of the file
-    # Same figures with each row counted as the households it stands for, when it has a weight
+    # Same figures with each row counted as the households it stands for; none for the weight itself
     households: ColumnProfile | None = None
 
 
@@ -655,7 +544,6 @@ class PopulationProfileResponse(BaseModel):
 
     id: str
     columns: list[ColumnProfileEntry]
-    why_rows: str | None = None  # Why only the rows are counted, when households cannot be
 
 
 class PopulationCrosstabResponse(BaseModel):
@@ -665,54 +553,3 @@ class PopulationCrosstabResponse(BaseModel):
     col_b: str
     data: list[dict[str, Any]]  # flattened crosstab with col_a, col_b, count columns
     truncated: bool = False  # true if results limited to top 1000 combinations
-
-
-class PopulationUploadResponse(BaseModel):
-    """Upload validation feedback."""
-
-    id: str
-    name: str
-    row_count: int
-    column_count: int
-    matched_columns: list[str]
-    unrecognized_columns: list[str]
-    missing_required: list[str]
-    valid: bool
-
-
-# ---------------------------------------------------------------------------
-# Population comparison models
-# ---------------------------------------------------------------------------
-
-
-class NumericColumnComparison(BaseModel):
-    """Comparison of a single numeric column between observed and synthetic populations."""
-
-    column_name: str
-    observed_mean: float
-    synthetic_mean: float
-    relative_diff_pct: float
-    observed_median: float
-    synthetic_median: float
-    observed_std: float
-    synthetic_std: float
-    observed_p10: float
-    synthetic_p10: float
-    observed_p50: float
-    synthetic_p50: float
-    observed_p90: float
-    synthetic_p90: float
-
-
-class PopulationComparisonResponse(BaseModel):
-    """Response for GET /api/populations/compare."""
-
-    observed_asset_id: str
-    synthetic_asset_id: str
-    row_counts: dict[str, int]  # {"observed": N, "synthetic": M}
-    column_counts: dict[str, int]
-    common_numeric_columns: list[str]
-    numeric_comparison: dict[str, NumericColumnComparison]
-    trust_labels: dict[str, dict[str, str]]  # Per-asset governance fields
-
-

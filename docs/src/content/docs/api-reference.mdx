@@ -14,7 +14,7 @@ Everything the app does goes through these two interfaces.
 | `reformlab.run_scenario(config, population=…)` | Simulates one policy, year by year, and returns a `SimulationResult` |
 | `reformlab.interfaces.api.run_policy_set(portfolio, adapter, …)` | Simulates several policies together |
 | `reformlab.interfaces.api.compare_with_current_law(result, population_path=…)` | Adds the income of the same households with the carbon tax in force |
-| `reformlab.load_population(path)` | Reads a CSV or Parquet file, one row per household |
+| `reformlab.load_population(path)` | Reads a [table](/your-own-table/), CSV or Parquet, with one row per household |
 | `reformlab.check_memory_requirements(config)` | Says before a run if it needs too much memory |
 
 A `SimulationResult` has `panel_output.table` (one row per household and year), `manifest`, `indicators("distributional" | "fiscal" | "welfare")`, `export_csv`, `export_parquet` and `export_replication_package`.
@@ -68,18 +68,13 @@ Every error says `what` happened, `why`, and how to `fix` it. The fields of each
 | `DELETE /api/portfolios/{name}` | Deletes it |
 | `POST /api/portfolios/{name}/clone` | Copies it under another name |
 | `POST /api/portfolios/validate` | Names the policies that apply to the same thing |
-| `GET /api/populations` | Lists the populations shipped, uploaded and merged |
-| `POST /api/populations/upload` | Adds a CSV or Parquet file |
-| `DELETE /api/populations/{population_id}` | Deletes an uploaded or merged population |
+| `GET /api/populations` | Lists the populations shipped and uploaded. One that cannot be used gives the reason |
+| `GET /api/populations/columns` | Lists the columns of a table, with their unit and rule |
+| `POST /api/populations/upload` | Adds a CSV or Parquet file, or refuses it with the lines to correct. See [Your Own Table](/your-own-table/) |
+| `GET /api/populations/{population_id}` | Gives the recipe: sources, steps, assumptions, checks against published figures, warnings |
+| `DELETE /api/populations/{population_id}` | Deletes an uploaded population |
 | `GET /api/populations/{population_id}/preview` | Rows of the table |
 | `GET /api/populations/{population_id}/profile` | Distribution of each column |
 | `GET /api/populations/{population_id}/crosstab` | Two columns crossed, counted in rows or in households |
 | `GET /api/populations/{population_id}/investment-decisions` | Says if purchases can be simulated, with every value and its source |
-| `GET /api/populations/compare` | Compares the columns of two populations |
-| `GET /api/data-fusion/sources` | Lists the public data that can be merged |
-| `GET /api/data-fusion/sources/{provider}/{dataset_id}` | Describes one of them |
-| `GET /api/data-fusion/sources/{provider}/{dataset_id}/preview` | Rows of a source |
-| `GET /api/data-fusion/sources/{provider}/{dataset_id}/profile` | Distribution of its columns |
-| `GET /api/data-fusion/merge-methods` | Lists the ways to merge two tables |
-| `POST /api/data-fusion/generate` | Merges tables into a population |
 | `GET /api/health` | Says that the server answers |

@@ -1,30 +1,24 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""Scale validation tests for speed and memory.
-
-Generate 100k-Household Synthetic Population
-Benchmarks at Target Scale
-
-Tests:
-- Full 100k simulation completes in under 10 seconds
-- 500k population runs without OOM crash
-- Scale tests runnable via pytest with ``pytest.mark.scale``
-"""
+"""Speed and memory with as many households as a national survey."""
 
 from __future__ import annotations
 
 import time
 import warnings
+from pathlib import Path
 
+import numpy as np
 import pyarrow as pa
 import pyarrow.compute as pc
+import pyarrow.csv as pa_csv
 import pytest
 
-from reformlab.data.synthetic import generate_synthetic_population
 from reformlab.governance.memory import estimate_memory_usage
 from reformlab.indicators import budget, statistics_by_group
 from reformlab.interfaces.errors import MemoryWarning
 from reformlab.orchestrator.panel import PanelOutput
+from reformlab.population.table import read_table
 
 pytestmark = pytest.mark.scale
 
@@ -32,6 +26,19 @@ pytestmark = pytest.mark.scale
 # ============================================================================
 # Helpers
 # ============================================================================
+
+
+def _made_up_households(size: int) -> pa.Table:
+    """Return invented households, always the same."""
+    draw = np.random.default_rng(42)
+    columns = {
+        "household_weight": np.ones(size),
+        "income": draw.uniform(15_000, 95_000, size),
+        "energy_transport_fuel": draw.uniform(500, 1_500, size),
+        "energy_heating_fuel": draw.uniform(200, 800, size),
+        "energy_natural_gas": draw.uniform(300, 1_200, size),
+    }
+    return pa.table({"household_id": np.arange(size), **columns})
 
 
 def _build_panel_with_carbon_tax(
@@ -79,7 +86,7 @@ def test_nfr1_performance_100k() -> None:
     t_start = time.perf_counter()
 
     t0 = time.perf_counter()
-    population = generate_synthetic_population(size=100_000, seed=42)
+    population = _made_up_households(100_000)
     t_gen = time.perf_counter() - t0
 
     t0 = time.perf_counter()
@@ -103,6 +110,14 @@ def test_nfr1_performance_100k() -> None:
     assert t_total < 10.0, f"100k simulation took {t_total:.2f}s, the limit is 10s"
 
 
+def test_a_table_of_500_000_households_is_checked_in_a_few_seconds(tmp_path: Path) -> None:
+    path = tmp_path / "large.csv"
+    pa_csv.write_csv(_made_up_households(500_000), path)
+    start = time.perf_counter()
+    assert read_table(path).households.num_rows == 500_000
+    assert time.perf_counter() - start < 10
+
+
 # ============================================================================
 # 500k population runs without crash
 # ============================================================================
@@ -120,7 +135,7 @@ def test_nfr3_500k_no_crash() -> None:
         And memory warning is emitted for multi-year projections at this scale
     """
     t_start = time.perf_counter()
-    population = generate_synthetic_population(size=500_000, seed=42)
+    population = _made_up_households(500_000)
     t_gen = time.perf_counter() - t_start
 
     t0 = time.perf_counter()

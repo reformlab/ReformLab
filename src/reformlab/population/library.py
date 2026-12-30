@@ -1,0 +1,191 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright 2026 Lucas Vivier
+"""The populations on this machine: one folder each, with ``data.*`` and ``recipe.json``.
+
+Shipped and uploaded populations have the same form, in two places. A folder that cannot be
+used is not left out of the list: ``find`` says what is wrong with it.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import re
+import shutil
+import uuid
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Literal
+
+from reformlab.governance.hashing import hash_file
+from reformlab.population.table import EXTENSIONS, PopulationError, in_words, read_table
+
+RECIPE_FILE = "recipe.json"
+DATA_FILES = tuple(f"data{extension}" for extension in EXTENSIONS)
+_OUTPUT = ("file", "sha256", "rows", "households")
+_BUILD_AGAIN = "Build this population again, or upload its table on the screen"
+Origin = Literal["bundled", "uploaded"]
+
+# An id is the name of a folder, and never a path to another one
+_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
+
+
+@dataclass(frozen=True)
+class Population:
+    """A population that can be opened. ``recipe`` is the content of its ``recipe.json``."""
+
+    id: str
+    origin: Origin
+    data_path: Path
+    recipe: dict[str, Any]
+
+
+class PopulationLibrary:
+    """Finds, lists, adds and deletes populations."""
+
+    def __init__(self, shipped: Path, uploaded: Path) -> None:
+        self._shipped = shipped
+        self._uploaded = uploaded
+
+    def ids(self) -> list[str]:
+        """Return the id of every folder, including those that cannot be used."""
+        found = [
+            sorted(path.name for path in place.iterdir() if path.is_dir() and _ID.fullmatch(path.name))
+            for place in (self._shipped, self._uploaded)
+            if place.is_dir()
+        ]
+        return list(dict.fromkeys(name for names in found for name in names))
+
+    def origin(self, population_id: str) -> Origin:
+        """Say where a population comes from. A shipped one hides an uploaded one of the same name.
+
+        Raises:
+            PopulationError: If there is no such population.
+        """
+        if _ID.fullmatch(population_id):
+            if (self._shipped / population_id).is_dir():
+                return "bundled"
+            if (self._uploaded / population_id).is_dir():
+                return "uploaded"
+        raise PopulationError(
+            f"There is no population called '{population_id}'",
+            "It was deleted, or it was never on this server",
+            "Choose a population of the library, or upload your table",
+            status_code=404,
+        )
+
+    def find(self, population_id: str) -> Population:
+        """Return a population.
+
+        Raises:
+            PopulationError: If there is no such population, or if its folder cannot be used.
+        """
+        origin = self.origin(population_id)
+        folder = self._folder(population_id, origin)
+        recipe = read_recipe(folder)
+        data = folder / recipe["output"]["file"]
+        if data.name not in DATA_FILES or not data.is_file():
+            raise PopulationError(
+                f"The households of '{population_id}' are missing",
+                f"Its folder has no file {data.name}",
+                _BUILD_AGAIN,
+            )
+        return Population(population_id, origin, data, recipe)
+
+    def add(self, file: Path, name: str) -> Population:
+        """Check the table that a user sends, and keep it under its file name.
+
+        Raises:
+            PopulationError: If the table is refused. Nothing is kept then.
+        """
+        table = read_table(file)
+        population_id = f"uploaded-{uuid.uuid4()}"
+        # Hidden until it is complete
+        folder = self._uploaded / f".{population_id}"
+        folder.mkdir(parents=True)
+        try:
+            data = folder / f"data{file.suffix.lower()}"
+            shutil.copyfile(file, data)
+            recipe = {
+                "id": population_id,
+                "title": name,
+                "warnings": list(table.warnings),
+                "output": {
+                    "file": data.name,
+                    "sha256": hash_file(data),
+                    "rows": table.households.num_rows,
+                    "households": round(math.fsum(table.households.column("household_weight").to_pylist())),
+                },
+            }
+            text = json.dumps(recipe, indent=2, ensure_ascii=False)
+            (folder / RECIPE_FILE).write_text(text + "\n", encoding="utf-8")
+            folder.rename(self._uploaded / population_id)
+        except BaseException:
+            shutil.rmtree(folder, ignore_errors=True)
+            raise
+        return self.find(population_id)
+
+    def delete(self, population_id: str) -> None:
+        """Delete a population that a user sent.
+
+        Raises:
+            PopulationError: If there is no such population, or if it comes with ReformLab.
+        """
+        if self.origin(population_id) == "bundled":
+            raise PopulationError(
+                f"'{population_id}' cannot be deleted",
+                "It comes with ReformLab",
+                "Delete only the tables that you uploaded",
+                status_code=403,
+            )
+        shutil.rmtree(self._folder(population_id, "uploaded"))
+
+    def _folder(self, population_id: str, origin: Origin) -> Path:
+        return (self._shipped if origin == "bundled" else self._uploaded) / population_id
+
+
+def read_recipe(folder: Path) -> dict[str, Any]:
+    """Return what the ``recipe.json`` of a folder says.
+
+    Raises:
+        PopulationError: If there is none, or if it lacks what every recipe has.
+    """
+    try:
+        recipe: dict[str, Any] = json.loads((folder / RECIPE_FILE).read_text(encoding="utf-8"))
+        absent = [name for name in ("id", "title", "output") if name not in recipe]
+        absent = absent or [name for name in _OUTPUT if name not in recipe["output"]]
+        if absent:
+            raise ValueError(f"it does not give {in_words(absent)}")
+    except FileNotFoundError as exc:
+        raise PopulationError(
+            f"Nothing describes the population '{folder.name}'",
+            f"Its folder has no {RECIPE_FILE}",
+            _BUILD_AGAIN,
+        ) from exc
+    except (OSError, ValueError, TypeError) as exc:
+        raise PopulationError(
+            f"The description of the population '{folder.name}' cannot be read",
+            f"{RECIPE_FILE}: {exc}",
+            _BUILD_AGAIN,
+        ) from exc
+    return recipe
+
+
+def recipe_of(data_path: Path, sha256: str) -> dict[str, Any] | None:
+    """Return the recipe of a data file, or None when no recipe is about it.
+
+    Raises:
+        PopulationError: If the file changed since its recipe was written.
+    """
+    if data_path.name not in DATA_FILES or not (data_path.parent / RECIPE_FILE).is_file():
+        return None
+    recipe = read_recipe(data_path.parent)
+    if recipe["output"]["file"] != data_path.name:
+        return None
+    if recipe["output"]["sha256"] != sha256:
+        raise PopulationError(
+            f"The households of '{data_path.parent.name}' are not those that its description gives",
+            f"{data_path.name} changed after {RECIPE_FILE} was written",
+            _BUILD_AGAIN,
+        )
+    return recipe

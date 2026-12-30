@@ -120,10 +120,8 @@ def _metadata_to_detail(
         columns=columns,
         column_count=column_count,
         population_source=cast(
-            "Literal['bundled', 'uploaded', 'generated'] | None",
-            meta.population_source
-            if meta.population_source in ("bundled", "uploaded", "generated")
-            else None,
+            "Literal['bundled', 'uploaded'] | None",
+            meta.population_source if meta.population_source in ("bundled", "uploaded") else None,
         ),
     )
 

@@ -59,7 +59,7 @@ class ResultMetadata:
     policy_type: str | None = None
     portfolio_name: str | None = None
     portfolio_policy_count: int | None = None
-    population_source: str | None = None  # "bundled", "uploaded" or "generated"
+    population_source: str | None = None  # "bundled" or "uploaded"
 
 
 class ResultStore:

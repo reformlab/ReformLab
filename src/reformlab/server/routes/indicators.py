@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from reformlab.data.weights import WEIGHT_COLUMN
 from reformlab.server.dependencies import (
     ResultCache,
-    get_population_resolver,
+    get_population_library,
     get_result_cache,
     get_result_store,
 )
@@ -29,7 +29,7 @@ if TYPE_CHECKING:
     import pyarrow as pa
 
     from reformlab.interfaces.result import SimulationResult
-    from reformlab.server.population_resolver import PopulationResolver
+    from reformlab.population.library import PopulationLibrary
     from reformlab.server.result_store import ResultMetadata, ResultStore
 
 logger = logging.getLogger(__name__)
@@ -76,12 +76,12 @@ async def compute_effects(
     body: IndicatorRequest,
     cache: ResultCache = Depends(get_result_cache),
     store: ResultStore = Depends(get_result_store),
-    resolver: PopulationResolver = Depends(get_population_resolver),
+    library: PopulationLibrary = Depends(get_population_library),
 ) -> IndicatorResponse:
     """Mean change in household income, by year and tenth of income (0 = all households)."""
     from reformlab.indicators.effects import household_effects
     from reformlab.investment import recorded_investment
-    from reformlab.server.population_resolver import PopulationResolutionError
+    from reformlab.population.table import PopulationError
     from reformlab.templates.carbon_tax.current_law import current_law_rate
 
     metadata = _metadata_or_404(body.run_id, store)
@@ -96,8 +96,8 @@ async def compute_effects(
             "Run a carbon tax on a population with one row per household",
         ) from exc
     try:
-        about = resolver.resolve(metadata.population_id or "").metadata
-    except PopulationResolutionError:  # deleted since the run: the figures still hold
+        about = library.find(metadata.population_id or "").recipe
+    except PopulationError:  # deleted since the run: the figures still hold
         about = {}
     fiscal = result.indicators("fiscal").table.to_pylist()
     revenue = {row["year"]: row["value"] for row in fiscal if row["metric"] == "revenue"}
@@ -113,7 +113,7 @@ async def compute_effects(
             "budget": [budget[row["year"]] for row in rows],
         },
         metadata={
-            "population_name": about.get("name") or metadata.population_id,
+            "population_name": about.get("title") or metadata.population_id,
             "population_years": about.get("years") or [],
             # Without weights, revenue covers the rows of the file, not a country.
             "weighted": WEIGHT_COLUMN in result.panel_output.table.column_names,
@@ -168,14 +168,13 @@ async def compute_sensitivity(
     body: IndicatorRequest,
     cache: ResultCache = Depends(get_result_cache),
     store: ResultStore = Depends(get_result_store),
-    resolver: PopulationResolver = Depends(get_population_resolver),
+    library: PopulationLibrary = Depends(get_population_library),
 ) -> IndicatorResponse:
     """Rerun carbon taxes with each documented variant of the population's inputs."""
     from reformlab.governance.hashing import hash_file
     from reformlab.interfaces.api import load_population
-    from reformlab.interfaces.errors import ConfigurationError
     from reformlab.investment import recorded_investment, recorded_run
-    from reformlab.server.population_resolver import PopulationResolutionError
+    from reformlab.population.table import PopulationError
     from reformlab.templates.carbon_tax import (
         SENSITIVITY_FILE,
         carbon_tax_sensitivity,
@@ -206,9 +205,9 @@ async def compute_sensitivity(
             raise unavailable("Only carbon taxes have one", "Select a run with only carbon taxes")
         policies.append(policy)
     try:
-        data_path = resolver.resolve(metadata.population_id or "").data_path
-    except PopulationResolutionError as exc:
-        raise unavailable(str(exc.args[0]["why"]), "Restore the population, then retry") from exc
+        data_path = library.find(metadata.population_id or "").data_path
+    except PopulationError as exc:
+        raise unavailable(exc.why, "Restore the population, then retry") from exc
     variants_path = data_path.parent / SENSITIVITY_FILE
     if not variants_path.exists():
         raise unavailable(
@@ -222,7 +221,7 @@ async def compute_sensitivity(
             "This run did not record which version of the population file it used",
             "Run the simulation again",
         )
-    if not data_path.exists() or recorded != hash_file(data_path):
+    if recorded != hash_file(data_path):
         raise unavailable(
             "The population file is not the one this run used, so the range would not match it",
             "Run the simulation again",
@@ -247,7 +246,7 @@ async def compute_sensitivity(
                 year: carbon_tax_sensitivity(population, policies, year, variants, reference=reference)
                 for year in years
             }
-    except (ValueError, KeyError, ConfigurationError) as exc:
+    except (ValueError, KeyError, PopulationError) as exc:
         raise unavailable(str(exc), f"Correct the population or its {SENSITIVITY_FILE}") from exc
     rows: list[dict[str, Any]] = []
     for year in years:

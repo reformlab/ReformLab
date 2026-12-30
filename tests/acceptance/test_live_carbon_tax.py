@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import csv
 import io
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -19,16 +20,11 @@ from fastapi.testclient import TestClient
 import reformlab.server.dependencies as deps
 
 _YEAR = 2025
-_POPULATION = "demo-quickstart-100"
+_POPULATION = "made-up-100"
 _TEMPLATE = "carbon-tax-flat-no-redistribution"
 
-_BUNDLED_POPULATIONS = (
-    "demo-quickstart-100",
-    "demo-advanced-100",
-    "french-household-example-2024",
-    "fr-synthetic-2024",
-    "fr-deciles-2017",
-)
+_SHIPPED = Path(__file__).resolve().parents[2] / "data" / "populations"
+_BUNDLED_POPULATIONS = sorted(path.name for path in _SHIPPED.iterdir() if path.is_dir())
 
 
 def _run(api: TestClient, rate: float, population_id: str = _POPULATION) -> str:
@@ -95,10 +91,10 @@ def test_carbon_tax_is_proportional_to_the_rate(api: TestClient) -> None:
 
 
 def test_tax_amount_matches_a_hand_calculation(api: TestClient) -> None:
-    """First household of the 100k file: 2.842 tCO2 from three fuels, at 100 EUR/t."""
-    tax = _column(api, _run(api, rate=100.0, population_id="fr-synthetic-2024"), "carbon_tax")
-    tonnes = (546.5931788 * 2.32 + 344.5816937 * 2.65 + 316.7850410 * 2.086) / 1000
-    assert len(tax) == 100_000
+    """First household of ``fr-deciles-2017``: 2.4 tCO2 from four fuels, at 100 EUR/t."""
+    tax = _column(api, _run(api, rate=100.0, population_id="fr-deciles-2017"), "carbon_tax")
+    tonnes = (197.785 * 2.32 + 410.779 * 2.62 + 126.593 * 2.65 + 271.453 * 2.086) / 1000
+    assert len(tax) == 10
     assert tax[0] == pytest.approx(100 * tonnes, abs=0.01)
 
 

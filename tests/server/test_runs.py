@@ -13,8 +13,8 @@ from fastapi.testclient import TestClient
 
 import reformlab.server.dependencies as deps
 from reformlab.computation.mock_adapter import MockAdapter
-from reformlab.server.population_resolver import PopulationResolver
 from reformlab.server.result_store import ResultStore
+from tests.populations import make_population
 
 RUN = {
     "template_name": "carbon_tax",
@@ -26,13 +26,11 @@ RUN = {
 
 @pytest.fixture
 def populations(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """One population of each source."""
-    shipped, uploaded = tmp_path / "populations", tmp_path / "uploaded"
-    for folder, name in ((shipped, "mine-bundled"), (shipped, "mine-generated"), (uploaded, "mine-uploaded")):
-        folder.mkdir(exist_ok=True)
-        (folder / f"{name}.csv").write_text("household_id,income\n1,50000\n", encoding="utf-8")
-    (shipped / "mine-generated.manifest.json").write_text('{"seed": 42}', encoding="utf-8")
-    monkeypatch.setattr(deps, "_population_resolver", PopulationResolver(shipped, uploaded))
+    """One population that comes with the server, and one that a user uploaded."""
+    monkeypatch.setenv("REFORMLAB_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("REFORMLAB_UPLOADED_POPULATIONS_DIR", str(tmp_path / "uploaded"))
+    make_population(tmp_path / "data" / "populations" / "mine-bundled")
+    make_population(tmp_path / "uploaded" / "mine-uploaded")
 
 
 def test_a_run_is_answered_and_saved(runs_api: TestClient, store: ResultStore) -> None:
@@ -52,7 +50,7 @@ def test_a_run_is_answered_and_saved(runs_api: TestClient, store: ResultStore) -
     assert store.load_panel(run["run_id"]).shape[0] == 2
 
 
-@pytest.mark.parametrize("source", ["bundled", "generated", "uploaded"])
+@pytest.mark.parametrize("source", ["bundled", "uploaded"])
 def test_a_run_records_where_its_population_comes_from(
     source: str, runs_api: TestClient, store: ResultStore, populations: None
 ) -> None:
@@ -75,7 +73,7 @@ def test_an_unknown_population_is_named(runs_api: TestClient, populations: None)
     answer = runs_api.post("/api/runs", json={**RUN, "population_id": "missing"})
 
     assert answer.status_code == 404
-    assert "missing" in answer.json()["detail"]["what"]
+    assert "missing" in answer.json()["what"]
 
 
 @pytest.mark.parametrize(
@@ -153,19 +151,3 @@ def test_without_openfisca_nothing_is_computed(monkeypatch: pytest.MonkeyPatch, 
 
     assert answer.status_code == 503
     assert "OpenFisca" in answer.json()["detail"]["why"]
-
-
-def test_folders_of_populations_come_from_the_environment(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    for folder, name in ((tmp_path / "data" / "populations", "shipped"), (tmp_path / "uploaded", "sent")):
-        folder.mkdir(parents=True)
-        (folder / f"{name}.csv").write_text("household_id,income\n1,1\n", encoding="utf-8")
-    monkeypatch.setenv("REFORMLAB_DATA_DIR", str(tmp_path / "data"))
-    monkeypatch.setenv("REFORMLAB_UPLOADED_POPULATIONS_DIR", str(tmp_path / "uploaded"))
-    monkeypatch.setattr(deps, "_population_resolver", None)
-
-    resolver = deps.get_population_resolver()
-
-    assert resolver.resolve("shipped").source == "bundled"
-    assert resolver.resolve("sent").source == "uploaded"

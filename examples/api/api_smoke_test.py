@@ -249,8 +249,7 @@ def main() -> int:
         raise SmokeTestError("Parquet export succeeded but did not return attachment headers")
     print("[smoke] parquet export ok")
 
-    # 7) Evidence model verification
-    # Test population listing includes evidence fields
+    # 7) Every population can be used
     _, populations_data, _ = _request(
         method="GET",
         base_url=base_url,
@@ -258,20 +257,13 @@ def main() -> int:
         timeout=timeout,
         token=token,
     )
-    populations = populations_data.get("populations", [])
-    if not isinstance(populations, list):
-        raise SmokeTestError("Invalid populations payload shape")
-    # Check that ALL populations include evidence fields
-    for i, pop in enumerate(populations):
-        if not isinstance(pop, dict):
-            raise SmokeTestError(f"Population entry {i} must be an object")
-        # Verify evidence fields are present
-        for evidence_field in ("origin", "access_mode", "trust_status"):
-            if evidence_field not in pop:
-                raise SmokeTestError(
-                    f"Population {i} missing evidence field '{evidence_field}'"
-                )
-    print(f"[smoke] population listing evidence fields ok ({len(populations)} checked)")
+    populations = populations_data.get("populations")
+    if not populations:
+        raise SmokeTestError("The library has no population")
+    for population in populations:
+        if population["problem"]:
+            raise SmokeTestError(f"{population['id']}: {population['problem']}")
+    print(f"[smoke] populations ok ({len(populations)} checked)")
 
     print("[smoke] all checks passed")
     return 0

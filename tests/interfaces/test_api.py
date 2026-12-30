@@ -16,10 +16,12 @@ import yaml
 
 from reformlab import (
     ConfigurationError,
+    PopulationError,
     ScenarioConfig,
     SimulationError,
     SimulationResult,
     ValidationErrors,
+    load_population,
     run_scenario,
 )
 from reformlab.computation.exceptions import ApiMappingError
@@ -30,6 +32,7 @@ from reformlab.governance.manifest import RunManifest
 from reformlab.orchestrator.panel import PanelOutput
 from reformlab.orchestrator.runner import YearState
 from reformlab.templates.schema import CarbonTaxParameters, PolicyConfig, Scenario, YearSchedule
+from tests.populations import HOUSEHOLDS, make_population
 
 
 def _result(tax: float = 150.0, *, success: bool = True) -> SimulationResult:
@@ -253,17 +256,48 @@ class TestRunScenario:
 
     def test_the_manifest_describes_the_file_as_it_was_before_the_run(self, tmp_path: Path) -> None:
         path = tmp_path / "population.csv"
-        path.write_text("household_id,income\n1,20000\n", encoding="utf-8")
+        path.write_text(HOUSEHOLDS, encoding="utf-8")
         before = hash_file(path)
 
         class EditsTheFile(MockAdapter):
             def compute(self, population: PopulationData, policy: PolicyConfig, period: int) -> Any:
-                path.write_text("household_id,income\n1,99999\n", encoding="utf-8")
+                path.write_text(HOUSEHOLDS.replace("20000", "99999"), encoding="utf-8")
                 return super().compute(population, policy, period)
 
         result = run_scenario({**SCENARIO, "population_path": str(path)}, adapter=EditsTheFile())
 
         assert result.manifest.data_hashes == {"population": before}
+
+    def test_the_manifest_repeats_how_the_population_was_made(self, tmp_path: Path) -> None:
+        share = {"name": "gas_share", "label": "Homes with gas", "value": 0.4, "range": "0.3 to 0.5"}
+        data = make_population(tmp_path / "mine", assumptions=[share], warnings=["Averages only."])
+
+        manifest = run_scenario({**SCENARIO, "population_path": data}, adapter=MockAdapter()).manifest
+
+        assert manifest.data_hashes == {
+            "population": hash_file(data),
+            "recipe": hash_file(data.parent / "recipe.json"),
+        }
+        assert manifest.warnings == ["Averages only."]
+        (entry,) = [entry for entry in manifest.assumptions if entry["source"] == "population"]
+        assert (entry["key"], entry["value"]) == ("population.gas_share", share)
+
+    def test_a_recipe_about_other_households_is_not_recorded(self, tmp_path: Path) -> None:
+        data = make_population(tmp_path / "mine")
+        data.write_text(HOUSEHOLDS.replace("20000", "20001"), encoding="utf-8")
+
+        with pytest.raises(PopulationError, match="changed after recipe.json was written"):
+            run_scenario({**SCENARIO, "population_path": data}, adapter=MockAdapter())
+
+    def test_what_looks_wrong_in_a_table_is_in_the_manifest(self, tmp_path: Path) -> None:
+        path = tmp_path / "mine.csv"
+        path.write_text(HOUSEHOLDS.replace("0000,", "00,"), encoding="utf-8")  # 200 and 400 EUR
+
+        from_file = run_scenario({**SCENARIO, "population_path": path}, adapter=MockAdapter())
+        loaded = run_scenario(SCENARIO, adapter=MockAdapter(), population=load_population(path))
+
+        assert "looks like a monthly income" in from_file.manifest.warnings[0]
+        assert loaded.manifest.warnings == from_file.manifest.warnings
 
     def test_a_typed_scenario_needs_its_households(self) -> None:
         scenario = Scenario(
@@ -370,6 +404,7 @@ class TestPublicAPIImports:
         expected_exports = {
             "run_scenario",
             "load_population",
+            "PopulationError",
             "check_memory_requirements",
             "SimpleCarbonTaxAdapter",
             "SimulationResult",
@@ -436,7 +471,7 @@ def test_steps_and_initial_state_are_part_of_the_run() -> None:
 
 
 def test_the_manifest_says_which_population() -> None:
-    config = {**SCENARIO, "population_id": "fr-synthetic-2024", "population_source": "bundled"}
+    config = {**SCENARIO, "population_id": "fr-deciles-2017", "population_source": "bundled"}
     manifest = run_scenario(config, adapter=MockAdapter()).manifest
 
-    assert (manifest.population_id, manifest.population_source) == ("fr-synthetic-2024", "bundled")
+    assert (manifest.population_id, manifest.population_source) == ("fr-deciles-2017", "bundled")

@@ -13,10 +13,8 @@ from unittest.mock import patch
 
 import pytest
 
-from reformlab.population.loaders.cache import SourceCache
 from reformlab.population.loaders.errors import DataSourceValidationError
 from reformlab.population.loaders.http_download import download_file
-from reformlab.population.loaders.sdes import get_sdes_loader, make_sdes_config
 
 _URL = "https://example.org/cars.csv"
 
@@ -90,22 +88,3 @@ def test_a_failure_that_may_pass_stays_a_network_failure(failure: Exception) -> 
         pytest.raises(OSError, match="Failed to download sdes/cars"),
     ):
         download_file(_URL, source="sdes/cars")
-
-
-def test_an_older_copy_does_not_hide_a_change_at_the_publisher(
-    source_cache: SourceCache, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The older copy is used when the network fails, and only then."""
-    loader = get_sdes_loader("vehicle_fleet", cache=source_cache)
-    config = make_sdes_config("vehicle_fleet")
-    source_cache.put(config, loader.schema().empty_table())
-    monkeypatch.setattr(source_cache, "cache_key", lambda _config: "next-month")
-
-    with patch("urllib.request.urlopen", side_effect=urllib.error.URLError("refused")):
-        loader.download(config)
-    refusal = json.dumps(_SDES_REFUSAL).encode()
-    with (
-        patch("urllib.request.urlopen", side_effect=_answers(400, refusal)),
-        pytest.raises(DataSourceValidationError, match="has no column 'CARBURANT'"),
-    ):
-        loader.download(config)
