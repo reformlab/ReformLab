@@ -248,7 +248,7 @@ class TestRunScenario:
         message = str(error.value)
         assert "Mapping validation failed" in message and "incme_tax" in message
         assert "Did you mean 'income_tax'?" in message
-        assert "ApiMappingError" not in message
+        assert "ApiMappingError" not in message and "step" not in message
         assert error.value.status_code == 422
 
     def test_the_manifest_warns_about_long_runs(self) -> None:

@@ -59,14 +59,14 @@ Une variante à la fois, dans `sensitivity.json`. C'est une plage de sensibilit�
 
 ## Achats de voitures et de chauffages
 
-Au choix de l'utilisateur, les ménages achètent des voitures et des chauffages au fil des ans. `investment.json` donne chaque valeur avec sa source, ou avec sa mention d'hypothèse et sa fourchette. L'écran et le manifeste les reprennent.
+Au choix de l'utilisateur, les ménages achètent des voitures et des chauffages au fil des ans. Le dossier `decisions/` a un fichier par décision, `car.json` et `heating.json`, qui donne chaque valeur avec sa source, ou avec sa mention d'hypothèse et sa fourchette. Seule la TVA, commune à toutes, est dans le code (`investment/run.py`). L'écran et le manifeste les reprennent.
 
 - **Voitures** : le parc électrique de chaque dixième part du 1er janvier 2023. Chaque année, une partie des voitures est remplacée par des neuves ou des occasions, dont une part électrique. Une voiture électrique est remplacée aussi souvent qu'une autre.
 - **Chauffage** : la part des logements au gaz et au fioul suit la statistique jusqu'en 2024, puis continue comme en 2024.
 - **Taxe** : l'écart avec la taxe en vigueur change le coût de chaque achat, donc la part de ceux qui choisissent l'électrique ou quittent le gaz (modèle logit). Avec la taxe en vigueur, rien ne change.
 - **Énergie taxée** : celle de 2017, multipliée par la part de l'équipement qui brûle encore du carburant, du fioul ou du gaz, rapportée à celle de 2017.
 
-Le modèle est un logit : `log(part / (1 - part)) = constante + sensibilité × coût`. Chaque valeur y a un seul rôle, écrit dans `investment.json` et montré à l'écran :
+Le modèle est un logit : `log(part / (1 - part)) = constante + sensibilité × coût`. Chaque valeur y a un seul rôle, écrit à côté d'elle et montré à l'écran :
 
 | Rôle | Valeurs | D'où elles viennent |
 | --- | --- | --- |

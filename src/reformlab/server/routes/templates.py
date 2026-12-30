@@ -9,7 +9,7 @@ from dataclasses import asdict
 
 from fastapi import APIRouter
 
-from reformlab.server.models import TemplateItem
+from reformlab.server.models import ParameterItem, TemplateItem
 from reformlab.templates import packs
 from reformlab.templates.exceptions import PolicyError, TemplateError
 from reformlab.text import Refusal, Text
@@ -23,7 +23,7 @@ router = APIRouter()
 LIVE_READY_TYPES = {"carbon_tax", "tax_benefit"}
 NOT_SIMULATED = Text(
     "not simulated yet, only carbon taxes and reforms of the income tax are computed",
-    "pas encore simulé, seules les taxes carbone et les réformes de l'impôt sur le revenu sont calculées",
+    "seules les taxes carbone et les réformes de l'impôt sur le revenu sont calculées pour l'instant",
 )
 
 
@@ -46,19 +46,22 @@ def _describe(name: str) -> TemplateItem | None:
         runtime_availability="live_ready" if simulated else "live_unavailable",
         availability_reason=None if simulated else NOT_SIMULATED,
         default_policy=asdict(template.policy),
+        parameters=[ParameterItem.model_validate(one) for one in template.policy.can_change],
+        start_year=template.year_schedule.start_year,
+        end_year=template.year_schedule.end_year,
     )
 
 
 @router.get("", response_model=dict[str, list[TemplateItem]])
 async def list_templates() -> dict[str, list[TemplateItem]]:
-    """List the templates with their parameters, by type then by name."""
+    """List the templates by type then by name, with their values and what a user can change in them."""
     described = (_describe(name) for name in packs.list_templates())
     return {"templates": sorted(filter(None, described), key=lambda item: (item.type, item.id))}
 
 
 @router.get("/{name}", response_model=TemplateItem)
 async def get_template(name: str) -> TemplateItem:
-    """Return a template with its parameters."""
+    """Return a template with its values and what a user can change in it."""
     template = _describe(name)
     if template is None:
         raise Refusal(

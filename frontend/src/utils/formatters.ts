@@ -46,6 +46,14 @@ export function formatTotal(value: number, decimals = 1): string {
   return `${value < 0 ? "-" : ""}${total}`;
 }
 
+/** 17942540 → "17.9 million" or "17,9 millions", 82394 → "82,000": how many, no more precisely than it is known. */
+export const formatCount = (value: number): string =>
+  (value >= 1e6 ? t.millions(formatNumber(value / 1e6, { decimals: 1 })) : formatNumber(Number(value.toPrecision(2))));
+
+/** 0.4525 → 45.25, and back: a computer would find 45.24999. */
+export const toPercent = (share: number): number => Number((share * 100).toPrecision(12));
+export const fromPercent = (percent: number): number => Number((percent / 100).toPrecision(12));
+
 /** 0.44 → "44%" or "44 %". */
 export function formatPercent(value: number | Unknown, { decimals = 0 }: Decimals = {}): string {
   return value == null ? "—" : t.percent(formatNumber(value * 100, { decimals }));

@@ -9,7 +9,8 @@ const LANGUAGES: { code: Language; name: string }[] = [{ code: "fr", name: "Fran
 
 export function LanguageButton() {
   return (
-    <div role="group" aria-label={t.language} className="flex shrink-0 divide-x divide-slate-300 text-xs">
+    // Above the windows (z-50): a click outside would close them, and lose what is typed there
+    <div role="group" aria-label={t.language} className="relative z-[60] flex shrink-0 divide-x divide-slate-300 text-xs">
       {LANGUAGES.map(({ code, name }) => (
         <button
           key={code}

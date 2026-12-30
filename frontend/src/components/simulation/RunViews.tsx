@@ -4,6 +4,7 @@
 
 import { useEffect, useId, useState } from "react";
 
+import type { EffectsResponse } from "@/api/types";
 import { getViews } from "@/api/views";
 import { Chart } from "@/components/charts/Chart";
 import { ErrorAlert } from "@/components/simulation/ErrorAlert";
@@ -14,8 +15,8 @@ import { Select } from "@/components/ui/select";
 import { t } from "@/language";
 import { describeError } from "@/utils/errors";
 
-interface RunViewsProps {
-  runs: { id: string; label: string }[];
+export interface RunViewsProps {
+  runs: { id: string; label: string; metadata: EffectsResponse["metadata"] }[];
   year: number;
   /** The range of an amount, when it is known. */
   rangeOf?: RangeOf;
@@ -55,13 +56,11 @@ export function RunViews({ runs, year, rangeOf = () => null, source }: RunViewsP
   }, [asked]);
 
   const { groups } = LOOKS[chosen.look];
-  const about = shown?.answers[0].view.metadata;
-  const columns = about?.group_columns
-    .filter(({ name }) => shown?.answers.every(({ view }) => view.metadata.group_columns.some((column) => column.name === name)))
-    .map(({ name }) => columnOf(name, about)) ?? [];
-  const firstGroups = [
-    { key: TENTH, name: about ? columnOf(TENTH, about).name : t.effects.tenthOfHouseholds }, { key: YEAR, name: t.views.year }, ...columns,
-  ];
+  const [{ metadata }] = runs;
+  const columns = metadata.group_columns
+    .filter(({ name }) => runs.every((run) => run.metadata.group_columns.some((column) => column.name === name)))
+    .map(({ name }) => columnOf(name, metadata));
+  const firstGroups = [columnOf(TENTH, metadata), columnOf(YEAR, metadata), ...columns];
   const others = groups === 2 ? firstGroups.filter(({ key }) => key !== chosen.by) : columns;
   const then = others.some(({ key }) => key === chosen.then) ? chosen.then : NOTHING;
   // The answers can be those of the choice before: the chart then stays as it was

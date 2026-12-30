@@ -2,8 +2,8 @@
 // Copyright 2026 Lucas Vivier
 /** Choose what a run saves: every household, or only its results by group. */
 
-import type { GroupColumnsResponse, Keep } from "@/api/types";
-import { t } from "@/language";
+import type { GroupColumnsResponse, Keep, Unit } from "@/api/types";
+import { t, textsOf } from "@/language";
 import { formatNumber } from "@/utils/formatters";
 import { labelOf } from "@/utils/population";
 import {
@@ -18,6 +18,8 @@ import {
 interface ResultsKeptProps {
   /** The columns of the population, or null while they are unknown. */
   about: GroupColumnsResponse | null;
+  /** What the rows of the population stand for. */
+  unit: Unit;
   hasPopulation: boolean;
   years: number;
   keep: Keep;
@@ -34,8 +36,9 @@ function valuesText({ values, labels }: GroupColumnsResponse["columns"][number])
   return values.length > SHOWN_VALUES ? t.kept.values(shown, values.length) : shown;
 }
 
-export function ResultsKept({ about, hasPopulation, years, keep, groupBy, onChange }: ResultsKeptProps) {
-  const rows = (count: number) => t.kept.rows(formatNumber(count), count === 1);
+export function ResultsKept({ about, unit, hasPopulation, years, keep, groupBy, onChange }: ResultsKeptProps) {
+  const words = textsOf(unit).kept;
+  const rows = (count: number) => words.rows(formatNumber(count), count === 1);
   const missing = about ? missingColumns(groupBy, about) : [];
   const toggle = (name: string, chosen: boolean) => {
     onChange(keep, chosen ? [...groupBy, name] : groupBy.filter((other) => other !== name));
@@ -43,23 +46,23 @@ export function ResultsKept({ about, hasPopulation, years, keep, groupBy, onChan
   const choices: { value: Keep; label: string; text: string; size: string | null }[] = [
     {
       value: "households",
-      label: t.kept.all,
-      text: t.kept.allText,
+      label: words.all,
+      text: words.allText,
       size: about && years > 0 ? `${rows(about.rows)}, ${householdsSize(about.rows, years)}` : null,
     },
     {
       value: "groups",
-      label: t.kept.groups,
-      text: t.kept.groupsText,
+      label: words.groups,
+      text: words.groupsText,
       size: about && years > 0
-        ? `${t.kept.atMost(rows(groupsPerYear(groupBy, about)))}, ${groupsSize(groupsPerYear(groupBy, about), years)}`
+        ? `${words.atMost(rows(groupsPerYear(groupBy, about)))}, ${groupsSize(groupsPerYear(groupBy, about), years)}`
         : null,
     },
   ];
 
   return (
     <fieldset className="space-y-3">
-      <legend className="text-sm font-semibold text-slate-700">{t.kept.title}</legend>
+      <legend className="text-sm font-semibold text-slate-700">{words.title}</legend>
       {choices.map(({ value, label, text, size }) => (
         <div key={value} className="flex items-start gap-3">
           <input
@@ -82,10 +85,10 @@ export function ResultsKept({ about, hasPopulation, years, keep, groupBy, onChan
 
       {keep === "groups" ? (
         <fieldset className="space-y-2 rounded-lg border border-slate-200 bg-white p-3">
-          <legend className="px-1 text-xs font-medium text-slate-700">{t.kept.groupBy(MAX_COLUMNS)}</legend>
+          <legend className="px-1 text-xs font-medium text-slate-700">{words.groupBy(MAX_COLUMNS)}</legend>
           {!hasPopulation ? <p className="text-xs text-slate-500">{t.firstAPopulation}</p> : null}
           {hasPopulation && about?.columns.length === 0 ? (
-            <p className="text-xs text-slate-500">{t.kept.noColumn}</p>
+            <p className="text-xs text-slate-500">{words.noColumn}</p>
           ) : null}
           {missing.map((name) => (
             <div key={name} className="flex items-start gap-3">
@@ -97,7 +100,7 @@ export function ResultsKept({ about, hasPopulation, years, keep, groupBy, onChan
                 onChange={() => { toggle(name, false); }}
               />
               <label htmlFor={`group-by-${name}`} role="alert" className="text-xs text-red-600">
-                {t.kept.columnGone(name)}
+                {words.columnGone(name)}
               </label>
             </div>
           ))}

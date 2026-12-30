@@ -3,22 +3,10 @@
 /** Effects of several runs side by side, and how far each is from the first one. */
 
 import { useEffect, useState } from "react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Legend,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import { Download } from "lucide-react";
 
 import { getEffects, getSensitivity } from "@/api/indicators";
 import type { EffectsResponse, SensitivityResponse } from "@/api/types";
-import { AXIS_TICK, CHART_COLORS, fromZero, GRID_PROPS, TOOLTIP_STYLE } from "@/components/simulation/chart-theme";
 import {
   type RangeColumn,
   rangeOf,
@@ -28,10 +16,12 @@ import {
   signed,
   signedTotal,
   startingPoint,
+  wordsOf,
 } from "@/components/simulation/effects";
+import { RunViews } from "@/components/simulation/RunViews";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
-import { say, t } from "@/language";
+import { say, t, textsOf } from "@/language";
 import { reasonOf } from "@/utils/errors";
 import { formatRate, formatTotal } from "@/utils/formatters";
 import { escapeCsvField, saveFile } from "@/utils/save-file";
@@ -65,11 +55,11 @@ async function load(id: string): Promise<Figures> {
 /** What a run gives in one year for one line: the revenue, or the mean effect on a tenth (0 = all). */
 function valueOf(run: LoadedRun, column: RangeColumn, year: number): number | null {
   const { data } = run.effects;
-  const total = column === "revenue" || column === "budget";
+  const total = column === "revenue" || column === "budget" || column === "cost";
   const tenth = total ? 0 : Number(column.slice("mean_effect_d".length));
   const i = data.year.findIndex((value, index) => value === year && data.decile[index] === tenth);
   if (i < 0) return null;
-  return total ? data[column][i] : data.mean_effect[i];
+  return !total ? data.mean_effect[i] : column === "cost" ? -data.budget[i] : data[column][i];
 }
 
 /** Number of households in each tenth. */
@@ -88,12 +78,16 @@ interface Line {
 
 /** Without weights, the households of a file say nothing about the State budget. */
 function linesFor(runs: LoadedRun[]): Line[] {
-  const { lowest, highest } = t.sorted[runs[0].effects.metadata.tenths_by];
-  const budget: Line = { label: t.effects.budget, column: "budget", format: signedTotal };
+  const { metadata } = runs[0].effects;
+  const { lowest, highest } = t.sorted[metadata.tenths_by];
+  const reform = metadata.compared_with === "tax_law";
+  const budget: Line = reform
+    ? { label: t.taxReform.costOrGain, column: "cost", format: formatTotal }
+    : { label: t.effects.budget, column: "budget", format: signedTotal };
   return [
-    { label: t.effects.tax, column: "revenue", format: formatTotal },
+    ...(reform ? [] : [{ label: t.effects.tax, column: "revenue" as const, format: formatTotal }]),
     ...(runs.every((run) => run.effects.metadata.weighted) ? [budget] : []),
-    { label: t.comparison.everyone, column: "mean_effect_d0", format: signed },
+    { label: textsOf(metadata.unit).comparison.everyone, column: "mean_effect_d0", format: signed },
     ...TENTHS.map((tenth): Line => ({
       label: t.effects.oneTenth(tenth, tenth === 1 ? lowest : tenth === 10 ? highest : null),
       column: `mean_effect_d${tenth}`,
@@ -149,6 +143,9 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
   const loaded = runs.flatMap((run): LoadedRun[] => (run.id in figures ? [{ ...run, ...figures[run.id] }] : []));
   if (loaded.length < runs.length) return <p role="status" className="text-xs text-slate-500">{t.results.loading}</p>;
 
+  if (new Set(loaded.map((run) => run.effects.metadata.unit)).size > 1) {
+    return <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">{t.comparison.otherUnits}</p>;
+  }
   if (new Set(loaded.map(startOf)).size > 1) {
     return (
       <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
@@ -165,18 +162,14 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
   const year = chosenYear !== null && years.includes(chosenYear) ? chosenYear : years[0];
   const [reference, ...others] = loaded;
   const populations = new Set(loaded.map((run) => say(run.effects.metadata.population_name ?? "")));
-  const { tenths_by: sortedBy, compared_with: point } = reference.effects.metadata;
+  const { tenths_by: sortedBy } = reference.effects.metadata;
+  const words = textsOf(reference.effects.metadata.unit).comparison;
   const purchases = new Set(loaded.map((run) => run.effects.metadata.investment_decisions));
-  const bars = TENTHS.map((tenth) => ({
-    tenth,
-    ...Object.fromEntries(loaded.map((run) => [run.id, valueOf(run, `mean_effect_d${tenth}`, year)])),
-  }));
-  const effects = loaded.flatMap((run) => TENTHS.map((tenth) => valueOf(run, `mean_effect_d${tenth}`, year) ?? 0));
 
   return (
     <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-3">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm font-semibold text-slate-900">{t.comparison.title}</p>
+        <p className="text-sm font-semibold text-slate-900">{words.title}</p>
         <div className="flex items-center gap-2">
           <Select
             aria-label={t.comparison.year}
@@ -195,12 +188,12 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
 
       {populations.size > 1 ? (
         <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
-          {t.comparison.otherPopulations}
+          {words.otherPopulations}
         </p>
       ) : null}
       {loaded.some((run) => run.effects.metadata.tenths_by !== sortedBy) ? (
         <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
-          {t.comparison.otherSorting}
+          {words.otherSorting}
         </p>
       ) : null}
       {purchases.size > 1 ? (
@@ -210,36 +203,16 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
       ) : null}
 
       {loaded.every((run) => sameSize(tenthsOf(run, year))) ? null : (
-        <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">{t.effects.uneven}</p>
+        <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">{wordsOf(reference.effects.metadata).uneven}</p>
       )}
 
       <p className="text-xs text-slate-700">{startingPoint(reference.effects.metadata)}</p>
-      <p className="text-xs text-slate-500">
-        {t.comparison.chart(t.under[point], t.sorted[sortedBy].fromTo(1, 10))}
-      </p>
-      <div className="h-64">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={bars} margin={{ top: 4, bottom: 0 }} barGap={2}>
-            <CartesianGrid {...GRID_PROPS} vertical={false} />
-            <XAxis dataKey="tenth" tick={AXIS_TICK} tickLine={false} axisLine={false} />
-            <YAxis domain={fromZero(effects)} tick={AXIS_TICK} tickLine={false} axisLine={false} tickFormatter={signed} width={56} />
-            <ReferenceLine y={0} stroke={AXIS_TICK.fill} />
-            <Tooltip
-              contentStyle={TOOLTIP_STYLE}
-              labelFormatter={(tenth) => t.effects.oneTenth(Number(tenth), null)}
-              formatter={(value) => signed(Number(value))}
-            />
-            <Legend
-              itemSorter={null}
-              wrapperStyle={{ fontSize: 12 }}
-              formatter={(label: string) => <span className="text-slate-700">{label}</span>}
-            />
-            {loaded.map((run, i) => (
-              <Bar key={run.id} dataKey={run.id} name={run.label} fill={CHART_COLORS[i]} maxBarSize={16} isAnimationActive={false} />
-            ))}
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
+      <RunViews
+        runs={loaded.map(({ id, label, effects }) => ({ id, label, metadata: effects.metadata }))}
+        year={year}
+        source={[...loaded.map(({ label, computed }) => (label.includes(computed) ? label : `${label}${t.colon}${computed}`)), "ReformLab"].join(" · ")}
+        rangeOf={(id, column, one) => rangeOf(figures[id].sensitivity, column, one)}
+      />
 
       <div className="overflow-x-auto">
         <table className="w-full text-right text-xs tabular-nums">

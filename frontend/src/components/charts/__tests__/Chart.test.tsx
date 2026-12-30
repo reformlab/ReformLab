@@ -65,7 +65,8 @@ it("puts bars one under the other when the names do not fit, as on a phone, with
   const chart = screen.getByRole("group", { name: "Who gains?" });
   // A name too long for its column takes two lines
   expect([...chart.querySelectorAll("svg tspan")].map((line) => line.textContent)).toEqual(expect.arrayContaining(["single person", "couple without", "children"]));
-  expect(drawn(chart).filter((text) => ["-100 €", "0 €", "100 €"].includes(text ?? ""))).toHaveLength(6); // on the axis and at the bars
+  // Zero on the axis, then the figure of each bar
+  expect(drawn(chart).filter((text) => text?.endsWith("€"))).toEqual(["0 €", "-100 €", "0 €", "100 €"]);
 });
 
 it("keeps zero on the axis, with round amounts", () => {

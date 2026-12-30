@@ -12,23 +12,23 @@ Un choix « Regarder », dans l'ordre où les questions viennent. Le titre du gr
 
 | Regarder | Question en titre | Forme | Table du serveur |
 | --- | --- | --- | --- |
-| Effet en euros | Qui gagne, qui perd, en moyenne ? | Barres autour de zéro, avec la fourchette | `means` |
-| Gagnants et perdants | Combien de ménages gagnent, combien perdent ? | Barres empilées sur 100 % | `means` |
-| Effet en % du revenu | Est-ce beaucoup par rapport à leur revenu ? | Barres autour de zéro | `means` |
-| Dispersion | Dans un même groupe, l'effet est-il le même pour tous ? | Trait de 80 % des ménages, boîte de 50 %, médiane | `spread` |
-| Répartition des montants | Combien de ménages gagnent ou perdent chaque montant ? | Une barre couchée par tranche de montant | `distribution` |
-| Ménage par ménage | À niveau de vie égal, l'effet est-il le même ? | Nuage de points, taille selon le poids | `points` |
-| Budget de l'État | Que reçoit l'État, que rend-il ? | Barres groupées par année | `budget` |
+| Effet en euros | Qui gagne et qui perd, en moyenne ? | Barres autour de zéro, avec la fourchette | `means` |
+| Gagnants et perdants | Combien gagnent, combien perdent ? | Barres empilées sur 100 % | `means` |
+| Effet en part du revenu | L'effet est-il important par rapport au revenu ? | Barres autour de zéro | `means` |
+| Dispersion dans un groupe | Dans un même groupe, l'effet est-il le même pour tous ? | Trait de 80 % des ménages, rectangle de 50 %, médiane | `spread` |
+| Répartition des montants | Combien gagnent ou perdent chaque montant ? | Une barre couchée par tranche de montant | `distribution` |
+| Un point par ligne | À niveau de vie égal, l'effet est-il le même ? | Nuage de points, taille selon le poids | `points` |
+| Budget de l'État | Que reçoit l'État, et que rend-il ? | Barres groupées par année | `budget` |
 
-**« Par »** : dixième, année, puis chaque colonne de la population. **« Puis par »** croise avec une seconde dimension : barres groupées, ou boîtes côte à côte. L'année et le croisement sont donc des choix, pas des graphiques de plus. Pour la répartition des montants et le nuage, une colonne donne la couleur.
+**« Par »** : dixième, année, puis chaque colonne de la population. **« Puis par »** croise avec une seconde dimension : barres groupées, ou rectangles côte à côte. L'année et le croisement sont donc des choix, pas des graphiques de plus. Pour la répartition des montants et le nuage, une colonne donne la couleur.
 
-**Plusieurs simulations** : les mêmes vues. Sans second groupe, une couleur par simulation sur le même graphique. Avec un second groupe, et pour le nuage et la répartition, un graphique par simulation, à la même échelle.
+**Plusieurs simulations** : les mêmes vues. Sans second groupe, une couleur par simulation sur le même graphique. Avec un second groupe, et pour le nuage, la répartition et l'État, un graphique par simulation, à la même échelle et avec les mêmes tranches. Pour les gagnants et perdants, les barres montrent alors la part de ceux qui perdent, et le tableau donne le reste.
 
 ## Règles
 
 - Le serveur calcule, l'écran dessine. Une vue est une table plate, `indicators/views.py`. La table du graphique, son CSV et ses barres sont la même table.
 - Trois formes, trois composants, dans `components/charts/` : `Bars` (simples, groupées, empilées, groupées et empilées, debout ou couchées), `Spread` et `Points`. Un cadre commun, `Chart`, porte le titre, la légende, la table et les téléchargements. Les graphiques d'une population et ceux des décisions les utilisent aussi.
-- Au plus cinq couleurs, quatre dans le nuage. Une colonne qui a plus de valeurs garde celles qui comptent le plus de ménages ; le serveur réunit les autres.
+- Au plus cinq couleurs, quatre dans le nuage. Une colonne qui a plus de valeurs garde celles qui comptent le plus de ménages ; le serveur réunit les autres. Des nombres, comme celui des voitures, ont cinq nuances d'un même bleu.
 - Gains en vert foncé, pertes en orange : le vert et le rouge d'avant se confondent pour un daltonien (écart de 4 sur une échelle où il en faut 8). Les couleurs voisines alternent foncé et clair, et la légende suit l'ordre des barres : cela reste lisible en noir et blanc.
 - Le montant est écrit au bout de la barre quand il y a la place. Zéro est toujours visible. Les flèches du clavier parcourent les barres.
 - Le nuage montre au plus 2 000 points. Au-delà, le serveur les prend à intervalles réguliers le long des ménages classés : toujours les mêmes, chacun pour autant de ménages. Le graphique le dit.

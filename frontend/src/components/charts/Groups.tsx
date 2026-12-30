@@ -41,7 +41,8 @@ export function Groups<Row extends { name: string }>({
   const lying = options.lying === true || (!following && (longest + 6 > slot || slot / beside < 9));
   // Several bars side by side are as wide as their figures, if there is room for them
   const each = Math.floor((slot * 0.86) / beside) - 2;
-  const label = letters * LETTER;
+  // Figures are a little smaller than the texts of the axes
+  const label = letters * LETTER * 0.9;
   const thickness = lying ? (beside > 1 ? 13 : 18) : Math.min(beside > 1 && each >= label ? Math.max(thickest, label) : thickest, each);
   const names = Math.min(longest + 10, width * 0.4);
   // Amounts written from left to right need room for each
@@ -79,7 +80,7 @@ export function Groups<Row extends { name: string }>({
       {children({
         lying,
         thickness,
-        labels: lying || (beside > 1 ? each >= label : slot >= label + 4),
+        labels: lying || (beside > 1 ? each >= label : slot >= label),
         aside: !lying && beside === 1 && slot - thickness >= label + 6,
       })}
     </BarChart>

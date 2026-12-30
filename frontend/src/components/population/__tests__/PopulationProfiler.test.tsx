@@ -32,12 +32,14 @@ beforeEach(() => {
 describe("PopulationProfiler", () => {
   const defaultProps = {
     profile: mockPopulationProfile,
+    meanings: { region: "Region where they live" },
     crosstab: { data: null, loading: false, error: null },
     onCrosstabRequest: vi.fn(),
   };
 
   it("renders the column list with all profile column names", () => {
     render(<PopulationProfiler {...defaultProps} />);
+    expect(screen.getByRole("button", { name: /region.*Region where they live/ })).toBeInTheDocument();
     // Column names appear in both sidebar and panel header — at least one match expected
     expect(screen.getAllByText("income").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("region").length).toBeGreaterThanOrEqual(1);

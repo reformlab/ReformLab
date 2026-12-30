@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from reformlab.interfaces.errors import HouseholdsNotKept, SimulationError
+from reformlab.interfaces.errors import RUN_AGAIN, HouseholdsNotKept, SimulationError
 from reformlab.text import Text, listed
 
 if TYPE_CHECKING:
@@ -98,7 +98,7 @@ class SimulationResult:
             raise SimulationError(
                 Text("This run has no results", "Cette simulation n'a pas de résultats"),
                 Text("It failed, or was not saved", "Elle a échoué, ou n'a pas été enregistrée"),
-                Text("Run the simulation again", "Relancez la simulation"),
+                RUN_AGAIN,
                 status_code=409,
             )
         return self.panel_output

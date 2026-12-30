@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 
 from fastapi import APIRouter, Depends
 
-from reformlab.computation.openfisca_api_adapter import CANNOT_BE_COMPUTED
+from reformlab.computation.openfisca_api_adapter import CANNOT_BE_COMPUTED, KEEP_CARBON_TAXES
 from reformlab.indicators.groups import check_group_by
 from reformlab.server.dependencies import (
     ResultCache,
@@ -247,7 +247,8 @@ def _investment_run(
 ) -> InvestmentRun:
     """Prepare what households buy during the run, or refuse with the reason."""
     from reformlab.interfaces.api import load_population
-    from reformlab.investment import CALIBRATION_FILE, InvestmentRun, load_calibration
+    from reformlab.investment import InvestmentRun, load_decisions
+    from reformlab.population.library import BEST_DOCUMENTED
     from reformlab.templates.schema import CarbonTaxParameters
 
     def refused(why: Text, fix: Text) -> Refusal:
@@ -258,16 +259,16 @@ def _investment_run(
         return Refusal(what, why, fix)
 
     fix = Text(
-        "Choose the population fr-deciles-2017, or run without these purchases",
-        "Choisissez la population fr-deciles-2017, ou simulez sans ces achats",
+        f"Choose the population '{BEST_DOCUMENTED.en}', or run without these purchases",
+        f"Choisissez la population « {BEST_DOCUMENTED.fr} », ou simulez sans ces achats",
     )
     if population_path is None:
         raise refused(Text("No population was chosen", "Aucune population n'a été choisie"), fix)
-    path = population_path.parent / CALIBRATION_FILE
-    if not path.exists():
+    decisions = load_decisions(population_path.parent)
+    if not decisions:
         why = Text(
-            f"Population '{body.population_id}' does not describe cars and heating systems",
-            f"La population « {body.population_id} » ne décrit pas les voitures et les chauffages",
+            "This population does not describe cars and heating systems",
+            "Cette population ne décrit pas les voitures et les chauffages",
         )
         raise refused(why, fix)
     policies = [config.policy for config in policy_set.policies] if policy_set else []
@@ -280,11 +281,11 @@ def _investment_run(
                 "Only a carbon tax changes what households buy here",
                 "Seule une taxe carbone change ici ce que les ménages achètent",
             ),
-            Text("Keep only carbon taxes", "Ne gardez que des taxes carbone"),
+            KEEP_CARBON_TAXES,
         )
     try:
         return InvestmentRun(
-            load_calibration(path),
+            decisions,
             load_population(population_path).tables["default"],
             tuple(taxes),
             range(body.start_year, body.end_year + 1),
@@ -448,7 +449,7 @@ def _ensure_live_ready(portfolio: PolicyPortfolio) -> None:
         raise Refusal(
             Text("These policies cannot be simulated", "Ces politiques ne peuvent pas être simulées"),
             Text(f"{unavailable.en}: {NOT_SIMULATED.en}", f"{unavailable.fr} : {NOT_SIMULATED.fr}"),
-            Text("Keep only carbon taxes", "Ne gardez que des taxes carbone"),
+            KEEP_CARBON_TAXES,
         )
 
 

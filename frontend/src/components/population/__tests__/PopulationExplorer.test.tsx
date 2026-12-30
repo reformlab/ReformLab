@@ -35,7 +35,7 @@ beforeEach(() => {
   });
   vi.mocked(getPopulationProfile).mockResolvedValue({
     id: "ten-rows",
-    columns: [{ name: "fuel", profile: FUEL, households: FUEL }],
+    columns: [{ name: "fuel", profile: FUEL, households: FUEL }, { name: "income", profile: FUEL, households: FUEL }],
   });
 });
 
@@ -49,7 +49,8 @@ describe("PopulationExplorer", () => {
 
     await userEvent.setup().click(screen.getByRole("tab", { name: /summary/i }));
     expect(await screen.findByText("fuel")).toBeInTheDocument();
-    expect(screen.getByText("10.0%")).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "income Disposable income before the policy, EUR per year" })).toBeInTheDocument();
+    expect(screen.getAllByText("10.0%")).toHaveLength(2);
     expect(screen.getByText("26,800,000")).toBeInTheDocument();
   });
 

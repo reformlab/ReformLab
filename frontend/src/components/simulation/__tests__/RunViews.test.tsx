@@ -54,7 +54,7 @@ it("answers each question with its chart and its figures", async () => {
     ["owner", "4", "-€233", "-€233", "-€233", "-€167", "-€100"], ["tenant", "6", "€0", "€0", "+€200", "+€200", "+€200"],
   ]);
   await choose("Look at", "State budget");
-  await question("What does the State receive, and what does it give back?");
+  await question("What does the State receive, and what does it gain or lose?");
   expect(await figures()).toEqual([["2026", "€3,000", "€3,000", "€0"], ["2027", "€6,000", "€6,000", "€0"]]);
 });
 
@@ -88,7 +88,7 @@ it("puts the range of each year next to its amount", async () => {
   const rangeOf = (_: string, column: string, year: number): [number, number] | null => (column === "revenue" ? [year, 2 * year] : null);
   render(<RunViews runs={RUN} year={2026} rangeOf={rangeOf} />);
   await choose("Look at", "State budget");
-  await question("What does the State receive, and what does it give back?");
+  await question("What does the State receive, and what does it gain or lose?");
   expect(await figures()).toEqual([
     ["2026", "€3,000", "€2,026", "€4,052", "€3,000", "€0"], ["2027", "€6,000", "€2,027", "€4,054", "€6,000", "€0"],
   ]);
@@ -102,7 +102,7 @@ it("says why a view is not possible and what to do, and still shows the others",
   expect(why).toHaveTextContent("La dispersion dans un groupe demande le détail de chaque ménage");
   expect(why).toHaveTextContent("Relancez la simulation en conservant chaque ménage");
   await choose("Regarder", "Budget de l'État");
-  await question("Que reçoit l'État, et que rend-il\u00a0?");
+  await question("Que reçoit l'État, et que gagne-t-il ou perd-il\u00a0?");
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 

@@ -23,6 +23,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 import reformlab
 from reformlab.server.auth import AuthMiddleware
 from reformlab.server.auth import router as auth_router
+from reformlab.server.models import why_wrong
 from reformlab.server.routes.indicators import comparison_router
 from reformlab.server.routes.indicators import router as indicators_router
 from reformlab.server.routes.populations import router as populations_router
@@ -31,7 +32,7 @@ from reformlab.server.routes.results import router as results_router
 from reformlab.server.routes.runs import router as runs_router
 from reformlab.server.routes.templates import router as templates_router
 from reformlab.server.routes.views import router as views_router
-from reformlab.text import Refusal, Text, said
+from reformlab.text import Refusal, Text
 
 logger = logging.getLogger(__name__)
 
@@ -110,19 +111,13 @@ async def _refusal(request: Request, exc: Exception) -> JSONResponse:
 
 
 async def _invalid_request(request: Request, exc: Exception) -> JSONResponse:
-    """Name the fields that are wrong. The words are ours for our own rules, else those of the library."""
+    """Name the fields that are wrong, without the part of the request that they come from."""
     assert isinstance(exc, RequestValidationError)
-    problems = []
-    for error in exc.errors():
-        field = ".".join(str(part) for part in error["loc"][1:]) or "request"
-        cause = error.get("ctx", {}).get("error")
-        why = said(cause) if isinstance(cause, Exception) else Text.same(error["msg"])
-        problems.append(Text(f"{field}: {why.en}", f"{field} : {why.fr}"))
     return await _refusal(
         request,
         Refusal(
             Text("The server does not accept this request", "Le serveur n'accepte pas cette demande"),
-            Text("; ".join(one.en for one in problems), " ; ".join(one.fr for one in problems)),
+            why_wrong({**error, "loc": error["loc"][1:]} for error in exc.errors()),
             Text("Correct the fields named above", "Corrigez les champs nommés ci-dessus"),
         ),
     )

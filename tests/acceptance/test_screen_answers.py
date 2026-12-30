@@ -5,6 +5,8 @@
 ``frontend/src/__tests__/workflows/both-languages.test.tsx`` opens the screen on answers recorded here. Their
 words and figures may change without a new recording, not their form: a field added, removed or that is no
 longer a text in two languages. To record them again: ``REFORMLAB_RECORD=1 uv run pytest`` with this file.
+The answers on a reform of the income tax need the real OpenFisca: the same with
+``-m integration tests/computation/test_income_tax_reform.py -k reads_its_effects``.
 """
 
 from __future__ import annotations
@@ -16,7 +18,7 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
-_FILE = Path(__file__).resolve().parents[2] / "frontend/src/__tests__/fixtures/server-answers.json"
+FIXTURES = Path(__file__).resolve().parents[2] / "frontend/src/__tests__/fixtures"
 _RUN_ID = "run-1"  # what the file calls the run
 
 
@@ -29,6 +31,26 @@ def _form(answer: Any) -> Any:
     if isinstance(answer, list):
         return sorted({json.dumps(_form(part), sort_keys=True) for part in answer})
     return "number" if isinstance(answer, float) else type(answer).__name__.replace("int", "number")
+
+
+def check_recorded_answers(api: TestClient, name: str, run: str) -> None:
+    """Ask the requests of a file again, about this run, and compare the form of the answers."""
+    file = FIXTURES / name
+    recorded = json.loads(file.read_text(encoding="utf-8"))
+    answers = {}
+    for request in recorded:
+        method, address = request.split(" ", 1)
+        body = {"json": {"run_id": run}} if method == "POST" else {}
+        answer = api.request(method, address.replace(_RUN_ID, run), **body)
+        assert answer.status_code == 200, (request, answer.text)
+        answers[request] = json.loads(answer.text.replace(run, _RUN_ID))
+
+    if os.environ.get("REFORMLAB_RECORD"):
+        recorded = answers
+        lines = [f"{json.dumps(name)}: {json.dumps(answers[name], ensure_ascii=False)}" for name in answers]
+        file.write_text("{\n" + ",\n".join(lines) + "\n}\n", encoding="utf-8")
+    for request, answer in answers.items():
+        assert _form(recorded[request]) == _form(answer), f"{request}: record it again, see above"
 
 
 def test_the_screen_is_tested_on_what_the_server_answers(api: TestClient) -> None:
@@ -51,18 +73,4 @@ def test_the_screen_is_tested_on_what_the_server_answers(api: TestClient) -> Non
         },
     ).json()["run_id"]
 
-    recorded = json.loads(_FILE.read_text(encoding="utf-8"))
-    answers = {}
-    for request in recorded:
-        method, address = request.split(" ", 1)
-        body = {"json": {"run_id": run}} if method == "POST" else {}
-        answer = api.request(method, address.replace(_RUN_ID, run), **body)
-        assert answer.status_code == 200, (request, answer.text)
-        answers[request] = json.loads(answer.text.replace(run, _RUN_ID))
-
-    if os.environ.get("REFORMLAB_RECORD"):
-        recorded = answers
-        lines = [f"{json.dumps(name)}: {json.dumps(answers[name], ensure_ascii=False)}" for name in answers]
-        _FILE.write_text("{\n" + ",\n".join(lines) + "\n}\n", encoding="utf-8")
-    for request, answer in answers.items():
-        assert _form(recorded[request]) == _form(answer), f"{request}: record it again, see above"
+    check_recorded_answers(api, "server-answers.json", run)

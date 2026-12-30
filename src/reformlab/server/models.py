@@ -10,12 +10,13 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Iterable, Mapping
 from typing import Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from reformlab.templates.carbon_tax.current_law import ComparisonPoint
-from reformlab.text import Text, Written
+from reformlab.text import Text, Written, said
 
 # Runtime availability literal type
 RuntimeAvailability = Literal["live_ready", "live_unavailable"]
@@ -37,6 +38,40 @@ def _validate_safe_identifier(value: str | None, field_name: str) -> str | None:
             )
         )
     return value
+
+
+# What pydantic finds wrong in a field, by its name for it. Another problem keeps its English words
+_WRONG_FIELD_IN_FRENCH = {
+    "missing": "ce champ est obligatoire",
+    "extra_forbidden": "ce champ n'existe pas",
+    "bool_parsing": "il faut true ou false",
+    "bool_type": "il faut true ou false",
+    "dataclass_type": "il faut un texte dans les deux langues, en et fr",
+    "dict_type": "il faut un objet JSON",
+    "float_parsing": "il faut un nombre",
+    "float_type": "il faut un nombre",
+    "int_from_float": "il faut un nombre entier",
+    "int_parsing": "il faut un nombre entier",
+    "int_type": "il faut un nombre entier",
+    "json_invalid": "ce n'est pas du JSON",
+    "list_type": "il faut une liste",
+    "literal_error": "il faut {expected}",
+    "string_type": "il faut un texte",
+}
+
+
+def why_wrong(errors: Iterable[Mapping[str, Any]]) -> Text:
+    """Name the fields that are wrong, and say why: the words of our own rules, else those of pydantic."""
+    problems = []
+    for error in errors:
+        field = ".".join(map(str, error["loc"])) or "request"
+        context, english = error.get("ctx", {}), error["msg"]
+        cause, expected = context.get("error"), str(context.get("expected")).replace(" or ", " ou ")
+        french = _WRONG_FIELD_IN_FRENCH.get(error["type"], english).replace("{expected}", expected)
+        why = said(cause) if isinstance(cause, Exception) else Text(english, french)
+        problems.append(Text(f"{field}: {why.en}", f"{field} : {why.fr}"))
+    return Text("; ".join(one.en for one in problems), " ; ".join(one.fr for one in problems))
+
 
 # ---------------------------------------------------------------------------
 # Request models
@@ -185,6 +220,21 @@ class IndicatorResponse(BaseModel):
     warnings: list[str]
 
 
+class ParameterItem(BaseModel):
+    """What a user can change in a policy: see ``templates/parameters.py``."""
+
+    model_config = {"from_attributes": True}
+    name: str
+    group: Text
+    label: Text
+    unit: Text
+    percent: bool
+    in_force: float
+    lowest: float
+    highest: float
+    source: str
+
+
 class TemplateItem(BaseModel):
     id: str
     name: Written
@@ -193,6 +243,9 @@ class TemplateItem(BaseModel):
     runtime_availability: RuntimeAvailability = "live_unavailable"
     availability_reason: Text | None = None
     default_policy: dict[str, Any]
+    parameters: list[ParameterItem]
+    start_year: int
+    end_year: int
 
 
 # ---------------------------------------------------------------------------

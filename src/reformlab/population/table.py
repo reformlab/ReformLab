@@ -19,9 +19,14 @@ import pyarrow.compute as pc
 import pyarrow.csv as pa_csv
 import pyarrow.parquet as pq
 
-from reformlab.data.weights import TAX_PARTS, unit_of, weighted_median
+from reformlab.data.weights import TAX_PARTS, Unit, unit_of, weighted_median
 from reformlab.text import Refusal, Text, listed, number
 
+# What a row stands for: one, several. Tax households are never called households
+_ROW_STANDS_FOR: dict[Unit, tuple[Text, Text]] = {
+    "household": (Text("household", "ménage"), Text("households", "ménages")),
+    "tax_household": (Text("tax household", "foyer fiscal"), Text("tax households", "foyers fiscaux")),
+}
 _USED_ONCE = Text("used once", "utilisé une seule fois")
 _ONE_OF = Text("one of", "au choix parmi")
 _A_NUMBER = Text("a number", "un nombre")
@@ -57,7 +62,7 @@ COLUMNS = (
     Column(
         "household_weight",
         Text("Weight of the row", "Poids de la ligne"),
-        Text("households", "ménages"),
+        _ROW_STANDS_FOR["household"][1],
         _ABOVE_ZERO,
         required=True,
     ),
@@ -101,7 +106,7 @@ TAX_HOUSEHOLD_COLUMNS = (
     Column("household_id", Text("Name or number of the tax household", "Nom ou numéro du foyer fiscal"),
            None, _USED_ONCE, required=True),
     Column("household_weight", Text("Weight of the row", "Poids de la ligne"),
-           Text("tax households", "foyers fiscaux"), _ABOVE_ZERO, required=True),
+           _ROW_STANDS_FOR["tax_household"][1], _ABOVE_ZERO, required=True),
     Column("income", Text("Reference tax income, before the tax",
                           "Revenu fiscal de référence, avant l'impôt"),
            _EUROS, _ZERO_OR_MORE, required=True),
@@ -138,10 +143,11 @@ TAX_HOUSEHOLD_COLUMNS = (
                          "Dons qui donnent droit à une réduction d'impôt de 66 % (case 7UF)"),
            _EUROS, _ZERO_OR_MORE),
     Column("care_home", Text("Cost of a care home (box 7CD)",
-                             "Dépenses dans un établissement pour personnes dépendantes (case 7CD)"),
+                             "Dépenses d'accueil dans un établissement pour personnes dépendantes (case "
+                             "7CD)"),
            _EUROS, _ZERO_OR_MORE),
-    Column("school_reduction", Text("Tax reduction for children at school",
-                                    "Réduction d'impôt pour enfants scolarisés"),
+    Column("school_reduction", Text("Tax reduction for children who study",
+                                    "Réduction d'impôt pour les enfants qui poursuivent leurs études"),
            _EUROS, _ZERO_OR_MORE),
     Column("overseas_reduction", Text("Tax reduction overseas: 0, 30 or 40",
                                       "Réduction d'impôt outre-mer : 0, 30 ou 40"),
@@ -301,14 +307,15 @@ _LINE, _ROW = Text("line", "ligne"), Text("row", "rangée")
 def check_table(table: pa.Table, lines: _Lines = _Lines(_ROW, 1)) -> HouseholdTable:
     """Return the households of a table that follows the rules of its columns, or refuse it."""
     names = table.column_names
+    one, _ = _ROW_STANDS_FOR[unit_of(names)]
     _check_names(names)
     if not table.num_rows:
         raise PopulationError(
-            Text("The table has no household", "Le tableau n'a aucun ménage"),
+            Text(f"The table has no {one.en}", f"Le tableau n'a aucun {one.fr}"),
             Text("It has names of columns and nothing below", "Il a des noms de colonnes et rien en dessous"),
-            Text("Add one line per household", "Ajoutez une ligne par ménage"),
+            Text(f"Add one line per {one.en}", f"Ajoutez une ligne par {one.fr}"),
         )
-    _check_identifiers(table.column("household_id"), lines)
+    _check_identifiers(table.column("household_id"), one, lines)
     known = columns_by_name(names)
     for i, name in enumerate(names):
         values, column = table.column(name), known.get(name)
@@ -339,6 +346,7 @@ def _check_names(names: list[str]) -> None:
             listed(some) for some in ([c.name for c in missing], [_described(c) for c in missing], names)
         )
         no_weight = "household_weight" in [column.name for column in missing]
+        one, _ = _ROW_STANDS_FOR[unit_of(names)]
         raise PopulationError(
             Text(f"The table has no {absent.en}", f"Il manque au tableau {absent.fr}"),
             Text(
@@ -347,9 +355,9 @@ def _check_names(names: list[str]) -> None:
             ),
             Text(
                 "Add what is missing, with exactly these names."
-                + (" Write 1 on every line if each line is one household." if no_weight else ""),
+                + (f" Write 1 on every line if each line is one {one.en}." if no_weight else ""),
                 "Ajoutez ce qui manque, avec exactement ces noms."
-                + (" Écrivez 1 à chaque ligne si chaque ligne est un seul ménage." if no_weight else ""),
+                + (f" Écrivez 1 à chaque ligne si chaque ligne est un seul {one.fr}." if no_weight else ""),
             ),
         )
     if unit_of(names) == "tax_household":
@@ -401,16 +409,16 @@ def _described(column: Column) -> Text:
     )
 
 
-def _check_identifiers(identifiers: pa.ChunkedArray, lines: _Lines) -> None:
+def _check_identifiers(identifiers: pa.ChunkedArray, one: Text, lines: _Lines) -> None:
     empty = pc.is_null(identifiers, nan_is_null=True).to_numpy()
     if empty.any():
         where = lines.named(empty)
         raise PopulationError(
-            Text("Some households have no household_id", "Des ménages n'ont pas de household_id"),
+            Text("Some lines have no household_id", "Des lignes n'ont pas de household_id"),
             Text(f"The cell is empty on {where.en}", f"La cellule est vide : {where.fr}"),
             Text(
-                "Give each household its own name or number",
-                "Donnez à chaque ménage son propre nom ou numéro",
+                f"Give each {one.en} its own name or number",
+                f"Donnez à chaque {one.fr} son propre nom ou numéro",
             ),
         )
     if pa.types.is_dictionary(identifiers.type):
@@ -419,23 +427,21 @@ def _check_identifiers(identifiers: pa.ChunkedArray, lines: _Lines) -> None:
     repeated = np.bincount(codes)[codes] > 1
     if repeated.any():
         first = int(np.argmax(repeated))
-        household, where = identifiers[first].as_py(), lines.named(codes == codes[first])
+        repeats, where = identifiers[first].as_py(), lines.named(codes == codes[first])
         shared = number(int(repeated.sum()))
         raise PopulationError(
             Text("Several lines have the same household_id", "Plusieurs lignes ont le même household_id"),
             Text(
-                f"The table needs one line per household. Household {household} is on {where.en}; in all, "
+                f"The table needs one line per {one.en}. '{repeats}' is on {where.en}; in all, "
                 f"{shared.en} lines share their household_id with another. This often means that the table "
                 "has one line per person",
-                f"Il faut une ligne par ménage. Le ménage {household} occupe les {where.fr} ; en tout, "
+                f"Il faut une ligne par {one.fr}. « {repeats} » occupe les {where.fr} ; en tout, "
                 f"{shared.fr} lignes ont le même household_id qu'une autre. C'est souvent le signe d'un "
                 "tableau avec une ligne par personne",
             ),
             Text(
-                "Bring the lines of each household together into one, with the sum of their incomes and "
-                "energy",
-                "Réunissez les lignes de chaque ménage en une seule, avec la somme de leurs revenus et de "
-                "leur énergie",
+                f"Bring the lines of each {one.en} together into one, with the sum of their amounts",
+                f"Réunissez les lignes de chaque {one.fr} en une seule, avec la somme de leurs montants",
             ),
         )
 
@@ -479,10 +485,10 @@ def _numbers(values: pa.ChunkedArray, column: Column, lines: _Lines) -> pa.Chunk
                 f"La cellule est vide : {where.fr}. Une cellule vide n'est pas lue comme un zéro",
             ),
             Text(
-                f"Fill these cells, in {unit.en}, or remove these households."
-                + (" Write 0 only if the household uses none." if can_be_zero else ""),
+                f"Fill these cells, in {unit.en}, or remove these lines."
+                + (" Write 0 only if there is none." if can_be_zero else ""),
                 f"Remplissez ces cellules, en {unit.fr}, ou retirez ces lignes."
-                + (" N'écrivez 0 que si le ménage n'en consomme pas." if can_be_zero else ""),
+                + (" N'écrivez 0 que s'il n'y en a pas." if can_be_zero else ""),
             ),
         )
     amounts = numbers.to_numpy()
@@ -497,7 +503,7 @@ def _numbers(values: pa.ChunkedArray, column: Column, lines: _Lines) -> pa.Chunk
             Text(f"{column.name} must be {rule.en}", f"{column.name} doit être {rule.fr}"),
             Text(f"It is {amount.en} on {where.en}", f"La valeur est {amount.fr} : {where.fr}"),
             Text(
-                "Correct these cells, or remove these households",
+                "Correct these cells, or remove these lines",
                 "Corrigez ces cellules, ou retirez ces lignes",
             ),
         )
@@ -570,12 +576,12 @@ def _warnings(table: pa.Table, lines: _Lines) -> list[Text]:
     incomes, weights = (table.column(name).to_numpy() for name in ("income", "household_weight"))
     median = weighted_median(incomes, weights)
     if median is not None and median < _LOWEST_MEDIAN_INCOME:
-        income = number(median, ",.0f")
+        income, (_, several) = number(median, ",.0f"), _ROW_STANDS_FOR[unit_of(names)]
         found.append(
             Text(
-                f"Half of the households have {income.en} EUR of income or less: "
+                f"Half of the {several.en} have {income.en} EUR of income or less: "
                 "it looks like a monthly income, and it is read as a yearly one.",
-                f"La moitié des ménages ont {income.fr} € de revenu ou moins : "
+                f"La moitié des {several.fr} ont {income.fr} € de revenu ou moins : "
                 "cela ressemble à un revenu mensuel, et il est lu comme un revenu annuel.",
             )
         )

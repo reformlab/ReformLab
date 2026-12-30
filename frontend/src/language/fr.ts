@@ -15,6 +15,7 @@ export const fr: Texts = {
   decimalSign: ",",
   euros: (figure, scale = "") => `${figure}\u00a0${{ "": "", M: "M", bn: "Md" }[scale]}€`,
   percent: (figure) => `${figure} %`,
+  millions: (figure) => `${figure} ${figure.startsWith("1,") ? "million" : "millions"}`,
   fileSize: (figure, scale) => `${figure}\u00a0${scale}o`,
   and: " et ",
   or: " ; ou ",
@@ -73,10 +74,10 @@ export const fr: Texts = {
   },
 
   welcome: {
-    title: "ReformLab estime qui, parmi les ménages français, paie une taxe carbone, qui y gagne, et à quel point ces chiffres sont sûrs.",
+    title: "ReformLab estime qui gagne et qui perd avec une taxe carbone ou une réforme de l'impôt sur le revenu en France, et à quel point ces chiffres sont sûrs.",
     example: (name) => `${name}. Tout est déjà choisi : il ne reste qu'à lancer la simulation.`,
     start: "Partir de ma propre politique",
-    startText: "Choisissez une taxe et son taux, puis les ménages, et lancez la simulation.",
+    startText: "Choisissez une politique et ses valeurs, puis une population, et lancez la simulation.",
   },
 
   example: {
@@ -122,11 +123,18 @@ export const fr: Texts = {
     open: "Ouvrir des politiques enregistrées",
     save: "Enregistrer ces politiques",
     toAdd: "Politiques à ajouter",
+    kind: "Type de politique",
+    kinds: { carbon_tax: "Taxe carbone", tax_benefit: "Impôt sur le revenu" },
+    aboutTaxReform: (year) => `Se simule seule, pour ${year} uniquement, avec une population de foyers fiscaux.`,
+    alone: "Une réforme de l'impôt sur le revenu se simule seule : retirez d'abord ce que contient ce scénario.",
+    fromLaw: "Réforme de l'impôt sur le revenu",
+    fromLawText: (year) => `Partez de la loi appliquée aux revenus de ${year}, et changez vous-même ses valeurs.`,
     addOne: (name) => `Ajouter ${name}`,
-    notInList: (names, why) => `Absent de cette liste : ${names} (${why}).`,
+    notInList: (names, why) => `Hors de cette liste : ${names} (${why}).`,
     ofScenario: "Politiques de ce scénario",
-    none: "Ajoutez une politique de la liste : vous pourrez ensuite changer son taux.",
+    none: "Ajoutez une politique de la liste : vous pourrez ensuite changer ses valeurs.",
     ratesFor: (years) => `Taux pour ${years}, les années à simuler, que vous pouvez changer à l'étape 3.`,
+    valuesFor: (year) => `Changez les valeurs que vous voulez. « En vigueur » désigne la loi appliquée aux revenus de ${year}.`,
     addFirst: "Ajoutez d'abord une politique.",
     notOpened: (name) => `« ${name} » n'a pas été ouvert`,
 
@@ -137,6 +145,16 @@ export const fr: Texts = {
     rate: "Taux, en € par tonne de CO2",
     everyYear: "Le même chaque année",
     orByYear: "ou par an :",
+
+    inForce: (value) => `En vigueur : ${value}`,
+    between: (low, high) => `de ${low} à ${high}`,
+    outOfBounds: (low, high) => `Doit aller de ${low} à ${high}`,
+    putBack: (value) => `Rétablir ${value}`,
+    putBackOne: (label) => `Rétablir la valeur en vigueur : ${label}`,
+    valuesInForce: "Valeurs en vigueur",
+    valuesOfReform: "Valeurs de la réforme",
+    aboutLimits: "Les limites ne servent qu'à repérer les fautes de frappe : elles n'ont pas de source.",
+    changed: (label, now, before) => `${label} : ${now} au lieu de ${before}`,
 
     noRate: "sans taux",
     perTonne: (rate) => `${rate} par tonne`,
@@ -178,7 +196,7 @@ export const fr: Texts = {
   },
 
   populations: {
-    title: "Choisir les ménages",
+    title: "Choisir une population",
     upload: "Envoyer votre tableau",
     loading: "Chargement des populations…",
     none: "Aucune population n'est disponible : envoyez votre tableau.",
@@ -195,6 +213,10 @@ export const fr: Texts = {
     exploreText: "Voir les lignes et les chiffres de chaque colonne",
     sourcesText: "Voir d'où viennent les chiffres et leur écart avec les chiffres publiés",
     beforeUse: "Avant de l'utiliser",
+    wrongUnit: {
+      household: "Cette population compte des ménages, or une réforme de l'impôt sur le revenu porte sur des foyers fiscaux.",
+      tax_household: "Cette population compte des foyers fiscaux, sans leurs consommations d'énergie, or une taxe carbone porte sur des ménages.",
+    },
     table: "Tableau",
     profile: "Colonnes",
     summary: "Résumé",
@@ -225,8 +247,9 @@ export const fr: Texts = {
     types: { integer: "entier", float: "nombre", string: "texte", boolean: "oui/non" },
     filter: "filtrer…",
     none: "Aucune ligne ne correspond aux filtres",
-    shown: (from, to, count, total) =>
-      `Lignes ${from} à ${to} sur ${count}${total === null ? "" : ` (retenues parmi ${total})`}`,
+    shown: (from, to, count) => `Lignes ${from} à ${to} sur ${count}`,
+    amongAll: (total) => ` (retenues parmi ${total})`,
+    amongFirst: (loaded, total) => ` (parmi les ${loaded} premières lignes du tableau, qui en a ${total})`,
     page: (number, total) => `Page ${number} / ${total}`,
     previous: "Page précédente",
     next: "Page suivante",
@@ -247,10 +270,10 @@ export const fr: Texts = {
     box: "Le trait couvre 80 % des cas : 10 % sont au-dessous et 10 % au-dessus. Le rectangle couvre la moitié centrale, et le trait épais à l'intérieur est la médiane.",
     column: "Colonne",
     number: "nombre",
-    min: "minimum",
-    max: "maximum",
-    mean: "moyenne",
-    median: "médiane",
+    min: "min",
+    max: "max",
+    mean: "moy.",
+    median: "méd.",
     deviation: "écart-type",
     nulls: "vides",
     valuesOf: (column) => `Nombre par valeur de ${column}`,
@@ -271,8 +294,8 @@ export const fr: Texts = {
     standFor: (units) => `${units} représentés`,
     columns: "colonnes",
     types: "Types de colonnes",
-    numeric: (count) => `${count} de nombres`,
-    categorical: (count) => `${count} de catégories`,
+    numeric: (count) => `${count} ${count > 1 ? "numériques" : "numérique"}`,
+    categorical: (count) => `${count} ${count > 1 ? "catégorielles" : "catégorielle"}`,
     completeness: "Cases remplies",
     column: "Colonne",
     type: "Type",
@@ -316,11 +339,13 @@ export const fr: Texts = {
     years: "Années à simuler",
     firstYear: "Première année",
     lastYear: "Dernière année",
+    onlyYear: (year) => `${year} uniquement : la population a les revenus de cette année-là.`,
     comparedWith: "Effets mesurés par rapport à",
     compareWith: {
       current_law: "La loi actuelle : la taxe carbone déjà comprise dans les prix",
       no_carbon_tax: "L'absence de toute taxe carbone",
     },
+    comparedWithLaw: (year) => `La loi appliquée aux revenus de ${year}, sans la réforme`,
     keptOnServer: "Résultats conservés sur le serveur",
     what: "Ce qui sera simulé",
     policy: (count) => (count > 1 ? "Politiques" : "Politique"),
@@ -337,9 +362,12 @@ export const fr: Texts = {
   whyNoRun: {
     noRate: (name, years) => `« ${name} » n'a pas de taux pour ${years} : donnez-en un à l'étape 1.`,
     noFuel: (name) => `« ${name} » ne taxe aucune énergie : cochez-en une à l'étape 1.`,
+    noChange: "La réforme ne change encore rien : donnez une nouvelle valeur à l'étape 1.",
+    wrongValue: (label) => `« ${label} » : corrigez cette valeur à l'étape 1.`,
     noPolicy: "Choisissez une politique à l'étape 1.",
     noPopulation: "Choisissez une population à l'étape 2.",
     populationGone: "La population de ce scénario n'est plus dans la liste : choisissez-en une autre à l'étape 2.",
+    otherPopulation: (why) => `${why} Choisissez-en une autre à l'étape 2.`,
     yearsReversed: "La dernière année précède la première.",
     tooManyYears: (most) => `Une simulation couvre ${most} ans au plus.`,
     noColumn: (names) => `Cette population n'a pas de colonne ${names} pour grouper les résultats.`,
@@ -404,8 +432,8 @@ export const fr: Texts = {
     goToRun: "Aller à l'étape 3",
   },
 
-  points: { current_law: "la loi actuelle", no_carbon_tax: "l'absence de taxe carbone" },
-  under: { current_law: "avec la loi actuelle", no_carbon_tax: "sans taxe carbone" },
+  points: { current_law: "la loi actuelle", no_carbon_tax: "l'absence de taxe carbone", tax_law: "la loi avant la réforme" },
+  under: { current_law: "avec la loi actuelle", no_carbon_tax: "sans taxe carbone", tax_law: "avant la réforme" },
   sorted: {
     standard_of_living: {
       lowest: "niveau de vie le plus bas",
@@ -413,6 +441,13 @@ export const fr: Texts = {
       whoIsWho: (first, last) => `Le ${ordinal(first)} dixième a le niveau de vie le plus bas, le ${ordinal(last)} le plus élevé.`,
       fromTo: (first, last) => `du niveau de vie le plus bas (${first}) au plus élevé (${last})`,
       note: "Le niveau de vie est le revenu divisé par le nombre d'unités de consommation du ménage, ce qui permet de comparer les grands ménages et les petits.",
+    },
+    income_per_part: {
+      lowest: "revenu par part le plus bas",
+      highest: "revenu par part le plus élevé",
+      whoIsWho: (first, last) => `Le ${ordinal(first)} dixième a le revenu par part le plus bas, le ${ordinal(last)} le plus élevé.`,
+      fromTo: (first, last) => `du revenu par part le plus bas (${first}) au plus élevé (${last})`,
+      note: "Les foyers fiscaux sont classés selon leur revenu fiscal de référence divisé par leur nombre de parts, ce qui permet de comparer les grandes familles et les petites.",
     },
     income: {
       lowest: "revenus les plus bas",
@@ -428,7 +463,6 @@ export const fr: Texts = {
     notAvailable: (why) => `L'effet sur les ménages n'est pas disponible : ${why}.`,
     loading: "Chargement de l'effet sur les ménages…",
     by: "Par",
-    tenthOfHouseholds: "Dixième de ménages",
     tenth: "Dixième",
     year: "Année affichée",
     tax: "Taxe payée par les ménages, hors TVA",
@@ -458,27 +492,17 @@ export const fr: Texts = {
     laterRises: "Les hausses ultérieures de l'accise sur les énergies de chauffage ne sont pas comptées.",
 
     uneven: "Les dix groupes ne réunissent pas chacun un dixième des ménages : cette population a peu de lignes, ou beaucoup de revenus identiques.",
-    chart: (under, groups) => `Revenu avec cette politique moins revenu ${under}, en euros par ménage et par an, ${groups}`,
-    byTenth: (fromTo) => `par dixième de ménages, ${fromTo}`,
-    byGroup: (name) => `par groupe de ménages : ${name}`,
-    perHousehold: (amount) => `${amount} par ménage et par an`,
-    groupsNotShown: (why) => `Ces groupes ne peuvent pas être affichés : ${why}.`,
-    loadingGroups: "Chargement des groupes…",
 
     whatRange: "La fourchette va du résultat le plus bas au plus élevé quand une seule hypothèse documentée change à la fois. Ce n'est pas un intervalle de confiance.",
     noRange: (why) => `Pas de fourchette : ${why}.`,
     loadingRange: "Chargement de la fourchette…",
-    noGroupRange: "Il n'y a pas de fourchette par groupe : elle n'est calculée que par dixième.",
-    averages: (households, byGroup) =>
-      `Ce sont des moyennes sur ${households} ménages : elles masquent les gagnants et les perdants à l'intérieur d'un même ${byGroup ? "groupe" : "dixième"}.`,
+    averages: (households) => `Ce sont des moyennes sur ${households} ménages : elles masquent les gagnants et les perdants à l'intérieur d'un même groupe.`,
     leftOut: "La TVA sur la taxe n'est pas comptée, ni la taxe payée par les entreprises et les administrations.",
     population: (name) => `Population : ${name}.`,
     estimates: (years, purchases) =>
       `${purchases ? "Les revenus, les distances parcourues et les besoins de chauffage" : "Les revenus et les consommations d'énergie"} sont des ` +
       `estimations pour ${years}, quelle que soit l'année simulée : la fourchette ne tient pas compte de ce qui a changé depuis.`,
 
-    figures: (byGroup) => `Chiffres par ${byGroup ? "groupe" : "dixième"}`,
-    households: "Ménages",
     income: (under) => `Revenu ${under}`,
     effect: "Effet",
     share: "Part du revenu",
@@ -489,6 +513,26 @@ export const fr: Texts = {
     highest: "Résultat le plus élevé, et hypothèse qui le donne",
     taxByInput: "Taxe payée par les ménages selon chaque hypothèse",
     listed: "Les sources figurent à l'étape 2, sous « Sources et vérifications ».",
+    official: (gap, amount) => `Comparé à un chiffrage officiel, écart de ${gap} : ${amount}. Source :`,
+    notVerified: "Non vérifié : ReformLab n'a pas de chiffrage officiel auquel comparer ce résultat.",
+  },
+
+  taxReform: {
+    effects: {
+      title: "Qui gagne, qui perd ?",
+      income: (under) => `Revenu fiscal de référence moins l'impôt, ${under}`,
+      leftOut: "Le revenu est le revenu fiscal de référence moins l'impôt sur le revenu : ni les prestations ni les crédits d'impôt ne sont comptés.",
+      taxByInput: "Coût pour l'État selon chaque hypothèse",
+      estimates: (years) => `Les revenus sont des estimations pour ${years}.`,
+    },
+    start: "Effets mesurés par rapport à la loi avant la réforme, appliquée aux mêmes revenus : personne ne change de comportement.",
+    cost: "Coût pour l'État",
+    costOrGain: "Coût pour l'État (au-dessous de zéro, un gain)",
+    gain: "Gain pour l'État",
+    winners: "Foyers fiscaux gagnants",
+    losers: "Foyers fiscaux perdants",
+    onAverage: (amount) => `${amount} par an en moyenne`,
+    limits: "Avant de conclure sur les perdants ou sur un type de famille, lisez les limites de la population à l'étape 2, sous « Avant de l'utiliser ».",
   },
 
   equipment: {
@@ -555,10 +599,9 @@ export const fr: Texts = {
     loading: "Chargement du graphique…",
     notShown: "Cette vue ne peut pas être affichée",
     year: "Année",
-    tenth: (households) => `Dixième de ${households}`,
+    tenth: "Dixième de ménages",
     run: "Simulation",
     others: "Autres valeurs",
-    one: { household: "ménage", tax_household: "foyer fiscal" },
 
     looks: {
       effect: "Effet en euros",
@@ -575,24 +618,24 @@ export const fr: Texts = {
       share: (byYear) => (byYear ? "L'effet pèse-t-il davantage sur les revenus au fil des années ?" : "L'effet est-il important par rapport au revenu ?"),
       spread: () => "Dans un même groupe, l'effet est-il le même pour tous ?",
       distribution: () => "Combien gagnent ou perdent chaque montant ?",
-      points: (_, sorted) => `À ${{ standard_of_living: "niveau de vie", income: "revenu" }[sorted]} égal, l'effet est-il le même ?`,
-      budget: () => "Que reçoit l'État, et que rend-il ?",
+      points: (_, sorted) => `À ${{ standard_of_living: "niveau de vie", income: "revenu", income_per_part: "revenu par part" }[sorted]} égal, l'effet est-il le même ?`,
+      budget: () => "Que reçoit l'État, et que gagne-t-il ou perd-il ?",
     },
 
-    effect: (under, one) => `Revenu avec les politiques moins revenu ${under}, en euros par ${one} et par an.`,
+    effect: (under) => `Revenu avec les politiques moins revenu ${under}, en euros par ménage et par an.`,
     share: (under) => `Ce que chaque groupe gagne ou perd, en % de son revenu ${under}.`,
-    winners: (under, households) => `Part des ${households} dont le revenu baisse, ne change pas ou augmente, par rapport à leur revenu ${under}.`,
-    losers: (under, households) => `Part des ${households} dont le revenu baisse, par rapport à leur revenu ${under}. Le tableau des chiffres donne aussi ceux qui gagnent.`,
-    spread: (households, one) =>
-      `Variation du revenu, en euros par ${one} et par an. Le trait couvre 80 % des ${households} du groupe : 10 % sont au-dessous et 10 % au-dessus. ` +
+    winners: (under) => `Part des ménages dont le revenu baisse, ne change pas ou augmente, par rapport à leur revenu ${under}.`,
+    losers: (under) => `Part des ménages dont le revenu baisse, par rapport à leur revenu ${under}. Le tableau des chiffres donne aussi ceux qui gagnent.`,
+    spread:
+      "Variation du revenu, en euros par ménage et par an. Le trait couvre 80 % des ménages du groupe : 10 % sont au-dessous et 10 % au-dessus. " +
       "Le rectangle couvre la moitié centrale, et le trait épais à l'intérieur est la médiane.",
-    distribution: (households) => `Part des ${households}, selon ce qu'ils gagnent ou perdent en un an.`,
-    points: (households, from) =>
-      `Chaque point est une ligne de la population, et sa surface suit le nombre de ${households} qu'elle représente. Au-dessus de zéro, le revenu augmente ; de gauche à droite, ${from}.`,
-    from: { standard_of_living: "le niveau de vie s'élève", income: "les revenus s'élèvent" },
+    distribution: "Part des ménages, selon ce qu'ils gagnent ou perdent en un an.",
+    points: (from) =>
+      `Chaque point est une ligne de la population, et sa surface suit le nombre de ménages qu'elle représente. Au-dessus de zéro, le revenu augmente ; de gauche à droite, ${from}.`,
+    from: { standard_of_living: "le niveau de vie s'élève", income: "les revenus s'élèvent", income_per_part: "le revenu par part s'élève" },
     budget: (under, taxed, weighted) =>
       `Totaux de chaque année. La variation du budget est mesurée par rapport à la situation ${under} : au-dessus de zéro, l'État gagne.` +
-      (taxed ? " Comme l'État y perçoit déjà un impôt, cette variation n'est pas la différence entre les deux autres barres." : "") +
+      (taxed ? " L'État perçoit déjà un impôt dans cette situation : seule cette variation dit ce que les politiques rapportent ou coûtent." : "") +
       (weighted ? "" : " La population n'a pas de poids : ce sont les totaux de ses lignes, et non ceux d'un pays."),
 
     whom: (year, by, then) => {
@@ -600,15 +643,16 @@ export const fr: Texts = {
       const said = [year === null ? "" : `en ${year}`, groups && `par ${groups}`].filter(Boolean).join(", ");
       return said && `${said.charAt(0).toUpperCase()}${said.slice(1)}.`;
     },
-    byTenth: (households, fromTo) => `dixième de ${households}, ${fromTo}`,
+    byTenth: (fromTo) => `dixième de ménages, ${fromTo}`,
     merged: (values) => `Les ${values} valeurs les moins fréquentes sont réunies sous « Autres valeurs ».`,
     someOnly: (column, values) => `${column} : seuls ${values} sont représentés.`,
     sampled: (drawn, rows) => `${drawn} lignes sur ${rows}, prises à intervalles réguliers de la plus basse à la plus élevée.`,
     outside: (share) => `Les cas les plus extrêmes, ${share} de l'ensemble, sont hors du cadre.`,
+    noGroupRange: "Il n'y a pas de fourchette par groupe : elle n'est calculée que par dixième.",
     alone: "Cette population n'a qu'une ligne par groupe : elle ne permet pas de voir les écarts à l'intérieur d'un groupe.",
 
-    households: (households) => `Nombre de ${households}`,
-    ofAll: (households) => `Part des ${households}`,
+    households: "Nombre de ménages",
+    ofAll: "Part des ménages",
     lose: "Le revenu baisse",
     same: "Le revenu ne change pas",
     gain: "Le revenu augmente",
@@ -618,7 +662,7 @@ export const fr: Texts = {
     highest: "Haut de la fourchette",
     below: (share) => `${share} sont au-dessous de`,
     half: "Médiane",
-    sortedBy: { standard_of_living: "Niveau de vie, en € par an", income: "Revenu, en € par an" },
+    sortedBy: { standard_of_living: "Niveau de vie, en € par an", income: "Revenu, en € par an", income_per_part: "Revenu par part, en € par an" },
     amount: "Variation du revenu",
     noChange: "Aucun changement",
     losesMore: (amount) => `Perte de plus de ${amount}`,
@@ -627,8 +671,8 @@ export const fr: Texts = {
     gainsUpTo: (amount) => `Gain de moins de ${amount}`,
     losesBetween: (low, high) => `Perte de ${low} à ${high}`,
     gainsBetween: (low, high) => `Gain de ${low} à ${high}`,
-    received: (households) => `Payé par les ${households}`,
-    givenBack: (households) => `Rendu aux ${households}`,
+    received: "Payé par les ménages",
+    givenBack: "Rendu aux ménages",
     change: "Variation du budget de l'État",
   },
 
@@ -639,6 +683,7 @@ export const fr: Texts = {
       `Ces simulations n'ont pas le même point de départ : leurs effets ne peuvent pas être comparés. ${starts}. Relancez-les avec le même.`,
     start: (run, point) => `${run} est mesurée par rapport à ${point}`,
     point: (point, rate) => `${point} (${rate} par tonne)`,
+    otherUnits: "Une réforme de l'impôt sur le revenu et une taxe carbone ne se comparent pas : l'une porte sur des foyers fiscaux, l'autre sur des ménages.",
     noYear: "Ces simulations n'ont aucune année en commun.",
     year: "Année comparée",
     export: "Exporter en CSV",
@@ -647,8 +692,6 @@ export const fr: Texts = {
       "Ces simulations ne classent pas les ménages de la même façon, par revenu ou par niveau de vie : comparez l'ensemble des ménages, pas les dixièmes un à un.",
     purchases: (runs) =>
       `Les ménages n'achètent des voitures et des chauffages que dans ${runs} : les écarts ne viennent pas des seules politiques.`,
-    chart: (under, fromTo) =>
-      `Revenu avec chaque politique moins revenu ${under}, en euros par ménage et par an, par dixième de ménages, ${fromTo}`,
     everyone: "Ensemble des ménages",
     minus: (run, reference) => `${run} moins ${reference}`,
     ranges:
@@ -662,26 +705,29 @@ export const fr: Texts = {
     welcome: {
       summary: "Une étude se fait en quatre étapes, dans le panneau de gauche. Vous pouvez revenir à chacune.",
       tips: [
-        "Politique : les taxes carbone à simuler, et leurs taux",
-        "Population : les ménages auxquels elles s'appliquent",
+        "Politique : les taxes carbone ou la réforme de l'impôt sur le revenu à simuler, et leurs valeurs",
+        "Population : les ménages ou les foyers fiscaux auxquels elles s'appliquent",
         "Simulation : les années, et la situation à laquelle on compare",
         "Résultats : qui paie, qui gagne, et la fourchette des chiffres",
       ],
       words: [],
     },
     policies: {
-      summary: "Choisissez ce qu'il faut simuler. Seules les taxes carbone sont calculées aujourd'hui.",
+      summary: "Choisissez ce qu'il faut simuler : des taxes carbone, ou une réforme de l'impôt sur le revenu.",
       tips: [
         "Plusieurs taxes s'additionnent : l'écran le dit quand elles portent sur les mêmes énergies",
         "Les taxes que vous choisissez remplacent celle qui est en vigueur. Pour l'augmenter, choisissez une taxe au nouveau taux total, ou ajoutez une seconde taxe à une taxe de 44,6 €",
+        "Une réforme de l'impôt sur le revenu part de la baisse de 2020, ou de la loi : changez les valeurs que vous voulez, un clic les rétablit",
         "Il n'est pas nécessaire d'enregistrer pour simuler. Enregistrez pour retrouver les politiques, ou pour les partager",
       ],
       words: [
         { word: "Taux", meaning: "Ce qui est payé pour chaque tonne de CO2 que les énergies dégagent. En France, il est de 44,6 € depuis 2018." },
+        { word: "Foyer fiscal", meaning: "Les personnes d'une même déclaration de revenus. Deux partenaires ni mariés ni pacsés forment deux foyers fiscaux." },
+        { word: "Part", meaning: "Ce par quoi le revenu est divisé avant d'appliquer le barème : 1 pour une personne seule, 2 pour un couple, et une demi-part ou une part entière par enfant." },
       ],
     },
     population: {
-      summary: "Choisissez les ménages : une population construite à partir de statistiques publiques, ou votre propre tableau.",
+      summary: "Choisissez une population construite à partir de statistiques publiques, ou votre propre tableau. Une taxe carbone porte sur des ménages, une réforme de l'impôt sur le revenu sur des foyers fiscaux.",
       tips: [
         "« Sources et vérifications » montre d'où viennent les chiffres, ce qui a été supposé, et l'écart entre les totaux et les chiffres publiés",
         "Un tableau que vous envoyez est d'abord vérifié. S'il est refusé, l'écran dit pourquoi",
@@ -701,13 +747,13 @@ export const fr: Texts = {
       words: [],
     },
     results: {
-      summary: "Au-dessus de zéro, le revenu des ménages augmente. Au-dessous, il baisse.",
+      summary: "Au-dessus de zéro, le revenu augmente. Au-dessous, il baisse.",
       tips: [
         "Changez l'année au-dessus du graphique. Si la population en dit plus sur ses ménages, groupez-les aussi par logement ou par chauffage",
         "Chaque simulation est conservée : retrouvez-la dans la liste, et cochez-en plusieurs pour les comparer",
       ],
       words: [
-        { word: "Dixième", meaning: "Les ménages sont classés selon leur revenu, divisé par leurs unités de consommation quand la population les donne, puis répartis en dix groupes. Ces groupes ont la même taille, sauf si de nombreux ménages ont le même revenu." },
+        { word: "Dixième", meaning: "Les ménages sont classés selon leur revenu, divisé par leurs unités de consommation quand la population les donne, et les foyers fiscaux selon leur revenu par part. Ils sont ensuite répartis en dix groupes de même taille, sauf si beaucoup ont le même revenu." },
         { word: "Fourchette", meaning: "De combien un chiffre varie quand une hypothèse documentée change. Ce n'est pas un intervalle de confiance. Sous le graphique, un tableau nomme l'hypothèse qui donne chaque extrémité." },
       ],
     },
@@ -719,7 +765,7 @@ export const fr: Texts = {
         "Résumé : les colonnes qui ont plus de 10 % de cases vides sont en orange, plus de 50 % en rouge",
       ],
       words: [
-        { word: "Centile", meaning: "10 % des ménages sont au-dessous du 10e centile (p10), la moitié au-dessous de la médiane." },
+        { word: "Centile", meaning: "10 % sont au-dessous du 10e centile (p10), la moitié au-dessous de la médiane." },
       ],
     },
   },

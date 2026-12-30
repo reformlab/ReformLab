@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from fastapi import APIRouter, Depends
 
+from reformlab.interfaces.errors import RUN_AGAIN
 from reformlab.server.dependencies import (
     ResultCache,
     get_adapter,
@@ -41,7 +42,13 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-_RUN_AGAIN = Text("Run the simulation again", "Relancez la simulation")
+_NO_EQUIPMENT = Text(
+    "No cars and heating systems for this run", "Pas de voitures ni de chauffages dans cette simulation"
+)
+_OLDER_VERSION = Text(
+    "An older version saved this run, and described the decisions of households in another way",
+    "Une version précédente a enregistré cette simulation, et décrivait autrement les décisions des ménages",
+)
 
 
 @router.post("/effects", response_model=IndicatorResponse)
@@ -88,9 +95,29 @@ def compute_effects(
             "revenue": [revenue.get(row["year"]) for row in rows],
             "budget": [balance[row["year"]] for row in rows],
         },
-        metadata={**about_run(result, metadata, library), "group_by": body.group_by},
+        metadata={
+            **about_run(result, metadata, library),
+            "group_by": body.group_by,
+            "official_cost": _official_cost(metadata, -balance[rows[0]["year"]]),
+        },
         warnings=[],
     )
+
+
+def _official_cost(metadata: ResultMetadata, cost: float) -> dict[str, Any] | None:
+    """Return the official cost of the reform simulated, and how far ours is from it.
+
+    None when there is no such figure, or with the table of a user: it may not stand for the country.
+    """
+    from reformlab.templates.packs import official_cost
+
+    if metadata.population_source != "bundled" or len(metadata.policies) != 1:
+        return None
+    policy = metadata.policies[0]
+    official = official_cost(policy["policy_type"], policy["parameters"].get("changes", {}))
+    if official is None:
+        return None
+    return {"amount": official.amount, "gap": cost / official.amount - 1, "source": official.source}
 
 
 @router.post("/investment", response_model=IndicatorResponse)
@@ -100,17 +127,14 @@ def read_investment(
     store: ResultStore = Depends(get_result_store),
 ) -> IndicatorResponse:
     """Cars and heating systems of households each year, in %, with the policies and with today's law."""
-    from reformlab.investment import recorded_investment
+    from reformlab.investment import assumptions_of, read_decision, recorded_investment
 
     metadata_of(body.run_id, store)
     result = result_of(body.run_id, cache, store)
     recorded = recorded_investment(result.manifest.assumptions)
     if recorded is None:
         raise Refusal(
-            Text(
-                "No cars and heating systems for this run",
-                "Pas de voitures ni de chauffages dans cette simulation",
-            ),
+            _NO_EQUIPMENT,
             Text(
                 "Households bought nothing: it was run without these purchases",
                 "Les ménages n'ont rien acheté : elle a été lancée sans ces achats",
@@ -120,6 +144,8 @@ def read_investment(
                 "Activez les achats dans le scénario, puis relancez-la",
             ),
         )
+    if "decisions" not in recorded:
+        raise Refusal(_NO_EQUIPMENT, _OLDER_VERSION, RUN_AGAIN)
     rows: list[dict[str, Any]] = []
     for year, equipment in recorded["equipment"].items():
         for name, shares in equipment.items():
@@ -133,7 +159,7 @@ def read_investment(
         data={key: [row[key] for row in rows] for key in rows[0]},
         metadata={
             "current_law_rate": recorded["current_law_rate"],
-            "assumptions": recorded["assumptions"],
+            "assumptions": assumptions_of([read_decision(written) for written in recorded["decisions"]]),
             "reading": "lowest and highest: one documented value changed at a time",
         },
         warnings=[],
@@ -154,6 +180,7 @@ def compute_sensitivity(
     from reformlab.indicators.groups import years as years_of
     from reformlab.interfaces.api import load_population
     from reformlab.investment import recorded_investment, recorded_run
+    from reformlab.population.library import BEST_DOCUMENTED
     from reformlab.population.table import PopulationError
     from reformlab.templates.carbon_tax import (
         SENSITIVITY_FILE,
@@ -171,7 +198,7 @@ def compute_sensitivity(
     metadata = metadata_of(body.run_id, store)
     result = cache.get_or_load(body.run_id, store)
 
-    def unavailable(why: Text, fix: Text = _RUN_AGAIN) -> Refusal:
+    def unavailable(why: Text, fix: Text = RUN_AGAIN) -> Refusal:
         return Refusal(Text("No range for this run", "Pas de fourchette pour cette simulation"), why, fix)
 
     if result is None or metadata.status != "completed":
@@ -209,8 +236,8 @@ def compute_sensitivity(
                 "Cette population ne documente aucune autre valeur possible de ses données",
             ),
             Text(
-                f"Use a population with a {SENSITIVITY_FILE} file, such as fr-deciles-2017",
-                f"Prenez une population avec un fichier {SENSITIVITY_FILE}, comme fr-deciles-2017",
+                f"Simulate on a population that documents some, such as '{BEST_DOCUMENTED.en}'",
+                f"Simulez sur une population qui en documente, comme « {BEST_DOCUMENTED.fr} »",
             ),
         )
 
@@ -235,14 +262,8 @@ def compute_sensitivity(
     law_rate = current_law_rate(result.manifest.assumptions)
     reference = [] if law_rate is None else [current_law(years, law_rate)]
     recorded_decisions = recorded_investment(result.manifest.assumptions)
-    if recorded_decisions and not all("role" in entry for entry in recorded_decisions["parameters"]):
-        raise unavailable(
-            Text(
-                "An older version saved this run, without all that the range needs",
-                "Une version précédente a enregistré cette simulation, sans tout ce qu'il faut pour la "
-                "fourchette",
-            )
-        )
+    if recorded_decisions and "decisions" not in recorded_decisions:
+        raise unavailable(_OLDER_VERSION)
     try:
         population = load_population(data_path).tables["default"]
         variants = load_variants(variants_path)
