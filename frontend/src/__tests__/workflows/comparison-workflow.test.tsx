@@ -47,6 +47,7 @@ it("exports the figures of the runs compared, with their ranges", async () => {
   expect(lines[0]).toBe("run,run_id,year,line,value,low,high");
   expect(lines[1]).toBe('"Tax, run-a",run-a,2026,"Tax paid by households, before VAT",5000000000,4500000000,5000000000');
   // A loss stays a number that a spreadsheet can add up.
-  expect(lines[3]).toBe('"Tax, run-a",run-a,2026,Tenth 1 (lowest incomes),-100.5,-100.5,-90');
-  expect(lines).toHaveLength(1 + 2 * 12);
+  expect(lines[2]).toMatch(/^"Tax, run-a",run-a,2026,"Change in the State budget, before VAT",/);
+  expect(lines[4]).toBe('"Tax, run-a",run-a,2026,Tenth 1 (lowest incomes),-100.5,-100.5,-90');
+  expect(lines).toHaveLength(1 + 2 * 13);
 });

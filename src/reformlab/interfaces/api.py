@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import os
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, cast
 
@@ -1439,6 +1439,64 @@ def _load_scenario(
         expected="ScenarioConfig, Path, or dict",
         actual=type(scenario).__name__,
         fix="Provide scenario as ScenarioConfig object, file path, or dictionary",
+    )
+
+
+def compare_with_current_law(
+    result: SimulationResult,
+    adapter: ComputationAdapter | None = None,
+    *,
+    population_path: Path | None,
+    seed: int | None = None,
+) -> SimulationResult:
+    """Add to a run of carbon taxes what the same households have under current law.
+
+    Current law is simulated for the same years and the same population. The panel gets
+    a column, the disposable income under current law, and the manifest says that the
+    effects are compared with it. A run without the income of households before and after
+    the policy has no effect to compare: it comes back unchanged.
+    """
+    from reformlab.computation.types import serialize_policy
+    from reformlab.interfaces.errors import SimulationError
+    from reformlab.templates.carbon_tax.current_law import (
+        CURRENT_LAW_INCOME,
+        comparison_entry,
+        current_law,
+    )
+
+    keys = ("household_id", "year")
+    if result.panel_output is None:
+        return result
+    panel = result.panel_output.table
+    if not {*keys, "income", "disposable_income"} <= set(panel.column_names):
+        return result
+
+    years = sorted(result.yearly_states)
+    law = run_scenario(
+        ScenarioConfig(
+            template_name="current-law",
+            policy=serialize_policy(current_law(years)),
+            policy_type="carbon_tax",
+            start_year=years[0],
+            end_year=years[-1],
+            population_path=population_path,
+            seed=seed,
+        ),
+        adapter=adapter,
+        skip_memory_check=True,
+    )
+    law_panel = law.panel_output.table if law.panel_output else None
+    if law_panel is None or not all(panel.column(key).equals(law_panel.column(key)) for key in keys):
+        raise SimulationError(
+            "Current law could not be computed for the same households",
+            fix="Run the simulation again, or compare with no carbon tax",
+        )
+    panel = panel.append_column(CURRENT_LAW_INCOME, law_panel.column("disposable_income"))
+    assumptions = [*result.manifest.assumptions, comparison_entry("current_law")]
+    return replace(
+        result,
+        panel_output=replace(result.panel_output, table=panel),
+        manifest=replace(result.manifest, assumptions=assumptions),
     )
 
 

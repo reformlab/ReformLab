@@ -55,6 +55,7 @@ Execute a simulation synchronously. Blocks until complete (<10s for 100k househo
 | `baseline_id` | `string?` | `null` | Run ID of baseline (for reform runs) |
 | `portfolio_name` | `string?` | `null` | Set automatically for portfolio-originated runs |
 | `policy_type` | `string?` | `null` | For metadata recording |
+| `compare_with` | `current_law` or `no_carbon_tax` | `current_law` | Starting point of the effects on households, recorded in the manifest |
 
 **Response (200) — `RunResponse`:**
 

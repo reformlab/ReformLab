@@ -95,6 +95,7 @@ async def compute_effects(
     """Mean change in household income, by year and tenth of income (0 = all households)."""
     from reformlab.indicators.effects import household_effects
     from reformlab.server.population_resolver import PopulationResolutionError
+    from reformlab.templates.carbon_tax.current_law import CURRENT_LAW_RATE, comparison_point
 
     metadata = _metadata_or_404(body.run_id, store)
     result = _result_or_409(body.run_id, cache, store)
@@ -116,17 +117,24 @@ async def compute_effects(
         about = {}
     fiscal = result.indicators("fiscal", by_year=True).to_table().to_pylist()
     revenue = {row["year"]: row["value"] for row in fiscal if row["metric"] == "revenue"}
+    # What households gain is what the State loses, and the other way round.
+    totals = [(row["year"], row["decile"], row.pop("total_effect")) for row in rows]
+    budget = {year: -total for year, decile, total in totals if decile == 0}
+    compared_with = comparison_point(result.manifest.assumptions)
     return IndicatorResponse(
         indicator_type="effects",
         data={
             **{key: [row[key] for row in rows] for key in rows[0]},
             "revenue": [revenue.get(row["year"]) for row in rows],
+            "budget": [budget[row["year"]] for row in rows],
         },
         metadata={
             "population_name": about.get("name") or metadata.population_id,
             "population_years": about.get("years") or [],
             # Without weights, revenue covers the rows of the file, not a country.
             "weighted": WEIGHT_COLUMN in result.panel_output.table.column_names,
+            "compared_with": compared_with,
+            "current_law_rate": CURRENT_LAW_RATE if compared_with == "current_law" else None,
         },
         warnings=[],
         excluded_count=0,
@@ -151,6 +159,7 @@ async def compute_sensitivity(
         carbon_tax_sensitivity,
         load_variants,
     )
+    from reformlab.templates.carbon_tax.current_law import comparison_point, current_law
     from reformlab.templates.schema import CarbonTaxParameters
 
     metadata = _metadata_or_404(body.run_id, store)
@@ -198,11 +207,14 @@ async def compute_sensitivity(
         )
 
     years = range(metadata.start_year, metadata.end_year + 1)
+    compared_with = comparison_point(result.manifest.assumptions)
+    reference = [current_law(years)] if compared_with == "current_law" else []
     try:
         population = load_population(data_path).tables["default"]
         variants = load_variants(variants_path)
         outcomes = {
-            year: carbon_tax_sensitivity(population, policies, year, variants) for year in years
+            year: carbon_tax_sensitivity(population, policies, year, variants, reference=reference)
+            for year in years
         }
     except (ValueError, KeyError, ConfigurationError) as exc:
         raise unavailable(str(exc), f"Correct the population or its {SENSITIVITY_FILE}") from exc
@@ -216,6 +228,7 @@ async def compute_sensitivity(
                     "label": outcome.variant.label,
                     "source": outcome.variant.source,
                     "revenue": outcome.revenue,
+                    "budget": outcome.budget,
                     "mean_tax": outcome.mean_tax,
                     "mean_effect_d0": outcome.mean_effect,
                     **{
@@ -234,6 +247,7 @@ async def compute_sensitivity(
         data={key: [row[key] for row in rows] for key in rows[0]},
         metadata={
             "population_id": metadata.population_id,
+            "compared_with": compared_with,
             "reading": "range of sensitivity to documented inputs, not a confidence interval",
         },
         warnings=[],

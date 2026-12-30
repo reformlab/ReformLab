@@ -24,8 +24,15 @@ const effects: EffectsResponse = {
     mean_income: [30_000, 20_000, 40_000, 30_000, 20_000, 40_000],
     mean_effect: [0, 80, -80, 0, 160, -160],
     revenue: [5.5e9, 5.5e9, 5.5e9, 11e9, 11e9, 11e9],
+    budget: [-2.1e9, -2.1e9, -2.1e9, 3.2e9, 3.2e9, 3.2e9],
   },
-  metadata: { population_name: "French households, 2017", population_years: [2017], weighted: true },
+  metadata: {
+    population_name: "French households, 2017",
+    population_years: [2017],
+    weighted: true,
+    compared_with: "current_law",
+    current_law_rate: 44.6,
+  },
 };
 const sensitivity: SensitivityResponse = {
   data: {
@@ -34,6 +41,7 @@ const sensitivity: SensitivityResponse = {
     label: ["Inputs unchanged", "Energy use as declared", "Inputs unchanged", "Energy use as declared"],
     source: ["population file", "S1", "population file", "S1"],
     revenue: [5.5e9, 4.6e9, 11e9, 9.2e9],
+    budget: [-2.1e9, -1.7e9, 3.2e9, 2.6e9],
     mean_effect_d0: [0, 0, 0, 0],
     mean_effect_d1: [80, 65, 160, 130],
     mean_effect_d2: [-80, -65, -160, -130],
@@ -54,12 +62,30 @@ describe("RunEffects", () => {
     expect(screen.getByText("from +€65 to +€80")).toBeInTheDocument();
     expect(screen.getByText("from -€80 to -€65")).toBeInTheDocument();
     expect(screen.getByText(/not a confidence interval/)).toBeInTheDocument();
-    expect(screen.getByText(/Compared with no carbon tax at all, not with today's law/)).toBeInTheDocument();
     expect(screen.getByText(/VAT on the tax is not counted/)).toBeInTheDocument();
     expect(screen.getByText(/estimates for 2017, whatever the year simulated/)).toBeInTheDocument();
 
     await userEvent.selectOptions(screen.getByLabelText("Year shown"), "2027");
     expect(screen.getByText("from +€130 to +€160")).toBeInTheDocument();
+  });
+
+  it("says that it starts from today's law, and what the State gains or loses", async () => {
+    render(<RunEffects runId="run-1" />);
+    expect(await screen.findByText(/Compared with today's law, counted as a carbon tax of €44.6 per tonne/)).toBeInTheDocument();
+    expect(screen.getByText(/minus income under today's law/)).toBeInTheDocument();
+    expect(screen.getByText("Income under today's law")).toBeInTheDocument();
+    expect(await screen.findByText("from -€2.1 bn to -€1.7 bn")).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText("Year shown"), "2027");
+    expect(screen.getByText("+€3.2 bn")).toBeInTheDocument();
+  });
+
+  it("says when it starts from no carbon tax", async () => {
+    const metadata = { ...effects.metadata, compared_with: "no_carbon_tax" as const, current_law_rate: null };
+    vi.mocked(getEffects).mockResolvedValue({ ...effects, metadata });
+    render(<RunEffects runId="run-1" />);
+    expect(await screen.findByText(/Compared with no carbon tax at all, not with today's law/)).toBeInTheDocument();
+    expect(screen.getByText("Income under no carbon tax")).toBeInTheDocument();
+    expect(screen.queryByText(/State budget/)).not.toBeInTheDocument();
   });
 
   it("says why there is no range, and keeps the effect", async () => {
@@ -95,6 +121,7 @@ describe("RunEffects", () => {
         mean_income: groups.map(() => 30_000),
         mean_effect: groups.map(() => -80),
         revenue: groups.map(() => 8_000),
+        budget: groups.map(() => 8_000),
       },
     });
     render(<RunEffects runId="run-1" />);

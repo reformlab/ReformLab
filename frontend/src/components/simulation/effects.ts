@@ -3,17 +3,28 @@
 /** How the effects of a run, and their range, are read and written on screen. */
 
 import { ApiError } from "@/api/client";
-import type { SensitivityResponse } from "@/api/types";
+import type { ComparisonPoint, EffectsResponse, SensitivityResponse } from "@/api/types";
 import { formatCurrency, formatNumber } from "@/utils/formatters";
 
 export type Range = [low: number, high: number];
-export type RangeColumn = "revenue" | `mean_effect_d${number}`;
+export type RangeColumn = "revenue" | "budget" | `mean_effect_d${number}`;
 
-/** Rates: ministry of ecology, "Guide 2026 sur la fiscalité des énergies", pages 8 and 9. */
-export const STARTING_POINT =
-  "Compared with no carbon tax at all, not with today's law. French fuel prices already include a carbon tax, " +
-  "€44.6 per tonne since 2018. To see what a reform would add, compare it with a run of a flat tax at that rate, " +
-  "without dividend.";
+export const COMPARISON_POINTS: Record<ComparisonPoint, string> = {
+  current_law: "today's law",
+  no_carbon_tax: "no carbon tax",
+};
+
+/** What the effects of a run start from, and what this leaves out. */
+export function startingPoint({ compared_with, current_law_rate }: EffectsResponse["metadata"]): string {
+  if (compared_with === "no_carbon_tax") {
+    return "Compared with no carbon tax at all, not with today's law: French fuel prices already include a carbon tax.";
+  }
+  return (
+    `Compared with today's law, counted as a carbon tax of €${current_law_rate} per tonne on motor fuels, heating oil ` +
+    "and gas, without dividend, in every year simulated. A policy that pays all its revenue back also pays back what " +
+    "this tax brings in today. Later rises of the excise on heating fuels are not counted."
+  );
+}
 
 export const UNEVEN_TENTHS =
   "The ten groups do not hold a tenth of the households each: this population has few rows, or many equal incomes.";
@@ -39,6 +50,12 @@ export function money(value: number): string {
   if (Math.abs(value) >= 1e9) return `${value < 0 ? "-" : ""}€${formatNumber(Math.abs(value) / 1e9, { decimals: 1 })} bn`;
   if (Math.abs(value) >= 1e6) return `${value < 0 ? "-" : ""}€${formatNumber(Math.abs(value) / 1e6)} M`;
   return formatCurrency(value);
+}
+
+/** "+€6.8 bn" or "-€5.5 bn". */
+export function signedMoney(value: number): string {
+  const text = money(Math.abs(value) < 0.5 ? 0 : value);
+  return value >= 0.5 ? `+${text}` : text;
 }
 
 /** Both ends in words, or null when they would print the same. */

@@ -14,6 +14,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { COMPARISON_POINTS } from "@/components/simulation/effects";
 import { ErrorAlert, type ErrorState } from "@/components/simulation/ErrorAlert";
 import { RunProgressBar } from "@/components/simulation/RunProgressBar";
 import { ResultDetailView } from "@/components/simulation/ResultDetailView";
@@ -136,6 +137,7 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
         end_year: activeScenario.engineConfig.endYear,
         population_id: populationId,
         seed: activeScenario.engineConfig.seed ?? undefined,
+        compare_with: activeScenario.engineConfig.compareWith ?? "current_law",
       });
 
       clearTimer();
@@ -275,6 +277,11 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
                   ? `${activeScenario.populationIds.length} population(s) selected`
                   : <span className="text-amber-600">no population selected</span>
                 }
+              </span>
+
+              <span className="text-slate-500">Compared with</span>
+              <span className="font-medium text-slate-800">
+                {COMPARISON_POINTS[activeScenario.engineConfig.compareWith ?? "current_law"]}
               </span>
             </div>
 

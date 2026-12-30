@@ -21,6 +21,7 @@ import type { EffectsResponse, SensitivityResponse } from "@/api/types";
 import { escapeCsvField } from "@/components/comparison/comparison-helpers";
 import { AXIS_TICK, CHART_COLORS, GRID_PROPS, TOOLTIP_STYLE } from "@/components/simulation/chart-theme";
 import {
+  COMPARISON_POINTS,
   money,
   type RangeColumn,
   rangeOf,
@@ -29,7 +30,8 @@ import {
   reasonOf,
   sameSize,
   signed,
-  STARTING_POINT,
+  signedMoney,
+  startingPoint,
   UNEVEN_TENTHS,
 } from "@/components/simulation/effects";
 import { Button } from "@/components/ui/button";
@@ -59,10 +61,11 @@ async function load(run: ComparedRun): Promise<LoadedRun> {
 /** What a run gives in one year for one line: the revenue, or the mean effect on a tenth (0 = all). */
 function valueOf(run: LoadedRun, column: RangeColumn, year: number): number | null {
   const { data } = run.effects;
-  const tenth = column === "revenue" ? 0 : Number(column.slice("mean_effect_d".length));
+  const total = column === "revenue" || column === "budget";
+  const tenth = total ? 0 : Number(column.slice("mean_effect_d".length));
   const i = data.year.findIndex((value, index) => value === year && data.decile[index] === tenth);
   if (i < 0) return null;
-  return column === "revenue" ? data.revenue[i] : data.mean_effect[i];
+  return total ? data[column][i] : data.mean_effect[i];
 }
 
 /** Number of households in each tenth. */
@@ -74,6 +77,7 @@ function tenthsOf(run: LoadedRun, year: number): number[] {
 const TENTHS = Array.from({ length: 10 }, (_, i) => i + 1);
 const LINES: { label: string; column: RangeColumn; format: (value: number) => string }[] = [
   { label: "Tax paid by households, before VAT", column: "revenue", format: money },
+  { label: "Change in the State budget, before VAT", column: "budget", format: signedMoney },
   { label: "All households", column: "mean_effect_d0", format: signed },
   ...TENTHS.map((tenth) => ({
     label: `Tenth ${tenth}${tenth === 1 ? " (lowest incomes)" : tenth === 10 ? " (highest incomes)" : ""}`,
@@ -128,6 +132,7 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
   const year = chosenYear !== null && years.includes(chosenYear) ? chosenYear : years[0];
   const [reference, ...others] = loaded;
   const populations = new Set(loaded.map((run) => run.effects.metadata.population_name));
+  const sameStart = new Set(loaded.map((run) => run.effects.metadata.compared_with)).size === 1;
   const bars = TENTHS.map((tenth) => ({
     tenth,
     ...Object.fromEntries(loaded.map((run) => [run.id, valueOf(run, `mean_effect_d${tenth}`, year)])),
@@ -159,14 +164,23 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
         </p>
       ) : null}
 
+      {sameStart ? null : (
+        <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
+          These runs do not have the same starting point, so their effects cannot be compared:{" "}
+          {loaded.map((run) => `${run.label} is compared with ${COMPARISON_POINTS[run.effects.metadata.compared_with]}`).join(", ")}.
+          Run them again with the same one.
+        </p>
+      )}
+
       {loaded.every((run) => sameSize(tenthsOf(run, year))) ? null : (
         <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">{UNEVEN_TENTHS}</p>
       )}
 
-      <p className="text-xs text-slate-700">{STARTING_POINT}</p>
+      {sameStart ? <p className="text-xs text-slate-700">{startingPoint(reference.effects.metadata)}</p> : null}
       <p className="text-xs text-slate-500">
-        Income with each policy minus income with no carbon tax, in euros per household and year, by tenth of
-        households from the lowest incomes (1) to the highest (10)
+        Income with each policy minus income under{" "}
+        {sameStart ? COMPARISON_POINTS[reference.effects.metadata.compared_with] : "its own starting point"}, in euros
+        per household and year, by tenth of households from the lowest incomes (1) to the highest (10)
       </p>
       <div className="h-64">
         <ResponsiveContainer width="100%" height="100%">

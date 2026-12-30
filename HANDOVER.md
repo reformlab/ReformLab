@@ -12,7 +12,7 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | --- | --- | --- |
 | 0 | Travailler et vérifier entièrement dans le cloud | Fait |
 | 1 | Réparer les téléchargements de données publiques | Fait |
-| 2 | Comparer la taxe carbone à la loi actuelle | À faire |
+| 2 | Comparer la taxe carbone à la loi actuelle | Fait |
 | 3 | Corriger les limites connues de l'écran | À faire |
 | 4 | Brancher les décisions d'investissement | À faire |
 | 5 | Vérifier les images Docker | À faire |
@@ -75,20 +75,12 @@ Les quatre sources sont lues comme elles sont publiées fin 2026, et `check.sh f
 - Le lien du SDES porte le millésime (`millesime=2026-06` dans `sdes.py`) : le changer pour lire l'édition suivante. Je n'ai pas vérifié combien de temps un millésime reste en ligne.
 - Les effectifs de véhicules n'ont ni région ni âge : le fichier par commune ne les donne plus.
 
-### Lot 2. Comparer à la loi actuelle
+### Lot 2. Comparer à la loi actuelle (fait)
 
-Aujourd'hui le point de comparaison est l'absence de toute taxe carbone. Une administration veut l'effet d'une réforme par rapport à la loi en vigueur : 44,6 €/t depuis 2018 selon S15 (`_sources.md`). Vérifier ce taux au moment du travail.
+L'effet d'une réforme est compté par rapport à la taxe carbone en vigueur, 44,6 €/t sans reversement (`src/reformlab/templates/carbon_tax/current_law.py`), ou par rapport à l'absence de taxe si l'utilisateur le choisit au lancement. L'écran et le manifeste disent lequel. Preuve : `tests/acceptance/test_current_law.py`.
 
-Décidé :
-
-- La loi actuelle est une taxe à 44,6 €/t sur les énergies du modèle, pour chaque année simulée, sans reversement. S15 dit que des produits font exception : vérifier lesquels.
-- L'effet est la différence entre la réforme et la loi actuelle, chacune calculée comme elle est écrite. Une réforme qui reverse toute sa recette reverse donc aussi ce qui est prélevé aujourd'hui, et l'écran le dit.
-- La loi actuelle devient le point de comparaison par défaut, l'absence de taxe reste au choix.
-- L'écran dit toujours lequel est utilisé (`frontend/src/components/simulation/effects.ts` l'explique déjà en partie).
-
-Piège : `tests/acceptance/test_published_figures.py` doit seulement demander l'absence de taxe. Ne changer ni ses montants, ni ses tolérances.
-
-**Fini quand** : une taxe à 44,6 €/t sans reversement a un effet nul par rapport à la loi actuelle ; une taxe à 100 €/t a l'effet d'une taxe de 55,4 €/t, dixième par dixième ; les chiffres publiés sont toujours retrouvés face à l'absence de taxe ; le manifeste dit quel point de comparaison a servi.
+- Les hausses de l'accise sur le gaz et le fioul de chauffage depuis 2018 ne sont pas comptées : le guide officiel ne les présente pas comme un prix du carbone (`_sources.md`, Limites).
+- `tests/acceptance/test_published_figures.py` demande l'absence de taxe. Ne changer ni ses montants, ni ses tolérances.
 
 ### Lot 3. Limites de l'écran
 

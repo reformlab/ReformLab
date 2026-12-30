@@ -80,7 +80,22 @@ describe("ComparisonDashboardScreen", () => {
       "€10.0 bnfrom €9.0 bn to €10.0 bn",
       "€5.0 bnfrom €4.5 bn to €5.0 bn",
     ]);
+    expect(await line("Change in the State budget, before VAT")).toEqual([
+      "+€3,000from +€2,700 to +€3,000",
+      "+€6,000from +€5,400 to +€6,000",
+      "+€3,000from +€2,700 to +€3,000",
+    ]);
     expect(screen.getByText("Policy B minus Policy A")).toBeInTheDocument();
+    expect(screen.getByText(/Compared with today's law/)).toBeInTheDocument();
+  });
+
+  it("warns when the runs do not start from the same point", async () => {
+    setup(undefined, { ...FIGURES, "run-b": { ...FIGURES["run-b"], comparedWith: "no_carbon_tax" } });
+    await compare("run-a", "run-b");
+    expect(
+      await screen.findByText(/Policy A is compared with today's law, Policy B is compared with no carbon tax/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/^Compared with today's law/)).not.toBeInTheDocument();
   });
 
   it("takes the first run selected as the reference", async () => {

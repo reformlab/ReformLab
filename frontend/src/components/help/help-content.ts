@@ -85,7 +85,7 @@ export const HELP_CONTENT: Record<string, HelpEntry> = {
     title: "Run Simulation",
     summary: "Execute the configured simulation across the specified year range.",
     tips: [
-      "Each year is computed with the policy, and compared with no carbon tax at all",
+      "Each year is computed with the policy, and with what you compare it with: today's law or no carbon tax",
       "Results include distributional impact, fiscal balance, and welfare indicators",
       "Each run gets a unique ID for tracking, export, and cross-run comparison",
     ],
@@ -112,7 +112,7 @@ export const HELP_CONTENT: Record<string, HelpEntry> = {
     summary: "Explore the distributional impact of your reform across income deciles.",
     tips: [
       "Bars above zero mean that households gain income, below zero that they lose some",
-      "The starting point is no carbon tax at all, not the tax already in fuel prices",
+      "The starting point is written above the figures: the carbon tax in force today, unless you chose no carbon tax",
       "The range shows how far the result moves when one documented input changes",
       "Use 'Compare Runs' to see the effects of several runs side by side",
       "Export data as CSV (for spreadsheets) or Parquet (for programmatic analysis) from the Data & Export tab",

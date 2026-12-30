@@ -80,7 +80,11 @@ seed: int | None
 baseline_id: str | None
 portfolio_name: str | None
 policy_type: str | None
+compare_with: "current_law" | "no_carbon_tax" = "current_law"
 ```
+
+`compare_with` sets the starting point of the effects on households: the carbon tax in force in France, or no
+carbon tax at all. The manifest records it.
 
 **RunResponse**
 
@@ -323,6 +327,8 @@ portfolio_name: str | None
 | `POST` | `/api/indicators/distributional` | Compute per-decile distributional indicators |
 | `POST` | `/api/indicators/geographic` | Compute per-region geographic indicators |
 | `POST` | `/api/indicators/fiscal` | Compute fiscal indicators (revenue, cost, balance) |
+| `POST` | `/api/indicators/effects` | Mean change in household income by year and tenth of income, and change in the State budget |
+| `POST` | `/api/indicators/sensitivity` | The same effects with each documented variant of the inputs |
 
 <details>
 <summary>Request and response models</summary>

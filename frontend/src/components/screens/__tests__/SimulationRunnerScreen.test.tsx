@@ -83,6 +83,7 @@ vi.mock("@/contexts/AppContext", () => ({
   AppProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
+import { runScenario } from "@/api/runs";
 import { SimulationRunnerScreen } from "@/components/screens/SimulationRunnerScreen";
 import { saveCompositionDraft } from "@/hooks/useCompositionDraft";
 
@@ -115,6 +116,15 @@ describe("SimulationRunnerScreen", () => {
       expect(container.textContent).toContain("Run Simulation");
       // Should show scenario summary
       expect(container.textContent).toContain("Scenario");
+    });
+
+    it("says what the effects are compared with, and asks the server for it", async () => {
+      render(<SimulationRunnerScreen onCancel={onCancel} />);
+      expect(screen.getByText("today's law")).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: /start|run simulation/i }));
+      expect(runScenario).toHaveBeenCalledWith(
+        expect.objectContaining({ portfolio_name: "carbon-50", compare_with: "current_law" }),
+      );
     });
 
     it("calls onCancel when cancel button clicked", async () => {

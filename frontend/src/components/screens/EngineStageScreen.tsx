@@ -12,10 +12,12 @@ import { useMemo } from "react";
 import { Save, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { useAppState } from "@/contexts/AppContext";
 import { RunSummaryPanel } from "@/components/engine/RunSummaryPanel";
 import { ValidationGate } from "@/components/engine/ValidationGate";
+import type { ComparisonPoint } from "@/api/types";
 import type { EngineConfig } from "@/types/workspace";
 
 // ============================================================================
@@ -221,6 +223,26 @@ export function EngineStageScreen() {
                 </select>
               </div>
 
+            </div>
+          </section>
+
+          <Separator />
+
+          {/* What the effects are compared with */}
+          <section className="space-y-3">
+            <h3 className="text-sm font-semibold text-slate-700">Comparison</h3>
+            <div className="space-y-1">
+              <label htmlFor="compare-with" className="block text-xs text-slate-500">Effects compared with</label>
+              <Select
+                id="compare-with"
+                value={engineConfig.compareWith ?? "current_law"}
+                onChange={(e) => {
+                  updateEngineConfig({ ...engineConfig, compareWith: e.target.value as ComparisonPoint });
+                }}
+              >
+                <option value="current_law">Today&apos;s law: the carbon tax already in fuel prices</option>
+                <option value="no_carbon_tax">No carbon tax at all</option>
+              </Select>
             </div>
           </section>
 

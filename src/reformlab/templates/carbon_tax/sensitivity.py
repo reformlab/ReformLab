@@ -83,7 +83,9 @@ class VariantResult:
     revenue: float
     mean_tax: float
     mean_tax_by_decile: tuple[float, ...]
-    # Income after the policy minus income before
+    # What the State gains compared with the reference: what households lose
+    budget: float
+    # Income with the policies minus income under the reference
     mean_effect: float
     mean_effect_by_decile: tuple[float, ...]
 
@@ -185,15 +187,35 @@ def _apply(
     return population
 
 
+def _simulate(
+    population: pa.Table, policies: Sequence[CarbonTaxParameters], year: int
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return the tax paid by each row, and its income after the taxes minus before."""
+    tax = np.zeros(population.num_rows)
+    effect = np.zeros(population.num_rows)
+    for policy in policies:
+        households, _ = simulate_household_carbon_tax(population, policy, year)
+        paid, before, after = (
+            np.asarray(households.column(name).to_numpy(), dtype=float)
+            for name in ("carbon_tax", "income", "disposable_income")
+        )
+        tax += paid
+        effect += after - before
+    return tax, effect
+
+
 def carbon_tax_sensitivity(
     population: pa.Table,
     policies: Sequence[CarbonTaxParameters],
     year: int,
     variants: Sequence[Variant],
+    *,
+    reference: Sequence[CarbonTaxParameters] = (),
 ) -> list[VariantResult]:
     """Simulate one year of carbon taxes with the central inputs, then each variant.
 
-    Several taxes add up, as in a run of a policy set.
+    Several taxes add up, as in a run of a policy set. The effect is the difference with
+    the taxes of ``reference``, computed with the same variant; by default, no carbon tax.
     """
     central = Variant(CENTRAL, "Inputs of the population, unchanged", "population file")
     weights = household_weights(population)
@@ -203,17 +225,13 @@ def carbon_tax_sensitivity(
 
     results = []
     for variant in (central, *variants):
-        changed = _apply(population, variant, policies, year, income_deciles)
-        tax = np.zeros(population.num_rows)
-        effect = np.zeros(population.num_rows)
-        for policy in policies:
-            households, _ = simulate_household_carbon_tax(changed, policy, year)
-            paid, before, after = (
-                np.asarray(households.column(name).to_numpy(), dtype=float)
-                for name in ("carbon_tax", "income", "disposable_income")
-            )
-            tax += paid
-            effect += after - before
+        tax, effect = _simulate(
+            _apply(population, variant, policies, year, income_deciles), policies, year
+        )
+        _, effect_of_reference = _simulate(
+            _apply(population, variant, reference, year, income_deciles), reference, year
+        )
+        effect -= effect_of_reference
 
         def by_decile(amounts: np.ndarray) -> tuple[float, ...]:
             groups = [np.where(deciles == decile, weights, 0.0) for decile in range(1, 11)]
@@ -225,6 +243,7 @@ def carbon_tax_sensitivity(
                 revenue=float(tax @ weights),
                 mean_tax=float(np.average(tax, weights=weights)),
                 mean_tax_by_decile=by_decile(tax),
+                budget=-float(effect @ weights),
                 mean_effect=float(np.average(effect, weights=weights)),
                 mean_effect_by_decile=by_decile(effect),
             )

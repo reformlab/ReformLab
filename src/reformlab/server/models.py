@@ -19,6 +19,7 @@ from reformlab.data import (  # type: ignore[attr-defined]
     DataAssetOrigin,
     DataAssetTrustStatus,
 )
+from reformlab.templates.carbon_tax.current_law import ComparisonPoint
 
 # Story 24.1 / AC-1: Runtime availability literal type
 RuntimeAvailability = Literal["live_ready", "live_unavailable"]
@@ -63,6 +64,8 @@ class RunRequest(BaseModel):
     runtime_mode: Literal["live", "replay"] = "live"
     # Story 28.1 / AC-6: Technology set for investment decisions
     technology_set: dict[str, Any] | None = None
+    # What the effects are compared with. Replayed outputs have no comparison.
+    compare_with: ComparisonPoint = "current_law"
 
     @field_validator("population_id")
     @classmethod
