@@ -393,12 +393,23 @@ describe("validateCompositionEntry", () => {
       parameters: { rate: 50 },
       rateSchedule: {
         "2025": 100,
-        "2030": 150,
+        "2026": 150,
       },
     };
 
     const result = validateCompositionEntry(entry);
     expect(result).toBeNull();
+  });
+
+  it("names the years without a rate between the first and the last one, which a run refuses", () => {
+    const entry: CompositionEntry = {
+      templateId: "carbon-tax-flat",
+      instanceId: "ins-0",
+      name: "Carbon Tax - Flat Rate",
+      parameters: {},
+      rateSchedule: { "2025": 100, "2028": 150 },
+    };
+    expect(validateCompositionEntry(entry)?.missingFields).toEqual(["rate for 2026", "rate for 2027"]);
   });
 });
 

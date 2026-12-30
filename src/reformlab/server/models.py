@@ -458,7 +458,7 @@ class PortfolioPolicyRequest(BaseModel):
     Story 25.4: Added optional editable_parameter_groups for editable parameter groups.
     """
 
-    model_config = {"from_attributes": True}
+    model_config = {"from_attributes": True, "extra": "forbid"}
     name: str
     policy_type: str
     rate_schedule: dict[str, float] = {}
@@ -475,20 +475,20 @@ class PortfolioPolicyRequest(BaseModel):
 
 
 class CreatePortfolioRequest(BaseModel):
-    model_config = {"from_attributes": True}
+    model_config = {"from_attributes": True, "extra": "forbid"}
     name: str
     description: str = ""
     policies: list[PortfolioPolicyRequest]
 
 
 class UpdatePortfolioRequest(BaseModel):
-    model_config = {"from_attributes": True}
+    model_config = {"from_attributes": True, "extra": "forbid"}
     description: str | None = None
     policies: list[PortfolioPolicyRequest]
 
 
 class ClonePortfolioRequest(BaseModel):
-    model_config = {"from_attributes": True}
+    model_config = {"from_attributes": True, "extra": "forbid"}
     new_name: str
 
 
@@ -503,7 +503,7 @@ class PolicyOverlap(BaseModel):
 
 
 class ValidatePortfolioRequest(BaseModel):
-    model_config = {"from_attributes": True}
+    model_config = {"from_attributes": True, "extra": "forbid"}
     policies: list[PortfolioPolicyRequest]
 
 
@@ -806,6 +806,7 @@ class PopulationProfileResponse(BaseModel):
 
     id: str
     columns: list[ColumnProfileEntry]
+    why_rows: str | None = None  # Why only the rows are counted, when households cannot be
 
 
 class PopulationCrosstabResponse(BaseModel):

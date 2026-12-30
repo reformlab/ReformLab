@@ -64,14 +64,6 @@ export function MergeParametersPanel({
           </p>
         </div>
       ) : null}
-
-      {/* IPF note */}
-      {methodId === "ipf" ? (
-        <p className="text-xs text-slate-500">
-          IPF constraints (target marginals) will be derived from catalog metadata automatically.
-          Advanced constraint editing is available in Story 17.6.
-        </p>
-      ) : null}
     </section>
   );
 }

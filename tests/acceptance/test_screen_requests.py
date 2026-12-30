@@ -218,6 +218,11 @@ def test_mistakes_are_explained(api: TestClient) -> None:
     assert unknown.status_code == 404
     assert "carbon-tax" in unknown.json()["detail"]["why"]
 
+    deleted = _launch(api, portfolio_name="my-taxes")
+    assert deleted.status_code == 404
+    assert deleted.json()["detail"]["what"] == "Policy set 'my-taxes' not found"
+    assert "/api/" not in deleted.text
+
     no_policy = _launch(api)
     assert no_policy.status_code == 404
 
@@ -338,6 +343,19 @@ def test_a_setting_that_a_run_would_ignore_is_refused(api: TestClient) -> None:
     assert response.status_code == 422
     assert response.json()["why"] == "resolution_strategy: Extra inputs are not permitted"
     assert response.json()["what"] and response.json()["fix"]
+
+    composed = _composed([tax])
+    composed["policies"][0]["rate_schedul"] = {"2026": 500}
+    saved = api.post("/api/portfolios", json={"name": "typo", **composed})
+    assert saved.status_code == 422
+    assert "rate_schedul: Extra inputs are not permitted" in saved.json()["why"]
+
+
+def test_a_negative_tax_is_refused(api: TestClient) -> None:
+    tax = _add_template(api, "carbon-tax-flat-no-redistribution")
+    response = _launch(api, **_composed([tax | {"rates": {"2026": 10.0, "2027": -50.0}}]))
+    assert response.status_code == 422
+    assert "the carbon tax has a negative rate for 2027: -50. Give 0 or more" in response.json()["why"]
 
 
 def test_the_policy_of_a_set_that_cannot_be_simulated_is_named(api: TestClient) -> None:

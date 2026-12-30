@@ -551,6 +551,8 @@ export interface PopulationProfileResponse {
   id: string;
   /** `profile` counts the rows; `households` the households they stand for, when the file says it. */
   columns: Array<{ name: string; profile: ColumnProfile; households?: ColumnProfile | null }>;
+  /** Why only the rows are counted, when households cannot be. */
+  why_rows?: string | null;
 }
 
 export type CountOf = "rows" | "households";

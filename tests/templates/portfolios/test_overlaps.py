@@ -43,6 +43,14 @@ def test_names_what_two_taxes_share() -> None:
     )
 
 
+def test_lists_the_years_that_do_not_follow_each_other() -> None:
+    every_year, twice = range(2026, 2031), range(2026, 2031, 4)
+
+    (overlap,) = find_overlaps(_set(_tax(every_year, "heating_fuel"), _tax(twice, "heating_fuel")))
+
+    assert "in 2026, 2030:" in overlap.description
+
+
 @pytest.mark.parametrize(
     "policies",
     [

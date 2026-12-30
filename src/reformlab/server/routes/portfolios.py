@@ -524,7 +524,7 @@ async def update_portfolio(name: str, body: UpdatePortfolioRequest) -> Portfolio
             detail={
                 "what": f"Portfolio '{name}' not found",
                 "why": f"No entry named '{name}' exists in the registry",
-                "fix": "Create the portfolio first via POST /api/portfolios",
+                "fix": "Choose a policy set of the list, or save this one under a new name",
             },
         )
 

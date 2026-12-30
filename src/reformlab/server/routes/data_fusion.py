@@ -175,6 +175,7 @@ def _get_catalog_for_provider(provider: str) -> dict[str, Any] | None:
 # Merge method static definitions (plain-language descriptions from Dev Notes)
 # ============================================================================
 
+# The API also accepts "ipf", which needs known totals that no screen asks for.
 _MERGE_METHODS: list[MergeMethodInfo] = [
     MergeMethodInfo(
         id="uniform",
@@ -199,37 +200,6 @@ _MERGE_METHODS: list[MergeMethodInfo] = [
                 name="seed",
                 type="int",
                 description="Random seed for deterministic results (default: 42)",
-                required=False,
-            ),
-        ],
-    ),
-    MergeMethodInfo(
-        id="ipf",
-        name="Iterative Proportional Fitting (IPF)",
-        what_it_does=(
-            "Adjusts matching weights so that the final population matches "
-            "known aggregate statistics (marginals) from official sources."
-        ),
-        assumption=(
-            "The population matches known distribution totals — if INSEE says "
-            "10% of households are in decile 1, the result respects that."
-        ),
-        when_appropriate=("You have reliable census or administrative marginals to calibrate against."),
-        tradeoff=(
-            "More accurate aggregates, but requires knowing the target marginals "
-            "upfront; may not converge if constraints are contradictory."
-        ),
-        parameters=[
-            MergeMethodParamSpec(
-                name="seed",
-                type="int",
-                description="Random seed for deterministic results (default: 42)",
-                required=False,
-            ),
-            MergeMethodParamSpec(
-                name="ipf_constraints",
-                type="list[constraint]",
-                description="List of {dimension, targets} marginal constraints to satisfy",
                 required=False,
             ),
         ],
@@ -358,6 +328,15 @@ def _execute_pipeline(request: GeneratePopulationRequest) -> Any:
     if request.merge_method == "uniform":
         method: Any = UniformMergeMethod()
     elif request.merge_method == "ipf":
+        if not request.ipf_constraints:
+            raise HTTPException(
+                status_code=422,
+                detail=_problem_detail(
+                    "This merge needs known totals",
+                    "Iterative Proportional Fitting adjusts the population to totals, and none were given",
+                    "Give ipf_constraints, or choose the uniform or conditional method",
+                ),
+            )
         constraints = tuple(
             IPFConstraint(dimension=c.dimension, targets=c.targets) for c in request.ipf_constraints
         )

@@ -435,9 +435,9 @@ def _requested_policy_set(body: RunRequest, registry: ScenarioRegistry) -> Polic
         raise HTTPException(
             status_code=404,
             detail={
-                "what": "Portfolio not found",
-                "why": f"No portfolio named '{body.portfolio_name}' in registry",
-                "fix": "Check portfolio name or create the portfolio first via POST /api/portfolios",
+                "what": f"Policy set '{body.portfolio_name}' not found",
+                "why": "It was deleted, or never saved",
+                "fix": "Choose or compose another policy set in step 1, then run again",
             },
         )
     if not isinstance(entry, PolicyPortfolio):

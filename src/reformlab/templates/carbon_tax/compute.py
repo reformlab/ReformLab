@@ -195,7 +195,7 @@ def rate_of_year(rate_schedule: Mapping[int, float], year: int) -> float:
     has not started yet as the end of the one in force.
 
     Raises:
-        ValueError: If the schedule has no rate for the year.
+        ValueError: If the schedule has no rate for the year, or a negative one.
     """
     if year not in rate_schedule:
         known = ", ".join(str(known_year) for known_year in sorted(rate_schedule))
@@ -203,7 +203,10 @@ def rate_of_year(rate_schedule: Mapping[int, float], year: int) -> float:
             f"the carbon tax has no rate for {year}{f', only for {known}' if known else ''}. "
             f"Give a rate for {year} (0 for no tax), or simulate other years"
         )
-    return float(rate_schedule[year])
+    rate = float(rate_schedule[year])
+    if rate < 0:
+        raise ValueError(f"the carbon tax has a negative rate for {year}: {rate:g}. Give 0 or more")
+    return rate
 
 
 def compute_tax_burden(

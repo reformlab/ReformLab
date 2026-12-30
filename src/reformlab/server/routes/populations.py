@@ -568,7 +568,7 @@ async def compare_populations_endpoint(
             detail={
                 "what": f"Observed population '{observed_id}' not found",
                 "why": "No population file exists for this ID",
-                "fix": "Check available populations via GET /api/populations",
+                "fix": "Choose a population of the library",
             },
         )
 
@@ -578,7 +578,7 @@ async def compare_populations_endpoint(
             detail={
                 "what": f"Synthetic population '{synthetic_id}' not found",
                 "why": "No population file exists for this ID",
-                "fix": "Check available populations via GET /api/populations",
+                "fix": "Choose a population of the library",
             },
         )
 
@@ -714,7 +714,7 @@ async def preview_population(
             detail={
                 "what": f"Population '{population_id}' not found",
                 "why": "No population file exists for this ID",
-                "fix": "Check available populations via GET /api/populations",
+                "fix": "Choose a population of the library",
             },
         )
 
@@ -732,7 +732,7 @@ async def preview_population(
                     detail={
                         "what": f"Column '{sort_by}' not found",
                         "why": "The specified column does not exist in this population",
-                        "fix": "Check available columns via GET /api/populations/{id}/profile",
+                        "fix": "Choose a column that the population has",
                     },
                 )
 
@@ -1005,17 +1005,17 @@ async def profile_population(population_id: str) -> PopulationProfileResponse:
             detail={
                 "what": f"Population '{population_id}' not found",
                 "why": "No population file exists for this ID",
-                "fix": "Check available populations via GET /api/populations",
+                "fix": "Choose a population of the library",
             },
         )
 
     try:
         table = _load_population_table(file_path)
+        weights = why_rows = None
         try:
             weights = _household_weights(table)
         except ValueError as exc:
-            logger.info("event=households_not_counted population=%s reason=%s", population_id, exc)
-            weights = None
+            why_rows = str(exc)
         columns = []
 
         for col_name in table.column_names:
@@ -1046,6 +1046,7 @@ async def profile_population(population_id: str) -> PopulationProfileResponse:
         return PopulationProfileResponse(
             id=population_id,
             columns=columns,
+            why_rows=why_rows,
         )
 
     except HTTPException:
@@ -1083,7 +1084,7 @@ async def crosstab_population(
             detail={
                 "what": f"Population '{population_id}' not found",
                 "why": "No population file exists for this ID",
-                "fix": "Check available populations via GET /api/populations",
+                "fix": "Choose a population of the library",
             },
         )
 
@@ -1097,7 +1098,7 @@ async def crosstab_population(
                 detail={
                     "what": f"Column '{col_a}' not found",
                     "why": "The specified column does not exist in this population",
-                    "fix": "Check available columns via GET /api/populations/{id}/profile",
+                    "fix": "Choose a column that the population has",
                 },
             )
 
@@ -1107,7 +1108,7 @@ async def crosstab_population(
                 detail={
                     "what": f"Column '{col_b}' not found",
                     "why": "The specified column does not exist in this population",
-                    "fix": "Check available columns via GET /api/populations/{id}/profile",
+                    "fix": "Choose a column that the population has",
                 },
             )
 
@@ -1350,7 +1351,7 @@ async def delete_population(
             detail={
                 "what": f"Population '{population_id}' not found",
                 "why": "No population file exists for this ID",
-                "fix": "Check available populations via GET /api/populations",
+                "fix": "Choose a population of the library",
             },
         )
 

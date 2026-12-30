@@ -319,31 +319,6 @@ export const mockMergeMethods: MockMergeMethod[] = [
     ],
   },
   {
-    id: "ipf",
-    name: "Iterative Proportional Fitting (IPF)",
-    what_it_does:
-      "Adjusts matching weights so that the final population matches known aggregate statistics (marginals) from official sources.",
-    assumption:
-      "The population matches known distribution totals — if INSEE says 10% of households are in decile 1, the result respects that.",
-    when_appropriate: "You have reliable census or administrative marginals to calibrate against.",
-    tradeoff:
-      "More accurate aggregates, but requires knowing the target marginals upfront; may not converge if constraints are contradictory.",
-    parameters: [
-      {
-        name: "seed",
-        type: "int",
-        description: "Random seed for deterministic results (default: 42)",
-        required: false,
-      },
-      {
-        name: "ipf_constraints",
-        type: "list[constraint]",
-        description: "List of {dimension, targets} marginal constraints to satisfy",
-        required: false,
-      },
-    ],
-  },
-  {
     id: "conditional",
     name: "Conditional Sampling",
     what_it_does:

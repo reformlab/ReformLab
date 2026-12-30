@@ -445,7 +445,7 @@ Return available merge methods with plain-language descriptions.
 }
 ```
 
-Available methods: `uniform`, `ipf` (Iterative Proportional Fitting), `conditional` (Conditional Sampling).
+Methods offered on screen: `uniform`, `conditional` (Conditional Sampling). The API also accepts `ipf` (Iterative Proportional Fitting), which needs `ipf_constraints`.
 
 ### `POST /api/data-fusion/generate`
 

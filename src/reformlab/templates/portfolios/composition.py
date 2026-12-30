@@ -536,7 +536,8 @@ def find_overlaps(portfolio: PolicyPortfolio) -> tuple[Overlap, ...]:
             continue
         names = " and ".join(f"{index + 1} ({config.name})" for index, config in ((i, first), (j, second)))
         subject = ", ".join(category.replace("_", " ") for category in categories)
-        period = f"{years[0]}" if len(years) == 1 else f"{years[0]} to {years[-1]}"
+        in_a_row = len(years) > 1 and years[-1] - years[0] == len(years) - 1
+        period = f"{years[0]} to {years[-1]}" if in_a_row else ", ".join(map(str, years))
         what = f"both apply to {subject}" if subject else "are of the same type"
         overlaps.append(
             Overlap(

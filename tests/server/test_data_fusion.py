@@ -148,18 +148,18 @@ class TestListMergeMethods:
         data = response.json()
         assert "methods" in data
 
-    def test_three_methods_returned(self, client: TestClient, auth_headers: dict[str, str]) -> None:
+    def test_two_methods_returned(self, client: TestClient, auth_headers: dict[str, str]) -> None:
         response = client.get("/api/data-fusion/merge-methods", headers=auth_headers)
         data = response.json()
-        assert len(data["methods"]) == 3
+        assert len(data["methods"]) == 2
 
-    def test_all_three_method_ids_present(self, client: TestClient, auth_headers: dict[str, str]) -> None:
+    def test_the_methods_that_a_screen_can_run_are_present(
+        self, client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
         response = client.get("/api/data-fusion/merge-methods", headers=auth_headers)
         data = response.json()
         method_ids = {m["id"] for m in data["methods"]}
-        assert "uniform" in method_ids
-        assert "ipf" in method_ids
-        assert "conditional" in method_ids
+        assert method_ids == {"uniform", "conditional"}
 
     def test_each_method_has_plain_language_fields(
         self, client: TestClient, auth_headers: dict[str, str]
@@ -184,15 +184,6 @@ class TestListMergeMethods:
         # Uniform method only has seed parameter
         required_params = [p for p in uniform["parameters"] if p.get("required")]
         assert len(required_params) == 0  # seed has a default
-
-    def test_ipf_method_has_constraints_parameter(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        response = client.get("/api/data-fusion/merge-methods", headers=auth_headers)
-        data = response.json()
-        ipf = next(m for m in data["methods"] if m["id"] == "ipf")
-        param_names = [p["name"] for p in ipf["parameters"]]
-        assert "ipf_constraints" in param_names
 
     def test_conditional_method_has_strata_parameter(
         self, client: TestClient, auth_headers: dict[str, str]
@@ -716,3 +707,13 @@ class TestPublishedFiles:
             assert detail["why"].startswith("sdes/vehicle_fleet has no column 'CARBURANT'. The publisher")
             assert "ENERGIE" in detail["why"]
             assert detail["fix"]
+
+    def test_a_merge_to_known_totals_without_totals_is_explained(
+        self, client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        request = _INSEE_AND_SDES | {"merge_method": "ipf"}
+
+        response = client.post("/api/data-fusion/generate", headers=auth_headers, json=request)
+
+        assert response.status_code == 422
+        assert response.json()["detail"]["what"] == "This merge needs known totals"

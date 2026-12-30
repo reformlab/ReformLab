@@ -50,20 +50,6 @@ describe("MergeParametersPanel", () => {
     expect(screen.queryByLabelText(/stratification columns/i)).not.toBeInTheDocument();
   });
 
-  it("shows IPF note for ipf method (AC-3)", () => {
-    render(
-      <MergeParametersPanel
-        methodId="ipf"
-        seed={42}
-        strataColumns=""
-        onSeedChange={noop}
-        onStrataColumnsChange={noop}
-      />,
-    );
-
-    expect(screen.getByText(/ipf constraints/i)).toBeInTheDocument();
-  });
-
   it("calls onSeedChange when seed input changes (AC-6)", () => {
     const onSeedChange = vi.fn();
     render(

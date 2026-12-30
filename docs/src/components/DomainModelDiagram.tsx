@@ -41,8 +41,7 @@ const nodes: NodeData[] = [
     properties: [
       '6 template types',
       'Year-indexed rate schedules',
-      'Portfolio composition (2+ policies)',
-      'Conflict detection',
+      'One policy, or several that add up',
     ],
     x: 20,
     y: 150,

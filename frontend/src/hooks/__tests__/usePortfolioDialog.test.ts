@@ -99,6 +99,7 @@ describe("usePortfolioDialog — save mode", () => {
   it("opens save dialog with a generated suggestion", () => {
     const { result } = renderHook(() =>
       usePortfolioDialog("save", {
+        portfolios: [],
         templates: mockTemplates,
         composition: mockComposition,
         loadedPortfolioRef: mockLoadedRef,
@@ -123,6 +124,7 @@ describe("usePortfolioDialog — save mode", () => {
   it("freezes the suggestion after manual edits", () => {
     const { result } = renderHook(() =>
       usePortfolioDialog("save", {
+        portfolios: [],
         templates: mockTemplates,
         composition: mockComposition,
         loadedPortfolioRef: mockLoadedRef,
@@ -147,6 +149,7 @@ describe("usePortfolioDialog — save mode", () => {
 
     const { result } = renderHook(() =>
       usePortfolioDialog("save", {
+        portfolios: [],
         templates: mockTemplates,
         composition: mockComposition,
         loadedPortfolioRef: mockLoadedRef,
@@ -187,6 +190,7 @@ describe("usePortfolioDialog — save mode", () => {
 
     const { result } = renderHook(() =>
       usePortfolioDialog("save", {
+        portfolios: [],
         templates: mockTemplates,
         composition: mockComposition,
         loadedPortfolioRef: mockLoadedRef,
@@ -223,6 +227,7 @@ describe("usePortfolioDialog — save mode", () => {
 
     const { result } = renderHook(() =>
       usePortfolioDialog("save", {
+        portfolios: [],
         templates: mockTemplates,
         composition: mockComposition,
         loadedPortfolioRef: mockLoadedRef,
@@ -358,6 +363,7 @@ describe("usePortfolioDialog — load mode", () => {
 
     expect(mockToast.warning).not.toHaveBeenCalled();
     expect(mockLoadedRef.current).toBeNull();
+    expect(mockGetPortfolio).toHaveBeenCalledTimes(1); // and does not ask again without end
   });
 
   it("loads a portfolio on explicit request", async () => {

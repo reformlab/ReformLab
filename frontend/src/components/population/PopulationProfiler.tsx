@@ -401,6 +401,9 @@ export function PopulationProfiler({
               </Badge>
             </div>
             <Separator className="mb-4" />
+            {!hasHouseholds && profile.why_rows ? (
+              <p className="mb-4 text-xs text-slate-600">Counted in rows, not in households. {profile.why_rows}.</p>
+            ) : null}
             {hasHouseholds && (
               <div className="mb-4 flex items-center gap-2 text-xs text-slate-600">
                 <label htmlFor="counted">Count</label>

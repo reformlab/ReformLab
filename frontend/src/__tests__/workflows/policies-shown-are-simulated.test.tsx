@@ -9,7 +9,7 @@ vi.mock("@/api/portfolios", () => ({
   listPortfolios: vi.fn(),
   getPortfolio: vi.fn(),
   createPortfolio: vi.fn(() => Promise.resolve("v1")),
-  updatePortfolio: vi.fn(() => Promise.resolve("v2")),
+  updatePortfolio: vi.fn(),
   deletePortfolio: vi.fn(() => Promise.resolve()),
   clonePortfolio: vi.fn(),
   validatePortfolio: vi.fn(() => Promise.resolve({ overlaps: [] })),
@@ -24,7 +24,7 @@ vi.mock("@/api/data-fusion", () => ({
 }));
 
 import { setAuthToken } from "@/api/client";
-import { getPortfolio, listPortfolios } from "@/api/portfolios";
+import { deletePortfolio, getPortfolio, listPortfolios, updatePortfolio } from "@/api/portfolios";
 import { getTemplate, listTemplates } from "@/api/templates";
 import type { PortfolioDetailResponse, TemplateDetailResponse } from "@/api/types";
 import { PoliciesStageScreen } from "@/components/screens/PoliciesStageScreen";
@@ -47,7 +47,7 @@ const template = (id: string, name: string): TemplateDetailResponse => ({
 const TEMPLATES = [template(DEMO_TEMPLATE_ID, "Tax of the demo"), template("other-tax", "Other tax")];
 const SAVED: PortfolioDetailResponse = {
   name: "saved-set",
-  description: "",
+  description: "Kept",
   version_id: "v1",
   policies: [{ name: "Saved tax", policy_type: "carbon_tax", rate_schedule: { "2026": 50 }, parameters: {} }],
   policy_count: 1,
@@ -58,9 +58,11 @@ function Workspace() {
   const state = useAppState();
   const { name, unsaved } = scenarioPolicy(state.activeScenario);
   const simulated = unsaved?.map((entry) => entry.name).join(", ");
+  const rates = unsaved?.map((entry) => JSON.stringify(entry.rateSchedule)).join(", ");
   return (
     <>
       <p data-testid="simulated">{`${name ?? "nothing"}${simulated ? `: ${simulated}` : ""}`}</p>
+      <p data-testid="rates">{rates}</p>
       <button onClick={() => state.createNewScenario()}>New scenario</button>
       <button onClick={state.saveCurrentScenario}>Save scenario</button>
       <button onClick={state.cloneCurrentScenario}>Clone scenario</button>
@@ -75,10 +77,13 @@ const click = (name: string) => act(async () => { fireEvent.click(screen.getByRo
 const add = (name: string) => act(async () => {
   fireEvent.click(within(screen.getByRole("region", { name: "Policy template browser" })).getByText(name));
 });
-const load = async () => {
+const load = async (name = /saved-set/) => {
   await click("Load");
-  await act(async () => { fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /saved-set/ })); });
+  await act(async () => { fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name })); });
 };
+const rate = (year: number) => screen.getByLabelText<HTMLInputElement>(`Value for year ${year}`);
+const type = (year: number, value: string) => act(async () => { fireEvent.change(rate(year), { target: { value } }); });
+const simulatedRates = () => screen.getByTestId("rates").textContent;
 const simulated = () => screen.getByTestId("simulated").textContent;
 const shown = () => {
   const list = screen.queryByRole("region", { name: "Policy Set Composition" });
@@ -190,6 +195,20 @@ describe("policies shown in step 1 and policies simulated", () => {
     expect(simulated()).toBe("Unsaved policy set: Other tax");
   });
 
+  it("are said to be missing when the set of the scenario was deleted elsewhere", async () => {
+    const first = start();
+    await click("New scenario");
+    await load();
+    first.unmount();
+    vi.mocked(getPortfolio).mockRejectedValue(new Error("404"));
+    start();
+    expect(await screen.findByRole("alert")).toHaveTextContent("“saved-set” of this scenario cannot be read");
+    expect([shown(), simulated()]).toEqual([[], "saved-set"]);
+    await add("Other tax");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(simulated()).toBe("saved-set (modified): Other tax");
+  });
+
   it("get a different number each, even after the page is opened again", async () => {
     const first = start();
     await click("New scenario");
@@ -200,5 +219,66 @@ describe("policies shown in step 1 and policies simulated", () => {
     await add("Other tax");
     const { unsavedPolicies } = JSON.parse(localStorage.getItem("reformlab-active-scenario")!);
     expect(new Set(unsavedPolicies.map((entry: { instanceId: string }) => entry.instanceId)).size).toBe(2);
+  });
+
+  it("have the rates of the set loaded last, even in a card left open", async () => {
+    const other = { ...SAVED, name: "other-set", policies: [{ ...SAVED.policies[0], rate_schedule: { "2026": 10, "2027": 20 } }] };
+    vi.mocked(listPortfolios).mockResolvedValue([SAVED, other]);
+    vi.mocked(getPortfolio).mockImplementation((name) => Promise.resolve(name === "other-set" ? other : SAVED));
+    start();
+    await click("New scenario");
+    await load();
+    await click("Expand parameters");
+    expect(rate(2026).value).toBe("50");
+    await load(/other-set/);
+    expect([rate(2026).value, rate(2027).value]).toEqual(["10", "20"]);
+    await type(2026, "44,6");
+    expect(simulatedRates()).toBe('{"2026":44.6,"2027":20}');
+  });
+
+  it("never keep a rate that the table no longer shows", async () => {
+    start();
+    await click("New scenario");
+    await add("Other tax");
+    await click("Expand parameters");
+    await click("Add Year");
+    await click("Add Year");
+    await type(2027, "");
+    await type(2028, "900");
+    expect(simulatedRates()).toBe('{"2026":100,"2028":900}');
+    expect(screen.getByText(/rate for 2027/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Policy set has issues")).toBeInTheDocument();
+  });
+
+  it("cannot be changed while a set is loaded, saved or deleted", async () => {
+    let answer: () => void = () => undefined;
+    const wait = <T,>(value: T) => new Promise<T>((resolve) => { answer = () => { resolve(value); }; });
+    start();
+    await click("New scenario");
+    vi.mocked(getPortfolio).mockReturnValue(wait(SAVED));
+    await load();
+    expect(screen.getByRole("button", { name: "Delete policy set saved-set" })).toBeDisabled();
+    await act(async () => { answer(); });
+    await click("Expand parameters");
+    expect(rate(2026)).toBeEnabled();
+
+    vi.mocked(updatePortfolio).mockReturnValue(wait(SAVED));
+    await click("Save");
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByLabelText<HTMLInputElement>("Description").value).toBe("Kept");
+    await act(async () => { fireEvent.change(dialog.getByLabelText(/Policy set name/), { target: { value: "saved-set" } }); });
+    await act(async () => { fireEvent.click(dialog.getByRole("button", { name: "Save" })); });
+    expect(rate(2026)).toBeDisabled();
+    await act(async () => { fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" }); });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    await act(async () => { answer(); });
+    expect(updatePortfolio).toHaveBeenCalledWith("saved-set", expect.objectContaining({ description: "Kept" }));
+
+    vi.mocked(deletePortfolio).mockReturnValue(wait(undefined));
+    await click("Delete policy set saved-set");
+    expect(rate(2026)).toBeDisabled();
+    await act(async () => { answer(); });
+    await type(2026, "123");
+    expect(simulatedRates()).toBe('{"2026":123}');
   });
 });

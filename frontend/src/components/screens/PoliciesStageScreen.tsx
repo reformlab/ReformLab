@@ -13,7 +13,6 @@
  * - Says which policies add up on the same thing
  * - Portfolio ↔ activeScenario integration via updateScenarioField (AC-4, AC-5)
  * - Nav rail completion via activeScenario.portfolioName (AC-5)
- * - Story 27.5: Auto-save composition draft to localStorage
  */
 
 import { useState, useCallback, useEffect, useRef, useMemo } from "react";
@@ -266,7 +265,6 @@ function PolicyComposer() {
     categoryId: string,
   ) => {
     try {
-      markEdited();
       const response = await createBlankPolicy({
         policy_type: policyType,
         category_id: categoryId,
@@ -301,6 +299,7 @@ function PolicyComposer() {
         editableParameterGroups, // Story 25.4: Initialize editable groups
       };
 
+      markEdited();
       setComposition((prev) => [...prev, newInstance]);
 
       // Set auto-expand instance ID to expand the newly created policy card
@@ -668,6 +667,7 @@ function PolicyComposer() {
     setPortfolioSaveDesc,
     handleSave,
   } = usePortfolioDialog("save", {
+    portfolios,
     templates,
     composition,
     loadedPortfolioRef: loadedRef,
@@ -683,6 +683,8 @@ function PolicyComposer() {
   // Story 27.11: Unified portfolio dialog hook - load mode
   const {
     loadDialogOpen,
+    loading,
+    unreadable,
     openLoadDialog,
     closeLoadDialog,
     handleLoad,
@@ -735,7 +737,9 @@ function PolicyComposer() {
   // Portfolio Delete (Task 6.5)
   // ============================================================================
 
+  const [deleting, setDeleting] = useState(false);
   const handleDeletePortfolio = useCallback(async (name: string) => {
+    setDeleting(true);
     try {
       await deletePortfolio(name);
       void refetchPortfolios();
@@ -755,6 +759,8 @@ function PolicyComposer() {
       } else if (err instanceof Error) {
         toast.error("Delete failed", { description: err.message });
       }
+    } finally {
+      setDeleting(false);
     }
   }, [activeScenario?.portfolioName, composition, refetchPortfolios, updateScenarioField, setSelectedPortfolioName]);
 
@@ -762,8 +768,11 @@ function PolicyComposer() {
   // Render
   // ============================================================================
 
+  // While a set is read, saved or deleted, a change on screen could miss what a run simulates
+  const busy = loading || saving || deleting;
+
   return (
-    <div className="flex flex-col gap-3 h-full">
+    <fieldset disabled={busy} aria-busy={busy} className="flex min-w-0 flex-col gap-3 h-full">
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white p-3">
         {/* Portfolio name / status */}
@@ -773,7 +782,7 @@ function PolicyComposer() {
               {activePortfolioName}
             </span>
           ) : (
-            <span className="text-sm text-slate-400 italic">Unsaved policy set</span>
+            <span className="text-sm text-slate-500 italic">{loading ? "Loading the policy set…" : "Unsaved policy set"}</span>
           )}
           {/* Validity indicator (AC-6) */}
           {composition.length >= 1 ? (
@@ -853,6 +862,13 @@ function PolicyComposer() {
         </div>
 
       </div>
+
+      {unreadable && unreadable === activeScenario?.portfolioName && composition.length === 0 ? (
+        <p role="alert" className="rounded-lg border border-red-200 bg-red-50/50 p-3 text-xs text-red-700">
+          The policy set &ldquo;{unreadable}&rdquo; of this scenario cannot be read: it was deleted, or the server does not
+          answer. Load another one or add policies, else a run is refused.
+        </p>
+      ) : null}
 
       {overlaps.length > 0 ? (
         <ul className="rounded-lg border border-amber-200 bg-amber-50/50 p-3 text-xs text-amber-800 space-y-0.5">
@@ -1296,6 +1312,6 @@ function PolicyComposer() {
           onClose={() => setFromScratchDialogOpen(false)}
         />
       ) : null}
-    </div>
+    </fieldset>
   );
 }

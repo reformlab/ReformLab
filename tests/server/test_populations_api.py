@@ -535,7 +535,9 @@ class TestWeightedPopulation:
     ) -> None:
         file = populations_dir / "weighted.csv"
         file.write_text(file.read_text().replace(replaced, by))
-        assert all(column["households"] is None for column in get("profile")["columns"])
+        profile = get("profile")
+        assert all(column["households"] is None for column in profile["columns"])
+        assert why in profile["why_rows"]
         refused = client.get(
             "/api/populations/weighted/crosstab?col_a=region&col_b=owner&count=households",
             headers=auth_headers,

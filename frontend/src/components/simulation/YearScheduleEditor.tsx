@@ -11,7 +11,8 @@
  * - Rows sorted by year ascending
  * - Mini Recharts line chart preview of the trajectory
  *
- * Default year range 2026–2036, the years of the shipped carbon taxes. Dynamic scenario-driven range is out of scope.
+ * The table always shows the schedule it receives, which is the one a run simulates. A row that
+ * cannot be read is left out of the schedule, and says so: a run without a rate for a year is refused.
  */
 
 import { useState } from "react";
@@ -19,9 +20,9 @@ import { Plus, Trash2 } from "lucide-react";
 import { LineChart, Line, XAxis, YAxis, ResponsiveContainer, Tooltip } from "recharts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { readRate } from "@/utils/read-rate";
 
 const DEFAULT_START_YEAR = 2026;
-const DEFAULT_END_YEAR = 2036;
 
 interface YearRow {
   year: string; // Editable as string to allow partial input
@@ -42,21 +43,25 @@ function scheduleToRows(schedule: Record<number, number>): YearRow[] {
     .sort((a, b) => Number(a.year) - Number(b.year));
 }
 
-function rowsToSchedule(rows: YearRow[]): Record<number, number> | null {
-  const result: Record<number, number> = {};
-  for (const row of rows) {
-    const year = parseInt(row.year, 10);
-    const value = parseFloat(row.value);
-    if (isNaN(year) || isNaN(value)) return null;
-    result[year] = value;
-  }
-  return result;
+/** The rows that can be read. */
+function rowsToSchedule(rows: YearRow[]): Record<number, number> {
+  return Object.fromEntries(
+    rows.flatMap((row) => {
+      const value = readRate(row.value);
+      return row.yearError || typeof value === "string" ? [] : [[Number(row.year), value]];
+    }),
+  );
+}
+
+function sameSchedule(a: Record<number, number>, b: Record<number, number>): boolean {
+  const years = Object.keys(a);
+  return years.length === Object.keys(b).length && years.every((year) => a[Number(year)] === b[Number(year)]);
 }
 
 function validate(rows: YearRow[]): YearRow[] {
   const yearCounts: Record<string, number> = {};
   for (const r of rows) {
-    yearCounts[r.year] = (yearCounts[r.year] ?? 0) + 1;
+    yearCounts[r.year.trim()] = (yearCounts[r.year.trim()] ?? 0) + 1;
   }
 
   return rows.map((r) => {
@@ -65,16 +70,11 @@ function validate(rows: YearRow[]): YearRow[] {
         ? "Year required"
         : !/^\d{4}$/.test(r.year.trim())
           ? "Must be a 4-digit year"
-          : (yearCounts[r.year] ?? 0) > 1
+          : (yearCounts[r.year.trim()] ?? 0) > 1
             ? "Duplicate year"
             : undefined;
-    const valueError =
-      !r.value.trim()
-        ? "Value required"
-        : isNaN(parseFloat(r.value))
-          ? "Must be a number"
-          : undefined;
-    return { ...r, yearError, valueError };
+    const value = readRate(r.value);
+    return { ...r, yearError, valueError: typeof value === "string" ? value : undefined };
   });
 }
 
@@ -83,31 +83,27 @@ export function YearScheduleEditor({
   onChange,
   unit = "",
 }: YearScheduleEditorProps) {
-  const [rows, setRows] = useState<YearRow[]>(() => {
-    if (Object.keys(schedule).length > 0) {
-      return scheduleToRows(schedule);
-    }
-    // Default: single row at start year
-    return [{ year: String(DEFAULT_START_YEAR), value: "0" }];
-  });
+  const [rows, setRows] = useState<YearRow[]>(() => scheduleToRows(schedule));
+  // The rows also hold what is being typed. They start again from the schedule when it is another one.
+  const [shown, setShown] = useState(schedule);
+  if (!sameSchedule(schedule, shown)) {
+    setShown(schedule);
+    setRows(scheduleToRows(schedule));
+  }
 
   const updateRows = (next: YearRow[]) => {
     const validated = validate(next);
+    const readable = rowsToSchedule(validated);
     setRows(validated);
-
-    // Only propagate if all rows are valid
-    const hasErrors = validated.some((r) => r.yearError ?? r.valueError);
-    if (!hasErrors) {
-      const sched = rowsToSchedule(validated);
-      if (sched) onChange(sched);
-    }
+    setShown(readable);
+    onChange(readable);
   };
 
   const addYear = () => {
     // Find next year not already used
     const existingYears = new Set(rows.map((r) => parseInt(r.year, 10)).filter((y) => !isNaN(y)));
     let nextYear = DEFAULT_START_YEAR;
-    while (existingYears.has(nextYear) && nextYear <= DEFAULT_END_YEAR + 10) {
+    while (existingYears.has(nextYear)) {
       nextYear++;
     }
     updateRows([...rows, { year: String(nextYear), value: "0" }]);
@@ -125,7 +121,7 @@ export function YearScheduleEditor({
   // Chart data — only valid rows
   const chartData = rows
     .filter((r) => !r.yearError && !r.valueError)
-    .map((r) => ({ year: parseInt(r.year, 10), value: parseFloat(r.value) }))
+    .map((r) => ({ year: Number(r.year), value: Number(readRate(r.value)) }))
     .sort((a, b) => a.year - b.year);
 
   return (
@@ -141,7 +137,7 @@ export function YearScheduleEditor({
         </div>
 
         {rows.length === 0 ? (
-          <div className="px-3 py-2 text-xs text-slate-400">No entries. Add a year below.</div>
+          <div className="px-3 py-2 text-xs text-slate-500">No rate yet: a run needs one for each year. Add a year below.</div>
         ) : (
           rows.map((row, index) => (
             <div
