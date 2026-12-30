@@ -792,7 +792,7 @@ class TestPortfolioTranslationIntegration:
         """AC-2: Vehicle malus policy in portfolio is translated before execution."""
         import reformlab.templates.vehicle_malus  # noqa: F401
         from reformlab.templates.portfolios.portfolio import PolicyConfig
-        from reformlab.templates.vehicle_malus.compute import VehicleMalusParameters
+        from reformlab.templates.vehicle_malus import VehicleMalusParameters
 
         # Create a portfolio with vehicle_malus that has negative malus_rate
         # This should fail translation validation
@@ -834,7 +834,7 @@ class TestPortfolioTranslationIntegration:
     ) -> None:
         """AC-2: Energy poverty aid policy in portfolio is translated before execution."""
         import reformlab.templates.energy_poverty_aid  # noqa: F401
-        from reformlab.templates.energy_poverty_aid.compute import EnergyPovertyAidParameters
+        from reformlab.templates.energy_poverty_aid import EnergyPovertyAidParameters
         from reformlab.templates.portfolios.portfolio import PolicyConfig
 
         # Create a portfolio with energy_poverty_aid that has empty rate_schedule

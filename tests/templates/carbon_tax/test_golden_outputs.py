@@ -12,7 +12,7 @@ import pyarrow as pa
 import pytest
 
 from reformlab.data.emission_factors import build_emission_factor_index
-from reformlab.templates import load_carbon_tax_template
+from reformlab.templates import load_template
 from reformlab.templates.carbon_tax import (
     aggregate_by_decile,
     compute_carbon_tax,
@@ -74,7 +74,7 @@ class TestGoldenTaxBurden:
     ) -> None:
         """Verify tax burden matches expected golden values."""
         emission_index = build_emission_factor_index(golden_emission_factors)
-        template = load_carbon_tax_template("carbon-tax-flat-no-redistribution")
+        template = load_template("carbon-tax-flat-no-redistribution")
 
         result = compute_carbon_tax(
             population=golden_population,
@@ -112,7 +112,7 @@ class TestGoldenTaxBurden:
     ) -> None:
         """Verify lump sum redistribution matches expected values."""
         emission_index = build_emission_factor_index(golden_emission_factors)
-        template = load_carbon_tax_template("carbon-tax-flat-lump-sum-dividend")
+        template = load_template("carbon-tax-flat-lump-sum-dividend")
 
         result = compute_carbon_tax(
             population=golden_population,
@@ -144,7 +144,7 @@ class TestGoldenTaxBurden:
     ) -> None:
         """Verify progressive redistribution favors lower deciles."""
         emission_index = build_emission_factor_index(golden_emission_factors)
-        template = load_carbon_tax_template("carbon-tax-flat-progressive-dividend")
+        template = load_template("carbon-tax-flat-progressive-dividend")
 
         result = compute_carbon_tax(
             population=golden_population,
@@ -267,7 +267,7 @@ class TestGoldenDecileAggregation:
     ) -> None:
         """Higher deciles should have higher mean tax burden (more consumption)."""
         emission_index = build_emission_factor_index(simple_emission_factors)
-        template = load_carbon_tax_template("carbon-tax-flat-no-redistribution")
+        template = load_template("carbon-tax-flat-no-redistribution")
 
         result = compute_carbon_tax(
             population=decile_population,
@@ -304,7 +304,7 @@ class TestGoldenDecileAggregation:
     ) -> None:
         """With progressive dividend, lower deciles should have positive net impact."""
         emission_index = build_emission_factor_index(simple_emission_factors)
-        template = load_carbon_tax_template("carbon-tax-flat-progressive-dividend")
+        template = load_template("carbon-tax-flat-progressive-dividend")
 
         result = compute_carbon_tax(
             population=decile_population,

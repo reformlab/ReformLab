@@ -94,7 +94,7 @@ class TestVehicleMalusTranslation:
     """Tests for vehicle malus policy translation."""
 
     def test_malus_parameters_translated_correctly(self) -> None:
-        from reformlab.templates.vehicle_malus.compute import VehicleMalusParameters
+        from reformlab.templates.vehicle_malus import VehicleMalusParameters
 
         policy = VehicleMalusParameters(
             rate_schedule={2025: 50.0},
@@ -105,7 +105,7 @@ class TestVehicleMalusTranslation:
         assert result is policy
 
     def test_malus_via_translate_policy(self) -> None:
-        from reformlab.templates.vehicle_malus.compute import VehicleMalusParameters
+        from reformlab.templates.vehicle_malus import VehicleMalusParameters
 
         policy = VehicleMalusParameters(
             rate_schedule={2025: 50.0},
@@ -116,7 +116,7 @@ class TestVehicleMalusTranslation:
         assert result is policy
 
     def test_malus_negative_threshold_raises(self) -> None:
-        from reformlab.templates.vehicle_malus.compute import VehicleMalusParameters
+        from reformlab.templates.vehicle_malus import VehicleMalusParameters
 
         policy = VehicleMalusParameters(
             rate_schedule={2025: 50.0},
@@ -127,7 +127,7 @@ class TestVehicleMalusTranslation:
             _translate_vehicle_malus_policy(policy, "test-malus")
 
     def test_malus_negative_rate_raises(self) -> None:
-        from reformlab.templates.vehicle_malus.compute import VehicleMalusParameters
+        from reformlab.templates.vehicle_malus import VehicleMalusParameters
 
         policy = VehicleMalusParameters(
             rate_schedule={2025: 50.0},
@@ -143,7 +143,7 @@ class TestVehicleMalusTranslation:
             _translate_vehicle_malus_policy(policy, "test-malus")
 
     def test_malus_threshold_schedule_year_mapping(self) -> None:
-        from reformlab.templates.vehicle_malus.compute import VehicleMalusParameters
+        from reformlab.templates.vehicle_malus import VehicleMalusParameters
 
         policy = VehicleMalusParameters(
             rate_schedule={2025: 50.0, 2026: 60.0},
@@ -164,7 +164,7 @@ class TestEnergyPovertyAidTranslation:
     """Tests for energy poverty aid policy translation."""
 
     def test_aid_parameters_translated_correctly(self) -> None:
-        from reformlab.templates.energy_poverty_aid.compute import EnergyPovertyAidParameters
+        from reformlab.templates.energy_poverty_aid import EnergyPovertyAidParameters
 
         policy = EnergyPovertyAidParameters(
             rate_schedule={2025: 150.0},
@@ -175,7 +175,7 @@ class TestEnergyPovertyAidTranslation:
         assert result is policy
 
     def test_aid_via_translate_policy(self) -> None:
-        from reformlab.templates.energy_poverty_aid.compute import EnergyPovertyAidParameters
+        from reformlab.templates.energy_poverty_aid import EnergyPovertyAidParameters
 
         policy = EnergyPovertyAidParameters(
             rate_schedule={2025: 150.0},
@@ -187,7 +187,7 @@ class TestEnergyPovertyAidTranslation:
 
     def test_aid_negative_ceiling_raises(self) -> None:
         """EnergyPovertyAidParameters raises on init for income_ceiling <= 0."""
-        from reformlab.templates.energy_poverty_aid.compute import EnergyPovertyAidParameters
+        from reformlab.templates.energy_poverty_aid import EnergyPovertyAidParameters
         from reformlab.templates.exceptions import TemplateError
 
         with pytest.raises(TemplateError, match="income_ceiling"):
@@ -198,7 +198,7 @@ class TestEnergyPovertyAidTranslation:
             )
 
     def test_aid_negative_base_amount_raises(self) -> None:
-        from reformlab.templates.energy_poverty_aid.compute import EnergyPovertyAidParameters
+        from reformlab.templates.energy_poverty_aid import EnergyPovertyAidParameters
 
         policy = EnergyPovertyAidParameters(
             rate_schedule={2025: 150.0},

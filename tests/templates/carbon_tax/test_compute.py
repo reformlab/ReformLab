@@ -6,7 +6,7 @@ import pyarrow as pa
 import pytest
 
 from reformlab.data.emission_factors import build_emission_factor_index
-from reformlab.templates import load_carbon_tax_template
+from reformlab.templates import load_template
 from reformlab.templates.carbon_tax.compute import (
     CarbonTaxResult,
     DecileResults,
@@ -223,8 +223,8 @@ class TestComputeTaxBurden:
             }
         )
         emission_index = build_emission_factor_index(emission_factor_table)
-        flat = load_carbon_tax_template("carbon-tax-flat-no-redistribution")
-        progressive = load_carbon_tax_template(
+        flat = load_template("carbon-tax-flat-no-redistribution")
+        progressive = load_template(
             "carbon-tax-progressive-no-redistribution"
         )
 
@@ -263,10 +263,10 @@ class TestComputeTaxBurden:
             }
         )
         emission_index = build_emission_factor_index(emission_factor_table)
-        flat_progressive_dividend = load_carbon_tax_template(
+        flat_progressive_dividend = load_template(
             "carbon-tax-flat-progressive-dividend"
         )
-        progressive_progressive = load_carbon_tax_template(
+        progressive_progressive = load_template(
             "carbon-tax-progressive-progressive-dividend"
         )
 

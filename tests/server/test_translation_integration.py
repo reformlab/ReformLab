@@ -132,7 +132,7 @@ class TestTranslationAPIIntegration:
     def test_translate_policy_for_live_execution_vehicle_malus(self) -> None:
         """AC #2: Vehicle malus policy is translated for adapter consumption."""
         from reformlab.interfaces.api import _translate_policy_for_live_execution
-        from reformlab.templates.vehicle_malus.compute import VehicleMalusParameters
+        from reformlab.templates.vehicle_malus import VehicleMalusParameters
 
         policy = VehicleMalusParameters(
             rate_schedule={2025: 50.0},
@@ -145,7 +145,7 @@ class TestTranslationAPIIntegration:
     def test_translate_policy_for_live_execution_energy_poverty_aid(self) -> None:
         """AC #2: Energy poverty aid policy is translated for adapter consumption."""
         from reformlab.interfaces.api import _translate_policy_for_live_execution
-        from reformlab.templates.energy_poverty_aid.compute import (
+        from reformlab.templates.energy_poverty_aid import (
             EnergyPovertyAidParameters,
         )
 

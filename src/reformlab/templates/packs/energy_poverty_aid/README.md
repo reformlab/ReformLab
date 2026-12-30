@@ -52,37 +52,9 @@ appropriate for population-level distributional analysis.
 ## Usage
 
 ```python
-from reformlab.templates.packs import (
-    list_energy_poverty_aid_templates,
-    load_energy_poverty_aid_template,
-)
+from reformlab.templates.packs import load_template
 
-# List available templates
-templates = list_energy_poverty_aid_templates()
-
-# Load a specific template
-scenario = load_energy_poverty_aid_template("energy-poverty-cheque-energie")
-
-# Use with compute_energy_poverty_aid
-from reformlab.templates.energy_poverty_aid import compute_energy_poverty_aid
-
-result = compute_energy_poverty_aid(
-    population,
-    scenario.policy,
-    year=2026,
-    template_name=scenario.name,
-)
-
-print(f"Total cost: {result.total_cost}")
-print(f"Eligible households: {result.eligible_count}")
+scenario = load_template("energy-poverty-cheque-energie")
 ```
 
-## Data Requirements
-
-The population table should include:
-
-| Column | Type | Required | Description |
-|--------|------|----------|-------------|
-| `household_id` | int64 | Yes | Unique household identifier |
-| `income` | float64 | Yes | Annual household income (EUR) for eligibility and decile analysis |
-| `energy_expenditure` | float64 | No | Annual energy expenditure (EUR); missing = 0 (no one eligible) |
+The server refuses this policy: its amounts have no public source and nothing computes it.

@@ -21,7 +21,7 @@ import pytest
 
 import reformlab.templates.registry as registry_module
 from reformlab.templates.migration import CompatibilityStatus, MigrationReport
-from reformlab.templates.packs import _PACKS_DIR, find_template
+from reformlab.templates.packs import PACKS_DIR, find_template
 from reformlab.templates.registry import (
     RegistryEntry,
     RegistryError,
@@ -1547,7 +1547,7 @@ class TestRegistryValidationStatus:
         assert registry.is_validated("test-scenario", version_id) is False
 
 
-@pytest.mark.parametrize("path", sorted(_PACKS_DIR.glob("*/*.yaml")), ids=lambda path: path.stem)
+@pytest.mark.parametrize("path", sorted(PACKS_DIR.glob("*/*.yaml")), ids=lambda path: path.stem)
 def test_every_shipped_template_is_saved_and_read_back(path: Path, tmp_path: Path) -> None:
     template = find_template(path.stem)
     assert template is not None

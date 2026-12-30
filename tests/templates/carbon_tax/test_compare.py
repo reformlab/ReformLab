@@ -5,7 +5,7 @@ from __future__ import annotations
 import pyarrow as pa
 
 from reformlab.data.emission_factors import build_emission_factor_index
-from reformlab.templates import list_carbon_tax_templates, load_carbon_tax_template
+from reformlab.templates import list_templates, load_template
 from reformlab.templates.carbon_tax import (
     ComparisonResult,
     compare_decile_impacts,
@@ -25,8 +25,8 @@ class TestRunCarbonTaxBatch:
         """Batch run returns dict mapping names to results."""
         emission_index = build_emission_factor_index(emission_factor_table)
         scenarios = [
-            load_carbon_tax_template("carbon-tax-flat-no-redistribution"),
-            load_carbon_tax_template("carbon-tax-flat-lump-sum-dividend"),
+            load_template("carbon-tax-flat-no-redistribution"),
+            load_template("carbon-tax-flat-lump-sum-dividend"),
         ]
         results = run_carbon_tax_batch(
             population=sample_population,
@@ -45,8 +45,8 @@ class TestRunCarbonTaxBatch:
         """Result keys match scenario names."""
         emission_index = build_emission_factor_index(emission_factor_table)
         scenarios = [
-            load_carbon_tax_template("carbon-tax-flat-no-redistribution"),
-            load_carbon_tax_template("carbon-tax-flat-lump-sum-dividend"),
+            load_template("carbon-tax-flat-no-redistribution"),
+            load_template("carbon-tax-flat-lump-sum-dividend"),
         ]
         results = run_carbon_tax_batch(
             population=sample_population,
@@ -64,8 +64,8 @@ class TestRunCarbonTaxBatch:
     ) -> None:
         """Batch can run all available templates."""
         emission_index = build_emission_factor_index(emission_factor_table)
-        variants = list_carbon_tax_templates()
-        scenarios = [load_carbon_tax_template(v) for v in variants]
+        variants = list_templates("carbon_tax")
+        scenarios = [load_template(v) for v in variants]
 
         results = run_carbon_tax_batch(
             population=sample_population,
@@ -87,8 +87,8 @@ class TestCompareDecileImpacts:
         """Comparison returns ComparisonResult dataclass."""
         emission_index = build_emission_factor_index(emission_factor_table)
         scenarios = [
-            load_carbon_tax_template("carbon-tax-flat-no-redistribution"),
-            load_carbon_tax_template("carbon-tax-flat-lump-sum-dividend"),
+            load_template("carbon-tax-flat-no-redistribution"),
+            load_template("carbon-tax-flat-lump-sum-dividend"),
         ]
         results = run_carbon_tax_batch(
             population=sample_population,
@@ -107,8 +107,8 @@ class TestCompareDecileImpacts:
         """ComparisonResult has scenarios tuple."""
         emission_index = build_emission_factor_index(emission_factor_table)
         scenarios = [
-            load_carbon_tax_template("carbon-tax-flat-no-redistribution"),
-            load_carbon_tax_template("carbon-tax-flat-lump-sum-dividend"),
+            load_template("carbon-tax-flat-no-redistribution"),
+            load_template("carbon-tax-flat-lump-sum-dividend"),
         ]
         results = run_carbon_tax_batch(
             population=sample_population,
@@ -127,8 +127,8 @@ class TestCompareDecileImpacts:
         """ComparisonResult has decile_results dict."""
         emission_index = build_emission_factor_index(emission_factor_table)
         scenarios = [
-            load_carbon_tax_template("carbon-tax-flat-no-redistribution"),
-            load_carbon_tax_template("carbon-tax-flat-lump-sum-dividend"),
+            load_template("carbon-tax-flat-no-redistribution"),
+            load_template("carbon-tax-flat-lump-sum-dividend"),
         ]
         results = run_carbon_tax_batch(
             population=sample_population,
@@ -147,8 +147,8 @@ class TestCompareDecileImpacts:
         """ComparisonResult has pa.Table comparison_table (AC-4)."""
         emission_index = build_emission_factor_index(emission_factor_table)
         scenarios = [
-            load_carbon_tax_template("carbon-tax-flat-no-redistribution"),
-            load_carbon_tax_template("carbon-tax-flat-lump-sum-dividend"),
+            load_template("carbon-tax-flat-no-redistribution"),
+            load_template("carbon-tax-flat-lump-sum-dividend"),
         ]
         results = run_carbon_tax_batch(
             population=sample_population,
@@ -167,7 +167,7 @@ class TestCompareDecileImpacts:
         """Comparison table has decile column."""
         emission_index = build_emission_factor_index(emission_factor_table)
         scenarios = [
-            load_carbon_tax_template("carbon-tax-flat-no-redistribution"),
+            load_template("carbon-tax-flat-no-redistribution"),
         ]
         results = run_carbon_tax_batch(
             population=sample_population,
@@ -186,7 +186,7 @@ class TestCompareDecileImpacts:
         """Comparison table has 10 rows (one per decile)."""
         emission_index = build_emission_factor_index(emission_factor_table)
         scenarios = [
-            load_carbon_tax_template("carbon-tax-flat-no-redistribution"),
+            load_template("carbon-tax-flat-no-redistribution"),
         ]
         results = run_carbon_tax_batch(
             population=sample_population,
@@ -204,7 +204,7 @@ class TestCompareDecileImpacts:
     ) -> None:
         """Comparison table exposes mean tax, redistribution, and net impact columns (AC-4)."""
         emission_index = build_emission_factor_index(emission_factor_table)
-        scenario = load_carbon_tax_template("carbon-tax-flat-no-redistribution")
+        scenario = load_template("carbon-tax-flat-no-redistribution")
         results = run_carbon_tax_batch(
             population=sample_population,
             scenarios=[scenario],

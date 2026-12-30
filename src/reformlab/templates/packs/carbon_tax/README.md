@@ -5,15 +5,15 @@ Ready-to-use carbon tax scenario templates for policy analysis. This pack provid
 ## Quick Start
 
 ```python
-from reformlab.templates.packs import list_carbon_tax_templates, load_carbon_tax_template
+from reformlab.templates.packs import list_templates, load_template
 
 # List available variants
-variants = list_carbon_tax_templates()
+variants = list_templates("carbon_tax")
 print(variants)
 # ['carbon-tax-flat-no-redistribution', 'carbon-tax-flat-lump-sum-dividend', ...]
 
 # Load a specific template
-template = load_carbon_tax_template("carbon-tax-flat-lump-sum-dividend")
+template = load_template("carbon-tax-flat-lump-sum-dividend")
 ```
 
 ## Template Variants
@@ -108,12 +108,12 @@ For progressive redistribution, weights determine share of total revenue. They a
 ## Running Scenarios
 
 ```python
-from reformlab.templates.packs import load_carbon_tax_template
+from reformlab.templates.packs import load_template
 from reformlab.templates.carbon_tax import compute_carbon_tax, aggregate_by_decile
 from reformlab.data.emission_factors import build_emission_factor_index
 
 # Load template
-template = load_carbon_tax_template("carbon-tax-flat-lump-sum-dividend")
+template = load_template("carbon-tax-flat-lump-sum-dividend")
 
 # Run computation
 result = compute_carbon_tax(

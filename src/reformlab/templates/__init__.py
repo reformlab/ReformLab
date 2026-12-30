@@ -31,26 +31,7 @@ from reformlab.templates.migration import (
     check_compatibility,
     migrate_scenario_dict,
 )
-from reformlab.templates.packs import (
-    get_carbon_tax_pack_dir,
-    get_energy_poverty_aid_pack_dir,
-    get_feebate_pack_dir,
-    get_rebate_pack_dir,
-    get_subsidy_pack_dir,
-    get_vehicle_malus_pack_dir,
-    list_carbon_tax_templates,
-    list_energy_poverty_aid_templates,
-    list_feebate_templates,
-    list_rebate_templates,
-    list_subsidy_templates,
-    list_vehicle_malus_templates,
-    load_carbon_tax_template,
-    load_energy_poverty_aid_template,
-    load_feebate_template,
-    load_rebate_template,
-    load_subsidy_template,
-    load_vehicle_malus_template,
-)
+from reformlab.templates.packs import PACKS_DIR, find_template, list_templates, load_template
 from reformlab.templates.portfolios import (
     Overlap,
     PolicyConfig,
@@ -152,30 +133,11 @@ __all__ = [
     "load_scenario_template",
     "resolve_reform_definition",
     "validate_schema_version",
-    # Pack utilities - Carbon tax
-    "get_carbon_tax_pack_dir",
-    "list_carbon_tax_templates",
-    "load_carbon_tax_template",
-    # Pack utilities - Subsidy
-    "get_subsidy_pack_dir",
-    "list_subsidy_templates",
-    "load_subsidy_template",
-    # Pack utilities - Rebate
-    "get_rebate_pack_dir",
-    "list_rebate_templates",
-    "load_rebate_template",
-    # Pack utilities - Feebate
-    "get_feebate_pack_dir",
-    "list_feebate_templates",
-    "load_feebate_template",
-    # Pack utilities - Vehicle malus
-    "get_vehicle_malus_pack_dir",
-    "list_vehicle_malus_templates",
-    "load_vehicle_malus_template",
-    # Pack utilities - Energy poverty aid
-    "get_energy_poverty_aid_pack_dir",
-    "list_energy_poverty_aid_templates",
-    "load_energy_poverty_aid_template",
+    # Shipped templates
+    "PACKS_DIR",
+    "find_template",
+    "list_templates",
+    "load_template",
     # Inference and registration
     "infer_policy_type",
     "register_policy_type",

@@ -16,7 +16,7 @@ import pytest
 np = pytest.importorskip("numpy")
 
 from reformlab.data.emission_factors import build_emission_factor_index
-from reformlab.templates import list_carbon_tax_templates, load_carbon_tax_template
+from reformlab.templates import list_templates, load_template
 from reformlab.templates.carbon_tax import (
     aggregate_by_decile,
     compare_decile_impacts,
@@ -77,7 +77,7 @@ class TestPerformanceSmoke:
     ) -> None:
         """Single scenario computation completes in under 5 seconds (NFR5)."""
         emission_index = build_emission_factor_index(emission_factors_2026)
-        template = load_carbon_tax_template("carbon-tax-flat-progressive-dividend")
+        template = load_template("carbon-tax-flat-progressive-dividend")
 
         start = time.perf_counter()
         result = compute_carbon_tax(
@@ -103,7 +103,7 @@ class TestPerformanceSmoke:
     ) -> None:
         """Decile aggregation completes in under 5 seconds (NFR5)."""
         emission_index = build_emission_factor_index(emission_factors_2026)
-        template = load_carbon_tax_template("carbon-tax-flat-progressive-dividend")
+        template = load_template("carbon-tax-flat-progressive-dividend")
 
         result = compute_carbon_tax(
             population=large_population,
@@ -134,9 +134,9 @@ class TestPerformanceSmoke:
 
         # Load 3 scenarios
         scenarios = [
-            load_carbon_tax_template("carbon-tax-flat-no-redistribution"),
-            load_carbon_tax_template("carbon-tax-flat-lump-sum-dividend"),
-            load_carbon_tax_template("carbon-tax-flat-progressive-dividend"),
+            load_template("carbon-tax-flat-no-redistribution"),
+            load_template("carbon-tax-flat-lump-sum-dividend"),
+            load_template("carbon-tax-flat-progressive-dividend"),
         ]
 
         start = time.perf_counter()
@@ -159,11 +159,11 @@ class TestPerformanceSmoke:
 
     def test_all_templates_load_under_1_second(self) -> None:
         """All template loading completes in under 1 second (NFR4)."""
-        variants = list_carbon_tax_templates()
+        variants = list_templates("carbon_tax")
 
         start = time.perf_counter()
         for variant in variants:
-            template = load_carbon_tax_template(variant)
+            template = load_template(variant)
             assert template is not None
         elapsed = time.perf_counter() - start
 

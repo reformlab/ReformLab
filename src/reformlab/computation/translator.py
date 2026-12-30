@@ -157,7 +157,7 @@ def _translate_vehicle_malus_policy(
     Raises:
         TranslationError: If required fields are missing or invalid.
     """
-    from reformlab.templates.vehicle_malus.compute import VehicleMalusParameters
+    from reformlab.templates.vehicle_malus import VehicleMalusParameters
 
     if not isinstance(policy, VehicleMalusParameters):
         raise TranslationError(
@@ -206,7 +206,7 @@ def _translate_energy_poverty_aid_policy(
     Raises:
         TranslationError: If required fields are missing or invalid.
     """
-    from reformlab.templates.energy_poverty_aid.compute import EnergyPovertyAidParameters
+    from reformlab.templates.energy_poverty_aid import EnergyPovertyAidParameters
 
     if not isinstance(policy, EnergyPovertyAidParameters):
         raise TranslationError(

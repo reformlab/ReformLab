@@ -55,9 +55,9 @@ def run_carbon_tax_batch(
         Dict mapping scenario name to CarbonTaxResult.
 
     Example:
-        >>> from reformlab.templates.packs import load_carbon_tax_template
+        >>> from reformlab.templates.packs import load_template
         >>> templates = ["carbon-tax-flat-no-redistribution", "carbon-tax-flat-lump-sum-dividend"]
-        >>> scenarios = [load_carbon_tax_template(t) for t in templates]
+        >>> scenarios = [load_template(t) for t in templates]
         >>> results = run_carbon_tax_batch(population, scenarios, emission_index, 2026)
     """
     results = {}

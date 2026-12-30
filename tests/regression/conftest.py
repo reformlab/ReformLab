@@ -21,9 +21,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 if TYPE_CHECKING:
-    from reformlab.templates.energy_poverty_aid.compute import EnergyPovertyAidParameters
+    from reformlab.templates.energy_poverty_aid import EnergyPovertyAidParameters
     from reformlab.templates.schema import SubsidyParameters
-    from reformlab.templates.vehicle_malus.compute import VehicleMalusParameters
+    from reformlab.templates.vehicle_malus import VehicleMalusParameters
 
 
 # ---------------------------------------------------------------------------
@@ -61,7 +61,7 @@ def surfaced_vehicle_malus_params() -> VehicleMalusParameters:
     Story 24.5 / AC-1, #4: Provides reusable fixture pattern for
     future pack expansion work.
     """
-    from reformlab.templates.vehicle_malus.compute import VehicleMalusParameters
+    from reformlab.templates.vehicle_malus import VehicleMalusParameters
 
     return VehicleMalusParameters(
         emission_threshold=118.0,
@@ -80,7 +80,7 @@ def surfaced_energy_poverty_aid_params() -> EnergyPovertyAidParameters:
     Story 24.5 / AC-1, #4: Provides reusable fixture pattern for
     future pack expansion work.
     """
-    from reformlab.templates.energy_poverty_aid.compute import EnergyPovertyAidParameters
+    from reformlab.templates.energy_poverty_aid import EnergyPovertyAidParameters
 
     return EnergyPovertyAidParameters(
         rate_schedule={2025: 150.0},
@@ -93,41 +93,6 @@ def surfaced_energy_poverty_aid_params() -> EnergyPovertyAidParameters:
 # ---------------------------------------------------------------------------
 # Population Fixtures
 # ---------------------------------------------------------------------------
-
-
-@pytest.fixture()
-def minimal_population_for_surfaced_packs() -> pa.Table:
-    """Minimal population table for surfaced pack regression tests.
-
-    Returns a PyArrow table with the minimal required columns for testing
-    surfaced packs across subsidy, vehicle_malus, and energy_poverty_aid.
-
-    This fixture is designed to be lightweight (10 households) for fast
-    regression test execution while covering the key data requirements:
-    - income: Required for subsidy and energy_poverty_aid eligibility
-    - vehicle_emissions_gkm: Required for vehicle_malus calculation
-    - energy_expenditure: Required for energy_poverty_aid calculation
-
-    Story 24.5 / AC-1, #4: Provides reusable fixture pattern for
-    future pack expansion work.
-    """
-    return pa.table(
-        {
-            "household_id": pa.array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], type=pa.int64()),
-            "income": pa.array(
-                [8000.0, 12000.0, 18000.0, 25000.0, 35000.0, 45000.0, 55000.0, 70000.0, 90000.0, 120000.0],
-                type=pa.float64(),
-            ),
-            "vehicle_emissions_gkm": pa.array(
-                [100.0, 110.0, 120.0, 130.0, 140.0, 150.0, 160.0, 170.0, 180.0, 200.0],
-                type=pa.float64(),
-            ),
-            "energy_expenditure": pa.array(
-                [600.0, 800.0, 500.0, 1000.0, 1500.0, 400.0, 2000.0, 700.0, 5000.0, 720.0],
-                type=pa.float64(),
-            ),
-        }
-    )
 
 
 # ---------------------------------------------------------------------------

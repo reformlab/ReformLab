@@ -46,12 +46,7 @@ print(f"Registry directory:  {REGISTRY_DIR}")
 # All templates are frozen dataclasses — once created, they can't be modified
 # accidentally. This is important for reproducibility.
 
-from reformlab.templates import (
-    PolicyType,
-    YearSchedule,
-    CarbonTaxParameters,
-    BaselineScenario,
-)
+from reformlab.templates import BaselineScenario, CarbonTaxParameters, PolicyType, YearSchedule
 
 # Define a simple carbon tax: EUR 44.60/tCO2 in 2026, rising to EUR 100 by 2036
 schedule = YearSchedule(start_year=2026, end_year=2036)
@@ -146,35 +141,29 @@ finally:
 # with template packs — ready-made scenarios for the four policy types.
 # Each pack contains realistic defaults based on European policy research.
 
-from reformlab.templates import (
-    list_carbon_tax_templates,
-    list_subsidy_templates,
-    list_rebate_templates,
-    list_feebate_templates,
-    load_carbon_tax_template,
-)
+from reformlab.templates import list_templates, load_template
 
 # List all available template packs
 print("=== Available Template Packs ===")
-print(f"\nCarbon Tax ({len(list_carbon_tax_templates())} variants):")
-for name in list_carbon_tax_templates():
+print(f"\nCarbon Tax ({len(list_templates("carbon_tax"))} variants):")
+for name in list_templates("carbon_tax"):
     print(f"  - {name}")
 
-print(f"\nSubsidy ({len(list_subsidy_templates())} variants):")
-for name in list_subsidy_templates():
+print(f"\nSubsidy ({len(list_templates("subsidy"))} variants):")
+for name in list_templates("subsidy"):
     print(f"  - {name}")
 
-print(f"\nRebate ({len(list_rebate_templates())} variants):")
-for name in list_rebate_templates():
+print(f"\nRebate ({len(list_templates("rebate"))} variants):")
+for name in list_templates("rebate"):
     print(f"  - {name}")
 
-print(f"\nFeebate ({len(list_feebate_templates())} variants):")
-for name in list_feebate_templates():
+print(f"\nFeebate ({len(list_templates("feebate"))} variants):")
+for name in list_templates("feebate"):
     print(f"  - {name}")
 
 
 # Load and inspect a carbon tax template with lump-sum redistribution
-lump_sum = load_carbon_tax_template("carbon-tax-flat-lump-sum-dividend")
+lump_sum = load_template("carbon-tax-flat-lump-sum-dividend")
 
 print(f"Name:             {lump_sum.name}")
 print(f"Description:      {lump_sum.description[:80]}...")
@@ -189,7 +178,7 @@ for year, rate in sorted(lump_sum.policy.rate_schedule.items()):
 
 
 # Compare two variants side by side
-progressive = load_carbon_tax_template("carbon-tax-flat-progressive-dividend")
+progressive = load_template("carbon-tax-flat-progressive-dividend")
 
 print("Lump-Sum vs Progressive Dividend:")
 print(f"  Lump-sum redistribution:    {lump_sum.policy.redistribution_type}")
@@ -367,12 +356,7 @@ for reform_name, reform_vid in reforms:
 # - Migrates automatically — applies deterministic rules to update the schema
 # - Reports every change — you see exactly what was modified and why
 
-from reformlab.templates import (
-    SchemaVersion,
-    CompatibilityStatus,
-    check_compatibility,
-    migrate_scenario_dict,
-)
+from reformlab.templates import CompatibilityStatus, SchemaVersion, check_compatibility, migrate_scenario_dict
 
 # Check compatibility between different schema versions
 print("=== Schema Compatibility ===")
@@ -434,17 +418,7 @@ except ValueError as e:
 # tells you how to run the full analysis: which data to use, which scenarios
 # to compare, how many years to project, and what outputs to produce.
 
-from reformlab.templates import (
-    WorkflowConfig,
-    DataSourceConfig,
-    ScenarioRef,
-    RunConfig,
-    OutputConfig,
-    workflow_to_yaml,
-    workflow_to_json,
-    dump_workflow_config,
-    load_workflow_config,
-)
+from reformlab.templates import DataSourceConfig, OutputConfig, RunConfig, ScenarioRef, WorkflowConfig, dump_workflow_config, load_workflow_config, workflow_to_json, workflow_to_yaml
 
 # Build a workflow configuration programmatically
 workflow = WorkflowConfig(

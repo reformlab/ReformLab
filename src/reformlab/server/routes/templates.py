@@ -18,6 +18,7 @@ from reformlab.server.models import (
     TemplateDetailResponse,
     TemplateListItem,
 )
+from reformlab.templates import packs
 from reformlab.templates.exceptions import ScenarioError, TemplateError
 from reformlab.templates.portfolios.exceptions import PortfolioValidationError
 from reformlab.templates.registry import RegistryError
@@ -136,49 +137,13 @@ def _template_to_detail(
     )
 
 
-def _load_builtin_packs() -> list[TemplateListItem]:
-    """Discover and load all built-in template packs shipped with ReformLab."""
-    from reformlab.templates.loader import load_scenario_template
-    from reformlab.templates.packs import _PACKS_DIR
-
-    items: list[TemplateListItem] = []
-    if not _PACKS_DIR.exists():
-        return items
-
-    for pack_dir in sorted(_PACKS_DIR.iterdir()):
-        if not pack_dir.is_dir() or pack_dir.name.startswith("_"):
-            continue
-        for yaml_file in sorted(pack_dir.glob("*.yaml")):
-            try:
-                template = load_scenario_template(yaml_file)
-                # Story 24.1 / AC-1: Built-in templates have is_builtin=True
-                items.append(
-                    _template_to_list_item(yaml_file.stem, template, is_builtin=True)
-                )
-            except (TemplateError, ScenarioError, OSError):
-                logger.warning("Failed to load pack template '%s', skipping", yaml_file)
-
-    return items
-
-
-def _load_builtin_template(name: str) -> Any | None:
-    """Load a single built-in template by name (YAML stem), or return None."""
-    from reformlab.templates.loader import load_scenario_template
-    from reformlab.templates.packs import _PACKS_DIR
-
-    if not _PACKS_DIR.exists():
+def _shipped_template(name: str) -> Any | None:
+    """Return a template shipped with ReformLab, or None if it does not exist or cannot be read."""
+    try:
+        return packs.find_template(name)
+    except (TemplateError, ScenarioError, OSError):
+        logger.warning("Failed to load shipped template '%s', skipping", name)
         return None
-
-    for pack_dir in sorted(_PACKS_DIR.iterdir()):
-        if not pack_dir.is_dir() or pack_dir.name.startswith("_"):
-            continue
-        yaml_file = pack_dir / f"{name}.yaml"
-        if yaml_file.exists():
-            try:
-                return load_scenario_template(yaml_file)
-            except (TemplateError, ScenarioError, OSError):
-                return None
-    return None
 
 
 @router.get("", response_model=dict[str, list[TemplateListItem]])
@@ -188,10 +153,11 @@ async def list_templates() -> dict[str, list[TemplateListItem]]:
     seen_names: set[str] = set()
 
     # 1. Built-in template packs (YAML files shipped with ReformLab)
-    for item in _load_builtin_packs():
-        if item.id not in seen_names:
-            items.append(item)
-            seen_names.add(item.id)
+    for name in packs.list_templates():
+        template = _shipped_template(name)
+        if template is not None:
+            items.append(_template_to_list_item(name, template, is_builtin=True))
+            seen_names.add(name)
 
     # 2. User-saved scenarios from the registry
     registry = get_registry()
@@ -268,7 +234,7 @@ async def get_template(name: str) -> TemplateDetailResponse:
         pass
 
     # 2. Try built-in template packs (YAML files)
-    builtin_template = _load_builtin_template(name)
+    builtin_template = _shipped_template(name)
     if builtin_template is not None:
         # Story 24.1 / AC-1: Built-in templates have is_builtin=True
         return _template_to_detail(name, builtin_template, is_builtin=True)

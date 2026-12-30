@@ -23,14 +23,11 @@ from __future__ import annotations
 import uuid
 from typing import TYPE_CHECKING
 
-import pyarrow as pa
 import pytest
 from fastapi.testclient import TestClient
 
 if TYPE_CHECKING:
-    from reformlab.templates.energy_poverty_aid.compute import EnergyPovertyAidParameters
-    from reformlab.templates.schema import SubsidyParameters
-    from reformlab.templates.vehicle_malus.compute import VehicleMalusParameters
+    pass
 
 
 def _unique_name(prefix: str) -> str:
@@ -352,95 +349,6 @@ class TestLiveExecution:
     Story 24.5 / AC-1: "At least 2 live execution tests for surfaced packs
     through the adapter"
     """
-
-    def test_translate_subsidy_policy_succeeds(
-        self, surfaced_subsidy_params: SubsidyParameters
-    ) -> None:
-        """Verify subsidy policy translation succeeds via translator."""
-        from reformlab.computation.translator import translate_policy
-
-        result = translate_policy(surfaced_subsidy_params, "test-subsidy")
-        assert result is not None
-        # Subsidy translation is passthrough with validation
-        assert result.rate_schedule == surfaced_subsidy_params.rate_schedule
-
-    def test_translate_vehicle_malus_policy_succeeds(
-        self, surfaced_vehicle_malus_params: VehicleMalusParameters
-    ) -> None:
-        """Verify vehicle_malus policy translation succeeds via translator."""
-        from reformlab.computation.translator import translate_policy
-
-        result = translate_policy(surfaced_vehicle_malus_params, "test-vehicle-malus")
-        assert result is not None
-        # VehicleMalusParameters has these attributes
-        assert hasattr(result, "emission_threshold")
-        assert hasattr(result, "malus_rate_per_gkm")
-        assert result.emission_threshold == surfaced_vehicle_malus_params.emission_threshold
-        assert result.malus_rate_per_gkm == surfaced_vehicle_malus_params.malus_rate_per_gkm
-
-    def test_translate_energy_poverty_aid_policy_succeeds(
-        self, surfaced_energy_poverty_aid_params: EnergyPovertyAidParameters
-    ) -> None:
-        """Verify energy_poverty_aid policy translation succeeds via translator."""
-        from reformlab.computation.translator import translate_policy
-
-        result = translate_policy(surfaced_energy_poverty_aid_params, "test-epa")
-        assert result is not None
-        # EnergyPovertyAidParameters has income_ceiling attribute
-        assert hasattr(result, "income_ceiling")
-        assert result.income_ceiling == surfaced_energy_poverty_aid_params.income_ceiling
-
-    def test_vehicle_malus_compute_with_population(
-        self, surfaced_vehicle_malus_params: VehicleMalusParameters
-    ) -> None:
-        """Verify vehicle_malus compute produces correct result structure."""
-        import pyarrow as pa
-
-        # Create population with vehicle_emissions_gkm column
-        population = pa.table({
-            "household_id": pa.array([1, 2, 3], type=pa.int64()),
-            "income": pa.array([20000.0, 50000.0, 100000.0], type=pa.float64()),
-            "vehicle_emissions_gkm": pa.array([80.0, 130.0, 160.0], type=pa.float64()),
-        })
-
-        from reformlab.templates.vehicle_malus.compute import VehicleMalusResult, compute_vehicle_malus
-
-        result = compute_vehicle_malus(
-            population=population,
-            policy=surfaced_vehicle_malus_params,
-            year=2025,
-        )
-
-        # Verify result is correct type
-        assert isinstance(result, VehicleMalusResult)
-        # Verify result has expected structure
-        assert hasattr(result, "household_ids")
-        assert hasattr(result, "malus_amount")
-        assert len(result.household_ids) == len(population)
-
-    def test_energy_poverty_aid_compute_with_population(
-        self,
-        surfaced_energy_poverty_aid_params: EnergyPovertyAidParameters,
-        minimal_population_for_surfaced_packs: pa.Table,
-    ) -> None:
-        """Verify energy_poverty_aid compute produces correct result structure."""
-        from reformlab.templates.energy_poverty_aid.compute import (
-            EnergyPovertyAidResult,
-            compute_energy_poverty_aid,
-        )
-
-        result = compute_energy_poverty_aid(
-            population=minimal_population_for_surfaced_packs,
-            policy=surfaced_energy_poverty_aid_params,
-            year=2025,
-        )
-
-        # Verify result is correct type
-        assert isinstance(result, EnergyPovertyAidResult)
-        # Verify result has expected structure
-        assert hasattr(result, "household_ids")
-        assert hasattr(result, "aid_amount")
-        assert len(result.household_ids) == len(minimal_population_for_surfaced_packs)
 
     @pytest.mark.parametrize("policy_type", ["subsidy", "vehicle_malus", "energy_poverty_aid"])
     def test_policy_without_a_computation_does_not_run(

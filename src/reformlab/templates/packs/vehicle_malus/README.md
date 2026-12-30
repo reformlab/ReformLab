@@ -49,36 +49,9 @@ population-level distributional analysis.
 ## Usage
 
 ```python
-from reformlab.templates.packs import (
-    list_vehicle_malus_templates,
-    load_vehicle_malus_template,
-)
+from reformlab.templates.packs import load_template
 
-# List available templates
-templates = list_vehicle_malus_templates()
-
-# Load a specific template
-scenario = load_vehicle_malus_template("vehicle-malus-french-2026")
-
-# Use with compute_vehicle_malus
-from reformlab.templates.vehicle_malus import compute_vehicle_malus
-
-result = compute_vehicle_malus(
-    population,
-    scenario.policy,
-    year=2026,
-    template_name=scenario.name,
-)
-
-print(f"Total revenue: {result.total_revenue}")
+scenario = load_template("vehicle-malus-french-2026")
 ```
 
-## Data Requirements
-
-The population table should include:
-
-| Column | Type | Required | Description |
-|--------|------|----------|-------------|
-| `household_id` | int64 | Yes | Unique household identifier |
-| `income` | float64 | Yes | Annual household income (EUR) for decile analysis |
-| `vehicle_emissions_gkm` | float64 | No | Vehicle CO2 emissions (g/km); missing = 0 |
+The server refuses this policy: its amounts have no public source and nothing computes it.
