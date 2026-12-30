@@ -1,0 +1,245 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright 2026 Lucas Vivier
+/** The questions that the results of a run answer: for each, what to ask the server and what to draw. */
+
+import { OTHER_VALUES, type ViewRequest, type ViewResponse } from "@/api/views";
+import type { ChartProps } from "@/components/charts/Chart";
+import {
+  type Column, GAIN, type Line, linesOf, LOSS, type Measure, type Part, type Parts, partsOf, SAME, type Value,
+} from "@/components/charts/table";
+import { type Range, type RangeColumn, signed, signedTotal } from "@/components/simulation/effects";
+import { t } from "@/language";
+import { formatCurrency, formatNumber, formatPercent, formatTotal } from "@/utils/formatters";
+import { labelOf } from "@/utils/population";
+import { columnLabel } from "@/utils/results-kept";
+
+export const YEAR = "year";
+export const TENTH = "decile";
+export const NOTHING = "";
+
+/** In the order in which a reader asks them. `groups` is how many can be chosen; one alone gives the colours. */
+export const LOOKS = {
+  effect: { view: "means", groups: 2 },
+  winners: { view: "means", groups: 2 },
+  share: { view: "means", groups: 2 },
+  spread: { view: "spread", groups: 2 },
+  distribution: { view: "distribution", groups: 1 },
+  points: { view: "points", groups: 1 },
+  budget: { view: "budget", groups: 0 },
+} as const satisfies Record<string, { view: ViewRequest["view"]; groups: number }>;
+export type Look = keyof typeof LOOKS;
+
+/** What is looked at, by which groups and in which year. `then` can be `NOTHING`. */
+export interface Choice {
+  look: Look;
+  by: string;
+  then: string;
+  year: number;
+}
+
+/** The groups that this choice reads. */
+export function groupsOf({ look, by, then }: Choice): string[] {
+  const { groups } = LOOKS[look];
+  const second = then === NOTHING || (groups === 2 && then === by) || (groups === 1 && (then === YEAR || then === TENTH)) ? [] : [then];
+  return groups === 0 ? [] : groups === 1 ? second : [by, ...second];
+}
+
+export const requestOf = (choice: Choice): ViewRequest => ({ view: LOOKS[choice.look].view, by: groupsOf(choice), year: choice.year });
+
+/** The answer for one run. */
+export interface Answer {
+  id: string;
+  label: string;
+  view: ViewResponse;
+}
+export type RangeOf = (run: string, column: RangeColumn, year: number) => Range | null;
+
+const text = (value: Value) => String(value);
+const number = (format: (value: number) => string) => (value: Value) => (typeof value === "number" ? format(value) : "—");
+const share = number((value) => formatPercent(value / 100));
+
+/** A group in words: a year, a tenth, or what the population says of its column. */
+export function columnOf(name: string, { group_columns, unit }: ViewResponse["metadata"]): Column {
+  if (name === YEAR) return { key: YEAR, name: t.views.year, text };
+  if (name === TENTH) return { key: TENTH, name: t.views.tenth(t.units[unit]), text };
+  const column = group_columns.find((one) => one.name === name);
+  return {
+    key: name,
+    name: column ? columnLabel(column) : name,
+    text: (value) => (value === OTHER_VALUES ? t.views.others : value === null || value === "" ? t.notKnown : labelOf(column?.labels, value)),
+  };
+}
+
+/** What to draw for a choice. Several runs share a chart when the colours are free, else each has its own. */
+export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Omit<ChartProps, "source"> {
+  const { look, year } = choice;
+  const [by, then] = groupsOf(choice);
+  const { metadata } = answers[0].view;
+  const [several, words, unit] = [answers.length > 1, t.views, t.units[metadata.unit]];
+  const under = t.under[metadata.compared_with];
+  // The range is known by tenth, for all households, and for the State
+  const ranged = look === "budget" || (look === "effect" && [by, then].every((name) => name === undefined || name === YEAR || name === TENTH));
+
+  // Two runs can have the same name, and still have to be told apart
+  const named = answers.map(({ label }, i) => (answers.findIndex((other) => other.label === label) === i ? label : `${label} (${i + 1})`));
+  const lines = answers.flatMap(({ id, view }, i) => inOrder(linesOf(view.data), groupsOf(choice), metadata).map((line): Line => {
+    const ends = (column: RangeColumn, name: string): Line => {
+      const range = ranged ? rangeOf(id, column, (line[YEAR] as number | undefined) ?? year) : null;
+      return range ? { [`${name}_low`]: range[0], [`${name}_high`]: range[1] } : {};
+    };
+    return {
+      ...(several ? { run: named[i] } : {}),
+      ...line,
+      ...(look === "effect" ? ends(`mean_effect_d${(line[TENTH] ?? 0) as number}`, "effect") : {}),
+      ...(look === "budget" ? { ...ends("revenue", "received"), ...ends("budget", "change") } : {}),
+    };
+  }));
+  const range = (name: string, write: Column["text"]): Pick<Measure, "range"> =>
+    (lines.some((line) => line[`${name}_low`] !== undefined)
+      ? { range: [{ key: `${name}_low`, name: words.lowest, text: write }, { key: `${name}_high`, name: words.highest, text: write }] }
+      : {});
+
+  const second = LOOKS[look].groups === 1 ? by : then;
+  const colours = second === undefined ? undefined : partsOf(columnOf(second, metadata), lines, OTHER_VALUES);
+  const runs: Parts | undefined = several ? partsOf({ key: "run", name: words.run, text }, lines) : undefined;
+  const together = runs !== undefined && colours === undefined && LOOKS[look].groups === 2;
+  const parts = together ? runs : colours;
+
+  const households: Column = { key: "households", name: words.households(unit), text: number(formatNumber) };
+  const income: Column = { key: "mean_income", name: t.effects.income(under), text: number(formatCurrency) };
+  const effect: Column = { key: "mean_effect", name: t.effects.effect, text: number(signed) };
+  const ofIncome: Column = {
+    key: "share_of_income", name: t.effects.share, text: number((value) => `${value > 0 ? "+" : ""}${formatPercent(value / 100, { decimals: 2 })}`),
+  };
+  const [losers, unchanged, winners]: (Column & Part)[] = [
+    { key: "losers", name: words.lose, text: share, color: LOSS },
+    { key: "unchanged", name: words.same, text: share, color: SAME },
+    { key: "winners", name: words.gain, text: share, color: GAIN },
+  ];
+  const signs = (of: (line: Line) => number | null) => (parts ? {} : {
+    tones: { of: (line: Line) => ((of(line) ?? 0) < 0 ? LOSS : of(line) === 0 ? SAME : GAIN), legend: [{ name: words.loses, color: LOSS }, { name: words.gains, color: GAIN }] },
+  });
+  const across = by === undefined ? undefined : columnOf(by, metadata);
+
+  const drawn: Record<Look, () => Pick<ChartProps, "drawing" | "more"> & { note: string }> = {
+    effect: () => ({
+      note: words.effect(under, words.one[metadata.unit]),
+      drawing: { form: "bars", by: across!, values: [{ ...effect, ...range("effect", effect.text) }], parts, ...signs((line) => line.mean_effect as number) },
+      more: [households, income],
+    }),
+    winners: () => (parts
+      ? { note: words.losers(under, unit), drawing: { form: "bars", by: across!, values: [losers], parts }, more: [households, winners, unchanged] }
+      : { note: words.winners(under, unit), drawing: { form: "bars", by: across!, values: [losers, unchanged, winners].filter(({ key }) => lines.some((line) => (line[key] as number) > 0.05)), stacked: "values" }, more: [households] }),
+    share: () => ({
+      note: words.share(under),
+      drawing: { form: "bars", by: across!, values: [ofIncome], parts, ...signs((line) => line.share_of_income as number | null) },
+      more: [households, income, effect],
+    }),
+    spread: () => ({
+      note: words.spread(unit, words.one[metadata.unit]),
+      drawing: {
+        form: "spread", by: across!, parts,
+        quantiles: [10, 25, 50, 75, 90].map((below) => ({ key: `p${below}`, name: below === 50 ? words.half : words.below(formatPercent(below / 100)), text: number(signed) })),
+      },
+      more: [households],
+    }),
+    distribution: () => ({
+      note: words.distribution(unit),
+      drawing: {
+        form: "bars", lying: true, stacked: "parts", parts,
+        by: { key: "band", name: words.amount, text: (_, line) => band(line?.from as number | null, line?.to as number | null) },
+        values: [{ key: "share", name: words.ofAll(unit), text: number((value) => formatPercent(value / 100, { decimals: 1 })), tick: share }],
+        ...signs((line) => (line.from === null ? -1 : (line.from as number) < 0 ? -1 : (line.to as number | null) ?? 1)),
+      },
+      more: [households],
+    }),
+    points: () => ({
+      note: words.points(unit, words.from[metadata.tenths_by]),
+      drawing: {
+        form: "points", parts,
+        x: { key: "sorted_by", name: words.sortedBy[metadata.tenths_by], text: number(formatCurrency) },
+        y: { ...effect, key: "effect" },
+        size: households,
+      },
+    }),
+    budget: () => ({
+      note: words.budget(under, metadata.compared_with === "current_law", metadata.weighted),
+      drawing: {
+        form: "bars",
+        by: columnOf(YEAR, metadata),
+        values: [
+          { key: "received", name: words.received(unit), text: number((value) => formatTotal(value)), tick: (value) => formatTotal(value, 0), ...range("received", number((value) => formatTotal(value))) },
+          { key: "given_back", name: words.givenBack(unit), text: number((value) => formatTotal(value)) },
+          { key: "change", name: words.change, text: number(signedTotal), ...range("change", number(signedTotal)) },
+        ],
+      },
+    }),
+  };
+  const { note, ...drawing } = drawn[look]();
+  return {
+    title: words.questions[look](by === YEAR, metadata.tenths_by),
+    note: [note, whom(choice, metadata, across, colours), ...remarks(answers, lines, look, colours)].join(" "),
+    lines,
+    ...drawing,
+    panels: together ? undefined : runs,
+    file: [look, ...groupsOf(choice), ...(by === YEAR || look === "budget" ? [] : [String(year)])].join("-"),
+  };
+}
+
+/**
+ * The values of a group are always in the same order, so that each keeps its colour from a view to the next: the order
+ * of the population ("under 30 m²" is before "30 to 39 m²"), else of numbers or letters. The other values come last.
+ */
+function inOrder(lines: Line[], groups: string[], { group_columns }: ViewResponse["metadata"]): Line[] {
+  return [...groups].reverse().reduce((sorted, name) => {
+    const known = Object.keys(group_columns.find((column) => column.name === name)?.labels ?? {});
+    const rank = (value: Value) => {
+      if (value === OTHER_VALUES || value === null) return known.length + 1;
+      const place = known.indexOf(String(value));
+      return place < 0 ? known.length : place;
+    };
+    return [...sorted].sort((one, other) => {
+      const [a, b] = [one[name], other[name]];
+      return rank(a) - rank(b) || (typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b)));
+    });
+  }, lines);
+}
+
+/** An amount between two others, in words. */
+function band(from: number | null, to: number | null): string {
+  const size = (value: number) => formatCurrency(Math.abs(value));
+  if (from === 0 && to === 0) return t.views.noChange;
+  if (from === null) return t.views.losesMore(size(to ?? 0));
+  if (to === null) return t.views.gainsMore(size(from));
+  if (from === 0) return t.views.gainsUpTo(size(to));
+  if (to === 0) return t.views.losesUpTo(size(from));
+  return from < 0 ? t.views.losesBetween(size(to), size(from)) : t.views.gainsBetween(size(from), size(to));
+}
+
+/** In which year, and by which groups. */
+function whom(choice: Choice, metadata: ViewResponse["metadata"], across: Column | undefined, colours: Parts | undefined): string {
+  const { groups } = LOOKS[choice.look];
+  if (groups === 0) return "";
+  const years = groupsOf(choice).includes(YEAR);
+  const inWords = (column: Column) => (column.key === TENTH
+    ? t.views.byTenth(t.units[metadata.unit], t.sorted[metadata.tenths_by].fromTo(1, 10))
+    : `${column.name.charAt(0).toLowerCase()}${column.name.slice(1)}`);
+  return t.views.whom(
+    years ? null : choice.year,
+    groups === 2 && across ? inWords(across) : null,
+    colours ? inWords(colours) : null,
+  );
+}
+
+/** What the reader could get wrong: values put together, some years only, some points only, groups of a single row. */
+function remarks(answers: Answer[], lines: Line[], look: Look, colours: Parts | undefined): string[] {
+  const { put_together: merged, shown, rows, drawn, outside } = answers[0].view.metadata;
+  const alone = (look === "winners" || look === "spread") && lines.length > 0 && lines.every((line) => line.rows === 1);
+  return [
+    ...(merged && colours ? [t.views.merged(merged)] : []),
+    ...(shown && colours ? [t.views.someOnly(colours.name, shown.join(", "))] : []),
+    ...(drawn !== undefined && rows !== undefined ? [t.views.sampled(formatNumber(drawn), formatNumber(rows))] : []),
+    ...(outside ? [t.views.outside(formatPercent(outside / 100, { decimals: 1 }))] : []),
+    ...(alone ? [t.views.alone] : []),
+  ];
+}

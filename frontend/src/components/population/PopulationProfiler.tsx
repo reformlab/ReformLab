@@ -7,25 +7,17 @@
  */
 
 import { useState } from "react";
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  Legend,
-  ResponsiveContainer,
-} from "recharts";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import type { ColumnProfile, CountOf, Labels, PopulationProfileResponse, PopulationCrosstabResponse } from "@/api/types";
-import { CHART_COLORS } from "@/components/simulation/chart-theme";
+import { Chart } from "@/components/charts/Chart";
+import { COLORS, type Column, partsOf } from "@/components/charts/table";
 import type { Dataset } from "@/hooks/useApi";
 import { t } from "@/language";
 import { formatNumber, formatPercent } from "@/utils/formatters";
 import { labelOf } from "@/utils/population";
-import { OTHER, toBars } from "./crosstab";
+import { crossed, OTHER } from "./crosstab";
 import { DatasetView } from "./DatasetView";
 
 /** A statistic: with decimals when they matter, as for tonnes of CO2. */
@@ -47,6 +39,10 @@ export interface PopulationProfilerProps {
 
 /** Above this, a chart of one bar per value cannot be read. */
 const MAX_CROSSED_VALUES = 50;
+const MOST_VALUES = 20;
+
+/** What every chart of a column measures, in the language of the moment. */
+const COUNT = (): Column => ({ key: "count", name: t.profile.number, text: (count) => formatNumber(Number(count)) });
 
 // ============================================================================
 // Stats card
@@ -57,43 +53,6 @@ function StatCard({ label, value }: { label: string; value: string | number }) {
     <div className="flex flex-col rounded border border-slate-200 bg-slate-50 px-2 py-1.5">
       <span className="text-[10px] font-medium uppercase tracking-wide text-slate-400">{label}</span>
       <span className="text-xs font-semibold text-slate-800">{typeof value === "number" ? figure(value) : value}</span>
-    </div>
-  );
-}
-
-// ============================================================================
-// Percentile bar
-// ============================================================================
-
-interface PercentileBarProps {
-  p10: number;
-  p25: number;
-  p50: number;
-  p75: number;
-  p90: number;
-  min: number;
-  max: number;
-}
-
-function PercentileBar({ p10, p25, p50, p75, p90, min, max }: PercentileBarProps) {
-  const range = max - min || 1;
-  const pct = (v: number) => `${((v - min) / range) * 100}%`;
-
-  return (
-    <div className="relative h-4 w-full rounded bg-slate-100">
-      {/* IQR box */}
-      <div
-        className="absolute inset-y-0 rounded bg-blue-200"
-        style={{ left: pct(p25), width: `calc(${pct(p75)} - ${pct(p25)})` }}
-      />
-      {/* Median line */}
-      <div
-        className="absolute inset-y-0 w-0.5 bg-blue-500"
-        style={{ left: pct(p50) }}
-      />
-      {/* Whiskers */}
-      <div className="absolute inset-y-[40%] w-px bg-slate-400" style={{ left: pct(p10) }} />
-      <div className="absolute inset-y-[40%] w-px bg-slate-400" style={{ left: pct(p90) }} />
     </div>
   );
 }
@@ -113,46 +72,33 @@ function NumericProfile({ name, profile }: { name: string; profile: Extract<Colu
     );
   }
 
-  const histData = profile.histogram_buckets.map((b) => ({
-    bin: figure(b.bin_start),
-    count: b.count,
-  }));
-
+  const amount: Pick<Column, "text"> = { text: (value) => figure(Number(value)) };
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <p className="mb-2 text-xs font-semibold text-slate-700">{t.profile.distribution}</p>
-        <div aria-label={t.profile.histogram(name)}>
-        <ResponsiveContainer width="100%" height={140}>
-          <BarChart data={histData} margin={{ top: 2, right: 4, bottom: 2, left: 4 }}>
-            <XAxis dataKey="bin" tick={{ fontSize: 9 }} interval="preserveStartEnd" />
-            <YAxis tick={{ fontSize: 9 }} width={56} tickFormatter={(count: number) => formatNumber(count)} />
-            <Tooltip
-              formatter={(v) => [formatNumber(Number(v)), t.profile.number]}
-              contentStyle={{ fontSize: 11 }}
-            />
-            <Bar dataKey="count" fill="#94a3b8" radius={[2, 2, 0, 0]} />
-          </BarChart>
-        </ResponsiveContainer>
-        </div>
-      </div>
-
-      {/* Percentile bar */}
-      <div>
-        <p className="mb-2 text-xs font-semibold text-slate-700">{t.profile.percentiles}</p>
-        <PercentileBar
-          p10={profile.percentiles.p10}
-          p25={profile.percentiles.p25}
-          p50={profile.percentiles.p50}
-          p75={profile.percentiles.p75}
-          p90={profile.percentiles.p90}
-          min={profile.min}
-          max={profile.max}
-        />
-        <p className="mt-1 text-[10px] text-slate-500">
-          {t.profile.box}
-        </p>
-      </div>
+      <Chart
+        title={t.profile.histogram(name)}
+        lines={profile.histogram_buckets}
+        drawing={{
+          form: "bars",
+          following: true,
+          by: { key: "bin_start", name, text: (start, line) => t.to(figure(Number(start)), figure(Number(line?.bin_end))) },
+          values: [COUNT()],
+        }}
+        file={name}
+      />
+      <Chart
+        title={t.profile.percentiles}
+        note={t.profile.box}
+        lines={[{ column: name, ...profile.percentiles }]}
+        drawing={{
+          form: "spread",
+          lying: true,
+          withoutZero: true,
+          by: { key: "column", name: t.profile.column, text: String },
+          quantiles: (["p10", "p25", "p50", "p75", "p90"] as const).map((key) => ({ key, name: key, ...amount })),
+        }}
+        file={`${name}-percentiles`}
+      />
 
       {/* Stats grid */}
       <div className="grid grid-cols-3 gap-1.5">
@@ -189,35 +135,15 @@ function CategoricalProfile({
 }) {
   const [crosstabCol, setCrosstabCol] = useState("");
 
-  const topValues = profile.value_counts.slice(0, 20).map(({ value, count }) => ({ value: labelOf(labels, value), count }));
-
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <div className="mb-2 flex items-center gap-2">
-          <p className="text-xs font-semibold text-slate-700">{t.profile.values}</p>
-          <Badge variant="secondary" className="text-[10px]">
-            {t.profile.unique(formatNumber(profile.cardinality))}
-          </Badge>
-        </div>
-        <div aria-label={t.profile.valuesOf(name)}>
-        <ResponsiveContainer width="100%" height={Math.min(topValues.length * 22 + 20, 300)}>
-          <BarChart
-            data={topValues}
-            layout="vertical"
-            margin={{ top: 2, right: 40, bottom: 2, left: 4 }}
-          >
-            <XAxis type="number" tick={{ fontSize: 9 }} tickFormatter={(count: number) => formatNumber(count)} />
-            <YAxis type="category" dataKey="value" interval={0} tick={{ fontSize: 9 }} width={120} />
-            <Tooltip
-              formatter={(v) => [formatNumber(Number(v)), t.profile.number]}
-              contentStyle={{ fontSize: 11 }}
-            />
-            <Bar dataKey="count" fill="#94a3b8" radius={[0, 2, 2, 0]} />
-          </BarChart>
-        </ResponsiveContainer>
-        </div>
-      </div>
+      <Chart
+        title={t.profile.valuesOf(name)}
+        note={t.profile.unique(formatNumber(profile.cardinality))}
+        lines={profile.value_counts.slice(0, MOST_VALUES)}
+        drawing={{ form: "bars", lying: true, by: { key: "value", name, text: (value) => labelOf(labels, value) }, values: [COUNT()] }}
+        file={name}
+      />
 
       <div className="grid grid-cols-2 gap-1.5">
         <StatCard label={t.profile.number} value={profile.count} />
@@ -250,39 +176,24 @@ function CategoricalProfile({
 // Cross-tab chart
 // ============================================================================
 
-const [OTHER_COLOR, ...GROUP_COLORS] = CHART_COLORS;
-
 function CrosstabChart({ crosstab, values }: { crosstab: PopulationCrosstabResponse; values?: Record<string, Labels> }) {
   const { col_a: colA, col_b: colB, truncated } = crosstab;
-  const { bars, groups } = toBars(crosstab, GROUP_COLORS.length, values);
+  const inWords = (key: string, name: string): Column => ({
+    key,
+    name,
+    text: (value) => (value === null ? t.profile.missing : value === OTHER ? t.profile.otherValues : labelOf(values?.[name], value)),
+  });
+  const lines = crossed(crosstab, COLORS.length);
 
   return (
     <div className="mt-4">
-      <p className="mb-2 text-xs font-semibold text-slate-700">
-        {colA} × {colB}
-      </p>
-      <div aria-label={t.profile.cross(colA, colB)}>
-      <ResponsiveContainer width="100%" height={240}>
-        <BarChart data={bars} margin={{ top: 2, right: 4, bottom: 20, left: 4 }}>
-          <XAxis dataKey="value" tick={{ fontSize: 9 }} {...(bars.length > 4 && { angle: -30, textAnchor: "end" })} />
-          <YAxis tick={{ fontSize: 9 }} width={56} tickFormatter={(count: number) => formatNumber(count)} />
-          <Tooltip formatter={(count) => formatNumber(Number(count))} contentStyle={{ fontSize: 11 }} />
-          <Legend verticalAlign="top" wrapperStyle={{ fontSize: 11 }} />
-          {groups.map((group, i) => (
-            <Bar
-              key={group}
-              dataKey={`n:${group}`}
-              name={group === OTHER ? t.profile.otherValues : group}
-              stackId="cross-tab"
-              fill={group === OTHER ? OTHER_COLOR : GROUP_COLORS[i]}
-            />
-          ))}
-        </BarChart>
-      </ResponsiveContainer>
-      </div>
-      {truncated && (
-        <p className="text-[10px] text-slate-500">{t.profile.truncated(formatNumber(crosstab.data.length))}</p>
-      )}
+      <Chart
+        title={t.profile.cross(colA, colB)}
+        note={truncated ? t.profile.truncated(formatNumber(crosstab.data.length)) : undefined}
+        lines={lines}
+        drawing={{ form: "bars", stacked: "parts", by: inWords("value", colA), parts: partsOf(inWords("group", colB), lines, OTHER), values: [COUNT()] }}
+        file={`${colA}-${colB}`}
+      />
     </div>
   );
 }

@@ -6,65 +6,22 @@
  */
 
 import type { ReactNode } from "react";
-import {
-  BarChart,
-  CartesianGrid,
-  ReferenceLine,
-  Tooltip,
-  usePlotArea,
-  useXAxisDomain,
-  useYAxisDomain,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { BarChart, CartesianGrid, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts";
 
 import { brand } from "@/lib/brand-tokens";
-import type { Color, Column, Line, Part, Parts } from "./table";
-import { roundTicks, valuesOf, wrap } from "./table";
-
-/** Pixels of a letter of the axes, on average. */
-const LETTER = 6.4;
-const HEIGHT = 260;
-export const AXIS_TEXT = { fontSize: 12, fill: brand.slate500 };
-export const AXIS = { tick: AXIS_TEXT, tickLine: false, axisLine: false } as const;
-export const TIP_PLACE = { isAnimationActive: false, wrapperStyle: { zIndex: 10 } } as const;
-
-/** One of the bars or boxes of a group: its lines are those of a part, when there are parts. */
-export interface Mark {
-  name: string;
-  color: Color;
-  pale?: boolean;
-  line: Line | undefined;
-}
-
-export interface Group {
-  name: string;
-  lines: Line[];
-}
-
-/** The lines of each group, in the order of the table. */
-export function groupsOf(lines: Line[], by: Column): Group[] {
-  return valuesOf(lines, by.key).map((value) => ({ name: by.text(value), lines: lines.filter((line) => line[by.key] === value) }));
-}
-
-export const partsOf = (parts: Parts | undefined): (Part & { of: (lines: Line[]) => Line | undefined })[] =>
-  parts
-    ? parts.values.map(({ value, ...part }) => ({ ...part, of: (lines) => lines.find((line) => line[parts.key] === value) }))
-    : [{ name: "", color: { fill: "var(--chart-1)", ink: "white" }, of: (lines) => lines[0] }];
-
-export interface Layout {
-  /** Bars go from left to right. */
-  lying: boolean;
-  thickness: number;
-  /** Pixels for a text at the end of each bar. */
-  room: number;
-}
+import { AXIS, AXIS_TEXT, HEIGHT, type Layout, LETTER, padding, PALE, TIP_PLACE } from "./layout";
+import { type Color, scaleOf, wrap } from "./table";
 
 interface GroupsProps<Row extends { name: string }> {
   rows: Row[];
   /** Every amount that the scale must hold. */
   amounts: number[];
-  text: Column["text"];
+  tick: (value: number) => string;
+  /** The longest text at the end of a bar, in letters. */
+  letters?: number;
+  lying?: boolean;
+  following?: boolean;
+  withoutZero?: boolean;
   /** How many bars side by side in each group. */
   beside: number;
   thickest: number;
@@ -74,19 +31,22 @@ interface GroupsProps<Row extends { name: string }> {
 }
 
 export function Groups<Row extends { name: string }>({
-  rows, amounts, text, beside, thickest, width, tip, children,
+  rows, amounts, tick, letters = 0, beside, thickest, width, tip, children, following = false, withoutZero, ...options
 }: GroupsProps<Row>) {
-  const ticks = roundTicks(amounts, width < 500 ? 4 : 5);
-  const widest = Math.max(...ticks.map((tick) => text(tick).length)) * LETTER;
+  const { domain, ticks } = scaleOf(amounts, width < 500 ? 4 : 5, withoutZero);
+  const widest = Math.max(...ticks.map((amount) => tick(amount).length)) * LETTER;
   const longest = Math.max(0, ...rows.map(({ name }) => name.length)) * LETTER;
   const slot = (width - widest - 24) / Math.max(1, rows.length);
-  const lying = longest + 6 > slot || slot / beside < 9;
-  const thickness = lying ? (beside > 1 ? 12 : 18) : Math.min(thickest, Math.floor((slot * 0.8) / beside) - 2);
+  const lying = options.lying === true || (!following && (longest + 6 > slot || slot / beside < 9));
+  // Several bars side by side are as wide as their figures, if there is room for them
+  const each = Math.floor((slot * 0.86) / beside) - 2;
+  const label = letters * LETTER;
+  const thickness = lying ? (beside > 1 ? 13 : 18) : Math.min(beside > 1 && each >= label ? Math.max(thickest, label) : thickest, each);
   const names = Math.min(longest + 10, width * 0.4);
 
   const amount = {
-    ...AXIS, type: "number" as const, domain: [ticks[0], ticks[ticks.length - 1]] as [number, number], ticks,
-    interval: 0 as const, tickFormatter: text, padding: padding(ticks, lying),
+    ...AXIS, type: "number" as const, domain, ticks,
+    interval: 0 as const, tickFormatter: tick, padding: padding(domain, lying),
   };
   const group = { ...AXIS, type: "category" as const, dataKey: "name", interval: 0 as const };
   return (
@@ -99,8 +59,8 @@ export function Groups<Row extends { name: string }>({
       barGap={2}
       barCategoryGap={0}
     >
-      <CartesianGrid stroke={brand.slate200} vertical={lying} horizontal={!lying} />
-      {lying ? <XAxis {...amount} height={24} /> : <XAxis {...group} height={24} />}
+      <CartesianGrid stroke={brand.slate200} vertical={lying} horizontal={!lying} syncWithTicks />
+      {lying ? <XAxis {...amount} height={24} /> : <XAxis {...group} height={24} interval={following ? "preserveStartEnd" : 0} />}
       {lying
         ? <YAxis {...group} width={names} tick={<Name letters={Math.floor(names / LETTER)} />} />
         : <YAxis {...amount} width={widest + 12} />}
@@ -113,32 +73,14 @@ export function Groups<Row extends { name: string }>({
           return active && row ? tip(row) : null;
         }}
       />
-      {children({ lying, thickness, room: lying ? Infinity : slot / beside })}
+      {children({
+        lying,
+        thickness,
+        labels: lying || (beside > 1 ? each >= label : slot >= label + 4),
+        aside: !lying && beside === 1 && slot - thickness >= label + 6,
+      })}
     </BarChart>
   );
-}
-
-/** Room for the texts at the end of the bars, on the sides where there are bars. */
-const PAD = { lying: 52, upright: 16 };
-function padding(ticks: number[], lying: boolean) {
-  const size = lying ? PAD.lying : PAD.upright;
-  const [before, after] = [ticks[0] < 0 ? size : 0, ticks[ticks.length - 1] > 0 ? size : 0];
-  return lying ? { left: before, right: after } : { bottom: before, top: after };
-}
-
-/** Where an amount is, in pixels, along its axis. For what a chart draws besides its bars. */
-export function usePlace(lying: boolean): ((amount: number) => number) | null {
-  const plot = usePlotArea();
-  const across = useXAxisDomain();
-  const up = useYAxisDomain();
-  const ends = (lying ? across : up) as [number, number] | undefined;
-  if (!plot || !ends) return null;
-  const size = lying ? PAD.lying : PAD.upright;
-  const [before, after] = [ends[0] < 0 ? size : 0, ends[1] > 0 ? size : 0];
-  const share = (amount: number) => (amount - ends[0]) / (ends[1] - ends[0]);
-  return lying
-    ? (amount) => plot.x + before + share(amount) * (plot.width - before - after)
-    : (amount) => plot.y + plot.height - before - share(amount) * (plot.height - before - after);
 }
 
 /** The name of a group on the left, on two lines when it is long. */
@@ -166,8 +108,6 @@ export function Tip({ title, lines }: { title: string; lines: { name: string; te
     </div>
   );
 }
-
-export const PALE = 0.45;
 
 export const Swatch = ({ color, pale }: { color: Color; pale?: boolean }) => (
   <span data-swatch className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm" style={{ backgroundColor: color.fill, opacity: pale ? PALE : 1 }} />

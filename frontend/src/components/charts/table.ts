@@ -14,7 +14,7 @@ export type Line = Record<string, Value>;
 export interface Column {
   key: string;
   name: string;
-  text: (value: Value) => string;
+  text: (value: Value, line?: Line) => string;
 }
 
 /** A colour, and the one of a text written on it. */
@@ -28,6 +28,8 @@ const light = (name: string): Color => ({ fill: `var(--chart-${name})`, ink: "#0
 
 /** For groups without any order of their own. Always given in this order. */
 export const COLORS = [dark("1"), light("2"), dark("3"), light("4"), dark("5")];
+/** For numbers: the higher, the darker. */
+const SHADES = [light("first"), light("second"), dark("third"), dark("fourth"), dark("last")];
 export const OTHERS = light("others");
 export const GAIN = dark("gain");
 export const LOSS = light("loss");
@@ -47,7 +49,12 @@ export interface Parts extends Column {
 }
 
 /** An amount that bars measure. */
-export type Measure = Column & Partial<Part>;
+export type Measure = Column & Partial<Part> & {
+  /** Both ends of its range, when it has one. */
+  range?: [low: Column, high: Column];
+  /** How the axis writes round amounts. Default: as the others. */
+  tick?: (value: number) => string;
+};
 
 interface Bars {
   form: "bars";
@@ -58,10 +65,12 @@ interface Bars {
   parts?: Parts;
   /** What is put on the same bar. Default: nothing. */
   stacked?: "values" | "parts";
-  /** Gains and losses have their own colours. For one measure, without parts. */
-  bySign?: boolean;
-  /** Columns with both ends of the range of the measure. */
-  range?: [low: string, high: string];
+  /** Colours that depend on the figures, such as gains and losses. For one measure, without parts. */
+  tones?: { of: (line: Line) => Color; legend: Part[] };
+  /** Always one bar under the other. Default: only when the names or the bars do not fit side by side. */
+  lying?: boolean;
+  /** The groups follow each other, such as bands of incomes: the names of some of them are enough. */
+  following?: boolean;
 }
 
 /** For each group, what 10, 25, 50, 75 and 90% of the households stay below. */
@@ -71,6 +80,9 @@ interface Spread {
   /** The names of these five columns, in this order. */
   quantiles: Column[];
   parts?: Parts;
+  lying?: boolean;
+  /** The scale can leave zero out: these amounts are not changes. */
+  withoutZero?: boolean;
 }
 
 interface Points {
@@ -96,16 +108,19 @@ export function linesOf(data: Record<string, Value[]>): Line[] {
 /** The different values of a column, in the order of the lines. */
 export const valuesOf = (lines: Line[], key: string): Value[] => [...new Set(lines.map((line) => line[key]))];
 
-/** Round amounts, zero among them, that hold all the values. */
-export function roundTicks(values: number[], about = 5): number[] {
-  const low = values.reduce((least, value) => Math.min(least, value), 0);
-  const high = values.reduce((most, value) => Math.max(most, value), 0);
-  if (low === high) return [0, 1];
+/** An axis that holds all the values, and zero, with a mark at each round amount. */
+export function scaleOf(
+  values: number[], about = 5, withoutZero = false,
+): { domain: [low: number, high: number]; ticks: number[] } {
+  const start = (withoutZero && values[0]) || 0;
+  const low = values.reduce((least, value) => Math.min(least, value), start);
+  const high = values.reduce((most, value) => Math.max(most, value), start);
+  if (low === high) return { domain: [0, 1], ticks: [0] };
   const rough = (high - low) / about;
   const size = 10 ** Math.floor(Math.log10(rough));
   const step = [1, 2, 5, 10].map((times) => times * size).find((one) => one >= rough * (1 - 1e-9))!;
-  const [first, last] = [Math.floor(low / step + 1e-6), Math.ceil(high / step - 1e-6)];
-  return Array.from({ length: last - first + 1 }, (_, i) => (first + i) * step);
+  const [first, last] = [Math.ceil(low / step - 1e-6), Math.floor(high / step + 1e-6)];
+  return { domain: [low, high], ticks: Array.from({ length: last - first + 1 }, (_, i) => (first + i) * step) };
 }
 
 /** Cut a text in lines of at most so many letters, between words. */
@@ -117,26 +132,41 @@ export function wrap(text: string, letters: number): string[] {
   }, []);
 }
 
-/** The columns of the table that this drawing shows, in the order of a reader. */
-export function columnsOf(drawing: Drawing, panels?: Column): Column[] {
-  const groups = drawing.form === "points" ? [] : [drawing.by];
-  const figures = {
-    bars: () => (drawing as Bars).values,
-    spread: () => (drawing as Spread).quantiles,
-    points: () => [(drawing as Points).x, (drawing as Points).y, ...((drawing as Points).size ? [(drawing as Points).size!] : [])],
-  }[drawing.form]();
-  return [...(panels ? [panels] : []), ...groups, ...(drawing.parts ? [drawing.parts] : []), ...figures];
+/** A colour for each value of a column: shades for numbers, which have an order, and different colours for words. */
+export function partsOf(column: Column, lines: Line[], others?: Value): Parts {
+  const values = valuesOf(lines, column.key).sort((a, b) =>
+    (a === others ? 1 : b === others ? -1 : typeof a === "number" && typeof b === "number" ? a - b : 0));
+  const shades = values.length > 1 && values.every((value) => typeof value === "number");
+  return {
+    ...column,
+    values: values.map((value, i) => ({
+      value,
+      name: column.text(value),
+      color: value === others ? OTHERS : shades ? SHADES[Math.round((i * (SHADES.length - 1)) / (values.length - 1))] : COLORS[i] ?? OTHERS,
+    })),
+  };
+}
+
+/** The columns that a reader needs to find a line of this drawing, then its figures. */
+export function columnsOf(drawing: Drawing, panels?: Column): { groups: Column[]; figures: Column[] } {
+  const groups = [panels, drawing.form === "points" ? undefined : drawing.by, drawing.parts];
+  const figures = drawing.form === "bars" ? drawing.values.flatMap((value) => [value, ...(value.range ?? [])])
+    : drawing.form === "spread" ? drawing.quantiles
+      : [drawing.x, drawing.y, drawing.size];
+  const known = (column: Column | undefined): column is Column => column !== undefined;
+  return { groups: groups.filter(known), figures: figures.filter(known) };
 }
 
 /** What each colour stands for. Empty when the chart has a single one. */
-export function legendOf(drawing: Drawing, signs: [gain: string, loss: string]): Part[] {
+export function legendOf(drawing: Drawing, lines: Line[]): Part[] {
   const measures = drawing.form === "bars" && drawing.values.length > 1 ? drawing.values : [];
-  if (drawing.form === "bars" && drawing.bySign && !drawing.parts) {
-    return [{ name: signs[0], color: GAIN }, { name: signs[1], color: LOSS }];
+  if (drawing.form === "bars" && drawing.tones) {
+    const { of, legend } = drawing.tones;
+    return legend.filter(({ color }) => lines.some((line) => of(line).fill === color.fill));
   }
+  if (!drawing.parts) return measures.map(({ name, color }, i) => ({ name, color: color ?? COLORS[i] }));
   // With both, the colours are for the parts, and the measures are told apart by being pale or not
-  const second = drawing.parts ? measures.map(({ name, pale }): Part => ({ name, pale, color: OTHERS })) : [];
-  return [...(drawing.parts?.values ?? measures.map(({ name, color }, i) => ({ name, color: color ?? COLORS[i] }))), ...second];
+  return [...drawing.parts.values, ...measures.map(({ name, pale }) => ({ name, pale, color: OTHERS }))];
 }
 
 /** The table as the server gave it: the names of the columns are for programs. */

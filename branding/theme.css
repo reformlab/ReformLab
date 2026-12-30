@@ -64,6 +64,11 @@
   --chart-4: var(--color-pink-400);
   --chart-5: var(--color-amber-800);
   --chart-others: var(--color-slate-400);
+  --chart-first: var(--color-blue-400);
+  --chart-second: var(--color-blue-500);
+  --chart-third: var(--color-blue-600);
+  --chart-fourth: var(--color-blue-800);
+  --chart-last: var(--color-blue-950);
   --chart-gain: var(--color-emerald-700);
   --chart-loss: var(--color-orange-400);
   --chart-same: var(--color-slate-300);

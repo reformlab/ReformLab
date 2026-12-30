@@ -86,8 +86,7 @@ def view_of(result: SimulationResult, name: str, by: Sequence[str] = (), year: i
     elif year is None:
         year = pc.min(_table_of(result)[YEAR]).as_py()
     if needs_households:
-        need = Text("What each household gains or loses", "Ce que chaque ménage gagne ou perd")
-        return draw(_households(result.households(need).table, by, year), by)
+        return draw(_households(result.households(needs_households).table, by, year), by)
     return draw(_only(result.by_group(*(column for column in by if column != YEAR)), year), by)
 
 
@@ -157,12 +156,13 @@ def _means(groups: pa.Table, by: Sequence[str]) -> View:
     winners, losers = (100 * numbers(table, name) / households for name in ("winners", "losers"))
     share = np.divide(100 * total, before, out=np.full(len(total), np.nan), where=before > 0)
     figures = {
+        "rows": numbers(table, "rows").astype(np.int64),
         "households": households.round().astype(np.int64),
         "mean_income": before / households,
         "mean_effect": total / households,
         "share_of_income": pa.array(share, from_pandas=True),
         "losers": losers,
-        "unchanged": np.maximum(100 - winners - losers, 0),
+        "unchanged": (100 - winners - losers).round(9),
         "winners": winners,
     }
     return View(_table(table.select(list(by)), figures), about)
@@ -253,9 +253,10 @@ def _points(households: pa.Table, by: Sequence[str]) -> View:
         met = np.bincount(order[np.searchsorted(along, steps)])
         rows = np.flatnonzero(met)
         stands_for = met[rows] * along[-1] / MOST_POINTS
+        about["drawn"] = len(rows)
     drawn = households.take(rows)
     figures = {"sorted_by": place[rows], "effect": effect[rows], "households": stands_for}
-    about |= {"rows": households.num_rows, "outside": outside, "drawn": len(rows)}
+    about |= {"rows": households.num_rows, "outside": outside}
     return View(_table(drawn.select(["household_id", YEAR, *by]), figures), about)
 
 
@@ -277,13 +278,13 @@ def _budget(groups: pa.Table, by: Sequence[str]) -> View:
     return View(_table(table.select([YEAR]), paid))
 
 
-# How each view is made, how many groups it takes and whether it needs every household
-_VIEWS: dict[str, tuple[Callable[[pa.Table, Sequence[str]], View], int, bool]] = {
-    "means": (_means, 2, False),
-    "spread": (_spread, 2, True),
-    "distribution": (_distribution, 1, True),
-    "points": (_points, 1, True),
-    "budget": (_budget, 0, False),
+# How each view is made, how many groups it takes, and what it is called if it needs every household
+_VIEWS: dict[str, tuple[Callable[[pa.Table, Sequence[str]], View], int, Text | None]] = {
+    "means": (_means, 2, None),
+    "spread": (_spread, 2, Text("The spread within a group", "La dispersion dans un groupe")),
+    "distribution": (_distribution, 1, Text("The number by amount", "La répartition des montants")),
+    "points": (_points, 1, Text("One point per row", "Un point par ligne")),
+    "budget": (_budget, 0, None),
 }
 
 

@@ -47,13 +47,16 @@ describe("PopulationProfiler", () => {
   it("first column (income) is selected by default and shows numeric profile", () => {
     render(<PopulationProfiler {...defaultProps} />);
     // The panel header should show the column name
-    expect(screen.getByText("Distribution")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Distribution of income" })).toBeInTheDocument();
     expect(screen.getByText("Percentiles")).toBeInTheDocument();
   });
 
-  it("shows histogram aria-label for numeric column", () => {
+  it("draws a bar for each band of the column", () => {
     render(<PopulationProfiler {...defaultProps} />);
-    expect(screen.getByLabelText(/histogram for income/i)).toBeInTheDocument();
+    const [income] = mockPopulationProfile.columns;
+    const bands = income.profile.type === "numeric" ? income.profile.histogram_buckets : [];
+    expect(bands.length).toBeGreaterThan(0);
+    expect(screen.getByRole("group", { name: "Distribution of income" }).querySelectorAll(".recharts-bar-rectangle")).toHaveLength(bands.length);
   });
 
   it("shows stats labels for numeric profile (min, max, mean)", () => {
@@ -70,7 +73,7 @@ describe("PopulationProfiler", () => {
     const regionBtn = screen.getByRole("button", { name: /region/i });
     await user.click(regionBtn);
     await waitFor(() => {
-      expect(screen.getByLabelText(/value counts for region/i)).toBeInTheDocument();
+      expect(screen.getByRole("group", { name: "Value counts for region" })).toBeInTheDocument();
     });
   });
 
@@ -126,7 +129,7 @@ describe("PopulationProfiler", () => {
       />,
     );
     await user.click(screen.getByRole("button", { name: /region/i }));
-    expect(screen.getByLabelText("Cross-tab: region × housing_type")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Cross-tab: region × housing_type" })).toBeInTheDocument();
   });
 
   it("renders column type badges (num/cat) in sidebar", () => {

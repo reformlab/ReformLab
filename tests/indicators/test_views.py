@@ -57,6 +57,7 @@ def test_mean_effect_share_of_income_winners_and_losers() -> None:
     assert view.table.to_pylist() == [
         {
             "tenure": "owner",
+            "rows": 3,
             "households": 8,
             "mean_income": 40_000.0,  # (2 x 30,000 + 4 x 40,000 + 2 x 50,000) / 8
             "mean_effect": -100.0,  # -(2 x 300 + 2 x 100) / 8
@@ -67,6 +68,7 @@ def test_mean_effect_share_of_income_winners_and_losers() -> None:
         },
         {
             "tenure": "tenant",
+            "rows": 2,
             "households": 2,
             "mean_income": 15_000.0,
             "mean_effect": 40.0,
@@ -134,7 +136,7 @@ def test_every_line_is_a_point_when_there_are_few() -> None:
     assert view.table["effect"].to_pylist() == [100, -20, -300, 0, -100]
     assert view.table["sorted_by"].to_pylist() == _LINES["income"]
     assert view.table["households"].to_pylist() == _LINES["household_weight"]
-    assert view.about == {"rows": 5, "outside": 0, "drawn": 5}
+    assert view.about == {"rows": 5, "outside": 0}
 
 
 def _many() -> pa.Table:
@@ -158,6 +160,7 @@ def test_some_of_many_households_stand_for_all_of_them() -> None:
     drawn, weights = view.table, np.asarray(population["household_weight"])
 
     assert 0 < drawn.num_rows <= MOST_POINTS and view.about["rows"] == 20_000
+    assert view.about["drawn"] == drawn.num_rows
     assert view.table.equals(result.view("points", ["children"]).table)
     # Those left out of the frame are counted; the points stand for all the others
     stands_for = np.asarray(drawn["households"])
