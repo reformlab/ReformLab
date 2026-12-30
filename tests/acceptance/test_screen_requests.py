@@ -9,6 +9,7 @@ frontend code, so the test fails if the two sides stop agreeing.
 from __future__ import annotations
 
 import io
+import json
 import re
 from pathlib import Path
 from typing import Any
@@ -142,6 +143,21 @@ def test_a_policy_set_opened_and_saved_again_gives_the_same_result(api: TestClie
         _revenue(api, _run_id(_launch(api, portfolio_name=name))) for name in ("first", "again")
     )
     assert first == again
+
+
+def test_a_policy_set_saved_again_under_its_name_is_simulated_with_its_new_rates(api: TestClient) -> None:
+    # The screen sends these very bodies: frontend/src/__tests__/workflows/policy-set-saves.test.tsx
+    source = _ROOT / "frontend/src/__tests__/fixtures/policy-set-saves.json"
+    saves = json.loads(source.read_text(encoding="utf-8"))
+
+    created = api.post("/api/portfolios", json=saves["create"])
+    assert created.status_code == 201, created.text
+    before = _revenue(api, _run_id(_launch(api, portfolio_name="daily-work")))
+
+    updated = api.put("/api/portfolios/daily-work", json=saves["update"])
+    assert updated.status_code == 200, updated.text
+    after = _revenue(api, _run_id(_launch(api, portfolio_name="daily-work")))
+    assert after == pytest.approx([revenue * 60 / 44.6 for revenue in before])
 
 
 def test_two_taxes_add_up_and_compare_with_one(api: TestClient) -> None:

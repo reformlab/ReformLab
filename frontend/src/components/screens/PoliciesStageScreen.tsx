@@ -44,6 +44,7 @@ import { getPopulationProfile } from "@/api/populations";
 import { useAppState } from "@/contexts/AppContext";
 import { Play } from "lucide-react";
 import type { PolicyOverlap, Category, EditableParameterGroup, TemplateDetailResponse } from "@/api/types";
+import type { WorkspaceScenario } from "@/types/workspace";
 // Story 27.11: Use unified portfolio dialog hook
 import { buildPortfolioPolicies, usePortfolioDialog } from "@/hooks/usePortfolioDialog";
 // Story 25.6: Import validation functions
@@ -127,10 +128,24 @@ function PolicyComposer() {
   } = useAppState();
   // An answer of the server that arrives late never changes another scenario, opened meanwhile
   const scenarioId = activeScenario?.id;
-  const updateScenarioField = useCallback<typeof updateActiveScenario>(
-    (field, value) => updateActiveScenario(field, value, scenarioId),
-    [scenarioId, updateActiveScenario],
-  );
+  const updateScenarioField = useCallback(<K extends keyof WorkspaceScenario>(
+    field: K,
+    value: WorkspaceScenario[K],
+    unless?: (now: WorkspaceScenario) => boolean,
+  ) => {
+    if (unless) updateActiveScenario(field, value, scenarioId, unless);
+    else updateActiveScenario(field, value, scenarioId);
+  }, [scenarioId, updateActiveScenario]);
+  // Nor does it undo what the user changed in this scenario since the click
+  const updateUnlessChanged = <K extends "portfolioName" | "unsavedPolicies">(field: K, value: WorkspaceScenario[K]) => {
+    updateScenarioField(field, value, (now) => now[field] !== activeScenario?.[field]);
+  };
+  // False once the user left step 1: an answer then finds no screen to fill
+  const onScreenRef = useRef(true);
+  useEffect(() => {
+    onScreenRef.current = true;
+    return () => { onScreenRef.current = false; };
+  }, []);
 
   // ============================================================================
   // Local composition state
@@ -672,10 +687,12 @@ function PolicyComposer() {
     composition,
     loadedPortfolioRef: loadedRef,
     setActivePortfolioName,
-    updateScenarioPortfolioName: (name) => updateScenarioField("portfolioName", name),
+    updateScenarioPortfolioName: (name) => { updateUnlessChanged("portfolioName", name); },
     setSelectedPortfolioName,
     refetchPortfolios,
-    onSavedSuccessfully: forgetUnsaved,
+    // A policy that arrived during the save is not in the set: it stays an unsaved one.
+    // `editedRef` stays as it is: that policy may not be on screen yet.
+    onSavedSuccessfully: () => { updateUnlessChanged("unsavedPolicies", null); },
     // Story 27.9: Pass categories for type-category naming
     categories,
   });
@@ -695,12 +712,19 @@ function PolicyComposer() {
     loadedPortfolioRef: loadedRef,
     setComposition,
     setActivePortfolioName,
-    updateScenarioPortfolioName: (name) => updateScenarioField("portfolioName", name),
+    updateScenarioPortfolioName: (name) => {
+      if (onScreenRef.current) updateScenarioField("portfolioName", name);
+      else updateUnlessChanged("portfolioName", name);
+    },
     setSelectedPortfolioName,
     setInstanceCounter: (value: number) => {
       instanceCounterRef.current = value;
     },
-    onLoadedSuccessfully: forgetUnsaved,
+    // The set takes the place of everything on screen, even of a policy that arrived meanwhile
+    onLoadedSuccessfully: () => {
+      if (onScreenRef.current) forgetUnsaved();
+      else updateUnlessChanged("unsavedPolicies", null);
+    },
   });
 
   // Story 27.11: Unified portfolio dialog hook - clone mode
@@ -746,10 +770,11 @@ function PolicyComposer() {
       toast.success(`Policy set '${name}' deleted`);
       // Step 1 still shows its policies: from now on they are unsaved ones
       if (activeScenario?.portfolioName === name) {
+        const otherSet = (now: WorkspaceScenario) => now.portfolioName !== name;
         loadedRef.current = null;
-        updateScenarioField("unsavedPolicies", composition);
-        updateScenarioField("portfolioName", null);
-        updateScenarioField("policyType", null);
+        updateScenarioField("unsavedPolicies", composition, (now) => otherSet(now) || now.unsavedPolicies !== null);
+        updateScenarioField("policyType", null, otherSet);
+        updateScenarioField("portfolioName", null, otherSet);
         setSelectedPortfolioName(null);
         setActivePortfolioName(null);
       }
@@ -927,6 +952,7 @@ function PolicyComposer() {
             templates={templates}
             selectedIds={inCompositionTemplateIds}
             onAddTemplate={addTemplateInstance}
+            disabled={busy}
             categories={categories}
             templateInstanceCounts={templateInstanceCounts}
           />

@@ -32,7 +32,7 @@ branding/        colours and logos, used by the frontend build
 ## Commands
 
 ```bash
-bash .claude/check.sh                             # before each push, about 2 minutes; GitHub adds the guides, the build and coverage
+bash .claude/check.sh                             # before each push, about 4 minutes; GitHub adds the guides, the build and coverage
 bash .claude/check.sh full                        # also guides, real OpenFisca, large populations, downloads
 
 uv sync --locked --all-extras --dev

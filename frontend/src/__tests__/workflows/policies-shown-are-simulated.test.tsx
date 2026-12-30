@@ -3,6 +3,7 @@
 /** Step 1 always shows the policies that a run would simulate, with the real state of the application. */
 
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/api/portfolios", () => ({
@@ -56,6 +57,7 @@ const SAVED: PortfolioDetailResponse = {
 /** The actions of the top bar, and the policies that a run would simulate. */
 function Workspace() {
   const state = useAppState();
+  const [open, setOpen] = useState(true);
   const { name, unsaved } = scenarioPolicy(state.activeScenario);
   const simulated = unsaved?.map((entry) => entry.name).join(", ");
   const rates = unsaved?.map((entry) => JSON.stringify(entry.rateSchedule)).join(", ");
@@ -67,16 +69,18 @@ function Workspace() {
       <button onClick={state.saveCurrentScenario}>Save scenario</button>
       <button onClick={state.cloneCurrentScenario}>Clone scenario</button>
       <button onClick={() => state.loadSavedScenario(state.savedScenarios[0].id)}>Open saved scenario</button>
-      <PoliciesStageScreen />
+      <button onClick={() => { setOpen(!open); }}>Leave or open step 1</button>
+      {open && <PoliciesStageScreen />}
     </>
   );
 }
 
 const start = () => render(<AppProvider><Workspace /></AppProvider>);
 const click = (name: string) => act(async () => { fireEvent.click(screen.getByRole("button", { name })); });
-const add = (name: string) => act(async () => {
-  fireEvent.click(within(screen.getByRole("region", { name: "Policy template browser" })).getByText(name));
-});
+const add = async (name: string) => {
+  const card = await within(screen.getByRole("region", { name: "Policy template browser" })).findByText(name);
+  await act(async () => { fireEvent.click(card); });
+};
 const load = async (name = /saved-set/) => {
   await click("Load");
   await act(async () => { fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name })); });
@@ -249,6 +253,60 @@ describe("policies shown in step 1 and policies simulated", () => {
     expect(screen.getByText(/rate for 2027/)).toBeInTheDocument();
     expect(screen.getByLabelText("Policy set has issues")).toBeInTheDocument();
   });
+
+  /** An answer of the server that comes when the test says so. */
+  const late = <T,>(value: T) => {
+    let come: () => void = () => undefined;
+    const answer = new Promise<T>((resolve) => { come = () => { resolve(value); }; });
+    return { answer, come: () => act(async () => { come(); }) };
+  };
+  const confirmSave = () => act(async () => {
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" }));
+  });
+
+  it.each([
+    ["deleted", "Unsaved policy set: Saved tax, Other tax"],
+    ["saved", "saved-set (modified): Saved tax, Other tax"],
+  ])("keep a policy whose answer comes while the set is being %s", async (action, expected) => {
+    const template = late(TEMPLATES[1]);
+    const request = late(SAVED);
+    vi.mocked(updatePortfolio).mockReturnValue(request.answer);
+    vi.mocked(deletePortfolio).mockReturnValue(request.answer.then(() => undefined));
+    start();
+    await click("New scenario");
+    await load();
+    vi.mocked(getTemplate).mockReturnValue(template.answer);
+    await add("Other tax");
+    if (action === "deleted") await click("Delete policy set saved-set");
+    else { await click("Save"); await confirmSave(); }
+    await add("Tax of the demo"); // Too late: refused, as everything else on screen
+    await template.come();
+    await request.come();
+    expect(shown()).toEqual(["Other tax", "Saved tax"]);
+    expect(simulated()).toBe(expected);
+  });
+
+  it.each(["Save", "Delete policy set saved-set", "Load"])(
+    "are those of the screen when the user left it during a slow answer to %s", async (action) => {
+      const request = late(SAVED);
+      vi.mocked(updatePortfolio).mockReturnValue(request.answer);
+      vi.mocked(deletePortfolio).mockReturnValue(request.answer.then(() => undefined));
+      start();
+      await click("New scenario");
+      await load();
+      await add("Other tax");
+      if (action === "Load") { vi.mocked(getPortfolio).mockReturnValue(request.answer); await load(); }
+      else await click(action);
+      if (action === "Save") await confirmSave();
+      await click("Leave or open step 1");
+      await click("Leave or open step 1");
+      await add("Tax of the demo");
+      expect(shown()).toEqual(["Tax of the demo", "Other tax", "Saved tax"]);
+      await request.come();
+      expect(shown()).toEqual(["Tax of the demo", "Other tax", "Saved tax"]);
+      expect(simulated()).toMatch(/: Saved tax, Other tax, Tax of the demo$/);
+    },
+  );
 
   it("cannot be changed while a set is loaded, saved or deleted", async () => {
     let answer: () => void = () => undefined;

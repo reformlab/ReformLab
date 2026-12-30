@@ -62,7 +62,7 @@ Un juge LLM partage les angles morts de l'auteur. Pour l'économie, l'arbitre fi
 
 - Environnement à choisir au lancement : **ReformLab** (tout internet). « Default » bloque l'INSEE, Eurostat et data.gouv.fr.
 - Machine mesurée le 30 décembre 2026 : 4 cœurs, 16 Go de mémoire, 59 Go de disque libres. `check.sh full` monte à 3,5 Go de mémoire et ne consomme presque pas de disque. La limite est le temps de calcul.
-- `check.sh` prend environ 2 minutes, `check.sh full` environ 5. Un seul agent à la fois le lance : deux en même temps se gênent. Les agents qui lisent ou cherchent peuvent être plusieurs.
+- `check.sh` prend environ 4 minutes, `check.sh full` environ 7. Un seul agent à la fois le lance : deux en même temps se gênent. Les agents qui lisent ou cherchent peuvent être plusieurs.
 - Un seul agent écrit dans le dossier. Pour en faire écrire deux, donner au second son propre worktree, avec ses paquets installés (environ 1,2 Go).
 - Une session par lot : le contexte reste court, et ce fichier fait le lien.
 
@@ -87,7 +87,7 @@ L'effet d'une réforme est compté par rapport à la taxe carbone en vigueur, 44
 ### Lot 3. Limites de l'écran (fait)
 
 - Un lien direct (`#results/comparison`) ouvre la page demandée, dès la première visite.
-- L'étape 1 montre toujours ce qui sera simulé, enregistré ou non : les politiques non enregistrées appartiennent au scénario (`unsavedPolicies`), donc cloner, rouvrir ou recommencer un scénario ne les mélange pas. L'écran dit si elles ne sont pas enregistrées.
+- L'étape 1 montre toujours ce qui sera simulé, enregistré ou non : les politiques non enregistrées appartiennent au scénario (`unsavedPolicies`), donc cloner, rouvrir ou recommencer un scénario ne les mélange pas. Une réponse lente du serveur n'efface pas ce que l'utilisateur a changé depuis son clic (`policies-shown-are-simulated.test.tsx`). L'écran dit si elles ne sont pas enregistrées.
 - Plusieurs politiques s'additionnent. Les cinq réglages « en cas de conflit » n'agissaient sur rien : ils sont retirés, et l'écran nomme les politiques qui portent sur la même chose les mêmes années.
 - Une population fabriquée par fusion est gardée par le serveur, s'ouvre, se supprime, et se simule si elle a `household_id`, `income` et `carbon_emissions`. Sinon l'écran et l'erreur nomment les colonnes absentes. Aucune fusion des sources publiques d'aujourd'hui ne les a toutes.
 - La méthode « conditional » garde ce qui existe des deux côtés et dit combien de lignes sont écartées. Communes de l'INSEE (2021) et voitures du SDES : 34 833 lignes gardées, 96 écartées. La bibliothèque et l'explorateur le redisent à chaque ouverture (`merge_assumptions`).
@@ -95,6 +95,7 @@ L'effet d'une réforme est compté par rapport à la taxe carbone en vigueur, 44
 - L'explorateur compte en ménages ou en lignes, au choix, quand le fichier a des poids.
 - Un paquet de réplication refait aussi une simulation de plusieurs politiques.
 - Une politique enregistrée ne contient plus le chemin de la machine.
+- **Reste** : le bouton « Upload » de la bibliothèque n'envoie pas le fichier. `PopulationUploadZone` ne lit que le début du fichier dans le navigateur, puis montre une carte que le serveur ne connaît pas. L'API, elle, accepte un fichier (`POST /api/populations/upload`).
 - Une population fusionnée recevait deux colonnes inventées (« garde son équipement » pour tous) et l'année 2025. Les deux sont retirées.
 
 Epic 30, points vérifiés : « 0 rows » vient d'un fichier illisible ou vide, et la carte le dit maintenant (30.1). Un nouveau scénario s'appelle « Untitled (population) », puis prend le nom de l'ensemble de politiques dès qu'il est enregistré ou choisi ; il garde « Untitled » tant que rien n'est enregistré, faute de nom à donner (30.2). Le nom de la population n'est plus précédé de « FR » quand il ne commence pas par « France ».

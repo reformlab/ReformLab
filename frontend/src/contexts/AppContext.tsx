@@ -80,11 +80,15 @@ interface AppState {
   setActiveScenario: (scenario: WorkspaceScenario | null) => void;
   /** Changes each time a scenario is opened, created or cloned. */
   scenarioOpenings: number;
-  /** With a scenario id, changes nothing once another scenario is open. */
+  /**
+   * With a scenario id, changes nothing once another scenario is open.
+   * With `unless`, changes nothing when it says so of the scenario as it is now: for an answer that comes late.
+   */
   updateScenarioField: <K extends keyof WorkspaceScenario>(
     field: K,
     value: WorkspaceScenario[K],
     scenarioId?: string,
+    unless?: (now: WorkspaceScenario) => boolean,
   ) => void;
 
   // Scenario entry flow actions (Story 20.2 — AC-3, AC-5)
@@ -271,10 +275,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     field: K,
     value: WorkspaceScenario[K],
     scenarioId?: string,
+    unless?: (now: WorkspaceScenario) => boolean,
   ) => {
     setActiveScenario((current) => {
       if (!current) return null;
       if (scenarioId && scenarioId !== current.id) return current;
+      if (unless?.(current)) return current;
 
       // Story 22.3: Track manual edits to the name field
       if (field === "name" && current.id) {

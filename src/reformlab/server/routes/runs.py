@@ -353,7 +353,7 @@ def _persist_run_outputs(
                 finished_at=finished_at,
                 status=status,
                 portfolio_policy_count=portfolio_policy_count,
-                    exogenous_series_hash=exog_hash,
+                exogenous_series_hash=exog_hash,
                 exogenous_series_names=exog_names,
                 population_source=population_source,
             ),

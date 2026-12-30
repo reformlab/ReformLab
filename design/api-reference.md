@@ -315,7 +315,7 @@ Create and save a new portfolio of one or more policies. Their amounts add up.
 
 Update an existing portfolio's policies.
 
-**Request (`UpdatePortfolioRequest`):** Same as create, but `description` is optional (kept as it was if omitted).
+**Request (`UpdatePortfolioRequest`):** `policies` as in create, and an optional `description` (kept as it was if omitted). No `name`: the one of the address counts.
 
 **Response (200):** `PortfolioDetailResponse` with new version_id.
 

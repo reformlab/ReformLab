@@ -351,7 +351,7 @@ describe("PoliciesStageScreen — AC-4, AC-5: Portfolio-scenario integration", (
 
     await waitFor(() => {
       expect(createPortfolio).toHaveBeenCalledTimes(1);
-      expect(updateScenarioField).toHaveBeenCalledWith("portfolioName", "my-portfolio", "test-1");
+      expect(updateScenarioField).toHaveBeenCalledWith("portfolioName", "my-portfolio", "test-1", expect.any(Function));
       expect(setSelectedPortfolioName).toHaveBeenCalledWith("my-portfolio");
     });
   });
@@ -475,8 +475,8 @@ describe("PoliciesStageScreen — AC-4, AC-5: Portfolio-scenario integration", (
 
     await waitFor(() => {
       expect(deletePortfolio).toHaveBeenCalledWith("my-portfolio");
-      expect(updateScenarioField).toHaveBeenCalledWith("portfolioName", null, "test-1");
-      expect(updateScenarioField).toHaveBeenCalledWith("policyType", null, "test-1");
+      expect(updateScenarioField).toHaveBeenCalledWith("portfolioName", null, "test-1", expect.any(Function));
+      expect(updateScenarioField).toHaveBeenCalledWith("policyType", null, "test-1", expect.any(Function));
       expect(setSelectedPortfolioName).toHaveBeenCalledWith(null);
     });
   });

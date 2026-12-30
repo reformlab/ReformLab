@@ -37,6 +37,7 @@ interface PortfolioTemplateBrowserProps {
   categories?: Category[] | null;
   // Story 25.2: Count of instances per template in composition
   templateInstanceCounts?: Record<string, number>;
+  disabled?: boolean;
 }
 
 // Helper component to render a single template card
@@ -45,26 +46,29 @@ interface TemplateCardProps {
   inComposition: boolean;
   instanceCount: number;
   templateCategory: Category | null | undefined;
-  onAdd: () => void;
+  /** Undefined when no policy can be added. */
+  onAdd: (() => void) | undefined;
 }
 
 function TemplateCard({ template, inComposition, instanceCount, templateCategory, onAdd }: TemplateCardProps) {
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      onAdd();
+      onAdd?.();
     }
   };
   return (
     <div
       role="button"
       aria-pressed={inComposition}
+      aria-disabled={!onAdd}
       tabIndex={0}
       onClick={onAdd}
       onKeyDown={handleKeyDown}
       className={cn(
         "w-full border p-3 text-left transition-colors",
-        "border-slate-200 bg-white hover:bg-slate-50",
+        "border-slate-200 bg-white",
+        onAdd ? "hover:bg-slate-50" : "cursor-not-allowed opacity-50",
       )}
     >
       <div className="flex items-start justify-between gap-2">
@@ -188,6 +192,7 @@ export function PortfolioTemplateBrowser({
   onToggleTemplate,
   categories,
   templateInstanceCounts = {},
+  disabled = false,
 }: PortfolioTemplateBrowserProps) {
   const [query, setQuery] = useState("");
   // Story 25.1 / Task 3.3: Category filter state
@@ -328,7 +333,7 @@ export function PortfolioTemplateBrowser({
                 inComposition={inComposition}
                 instanceCount={instanceCount}
                 templateCategory={templateCategory}
-                onAdd={() => handleTemplateAction?.(template.id)}
+                onAdd={disabled ? undefined : () => handleTemplateAction?.(template.id)}
               />
             );
           })}
@@ -358,7 +363,7 @@ export function PortfolioTemplateBrowser({
                       inComposition={inComposition}
                       instanceCount={instanceCount}
                       templateCategory={templateCategory}
-                      onAdd={() => handleTemplateAction?.(template.id)}
+                      onAdd={disabled ? undefined : () => handleTemplateAction?.(template.id)}
                     />
                   );
                 })}

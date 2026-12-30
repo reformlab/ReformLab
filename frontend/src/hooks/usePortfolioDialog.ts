@@ -229,17 +229,16 @@ export function usePortfolioDialog(
     setSaving(true);
     try {
       const isUpdate = portfolioSaveName === saveParams.loadedPortfolioRef.current;
-      const portfolioData = {
-        name: portfolioSaveName,
+      const content = {
         description: portfolioSaveDesc,
         policies: buildPortfolioPolicies(saveParams.composition, saveParams.templates),
       };
 
       if (isUpdate) {
-        await updatePortfolio(portfolioSaveName, portfolioData);
+        await updatePortfolio(portfolioSaveName, content);
         toast.success(`Policy set '${portfolioSaveName}' updated`);
       } else {
-        await createPortfolio(portfolioData);
+        await createPortfolio({ name: portfolioSaveName, ...content });
         toast.success(`Policy set '${portfolioSaveName}' saved`);
       }
 
