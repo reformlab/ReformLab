@@ -1,4 +1,5 @@
-"""Prototype, step 5: feasibility of benefits with OpenFisca on the same homes. December 2019, full take-up."""
+"""Prototype, step 5: feasibility of benefits with OpenFisca on the same homes. December 2019, full take-up.
+It needs cheque.py, incomes.py and census_homes.py, which the product code has replaced: see commit 7acd04a."""
 import sys; sys.path.insert(0, sys.argv[1])
 import time
 from cheque import *

@@ -169,9 +169,6 @@ export interface Template {
   name: Written;
   type: string;
   description: Written;
-  runtime_availability: "live_ready" | "live_unavailable";
-  /** Why a run cannot simulate it. */
-  availability_reason: Text | null;
   default_policy: { rate_schedule: Record<string, number> } & Record<string, unknown>;
   /** What a user changes one number at a time. Empty for a carbon tax, which has another form. */
   parameters: Parameter[];

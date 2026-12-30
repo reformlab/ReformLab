@@ -1,8 +1,0 @@
-growth of incomes by decile [1.1 1.1 1.1 1.2 1.2 1.1 1.2 1.2 1.1]
-rule of 2024 (home)                             4510 k  698.1 MEUR  mean 154.8  D1-D4 % [99.2 55.1  2.   0. ]  units [45.3 34.4 20.3]
-rule of 2025, income shared by earners          5048 k  754.0 MEUR  mean 149.4  D1-D4 % [99.1 60.6 11.4  3.1]  units [52.2 32.3 15.5]
-rule of 2025, part 0.5                          5201 k  773.2 MEUR  mean 148.7  D1-D4 % [99.3 62.9 14.4  3.5]  units [51.3 33.1 15.6]
-rule of 2025, part 0.7                          4573 k  691.7 MEUR  mean 151.2  D1-D4 % [99.  56.3  3.2  0. ]  units [52.3 31.3 16.4]
-rule of 2025, part 1.0                          4233 k  646.6 MEUR  mean 152.8  D1-D4 % [97.1 47.7  1.9  0. ]  units [53.9 29.7 16.4]
-rule of 2025, by earners, RFR 0.85              5442 k  805.7 MEUR  mean 148.0  D1-D4 % [99.6 68.3 15.   4.5]  units [52.  32.6 15.4]
-rule of 2025, by earners, RFR 0.95              4728 k  709.6 MEUR  mean 150.1  D1-D4 % [98.3 54.6  8.6  1.9]  units [52.5 32.1 15.4]
