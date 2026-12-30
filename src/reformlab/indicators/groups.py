@@ -82,8 +82,8 @@ def check_group_by(population: pa.Table | None, columns: Sequence[str]) -> None:
                 f"Un regroupement accepte au plus {MAX_COLUMNS} colonnes, chacune une seule fois",
             ),
             Text(
-                f"Give {MAX_COLUMNS} columns or fewer: the tenth of households is always there",
-                f"Donnez {MAX_COLUMNS} colonnes ou moins : le dixième de ménages est toujours là",
+                f"Give {MAX_COLUMNS} columns or fewer: the tenth is always there",
+                f"Donnez {MAX_COLUMNS} colonnes ou moins : le dixième est toujours là",
             ),
         )
     population = pa.table({}) if population is None else population
@@ -94,12 +94,12 @@ def check_group_by(population: pa.Table | None, columns: Sequence[str]) -> None:
                 _not_by([column]),
                 why_not_a_kind(population, column),
                 Text(
-                    f"Choose among {', '.join(possible)}, or give none to group by tenth of households only",
+                    f"Choose among {', '.join(possible)}, or give none to group by tenth only",
                     f"Choisissez parmi {', '.join(possible)}, ou aucune pour regrouper par dixième seulement",
                 )
                 if possible
                 else Text(
-                    "Give no column: the results are then grouped by tenth of households only",
+                    "Give no column: the results are then grouped by tenth only",
                     "Ne donnez aucune colonne : les résultats sont alors regroupés par dixième seulement",
                 ),
             )
@@ -142,7 +142,7 @@ def group_households(panel: pa.Table, columns: Sequence[str] = ()) -> pa.Table:
         weights = household_weights(rows)
         change = numbers(rows, "disposable_income") - numbers(rows, _income_without(rows))
         if not (np.all(np.isfinite(change)) and np.all(np.isfinite(numbers(rows, "income")))):
-            raise ValueError(Text("Some households have no income", "Des ménages n'ont pas de revenu"))
+            raise ValueError(Text("Some rows have no income", "Des lignes n'ont pas de revenu"))
         figures = {
             "rows": np.ones(rows.num_rows, dtype=np.int64),
             "households": weights,

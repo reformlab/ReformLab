@@ -106,8 +106,8 @@ def weighted_deciles(incomes: np.ndarray, weights: np.ndarray) -> np.ndarray:
     if not len(incomes) or weights.sum() <= 0:
         raise ValueError(
             Text(
-                "Tenths cannot be made: no household has a weight above 0",
-                "Les dixièmes ne peuvent pas être formés : aucun ménage n'a un poids supérieur à 0",
+                "Tenths cannot be made: no row has a weight above 0",
+                "Les dixièmes ne peuvent pas être formés : aucune ligne n'a un poids supérieur à 0",
             )
         )
     order = np.argsort(incomes, kind="stable")

@@ -69,7 +69,7 @@ _MEANINGS = {
         "Case de la déclaration de revenus qui donne une demi-part",
     ),
     "overseas_reduction": Text(
-        "Lives overseas: 30 or 40 % off the tax", "Réside outre-mer : 30 ou 40 % d'impôt en moins"
+        "Lives overseas: 30 or 40% off the tax", "Réside outre-mer : 30 ou 40 % d'impôt en moins"
     ),
 }
 
@@ -119,8 +119,8 @@ def why_not_a_kind(population: pa.Table, column: str) -> Text:
         return Text("The population has no such column", "La population n'a pas cette colonne")
     if column in _quantities(population):
         return Text(
-            "It is an amount or an identifier, not a kind of household",
-            "C'est un montant ou un identifiant, pas un type de ménage",
+            "It is an amount or an identifier: it does not make groups",
+            "C'est un montant ou un identifiant : il ne forme pas de groupes",
         )
     for shown, name in kinds_of_household(population).items():
         if name == column:
