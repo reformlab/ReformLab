@@ -102,8 +102,8 @@ class ResultStore:
     """The folder of saved runs."""
 
     def __init__(self, base_dir: Path | None = None) -> None:
-        self._base_dir = base_dir or Path.home() / ".reformlab" / "results"
-        self._base_dir.mkdir(parents=True, exist_ok=True)
+        self.folder = base_dir or Path.home() / ".reformlab" / "results"
+        self.folder.mkdir(parents=True, exist_ok=True)
 
     def save_metadata(self, run_id: str, metadata: ResultMetadata) -> None:
         text = json.dumps(asdict(metadata), indent=2)
@@ -124,7 +124,7 @@ class ResultStore:
     def list_results(self) -> list[ResultMetadata]:
         """Return all the runs, the last one first. One that cannot be read is left out."""
         results = []
-        for path in self._base_dir.glob("*/metadata.json"):
+        for path in self.folder.glob("*/metadata.json"):
             try:
                 results.append(_read_metadata(path))
             except Exception:
@@ -203,8 +203,8 @@ class ResultStore:
 
     def _folder(self, run_id: str) -> Path:
         """Return the folder of a run, which can only be directly in the store."""
-        folder = (self._base_dir / run_id).resolve()
-        if folder.parent != self._base_dir.resolve():
+        folder = (self.folder / run_id).resolve()
+        if folder.parent != self.folder.resolve():
             raise ResultStoreError(f"Invalid run_id: {run_id!r}")
         return folder
 
