@@ -23,7 +23,7 @@ from reformlab.investment import (
 from reformlab.investment.calibration import ROLES
 from reformlab.investment.logit import log_odds, move_share
 from reformlab.investment.purchases import Shares, all_households, equipment
-from reformlab.templates.carbon_tax.current_law import current_law
+from reformlab.templates.current_law import current_law
 
 _FOLDER = Path(__file__).parents[2] / "data" / "populations" / "fr-deciles-2017"
 _YEARS = range(2026, 2036)

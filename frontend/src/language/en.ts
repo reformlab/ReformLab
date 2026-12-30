@@ -140,7 +140,7 @@ export const en = {
     save: "Save these policies",
     toAdd: "Policies to add",
     addOne: (name: string) => `Add ${name}`,
-    notInList: (names: string, why: string) => `Not in this list: ${names} (${why}).`,
+    notInList: (names: string) => `Not on this screen yet, simulated from Python and the server: ${names}.`,
     ofScenario: "Policies of this scenario",
     none: "Add a policy from the list: you can then change its rate.",
     ratesFor: (years: string) => `Rates for ${years}, the years to simulate: you can change them in step 3.`,
@@ -166,7 +166,7 @@ export const en = {
       "All that the tax brings in is paid back, more to some tenths of households than to others. " +
       `Shares, from the lowest tenth to the highest: ${shares}.`,
     unknownUse: (name: string) => `Unknown use of the revenue: ${name}.`,
-    notSimulated: "Not simulated yet: a run with this policy is refused.",
+    noForm: "This screen cannot change this policy yet: it is simulated as it was saved.",
   },
 
   rateProblems: {

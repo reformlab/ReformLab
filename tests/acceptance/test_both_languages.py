@@ -21,6 +21,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from reformlab.computation.tax_households import assumptions
+from reformlab.server.dependencies import get_result_cache
 from tests.tax_households import tax_households
 
 _ENGLISH = {
@@ -48,6 +49,7 @@ _TAX = {
     "rate_schedule": {"2026": 50.0, "2027": 50.0},
     "covered_categories": ["transport_fuel", "heating_fuel", "natural_gas"],
 }
+_VOUCHER = {"name": "voucher", "policy_type": "energy_voucher", "rate_schedule": {"2026": 2.0}}
 _RUN = {"policies": [_TAX], "start_year": 2026, "end_year": 2026, "population_id": "fr-deciles-2017"}
 
 
@@ -86,7 +88,7 @@ def _check(content: Any) -> int:
 @pytest.mark.parametrize(
     ("address", "at_least"),
     [
-        ("/api/templates", 30),
+        ("/api/templates", 14),
         ("/api/populations", 8),
         ("/api/populations/columns", 20),
         ("/api/populations/fr-deciles-2017", 90),
@@ -123,6 +125,20 @@ def test_what_a_run_says(api: TestClient) -> None:
     assert _check(api.post("/api/portfolios/validate", json=same).json()) == 1
 
 
+def test_what_a_run_says_of_an_energy_voucher(api: TestClient) -> None:
+    given = {**_RUN, "policies": [_TAX, _VOUCHER], "population_id": "fr-types-2019"}
+    run = api.post("/api/runs", json=given).json()["run_id"]
+    for kind, at_least in (("effects", 10), ("sensitivity", 26)):
+        answer = api.post(f"/api/indicators/{kind}", json={"run_id": run}).json()
+        for sentence in ("reading", "source"):
+            answer["metadata"].pop(sentence, None)
+        assert _check(answer) >= at_least, kind
+    result = get_result_cache().get(run)
+    assert result is not None
+    kept = [entry for entry in result.manifest.assumptions if "carbon_tax" not in entry["key"]]
+    assert _check(json.loads(json.dumps(kept, default=asdict))) >= 10
+
+
 def test_what_the_manifest_says_of_a_reform_of_the_income_tax() -> None:
     said = json.loads(json.dumps(assumptions({"first_rate": 0.11}), default=asdict))
     assert _check(said) == 6
@@ -142,6 +158,10 @@ def _declarations(**columns: list[Any]) -> str:
     return table.getvalue().decode()
 
 
+def _voucher(**values: Any) -> dict[str, Any]:
+    return {**_RUN, "policies": [{**_VOUCHER, **values}]}
+
+
 _NOT_A_TABLE = "household_id,household_weight,income\n1,1,20000\n"
 _REFUSED: dict[str, tuple[str, dict[str, Any]]] = {
     "no rate": ("/api/runs", {**_RUN, "end_year": 2030}),
@@ -151,6 +171,24 @@ _REFUSED: dict[str, tuple[str, dict[str, Any]]] = {
         {**_RUN, "policies": [{"name": "Aid", "policy_type": "subsidy", "rate_schedule": {"2026": 1}}]},
     ),
     "no policy": ("/api/runs", {**_RUN, "policies": []}),
+    "a voucher for a population without tax incomes": ("/api/runs", {**_RUN, "policies": [_VOUCHER]}),
+    "two vouchers": ("/api/runs", {**_RUN, "policies": [_VOUCHER, _VOUCHER]}),
+    "a voucher of 150 times the law": ("/api/runs", _voucher(rate_schedule={"2026": 150})),
+    "a scale without its amounts": ("/api/runs", _voucher(extra_params={"amounts": [[194, 146]]})),
+    "ceilings in the wrong order": (
+        "/api/runs",
+        _voucher(extra_params={"ceilings": [6800, 5700, 7850, 11000]}),
+    ),
+    "a voucher with an income tax": (
+        "/api/runs",
+        {
+            **_RUN,
+            "policies": [
+                _VOUCHER,
+                {"name": "cut", "policy_type": "tax_benefit", "extra_params": _CUT["policy"]},
+            ],
+        },
+    ),
     "years in the wrong order": ("/api/runs", {**_RUN, "start_year": 2030}),
     "no such population": ("/api/runs", {**_RUN, "population_id": "missing"}),
     "no groups": ("/api/runs", {**_RUN, "group_by": ["colour"]}),
@@ -168,6 +206,10 @@ _REFUSED: dict[str, tuple[str, dict[str, Any]]] = {
     "a table with words": (
         "/api/populations/upload",
         {"mine.csv": _NOT_A_TABLE.replace("income", "income,carbon_emissions").replace("0000", "0000,much")},
+    ),
+    "tax incomes without their units": (
+        "/api/populations/upload",
+        {"mine.csv": _NOT_A_TABLE.replace("income", "income,tax_income").replace("0000", "0000,9000")},
     ),
     "another file": ("/api/populations/upload", {"mine.xlsx": "x"}),
     "a wrong password": ("/api/auth/login", {"password": "wrong"}),

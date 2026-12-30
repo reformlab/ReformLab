@@ -25,15 +25,15 @@ from reformlab.investment.purchases import (
     equipment,
     scale,
 )
-from reformlab.templates.carbon_tax.current_law import CURRENT_LAW_RATE, CURRENT_LAW_SOURCE, current_law
-from reformlab.templates.carbon_tax.sensitivity import (
+from reformlab.templates.current_law import CURRENT_LAW_RATE, CURRENT_LAW_SOURCE, current_law
+from reformlab.templates.schema import CarbonTaxParameters, PolicyParameters
+from reformlab.templates.sensitivity import (
     Variant,
     VariantResult,
-    carbon_tax_sensitivity,
+    household_sensitivity,
     rate_paid,
     scale_energy,
 )
-from reformlab.templates.schema import CarbonTaxParameters
 from reformlab.text import Text, listed
 
 if TYPE_CHECKING:
@@ -148,7 +148,7 @@ class InvestmentRun:
         return InvestmentAdapter(adapter, under_policies), InvestmentAdapter(adapter, under_law)
 
     def sensitivity(
-        self, variants: Sequence[Variant], reference: Sequence[CarbonTaxParameters]
+        self, variants: Sequence[Variant], reference: Sequence[PolicyParameters]
     ) -> dict[int, list[VariantResult]]:
         """Compute the effects of each year with every variant of the data, then of the purchases."""
         results: dict[int, list[VariantResult]] = {year: [] for year in self.years}
@@ -157,14 +157,14 @@ class InvestmentRun:
         for entry, model in models:
             under_policies, under_law = self.scales(model)
             for year in self.years:
-                outcomes = carbon_tax_sensitivity(
+                outcomes = household_sensitivity(
                     self.population,
                     self.policies,
-                    year,
+                    [year],
                     variants if entry is None else (),
                     reference=reference,
                     equipment=(under_policies[year], under_law[year]),
-                )
+                )[year]
                 if entry is not None:
                     named = Variant(entry["name"], entry["label"], entry["source"])
                     outcomes = [replace(outcome, variant=named) for outcome in outcomes]
@@ -226,4 +226,3 @@ def recorded_run(
     """Rebuild the purchases of a run from its manifest: a run keeps the values it was made with."""
     law_rate = float(recorded["current_law_rate"])
     return InvestmentRun(Calibration.from_dict(recorded), population, tuple(policies), years, law_rate)
-
