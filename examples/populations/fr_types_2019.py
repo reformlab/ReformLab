@@ -16,8 +16,9 @@ Run: ``uv run python examples/populations/fr_types_2019.py``
 from __future__ import annotations
 
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pyarrow as pa
@@ -29,11 +30,13 @@ from french_figures import (
     carbon_tax_checks,
     figures_by_tenth,
     national_figures,
+    write_variants,
 )
 
 from reformlab.data.weights import WEIGHT_COLUMN
 from reformlab.population.synthesis import (
     Assumption,
+    Check,
     Recipe,
     Step,
     even_tenths,
@@ -41,6 +44,7 @@ from reformlab.population.synthesis import (
     split_by_shares,
     write_population,
 )
+from reformlab.templates.carbon_tax.current_law import CURRENT_LAW_RATE
 
 ID = "fr-types-2019"
 FOLDER = POPULATIONS / ID
@@ -58,11 +62,13 @@ SURFACES = {
 }
 CENSUS_ROWS_NEEDED = 100
 # Income, conversions and published results, read in the same way for both populations.
-SHARED_SOURCES = ("S5", "S6", "S7", "S9", "S12")
+SHARED_SOURCES = ("F", "S5", "S6", "S7", "S9", "S10", "S12")
 FUELS = {"petrol": "energy_transport_fuel", "diesel": "energy_transport_diesel"}
+HEATING = ("energy_heating_fuel", "energy_natural_gas")
+KM_PER_CAR = {fuel: NATIONAL[f"km_per_{fuel}_car"] for fuel in FUELS}
 
 
-def households_by_cars() -> tuple[pa.Table, Step]:
+def households_by_cars(national_km: Mapping[str, float] = KM_PER_CAR) -> tuple[pa.Table, Step]:
     """Return one line per tenth and number of cars, with the litres burnt in a year."""
     table = figures_by_tenth(FOLDER / "published_by_tenth.csv")
     none, one, two, three = (
@@ -79,7 +85,6 @@ def households_by_cars() -> tuple[pa.Table, Step]:
     }
     # The kilometres of a tenth are published for all its cars, and those of a diesel car for all
     # tenths: a diesel car drives 1.58 times as much as a petrol one in every tenth.
-    national_km = {fuel: NATIONAL[f"km_per_{fuel}_car"] for fuel in FUELS}
     mean_km = sum(share[fuel] * national_km[fuel] for fuel in FUELS) / sum(share.values())
     driven = table["cars_driven_thousand"] / (table["households_thousand"] * table["cars_per_household"])
     litres_per_car = {
@@ -112,7 +117,10 @@ def households_by_cars() -> tuple[pa.Table, Step]:
 
 
 def add_heating_and_income(
-    households: pa.Table, census: pa.Table, keys: Sequence[str]
+    households: pa.Table,
+    census: pa.Table,
+    keys: Sequence[str],
+    surfaces: Mapping[str, float] = SURFACES,
 ) -> tuple[pa.Table, list[Step]]:
     """Give each household a dwelling, its gas and oil, and an income.
 
@@ -142,7 +150,7 @@ def add_heating_and_income(
             / heat["heating_oil_net_heat"],
         ),
     }
-    surface = np.array([SURFACES[band] for band in table["surface_band"].to_pylist()], dtype=float)
+    surface = np.array([surfaces[band] for band in table["surface_band"].to_pylist()], dtype=float)
     heating = np.array(table["heating"].to_pylist())
     energy, per_m2 = {}, {}
     for fuel, (name, total) in totals.items():
@@ -288,8 +296,96 @@ def known_gaps() -> dict[str, str]:
     }
 
 
-def build() -> tuple[pa.Table, Recipe]:
-    """Compute the population and its recipe from the tables of the folder."""
+def factors_by_tenth(table: pa.Table, other: pa.Table, columns: Sequence[str]) -> dict[str, list[float]]:
+    """Say by how much each tenth burns more or less in another version of the population."""
+
+    def burnt(households: pa.Table, column: str) -> np.ndarray:
+        amounts = households[column].to_numpy() * households[WEIGHT_COLUMN].to_numpy()
+        return np.bincount(households["income_decile"].to_numpy(), amounts)[1:]
+
+    return {name: np.round(burnt(other, name) / burnt(table, name), 4).tolist() for name in columns}
+
+
+def shared_variants(
+    table: pa.Table, checks: Sequence[Check], households: pa.Table, census: pa.Table, keys: Sequence[str]
+) -> list[dict[str, Any]]:
+    """What else the uncertain inputs of both populations could be: the range of their results.
+
+    The last three arguments are those that gave ``table`` with ``add_heating_and_income``.
+    """
+    paid = {check.name: check for check in checks}
+    motor, homes = (paid[f"Tax paid on {name}"] for name in ("motor fuels", "energy at home"))
+    tenths = [paid[f"Tax paid by tenth {tenth}"] for tenth in range(1, 11)]
+    same_total = sum(check.obtained for check in tenths) / sum(check.published for check in tenths)
+    other_split = [round(check.published / check.obtained * same_total, 4) for check in tenths]
+    same_homes, _ = add_heating_and_income(households, census.drop_columns(list(keys)), [])
+    same_use, _ = add_heating_and_income(households, census, keys, dict.fromkeys(SURFACES, 1.0))
+
+    national_2017 = national_figures(DECILES_2017)
+    m3_per_mwh = national_2017["gas_net_per_gross_mwh"] * 1000 / national_2017["gas_net_heat"]
+    transport, housing = (national_2017[f"elasticity_{use}"] for use in ("transport", "housing"))
+    prices = {
+        FUELS["petrol"]: (transport, NATIONAL["price_petrol"]),
+        FUELS["diesel"]: (transport, NATIONAL["price_diesel"]),
+        "energy_heating_fuel": (housing, NATIONAL["price_heating_oil"]),
+        "energy_natural_gas": (housing, round(NATIONAL["price_gas"] / m3_per_mwh, 4)),
+    }
+    return [
+        {
+            "name": "all_cars_litres",
+            "label": "Fuel used per 100 km by all cars registered in France, company cars included",
+            "source": "E, table G3.b, 2019",
+            "scale": {
+                column: round(
+                    NATIONAL[f"traffic_litres_per_100km_{fuel}"] / NATIONAL[f"litres_per_100km_{fuel}"], 4
+                )
+                for fuel, column in FUELS.items()
+            },
+        },
+        {
+            "name": "official_total",
+            "label": "Same total as the official estimate for 2019, which is higher",
+            "source": "S9, table 3 for motor fuels and part 2.1 for homes",
+            "scale": {
+                **dict.fromkeys(FUELS.values(), round(motor.published / motor.obtained, 4)),
+                **dict.fromkeys(HEATING, round(homes.published / homes.obtained, 4)),
+            },
+        },
+        {
+            "name": "other_distribution",
+            "label": "Same national total, shared between tenths as in the OFCE study of 2020",
+            "source": "S12, graph 6, survey of 2011",
+            "scale": dict.fromkeys((*FUELS.values(), *HEATING), other_split),
+        },
+        {
+            "name": "same_homes",
+            "label": "Same kinds of homes and heating in every household, with or without a car",
+            "source": "C for the shares, all households together",
+            "scale": factors_by_tenth(table, same_homes, HEATING),
+        },
+        {
+            "name": "same_use_by_home",
+            "label": "Same quantity in every home heated with gas, or with oil, whatever its surface",
+            "source": "D for the national totals",
+            "scale": factors_by_tenth(table, same_use, HEATING),
+        },
+        {
+            "name": "behavioural_response",
+            "label": "Households adjust energy use to the gap between this rate and the "
+            f"{CURRENT_LAW_RATE} EUR/tCO2 in 2019 prices",
+            "source": "S10 for elasticities, F for the prices of 2019, S9 for the rate of 2019",
+            "observed_rate": CURRENT_LAW_RATE,
+            "vat": national_2017["vat"] / 100,
+            "price_response": {
+                column: {"elasticity": elasticity, "price": price}
+                for column, (elasticity, price) in prices.items()
+            },
+        },
+    ]
+
+
+def build() -> tuple[pa.Table, Recipe, list[dict[str, Any]]]:
+    """Compute the population, its recipe and its variants from the tables of the folder."""
     lines, first_step = households_by_cars()
     census = pa_csv.read_csv(FOLDER / "census_2023.csv")
     table, steps = add_heating_and_income(lines, census, ["cars"])
@@ -340,12 +436,23 @@ def build() -> tuple[pa.Table, Recipe]:
         checks=carbon_tax_checks(table, table["income_decile"].to_numpy(), known_gaps()),
         warnings=shared_warnings(),
     )
-    return table, recipe
+    same_km, _ = households_by_cars(dict.fromkeys(FUELS, 1.0))
+    variants = [
+        *shared_variants(table, recipe.checks, lines, census, ["cars"]),
+        {
+            "name": "same_km",
+            "label": "A diesel car drives as much as a petrol one",
+            "source": "B, table 4.3 for all households, not by tenth",
+            "scale": factors_by_tenth(lines, same_km, list(FUELS.values())),
+        },
+    ]
+    return table, recipe, variants
 
 
 def main(folder: Path = FOLDER) -> None:
-    table, recipe = build()
+    table, recipe, variants = build()
     write_population(folder, table, recipe)
+    write_variants(folder, variants)
     print(f"{table.num_rows} types of households written to {folder}")
     for check in recipe.checks:
         gap = check.obtained / check.published - 1

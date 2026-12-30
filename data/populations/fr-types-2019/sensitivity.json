@@ -1,0 +1,195 @@
+[
+  {
+    "name": "all_cars_litres",
+    "label": "Fuel used per 100 km by all cars registered in France, company cars included",
+    "source": "E, table G3.b, 2019",
+    "scale": {
+      "energy_transport_fuel": 1.0299,
+      "energy_transport_diesel": 0.9464
+    }
+  },
+  {
+    "name": "official_total",
+    "label": "Same total as the official estimate for 2019, which is higher",
+    "source": "S9, table 3 for motor fuels and part 2.1 for homes",
+    "scale": {
+      "energy_transport_fuel": 1.079,
+      "energy_transport_diesel": 1.079,
+      "energy_heating_fuel": 1.1142,
+      "energy_natural_gas": 1.1142
+    }
+  },
+  {
+    "name": "other_distribution",
+    "label": "Same national total, shared between tenths as in the OFCE study of 2020",
+    "source": "S12, graph 6, survey of 2011",
+    "scale": {
+      "energy_transport_fuel": [
+        0.8522,
+        0.9216,
+        0.8947,
+        0.8919,
+        0.9259,
+        1.0278,
+        0.9511,
+        1.0041,
+        1.1489,
+        1.2372
+      ],
+      "energy_transport_diesel": [
+        0.8522,
+        0.9216,
+        0.8947,
+        0.8919,
+        0.9259,
+        1.0278,
+        0.9511,
+        1.0041,
+        1.1489,
+        1.2372
+      ],
+      "energy_heating_fuel": [
+        0.8522,
+        0.9216,
+        0.8947,
+        0.8919,
+        0.9259,
+        1.0278,
+        0.9511,
+        1.0041,
+        1.1489,
+        1.2372
+      ],
+      "energy_natural_gas": [
+        0.8522,
+        0.9216,
+        0.8947,
+        0.8919,
+        0.9259,
+        1.0278,
+        0.9511,
+        1.0041,
+        1.1489,
+        1.2372
+      ]
+    }
+  },
+  {
+    "name": "same_homes",
+    "label": "Same kinds of homes and heating in every household, with or without a car",
+    "source": "C for the shares, all households together",
+    "scale": {
+      "energy_heating_fuel": [
+        1.2909,
+        1.1736,
+        1.0924,
+        1.0191,
+        0.99,
+        0.9493,
+        0.9078,
+        0.9135,
+        0.8857,
+        0.9194
+      ],
+      "energy_natural_gas": [
+        1.0561,
+        1.0306,
+        1.0126,
+        0.9996,
+        0.9919,
+        0.9893,
+        0.9786,
+        0.9803,
+        0.9793,
+        0.9873
+      ]
+    }
+  },
+  {
+    "name": "same_use_by_home",
+    "label": "Same quantity in every home heated with gas, or with oil, whatever its surface",
+    "source": "D for the national totals",
+    "scale": {
+      "energy_heating_fuel": [
+        1.0878,
+        1.0545,
+        1.031,
+        1.0077,
+        0.9993,
+        0.9847,
+        0.9711,
+        0.9725,
+        0.9624,
+        0.9732
+      ],
+      "energy_natural_gas": [
+        1.1204,
+        1.0761,
+        1.0423,
+        1.009,
+        0.9944,
+        0.9748,
+        0.9492,
+        0.952,
+        0.9374,
+        0.9579
+      ]
+    }
+  },
+  {
+    "name": "behavioural_response",
+    "label": "Households adjust energy use to the gap between this rate and the 44.6 EUR/tCO2 in 2019 prices",
+    "source": "S10 for elasticities, F for the prices of 2019, S9 for the rate of 2019",
+    "observed_rate": 44.6,
+    "vat": 0.2,
+    "price_response": {
+      "energy_transport_fuel": {
+        "elasticity": -0.45,
+        "price": 1.507
+      },
+      "energy_transport_diesel": {
+        "elasticity": -0.45,
+        "price": 1.44
+      },
+      "energy_heating_fuel": {
+        "elasticity": -0.2,
+        "price": 0.931
+      },
+      "energy_natural_gas": {
+        "elasticity": -0.2,
+        "price": 0.8981
+      }
+    }
+  },
+  {
+    "name": "same_km",
+    "label": "A diesel car drives as much as a petrol one",
+    "source": "B, table 4.3 for all households, not by tenth",
+    "scale": {
+      "energy_transport_fuel": [
+        1.3953,
+        1.3788,
+        1.3856,
+        1.3957,
+        1.3876,
+        1.3924,
+        1.3689,
+        1.3627,
+        1.3583,
+        1.324
+      ],
+      "energy_transport_diesel": [
+        0.8808,
+        0.8704,
+        0.8747,
+        0.8811,
+        0.8759,
+        0.879,
+        0.8642,
+        0.8603,
+        0.8574,
+        0.8358
+      ]
+    }
+  }
+]

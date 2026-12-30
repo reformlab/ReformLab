@@ -36,17 +36,25 @@ Par dixième de niveau de vie (euros par ménage) :
 
 ## Fourchette
 
-Une variante à la fois, sur `fr-types-2019`. C'est une plage de sensibilité, pas un intervalle de confiance.
+Une variante à la fois (`sensitivity.json`, écrit par le script). C'est une plage de sensibilité, pas un intervalle de confiance. L'écran la montre. Ici, `fr-types-2019` à 44,6 €/t :
 
 | Variante | Md€ | € par ménage | 1er dixième | 10e dixième |
 | --- | --- | --- | --- | --- |
 | Valeur centrale | 4,79 | 164 | 105 | 188 |
 | Litres aux 100 km de toutes les voitures françaises (E) | 4,69 | 160 | 103 | 185 |
-| Une voiture diesel roule autant qu'une essence | 4,77 | 163 | 104 | 187 |
+| Même total que l'estimation officielle de 2019 (S9) | 5,23 | 179 | 115 | 205 |
+| Même total national, réparti entre dixièmes comme dans S12 | 4,79 | 164 | 89 | 233 |
 | Mêmes parts de logements et de chauffages pour tous les ménages | 4,79 | 164 | 112 | 185 |
 | Même consommation par logement, au lieu de par m² | 4,79 | 164 | 111 | 186 |
-| Dixièmes inégaux, comme dans l'enquête | 4,78 | 164 | 105 | 188 |
-| Dernière tranche de surface à 130 ou 160 m² | 4,79 | 164 | 105 ou 104 | 188 |
+| Réaction des ménages au prix (S10, prix de F) | 4,79 | 164 | 105 | 188 |
+| Une voiture diesel roule autant qu'une essence | 4,77 | 163 | 104 | 187 |
+
+À 100 €/t, la valeur centrale est de 10,73 Md€ et la fourchette va de 10,29 (réaction des ménages) à 11,73 Md€ (total officiel).
+
+- **Réaction des ménages** : les consommations sont celles de 2019, avec 44,6 €/t déjà dans les prix. Elle est donc nulle à ce taux. Le butane et le propane réagissent comme le fioul, dont ils ont la colonne.
+- **Même total, autre répartition.** Les deux variantes tirées de S9 et S12 ne se cumulent pas : à 250 €, le 10e dixième de S12 reste au-dessus de la fourchette.
+- Hors de `sensitivity.json`, parce que leur effet est inférieur à 0,2 % : les dixièmes inégaux de l'enquête (4,78 Md€) et la dernière tranche de surface à 130 ou 160 m² (4,79 Md€).
+- `fr-households-2019` a les mêmes variantes, sauf la dernière du tableau : ses kilomètres sont ceux de chaque voiture. De 4,67 à 5,23 Md€ à 44,6 €/t.
 
 - Avec les litres de E, l'écart sur les carburants passe de -7 à -10 %, juste hors tolérance (-10,3 %).
 - Compter le butane et le propane à leur propre facteur (65,5 au lieu de 73,7 tCO2/TJ) retirerait 0,01 Md€.
@@ -79,7 +87,7 @@ L'outil range les ménages par niveau de vie, et tous ceux d'un dixième ont ici
 - Dans `fr-types-2019`, un ménage sans voiture a autant d'unités de consommation qu'un ménage qui en a trois. Cela change son revenu, pas sa taxe.
 - Les ménages d'un même dixième y ont aussi la même voiture moyenne, en partie essence et en partie diesel : les gros rouleurs n'apparaissent que dans `fr-households-2019`.
 - Le gaz de cuisson ou d'eau chaude d'un logement chauffé autrement est compté dans les logements chauffés au gaz.
-- Ni deux-roues, ni outre-mer. Pas de fourchette à l'écran pour ces deux populations : il n'y a pas de `sensitivity.json`.
+- Ni deux-roues, ni outre-mer. Pas de décisions d'investissement pour ces deux populations : il n'y a pas d'`investment.json`.
 - Facteurs d'émission suisses (S5), à remplacer par la Base Carbone.
 
 ## Sources
@@ -91,12 +99,14 @@ L'outil range les ménages par niveau de vie, et tous ceux d'un dixième ont ici
 | C | [INSEE, Logements ordinaires en 2023](https://www.insee.fr/fr/statistiques/9070285), recensement de la population, fichier détail, 15 octobre 2026 | 21,1 millions de lignes de résidences principales, France métropolitaine |
 | D | [SDES (source Ceren), Consommation d'énergie par usage](https://www.statistiques.developpement-durable.gouv.fr/consommation-denergie-par-usage-et-parc-de-logements-par-energie-de-chauffage), 17 juillet 2026 | Résidentiel, 2019, climat réel : gaz 132,7 TWh, fioul 49,7, GPL 8,9 (PCI) |
 | E | [SDES, Bilan de la circulation en 2022](https://www.statistiques.developpement-durable.gouv.fr/bilan-de-la-circulation-en-2022), 16 novembre 2023 | Tableau G3.b, 2019 : 6,9 et 6,0 litres aux 100 km, voitures de société comprises |
+| F | [SDES, Bilan énergétique de la France pour 2019](https://www.statistiques.developpement-durable.gouv.fr/bilan-energetique-de-la-france-pour-2019), séries longues, 27 janvier 2021 | Prix de 2019, TTC : lignes N178 (SP95), N175 (gazole), N179 (fioul, 2 à 5 m³) et CO061 (gaz, résidentiel) |
 | S5 | [OFEV, Facteurs d'émission de CO2](https://www.bafu.admin.ch/dam/fr/sd-web/NlGIhzJ8OW0t/Faktenblatt_CO2-Emissionsfaktoren_01-2026_FR.pdf), janvier 2026, tableaux 1 et 2 | Facteurs et pouvoirs calorifiques |
 | S6 | [INSEE, Revenu disponible des ménages](https://www.insee.fr/fr/statistiques/5371205?sommaire=5371304), figure 2 | 37 670 € par ménage en 2018 |
 | S7 | [INSEE, Niveau de vie des personnes](https://www.insee.fr/fr/statistiques/5371207?sommaire=5371304), figure 1 | Niveau de vie moyen et limites des dixièmes de personnes, 2018 |
 | S9 | [Callonnec, Gouëdard, Jolivet, Contribution climat-solidarité](https://portail.documentation.developpement-durable.gouv.fr/pub/ITMOUV00253925-fiche-technique-sur-contribution-climat-solidarite.html), mars 2019, partie 2 et tableau 3 | Montants payés en 2019 |
+| S10 | [Douenne, document de travail FAERE 2018.10](http://faere.fr/pub/WorkingPapers/Douenne_FAERE_WP2018.10.pdf), partie 3 | Élasticités-prix de -0,45 (transport) et -0,2 (logement) |
 | S12 | [Malliet, OFCE Policy brief 62](https://www.ofce.sciences-po.fr/pdf/pbrief/2020/OFCEpbrief62.pdf), janvier 2020 | 176 € en moyenne (page 8) ; montants par dixième mesurés sur le graphique 6 |
 
-**Relu à la source** pour ces populations : A à E, S5, S6, S7, S9, et les 176 € de S12. **Non relu** : les montants par dixième de S12, repris de `fr-deciles-2017`.
+**Relu à la source** pour ces populations : A à F, S5, S6, S7, S9, et les 176 € de S12. **Non relu** : les montants par dixième de S12 et les élasticités de S10, repris de `fr-deciles-2017`.
 
 **Licences.** SDES : [licence ouverte](https://www.statistiques.developpement-durable.gouv.fr/mentions-legales). INSEE : [Licence Ouverte 2.0](https://www.insee.fr/fr/information/2008466) pour les « fichiers téléchargeables » du site, à condition de citer « Source : Insee » et la date. La page du fichier du recensement ne donne pas de condition particulière dans ce qui a été lu.

@@ -159,7 +159,7 @@ def test_same_inputs_give_the_same_files(tmp_path: Path) -> None:
 
 def test_the_shipped_types_are_what_their_builder_produces(tmp_path: Path) -> None:
     fr_types_2019.main(tmp_path)
-    for file in ("data.parquet", "recipe.json"):
+    for file in ("data.parquet", "recipe.json", "sensitivity.json"):
         assert (tmp_path / file).read_bytes() == (POPULATIONS / "fr-types-2019" / file).read_bytes(), file
 
 

@@ -53,8 +53,8 @@ class Variant:
         name: Short identifier.
         label: What changes, in plain words.
         source: Where the alternative value comes from.
-        scale: Factor applied to some energy columns: one number, or one per row of
-            the population.
+        scale: Factor applied to some energy columns: one number, or ten, one per tenth
+            of households from the poorest.
         price_response: Reaction by energy column, for a tax that differs from
             ``observed_rate``.
         observed_rate: Carbon tax rate already in the observed consumption, EUR/tCO2.
@@ -114,6 +114,8 @@ def _read_variants(entries: list[dict[str, Any]]) -> Iterator[Variant]:
         if not variant.scale and not responses:
             raise ValueError(f"variant {variant.name!r} changes nothing")
         for column, factor in variant.scale.items():
+            if np.shape(factor) not in ((), (10,)):
+                raise ValueError(f"variant {variant.name!r} needs 1 or 10 factors for {column!r}")
             if not np.all(np.isfinite(factors := np.asarray(factor, float))) or factors.min() < 0:
                 raise ValueError(f"variant {variant.name!r} has a negative factor for {column!r}")
         for column, response in responses.items():
@@ -169,13 +171,10 @@ def _apply(
     deciles: np.ndarray,
 ) -> pa.Table:
     """Return the population with the energy use this variant implies under the policies."""
-    factors = {column: np.asarray(factor, float) for column, factor in variant.scale.items()}
-    for column, factor in factors.items():
-        if factor.ndim and len(factor) != population.num_rows:
-            raise ValueError(
-                f"variant {variant.name!r} has {len(factor)} factors for {column!r}, "
-                f"but the population has {population.num_rows} rows"
-            )
+    factors = {}
+    for column, factor in variant.scale.items():
+        amounts = np.asarray(factor, float)
+        factors[column] = amounts[deciles - 1] if amounts.ndim else amounts
     for column, response in variant.price_response.items():
         kg = _kg_per_unit(column)
         rate = rate_paid(population, policies, year, deciles, column)

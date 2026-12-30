@@ -13,14 +13,13 @@ Run: ``uv run python examples/populations/fr_deciles_2017.py``
 from __future__ import annotations
 
 import csv
-import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pyarrow as pa
-from french_figures import DECILES_2017, SOURCES, carbon_tax_checks
+from french_figures import DECILES_2017, SOURCES, carbon_tax_checks, write_variants
 
 from reformlab.data.emission_factors import HOUSEHOLD_FUEL_FACTORS
 from reformlab.population.synthesis import Assumption, Recipe, Step, write_recipe
@@ -360,9 +359,7 @@ def main() -> None:
         writer = csv.DictWriter(file, fieldnames=list(rows[0]), lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
-    (FOLDER / "sensitivity.json").write_text(
-        json.dumps(built.variants, indent=2) + "\n", encoding="utf-8"
-    )
+    write_variants(FOLDER, built.variants)
     write_recipe(FOLDER, recipe(rows), "data.csv")
     print(f"{len(rows)} households and {len(built.variants)} variants written to {FOLDER}")
 

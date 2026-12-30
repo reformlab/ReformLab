@@ -20,7 +20,7 @@ from __future__ import annotations
 import sys
 import zipfile
 from collections.abc import Mapping, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -35,9 +35,10 @@ from fr_types_2019 import (
     add_heating_and_income,
     known_gaps,
     shared_assumptions,
+    shared_variants,
     shared_warnings,
 )
-from french_figures import SOURCES, carbon_tax_checks
+from french_figures import SOURCES, carbon_tax_checks, write_variants
 
 from reformlab.data.weights import WEIGHT_COLUMN
 from reformlab.population.download import download
@@ -230,14 +231,30 @@ def national_shares(census: pa.Table) -> pa.Table:
     return counted.set_column(counted.column_names.index("count"), "count", pc.round(counted["count"]))
 
 
-def build(survey: Path, census: Path) -> tuple[pa.Table, pa.Table, list[Step]]:
-    """Return the population, the national shares of the census and the steps, from the two files."""
+@dataclass(frozen=True)
+class Build:
+    """What the two files give. ``homes`` counts those of the census by group of ``KEYS``."""
+
+    table: pa.Table
+    steps: list[Step]
+    households: pa.Table
+    homes: pa.Table
+    national_shares: pa.Table
+
+
+def build(survey: Path, census: Path) -> Build:
+    """Compute the population from the two files."""
     households, survey_step = read_survey(survey)
     homes, census_step = read_census(census)
-    table, steps = add_heating_and_income(
-        _with_capped_keys(households), _count(_with_capped_keys(homes), [*KEYS, *_HOME]), KEYS
+    capped, counted = _with_capped_keys(households), _count(_with_capped_keys(homes), [*KEYS, *_HOME])
+    table, steps = add_heating_and_income(capped, counted, KEYS)
+    return Build(
+        table.drop_columns([_CARS, _PERSONS]),
+        [survey_step, census_step, *steps],
+        capped,
+        counted,
+        national_shares(homes),
     )
-    return table.drop_columns([_CARS, _PERSONS]), national_shares(homes), [survey_step, census_step, *steps]
 
 
 def recipe_of(
@@ -288,11 +305,15 @@ def main(folder: Path, downloads: Path = DOWNLOADS) -> None:
         if found.sha256 != known.sha256:
             warnings.append(f"File {name} changed since {known.downloaded}: the results may differ.")
         sources[name] = replace(known, sha256=found.sha256, downloaded=found.downloaded)
-    table, shares, steps = build(files["A"], files["C"])
-    write_population(folder, table, recipe_of(table, steps, list(sources.values()), warnings))
+    built = build(files["A"], files["C"])
+    recipe = recipe_of(built.table, built.steps, list(sources.values()), warnings)
+    write_population(folder, built.table, recipe)
+    write_variants(
+        folder, shared_variants(built.table, recipe.checks, built.households, built.homes, KEYS)
+    )
     # The national shares that fr_types_2019.py starts from: this is how its table was made.
-    pa_csv.write_csv(shares, folder / "census_2023.csv")
-    print(f"{table.num_rows} lines written to {folder}")
+    pa_csv.write_csv(built.national_shares, folder / "census_2023.csv")
+    print(f"{built.table.num_rows} lines written to {folder}")
 
 
 def _with_capped_keys(table: pa.Table) -> pa.Table:

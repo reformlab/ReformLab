@@ -8,8 +8,10 @@ The names are those of the pages ``_sources.md`` of the populations.
 from __future__ import annotations
 
 import csv
-from collections.abc import Mapping
+import json
+from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pyarrow as pa
@@ -18,6 +20,7 @@ from reformlab.data.weights import household_weights
 from reformlab.population.synthesis import Check, Source
 from reformlab.templates.carbon_tax.compute import tax_by_row
 from reformlab.templates.carbon_tax.current_law import CURRENT_LAW_RATE
+from reformlab.templates.carbon_tax.sensitivity import SENSITIVITY_FILE
 from reformlab.templates.schema import CarbonTaxParameters
 
 POPULATIONS = Path(__file__).resolve().parents[2] / "data" / "populations"
@@ -32,7 +35,7 @@ _NO_DATE = "not given"
 _SURVEY_PAGE = f"{_SDES}/resultats-detailles-de-lenquete-mobilite-des-personnes-de-2019"
 _READ_ON = "2026-12-30"
 
-# A to E are files, downloaded and read as a whole. The figures of S1 to S15 were copied by hand
+# A to F are files, downloaded and read as a whole. The figures of S1 to S15 were copied by hand
 # from their pages, so there is no file to recognise.
 _SOURCES = [
     Source(
@@ -84,6 +87,16 @@ _SOURCES = [
         _SDES_LICENCE,
         f"{_SDES}/media/6815/download?inline",
         "cef7c00cebd8222b1a9843a24ae4258305a7fb58f5e967367f9d6f9409c5caac",
+    ),
+    Source(
+        "F",
+        "SDES, Bilan énergétique de la France pour 2019, séries longues",
+        f"{_SDES}/bilan-energetique-de-la-france-pour-2019",
+        "2021-01-27",
+        _READ_ON,
+        _SDES_LICENCE,
+        f"{_SDES}/media/4257/download?inline",
+        "f09c1c68ccfecd2483547c60e053bb793d0ab0422d9690672e3be55eb2cc931b",
     ),
     Source(
         "S1",
@@ -223,6 +236,11 @@ def figures_by_tenth(path: Path) -> dict[str, np.ndarray]:
     with path.open(encoding="utf-8") as file:
         rows = list(csv.DictReader(file))
     return {name: np.array([float(row[name]) for row in rows]) for name in rows[0]}
+
+
+def write_variants(folder: Path, variants: Sequence[Mapping[str, Any]]) -> None:
+    """Write ``sensitivity.json``: what else each uncertain input could be, with its source."""
+    (folder / SENSITIVITY_FILE).write_text(json.dumps(variants, indent=2) + "\n", encoding="utf-8")
 
 
 def carbon_tax_checks(

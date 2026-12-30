@@ -5,6 +5,10 @@ litres_per_100km_petrol,6.70,litres per 100 km (cars of households),2019,A colum
 litres_per_100km_diesel,6.34,litres per 100 km (cars of households),2019,A column KVCONS weighted mean of the answers from 3 to 15
 traffic_litres_per_100km_petrol,6.9,litres per 100 km (all French cars),2019,E table G3.b
 traffic_litres_per_100km_diesel,6.0,litres per 100 km (all French cars),2019,E table G3.b
+price_petrol,1.507,EUR per litre incl. VAT (SP95),2019,F line N178
+price_diesel,1.440,EUR per litre incl. VAT,2019,F line N175
+price_heating_oil,0.931,EUR per litre incl. VAT (2 to 5 m3),2019,F line N179
+price_gas,77.98,EUR per MWh GCV incl. VAT (residential),2019,F line CO061
 residential_gas,132.7058,TWh NCV (mainland France),2019,D sheet Conso_usage
 residential_heating_oil,49.7445,TWh NCV (mainland France),2019,D sheet Conso_usage
 residential_lpg,8.9405,TWh NCV (mainland France),2019,D sheet Conso_usage
