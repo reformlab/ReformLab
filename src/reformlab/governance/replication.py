@@ -133,6 +133,7 @@ def _run_again(
         compare_with_current_law,
         run_policy_set,
         run_scenario,
+        run_with_decisions,
     )
     from reformlab.investment import recorded_investment
     from reformlab.templates.carbon_tax.current_law import current_law_rate
@@ -140,21 +141,19 @@ def _run_again(
     manifest, policy = package.manifest, package.manifest.policy
     years = sorted(set(package.panel["year"].to_pylist()))
     seed = manifest.seeds.get("master")
-    law_adapter = adapter
-    if decisions := recorded_investment(manifest.assumptions):
-        purchases = _recorded_purchases(decisions, policy, population_path, range(years[0], years[-1] + 1))
-        adapter, law_adapter = purchases.adapters(adapter)
-    if "policies" in policy:
-        result = run_policy_set(
-            _recorded_policy_set(policy),
-            adapter,
-            start_year=years[0],
-            end_year=years[-1],
-            seed=seed,
-            population_path=population_path,
-            skip_memory_check=True,
-        )
-    else:
+    law_rate = current_law_rate(manifest.assumptions)
+
+    def simulate(adapter: ComputationAdapter) -> SimulationResult:
+        if "policies" in policy:
+            return run_policy_set(
+                _recorded_policy_set(policy),
+                adapter,
+                start_year=years[0],
+                end_year=years[-1],
+                seed=seed,
+                population_path=population_path,
+                skip_memory_check=True,
+            )
         scenario = ScenarioConfig(
             template_name="reproduction",
             policy=policy,
@@ -164,12 +163,22 @@ def _run_again(
             seed=seed,
             population_path=population_path,
         )
-        result = run_scenario(scenario, adapter, steps=steps, skip_memory_check=True)
-    law_rate = current_law_rate(manifest.assumptions)
+        return run_scenario(scenario, adapter, steps=steps, skip_memory_check=True)
+
+    if decisions := recorded_investment(manifest.assumptions):
+        return run_with_decisions(
+            simulate,
+            recorded_purchases(decisions, policy, population_path, range(years[0], years[-1] + 1)),
+            adapter,
+            population_path=population_path,
+            seed=seed,
+            compare_with="no_carbon_tax" if law_rate is None else "current_law",
+        )
+    result = simulate(adapter)
     if law_rate is None:
         return result
     return compare_with_current_law(
-        result, law_adapter, population_path=population_path, seed=seed, rate=law_rate
+        result, adapter, population_path=population_path, seed=seed, rate=law_rate
     )
 
 
@@ -190,7 +199,7 @@ def _recorded_policy_set(recorded: dict[str, Any]) -> PolicyPortfolio:
     )
 
 
-def _recorded_purchases(
+def recorded_purchases(
     decisions: dict[str, Any], policy: dict[str, Any], population_path: Path | None, years: range
 ) -> InvestmentRun:
     """Rebuild what households bought during the run, from the values in its manifest."""

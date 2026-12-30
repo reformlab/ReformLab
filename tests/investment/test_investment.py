@@ -125,7 +125,7 @@ def test_the_results_are_those_of_the_first_version(
 
 def test_every_value_says_what_it_is_and_where_it_comes_from(decisions: tuple[Decision, ...]) -> None:
     values = {entry["name"]: (entry, tested) for entry, tested in values_of(decisions)}
-    assert len(values) == 27
+    assert len(values) == 28
     for name, (entry, _) in values.items():
         assert entry["role"] in ROLES
         assert "http" in entry["source"].en or name in {
@@ -242,10 +242,10 @@ def test_households_of_a_tenth_share_its_equipment(
 
 def test_a_run_is_rebuilt_from_its_manifest(decisions: tuple[Decision, ...], population: pa.Table) -> None:
     run = _run(decisions, population, 100.0)
-    recorded = recorded_investment([run.entry()])
+    recorded = recorded_investment([run.entry])
     assert recorded is not None
     again = recorded_run(recorded, population, run.policies, run.years)
-    assert again.entry() == run.entry()
+    assert again.entry == run.entry
     assert recorded_investment([]) is None
 
 
@@ -275,7 +275,7 @@ def _missing(data: dict[str, Any]) -> None:
         (_no_source, "source is not given in both languages"),
         (_unknown_value, "car_colour"),
         (_unknown_word, "colour"),
-        (_no_role, "unknown role"),
+        (_no_role, "'role' is 'other'"),
         (_missing, "options"),
     ],
 )
@@ -290,11 +290,11 @@ def test_a_decision_that_misses_something_is_refused(
 
 
 def test_what_the_data_do_not_cover_is_refused(decisions: tuple[Decision, ...], population: pa.Table) -> None:
-    with pytest.raises(ValueError, match="2023"):
+    with pytest.raises(Refusal, match="'Car' cannot be used — It is known from 2023"):
         _run(decisions, population, 100.0, range(2022, 2027))
     with pytest.raises(Refusal, match="has no energy_natural_gas"):
         _run(decisions, population.drop_columns(["energy_natural_gas"]), 100.0)
-    with pytest.raises(ValueError, match="no household in some tenths"):
+    with pytest.raises(Refusal, match="no household in some tenths"):
         _run(decisions, population.slice(0, 1), 100.0).equipment()
 
 
@@ -304,7 +304,7 @@ def test_the_order_of_the_decisions_is_in_the_data(tmp_path: Path, population: p
     order.write_text('["heating", "car"]', encoding="utf-8")
     heating, car = load_decisions(tmp_path)
     assert (heating.id, car.id) == ("heating", "car")
-    recorded = recorded_investment([_run((heating, car), population, 100.0).entry()])
+    recorded = recorded_investment([_run((heating, car), population, 100.0).entry])
     assert recorded is not None and [name.en for name in recorded["order"]] == ["Heating system", "Car"]
 
     order.write_text('["car"]', encoding="utf-8")

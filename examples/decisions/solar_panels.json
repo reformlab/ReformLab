@@ -1,0 +1,401 @@
+{
+  "id": "solar_panels",
+  "name": {
+    "en": "Solar panels",
+    "fr": "Panneaux solaires"
+  },
+  "who": {
+    "dwelling": [
+      "house"
+    ],
+    "tenure": [
+      "owner"
+    ],
+    "panels": [
+      "none"
+    ]
+  },
+  "start": {
+    "panels": "none",
+    "energy_electricity": 0
+  },
+  "prices": {
+    "energy_electricity": "electricity_price"
+  },
+  "options": [
+    {
+      "id": "nothing",
+      "name": {
+        "en": "Nothing",
+        "fr": "Rien"
+      }
+    },
+    {
+      "id": "small",
+      "name": {
+        "en": "Small installation, 3 kWp",
+        "fr": "Petite installation, 3 kWc"
+      },
+      "share": "small_share",
+      "price": "small_price",
+      "aid": "small_aid",
+      "bill": "small_sold",
+      "energy": {
+        "energy_electricity": {
+          "column": "energy_electricity",
+          "plus": "small_saved"
+        }
+      },
+      "sets": {
+        "panels": "small"
+      }
+    },
+    {
+      "id": "large",
+      "name": {
+        "en": "Large installation, 6 kWp",
+        "fr": "Grande installation, 6 kWc"
+      },
+      "share": "large_share",
+      "price": "large_price",
+      "aid": "large_aid",
+      "bill": "large_sold",
+      "energy": {
+        "energy_electricity": {
+          "column": "energy_electricity",
+          "plus": "large_saved"
+        }
+      },
+      "sets": {
+        "panels": "large"
+      },
+      "only_if": {
+        "surface_band": [
+          "100 to 119 m2",
+          "120 m2 or more"
+        ]
+      }
+    }
+  ],
+  "sales_if_10_percent_cheaper": "more_sales",
+  "interest": "interest_rate",
+  "years": "panel_years",
+  "values": [
+    {
+      "name": "small_share",
+      "role": "chosen",
+      "label": {
+        "en": "Owners who install 3 kWp or less in a year",
+        "fr": "Propriétaires qui installent 3 kWc ou moins dans l'année"
+      },
+      "unit": {
+        "en": "% of houses of owners",
+        "fr": "% des maisons de propriétaires occupants"
+      },
+      "value": 0.233,
+      "source": {
+        "en": "SDES, solar dashboard, third quarter of 2026, https://www.statistiques.developpement-durable.gouv.fr/media/9909/download?inline: 32,473 installations of 3 kW or less connected from October 2025 to September 2026, over 13.96 million houses of owners (INSEE, census of 2023)",
+        "fr": "SDES, tableau de bord du solaire, troisième trimestre 2026, https://www.statistiques.developpement-durable.gouv.fr/media/9909/download?inline : 32 473 installations de 3 kW ou moins raccordées d'octobre 2025 à septembre 2026, sur 13,96 millions de maisons de propriétaires occupants (Insee, recensement de 2023)"
+      },
+      "assumption": {
+        "en": "All of them are on houses that their owners live in.",
+        "fr": "Toutes sont chez des propriétaires occupants de maison."
+      }
+    },
+    {
+      "name": "large_share",
+      "role": "chosen",
+      "label": {
+        "en": "Owners who install 3 to 9 kWp in a year",
+        "fr": "Propriétaires qui installent 3 à 9 kWc dans l'année"
+      },
+      "unit": {
+        "en": "% of houses of owners",
+        "fr": "% des maisons de propriétaires occupants"
+      },
+      "value": 0.523,
+      "source": {
+        "en": "SDES, solar dashboard, third quarter of 2026, https://www.statistiques.developpement-durable.gouv.fr/media/9909/download?inline: 73,060 installations of 3 to 9 kW connected from October 2025 to September 2026, over 13.96 million houses of owners (INSEE, census of 2023)",
+        "fr": "SDES, tableau de bord du solaire, troisième trimestre 2026, https://www.statistiques.developpement-durable.gouv.fr/media/9909/download?inline : 73 060 installations de 3 à 9 kW raccordées d'octobre 2025 à septembre 2026, sur 13,96 millions de maisons de propriétaires occupants (Insee, recensement de 2023)"
+      },
+      "assumption": {
+        "en": "All of them are on houses that their owners live in.",
+        "fr": "Toutes sont chez des propriétaires occupants de maison."
+      }
+    },
+    {
+      "name": "small_price",
+      "role": "cost",
+      "label": {
+        "en": "Price of 3 kWp, installed",
+        "fr": "Prix de 3 kWc, pose comprise"
+      },
+      "unit": {
+        "en": "EUR",
+        "fr": "euros"
+      },
+      "value": 9000,
+      "source": {
+        "en": "EDF solutions solaires, prices read on 30 December 2026, https://www.edf-solutions-solaires.com/guide-solaire/prix-panneau-solaire-3kwc-6kwc-9kwc/: 6,000 to 12,000 EUR",
+        "fr": "EDF solutions solaires, prix lus le 30 décembre 2026, https://www.edf-solutions-solaires.com/guide-solaire/prix-panneau-solaire-3kwc-6kwc-9kwc/ : 6 000 à 12 000 euros"
+      },
+      "assumption": {
+        "en": "The middle of the prices displayed by a seller, for all houses.",
+        "fr": "Le milieu des prix affichés par un vendeur, pour toutes les maisons."
+      }
+    },
+    {
+      "name": "large_price",
+      "role": "cost",
+      "label": {
+        "en": "Price of 6 kWp, installed",
+        "fr": "Prix de 6 kWc, pose comprise"
+      },
+      "unit": {
+        "en": "EUR",
+        "fr": "euros"
+      },
+      "value": 16000,
+      "source": {
+        "en": "EDF solutions solaires, prices read on 30 December 2026, https://www.edf-solutions-solaires.com/guide-solaire/prix-panneau-solaire-3kwc-6kwc-9kwc/: 12,000 to 20,000 EUR",
+        "fr": "EDF solutions solaires, prix lus le 30 décembre 2026, https://www.edf-solutions-solaires.com/guide-solaire/prix-panneau-solaire-3kwc-6kwc-9kwc/ : 12 000 à 20 000 euros"
+      },
+      "assumption": {
+        "en": "The middle of the prices displayed by a seller, for all houses.",
+        "fr": "Le milieu des prix affichés par un vendeur, pour toutes les maisons."
+      }
+    },
+    {
+      "name": "small_aid",
+      "role": "cost",
+      "label": {
+        "en": "Aid for 3 kWp",
+        "fr": "Aide pour 3 kWc"
+      },
+      "unit": {
+        "en": "EUR",
+        "fr": "euros"
+      },
+      "value": 0,
+      "source": {
+        "en": "No source: an assumption. The point of comparison is without aid.",
+        "fr": "Pas de source : une hypothèse. Le point de comparaison est sans aide."
+      }
+    },
+    {
+      "name": "large_aid",
+      "role": "cost",
+      "label": {
+        "en": "Aid for 6 kWp",
+        "fr": "Aide pour 6 kWc"
+      },
+      "unit": {
+        "en": "EUR",
+        "fr": "euros"
+      },
+      "value": 0,
+      "source": {
+        "en": "No source: an assumption. The point of comparison is without aid.",
+        "fr": "Pas de source : une hypothèse. Le point de comparaison est sans aide."
+      }
+    },
+    {
+      "name": "small_saved",
+      "role": "cost",
+      "label": {
+        "en": "Electricity bought in addition with 3 kWp",
+        "fr": "Électricité achetée en plus avec 3 kWc"
+      },
+      "unit": {
+        "en": "MWh a year",
+        "fr": "MWh par an"
+      },
+      "value": -1.32,
+      "source": {
+        "en": "No source: an assumption. 1,100 kWh a year for each kWp, 40 % of it used at home.",
+        "fr": "Pas de source : une hypothèse. 1 100 kWh par an et par kWc, dont 40 % consommés sur place."
+      }
+    },
+    {
+      "name": "large_saved",
+      "role": "cost",
+      "label": {
+        "en": "Electricity bought in addition with 6 kWp",
+        "fr": "Électricité achetée en plus avec 6 kWc"
+      },
+      "unit": {
+        "en": "MWh a year",
+        "fr": "MWh par an"
+      },
+      "value": -1.98,
+      "source": {
+        "en": "No source: an assumption. 1,100 kWh a year for each kWp, 30 % of it used at home.",
+        "fr": "Pas de source : une hypothèse. 1 100 kWh par an et par kWc, dont 30 % consommés sur place."
+      }
+    },
+    {
+      "name": "small_sold",
+      "role": "cost",
+      "label": {
+        "en": "Added to the bills by the electricity sold, 3 kWp",
+        "fr": "Ajout aux factures dû à l'électricité vendue, 3 kWc"
+      },
+      "unit": {
+        "en": "EUR a year",
+        "fr": "euros par an"
+      },
+      "value": -22,
+      "source": {
+        "en": "Surplus sold at 1.1 cents per kWh since 5 June 2026, photovoltaique.info, https://www.photovoltaique.info/fr/tarifs-dachat-et-autoconsommation/tarifs-dachat/arrete-tarifaire-en-vigueur/: 1.98 MWh a year",
+        "fr": "Surplus vendu 1,1 centime par kWh depuis le 5 juin 2026, photovoltaique.info, https://www.photovoltaique.info/fr/tarifs-dachat-et-autoconsommation/tarifs-dachat/arrete-tarifaire-en-vigueur/ : 1,98 MWh par an"
+      }
+    },
+    {
+      "name": "large_sold",
+      "role": "cost",
+      "label": {
+        "en": "Added to the bills by the electricity sold, 6 kWp",
+        "fr": "Ajout aux factures dû à l'électricité vendue, 6 kWc"
+      },
+      "unit": {
+        "en": "EUR a year",
+        "fr": "euros par an"
+      },
+      "value": -51,
+      "source": {
+        "en": "Surplus sold at 1.1 cents per kWh since 5 June 2026, photovoltaique.info, https://www.photovoltaique.info/fr/tarifs-dachat-et-autoconsommation/tarifs-dachat/arrete-tarifaire-en-vigueur/: 4.62 MWh a year",
+        "fr": "Surplus vendu 1,1 centime par kWh depuis le 5 juin 2026, photovoltaique.info, https://www.photovoltaique.info/fr/tarifs-dachat-et-autoconsommation/tarifs-dachat/arrete-tarifaire-en-vigueur/ : 4,62 MWh par an"
+      }
+    },
+    {
+      "name": "electricity_price",
+      "role": "cost",
+      "label": {
+        "en": "Price of electricity for households",
+        "fr": "Prix de l'électricité pour les ménages"
+      },
+      "unit": {
+        "en": "EUR per MWh, net",
+        "fr": "euros par MWh PCI"
+      },
+      "value": 236.45,
+      "source": {
+        "en": "SDES, Chiffres clés de l'énergie 2026, https://www.statistiques.developpement-durable.gouv.fr/media/9748/download?inline, sheet P1-18, 2023, all taxes included",
+        "fr": "SDES, Chiffres clés de l'énergie 2026, https://www.statistiques.developpement-durable.gouv.fr/media/9748/download?inline, feuille P1-18, 2023, toutes taxes comprises"
+      },
+      "assumption": {
+        "en": "The mean price with the standing charge, the same each year.",
+        "fr": "Le prix moyen avec l'abonnement, identique chaque année."
+      }
+    },
+    {
+      "name": "more_sales",
+      "role": "reaction",
+      "label": {
+        "en": "Installations sold in addition when they cost 10 % less",
+        "fr": "Installations vendues en plus quand elles coûtent 10 % de moins"
+      },
+      "unit": {
+        "en": "% of sales",
+        "fr": "% des ventes"
+      },
+      "value": 6.5,
+      "source": {
+        "en": "Gillingham and Tsvetanov, Quantitative Economics, 2019, https://doi.org/10.3982/QE919: elasticity of -0.65, Connecticut",
+        "fr": "Gillingham et Tsvetanov, Quantitative Economics, 2019, https://doi.org/10.3982/QE919 : élasticité de -0,65, Connecticut"
+      },
+      "assumption": {
+        "en": "The same in France, for each size.",
+        "fr": "La même en France, pour chaque taille."
+      }
+    },
+    {
+      "name": "interest_rate",
+      "role": "reaction",
+      "label": {
+        "en": "Interest rate applied to future bills",
+        "fr": "Taux d'intérêt appliqué aux factures futures"
+      },
+      "unit": {
+        "en": "% a year",
+        "fr": "% par an"
+      },
+      "value": 5,
+      "source": {
+        "en": "No source: an assumption. The same for all.",
+        "fr": "Pas de source : une hypothèse. Le même pour tous."
+      }
+    },
+    {
+      "name": "panel_years",
+      "role": "reaction",
+      "label": {
+        "en": "Years counted by the buyer",
+        "fr": "Années comptées par l'acheteur"
+      },
+      "unit": {
+        "en": "years",
+        "fr": "années"
+      },
+      "value": 20,
+      "source": {
+        "en": "No source: an assumption. The duration of a contract for the surplus.",
+        "fr": "Pas de source : une hypothèse. La durée d'un contrat de vente du surplus."
+      }
+    }
+  ],
+  "variants": [
+    {
+      "name": "panels_low",
+      "label": {
+        "en": "Buyers of solar panels react half as much",
+        "fr": "Les acheteurs de panneaux solaires réagissent deux fois moins"
+      },
+      "source": {
+        "en": "No source: an assumption. Half of the study.",
+        "fr": "Pas de source : une hypothèse. La moitié de l'étude."
+      },
+      "set": {
+        "more_sales": 3.25
+      }
+    },
+    {
+      "name": "panels_high",
+      "label": {
+        "en": "Buyers of solar panels react twice as much",
+        "fr": "Les acheteurs de panneaux solaires réagissent deux fois plus"
+      },
+      "source": {
+        "en": "No source: an assumption. Twice the study.",
+        "fr": "Pas de source : une hypothèse. Le double de l'étude."
+      },
+      "set": {
+        "more_sales": 13
+      }
+    },
+    {
+      "name": "panels_interest",
+      "label": {
+        "en": "Buyers of solar panels count future bills less",
+        "fr": "Les acheteurs de panneaux solaires comptent moins les factures futures"
+      },
+      "source": {
+        "en": "No source: an assumption. The other end of what is plausible.",
+        "fr": "Pas de source : une hypothèse. L'autre extrémité de ce qui est plausible."
+      },
+      "set": {
+        "interest_rate": 10
+      }
+    }
+  ],
+  "assumptions": [
+    {
+      "en": "Every owner of a house chooses again each year, until panels are installed. Nobody has any before the first year.",
+      "fr": "Chaque propriétaire de maison choisit de nouveau chaque année, jusqu'à la pose de panneaux. Personne n'en a avant la première année."
+    },
+    {
+      "en": "The large installation is only for homes of 100 m² or more: an assumption, without a source.",
+      "fr": "La grande installation n'est possible que dans les logements de 100 m² ou plus : une hypothèse, sans source."
+    }
+  ]
+}

@@ -15,6 +15,9 @@ So an observed share says nothing of the reaction to a cost, which has to come f
 the aid. The constants are read on all of them together, so a barrier does not change today's shares: it
 changes who takes what, and how a policy moves them.
 
+**The policies.** They add to the price of energy, or change what an option costs and what is ignored. The
+constants and the sensitivity stay those read before them.
+
 **The years.** Each year, those who can decide do so at a given rate. The others keep what they have. Nobody
 is drawn at random: each household is split between its situations, see ``situations.py``.
 
@@ -25,15 +28,28 @@ the path under the policies takes from it all that these decisions do not explai
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
-from reformlab.investment.decision import ZERO, Condition, Decision, Number, Option, Owned, Way
+from reformlab.investment.decision import (
+    LIMITS,
+    ZERO,
+    Condition,
+    Decision,
+    Number,
+    Option,
+    Owned,
+    Way,
+    named,
+    names_of,
+    wrong,
+)
 from reformlab.investment.situations import Situations, joined
-from reformlab.text import Text
+from reformlab.text import Text, listed, number
 
+_FEW = 20  # values of a column that a refusal can list
 # EUR per unit of energy, for each energy column and each household
 Prices = Mapping[str, np.ndarray]
 
@@ -51,13 +67,49 @@ class Path:
 
 
 @dataclass(frozen=True)
+class Policies:
+    """What the policies change for those who choose.
+
+    Attributes:
+        prices: What they add to the price of energy, each year.
+        decisions: The same decisions, with the costs and the barriers that the policies set.
+        classes: The class of each household in these decisions: a policy can move the limits of a class.
+    """
+
+    prices: Mapping[int, Prices]
+    decisions: Sequence[Decision]
+    classes: Mapping[str, np.ndarray]
+
+    def applied(self, situations: Situations) -> Situations:
+        """Put each household in its class."""
+        return situations.with_columns({k: of[situations.household] for k, of in self.classes.items()})
+
+
+@dataclass(frozen=True)
 class Year:
     """What the choices of a year depend on, besides the household that makes them."""
 
     year: int
     january: Situations
-    prices: Prices
     law: Path
+    prices: Prices = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class Choice:
+    """What each household does in one market in a year, without the policies and with them.
+
+    Attributes:
+        deciders: How likely it is to choose this year. For cars: how many it replaces.
+        before: How likely it is to choose this year and to take each option, without the policies.
+        after: The same with the policies.
+    """
+
+    decision: Decision
+    way: Way
+    deciders: np.ndarray
+    before: Sequence[np.ndarray]
+    after: Sequence[np.ndarray]
 
 
 class Model:
@@ -69,41 +121,60 @@ class Model:
         """Split average households between what they own, then read the constants of each choice.
 
         Args:
-            columns: The columns that the decisions read, except those of what average households own.
+            decisions: The decisions as they are without the policies.
+            columns: The columns that they read, except those of what average households own.
             weight: Number of households that each row stands for.
 
         Raises:
-            ValueError: If shares do not add up, or if no constants give them.
+            ValueError: If nobody decides, if shares do not add up, or if no constants give them.
         """
         self.decisions = decisions
         self.owned = [decision.owned for decision in decisions if decision.owned]
-        options = [option for decision in decisions for way in decision.ways for option in way.options]
+        options = [option for decision in decisions for option in decision.options]
         self._things = sorted({column for option in options for column in option.sets})
         self._energies = {column for option in options for column in option.energy}
         self._if_burnt: dict[str, np.ndarray] = {}  # energy of a household that owns what burns it
         self.start = Situations.of(columns, weight)
-        for owned in self.owned:
-            self.start = self._split(owned, self.start)
-        self.constants = {
-            (decision.id, way.id): self._calibrated(decision, way)
-            for decision in decisions
-            for way in decision.ways
-        }
+        for decision in decisions:
+            if decision.owned:
+                with named(decision):
+                    self.start = self._split(decision.owned, self.start)
+        self.constants: dict[tuple[str, str], dict[str, np.ndarray]] = {}
+        self.sensitivity: dict[tuple[str, str], Number] = {}
+        for decision in decisions:
+            rows = self.start.where(decision.who.met(self.start))
+            _check_numbers(decision, rows)
+            for way in decision.ways:
+                with named(decision):
+                    if not _deciders(decision, way, rows).any():
+                        raise _nobody_decides(decision, self.start)
+                    self.sensitivity[decision.id, way.id] = way.sensitivity or _from_sales(
+                        decision, way, rows
+                    )
+                    self.constants[decision.id, way.id] = self._calibrated(decision, way, rows)
 
-    def follow(self, last_year: int, prices: Mapping[int, Prices], law: Path | None = None) -> Path:
-        """Follow households from the first year known to ``last_year``.
+    def follow(self, years: range, policies: Policies | None = None, law: Path | None = None) -> Path:
+        """Follow households from the first year known to the last one simulated.
 
         Args:
-            prices: What the policies add to the price of energy, for each year when they change it.
+            years: The years simulated: the policies are there from the first one on.
             law: The path under the law. None: this one is the path under the law.
         """
-        first = min(decision.first_year or last_year for decision in self.decisions)
+        first = min(decision.first_year or years[0] for decision in self.decisions)
         path = Path({first: self.start})
-        for year in range(first, last_year):
+        for decision in policies.decisions if policies else ():
+            rows = policies.applied(self.start) if policies else self.start
+            _check_numbers(decision, rows.where(decision.who.met(rows)))
+        for year in range(first, years[-1]):
             situations = path.situations[year]
-            now = Year(year, situations, prices.get(year, {}), law or path)
-            for decision in self.decisions:
-                situations = self._decide(decision, situations, now)
+            decisions, now = self.decisions, Year(year, situations, law or path)
+            if policies and year in years:
+                decisions, now = policies.decisions, replace(now, prices=policies.prices[year])
+                situations = policies.applied(situations)
+            for decision in decisions:
+                if year >= (decision.first_year or years[0]):
+                    with named(decision):
+                        situations = self._decide(decision, situations, now)
             for owned in self.owned:
                 situations = _other_changes(owned, situations, year + 1, path, law)
             path.situations[year + 1] = situations
@@ -114,14 +185,41 @@ class Model:
         changed = sorted(self._energies | self._if_burnt.keys())
         return {column: situations.by_household(situations.columns[column]) for column in changed}
 
+    def choices(self, year: int, law: Path, policies: Policies) -> Iterator[Choice]:
+        """Say what those who choose in a year do without the policies, and what they do with them.
+
+        They are the same households: those who have to choose under the law.
+        """
+        situations = law.situations[year]
+        without = Year(year, situations, law)
+        with_them = replace(without, prices=policies.prices[year])
+        for decision, changed in zip(self.decisions, policies.decisions, strict=True):
+            rows = situations.where(decision.who.met(situations))
+            for way, changed_way in zip(decision.ways, changed.ways, strict=True):
+                part = rows.chance * way.rate.read(rows) * decision.count.read(rows)
+                before = self.chances(decision, way, rows, without)
+                after = self.chances(changed, changed_way, policies.applied(rows), with_them)
+                deciders, *taken = (
+                    np.bincount(rows.household, part * chance, minlength=len(self.start.weight))
+                    for chance in (np.ones(len(rows)), *before.T, *after.T)
+                )
+                count = len(way.options)
+                yield Choice(decision, way, deciders, taken[:count], taken[count:])
+            situations = self._decide(decision, situations, without)
+
     def _split(self, owned: Owned, situations: Situations) -> Situations:
         """Split each average household between the things it may own, and give each part what it burns."""
         states = list(owned.states.values())
         shares = with_the_rest([state.share for state in states], situations)
         in_the_data = with_the_rest([state.in_the_data for state in states], situations)
         for column in owned.energies:
-            burners = [i for i, state in enumerate(states) if column in state.burns]
-            self._if_burnt[column] = situations.columns[column] / in_the_data[:, burners].sum(axis=1)
+            burners = in_the_data[:, [i for i, state in enumerate(states) if column in state.burns]]
+            if not burners.sum(axis=1).all():
+                raise wrong(
+                    f"In the data, nobody owns what burns '{column}'",
+                    f"Dans les données, personne ne possède ce qui consomme « {column} »",
+                )
+            self._if_burnt[column] = situations.columns[column] / burners.sum(axis=1)
         parts = [
             self._own({owned.column: thing}, situations).with_chance(shares[:, i])
             for i, thing in enumerate(owned.states)
@@ -184,43 +282,112 @@ class Model:
             way.interest.read(rows), way.years.read(rows)
         )
         costs = np.zeros((len(rows), len(way.options)))
+        possible = np.stack([option.only_if.met(rows) for option in way.options], axis=1)
+        if not possible.any(axis=1).all():
+            raise wrong(
+                "Some households cannot take any option: leave one without 'only_if'",
+                "Des ménages ne peuvent prendre aucune option : laissez-en une sans « only_if »",
+            )
         for i, option in enumerate(way.options):
             costs[:, i] = option.price.read(rows)
             if "aid" not in ignored:
                 costs[:, i] -= option.aid.read(rows)
             if "bills" not in ignored:
                 costs[:, i] += a_euro_a_year * self._bill(decision, option, rows, added)
-        return np.asarray(way.sensitivity.read(rows)[:, None] * costs / 1000)
+        if not np.isfinite(costs).all():
+            raise wrong("A cost is divided by 0", "Un coût est divisé par 0")
+        sensitivity = self.sensitivity[decision.id, way.id].read(rows)
+        return np.where(possible, sensitivity[:, None] * costs / 1000, -np.inf)
 
     def _bill(self, decision: Decision, option: Option, rows: Situations, added: Prices) -> np.ndarray:
-        """Return what each row pays in a year for energy, once it took the option."""
+        """Return what each row pays in a year once it took the option: its energy, and what goes with it."""
         if option.uses is None:
             used = self._after(option, rows).columns
         else:
             used = {column: use.read(rows) for column, use in option.uses.items()}
-        bill = np.zeros(len(rows))
+        bill = option.bill.read(rows)
         for column in sorted(used.keys() & (decision.prices.keys() | added.keys())):
             price = decision.prices.get(column, ZERO).read(rows)
             if column in added:
                 price = price + added[column][rows.household]
-            bill += price * used[column]
+            bill = bill + price * used[column]
         return bill
 
-    def _calibrated(self, decision: Decision, way: Way) -> dict[str, np.ndarray]:
+    def _calibrated(self, decision: Decision, way: Way, rows: Situations) -> dict[str, np.ndarray]:
         """Read the constants of a choice on the shares observed, for each group that has its own."""
-        rows = self.start.where(decision.who.met(self.start))
         kinds = _by_barrier(decision, rows)
         values = np.concatenate([self._values(decision, way, rows, {}, ignored) for _, ignored in kinds])
-        deciders = rows.weight * rows.chance * way.rate.read(rows) * decision.count.read(rows)
-        deciders = np.concatenate([deciders * part for part, _ in kinds])
+        deciders = np.concatenate([_deciders(decision, way, rows) * part for part, _ in kinds])
         observed = np.tile(with_the_rest([option.share for option in way.options], rows), (len(kinds), 1))
         groups = np.tile(_groups(way, rows), len(kinds))
         constants = {}
         for name in np.unique(groups):
             these = groups == name
-            share = np.average(observed[these], axis=0, weights=deciders[these])
-            constants[str(name)] = calibrate(values[these], deciders[these], share)
+            weights = deciders[these] if deciders[these].any() else np.ones(these.sum())
+            share = np.average(observed[these], axis=0, weights=weights)
+            constants[str(name)] = calibrate(values[these], weights, share)
         return constants
+
+
+def _check_numbers(decision: Decision, rows: Situations) -> None:
+    """Refuse a number that means nothing: a rate of 150 %, or a dearer option that is more chosen."""
+    parts = [*decision.ways, *decision.options, *decision.barriers]
+    with named(decision):
+        numbers = [("rate", np.sum([way.rate.read(rows) for way in decision.ways], axis=0))]
+        for part, name in ((part, name) for part in parts for name in LIMITS):
+            if isinstance(given := getattr(part, name, None), Number):
+                numbers.append((name, given.read(rows)))
+        for name, found in numbers:
+            low, high, must_be = LIMITS[name]
+            for out in found[~((found >= low) & (found <= high))][:1]:
+                is_ = number(out, "g")
+                raise wrong(
+                    f"'{name}' is {is_.en}, and must be {must_be.en}",
+                    f"« {name} » vaut {is_.fr}, et doit être {must_be.fr}",
+                )
+
+
+def _nobody_decides(decision: Decision, households: Situations) -> ValueError:
+    """Say that no household can decide, and what the columns of the condition hold."""
+    held = [
+        Text(f"'{column}' holds {listed(values).en}", f"« {column} » contient {listed(values).fr}")
+        for column in decision.who.accepted
+        if len(values := names_of(np.unique(households.columns[column]))) <= _FEW
+    ]
+    return wrong(
+        "Nobody decides in the first year: no household meets 'who', or 'rate' is 0. "
+        + "; ".join(text.en for text in held),
+        "Personne ne décide la première année : aucun ménage ne remplit « who », ou « rate » est nul. "
+        + " ; ".join(text.fr for text in held),
+    )
+
+
+def _deciders(decision: Decision, way: Way, rows: Situations) -> np.ndarray:
+    """Return how many households each row stands for that choose in a year, or how many cars they choose."""
+    return np.asarray(rows.weight * rows.chance * way.rate.read(rows) * decision.count.read(rows))
+
+
+def _from_sales(decision: Decision, way: Way, rows: Situations) -> Number:
+    """Return the sensitivity for which so much more is sold, all options together, when they cost 10 % less.
+
+    This holds for households that are alike. Those that differ, by their aid for example, react a little
+    less or more together.
+    """
+    assert way.sales_if_10_percent_cheaper is not None
+    observed = with_the_rest([option.share for option in way.options], rows)
+    prices = np.stack([option.price.read(rows) for option in way.options], axis=1)
+    weights = _deciders(decision, way, rows)
+    sold = float(np.average((observed * (prices > 0)).sum(axis=1), weights=weights))
+    spent = float(np.average((observed * prices).sum(axis=1), weights=weights))
+    if not 0 < sold < 1:
+        raise wrong(
+            "To know what is sold when all is 10 % cheaper, some options need a price above 0, and one must "
+            "cost nothing",
+            "Pour savoir ce qui se vend quand tout coûte 10 % de moins, il faut des options dont le prix "
+            "dépasse 0, et une qui ne coûte rien",
+        )
+    more = np.log(1 + np.average(way.sales_if_10_percent_cheaper.read(rows), weights=weights))
+    return Number(float(-more / (0.1 * spent / sold / 1000 * (1 - sold))))
 
 
 def _by_barrier(decision: Decision, rows: Situations) -> list[tuple[np.ndarray, frozenset[str]]]:
@@ -335,12 +502,9 @@ def calibrate(values: np.ndarray, weights: np.ndarray, observed: np.ndarray) -> 
         if np.abs(gap).max() < 1e-10:
             return np.asarray(constants - constants[taken][0])
         constants[taken] += gap
-    raise ValueError(
-        Text(
-            "No constants give the observed shares: can enough households take each option?",
-            "Aucune constante ne donne les parts observées : assez de ménages peuvent-ils prendre chaque "
-            "option ?",
-        )
+    raise wrong(
+        "No constants give the observed shares: can enough households take each option?",
+        "Aucune constante ne donne les parts observées : chaque option a-t-elle assez de ménages ?",
     )
 
 

@@ -45,13 +45,35 @@ The answer has a `run_id`: send it to `/api/indicators/effects` for the change i
 
 Tenths sort households by income divided by their consumption units when the population has a column `consumption_units`, by income when it has not. The answer says which one in `tenths_by`.
 
+## A decision of your own
+
+A decision is a JSON object: who decides, between which options, at what cost, and how a cost changes the choice. [`solar_panels.json`](https://github.com/reformlab/reformlab/blob/master/examples/decisions/solar_panels.json) is a complete example: owners of houses choose between nothing, a small and a large installation. Every number has a unit and a source, and one that has none is refused.
+
+Send it with a run, and say what the policy changes in it. Here an aid of 1,000 euros for the small installation and 2,000 for the large one. Without another policy, the carbon tax stays as it is:
+
+```json
+{
+  "start_year": 2026,
+  "end_year": 2030,
+  "population_id": "my-homes",
+  "decisions": [{"id": "solar_panels", "…": "…"}],
+  "decision_changes": {"solar_panels": {"small_aid": 1000, "large_aid": 2000}}
+}
+```
+
+A policy can change a cost or a barrier. What households own, what they chose and how they react are read before it, and stay. Several decisions are taken in their order, after those of the population: a decision can then depend on what an earlier one gave, with `"who": {"car": ["electric"]}` for example.
+
+`/api/indicators/choices` gives one row for each year, option and group: `before`, `after`, and `weight`, the number of those who choose in the year. In `/api/indicators/effects`, the change in income `mean_effect` is the sum of `mean_effect_unchanged`, if households decided as before, and `mean_reaction`.
+
+## Errors and routes
+
 Every error says `what` happened, `why`, and how to `fix` it. The fields of each request are in the interactive documentation: start the server with `REFORMLAB_ENV=dev` and open `/api/docs`.
 
 | Route | What it does |
 |---|---|
 | `POST /api/auth/login` | Gives the token of a session |
 | `POST /api/auth/logout` | Ends the session |
-| `POST /api/runs` | Simulates policies on a population. `policies` sends them, `portfolio_name` names a saved set, `template_name` a template. `investment_decisions` lets households buy cars and heating systems. A year before the data of the population is refused. `keep` and `group_by` say what is saved |
+| `POST /api/runs` | Simulates policies on a population. `policies` sends them, `portfolio_name` names a saved set, `template_name` a template. `investment_decisions` lets households take the decisions of the population, such as buying a car; `decisions` adds yours, and `decision_changes` says what the policies change in them. A year before the data of the population is refused. `keep` and `group_by` say what is saved |
 | `GET /api/runs/group-columns` | Columns of a population, `population_id`, that can group the results |
 | `POST /api/runs/memory-check` | Says if a run needs too much memory |
 | `GET /api/results` | Lists the saved runs: status, policies computed, years, population, number of rows |
@@ -60,7 +82,8 @@ Every error says `what` happened, `why`, and how to `fix` it. The fields of each
 | `GET /api/results/{run_id}/export/{file_format}` | Every row of a run, in `csv` or `parquet`, or its `replication` package: these rows and the manifest, to check the run or do it again |
 | `POST /api/indicators/effects` | Change in income by year and tenth, or by year and `group_by`, a column or a list of columns to cross, and change in the State budget |
 | `POST /api/indicators/sensitivity` | The same effects with each documented variant of the inputs, computed once then saved with the run |
-| `POST /api/indicators/investment` | Cars and heating systems by year, for a run with investment decisions. `effect_lowest` and `effect_highest` are the range of the difference with today's law |
+| `POST /api/indicators/investment` | What households own by year, for a run with investment decisions. `effect_lowest` and `effect_highest` are the range of the difference with today's law |
+| `POST /api/indicators/choices` | How likely each option of each decision is, before the policies and after, by year and tenth, or by `group_by` |
 | `POST /api/indicators/{indicator_type}` | `distributional`: statistics by group of households; `fiscal`: budget of the State |
 | `POST /api/comparison` | Puts two to five runs side by side |
 | `GET /api/templates` | Lists the policies shipped, with their values |
