@@ -6,13 +6,28 @@ import { both, setLanguage, t } from "@/language";
 import { en } from "@/language/en";
 import { fr } from "@/language/fr";
 
-/** Each sentence or list of a file, by its place. Sentences with values are functions: the type check compares them. */
+/** Values for the sentences that take some: a word or a figure already written, then one and none, yes and no. */
+const WRITTEN = Object.assign("7", { text: "7", lowest: "7" });
+const VALUES = [WRITTEN, 1, 0];
+
+function write(sentence: (...given: unknown[]) => unknown, value: unknown): unknown {
+  try {
+    return sentence(...Array<unknown>(5).fill(value));
+  } catch {
+    return sentence(...Array<unknown>(5).fill(WRITTEN)); // it reads the letters of a figure: a number has none
+  }
+}
+
+/** Each sentence or list of a file, by its place. A sentence with values is written once for each of `VALUES`. */
 function said(texts: object, place = ""): [string, string | number][] {
-  return Object.entries(texts).flatMap(([name, text]: [string, unknown]) => [
-    ...(Array.isArray(text) ? [[`${place}${name}.length`, text.length] as [string, number]] : []),
-    ...(typeof text === "string" ? [[`${place}${name}`, text] as [string, string]] : []),
-    ...(typeof text === "object" && text !== null ? said(text, `${place}${name}.`) : []),
-  ]);
+  return Object.entries(texts).flatMap(([name, text]: [string, unknown]): [string, string | number][] => {
+    if (typeof text === "string") return [[`${place}${name}`, text]];
+    if (typeof text === "function") {
+      return VALUES.flatMap((value) => said({ [`${name}(${value})`]: write(text as (...given: unknown[]) => unknown, value) }, place));
+    }
+    if (typeof text !== "object" || text === null) return [];
+    return [...(Array.isArray(text) ? [[`${place}${name}.length`, text.length] as [string, number]] : []), ...said(text, `${place}${name}.`)];
+  });
 }
 
 describe("the texts of the screen", () => {
@@ -26,9 +41,9 @@ describe("the texts of the screen", () => {
     for (const text of [...english.map(([, text]) => text), ...french.values()]) expect(text).not.toBe("");
   });
 
-  it("are translated: what is the same in both languages is in this list", () => {
+  it("are translated: this list has the few words that English and French share", () => {
     expect(english.filter(([place, text]) => typeof text === "string" && french.get(place) === text).map(([, text]) => text)).toEqual([
-      "Source", "Population", "cat", "Type", "Sources", "Population",
+      "Source", "Population", "Page 7 / 7", "Page 1 / 1", "Page 0 / 0", "cat", "min", "max", "Type", "Sources", "Population",
     ]);
   });
 });
@@ -57,5 +72,6 @@ describe("the language", () => {
     setLanguage("fr");
     expect(both(() => t.sets.modified("A"))).toEqual({ en: "A (modified)", fr: "A (modifié)" });
     expect([t.save, t.colon]).toEqual(["Enregistrer", "\u00a0: "]);
+    expect(both(() => document.documentElement.lang)).toBe("fr"); // the page keeps the language shown
   });
 });

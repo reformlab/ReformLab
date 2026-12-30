@@ -89,11 +89,11 @@ export function RunEquipment({ runId, year }: { runId: string; year: number }) {
           <thead className="text-slate-500">
             <tr>
               <th rowSpan={2} className="text-left align-bottom font-medium">{t.effects.tenth}</th>
-              {shown.map(({ name }) => <th key={name} colSpan={2} className="font-medium">{t.equipment.names[name]}</th>)}
+              {shown.map(({ name }) => <th key={name} colSpan={2} className="pl-3 font-medium">{t.equipment.names[name]}</th>)}
             </tr>
             <tr>
               {shown.map(({ name }) => (
-                <Fragment key={name}><th className="font-medium">{t.equipment.today}</th><th className="font-medium">{t.equipment.policy}</th></Fragment>
+                <Fragment key={name}><th className="pl-3 font-medium">{t.equipment.today}</th><th className="pl-3 font-medium">{t.equipment.policy}</th></Fragment>
               ))}
             </tr>
           </thead>

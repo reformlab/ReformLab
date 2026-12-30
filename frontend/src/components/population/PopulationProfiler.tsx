@@ -39,6 +39,8 @@ function figure(value: number): string {
 
 export interface PopulationProfilerProps {
   profile: PopulationProfileResponse;
+  /** By column, what it holds. */
+  meanings: Record<string, string>;
   /** By column, the words for its values. */
   values?: Record<string, Labels>;
   crosstab: Dataset<PopulationCrosstabResponse>;
@@ -155,7 +157,7 @@ function NumericProfile({ name, profile }: { name: string; profile: Extract<Colu
       </div>
 
       {/* Stats grid */}
-      <div className="grid grid-cols-3 gap-1.5">
+      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
         <StatCard label={t.profile.min} value={profile.min} />
         <StatCard label={t.profile.max} value={profile.max} />
         <StatCard label={t.profile.mean} value={Math.round(profile.mean)} />
@@ -178,6 +180,7 @@ function CategoricalProfile({
   profile,
   labels,
   others,
+  meanings,
   onCrosstab,
 }: {
   name: string;
@@ -185,6 +188,7 @@ function CategoricalProfile({
   profile: Extract<ColumnProfile, { type: "categorical" }>;
   /** Columns that can be crossed with this one. */
   others: string[];
+  meanings: Record<string, string>;
   onCrosstab: (colB: string) => void;
 }) {
   const [crosstabCol, setCrosstabCol] = useState("");
@@ -238,7 +242,7 @@ function CategoricalProfile({
         >
           <option value="">{t.profile.selectColumn}</option>
           {others.map((c) => (
-            <option key={c} value={c}>{c}</option>
+            <option key={c} value={c}>{meanings[c] ? `${c}${t.colon}${meanings[c]}` : c}</option>
           ))}
         </select>
       </div>}
@@ -293,6 +297,7 @@ function CrosstabChart({ crosstab, values }: { crosstab: PopulationCrosstabRespo
 
 export function PopulationProfiler({
   profile,
+  meanings,
   values,
   crosstab,
   onCrosstabRequest,
@@ -339,7 +344,10 @@ export function PopulationProfiler({
                   <Badge variant="secondary" className="shrink-0 text-[9px] px-1 py-0">
                     {t.profile.shortKinds[col.profile.type]}
                   </Badge>
-                  <span className="truncate">{col.name}</span>
+                  <span className="min-w-0">
+                    <span className="block truncate">{col.name}</span>
+                    {meanings[col.name] ? <span className="block text-[10px] font-normal text-slate-600">{meanings[col.name]}</span> : null}
+                  </span>
                 </button>
               );
             })}
@@ -357,6 +365,7 @@ export function PopulationProfiler({
                 {t.profile.kinds[selectedEntry.profile.type]}
               </Badge>
             </div>
+            {meanings[selectedEntry.name] ? <p className="mb-3 text-xs text-slate-600">{meanings[selectedEntry.name]}</p> : null}
             <Separator className="mb-4" />
             <div className="mb-4 flex items-center gap-2 text-xs text-slate-600">
               <label htmlFor="counted">{t.profile.count}</label>
@@ -384,6 +393,7 @@ export function PopulationProfiler({
                 profile={shown}
                 labels={values?.[selectedEntry.name]}
                 others={others}
+                meanings={meanings}
                 onCrosstab={(colB) => {
                   setCrossedWith(colB);
                   onCrosstabRequest(selectedCol, colB, counted);
