@@ -342,7 +342,7 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
         ) : (
           <p role="status" className="py-4 text-xs text-slate-500">{words.loadingGroups}</p>
         )}
-        {chosen && byColumn?.warnings.map(say).map((warning) => (
+        {values && byColumn?.warnings.map(say).map((warning) => (
           <p key={warning} className="mt-2 text-xs font-medium text-amber-800">{warning}</p>
         ))}
       </div>

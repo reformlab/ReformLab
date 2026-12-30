@@ -204,10 +204,12 @@ describe("RunEffects", () => {
     // From one column to another: the page waits for the answer, it does not read the former one
     vi.mocked(getEffectsByColumn).mockResolvedValue({
       data: { year: [2027], zone: ["north"], households: [20_000_000], mean_income: [30_000], mean_effect: [-55] },
+      warnings: [],
     });
     await userEvent.selectOptions(screen.getByLabelText("By"), "zone");
     expect(await screen.findByRole("cell", { name: "north" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "-€55" })).toBeInTheDocument();
+    expect(screen.queryByText("Do not conclude by tenure")).not.toBeInTheDocument();
   });
 
   it("offers no choice of groups when the run has only tenths, and says how they are sorted", async () => {
