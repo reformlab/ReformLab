@@ -2,7 +2,7 @@
 
 Écrit le 30 décembre 2026, avant l'écran ; à jour du code.
 
-**But.** Un responsable d'administration a cinq minutes devant un résultat. Il lit d'abord une phrase et cinq montants, comme aujourd'hui. Ensuite il pose ses questions une à une, sans apprendre à se servir d'un outil de graphiques.
+**But.** Un responsable d'administration a cinq minutes devant un résultat. Sans faire défiler la page, il lit une phrase, trois ou quatre chiffres et un graphique ; les explications sont dessous, repliées. Ensuite il pose ses questions une à une, sans apprendre à se servir d'un outil de graphiques.
 
 **Ce qui manquait.** Le seul graphique donnait une moyenne par dixième. Avec l'exemple de l'accueil, le premier dixième gagne 73 € en moyenne, mais 26 % de ses ménages perdent, et un sur dix perd plus de 94 €. Rien à l'écran ne le montrait.
 
@@ -34,7 +34,7 @@ Un choix « Regarder », dans l'ordre où les questions viennent. Le titre du gr
 - Gains en vert foncé, pertes en orange : le vert et le rouge d'avant se confondent pour un daltonien (écart de 4 sur une échelle où il en faut 8). Les couleurs voisines alternent foncé et clair, et la légende suit l'ordre des barres : cela reste lisible en noir et blanc.
 - Le montant est écrit au bout de la barre quand il y a la place. Zéro est toujours visible. Les flèches du clavier parcourent les barres.
 - Le nuage montre au plus 2 000 points. Au-delà, le serveur les prend à intervalles réguliers le long des ménages classés : toujours les mêmes, chacun pour autant de ménages. Le graphique le dit.
-- Tant que la réponse suivante n'est pas là, le graphique garde celle qu'il a, et ne lit qu'elle. Une erreur dans un graphique reste dans ce graphique (`Safe`).
+- Tant que la réponse suivante n'est pas là, le graphique garde celle qu'il a, et ne lit qu'elle. Une erreur dans un graphique reste dans ce graphique, et une erreur dans une partie de la page reste dans cette partie (`Safe`).
 - Une vue impossible dit pourquoi et quoi faire. Une simulation qui n'a gardé que ses groupes ne donne ni dispersion, ni répartition, ni nuage.
 
 ## Ce que j'ai choisi de ne pas faire
@@ -43,4 +43,4 @@ Un choix « Regarder », dans l'ordre où les questions viennent. Le titre du gr
 - **Carte, camembert, second axe, animation.** Aucune question ne les demande.
 - **Trois dimensions croisées.** Personne ne les lit. Le CSV et l'API Python les donnent.
 - **Un réglage des couleurs, des tranches ou des axes.** Le CSV sert à refaire un graphique ailleurs.
-- **La fourchette partout.** Elle n'est calculée que par dixième, en euros, et pour les montants de l'État. Ailleurs, le graphique ne l'invente pas.
+- **La fourchette partout.** Elle n'est calculée que par dixième, en euros, et pour les montants de l'État. Ailleurs, le graphique ne l'invente pas. Elle peut demander une demi-minute : les effets s'affichent d'abord, et l'écran dit qu'elle est en cours de calcul.

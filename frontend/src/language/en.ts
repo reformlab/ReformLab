@@ -46,6 +46,8 @@ export const en = {
   save: "Save",
   delete: "Delete",
   notKnown: "not known",
+  /** Instead of a part of a page that met an error. */
+  partFailed: "This part of the page could not be shown. Your policies and your runs are safe: open something else, or load the page again.",
   source: "Source",
   sourcesAndChecks: "Sources and checks",
   firstAPopulation: "Choose a population first.",
@@ -438,6 +440,8 @@ export const en = {
     onlyGroups: "only groups kept",
     notFinished: "did not finish",
     gone: "results no longer on the server",
+    more: (count: number) => `and ${count} more`,
+    fewer: "Show less",
   },
 
   results: {
@@ -459,25 +463,22 @@ export const en = {
     standard_of_living: {
       lowest: "lowest standard of living",
       highest: "highest standard of living",
-      whoIsWho: (first: number, last: number) => `Tenth ${first} has the lowest standard of living, tenth ${last} the highest.`,
       fromTo: (first: number, last: number) => `from the lowest standard of living (${first}) to the highest (${last})`,
       note: "Standard of living is the income divided by the consumption units of the household, so that large and small households can be compared.",
     },
     income_per_part: {
       lowest: "lowest income per part",
       highest: "highest income per part",
-      whoIsWho: (first: number, last: number) => `Tenth ${first} has the lowest income per part, tenth ${last} the highest.`,
       fromTo: (first: number, last: number) => `from the lowest income per part (${first}) to the highest (${last})`,
       note: "Tax households are sorted by their reference tax income divided by their number of tax parts, so that large and small families can be compared.",
     },
     income: {
       lowest: "lowest incomes",
       highest: "highest incomes",
-      whoIsWho: (first: number, last: number) => `Tenth ${first} has the lowest incomes, tenth ${last} the highest.`,
       fromTo: (first: number, last: number) => `from the lowest incomes (${first}) to the highest (${last})`,
       note: "Households are sorted by income whatever their size: this population does not give their consumption units.",
     },
-  } as Record<TenthsBy, Record<"lowest" | "highest" | "note", string> & Record<"whoIsWho" | "fromTo", (first: number, last: number) => string>>,
+  } as Record<TenthsBy, Record<"lowest" | "highest" | "note", string> & Record<"fromTo", (first: number, last: number) => string>>,
 
   effects: {
     title: "Who pays?",
@@ -517,7 +518,7 @@ export const en = {
 
     whatRange: "The range runs from the lowest to the highest result when one documented input changes at a time. It is not a confidence interval.",
     noRange: (why: string) => `No uncertainty range: ${why}.`,
-    loadingRange: "Loading the uncertainty range…",
+    loadingRange: "Range being computed…",
     averages: (households: string) => `Averages of ${households} households: they hide winners and losers within a group.`,
     leftOut: "VAT on the tax is not counted, nor the tax paid by firms and administrations.",
     population: (name: string) => `Population: ${name}.`,
@@ -529,13 +530,15 @@ export const en = {
     effect: "Effect",
     share: "Share of income",
     range: "Range",
+    howToRead: "How to read these figures",
     whereRange: "Where the range comes from",
     inYear: (year: number) => `In ${year}`,
     lowest: "Lowest result, and the input that gives it",
     highest: "Highest result, and the input that gives it",
     taxByInput: "Tax paid by households with each input",
     listed: "The sources are listed in step 2, under Sources and checks.",
-    official: (gap: string, amount: string) => `Compared with an official costing, gap of ${gap}: ${amount}. Source:`,
+    official: (amount: string, gap: string, above: boolean, outside: boolean) =>
+      `Official costing: ${amount}${outside ? ", outside the range" : ""}. This result is ${gap} ${above ? "above" : "below"} it. Source:`,
     notVerified: "Not verified: ReformLab has no official costing to compare this result with.",
   },
 
@@ -544,6 +547,7 @@ export const en = {
     /** Instead of the same ones of `effects`. */
     effects: {
       title: "Who gains, who loses?",
+      loadingRange: "Range being computed, about 30 s…",
       income: (under: string) => `Reference tax income minus tax, ${under}`,
       leftOut: "Income is the reference tax income minus the income tax: benefits and tax credits are not counted.",
       taxByInput: "Cost to the State with each input",
@@ -723,6 +727,7 @@ export const en = {
       `Households buy cars and heating systems in ${runs} only: the differences do not come from the policies alone.`,
     everyone: "All households",
     minus: (run: string, reference: string) => `${run} minus ${reference}`,
+    loadingRanges: "Ranges being computed: they will join the chart and the table.",
     ranges:
       "Ranges run from the lowest to the highest result when one documented input changes at a time. They are not confidence " +
       "intervals. For a difference, the same input changes in both runs.",

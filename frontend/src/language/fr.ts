@@ -30,6 +30,7 @@ export const fr: Texts = {
   save: "Enregistrer",
   delete: "Supprimer",
   notKnown: "non connu",
+  partFailed: "Cette partie de la page n'a pas pu s'afficher. Vos politiques et vos simulations sont conservées : ouvrez autre chose, ou rechargez la page.",
   source: "Source",
   sourcesAndChecks: "Sources et vérifications",
   firstAPopulation: "Choisissez d'abord une population.",
@@ -420,6 +421,8 @@ export const fr: Texts = {
     onlyGroups: "groupes seulement",
     notFinished: "non terminée",
     gone: "résultats supprimés du serveur",
+    more: (count) => `et ${count} autres`,
+    fewer: "Réduire",
   },
 
   results: {
@@ -438,21 +441,18 @@ export const fr: Texts = {
     standard_of_living: {
       lowest: "niveau de vie le plus bas",
       highest: "niveau de vie le plus élevé",
-      whoIsWho: (first, last) => `Le ${ordinal(first)} dixième a le niveau de vie le plus bas, le ${ordinal(last)} le plus élevé.`,
       fromTo: (first, last) => `du niveau de vie le plus bas (${first}) au plus élevé (${last})`,
       note: "Le niveau de vie est le revenu divisé par le nombre d'unités de consommation du ménage, ce qui permet de comparer les grands ménages et les petits.",
     },
     income_per_part: {
       lowest: "revenu par part le plus bas",
       highest: "revenu par part le plus élevé",
-      whoIsWho: (first, last) => `Le ${ordinal(first)} dixième a le revenu par part le plus bas, le ${ordinal(last)} le plus élevé.`,
       fromTo: (first, last) => `du revenu par part le plus bas (${first}) au plus élevé (${last})`,
       note: "Les foyers fiscaux sont classés selon leur revenu fiscal de référence divisé par leur nombre de parts, ce qui permet de comparer les grandes familles et les petites.",
     },
     income: {
       lowest: "revenus les plus bas",
       highest: "revenus les plus élevés",
-      whoIsWho: (first, last) => `Le ${ordinal(first)} dixième a les revenus les plus bas, le ${ordinal(last)} les plus élevés.`,
       fromTo: (first, last) => `des revenus les plus bas (${first}) aux plus élevés (${last})`,
       note: "Les ménages sont classés par revenu, quelle que soit leur taille : cette population ne donne pas leurs unités de consommation.",
     },
@@ -495,7 +495,7 @@ export const fr: Texts = {
 
     whatRange: "La fourchette va du résultat le plus bas au plus élevé quand une seule hypothèse documentée change à la fois. Ce n'est pas un intervalle de confiance.",
     noRange: (why) => `Pas de fourchette : ${why}.`,
-    loadingRange: "Chargement de la fourchette…",
+    loadingRange: "Fourchette en cours de calcul…",
     averages: (households) => `Ce sont des moyennes sur ${households} ménages : elles masquent les gagnants et les perdants à l'intérieur d'un même groupe.`,
     leftOut: "La TVA sur la taxe n'est pas comptée, ni la taxe payée par les entreprises et les administrations.",
     population: (name) => `Population : ${name}.`,
@@ -507,19 +507,22 @@ export const fr: Texts = {
     effect: "Effet",
     share: "Part du revenu",
     range: "Fourchette",
+    howToRead: "Comment lire ces chiffres",
     whereRange: "D'où vient la fourchette",
     inYear: (year) => `En ${year}`,
     lowest: "Résultat le plus bas, et hypothèse qui le donne",
     highest: "Résultat le plus élevé, et hypothèse qui le donne",
     taxByInput: "Taxe payée par les ménages selon chaque hypothèse",
     listed: "Les sources figurent à l'étape 2, sous « Sources et vérifications ».",
-    official: (gap, amount) => `Comparé à un chiffrage officiel, écart de ${gap} : ${amount}. Source :`,
+    official: (amount, gap, above, outside) =>
+      `Chiffrage officiel : ${amount}${outside ? ", hors de la fourchette" : ""}. Ce résultat ${above ? "le dépasse" : "lui est inférieur"} de ${gap}. Source :`,
     notVerified: "Non vérifié : ReformLab n'a pas de chiffrage officiel auquel comparer ce résultat.",
   },
 
   taxReform: {
     effects: {
       title: "Qui gagne, qui perd ?",
+      loadingRange: "Fourchette en cours de calcul, environ 30 s…",
       income: (under) => `Revenu fiscal de référence moins l'impôt, ${under}`,
       leftOut: "Le revenu est le revenu fiscal de référence moins l'impôt sur le revenu : ni les prestations ni les crédits d'impôt ne sont comptés.",
       taxByInput: "Coût pour l'État selon chaque hypothèse",
@@ -697,6 +700,7 @@ export const fr: Texts = {
       `Les ménages n'achètent des voitures et des chauffages que dans ${runs} : les écarts ne viennent pas des seules politiques.`,
     everyone: "Ensemble des ménages",
     minus: (run, reference) => `${run} moins ${reference}`,
+    loadingRanges: "Fourchettes en cours de calcul : elles s'ajouteront au graphique et au tableau.",
     ranges:
       "Les fourchettes vont du résultat le plus bas au plus élevé quand une seule hypothèse documentée change à la fois. Ce ne sont " +
       "pas des intervalles de confiance. Pour un écart, la même hypothèse change dans les deux simulations.",

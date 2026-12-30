@@ -179,7 +179,7 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
   const { note, ...drawing } = drawn[look]();
   return {
     title: words.questions[look](by === YEAR, metadata.tenths_by),
-    note: [note, whom(choice, metadata, across, colours), ...remarks(answers, lines, look, colours), ...(look === "effect" && !ranged && rangeOf(answers[0].id, "mean_effect_d0", year) ? [words.noGroupRange] : [])].join(" "),
+    note: [note, whom(choice, lines, metadata, across, colours), ...remarks(answers, lines, look, colours), ...(look === "effect" && !ranged && rangeOf(answers[0].id, "mean_effect_d0", year) ? [words.noGroupRange] : [])].join(" "),
     lines,
     ...drawing,
     panels: together ? undefined : runs,
@@ -218,12 +218,14 @@ function band(from: number | null, to: number | null): string {
 }
 
 /** In which year, and by which groups. */
-function whom(choice: Choice, metadata: ViewResponse["metadata"], across: Column | undefined, colours: Parts | undefined): string {
+function whom(choice: Choice, lines: Line[], metadata: ViewResponse["metadata"], across: Column | undefined, colours: Parts | undefined): string {
   const { groups } = LOOKS[choice.look];
   if (groups === 0) return "";
   const years = groupsOf(choice).includes(YEAR);
+  // A small population does not have all ten
+  const tenths = lines.map((line) => line[TENTH] as number);
   const inWords = (column: Column) => (column.key === TENTH
-    ? textsOf(metadata.unit).views.byTenth(t.sorted[metadata.tenths_by].fromTo(1, 10))
+    ? textsOf(metadata.unit).views.byTenth(t.sorted[metadata.tenths_by].fromTo(Math.min(...tenths), Math.max(...tenths)))
     : `${column.name.charAt(0).toLowerCase()}${column.name.slice(1)}`);
   return t.views.whom(
     years ? null : choice.year,

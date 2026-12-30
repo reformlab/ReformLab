@@ -117,7 +117,12 @@ def _official_cost(metadata: ResultMetadata, cost: float) -> dict[str, Any] | No
     official = official_cost(policy["policy_type"], policy["parameters"].get("changes", {}))
     if official is None:
         return None
-    return {"amount": official.amount, "gap": cost / official.amount - 1, "source": official.source}
+    return {
+        "amount": official.amount,
+        "gap": cost / official.amount - 1,
+        "source": official.source,
+        "losers": official.losers or None,
+    }
 
 
 @router.post("/investment", response_model=IndicatorResponse)

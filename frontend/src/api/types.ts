@@ -104,8 +104,11 @@ export interface EffectsResponse {
     budget: number[];
   };
   metadata: AboutRun & {
-    /** What the State expected the policy to cost, in EUR, and how far from it this run is. Null when no figure is known. */
-    official_cost: { amount: number; gap: number; source: string } | null;
+    /**
+     * What the State expected the policy to cost, in EUR, and how far from it this run is. Null when no figure is known.
+     * `losers` is what to know before reading how many lose, when this number misleads.
+     */
+    official_cost: { amount: number; gap: number; source: string; losers: Written | null } | null;
   };
 }
 

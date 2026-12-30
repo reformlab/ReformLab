@@ -125,15 +125,19 @@ export const fuelsOf = (policies: Policy[], taxed = true): Fuel[] =>
 export const fuelsText = (fuels: readonly Fuel[]): string => listText(fuels.map((fuel) => t.theFuels[fuel])) || t.noFuel;
 
 /**
- * "Carbon tax, €80 per tonne on motor fuels". Fuels are only named when some are left out. A reform of the income tax
- * is the values it changes when `templates` say what they are, or else its name.
+ * One text per policy: "Carbon tax, €80 per tonne on motor fuels". Fuels are only named when some are left out. A reform
+ * of the income tax is the values it changes, one by one, when `templates` say what they are, or else its name.
  */
-export const policiesText = (policies: Policy[], years: Years, templates: Template[] = []): string =>
-  policies.map((policy) => {
-    if (isTaxReform([policy])) return changesText(policy, parametersOf(policy, templates)).join(" · ") || say(policy.name);
+export const policiesValues = (policies: Policy[], years: Years, templates: Template[] = []): string[] =>
+  policies.flatMap((policy) => {
+    const changed = isTaxReform([policy]) ? changesText(policy, parametersOf(policy, templates)) : null;
+    if (changed) return changed.length > 0 ? changed : [say(policy.name)];
     const only = policy.policy_type === "carbon_tax" && fuelsOf([policy], false).length > 0;
-    return t.policies.withRate(say(policy.name), rateText(policy, years), only ? fuelsText(fuelsOf([policy])) : null);
-  }).join(" + ");
+    return [t.policies.withRate(say(policy.name), rateText(policy, years), only ? fuelsText(fuelsOf([policy])) : null)];
+  });
+
+export const policiesText = (policies: Policy[], years: Years, templates: Template[] = []): string =>
+  policiesValues(policies, years, templates).join(isTaxReform(policies) ? " · " : " + ");
 
 /** "2026, 2027 and 2028". */
 export const listText = (items: readonly (string | number)[]): string =>
