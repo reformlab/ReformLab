@@ -20,13 +20,13 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 6 | Données de chacun, populations synthétiques détaillées et tracées, résultats complets ou agrégés | Fait |
 | 7 | Refaire des études à données ouvertes | Fait |
 | 8 | Un écran clair pour une administration | Fait |
-| 8 bis | L'écran en français et en anglais, avec un bouton | En cours |
+| 8 bis | L'écran en français et en anglais, avec un bouton | Écrit, juge en cours |
 | 9 | Une réforme fiscale hors environnement, pour valider la plateforme | En cours |
-| 10 | Chèque énergie, seul ou avec une taxe carbone | À faire |
-| 10 bis | Un seul cadre de décision : options, barrières, préférences | Étude en cours |
+| 10 | Chèque énergie, seul ou avec une taxe carbone | Calcul écrit, écran à faire |
+| 10 bis | Un seul cadre de décision : options, barrières, préférences | Étape 1 faite, étapes 2 et 3 en cours |
 | 10 ter | Fabriquer des ménages synthétiques à partir de tableaux agrégés | Étude en cours |
 | 10 quater | Plusieurs graphiques clairs pour un même résultat | À faire |
-| 10 quinquies | Serveur MCP, pour essayer beaucoup de combinaisons | À faire |
+| 10 quinquies | Serveur MCP, pour essayer beaucoup de combinaisons | Écrit, corrections puis juge |
 | 11 | Aide à l'achat d'une voiture | À faire |
 | 11 bis | Malus automobile | À faire, selon les données |
 | 12 | Aide à la rénovation (MaPrimeRénov') | À faire |
@@ -158,7 +158,7 @@ Retiré : la page `live-policy-catalog` de la documentation et son exemple. Ils 
 Une case dans l'étape Scénario : les ménages achètent des voitures électriques et quittent le gaz et le fioul au fil des ans. Seule `fr-deciles-2017` le permet, à partir de 2023. Méthode, contrôles et limites : `_sources.md` de cette population.
 
 - Le calcul est nouveau : `src/reformlab/investment/`, par dixième, sans tirage au sort. Les valeurs de l'ancien code n'avaient pas de source ; aucune n'est reprise.
-- Chaque valeur est dans `investment.json`, avec sa source ou sa mention d'hypothèse. Sept hypothèses qui complètent une valeur mesurée n'ont pas de fourchette, et l'écran le dit. L'écran et le manifeste les montrent toutes. Pour changer une valeur : ce fichier, puis les tests.
+- Chaque valeur est dans `decisions/car.json` et `decisions/heating.json`, avec sa source ou sa mention d'hypothèse. Sept hypothèses qui complètent une valeur mesurée n'ont pas de fourchette, et l'écran le dit. L'écran et le manifeste les montrent toutes. Pour changer une valeur : ce fichier, puis les tests.
 - Preuve : `tests/acceptance/test_investment_decisions.py`. Le parc électrique calculé pour 2024 à 2026 retombe sur la statistique à 0,05 point près.
 - Une taxe de 100 €/t change peu les achats (8,28 % de voitures électriques en 2035 au lieu de 8,13 %). La recette, elle, baisse avec le parc qui brûle du carburant : 9,9 Md€ en 2035 au lieu de 11,2 en 2026.
 - Retirés : l'assistant en cinq étapes, l'écran des décisions, `/api/decisions` et `/api/discrete-choice`. Aucun ne montrait de résultat.
@@ -183,10 +183,10 @@ Une case dans l'étape Scénario : les ménages achètent des voitures électriq
 
 **Contrôlé** : 18 simulations de référence, refaites sur le vrai serveur après chaque étape, donnent les mêmes lignes de résultats au chiffre près. Seule la médiane change (0,09 % au plus) : elle était approchée, elle est exacte.
 
-**Modèle d'investissement.** Lucas : c'est un logit, donc un module à part ; tout le reste est dans le calibrage, c'est-à-dire quels paramètres on prend et ce qu'on utilise. `investment/` suit ce découpage : le logit (`logit.py`), les valeurs et leur rôle (`calibration.py`), les achats de chaque année (`purchases.py`), le calcul (`run.py`).
+**Modèle d'investissement.** Lucas : c'est un logit, donc un module à part ; tout le reste est dans le calibrage, c'est-à-dire quels paramètres on prend et ce qu'on utilise. Depuis le lot 10 bis, le modèle est dans `investment/model.py`, la lecture d'une décision et le rôle de ses valeurs dans `decision.py`, les ménages répartis entre leurs situations dans `situations.py`, le calcul dans `run.py`.
 
 - `discrete_choice/`, `calibration/` et `vintage/` refaisaient ce logit ménage par ménage, en 7 100 lignes, avec des coûts et des valeurs sans source. Le dernier commit qui les contient est `4859c9e`.
-- Repris dans `logit.py`, pour une population de vrais ménages : le choix entre plusieurs options (`shares`), les constantes calées sur des parts observées, par équipement de départ si besoin (`calibrate`), le tirage reproductible (`draw`). Mêmes probabilités que l'ancien code à 10⁻¹⁵ près. Calé sur 2022 et 2023, le modèle annonce le parc électrique de 2026 (`tests/investment/`).
+- Repris dans `model.py` : le choix entre plusieurs options (`shares`) et les constantes calées sur des parts observées (`calibrate`). Le tirage reproductible (`draw`), qu'aucun calcul n'utilisait, est dans le commit `695dd6d`. Mêmes probabilités que l'ancien code à 10⁻¹⁵ près. Calé sur 2022 et 2023, le modèle annonce le parc électrique de 2026 (`tests/investment/`).
 - À écrire quand la population portera l'âge des équipements : chaque année ils vieillissent d'un an, une part est remplacée, et seuls ceux qui remplacent ou achètent choisissent.
 - Non repris, exprès : la sensibilité au coût calée sur des parts observées, qui ne la disent pas. Elle vient d'études.
 
@@ -226,7 +226,7 @@ But donné par Lucas le 30 décembre 2026 : l'outil ne dépend pas des données 
 **Reste, sans gravité**
 
 - Pas de fourchette quand on lit les effets par une autre colonne que le dixième : l'écran le dit.
-- `investment.json` n'existe que pour `fr-deciles-2017` et ne se charge pas depuis l'écran.
+- Les décisions n'existent que pour `fr-deciles-2017` et ne se chargent pas depuis l'écran.
 - La loi actuelle est française dans le code.
 - `/api/comparison` et les indicateurs `distributional` et `fiscal` ne sont plus appelés par l'écran : ils servent à l'API.
 - Les seuils des avertissements (3 000 € de revenu médian, 20 000 litres) sont des garde-fous, sans source.
@@ -297,7 +297,7 @@ Demande de Lucas du 30 décembre 2026 : « Il faut l'ensemble des politiques pub
 
 Code, une demande par étape :
 
-1. Les deux choix actuels passent par le nouveau moteur, à 1e-9 près, et l'ancien code disparaît.
+1. **Fait.** Les deux choix actuels passent par le nouveau moteur, à 1e-9 près (1 706 chiffres comparés), et l'ancien code disparaît. Ensuite, le remplacement du chauffage est compté à 4,07 % par an, le chiffre publié, au lieu de 4,02 % : l'effet d'une taxe de 100 € sur les logements au gaz en 2035 passe de -0,384 à -0,389 point.
 2. Le chauffage des maisons à quatre options (gaz, pompe à chaleur, bois, électrique), avec le frein du bailleur. L'effet publié de la taxe change alors : c'est dit dans la demande.
 3. Une décision écrite par l'utilisateur, par fichier puis à l'écran, et les probabilités avant et après par groupe.
 4. Le toit et les murs (lot 12), la voiture selon le logement (lot 11).

@@ -57,7 +57,7 @@ React, in `frontend/src`. Everything the user chooses is one object, the `Scenar
 | `templates/tax_benefit.py` | Reforms of the income tax: the parameters that can change, with their bounds | |
 | `computation/` | Engines. `openfisca_api_adapter.py` applies the formula of a policy to a table of households, and calls OpenFisca for the income tax. `tax_households.py` turns a table of tax households into what OpenFisca reads, `tax_sensitivity.py` gives the range | `adapter.py`, `types.py` |
 | `orchestrator/` | The loop over the years and the panel | `runner.py`, `steps.py`, `panel.py` |
-| `investment/` | Electric cars bought, gas and oil left | `logit.py`, `calibration.py` |
+| `investment/` | Decisions of households over the years | `model.py`, `decision.py` |
 | `indicators/` | Results by group of households and the effects read from them, statistics, budget, winners and losers | `groups.py`, `tables.py` |
 | `governance/` | Manifest, hashes, replication package, memory check | `manifest.py`, `replication.py` |
 | `data/` | Weights of households, emission factors | `weights.py`, `emission_factors.py` |
@@ -82,13 +82,13 @@ React, in `frontend/src`. Everything the user chooses is one object, the `Scenar
 
 ## The investment model
 
-Households replace some of their cars and heating systems each year. The share that takes the electric or low-carbon option follows a logit, in `logit.py`:
+A decision is a JSON file in the folder `decisions/` of a population: who decides, at what rate each year, between which options, at what cost. The chance of each option is a logit, in `model.py`:
 
 ```
-log(share / (1 - share)) = constant + sensitivity × cost
+chance of an option = exp(value) / sum of exp(values), with value = constant + sensitivity × cost
 ```
 
-All the rest is calibration. The file `investment.json` of a population gives 27 values, each with its source or its range, in five roles that `calibration.py` names:
+Constants are read on observed shares. All the rest is calibration: each value of the file has its source or its range, and one of the five roles that `decision.py` names:
 
 | Role | What the values say |
 |---|---|
@@ -98,7 +98,7 @@ All the rest is calibration. The file `investment.json` of a population gives 27
 | `tax` | What the tax adds to the cost of a car or of heating |
 | `later` | What comes after the last year observed |
 
-`purchases.py` applies the model year by year, and `run.py` does it twice, with the policies and with the law in force. The option is off unless the user turns it on.
+Each household is split between its possible situations (`situations.py`): nobody is drawn at random. `run.py` follows the same years under the law, then under the policies, and gives the range from the variants of each file. The option is off unless the user turns it on.
 
 ## How to add something
 
@@ -116,7 +116,7 @@ class ParkingLevyParameters(PolicyParameters, policy_type="parking_levy"):
     levy: float = 50.0
 ```
 
-**A population.** A folder in `data/populations/` with `data.csv` or `data.parquet`, and `recipe.json`: title, years, sources, steps, assumptions, comparison with published figures. The screen shows the recipe, and the manifest of a run copies its assumptions and its SHA-256. `population/table.py` is the only list of columns, units and refusals, for shipped and uploaded tables alike. `sensitivity.json` gives other values of its uncertain inputs, as one factor or one per tenth, or names another file of the folder where the whole population is made with another assumption: this is the range on screen. `investment.json` allows investment decisions. A script in `examples/populations/` writes these files, with the methods of `population/synthesis.py` (split by shares, scale to a total, calibrate on several totals) and `population/download.py`: `fr_types_2019.py` is the example to follow, with the `_sources.md` of its population, and `fr_foyers_2019.py` for tax households. Three files are shared: `census_2020_tax_households.py` reads the census once, `tax_income_of_homes.py` gives each home the tax income that decides on an energy voucher, and `energy_voucher_recipe.py` holds the words and the checks. A check that says something about one policy only has its type in `policy`: when it fails, the results of this policy show it. If `recipe.json` gives the SHA-256 of the data, a table changed since is refused: build the recipe again.
+**A population.** A folder in `data/populations/` with `data.csv` or `data.parquet`, and `recipe.json`: title, years, sources, steps, assumptions, comparison with published figures. The screen shows the recipe, and the manifest of a run copies its assumptions and its SHA-256. `population/table.py` is the only list of columns, units and refusals, for shipped and uploaded tables alike. `sensitivity.json` gives other values of its uncertain inputs, as one factor or one per tenth, or names another file of the folder where the whole population is made with another assumption: this is the range on screen. `decisions/` allows investment decisions. A script in `examples/populations/` writes these files, with the methods of `population/synthesis.py` (split by shares, scale to a total, calibrate on several totals) and `population/download.py`: `fr_types_2019.py` is the example to follow, with the `_sources.md` of its population, and `fr_foyers_2019.py` for tax households. Three files are shared: `census_2020_tax_households.py` reads the census once, `tax_income_of_homes.py` gives each home the tax income that decides on an energy voucher, and `energy_voucher_recipe.py` holds the words and the checks. A check that says something about one policy only has its type in `policy`: when it fails, the results of this policy show it. If `recipe.json` gives the SHA-256 of the data, a table changed since is refused: build the recipe again.
 
 **A step of the yearly loop.** A function `(year, state) -> state`, given to `run_scenario(steps=...)`. It runs after the computation.
 

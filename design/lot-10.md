@@ -300,10 +300,10 @@ La table a **168 284 lignes**. L'estimation de 107 352, donnée avant l'écritur
 
 | Temps mesuré, taxe et chèque, machine partagée | 1 an | 10 ans |
 |---|---|---|
-| Simulation | 0,4 à 0,8 s | 1,5 à 2,4 s |
-| Fourchette (13 calculs par an) | 1,3 à 2,5 s | 8 à 10 s |
+| Simulation | 0,4 à 0,8 s | 1,4 à 2,4 s |
+| Fourchette (13 calculs par an) | 1,1 à 2,5 s | 1,8 s, ou 4 s si le taux change chaque année |
 
-Mémoire : 0,4 Go. La fourchette de dix ans est le point le plus lent.
+Mémoire : 0,6 Go. Deux années aux mêmes taux ne sont calculées qu'une fois dans la fourchette, qui prenait 8 à 10 s avant.
 
 **Quatre erreurs connues, écrites dans la recette, dans `validation/` et dans la réponse du serveur.** Aucune tolérance n'a bougé, rien n'a été réglé.
 
@@ -325,7 +325,6 @@ L'État gagne 5,18 Md€ de plus qu'avec la loi : 5,95 de taxe, moins 0,76 de ch
 
 **Ce qui diffère de l'étude.**
 
-- La loi en vigueur se demande par `current_law` et `voucher_in_force` (`templates/current_law.py`), pas par une fonction `law_in_force(types, years)` : deux politiques ne demandent pas de liste.
 - Les revenus au-dessus de 20 000 € par unité sont ensemble. Un plafond plus haut est donc refusé, avec la raison.
 - Dans `fr-households-2019`, le revenu fiscal est tiré parmi les logements du même dixième, nombre de personnes, statut d'occupation et âge. L'étude ne regardait que le dixième et les personnes.
 - Deux chèques dans un même ensemble : refus.

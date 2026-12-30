@@ -244,7 +244,7 @@ def _investment_run(
 ) -> InvestmentRun:
     """Prepare what households buy during the run, or refuse with the reason."""
     from reformlab.interfaces.api import load_population
-    from reformlab.investment import CALIBRATION_FILE, InvestmentRun, load_calibration
+    from reformlab.investment import InvestmentRun, load_decisions
     from reformlab.templates.schema import CarbonTaxParameters
 
     def refused(why: Text, fix: Text) -> Refusal:
@@ -260,8 +260,8 @@ def _investment_run(
     )
     if population_path is None:
         raise refused(Text("No population was chosen", "Aucune population n'a été choisie"), fix)
-    path = population_path.parent / CALIBRATION_FILE
-    if not path.exists():
+    decisions = load_decisions(population_path.parent)
+    if not decisions:
         why = Text(
             f"Population '{body.population_id}' does not describe cars and heating systems",
             f"La population « {body.population_id} » ne décrit pas les voitures et les chauffages",
@@ -281,7 +281,7 @@ def _investment_run(
         )
     try:
         return InvestmentRun(
-            load_calibration(path),
+            decisions,
             load_population(population_path).tables["default"],
             tuple(taxes),
             range(body.start_year, body.end_year + 1),

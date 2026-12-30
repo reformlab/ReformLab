@@ -157,7 +157,8 @@ def simulate_energy_voucher(
             ),
             Text(
                 "Choose fr-types-2019, or a table of households with the columns tax_income and tax_units",
-                "Choisissez fr-types-2019, ou un tableau de ménages avec les colonnes tax_income et tax_units",
+                "Choisissez fr-types-2019, ou un tableau de ménages avec les colonnes tax_income et "
+                "tax_units",
             ),
         )
     if year not in policy.rate_schedule:

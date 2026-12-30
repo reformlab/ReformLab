@@ -136,7 +136,7 @@ L'outil range les ménages par niveau de vie, et tous ceux d'un dixième ont ici
 - Le gaz de cuisson ou d'eau chaude d'un logement chauffé autrement est compté dans les logements chauffés au gaz.
 - Chèque énergie : dans un dixième de `fr-types-2019`, le droit au chèque ne dépend ni de la voiture, ni du logement, ni du chauffage. Les 562 000 logements d'étudiants seuls ne sont pas dans la répartition : ils sont sur la déclaration de leurs parents.
 - Chèque énergie : les revenus fiscaux sont ceux de 2023 pour toutes les années, et le barème est celui de 2025. Les revenus disponibles restent ceux de 2018.
-- Ni deux-roues, ni outre-mer. Pas de décisions d'investissement pour ces deux populations : il n'y a pas d'`investment.json`.
+- Ni deux-roues, ni outre-mer. Pas de décisions d'investissement pour ces deux populations : il n'y a pas de dossier `decisions/`.
 - Facteurs d'émission suisses (S5), à remplacer par la Base Carbone.
 
 ## Sources
