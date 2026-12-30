@@ -18,7 +18,7 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 5 | Vérifier les images Docker | Fait |
 | 5 bis | Simplifier : moins de code, moins de tests, rien en double | Fait |
 | 6 | Données de chacun, populations synthétiques détaillées et tracées, résultats complets ou agrégés | Fait |
-| 7 | Refaire des études à données ouvertes | Commencé |
+| 7 | Refaire des études à données ouvertes | Fait |
 | 8 | Un écran clair pour une administration | À faire |
 | 9 | Une réforme fiscale hors environnement, pour valider la plateforme | À faire |
 
@@ -192,9 +192,9 @@ But donné par Lucas le 30 décembre 2026 : l'outil ne dépend pas des données 
 
 Décidé par Lucas le 30 décembre 2026 : une étude dont les données ne sont pas en accès libre est inutile ici, car un écart ne prouve rien.
 
-Deux études retenues, données téléchargées et premiers chiffres refaits hors de l'outil : la taxe sur le gazole en Espagne (Tomás et al. 2023, enquête de l'INE), et le choix du chauffage en Californie (Train et Croissant), qui valide le logit des décisions d'investissement. La seconde est faite et testée. Méthode et études écartées : `design/lot-7.md`. **Traces de validation à garder** : `validation/`, une étude par dossier. Déjà en place : la note de l'OFCE de janvier 2020 (176 € par ménage), comparée à des statistiques publiques.
+**Fait** : deux études, refaites par l'outil sur leurs propres données. La taxe sur le gazole en Espagne (Tomás et al. 2023, enquête de l'INE) : pertes par dixième et inégalités. Le choix du chauffage en Californie (Train et Croissant), qui valide le logit des décisions d'investissement. S'y ajoute la note de l'OFCE de janvier 2020 (176 € par ménage), comparée à des statistiques publiques. Chiffres, écarts et ce qui reste sans explication : `validation/`, une étude par dossier. Études écartées faute de données ouvertes : `design/lot-7.md`.
 
-**Fini quand** : les deux études ont leur test, qui passe par l'outil, avec chaque écart expliqué ou affiché comme non expliqué.
+L'enquête espagnole (86 Mo) se télécharge : son test ne tourne que dans `check.sh full`.
 
 ### Lot 8. Un écran clair pour une administration
 

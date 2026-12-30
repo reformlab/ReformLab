@@ -6,7 +6,9 @@ Published: Tomás et al. (2023), Energy Policy 177, 113558, https://doi.org/10.1
 free text at https://zaguan.unizar.es/record/126440. Data: household budget survey 2019 of INE,
 Encuesta de Presupuestos Familiares, free to download without an account.
 
-This script does the computation alone. ReformLab does not read this survey yet: lot 7.
+The survey becomes a table that ReformLab reads like the one of any user. ReformLab sorts the
+households, computes the tax and pays it back. What the study counts in its own way is computed
+from these results: see ``figures``.
 
     uv run python validation/spain_diesel/study.py    # downloads 86 MB the first time
 """
@@ -15,6 +17,7 @@ from __future__ import annotations
 
 import io
 import sys
+import tempfile
 import zipfile
 from pathlib import Path
 
@@ -23,14 +26,20 @@ import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
+from reformlab.data.emission_factors import KG_CO2_PER_UNIT
+from reformlab.data.weights import household_tenths
+from reformlab.interfaces.api import ScenarioConfig, load_population, run_scenario
 from reformlab.population.download import download
+from reformlab.templates.carbon_tax.sensitivity import PriceResponse, Variant, carbon_tax_sensitivity
+from reformlab.templates.schema import CarbonTaxParameters
 
 HERE = Path(__file__).resolve().parent
 URL = "https://www.ine.es/ftp/microdatos/epf2006/datos_2019.zip"
 DATA = Path.home() / ".reformlab" / "validation" / "ine_epf_2019.zip"
-DIESEL = "07221"
+YEAR = 2019
+DIESEL, LITRES = "07221", "energy_transport_diesel"
 OUTSIDE = ["05", "18", "19"]  # Canary Islands, Ceuta and Melilla: this tax does not apply there
-PRICE_RISE, ELASTICITY = 0.087, -0.201
+PRICE_RISE, ELASTICITY = 0.087, -0.201  # section 3.1 of the study, short term
 # Figure 4 of the study, scenario Ref-Diesel, tenths 1 to 10: loss in % of spending. Read on the
 # picture at 400 dots per inch, so within about 0.01.
 PUBLISHED_LOSSES = (0.135, 0.175, 0.180, 0.189, 0.166, 0.184, 0.176, 0.166, 0.153, 0.121)
@@ -43,8 +52,42 @@ def _table(archive: zipfile.ZipFile, name: str, columns: list[str]) -> pa.Table:
         return pq.read_table(io.BytesIO(inner.read(path)), columns=columns)
 
 
-def _numbers(column: pa.ChunkedArray, divisor: float = 1) -> np.ndarray:
+def _numbers(column: pa.ChunkedArray, divisor: float) -> np.ndarray:
     return np.asarray(pc.fill_null(column, "0").cast(pa.float64())) / divisor
+
+
+def households(data: Path = DATA) -> tuple[pa.Table, float]:
+    """Return the survey as a table for ReformLab, and the mean price of a litre of diesel.
+
+    ``income`` is what the household spends in the year, because the study sorts and compares
+    households by their spending. 166 homes bought diesel but have no litres in the survey: they
+    get their spending divided by the mean price.
+    """
+    with zipfile.ZipFile(data) as archive:
+        homes = _table(archive, "hogar", ["NUMERO", "CCAA", "FACTOR", "UC2", "GASTOT"])
+        bought = _table(archive, "gastos", ["NUMERO", "CODIGO", "GASTO", "CANTIDAD"])
+    homes = homes.filter(pc.invert(pc.is_in(homes["CCAA"], pa.array(OUTSIDE))))
+    bought = bought.filter(pc.equal(bought["CODIGO"], DIESEL))
+    # The files give cents and hundredths of a litre, multiplied by the households of the row (FACTOR)
+    spent, litres = _numbers(bought["GASTO"], 100), _numbers(bought["CANTIDAD"], 100)
+    price = float(spent[litres > 0].sum() / litres.sum())
+    of_home = dict(
+        zip(bought["NUMERO"].to_pylist(), np.where(litres > 0, litres, spent / price), strict=True)
+    )
+    weights = _numbers(homes["FACTOR"], 1e6)
+    diesel = np.array([of_home.get(home, 0.0) for home in homes["NUMERO"].to_pylist()])
+    return (
+        pa.table(
+            {
+                "household_id": homes["NUMERO"],
+                "household_weight": weights,
+                "income": _numbers(homes["GASTOT"], 100) / weights,
+                "consumption_units": _numbers(homes["UC2"], 10),
+                LITRES: diesel / weights,
+            }
+        ),
+        price,
+    )
 
 
 def gini(values: np.ndarray, weights: np.ndarray) -> float:
@@ -57,45 +100,71 @@ def gini(values: np.ndarray, weights: np.ndarray) -> float:
 
 def figures(data: Path = DATA) -> list[tuple[str, float, float, int, str]]:
     """Return each figure: its name, the published value, ours, the decimals, and its origin."""
-    with zipfile.ZipFile(data) as archive:
-        homes = _table(archive, "hogar", ["NUMERO", "CCAA", "FACTOR", "UC2", "GASTOT"])
-        bought = _table(archive, "gastos", ["NUMERO", "CODIGO", "GASTO"])
-    homes = homes.filter(pc.invert(pc.is_in(homes["CCAA"], pa.array(OUTSIDE))))
-    bought = bought.filter(pc.equal(bought["CODIGO"], DIESEL))
-    # Amounts in the files are cents, already multiplied by the number of households (FACTOR).
-    weights, spending = _numbers(homes["FACTOR"], 1e6), _numbers(homes["GASTOT"], 100)
-    row = {home: i for i, home in enumerate(homes["NUMERO"].to_pylist())}
-    diesel = np.zeros(len(row))
-    for home, amount in zip(bought["NUMERO"].to_pylist(), _numbers(bought["GASTO"], 100), strict=True):
-        if home in row:
-            diesel[row[home]] += amount
+    table, price = households(data)
+    with tempfile.TemporaryDirectory() as folder:
+        file = Path(folder) / "spain.parquet"
+        pq.write_table(table, file)
+        population = load_population(file)
+    read = population.tables["default"]
+    weights, spending = (np.asarray(read[name]) for name in ("household_weight", "income"))
+    tenths = household_tenths(read)
 
-    order = np.argsort(spending / weights / _numbers(homes["UC2"], 10), kind="stable")
-    middle = (np.cumsum(weights[order]) - weights[order] / 2) / weights.sum()
-    tenth = np.empty(len(order), dtype=int)
-    tenth[order] = np.minimum((middle * 10).astype(int), 9)
-    loss = diesel * ((1 + PRICE_RISE) * (1 + ELASTICITY * PRICE_RISE) - 1)
-    aid = np.where(tenth < 4, 166.0, 0.0) * weights
+    # The rise of the price, written as a carbon tax on diesel alone
+    policy = {
+        "rate_schedule": {YEAR: PRICE_RISE * price / (KG_CO2_PER_UNIT["transport_diesel"] / 1000)},
+        "covered_categories": ["transport_fuel"],
+    }
 
-    in_table_4, on_figure_4 = "table 4", "figure 4, read on the picture"
+    def spending_with_aid(last_tenth: int) -> tuple[np.ndarray, float]:
+        """Return the spending of each home once the tax is paid back to the first tenths, and the aid."""
+        aid = {
+            "redistribution_type": "progressive_dividend",
+            "income_weights": {f"decile_{i}": float(i <= last_tenth) for i in range(1, 11)},
+        }
+        scenario = ScenarioConfig("diesel-spain", policy | aid, YEAR, YEAR, policy_type="carbon_tax")
+        panel = run_scenario(scenario, population=population).panel_output.table
+        return np.asarray(panel["disposable_income"]), float(pc.max(panel["redistribution"]).as_py())
+
+    less_diesel = Variant(
+        "study",
+        "Households buy less diesel when its price rises",
+        "Tomás et al. 2023, section 3.1",
+        price_response={LITRES: PriceResponse(ELASTICITY, price)},
+    )
+    same_litres, fewer_litres = carbon_tax_sensitivity(
+        read, [CarbonTaxParameters(**policy)], YEAR, [less_diesel]
+    )
+    after_4, aid_4 = spending_with_aid(4)
+    after_7, aid_7 = spending_with_aid(7)
+
+    def palma(values: np.ndarray) -> float:
+        """Return the share of the last tenth over the share of the first four."""
+        total = values * weights
+        return float(total[tenths == 10].sum() / total[tenths <= 4].sum())
+
+    def loss(tenth: int) -> float:
+        """Return the rise of spending on diesel: the tax paid, less the litres no longer bought."""
+        paid, without_response = (
+            result.mean_tax_by_decile[tenth - 1] for result in (fewer_litres, same_litres)
+        )
+        saved = (without_response - paid) / PRICE_RISE
+        mean = np.average(spending[tenths == tenth], weights=weights[tenths == tenth])
+        return float(100 * (paid - saved) / mean)
+
+    text, table_4, picture = "section 3.1", "table 4", "figure 4, read on the picture"
     return [
-        ("Gini index of spending, today", 0.313, gini(spending / weights, weights), 3, in_table_4),
-        (
-            "Gini index with 166 EUR for tenths 1 to 4",
-            0.311,
-            gini((spending - loss + aid) / weights, weights),
-            3,
-            in_table_4,
-        ),
+        ("Tax paid by households, bn EUR", 1.242, fewer_litres.revenue / 1e9, 3, text),
+        ("Aid it pays to tenths 1 to 4, EUR a home", 166, aid_4, 0, "table 3"),
+        ("Aid it pays to tenths 1 to 7, EUR a home", 95, aid_7, 0, "table 3"),
+        ("Gini index of spending, today", 0.313, gini(spending, weights), 3, table_4),
+        ("Gini index, tax paid back to tenths 1 to 4", 0.311, gini(after_4, weights), 3, table_4),
+        ("Gini index, tax paid back to tenths 1 to 7", 0.312, gini(after_7, weights), 3, table_4),
+        ("Palma index of spending, today", 0.886, palma(spending), 3, table_4),
+        ("Palma index, tax paid back to tenths 1 to 4", 0.876, palma(after_4), 3, table_4),
+        ("Palma index, tax paid back to tenths 1 to 7", 0.880, palma(after_7), 3, table_4),
         *(
-            (
-                f"Loss of tenth {i + 1}, % of spending",
-                published,
-                float(100 * loss[tenth == i].sum() / spending[tenth == i].sum()),
-                3,
-                on_figure_4,
-            )
-            for i, published in enumerate(PUBLISHED_LOSSES)
+            (f"Loss of tenth {tenth}, % of spending", published, loss(tenth), 3, picture)
+            for tenth, published in enumerate(PUBLISHED_LOSSES, start=1)
         ),
     ]
 
@@ -109,6 +178,6 @@ if __name__ == "__main__":
         HERE / "result.md",
         "Tax on diesel in Spain: ours against the published figures",
         DATA,
-        "this script alone, not by ReformLab yet",
+        "ReformLab, `load_population`, `run_scenario` and `carbon_tax_sensitivity`",
         [Figure(*figure) for figure in figures()],
     )

@@ -13,7 +13,11 @@ Tomás et al., 2023, *Energy Policy* 177, 113558, [doi](https://doi.org/10.1016/
 - **Données** : enquête espagnole sur les budgets des ménages 2019, 20 817 ménages, avec dépenses et litres de gazole. [Fichier de l'INE](https://www.ine.es/ftp/microdatos/epf2006/datos_2019.zip), 86 Mo, sans inscription. L'INE demande d'être cité.
 - **Réforme** : le gazole des ménages taxé comme l'essence, un peu plus de 9 c€/l, soit 8,7 % de hausse du prix. Les ménages réduisent leur consommation (élasticité -0,201). Trois variantes rendent la recette : 166 € aux dixièmes 1 à 4, 95 € aux dixièmes 1 à 7, 178 € aux ménages ruraux ou vulnérables.
 
-Le fichier suffit : hors de l'outil, il redonne l'indice de Gini publié et les pertes par dixième à 0,012 point près. Chiffres, script et écarts non expliqués : [`validation/`](../validation/README.md).
+**Fait** : l'outil lit l'enquête comme la table de n'importe quel utilisateur, range les ménages, calcule la taxe et la reverse. Les pertes par dixième sont à 0,011 point près, les indices d'inégalité à 0,006 près. Chiffres et écarts, dont ceux qui restent sans explication : [`validation/`](../validation/README.md).
+
+Aucune fonction n'a été ajoutée pour cela. La hausse du prix s'écrit comme une taxe carbone sur le seul gazole, la réaction des ménages comme une variante avec sa source, l'aide aux premiers dixièmes comme un dividende progressif. L'étude classe les ménages selon leur dépense : la colonne `income` de la table contient donc la dépense.
+
+Non refait : l'aide aux ménages ruraux ou vulnérables, car l'outil ne verse un dividende que par dixième.
 
 ## Étude 2 : choix du chauffage en Californie, pour le logit
 
@@ -37,12 +41,12 @@ Gago et al., 2021, taxes sur les transports en Espagne, [doi](https://doi.org/10
 - Douenne 2020 : enquêtes Budget de famille et transports de l'Insee. Aucun fichier libre de Budget de famille trouvé.
 - Fremstad et Paul 2019, États-Unis : l'enquête est publique, mais son site refuse les téléchargements automatiques.
 
-## Ce qu'il manque à l'outil
+## Ce qui serait utile à un utilisateur
 
-- Lire l'enquête espagnole comme les données de n'importe quel utilisateur : une recette du lot 6. Cela prouve aussi que l'outil n'est pas lié à la France.
-- Ranger les ménages selon leur dépense, et comparer à la dépense.
-- Choisir l'élasticité des ménages au lieu d'une variante fixe.
-- Verser une aide aux dixièmes choisis, et à un groupe de ménages.
+L'étude espagnole passe par l'API Python. Depuis l'écran, on ne peut pas encore :
+
+- choisir l'élasticité des ménages : elle vient du fichier `sensitivity.json` de la population, qu'une table envoyée n'a pas ;
+- verser une aide d'un montant fixe, ou à un groupe de ménages autre qu'un dixième.
 
 ## Règles
 
