@@ -83,7 +83,11 @@ export interface EffectsResponse {
     losers: number[];
     mean_gain: (number | null)[];
     mean_loss: (number | null)[];
+    /** The tax of the policies. Null without a tax among them. */
     revenue: (number | null)[];
+    /** What the energy vouchers cost, and how many households are entitled to one, when the run has a voucher. */
+    spending: (number | null)[];
+    entitled?: number[];
     /** What the State gains compared with the starting point. */
     budget: number[];
   };
@@ -92,10 +96,17 @@ export interface EffectsResponse {
     population_years: number[];
     weighted: boolean;
     unit: Unit;
+    /** Empty for an old run that did not record its policies. */
+    policy_types: string[];
     compared_with: StartingPoint;
+    /** What is known of the energy voucher in real life, and what this population is known to get wrong. */
+    energy_voucher: {
+      sent: { year: number; vouchers: number; spending: number; scope: Text; source: string };
+      failed_checks: RecipeCheck[];
+    } | null;
     /** What the State expected the policy to cost, in EUR, and how far from it this run is. Null when no figure is known. */
     official_cost: { amount: number; gap: number; source: string } | null;
-    /** EUR per tonne of CO2; null when the run is not compared with current law. */
+    /** EUR per tonne of CO2; null when the run is not compared with the carbon tax in force. */
     current_law_rate: number | null;
     /** Whether households buy cars and heating systems during the run. */
     investment_decisions: boolean;
@@ -159,6 +170,7 @@ export interface SensitivityResponse {
     source: Text[];
     revenue: number[];
     budget: number[];
+    entitled_households: (number | null)[];
   } & Record<`mean_effect_d${number}`, number[]>;
   metadata: { population_id: string | null };
 }

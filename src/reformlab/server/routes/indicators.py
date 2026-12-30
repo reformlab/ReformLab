@@ -95,6 +95,9 @@ def compute_effects(
         {row["year"]: row["value"] for row in fiscal if row["metric"] == metric}
         for metric in ("revenue", "cost")
     )
+    types = {policy["policy_type"] for policy in metadata.policies}
+    if types == {"energy_voucher"}:
+        revenue = {}  # no policy of the run is a tax: this is not a tax of 0
     # What households gain is what the State loses, and the other way round.
     balance: dict[int, float] = defaultdict(float)
     for row in rows:
@@ -123,6 +126,7 @@ def compute_effects(
                 for name in group_columns(result.kept.schema)
             ],
             "keep": "groups" if result.panel_output is None else "households",
+            "policy_types": sorted(types),
             "compared_with": comparison_point(result.manifest.assumptions),
             "current_law_rate": law_rate,
             "investment_decisions": recorded_investment(result.manifest.assumptions) is not None,
