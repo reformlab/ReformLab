@@ -74,7 +74,7 @@ def compute_effects(
     result = result_of(body.run_id, cache, store)
     assert result.kept is not None
     try:
-        columns = [body.group_by] if isinstance(body.group_by, str) else body.group_by
+        columns = [body.group_by] if isinstance(body.group_by, str) else [*dict.fromkeys(body.group_by)]
         groups = result.by_group(*columns)
         rows = effects(groups, *columns).to_pylist()
     except ValueError as exc:

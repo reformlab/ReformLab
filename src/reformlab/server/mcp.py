@@ -70,7 +70,6 @@ MAX_COMBINATIONS = 60
 MAX_SECONDS = 300  # then no other combination starts. An income tax reform and its range take about 35 s
 MAX_ROWS_KEPT = 500_000  # population x years x combinations: above it, runs keep groups, not each row
 _GROUP_BY = "'decile' (tenths), a column of the population, or several to cross them: ['decile', 'heating']"
-_Columns = Annotated[list[str], Field(min_length=1)]
 _ONE_BY_ONE = anyio.CapacityLimiter(1)  # even when the assistant asks for several at once
 
 
@@ -218,7 +217,7 @@ async def simulate(
     ] = {},  # noqa: B006
     title: Annotated[str, Field(description="What is tried, for the list of runs on screen")] = "Assistant",
     group_by: Annotated[
-        str | _Columns,
+        str | list[str],
         Field(
             description=f"{_GROUP_BY}. Above 500,000 rows in all, a run keeps nothing else for read_run than "
             "these columns and the tenths"
@@ -250,7 +249,7 @@ async def simulate(
     The range changes the same input in every combination: two ranges can overlap when one combination is
     better than the other whatever the input. After five minutes, the rest is in `not_tried`: call again.
     """
-    columns = [group_by] if isinstance(group_by, str) else group_by
+    columns = _columns(group_by)
     found = get_population_library().find(population)
     last = start_year if end_year is None else end_year
     years = range(start_year, last + 1)
@@ -320,7 +319,7 @@ async def simulate(
 @_tool("Read a run")
 async def read_run(
     run_id: str,
-    group_by: Annotated[str | _Columns, Field(description=_GROUP_BY)] = DECILE,
+    group_by: Annotated[str | list[str], Field(description=_GROUP_BY)] = DECILE,
     year: Annotated[int | None, Field(description="Year of the groups, the last one by default")] = None,
 ) -> Answer:
     """Read the results of a run, made here or on the screen: totals of each year, and groups of one year.
@@ -330,7 +329,7 @@ async def read_run(
     or lose more than one cent a year. `equipment` is in % of cars and of homes, and its `effect` in points. A
     figure is [result, lowest, highest].
     """
-    columns = [group_by] if isinstance(group_by, str) else group_by
+    columns = _columns(group_by)
     run = await anyio.to_thread.run_sync(read, run_id, columns, limiter=_ONE_BY_ONE)
     first, last = run.about["years"]
     year = last if year is None else year
@@ -425,6 +424,10 @@ def _combinations(policies: list[Policy], vary: dict[str, list[Any]]) -> list[tu
         if (tried, kept) not in combinations:
             combinations.append((tried, kept))
     return combinations
+
+
+def _columns(group_by: str | list[str]) -> list[str]:
+    return [group_by] if isinstance(group_by, str) else [*dict.fromkeys(group_by)] or [DECILE]
 
 
 def _policy(policy: Policy, years: range) -> PortfolioPolicyRequest:

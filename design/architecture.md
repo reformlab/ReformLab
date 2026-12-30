@@ -133,4 +133,4 @@ class ParkingLevyParameters(PolicyParameters, policy_type="parking_levy"):
 
 1. Read `what`, `why` and `fix` in the answer of the server: they name the column, the year or the value refused.
 2. If the message is "An internal error occurred", the log of the server has the trace.
-3. A run saved is in `~/.reformlab/results/<run_id>/`: `metadata.json` has its status, its policies and the name of its population, `manifest.json` its inputs, `groups.parquet` its results by group, `panel.parquet` its rows if the run kept them.
+3. A run saved is in `~/.reformlab/results/<run_id>/`: `metadata.json` has its status, its policies and the name of its population, `manifest.json` its inputs, `groups.parquet` its results by group, `panel.parquet` its rows if the run kept them, `range.json` its range once somebody has asked for it. A run that is refused leaves nothing there.
