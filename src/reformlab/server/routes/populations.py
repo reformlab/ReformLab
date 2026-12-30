@@ -1196,7 +1196,7 @@ async def crosstab_population(
 @router.get("/{population_id}/investment-decisions", response_model=InvestmentDecisionsResponse)
 async def describe_investment_decisions(population_id: str) -> InvestmentDecisionsResponse:
     """Say whether households can buy cars and heating systems, and with which values."""
-    from reformlab.templates.carbon_tax.investment import INVESTMENT_FILE, load_investment
+    from reformlab.investment.calibration import CALIBRATION_FILE, ROLES, load_calibration
 
     file_path = _find_population_file(population_id)
     if file_path is None:
@@ -1208,20 +1208,23 @@ async def describe_investment_decisions(population_id: str) -> InvestmentDecisio
                 "fix": "Check available populations via GET /api/populations",
             },
         )
-    path = file_path.parent / INVESTMENT_FILE
+    path = file_path.parent / CALIBRATION_FILE
     if not path.exists():
         return InvestmentDecisionsResponse(
             available=False, why="This population does not describe cars and heating systems."
         )
-    investment = load_investment(path)
+    calibration = load_calibration(path)
     return InvestmentDecisionsResponse(
         available=True,
-        first_year=investment.first_year,
+        first_year=calibration.first_year,
         parameters=[
-            InvestmentParameter(**entry, tested_range=investment.tested_range(entry["name"]))
-            for entry in investment.parameters
+            InvestmentParameter(
+                **{**entry, "role": ROLES[entry["role"]]},
+                tested_range=calibration.tested_range(entry["name"]),
+            )
+            for entry in calibration.parameters
         ],
-        assumptions=list(investment.assumptions),
+        assumptions=list(calibration.assumptions),
     )
 
 

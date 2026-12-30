@@ -90,9 +90,16 @@ export function InvestmentDecisions({ description, hasPopulation, startYear, ena
           <ul className="mt-2 list-disc space-y-1 pl-4 text-slate-700">
             {description.assumptions.map((assumption) => <li key={assumption}>{assumption}</li>)}
           </ul>
-          <ul className="mt-2">
-            {description.parameters.map((parameter) => <Parameter key={parameter.name} parameter={parameter} />)}
-          </ul>
+          {[...new Set(description.parameters.map((parameter) => parameter.role))].map((role) => (
+            <section key={role} className="mt-3">
+              <h4 className="font-semibold text-slate-700">{role}</h4>
+              <ul>
+                {description.parameters
+                  .filter((parameter) => parameter.role === role)
+                  .map((parameter) => <Parameter key={parameter.name} parameter={parameter} />)}
+              </ul>
+            </section>
+          ))}
         </details>
       ) : null}
     </section>

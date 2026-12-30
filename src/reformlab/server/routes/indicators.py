@@ -95,9 +95,9 @@ async def compute_effects(
 ) -> IndicatorResponse:
     """Mean change in household income, by year and tenth of income (0 = all households)."""
     from reformlab.indicators.effects import household_effects
+    from reformlab.investment import recorded_investment
     from reformlab.server.population_resolver import PopulationResolutionError
     from reformlab.templates.carbon_tax.current_law import current_law_rate
-    from reformlab.templates.carbon_tax.investment import recorded_investment
 
     metadata = _metadata_or_404(body.run_id, store)
     result = _result_or_409(body.run_id, cache, store)
@@ -151,7 +151,7 @@ async def read_investment(
     store: ResultStore = Depends(get_result_store),
 ) -> IndicatorResponse:
     """Cars and heating systems of households each year, in %, with the policies and with today's law."""
-    from reformlab.templates.carbon_tax.investment import recorded_investment
+    from reformlab.investment import recorded_investment
 
     _metadata_or_404(body.run_id, store)
     result = _result_or_409(body.run_id, cache, store)
@@ -198,6 +198,7 @@ async def compute_sensitivity(
     from reformlab.governance.hashing import hash_file
     from reformlab.interfaces.api import load_population
     from reformlab.interfaces.errors import ConfigurationError
+    from reformlab.investment import recorded_investment, recorded_run
     from reformlab.server.population_resolver import PopulationResolutionError
     from reformlab.templates.carbon_tax import (
         SENSITIVITY_FILE,
@@ -205,7 +206,6 @@ async def compute_sensitivity(
         load_variants,
     )
     from reformlab.templates.carbon_tax.current_law import current_law, current_law_rate
-    from reformlab.templates.carbon_tax.investment import recorded_investment, recorded_run
     from reformlab.templates.schema import CarbonTaxParameters
 
     metadata = _metadata_or_404(body.run_id, store)

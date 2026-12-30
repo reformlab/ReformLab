@@ -113,7 +113,7 @@ Retiré : la page `live-policy-catalog` de la documentation et son exemple. Ils 
 
 Une case dans l'étape Scénario : les ménages achètent des voitures électriques et quittent le gaz et le fioul au fil des ans. Seule `fr-deciles-2017` le permet, à partir de 2023. Méthode, contrôles et limites : `_sources.md` de cette population.
 
-- Le calcul est nouveau : `src/reformlab/templates/carbon_tax/investment.py`, par dixième, sans tirage au sort. Les valeurs de l'ancien code (`discrete_choice/`, `calibration/`) n'avaient pas de source ; aucune n'est reprise.
+- Le calcul est nouveau : `src/reformlab/investment/`, par dixième, sans tirage au sort. Les valeurs de l'ancien code (`discrete_choice/`, `calibration/`) n'avaient pas de source ; aucune n'est reprise.
 - Chaque valeur est dans `investment.json`, avec sa source ou sa mention d'hypothèse. Sept hypothèses qui complètent une valeur mesurée n'ont pas de fourchette, et l'écran le dit. L'écran et le manifeste les montrent toutes. Pour changer une valeur : ce fichier, puis les tests.
 - Preuve : `tests/acceptance/test_investment_decisions.py`. Le parc électrique calculé pour 2024 à 2026 retombe sur la statistique à 0,05 point près.
 - Une taxe de 100 €/t change peu les achats (8,28 % de voitures électriques en 2035 au lieu de 8,13 %). La recette, elle, baisse avec le parc qui brûle du carburant : 9,9 Md€ en 2035 au lieu de 11,2 en 2026.
@@ -132,13 +132,16 @@ Une case dans l'étape Scénario : les ménages achètent des voitures électriq
 
 Décidé par Lucas le 30 décembre 2026 : un code qu'un auditeur lit en entier, sans redondance. Mesuré ce jour-là : 74 000 lignes de code (Python et écran) et 107 000 lignes de tests, pour simuler des taxes carbone. Les tests d'acceptation, sur le vrai serveur, en font 1 200, et n'exécutent que 46 % des instructions Python : le reste est la première liste à examiner (`pytest tests/acceptance --cov=reformlab`).
 
-- **À garder** : `discrete_choice/`, `calibration/` et `vintage/`. Lucas, le 30 décembre 2026 : ils sont peut-être dépassés, mais ils sont clés dans l'approche des modèles d'investissement. Ne pas les supprimer, même si le serveur ne les utilise pas encore.
+- **Modèle d'investissement**. Lucas, le 30 décembre 2026 : c'est un logit, donc un module à part ; tout le reste est dans le calibrage, c'est-à-dire quels paramètres on prend et ce qu'on utilise. Enlever le redondant, sans rien perdre d'utile.
+  - Fait : `investment/` sépare le logit (`logit.py`), les valeurs et leur rôle (`calibration.py`), les achats de chaque année (`purchases.py`) et le calcul (`run.py`). Les chiffres n'ont pas changé.
+  - `discrete_choice/`, `calibration/` et `vintage/` refont le même logit ménage par ménage, en 7 100 lignes, sans donnée réelle. À reprendre avant de les retirer : le choix entre plus de deux options, le tirage reproductible par ménage, les constantes calées sur des taux observés selon l'équipement de départ, le contrôle sur des années laissées de côté, l'âge des voitures et le tri de ceux qui achètent dans l'année.
+  - À ne pas reprendre : la sensibilité au coût calée sur des parts observées (elles ne la disent pas), le double mode de paramètres, les coûts et valeurs sans source.
 - **Code que rien n'utilise** : `templates/{feebate,rebate,subsidy}/`, et ce que seuls les `__init__` importent encore. L'historique git les garde.
 - **Tests** : un test par règle. Retirer ceux qui répètent un autre, qui vérifient un appel simulé plutôt qu'un résultat, ou qui portent sur du code retiré. Ne jamais retirer le seul test d'une règle.
 - **Redondances repérées** : l'export d'un résultat existe deux fois (`/api/exports/…` et `/api/results/{id}/export/…`).
 - **Commentaires d'historique** (« Story 25.3 », « AC-4 ») : environ 1 600 dans le code. Garder ce qui explique pourquoi, retirer le reste.
 
-**Fini quand** : chaque module de `src/reformlab` sert au serveur, à l'API Python ou à un guide ; les tests d'acceptation passent sans avoir changé ; la couverture demandée par GitHub tient ; le nombre de lignes avant et après est écrit ici.
+**Fini quand** : il n'y a plus qu'un logit ; chaque module de `src/reformlab` sert au serveur, à l'API Python ou à un guide ; les tests d'acceptation passent sans avoir changé ; la couverture demandée par GitHub tient ; le nombre de lignes avant et après est écrit ici.
 
 ### Lot 6. Données de chacun, et populations synthétiques
 

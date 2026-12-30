@@ -370,7 +370,7 @@ Year 2026: state₁ → [ComputationStep] → [DiscreteChoiceStep] → [VintageS
 
 ### 5.4 Discrete Choice (`discrete_choice/`)
 
-**Not used by the server.** What households buy is simulated by tenth of income in `templates/carbon_tax/investment.py`, from published statistics. This module draws a choice for each household; it waits for a population of real households and for sourced costs.
+**Not used by the server.** What households buy is simulated by tenth of income in `investment/`, from published statistics. This module draws a choice for each household; it waits for a population of real households and for sourced costs.
 
 **Purpose:** Model household behavioral responses to policy changes (e.g., vehicle investment, heating system choice).
 

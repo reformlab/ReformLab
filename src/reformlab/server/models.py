@@ -658,6 +658,7 @@ class InvestmentParameter(BaseModel):
     """A value behind what households buy, and where it comes from."""
 
     name: str
+    role: str  # what the value is for, in words
     label: str
     unit: str
     value: float | list[float] | dict[str, float]  # for all, by tenth, or by year

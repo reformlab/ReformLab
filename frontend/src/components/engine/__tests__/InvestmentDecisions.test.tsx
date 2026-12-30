@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -14,6 +14,7 @@ const description: Description = {
   parameters: [
     {
       name: "car_sensitivity",
+      role: "How buyers react to a cost",
       label: "How a cost of 1,000 euros changes the choice of a new car",
       unit: "change in log-odds",
       value: [-0.045, -0.0152],
@@ -21,9 +22,9 @@ const description: Description = {
       assumption: "Measured between models of cars.",
       tested_range: [-0.081, -0.0152],
     },
-    { name: "km_per_car", label: "Distance driven", unit: "km", value: 11000, source: "SDES", assumption: "A new car is driven as much.", tested_range: null },
-    { name: "vat", label: "VAT paid on the carbon tax", unit: "%", value: 20, source: "SDES", assumption: null, tested_range: null },
-    { name: "gas_homes", label: "Homes heated with gas", unit: "%", value: { "2023": 35.79, "2024": 35.14 }, source: "CEREN", assumption: null, tested_range: null },
+    { name: "km_per_car", role: "What the tax adds", label: "Distance driven", unit: "km", value: 11000, source: "SDES", assumption: "A new car is driven as much.", tested_range: null },
+    { name: "vat", role: "What the tax adds", label: "VAT paid on the carbon tax", unit: "%", value: 20, source: "SDES", assumption: null, tested_range: null },
+    { name: "gas_homes", role: "What households own", label: "Homes heated with gas", unit: "%", value: { "2023": 35.79, "2024": 35.14 }, source: "CEREN", assumption: null, tested_range: null },
   ],
   assumptions: ["The effect on income counts the carbon tax only."],
 };
@@ -46,6 +47,8 @@ describe("InvestmentDecisions", () => {
     expect(screen.getByText("Measured between models of cars.")).toBeInTheDocument();
     expect(screen.getAllByText("assumption")).toHaveLength(2);
     expect(screen.getAllByText("No range tested for this value.")).toHaveLength(1);
+    const reaction = screen.getByRole("heading", { name: "How buyers react to a cost" }).parentElement!;
+    expect(within(reaction).getAllByRole("listitem")).toHaveLength(1);
     expect(screen.getByRole("link", { name: "www.ipp.eu" })).toHaveAttribute("href", "https://www.ipp.eu/chapter.pdf");
     expect(screen.getByText(/2023: 35.79 · 2024: 35.14/)).toBeInTheDocument();
     expect(screen.getByText("The effect on income counts the carbon tax only.")).toBeInTheDocument();

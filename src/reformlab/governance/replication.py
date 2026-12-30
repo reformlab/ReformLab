@@ -58,8 +58,8 @@ from reformlab.governance.manifest import RunManifest
 if TYPE_CHECKING:
     from reformlab.computation.adapter import ComputationAdapter
     from reformlab.interfaces.api import SimulationResult
+    from reformlab.investment import InvestmentRun
     from reformlab.orchestrator.types import PipelineStep
-    from reformlab.templates.carbon_tax.investment import InvestmentRun
     from reformlab.templates.portfolios.portfolio import PolicyPortfolio
 
 logger = logging.getLogger(__name__)
@@ -922,8 +922,8 @@ def reproduce_from_package(
         run_policy_set,
         run_scenario,
     )
+    from reformlab.investment import recorded_investment  # noqa: PLC0415
     from reformlab.templates.carbon_tax.current_law import current_law_rate  # noqa: PLC0415
-    from reformlab.templates.carbon_tax.investment import recorded_investment  # noqa: PLC0415
 
     # ── Execute reproduction ──────────────────────────────────────────────────
     try:
@@ -1027,7 +1027,7 @@ def _recorded_purchases(
     """Rebuild what households bought during the run, from the values in its manifest."""
     from reformlab.computation.types import deserialize_policy  # noqa: PLC0415
     from reformlab.interfaces.api import load_population  # noqa: PLC0415
-    from reformlab.templates.carbon_tax.investment import recorded_run  # noqa: PLC0415
+    from reformlab.investment import recorded_run  # noqa: PLC0415
     from reformlab.templates.schema import CarbonTaxParameters  # noqa: PLC0415
 
     if population_path is None:

@@ -66,6 +66,19 @@ Au choix de l'utilisateur, les ménages achètent des voitures et des chauffages
 - **Taxe** : l'écart avec la taxe en vigueur change le coût de chaque achat, donc la part de ceux qui choisissent l'électrique ou quittent le gaz (modèle logit). Avec la taxe en vigueur, rien ne change.
 - **Énergie taxée** : celle de 2017, multipliée par la part de l'équipement qui brûle encore du carburant, du fioul ou du gaz, rapportée à celle de 2017.
 
+Le modèle est un logit : `log(part / (1 - part)) = constante + sensibilité × coût`. Chaque valeur y a un seul rôle, écrit dans `investment.json` et montré à l'écran :
+
+| Rôle | Valeurs | D'où elles viennent |
+| --- | --- | --- |
+| Calibrer la constante | Achats de 2022 par dixième, puis parts nationales de 2023 à 2025 ; part des chaudières à gaz remplacées par du gaz | Statistiques observées |
+| Dire comment un coût change le choix | Sensibilité, poids du carburant futur, taux d'intérêt, durée | Études publiées : une part observée ne dit rien de la réaction à un coût |
+| Dire ce que la taxe ajoute au coût | Kilomètres, consommation, TVA | Statistiques et loi |
+| Dire ce qui est possédé et remplacé | Parc de 2023, achats par an, logements au gaz et au fioul | Statistiques observées |
+| Dire la suite après la dernière année observée | Part électrique en 2035, sortie du gaz et du fioul | Hypothèses, avec fourchette |
+
+- La constante a une partie par dixième (achats de 2022) et une partie par an, la même pour tous (évolution nationale depuis 2022). L'écart entre dixièmes reste donc celui de 2022.
+- La moyenne des dixièmes ne retombe pas exactement sur la part nationale, et c'est voulu : en 2022, 18,43 % contre 18,30 % pour les voitures neuves, 1,32 % contre 1,21 % pour les occasions. Les dixièmes laissent de côté les acheteurs dont le niveau de vie est inconnu, qui achètent moins d'électrique.
+
 Voitures électriques parmi celles des ménages, au 1er janvier :
 
 | | 2023 | 2024 | 2025 | 2026 |

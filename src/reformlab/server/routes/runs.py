@@ -32,8 +32,8 @@ from reformlab.server.routes.portfolios import _build_portfolio
 if TYPE_CHECKING:
     from reformlab.computation.adapter import ComputationAdapter
     from reformlab.interfaces.api import ScenarioConfig, SimulationResult
+    from reformlab.investment import InvestmentRun
     from reformlab.server.result_store import ResultStore
-    from reformlab.templates.carbon_tax.investment import InvestmentRun
     from reformlab.templates.portfolios.portfolio import PolicyPortfolio
     from reformlab.templates.registry import ScenarioRegistry
 
@@ -265,7 +265,7 @@ def _investment_run(
 ) -> InvestmentRun:
     """Prepare what households buy during the run, or refuse with the reason."""
     from reformlab.interfaces.api import load_population, resolve_policy
-    from reformlab.templates.carbon_tax.investment import INVESTMENT_FILE, InvestmentRun, load_investment
+    from reformlab.investment import CALIBRATION_FILE, InvestmentRun, load_calibration
     from reformlab.templates.schema import CarbonTaxParameters
 
     def refused(why: str, fix: str) -> HTTPException:
@@ -275,7 +275,7 @@ def _investment_run(
     fix = "Choose the population fr-deciles-2017, or run without investment decisions"
     if population_path is None:
         raise refused("No population was chosen", fix)
-    path = population_path.parent / INVESTMENT_FILE
+    path = population_path.parent / CALIBRATION_FILE
     if not path.exists():
         raise refused(f"Population '{body.population_id}' does not describe cars and heating systems", fix)
     if body.runtime_mode != "live":
@@ -288,7 +288,7 @@ def _investment_run(
         raise refused("Only a carbon tax changes what households buy here", "Keep only carbon taxes")
     try:
         return InvestmentRun(
-            load_investment(path),
+            load_calibration(path),
             load_population(population_path).tables["default"],
             tuple(taxes),
             range(body.start_year, body.end_year + 1),

@@ -138,6 +138,7 @@ export interface InvestmentResponse {
 /** A value behind what households buy: one for all, one per tenth, or one per year. */
 export interface InvestmentParameter {
   name: string;
+  role: string; // What the value is for, in words
   label: string;
   unit: string;
   value: number | number[] | Record<string, number>;
