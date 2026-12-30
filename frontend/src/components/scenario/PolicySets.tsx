@@ -94,8 +94,8 @@ export function OpenPolicySet({ onOpen, onClose }: { onOpen: (name: string) => v
         {policySets.map(({ name, description, policy_count: count }) => (
           <li key={name} className="flex flex-wrap items-center gap-1 rounded border border-slate-200">
             <button type="button" className="min-w-0 flex-1 p-2 text-left hover:bg-slate-50" onClick={() => { onOpen(name); }}>
-              <span className="block truncate text-sm text-slate-900">{name}</span>
-              <span className="block truncate text-xs text-slate-600">
+              <span className="block sm:truncate text-sm text-slate-900">{name}</span>
+              <span className="block sm:truncate text-xs text-slate-600">
                 {t.sets.policies(count)}{description ? ` · ${say(description)}` : ""}
               </span>
             </button>

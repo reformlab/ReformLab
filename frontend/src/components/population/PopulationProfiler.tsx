@@ -126,7 +126,7 @@ function NumericProfile({ name, profile }: { name: string; profile: Extract<Colu
         <ResponsiveContainer width="100%" height={140}>
           <BarChart data={histData} margin={{ top: 2, right: 4, bottom: 2, left: 4 }}>
             <XAxis dataKey="bin" tick={{ fontSize: 9 }} interval="preserveStartEnd" />
-            <YAxis tick={{ fontSize: 9 }} width={40} />
+            <YAxis tick={{ fontSize: 9 }} width={56} tickFormatter={(count: number) => formatNumber(count)} />
             <Tooltip
               formatter={(v) => [formatNumber(Number(v)), t.profile.number]}
               contentStyle={{ fontSize: 11 }}
@@ -207,8 +207,8 @@ function CategoricalProfile({
             layout="vertical"
             margin={{ top: 2, right: 40, bottom: 2, left: 4 }}
           >
-            <XAxis type="number" tick={{ fontSize: 9 }} />
-            <YAxis type="category" dataKey="value" tick={{ fontSize: 9 }} width={80} />
+            <XAxis type="number" tick={{ fontSize: 9 }} tickFormatter={(count: number) => formatNumber(count)} />
+            <YAxis type="category" dataKey="value" interval={0} tick={{ fontSize: 9 }} width={120} />
             <Tooltip
               formatter={(v) => [formatNumber(Number(v)), t.profile.number]}
               contentStyle={{ fontSize: 11 }}
@@ -264,9 +264,9 @@ function CrosstabChart({ crosstab, values }: { crosstab: PopulationCrosstabRespo
       <div aria-label={t.profile.cross(colA, colB)}>
       <ResponsiveContainer width="100%" height={240}>
         <BarChart data={bars} margin={{ top: 2, right: 4, bottom: 20, left: 4 }}>
-          <XAxis dataKey="value" tick={{ fontSize: 9 }} angle={-30} textAnchor="end" />
-          <YAxis tick={{ fontSize: 9 }} width={40} />
-          <Tooltip contentStyle={{ fontSize: 11 }} />
+          <XAxis dataKey="value" tick={{ fontSize: 9 }} {...(bars.length > 4 && { angle: -30, textAnchor: "end" })} />
+          <YAxis tick={{ fontSize: 9 }} width={56} tickFormatter={(count: number) => formatNumber(count)} />
+          <Tooltip formatter={(count) => formatNumber(Number(count))} contentStyle={{ fontSize: 11 }} />
           <Legend verticalAlign="top" wrapperStyle={{ fontSize: 11 }} />
           {groups.map((group, i) => (
             <Bar

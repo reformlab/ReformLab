@@ -157,7 +157,7 @@ def simulate_household_carbon_tax(
         )
     if not policy.covered_categories:
         raise ValueError(
-            Text("The carbon tax applies to no fuel", "La taxe carbone ne s'applique à aucun combustible")
+            Text("The carbon tax applies to no fuel", "La taxe carbone ne s'applique à aucune énergie")
         )
 
     weights = household_weights(population)

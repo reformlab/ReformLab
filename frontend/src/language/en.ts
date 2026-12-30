@@ -34,9 +34,8 @@ export const en = {
   or: "; or ",
   colon: ": ",
   to: (low: string, high: string) => `${low} to ${high}`,
-  /** One of the ten groups of households in a sentence, then several in a row. */
-  ordinal: (tenth: number) => String(tenth),
-  series: (first: string, last: string) => `${first} to ${last}`,
+  /** Numbers in a row. */
+  series: (first: number, last: number) => `${first} to ${last}`,
   /** Written on two lines, it breaks between the two ends. */
   range: (low: string, high: string, between = " ") => `from ${low}${between}to ${high}`,
 

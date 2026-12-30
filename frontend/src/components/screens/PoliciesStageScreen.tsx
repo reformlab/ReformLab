@@ -71,7 +71,7 @@ export function PoliciesStageScreen() {
     <fieldset disabled={opening} aria-busy={opening} className="min-w-0 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-lg font-semibold text-slate-900">{t.policies.title}</h1>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="outline" onClick={() => { setDialog("open"); }}>
             <FolderOpen className="h-3.5 w-3.5" /> {t.policies.open}
           </Button>
