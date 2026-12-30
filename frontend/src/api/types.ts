@@ -342,7 +342,8 @@ export interface RecipeSource {
 /** One figure among several, with the words that say which one. */
 export interface RecipeFigure {
   label: Text;
-  value: number;
+  /** A text is a fingerprint: it is shown as it is. */
+  value: number | string;
 }
 
 export interface RecipeStep {

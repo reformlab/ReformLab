@@ -463,7 +463,7 @@ ASSUMPTIONS = [
         Text("EUR a year by consumption unit", "€ par an et par unité de consommation"),
         Text(
             "to the same nine deciles for every home: variant same_incomes",
-            "jusqu'aux mêmes neuf déciles pour tous les ménages : variante same_incomes",
+            "les mêmes neuf déciles pour tous les ménages (variante same_incomes)",
         ),
         source=Text.same("F"),
         assumption=Text(
@@ -482,7 +482,7 @@ ASSUMPTIONS = [
             "Tax households without work or pension, with their parents or in an institution",
             "Foyers fiscaux sans emploi ni pension, chez leurs parents ou en établissement",
         ),
-        Text("under 10,000, evenly", "moins de 10 000, à parts égales"),
+        Text("under 10,000, evenly", "moins de 10 000, répartis uniformément"),
         Text("EUR a year", "€ par an"),
         Text(
             "0 to 10,000; the number in this bracket is then the published one",
@@ -503,7 +503,7 @@ ASSUMPTIONS = [
         None,
         Text(
             "1.88 million published (D); not tested otherwise",
-            "1,88 million selon D ; rien d'autre n'a été testé",
+            "non testées : D publie 1,88 million",
         ),
         source=Text(
             "C for who lives with whom, D for the number", "C pour savoir qui vit avec qui, D pour le nombre"
@@ -521,11 +521,11 @@ ASSUMPTIONS = [
             "Boxes L, P, S, T and W, and children in shared custody",
             "Cases L, P, S, T et W, et enfants en résidence alternée",
         ),
-        Text("as often at all incomes", "aussi souvent à tous les revenus"),
+        Text("as often at all incomes", "la même fréquence à tous les revenus"),
         None,
         Text(
             "not tested: no open source gives them by income",
-            "non testé : aucune source ouverte ne les donne par revenu",
+            "non testées : aucune source ouverte ne donne ces cases par revenu",
         ),
         source=Text("D for their number", "D pour leur nombre"),
         assumption=Text(
@@ -545,7 +545,7 @@ ASSUMPTIONS = [
         Text("billion EUR", "milliards d'euros"),
         Text(
             "0 to 2 times: variants no_flat_tax_income and twice_flat_tax_income",
-            "de 0 à 2 fois ce montant : variantes no_flat_tax_income et twice_flat_tax_income",
+            "de 0 à 2 fois ce montant (variantes no_flat_tax_income et twice_flat_tax_income)",
         ),
         source=Text(
             "D, boxes 2DC, 2FU, 2TS, 2TR, 2TT, 2TQ, 2GO, 3VG and 3UA",
@@ -570,7 +570,7 @@ ASSUMPTIONS = [
             "65 ans",
         ),
         None,
-        Text("not tested", "non testé"),
+        Text("not tested", "non testées"),
         assumption=Text(
             "Income from self-employment, rents or unemployment is counted with the wages, with the same "
             "allowance of 10 %.",
@@ -588,7 +588,7 @@ ASSUMPTIONS = [
         assumption=Text(
             "Each gives the mean gift of the bracket. All gifts reduce the tax by 66 %, while a sixth of the "
             "amounts has 75 %. The number of donors is 14 % above that of G, pages 4 and 8.",
-            "Chacun donne le montant moyen de sa tranche. Tous les dons donnent droit à une réduction de "
+            "Chacun donne le montant moyen de sa tranche. Tous les dons ouvrent droit à une réduction de "
             "66 %, alors qu'un sixième des montants a droit à 75 %. Le nombre de donateurs dépasse de 14 % "
             "celui de G, pages 4 et 8.",
         ),
@@ -606,7 +606,7 @@ ASSUMPTIONS = [
         assumption=Text(
             "As often at all incomes among the retired with a declarant aged 75 or more. Each pays the most "
             "that counts, 10,000 EUR: the mean cost of D is 18,600 EUR.",
-            "Aussi souvent à tous les revenus, parmi les retraités dont un déclarant a 75 ans ou plus. "
+            "La même fréquence à tous les revenus, parmi les retraités dont un déclarant a 75 ans ou plus. "
             "Chacun paie le maximum pris en compte, 10 000 € : la dépense moyenne dans D est de 18 600 €.",
         ),
     ),
@@ -648,13 +648,13 @@ ASSUMPTIONS = [
         Text(
             "Other tax reductions: homes to let, shares of small firms, support after a divorce",
             "Autres réductions d'impôt : logements mis en location, parts de petites entreprises, "
-            "prestations après un divorce",
+            "prestations compensatoires après un divorce",
         ),
         Text("none", "aucune"),
         None,
         Text(
             "not tested. With them, the cost of a tax cut would be lower",
-            "non testé. Avec elles, une baisse d'impôt coûterait moins cher",
+            "non testées. Avec ces réductions, une baisse d'impôt coûterait moins cher",
         ),
         assumption=Text(
             "No open source gives them by income. Nobody has two reductions among gifts, care home and "
@@ -765,7 +765,7 @@ def checks_of(table: pa.Table) -> list[Check]:
                 "Within the tolerance only with both tax reductions, for care homes and for homes overseas, "
                 "whose split by income and family is an assumption: 10.1 % above without one, 10.8 % without "
                 "both.",
-                "L'écart n'est toléré que grâce à deux réductions d'impôt, pour les établissements de "
+                "L'écart n'est acceptable que grâce à deux réductions d'impôt, pour les établissements de "
                 "personnes dépendantes et pour l'outre-mer, dont la répartition par revenu et par famille "
                 "est une hypothèse : 10,1 % de plus sans l'une, 10,8 % sans les deux.",
             ),
