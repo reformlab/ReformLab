@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { useAppState } from "@/contexts/AppContext";
 import { say, t } from "@/language";
 import { toastError } from "@/utils/errors";
-import { listText, policiesRequest, policyFromTemplate, yearsOf } from "@/utils/policies";
+import { hasForm, listText, policiesRequest, policyFromTemplate, yearsOf } from "@/utils/policies";
 import { yearsText } from "@/utils/runs";
 import { changed, whereSaved } from "@/utils/scenario";
 
@@ -49,8 +49,8 @@ export function PoliciesStageScreen() {
     count.current = policies.length;
   }, [policies.length]);
 
-  const available = templates.filter((template) => template.runtime_availability === "live_ready");
-  const others = templates.filter((template) => template.runtime_availability !== "live_ready");
+  const available = templates.filter(({ type }) => hasForm(type));
+  const others = templates.filter(({ type }) => !hasForm(type));
 
   async function openSet(name: string) {
     setOpening(true);
@@ -101,12 +101,7 @@ export function PoliciesStageScreen() {
             </article>
           ))}
           {others.length > 0 ? (
-            <p className="text-xs text-slate-600">
-              {t.policies.notInList(
-                listText(others.map(({ name }) => say(name))),
-                [...new Set(others.map((template) => say(template.availability_reason ?? "")))].join(", "),
-              )}
-            </p>
+            <p className="text-xs text-slate-600">{t.policies.notInList(listText(others.map(({ name }) => say(name))))}</p>
           ) : null}
         </section>
 

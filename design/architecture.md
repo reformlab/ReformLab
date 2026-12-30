@@ -24,7 +24,7 @@ flowchart LR
 2. `interfaces/api.py` reads the policy, loads the households and starts the loop. `run_scenario` simulates one policy, `run_policy_set` several together. A notebook calls the same functions.
 3. For each year, `run_years` calls the steps in order. A step is a function `(year, state) -> state`. The first one computes the policies with the engine; the state of a year is the start of the next one.
 4. The engine returns a table: income, tax, redistribution and disposable income of each household.
-5. `compare_with_current_law` simulates the same households with the carbon tax in force. The effect of a policy is the difference. A reform of the income tax already has both: the engine computes the law of the year with and without the changes, on the same incomes.
+5. `compare_with_current_law` simulates the same households with the law in force for the types of policy of the run: the carbon tax, the energy voucher, or both. The effect of a policy is the difference. A reform of the income tax already has both: the engine computes the law of the year with and without the changes, on the same incomes.
 6. The tables of all years become one panel. It also carries what the population says of each household: its weight, its consumption units and every column with 50 different values or fewer. The manifest records the policies, the SHA-256 of the data, the versions and each assumption with its source.
 7. `keep_groups` adds up the households by year, tenth and the columns chosen. A run asked with `keep="groups"` then leaves its households out.
 8. The server saves the groups, the panel if it is kept, and the manifest in one folder per run. Effects and budget are read from the groups. A median, another column or an export reads the panel.
@@ -52,10 +52,10 @@ React, in `frontend/src`. Everything the user chooses is one object, the `Scenar
 
 | Package | What it does | Start reading at |
 |---|---|---|
-| `templates/` | Policies: one class of values per type, their files, the sets saved by a user | `schema.py`, `policy_format.py` |
-| `templates/carbon_tax/` | Carbon taxes: formula, law in force, range of the results | `compute.py`, `current_law.py`, `sensitivity.py` |
+| `templates/` | Policies: one class of values per type, their files, the sets saved by a user. Those computed on households are listed in `household_policies.py`, their law in force is in `current_law.py` and the range of their results in `sensitivity.py` | `schema.py`, `policy_format.py`, `household_policies.py` |
+| `templates/carbon_tax/`, `templates/energy_voucher.py` | Formula of the carbon taxes, and scale and formula of the energy voucher | `compute.py` |
 | `templates/tax_benefit.py` | Reforms of the income tax: the parameters that can change, with their bounds | |
-| `computation/` | Engines. `openfisca_api_adapter.py` applies the carbon tax to a table of households, and calls OpenFisca for the income tax. `tax_households.py` turns a table of tax households into what OpenFisca reads, `tax_sensitivity.py` gives the range | `adapter.py`, `types.py` |
+| `computation/` | Engines. `openfisca_api_adapter.py` applies the formula of a policy to a table of households, and calls OpenFisca for the income tax. `tax_households.py` turns a table of tax households into what OpenFisca reads, `tax_sensitivity.py` gives the range | `adapter.py`, `types.py` |
 | `orchestrator/` | The loop over the years and the panel | `runner.py`, `steps.py`, `panel.py` |
 | `investment/` | Decisions of households over the years | `model.py`, `decision.py` |
 | `indicators/` | Results by group of households and the effects read from them, statistics, budget, winners and losers | `groups.py`, `tables.py` |
@@ -72,9 +72,10 @@ React, in `frontend/src`. Everything the user chooses is one object, the `Scenar
 - **Inputs do not change.** Policies, populations and states are frozen dataclasses. To change one value, make a copy with `dataclasses.replace`.
 - **Tables are PyArrow tables**, saved as Parquet.
 - **Weights everywhere.** A row stands for `household_weight` households. Every total, mean, median and tenth uses it (`data/weights.py`).
-- **Tenths are computed in one place**, `household_tenths`, on the income before any carbon tax, within each year. Households are sorted by income divided by their consumption units when the population has them, by income when it has not, and the answers say which. Tax households are sorted by income divided by their parts.
+- **Tenths are computed in one place**, `household_tenths`, on the income before any policy, within each year. Households are sorted by income divided by their consumption units when the population has them, by income when it has not, and the answers say which. Tax households are sorted by income divided by their parts.
 - **The unit is read in one place**, `unit_of`: a table with `tax_parts` holds tax households. A carbon tax refuses them, a reform of the income tax refuses households, and runs of both kinds are not compared.
 - **Groups hold sums, never means.** Rows of `groups.parquet` can be put together without error: the effect by tenure is a sum over the tenths. A name of the population never replaces an amount of the run: it becomes `population_<name>`, and the manifest says so.
+- **Only amounts that add up are put together.** Each policy of a set is computed alone, then `add_up` adds what each one changes. A set refuses two energy vouchers, and a reform of the income tax with anything else.
 - **No silent value.** An amount has a public source, or it is shown as an assumption with its range, on screen and in the manifest. A name of parameter that a policy does not have is refused, and so is a cell that breaks the rule of its column.
 - **An error says `what`, `why` and `fix`.** The server refuses what it cannot simulate instead of returning zeros.
 - **A run can be done again.** The same inputs give the same panel, and a replication package checks it. No policy draws at random today; a step that does would use the seed of its year, and the seed is in the manifest.
@@ -101,7 +102,13 @@ Each household is split between its possible situations (`situations.py`): nobod
 
 ## How to add something
 
-**A type of policy.** A class with its values and its name in `templates/schema.py`. Files, saved sets and manifests then know it. To simulate it, the engine needs a formula, and the server must stop refusing it (`LIVE_READY_TYPES` in `routes/templates.py`). Each amount needs a source.
+**A type of policy.** `templates/energy_voucher.py` is the example to follow. Each amount needs a source.
+
+1. A class with its values and its name in `templates/schema.py`. Files, saved sets and manifests then know it.
+2. Its formula, a function `(households, policy, year) -> (results, assumptions)`, in the list of `templates/household_policies.py`.
+3. The law in force, in `law_in_force` of `templates/current_law.py`: without it, the policy is compared with nothing.
+4. The columns it needs from a population, in `population/table.py`.
+5. An example in `templates/packs/`: the catalogue of the screen shows it.
 
 ```python
 @dataclass(frozen=True)
@@ -109,7 +116,7 @@ class ParkingLevyParameters(PolicyParameters, policy_type="parking_levy"):
     levy: float = 50.0
 ```
 
-**A population.** A folder in `data/populations/` with `data.csv` or `data.parquet`, and `recipe.json`: title, years, sources, steps, assumptions, comparison with published figures. The screen shows the recipe, and the manifest of a run copies its assumptions and its SHA-256. `population/table.py` is the only list of columns, units and refusals, for shipped and uploaded tables alike. `sensitivity.json` gives other values of its uncertain inputs, as one factor or one per tenth, or names another file of the folder where the whole population is made with another assumption: this is the range on screen. `decisions/` allows investment decisions. A script in `examples/populations/` writes these files, with the methods of `population/synthesis.py` (split by shares, scale to a total, calibrate on several totals) and `population/download.py`: `fr_types_2019.py` is the example to follow, with the `_sources.md` of its population, and `fr_foyers_2019.py` for tax households. If `recipe.json` gives the SHA-256 of the data, a table changed since is refused: build the recipe again.
+**A population.** A folder in `data/populations/` with `data.csv` or `data.parquet`, and `recipe.json`: title, years, sources, steps, assumptions, comparison with published figures. The screen shows the recipe, and the manifest of a run copies its assumptions and its SHA-256. `population/table.py` is the only list of columns, units and refusals, for shipped and uploaded tables alike. `sensitivity.json` gives other values of its uncertain inputs, as one factor or one per tenth, or names another file of the folder where the whole population is made with another assumption: this is the range on screen. `decisions/` allows investment decisions. A script in `examples/populations/` writes these files, with the methods of `population/synthesis.py` (split by shares, scale to a total, calibrate on several totals) and `population/download.py`: `fr_types_2019.py` is the example to follow, with the `_sources.md` of its population, and `fr_foyers_2019.py` for tax households. Three files are shared: `census_2020_tax_households.py` reads the census once, `tax_income_of_homes.py` gives each home the tax income that decides on an energy voucher, and `energy_voucher_recipe.py` holds the words and the checks. A check that says something about one policy only has its type in `policy`: when it fails, the results of this policy show it. If `recipe.json` gives the SHA-256 of the data, a table changed since is refused: build the recipe again.
 
 **A step of the yearly loop.** A function `(year, state) -> state`, given to `run_scenario(steps=...)`. It runs after the computation.
 
