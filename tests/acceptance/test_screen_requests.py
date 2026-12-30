@@ -134,7 +134,7 @@ def test_every_template_can_be_saved_then_run(api: TestClient) -> None:
         saved = _total(api, _run_id(_launch(api, population, portfolio_name=template)), metric)
         direct = _total(api, _run_id(_launch(api, population, template_name=template)), metric)
         assert saved == pytest.approx(direct)
-        assert min(saved) > 5e8
+        assert min(saved) > (0.5e9 if voucher else 1e9)
 
 
 def test_a_policy_set_opened_and_saved_again_gives_the_same_result(api: TestClient) -> None:

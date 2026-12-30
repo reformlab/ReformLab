@@ -229,7 +229,7 @@ Tolérances fixées le 30/12 à 20 h 10 UTC, avant tout calcul. Officiel ramené
 | Part par tranche de RFR, % | 45 / 9 / 9 / 36 | 46,0 / 9,1 / 10,2 / 34,6 | ≤ 1,4 pt | 5 pt | oui |
 | Part par classe d'UC, % | 46 / 34 / 20 | 44,9 / 35,2 / 19,9 | ≤ 1,2 pt | 5 pt | oui |
 | 1er dixième couvert | 99,0 % | 100,0 % | +1 % | 15 % | oui |
-| 2e dixième | 59,9 % | 73,4 % | **+22 %** | 15 % | **non** |
+| 2e dixième | 59,9 % | 73,4 % | **+23 %** | 15 % | **non** |
 | 3e dixième | 19,6 % | 6,8 % | **-65 %** | 15 % | **non** |
 
 Par dixième, l'officiel est lui-même un modèle (Prometheus, ministère de l'Écologie), pour le chèque **2019** [Cour des comptes 2022, tableau 12, p. 63]. Montant par dixième du modèle : **586 / 185 / 12,5 M€**, puis presque rien. **Je n'ai trouvé aucun montant officiel par dixième.**
@@ -248,7 +248,7 @@ Variantes, en milliers de ménages : RFR à 0,85 : 5 676 ; à 0,95 : 4 751 ; ét
 | **`fr-types-2019`, ce que l'écran montrera** | 5,12 M | 764 M€ | 149 € |
 | Sa fourchette | 4,30 à 5,51 M | 656 à 816 M€ | 148 à 153 € |
 
-`fr-types-2019` a 29,25 M de ménages, le recensement 28,85 M sans les étudiants seuls : c'est tout l'écart entre ces lignes. Le modèle compte les droits, l'officiel les chèques envoyés. Le Sénat écrit que l'envoi automatique ne touche plus tous les éligibles depuis 2025. **L'écart de 1,1 à 1,2 M mêle donc ce non-recours et l'erreur du modèle ; je ne sais pas les séparer.** L'écran montre les droits et cite le nombre envoyé à côté. Ne pas inventer de taux de recours.
+`fr-types-2019` a 29,25 M de ménages, le recensement 28,85 M sans les étudiants seuls : c'est tout l'écart entre ces lignes. Le modèle compte les droits, l'officiel les chèques envoyés. Le Sénat écrit que l'envoi automatique ne touche plus tous les éligibles depuis 2025. **L'écart de 1,1 à 1,2 M mêle donc ce non-recours et l'erreur du modèle.** Un repère : le même rapport compte environ 5,5 M de ménages y ayant droit, soit 5,23 M sans l'outre-mer (mon calcul), et 1,3 M d'entre eux sans chèque en 2025. `fr-types-2019` est à 2 % de ce nombre. Réserve : ce sont les chèques envoyés avant 2025, avec l'ancienne règle. L'écran montre les droits et cite le nombre envoyé à côté. Ne pas inventer de taux de recours.
 
 ### 5.5 Fichiers à changer
 
@@ -287,7 +287,24 @@ Les tests qui citent les cinq types supprimés sont à revoir : au plus 11 fichi
 
 ### 5.8 Ce qui est écrit (30 décembre 2026)
 
-**La taille de la table a été choisie sur la précision quand on change les plafonds, avant toute nouvelle comparaison avec un chiffre officiel.** L'étude coupait les revenus tous les 500 €, et aux plafonds de la loi : juste pour la loi, faux dès que l'utilisateur les change. Écart au calcul tous les 25 €, quand les quatre plafonds bougent ensemble de -2 000 à +9 000 € :
+**Changer un plafond de 100 €.** Le premier juge a refusé le lot pour une erreur ici : chaque ménage était au milieu de sa tranche de 250 €, et relever le dernier plafond de 100 €, comme la loi en 2021, donnait zéro sans un mot. Les revenus sont maintenant répartis dans la tranche, selon le poids. La loi ne bouge pas : 5 115 368 ménages et 764,5 M€. Effet par rapport à la loi, `fr-types-2019`, ménages puis M€ :
+
+| Plafonds | Avant | Maintenant | Calcul tous les 10 € |
+|---|---|---|---|
+| Dernier +50 € | 0 ; 0 | 26 700 ; 1,54 | 26 800 ; 1,55 |
+| Dernier +100 € | 0 ; 0 | 53 000 ; 3,06 | 53 500 ; 3,09 |
+| Dernier +150 € | 132 000 ; 7,6 | 79 700 ; 4,60 | 80 200 ; 4,63 |
+| Dernier -100 € | -112 000 ; -6,5 | -56 100 ; -3,24 | -54 700 ; -3,16 |
+| Tous +1 % | 0 ; 4,9 | 58 200 ; 8,28 | 58 900 ; 8,45 |
+| Tous +2 % | 132 000 ; 17,3 | 116 500 ; 16,52 | 117 000 ; 16,69 |
+| Dernier +500 € | 292 000 ; 16,8 | 291 600 ; 16,82 | 292 400 ; 16,88 |
+| Dernier +1 000 € | 663 000 ; 37,8 | 663 000 ; 37,80 | 664 500 ; 37,90 |
+
+Quand les quatre plafonds bougent ensemble, de -2 000 à +9 000 €, l'erreur sur un changement de 50, 100 ou 250 € ne dépasse pas 20 000 ménages et 1,3 M€, dans la table et ses cinq variantes ; sur le niveau, 0,5 %. En dessous de 50 €, elle peut atteindre près de la moitié de l'effet : la recette dit que le résultat ne veut rien dire. Un test le refait pour les six tables.
+
+Le même défaut a été cherché ailleurs. Les cinq variantes de la fourchette l'avaient : corrigées. Les tailles de foyer n'ont que trois valeurs, et l'utilisateur ne peut pas changer leurs bornes. L'impôt sur le revenu change de façon continue autour d'un seuil : un pas de 250 € n'y crée pas de saut (raisonnement, pas un nouveau calcul). Sur son propre tableau, l'utilisateur a les revenus qu'il donne : un tableau de peu de lignes a le même défaut, que l'outil ne peut pas corriger.
+
+**La taille de la table a été choisie sur la précision quand on change les plafonds, avant toute nouvelle comparaison avec un chiffre officiel.** L'étude coupait les revenus tous les 500 €, et aux plafonds de la loi : juste pour la loi, faux dès que l'utilisateur les change. Écart au calcul tous les 25 €, avec chaque ménage au milieu de sa tranche, quand les quatre plafonds bougent ensemble de -2 000 à +9 000 € :
 
 | Pas de revenu par unité | Nombre de ménages, au pire | Coût, au pire |
 |---|---|---|
@@ -296,7 +313,7 @@ Les tests qui citent les cinq types supprimés sont à revoir : au plus 11 fichi
 | **250 €, retenu** | **1,4 %** | **0,9 %** |
 | 125 € | 0,9 % | 0,4 % |
 
-La table a **168 284 lignes**. L'estimation de 107 352, donnée avant l'écriture, valait pour la règle de 2021 et les revenus de 2019 : avec le foyer du contrat et les revenus de 2023, il y a plus de cas différents. Elle pèse 0,3 Mo, et ses cinq variantes 1,6 Mo.
+La table a **168 284 lignes**. L'estimation de 107 352, donnée avant l'écriture, valait pour la règle de 2021 et les revenus de 2019 : avec le foyer du contrat et les revenus de 2023, il y a plus de cas différents. Elle pèse 0,7 Mo, et ses cinq variantes 3,6 Mo : c'était 0,3 et 1,6 avant de répartir les revenus dans chaque tranche.
 
 | Temps mesuré, taxe et chèque, machine partagée | 1 an | 10 ans |
 |---|---|---|
@@ -305,7 +322,7 @@ La table a **168 284 lignes**. L'estimation de 107 352, donnée avant l'écritur
 
 Mémoire : 0,6 Go. Deux années aux mêmes taux ne sont calculées qu'une fois dans la fourchette, qui prenait 8 à 10 s avant.
 
-**Quatre erreurs connues, écrites dans la recette, dans `validation/` et dans la réponse du serveur.** Aucune tolérance n'a bougé, rien n'a été réglé.
+**Quatre erreurs connues.** Aucune tolérance n'a bougé, rien n'a été réglé. Où chacune est écrite : les 2e et 3e dixièmes dans la recette, `validation/` et la réponse du serveur ; les perdants dans la recette et la réponse ; l'écart de `fr-households-2019` dans sa propre recette et dans `_sources.md` seulement.
 
 | Contrôle | Publié ou autre calcul | Obtenu | Tolérance |
 |---|---|---|---|
@@ -325,9 +342,11 @@ L'État gagne 5,18 Md€ de plus qu'avec la loi : 5,95 de taxe, moins 0,76 de ch
 
 **Ce qui diffère de l'étude.**
 
-- Les revenus au-dessus de 20 000 € par unité sont ensemble. Un plafond plus haut est donc refusé, avec la raison.
+- Les revenus au-dessus de 20 000 € par unité sont ensemble. Un plafond plus haut est donc refusé sur ces populations, avec la raison, et accepté sur le tableau d'un utilisateur.
 - Dans `fr-households-2019`, le revenu fiscal est tiré parmi les logements du même dixième, nombre de personnes, statut d'occupation et âge. L'étude ne regardait que le dixième et les personnes.
 - Deux chèques dans un même ensemble : refus.
+- Les plafonds et les montants valent pour toutes les années : seul le multiplicateur change d'une année à l'autre. Des plafonds par année demanderaient une autre forme de paramètre, à l'écran comme dans l'impôt sur le revenu.
+- Par voiture, logement ou chauffage, la réponse du serveur prévient de ne pas conclure sur ceux qui ont droit au chèque.
 
 ## 6. L'ordre des lots
 

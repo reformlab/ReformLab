@@ -19,7 +19,7 @@ import pyarrow as pa
 from census_2020_tax_households import HOMES_FILE
 from french_figures import INSEE_LICENCE, POPULATIONS, in_french, national_figures, write_variants
 from tax_income_of_homes import FOLDER as TYPES
-from tax_income_of_homes import Choices, spread
+from tax_income_of_homes import HIGHEST_CEILING, Choices, spread
 
 from reformlab.data.weights import household_weights
 from reformlab.governance.hashing import hash_file
@@ -36,7 +36,7 @@ from reformlab.population.synthesis import (
 )
 from reformlab.templates.carbon_tax.compute import tax_by_row
 from reformlab.templates.current_law import CURRENT_LAW_RATE, voucher_in_force
-from reformlab.templates.energy_voucher import ENTITLED, SENT, simulate_energy_voucher
+from reformlab.templates.energy_voucher import ENTITLED, simulate_energy_voucher
 from reformlab.templates.schema import CarbonTaxParameters
 from reformlab.text import Text, number
 
@@ -276,18 +276,24 @@ ASSUMPTIONS = [
         Text("all those entitled to it", "tous ceux qui y ont droit"),
         None,
         Text(
-            f"not tested. In {SENT['year']}, 4.2 million were sent in France, for 632 million EUR",
-            f"non testé. En {SENT['year']}, 4,2 millions ont été envoyés en France, pour 632 millions "
-            "d'euros",
+            "not tested. In mainland France, about 3.9 million were sent in 2025: 4.2 million less those "
+            "sent overseas, by our calculation",
+            "non testé. En métropole, environ 3,9 millions ont été envoyés en 2025 : 4,2 millions moins ceux "
+            "envoyés outre-mer, selon notre calcul",
         ),
-        source=Text("N for the number sent", "N pour le nombre envoyé"),
+        source=Text(
+            "N for the number sent, L for the share of the households with a voucher overseas, G for their "
+            "number",
+            "N pour le nombre envoyé, L pour la part des ménages ayant le chèque outre-mer, G pour leur "
+            "nombre",
+        ),
         assumption=Text(
-            "Since 2025, a part of the households must ask for it. Our number of households entitled is "
-            "higher than the number sent: how much comes from those who do not ask, and how much from our "
-            "error, is not known.",
-            "Depuis 2025, une partie des ménages doit le demander. Notre nombre de ménages ayant droit au "
-            "chèque dépasse le nombre envoyé : on ne sait pas séparer ceux qui ne demandent rien de notre "
-            "erreur.",
+            "Since 2025, a part of the households must ask for it. N says that 1.3 million households "
+            "entitled to it did not get it in 2025. It counts them from the 5.5 million vouchers sent "
+            "before, under the former rule: see the check on this number.",
+            "Depuis 2025, une partie des ménages doit le demander. N dit que 1,3 million de ménages qui y "
+            "avaient droit ne l'ont pas eu en 2025. Ce nombre part des 5,5 millions de chèques envoyés "
+            "avant, avec l'ancienne règle : voir le contrôle sur ce nombre.",
         ),
     ),
 ]
@@ -299,11 +305,13 @@ def with_the_voucher(
     variants: Sequence[Mapping[str, Any]],
     make: Callable[[Choices], pa.Table],
     describe: Callable[[pa.Table], tuple[Step, Sequence[Check], Sequence[Text]]],
+    not_by: Sequence[str] = (),
 ) -> pa.Table:
     """Write a population with the columns of the energy voucher, its range and its recipe.
 
     ``recipe`` and ``variants`` are those of the population without them. ``make`` adds the columns, and
-    ``describe`` says how, what the checks give, and what to know.
+    ``describe`` says how, what the checks give, and what to know. ``not_by`` names the columns that say
+    nothing about who is entitled to the voucher.
     """
     folder.mkdir(parents=True, exist_ok=True)
     table = make(Choices())
@@ -337,9 +345,20 @@ def with_the_voucher(
         assumptions=[*recipe.assumptions, *ASSUMPTIONS],
         checks=[*recipe.checks, *checks],
         warnings=[*recipe.warnings, *warnings],
+        energy_voucher={"highest_ceiling": HIGHEST_CEILING, "not_by": [*not_by]},
     )
     write_recipe(folder, complete, DATA_FILE)
     return table
+
+
+def in_a_cell(lines: Text) -> Text:
+    """Say how the lines of a cell of tax income are spread. ``lines`` says what is done before."""
+    return Text(
+        f"{lines.en} The lines of a cell are then spread evenly between its two limits, and lines alike are "
+        "put far apart: their order follows the multiples of the golden ratio.",
+        f"{lines.fr} Les lignes d'une même tranche sont ensuite réparties régulièrement entre ses deux "
+        "bornes, et des lignes semblables sont éloignées : leur ordre suit les multiples du nombre d'or.",
+    )
 
 
 def _fingerprint_of(path: Path) -> Text:
@@ -427,12 +446,12 @@ def checks_with_published_figures(households: pa.Table) -> list[Check]:
     thousands, euros = Text("thousand households", "milliers de ménages"), Text("EUR a year", "€ par an")
     share = Text("% of the households", "% des ménages")
     mainland = Text(
-        "L, page 280, less the vouchers sent overseas: our calculation",
-        "L, page 280, moins les chèques envoyés outre-mer : notre calcul",
+        "DREES (L), page 280, less the vouchers sent overseas: our calculation",
+        "DREES (L), page 280, moins les chèques envoyés outre-mer : notre calcul",
     )
     model = Text(
-        "M, table 12: a model of the ministry, for the voucher of 2019",
-        "M, tableau 12 : un modèle du ministère, pour le chèque de 2019",
+        "Cour des comptes (M), table 12: a model of the ministry, for the voucher of 2019",
+        "Cour des comptes (M), tableau 12 : un modèle du ministère, pour le chèque de 2019",
     )
 
     def ranks(tenth: int) -> Text:
@@ -467,7 +486,7 @@ def checks_with_published_figures(households: pa.Table) -> list[Check]:
         "mean": (
             Text("Mean energy voucher in 2021", "Chèque énergie moyen en 2021"),
             euros,
-            Text.same("L, page 280"),
+            Text.same("DREES (L), page 280"),
             None,
         ),
         **{
@@ -484,6 +503,7 @@ def checks_with_published_figures(households: pa.Table) -> list[Check]:
         },
     }
     voucher, count = entitled(households)
+    overseas = 5_887.1 - float(published["households"]["value"])  # L: all France, less mainland France
     losers = national_figures(TYPES)["losers_tenth_1_households"]
     return [
         *(
@@ -504,8 +524,25 @@ def checks_with_published_figures(households: pa.Table) -> list[Check]:
             round(float(voucher @ count / count.sum()), 1),
             151.43,
             euros,
-            Text("P, vouchers sent", "P, chèques envoyés"),
+            Text("Sénat (P), vouchers sent", "Sénat (P), chèques envoyés"),
             0.05,
+            policy=POLICY,
+        ),
+        Check(
+            Text(
+                "Households entitled to the energy voucher in 2025",
+                "Ménages ayant droit au chèque énergie en 2025",
+            ),
+            round(float(count.sum()) / 1e3, 1),
+            5_500 - overseas,
+            thousands,
+            Text(
+                "Sénat (N), about 5.5 million, less overseas: our calculation. It is the number of vouchers "
+                "sent before 2025, under the former rule",
+                "Sénat (N), environ 5,5 millions, moins l'outre-mer : notre calcul. C'est le nombre de "
+                "chèques envoyés avant 2025, avec l'ancienne règle",
+            ),
+            float(published["households"]["tolerance"]),
             policy=POLICY,
         ),
         Check(

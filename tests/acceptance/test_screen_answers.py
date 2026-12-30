@@ -74,3 +74,13 @@ def test_the_screen_is_tested_on_what_the_server_answers(api: TestClient) -> Non
     ).json()["run_id"]
 
     check_recorded_answers(api, "server-answers.json", run)
+
+
+def test_the_screen_is_tested_on_what_the_server_answers_of_an_energy_voucher(api: TestClient) -> None:
+    template = api.get("/api/templates/energy-voucher-france").json()
+    voucher = {"name": template["name"], "policy_type": template["type"], "rate_schedule": {"2026": 2}}
+    run = {"policies": [voucher], "start_year": 2026, "end_year": 2026, "population_id": "fr-types-2019"}
+
+    answer = api.post("/api/runs", json=run)
+
+    check_recorded_answers(api, "voucher-answers.json", answer.json()["run_id"])

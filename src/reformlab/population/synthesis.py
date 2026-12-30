@@ -125,6 +125,9 @@ class Recipe:
 
     ``values`` gives the words for the values of a column of the table, by column then by value. A
     value without words, such as a number, is shown as it is.
+
+    ``energy_voucher`` says what cannot be asked about this policy: a ceiling above ``highest_ceiling``, or
+    who is entitled to it by one of the columns ``not_by``.
     """
 
     id: str
@@ -137,6 +140,7 @@ class Recipe:
     checks: Sequence[Check]
     warnings: Sequence[Text] = ()
     values: Mapping[str, Mapping[str, Text]] = field(default_factory=dict)
+    energy_voucher: Mapping[str, Any] = field(default_factory=dict)
 
 
 def split_by_shares(
@@ -270,6 +274,8 @@ def write_recipe(folder: Path, recipe: Recipe, data_file: str) -> None:
         shown["passed"] = check.passed
         if not check.policy:
             del shown["policy"]
+    if not recipe.energy_voucher:
+        del content["energy_voucher"]
     content["output"] = output_of(path, table)
     text = json.dumps(content, indent=2, ensure_ascii=False)
     (folder / RECIPE_FILE).write_text(text + "\n", encoding="utf-8")
