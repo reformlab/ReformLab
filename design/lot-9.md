@@ -74,7 +74,7 @@ Aucune tolérance n'a bougé.
 
 Le retour aux cases de 250 € est venu après avoir vu un dixième hors tolérance avec des cases de 500 €. Il est gardé parce que 250 et 125 € donnaient le même résultat, et 500 € non.
 
-**La nouvelle version d'OpenFisca éloigne du chiffre publié, et elle est gardée.** Elle double l'abattement des couples dont les deux membres ont plus de 65 ans, ce que l'ancienne oubliait. La [brochure pratique 2020 de la DGFiP](https://data.economie.gouv.fr/api/v2/catalog/datasets/ir-declarations-2042-nat/attachments/brochure_revenus_2019_pdf) l'écrit page 328 : « L'abattement est doublé si vous êtes tous les deux âgés de plus de 65 ans ou invalides ». Tout l'écart vient de là. Elle arrondit aussi à l'euro la décote et la contribution sur les hauts revenus : 2 € au plus par foyer.
+**La nouvelle version d'OpenFisca éloigne du chiffre publié, et elle est gardée.** Elle double l'abattement des couples dont les deux membres ont plus de 65 ans, ce que l'ancienne oubliait. La [brochure pratique 2020 de la DGFiP](https://data.economie.gouv.fr/api/v2/catalog/datasets/ir-declarations-2042-nat/attachments/brochure_revenus_2019_pdf) l'écrit page 328 : « L'abattement est doublé si vous êtes tous les deux âgés de plus de 65 ans ou invalides ». Tout l'écart vient de là, par les poids des foyers, calés de nouveau sur les revenus publiés : dans ces deux lois, l'abattement doublé ne change l'impôt d'aucun couple. Elle arrondit aussi à l'euro la décote et la contribution sur les hauts revenus : 2 € au plus par foyer.
 
 ## Ce qui tromperait un lecteur
 

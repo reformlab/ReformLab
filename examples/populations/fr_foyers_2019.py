@@ -12,7 +12,7 @@
 The published income tax is never an input: it is a check. Sources, method and limits:
 ``data/populations/fr-foyers-2019/_sources.md``.
 
-Run: ``uv run python examples/populations/fr_foyers_2019.py``. No download, about four minutes.
+Run: ``uv run python examples/populations/fr_foyers_2019.py``. No download, about one minute.
 """
 
 from __future__ import annotations
