@@ -5,8 +5,9 @@
 from __future__ import annotations
 
 import tempfile
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import numpy as np
 import pyarrow as pa
@@ -41,6 +42,9 @@ from reformlab.server.models import (
 from reformlab.templates.schema import PolicyConfig, TaxBenefitParameters
 from reformlab.templates.tax_benefit import INCOME_YEAR
 from reformlab.text import Text, said
+
+if TYPE_CHECKING:
+    from reformlab.investment import Decision
 
 CROSSTAB_MAX_COMBINATIONS = 1000
 HISTOGRAM_BINS = 20
@@ -212,7 +216,7 @@ def describe_investment_decisions(
     population_id: str, library: PopulationLibrary = Depends(get_population_library)
 ) -> InvestmentDecisionsResponse:
     """Say whether households can buy cars and heating systems, and with which values."""
-    from reformlab.investment import ROLES, assumptions_of, load_decisions, values_of
+    from reformlab.investment import assumptions_of, load_decisions
 
     decisions = load_decisions(library.find(population_id).data_path.parent)
     if not decisions:
@@ -226,12 +230,21 @@ def describe_investment_decisions(
     return InvestmentDecisionsResponse(
         available=True,
         first_year=max(decision.first_year or 0 for decision in decisions) or None,
-        parameters=[
-            InvestmentParameter(**{**entry, "role": ROLES[entry["role"]]}, tested_range=tested)
-            for entry, tested in values_of(decisions)
-        ],
+        parameters=parameters_of(decisions),
+        words={key: word for decision in decisions for key, word in decision.words.items()},
         assumptions=assumptions_of(decisions),
     )
+
+
+def parameters_of(decisions: Sequence[Decision], *roles: str) -> list[InvestmentParameter]:
+    """Return the values behind some decisions, with their source and their range: all, or those of a role."""
+    from reformlab.investment import ROLES, values_of
+
+    return [
+        InvestmentParameter(**{**entry, "role": ROLES[entry["role"]]}, tested_range=tested)
+        for entry, tested in values_of(decisions)
+        if not roles or entry["role"] in roles
+    ]
 
 
 def _detail(population: Population) -> PopulationDetailResponse:

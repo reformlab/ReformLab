@@ -32,6 +32,7 @@ from reformlab.server.models import (
     IndicatorRequest,
     IndicatorResponse,
 )
+from reformlab.server.routes.populations import parameters_of
 from reformlab.text import Refusal, Text, said
 
 if TYPE_CHECKING:
@@ -178,12 +179,16 @@ def read_investment(
                 by_tenth = percent.pop(f"{key}_by_tenth")
                 percent |= {f"{key}_d{tenth}": share for tenth, share in enumerate(by_tenth, start=1)}
             rows.append({"equipment": name, "year": int(year), **percent})
+    decisions = [read_decision(written) for written in recorded["decisions"]]
     return IndicatorResponse(
         indicator_type="investment",
         data={key: [row[key] for row in rows] for key in rows[0]},
         metadata={
             "current_law_rate": recorded["current_law_rate"],
-            "assumptions": assumptions_of([read_decision(written) for written in recorded["decisions"]]),
+            "names": {key: share.name for decision in decisions for key, share in decision.shown.items()},
+            "barriers": parameters_of(decisions, "barrier"),
+            "by_group": [decision.by_group for decision in decisions if decision.by_group],
+            "assumptions": assumptions_of(decisions),
             "reading": "lowest and highest: one documented value changed at a time",
         },
         warnings=[],
@@ -300,9 +305,7 @@ def compute_sensitivity(
             reform = PolicyConfig(reforms[0], metadata.template_name or "")
             groups = put_together(result.by_group(), "year", DECILE)
             outcomes = {
-                year: tax_reform_sensitivity(
-                    get_adapter(), data_path.parent, reform, year, variants, of_year
-                )
+                year: tax_reform_sensitivity(get_adapter(), data_path.parent, reform, year, variants, of_year)
                 for year, of_year in years_of(groups)
             }
         elif recorded_decisions:
