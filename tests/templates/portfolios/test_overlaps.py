@@ -36,18 +36,10 @@ def test_names_what_two_taxes_share() -> None:
     assert overlap.policy_indices == (0, 1)
     assert overlap.years == (2027, 2028)
     assert overlap.categories == ("transport_fuel",)
-    assert overlap.description == (
-        "Policies 1 (policy 0) and 2 (policy 1) both apply to motor fuels in 2027 to 2028: "
+    assert overlap.description.en == (
+        "Policies 1 (policy 0) and 2 (policy 1) both apply to motor fuels in the same years: "
         "their amounts add up."
     )
-
-
-def test_lists_the_years_that_do_not_follow_each_other() -> None:
-    every_year, twice = range(2026, 2031), range(2026, 2031, 4)
-
-    (overlap,) = find_overlaps(_set(_tax(every_year, "heating_fuel"), _tax(twice, "heating_fuel")))
-
-    assert "in 2026, 2030:" in overlap.description
 
 
 @pytest.mark.parametrize(
@@ -70,7 +62,7 @@ def test_covers_what_a_subsidy_pays_for() -> None:
     (overlap,) = find_overlaps(_set(_tax(range(2026, 2027), "heating_fuel"), subsidy))
 
     assert overlap.categories == ("heating_fuel",)
-    assert "in 2026:" in overlap.description
+    assert overlap.years == (2026,)
 
 
 def test_two_policies_of_the_same_type_add_up_even_when_they_do_not_say_what_they_cover() -> None:
@@ -78,4 +70,4 @@ def test_two_policies_of_the_same_type_add_up_even_when_they_do_not_say_what_the
 
     (overlap,) = find_overlaps(_set(*twice))
 
-    assert "are of the same type in 2026" in overlap.description
+    assert "are of the same type" in overlap.description.en

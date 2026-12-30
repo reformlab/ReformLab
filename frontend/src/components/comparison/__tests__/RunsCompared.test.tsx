@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/api/indicators", () => ({ getEffects: vi.fn(), getSensitivity: vi.fn() }));
 
+import { ApiError } from "@/api/client";
 import { getEffects, getSensitivity } from "@/api/indicators";
 import { RunsCompared } from "@/components/comparison/RunsCompared";
 import { effectsOf, sensitivityOf } from "./run-figures";
@@ -105,14 +106,14 @@ describe("RunsCompared", () => {
   });
 
   it("still compares runs without a range, and says so", async () => {
-    vi.mocked(getSensitivity).mockRejectedValue(new Error("no variants"));
+    vi.mocked(getSensitivity).mockRejectedValue(new ApiError({ why: "no variants", fix: "" }));
     compare();
     expect(await line("Tenth 1 (lowest incomes)")).toEqual(["-€100", "-€200", "-€100"]);
     expect(screen.getByText(/No range for Policy A: no variants\./)).toBeInTheDocument();
   });
 
   it("names the run that has no effect to show", async () => {
-    vi.mocked(getEffects).mockRejectedValue(new Error("no household income"));
+    vi.mocked(getEffects).mockRejectedValue(new ApiError({ why: "no household income", fix: "" }));
     compare();
     expect(await screen.findByText(/Policy A: no household income/)).toBeInTheDocument();
   });

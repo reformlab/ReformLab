@@ -1,8 +1,14 @@
 [
   {
     "name": "survey_consumption",
-    "label": "Energy use as declared in the household survey, which records less than was sold",
-    "source": "S1 for spending, S3 for prices",
+    "label": {
+      "en": "Energy use as declared in the household survey, which records less than was sold",
+      "fr": "Consommation déclarée dans l'enquête auprès des ménages, inférieure à ce qui a été vendu"
+    },
+    "source": {
+      "en": "S1 for spending, S3 for prices",
+      "fr": "S1 pour les dépenses, S3 pour les prix"
+    },
     "scale": {
       "energy_transport_fuel": 0.7993,
       "energy_transport_diesel": 0.7993,
@@ -12,8 +18,14 @@
   },
   {
     "name": "traffic_statistics",
-    "label": "Motor fuel burnt by all cars and two-wheelers, from road traffic statistics",
-    "source": "S4 fig. G3-4, mainland France, company and foreign cars included",
+    "label": {
+      "en": "Motor fuel burnt by all cars and two-wheelers, from road traffic statistics",
+      "fr": "Carburant consommé par toutes les voitures et tous les deux-roues motorisés, d'après les statistiques de circulation routière"
+    },
+    "source": {
+      "en": "S4 fig. G3-4, mainland France, company and foreign cars included",
+      "fr": "S4, figure G3-4, France métropolitaine, voitures d'entreprise et étrangères comprises"
+    },
     "scale": {
       "energy_transport_fuel": 0.9913,
       "energy_transport_diesel": 0.9242
@@ -21,8 +33,14 @@
   },
   {
     "name": "tariff_factors",
-    "label": "Carbon content of motor fuels written in the French tariffs",
-    "source": "S14 page 3",
+    "label": {
+      "en": "Carbon content of motor fuels written in the French tariffs",
+      "fr": "Contenu en carbone des carburants retenu dans les tarifs français"
+    },
+    "source": {
+      "en": "S14, page 3",
+      "fr": "S14, page 3"
+    },
     "scale": {
       "energy_transport_fuel": 0.9858,
       "energy_transport_diesel": 1.0118
@@ -30,8 +48,14 @@
   },
   {
     "name": "fossil_carbon_only",
-    "label": "Biofuels blended in motor fuels left out of the tax base",
-    "source": "S3 section 5.5 for their share of the energy, S13 for the energy per litre",
+    "label": {
+      "en": "Biofuels blended in motor fuels left out of the tax base",
+      "fr": "Biocarburants incorporés aux carburants, exclus de l'assiette de la taxe"
+    },
+    "source": {
+      "en": "S3 section 5.5 for their share of the energy, S13 for the energy per litre",
+      "fr": "S3, partie 5.5 pour leur part dans l'énergie, S13 pour l'énergie par litre"
+    },
     "scale": {
       "energy_transport_fuel": 0.8957,
       "energy_transport_diesel": 0.9134
@@ -39,8 +63,14 @@
   },
   {
     "name": "other_distribution",
-    "label": "Same national total, shared between tenths as in the OFCE study of 2020",
-    "source": "S12 table 1, direct emissions by tenth, 2011 survey",
+    "label": {
+      "en": "Same national total, shared between tenths as in the OFCE study of 2020",
+      "fr": "Même total national, réparti entre dixièmes comme dans l'étude de l'OFCE de 2020"
+    },
+    "source": {
+      "en": "S12 table 1, direct emissions by tenth, 2011 survey",
+      "fr": "S12, tableau 1, émissions directes par dixième, enquête de 2011"
+    },
     "scale": {
       "energy_transport_fuel": [
         0.8509,
@@ -94,8 +124,14 @@
   },
   {
     "name": "normal_weather",
-    "label": "Heating needs of a year with normal weather (2017 was mild)",
-    "source": "S3 section 5.3 and fig. 5.3.2",
+    "label": {
+      "en": "Heating needs of a year with normal weather (2017 was mild)",
+      "fr": "Besoins de chauffage d'une année au climat normal (2017 a été douce)"
+    },
+    "source": {
+      "en": "S3 section 5.3 and fig. 5.3.2",
+      "fr": "S3, partie 5.3 et figure 5.3.2"
+    },
     "scale": {
       "energy_heating_fuel": 1.0377,
       "energy_natural_gas": 1.0442
@@ -103,8 +139,14 @@
   },
   {
     "name": "behavioural_response",
-    "label": "Households adjust energy use to the gap between this rate and the 30.5 EUR/tCO2 in 2017 prices",
-    "source": "S10 for elasticities, S3 for prices, S9 for the 2017 rate",
+    "label": {
+      "en": "Households adjust energy use to the gap between this rate and the 30.5 EUR/tCO2 in 2017 prices",
+      "fr": "Les ménages adaptent leur consommation d'énergie à l'écart entre ce taux et les 30,5 €/tCO2 déjà compris dans les prix de 2017"
+    },
+    "source": {
+      "en": "S10 for elasticities, S3 for prices, S9 for the 2017 rate",
+      "fr": "S10 pour les élasticités, S3 pour les prix, S9 pour le taux de 2017"
+    },
     "observed_rate": 30.5,
     "vat": 0.2,
     "price_response": {

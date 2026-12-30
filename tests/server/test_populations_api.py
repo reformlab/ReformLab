@@ -46,39 +46,51 @@ def get(api: TestClient) -> Callable[[str], Any]:
     return answer
 
 
+def _both(words: str) -> dict[str, str]:
+    return {"en": words, "fr": f"{words} (fr)"}
+
+
 RECIPE: dict[str, Any] = {
-    "title": "France",
-    "description": "Invented for this test.",
+    "title": _both("France"),
+    "description": _both("Invented for this test."),
     "years": [2019],
     "sources": [
         {"id": "S1", "title": "A survey", "url": "https://example.org", "file": None, "sha256": None}
     ],
-    "steps": [{"method": "split", "description": "Divide each row", "seed": None, "counts": {"a": 1}}],
+    "steps": [
+        {
+            "method": _both("Split"),
+            "description": _both("Divide each row"),
+            "seed": None,
+            "counts": [{"label": _both("Rows added"), "value": 1}],
+        }
+    ],
     "assumptions": [
         {
             "name": "share",
-            "label": "Homes with gas",
+            "label": _both("Homes with gas"),
             "value": 0.4,
-            "unit": "share of homes",
-            "range": "0.3 to 0.5",
-            "source": "",
-            "assumption": "No source gives it",
+            "unit": _both("share of homes"),
+            "range": _both("0.3 to 0.5"),
+            "source": None,
+            "assumption": _both("No source gives it"),
         }
     ],
     "checks": [
         {
-            "name": f"check {i}",
+            "name": _both(f"check {i}"),
             "obtained": 10.0,
             "published": 10.0 + i,
-            "unit": "TWh",
-            "source": "S1",
+            "unit": _both("TWh"),
+            "source": _both("S1"),
             "tolerance": 0.05,
             "passed": not i,
-            "explanation": "Not explained" if i else "",
+            "explanation": _both("Not explained") if i else None,
         }
         for i in range(2)
     ],
-    "warnings": ["Averages only."],
+    "warnings": [_both("Averages only.")],
+    "values": {"heating": {"gas": _both("gas")}},
 }
 
 
@@ -90,10 +102,10 @@ def test_the_list_gives_the_size_and_origin_of_each_population(
 
     france, mine = get("")["populations"]
 
-    assert (france["id"], france["name"], france["origin"]) == ("france", "France", "bundled")
+    assert (france["id"], france["name"], france["origin"]) == ("france", RECIPE["title"], "bundled")
     assert (france["years"], france["rows"], france["households"]) == ([2019], 2, 40)
     assert (france["checks_passed"], france["checks_total"]) == (1, 2)
-    assert france["warnings"] == ["Averages only."]
+    assert france["warnings"] == RECIPE["warnings"]
     assert "sources" not in france
     assert (mine["name"], mine["origin"], mine["years"]) == ("my table.csv", "uploaded", [])
 
@@ -108,8 +120,8 @@ def test_a_population_that_cannot_be_used_is_listed_with_the_reason(
     items = {item["id"]: item for item in get("")["populations"]}
 
     assert items["kept"]["problem"] is None
-    assert "checks.0.obtained" in items["broken"]["problem"]["why"]
-    assert "no file data.csv" in items["gone"]["problem"]["why"]
+    assert "checks.0.obtained" in items["broken"]["problem"]["why"]["en"]
+    assert "no file data.csv" in items["gone"]["problem"]["why"]["en"]
     assert items["gone"]["rows"] is None
     for name in ("broken", "gone"):
         answer = api.get(f"/api/populations/{name}")
@@ -122,7 +134,7 @@ def test_the_detail_gives_the_whole_recipe(get: Callable[[str], Any], shipped: P
     detail = get("/france")
     assert detail["description"] == RECIPE["description"]
     assert detail["sources"][0] | RECIPE["sources"][0] == detail["sources"][0]
-    for part in ("steps", "assumptions", "checks", "warnings"):
+    for part in ("steps", "assumptions", "checks", "warnings", "values"):
         assert detail[part] == RECIPE[part]
 
 
@@ -131,9 +143,9 @@ def test_the_columns_of_a_table_are_described(get: Callable[[str], Any]) -> None
     assert [column["name"] for column in columns] == [column.name for column in COLUMNS]
     assert columns[2] == {
         "name": "income",
-        "label": "Disposable income before the policy",
-        "unit": "EUR per year",
-        "rule": "a number",
+        "label": {"en": "Disposable income before the policy", "fr": "Revenu disponible avant la politique"},
+        "unit": {"en": "EUR per year", "fr": "€ par an"},
+        "rule": {"en": "a number", "fr": "un nombre"},
         "required": True,
         "energy": False,
     }
@@ -148,7 +160,10 @@ def test_rows_are_shown_by_page_and_sorted(get: Callable[[str], Any], shipped: P
     assert first["columns"][2] == {
         "name": "income",
         "type": "float",
-        "description": "Disposable income before the policy, EUR per year",
+        "description": {
+            "en": "Disposable income before the policy, EUR per year",
+            "fr": "Revenu disponible avant la politique, € par an",
+        },
     }
     page = get("/france/preview?offset=145&limit=10")
     assert [row["household_id"] for row in page["rows"]] == [145, 146, 147, 148, 149]
@@ -219,7 +234,7 @@ class TestWeightedPopulation:
     def test_a_column_that_does_not_exist_is_named(self, api: TestClient, address: str) -> None:
         answer = api.get(f"/api/populations/weighted/{address}")
         assert answer.status_code == 422
-        assert "'age'" in answer.json()["what"] and "surface" in answer.json()["why"]
+        assert "'age'" in answer.json()["what"]["en"] and "surface" in answer.json()["why"]["en"]
 
 
 @pytest.mark.parametrize(
@@ -228,8 +243,8 @@ class TestWeightedPopulation:
 def test_an_unknown_population_is_named_everywhere(api: TestClient, address: str) -> None:
     answer = api.get(f"/api/populations/missing{address}")
     assert answer.status_code == 404
-    assert "'missing'" in answer.json()["what"]
-    assert answer.json()["fix"]
+    assert "'missing'" in answer.json()["what"]["en"]
+    assert answer.json()["fix"]["en"]
 
 
 def test_only_an_uploaded_population_can_be_deleted(api: TestClient, shipped: Path, uploaded: Path) -> None:

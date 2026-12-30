@@ -19,13 +19,26 @@ from typing import Any
 
 import numpy as np
 import pyarrow as pa
-from french_figures import DECILES_2017, SOURCES, carbon_tax_checks, write_variants
+from french_figures import (
+    BOTTLED_GAS,
+    DECILES_2017,
+    NO_COLUMN_FOR_BOTTLED_GAS,
+    OTHER_DISTRIBUTION,
+    SCALE,
+    SOURCES,
+    SPLIT,
+    carbon_tax_checks,
+    households_adjust,
+    write_variants,
+)
 
 from reformlab.data.emission_factors import HOUSEHOLD_FUEL_FACTORS
-from reformlab.population.synthesis import Assumption, Recipe, Step, write_recipe
+from reformlab.population.synthesis import Assumption, Figure, Recipe, Step, write_recipe
+from reformlab.text import Text
 
 FOLDER = DECILES_2017
 _GJ_PER_TOE = 41.868
+_SPENDING_AND_PRICES = Text("S1 for spending, S3 for prices", "S1 pour les dépenses, S3 pour les prix")
 
 
 @dataclass(frozen=True)
@@ -147,8 +160,11 @@ def build(folder: Path = FOLDER) -> Build:
     variants = [
         {
             "name": "survey_consumption",
-            "label": "Energy use as declared in the household survey, which records less than was sold",
-            "source": "S1 for spending, S3 for prices",
+            "label": Text(
+                "Energy use as declared in the household survey, which records less than was sold",
+                "Consommation déclarée dans l'enquête auprès des ménages, inférieure à ce qui a été vendu",
+            ),
+            "source": _SPENDING_AND_PRICES,
             "scale": {
                 "energy_transport_fuel": round(survey_fuel, 4),
                 "energy_transport_diesel": round(survey_fuel, 4),
@@ -158,8 +174,15 @@ def build(folder: Path = FOLDER) -> Build:
         },
         {
             "name": "traffic_statistics",
-            "label": "Motor fuel burnt by all cars and two-wheelers, from road traffic statistics",
-            "source": "S4 fig. G3-4, mainland France, company and foreign cars included",
+            "label": Text(
+                "Motor fuel burnt by all cars and two-wheelers, from road traffic statistics",
+                "Carburant consommé par toutes les voitures et tous les deux-roues motorisés, d'après les "
+                "statistiques de circulation routière",
+            ),
+            "source": Text(
+                "S4 fig. G3-4, mainland France, company and foreign cars included",
+                "S4, figure G3-4, France métropolitaine, voitures d'entreprise et étrangères comprises",
+            ),
             "scale": {
                 "energy_transport_fuel": round(
                     (national["cars_petrol"] + national["two_wheelers"]) / household_petrol, 4
@@ -169,8 +192,11 @@ def build(folder: Path = FOLDER) -> Build:
         },
         {
             "name": "tariff_factors",
-            "label": "Carbon content of motor fuels written in the French tariffs",
-            "source": "S14 page 3",
+            "label": Text(
+                "Carbon content of motor fuels written in the French tariffs",
+                "Contenu en carbone des carburants retenu dans les tarifs français",
+            ),
+            "source": Text.same("S14, page 3"),
             "scale": {
                 "energy_transport_fuel": round(
                     national["tariff_factor_petrol"] / kg["transport_fuel"], 4
@@ -182,8 +208,14 @@ def build(folder: Path = FOLDER) -> Build:
         },
         {
             "name": "fossil_carbon_only",
-            "label": "Biofuels blended in motor fuels left out of the tax base",
-            "source": "S3 section 5.5 for their share of the energy, S13 for the energy per litre",
+            "label": Text(
+                "Biofuels blended in motor fuels left out of the tax base",
+                "Biocarburants incorporés aux carburants, exclus de l'assiette de la taxe",
+            ),
+            "source": Text(
+                "S3 section 5.5 for their share of the energy, S13 for the energy per litre",
+                "S3, partie 5.5 pour leur part dans l'énergie, S13 pour l'énergie par litre",
+            ),
             "scale": {
                 "energy_transport_fuel": fossil_litres("bioethanol", "petrol"),
                 "energy_transport_diesel": fossil_litres("biodiesel", "diesel"),
@@ -191,8 +223,11 @@ def build(folder: Path = FOLDER) -> Build:
         },
         {
             "name": "other_distribution",
-            "label": "Same national total, shared between tenths as in the OFCE study of 2020",
-            "source": "S12 table 1, direct emissions by tenth, 2011 survey",
+            "label": OTHER_DISTRIBUTION,
+            "source": Text(
+                "S12 table 1, direct emissions by tenth, 2011 survey",
+                "S12, tableau 1, émissions directes par dixième, enquête de 2011",
+            ),
             "scale": {
                 column: other_split
                 for column in (
@@ -205,8 +240,11 @@ def build(folder: Path = FOLDER) -> Build:
         },
         {
             "name": "normal_weather",
-            "label": "Heating needs of a year with normal weather (2017 was mild)",
-            "source": "S3 section 5.3 and fig. 5.3.2",
+            "label": Text(
+                "Heating needs of a year with normal weather (2017 was mild)",
+                "Besoins de chauffage d'une année au climat normal (2017 a été douce)",
+            ),
+            "source": Text("S3 section 5.3 and fig. 5.3.2", "S3, partie 5.3 et figure 5.3.2"),
             "scale": {
                 "energy_heating_fuel": round(
                     national["residential_oil_normal_weather"] / national["residential_oil_actual"],
@@ -220,11 +258,11 @@ def build(folder: Path = FOLDER) -> Build:
         },
         {
             "name": "behavioural_response",
-            "label": (
-                "Households adjust energy use to the gap between this rate and the "
-                f"{national['carbon_rate_2017']} EUR/tCO2 in 2017 prices"
+            "label": households_adjust(national["carbon_rate_2017"], 2017),
+            "source": Text(
+                "S10 for elasticities, S3 for prices, S9 for the 2017 rate",
+                "S10 pour les élasticités, S3 pour les prix, S9 pour le taux de 2017",
             ),
-            "source": "S10 for elasticities, S3 for prices, S9 for the 2017 rate",
             "observed_rate": national["carbon_rate_2017"],
             "vat": national["vat"] / 100,
             "price_response": {
@@ -252,91 +290,151 @@ def build(folder: Path = FOLDER) -> Build:
 
 def recipe(households: list[dict[str, float]]) -> Recipe:
     """Say how the population was built, and compare it with the published amounts."""
-    litres = (
+    litres = Text(
         "Partly explained: about 0.20 bn EUR comes from litres that road traffic statistics do not count "
-        "(S4), and probably 0.31 bn from biofuels, which S9 seems to leave out while the tax falls on them."
+        "(S4), and probably 0.31 bn from biofuels, which S9 seems to leave out while the tax falls on them.",
+        "Écart expliqué en partie : environ 0,20 Md€ vient de litres que les statistiques de circulation ne "
+        "comptent pas (S4), et probablement 0,31 Md€ des biocarburants, que S9 semble laisser de côté alors "
+        "que la taxe porte aussi sur eux.",
     )
-    middle = (
-        "Partly explained by motor fuels, too high by 15 % for all households. S12 uses the survey of 2011 "
-        "and this population the one of 2017: the effect of the year cannot be told from the method."
+    middle = Text(
+        "Partly explained by motor fuels, too high by 15% for all households. S12 uses the survey of 2011 "
+        "and this population the one of 2017: the effect of the year cannot be told from the method.",
+        "Écart expliqué en partie par les carburants, trop élevés de 15 % pour l'ensemble des ménages. S12 "
+        "utilise l'enquête de 2011 et cette population celle de 2017 : on ne peut pas séparer l'effet de "
+        "l'année de celui de la méthode.",
     )
     return Recipe(
         id="fr-deciles-2017",
-        title="French households by standard of living, 2017",
-        description="Ten average households, one per tenth of the standard of living, each standing for 2.9 "
-        "million French households. Built from published INSEE and SDES statistics.",
+        title=Text(
+            "French households by standard of living, 2017", "Ménages français par niveau de vie, 2017"
+        ),
+        description=Text(
+            "Ten average households, one per tenth of the standard of living, each standing for 2.9 "
+            "million French households. Built from published INSEE and SDES statistics.",
+            "Dix ménages moyens, un par dixième de niveau de vie, qui représentent chacun 2,9 millions de "
+            "ménages français. Construite à partir de statistiques publiées par l'INSEE et le SDES.",
+        ),
         years=[2017],
         sources=[SOURCES[f"S{number}"] for number in range(1, 16)],
         steps=[
             Step(
-                "spending / price",
-                "Litres bought by an average household: its spending on motor fuels (S3) divided by the "
-                "price at the pump, with the petrol and diesel shares of all cars (S4).",
-                {},
+                Text("Spending / price", "Dépense / prix"),
+                Text(
+                    "Litres bought by an average household: its spending on motor fuels (S3) divided by the "
+                    "price at the pump, with the petrol and diesel shares of all cars (S4).",
+                    "Litres achetés par un ménage moyen : sa dépense en carburants (S3) divisée par le prix "
+                    "à la pompe, avec les parts d'essence et de gazole de l'ensemble des voitures (S4).",
+                ),
             ),
             Step(
-                "national total / households",
-                "Gas and oil products burnt in homes (S3) divided by the number of households (S2).",
-                {},
+                Text("National total / households", "Total national / ménages"),
+                Text(
+                    "Gas and oil products burnt in homes (S3) divided by the number of households (S2).",
+                    "Gaz et produits pétroliers consommés dans les logements (S3), divisés par le nombre de "
+                    "ménages (S2).",
+                ),
             ),
             Step(
-                "split by shares",
-                "Each energy is split between tenths like the spending of the household budget survey (S1).",
-                {"tenths": len(households)},
+                SPLIT,
+                Text(
+                    "Each energy is split between tenths like the spending of the household budget survey "
+                    "(S1).",
+                    "Chaque énergie est répartie entre les dixièmes comme les dépenses de l'enquête Budget "
+                    "de famille (S1).",
+                ),
+                [Figure(Text("tenths", "dixièmes"), len(households))],
             ),
             Step(
-                "scale to a total",
-                "Income is the mean standard of living of the tenth (S7) times its consumption units (S12), "
-                "with one factor so that the mean income is the published one (S6), in 2017 euros (S7, S8).",
-                {},
+                SCALE,
+                Text(
+                    "Income is the mean standard of living of the tenth (S7) times its consumption units "
+                    "(S12), with one factor so that the mean income is the published one (S6), in 2017 "
+                    "euros (S7, S8).",
+                    "Le revenu est le niveau de vie moyen du dixième (S7) multiplié par ses unités de "
+                    "consommation (S12), avec un coefficient afin que le revenu moyen soit celui publié "
+                    "(S6), en euros de 2017 (S7, S8).",
+                ),
             ),
         ],
         assumptions=[
             Assumption(
                 "same_prices",
-                "Price of energy",
-                "the same for every tenth",
-                "",
-                "see other_distribution in sensitivity.json: 15 % less to 15 % more energy by tenth",
-                source="S1 for spending, S3 for prices",
-                assumption="The survey gives what a tenth spends, not how much energy it buys.",
+                Text("Price of energy", "Prix de l'énergie"),
+                Text("the same for every tenth", "le même pour chaque dixième"),
+                None,
+                Text(
+                    "see other_distribution in sensitivity.json: 15% less to 15% more energy by tenth",
+                    "voir other_distribution dans sensitivity.json : de 15 % d'énergie en moins à 15 % en "
+                    "plus par dixième",
+                ),
+                source=_SPENDING_AND_PRICES,
+                assumption=Text(
+                    "The survey gives what a tenth spends, not how much energy it buys.",
+                    "L'enquête donne ce qu'un dixième dépense, pas la quantité d'énergie qu'il achète.",
+                ),
             ),
             Assumption(
                 "same_petrol_share",
-                "Petrol and diesel shares of motor fuel",
-                "the same for every tenth",
-                "",
-                "all petrol to all diesel: 8 % less to 4 % more CO2 for one litre",
-                source="S4 for all cars",
-                assumption="The survey has one line for both fuels.",
+                Text(
+                    "Petrol and diesel shares of motor fuel",
+                    "Parts d'essence et de gazole dans les carburants",
+                ),
+                Text("the same for every tenth", "les mêmes pour chaque dixième"),
+                None,
+                Text(
+                    "all petrol to all diesel: 8% less to 4% more CO2 for one litre",
+                    "du tout essence au tout gazole : de 8 % de CO2 en moins à 4 % en plus pour un litre",
+                ),
+                source=Text("S4 for all cars", "S4 pour l'ensemble des voitures"),
+                assumption=Text(
+                    "The survey has one line for both fuels.",
+                    "L'enquête n'a qu'une ligne pour les deux carburants.",
+                ),
             ),
             Assumption(
                 "oil_products",
-                "Bottled and tank gas counted as heating oil",
-                "same energy, in litres of heating oil",
-                "",
-                "0 to 11 % less CO2 from these homes for the part that is bottled or tank gas",
-                source="S3 for the quantity, S5 for the CO2: 73.7 tCO2/TJ for heating oil, 65.5 for LPG",
-                assumption="The engine has no separate column for these gases.",
+                *BOTTLED_GAS,
+                source=Text(
+                    "S3 for the quantity, S5 for the CO2: 73.7 tCO2/TJ for heating oil, 65.5 for LPG",
+                    "S3 pour la quantité, S5 pour le CO2 : 73,7 tCO2/TJ pour le fioul, 65,5 pour le GPL",
+                ),
+                assumption=NO_COLUMN_FOR_BOTTLED_GAS,
             ),
             Assumption(
                 "consumption",
-                "Energy bought in 2017",
-                "national statistics",
-                "",
-                "20 % less motor fuel, 22 % less oil and 5 % less gas as declared in the survey (S1); "
-                "1 % less petrol and 8 % less diesel in road traffic statistics (S4)",
-                source="S3",
+                Text("Energy bought in 2017", "Énergie achetée en 2017"),
+                Text("national statistics", "statistiques nationales"),
+                None,
+                Text(
+                    "20% less motor fuel, 22% less oil and 5% less gas as declared in the survey (S1); "
+                    "1% less petrol and 8% less diesel in road traffic statistics (S4)",
+                    "20 % de carburant, 22 % de fioul et 5 % de gaz en moins d'après les déclarations de "
+                    "l'enquête (S1) ; 1 % d'essence et 8 % de gazole en moins d'après les statistiques de "
+                    "circulation (S4)",
+                ),
+                source=Text.same("S3"),
             ),
             Assumption(
                 "income",
-                "Income of an average household of each tenth",
+                Text(
+                    "Income of an average household of each tenth",
+                    "Revenu d'un ménage moyen de chaque dixième",
+                ),
                 [round(row["income"]) for row in households],
-                "EUR a year",
-                "in the survey of 2011 (S12, table 1): from 7,462 in tenth 1 to 82,325 in tenth 10",
-                source="S6, S7, S12",
-                assumption="S7 sorts persons, not households, and the consumption units are those of 2011. "
-                "It changes the weight of the tax in the income, not the tax.",
+                Text("EUR a year", "€ par an"),
+                Text(
+                    "in the survey of 2011 (S12, table 1): from 7,462 in tenth 1 to 82,325 in tenth 10",
+                    "dans l'enquête de 2011 (S12, tableau 1) : de 7\u00a0462 dans le 1er dixième à "
+                    "82\u00a0325 dans le 10e",
+                ),
+                source=Text.same("S6, S7, S12"),
+                assumption=Text(
+                    "S7 sorts persons, not households, and the consumption units are those of 2011. "
+                    "It changes the weight of the tax in the income, not the tax.",
+                    "S7 classe des personnes, pas des ménages, et les unités de consommation sont celles de "
+                    "2011. Cela change le poids de la taxe dans le revenu, pas la taxe.",
+                ),
             ),
         ],
         checks=carbon_tax_checks(
@@ -345,9 +443,17 @@ def recipe(households: list[dict[str, float]]) -> Recipe:
             {"Tax paid on motor fuels": litres, "Tax paid by tenth 4": middle},
         ),
         warnings=[
-            "Averages only: it cannot show winners and losers within a tenth.",
-            "The total is close to the published one partly because two gaps offset each other: too much on "
-            "motor fuels, too little at home.",
+            Text(
+                "Averages only: it cannot show winners and losers within a tenth.",
+                "Ce ne sont que des moyennes : elles ne montrent pas les gagnants et les perdants à "
+                "l'intérieur d'un dixième.",
+            ),
+            Text(
+                "The total is close to the published one partly because two gaps offset each other: too "
+                "much on motor fuels, too little at home.",
+                "Le total est proche de celui qui est publié en partie parce que deux écarts se compensent "
+                ": trop sur les carburants, trop peu sur le logement.",
+            ),
         ],
     )
 

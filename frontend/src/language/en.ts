@@ -1,0 +1,657 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright 2026 Lucas Vivier
+/**
+ * What the screen says in English. `fr.ts` says the same, and the type check fails when a text is missing there.
+ * A sentence with values is a function, so that each language keeps its own order of words.
+ */
+
+import type { ComparisonPoint, Equipment, TenthsBy, Unit } from "@/api/types";
+import type { StageKey } from "@/types/workspace";
+import type { Fuel } from "@/utils/policies";
+
+export interface HelpEntry {
+  summary: string;
+  tips: string[];
+  words: { word: string; meaning: string }[];
+}
+
+/** Tenths of households, such as "1 to 4", and whether there are several. */
+export interface Tenths {
+  text: string;
+  many: boolean;
+}
+
+const tenths = ({ text, many }: Tenths) => `${many ? "tenths" : "tenth"} ${text}`;
+
+export const en = {
+  // How figures and lists are written
+  locale: "en-US",
+  decimalSign: ".",
+  euros: (figure: string, scale: "" | "M" | "bn" = "") => `€${figure}${scale && ` ${scale}`}`,
+  percent: (figure: string) => `${figure}%`,
+  fileSize: (figure: string, scale: "M" | "G") => `${figure} ${scale}B`,
+  and: " and ",
+  or: "; or ",
+  colon: ": ",
+  to: (low: string, high: string) => `${low} to ${high}`,
+  /** Numbers in a row. */
+  series: (first: number, last: number) => `${first} to ${last}`,
+  /** Written on two lines, it breaks between the two ends. */
+  range: (low: string, high: string, between = " ") => `from ${low}${between}to ${high}`,
+
+  language: "Language",
+  close: "Close",
+  add: "Add",
+  save: "Save",
+  delete: "Delete",
+  notKnown: "not known",
+  source: "Source",
+  sourcesAndChecks: "Sources and checks",
+  firstAPopulation: "Choose a population first.",
+  tryExample: "Try the example",
+
+  steps: {
+    title: "Steps",
+    names: { policies: "Policy", population: "Population", run: "Run", results: "Results" } as Record<StageKey, string>,
+    step: (number: number, name: string, done: boolean) => `Step ${number}: ${name}${done ? ", done" : ""}`,
+    next: (name: string) => `Next: ${name}`,
+    gone: "No longer in the library",
+    ready: "Ready",
+    expandLeft: "Expand left panel",
+    collapseLeft: "Collapse left panel",
+    expandRight: "Expand right panel",
+    collapseRight: "Collapse right panel",
+  },
+
+  top: {
+    firstPage: "ReformLab, first page",
+    documentation: "Documentation",
+    sourceCode: "Source code on GitHub",
+    noAnswer: "The server does not answer: nothing can be run or saved.",
+  },
+
+  errors: {
+    noAnswer: "The server does not answer",
+    answered: (status: number) => `The server answered with error ${status}, without saying why`,
+    tryAgain: "Check your connection, then try again",
+    unexpected: (message: string) => `This page met an error: ${message}`,
+  },
+
+  login: {
+    tagline: "See the impact before the vote.",
+    shared: "Shared workspace password",
+    password: "Password",
+    enterPassword: "Enter password",
+    checking: "Authenticating...",
+    enter: "Enter workspace",
+    failed: "You could not enter",
+    footer: "Open-source · Open-data-first · France & Europe",
+  },
+
+  welcome: {
+    title: "ReformLab estimates who pays for a carbon tax among French households, who gains, and how sure these figures are.",
+    example: (name: string) => `${name}. Everything is chosen: you only have to run it.`,
+    start: "Start with my own policy",
+    startText: "Choose a tax and its rate, then the households, then run it.",
+  },
+
+  example: {
+    name: "Example: a higher carbon tax, paid back equally",
+    note:
+      "This is an example, not a proposal. It keeps today's carbon tax of €44.60 per tonne of CO2, adds €55.40 to reach " +
+      "€100, and pays the extra back to every household in equal parts. A household that uses little fuel gets back more " +
+      "than it pays; one that uses a lot pays more than it gets back.",
+    today: "Carbon tax in force today",
+    extra: "Extra carbon tax, paid back equally",
+  },
+
+  scenarios: {
+    title: "Scenarios",
+    new: "New scenario",
+    name: "Name of this scenario",
+    replace: "Replace",
+    what: "A scenario is the policies, the population and the choices of step 3. It is saved in this browser only.",
+    saved: "Saved scenarios",
+    isSaved: (name: string) => `"${name}" is saved in this browser`,
+    noRoom: "The scenario was not saved: this browser has no room left",
+    makeRoom: "Delete a saved scenario, then try again",
+    lose: "Lose the policies of step 1?",
+    loseText: "They are not saved: what you are opening takes their place.",
+    loseThem: "Lose them and continue",
+    keepThem: "Keep them",
+  },
+
+  deletion: {
+    of: (name: string) => `Delete ${name}`,
+    question: "Delete?",
+    forEveryone: "Delete for everyone?",
+    keep: "Keep",
+  },
+
+  /** What a carbon tax can apply to: alone, then in a sentence. */
+  fuels: { transport_fuel: "motor fuels", heating_fuel: "heating oil", natural_gas: "natural gas" } as Record<Fuel, string>,
+  theFuels: { transport_fuel: "motor fuels", heating_fuel: "heating oil", natural_gas: "natural gas" } as Record<Fuel, string>,
+  noFuel: "no fuel",
+  units: { household: "households", tax_household: "tax households" } as Record<Unit, string>,
+
+  policies: {
+    title: "Choose a policy",
+    open: "Open saved policies",
+    save: "Save these policies",
+    toAdd: "Policies to add",
+    addOne: (name: string) => `Add ${name}`,
+    notInList: (names: string, why: string) => `Not in this list: ${names} (${why}).`,
+    ofScenario: "Policies of this scenario",
+    none: "Add a policy from the list: you can then change its rate.",
+    ratesFor: (years: string) => `Rates for ${years}, the years to simulate: you can change them in step 3.`,
+    addFirst: "Add a policy first.",
+    notOpened: (name: string) => `"${name}" was not opened`,
+
+    remove: "Remove",
+    removeOne: (name: string) => `Remove ${name}`,
+    fuelsTaxed: "Fuels taxed",
+    tickFuel: "Tick at least one fuel",
+    rate: "Rate, in € per tonne of CO2",
+    everyYear: "The same every year",
+    orByYear: "or by year:",
+
+    noRate: "no rate",
+    perTonne: (rate: string) => `${rate} per tonne`,
+    withRate: (name: string, rate: string, fuels: string | null) => `${name}, ${rate}${fuels === null ? "" : ` on ${fuels}`}`,
+    lower: (share: string, fuel: string) => `The rate is ${share} lower on ${fuel}.`,
+    multiplied: (values: string) => `The rate is multiplied, from the lowest tenth to the highest: ${values}.`,
+    kept: "The State keeps what the tax brings in.",
+    paidBackEqually: "All that the tax brings in is paid back, the same amount to every household.",
+    paidBackByTenth: (shares: string) =>
+      "All that the tax brings in is paid back, more to some tenths of households than to others. " +
+      `Shares, from the lowest tenth to the highest: ${shares}.`,
+    unknownUse: (name: string) => `Unknown use of the revenue: ${name}.`,
+    notSimulated: "Not simulated yet: a run with this policy is refused.",
+  },
+
+  rateProblems: {
+    missing: "Value required",
+    negative: "Must be 0 or more",
+    unclear: "Unclear: write 1000 for a thousand, 1.0 for one",
+    noNumber: "Must be a number",
+  },
+
+  sets: {
+    openTitle: "Open saved policies",
+    none: "Nothing is saved yet.",
+    policies: (count: number) => `${count} ${count === 1 ? "policy" : "policies"}`,
+    name: "Name",
+    description: "Description, if useful",
+    replaces: (name: string) => `This replaces "${name}" for everyone who can open this ReformLab.`,
+    shared: "Everyone who can open this ReformLab sees the policies you save.",
+    saving: "Saving…",
+    saveChanges: "Save the changes",
+    isSaved: (name: string) => `"${name}" is saved`,
+    notSaved: "The policies were not saved",
+    notDeleted: (name: string) => `"${name}" was not deleted`,
+    modified: (name: string) => `${name} (modified)`,
+    withScenario: (name: string) => `Saved with the scenario "${name}"`,
+    nowhere: "Not saved",
+  },
+
+  populations: {
+    title: "Choose the households",
+    upload: "Upload your own table",
+    loading: "Loading populations…",
+    none: "No population is available: upload your own table.",
+    notDeleted: "The population was not deleted",
+    all: "All populations",
+    uploaded: "Uploaded",
+    builtIn: "Built-in",
+    checks: (passed: number, total: number) => `${passed} of ${total} checks pass`,
+    size: (rows: string, one: boolean, count: string, units: string) => `${rows} ${one ? "row" : "rows"} for ${count} ${units}`,
+    noUse: "cannot be used",
+    choose: "Choose",
+    chosen: "Chosen",
+    explore: "Explore",
+    exploreText: "See the rows and the figures of each column",
+    sourcesText: "See where the figures come from and how they compare with published ones",
+    beforeUse: "Before you use it",
+    table: "Table",
+    profile: "Profile",
+    summary: "Summary",
+    loadingData: "Loading data…",
+    notShown: (why: string) => `These data cannot be shown. ${why}`,
+  },
+
+  upload: {
+    dropHere: "Drop a CSV or Parquet file here, or ",
+    chooseOne: "choose one",
+    dropZone: "Drop zone for population file",
+    file: "Table of households",
+    columns: "One row per household, with these columns:",
+    column: (label: string, unit: string | null, rule: string) => `${label}${unit === null ? "" : `, in ${unit}`}, ${rule}`,
+    required: "Required",
+    oneOfThese: "At least one of these",
+    optional: "Optional",
+    shared: "Everyone who can open this ReformLab sees the file you send.",
+    guide: "How to prepare a table",
+    sending: (file: string) => `Sending and checking ${file}…`,
+    notSent: (file: string) => `${file} was not sent`,
+    another: "Send another file",
+    added: (size: string) => ` is in the library: ${size}.`,
+    use: "Use it in the scenario",
+  },
+
+  table: {
+    types: { integer: "whole", float: "number", string: "text", boolean: "yes/no" } as Record<string, string>,
+    filter: "filter…",
+    none: "No rows match the current filters",
+    shown: (from: string, to: string, count: string, total: string | null) =>
+      `Showing ${from}–${to} of ${count}${total === null ? "" : ` (filtered from ${total} total)`}`,
+    page: (number: number, total: number) => `Page ${number} / ${total}`,
+    previous: "Previous page",
+    next: "Next page",
+  },
+
+  profile: {
+    columns: "Columns",
+    kinds: { numeric: "numeric", categorical: "categorical" },
+    shortKinds: { numeric: "num", categorical: "cat" },
+    count: "Count",
+    households: "What the rows stand for (household_weight)",
+    rows: "Rows of the file",
+    inRows: "This column is counted in rows.",
+    empty: "This column is empty.",
+    same: (value: string) => `The value is the same everywhere: ${value}.`,
+    distribution: "Distribution",
+    histogram: (column: string) => `Histogram for ${column}`,
+    percentiles: "Percentiles",
+    box: "Box: middle half. Line: median. Small marks: 10% are below the first, 10% above the second.",
+    number: "count",
+    min: "min",
+    max: "max",
+    mean: "mean",
+    median: "median",
+    deviation: "std",
+    nulls: "nulls",
+    values: "Value counts",
+    valuesOf: (column: string) => `Value counts for ${column}`,
+    unique: (count: string) => `${count} unique`,
+    crossWith: "Cross-tabulate with",
+    crossColumn: "Cross-tab column selector",
+    selectColumn: "Select column…",
+    cross: (one: string, other: string) => `Cross-tab: ${one} × ${other}`,
+    truncated: (pairs: string) => `Only the ${pairs} most frequent pairs are counted.`,
+    otherValues: "All other values",
+    missing: "(missing)",
+    choose: "Select a column to profile",
+  },
+
+  summary: {
+    overview: "Dataset Overview",
+    rows: "rows",
+    standFor: (units: string) => `${units} they stand for`,
+    columns: "columns",
+    types: "Column Types",
+    numeric: (count: number) => `${count} numeric`,
+    categorical: (count: number) => `${count} categorical`,
+    completeness: "Completeness",
+    column: "Column",
+    type: "Type",
+    nulls: "Empty cells",
+    distinct: "Distinct values",
+  },
+
+  recipe: {
+    uploaded: "This is a file that you sent. ReformLab checked its format. It does not know where its figures come from.",
+    checks: "Checks against published figures",
+    noChecks: "This population has not been compared with a published figure.",
+    pass: (passed: number, total: number) => `${passed} of ${total} pass.`,
+    doNotRely: "Do not rely on this population for the figures that fail.",
+    figure: "Figure",
+    obtained: "This population",
+    published: "Published",
+    unit: "Unit",
+    gap: "Gap",
+    accepted: "Accepted",
+    result: "Result",
+    passes: "Passes",
+    fails: "Fails",
+    assumptions: "Assumptions",
+    noAssumptions: "No assumption is recorded for this population.",
+    otherValues: (values: string) => `Other plausible values: ${values}`,
+    noSource: "No public source gives this value.",
+    steps: "How it was made",
+    noSteps: "The steps are not recorded for this population.",
+    seed: (seed: number) => `Random draw started from ${seed}, so it always gives the same result.`,
+    sources: "Sources",
+    noSources: "No source is recorded for this population.",
+    publishedOn: (date: string) => `Published: ${date}`,
+    readOn: (date: string) => `read: ${date}`,
+    licence: (name: string) => `licence: ${name}`,
+    exactFile: "Exact file used",
+    fingerprint: (sha: string) => `, fingerprint (SHA-256) ${sha}`,
+  },
+
+  run: {
+    title: "Run the simulation",
+    years: "Years to simulate",
+    firstYear: "First year",
+    lastYear: "Last year",
+    comparedWith: "Effects compared with",
+    compareWith: {
+      current_law: "Today's law: the carbon tax already in fuel prices",
+      no_carbon_tax: "No carbon tax at all",
+    } as Record<ComparisonPoint, string>,
+    keptOnServer: "Results kept on the server",
+    what: "What will be simulated",
+    policy: (count: number): string => (count > 1 ? "Policies" : "Policy"),
+    policyLine: (name: string, rate: string, fuels: string) => `${name}: ${rate} on ${fuels}`,
+    population: "Population",
+    change: "Change",
+    running: "Running…",
+    wait: "The results open by themselves when they are ready.",
+    noMemory: "This run needs more memory than the server has",
+    lessMemory: "Simulate fewer years, or choose a population with fewer rows",
+    notFinished: "The simulation did not finish",
+  },
+
+  whyNoRun: {
+    noRate: (name: string, years: string) => `"${name}" has no rate for ${years}: give one in step 1.`,
+    noFuel: (name: string) => `"${name}" taxes no fuel: tick one in step 1.`,
+    noPolicy: "Choose a policy in step 1.",
+    noPopulation: "Choose a population in step 2.",
+    populationGone: "The population of this scenario is no longer in the library: choose another one in step 2.",
+    yearsReversed: "The last year comes before the first one.",
+    tooManyYears: (most: number) => `A run covers ${most} years at most.`,
+    noColumn: (names: string) => `This population has no column ${names} to group the results by.`,
+    noPurchases: "This population does not describe cars and heating systems.",
+    purchasesFrom: (year: number) =>
+      `Investment decisions start in ${year} at the earliest: change the start year, or turn them off.`,
+  },
+
+  investment: {
+    title: "Investment decisions",
+    choice: "Let households buy cars and heating systems over the years",
+    on: "The energy taxed falls as electric cars and other heating systems spread. A carbon tax above or below today's changes what households choose at each purchase.",
+    off: "Without them, households keep the car and the heating system of the population, whatever the year.",
+    values: (count: number) => `Values used and their sources (${count})`,
+    assumption: "assumption",
+    byTenth: (values: string) => `by tenth: ${values}`,
+    tested: (low: string, high: string) => `Range tested: from ${low} to ${high}`,
+    notTested: "No range tested for this value.",
+  },
+
+  kept: {
+    title: "Results kept",
+    all: "Keep every household",
+    allText: "You can export the households, and choose later the column that groups the results.",
+    groups: "Keep groups only",
+    groupsText:
+      "Totals by year and tenth of households, and by the columns you choose. The effects, the budget and the range are the " +
+      "same. No export of the households, and no other column later.",
+    rows: (count: string, one: boolean) => `${count} ${one ? "row" : "rows"} per year`,
+    atMost: (rows: string) => `At most ${rows}`,
+    lessThan: (size: string) => `less than ${size}`,
+    about: (low: string, high: string) => `about ${low} to ${high}`,
+    onDisk: (size: string) => `${size} on disk`,
+    groupBy: (most: number) => `Group by tenth, and by up to ${most} columns`,
+    noColumn: "This population has no column to group by. The results are kept by tenth of households.",
+    columnGone: (name: string) => `This population has no column ${name} to group by: untick it.`,
+    values: (shown: string, count: number) => `${shown}… (${count} values)`,
+    empty: "empty",
+  },
+
+  runs: {
+    title: "All runs",
+    text: (most: number) => `Open a run, or tick up to ${most} of them to compare them below: the first one you tick is the reference.`,
+    compare: (run: string) => `Compare ${run}`,
+    notDeleted: "The run was not deleted",
+    noName: "Run without a name",
+    noPopulation: "Population not recorded",
+    purchases: "with purchases of cars and heating systems",
+    noTax: "compared with no carbon tax",
+    onlyGroups: "only groups kept",
+    notFinished: "did not finish",
+    gone: "results no longer on the server",
+  },
+
+  results: {
+    title: "Results",
+    notFinished: "This run did not finish, so it has no results.",
+    gone: "The results of this run are no longer on the server. Run it again to see them.",
+    loading: "Loading the runs…",
+    runGone: "This run is no longer on the server.",
+    notRun: "This scenario has not been run yet, or it was changed since its last run.",
+    goToRun: "Go to step 3",
+  },
+
+  /** What the effects start from, as a thing then in a sentence, and how tenths are sorted. */
+  points: { current_law: "today's law", no_carbon_tax: "no carbon tax" } as Record<ComparisonPoint, string>,
+  under: { current_law: "under today's law", no_carbon_tax: "without a carbon tax" } as Record<ComparisonPoint, string>,
+  sorted: {
+    standard_of_living: {
+      lowest: "lowest standard of living",
+      highest: "highest standard of living",
+      whoIsWho: (first: number, last: number) => `Tenth ${first} has the lowest standard of living, tenth ${last} the highest.`,
+      fromTo: (first: number, last: number) => `from the lowest standard of living (${first}) to the highest (${last})`,
+      note: "Standard of living is the income divided by the consumption units of the household, so that large and small households can be compared.",
+    },
+    income: {
+      lowest: "lowest incomes",
+      highest: "highest incomes",
+      whoIsWho: (first: number, last: number) => `Tenth ${first} has the lowest incomes, tenth ${last} the highest.`,
+      fromTo: (first: number, last: number) => `from the lowest incomes (${first}) to the highest (${last})`,
+      note: "Households are sorted by income whatever their size: this population does not give their consumption units.",
+    },
+  } as Record<TenthsBy, Record<"lowest" | "highest" | "note", string> & Record<"whoIsWho" | "fromTo", (first: number, last: number) => string>>,
+
+  effects: {
+    title: "Who pays?",
+    notAvailable: (why: string) => `The effect on households is not available: ${why}.`,
+    loading: "Loading the effect on households…",
+    by: "By",
+    tenthOfHouseholds: "Tenth of households",
+    tenth: "Tenth",
+    year: "Year shown",
+    tax: "Tax paid by households, before VAT",
+    taxOfFile: "Tax paid by the households of the file, before VAT",
+    budget: "Change in the State budget, before VAT",
+    everyone: "All households, on average",
+    oneTenth: (number: number, which: string | null) => `Tenth ${number}${which === null ? "" : ` (${which})`}`,
+
+    whoPays: (year: number, answer: string, unsure: Tenths | null) =>
+      `On average in ${year}, ${answer}.` +
+      (unsure ? ` But ${tenths(unsure)} can gain or lose, depending on the inputs tested.` : ""),
+    noneChanges: "no tenth of households gains or loses income",
+    allGain: (statePays: boolean) =>
+      `every tenth of households gains income${statePays ? ": the State pays, as it gives up or pays back what today's tax brings in" : ""}`,
+    allLose: (stateGains: boolean) => `every tenth of households loses income${stateGains ? ": the State receives it" : ""}`,
+    lose: (some: Tenths) => `${tenths(some)} ${some.many ? "lose" : "loses"} income`,
+    gain: (some: Tenths) => `${tenths(some)} ${some.many ? "gain" : "gains"} income`,
+    loseAndGain: (lose: Tenths, gain: Tenths) =>
+      `${tenths(lose)} ${lose.many ? "lose" : "loses"} income and ${tenths(gain)} ${gain.many ? "gain" : "gains"} some`,
+
+    noTaxStart: "Compared with no carbon tax at all, not with today's law: French fuel prices already include a carbon tax.",
+    todayStart: (rate: string, fuels: string) =>
+      `Compared with today's law, counted as a carbon tax of ${rate} per tonne on ${fuels}, without dividend, in every year simulated.`,
+    replaced: "The policies replace this tax.",
+    replacedEverywhere: "The policies replace this tax, also on the fuels that they leave out.",
+    onlyTax: (fuels: string) => `The policies only tax ${fuels}.`,
+    onlyTaxNow: (fuels: string, others: string) => `The policies only tax ${fuels}: there is no longer any tax on ${others}.`,
+    laterRises: "Later rises of the excise on heating fuels are not counted.",
+
+    uneven: "The ten groups do not hold a tenth of the households each: this population has few rows, or many equal incomes.",
+    chart: (under: string, groups: string) =>
+      `Income with this policy minus income ${under}, in euros per household and year, ${groups}`,
+    byTenth: (fromTo: string) => `by tenth of households, ${fromTo}`,
+    byGroup: (name: string) => `for each group of households: ${name}`,
+    perHousehold: (amount: string) => `${amount} per household and year`,
+    groupsNotShown: (why: string) => `These groups cannot be shown: ${why}.`,
+    loadingGroups: "Loading the groups…",
+
+    whatRange: "The range runs from the lowest to the highest result when one documented input changes at a time. It is not a confidence interval.",
+    noRange: (why: string) => `No uncertainty range: ${why}.`,
+    loadingRange: "Loading the uncertainty range…",
+    noGroupRange: "There is no range by group: it is computed by tenth only.",
+    averages: (households: string, byGroup: boolean) =>
+      `Averages of ${households} households: they hide winners and losers within a ${byGroup ? "group" : "tenth"}.`,
+    leftOut: "VAT on the tax is not counted, nor the tax paid by firms and administrations.",
+    population: (name: string) => `Population: ${name}.`,
+    estimates: (years: string, purchases: boolean) =>
+      `${purchases ? "Incomes, distances driven and needs for heating" : "Incomes and energy use"} are estimates for ${years}, ` +
+      "whatever the year simulated: the range does not cover what changed since.",
+
+    figures: (byGroup: boolean) => `Figures by ${byGroup ? "group" : "tenth"}`,
+    households: "Households",
+    income: (under: string) => `Income ${under}`,
+    effect: "Effect",
+    share: "Share of income",
+    range: "Range",
+    whereRange: "Where the range comes from",
+    inYear: (year: number) => `In ${year}`,
+    lowest: "Lowest result, and the input that gives it",
+    highest: "Highest result, and the input that gives it",
+    taxByInput: "Tax paid by households with each input",
+    listed: "The sources are listed in step 2, under Sources and checks.",
+  },
+
+  equipment: {
+    names: {
+      electric_cars: "Electric cars, among cars owned",
+      gas_homes: "Homes heated with gas",
+      oil_homes: "Homes heated with oil or bottled gas",
+    } as Record<Equipment, string>,
+    title: (year: number) => `Cars and heating systems on 1 January ${year}`,
+    notAvailable: (why: string) => `Cars and heating systems are not available: ${why}.`,
+    loading: "Loading cars and heating systems…",
+    share: "Share",
+    today: "Today's law",
+    policy: "This policy",
+    text: (rate: string) =>
+      `Today's law is a carbon tax of ${rate} per tonne. What is bought in a year counts from the next 1 January. ` +
+      "The range is the one of the policy, when one documented value changes at a time.",
+    everyYear: "Every year",
+    year: "Year",
+    byTenth: "By tenth of income",
+    leftOut: "What this leaves out",
+  },
+
+  details: {
+    title: "Downloads and details of this run",
+    csv: "Every household and year, for a spreadsheet.",
+    parquet: "The same table, for Python or R.",
+    package: "Replication package",
+    packageText:
+      "The same table with the record of the run: policies, assumptions and the fingerprint of the file of households. " +
+      "This file is not inside.",
+    packageGuide: "How to do the run again",
+    failed: "The download failed",
+    noHouseholds: "This run only kept its results by group. To export the households, run it again and keep every household.",
+    notAvailable: (why: string) => `The details are not available: ${why}.`,
+    rowsKept: "Rows kept",
+    rows: (count: string, groups: boolean) =>
+      `${count}, ${groups ? "one per group of households and year" : "one per row of the population and year"}`,
+    purchases: "Cars and heating systems bought",
+    simulated: "Simulated",
+    notSimulated: "Not simulated",
+    notRecorded: "Not recorded",
+    started: "Started",
+    finished: "Finished",
+    population: "Identifier of the population",
+    run: "Identifier of the run",
+    record: "Identifier of its record",
+    version: "Version of the calculation",
+    columns: "Columns",
+  },
+
+  comparison: {
+    title: "Effect on household income",
+    notPossible: (why: string) => `These runs cannot be compared. ${why}.`,
+    otherStart: (starts: string) =>
+      `These runs do not have the same starting point, so their effects cannot be compared: ${starts}. Run them again with the same one.`,
+    start: (run: string, point: string) => `${run} is compared with ${point}`,
+    point: (point: string, rate: string) => `${point} (${rate} per tonne)`,
+    noYear: "These runs have no year in common.",
+    year: "Year compared",
+    export: "Export CSV",
+    otherPopulations: "These runs use different populations: their differences do not come from the policies alone.",
+    otherSorting:
+      "These runs do not sort households in the same way, by income or by standard of living: compare all households, not tenth by tenth.",
+    purchases: (runs: string) =>
+      `Households buy cars and heating systems in ${runs} only: the differences do not come from the policies alone.`,
+    chart: (under: string, fromTo: string) =>
+      `Income with each policy minus income ${under}, in euros per household and year, by tenth of households ${fromTo}`,
+    everyone: "All households",
+    minus: (run: string, reference: string) => `${run} minus ${reference}`,
+    ranges:
+      "Ranges run from the lowest to the highest result when one documented input changes at a time. They are not confidence " +
+      "intervals. For a difference, the same input changes in both runs.",
+    noRange: (run: string, why: string) => `No range for ${run}: ${why}.`,
+  },
+
+  help: {
+    title: "Help",
+    welcome: {
+      summary: "A study takes four steps, in the panel on the left. You can go back to any of them.",
+      tips: [
+        "Policy: the carbon taxes to simulate, and their rates",
+        "Population: the households they apply to",
+        "Run: the years, and what the effects are compared with",
+        "Results: who pays, who gains, and the range of the figures",
+      ],
+      words: [],
+    } as HelpEntry,
+    policies: {
+      summary: "Choose what to simulate. Only carbon taxes are computed today.",
+      tips: [
+        "Several taxes add up: the screen says so when they apply to the same fuels",
+        "The taxes you choose replace the one in force today. To raise it, choose a tax with the new total rate, or add a second tax to one of €44.6",
+        "You do not need to save to run. Save to find the policies again, or to share them",
+      ],
+      words: [
+        { word: "Rate", meaning: "What is paid for each tonne of CO2 that the fuels give off. In France it has been €44.6 since 2018." },
+      ],
+    } as HelpEntry,
+    population: {
+      summary: "Choose the households: a population built from public statistics, or your own table.",
+      tips: [
+        "Sources and checks shows where the figures come from, what was supposed, and how the totals compare with published ones",
+        "A table that you upload is checked first, and refused with a reason if something is wrong",
+        "You can delete the tables that were uploaded, not the built-in populations",
+      ],
+      words: [
+        { word: "Row", meaning: "One row can stand for many households that are alike. Its weight (household_weight) says how many." },
+        { word: "Check", meaning: "A total computed on the population, next to the figure that a public institution published. It fails when the gap is larger than the tolerance." },
+      ],
+    } as HelpEntry,
+    run: {
+      summary: "Each year is computed twice: with the policies, and with what you compare them with.",
+      tips: [
+        "Investment decisions let households buy cars and heating systems over the years. The values used and their sources are listed below the box",
+        "Results kept on the server: keep only groups to save space. The effects are the same, but the households can no longer be downloaded",
+      ],
+      words: [],
+    } as HelpEntry,
+    results: {
+      summary: "Above zero, households gain income. Below zero, they lose some.",
+      tips: [
+        "Change the year above the chart. If the population says more of its households, group them by housing or heating too",
+        "Each run is kept: find it again in the list, and tick several to compare them",
+      ],
+      words: [
+        { word: "Tenth", meaning: "Households are sorted by income, divided by their consumption units when the population gives them, and split into ten groups. The groups have the same size unless many households have the same income." },
+        { word: "Range", meaning: "How far a figure moves when one documented input changes. It is not a confidence interval. Under the chart, a table names the input behind each end." },
+      ],
+    } as HelpEntry,
+    onePopulation: {
+      summary: "The rows, the figures of each column, a summary, and how the population was made.",
+      tips: [
+        "Table: click a column header to sort, type in a filter box to keep some rows",
+        "Profile: choose a column on the left to see how its values are spread, and a second one under Cross-tabulate with to see both together",
+        "Summary: columns with more than 10% of empty cells are in amber, more than 50% in red",
+      ],
+      words: [
+        { word: "Percentile", meaning: "10% of the households are below the 10th percentile (p10), half are below the median." },
+      ],
+    } as HelpEntry,
+  },
+};
+
+export type Texts = typeof en;

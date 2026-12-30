@@ -1,0 +1,211 @@
+{
+ "log": [
+  {
+   "step": "add community",
+   "kinds of households": 1,
+   "rounds": 2,
+   "gap with each table, % to move": {
+    "community.csv": 0.0
+   },
+   "seconds": 0.01
+  },
+  {
+   "step": "add town",
+   "kinds of households": 19,
+   "rounds": 2,
+   "gap with each table, % to move": {
+    "community_town.csv": 0.0
+   },
+   "seconds": 0.02
+  },
+  {
+   "step": "add persons",
+   "kinds of households": 1,
+   "rounds": 2,
+   "gap with each table, % to move": {
+    "persons.csv": 0.0
+   },
+   "seconds": 0.01
+  },
+  {
+   "step": "amount people",
+   "rounds": 2,
+   "worst gap in the last round, %": 0.0,
+   "seconds": 0.0
+  },
+  {
+   "step": "amount consumption_units",
+   "rounds": 2,
+   "worst gap in the last round, %": 0.0,
+   "seconds": 0.0
+  },
+  {
+   "step": "add tenure",
+   "kinds of households": 95,
+   "rounds": 6,
+   "gap with each table, % to move": {
+    "community_tenure.csv": 0.0,
+    "persons_tenure.csv": 0.0
+   },
+   "seconds": 0.03
+  },
+  {
+   "step": "add living",
+   "kinds of households": 15,
+   "rounds": 484,
+   "gap with each table, % to move": {
+    "living_all.csv": 0.0,
+    "living_persons.csv": 0.0,
+    "living_tenure.csv": 0.0
+   },
+   "seconds": 0.06
+  },
+  {
+   "step": "rank income_decile",
+   "groups": 10,
+   "seconds": 0.0
+  },
+  {
+   "step": "amount income",
+   "seconds": 0.0
+  },
+  {
+   "step": "add dwelling",
+   "kinds of households": 9,
+   "rounds": 10,
+   "gap with each table, % to move": {
+    "town_dwelling.csv": 0.0,
+    "tenure_dwelling.csv": 0.0
+   },
+   "seconds": 0.04
+  },
+  {
+   "step": "add surface_band",
+   "kinds of households": 2,
+   "rounds": 2,
+   "gap with each table, % to move": {
+    "dwelling_surface_band.csv": 0.0
+   },
+   "seconds": 0.03
+  },
+  {
+   "step": "amount surface",
+   "rounds": 2,
+   "worst gap in the last round, %": 0.0,
+   "seconds": 0.01
+  },
+  {
+   "step": "add heating",
+   "kinds of households": 38,
+   "rounds": 19,
+   "gap with each table, % to move": {
+    "community_heating.csv": 0.003,
+    "dwelling_heating.csv": 0.002
+   },
+   "seconds": 0.04
+  },
+  {
+   "step": "add motor",
+   "kinds of households": 150,
+   "rounds": 12,
+   "gap with each table, % to move": {
+    "persons_motor.csv": 0.002,
+    "town_motor.csv": 0.001,
+    "income_decile_motor.csv": 0.0
+   },
+   "seconds": 0.06
+  },
+  {
+   "step": "add motor_spending",
+   "kinds of households": 10,
+   "rounds": 455,
+   "gap with each table, % to move": {
+    "motor_all.csv": 0.0,
+    "motor_tenth.csv": 0.0
+   },
+   "seconds": 0.05
+  },
+  {
+   "step": "amount petrol_part",
+   "rounds": 2,
+   "worst gap in the last round, %": 0.0,
+   "seconds": 0.01
+  },
+  {
+   "step": "amount petrol",
+   "seconds": 0.0
+  },
+  {
+   "step": "mix diesel",
+   "mean": 664.2251,
+   "seconds": 0.0
+  },
+  {
+   "step": "amount gas",
+   "rounds": 2,
+   "worst gap in the last round, %": 0.0,
+   "seconds": 0.01
+  },
+  {
+   "step": "amount oil",
+   "rounds": 2,
+   "worst gap in the last round, %": 0.0,
+   "seconds": 0.01
+  }
+ ],
+ "checks": [
+  {
+   "rule": "no motor fuel bought, no spending",
+   "concerned": 15538,
+   "broken": 0,
+   "share_pct": 0.0,
+   "tolerated_pct": 0,
+   "ok": true,
+   "examples": []
+  },
+  {
+   "rule": "petrol only means no diesel",
+   "concerned": 7596,
+   "broken": 0,
+   "share_pct": 0.0,
+   "tolerated_pct": 0,
+   "ok": true,
+   "examples": []
+  },
+  {
+   "rule": "consumption units between 1 and the number of persons",
+   "concerned": 40000,
+   "broken": 0,
+   "share_pct": 0.0,
+   "tolerated_pct": 0,
+   "ok": true,
+   "examples": []
+  },
+  {
+   "rule": "a living standard above 0",
+   "concerned": 40000,
+   "broken": 0,
+   "share_pct": 0.0,
+   "tolerated_pct": 0,
+   "ok": true,
+   "examples": []
+  }
+ ],
+ "links": {
+  "persons x tenure": "seen",
+  "persons x income_decile": "supposed",
+  "persons x dwelling": "supposed",
+  "persons x surface_band": "supposed",
+  "persons x heating": "supposed",
+  "tenure x income_decile": "supposed",
+  "tenure x dwelling": "seen",
+  "tenure x surface_band": "supposed",
+  "tenure x heating": "supposed",
+  "income_decile x dwelling": "supposed",
+  "income_decile x surface_band": "supposed",
+  "income_decile x heating": "supposed",
+  "dwelling x surface_band": "seen",
+  "dwelling x heating": "seen",
+  "surface_band x heating": "supposed"
+ }
+}

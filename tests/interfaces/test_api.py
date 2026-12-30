@@ -32,9 +32,11 @@ from reformlab.governance.hashing import hash_file
 from reformlab.governance.manifest import RunManifest
 from reformlab.indicators import effects
 from reformlab.interfaces.api import compare_with_current_law
+from reformlab.interfaces.errors import GroupingRefused
 from reformlab.orchestrator.panel import PanelOutput
 from reformlab.orchestrator.runner import YearState
 from reformlab.templates.schema import CarbonTaxParameters, PolicyConfig, Scenario, YearSchedule
+from reformlab.text import Text
 from tests.populations import HOUSEHOLDS, make_population
 
 
@@ -105,7 +107,7 @@ class TestSimulationResult:
             lambda: failed.export_csv(tmp_path / "rows.csv"),
             lambda: failed.export_parquet(tmp_path / "rows.parquet"),
         ):
-            with pytest.raises(SimulationError, match="No panel output available"):
+            with pytest.raises(SimulationError, match="This run has no results"):
                 action()
 
 
@@ -171,7 +173,7 @@ class TestRunScenario:
         with pytest.raises(ConfigurationError) as error:
             run_scenario({**SCENARIO, **change}, adapter=MockAdapter())
         assert error.value.field_path == field
-        assert "expected" in error.value.message.lower()
+        assert "Expected" in str(error.value)
 
     def test_a_file_that_cannot_be_read_is_refused(self, tmp_path: Path) -> None:
         broken = tmp_path / "broken.yaml"
@@ -195,7 +197,7 @@ class TestRunScenario:
         with pytest.raises(ValidationErrors) as error:
             run_scenario({**SCENARIO, **change}, adapter=MockAdapter())
         assert [issue.field_path for issue in error.value.issues] == [field]
-        assert words in error.value.message
+        assert words in str(error.value)
 
     def test_every_mistake_is_reported_at_once(self, tmp_path: Path) -> None:
         config = ScenarioConfig("test", {}, 1800, 1700, population_path=tmp_path / "missing.csv")
@@ -225,37 +227,37 @@ class TestRunScenario:
                 config, adapter=FailOnSecondYear(), population=PopulationData.from_table(pa.table({"a": [1]}))
             )
 
-        message = error.value.message
+        message = str(error.value)
         assert "year 2026" in message and "step 'computation'" in message
-        assert "completed years: [2025]" in message
-        assert str(error.value.cause) == "invalid payload shape"
+        assert "completed years: 2025" in message
+        assert "invalid payload shape" in message
         assert error.value.status_code == 500
 
     def test_a_mistake_in_the_inputs_says_how_to_correct_it(self) -> None:
         class MappingFailure(MockAdapter):
             def compute(self, population: PopulationData, policy: PolicyConfig, period: int) -> Any:
                 raise ApiMappingError(
-                    summary="Mapping validation failed",
-                    reason="Variable 'incme_tax' not found in OpenFisca",
-                    fix="Did you mean 'income_tax'? Check variable name spelling",
+                    what=Text.same("Mapping validation failed"),
+                    why=Text.same("Variable 'incme_tax' not found in OpenFisca"),
+                    fix=Text.same("Did you mean 'income_tax'? Check variable name spelling"),
                 )
 
         with pytest.raises(SimulationError) as error:
             run_scenario(SCENARIO, adapter=MappingFailure())
 
-        message = error.value.message
+        message = str(error.value)
         assert "Mapping validation failed" in message and "incme_tax" in message
         assert "Did you mean 'income_tax'?" in message
         assert "ApiMappingError" not in message
         assert error.value.status_code == 422
 
     def test_the_manifest_warns_about_long_runs(self) -> None:
-        def warnings(end_year: int) -> list[str]:
+        def warnings(end_year: int) -> list[dict[str, str]]:
             return run_scenario({**SCENARIO, "end_year": end_year}, adapter=MockAdapter()).manifest.warnings
 
         assert warnings(2025) == warnings(2044) == []
         (warning,) = warnings(2045)
-        assert "21 years exceeds tested range" in warning
+        assert "covers 21 years" in warning["en"]
 
     def test_the_manifest_describes_the_file_as_it_was_before_the_run(self, tmp_path: Path) -> None:
         path = tmp_path / "population.csv"
@@ -299,7 +301,7 @@ class TestRunScenario:
         from_file = run_scenario({**SCENARIO, "population_path": path}, adapter=MockAdapter())
         loaded = run_scenario(SCENARIO, adapter=MockAdapter(), population=load_population(path))
 
-        assert "looks like a monthly income" in from_file.manifest.warnings[0]
+        assert "looks like a monthly income" in from_file.manifest.warnings[0]["en"]
         assert loaded.manifest.warnings == from_file.manifest.warnings
 
     def test_a_typed_scenario_needs_its_households(self) -> None:
@@ -443,20 +445,17 @@ class TestErrorHandling:
         assert error.field_path == "scenario.start_year"
         assert error.expected == "int >= 1900"
         assert error.actual == 1800
-        assert "scenario.start_year" in error.message
-        assert "expected" in error.message.lower()
+        assert "'scenario.start_year'" in str(error) and "Expected int >= 1900" in str(error)
 
     def test_simulation_error_structure(self) -> None:
         """SimulationError has expected structure and message."""
         from reformlab import SimulationError
 
-        cause = ValueError("Test error")
-        error = SimulationError("Simulation failed", cause=cause)
+        words = (Text("It failed", "Échec"), Text("No rate", "Pas de taux"), Text("Give one", "Donnez-en un"))
+        error = SimulationError(*words)
 
-        assert error.message == "Simulation failed"
-        assert error.cause is cause
-        assert error.status_code == 500
-        assert "Simulation failed" in str(error)
+        assert (error.what, error.why, error.fix) == words
+        assert str(error) == "It failed — No rate — Give one"
 
 
 def test_steps_and_initial_state_are_part_of_the_run() -> None:
@@ -518,7 +517,7 @@ def test_columns_that_make_no_groups_stop_the_run_before_it_starts() -> None:
     scenario, population = _tenants_and_owners()
     adapter = MockAdapter()
     for keep in ("households", "groups"):
-        with pytest.raises(ConfigurationError, match="no such column.*Choose among tenure"):
+        with pytest.raises(GroupingRefused, match="no such column.*Choose among tenure"):
             run_scenario(scenario, population=population, adapter=adapter, keep=keep, group_by=["cars"])
     assert adapter.call_log == []
 

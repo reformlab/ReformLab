@@ -199,7 +199,7 @@ class TestRoutes:
             runs_api.post("/api/comparison", json={"run_ids": ["run-1", "run-2"]}),
         ):
             assert answer.status_code == 409
-            assert "no longer stored" in answer.json()["detail"]["why"]
+            assert "no longer stored" in answer.json()["why"]["en"]
 
     def test_an_unknown_run_is_a_404(self, runs_api: TestClient, store: ResultStore) -> None:
         _save(store)
@@ -211,7 +211,7 @@ class TestRoutes:
             runs_api.post("/api/comparison", json={"run_ids": ["run-1", "missing"]}),
         ):
             assert answer.status_code == 404
-            assert "missing" in answer.json()["detail"]["what"]
+            assert "missing" in answer.json()["what"]["en"]
 
     @pytest.mark.parametrize("run_id", ["..%2Fetc%2Fpasswd", "....//....//etc", "%2E%2E"])
     def test_an_address_cannot_leave_the_folder(self, run_id: str, runs_api: TestClient) -> None:
@@ -261,7 +261,7 @@ class TestIndicators:
         answer = runs_api.post(f"/api/indicators/{name}", json={"run_id": "run-1", "group_by": "size"})
 
         assert answer.status_code == 422
-        assert text in answer.json()["detail"]["what"]
+        assert text in answer.json()["what"]["en"]
 
 
 class TestComparison:
@@ -323,4 +323,4 @@ class TestComparison:
         answer = runs_api.post("/api/comparison", json=request_)
 
         assert answer.status_code == 422
-        assert text in answer.json()["detail"]["what"]
+        assert text in answer.json()["what"]["en"]

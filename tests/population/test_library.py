@@ -23,7 +23,7 @@ def library(tmp_path: Path) -> PopulationLibrary:
 def _refusal(library: PopulationLibrary, population_id: str) -> PopulationError:
     with pytest.raises(PopulationError) as error:
         library.find(population_id)
-    assert error.value.what and error.value.why and error.value.fix
+    assert error.value.what.en and error.value.why.en and error.value.fix.en
     return error.value
 
 
@@ -69,7 +69,7 @@ def test_the_file_of_a_recipe_never_leaves_its_folder(library: PopulationLibrary
     outside.write_text(HOUSEHOLDS, encoding="utf-8")
     output = {"file": "../../secret.csv", "sha256": "", "rows": 1, "households": 1}
     make_population(tmp_path / "shipped" / "france", output=output)
-    assert "missing" in _refusal(library, "france").what
+    assert "missing" in _refusal(library, "france").what.en
 
 
 @pytest.mark.parametrize(
@@ -93,12 +93,12 @@ def test_a_folder_that_cannot_be_used_is_listed_and_says_why(
     else:
         path.write_text(recipe, encoding="utf-8")
     assert library.ids() == ["france"]
-    assert words in _refusal(library, "france").why
+    assert words in _refusal(library, "france").why.en
 
 
 def test_households_that_are_not_here_are_missed(library: PopulationLibrary, tmp_path: Path) -> None:
     make_population(tmp_path / "shipped" / "france").unlink()
-    assert "no file data.csv" in _refusal(library, "france").why
+    assert "no file data.csv" in _refusal(library, "france").why.en
 
 
 def test_a_table_is_added_then_deleted(library: PopulationLibrary, tmp_path: Path) -> None:

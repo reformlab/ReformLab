@@ -1,0 +1,4 @@
+electric cars, largest relative gap: law 1.3322676295501878e-15  tax 1.3322676295501878e-15
+electric cars in 2035, all households: law 8.1310 %, 100 EUR/t 8.2799 %
+gas homes, rate converted, 4.0186 %: largest relative gap 6.66e-16; effect in 2035 -0.3837 points, today -0.3837, ratio 1.0000
+gas homes, rate published, 4.07 %: largest relative gap 3.81e-04; effect in 2035 -0.3886 points, today -0.3837, ratio 1.0128

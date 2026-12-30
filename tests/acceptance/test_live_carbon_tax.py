@@ -110,8 +110,8 @@ def test_manifest_states_the_assumptions(api: TestClient) -> None:
     result = get_result_cache().get(_run(api, rate=44.0))
     assert result is not None
     stated = {entry["key"]: entry["value"] for entry in result.manifest.assumptions}
-    assert "disposable income" in stated["income_concept"]
-    assert "tCO2" in stated["taxed_emissions"]
+    assert "disposable income" in stated["income_concept"]["en"]
+    assert "tCO2" in stated["taxed_emissions"]["en"]
 
 
 def test_a_stored_run_can_be_checked_for_changes(api: TestClient) -> None:

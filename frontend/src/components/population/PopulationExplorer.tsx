@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePopulation, usePopulationCrosstab, usePopulationPreview, usePopulationProfile } from "@/hooks/useApi";
+import { say, t } from "@/language";
 import { sizeOf } from "@/utils/population";
 import { DatasetView } from "./DatasetView";
 import { PopulationDataTable } from "./PopulationDataTable";
@@ -38,26 +39,28 @@ export function PopulationExplorer({ populationId, firstTab = "table", onBack }:
       <div className="flex shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-6 py-3">
         <Button size="sm" variant="ghost" className="h-8 gap-1.5 text-xs" onClick={onBack}>
           <ArrowLeft className="h-3.5 w-3.5" />
-          All populations
+          {t.populations.all}
         </Button>
         <span className="text-slate-300">|</span>
-        <span className="text-sm font-semibold text-slate-900">{population.data?.name ?? populationId}</span>
+        <span className="text-sm font-semibold text-slate-900">{say(population.data?.name ?? populationId)}</span>
         {population.data ? <Badge variant="secondary" className="text-xs">{sizeOf(population.data)}</Badge> : null}
       </div>
 
       <Tabs defaultValue={firstTab} className="flex flex-1 flex-col overflow-hidden">
         <div className="shrink-0 border-b border-slate-200 bg-white px-6 py-2">
           <TabsList>
-            <TabsTrigger value="table">Table</TabsTrigger>
-            <TabsTrigger value="profile">Profile</TabsTrigger>
-            <TabsTrigger value="summary">Summary</TabsTrigger>
-            <TabsTrigger value="recipe">Sources and checks</TabsTrigger>
+            <TabsTrigger value="table">{t.populations.table}</TabsTrigger>
+            <TabsTrigger value="profile">{t.populations.profile}</TabsTrigger>
+            <TabsTrigger value="summary">{t.populations.summary}</TabsTrigger>
+            <TabsTrigger value="recipe">{t.sourcesAndChecks}</TabsTrigger>
           </TabsList>
         </div>
 
         <TabsContent value="table" className="flex-1 overflow-hidden m-0">
           <DatasetView dataset={preview}>
-            {(data) => <PopulationDataTable rows={data.rows} columns={data.columns} totalRows={data.total_rows} />}
+            {(data) => (
+              <PopulationDataTable rows={data.rows} columns={data.columns} totalRows={data.total_rows} values={population.data?.values} />
+            )}
           </DatasetView>
         </TabsContent>
 
@@ -66,6 +69,7 @@ export function PopulationExplorer({ populationId, firstTab = "table", onBack }:
             {(data) => (
               <PopulationProfiler
                 profile={data}
+                values={population.data?.values}
                 crosstab={crosstab}
                 onCrosstabRequest={(colA, colB, count) => { setPair({ colA, colB, count }); }}
               />
@@ -79,6 +83,7 @@ export function PopulationExplorer({ populationId, firstTab = "table", onBack }:
               <PopulationSummaryView
                 rows={data.columns[0]?.profile.count ?? 0}
                 households={population.data?.households ?? null}
+                unit={population.data?.unit ?? "household"}
                 profile={data}
               />
             )}

@@ -85,7 +85,7 @@ Lucas demande au moins 12 heures de travail sans lui : « si jamais tu es bloqu�
 | --- | --- |
 | 8 bis, écran en deux langues | Rien |
 | 9, écran de l'impôt sur le revenu | 8 bis |
-| OpenFisca version de décembre 2026 | Rien |
+| OpenFisca version de décembre 2026 (177.1.10) | Fait. Ses montants 2026 sont à comparer aux textes officiels avant le lot 14 |
 | 10, chèque énergie : calcul | Rien. Son écran attend 8 bis |
 | 10 bis, modèle de décision : étude, puis code | Rien. Son écran attend 10 quater |
 | 10 ter, ménages synthétiques : étude, puis code | 10, qui change les mêmes scripts |
@@ -96,6 +96,8 @@ Lucas demande au moins 12 heures de travail sans lui : « si jamais tu es bloqu�
 | 14, prestations familiales | 13 et OpenFisca |
 
 Un travail bloqué : écrire ici pourquoi, puis passer à un autre de la liste.
+
+Le travail en cours de chaque agent est sauvegardé toutes les 20 minutes dans une branche `claude/wip-…` (accord de Lucas). Elles se fusionnent dans la branche de travail quand leur lot est fini. Le cloud n'a pas le droit de supprimer une branche (refus 403) : celles qui sont fusionnées restent, à supprimer par Lucas sur GitHub. Déjà fusionnées : `claude/wip-openfisca`, `claude/wip-decisions`. Ne pas en ouvrir de pull request vers `master`.
 
 ### Le juge
 
@@ -260,10 +262,10 @@ L'enquête espagnole (170 Mo) se télécharge : son test ne tourne que dans `che
 
 Demande de Lucas : montrer que la plateforme n'est pas liée au carbone. **Le calcul est fait et accepté par un juge ; l'écran reste à écrire, après le lot 8 bis.** Méthode : `design/lot-9.md`.
 
-- **La réforme** : baisse de l'impôt sur le revenu de 2020, calculée par OpenFisca sur `fr-foyers-2019` (153 706 types de foyers fiscaux faits de données ouvertes).
+- **La réforme** : baisse de l'impôt sur le revenu de 2020, calculée par OpenFisca sur `fr-foyers-2019` (153 761 types de foyers fiscaux faits de données ouvertes).
 - **La loi est exacte** : les neuf familles du rapport du Sénat sont retrouvées à un euro près.
-- **Le chiffrage est approché** : coût de 5 502 M€ pour 5 040 publiés (+9,2 %, tolérance 10 %), gagnants +6,1 %, gain moyen +1,5 %. Écrire « comparé à un chiffrage officiel, écart de 9 % », jamais « validé ».
-- **Ne pas conclure** sur le niveau de l'impôt (+24 %), les hauts revenus ni les familles nombreuses. Les quelques foyers perdants sont un artefact de la population.
+- **Le chiffrage est approché** : coût de 5 513 M€ pour 5 040 publiés (+9,4 %, tolérance 10 %), gagnants +6,3 %, gain moyen +1,5 %. Écrire « comparé à un chiffrage officiel, écart de 9 % », jamais « validé ».
+- **Ne pas conclure** sur le niveau de l'impôt (+25 %), les hauts revenus ni les familles nombreuses. Les quelques foyers perdants sont un artefact de la population.
 
 **Fini quand** : la réforme se choisit et se lit à l'écran, dans les deux langues, avec ses écarts.
 
@@ -291,7 +293,18 @@ Demande de Lucas du 30 décembre 2026 : « Il faut l'ensemble des politiques pub
 5. Qu'est-ce qui l'arrête ? (crédit, copropriété, recharge, aide mal connue)
 6. Que préfère-t-il, et à quel point le coût compte-t-il ?
 
-Étude d'abord, dans `design/decisions.md`. Les lots 11 et 12 s'écrivent ensuite dans ce cadre.
+**Étude faite** (`design/decisions.md`, prototype dans `design/decisions/`). Une décision est un fichier JSON : une liste d'options, qui, quand, combien, et `only_if` pour toutes les conditions. Des panneaux solaires ont été ajoutés sans ligne de modèle. Les deux choix actuels redonnent leurs chiffres à 1e-15 près. Deux contrôles sur trois échouent, et restent des échecs visibles.
+
+Code, une demande par étape :
+
+1. Les deux choix actuels passent par le nouveau moteur, à 1e-9 près, et l'ancien code disparaît.
+2. Le chauffage des maisons à quatre options (gaz, pompe à chaleur, bois, électrique), avec le frein du bailleur. L'effet publié de la taxe change alors : c'est dit dans la demande.
+3. Une décision écrite par l'utilisateur, par fichier puis à l'écran, et les probabilités avant et après par groupe.
+4. Le toit et les murs (lot 12), la voiture selon le logement (lot 11).
+
+Choix faits en l'absence de Lucas, à revoir s'il le souhaite : 19 % des ménages ne connaissent pas l'aide par défaut, avec 54 % à l'autre bout de la fourchette (deux questions de la même enquête) ; l'étape 2 est séparée de l'étape 1.
+
+Les lots 11 et 12 s'écrivent dans ce cadre.
 
 **Fini quand** : les deux choix actuels passent par ce cadre avec les mêmes résultats, un utilisateur ajoute sa propre décision, à plusieurs options et avec une condition, sans écrire de code, le résultat donne les probabilités avant et après la politique, chaque barrière a une source ou une fourchette, et l'écran la montre avec un réglage simple.
 

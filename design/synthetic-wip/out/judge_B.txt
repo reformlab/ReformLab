@@ -1,0 +1,34 @@
+B1 F+G by quintile: published [14.7, 14.2, 13.4, 12.7, 12.6] ours [np.float64(12.4), np.float64(13.5), np.float64(14.3), np.float64(14.5), np.float64(15.6)]
+B2 label x quintile x tenure 4.79
+   quintile x tenure alone 2.92
+   F+G, owner published [18.6, 16.7, 14.5, 13.0, 12.3] ours [np.float64(14.7), np.float64(15.1), np.float64(14.9), np.float64(14.4), np.float64(15.1)]
+   F+G, social tenant published [7.8, 6.9, 6.9, 7.3, 8.2] ours [np.float64(7.2), np.float64(7.4), np.float64(8.0), np.float64(8.3), np.float64(8.2)]
+   F+G, private tenant published [18.1, 15.6, 14.0, 13.4, 14.4] ours [np.float64(15.1), np.float64(15.2), np.float64(15.6), np.float64(16.3), np.float64(18.9)]
+B3 man alone             ours [10226. 19595. 34360.] published [ 9620. 19960. 36370.] gap % [ 6.3 -1.8 -5.5]
+B3 woman alone           ours [10798. 19972. 35398.] published [11100. 19800. 33720.] gap % [-2.7  0.9  5. ]
+B3 couple                ours [14027. 24422. 42992.] published [15080. 25380. 44710.] gap % [-7.  -3.8 -3.8]
+B3 couple with children  ours [11520. 21965. 39864.] published [12200. 22570. 40790.] gap % [-5.6 -2.7 -2.3]
+B3 one parent            ours [10482. 20107. 37325.] published [ 9490. 16990. 30520.] gap % [10.5 18.3 22.3]
+B3 other                 ours [11084. 21602. 39928.] published [10600. 20830. 36690.] gap % [4.6 3.7 8.8]
+B4 cells 534 left out (under 30 rows) 42 within 5 % 70.8 within 10 % 80.1 | without 'other' 74.1
+B5 cars per household ours [1.   1.05 1.12 1.18 1.23 1.3  1.35 1.37 1.38 1.34] EMP [0.6874 0.8767 1.032  1.1878 1.2534 1.3685 1.4751 1.4538 1.5452 1.4523] gap % [ 45.6  20.    8.7  -0.6  -1.9  -5.1  -8.4  -5.5 -10.7  -7.8] mean 1.233
+B6 spending owner ours [18967, 22826, 26706, 31864, 43172] published [19023.0, 21665.0, 25520.0, 30889.0, 42148.0] all: +4.7%
+B6 spending tenants ours [17018, 20427, 23563, 28108, 38565] published [16702.0, 21427.0, 25525.0, 30723.0, 42498.0] all: -6.5%
+B6 spending by age ['+0.4%', '-9.6%', '-4.5%', '-4.7%', '+2.8%', '+6.7%', '+24.2%'] all 27550.0 27534
+B7 wealth, median Agriculteur 257691 published 730800 -65%
+B7 wealth, median Artisan, commerçant, chef d'entreprise 234631 published 333000 -30%
+B7 wealth, median Profession intermédiaire 181269 published 195400 -7%
+B7 wealth, median Employé 124988 published 36200 +245%
+B7 wealth, median Ouvrier (qualifié et non qualifié) 135944 published 41700 +226%
+B7 wealth, median Cadre 216813 published 368200 -41%
+   retired 216783 published between 152,400 and 425,300; owners 282014 tenants 15302 mean of all 310364 published 317100
+B8 tax by tenth ours [122. 136. 153. 155. 162. 167. 180. 182. 188. 189.] REF [103. 123. 143. 157. 165. 172. 188. 188. 197. 193.] gap % [18.5 10.5  7.5 -1.  -1.7 -3.  -4.2 -3.2 -4.5 -1.9] total Md 4.82 OFCE [96, 123, 138, 152, 168, 192, 195, 206, 241, 250]
+B9 mean income 37485 -0.5% income tenth limits [11584. 14724. 17343. 19654. 21912. 24388. 27384. 31609. 39700.]
+persons        1.2 tenure:4.7 cars:3.2 dwelling:1.6 surface_band:2.7 heating:2.5 income_decile:5.3 department:13.9
+tenure         4.2 cars:4.7 dwelling:4.2 surface_band:4.5 heating:4.2 income_decile:4.5 department:14.2
+cars           2.5 dwelling:2.5 surface_band:4.2 heating:2.8 income_decile:6.5 department:13.4
+dwelling       0.5 surface_band:2.5 heating:2.1 income_decile:1.1 department:12.4
+surface_band   1.9 heating:2.8 income_decile:2.6 department:12.9
+heating        1.4 income_decile:1.5 department:12.0
+income_decile  0.0 department:15.8
+department     11.8 

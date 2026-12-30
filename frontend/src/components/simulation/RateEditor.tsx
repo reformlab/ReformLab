@@ -9,7 +9,11 @@ import { useId, useState } from "react";
 
 import type { Policy } from "@/api/types";
 import { Input } from "@/components/ui/input";
+import { t } from "@/language";
+import { formatTyped } from "@/utils/formatters";
 import { readRate } from "@/utils/read-rate";
+
+const shownRate = (rate: number | undefined): string => (rate === undefined ? "" : formatTyped(rate));
 
 interface RateEditorProps {
   rates: Policy["rate_schedule"];
@@ -26,7 +30,7 @@ export function RateEditor({ rates, years, onChange }: RateEditorProps) {
   const textOf = (year: number): string => {
     const read = typed[year] === undefined ? null : readRate(typed[year]);
     const upToDate = typeof read === "string" ? rates[year] === undefined : read === rates[year];
-    return upToDate ? typed[year] : String(rates[year] ?? "");
+    return upToDate ? typed[year] : shownRate(rates[year]);
   };
   const typeYear = (year: number, text: string) => {
     const rate = readRate(text);
@@ -42,7 +46,7 @@ export function RateEditor({ rates, years, onChange }: RateEditorProps) {
   const readEvery = typedEvery === null ? null : readRate(typedEvery);
   const noRate = years.every((year) => rates[year] === undefined);
   const everyUpToDate = typeof readEvery === "number" ? readEvery === common : noRate || typedEvery === "";
-  const every = typedEvery !== null && everyUpToDate ? typedEvery : String(common ?? "");
+  const every = typedEvery !== null && everyUpToDate ? typedEvery : shownRate(common);
   const everyProblem = every && typeof readEvery === "string" && noRate ? readEvery : null;
   const typeEvery = (text: string) => {
     const rate = readRate(text);
@@ -59,15 +63,15 @@ export function RateEditor({ rates, years, onChange }: RateEditorProps) {
 
   return (
     <fieldset className="space-y-2">
-      <legend className="text-xs font-medium text-slate-700">Rate, in € per tonne of CO2</legend>
+      <legend className="text-xs font-medium text-slate-700">{t.policies.rate}</legend>
       <div className="flex items-center gap-2 text-xs text-slate-700">
-        <label htmlFor={`${id}-every`}>The same every year</label>
+        <label htmlFor={`${id}-every`}>{t.policies.everyYear}</label>
         <Input
           id={`${id}-every`}
           inputMode="decimal"
           className="h-7 w-24 text-xs tabular-nums"
           value={every}
-          placeholder="or by year:"
+          placeholder={t.policies.orByYear}
           onChange={(event) => { typeEvery(event.target.value); }}
         />
         {everyProblem ? <span role="alert" className="text-red-600">{everyProblem}</span> : null}

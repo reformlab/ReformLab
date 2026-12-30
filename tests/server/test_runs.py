@@ -73,15 +73,15 @@ def test_an_unknown_population_is_named(runs_api: TestClient, populations: None)
     answer = runs_api.post("/api/runs", json={**RUN, "population_id": "missing"})
 
     assert answer.status_code == 404
-    assert "missing" in answer.json()["what"]
+    assert "missing" in answer.json()["what"]["en"]
 
 
 @pytest.mark.parametrize(
     ("change", "status", "text"),
     [
-        ({"start_year": 2027}, 422, "start_year"),
+        ({"start_year": 2027}, 422, "the first year, 2027, is after"),
         ({"population_id": "../../etc/passwd"}, 422, "population_id"),
-        ({"portfolio_name": "mine"}, 422, "not both"),
+        ({"portfolio_name": "mine"}, 422, "Give only one of them"),
         ({"template_name": None, "portfolio_name": "missing"}, 404, "missing"),
         ({"template_name": "missing", "policy": {}}, 404, "No template is called"),
         ({"runtime_mode": "replay"}, 422, "runtime_mode"),
@@ -119,7 +119,7 @@ def test_results_without_a_column_to_read_are_explained(
 
     assert answer.status_code == 422
     assert {"what", "why", "fix"} <= set(answer.json())
-    assert "unknown" in answer.json()["why"]
+    assert "unknown" in answer.json()["why"]["en"]
 
 
 def test_a_full_disk_does_not_lose_the_answer(
@@ -150,4 +150,4 @@ def test_without_openfisca_nothing_is_computed(monkeypatch: pytest.MonkeyPatch, 
     answer = runs_api.post("/api/runs", json=RUN)
 
     assert answer.status_code == 503
-    assert "OpenFisca" in answer.json()["detail"]["why"]
+    assert "OpenFisca" in answer.json()["why"]["en"]

@@ -1,0 +1,50 @@
+main homes, mainland, k 30421
+
+## tenure by dwelling
+flat                                        13541 k  {'free': 2.5, 'owner': 26.4, 'private tenant': 43.4, 'social tenant': 27.7}
+house                                       16880 k  {'free': 1.8, 'owner': 82.7, 'private tenant': 11.6, 'social tenant': 3.9}
+
+## tenure
+all                                         30421 k  {'free': 2.1, 'owner': 57.6, 'private tenant': 25.8, 'social tenant': 14.5}
+
+## reserved parking place (GARL 1 = yes), households with a car
+('flat', 'free')                              226 k  {'1': 67.7, '2': 32.3}
+('flat', 'owner')                            2847 k  {'1': 76.7, '2': 23.3}
+('flat', 'private tenant')                   3574 k  {'1': 60.4, '2': 39.6}
+('flat', 'social tenant')                    2353 k  {'1': 48.8, '2': 51.2}
+('house', 'free')                             271 k  {'1': 77.6, '2': 22.4}
+('house', 'owner')                          13207 k  {'1': 84.1, '2': 15.9}
+('house', 'private tenant')                  1758 k  {'1': 74.2, '2': 25.8}
+('house', 'social tenant')                    550 k  {'1': 82.5, '2': 17.5}
+
+## reserved parking place, all with a car
+all with a car                              24785 k  {'1': 75.5, '2': 24.5}
+
+## reserved parking place by dwelling, with a car
+flat                                         9000 k  {'1': 62.7, '2': 37.3}
+house                                       15786 k  {'1': 82.8, '2': 17.2}
+
+## central heating by fuel and dwelling
+('flat', 'LPG')                                91 k  {'collective': 43.6, 'other means': 4.5, 'own boiler': 51.9}
+('flat', 'district')                         1649 k  {'collective': 100.0}
+('flat', 'electricity')                      5381 k  {'all electric': 79.5, 'collective': 9.5, 'other means': 0.3, 'own boiler': 10.8}
+('flat', 'gas')                              5705 k  {'collective': 44.7, 'other means': 0.2, 'own boiler': 55.1}
+('flat', 'oil')                               383 k  {'collective': 86.1, 'other means': 1.5, 'own boiler': 12.4}
+('flat', 'other')                             332 k  {'collective': 66.3, 'other means': 25.6, 'own boiler': 8.1}
+('house', 'LPG')                              337 k  {'collective': 1.2, 'other means': 6.6, 'own boiler': 92.2}
+('house', 'district')                          15 k  {'collective': 100.0}
+('house', 'electricity')                     5849 k  {'all electric': 83.5, 'collective': 0.2, 'other means': 3.5, 'own boiler': 12.8}
+('house', 'gas')                             4835 k  {'collective': 1.3, 'other means': 1.1, 'own boiler': 97.6}
+('house', 'oil')                             2001 k  {'collective': 1.3, 'other means': 4.1, 'own boiler': 94.6}
+('house', 'other')                           3843 k  {'collective': 0.5, 'other means': 74.7, 'own boiler': 24.8}
+
+## gas or oil homes: tenure and collective
+('flat', 'collective')                       2920 k  {'free': 3.0, 'owner': 32.1, 'private tenant': 31.1, 'social tenant': 33.8}
+('flat', 'other means')                        22 k  {'free': 5.3, 'owner': 33.9, 'private tenant': 49.0, 'social tenant': 11.9}
+('flat', 'own boiler')                       3238 k  {'free': 2.1, 'owner': 28.5, 'private tenant': 36.7, 'social tenant': 32.8}
+('house', 'collective')                        91 k  {'free': 6.8, 'owner': 55.9, 'private tenant': 25.1, 'social tenant': 12.2}
+('house', 'other means')                      159 k  {'free': 2.6, 'owner': 84.5, 'private tenant': 11.9, 'social tenant': 1.1}
+('house', 'own boiler')                      6923 k  {'free': 1.8, 'owner': 81.9, 'private tenant': 10.2, 'social tenant': 6.2}
+
+## gas and oil homes, who decides
+{'owner of a house': (5852, 43.8), 'social tenant': (2492, 18.7), 'private tenant or free': (3142, 23.5), 'owner of a flat, own boiler': (929, 7.0), 'owner of a flat, collective': (937, 7.0)}

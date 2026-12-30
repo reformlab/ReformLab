@@ -16,6 +16,7 @@ from typing import Any, ClassVar
 
 from reformlab.templates.exceptions import TemplateError
 from reformlab.templates.tax_benefit import check_changes
+from reformlab.text import Text, Written
 
 _CLASSES: dict[str, type[PolicyParameters]] = {}
 
@@ -45,7 +46,12 @@ class PolicyParameters:
 def parameters_class(policy_type: str) -> type[PolicyParameters]:
     """Return the class that holds the parameters of a type of policy."""
     if policy_type not in _CLASSES:
-        raise TemplateError(f"No parameters are known for the policy type {policy_type!r}.")
+        raise TemplateError(
+            Text(
+                f"No parameters are known for the policy type '{policy_type}'",
+                f"Aucun paramètre n'est connu pour une politique de type « {policy_type} »",
+            )
+        )
     return _CLASSES[policy_type]
 
 
@@ -137,7 +143,7 @@ class PolicyConfig:
     """A policy, and the name that messages and results give it."""
 
     policy: PolicyParameters
-    name: str = ""
+    name: Written = ""
 
 
 @dataclass(frozen=True)
@@ -156,7 +162,7 @@ class YearSchedule:
 class Scenario:
     """A policy, and the years it is simulated for."""
 
-    name: str
+    name: Written
     year_schedule: YearSchedule
     policy: PolicyParameters
-    description: str = ""
+    description: Written = ""

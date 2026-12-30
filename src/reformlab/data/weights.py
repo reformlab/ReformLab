@@ -23,6 +23,8 @@ import numpy as np
 import pyarrow as pa
 import pyarrow.compute as pc
 
+from reformlab.text import Text
+
 WEIGHT_COLUMN = "household_weight"
 CONSUMPTION_UNITS = "consumption_units"
 
@@ -40,7 +42,12 @@ def numbers(table: pa.Table, name: str) -> np.ndarray:
     try:
         return np.asarray(pc.cast(table[name], pa.float64()).to_numpy(), dtype=float)
     except pa.ArrowInvalid as exc:
-        raise ValueError(f"The column '{name}' does not hold numbers") from exc
+        raise ValueError(
+            Text(
+                f"The column '{name}' does not hold numbers",
+                f"La colonne « {name} » ne contient pas de nombres",
+            )
+        ) from exc
 
 
 def household_weights(table: pa.Table) -> np.ndarray:
@@ -54,7 +61,12 @@ def household_weights(table: pa.Table) -> np.ndarray:
     column = pc.cast(table.column(WEIGHT_COLUMN), pa.float64())
     weights = np.asarray(column.to_numpy(), dtype=float)
     if column.null_count or not np.all(np.isfinite(weights)) or np.any(weights < 0):
-        raise ValueError(f"{WEIGHT_COLUMN!r} must be a finite number, 0 or more, in every row")
+        raise ValueError(
+            Text(
+                f"{WEIGHT_COLUMN} must be a number, 0 or more, in every row",
+                f"{WEIGHT_COLUMN} doit être un nombre, 0 ou plus, à chaque ligne",
+            )
+        )
     return weights
 
 
@@ -86,7 +98,12 @@ def weighted_deciles(incomes: np.ndarray, weights: np.ndarray) -> np.ndarray:
     can differ from the unweighted deciles, which interpolate between incomes.
     """
     if not len(incomes) or weights.sum() <= 0:
-        raise ValueError("Cannot compute deciles: no household has a positive weight")
+        raise ValueError(
+            Text(
+                "Tenths cannot be made: no household has a weight above 0",
+                "Les dixièmes ne peuvent pas être formés : aucun ménage n'a un poids supérieur à 0",
+            )
+        )
     order = np.argsort(incomes, kind="stable")
     sorted_incomes = incomes[order]
     shares = np.cumsum(weights[order])
@@ -118,7 +135,12 @@ def household_tenths(table: pa.Table, income: str = "income") -> np.ndarray:
     if divider := next((name for name in _DIVIDED_BY if name in table.column_names), None):
         units = numbers(table, divider)
         if not np.all(np.isfinite(units)) or units.min() <= 0:
-            raise ValueError(f"{divider!r} must be a number above 0 in every row")
+            raise ValueError(
+                Text(
+                    f"{divider} must be a number above 0 in every row",
+                    f"{divider} doit être un nombre supérieur à 0 à chaque ligne",
+                )
+            )
         incomes = incomes / units
     return weighted_deciles(incomes, household_weights(table))
 

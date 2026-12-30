@@ -5,6 +5,7 @@
 import { Check } from "lucide-react";
 
 import { useAppState } from "@/contexts/AppContext";
+import { say, t } from "@/language";
 import { cn } from "@/lib/utils";
 import { STAGES, type StageKey } from "@/types/workspace";
 import { policiesText } from "@/utils/policies";
@@ -20,24 +21,25 @@ export function StageNav({ layout }: { layout: "full" | "compact" | "row" }) {
   // What was chosen in each step, or null when nothing was
   const chosen: Record<StageKey, string | null> = {
     policies: policies.length > 0 ? savedSetText(scenario) ?? policiesText(policies, settings) : null,
-    population: populationId ? populations.find(({ id }) => id === populationId)?.name ?? (gone ? "No longer in the library" : "") : null,
+    population: populationId ? say(populations.find(({ id }) => id === populationId)?.name ?? (gone ? t.steps.gone : "")) : null,
     run: lastRunId ? yearsText(settings.startYear, settings.endYear) : null,
-    results: lastRunId ? "Ready" : null,
+    results: lastRunId ? t.steps.ready : null,
   };
 
   return (
-    <nav aria-label="Steps" className={cn("flex", layout === "row" ? "justify-between overflow-x-auto border-b border-slate-200 px-1.5 py-2 sm:justify-start" : "flex-col gap-1")}>
-      {STAGES.map(({ key, label }, index) => {
+    <nav aria-label={t.steps.title} className={cn("flex", layout === "row" ? "justify-between border-b border-slate-200 px-1.5 py-1 sm:justify-start" : "flex-col gap-1")}>
+      {STAGES.map((key, index) => {
+        const label = t.steps.names[key];
         const done = chosen[key] !== null && !toFix[key];
         return (
           <button
             key={key}
             type="button"
-            aria-label={`Step ${index + 1}: ${label}${done ? ", done" : ""}`}
+            aria-label={t.steps.step(index + 1, label, done)}
             aria-current={key === active ? "step" : undefined}
             title={layout === "compact" ? label : undefined}
             onClick={() => { navigateTo(key); }}
-            className={cn("flex items-start rounded-md text-left hover:bg-slate-100", layout === "row" ? "gap-1 px-1.5 py-1 sm:gap-2 sm:px-2" : "gap-2 p-2", key === active && "bg-blue-50 hover:bg-blue-50")}
+            className={cn("flex rounded-md hover:bg-slate-100", layout === "row" ? "flex-col items-center px-1.5 py-1 sm:flex-row sm:gap-2 sm:px-2" : "items-start gap-2 p-2 text-left", key === active && "bg-blue-50 hover:bg-blue-50")}
           >
             <span
               className={cn(

@@ -79,6 +79,7 @@ describe("the list of runs", () => {
     await click(/^Delete Other tax/);
     await click("Delete");
     await waitFor(() => { expect(screen.queryByText("Other tax")).not.toBeInTheDocument(); });
+    expect(screen.getByRole("region", { name: "All runs" })).toHaveFocus();
     expect(window.location.hash).toBe("#results");
   });
 
@@ -94,6 +95,12 @@ describe("a run", () => {
     await openResults([{ portfolio_name: "Tax at 80", policies: [mockPolicy("Carbon tax", 150, ["transport_fuel"])] }], "#results/run-1");
     expect(screen.getByRole("heading", { level: 1 }).parentElement).toHaveTextContent("Tax at 80Carbon tax, €150 per tonne on motor fuels");
     expect(await screen.findByText(/The policies only tax motor fuels: there is no longer any tax on heating oil and natural gas/)).toBeInTheDocument();
+  });
+
+  it("claims nothing of its fuels when it was made before the server kept the policies", async () => {
+    await openResults([{ policies: [] }], "#results/run-1");
+    expect(await screen.findByText(/The policies replace this tax, also on the fuels that they leave out/)).toBeInTheDocument();
+    expect(screen.queryByText(/only tax/)).not.toBeInTheDocument();
   });
 
   it("shows no figure when it did not finish or when they are gone", async () => {

@@ -234,7 +234,7 @@ def test_range_is_refused_when_a_file_no_longer_fits(
     path.write_text(path.read_text(encoding="utf-8").replace(old, new), encoding="utf-8")
     answer = api.post("/api/indicators/sensitivity", json={"run_id": run_id})
     assert answer.status_code == 422
-    assert reason in answer.json()["detail"]["why"]
+    assert reason in answer.json()["why"]["en"]
 
 
 def test_effect_on_income_is_the_dividend_minus_the_tax(api: TestClient) -> None:
@@ -274,7 +274,7 @@ def test_range_is_refused_for_a_run_that_did_not_record_its_population(api: Test
     assert result.manifest.data_hashes.pop("population")
     answer = api.post("/api/indicators/sensitivity", json={"run_id": run_id})
     assert answer.status_code == 422
-    assert "did not record" in answer.json()["detail"]["why"]
+    assert "did not record" in answer.json()["why"]["en"]
 
 
 def test_range_is_refused_without_documented_alternatives(api: TestClient) -> None:
@@ -289,4 +289,4 @@ def test_range_is_refused_without_documented_alternatives(api: TestClient) -> No
     )
     answer = api.post("/api/indicators/sensitivity", json={"run_id": response.json()["run_id"]})
     assert answer.status_code == 422
-    assert "no alternative inputs" in answer.json()["detail"]["why"]
+    assert "no alternative inputs" in answer.json()["why"]["en"]

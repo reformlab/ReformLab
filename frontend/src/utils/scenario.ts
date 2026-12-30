@@ -3,7 +3,8 @@
 /** How a scenario starts, changes, is called and is sent to the server. */
 
 import type { GroupColumnsResponse, InvestmentDecisions, PopulationLibraryItem, RunRequest } from "@/api/types";
-import { EXAMPLE, EXAMPLE_NAME } from "@/data/example";
+import { example } from "@/data/example";
+import { both, say, t, type Written } from "@/language";
 import type { Scenario } from "@/types/workspace";
 import { whyNoInvestment } from "@/utils/investment";
 import { fuelsOf, listText, missingRates, policiesRequest, policiesText } from "@/utils/policies";
@@ -30,7 +31,7 @@ export function newScenario(): Scenario {
   };
 }
 
-export const exampleScenario = (): Scenario => ({ ...newScenario(), ...EXAMPLE });
+export const exampleScenario = (): Scenario => ({ ...newScenario(), ...example() });
 
 export type ScenarioChange = Partial<Pick<Scenario, "policies" | "populationId" | "settings">>;
 
@@ -40,11 +41,10 @@ export type ScenarioChange = Partial<Pick<Scenario, "policies" | "populationId" 
  */
 export function changed(scenario: Scenario, change: ScenarioChange): Scenario {
   const { policies } = change;
-  const madeHere = [EXAMPLE_NAME, policiesText(scenario.policies, scenario.settings)];
   return {
     ...scenario,
     ...change,
-    name: madeHere.includes(scenario.name) ? "" : scenario.name,
+    name: typeof scenario.name === "string" ? scenario.name : "",
     // Without any policy left, there is nothing to save in the set
     savedSet: policies?.length === 0 ? null : scenario.savedSet,
     policiesChanged: policies ? policies.length > 0 : scenario.policiesChanged,
@@ -58,11 +58,14 @@ export const sameInputs = (a: Scenario, b: Scenario): boolean =>
 
 /** The saved set that the policies come from, and whether they still are the ones of the set. */
 export const savedSetText = ({ savedSet, policiesChanged }: Scenario): string | null =>
-  savedSet && `${savedSet.name}${policiesChanged ? " (modified)" : ""}`;
+  savedSet && (policiesChanged ? t.sets.modified(savedSet.name) : savedSet.name);
 
 /** What the screen and the results call a scenario, or empty when there is nothing to simulate. */
 export const scenarioTitle = (scenario: Scenario): string =>
-  scenario.name || savedSetText(scenario) || policiesText(scenario.policies, scenario.settings);
+  say(scenario.name) || savedSetText(scenario) || policiesText(scenario.policies, scenario.settings);
+
+/** The same for a run or a saved scenario, which keep it: the words of the user, or a name in both languages. */
+export const keptTitle = (scenario: Scenario): Written => both(() => scenarioTitle(scenario));
 
 /** Where the policies are saved: in a set, with a scenario or nowhere. Opening something else then loses them. */
 export function whereSaved(scenario: Scenario, saved: Scenario[]): { text: string | null; nowhere: boolean } {
@@ -72,14 +75,14 @@ export function whereSaved(scenario: Scenario, saved: Scenario[]): { text: strin
   const nowhere = policiesChanged && !withScenario;
   return {
     nowhere,
-    text: savedSetText(scenario) ?? (withScenario ? `Saved with the scenario "${withScenario.name}"` : nowhere ? "Not saved" : null),
+    text: savedSetText(scenario) ?? (withScenario ? t.sets.withScenario(say(withScenario.name)) : nowhere ? t.sets.nowhere : null),
   };
 }
 
 export function runRequest(scenario: Scenario): RunRequest {
   const { policies, populationId, settings } = scenario;
   return {
-    portfolio_name: scenarioTitle(scenario),
+    portfolio_name: keptTitle(scenario),
     policies: policiesRequest(policies),
     start_year: settings.startYear,
     end_year: settings.endYear,
@@ -103,8 +106,8 @@ export const whatPoliciesLack = ({ policies, settings }: Scenario): string[] =>
   policies.flatMap((policy) => {
     const years = missingRates(policy, settings);
     return [
-      ...(years.length > 0 ? [`"${policy.name}" has no rate for ${listText(years)}: give one in step 1.`] : []),
-      ...(policy.policy_type === "carbon_tax" && fuelsOf([policy]).length === 0 ? [`"${policy.name}" taxes no fuel: tick one in step 1.`] : []),
+      ...(years.length > 0 ? [t.whyNoRun.noRate(say(policy.name), listText(years))] : []),
+      ...(policy.policy_type === "carbon_tax" && fuelsOf([policy]).length === 0 ? [t.whyNoRun.noFuel(say(policy.name))] : []),
     ];
   });
 
@@ -119,15 +122,13 @@ export function whyNoRun(scenario: Scenario, known: Known): string[] {
   const noInvestment = investmentDecisions && known.investment ? whyNoInvestment(known.investment, startYear) : null;
   const missing = keep === "groups" && known.groupColumns ? missingColumns(groupBy, known.groupColumns) : [];
   return [
-    ...(policies.length === 0 ? ["Choose a policy in step 1."] : []),
+    ...(policies.length === 0 ? [t.whyNoRun.noPolicy] : []),
     ...whatPoliciesLack(scenario),
-    ...(populationId === "" ? ["Choose a population in step 2."] : []),
-    ...(populationIsGone(scenario, known.populations)
-      ? ["The population of this scenario is no longer in the library: choose another one in step 2."]
-      : []),
-    ...(startYear > endYear ? ["The last year comes before the first one."] : []),
-    ...(endYear - startYear >= MAX_YEARS ? [`A run covers ${MAX_YEARS} years at most.`] : []),
+    ...(populationId === "" ? [t.whyNoRun.noPopulation] : []),
+    ...(populationIsGone(scenario, known.populations) ? [t.whyNoRun.populationGone] : []),
+    ...(startYear > endYear ? [t.whyNoRun.yearsReversed] : []),
+    ...(endYear - startYear >= MAX_YEARS ? [t.whyNoRun.tooManyYears(MAX_YEARS)] : []),
     ...(noInvestment ? [noInvestment] : []),
-    ...(missing.length > 0 ? [`This population has no column ${missing.join(", ")} to group the results by.`] : []),
+    ...(missing.length > 0 ? [t.whyNoRun.noColumn(missing.join(", "))] : []),
   ];
 }
