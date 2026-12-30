@@ -23,8 +23,10 @@ import { ArrowUp, ArrowDown, ArrowUpDown, ChevronLeft, ChevronRight } from "luci
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { ColumnInfo } from "@/api/types";
+import type { ColumnInfo, Labels } from "@/api/types";
+import { say, t } from "@/language";
 import { formatNumber } from "@/utils/formatters";
+import { labelOf } from "@/utils/population";
 
 // ============================================================================
 // Types
@@ -34,20 +36,18 @@ export interface PopulationDataTableProps {
   rows: Record<string, unknown>[];
   columns: ColumnInfo[];
   totalRows: number;
+  /** By column, the words for its values. */
+  values?: Record<string, Labels>;
 }
+
+const NO_LABELS: Record<string, Labels> = {};
 
 // ============================================================================
 // Column type badge
 // ============================================================================
 
 function TypeBadge({ type }: { type: string }) {
-  const variant =
-    type === "numeric" ? "secondary" : type === "categorical" ? "outline" : "default";
-  return (
-    <Badge variant={variant} className="ml-1 text-[10px] px-1 py-0">
-      {type.slice(0, 3)}
-    </Badge>
-  );
+  return <Badge variant="secondary" className="ml-1 px-1 py-0 text-[10px]">{t.table.types[type] ?? type}</Badge>;
 }
 
 // ============================================================================
@@ -94,7 +94,7 @@ function SortableHeader({ label, description, colType, isSorted, onSort }: Sorta
 
 const PAGE_SIZE = 50;
 
-export function PopulationDataTable({ rows, columns, totalRows }: PopulationDataTableProps) {
+export function PopulationDataTable({ rows, columns, totalRows, values = NO_LABELS }: PopulationDataTableProps) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [pagination, setPagination] = useState<PaginationState>({
@@ -111,7 +111,7 @@ export function PopulationDataTable({ rows, columns, totalRows }: PopulationData
         header: ({ column }) => (
           <SortableHeader
             label={col.name}
-            description={col.description}
+            description={col.description ? say(col.description) : ""}
             colType={col.type}
             isSorted={column.getIsSorted()}
             onSort={() => { column.toggleSorting(); }}
@@ -124,14 +124,16 @@ export function PopulationDataTable({ rows, columns, totalRows }: PopulationData
               {val === null || val === undefined ? (
                 <span className="text-slate-300">—</span>
               ) : (
-                String(val)
+                labelOf(values[col.name], val)
               )}
             </span>
           );
         },
-        filterFn: "includesString",
+        // On what is shown, not on what the file holds
+        filterFn: (row, name, typed) =>
+          labelOf(values[name], row.getValue(name)).toLowerCase().includes(String(typed).toLowerCase()),
       })),
-    [columns],
+    [columns, values],
   );
 
   const table = useReactTable({
@@ -149,7 +151,7 @@ export function PopulationDataTable({ rows, columns, totalRows }: PopulationData
 
   const { pageIndex, pageSize } = pagination;
   const filteredCount = table.getFilteredRowModel().rows.length;
-  const fromRow = pageIndex * pageSize + 1;
+  const fromRow = Math.min(pageIndex * pageSize + 1, filteredCount);
   const toRow = Math.min((pageIndex + 1) * pageSize, filteredCount);
 
   return (
@@ -175,7 +177,7 @@ export function PopulationDataTable({ rows, columns, totalRows }: PopulationData
                 <th key={header.id} className="px-2 py-1 first:pl-3">
                   <Input
                     className="h-6 text-xs"
-                    placeholder="filter…"
+                    placeholder={t.table.filter}
                     value={(header.column.getFilterValue() as string) ?? ""}
                     onChange={(e) => { header.column.setFilterValue(e.target.value); }}
                   />
@@ -202,7 +204,7 @@ export function PopulationDataTable({ rows, columns, totalRows }: PopulationData
                   colSpan={columns.length}
                   className="py-12 text-center text-sm text-slate-400"
                 >
-                  No rows match the current filters
+                  {t.table.none}
                 </td>
               </tr>
             )}
@@ -213,11 +215,9 @@ export function PopulationDataTable({ rows, columns, totalRows }: PopulationData
       {/* Pagination footer */}
       <div className="flex shrink-0 items-center justify-between border-t border-slate-200 bg-white px-4 py-2">
         <span className="text-xs text-slate-500">
-          Showing {formatNumber(fromRow)}–{formatNumber(toRow)} of{" "}
-          {formatNumber(filteredCount)}
-          {filteredCount !== totalRows && (
-            <> (filtered from {formatNumber(totalRows)} total)</>
-          )}
+          {t.table.shown(formatNumber(fromRow), formatNumber(toRow), formatNumber(filteredCount))}
+          {rows.length < totalRows ? t.table.amongFirst(formatNumber(rows.length), formatNumber(totalRows)) : null}
+          {rows.length === totalRows && filteredCount < totalRows ? t.table.amongAll(formatNumber(totalRows)) : null}
         </span>
         <div className="flex items-center gap-2">
           <Button
@@ -226,12 +226,12 @@ export function PopulationDataTable({ rows, columns, totalRows }: PopulationData
             className="h-7 w-7 p-0"
             onClick={() => { table.previousPage(); }}
             disabled={!table.getCanPreviousPage()}
-            aria-label="Previous page"
+            aria-label={t.table.previous}
           >
             <ChevronLeft className="h-4 w-4" />
           </Button>
           <span className="text-xs text-slate-600">
-            Page {pageIndex + 1} / {table.getPageCount() || 1}
+            {t.table.page(pageIndex + 1, table.getPageCount() || 1)}
           </span>
           <Button
             size="sm"
@@ -239,7 +239,7 @@ export function PopulationDataTable({ rows, columns, totalRows }: PopulationData
             className="h-7 w-7 p-0"
             onClick={() => { table.nextPage(); }}
             disabled={!table.getCanNextPage()}
-            aria-label="Next page"
+            aria-label={t.table.next}
           >
             <ChevronRight className="h-4 w-4" />
           </Button>

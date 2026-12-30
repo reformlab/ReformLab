@@ -10,6 +10,7 @@ from __future__ import annotations
 import csv
 import json
 from collections.abc import Mapping, Sequence
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -22,17 +23,18 @@ from reformlab.templates.carbon_tax.compute import tax_by_row
 from reformlab.templates.carbon_tax.current_law import CURRENT_LAW_RATE
 from reformlab.templates.carbon_tax.sensitivity import SENSITIVITY_FILE
 from reformlab.templates.schema import CarbonTaxParameters
+from reformlab.text import Text, number
 
 POPULATIONS = Path(__file__).resolve().parents[2] / "data" / "populations"
 DECILES_2017 = POPULATIONS / "fr-deciles-2017"
 
 _SDES = "https://www.statistiques.developpement-durable.gouv.fr"
-_INSEE_LICENCE = "Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)"
+INSEE_LICENCE = "Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)"
 _SDES_LICENCE = f"Licence Ouverte ({_SDES}/mentions-legales)"
-_UNKNOWN = "not checked"
-_NO_DATE = "not given"
+_UNKNOWN = Text("not checked", "non vérifiée")
+_NO_DATE = Text("not given", "date non donnée")
 # Copied for an earlier version, from a page that did not answer when the sources were read again
-_NOT_READ = "not read again"
+_NOT_READ = Text("not read again", "page non rouverte")
 
 _SURVEY_PAGE = f"{_SDES}/resultats-detailles-de-lenquete-mobilite-des-personnes-de-2019"
 _READ_ON = "2026-12-30"
@@ -66,7 +68,7 @@ _SOURCES = [
         "https://www.insee.fr/fr/statistiques/9070285",
         "2026-10-15",
         _READ_ON,
-        _INSEE_LICENCE,
+        INSEE_LICENCE,
         "https://www.insee.fr/fr/statistiques/fichier/9070285/RP2023_logemt.parquet",
         "5c3c036df350bb21b4a5109f647f1609683c540ecc5c7d193a801f512bf2e137",
     ),
@@ -106,7 +108,7 @@ _SOURCES = [
         "https://www.insee.fr/fr/statistiques/4648335",
         "2020-09-15",
         _READ_ON,
-        _INSEE_LICENCE,
+        INSEE_LICENCE,
     ),
     Source(
         "S2",
@@ -114,7 +116,7 @@ _SOURCES = [
         "https://www.insee.fr/fr/statistiques/2381514",
         "2026-06-25",
         _READ_ON,
-        _INSEE_LICENCE,
+        INSEE_LICENCE,
     ),
     Source(
         "S3",
@@ -147,7 +149,7 @@ _SOURCES = [
         "https://www.insee.fr/fr/statistiques/5371205?sommaire=5371304",
         "2021-05-27",
         _READ_ON,
-        _INSEE_LICENCE,
+        INSEE_LICENCE,
     ),
     Source(
         "S7",
@@ -155,7 +157,7 @@ _SOURCES = [
         "https://www.insee.fr/fr/statistiques/5371207?sommaire=5371304",
         "2021-05-27",
         _READ_ON,
-        _INSEE_LICENCE,
+        INSEE_LICENCE,
     ),
     Source(
         "S8",
@@ -163,7 +165,7 @@ _SOURCES = [
         "https://www.insee.fr/fr/statistiques/4238393",
         "2019-11-19",
         _READ_ON,
-        _INSEE_LICENCE,
+        INSEE_LICENCE,
     ),
     Source(
         "S9",
@@ -227,6 +229,43 @@ _SOURCES = [
 SOURCES = {source.id: source for source in _SOURCES}
 
 
+# The same steps, assumption and variants in several populations
+SPLIT = Text("Split by shares", "Répartition selon des parts observées")
+SCALE = Text("Scale to a total", "Ajustement à un total publié")
+BOTTLED_GAS = (
+    Text(
+        "Bottled and tank gas counted as heating oil",
+        "Gaz en bouteille ou en citerne compté comme du fioul domestique",
+    ),
+    Text("same energy, in litres of heating oil", "même énergie, en litres de fioul"),
+    None,
+    Text(
+        "0 to 11% less CO2 from these homes for the part that is bottled or tank gas",
+        "de 0 à 11 % de CO2 en moins pour ces logements, sur la part qui est du gaz en bouteille ou en "
+        "citerne",
+    ),
+)
+NO_COLUMN_FOR_BOTTLED_GAS = Text(
+    "The engine has no separate column for these gases.",
+    "Le moteur de calcul n'a pas de colonne séparée pour ces gaz.",
+)
+OTHER_DISTRIBUTION = Text(
+    "Same national total, shared between tenths as in the OFCE study of 2020",
+    "Même total national, réparti entre dixièmes comme dans l'étude de l'OFCE de 2020",
+)
+
+
+def households_adjust(rate: float, year: int) -> Text:
+    """Return the label of the variant where households react to the price."""
+    shown = number(rate, "g")
+    return Text(
+        f"Households adjust energy use to the gap between this rate and the {shown.en} EUR/tCO2 in {year} "
+        "prices",
+        f"Les ménages adaptent leur consommation d'énergie à l'écart entre ce taux et les {shown.fr} €/tCO2 "
+        f"déjà compris dans les prix de {year}",
+    )
+
+
 def national_figures(folder: Path) -> dict[str, float]:
     """Return the values of ``published_national.csv``, by key."""
     with (folder / "published_national.csv").open(encoding="utf-8") as file:
@@ -242,15 +281,21 @@ def figures_by_tenth(path: Path) -> dict[str, np.ndarray]:
 
 def write_variants(folder: Path, variants: Sequence[Mapping[str, Any]]) -> None:
     """Write ``sensitivity.json``: what else each uncertain input could be, with its source."""
-    (folder / SENSITIVITY_FILE).write_text(json.dumps(variants, indent=2) + "\n", encoding="utf-8")
+    text = json.dumps(variants, default=asdict, indent=2, ensure_ascii=False)
+    (folder / SENSITIVITY_FILE).write_text(text + "\n", encoding="utf-8")
+
+
+def in_french(tenth: int) -> str:
+    """Return the name of a tenth: ``1er dixième``, ``2e dixième``."""
+    return f"{tenth}{'er' if tenth == 1 else 'e'} dixième"
 
 
 def carbon_tax_checks(
-    households: pa.Table, tenths: np.ndarray, explanations: Mapping[str, str]
+    households: pa.Table, tenths: np.ndarray, explanations: Mapping[str, Text]
 ) -> list[Check]:
     """Compare what households pay at 44.6 EUR/tCO2, VAT excluded, with published amounts.
 
-    ``explanations`` gives, by name of a check, the reason of its gap. A gap out of
+    ``explanations`` gives, by English name of a check, the reason of its gap. A gap out of
     tolerance without one is refused.
     """
     weights = household_weights(households)
@@ -265,22 +310,37 @@ def carbon_tax_checks(
     total = motor + homes
     by_tenth = np.bincount(tenths, total)[1:] / np.bincount(tenths, weights)[1:]
     published = figures_by_tenth(DECILES_2017 / "published_results.csv")["carbon_component_eur"]
+    billions, euros = Text("bn EUR a year", "Md€ par an"), Text("EUR a year", "€ par an")
+    in_part_2 = Text("S9, part 2.1, 2019", "S9, partie 2.1, 2019")
     figures = [
-        ("Tax paid on motor fuels", motor.sum() / 1e9, 3.1313, "bn EUR a year", "S9, table 3, 2019", 0.10),
-        ("Tax paid on energy at home", homes.sum() / 1e9, 2.1, "bn EUR a year", "S9, part 2.1, 2019", 0.10),
-        ("Tax paid in total", total.sum() / 1e9, 5.2, "bn EUR a year", "S9, part 2.1, 2019", 0.10),
-        ("Tax paid by household", total.sum() / count, 176.0, "EUR a year", "S12, page 8, 2011", 0.10),
+        (
+            Text("Tax paid on motor fuels", "Taxe payée sur les carburants"),
+            *(motor.sum() / 1e9, 3.1313, billions, Text("S9, table 3, 2019", "S9, tableau 3, 2019"), 0.10),
+        ),
+        (
+            Text("Tax paid on energy at home", "Taxe payée sur l'énergie du logement"),
+            *(homes.sum() / 1e9, 2.1, billions, in_part_2, 0.10),
+        ),
+        (
+            Text("Tax paid in total", "Taxe payée au total"),
+            *(total.sum() / 1e9, 5.2, billions, in_part_2, 0.10),
+        ),
+        (
+            Text("Tax paid by household", "Taxe payée par ménage"),
+            *(total.sum() / count, 176.0, euros, Text.same("S12, page 8, 2011"), 0.10),
+        ),
         *(
-            (f"Tax paid by tenth {tenth}", mean, amount, "EUR a year", "S12, graph 6, 2011", 0.15)
+            (
+                Text(f"Tax paid by tenth {tenth}", f"Taxe payée par le {in_french(tenth)}"),
+                *(mean, amount, euros, Text("S12, graph 6, 2011", "S12, graphique 6, 2011"), 0.15),
+            )
             for tenth, (mean, amount) in enumerate(zip(by_tenth, published, strict=True), start=1)
         ),
     ]
-    unknown = set(explanations) - {name for name, *_ in figures}
+    unknown = set(explanations) - {name.en for name, *_ in figures}
     if unknown:
         raise ValueError(f"no check is named {sorted(unknown)}")
     return [
-        Check(
-            name, round(float(value), 4), float(amount), unit, source, tolerance, explanations.get(name, "")
-        )
+        Check(name, round(float(value), 4), float(amount), unit, source, tolerance, explanations.get(name.en))
         for name, value, amount, unit, source, tolerance in figures
     ]

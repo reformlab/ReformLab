@@ -6,7 +6,6 @@ import { useCallback, useEffect, useState } from "react";
 
 import { getPopulation, getPopulationCrosstab, getPopulationPreview, getPopulationProfile } from "@/api/populations";
 import type { CountOf } from "@/api/types";
-import { reasonOf } from "@/utils/errors";
 
 /** A list of the server, empty until `refetch` is called. When it cannot be read, it stays as it was. */
 export function useList<T>(load: () => Promise<T[]>) {
@@ -29,14 +28,14 @@ export function useList<T>(load: () => Promise<T[]>) {
 export interface Dataset<T> {
   data: T | null;
   loading: boolean;
-  /** Why the server could not give the data. */
-  error: string | null;
+  /** What prevented it, or null. */
+  error: unknown;
 }
 
 /** Load a table each time its identifiers change. Nothing is loaded while one is missing. */
 function useDataset<T>(load: (...ids: string[]) => Promise<T>, ...ids: (string | null)[]): Dataset<T> {
   const key = ids.includes(null) ? null : JSON.stringify(ids);
-  const [answer, setAnswer] = useState<{ key: string | null; data: T | null; error: string | null }>({
+  const [answer, setAnswer] = useState<{ key: string | null; data: T | null; error: unknown }>({
     key: null,
     data: null,
     error: null,
@@ -49,8 +48,8 @@ function useDataset<T>(load: (...ids: string[]) => Promise<T>, ...ids: (string |
       try {
         const data = await load(...(JSON.parse(key) as string[]));
         if (current) setAnswer({ key, data: data ?? null, error: null });
-      } catch (err) {
-        if (current) setAnswer({ key, data: null, error: reasonOf(err) });
+      } catch (error) {
+        if (current) setAnswer({ key, data: null, error });
       }
     })();
     return () => { current = false; };

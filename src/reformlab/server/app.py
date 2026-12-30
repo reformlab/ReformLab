@@ -13,9 +13,9 @@ from __future__ import annotations
 
 import logging
 import os
+from dataclasses import asdict
 
-from fastapi import FastAPI
-from fastapi.encoders import jsonable_encoder
+from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
@@ -23,6 +23,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 import reformlab
 from reformlab.server.auth import AuthMiddleware
 from reformlab.server.auth import router as auth_router
+from reformlab.server.models import why_wrong
 from reformlab.server.routes.indicators import comparison_router
 from reformlab.server.routes.indicators import router as indicators_router
 from reformlab.server.routes.populations import router as populations_router
@@ -30,6 +31,7 @@ from reformlab.server.routes.portfolios import router as portfolios_router
 from reformlab.server.routes.results import router as results_router
 from reformlab.server.routes.runs import router as runs_router
 from reformlab.server.routes.templates import router as templates_router
+from reformlab.text import Refusal, Text
 
 logger = logging.getLogger(__name__)
 
@@ -91,155 +93,29 @@ def create_app() -> FastAPI:
     app.include_router(portfolios_router, prefix="/api/portfolios", tags=["portfolios"])
     app.include_router(results_router, prefix="/api/results", tags=["results"])
 
-    # Register exception handlers
-    _register_exception_handlers(app)
+    app.add_exception_handler(Refusal, _refusal)
+    app.add_exception_handler(RequestValidationError, _invalid_request)
 
     logger.info("ReformLab API v%s initialized", reformlab.__version__)
 
     return app
 
 
-def _register_exception_handlers(app: FastAPI) -> None:
-    """Register exception handlers for domain errors."""
-    from reformlab.interfaces.errors import (
-        ConfigurationError,
-        GroupingRefused,
-        HouseholdsNotKept,
-        SimulationError,
-        ValidationErrors,
+async def _refusal(request: Request, exc: Exception) -> JSONResponse:
+    """Send what a refusal says, in both languages."""
+    assert isinstance(exc, Refusal)
+    content = {name: asdict(getattr(exc, name)) for name in ("what", "why", "fix")}
+    return JSONResponse(status_code=exc.status_code, content=content)
+
+
+async def _invalid_request(request: Request, exc: Exception) -> JSONResponse:
+    """Name the fields that are wrong, without the part of the request that they come from."""
+    assert isinstance(exc, RequestValidationError)
+    return await _refusal(
+        request,
+        Refusal(
+            Text("The server does not accept this request", "Le serveur n'accepte pas cette demande"),
+            why_wrong({**error, "loc": error["loc"][1:]} for error in exc.errors()),
+            Text("Correct the fields named above", "Corrigez les champs nommés ci-dessus"),
+        ),
     )
-    from reformlab.population.table import PopulationError
-    from reformlab.templates.exceptions import PolicyError, PolicySetNotFoundError
-
-    @app.exception_handler(RequestValidationError)
-    async def request_validation_handler(
-        request: object, exc: RequestValidationError
-    ) -> JSONResponse:
-        problems = [
-            f"{'.'.join(str(part) for part in error['loc'][1:]) or 'request'}: {error['msg']}"
-            for error in exc.errors()
-        ]
-        return JSONResponse(
-            status_code=422,
-            content={
-                "error": "Request refused",
-                "what": "The server does not accept this request",
-                "why": "; ".join(problems),
-                "fix": "Correct the fields named above",
-                "status_code": 422,
-                "detail": jsonable_encoder(exc.errors(), exclude={"ctx", "input"}),
-            },
-        )
-
-    @app.exception_handler(GroupingRefused)
-    @app.exception_handler(HouseholdsNotKept)
-    async def grouping_error_handler(
-        request: object, exc: GroupingRefused | HouseholdsNotKept
-    ) -> JSONResponse:
-        return JSONResponse(
-            status_code=exc.status_code,
-            content={
-                "error": "Not possible with these groups",
-                "what": exc.what,
-                "why": exc.why,
-                "fix": exc.fix,
-                "status_code": exc.status_code,
-            },
-        )
-
-    @app.exception_handler(ConfigurationError)
-    async def configuration_error_handler(
-        request: object, exc: ConfigurationError
-    ) -> JSONResponse:
-        return JSONResponse(
-            status_code=422,
-            content={
-                "error": "Configuration error",
-                "what": exc.field_path,
-                "why": f"Expected {exc.expected}, got {exc.actual!r}",
-                "fix": exc.fix or f"Provide a valid {exc.expected}",
-                "status_code": 422,
-            },
-        )
-
-    @app.exception_handler(PopulationError)
-    async def population_error_handler(request: object, exc: PopulationError) -> JSONResponse:
-        return JSONResponse(
-            status_code=exc.status_code,
-            content={
-                "error": "Population refused",
-                "what": exc.what,
-                "why": exc.why,
-                "fix": exc.fix,
-                "status_code": exc.status_code,
-            },
-        )
-
-    @app.exception_handler(ValidationErrors)
-    async def validation_errors_handler(
-        request: object, exc: ValidationErrors
-    ) -> JSONResponse:
-        issues = [
-            {"field": issue.field_path, "message": issue.message, "fix": issue.fix}
-            for issue in exc.issues
-        ]
-        return JSONResponse(
-            status_code=422,
-            content={
-                "error": "Validation failed",
-                "what": f"{len(exc.issues)} issues found",
-                "why": str(issues),
-                "fix": "Fix the reported issues",
-                "status_code": 422,
-            },
-        )
-
-    @app.exception_handler(SimulationError)
-    async def simulation_error_handler(
-        request: object, exc: SimulationError
-    ) -> JSONResponse:
-        status_code = exc.status_code
-        cause = exc.cause
-        what = exc.message
-        why = str(cause) if cause else "Unknown cause"
-        fix = exc.fix or "Check server logs for details"
-        error = "Simulation error"
-
-        if status_code == 422:
-            if hasattr(cause, "what"):
-                error = "Normalization error"
-            cause_what = getattr(cause, "what", None) or getattr(cause, "summary", None)
-            cause_why = getattr(cause, "why", None) or getattr(cause, "reason", None)
-            cause_fix = getattr(cause, "fix", None)
-            if isinstance(cause_what, str):
-                what = cause_what
-            if isinstance(cause_why, str):
-                why = cause_why
-            if isinstance(cause_fix, str):
-                fix = cause_fix
-
-        return JSONResponse(
-            status_code=status_code,
-            content={
-                "error": error,
-                "what": what,
-                "why": why,
-                "fix": fix,
-                "status_code": status_code,
-            },
-        )
-
-    @app.exception_handler(PolicyError)
-    async def policy_error_handler(request: object, exc: PolicyError) -> JSONResponse:
-        missing = isinstance(exc, PolicySetNotFoundError)
-        status_code = 404 if missing else 422
-        return JSONResponse(
-            status_code=status_code,
-            content={
-                "error": "Not found" if missing else "Policy refused",
-                "what": exc.summary,
-                "why": exc.reason,
-                "fix": exc.fix,
-                "status_code": status_code,
-            },
-        )

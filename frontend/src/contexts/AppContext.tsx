@@ -11,10 +11,11 @@ import { listPortfolios } from "@/api/portfolios";
 import { listResults } from "@/api/results";
 import { checkMemory, runScenario } from "@/api/runs";
 import { listTemplates } from "@/api/templates";
-import type { PopulationLibraryItem, PortfolioListItem, ResultListItem, Template } from "@/api/types";
+import type { PopulationLibraryItem, PortfolioListItem, Problem, ResultListItem, Template } from "@/api/types";
 import { useList } from "@/hooks/useApi";
+import { both, t } from "@/language";
 import { isStage, type Scenario, type StageKey } from "@/types/workspace";
-import { describeError, type ErrorState } from "@/utils/errors";
+import { describeError } from "@/utils/errors";
 import { changed, newScenario, runRequest, sameInputs, type ScenarioChange, whereSaved } from "@/utils/scenario";
 import {
   loadSavedScenarios, loadScenario, loadStage, storeSavedScenarios, storeScenario, storeStage,
@@ -35,8 +36,8 @@ function readPlace(): Place {
 interface AppState extends Place {
   isAuthenticated: boolean;
   authLoading: boolean;
-  /** Return what is wrong with the password, or null. */
-  authenticate: (password: string) => Promise<string | null>;
+  /** Return why the user cannot enter, or null. */
+  authenticate: (password: string) => Promise<Problem | null>;
 
   navigateTo: (stage: StageKey, detail?: string) => void;
 
@@ -56,7 +57,7 @@ interface AppState extends Place {
   saveScenarios: (scenarios: Scenario[]) => boolean;
 
   running: boolean;
-  runProblem: ErrorState | null;
+  runProblem: Problem | null;
   startRun: () => Promise<void>;
 
   templates: Template[];
@@ -98,7 +99,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setIsAuthenticated(true);
       return null;
     } catch (error) {
-      return error instanceof Error ? error.message : "Login failed";
+      return describeError(error, both(() => t.login.failed));
     } finally {
       setAuthLoading(false);
     }
@@ -147,11 +148,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [isAuthenticated, refetchTemplates, refetchPopulations, refetchPolicySets, refetchResults]);
 
   const [running, setRunning] = useState(false);
-  const [runProblem, setRunProblem] = useState<ErrorState | null>(null);
+  const [runProblem, setRunProblem] = useState<Problem | null>(null);
   const changeScenario = useCallback((change: ScenarioChange) => {
     setRunProblem(null);
-    setScenario((now) => changed(now, change));
-  }, []);
+    setScenario((now) => changed(now, change, templates));
+  }, [templates]);
   const startRun = useCallback(async () => {
     setRunning(true);
     setRunProblem(null);
@@ -162,9 +163,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const memory = await checkMemory({ start_year, end_year, population_id }).catch(() => null);
       if (memory?.should_warn) {
         setRunProblem({
-          what: "This run needs more memory than the server has",
+          what: both(() => t.run.noMemory),
           why: memory.message,
-          fix: "Simulate fewer years, or choose a population with fewer rows",
+          fix: both(() => t.run.lessMemory),
         });
         return;
       }
@@ -174,7 +175,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // Someone who went to another step in the meantime stays there
       if (readPlace().stage === "run") navigateTo("results", run_id);
     } catch (error) {
-      setRunProblem(describeError(error, "The simulation did not finish"));
+      setRunProblem(describeError(error, both(() => t.run.notFinished)));
     } finally {
       setRunning(false);
     }

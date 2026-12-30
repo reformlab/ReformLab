@@ -1,0 +1,190 @@
+{
+ "id": "es-tables-2019",
+ "title": "Spanish households rebuilt from tables only, 2019",
+ "start": {
+  "households": 18742156,
+  "rows": 40000
+ },
+ "steps": [
+  {
+   "add": "community",
+   "tables": [
+    "community.csv"
+   ]
+  },
+  {
+   "add": "town",
+   "tables": [
+    "community_town.csv"
+   ]
+  },
+  {
+   "add": "persons",
+   "tables": [
+    "persons.csv"
+   ]
+  },
+  {
+   "amount": "people",
+   "means": [
+    "people_by_persons.csv"
+   ]
+  },
+  {
+   "amount": "consumption_units",
+   "means": [
+    "units_by_persons.csv"
+   ]
+  },
+  {
+   "add": "tenure",
+   "tables": [
+    "community_tenure.csv",
+    "persons_tenure.csv"
+   ]
+  },
+  {
+   "add": "living",
+   "tables": [
+    "living_all.csv",
+    "living_persons.csv",
+    "living_tenure.csv"
+   ],
+   "counted": "people",
+   "shape": "logistic"
+  },
+  {
+   "rank": "income_decile",
+   "of": "living",
+   "into": 10
+  },
+  {
+   "amount": "income",
+   "multiply": [
+    "living",
+    "consumption_units"
+   ]
+  },
+  {
+   "add": "dwelling",
+   "tables": [
+    "town_dwelling.csv",
+    "tenure_dwelling.csv"
+   ]
+  },
+  {
+   "add": "surface_band",
+   "tables": [
+    "dwelling_surface_band.csv"
+   ]
+  },
+  {
+   "amount": "surface",
+   "means": [
+    "surface.csv"
+   ]
+  },
+  {
+   "add": "heating",
+   "tables": [
+    "community_heating.csv",
+    "dwelling_heating.csv"
+   ]
+  },
+  {
+   "add": "motor",
+   "tables": [
+    "persons_motor.csv",
+    "town_motor.csv",
+    "income_decile_motor.csv"
+   ]
+  },
+  {
+   "add": "motor_spending",
+   "when": {
+    "motor": [
+     "petrol",
+     "diesel",
+     "both"
+    ]
+   },
+   "tables": [
+    "motor_all.csv",
+    "motor_tenth.csv"
+   ],
+   "shape": "logistic"
+  },
+  {
+   "amount": "petrol_part",
+   "means": [
+    "petrol_part.csv"
+   ]
+  },
+  {
+   "amount": "petrol",
+   "multiply": [
+    "motor_spending",
+    "petrol_part"
+   ]
+  },
+  {
+   "mix": "diesel",
+   "of": {
+    "motor_spending": 1,
+    "petrol": -1
+   }
+  },
+  {
+   "amount": "gas",
+   "means": [
+    "gas_by_heating.csv"
+   ]
+  },
+  {
+   "amount": "oil",
+   "means": [
+    "oil_by_heating.csv"
+   ]
+  }
+ ],
+ "rules": [
+  {
+   "name": "no motor fuel bought, no spending",
+   "when": {
+    "motor": "none"
+   },
+   "must": {
+    "motor_spending": 0
+   }
+  },
+  {
+   "name": "petrol only means no diesel",
+   "when": {
+    "motor": "petrol"
+   },
+   "must": {
+    "diesel": {
+     "min": -0.01,
+     "max": 0.01
+    }
+   }
+  },
+  {
+   "name": "consumption units between 1 and the number of persons",
+   "must": {
+    "consumption_units": {
+     "min": 1,
+     "max": "people"
+    }
+   }
+  },
+  {
+   "name": "a living standard above 0",
+   "must": {
+    "living": {
+     "min": 1
+    }
+   }
+  }
+ ]
+}

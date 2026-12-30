@@ -5,12 +5,13 @@
 from __future__ import annotations
 
 import json
+from dataclasses import asdict
 from pathlib import Path
 
 import pytest
 
 from reformlab.governance.hashing import hash_file
-from reformlab.population.library import PopulationLibrary, recipe_of
+from reformlab.population.library import BEST_DOCUMENTED, PopulationLibrary, recipe_of
 from reformlab.population.table import PopulationError
 from tests.populations import HOUSEHOLDS, make_population
 
@@ -23,7 +24,7 @@ def library(tmp_path: Path) -> PopulationLibrary:
 def _refusal(library: PopulationLibrary, population_id: str) -> PopulationError:
     with pytest.raises(PopulationError) as error:
         library.find(population_id)
-    assert error.value.what and error.value.why and error.value.fix
+    assert error.value.what.en and error.value.why.en and error.value.fix.en
     return error.value
 
 
@@ -40,6 +41,12 @@ def test_shipped_and_uploaded_populations_are_found(library: PopulationLibrary, 
     france = library.find("france")
     assert (france.origin, france.data_path, france.recipe["title"]) == ("bundled", data, "France")
     assert library.find("mine").origin == "uploaded"
+
+
+def test_the_population_that_refusals_advise_has_this_name() -> None:
+    shipped = Path(__file__).resolve().parents[2] / "data" / "populations" / "fr-deciles-2017"
+    title = json.loads((shipped / "recipe.json").read_text(encoding="utf-8"))["title"]
+    assert title == asdict(BEST_DOCUMENTED)
 
 
 def test_another_table_in_the_folder_changes_nothing(library: PopulationLibrary, tmp_path: Path) -> None:
@@ -69,7 +76,7 @@ def test_the_file_of_a_recipe_never_leaves_its_folder(library: PopulationLibrary
     outside.write_text(HOUSEHOLDS, encoding="utf-8")
     output = {"file": "../../secret.csv", "sha256": "", "rows": 1, "households": 1}
     make_population(tmp_path / "shipped" / "france", output=output)
-    assert "missing" in _refusal(library, "france").what
+    assert "missing" in _refusal(library, "france").what.en
 
 
 @pytest.mark.parametrize(
@@ -93,12 +100,12 @@ def test_a_folder_that_cannot_be_used_is_listed_and_says_why(
     else:
         path.write_text(recipe, encoding="utf-8")
     assert library.ids() == ["france"]
-    assert words in _refusal(library, "france").why
+    assert words in _refusal(library, "france").why.en
 
 
 def test_households_that_are_not_here_are_missed(library: PopulationLibrary, tmp_path: Path) -> None:
     make_population(tmp_path / "shipped" / "france").unlink()
-    assert "no file data.csv" in _refusal(library, "france").why
+    assert "no file data.csv" in _refusal(library, "france").why.en
 
 
 def test_a_table_is_added_then_deleted(library: PopulationLibrary, tmp_path: Path) -> None:
@@ -113,7 +120,13 @@ def test_a_table_is_added_then_deleted(library: PopulationLibrary, tmp_path: Pat
         "id": added.id,
         "title": "my table.csv",
         "warnings": [],
-        "output": {"file": "data.csv", "sha256": hash_file(sent), "rows": 2, "households": 40},
+        "output": {
+            "file": "data.csv",
+            "sha256": hash_file(sent),
+            "rows": 2,
+            "households": 40,
+            "unit": "household",
+        },
     }
     library.delete(added.id)
     assert library.ids() == []

@@ -17,7 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
-from reformlab.investment.logit import calibrate, shares
+from reformlab.investment.model import calibrate, shares
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE / "heating.csv"
@@ -81,6 +81,6 @@ if __name__ == "__main__":
         HERE / "result.md",
         "Heating systems in California: ours against the published logit",
         DATA,
-        "`reformlab.investment.logit`",
+        "`reformlab.investment.model`",
         [Figure(*figure) for figure in figures()],
     )

@@ -2,49 +2,40 @@
 // Copyright 2026 Lucas Vivier
 /** How the effects of a run, and their range, are read and written on screen. */
 
-import type { ComparisonPoint, EffectsResponse, Policy, SensitivityResponse, TenthsBy } from "@/api/types";
-import { formatCurrency, formatExact, formatNumber } from "@/utils/formatters";
+import type { EffectsResponse, Policy, SensitivityResponse } from "@/api/types";
+import { say, t, textsOf } from "@/language";
+import type { Tenths } from "@/language/en";
+import { formatCurrency, formatRate, formatTotal } from "@/utils/formatters";
 import { FUELS, fuelsOf, fuelsText, listText } from "@/utils/policies";
 
 export type Range = [low: number, high: number];
-export type RangeColumn = "revenue" | "budget" | `mean_effect_d${number}`;
+/** The cost is the budget seen from the other side. */
+export type RangeColumn = "revenue" | "budget" | "cost" | `mean_effect_d${number}`;
 
-export const COMPARISON_POINTS: Record<ComparisonPoint, string> = {
-  current_law: "today's law",
-  no_carbon_tax: "no carbon tax",
-};
-
-/** What the first tenth has the least of, and the last one the most, and why. */
-export const TENTHS_BY: Record<TenthsBy, { what: string; note: string }> = {
-  standard_of_living: {
-    what: "standard of living",
-    note: "Standard of living is the income divided by the consumption units of the household, so that large and small households can be compared.",
-  },
-  income: {
-    what: "incomes",
-    note: "Households are sorted by income whatever their size: this population does not give their consumption units.",
-  },
-};
-
-/** What the effects start from, what this leaves out, and the fuels that `policies` tax when it is not all of them. */
-export function startingPoint({ compared_with, current_law_rate }: EffectsResponse["metadata"], policies?: Policy[]): string {
-  const untaxed = policies ? fuelsOf(policies, false) : [];
-  const only = policies && untaxed.length > 0 ? ` The policies only tax ${fuelsText(fuelsOf(policies))}` : "";
-  if (compared_with === "no_carbon_tax") {
-    return "Compared with no carbon tax at all, not with today's law: French fuel prices already include a carbon tax." +
-      (only && `${only}.`);
-  }
-  return (
-    `Compared with today's law, counted as a carbon tax of €${formatExact(current_law_rate ?? 0)} per tonne on ` +
-    `${fuelsText(Object.keys(FUELS))}, without dividend, in every year simulated. The policies replace this tax` +
-    `${policies ? "" : ", also on the fuels that they leave out"}.` +
-    (only && `${only}: there is no longer any tax on ${fuelsText(untaxed)}.`) +
-    " Later rises of the excise on heating fuels are not counted."
-  );
+/** The words for the effects of a run: those of a reform of the income tax are about tax households and what it costs. */
+export function wordsOf({ unit, compared_with }: EffectsResponse["metadata"]): typeof t.effects {
+  const words = textsOf(unit).effects;
+  return compared_with === "tax_law" ? { ...words, ...t.taxReform.effects } : words;
 }
 
-export const UNEVEN_TENTHS =
-  "The ten groups do not hold a tenth of the households each: this population has few rows, or many equal incomes.";
+/**
+ * What the effects start from, what this leaves out, and the fuels that `policies` tax when it is not all of them.
+ * Without policies (several runs, or an old one that did not record them), the text holds for any.
+ */
+export function startingPoint({ compared_with, current_law_rate }: EffectsResponse["metadata"], policies: Policy[] = []): string {
+  if (compared_with === "tax_law") return t.taxReform.start;
+  const known = policies.length > 0;
+  const [taxed, untaxed] = [fuelsText(fuelsOf(policies)), known ? fuelsOf(policies, false) : []];
+  const some = untaxed.length > 0;
+  return (compared_with === "no_carbon_tax"
+    ? [t.effects.noTaxStart, ...(some ? [t.effects.onlyTax(taxed)] : [])]
+    : [
+      t.effects.todayStart(formatRate(current_law_rate ?? 0), fuelsText(FUELS)),
+      known ? t.effects.replaced : t.effects.replacedEverywhere,
+      ...(some ? [t.effects.onlyTaxNow(taxed, fuelsText(untaxed))] : []),
+      t.effects.laterRises,
+    ]).join(" ");
+}
 
 /** Whether there are ten groups, each within 10% of a tenth of the households. */
 export function sameSize(households: number[]): boolean {
@@ -52,33 +43,28 @@ export function sameSize(households: number[]): boolean {
   return households.length === 10 && households.every((n) => Math.abs(n - tenth) <= tenth / 10);
 }
 
-/** "+€78" or "-€95". */
+/** "+€78" or "-95 €". */
 export function signed(value: number): string {
   const rounded = Math.round(value);
   return `${rounded > 0 ? "+" : ""}${formatCurrency(rounded === 0 ? 0 : rounded)}`;
 }
 
-export function money(value: number): string {
-  if (Math.abs(value) >= 1e9) return `${value < 0 ? "-" : ""}€${formatNumber(Math.abs(value) / 1e9, { decimals: 1 })} bn`;
-  if (Math.abs(value) >= 1e6) return `${value < 0 ? "-" : ""}€${formatNumber(Math.abs(value) / 1e6)} M`;
-  return formatCurrency(Math.abs(value) < 0.5 ? 0 : value);
-}
-
-/** "+€6.8 bn" or "-€5.5 bn". */
-export function signedMoney(value: number): string {
-  return `${value >= 0.5 ? "+" : ""}${money(value)}`;
+/** "+€6.8 bn" or "-5,5 Md€". */
+export function signedTotal(value: number): string {
+  return `${value >= 0.5 ? "+" : ""}${formatTotal(value)}`;
 }
 
 /** Both ends in words, or null when they would print the same. The line can break between them, not after a sign. */
 export function rangeText(range: Range | null, format: (value: number) => string): string | null {
   if (!range || format(range[0]) === format(range[1])) return null;
-  return `from ${format(range[0])}\nto ${format(range[1])}`;
+  return t.range(format(range[0]), format(range[1]), "\n");
 }
 
 /** The value of each variant of the inputs, for one year. */
 function byVariant(sensitivity: SensitivityResponse, column: RangeColumn, year: number): Map<string, number> {
   const { data } = sensitivity;
-  return new Map(data.variant.flatMap((variant, i) => (data.year[i] === year ? [[variant, data[column][i]] as const] : [])));
+  const value = (i: number) => (column === "cost" ? -data.budget[i] : data[column][i]);
+  return new Map(data.variant.flatMap((variant, i) => (data.year[i] === year ? [[variant, value(i)] as const] : [])));
 }
 
 const ends = (values: number[]): Range | null => (values.length > 0 ? [Math.min(...values), Math.max(...values)] : null);
@@ -94,7 +80,7 @@ export function endsOf(sensitivity: SensitivityResponse, column: RangeColumn, ye
   if (!range) return null;
   const { variant, label } = sensitivity.data;
   const inputs = (end: number) => variant.flatMap((name, i) =>
-    (sensitivity.data.year[i] === year && values.get(name) === end ? [label[i]] : [])).join("; or ");
+    (sensitivity.data.year[i] === year && values.get(name) === end ? [say(label[i])] : [])).join(t.or);
   return [inputs(range[0]), inputs(range[1])];
 }
 
@@ -118,14 +104,15 @@ export function rangeOfDifference(
 }
 
 /** "1 to 4", or "1, 2 and 10". */
-function tenthsText(tenths: number[]): string {
+function tenthsOf(tenths: number[]): Tenths {
   const series: number[][] = [];
   for (const tenth of tenths) {
     const last = series[series.length - 1];
     if (last && last[last.length - 1] === tenth - 1) last.push(tenth);
     else series.push([tenth]);
   }
-  return listText(series.flatMap((one): (string | number)[] => (one.length > 2 ? [`${one[0]} to ${one[one.length - 1]}`] : one)));
+  const written = series.flatMap((one): (string | number)[] => (one.length > 2 ? [t.series(one[0], one[one.length - 1])] : one));
+  return { text: listText(written), many: tenths.length > 1 };
 }
 
 /**
@@ -136,25 +123,18 @@ export function whoPays(
   year: number,
   tenths: { group: string; effect: number; range: Range | null }[],
   budget: number | null,
+  words = t.effects,
 ): string {
   const which = (test: (row: (typeof tenths)[number]) => boolean) => tenths.filter(test).map((row) => Number(row.group));
-  const named = (some: number[], one: string, many: string) =>
-    `${some.length === 1 ? "tenth" : "tenths"} ${tenthsText(some)} ${some.length === 1 ? one : many}`;
   const gain = which((row) => Math.round(row.effect) > 0);
   const lose = which((row) => Math.round(row.effect) < 0);
   const unsure = which(({ range }) => range !== null && Math.round(range[0]) < 0 && Math.round(range[1]) > 0);
 
-  let answer = "no tenth of households gains or loses income";
-  if (gain.length === tenths.length) {
-    answer = `every tenth of households gains income${budget !== null && budget < 0 ? ": the State pays, as it gives up or pays back what today's tax brings in" : ""}`;
-  } else if (lose.length === tenths.length) {
-    answer = `every tenth of households loses income${budget !== null && budget > 0 ? ": the State receives it" : ""}`;
-  } else if (gain.length + lose.length > 0) {
-    answer = [
-      ...(lose.length > 0 ? [`${named(lose, "loses", "lose")} income`] : []),
-      ...(gain.length > 0 ? [`${named(gain, "gains", "gain")} ${lose.length > 0 ? "some" : "income"}`] : []),
-    ].join(" and ");
-  }
-  return `On average in ${year}, ${answer}.` +
-    (unsure.length > 0 ? ` But ${named(unsure, "can gain or lose", "can gain or lose")}, depending on the inputs tested.` : "");
+  let answer = words.noneChanges;
+  if (gain.length === tenths.length) answer = words.allGain(budget !== null && budget < 0);
+  else if (lose.length === tenths.length) answer = words.allLose(budget !== null && budget > 0);
+  else if (gain.length > 0 && lose.length > 0) answer = words.loseAndGain(tenthsOf(lose), tenthsOf(gain));
+  else if (lose.length > 0) answer = words.lose(tenthsOf(lose));
+  else if (gain.length > 0) answer = words.gain(tenthsOf(gain));
+  return words.whoPays(year, answer, unsure.length > 0 ? tenthsOf(unsure) : null);
 }

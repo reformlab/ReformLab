@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Iterable, Mapping
 from typing import Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
 from reformlab.templates.carbon_tax.current_law import ComparisonPoint
+from reformlab.text import Text, Written, said
 
 # Runtime availability literal type
 RuntimeAvailability = Literal["live_ready", "live_unavailable"]
@@ -30,10 +32,46 @@ def _validate_safe_identifier(value: str | None, field_name: str) -> str | None:
         return None
     if not _SAFE_IDENTIFIER_RE.fullmatch(value) or ".." in value:
         raise ValueError(
-            f"{field_name} must contain only letters, digits, dots, underscores, "
-            "or hyphens, and must not contain path traversal segments"
+            Text(
+                f"{field_name} must contain only letters, digits, dots, underscores or hyphens",
+                f"{field_name} ne doit contenir que des lettres, des chiffres, des points et des tirets",
+            )
         )
     return value
+
+
+# What pydantic finds wrong in a field, by its name for it. Another problem keeps its English words
+_WRONG_FIELD_IN_FRENCH = {
+    "missing": "ce champ est obligatoire",
+    "extra_forbidden": "ce champ n'existe pas",
+    "bool_parsing": "il faut true ou false",
+    "bool_type": "il faut true ou false",
+    "dataclass_type": "il faut un texte dans les deux langues, en et fr",
+    "dict_type": "il faut un objet JSON",
+    "float_parsing": "il faut un nombre",
+    "float_type": "il faut un nombre",
+    "int_from_float": "il faut un nombre entier",
+    "int_parsing": "il faut un nombre entier",
+    "int_type": "il faut un nombre entier",
+    "json_invalid": "ce n'est pas du JSON",
+    "list_type": "il faut une liste",
+    "literal_error": "il faut {expected}",
+    "string_type": "il faut un texte",
+}
+
+
+def why_wrong(errors: Iterable[Mapping[str, Any]]) -> Text:
+    """Name the fields that are wrong, and say why: the words of our own rules, else those of pydantic."""
+    problems = []
+    for error in errors:
+        field = ".".join(map(str, error["loc"])) or "request"
+        context, english = error.get("ctx", {}), error["msg"]
+        cause, expected = context.get("error"), str(context.get("expected")).replace(" or ", " ou ")
+        french = _WRONG_FIELD_IN_FRENCH.get(error["type"], english).replace("{expected}", expected)
+        why = said(cause) if isinstance(cause, Exception) else Text(english, french)
+        problems.append(Text(f"{field}: {why.en}", f"{field} : {why.fr}"))
+    return Text("; ".join(one.en for one in problems), " ; ".join(one.fr for one in problems))
+
 
 # ---------------------------------------------------------------------------
 # Request models
@@ -54,7 +92,7 @@ class RunRequest(BaseModel):
     population_id: str | None = None
     seed: int | None = None
     baseline_id: str | None = None
-    portfolio_name: str | None = None  # set for portfolio runs
+    portfolio_name: Written | None = None  # set for portfolio runs
     # The policies as composed on screen, saved or not. portfolio_name is then only their name.
     policies: list[PortfolioPolicyRequest] | None = None
     policy_type: str | None = None  # for metadata recording
@@ -77,7 +115,12 @@ class RunRequest(BaseModel):
         rates = value.get("rate_schedule")
         for year, rate in (rates.items() if isinstance(rates, dict) else ()):
             if isinstance(rate, bool) or not isinstance(rate, int | float) or not math.isfinite(rate):
-                raise ValueError(f"the rate for {year} must be a number (0 for no tax), got {rate!r}")
+                raise ValueError(
+                    Text(
+                        f"the rate for {year} must be a number (0 for no tax), got {rate!r}",
+                        f"le taux de {year} doit être un nombre (0 pour aucune taxe), pas {rate!r}",
+                    )
+                )
         return value
 
     @field_validator("start_year", "end_year")
@@ -85,14 +128,22 @@ class RunRequest(BaseModel):
     def _validate_run_year_bounds(cls, value: int) -> int:
         if value < _MIN_RUN_YEAR or value > _MAX_RUN_YEAR:
             raise ValueError(
-                f"year must be between {_MIN_RUN_YEAR} and {_MAX_RUN_YEAR}"
+                Text(
+                    f"the year must be between {_MIN_RUN_YEAR} and {_MAX_RUN_YEAR}",
+                    f"l'année doit être comprise entre {_MIN_RUN_YEAR} et {_MAX_RUN_YEAR}",
+                )
             )
         return value
 
     @model_validator(mode="after")
     def _validate_run_year_order(self) -> Self:
         if self.start_year > self.end_year:
-            raise ValueError("start_year must be less than or equal to end_year")
+            raise ValueError(
+                Text(
+                    f"the first year, {self.start_year}, is after the last one, {self.end_year}",
+                    f"la première année, {self.start_year}, est après la dernière, {self.end_year}",
+                )
+            )
         return self
 
 
@@ -132,15 +183,16 @@ class MemoryCheckResponse(BaseModel):
     should_warn: bool
     estimated_gb: float
     available_gb: float
-    message: str
+    message: Written  # empty without a warning
 
 
 class GroupColumn(BaseModel):
     """A column of a population that can group the results of a run."""
 
     name: str
-    meaning: str
+    meaning: Text | None  # none for a column that is not a usual one
     values: list[Any]  # at most 50, and None when some households have no value
+    labels: dict[str, Text]  # the words for these values, when the recipe of the population gives them
 
 
 class GroupColumnsResponse(BaseModel):
@@ -155,14 +207,32 @@ class IndicatorResponse(BaseModel):
     warnings: list[str]
 
 
+class ParameterItem(BaseModel):
+    """What a user can change in a policy: see ``templates/parameters.py``."""
+
+    model_config = {"from_attributes": True}
+    name: str
+    group: Text
+    label: Text
+    unit: Text
+    percent: bool
+    in_force: float
+    lowest: float
+    highest: float
+    source: str
+
+
 class TemplateItem(BaseModel):
     id: str
-    name: str
+    name: Written
     type: str
-    description: str
+    description: Written
     runtime_availability: RuntimeAvailability = "live_unavailable"
-    availability_reason: str | None = None
+    availability_reason: Text | None = None
     default_policy: dict[str, Any]
+    parameters: list[ParameterItem]
+    start_year: int
+    end_year: int
 
 
 # ---------------------------------------------------------------------------
@@ -174,7 +244,7 @@ class PortfolioPolicyRequest(BaseModel):
     """One policy of a set, as the screen sends it."""
 
     model_config = {"from_attributes": True, "extra": "forbid"}
-    name: str
+    name: Written
     policy_type: str
     rate_schedule: dict[str, float] = {}
     exemptions: list[dict[str, Any]] = []
@@ -203,7 +273,7 @@ class PolicyOverlap(BaseModel):
     policy_indices: list[int]
     years: list[int]
     categories: list[str]
-    description: str
+    description: Text
 
 
 class ValidatePortfolioRequest(BaseModel):
@@ -220,7 +290,7 @@ class PortfolioPolicyItem(BaseModel):
     """One policy of a saved set."""
 
     model_config = {"from_attributes": True}
-    name: str
+    name: Written
     policy_type: str
     rate_schedule: dict[str, float]
     parameters: dict[str, Any]
@@ -229,7 +299,7 @@ class PortfolioPolicyItem(BaseModel):
 class PortfolioDetailResponse(BaseModel):
     model_config = {"from_attributes": True}
     name: str
-    description: str
+    description: Written
     version_id: str
     policies: list[PortfolioPolicyItem]
     policy_count: int
@@ -238,7 +308,7 @@ class PortfolioDetailResponse(BaseModel):
 class PortfolioListItem(BaseModel):
     model_config = {"from_attributes": True}
     name: str
-    description: str
+    description: Written
     version_id: str
     policy_count: int
 
@@ -264,9 +334,12 @@ class ResultListItem(BaseModel):
     keep: str  # "households" or "groups"
     template_name: str | None = None  # scenario runs only
     policy_type: str | None = None  # scenario runs only
-    portfolio_name: str | None = None  # portfolio runs only
+    portfolio_name: Written | None = None  # portfolio runs only
     policies: list[PortfolioPolicyItem]  # as they were computed, whatever the name says
-    population_name: str | None
+    population_name: Written | None
+    # None when an older version saved the run without them
+    investment_decisions: bool | None
+    compare_with: ComparisonPoint | None
 
 
 class ResultDetailResponse(BaseModel):
@@ -291,7 +364,7 @@ class ResultDetailResponse(BaseModel):
     keep: str
     template_name: str | None = None
     policy_type: str | None = None
-    portfolio_name: str | None = None
+    portfolio_name: Written | None = None
     population_source: Literal["bundled", "uploaded"] | None = None
     # Only when data_available is true:
     investment_decisions: bool | None = None  # households bought cars and heating systems
@@ -330,12 +403,12 @@ class InvestmentParameter(BaseModel):
     """A value behind what households buy, and where it comes from."""
 
     name: str
-    role: str  # what the value is for, in words
-    label: str
-    unit: str
+    role: Text  # what the value is for
+    label: Text
+    unit: Text
     value: float | list[float] | dict[str, float]  # for all, by tenth, or by year
-    source: str
-    assumption: str | None = None  # what the source does not measure
+    source: Text
+    assumption: Text | None = None  # what the source does not measure
     tested_range: tuple[float, float] | None = None
 
 
@@ -343,10 +416,10 @@ class InvestmentDecisionsResponse(BaseModel):
     """What a population says about the cars and heating systems of its households."""
 
     available: bool
-    why: str | None = None
+    why: Text | None = None
     first_year: int | None = None
     parameters: list[InvestmentParameter] = []
-    assumptions: list[str] = []
+    assumptions: list[Text] = []
 
 
 # ---------------------------------------------------------------------------
@@ -357,22 +430,23 @@ class InvestmentDecisionsResponse(BaseModel):
 class Problem(BaseModel):
     """What prevents something from being used, in words for the person at the screen."""
 
-    what: str
-    why: str
-    fix: str
+    what: Text
+    why: Text
+    fix: Text
 
 
 class PopulationLibraryItem(BaseModel):
     """A population in the list. One that cannot be used gives its ``problem`` and no figures."""
 
     id: str
-    name: str
+    name: Written  # the one of the file for a table that a user uploaded
     origin: Literal["bundled", "uploaded"]
-    description: str = ""
+    description: Text | None = None
     years: list[int] = []
     rows: int | None = None
     households: int | None = None  # the rows, each counted for the households it stands for
-    warnings: list[str] = []
+    unit: Literal["household", "tax_household"] = "household"  # what ``households`` counts
+    warnings: list[Written] = []
     checks_passed: int = 0
     checks_total: int = 0
     problem: Problem | None = None
@@ -382,47 +456,54 @@ class RecipeSource(BaseModel):
     """A public file or page that a population comes from."""
 
     id: str
-    title: str
+    title: Written
     url: str
     file: str | None = None
     sha256: str | None = None
-    published: str | None = None
-    downloaded: str | None = None
-    licence: str | None = None
+    published: Written | None = None
+    downloaded: Written | None = None
+    licence: Written | None = None
+
+
+class RecipeFigure(BaseModel):
+    """One figure among several, with the words that say which one."""
+
+    label: Text
+    value: Any
 
 
 class RecipeStep(BaseModel):
     """One operation in the making of a population."""
 
-    method: str
-    description: str
+    method: Text
+    description: Text
     seed: int | None = None
-    counts: dict[str, Any] | None = None
+    counts: list[RecipeFigure] = []
 
 
 class RecipeAssumption(BaseModel):
     """A value chosen to make a population, with the range of the other plausible ones."""
 
     name: str
-    label: str
-    value: Any
-    unit: str = ""
-    range: Any = None
-    source: str | None = None
-    assumption: str | None = None  # why it had to be supposed, when no source gives it
+    label: Text
+    value: Any  # a number, a list of numbers, a text or a list of figures
+    unit: Text | None = None
+    range: Text
+    source: Text | None = None
+    assumption: Text | None = None  # why it had to be supposed, when no source gives it
 
 
 class RecipeCheck(BaseModel):
     """A total of the population next to the published one."""
 
-    name: str
+    name: Text
     obtained: float
     published: float
-    unit: str = ""
-    source: str = ""
+    unit: Text
+    source: Text
     tolerance: float | None = None
     passed: bool
-    explanation: str = ""
+    explanation: Text | None = None
 
 
 class PopulationDetailResponse(PopulationLibraryItem):
@@ -432,15 +513,16 @@ class PopulationDetailResponse(PopulationLibraryItem):
     steps: list[RecipeStep] = []
     assumptions: list[RecipeAssumption] = []
     checks: list[RecipeCheck] = []
+    values: dict[str, dict[str, Text]] = {}  # the words for the values of a column
 
 
 class TableColumn(BaseModel):
     """A column that the simulation reads in a table."""
 
     name: str
-    label: str
-    unit: str
-    rule: str
+    label: Text
+    unit: Text | None
+    rule: Text
     required: bool
     energy: bool
 
@@ -450,14 +532,14 @@ class PopulationPreviewColumnInfo(BaseModel):
 
     name: str
     type: str  # "integer" | "float" | "string" | "boolean"
-    description: str  # what the simulation reads in it, with its unit; empty for any other column
+    description: Text | None  # what it is, with its unit; none for a column that is not a usual one
 
 
 class PopulationPreviewResponse(BaseModel):
     """Paginated row preview with column metadata."""
 
     id: str
-    name: str
+    name: Written
     rows: list[dict[str, Any]]  # max 100 rows
     columns: list[PopulationPreviewColumnInfo]
     total_rows: int

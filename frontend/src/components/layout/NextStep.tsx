@@ -6,7 +6,8 @@ import { ArrowRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useAppState } from "@/contexts/AppContext";
-import { STAGES, type StageKey } from "@/types/workspace";
+import { t } from "@/language";
+import type { StageKey } from "@/types/workspace";
 
 export function NextStep({ to, missing }: { to: StageKey; missing: string | null }) {
   const { navigateTo } = useAppState();
@@ -14,7 +15,7 @@ export function NextStep({ to, missing }: { to: StageKey; missing: string | null
     <div className="sticky -bottom-3 flex items-center justify-end gap-3 border-t border-slate-200 bg-white py-3">
       {missing ? <span className="text-xs text-slate-600">{missing}</span> : null}
       <Button disabled={missing !== null} onClick={() => { navigateTo(to); }}>
-        Next: {STAGES.find(({ key }) => key === to)?.label}
+        {t.steps.next(t.steps.names[to])}
         <ArrowRight className="h-4 w-4" />
       </Button>
     </div>

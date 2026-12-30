@@ -26,6 +26,7 @@ from reformlab.governance.errors import (
 )
 from reformlab.governance.hashing import hash_bytes, hash_file
 from reformlab.governance.manifest import RunManifest
+from reformlab.text import Text, read_written
 
 if TYPE_CHECKING:
     from reformlab.computation.adapter import ComputationAdapter
@@ -64,7 +65,7 @@ def export_replication_package(result: SimulationResult, folder: Path) -> Path:
         raise ReplicationPackageError("Only a run that succeeded, with its results, can be exported")
     if not folder.is_dir():
         raise ReplicationPackageError(f"{folder} is not a folder")
-    households = result.households("A replication package")
+    households = result.households(Text("A replication package", "Un paquet de réplication"))
     buffer = io.BytesIO()
     pq.write_table(households.table, buffer)
     manifest = replace(result.manifest, output_hashes={_PANEL: hash_bytes(buffer.getvalue())})
@@ -179,9 +180,11 @@ def _recorded_policy_set(recorded: dict[str, Any]) -> PolicyPortfolio:
     from reformlab.templates.schema import PolicyConfig
 
     return PolicyPortfolio(
-        name=recorded["name"],
+        name=read_written(recorded["name"]),
         policies=tuple(
-            PolicyConfig(name=item["name"], policy=policy_from_dict(item["policy"], item["policy_type"]))
+            PolicyConfig(
+                name=read_written(item["name"]), policy=policy_from_dict(item["policy"], item["policy_type"])
+            )
             for item in recorded["policies"]
         ),
     )

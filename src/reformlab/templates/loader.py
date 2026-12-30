@@ -4,14 +4,16 @@
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
 import yaml
 
 from reformlab.templates.exceptions import PolicyError
-from reformlab.templates.policy_format import policy_from_dict, policy_to_dict
-from reformlab.templates.schema import Scenario, YearSchedule
+from reformlab.templates.policy_format import plain, policy_from_dict, policy_to_dict
+from reformlab.templates.schema import OfficialCost, Scenario, YearSchedule
+from reformlab.text import Text, listed, read_written, said
 
 _REQUIRED = ("name", "policy_type", "year_schedule", "policy")
 
@@ -22,10 +24,11 @@ def load_scenario_template(path: str | Path) -> Scenario:
     data = read_yaml(path)
     missing = tuple(name for name in _REQUIRED if not data.get(name))
     if missing:
+        names = listed(missing)
         raise PolicyError(
-            summary=f"Cannot read '{path.name}'",
-            reason=f"nothing is given for {', '.join(missing)}",
-            fix="Complete these fields",
+            _unreadable(path),
+            Text(f"Nothing is given for {names.en}", f"Rien n'est indiqué pour {names.fr}"),
+            Text("Complete these fields", "Complétez ces champs"),
             invalid_fields=missing,
         )
     policy = policy_from_dict(data["policy"], str(data["policy_type"]))
@@ -33,24 +36,33 @@ def load_scenario_template(path: str | Path) -> Scenario:
         years = YearSchedule(int(data["year_schedule"]["start_year"]), int(data["year_schedule"]["end_year"]))
     except (KeyError, TypeError, ValueError) as exc:
         raise PolicyError(
-            summary=f"Cannot read '{path.name}'",
-            reason=f"the years are not valid ({exc!r})",
-            fix="Give year_schedule a start_year and an end_year",
+            _unreadable(path),
+            Text(f"The years are not valid ({exc!r})", f"Les années ne sont pas valides ({exc!r})"),
+            Text(
+                "Give year_schedule a start_year and an end_year",
+                "Donnez à year_schedule un start_year et un end_year",
+            ),
             invalid_fields=("year_schedule",),
         ) from None
-    return Scenario(
-        name=str(data["name"]),
-        year_schedule=years,
-        policy=policy,
-        description=str(data.get("description", "")),
-    )
+    try:
+        name, description = (read_written(data.get(key, ""), key) for key in ("name", "description"))
+    except TypeError as exc:
+        why = said(exc)
+        raise PolicyError(
+            _unreadable(path),
+            why,
+            Text("Give a text, or one for en and one for fr", "Donnez un texte, ou un pour en et un pour fr"),
+            invalid_fields=("name", "description"),
+        ) from None
+    cost = data.get("official_cost")
+    return Scenario(name, years, policy, description, OfficialCost(**cost) if cost else None)
 
 
 def dump_scenario_template(scenario: Scenario, path: str | Path) -> None:
     """Write a scenario so that ``load_scenario_template`` reads the same one."""
     data = {
-        "name": scenario.name,
-        "description": scenario.description,
+        "name": plain(scenario.name),
+        "description": plain(scenario.description),
         "policy_type": scenario.policy.policy_type,
         "year_schedule": {
             "start_year": scenario.year_schedule.start_year,
@@ -58,6 +70,8 @@ def dump_scenario_template(scenario: Scenario, path: str | Path) -> None:
         },
         "policy": policy_to_dict(scenario.policy),
     }
+    if scenario.official_cost:
+        data["official_cost"] = asdict(scenario.official_cost)
     Path(path).write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
 
 
@@ -67,12 +81,21 @@ def read_yaml(path: Path) -> dict[str, Any]:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, yaml.YAMLError) as exc:
         raise PolicyError(
-            summary=f"Cannot read '{path.name}'", reason=str(exc), fix="Give an existing YAML file"
+            _unreadable(path),
+            Text.same(str(exc)),
+            Text("Give an existing YAML file", "Donnez un fichier YAML qui existe"),
         ) from None
     if not isinstance(data, dict):
         raise PolicyError(
-            summary=f"Cannot read '{path.name}'",
-            reason="it does not hold names and values",
-            fix="Write a YAML mapping, with a name and a policy",
+            _unreadable(path),
+            Text("It does not hold names and values", "Il ne contient pas des noms et des valeurs"),
+            Text(
+                "Write a YAML mapping, with a name and a policy",
+                "Écrivez des noms et des valeurs en YAML, avec un nom et une politique",
+            ),
         )
     return data
+
+
+def _unreadable(path: Path) -> Text:
+    return Text(f"Cannot read '{path.name}'", f"« {path.name} » est illisible")

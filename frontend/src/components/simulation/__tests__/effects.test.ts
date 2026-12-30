@@ -2,16 +2,19 @@
 // Copyright 2026 Lucas Vivier
 import { describe, expect, it } from "vitest";
 
+import { text } from "@/__tests__/mock-library";
 import type { SensitivityResponse } from "@/api/types";
 import { fromZero } from "@/components/simulation/chart-theme";
-import { money, rangeOfDifference, signedMoney, whoPays } from "@/components/simulation/effects";
+import { rangeOfDifference, signedTotal, whoPays } from "@/components/simulation/effects";
+import { setLanguage } from "@/language";
+import { formatTotal } from "@/utils/formatters";
 
 const run = (revenue: Record<string, number>, population = "p"): SensitivityResponse => ({
   data: {
     year: Object.keys(revenue).map(() => 2030),
     variant: Object.keys(revenue),
-    label: Object.keys(revenue),
-    source: Object.keys(revenue),
+    label: Object.keys(revenue).map((name) => text(name)),
+    source: Object.keys(revenue).map((name) => text(name)),
     revenue: Object.values(revenue),
     budget: Object.values(revenue),
   } as SensitivityResponse["data"],
@@ -35,14 +38,14 @@ describe("rangeOfDifference", () => {
   });
 });
 
-describe("money", () => {
+describe("amounts", () => {
   it("writes no sign before an amount that rounds to zero", () => {
-    expect([money(-1e-6), signedMoney(-1e-6), signedMoney(1e-6)]).toEqual(["€0", "€0", "€0"]);
+    expect([formatTotal(-1e-6), signedTotal(-1e-6), signedTotal(1e-6)]).toEqual(["€0", "€0", "€0"]);
   });
 
   it("writes billions and millions with their sign", () => {
-    expect([money(-5.5e9), signedMoney(6.8e9)]).toEqual(["-€5.5 bn", "+€6.8 bn"]);
-    expect([money(-197e6), money(197e6), signedMoney(197e6)]).toEqual(["-€197 M", "€197 M", "+€197 M"]);
+    expect([formatTotal(-5.5e9), signedTotal(6.8e9)]).toEqual(["-€5.5 bn", "+€6.8 bn"]);
+    expect([formatTotal(-197e6), formatTotal(197e6), signedTotal(197e6)]).toEqual(["-€197 M", "€197 M", "+€197 M"]);
   });
 });
 
@@ -67,6 +70,15 @@ describe("whoPays", () => {
     ["nothing changes", [0.2, -0.4], 0, "no tenth of households gains or loses income"],
   ])("says who when %s", (_what, effects, budget, answer) => {
     expect(whoPays(2026, tenths(effects), budget)).toBe(`On average in 2026, ${answer}.`);
+  });
+
+  it("says it in French as one would, without calling a change of each tenth a fall from one to the other", () => {
+    setLanguage("fr");
+    expect(whoPays(2026, tenths([5, 9, 5, 0, 0, -1], { 1: [-1, 9] }), 0)).toBe(
+      "En moyenne en 2026, le revenu baisse dans le 6e dixième et augmente dans les dixièmes 1 à 3. " +
+        "Mais il peut baisser ou augmenter dans le 1er dixième, selon les hypothèses testées.",
+    );
+    setLanguage("en");
   });
 
   it("says which tenths can change side", () => {

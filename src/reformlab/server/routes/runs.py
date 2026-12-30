@@ -11,8 +11,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 
+from reformlab.computation.openfisca_api_adapter import CANNOT_BE_COMPUTED, KEEP_CARBON_TAXES
 from reformlab.indicators.groups import check_group_by
 from reformlab.server.dependencies import (
     ResultCache,
@@ -31,6 +32,7 @@ from reformlab.server.models import (
     RunResponse,
 )
 from reformlab.server.routes.portfolios import build_policy_set, policy_items
+from reformlab.text import Refusal, Text, in_both, listed, said
 
 if TYPE_CHECKING:
     import pyarrow as pa
@@ -86,13 +88,13 @@ async def run_simulation(
         try:
             adapter, law_adapter = investment.adapters(adapter)
         except ValueError as exc:  # a year without a rate: the same answer as without purchases
-            raise HTTPException(
-                status_code=422,
-                detail={
-                    "what": "Carbon tax cannot be computed",
-                    "why": str(exc),
-                    "fix": "Correct the policy parameters or the years simulated.",
-                },
+            raise Refusal(
+                CANNOT_BE_COMPUTED,
+                said(exc),
+                Text(
+                    "Correct the policy or the years simulated",
+                    "Corrigez la politique ou les années simulées",
+                ),
             ) from exc
 
     run_id = str(uuid.uuid4())
@@ -165,22 +167,28 @@ def _validate_run_dispatch(body: RunRequest) -> None:
     """Validate request fields that depend on route-level dispatch semantics."""
     has_set = bool(body.portfolio_name) or body.policies is not None
     if has_set and body.template_name:
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "what": "Ambiguous run request",
-                "why": "Both a policy set (portfolio_name or policies) and template_name provided",
-                "fix": "Specify a policy set or template_name, not both",
-            },
+        raise Refusal(
+            Text("Two things to simulate", "Deux choses à simuler"),
+            Text(
+                "The request gives a policy set (portfolio_name or policies) and a template (template_name)",
+                "La demande donne un ensemble de politiques (portfolio_name ou policies) et un modèle "
+                "(template_name)",
+            ),
+            Text("Give only one of them", "N'en donnez qu'un"),
         )
     if not has_set and not body.policy and _policy_type(body.template_name or "") is None:
-        raise HTTPException(
+        name = body.template_name or ""
+        raise Refusal(
+            Text("No policy to simulate", "Aucune politique à simuler"),
+            Text(
+                f"No template is called '{name}', and no policy was given",
+                f"Aucun modèle ne s'appelle « {name} », et aucune politique n'a été donnée",
+            ),
+            Text(
+                "Pick a template from the catalogue, or give a policy",
+                "Prenez un modèle du catalogue, ou donnez une politique",
+            ),
             status_code=404,
-            detail={
-                "what": "No policy to simulate",
-                "why": f"No template is called '{body.template_name or ''}', and no policy was given",
-                "fix": "Pick a template from the catalogue, or save a policy set and run it",
-            },
         )
 
 
@@ -239,34 +247,55 @@ def _investment_run(
 ) -> InvestmentRun:
     """Prepare what households buy during the run, or refuse with the reason."""
     from reformlab.interfaces.api import load_population
-    from reformlab.investment import CALIBRATION_FILE, InvestmentRun, load_calibration
+    from reformlab.investment import InvestmentRun, load_decisions
+    from reformlab.population.library import BEST_DOCUMENTED
     from reformlab.templates.schema import CarbonTaxParameters
 
-    def refused(why: str, fix: str) -> HTTPException:
-        what = "Investment decisions cannot be simulated"
-        return HTTPException(status_code=422, detail={"what": what, "why": why, "fix": fix})
+    def refused(why: Text, fix: Text) -> Refusal:
+        what = Text(
+            "Purchases of cars and heating systems cannot be simulated",
+            "Les achats de voitures et de chauffages ne peuvent pas être simulés",
+        )
+        return Refusal(what, why, fix)
 
-    fix = "Choose the population fr-deciles-2017, or run without investment decisions"
+    fix = Text(
+        f"Choose the population '{BEST_DOCUMENTED.en}', or run without these purchases",
+        f"Choisissez la population « {BEST_DOCUMENTED.fr} », ou simulez sans ces achats",
+    )
     if population_path is None:
-        raise refused("No population was chosen", fix)
-    path = population_path.parent / CALIBRATION_FILE
-    if not path.exists():
-        raise refused(f"Population '{body.population_id}' does not describe cars and heating systems", fix)
+        raise refused(Text("No population was chosen", "Aucune population n'a été choisie"), fix)
+    decisions = load_decisions(population_path.parent)
+    if not decisions:
+        why = Text(
+            "This population does not describe cars and heating systems",
+            "Cette population ne décrit pas les voitures et les chauffages",
+        )
+        raise refused(why, fix)
     policies = [config.policy for config in policy_set.policies] if policy_set else []
     if policy_set is None:
         policies = [_single_policy(body).policy]
     taxes = [policy for policy in policies if isinstance(policy, CarbonTaxParameters)]
     if len(taxes) < len(policies):
-        raise refused("Only a carbon tax changes what households buy here", "Keep only carbon taxes")
+        raise refused(
+            Text(
+                "Only a carbon tax changes what households buy here",
+                "Seule une taxe carbone change ici ce que les ménages achètent",
+            ),
+            KEEP_CARBON_TAXES,
+        )
     try:
         return InvestmentRun(
-            load_calibration(path),
+            decisions,
             load_population(population_path).tables["default"],
             tuple(taxes),
             range(body.start_year, body.end_year + 1),
         )
     except ValueError as exc:
-        raise refused(str(exc), "Start the run later, or run without investment decisions") from exc
+        fix = Text(
+            "Start the simulation later, or run without these purchases",
+            "Commencez la simulation plus tard, ou simulez sans ces achats",
+        )
+        raise refused(said(exc), fix) from exc
 
 
 def _with_comparison(
@@ -277,9 +306,10 @@ def _with_comparison(
 ) -> SimulationResult:
     """Say what the effects are compared with, and compute it when it is current law."""
     from reformlab.interfaces.api import compare_with_current_law
-    from reformlab.templates.carbon_tax.current_law import comparison_entry
+    from reformlab.templates.carbon_tax.current_law import comparison_entry, comparison_point
 
-    if body.compare_with == "current_law":
+    # A reform of the income tax comes with its comparison: the law of the year, whatever the choice
+    if body.compare_with == "current_law" or comparison_point(result.manifest.assumptions) == "tax_law":
         return compare_with_current_law(result, adapter, population_path=population_path, seed=body.seed)
     assumptions = [*result.manifest.assumptions, comparison_entry("no_carbon_tax")]
     return replace(result, manifest=replace(result.manifest, assumptions=assumptions))
@@ -353,6 +383,8 @@ def _persist_run_outputs(
                 population_name=population.recipe["title"] if population else None,
                 population_source=population.origin if population else None,
                 keep=body.keep,
+                investment_decisions=body.investment_decisions,
+                compare_with=body.compare_with,
             ),
         )
     except Exception:
@@ -396,31 +428,28 @@ def _build_run_response(
 def _requested_policy_set(body: RunRequest) -> PolicyPortfolio | None:
     """Return the policies composed on screen, or else the saved set the request names."""
     if body.policies is not None:
-        return build_policy_set(body.portfolio_name or "Unsaved policy set", "", body.policies)
-    return get_policy_sets().get(body.portfolio_name) if body.portfolio_name else None
+        unnamed = Text("Unsaved policies", "Politiques non enregistrées")
+        return build_policy_set(body.portfolio_name or unnamed, "", body.policies)
+    return get_policy_sets().get(str(body.portfolio_name)) if body.portfolio_name else None
 
 
 def _ensure_live_ready(portfolio: PolicyPortfolio) -> None:
     """Reject live runs of a set that contains policies without a simulation."""
-    from reformlab.server.routes.templates import LIVE_READY_TYPES
+    from reformlab.server.routes.templates import LIVE_READY_TYPES, NOT_SIMULATED
 
-    unavailable: list[str] = []
-    for index, policy_cfg in enumerate(portfolio.policies):
-        policy_type = policy_cfg.policy.policy_type
-        if policy_type not in LIVE_READY_TYPES:
-            unavailable.append(f"policy[{index}] '{policy_cfg.name or policy_type}' ({policy_type})")
-
-    if unavailable:
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "what": "This policy set cannot be simulated",
-                "why": f"'{portfolio.name}' has policies without a simulation: {', '.join(unavailable)}",
-                "fix": (
-                    "Remove them from the set. Policy types that can be simulated: "
-                    f"{', '.join(sorted(LIVE_READY_TYPES))}"
-                ),
-            },
+    names = [in_both(policy.name or policy.policy.policy_type) for policy in portfolio.policies]
+    unavailable = listed(
+        [
+            Text(f"'{name.en}'", f"« {name.fr} »")
+            for name, policy in zip(names, portfolio.policies, strict=True)
+            if policy.policy.policy_type not in LIVE_READY_TYPES
+        ]
+    )
+    if unavailable.en:
+        raise Refusal(
+            Text("These policies cannot be simulated", "Ces politiques ne peuvent pas être simulées"),
+            Text(f"{unavailable.en}: {NOT_SIMULATED.en}", f"{unavailable.fr} : {NOT_SIMULATED.fr}"),
+            KEEP_CARBON_TAXES,
         )
 
 
@@ -429,10 +458,13 @@ async def group_columns(population_id: str) -> GroupColumnsResponse:
     """List the columns of a population that can group the results of a run."""
     from reformlab.orchestrator.panel import kinds_of_household, meaning, values_of
 
-    population = _households(get_population_library().find(population_id).data_path)
+    found = get_population_library().find(population_id)
+    population, words = _households(found.data_path), found.recipe.get("values", {})
     assert population is not None
     columns = [
-        GroupColumn(name=shown, meaning=meaning(name), values=values_of(population[name]))
+        GroupColumn(
+            name=shown, meaning=meaning(name), values=values_of(population[name]), labels=words.get(name, {})
+        )
         for shown, name in kinds_of_household(population).items()
     ]
     return GroupColumnsResponse(rows=population.num_rows, columns=columns)

@@ -2,35 +2,87 @@
 // Copyright 2026 Lucas Vivier
 /** The policies of a scenario: made from a template, told in words, and as the server receives them. */
 
-import type { Policy, PortfolioPolicyRequest, Template } from "@/api/types";
+import type { Parameter, Policy, PopulationLibraryItem, PortfolioPolicyRequest, Template, Unit } from "@/api/types";
+import { both, say, t } from "@/language";
 import type { RunSettings } from "@/types/workspace";
-import { formatExact, formatNumber } from "@/utils/formatters";
+import { formatExact, formatPercent, formatRate, toPercent } from "@/utils/formatters";
 
 export type Years = Pick<RunSettings, "startYear" | "endYear">;
 
-/** What a carbon tax can apply to: the names of the server, and those of the screen. */
-export const FUELS: Record<string, string> = {
-  transport_fuel: "motor fuels",
-  heating_fuel: "heating oil",
-  natural_gas: "natural gas",
-};
-
-const REVENUE: Record<string, string> = {
-  "": "The State keeps what the tax brings in.",
-  lump_sum: "All that the tax brings in is paid back, the same amount to every household.",
-  progressive_dividend: "All that the tax brings in is paid back, more to some tenths of households than to others",
-};
+/** What a carbon tax can apply to, as the server names it. */
+export type Fuel = "transport_fuel" | "heating_fuel" | "natural_gas";
+export const FUELS: readonly Fuel[] = ["transport_fuel", "heating_fuel", "natural_gas"];
 
 const TENTHS = Array.from({ length: 10 }, (_, i) => `decile_${i + 1}`);
 
 /** A new policy with the values of a template, and a name that no other policy of the scenario has. */
 export function policyFromTemplate({ name, type, default_policy }: Template, others: Policy[]): Policy {
   const { rate_schedule, ...parameters } = default_policy;
-  const taken = new Set(others.map((policy) => policy.name));
+  const taken = new Set(others.map((policy) => say(policy.name)));
   let number = 1;
-  while (taken.has(number === 1 ? name : `${name} (${number})`)) number++;
-  return { name: number === 1 ? name : `${name} (${number})`, policy_type: type, rate_schedule, parameters };
+  const numbered = () => (number === 1 ? say(name) : `${say(name)} (${number})`);
+  while (taken.has(numbered())) number++;
+  return { name: both(numbered), policy_type: type, rate_schedule, parameters };
 }
+
+/**
+ * A reform of the income tax. It is simulated alone, for the only year whose incomes are known, on tax households:
+ * the server refuses anything else.
+ */
+const TAX_REFORM = "tax_benefit";
+export const isTaxReform = (policies: Pick<Policy, "policy_type">[]): boolean =>
+  policies.some(({ policy_type }) => policy_type === TAX_REFORM);
+
+/** Whether a policy of this type can join these ones. */
+export const canJoin = (policy_type: string, policies: Policy[]): boolean =>
+  policies.length === 0 || !isTaxReform([...policies, { policy_type }]);
+
+/** What the rows of a population must stand for with these policies. */
+export const unitFor = (policies: Policy[]): Unit => (isTaxReform(policies) ? "tax_household" : "household");
+
+/** Why these policies cannot be simulated on a population, or null. */
+export function whyNotOn({ unit }: Pick<PopulationLibraryItem, "unit">, policies: Policy[]): string | null {
+  return policies.length === 0 || unit === unitFor(policies) ? null : t.populations.wrongUnit[unit];
+}
+
+/** The values of the law that a policy changes, by name. Null for one that was typed and cannot be read. */
+export type Changes = Record<string, number | null>;
+export const changesOf = ({ parameters }: Policy): Changes => (parameters.changes ?? {}) as Changes;
+
+/** What a user can change in a policy. */
+export const parametersOf = ({ policy_type }: Pick<Policy, "policy_type">, templates: Template[]): Parameter[] =>
+  templates.find(({ type }) => type === policy_type)?.parameters ?? [];
+
+/**
+ * A reform of the income tax with these values. A reform of the list has its name and its source as long as it has its
+ * very values: any other one is the choice of the user.
+ */
+export function taxReformWith(changes: Changes, templates: Template[]): Policy {
+  const written = (some: unknown) => JSON.stringify(Object.entries(some as Changes).sort());
+  const known = templates.find(({ type, default_policy }) =>
+    type === TAX_REFORM && written(default_policy.changes) === written(changes));
+  return known
+    ? policyFromTemplate(known, [])
+    : { name: both(() => t.policies.fromLaw), policy_type: TAX_REFORM, rate_schedule: {}, parameters: { changes } };
+}
+
+export const isOutOfBounds = ({ lowest, highest }: Parameter, value: number): boolean => value < lowest || value > highest;
+
+/** "11 %" or "10 064". */
+export const figureText = ({ percent }: Parameter, value: number): string =>
+  (percent ? t.percent(formatExact(toPercent(value))) : formatExact(value));
+
+/** "11 %", or "10 064 € de revenu imposable par part". */
+export const valueText = (parameter: Parameter, value: number): string =>
+  figureText(parameter, value) + (parameter.percent ? "" : `\u00a0${say(parameter.unit)}`);
+
+/** "Taux de la 1re tranche imposée : 11 % au lieu de 14 %", for each value changed. */
+const changesText = (policy: Policy, parameters: Parameter[]): string[] =>
+  parameters.flatMap((parameter) => {
+    const value = changesOf(policy)[parameter.name];
+    if (value === undefined || value === null) return [];
+    return [t.policies.changed(say(parameter.label), figureText(parameter, value), valueText(parameter, parameter.in_force))];
+  });
 
 /** What a run and a saved set send to the server. */
 export function policiesRequest(policies: Policy[]): PortfolioPolicyRequest[] {
@@ -59,36 +111,48 @@ export const missingRates = (policy: Policy, years: Years): number[] =>
 /** "€44.6 per tonne", or "€44.6 to €65 per tonne" when the rate changes over the years simulated. */
 export function rateText(policy: Policy, years: Years): string {
   const rates = yearsOf(years).flatMap((year) => policy.rate_schedule[year] ?? []);
-  if (rates.length === 0) return "no rate";
-  const [low, high] = [Math.min(...rates), Math.max(...rates)].map((rate) => `€${formatExact(rate)}`);
-  return `${low === high ? low : `${low} to ${high}`} per tonne`;
+  if (rates.length === 0) return t.policies.noRate;
+  const [low, high] = [Math.min(...rates), Math.max(...rates)].map(formatRate);
+  return t.policies.perTonne(low === high ? low : t.to(low, high));
 }
 
 /** The fuels that at least one of the policies taxes, or the other ones, as the server names them. */
-export const fuelsOf = (policies: Policy[], taxed = true): string[] =>
-  Object.keys(FUELS).filter((fuel) => taxed === policies.some(({ parameters }) =>
+export const fuelsOf = (policies: Policy[], taxed = true): Fuel[] =>
+  FUELS.filter((fuel) => taxed === policies.some(({ parameters }) =>
     (parameters.covered_categories as string[] | undefined)?.includes(fuel) ?? false));
 
 /** "motor fuels and natural gas". */
-export const fuelsText = (fuels: string[]): string => listText(fuels.map((fuel) => FUELS[fuel])) || "no fuel";
+export const fuelsText = (fuels: readonly Fuel[]): string => listText(fuels.map((fuel) => t.theFuels[fuel])) || t.noFuel;
 
-/** "Carbon tax, €80 per tonne on motor fuels". Fuels are only named when some are left out. */
-export const policiesText = (policies: Policy[], years: Years): string =>
+/**
+ * "Carbon tax, €80 per tonne on motor fuels". Fuels are only named when some are left out. A reform of the income tax
+ * is the values it changes when `templates` say what they are, or else its name.
+ */
+export const policiesText = (policies: Policy[], years: Years, templates: Template[] = []): string =>
   policies.map((policy) => {
+    if (isTaxReform([policy])) return changesText(policy, parametersOf(policy, templates)).join(" · ") || say(policy.name);
     const only = policy.policy_type === "carbon_tax" && fuelsOf([policy], false).length > 0;
-    return `${policy.name}, ${rateText(policy, years)}${only ? ` on ${fuelsText(fuelsOf([policy]))}` : ""}`;
+    return t.policies.withRate(say(policy.name), rateText(policy, years), only ? fuelsText(fuelsOf([policy])) : null);
   }).join(" + ");
 
 /** "2026, 2027 and 2028". */
 export const listText = (items: readonly (string | number)[]): string =>
-  items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+  items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")}${t.and}${items[items.length - 1]}`;
 
 const byTenth = (values: Record<string, unknown>): string =>
-  `from the lowest tenth to the highest: ${TENTHS.map((tenth) => formatExact(Number(values[tenth] ?? 1))).join(" · ")}`;
+  TENTHS.map((tenth) => formatExact(Number(values[tenth] ?? 1))).join(" · ");
 
-/** How a carbon tax changes with fuels and with income, and what becomes of its revenue. */
-export function policyText({ policy_type, parameters }: Policy): string[] {
-  if (policy_type !== "carbon_tax") return ["Not simulated yet: a run with this policy is refused."];
+function revenueText(redistribution: string, shares: Record<string, unknown>): string {
+  if (redistribution === "") return t.policies.kept;
+  if (redistribution === "lump_sum") return t.policies.paidBackEqually;
+  return redistribution === "progressive_dividend" ? t.policies.paidBackByTenth(byTenth(shares)) : t.policies.unknownUse(redistribution);
+}
+
+/** How a carbon tax changes with fuels and with income, and what becomes of its revenue; or what a reform changes. */
+export function policyText(policy: Policy, templates: Template[] = []): string[] {
+  const { policy_type, parameters } = policy;
+  if (isTaxReform([policy])) return changesText(policy, parametersOf(policy, templates));
+  if (policy_type !== "carbon_tax") return [t.policies.notSimulated];
   const exemptions = (parameters.exemptions ?? []) as { category?: string; rate_reduction?: number }[];
   const thresholds = (parameters.thresholds ?? []) as Record<string, unknown>[];
   const weights = (parameters.income_weights ?? {}) as Record<string, unknown>;
@@ -99,10 +163,8 @@ export function policyText({ policy_type, parameters }: Policy): string[] {
 
   return [
     ...exemptions.map(({ category = "", rate_reduction = 0 }) =>
-      `The rate is ${formatNumber(rate_reduction * 100)}% lower on ${FUELS[category] ?? category}.`),
-    ...(scale ? [`The rate is multiplied, ${byTenth(scale)}.`] : []),
-    redistribution === "progressive_dividend"
-      ? `${REVENUE[redistribution]}. Shares, ${byTenth(weights)}.`
-      : REVENUE[redistribution] ?? `Unknown use of the revenue: ${redistribution}.`,
+      t.policies.lower(formatPercent(rate_reduction), t.theFuels[category as Fuel] ?? category)),
+    ...(scale ? [t.policies.multiplied(byTenth(scale))] : []),
+    revenueText(redistribution, weights),
   ];
 }

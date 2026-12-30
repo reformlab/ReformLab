@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/** TypeScript interfaces matching the backend Pydantic response models. */
+/** TypeScript interfaces matching the backend Pydantic response models. A `Text` comes in both languages. */
+
+import type { Text, Written } from "@/language";
 
 // ============================================================================
 // Request types
@@ -8,7 +10,7 @@
 
 /** A run of these policies. `portfolio_name` is what the results call them. */
 export interface RunRequest {
-  portfolio_name: string;
+  portfolio_name: Written;
   policies: PortfolioPolicyRequest[];
   start_year: number;
   end_year: number;
@@ -40,10 +42,14 @@ export interface RunResponse {
   run_id: string;
 }
 
-/** A column that can group results. `meaning` is empty when only its name is known. */
+/** The words for the values of a column, when the population gives them. */
+export type Labels = Record<string, Text>;
+
+/** A column that can group results. Without `meaning`, only its name is known. */
 export interface GroupColumn {
   name: string;
-  meaning: string;
+  meaning: Text | null;
+  labels: Labels;
 }
 
 /** The columns of a population that can group the results of a run. */
@@ -55,11 +61,14 @@ export interface GroupColumnsResponse {
 
 export interface MemoryCheckResponse {
   should_warn: boolean;
-  message: string;
+  message: Written;
 }
 
-/** What sorts households into tenths: income by consumption unit, or income alone. */
-export type TenthsBy = "standard_of_living" | "income";
+/** What the effects of a run start from: the choice of the user, or the income tax before a reform. */
+export type StartingPoint = ComparisonPoint | "tax_law";
+
+/** What sorts households into tenths: income by consumption unit, by part of the income tax, or income alone. */
+export type TenthsBy = "standard_of_living" | "income_per_part" | "income";
 
 /** One entry per year and tenth of households; tenth 0 stands for all households. */
 export interface EffectsResponse {
@@ -69,15 +78,23 @@ export interface EffectsResponse {
     households: number[];
     mean_income: number[];
     mean_effect: number[];
+    /** How many gain, how many lose, and how much on average: null when there is nobody. */
+    winners: number[];
+    losers: number[];
+    mean_gain: (number | null)[];
+    mean_loss: (number | null)[];
     revenue: (number | null)[];
     /** What the State gains compared with the starting point. */
     budget: number[];
   };
   metadata: {
-    population_name: string | null;
+    population_name: Written | null;
     population_years: number[];
     weighted: boolean;
-    compared_with: ComparisonPoint;
+    unit: Unit;
+    compared_with: StartingPoint;
+    /** What the State expected the policy to cost, in EUR, and how far from it this run is. Null when no figure is known. */
+    official_cost: { amount: number; gap: number; source: string } | null;
     /** EUR per tonne of CO2; null when the run is not compared with current law. */
     current_law_rate: number | null;
     /** Whether households buy cars and heating systems during the run. */
@@ -110,27 +127,27 @@ export interface InvestmentResponse {
     lowest: number[];
     highest: number[];
   } & Record<`policies_d${number}` | `current_law_d${number}`, number[]>;
-  metadata: { current_law_rate: number; assumptions: string[] };
+  metadata: { current_law_rate: number; assumptions: Text[] };
 }
 
 /** A value behind what households buy: one for all, one per tenth, or one per year. */
 export interface InvestmentParameter {
   name: string;
-  role: string; // What the value is for, in words
-  label: string;
-  unit: string;
+  role: Text; // What the value is for
+  label: Text;
+  unit: Text;
   value: number | number[] | Record<string, number>;
-  source: string;
-  assumption: string | null;
+  source: Text;
+  assumption: Text | null;
   tested_range: [number, number] | null;
 }
 
 export interface InvestmentDecisions {
   available: boolean;
-  why: string | null;
+  why: Text | null;
   first_year: number | null;
   parameters: InvestmentParameter[];
-  assumptions: string[];
+  assumptions: Text[];
 }
 
 /** One entry per year and variant, with the columns `mean_effect_d0` to `mean_effect_d10`. */
@@ -138,8 +155,8 @@ export interface SensitivityResponse {
   data: {
     year: number[];
     variant: string[];
-    label: string[];
-    source: string[];
+    label: Text[];
+    source: Text[];
     revenue: number[];
     budget: number[];
   } & Record<`mean_effect_d${number}`, number[]>;
@@ -149,21 +166,40 @@ export interface SensitivityResponse {
 /** A policy shipped with the server, with its parameters. */
 export interface Template {
   id: string;
-  name: string;
+  name: Written;
   type: string;
-  description: string;
+  description: Written;
   runtime_availability: "live_ready" | "live_unavailable";
   /** Why a run cannot simulate it. */
-  availability_reason: string | null;
+  availability_reason: Text | null;
   default_policy: { rate_schedule: Record<string, number> } & Record<string, unknown>;
+  /** What a user changes one number at a time. Empty for a carbon tax, which has another form. */
+  parameters: Parameter[];
+  start_year: number;
+  end_year: number;
 }
 
-export interface ErrorResponse {
-  error: string;
-  what: string;
-  why: string;
-  fix: string;
-  status_code: number;
+/** An amount or a rate of the law. A policy keeps a new value in `parameters.changes`, under `name`. */
+export interface Parameter {
+  name: string;
+  /** Heading of the parameters in a row that have the same. */
+  group: Text;
+  label: Text;
+  unit: Text;
+  /** Whether a person reads 0.11 as 11 %. */
+  percent: boolean;
+  in_force: number;
+  lowest: number;
+  highest: number;
+  /** Where the value in force comes from. */
+  source: string;
+}
+
+/** What went wrong, why, and how to fix it. */
+export interface Problem {
+  what: Written;
+  why: Written;
+  fix: Written;
 }
 
 // ============================================================================
@@ -171,7 +207,7 @@ export interface ErrorResponse {
 // ============================================================================
 
 export interface PortfolioPolicyRequest {
-  name: string;
+  name: Written;
   policy_type: string;
   rate_schedule: Record<string, number>;
   exemptions: Record<string, unknown>[];
@@ -189,12 +225,13 @@ export interface PortfolioContent {
 /** Policies that apply to the same thing in the same years, in words: their amounts add up. */
 export interface PolicyOverlap {
   policy_indices: number[];
-  description: string;
+  description: Text;
 }
 
 /** A policy, as a saved set gives it and as the scenario keeps it. */
 export interface Policy {
-  name: string;
+  /** In both languages when it comes from the server or the example. */
+  name: Written;
   policy_type: string;
   /** EUR per tonne of CO2, by year. */
   rate_schedule: Record<string, number>;
@@ -203,7 +240,7 @@ export interface Policy {
 
 export interface PortfolioListItem {
   name: string;
-  description: string;
+  description: Written;
   policy_count: number;
 }
 
@@ -224,16 +261,17 @@ export interface ResultListItem {
   status: string;
   data_available: boolean;
   keep: Keep;
-  portfolio_name: string | null; // what the screen called the policies
+  portfolio_name: Written | null; // what the screen called the policies
   /** As they were computed, whatever the name says. */
   policies: Policy[];
   population_id: string | null;
-  population_name: string | null;
+  population_name: Written | null;
+  /** Whether households bought cars and heating systems, and the starting point; null when it was not recorded. */
+  investment_decisions: boolean | null;
+  compare_with: StartingPoint | null;
 }
 
 export interface ResultDetailResponse extends ResultListItem {
-  /** Whether households bought cars and heating systems; null for a run that did not record it. */
-  investment_decisions: boolean | null;
   manifest_id: string;
   adapter_version: string;
   started_at: string;
@@ -249,13 +287,13 @@ export interface ResultDetailResponse extends ResultListItem {
 export interface ColumnInfo {
   name: string;
   type: string;
-  /** What the simulation reads in it, with its unit; empty for any other column. */
-  description: string;
+  /** What the simulation reads in it, with its unit; null for any other column. */
+  description: Text | null;
 }
 
 export interface PopulationPreviewResponse {
   id: string;
-  name: string;
+  name: Written;
   rows: Record<string, unknown>[];
   columns: ColumnInfo[];
   total_rows: number;
@@ -301,61 +339,72 @@ export interface PopulationCrosstabResponse {
   truncated: boolean;
 }
 
+/** What one line of a population stands for. */
+export type Unit = "household" | "tax_household";
+
 /** A population of the library. One that cannot be used gives its `problem`, and no rows. */
 export interface PopulationLibraryItem {
   id: string;
-  name: string;
+  name: Written;
   origin: "bundled" | "uploaded";
-  description: string;
+  description: Text | null;
   years: number[];
   rows: number | null;
-  /** What the rows stand for: the sum of their weights. */
+  /** How many households or tax households the rows stand for: the sum of their weights. */
   households: number | null;
-  warnings: string[];
+  unit: Unit;
+  warnings: Written[];
   checks_passed: number;
   checks_total: number;
-  problem: { what: string; why: string; fix: string } | null;
+  problem: Problem | null;
 }
 
 export interface RecipeSource {
   id: string;
-  title: string;
+  title: Written;
   url: string;
   file: string | null;
   sha256: string | null;
-  published: string | null;
-  downloaded: string | null;
-  licence: string | null;
+  published: Written | null;
+  downloaded: Written | null;
+  licence: Written | null;
+}
+
+/** One figure among several, with the words that say which one. */
+export interface RecipeFigure {
+  label: Text;
+  /** A text is a fingerprint: it is shown as it is. */
+  value: number | string;
 }
 
 export interface RecipeStep {
-  method: string;
-  description: string;
+  method: Text;
+  description: Text;
   seed: number | null;
-  counts: Record<string, unknown> | null;
+  counts: RecipeFigure[];
 }
 
 export interface RecipeAssumption {
   name: string;
-  label: string;
-  value: unknown;
-  unit: string;
-  range: unknown;
-  source: string | null;
+  label: Text;
+  value: number | number[] | Text | RecipeFigure[];
+  unit: Text | null;
+  range: Text;
+  source: Text | null;
   /** Why it had to be supposed, when no source gives it. */
-  assumption: string | null;
+  assumption: Text | null;
 }
 
 export interface RecipeCheck {
-  name: string;
+  name: Text;
   obtained: number;
   published: number;
-  unit: string;
-  source: string;
+  unit: Text;
+  source: Text;
   /** Largest gap accepted, as a share of the published figure. */
   tolerance: number | null;
   passed: boolean;
-  explanation: string;
+  explanation: Text | null;
 }
 
 /** A population and how it was made. A table that a user uploaded only has warnings. */
@@ -364,14 +413,16 @@ export interface PopulationDetail extends PopulationLibraryItem {
   steps: RecipeStep[];
   assumptions: RecipeAssumption[];
   checks: RecipeCheck[];
+  /** By column, the words for its values. */
+  values: Record<string, Labels>;
 }
 
 /** A column that the simulation reads in a table. */
 export interface TableColumn {
   name: string;
-  label: string;
-  unit: string;
-  rule: string;
+  label: Text;
+  unit: Text | null;
+  rule: Text;
   required: boolean;
   energy: boolean;
 }

@@ -20,22 +20,21 @@ import { getEffects, getSensitivity } from "@/api/indicators";
 import type { EffectsResponse, SensitivityResponse } from "@/api/types";
 import { AXIS_TICK, CHART_COLORS, fromZero, GRID_PROPS, TOOLTIP_STYLE } from "@/components/simulation/chart-theme";
 import {
-  COMPARISON_POINTS,
-  money,
   type RangeColumn,
   rangeOf,
   rangeOfDifference,
   rangeText,
   sameSize,
   signed,
-  signedMoney,
+  signedTotal,
   startingPoint,
-  TENTHS_BY,
-  UNEVEN_TENTHS,
+  wordsOf,
 } from "@/components/simulation/effects";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
+import { say, t, textsOf } from "@/language";
 import { reasonOf } from "@/utils/errors";
+import { formatRate, formatTotal } from "@/utils/formatters";
 import { escapeCsvField, saveFile } from "@/utils/save-file";
 
 export interface ComparedRun {
@@ -46,30 +45,32 @@ export interface ComparedRun {
   computed: string;
 }
 
-interface LoadedRun extends ComparedRun {
+/** What the server gives for a run, whatever the language. */
+interface Figures {
   effects: EffectsResponse;
   sensitivity: SensitivityResponse | null;
   /** Why there is no range, when there is none. */
-  noRange: string | null;
+  noRange: unknown;
 }
+type LoadedRun = ComparedRun & Figures;
 
-async function load(run: ComparedRun): Promise<LoadedRun> {
-  let noRange: string | null = null;
+async function load(id: string): Promise<Figures> {
+  let noRange: unknown = null;
   const [effects, sensitivity] = await Promise.all([
-    getEffects(run.id).catch((error: unknown) => { throw new Error(`${run.label}: ${reasonOf(error)}`); }),
-    getSensitivity(run.id).catch((error: unknown) => { noRange = reasonOf(error); return null; }),
+    getEffects(id),
+    getSensitivity(id).catch((error: unknown) => { noRange = error; return null; }),
   ]);
-  return { ...run, effects, sensitivity, noRange };
+  return { effects, sensitivity, noRange };
 }
 
 /** What a run gives in one year for one line: the revenue, or the mean effect on a tenth (0 = all). */
 function valueOf(run: LoadedRun, column: RangeColumn, year: number): number | null {
   const { data } = run.effects;
-  const total = column === "revenue" || column === "budget";
+  const total = column === "revenue" || column === "budget" || column === "cost";
   const tenth = total ? 0 : Number(column.slice("mean_effect_d".length));
   const i = data.year.findIndex((value, index) => value === year && data.decile[index] === tenth);
   if (i < 0) return null;
-  return total ? data[column][i] : data.mean_effect[i];
+  return !total ? data.mean_effect[i] : column === "cost" ? -data.budget[i] : data[column][i];
 }
 
 /** Number of households in each tenth. */
@@ -88,14 +89,18 @@ interface Line {
 
 /** Without weights, the households of a file say nothing about the State budget. */
 function linesFor(runs: LoadedRun[]): Line[] {
-  const { what } = TENTHS_BY[runs[0].effects.metadata.tenths_by];
-  const budget: Line = { label: "Change in the State budget, before VAT", column: "budget", format: signedMoney };
+  const { metadata } = runs[0].effects;
+  const { lowest, highest } = t.sorted[metadata.tenths_by];
+  const reform = metadata.compared_with === "tax_law";
+  const budget: Line = reform
+    ? { label: t.taxReform.costOrGain, column: "cost", format: formatTotal }
+    : { label: t.effects.budget, column: "budget", format: signedTotal };
   return [
-    { label: "Tax paid by households, before VAT", column: "revenue", format: money },
+    ...(reform ? [] : [{ label: t.effects.tax, column: "revenue" as const, format: formatTotal }]),
     ...(runs.every((run) => run.effects.metadata.weighted) ? [budget] : []),
-    { label: "All households", column: "mean_effect_d0", format: signed },
+    { label: textsOf(metadata.unit).comparison.everyone, column: "mean_effect_d0", format: signed },
     ...TENTHS.map((tenth): Line => ({
-      label: `Tenth ${tenth}${tenth === 1 ? ` (lowest ${what})` : tenth === 10 ? ` (highest ${what})` : ""}`,
+      label: t.effects.oneTenth(tenth, tenth === 1 ? lowest : tenth === 10 ? highest : null),
       column: `mean_effect_d${tenth}`,
       format: signed,
     })),
@@ -103,10 +108,11 @@ function linesFor(runs: LoadedRun[]): Line[] {
 }
 
 function startOf({ effects: { metadata } }: LoadedRun): string {
-  const point = COMPARISON_POINTS[metadata.compared_with];
-  return metadata.current_law_rate === null ? point : `${point} (€${metadata.current_law_rate} per tonne)`;
+  const point = t.points[metadata.compared_with];
+  return metadata.current_law_rate === null ? point : t.comparison.point(point, formatRate(metadata.current_law_rate));
 }
 
+/** The names of the columns are for programs: they stay the same in both languages. */
 function exportCsv(runs: LoadedRun[], years: number[]) {
   const lines = [["run", "policies", "run_id", "compared_with", "year", "line", "value", "low", "high"].join(",")];
   for (const run of runs) {
@@ -121,30 +127,40 @@ function exportCsv(runs: LoadedRun[], years: number[]) {
 }
 
 export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
-  const [loaded, setLoaded] = useState<LoadedRun[] | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [figures, setFigures] = useState<Record<string, Figures>>({});
+  const [problem, setProblem] = useState<{ id: string; error: unknown } | null>(null);
   const [chosenYear, setChosenYear] = useState<number | null>(null);
 
+  const ids = runs.map(({ id }) => id).join(" ");
   useEffect(() => {
     let current = true;
-    setLoaded(null);
     setProblem(null);
-    Promise.all(runs.map(load))
-      .then((results) => { if (current) setLoaded(results); })
-      .catch((error: unknown) => { if (current) setProblem(reasonOf(error)); });
+    for (const id of ids.split(" ")) {
+      load(id)
+        .then((one) => { if (current) setFigures((others) => ({ ...others, [id]: one })); })
+        .catch((error: unknown) => { if (current) setProblem((first) => first ?? { id, error }); });
+    }
     return () => { current = false; };
-  }, [runs]);
+  }, [ids]);
 
-  if (problem) {
-    return <p role="alert" className="text-xs text-red-700">These runs cannot be compared. {problem}.</p>;
+  const failed = problem && runs.find(({ id }) => id === problem.id);
+  if (failed) {
+    return (
+      <p role="alert" className="text-xs text-red-700">
+        {t.comparison.notPossible(`${failed.label}${t.colon}${reasonOf(problem.error)}`)}
+      </p>
+    );
   }
-  if (!loaded) return <p role="status" className="text-xs text-slate-500">Loading the runs…</p>;
+  const loaded = runs.flatMap((run): LoadedRun[] => (run.id in figures ? [{ ...run, ...figures[run.id] }] : []));
+  if (loaded.length < runs.length) return <p role="status" className="text-xs text-slate-500">{t.results.loading}</p>;
 
+  if (new Set(loaded.map((run) => run.effects.metadata.unit)).size > 1) {
+    return <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">{t.comparison.otherUnits}</p>;
+  }
   if (new Set(loaded.map(startOf)).size > 1) {
     return (
       <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
-        These runs do not have the same starting point, so their effects cannot be compared:{" "}
-        {loaded.map((run) => `${run.label} is compared with ${startOf(run)}`).join(", ")}. Run them again with the same one.
+        {t.comparison.otherStart(loaded.map((run) => t.comparison.start(run.label, startOf(run))).join(", "))}
       </p>
     );
   }
@@ -152,12 +168,13 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
   const years = [...new Set(loaded[0].effects.data.year)].filter((year) =>
     loaded.every((run) => run.effects.data.year.includes(year)));
   if (years.length === 0) {
-    return <p role="alert" className="text-xs text-red-700">These runs have no year in common.</p>;
+    return <p role="alert" className="text-xs text-red-700">{t.comparison.noYear}</p>;
   }
   const year = chosenYear !== null && years.includes(chosenYear) ? chosenYear : years[0];
   const [reference, ...others] = loaded;
-  const populations = new Set(loaded.map((run) => run.effects.metadata.population_name));
-  const sorted = TENTHS_BY[reference.effects.metadata.tenths_by];
+  const populations = new Set(loaded.map((run) => say(run.effects.metadata.population_name ?? "")));
+  const { tenths_by: sortedBy, compared_with: point } = reference.effects.metadata;
+  const words = textsOf(reference.effects.metadata.unit).comparison;
   const purchases = new Set(loaded.map((run) => run.effects.metadata.investment_decisions));
   const bars = TENTHS.map((tenth) => ({
     tenth,
@@ -168,10 +185,10 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
   return (
     <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-3">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm font-semibold text-slate-900">Effect on household income</p>
+        <p className="text-sm font-semibold text-slate-900">{words.title}</p>
         <div className="flex items-center gap-2">
           <Select
-            aria-label="Year compared"
+            aria-label={t.comparison.year}
             className="w-24"
             value={String(year)}
             onChange={(event) => { setChosenYear(Number(event.target.value)); }}
@@ -180,37 +197,34 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
           </Select>
           <Button variant="outline" size="sm" onClick={() => { exportCsv(loaded, years); }}>
             <Download className="mr-1 h-3.5 w-3.5" />
-            Export CSV
+            {t.comparison.export}
           </Button>
         </div>
       </div>
 
       {populations.size > 1 ? (
         <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
-          These runs use different populations: their differences do not come from the policies alone.
+          {words.otherPopulations}
         </p>
       ) : null}
-      {loaded.some((run) => TENTHS_BY[run.effects.metadata.tenths_by] !== sorted) ? (
+      {loaded.some((run) => run.effects.metadata.tenths_by !== sortedBy) ? (
         <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
-          These runs do not sort households in the same way, by income or by standard of living: compare all households,
-          not tenth by tenth.
+          {words.otherSorting}
         </p>
       ) : null}
       {purchases.size > 1 ? (
         <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
-          Households buy cars and heating systems in {loaded.filter((run) => run.effects.metadata.investment_decisions).map((run) => run.label).join(", ")} only:
-          the differences do not come from the policies alone.
+          {t.comparison.purchases(loaded.filter((run) => run.effects.metadata.investment_decisions).map((run) => run.label).join(", "))}
         </p>
       ) : null}
 
       {loaded.every((run) => sameSize(tenthsOf(run, year))) ? null : (
-        <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">{UNEVEN_TENTHS}</p>
+        <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">{wordsOf(reference.effects.metadata).uneven}</p>
       )}
 
       <p className="text-xs text-slate-700">{startingPoint(reference.effects.metadata)}</p>
       <p className="text-xs text-slate-500">
-        Income with each policy minus income under {COMPARISON_POINTS[reference.effects.metadata.compared_with]}, in
-        euros per household and year, by tenth of households from the lowest {sorted.what} (1) to the highest (10)
+        {words.chart(t.under[point], t.sorted[sortedBy].fromTo(1, 10))}
       </p>
       <div className="h-64">
         <ResponsiveContainer width="100%" height="100%">
@@ -221,7 +235,7 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
             <ReferenceLine y={0} stroke={AXIS_TICK.fill} />
             <Tooltip
               contentStyle={TOOLTIP_STYLE}
-              labelFormatter={(tenth) => `Tenth ${String(tenth)}`}
+              labelFormatter={(tenth) => t.effects.oneTenth(Number(tenth), null)}
               formatter={(value) => signed(Number(value))}
             />
             <Legend
@@ -248,7 +262,7 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
                 </th>
               ))}
               {others.map((run) => (
-                <th key={run.id} className="pl-3 font-medium">{run.label} minus {reference.label}</th>
+                <th key={run.id} className="pl-3 font-medium">{t.comparison.minus(run.label, reference.label)}</th>
               ))}
             </tr>
           </thead>
@@ -277,10 +291,11 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
       </div>
 
       <p className="text-xs text-slate-500">
-        Ranges run from the lowest to the highest result when one documented input changes at a time. They are not
-        confidence intervals. For a difference, the same input changes in both runs.
-        {" "}{sorted.note}
-        {loaded.map((run) => (run.noRange ? ` No range for ${run.label}: ${run.noRange}.` : ""))}
+        {[
+          t.comparison.ranges,
+          t.sorted[sortedBy].note,
+          ...loaded.flatMap((run) => (run.noRange ? [t.comparison.noRange(run.label, reasonOf(run.noRange))] : [])),
+        ].join(" ")}
       </p>
     </div>
   );

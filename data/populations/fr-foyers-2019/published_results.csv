@@ -1,0 +1,30 @@
+key,value,unit,tolerance,source
+taxed,19.599239,million tax households,0.10,I
+taxed_under_15000,1.336764,million tax households,0.10,I
+taxed_30000_50000,5.657287,million tax households,0.10,I
+income_tax,76.929319,billion EUR,0.10,I
+tax_above_100000,34.208994,billion EUR,0.10,I
+discount_used,14.3,million tax households,,S
+discount_exempts,5.7,million tax households,,S
+cost,5040,million EUR,0.10,S
+winners,16.877,million tax households,0.10,S
+mean_gain,303,EUR a year,0.10,S
+scale,-6795,million EUR,0.15,S
+discount_ceilings,3333,million EUR,,S
+discount_slope,-2317,million EUR,,S
+discount,1016,million EUR,0.25,S
+modest_income_reduction,739,million EUR,0.25,S
+gain_tenth_1,121,EUR a year,0.20,S
+gain_tenth_2,164,EUR a year,0.20,S
+gain_tenth_3,232,EUR a year,0.20,S
+gain_tenth_4,299,EUR a year,0.20,S
+gain_tenth_5,440,EUR a year,0.20,S
+gain_tenth_6,573,EUR a year,0.20,S
+gain_tenth_7,535,EUR a year,0.20,S
+gain_tenth_8,293,EUR a year,0.20,S
+gain_tenth_9,188,EUR a year,0.20,S
+gain_tenth_10,187,EUR a year,0.20,S
+tenth_bounds,22724.2,EUR a year per part,,S
+insee_cost,5390,million EUR,,N
+insee_winners,15.320,million households (ours: tax households),,N
+insee_mean_gain,350,EUR a year by household (ours: by tax household),,N

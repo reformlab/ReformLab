@@ -5,8 +5,9 @@ Every comparison between ReformLab and figures published by others, kept with it
 | Study | What it checks | Computed by ReformLab | Figures |
 | --- | --- | --- | --- |
 | OFCE, January 2020: French carbon tax at 44.6 EUR/t | Tax by tenth of households and on average | Yes | [Sources and gaps](../data/populations/fr-deciles-2017/_sources.md), checked by `tests/acceptance/test_published_figures.py` |
-| Train and Croissant: heating systems in California | The logit of the investment decisions: constants, then a cost that changes. Not the French values | Yes, `investment/logit.py` | [Result](heating_california/result.md), checked by `tests/acceptance/test_open_studies.py` |
+| Train and Croissant: heating systems in California | The logit of the investment decisions: constants, then a cost that changes. Not the French values | Yes, `investment/model.py` | [Result](heating_california/result.md), checked by `tests/acceptance/test_open_studies.py` |
 | Tomás et al. 2023: tax on diesel in Spain | A tax on a survey of real households, in another country: loss by tenth, revenue paid back, inequality | Yes | [Result](spain_diesel/result.md), checked by the same file, in `check.sh full` |
+| Sénat, report 140 of 2019-2020: French income tax cut of 2020 | A reform outside the environment, on tax households: cost, winners, gain by tenth, nine families | Yes, with OpenFisca | [Result](income_tax_2020/result.md), checked by `tests/computation/test_income_tax_reform.py`, in `check.sh full` |
 
 Each folder holds `study.py`, which says where the study and its data are, and `result.md`, which it writes. To do one again:
 
@@ -33,3 +34,25 @@ Not explained:
 - Our losses are lower in eight tenths of households out of ten, by 2 % on average over all.
 - The rise of the price: the study writes "just over 9 euro cents" a litre and 8.7 %. In the survey, 8.7 % is 10.5 cents. The study may count its cents without VAT.
 - Spending on diesel: +4.8 % published, +6.9 % with the price rise and the elasticity of the study.
+
+## Gaps of the French income tax cut of 2020
+
+ReformLab applies the law exactly: the nine families of the Senate report are found again within one euro. On [tax households](../data/populations/fr-foyers-2019/_sources.md) rebuilt from open data, it gives the right order of magnitude and the right spread of the cut of 2020, with a cost 9 % above the official one. It does not validate the level of the tax (+25 %), nor reforms aimed at high incomes or large families.
+
+The tolerances were set before any calculation and have not moved. The published tax was never used to make the population.
+
+- **Cost, 9.4 % higher, just within the tolerance of 10 %.** It is within because of two tax reductions, for care homes (-34 million EUR) and overseas (-36), whose split by income and family is an assumption. Without either one the cost is 10.1 % higher, without both 10.8 %: out of the tolerance. Gifts and schools move it by 2 million.
+- **These reductions could only lower the cost.** They were added in one attempt, with the method written beforehand, after we had written that nothing more would be corrected. The reason was a known part of the law that was missing. Being under 10 % therefore confirms nothing.
+- **The estimate of the Government is below our whole range**, 5,194 to 5,585 million EUR.
+- **Income tax of 2019, 25 % higher: out of the tolerance.** Ours is before tax credits, the published one after them. Of the gap of 18.9 billion EUR, 9.1 come from incomes above 100,000 EUR: credits would have to be about 10,000 EUR for each, which nothing proves. Ours also has about 1.0 billion of the contribution on high incomes in it. We do not know if the published one has it.
+- **Number of tax households that pay: right in total, by two errors that offset each other.** Under 15,000 EUR, 1.34 million pay and none in ours. From 30,000 to 50,000 EUR, 5.66 million pay and 7.07 in ours.
+- **The 82,000 tax households that lose with this cut, as it was voted, are an artefact**, not an effect of the reform. With another reform, losers can be real. `fr_foyers_2019.py` gives some capital income at the flat tax to every tax household of a bracket of income, when only some have any. Without this income, nobody loses more than 1 EUR, and INSEE finds nobody who loses.
+- **INSEE counts households of metropolitan France**, not tax households, with incomes brought to 2021. Its cost, 5,390 million EUR, is 7 % above that of the Government: this gap mixes the year and who is counted.
+- **The grid of incomes was made finer after a first result.** With steps of 500 EUR, the gain of tenth 3 was 21 % above the published one, out of the tolerance of 20 %. With 250 or 125 EUR, it is 6 % above: the grid was too coarse. The cost did not move, and the gap on the winners grew from 4.8 to 6.1 %. These are the figures of the choice. With OpenFisca-France 177.1.10, now used, the gaps are 19.6 % with 500 EUR, 5.6 % with 250 and 9.1 % with 125.
+
+Not explained:
+
+- 6 % too many winners.
+- The year of the incomes used by the Government: the report does not give it in what was read.
+
+Not compared: the effect by tenth of standard of living, published by INSEE. It needs households.

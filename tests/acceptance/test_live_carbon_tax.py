@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 from pathlib import Path
 
 import pytest
@@ -24,7 +25,12 @@ _POPULATION = "made-up-100"
 _TEMPLATE = "carbon-tax-flat-no-redistribution"
 
 _SHIPPED = Path(__file__).resolve().parents[2] / "data" / "populations"
-_BUNDLED_POPULATIONS = sorted(path.name for path in _SHIPPED.iterdir() if path.is_dir())
+# Those of households. Tax households: tests/computation/test_income_tax_reform.py
+_BUNDLED_POPULATIONS = sorted(
+    path.parent.name
+    for path in _SHIPPED.glob("*/recipe.json")
+    if json.loads(path.read_text(encoding="utf-8"))["output"]["unit"] == "household"
+)
 
 
 def _run(api: TestClient, rate: float, population_id: str = _POPULATION) -> str:
@@ -104,8 +110,8 @@ def test_manifest_states_the_assumptions(api: TestClient) -> None:
     result = get_result_cache().get(_run(api, rate=44.0))
     assert result is not None
     stated = {entry["key"]: entry["value"] for entry in result.manifest.assumptions}
-    assert "disposable income" in stated["income_concept"]
-    assert "tCO2" in stated["taxed_emissions"]
+    assert "disposable income" in stated["income_concept"]["en"]
+    assert "tCO2" in stated["taxed_emissions"]["en"]
 
 
 def test_a_stored_run_can_be_checked_for_changes(api: TestClient) -> None:

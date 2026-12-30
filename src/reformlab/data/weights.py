@@ -9,6 +9,9 @@ statistic uses it.
 
 Tenths sort households by standard of living, as published studies do: their income
 divided by their consumption units. Without a ``consumption_units`` column, by income.
+
+A row can also be a tax household, the persons on one tax declaration: two partners who are not
+married are two of them. The column ``tax_parts`` says so, and tenths then sort by income per part.
 """
 
 from __future__ import annotations
@@ -20,10 +23,24 @@ import numpy as np
 import pyarrow as pa
 import pyarrow.compute as pc
 
+from reformlab.text import Text
+
 WEIGHT_COLUMN = "household_weight"
 CONSUMPTION_UNITS = "consumption_units"
 
-TenthsBy = Literal["standard_of_living", "income"]
+TAX_PARTS = "tax_parts"
+
+TenthsBy = Literal["standard_of_living", "income_per_part", "income"]
+Unit = Literal["household", "tax_household"]
+
+# What a row stands for: one, several. Tax households are never called households
+ROW_STANDS_FOR: dict[Unit, tuple[Text, Text]] = {
+    "household": (Text("household", "ménage"), Text("households", "ménages")),
+    "tax_household": (Text("tax household", "foyer fiscal"), Text("tax households", "foyers fiscaux")),
+}
+
+# What the income is divided by before sorting, and what this gives
+_DIVIDED_BY: dict[str, TenthsBy] = {TAX_PARTS: "income_per_part", CONSUMPTION_UNITS: "standard_of_living"}
 
 
 def numbers(table: pa.Table, name: str) -> np.ndarray:
@@ -31,7 +48,12 @@ def numbers(table: pa.Table, name: str) -> np.ndarray:
     try:
         return np.asarray(pc.cast(table[name], pa.float64()).to_numpy(), dtype=float)
     except pa.ArrowInvalid as exc:
-        raise ValueError(f"The column '{name}' does not hold numbers") from exc
+        raise ValueError(
+            Text(
+                f"The column '{name}' does not hold numbers",
+                f"La colonne « {name} » ne contient pas de nombres",
+            )
+        ) from exc
 
 
 def household_weights(table: pa.Table) -> np.ndarray:
@@ -45,7 +67,12 @@ def household_weights(table: pa.Table) -> np.ndarray:
     column = pc.cast(table.column(WEIGHT_COLUMN), pa.float64())
     weights = np.asarray(column.to_numpy(), dtype=float)
     if column.null_count or not np.all(np.isfinite(weights)) or np.any(weights < 0):
-        raise ValueError(f"{WEIGHT_COLUMN!r} must be a finite number, 0 or more, in every row")
+        raise ValueError(
+            Text(
+                f"{WEIGHT_COLUMN} must be a number, 0 or more, in every row",
+                f"{WEIGHT_COLUMN} doit être un nombre, 0 ou plus, à chaque ligne",
+            )
+        )
     return weights
 
 
@@ -77,7 +104,12 @@ def weighted_deciles(incomes: np.ndarray, weights: np.ndarray) -> np.ndarray:
     can differ from the unweighted deciles, which interpolate between incomes.
     """
     if not len(incomes) or weights.sum() <= 0:
-        raise ValueError("Cannot compute deciles: no household has a positive weight")
+        raise ValueError(
+            Text(
+                "Tenths cannot be made: no row has a weight above 0",
+                "Les dixièmes ne peuvent pas être formés : aucune ligne n'a un poids supérieur à 0",
+            )
+        )
     order = np.argsort(incomes, kind="stable")
     sorted_incomes = incomes[order]
     shares = np.cumsum(weights[order])
@@ -87,24 +119,34 @@ def weighted_deciles(incomes: np.ndarray, weights: np.ndarray) -> np.ndarray:
     return np.asarray(1 + np.searchsorted(boundaries, incomes, side="left"), dtype=np.int64)
 
 
+def unit_of(columns: Collection[str]) -> Unit:
+    """Say what a row of a table with these columns is. Nothing else in ReformLab decides it."""
+    return "tax_household" if TAX_PARTS in columns else "household"
+
+
 def tenths_by(columns: Collection[str]) -> TenthsBy:
     """Say what sorts the households of a table with these columns, from the first tenth to the last."""
-    return "standard_of_living" if CONSUMPTION_UNITS in columns else "income"
+    return next((order for name, order in _DIVIDED_BY.items() if name in columns), "income")
 
 
 def household_tenths(table: pa.Table, income: str = "income") -> np.ndarray:
     """Return the tenth (1-10) of each household, 1 for the lowest standard of living.
 
     Raises:
-        ValueError: If the consumption units are there and are not above 0 in every row.
+        ValueError: If the consumption units, or the parts, are not above 0 in every row.
     """
     if not table.num_rows:
         return np.array([], dtype=np.int64)
     incomes = numbers(table, income)
-    if tenths_by(table.column_names) == "standard_of_living":
-        units = numbers(table, CONSUMPTION_UNITS)
+    if divider := next((name for name in _DIVIDED_BY if name in table.column_names), None):
+        units = numbers(table, divider)
         if not np.all(np.isfinite(units)) or units.min() <= 0:
-            raise ValueError(f"{CONSUMPTION_UNITS!r} must be a number above 0 in every row")
+            raise ValueError(
+                Text(
+                    f"{divider} must be a number above 0 in every row",
+                    f"{divider} doit être un nombre supérieur à 0 à chaque ligne",
+                )
+            )
         incomes = incomes / units
     return weighted_deciles(incomes, household_weights(table))
 

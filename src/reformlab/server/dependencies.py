@@ -14,13 +14,14 @@ from collections import OrderedDict
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from fastapi import HTTPException
+from reformlab.server.result_store import ResultStoreError
+from reformlab.text import Refusal, Text
 
 if TYPE_CHECKING:
     from reformlab.computation.adapter import ComputationAdapter
     from reformlab.interfaces.result import SimulationResult
     from reformlab.population.library import PopulationLibrary
-    from reformlab.server.result_store import ResultStore
+    from reformlab.server.result_store import ResultMetadata, ResultStore
     from reformlab.templates.portfolios import PolicySetStore
 
 logger = logging.getLogger(__name__)
@@ -84,6 +85,45 @@ class ResultCache:
         return disk_result
 
 
+def metadata_of(run_id: str, store: ResultStore) -> ResultMetadata:
+    """Return what is stored about a run, or answer 404."""
+    try:
+        return store.get_metadata(run_id)
+    except ResultStoreError as exc:
+        raise Refusal(
+            Text(f"There is no run '{run_id}'", f"Il n'y a pas de simulation « {run_id} »"),
+            Text(
+                "It was deleted, or this server never had it",
+                "Elle a été supprimée, ou ce serveur ne l'a jamais eue",
+            ),
+            Text("Choose another run in the list", "Choisissez une autre simulation dans la liste"),
+            status_code=404,
+        ) from exc
+
+
+def result_of(run_id: str, cache: ResultCache, store: ResultStore) -> SimulationResult:
+    """Return the results of a run, or answer 409 when it has none."""
+    metadata_of(run_id, store)
+    result = cache.get_or_load(run_id, store)
+    if result is None or result.kept is None:
+        raise Refusal(
+            Text(
+                f"The results of run '{run_id}' cannot be read",
+                f"Les résultats de la simulation « {run_id} » ne peuvent pas être lus",
+            ),
+            Text(
+                "This run failed, or its rows are no longer stored",
+                "Cette simulation a échoué, ou ses lignes ne sont plus conservées",
+            ),
+            Text(
+                "Run the simulation again, or choose another one",
+                "Relancez la simulation, ou choisissez-en une autre",
+            ),
+            status_code=409,
+        )
+    return result
+
+
 # Global singletons
 _result_cache = ResultCache(max_size=10)
 _adapter: ComputationAdapter | None = None
@@ -135,7 +175,7 @@ def _create_adapter() -> ComputationAdapter:
     """Create OpenFisca with the French law.
 
     Raises:
-        HTTPException: 503 when it cannot start. A mock would answer with made-up figures that
+        Refusal: 503 when it cannot start. A mock would answer with made-up figures that
             look like results.
     """
     from reformlab.interfaces.api import create_adapter
@@ -144,11 +184,12 @@ def _create_adapter() -> ComputationAdapter:
         return create_adapter()
     except Exception as exc:
         logger.exception("event=adapter_unavailable")
-        raise HTTPException(
+        raise Refusal(
+            Text("No computation engine", "Pas de moteur de calcul"),
+            Text(f"OpenFisca cannot start: {exc}", f"OpenFisca ne démarre pas : {exc}"),
+            Text(
+                "Install OpenFisca on the server: uv sync --extra server --extra openfisca",
+                "Installez OpenFisca sur le serveur : uv sync --extra server --extra openfisca",
+            ),
             status_code=503,
-            detail={
-                "what": "No computation engine",
-                "why": f"OpenFisca cannot start: {exc}",
-                "fix": "Install OpenFisca on the server: uv sync --extra server --extra openfisca",
-            },
         ) from exc

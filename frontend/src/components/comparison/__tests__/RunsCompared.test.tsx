@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/api/indicators", () => ({ getEffects: vi.fn(), getSensitivity: vi.fn() }));
 
+import { ApiError } from "@/api/client";
 import { getEffects, getSensitivity } from "@/api/indicators";
 import { RunsCompared } from "@/components/comparison/RunsCompared";
 import { effectsOf, sensitivityOf } from "./run-figures";
@@ -24,9 +25,8 @@ function serve(figures: typeof FIGURES) {
   vi.mocked(getSensitivity).mockImplementation((id) => Promise.resolve(sensitivityOf(figures[id])));
 }
 /** Compare run-a with run-b, unless `ids` says otherwise. */
-const compare = (ids = ["run-a", "run-b"]) => {
+const compare = (ids = ["run-a", "run-b"]) =>
   render(<RunsCompared runs={ids.map((id) => ({ id, label: `Policy ${id.slice(-1).toUpperCase()}`, computed: "Carbon tax, €80 per tonne" }))} />);
-};
 /** The same runs, with something else about the second one. */
 const withB = (figures: Partial<Figures>) => ({ ...FIGURES, "run-b": { ...FIGURES["run-b"], ...figures } });
 
@@ -72,6 +72,21 @@ describe("RunsCompared", () => {
     expect(screen.queryByRole("button", { name: "Export CSV" })).not.toBeInTheDocument();
   });
 
+  it("compares two reforms of the income tax by their cost, and never one with a carbon tax", async () => {
+    const reform: Partial<Figures> = { comparedWith: "tax_law", tenthsBy: "income_per_part", effects: { central: [0, 200], survey: [0, 180] } };
+    serve(withB(reform));
+    const { unmount } = compare();
+    expect(await screen.findByRole("alert")).toHaveTextContent(/^A reform of the income tax and a carbon tax cannot be compared/);
+    unmount();
+
+    serve({ ...withB(reform), "run-a": { ...FIGURES["run-a"], ...reform, effects: { central: [0, 100], survey: [0, 90] } } });
+    compare();
+    expect(await line("Cost to the State (below zero, a gain)")).toEqual([
+      "€1,000from €900 to €1,000", "€2,000from €1,800 to €2,000", "€1,000from €900 to €1,000",
+    ]);
+    expect(screen.queryByText("Change in the State budget, before VAT")).not.toBeInTheDocument();
+  });
+
   it("gives no State budget for a file without weights", async () => {
     serve(withB({ weighted: false }));
     compare();
@@ -105,14 +120,14 @@ describe("RunsCompared", () => {
   });
 
   it("still compares runs without a range, and says so", async () => {
-    vi.mocked(getSensitivity).mockRejectedValue(new Error("no variants"));
+    vi.mocked(getSensitivity).mockRejectedValue(new ApiError({ why: "no variants", fix: "" }));
     compare();
     expect(await line("Tenth 1 (lowest incomes)")).toEqual(["-€100", "-€200", "-€100"]);
     expect(screen.getByText(/No range for Policy A: no variants\./)).toBeInTheDocument();
   });
 
   it("names the run that has no effect to show", async () => {
-    vi.mocked(getEffects).mockRejectedValue(new Error("no household income"));
+    vi.mocked(getEffects).mockRejectedValue(new ApiError({ why: "no household income", fix: "" }));
     compare();
     expect(await screen.findByText(/Policy A: no household income/)).toBeInTheDocument();
   });

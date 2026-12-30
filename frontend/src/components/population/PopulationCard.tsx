@@ -11,18 +11,22 @@ import { ErrorAlert } from "@/components/simulation/ErrorAlert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DeleteButton } from "@/components/ui/delete-button";
+import { say, t } from "@/language";
 import { sizeOf } from "@/utils/population";
 
 interface PopulationCardProps {
   population: PopulationLibraryItem;
   chosen: boolean;
+  /** Why the policies of the scenario cannot be simulated on it, or null. */
+  whyNot: string | null;
   onChoose: () => void;
   onOpen: (tab: ExplorerTab) => void;
   onDelete: () => void;
 }
 
-export function PopulationCard({ population, chosen, onChoose, onOpen, onDelete }: PopulationCardProps) {
-  const { name, origin, description, years, warnings, checks_passed: passed, checks_total: total, problem } = population;
+export function PopulationCard({ population, chosen, whyNot, onChoose, onOpen, onDelete }: PopulationCardProps) {
+  const { origin, description, years, warnings, checks_passed: passed, checks_total: total, problem } = population;
+  const name = say(population.name);
 
   return (
     <article
@@ -32,9 +36,9 @@ export function PopulationCard({ population, chosen, onChoose, onOpen, onDelete 
       <div className="flex flex-col gap-1">
         <h2 className="break-words text-sm font-semibold leading-tight text-slate-900">{name}</h2>
         <div className="flex flex-wrap gap-1">
-          <Badge variant="outline">{origin === "uploaded" ? "Uploaded" : "Built-in"}</Badge>
+          <Badge variant="outline">{origin === "uploaded" ? t.populations.uploaded : t.populations.builtIn}</Badge>
           {total > 0 ? (
-            <Badge variant={passed === total ? "success" : "warning"}>{passed} of {total} checks pass</Badge>
+            <Badge variant={passed === total ? "success" : "warning"}>{t.populations.checks(passed, total)}</Badge>
           ) : null}
         </div>
       </div>
@@ -42,27 +46,28 @@ export function PopulationCard({ population, chosen, onChoose, onOpen, onDelete 
       {problem ? <ErrorAlert {...problem} /> : (
         <p className="text-xs text-slate-700">{sizeOf(population)}{years.length > 0 ? ` · ${years.join(", ")}` : null}</p>
       )}
-      {description ? <p className="text-xs text-slate-600">{description}</p> : null}
+      {description ? <p className="text-xs text-slate-600">{say(description)}</p> : null}
       <PopulationWarnings warnings={warnings} />
 
-      <div className="mt-auto flex flex-wrap items-center gap-1.5 border-t border-slate-200 pt-3">
+      {whyNot ? <p className="mt-auto text-xs text-amber-800">{whyNot}</p> : null}
+      <div className={`${whyNot ? "" : "mt-auto "}flex flex-wrap items-center gap-1.5 border-t border-slate-200 pt-3`}>
         {problem ? null : (
           <>
-            <Button size="sm" variant={chosen ? "default" : "outline"} aria-pressed={chosen} onClick={onChoose}>
+            <Button size="sm" variant={chosen ? "default" : "outline"} aria-pressed={chosen} disabled={whyNot !== null} onClick={onChoose}>
               {chosen ? <CheckCircle2 className="h-3.5 w-3.5" /> : null}
-              {chosen ? "Chosen" : "Choose"}
+              {chosen ? t.populations.chosen : t.populations.choose}
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => { onOpen("table"); }} title="See the rows and the figures of each column">
-              <BarChart3 className="h-3.5 w-3.5" /> Explore
+            <Button size="sm" variant="ghost" onClick={() => { onOpen("table"); }} title={t.populations.exploreText}>
+              <BarChart3 className="h-3.5 w-3.5" /> {t.populations.explore}
             </Button>
             {origin === "bundled" ? (
               <Button
                 size="sm"
                 variant="ghost"
                 onClick={() => { onOpen("recipe"); }}
-                title="See where the figures come from and how they compare with published ones"
+                title={t.populations.sourcesText}
               >
-                <FileText className="h-3.5 w-3.5" /> Sources and checks
+                <FileText className="h-3.5 w-3.5" /> {t.sourcesAndChecks}
               </Button>
             ) : null}
           </>

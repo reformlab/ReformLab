@@ -1,0 +1,72 @@
+Q2_1 value counts {10.0: 11102, 4.0: 8371, 9.0: 2724, 2.0: 2242, 5.0: 1903, 3.0: 1774, 12.0: 1430, 8.0: 1378, 1.0: 1049, 6.0: 485, 7.0: 414, 11.0: 199}
+
+## Q2 why no insulation or no works n 33071
+  18-38k                           n= 13062  {'money': np.float64(31.5), 'not sure it pays': np.float64(5.8), 'no wish/time': np.float64(6.6), 'no need': np.float64(31.3), 'tenant': np.float64(14.6), 'does not know how': np.float64(2.2), 'not thought': np.float64(3.6), 'leaving': np.float64(5.7)}
+  <18k                             n=  6234  {'money': np.float64(37.7), 'not sure it pays': np.float64(3.0), 'no wish/time': np.float64(5.9), 'no need': np.float64(21.4), 'tenant': np.float64(22.4), 'does not know how': np.float64(1.7), 'not thought': np.float64(3.1), 'leaving': np.float64(6.4)}
+  >38k                             n= 13775  {'money': np.float64(21.3), 'not sure it pays': np.float64(10.7), 'no wish/time': np.float64(7.4), 'no need': np.float64(41.8), 'tenant': np.float64(6.6), 'does not know how': np.float64(2.2), 'not thought': np.float64(3.8), 'leaving': np.float64(5.1)}
+  all {'money': np.float64(29.5), 'not sure it pays': np.float64(6.8), 'no wish/time': np.float64(6.7), 'no need': np.float64(32.4), 'tenant': np.float64(13.8), 'does not know how': np.float64(2.1), 'not thought': np.float64(3.5), 'leaving': np.float64(5.7)}
+
+## same n 33071
+  HLM                              n=  1002  {'money': np.float64(10.3), 'not sure it pays': np.float64(0.3), 'no wish/time': np.float64(0.4), 'no need': np.float64(7.6), 'tenant': np.float64(80.0), 'does not know how': np.float64(0.6), 'not thought': np.float64(1.6), 'leaving': np.float64(4.0)}
+  owner, loan                      n= 11302  {'money': np.float64(40.5), 'not sure it pays': np.float64(7.3), 'no wish/time': np.float64(6.5), 'no need': np.float64(36.6), 'tenant': np.float64(0.2), 'does not know how': np.float64(2.8), 'not thought': np.float64(4.0), 'leaving': np.float64(3.5)}
+  owner, no loan                   n= 18060  {'money': np.float64(29.7), 'not sure it pays': np.float64(8.6), 'no wish/time': np.float64(8.7), 'no need': np.float64(37.8), 'tenant': np.float64(0.3), 'does not know how': np.float64(2.3), 'not thought': np.float64(4.0), 'leaving': np.float64(6.7)}
+  private tenant                   n=  2707  {'money': np.float64(9.1), 'not sure it pays': np.float64(0.4), 'no wish/time': np.float64(1.4), 'no need': np.float64(9.6), 'tenant': np.float64(76.8), 'does not know how': np.float64(0.2), 'not thought': np.float64(1.3), 'leaving': np.float64(7.4)}
+  all {'money': np.float64(29.5), 'not sure it pays': np.float64(6.8), 'no wish/time': np.float64(6.7), 'no need': np.float64(32.4), 'tenant': np.float64(13.8), 'does not know how': np.float64(2.1), 'not thought': np.float64(3.5), 'leaving': np.float64(5.7)}
+
+## same, owners by income n 29362
+  18-38k                           n= 11469  {'money': np.float64(36.7), 'not sure it pays': np.float64(6.9), 'no wish/time': np.float64(7.8), 'no need': np.float64(36.1), 'tenant': np.float64(0.3), 'does not know how': np.float64(2.6), 'not thought': np.float64(4.0), 'leaving': np.float64(5.4)}
+  <18k                             n=  4881  {'money': np.float64(47.9), 'not sure it pays': np.float64(4.3), 'no wish/time': np.float64(8.1), 'no need': np.float64(27.0), 'tenant': np.float64(0.4), 'does not know how': np.float64(2.2), 'not thought': np.float64(3.8), 'leaving': np.float64(6.7)}
+  >38k                             n= 13012  {'money': np.float64(22.8), 'not sure it pays': np.float64(11.6), 'no wish/time': np.float64(7.9), 'no need': np.float64(44.6), 'tenant': np.float64(0.1), 'does not know how': np.float64(2.4), 'not thought': np.float64(4.1), 'leaving': np.float64(4.8)}
+  all {'money': np.float64(33.8), 'not sure it pays': np.float64(8.1), 'no wish/time': np.float64(7.9), 'no need': np.float64(37.4), 'tenant': np.float64(0.2), 'does not know how': np.float64(2.5), 'not thought': np.float64(4.0), 'leaving': np.float64(5.5)}
+Q51 counts {'Q51_1': {2.0: 3432, 3.0: 825, 1.0: 403, 6.0: 338, 5.0: 261, 4.0: 191}, 'Q51_2': {3.0: 351, 2.0: 331, 1.0: 141, 4.0: 123, 5.0: 111, 6.0: 33}}
+
+## Q51 why the works left are not planned, owners n 5113
+  18-38k                           n=  2008  {'no wish': np.float64(9.0), 'money': np.float64(79.3), 'not sure it pays': np.float64(15.8), 'too complex': np.float64(6.2), 'leaving': np.float64(7.1), 'tenant': np.float64(0.1)}
+  <18k                             n=   780  {'no wish': np.float64(7.2), 'money': np.float64(84.1), 'not sure it pays': np.float64(11.2), 'too complex': np.float64(5.8), 'leaving': np.float64(7.3), 'tenant': np.float64(0.1)}
+  >38k                             n=  2325  {'no wish': np.float64(15.2), 'money': np.float64(65.1), 'not sure it pays': np.float64(32.3), 'too complex': np.float64(8.1), 'leaving': np.float64(7.3), 'tenant': np.float64(0.1)}
+  all {'no wish': np.float64(11.1), 'money': np.float64(74.6), 'not sure it pays': np.float64(21.4), 'too complex': np.float64(6.9), 'leaving': np.float64(7.2), 'tenant': np.float64(0.1)}
+
+## Q71 aid used, owners who did works n 15829
+  18-38k                           n=  6208  {'none': np.float64(34.0), 'tax credit': np.float64(37.1), 'eco-PTZ': np.float64(3.8), 'VAT': np.float64(32.1), 'CEE': np.float64(12.2), 'Anah': np.float64(8.0)}
+  <18k                             n=  2306  {'none': np.float64(30.8), 'tax credit': np.float64(29.4), 'eco-PTZ': np.float64(2.8), 'VAT': np.float64(27.1), 'CEE': np.float64(10.2), 'Anah': np.float64(14.5)}
+  >38k                             n=  7315  {'none': np.float64(35.5), 'tax credit': np.float64(42.3), 'eco-PTZ': np.float64(3.2), 'VAT': np.float64(40.6), 'CEE': np.float64(12.6), 'Anah': np.float64(2.2)}
+  all {'none': np.float64(34.0), 'tax credit': np.float64(37.8), 'eco-PTZ': np.float64(3.4), 'VAT': np.float64(34.6), 'CEE': np.float64(12.0), 'Anah': np.float64(6.8)}
+
+## Q71, owners who replaced heating n 4681
+  18-38k                           n=  1829  {'none': np.float64(20.8), 'tax credit': np.float64(50.8), 'eco-PTZ': np.float64(7.1), 'VAT': np.float64(41.8), 'CEE': np.float64(18.3), 'Anah': np.float64(14.8)}
+  <18k                             n=   636  {'none': np.float64(19.0), 'tax credit': np.float64(41.2), 'eco-PTZ': np.float64(3.8), 'VAT': np.float64(39.1), 'CEE': np.float64(15.7), 'Anah': np.float64(28.2)}
+  >38k                             n=  2216  {'none': np.float64(21.0), 'tax credit': np.float64(57.8), 'eco-PTZ': np.float64(6.7), 'VAT': np.float64(52.1), 'CEE': np.float64(20.1), 'Anah': np.float64(3.8)}
+  all {'none': np.float64(20.6), 'tax credit': np.float64(52.1), 'eco-PTZ': np.float64(6.4), 'VAT': np.float64(45.7), 'CEE': np.float64(18.6), 'Anah': np.float64(12.5)}
+Q74 values {9.0: 13414, 3.0: 2101, 2.0: 1611, 4.0: 812, 5.0: 600, 8.0: 583, 1.0: 466, 6.0: 58, 7.0: 37} {7.0: 1}
+
+## Q74 how paid, owners n 19033
+  18-38k                           n=  7543  {'eco-PTZ': np.float64(3.7), 'home loan': np.float64(10.3), 'consumer loan': np.float64(12.9), 'other loan': np.float64(5.1), 'supplier credit': np.float64(4.7), 'gift': np.float64(4.4), 'own money': np.float64(68.2)}
+  <18k                             n=  2810  {'eco-PTZ': np.float64(3.0), 'home loan': np.float64(8.3), 'consumer loan': np.float64(9.6), 'other loan': np.float64(5.1), 'supplier credit': np.float64(5.2), 'gift': np.float64(7.0), 'own money': np.float64(69.1)}
+  >38k                             n=  8680  {'eco-PTZ': np.float64(3.0), 'home loan': np.float64(11.1), 'consumer loan': np.float64(11.8), 'other loan': np.float64(3.8), 'supplier credit': np.float64(2.7), 'gift': np.float64(3.0), 'own money': np.float64(73.6)}
+  all {'eco-PTZ': np.float64(3.3), 'home loan': np.float64(10.3), 'consumer loan': np.float64(11.8), 'other loan': np.float64(4.6), 'supplier credit': np.float64(4.0), 'gift': np.float64(4.3), 'own money': np.float64(70.5)}
+
+## Q3 what triggered, heating replaced n 5857
+  HLM                              n=   171  {'breakdown': np.float64(14.0), 'aid available': np.float64(3.9), 'bought home': np.float64(1.3), 'landlord or co-owners': np.float64(72.7), 'nothing': np.float64(11.9)}
+  owner, loan                      n=  2342  {'breakdown': np.float64(39.1), 'aid available': np.float64(19.8), 'bought home': np.float64(33.7), 'landlord or co-owners': np.float64(0.2), 'nothing': np.float64(16.1)}
+  owner, no loan                   n=  3121  {'breakdown': np.float64(56.2), 'aid available': np.float64(20.1), 'bought home': np.float64(6.9), 'landlord or co-owners': np.float64(0.2), 'nothing': np.float64(18.5)}
+  private tenant                   n=   223  {'breakdown': np.float64(43.7), 'aid available': np.float64(3.4), 'bought home': np.float64(3.0), 'landlord or co-owners': np.float64(46.5), 'nothing': np.float64(11.2)}
+  all {'breakdown': np.float64(46.9), 'aid available': np.float64(18.2), 'bought home': np.float64(16.9), 'landlord or co-owners': np.float64(6.2), 'nothing': np.float64(16.8)}
+
+## Q3, roof insulated (11,13,14) n 5474
+  HLM                              n=   147  {'breakdown': np.float64(5.4), 'aid available': np.float64(5.4), 'bought home': np.float64(0.6), 'landlord or co-owners': np.float64(67.1), 'nothing': np.float64(19.3)}
+  owner, loan                      n=  1857  {'breakdown': np.float64(10.1), 'aid available': np.float64(34.0), 'bought home': np.float64(22.6), 'landlord or co-owners': np.float64(0.2), 'nothing': np.float64(24.7)}
+  owner, no loan                   n=  3232  {'breakdown': np.float64(9.4), 'aid available': np.float64(31.7), 'bought home': np.float64(4.7), 'landlord or co-owners': np.float64(0.3), 'nothing': np.float64(38.4)}
+  private tenant                   n=   238  {'breakdown': np.float64(8.7), 'aid available': np.float64(21.2), 'bought home': np.float64(2.6), 'landlord or co-owners': np.float64(41.0), 'nothing': np.float64(27.0)}
+  all {'breakdown': np.float64(9.4), 'aid available': np.float64(30.7), 'bought home': np.float64(10.3), 'landlord or co-owners': np.float64(5.8), 'nothing': np.float64(32.3)}
+
+## Q3, walls insulated n 1751
+  HLM                              n=    29  {'breakdown': np.float64(6.7), 'aid available': np.float64(0.0), 'bought home': np.float64(0.0), 'landlord or co-owners': np.float64(79.5), 'nothing': np.float64(13.5)}
+  owner, loan                      n=   793  {'breakdown': np.float64(8.3), 'aid available': np.float64(12.6), 'bought home': np.float64(37.1), 'landlord or co-owners': np.float64(0.1), 'nothing': np.float64(26.9)}
+  owner, no loan                   n=   862  {'breakdown': np.float64(9.3), 'aid available': np.float64(13.9), 'bought home': np.float64(11.0), 'landlord or co-owners': np.float64(0.5), 'nothing': np.float64(40.6)}
+  private tenant                   n=    67  {'breakdown': np.float64(6.2), 'aid available': np.float64(5.6), 'bought home': np.float64(11.4), 'landlord or co-owners': np.float64(49.4), 'nothing': np.float64(18.9)}
+  all {'breakdown': np.float64(8.6), 'aid available': np.float64(12.4), 'bought home': np.float64(22.4), 'landlord or co-owners': np.float64(5.3), 'nothing': np.float64(32.5)}
+roof finished in 2019, % of houses 5.99 {'HLM': np.float64(5.35), 'owner, loan': np.float64(6.9), 'owner, no loan': np.float64(6.0), 'private tenant': np.float64(3.59)} {'18-38k': np.float64(6.65), '<18k': np.float64(6.59), '>38k': np.float64(4.79)}
+walls finished in 2019, % of houses 2.07 {'HLM': np.float64(2.13), 'owner, loan': np.float64(3.38), 'owner, no loan': np.float64(1.53), 'private tenant': np.float64(0.86)} {'18-38k': np.float64(2.15), '<18k': np.float64(1.91), '>38k': np.float64(2.1)}
+floor finished in 2019, % of houses 1.07 {'HLM': np.float64(0.14), 'owner, loan': np.float64(1.54), 'owner, no loan': np.float64(1.03), 'private tenant': np.float64(0.26)} {'18-38k': np.float64(1.13), '<18k': np.float64(1.04), '>38k': np.float64(1.01)}
+windows finished in 2019, % of houses 4.04 {'HLM': np.float64(2.79), 'owner, loan': np.float64(5.28), 'owner, no loan': np.float64(3.82), 'private tenant': np.float64(2.01)} {'18-38k': np.float64(3.93), '<18k': np.float64(3.34), '>38k': np.float64(4.66)}
+heating finished in 2019, % of houses 4.26 {'HLM': np.float64(4.84), 'owner, loan': np.float64(5.24), 'owner, no loan': np.float64(4.03), 'private tenant': np.float64(2.32)} {'18-38k': np.float64(4.31), '<18k': np.float64(3.73), '>38k': np.float64(4.57)}

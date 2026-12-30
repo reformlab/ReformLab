@@ -1,0 +1,35 @@
+name:
+  en: "Income tax cut of 2020 (France)"
+  fr: "Baisse de l'impôt sur le revenu de 2020"
+description:
+  en: >-
+    The cut voted in the finance law for 2020, article 2, applied to the incomes of 2019: a first rate of
+    11% instead of 14%, the bands at 30% and 41% start lower, a new discount on low taxes, and no more
+    tax reduction for modest incomes.
+  fr: >-
+    La baisse votée dans la loi de finances pour 2020, article 2, appliquée aux revenus de 2019 : un
+    premier taux de 11 % au lieu de 14 %, des seuils plus bas pour les tranches à 30 % et à 41 %, une
+    nouvelle décote et la fin de la réduction d'impôt pour les revenus modestes.
+policy_type: tax_benefit
+official_cost:
+  amount: 5040000000
+  source: >-
+    Direction de la législation fiscale, d'après Sénat, rapport général n° 140 (2019-2020), tome II,
+    article 2, https://www.senat.fr/rap/l19-140-21-1/l19-140-21-1_mono.html
+
+year_schedule:
+  start_year: 2019
+  end_year: 2019
+
+policy:
+  source: >-
+    Loi de finances pour 2020, article 2, d'après Sénat, rapport général n° 140 (2019-2020), tome II,
+    https://www.senat.fr/rap/l19-140-21-1/l19-140-21-1_mono.html
+  changes:
+    first_rate: 0.11
+    second_threshold: 25659
+    third_threshold: 73369
+    discount_single: 777
+    discount_couple: 1286
+    discount_slope: 0.4525
+    modest_income_reduction: 0

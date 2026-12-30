@@ -2,14 +2,14 @@
 // Copyright 2026 Lucas Vivier
 import { describe, expect, it } from "vitest";
 
-import { mockPopulation, mockTemplate } from "@/__tests__/mock-library";
+import { mockPopulation, mockTemplate, text } from "@/__tests__/mock-library";
 import type { Scenario } from "@/types/workspace";
 import { policyFromTemplate } from "@/utils/policies";
 import { changed, exampleScenario, newScenario, whyNoRun } from "@/utils/scenario";
 
 const POLICY = policyFromTemplate(mockTemplate("Tax A"), []);
 const READY: Scenario = { ...newScenario(), policies: [POLICY], populationId: "made-up-100" };
-const NOTHING_KNOWN = { populations: [], investment: null, groupColumns: null };
+const NOTHING_KNOWN = { populations: [], investment: null, groupColumns: null, templates: [] };
 const settings = (some: Partial<Scenario["settings"]>): Scenario => ({ ...READY, settings: { ...READY.settings, ...some } });
 
 describe("whyNoRun", () => {
@@ -24,8 +24,8 @@ describe("whyNoRun", () => {
   });
 
   it("gives what the server says of the population", () => {
-    const investment = { available: false, why: "This population does not describe cars.", first_year: null, parameters: [], assumptions: [] };
-    expect(whyNoRun(settings({ investmentDecisions: true }), { ...NOTHING_KNOWN, investment })).toEqual([investment.why]);
+    const investment = { available: false, why: text("This population does not describe cars."), first_year: null, parameters: [], assumptions: [] };
+    expect(whyNoRun(settings({ investmentDecisions: true }), { ...NOTHING_KNOWN, investment })).toEqual([investment.why.en]);
     const groupColumns = { available: true, why: null, columns: [], rows: 10 };
     expect(whyNoRun(settings({ keep: "groups", groupBy: ["zone"] }), { ...NOTHING_KNOWN, groupColumns }))
       .toEqual(["This population has no column zone to group the results by."]);
@@ -42,6 +42,6 @@ describe("whyNoRun", () => {
 
 it("a scenario that changes forgets its last run, and its name unless the user wrote it", () => {
   const run = { ...exampleScenario(), lastRunId: "run-1" };
-  expect(changed(run, { populationId: "other" })).toMatchObject({ name: "", lastRunId: null, policiesChanged: false });
-  expect(changed({ ...run, name: "Mine" }, { populationId: "other" }).name).toBe("Mine");
+  expect(changed(run, { populationId: "other" }, [])).toMatchObject({ name: "", lastRunId: null, policiesChanged: false });
+  expect(changed({ ...run, name: "Mine" }, { populationId: "other" }, []).name).toBe("Mine");
 });

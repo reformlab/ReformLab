@@ -9,7 +9,8 @@
 
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import type { PopulationProfileResponse } from "@/api/types";
+import type { PopulationProfileResponse, Unit } from "@/api/types";
+import { t } from "@/language";
 import { formatNumber, formatPercent } from "@/utils/formatters";
 
 // ============================================================================
@@ -20,14 +21,17 @@ export interface PopulationSummaryViewProps {
   rows: number;
   /** How many households the rows stand for, once known. */
   households: number | null;
+  unit: Unit;
   profile: PopulationProfileResponse;
+  /** By column, what it holds. */
+  meanings: Record<string, string>;
 }
 
 // ============================================================================
 // Main component
 // ============================================================================
 
-export function PopulationSummaryView({ rows, households, profile }: PopulationSummaryViewProps) {
+export function PopulationSummaryView({ rows, households, unit, profile, meanings }: PopulationSummaryViewProps) {
   const count = (type: string) => profile.columns.filter((column) => column.profile.type === type).length;
   const numericCount = count("numeric");
   const categoricalCount = count("categorical");
@@ -37,24 +41,24 @@ export function PopulationSummaryView({ rows, households, profile }: PopulationS
       {/* Overview cards */}
       <div>
         <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
-          Dataset Overview
+          {t.summary.overview}
         </h3>
         <div className="grid grid-cols-2 gap-3">
           <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-center">
             <p className="text-2xl font-bold text-slate-900">
               {formatNumber(rows)}
             </p>
-            <p className="text-xs text-slate-500">rows</p>
+            <p className="text-xs text-slate-500">{t.summary.rows}</p>
           </div>
           {households !== null && (
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-center">
               <p className="text-2xl font-bold text-slate-900">{formatNumber(households)}</p>
-              <p className="text-xs text-slate-500">households they stand for</p>
+              <p className="text-xs text-slate-500">{t.summary.standFor(t.units[unit])}</p>
             </div>
           )}
           <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-center">
             <p className="text-2xl font-bold text-slate-900">{profile.columns.length}</p>
-            <p className="text-xs text-slate-500">columns</p>
+            <p className="text-xs text-slate-500">{t.summary.columns}</p>
           </div>
         </div>
       </div>
@@ -62,14 +66,14 @@ export function PopulationSummaryView({ rows, households, profile }: PopulationS
       {/* Column type breakdown */}
       <div>
         <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
-          Column Types
+          {t.summary.types}
         </h3>
         <div className="flex flex-wrap gap-2">
           {numericCount > 0 && (
-            <Badge variant="secondary">{numericCount} numeric</Badge>
+            <Badge variant="secondary">{t.summary.numeric(numericCount)}</Badge>
           )}
           {categoricalCount > 0 && (
-            <Badge variant="outline">{categoricalCount} categorical</Badge>
+            <Badge variant="outline">{t.summary.categorical(categoricalCount)}</Badge>
           )}
         </div>
       </div>
@@ -77,19 +81,19 @@ export function PopulationSummaryView({ rows, households, profile }: PopulationS
       {/* Completeness table */}
       <div>
         <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
-          Completeness
+          {t.summary.completeness}
         </h3>
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-xs">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50">
-                <th className="px-3 py-2 text-left font-semibold text-slate-700">Column</th>
-                <th className="px-3 py-2 text-left font-semibold text-slate-700">Type</th>
+                <th className="px-3 py-2 text-left font-semibold text-slate-700">{t.summary.column}</th>
+                <th className="px-3 py-2 text-left font-semibold text-slate-700">{t.summary.type}</th>
                 <th className="px-3 py-2 text-right font-semibold text-slate-700">
-                  Null %
+                  {t.summary.nulls}
                 </th>
                 <th className="px-3 py-2 text-right font-semibold text-slate-700">
-                  Distinct values
+                  {t.summary.distinct}
                 </th>
               </tr>
             </thead>
@@ -103,10 +107,13 @@ export function PopulationSummaryView({ rows, households, profile }: PopulationS
                     col.null_pct > 10 && col.null_pct <= 50 && "bg-amber-50",
                   )}
                 >
-                  <td className="px-3 py-1.5 font-medium text-slate-800">{name}</td>
+                  <td className="px-3 py-1.5 font-medium text-slate-800">
+                    {name}
+                    {meanings[name] ? <p className="font-normal text-slate-600">{meanings[name]}</p> : null}
+                  </td>
                   <td className="px-3 py-1.5">
                     <Badge variant="secondary" className="text-[10px]">
-                      {col.type}
+                      {t.profile.kinds[col.type]}
                     </Badge>
                   </td>
                   <td

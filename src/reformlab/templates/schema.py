@@ -15,6 +15,9 @@ from dataclasses import dataclass, field
 from typing import Any, ClassVar
 
 from reformlab.templates.exceptions import TemplateError
+from reformlab.templates.parameters import Parameter, check_changes
+from reformlab.templates.tax_benefit import TAX_PARAMETERS, WHY_NO_OTHER
+from reformlab.text import Text, Written
 
 _CLASSES: dict[str, type[PolicyParameters]] = {}
 
@@ -24,6 +27,8 @@ class PolicyParameters:
     """What all policies have in common. Rates are in EUR per tonne of CO2 for a carbon tax."""
 
     policy_type: ClassVar[str] = ""
+    # What a user changes one number at a time. Empty for a type that has another form, such as a carbon tax
+    can_change: ClassVar[tuple[Parameter, ...]] = ()
 
     rate_schedule: dict[int, float]
     exemptions: tuple[dict[str, Any], ...] = ()
@@ -44,7 +49,12 @@ class PolicyParameters:
 def parameters_class(policy_type: str) -> type[PolicyParameters]:
     """Return the class that holds the parameters of a type of policy."""
     if policy_type not in _CLASSES:
-        raise TemplateError(f"No parameters are known for the policy type {policy_type!r}.")
+        raise TemplateError(
+            Text(
+                f"No parameters are known for the policy type '{policy_type}'",
+                f"Aucun paramètre n'est connu pour une politique de type « {policy_type} »",
+            )
+        )
     return _CLASSES[policy_type]
 
 
@@ -59,6 +69,23 @@ class CarbonTaxParameters(PolicyParameters, policy_type="carbon_tax"):
 
     redistribution_type: str = ""
     income_weights: dict[str, float] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class TaxBenefitParameters(PolicyParameters, policy_type="tax_benefit"):
+    """A reform of the income tax: the new values, by name of ``tax_benefit.TAX_PARAMETERS``.
+
+    ``source`` says where they come from, such as a bill. A choice of the user has none.
+    """
+
+    can_change: ClassVar[tuple[Parameter, ...]] = tuple(TAX_PARAMETERS.values())
+
+    rate_schedule: dict[int, float] = field(default_factory=dict)  # not used: a reform is of one year
+    changes: dict[str, float] = field(default_factory=dict)
+    source: str = ""
+
+    def __post_init__(self) -> None:
+        check_changes(self.changes, self.can_change, WHY_NO_OTHER)
 
 
 # The server refuses to simulate the policies below: their amounts have no source yet.
@@ -121,7 +148,7 @@ class PolicyConfig:
     """A policy, and the name that messages and results give it."""
 
     policy: PolicyParameters
-    name: str = ""
+    name: Written = ""
 
 
 @dataclass(frozen=True)
@@ -137,10 +164,19 @@ class YearSchedule:
 
 
 @dataclass(frozen=True)
+class OfficialCost:
+    """What a policy was expected to cost the State, in EUR per year, and who says so."""
+
+    amount: float
+    source: str
+
+
+@dataclass(frozen=True)
 class Scenario:
     """A policy, and the years it is simulated for."""
 
-    name: str
+    name: Written
     year_schedule: YearSchedule
     policy: PolicyParameters
-    description: str = ""
+    description: Written = ""
+    official_cost: OfficialCost | None = None

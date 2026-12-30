@@ -24,6 +24,7 @@ _LAW = 44.6  # EUR per tonne of CO2, in force in France
 
 # Twelve lines, each for as many households as its weight. The last four columns: persons in the
 # household, consumption units, tCO2 per year, and a number that is not the carbon tax of the run.
+_TENURE = {"en": "Owner or tenant", "fr": "Propriétaire ou locataire"}
 _HOUSEHOLDS = """\
 household_id,household_weight,income,tenure,cars,persons,consumption_units,carbon_emissions,carbon_tax
 a,100,12000,tenant,0,1,1.0,1.0,7
@@ -95,8 +96,8 @@ def test_the_same_run_kept_both_ways_has_the_same_figures(api: TestClient, popul
         names = [column["name"] for column in choices[0]]
         assert names == ["tenure", "cars", "persons", "population_carbon_tax"]
         assert choices[1] == [
-            {"name": "tenure", "meaning": "Owner or tenant"},
-            {"name": "cars", "meaning": "Number of cars"},
+            {"name": "tenure", "meaning": _TENURE, "labels": {}},
+            {"name": "cars", "meaning": {"en": "Number of cars", "fr": "Nombre de voitures"}, "labels": {}},
         ]
         assert first["metadata"] == second["metadata"]
     assert _ask(api, "fiscal", full)["data"] == _ask(api, "fiscal", groups)["data"]
@@ -189,9 +190,9 @@ def test_what_needs_every_household_says_so(api: TestClient, population: str) ->
     ]
     for answer in refused:
         assert answer.status_code == 409, answer.text
-        assert "needs every household" in answer.json()["what"]
-        assert "tenure" in answer.json()["why"]
-        assert answer.json()["fix"] == "Run the simulation again and keep every household"
+        assert "needs every household" in answer.json()["what"]["en"]
+        assert "tenure" in answer.json()["why"]["en"]
+        assert answer.json()["fix"]["en"] == "Run the simulation again and keep every household"
 
 
 def test_a_full_run_can_be_read_by_another_column_later(api: TestClient, population: str) -> None:
@@ -201,7 +202,7 @@ def test_a_full_run_can_be_read_by_another_column_later(api: TestClient, populat
     assert effects["data"]["households"][:5] == [390, 450, 200, 260, 100]
     refused = api.post("/api/indicators/effects", json={"run_id": run_id, "group_by": "carbon_tax"})
     assert refused.status_code == 422
-    assert "cannot be grouped by 'carbon_tax'" in refused.json()["detail"]["why"]
+    assert "cannot be grouped by carbon_tax" in refused.json()["why"]["en"]
 
 
 def test_a_column_that_makes_no_groups_is_refused_before_the_run(api: TestClient, population: str) -> None:
@@ -220,8 +221,8 @@ def test_a_column_that_makes_no_groups_is_refused_before_the_run(api: TestClient
     ):
         answer = _launch(api, chosen, keep="groups", group_by=columns)
         assert answer.status_code == 422, answer.text
-        assert why in answer.json()["why"]
-        assert "tenure" in answer.json()["fix"] or "3 columns" in answer.json()["fix"]
+        assert why in answer.json()["why"]["en"]
+        assert "tenure" in answer.json()["fix"]["en"] or "3 columns" in answer.json()["fix"]["en"]
     assert api.get("/api/results").json() == []
 
 
@@ -230,8 +231,9 @@ def test_the_columns_to_choose_from_are_described(api: TestClient, population: s
     assert answer["rows"] == 12
     assert answer["columns"][0] == {
         "name": "tenure",
-        "meaning": "Owner or tenant",
+        "meaning": _TENURE,
         "values": ["owner", "tenant"],
+        "labels": {},
     }
     assert [column["name"] for column in answer["columns"]] == [
         "tenure", "cars", "persons", "population_carbon_tax",
@@ -245,7 +247,7 @@ def test_a_column_of_the_population_never_replaces_an_amount(api: TestClient, po
     assert panel["carbon_tax"].to_pylist()[:3] == pytest.approx([100.0, 200.0, 250.0])
     assert set(panel["population_carbon_tax"].to_pylist()) == {7, 8}
     warnings = json.loads((_folder(run_id) / "manifest.json").read_text())["warnings"]
-    assert any("'population_carbon_tax'" in warning for warning in warnings)
+    assert any("'population_carbon_tax'" in warning["en"] for warning in warnings)
 
 
 def test_a_set_of_policies_keeps_the_same_columns(api: TestClient, population: str) -> None:

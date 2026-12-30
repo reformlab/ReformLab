@@ -113,6 +113,14 @@ def test_without_a_type_only_what_all_policies_have_is_read() -> None:
         ("feebate", {"pivot_point": "average"}, "policy.pivot_point"),
         ("energy_poverty_aid", {"income_ceiling": -1}, "policy"),
         ("window_tax", {}, "policy_type"),
+        ("carbon_tax", {"rates": {2026: 50}}, "policy.rates"),
+        ("carbon_tax", {"redistribution": {"kind": "lump_sum"}}, "policy.redistribution.kind"),
+        ("subsidy", {"income_cap": {2026: 1}}, "policy.income_cap"),
+        ("tax_benefit", {"changees": {"first_rate": 0.11}}, "policy.changees"),
+        ("tax_benefit", {}, "policy.changes"),
+        ("tax_benefit", {"changes": {}}, "policy.changes"),
+        ("tax_benefit", {"changes": {"first_rate": True}}, "policy.changes"),
+        ("carbon_tax", {"rate_schedule": {2026: True}}, "policy.rate_schedule"),
     ],
 )
 def test_a_wrong_value_names_its_field(policy_type: str, data: dict[str, Any], field: str) -> None:
@@ -120,4 +128,4 @@ def test_a_wrong_value_names_its_field(policy_type: str, data: dict[str, Any], f
         policy_from_dict(data, policy_type)
 
     assert error.value.invalid_fields == (field,)
-    assert error.value.summary and error.value.reason and error.value.fix
+    assert error.value.what.en and error.value.why.en and error.value.fix.en

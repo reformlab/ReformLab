@@ -8,7 +8,8 @@ Start from a table with one row per household, or per type of household, and its
    households, for example "36 % of them heat with gas";
 2. ``scale_to_total`` multiplies a column by one factor, so that its total is the
    published one;
-3. ``write_population`` writes the table with its ``recipe.json``: sources, steps,
+3. ``calibrate`` changes the weights as little as possible to give several totals at once;
+4. ``write_population`` writes the table with its ``recipe.json``: sources, steps,
    assumptions, comparison with published figures.
 
 Nothing is drawn at random: the same inputs give the same file.
@@ -18,8 +19,8 @@ from __future__ import annotations
 
 import json
 import math
-from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -29,33 +30,44 @@ import pyarrow.csv as pa_csv
 import pyarrow.parquet as pq
 
 from reformlab.data.weights import WEIGHT_COLUMN, household_weights
-from reformlab.governance.hashing import hash_file
-from reformlab.population.library import RECIPE_FILE
+from reformlab.population.library import RECIPE_FILE, output_of
+from reformlab.text import Text, Written
 
 DATA_FILE = "data.parquet"
 
 
 @dataclass(frozen=True)
 class Source:
-    """A public file or page. ``sha256`` is None when the figures were copied by hand."""
+    """A public file or page. ``sha256`` is None when the figures were copied by hand.
+
+    ``title`` is a plain string when it is the title of the publication, in its own language.
+    """
 
     id: str
-    title: str
+    title: Written
     url: str
-    published: str
-    downloaded: str
-    licence: str
+    published: Written
+    downloaded: Written
+    licence: Written
     file: str | None = None
     sha256: str | None = None
+
+
+@dataclass(frozen=True)
+class Figure:
+    """One figure among several, with the words that say which one."""
+
+    label: Text
+    value: Any
 
 
 @dataclass(frozen=True)
 class Step:
     """One operation. ``counts`` says what it did; ``seed`` is None when nothing is random."""
 
-    method: str
-    description: str
-    counts: dict[str, Any]
+    method: Text
+    description: Text
+    counts: Sequence[Figure] = ()
     seed: int | None = None
 
 
@@ -63,37 +75,40 @@ class Step:
 class Assumption:
     """A choice that changes the results, with the range of the other plausible choices.
 
-    ``source`` says where the value was read, ``assumption`` why it had to be supposed.
+    ``value`` is a number, a list of numbers, a ``Text`` or a list of ``Figure``. ``source`` says
+    where it was read, ``assumption`` why it had to be supposed.
     """
 
     name: str
-    label: str
+    label: Text
     value: Any
-    unit: str
-    range: str
-    source: str = ""
-    assumption: str = ""
+    unit: Text | None
+    range: Text
+    source: Text | None = None
+    assumption: Text | None = None
 
     def __post_init__(self) -> None:
-        if not self.range or not (self.source or self.assumption):
-            raise ValueError(f"assumption {self.name!r} needs a range, and a source or a reason")
+        if not self.range.en:
+            raise ValueError(f"assumption {self.name!r} needs a range")
+        if not (self.source or self.assumption):
+            raise ValueError(f"assumption {self.name!r} needs a source or a reason")
 
 
 @dataclass(frozen=True)
 class Check:
     """A result of the population next to the published one."""
 
-    name: str
+    name: Text
     obtained: float
     published: float
-    unit: str
-    source: str
+    unit: Text
+    source: Text
     tolerance: float
-    explanation: str = ""
+    explanation: Text | None = None
 
     def __post_init__(self) -> None:
         if not self.passed and not self.explanation:
-            raise ValueError(f"check {self.name!r} is out of tolerance: say why, or that it is not explained")
+            raise ValueError(f"check '{self.name}' is out of tolerance: say why, or that it is not explained")
 
     @property
     def passed(self) -> bool:
@@ -102,17 +117,22 @@ class Check:
 
 @dataclass(frozen=True)
 class Recipe:
-    """All there is to know about a population."""
+    """All there is to know about a population.
+
+    ``values`` gives the words for the values of a column of the table, by column then by value. A
+    value without words, such as a number, is shown as it is.
+    """
 
     id: str
-    title: str
-    description: str
+    title: Text
+    description: Text
     years: Sequence[int]
     sources: Sequence[Source]
     steps: Sequence[Step]
     assumptions: Sequence[Assumption]
     checks: Sequence[Check]
-    warnings: Sequence[str] = ()
+    warnings: Sequence[Text] = ()
+    values: Mapping[str, Mapping[str, Text]] = field(default_factory=dict)
 
 
 def split_by_shares(
@@ -179,6 +199,36 @@ def scale_to_total(amounts: np.ndarray, weights: np.ndarray, total: float) -> tu
     return amounts * factor, factor
 
 
+def calibrate(weights: np.ndarray, amounts: np.ndarray, totals: np.ndarray) -> np.ndarray:
+    """Return the weights closest to these whose totals are the published ones.
+
+    ``amounts`` has one line per total: what each row counts for in it. Closest in relative
+    entropy, so that a weight stays above 0. Newton's method finds one multiplier per total.
+
+    Raises:
+        ValueError: If no weights give all these totals.
+    """
+    lines = amounts / totals[:, None]
+    multipliers = np.zeros(len(totals))
+
+    def scaled(at: np.ndarray) -> np.ndarray:
+        changed: np.ndarray = weights * np.exp(np.minimum(at @ lines, 500))
+        return changed
+
+    for _ in range(100):
+        now = scaled(multipliers)
+        gaps = 1 - lines @ now
+        if np.abs(gaps).max() < 1e-6:
+            return now
+        move = np.linalg.lstsq((lines * now) @ lines.T, gaps, rcond=None)[0]
+        reached = multipliers.sum() - now.sum()
+        # Half the move while it goes too far
+        while (at := multipliers + move).sum() - scaled(at).sum() < reached and np.abs(move).max() > 1e-9:
+            move = move / 2
+        multipliers = at
+    raise ValueError(f"no weights give all the totals: the worst gap is {np.abs(gaps).max():.1%}")
+
+
 def even_tenths(weights: np.ndarray, tenths: np.ndarray) -> tuple[np.ndarray, dict[int, float]]:
     """Scale the weights so that each tenth holds a tenth of the households.
 
@@ -207,11 +257,6 @@ def write_recipe(folder: Path, recipe: Recipe, data_file: str) -> None:
     content = asdict(recipe)
     for shown, check in zip(content["checks"], recipe.checks, strict=True):
         shown["passed"] = check.passed
-    content["output"] = {
-        "file": data_file,
-        "sha256": hash_file(path),
-        "rows": table.num_rows,
-        "households": round(math.fsum(household_weights(table))),
-    }
+    content["output"] = output_of(path, table)
     text = json.dumps(content, indent=2, ensure_ascii=False)
     (folder / RECIPE_FILE).write_text(text + "\n", encoding="utf-8")

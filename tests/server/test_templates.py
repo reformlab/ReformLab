@@ -22,11 +22,12 @@ def test_every_template_says_whether_a_run_simulates_it(runs_api: TestClient) ->
         ("feebate", "live_unavailable"),
         ("rebate", "live_unavailable"),
         ("subsidy", "live_unavailable"),
+        ("tax_benefit", "live_ready"),
         ("vehicle_malus", "live_unavailable"),
     }
     for item in templates:
-        reason = item["availability_reason"] or ""
-        assert ("only the carbon tax" in reason) == (item["type"] != "carbon_tax")
+        reason = item["availability_reason"] or {"en": ""}
+        assert ("only carbon taxes" in reason["en"]) == (item["runtime_availability"] != "live_ready")
 
 
 def test_a_template_comes_with_its_parameters(runs_api: TestClient) -> None:
@@ -37,8 +38,22 @@ def test_a_template_comes_with_its_parameters(runs_api: TestClient) -> None:
     assert template in runs_api.get("/api/templates").json()["templates"]
 
 
+def test_a_reform_comes_with_what_a_user_can_change(runs_api: TestClient) -> None:
+    """The form of the screen has nothing else to show: a value without bounds or source would be a blank."""
+    reform = runs_api.get("/api/templates/income-tax-cut-2020").json()
+    parameters = {one["name"]: one for one in reform["parameters"]}
+
+    assert len(parameters) == 12 and set(reform["default_policy"]["changes"]) <= set(parameters)
+    assert (reform["start_year"], reform["end_year"]) == (2019, 2019)
+    assert all(one["lowest"] <= one["in_force"] <= one["highest"] for one in parameters.values())
+    assert all(one["source"] and one["label"]["fr"] and one["unit"]["fr"] for one in parameters.values())
+    rate, threshold = parameters["first_rate"], parameters["first_threshold"]
+    assert (rate["in_force"], rate["percent"]) == (0.14, True)
+    assert (threshold["in_force"], threshold["percent"]) == (10064, False)
+
+
 def test_an_unknown_template_is_explained(runs_api: TestClient) -> None:
     answer = runs_api.get("/api/templates/missing")
 
     assert answer.status_code == 404
-    assert set(answer.json()["detail"]) == {"what", "why", "fix"}
+    assert set(answer.json()) == {"what", "why", "fix"}

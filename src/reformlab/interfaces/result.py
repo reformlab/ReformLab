@@ -9,7 +9,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from reformlab.interfaces.errors import HouseholdsNotKept, SimulationError
+from reformlab.interfaces.errors import RUN_AGAIN, HouseholdsNotKept, SimulationError
+from reformlab.text import Text
 
 if TYPE_CHECKING:
     import pyarrow as pa
@@ -20,6 +21,9 @@ if TYPE_CHECKING:
     from reformlab.indicators import IndicatorResult
     from reformlab.orchestrator.panel import PanelOutput
     from reformlab.orchestrator.runner import YearState
+
+
+A_FILE = Text("A full file", "Un fichier complet")
 
 
 @dataclass(frozen=True)
@@ -63,19 +67,23 @@ class SimulationResult:
 
         if self.groups is not None and column in (DECILE, *group_columns(self.groups.schema)):
             return self.groups
-        households = self.households(f"The effect by '{column}'").table
+        households = self.households(Text(f"The effect by '{column}'", f"L'effet par « {column} »")).table
         return group_households(households, () if column == DECILE else (column,))
 
-    def households(self, need: str = "This") -> PanelOutput:
+    def households(self, need: Text = Text("This", "Ceci")) -> PanelOutput:
         """Return the table of households, or say why ``need`` cannot be done without it."""
+        from reformlab.data.weights import unit_of
         from reformlab.indicators.groups import group_columns
 
         if self.panel_output is None and self.groups is not None:
-            raise HouseholdsNotKept(need, group_columns(self.groups.schema))
+            columns = self.groups.column_names
+            raise HouseholdsNotKept(need, group_columns(self.groups.schema), unit_of(columns))
         if self.panel_output is None:
             raise SimulationError(
-                "Operation failed — No panel output available — Ensure the simulation completed successfully",
-                fix="Ensure the simulation completed successfully",
+                Text("This run has no results", "Cette simulation n'a pas de résultats"),
+                Text("It failed, or was not saved", "Elle a échoué, ou n'a pas été enregistrée"),
+                RUN_AGAIN,
+                status_code=409,
             )
         return self.panel_output
 
@@ -89,7 +97,8 @@ class SimulationResult:
         from reformlab.indicators import budget, statistics_by_group, winners_and_losers
 
         if indicator_type == "distributional":
-            return statistics_by_group(self.households("The median of each group").table, **options)
+            need = Text("The median of each group", "La médiane de chaque groupe")
+            return statistics_by_group(self.households(need).table, **options)
         if indicator_type == "fiscal":
             groups = self.groups if self.groups is not None else self.households().table
             return budget(groups, **options)
@@ -97,15 +106,16 @@ class SimulationResult:
             other = options.pop("reform_result", None)
             if other is None:
                 raise SimulationError(
-                    "Winners and losers need two runs — No other run was given — Pass reform_result=",
-                    fix="Pass the other run as reform_result=",
+                    Text.same("Winners and losers need two runs"),
+                    Text.same("No other run was given"),
+                    Text.same("Pass the other run as reform_result="),
                 )
-            need = "Finding who wins and who loses"
+            need = Text("Finding who wins and who loses", "Trouver qui gagne et qui perd")
             return winners_and_losers(self.households(need).table, other.households(need).table, **options)
         raise SimulationError(
-            f"No indicator is called '{indicator_type}' — There are distributional, fiscal and welfare — "
-            "Choose one of them",
-            fix="Choose distributional, fiscal or welfare",
+            Text.same(f"No indicator is called '{indicator_type}'"),
+            Text.same("There are distributional, fiscal and welfare"),
+            Text.same("Choose one of them"),
         )
 
     def export_replication_package(self, folder: Path) -> Path:
@@ -124,7 +134,7 @@ class SimulationResult:
 
     def export_csv(self, path: str | Path) -> Path:
         """Write the households, year by year, to a CSV file."""
-        return self.households("A file with one row per household").to_csv(path)
+        return self.households(A_FILE).to_csv(path)
 
     def export_parquet(self, path: str | Path) -> Path:
         """Write the households, year by year, to a Parquet file that says which run they come from."""
@@ -135,13 +145,13 @@ class SimulationResult:
             "reformlab_engine_version": manifest.engine_version,
             "reformlab_adapter_version": manifest.adapter_version,
         }
-        return self.households("A file with one row per household").to_parquet(path, about)
+        return self.households(A_FILE).to_parquet(path, about)
 
     def plot_yearly(self, field: str, metric: str = "mean", **style: Any) -> tuple[Figure, Axes]:
         """Draw a column of the results year after year."""
         from reformlab.visualization.plotting import plot_yearly
 
-        return plot_yearly(self.households("This chart").table, field, metric, **style)
+        return plot_yearly(self.households(Text("This chart", "Ce graphique")).table, field, metric, **style)
 
     def plot_comparison(
         self, other: SimulationResult, field: str, metric: str = "mean", **style: Any
