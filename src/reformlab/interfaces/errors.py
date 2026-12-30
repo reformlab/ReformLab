@@ -7,6 +7,7 @@ Provides user-friendly exception types with structured error information.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -82,6 +83,31 @@ class SimulationError(Exception):
         self.fix = fix
         self.status_code = status_code
         super().__init__(message)
+
+
+class GroupingRefused(ConfigurationError):
+    """The results cannot be grouped as asked. Raised before the run starts."""
+
+    status_code = 422
+
+    def __init__(self, what: str, why: str, fix: str) -> None:
+        super().__init__(
+            field_path="group_by", expected=fix, actual=why, message=f"{what} — {why} — {fix}", fix=fix
+        )
+        self.what, self.why = what, why
+
+
+class HouseholdsNotKept(SimulationError):
+    """What is asked needs every household, and the run only kept its results by group."""
+
+    status_code = 409
+
+    def __init__(self, need: str, columns: Sequence[str]) -> None:
+        self.what = f"{need} needs every household"
+        kept = ", ".join(["tenth of households", *columns])
+        self.why = f"This run only kept its results by group: year, {kept}"
+        fix = "Run the simulation again and keep every household"
+        super().__init__(f"{self.what} — {self.why} — {fix}", fix=fix, status_code=self.status_code)
 
 
 @dataclass(frozen=True)

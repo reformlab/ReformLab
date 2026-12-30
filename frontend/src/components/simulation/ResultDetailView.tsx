@@ -21,6 +21,7 @@ import { RunEffects } from "@/components/simulation/RunEffects";
 import type { ResultDetailResponse } from "@/api/types";
 import { statusVariant } from "@/lib/status-variants";
 import { formatTimestamp, formatNumber } from "@/utils/formatters";
+import { NO_HOUSEHOLDS } from "@/utils/results-kept";
 import { policyLabel } from "@/utils/run-labels";
 
 // ============================================================================
@@ -69,11 +70,16 @@ function DataSummaryTab({
   onExportCsv?: () => void;
   onExportParquet?: () => void;
 }) {
+  const exportable = detail.data_available && detail.keep === "households";
   return (
     <div className="space-y-3">
       <div className="rounded-lg border border-slate-200 bg-white p-3">
         <p className="text-xs font-semibold uppercase text-slate-500 mb-2">Panel Data</p>
         <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+          <span className="text-slate-500">Kept</span>
+          <span className="font-medium text-slate-800">
+            {detail.keep === "groups" ? "Groups of households only" : "Every household"}
+          </span>
           <span className="text-slate-500">Rows</span>
           <span className="data-mono font-medium text-slate-800">
             {formatNumber(detail.row_count)}
@@ -106,7 +112,7 @@ function DataSummaryTab({
         <Button
           variant="outline"
           size="sm"
-          disabled={!detail.data_available}
+          disabled={!exportable}
           onClick={onExportCsv}
           aria-label="Export as CSV"
         >
@@ -116,7 +122,7 @@ function DataSummaryTab({
         <Button
           variant="outline"
           size="sm"
-          disabled={!detail.data_available}
+          disabled={!exportable}
           onClick={onExportParquet}
           aria-label="Export as Parquet"
         >
@@ -126,6 +132,7 @@ function DataSummaryTab({
         {!detail.data_available ? (
           <p className="text-xs text-slate-400 self-center">Re-run to access exports</p>
         ) : null}
+        {detail.data_available && !exportable ? <p className="self-center text-xs text-slate-500">{NO_HOUSEHOLDS}</p> : null}
       </div>
     </div>
   );

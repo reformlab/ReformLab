@@ -10,6 +10,7 @@ import {
   populationSelectedCheck,
   timeHorizonValidCheck,
   investmentDecisionsCheck,
+  groupColumnsCheck,
   memoryPreflightCheck,
   type ValidationContext,
   type ValidationCheckResult,
@@ -191,6 +192,31 @@ describe("investmentDecisionsCheck", () => {
 
   it("does not block when the server does not answer", () => {
     expect(check(2026, null)).toMatchObject({ passed: true });
+  });
+});
+
+// ============================================================================
+// groupColumnsCheck
+// ============================================================================
+
+describe("groupColumnsCheck", () => {
+  const groupColumns = { rows: 10, columns: [{ name: "tenure", meaning: "Owner or tenant", values: ["owner"] }] };
+  const check = (keep: string, groupBy: string[], known: ValidationContext["groupColumns"] = groupColumns) =>
+    groupColumnsCheck.fn(makeContext({
+      groupColumns: known,
+      scenario: makeScenario({ engineConfig: { startYear: 2026, endYear: 2030, seed: null, keep, groupBy } }),
+    }));
+
+  it("blocks a column that the population does not have, before the run", () => {
+    expect(check("groups", ["tenure"])).toMatchObject({ passed: true });
+    expect(check("groups", ["tenure", "cars"])).toMatchObject({
+      passed: false, severity: "error", message: "This population has no column cars to group the results by",
+    });
+  });
+
+  it("asks nothing when every household is kept, or when the columns are not known", () => {
+    expect(check("households", ["cars"])).toMatchObject({ passed: true });
+    expect(check("groups", ["cars"], null)).toMatchObject({ passed: true });
   });
 });
 

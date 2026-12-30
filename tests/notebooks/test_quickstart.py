@@ -21,7 +21,7 @@ def test_the_notebook_runs(monkeypatch: pytest.MonkeyPatch, capsys: pytest.Captu
             assert not cell["outputs"] and cell["execution_count"] is None
             exec(compile("".join(cell["source"]), cell["id"], "exec"), names)
 
-    country, *tenths = [row["mean_effect"] for row in names["effects"]]
+    country, *tenths = [row["mean_effect"] for row in names["by_tenth"]]
     assert country == pytest.approx(sum(tenths) / 10)
     assert tenths[0] > tenths[-1]  # an equal dividend: the lowest incomes gain the most
     assert "same results" in capsys.readouterr().out

@@ -29,6 +29,15 @@ vi.mock("@/api/runs", () => ({
     available_gb: 16.0,
     message: "",
   }),
+  getGroupColumns: vi.fn().mockResolvedValue({
+    rows: 400_000,
+    columns: [
+      { name: "tenure", meaning: "Owner or tenant", values: ["owner", "tenant", null] },
+      { name: "cars", meaning: "Number of cars", values: [0, 1, 2] },
+      { name: "zone", meaning: "", values: ["a", "b"] },
+      { name: "persons", meaning: "Number of persons", values: [1, 2, 3, 4, 5, 6, 7] },
+    ],
+  }),
 }));
 
 vi.mock("@/api/populations", () => ({
@@ -234,6 +243,53 @@ describe("EngineStageScreen", () => {
       expect(mockUpdateScenarioField).toHaveBeenCalledWith(
         "engineConfig",
         expect.objectContaining({ investmentDecisions: true, startYear: 2025 }),
+      );
+    });
+
+    it("keeps every household unless the user chooses groups", async () => {
+      const user = userEvent.setup();
+      renderScreen();
+      expect(screen.getByRole("radio", { name: "Keep every household" })).toBeChecked();
+      expect(await screen.findByText("400,000 rows per year, about 48 MB to 120 MB on disk")).toBeInTheDocument();
+      expect(screen.queryByRole("checkbox", { name: "Owner or tenant" })).not.toBeInTheDocument();
+      await user.click(screen.getByRole("radio", { name: "Keep groups only" }));
+      expect(mockUpdateScenarioField).toHaveBeenCalledWith(
+        "engineConfig", expect.objectContaining({ keep: "groups", groupBy: [], startYear: 2025 }),
+      );
+    });
+
+    it("lists the columns to group by in plain words, three at most", async () => {
+      const user = userEvent.setup();
+      const keeping = (groupBy: string[]) => ({
+        activeScenario: makeScenario({ engineConfig: { startYear: 2025, endYear: 2030, seed: null, keep: "groups", groupBy } }),
+      });
+      const { unmount } = renderScreen(keeping(["tenure"]));
+      expect(await screen.findByRole("checkbox", { name: "Owner or tenant" })).toBeChecked();
+      expect(screen.getByText("tenure: owner, tenant, empty")).toBeInTheDocument();
+      expect(screen.getByText("persons: 1, 2, 3, 4, 5, 6… (7 values)")).toBeInTheDocument();
+      expect(screen.getByText("At most 30 rows per year, less than 1 MB on disk")).toBeInTheDocument();
+      // No known meaning: its name is all there is to show
+      await user.click(screen.getByRole("checkbox", { name: "zone" }));
+      expect(mockUpdateScenarioField).toHaveBeenCalledWith(
+        "engineConfig", expect.objectContaining({ keep: "groups", groupBy: ["tenure", "zone"] }),
+      );
+      unmount();
+
+      renderScreen(keeping(["tenure", "cars", "zone"]));
+      expect(await screen.findByRole("checkbox", { name: "Number of persons" })).toBeDisabled();
+      expect(screen.getByRole("checkbox", { name: "zone" })).toBeEnabled();
+    });
+
+    it("says which chosen column the population lacks, and lets the user untick it", async () => {
+      const user = userEvent.setup();
+      renderScreen({
+        activeScenario: makeScenario({
+          engineConfig: { startYear: 2025, endYear: 2030, seed: null, keep: "groups", groupBy: ["dwelling", "cars"] },
+        }),
+      });
+      await user.click(await screen.findByRole("checkbox", { name: /no column dwelling to group by/ }));
+      expect(mockUpdateScenarioField).toHaveBeenCalledWith(
+        "engineConfig", expect.objectContaining({ groupBy: ["cars"] }),
       );
     });
 

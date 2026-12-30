@@ -11,13 +11,14 @@ Everything the app does goes through these two interfaces.
 
 | Function | What it does |
 |---|---|
-| `reformlab.run_scenario(config, population=…)` | Simulates one policy, year by year, and returns a `SimulationResult` |
+| `reformlab.run_scenario(config, population=…, keep=…, group_by=…)` | Simulates one policy, year by year, and returns a `SimulationResult` |
 | `reformlab.interfaces.api.run_policy_set(portfolio, adapter, …)` | Simulates several policies together |
 | `reformlab.interfaces.api.compare_with_current_law(result, population_path=…)` | Adds the income of the same households with the carbon tax in force |
+| `reformlab.interfaces.api.keep_groups(result, group_by=…)` | Adds up the households by group, and leaves them out |
 | `reformlab.load_population(path)` | Reads a [table](/your-own-table/), CSV or Parquet, with one row per household |
 | `reformlab.check_memory_requirements(config)` | Says before a run if it needs too much memory |
 
-A `SimulationResult` has `panel_output.table` (one row per household and year), `manifest`, `indicators("distributional" | "fiscal" | "welfare")`, `export_csv`, `export_parquet` and `export_replication_package`.
+A `SimulationResult` has `panel_output.table` (one row per household and year), `groups` (one row per year, tenth and combination of the columns chosen), `manifest`, `indicators("distributional" | "fiscal" | "welfare")`, `export_csv`, `export_parquet` and `export_replication_package`. `reformlab.indicators.effects(result.by_group("tenure"), "tenure")` gives what the policy changes for each group.
 
 ## REST
 
@@ -40,19 +41,24 @@ curl -X POST https://<server>/api/runs -H "Authorization: Bearer <token>" -H "Co
 
 The answer has a `run_id`: send it to `/api/indicators/effects` for the change in income by tenth of households.
 
+`"keep": "groups"` keeps no household: only the results by year, tenth of households and the columns given in `group_by`, three at most. The effects, the budget and the range are the same. A median, a column that was not chosen or an export of the rows needs every household, and the server says so. `GET /api/runs/group-columns` lists the columns to choose from: those with 50 different values or fewer.
+
+Tenths sort households by income divided by their consumption units when the population has a column `consumption_units`, by income when it has not. The answer says which one in `tenths_by`.
+
 Every error says `what` happened, `why`, and how to `fix` it. The fields of each request are in the interactive documentation: start the server with `REFORMLAB_ENV=dev` and open `/api/docs`.
 
 | Route | What it does |
 |---|---|
 | `POST /api/auth/login` | Gives the token of a session |
 | `POST /api/auth/logout` | Ends the session |
-| `POST /api/runs` | Simulates policies on a population. `policies` sends them, `portfolio_name` names a saved set, `template_name` a template. `investment_decisions` lets households buy cars and heating systems |
+| `POST /api/runs` | Simulates policies on a population. `policies` sends them, `portfolio_name` names a saved set, `template_name` a template. `investment_decisions` lets households buy cars and heating systems. `keep` and `group_by` say what is saved |
+| `GET /api/runs/group-columns` | Columns of a population, `population_id`, that can group the results |
 | `POST /api/runs/memory-check` | Says if a run needs too much memory |
 | `GET /api/results` | Lists the saved runs |
 | `GET /api/results/{run_id}` | Gives one run: status, years, population, number of rows, and the identifier of its manifest |
 | `DELETE /api/results/{run_id}` | Deletes a run |
 | `GET /api/results/{run_id}/export/{file_format}` | Every row of a run, in `csv` or `parquet` |
-| `POST /api/indicators/effects` | Change in income by year and tenth, and change in the State budget |
+| `POST /api/indicators/effects` | Change in income by year and tenth, or by year and `group_by`, and change in the State budget |
 | `POST /api/indicators/sensitivity` | The same effects with each documented variant of the inputs |
 | `POST /api/indicators/investment` | Cars and heating systems by year, for a run with investment decisions |
 | `POST /api/indicators/{indicator_type}` | `distributional`: statistics by group of households; `fiscal`: budget of the State |

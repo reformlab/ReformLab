@@ -6,12 +6,13 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from functools import cached_property
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pyarrow as pa
 
-from reformlab.data.weights import household_weights
+from reformlab.data.weights import household_tenths, household_weights
 from reformlab.investment.calibration import CALIBRATION_FILE, TENTHS, Calibration
 from reformlab.investment.purchases import (
     DIESEL,
@@ -24,7 +25,6 @@ from reformlab.investment.purchases import (
     equipment,
     scale,
 )
-from reformlab.templates.carbon_tax.compute import assign_income_deciles
 from reformlab.templates.carbon_tax.current_law import CURRENT_LAW_RATE, CURRENT_LAW_SOURCE, current_law
 from reformlab.templates.carbon_tax.sensitivity import (
     Variant,
@@ -97,11 +97,11 @@ class InvestmentRun:
         if not self._households.all():
             raise ValueError("the population has no household in some tenths")
 
-    @property
+    @cached_property
     def _tenths(self) -> np.ndarray:
-        return assign_income_deciles(self.population.column("income"), household_weights(self.population))
+        return household_tenths(self.population)
 
-    @property
+    @cached_property
     def _households(self) -> np.ndarray:
         """Number of households in each tenth."""
         return np.bincount(self._tenths, household_weights(self.population), TENTHS + 1)[1:]

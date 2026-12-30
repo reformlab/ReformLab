@@ -13,8 +13,10 @@ flowchart LR
     Loop --> Engine["computation/<br/>amounts of each household"]
     Engine --> Panel["Panel: one row per household and year"]
     API --> Manifest["governance/manifest.py"]
-    Panel --> Indicators["indicators/"]
+    Panel --> Groups["Groups: one row per year, tenth and combination of columns"]
+    Groups --> Indicators["indicators/"]
     Panel --> Store["server/result_store.py"]
+    Groups --> Store
     Manifest --> Store
 ```
 
@@ -23,8 +25,9 @@ flowchart LR
 3. For each year, `run_years` calls the steps in order. A step is a function `(year, state) -> state`. The first one computes the policies with the engine; the state of a year is the start of the next one.
 4. The engine returns a table: income, tax, redistribution and disposable income of each household.
 5. `compare_with_current_law` simulates the same households with the carbon tax in force. The effect of a policy is the difference.
-6. The tables of all years become one panel, and the manifest records the policies, the SHA-256 of the data, the versions and each assumption with its source.
-7. The server saves the panel and the manifest in one folder per run. Indicators are computed from the panel each time they are asked for.
+6. The tables of all years become one panel. It also carries what the population says of each household: its weight, its consumption units and every column with 50 different values or fewer. The manifest records the policies, the SHA-256 of the data, the versions and each assumption with its source.
+7. `keep_groups` adds up the households by year, tenth and the columns chosen. A run asked with `keep="groups"` then leaves its households out.
+8. The server saves the groups, the panel if it is kept, and the manifest in one folder per run. Effects and budget are read from the groups. A median, another column or an export reads the panel.
 
 ## Packages
 
@@ -33,9 +36,9 @@ flowchart LR
 | `templates/` | Policies: one class of values per type, their files, the sets saved by a user | `schema.py`, `policy_format.py` |
 | `templates/carbon_tax/` | The one policy simulated: formula, law in force, range of the results | `compute.py`, `current_law.py`, `sensitivity.py` |
 | `computation/` | Engines. `openfisca_api_adapter.py` applies the carbon tax to a table of households and calls OpenFisca for persons and families | `adapter.py`, `types.py` |
-| `orchestrator/` | The loop over the years and the panel | `runner.py`, `steps.py` |
+| `orchestrator/` | The loop over the years and the panel | `runner.py`, `steps.py`, `panel.py` |
 | `investment/` | Electric cars bought, gas and oil left | `logit.py`, `calibration.py` |
-| `indicators/` | Effects by tenth of income, statistics by group, budget, winners and losers | `effects.py`, `tables.py` |
+| `indicators/` | Results by group of households and the effects read from them, statistics, budget, winners and losers | `groups.py`, `tables.py` |
 | `governance/` | Manifest, hashes, replication package, memory check | `manifest.py`, `replication.py` |
 | `data/` | Weights of households, emission factors | `weights.py`, `emission_factors.py` |
 | `population/` | Columns and units of a table, what is refused, the folder of each population | `table.py`, `library.py` |
@@ -49,7 +52,8 @@ flowchart LR
 - **Inputs do not change.** Policies, populations and states are frozen dataclasses. To change one value, make a copy with `dataclasses.replace`.
 - **Tables are PyArrow tables**, saved as Parquet.
 - **Weights everywhere.** A row stands for `household_weight` households. Every total, mean, median and tenth uses it (`data/weights.py`).
-- **Tenths are computed in one place**, `weighted_deciles`, on the income before any carbon tax, within each year.
+- **Tenths are computed in one place**, `household_tenths`, on the income before any carbon tax, within each year. Households are sorted by income divided by their consumption units when the population has them, by income when it has not, and the answers say which.
+- **Groups hold sums, never means.** Rows of `groups.parquet` can be put together without error: the effect by tenure is a sum over the tenths. A name of the population never replaces an amount of the run: it becomes `population_<name>`, and the manifest says so.
 - **No silent value.** An amount has a public source, or it is shown as an assumption with its range, on screen and in the manifest.
 - **An error says `what`, `why` and `fix`.** The server refuses what it cannot simulate instead of returning zeros.
 - **A run can be done again.** The same inputs give the same panel, and a replication package checks it. No policy draws at random today; a step that does would use the seed of its year, and the seed is in the manifest.
@@ -88,7 +92,7 @@ class ParkingLevyParameters(PolicyParameters, policy_type="parking_levy"):
 
 **A step of the yearly loop.** A function `(year, state) -> state`, given to `run_scenario(steps=...)`. It runs after the computation.
 
-**An indicator.** A function in `indicators/tables.py` that takes the panel and returns an `IndicatorResult`, then a line in `SimulationResult.indicators` and in `routes/indicators.py`.
+**An indicator.** If sums are enough, a function that takes the table of groups, as `effects` in `indicators/groups.py`: it then works for every run. Else a function in `indicators/tables.py` that takes the panel and returns an `IndicatorResult`, then a line in `SimulationResult.indicators` and in `routes/indicators.py`.
 
 ## Settings of the server
 
@@ -106,4 +110,4 @@ class ParkingLevyParameters(PolicyParameters, policy_type="parking_levy"):
 
 1. Read `what`, `why` and `fix` in the answer of the server: they name the column, the year or the value refused.
 2. If the message is "An internal error occurred", the log of the server has the trace.
-3. A run saved is in `~/.reformlab/results/<run_id>/`: `metadata.json` has its status, `manifest.json` its inputs, `panel.parquet` its rows.
+3. A run saved is in `~/.reformlab/results/<run_id>/`: `metadata.json` has its status, `manifest.json` its inputs, `groups.parquet` its results by group, `panel.parquet` its rows if the run kept them.

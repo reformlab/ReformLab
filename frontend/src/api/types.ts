@@ -23,7 +23,13 @@ export interface RunRequest {
   baseline_id?: string | null;
   compare_with?: ComparisonPoint;
   investment_decisions?: boolean;
+  keep?: Keep;
+  /** Columns of the population, three at most, that group the results besides the tenth. */
+  group_by?: string[];
 }
+
+/** What a run saves: every household, or only its results by group. */
+export type Keep = "households" | "groups";
 
 /** What the effects of a run are compared with: the carbon tax in force, or none. */
 export type ComparisonPoint = "current_law" | "no_carbon_tax";
@@ -53,6 +59,19 @@ export interface RunResponse {
   manifest_id: string;
 }
 
+/** A column that can group results. `meaning` is empty when only its name is known. */
+export interface GroupColumn {
+  name: string;
+  meaning: string;
+}
+
+/** The columns of a population that can group the results of a run. */
+export interface GroupColumnsResponse {
+  rows: number;
+  /** `null` among the values stands for households without one. */
+  columns: (GroupColumn & { values: (string | number | boolean | null)[] })[];
+}
+
 export interface MemoryCheckResponse {
   should_warn: boolean;
   estimated_gb: number;
@@ -60,7 +79,10 @@ export interface MemoryCheckResponse {
   message: string;
 }
 
-/** One entry per year and tenth of income; tenth 0 stands for all households. */
+/** What sorts households into tenths: income by consumption unit, or income alone. */
+export type TenthsBy = "standard_of_living" | "income";
+
+/** One entry per year and tenth of households; tenth 0 stands for all households. */
 export interface EffectsResponse {
   data: {
     year: number[];
@@ -81,6 +103,19 @@ export interface EffectsResponse {
     current_law_rate: number | null;
     /** Whether households buy cars and heating systems during the run. */
     investment_decisions: boolean;
+    tenths_by: TenthsBy;
+    keep: Keep;
+    group_columns: GroupColumn[];
+  };
+}
+
+/** One entry per year and value of a column, which has the name of this column. */
+export interface GroupEffectsResponse {
+  data: Record<string, (string | number | boolean | null)[]> & {
+    year: number[];
+    households: number[];
+    mean_income: number[];
+    mean_effect: number[];
   };
 }
 
@@ -309,6 +344,7 @@ export interface ResultListItem {
   row_count: number;
   status: string;
   data_available: boolean;
+  keep: Keep;
   template_name: string | null;  // scenario runs only
   policy_type: string | null;    // scenario runs only
   portfolio_name: string | null; // portfolio runs only

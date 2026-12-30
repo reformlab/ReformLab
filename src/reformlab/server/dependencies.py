@@ -43,6 +43,10 @@ class ResultCache:
             self._cache.move_to_end(run_id)  # Mark as recently used
         return result
 
+    def has_results(self, run_id: str) -> bool:
+        result = self.get(run_id)
+        return result is not None and result.kept is not None
+
     def delete(self, run_id: str) -> None:
         """Remove a result from the cache if present."""
         self._cache.pop(run_id, None)

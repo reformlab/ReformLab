@@ -9,9 +9,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from reformlab.interfaces.errors import SimulationError
+from reformlab.interfaces.errors import HouseholdsNotKept, SimulationError
 
 if TYPE_CHECKING:
+    import pyarrow as pa
     from matplotlib.axes import Axes
     from matplotlib.figure import Figure
 
@@ -23,25 +24,54 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class SimulationResult:
-    """Result of a run. ``panel_output`` has one row per household and year, None if the run failed."""
+    """Result of a run.
+
+    ``panel_output`` has one row per household and year: None if the run failed, or if it only kept
+    its results by group. ``groups`` has them, see ``indicators/groups.py``: None when nobody asked
+    for them yet, and ``by_group`` then computes them from the households.
+    """
 
     success: bool
     scenario_id: str
     yearly_states: dict[int, YearState]
     panel_output: PanelOutput | None
     manifest: RunManifest
+    groups: pa.Table | None = None
 
     def __repr__(self) -> str:
         years = sorted(self.yearly_states)
         return (
             f"SimulationResult({'SUCCESS' if self.success else 'FAILED'}, scenario={self.scenario_id!r}, "
             f"years={f'{years[0]}-{years[-1]}' if years else 'none'}, "
-            f"rows={self.panel_output.table.num_rows if self.panel_output else 0}, "
+            f"rows={self.kept.shape[0] if self.kept is not None else 0}, "
             f"manifest={self.manifest.manifest_id!r})"
         )
 
-    def _panel(self) -> PanelOutput:
-        """The table of results, or an error that says why there is none."""
+    @property
+    def kept(self) -> PanelOutput | pa.Table | None:
+        """The most detailed table that the run kept: households, else groups, else none."""
+        return self.panel_output if self.panel_output is not None else self.groups
+
+    def by_group(self, column: str = "decile") -> pa.Table:
+        """Return the table of groups that has this column, or the tenths of households.
+
+        Raises:
+            HouseholdsNotKept: If the run kept other groups only.
+            ValueError: If the results have no such groups.
+        """
+        from reformlab.indicators.groups import DECILE, group_columns, group_households
+
+        if self.groups is not None and column in (DECILE, *group_columns(self.groups.schema)):
+            return self.groups
+        households = self.households(f"The effect by '{column}'").table
+        return group_households(households, () if column == DECILE else (column,))
+
+    def households(self, need: str = "This") -> PanelOutput:
+        """Return the table of households, or say why ``need`` cannot be done without it."""
+        from reformlab.indicators.groups import group_columns
+
+        if self.panel_output is None and self.groups is not None:
+            raise HouseholdsNotKept(need, group_columns(self.groups.schema))
         if self.panel_output is None:
             raise SimulationError(
                 "Operation failed — No panel output available — Ensure the simulation completed successfully",
@@ -52,17 +82,17 @@ class SimulationResult:
     def indicators(self, indicator_type: str, **options: Any) -> IndicatorResult:
         """Compute an indicator. The options are those of the function in ``indicators/tables.py``.
 
-        - ``distributional``: statistics by tenth of income, or by ``group=`` a column of the results
+        - ``distributional``: statistics by tenth of households, or by ``group=`` a column of the results
         - ``fiscal``: revenue, cost and balance of the State each year
         - ``welfare``: winners and losers with another run, given as ``reform_result=``
         """
         from reformlab.indicators import budget, statistics_by_group, winners_and_losers
 
-        panel = self._panel().table
         if indicator_type == "distributional":
-            return statistics_by_group(panel, **options)
+            return statistics_by_group(self.households("The median of each group").table, **options)
         if indicator_type == "fiscal":
-            return budget(panel, **options)
+            groups = self.groups if self.groups is not None else self.households().table
+            return budget(groups, **options)
         if indicator_type == "welfare":
             other = options.pop("reform_result", None)
             if other is None:
@@ -70,7 +100,8 @@ class SimulationResult:
                     "Winners and losers need two runs — No other run was given — Pass reform_result=",
                     fix="Pass the other run as reform_result=",
                 )
-            return winners_and_losers(panel, other._panel().table, **options)
+            need = "Finding who wins and who loses"
+            return winners_and_losers(self.households(need).table, other.households(need).table, **options)
         raise SimulationError(
             f"No indicator is called '{indicator_type}' — There are distributional, fiscal and welfare — "
             "Choose one of them",
@@ -93,7 +124,7 @@ class SimulationResult:
 
     def export_csv(self, path: str | Path) -> Path:
         """Write the households, year by year, to a CSV file."""
-        return self._panel().to_csv(path)
+        return self.households("A file with one row per household").to_csv(path)
 
     def export_parquet(self, path: str | Path) -> Path:
         """Write the households, year by year, to a Parquet file that says which run they come from."""
@@ -104,18 +135,18 @@ class SimulationResult:
             "reformlab_engine_version": manifest.engine_version,
             "reformlab_adapter_version": manifest.adapter_version,
         }
-        return self._panel().to_parquet(path, about)
+        return self.households("A file with one row per household").to_parquet(path, about)
 
     def plot_yearly(self, field: str, metric: str = "mean", **style: Any) -> tuple[Figure, Axes]:
         """Draw a column of the results year after year."""
         from reformlab.visualization.plotting import plot_yearly
 
-        return plot_yearly(self._panel().table, field, metric, **style)
+        return plot_yearly(self.households("This chart").table, field, metric, **style)
 
     def plot_comparison(
         self, other: SimulationResult, field: str, metric: str = "mean", **style: Any
     ) -> tuple[Figure, Axes]:
-        """Draw a column of this run and of another one by tenth of income, side by side."""
+        """Draw a column of this run and of another one by tenth of households, side by side."""
         from reformlab.visualization.plotting import plot_comparison
 
         mine, theirs = (result.indicators("distributional").table for result in (self, other))

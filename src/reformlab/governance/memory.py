@@ -11,8 +11,9 @@ from math import isfinite
 import psutil  # type: ignore[import-untyped]
 
 _GB = 1024**3
-# Order of magnitude, doubled by the margin: columns of the run, tables of the indicators, saved panel.
-_BYTES_PER_HOUSEHOLD_YEAR = 800
+# Measured on 485,602 households with twelve descriptive columns, statistics by tenth included: 646 bytes
+# for one tax and one year, 748 for three taxes; over 10 years, 243 and 360. The margin covers them all.
+_BYTES_PER_HOUSEHOLD_YEAR = 400
 _MARGIN = 2.0
 # Three quarters of a computer with 16 GB: the rest is for the system.
 _THRESHOLD_BYTES = 12 * _GB

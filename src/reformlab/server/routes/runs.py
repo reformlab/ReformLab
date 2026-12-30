@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from reformlab.indicators.groups import check_group_by
 from reformlab.server.dependencies import (
     ResultCache,
     get_adapter,
@@ -22,6 +23,8 @@ from reformlab.server.dependencies import (
     get_result_store,
 )
 from reformlab.server.models import (
+    GroupColumn,
+    GroupColumnsResponse,
     MemoryCheckRequest,
     MemoryCheckResponse,
     RunRequest,
@@ -30,6 +33,8 @@ from reformlab.server.models import (
 from reformlab.server.routes.portfolios import build_policy_set
 
 if TYPE_CHECKING:
+    import pyarrow as pa
+
     from reformlab.computation.adapter import ComputationAdapter
     from reformlab.interfaces.api import ScenarioConfig
     from reformlab.interfaces.result import SimulationResult
@@ -67,8 +72,10 @@ async def run_simulation(
     if policy_set:
         _ensure_live_ready(policy_set)
 
-    adapter = get_adapter()
     population_path, population_source = _resolve_population(body.population_id)
+    if body.group_by:
+        check_group_by(_households(population_path), body.group_by)
+    adapter = get_adapter()
     template_name = body.template_name or ""
     law_adapter = adapter
     investment = _investment_run(body, policy_set, population_path) if body.investment_decisions else None
@@ -120,9 +127,9 @@ async def run_simulation(
             assumptions = [*result.manifest.assumptions, investment.entry()]
             result = replace(result, manifest=replace(result.manifest, assumptions=assumptions))
 
-        cache.store(run_id, result)
+        result = _with_groups(result, body)
         status = "completed" if result.success else "failed"
-        row_count = result.panel_output.table.num_rows if result.panel_output else 0
+        row_count = result.kept.shape[0] if result.kept is not None else 0
     finally:
         finished_at = datetime.now(timezone.utc).isoformat()
         _persist_run_outputs(
@@ -144,6 +151,10 @@ async def run_simulation(
         # but satisfies type checker
         raise RuntimeError("Simulation failed with no result")  # pragma: no cover
 
+    # The saved run leaves its households on disk. What could not be saved stays in memory.
+    saved = store.load_from_disk(run_id)
+    whole = saved is not None and (saved.panel_output is None) == (result.panel_output is None)
+    cache.store(run_id, saved if saved is not None and whole else result)
     return _build_run_response(run_id, result, row_count, population_source)
 
 
@@ -176,6 +187,13 @@ def _resolve_population(population_id: str | None) -> tuple[Path | None, Origin 
         return None, None
     population = get_population_library().find(population_id)
     return population.data_path, population.origin
+
+
+def _households(population_path: Path | None) -> pa.Table | None:
+    """Return the table of households of a population."""
+    from reformlab.interfaces.api import load_population
+
+    return load_population(population_path).tables["default"] if population_path else None
 
 
 def _run_single_scenario(
@@ -262,6 +280,21 @@ def _with_comparison(
     return replace(result, manifest=replace(result.manifest, assumptions=assumptions))
 
 
+def _with_groups(result: SimulationResult, body: RunRequest) -> SimulationResult:
+    """Add the results by group, and leave out the households if the request says so."""
+    from reformlab.interfaces.api import keep_groups
+    from reformlab.interfaces.errors import SimulationError
+
+    try:
+        return keep_groups(result, body.keep, body.group_by)
+    except SimulationError:
+        if body.keep == "groups" or body.group_by:
+            raise
+        # A household without income, for example: the run is still there to read and to export.
+        logger.info("event=no_groups", exc_info=True)
+        return result
+
+
 def _policy_type(template_name: str) -> str | None:
     """Return the policy type of a shipped template, None for any other name."""
     from reformlab.templates.packs import find_template
@@ -313,16 +346,22 @@ def _persist_run_outputs(
                 status=status,
                 portfolio_policy_count=portfolio_policy_count,
                 population_source=population_source,
+                keep=body.keep,
             ),
         )
     except Exception:
         logger.exception("event=metadata_save_failed run_id=%s", run_id)
 
-    if result is not None and result.panel_output is not None:
+    if result is not None and result.panel_output is not None and body.keep == "households":
         try:
             store.save_panel(run_id, result.panel_output)
         except Exception:
             logger.exception("event=panel_save_failed run_id=%s", run_id)
+    if result is not None and result.groups is not None:
+        try:
+            store.save_groups(run_id, result.groups)
+        except Exception:
+            logger.exception("event=groups_save_failed run_id=%s", run_id)
     if result is not None:
         try:
             store.save_manifest(run_id, result.manifest.with_integrity_hash().to_json())
@@ -377,6 +416,20 @@ def _ensure_live_ready(portfolio: PolicyPortfolio) -> None:
                 ),
             },
         )
+
+
+@router.get("/group-columns", response_model=GroupColumnsResponse)
+async def group_columns(population_id: str) -> GroupColumnsResponse:
+    """List the columns of a population that can group the results of a run."""
+    from reformlab.orchestrator.panel import kinds_of_household, meaning, values_of
+
+    population = _households(_resolve_population(population_id)[0])
+    assert population is not None
+    columns = [
+        GroupColumn(name=shown, meaning=meaning(name), values=values_of(population[name]))
+        for shown, name in kinds_of_household(population).items()
+    ]
+    return GroupColumnsResponse(rows=population.num_rows, columns=columns)
 
 
 @router.post("/memory-check", response_model=MemoryCheckResponse)

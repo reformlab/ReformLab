@@ -18,6 +18,7 @@ from reformlab import (
     ConfigurationError,
     PopulationError,
     ScenarioConfig,
+    SimpleCarbonTaxAdapter,
     SimulationError,
     SimulationResult,
     ValidationErrors,
@@ -29,6 +30,8 @@ from reformlab.computation.mock_adapter import MockAdapter
 from reformlab.computation.types import PopulationData
 from reformlab.governance.hashing import hash_file
 from reformlab.governance.manifest import RunManifest
+from reformlab.indicators import effects
+from reformlab.interfaces.api import compare_with_current_law
 from reformlab.orchestrator.panel import PanelOutput
 from reformlab.orchestrator.runner import YearState
 from reformlab.templates.schema import CarbonTaxParameters, PolicyConfig, Scenario, YearSchedule
@@ -468,6 +471,56 @@ def test_steps_and_initial_state_are_part_of_the_run() -> None:
 
     assert result.success
     assert [result.yearly_states[year].data["count"] for year in (2025, 2026)] == [11, 12]
+
+
+def _tenants_and_owners() -> tuple[Scenario, PopulationData]:
+    households = pa.table(
+        {
+            "household_id": [1, 2, 3, 4],
+            "income": [10_000.0, 20_000.0, 30_000.0, 40_000.0],
+            "carbon_emissions": [1.0, 2.0, 3.0, 4.0],
+            "tenure": ["tenant", "tenant", "owner", "owner"],
+        }
+    )
+    policy = CarbonTaxParameters(rate_schedule={2026: 50.0})
+    scenario = Scenario(name="tax", policy=policy, year_schedule=YearSchedule(2026, 2026))
+    return scenario, PopulationData(tables={"default": households}, metadata={})
+
+
+def test_a_run_can_keep_its_groups_only(tmp_path: Path) -> None:
+    scenario, population = _tenants_and_owners()
+    options: dict[str, Any] = {"population": population, "adapter": SimpleCarbonTaxAdapter()}
+    full = run_scenario(scenario, **options, group_by=["tenure"])
+    result = run_scenario(scenario, **options, keep="groups", group_by=["tenure"])
+
+    assert result.panel_output is None and full.panel_output is not None
+    assert result.groups is not None and result.groups.equals(full.groups)
+    assert "rows=4" in repr(result)
+    assert effects(result.by_group("tenure"), "tenure")["mean_effect"].to_pylist() == [-175.0, -75.0]
+    assert result.indicators("fiscal").table.equals(full.indicators("fiscal").table)
+    for needs_households in (
+        lambda: result.indicators("distributional"),
+        lambda: result.indicators("welfare", reform_result=full),
+        lambda: full.indicators("welfare", reform_result=result),
+        lambda: result.by_group("cars"),
+        lambda: result.export_csv(tmp_path / "rows.csv"),
+        lambda: result.export_parquet(tmp_path / "rows.parquet"),
+        lambda: result.export_replication_package(tmp_path),
+        lambda: result.plot_yearly("carbon_tax"),
+        lambda: compare_with_current_law(result, SimpleCarbonTaxAdapter(), population_path=None),
+    ):
+        with pytest.raises(SimulationError, match="needs every household.*keep every household"):
+            needs_households()
+    assert not list(tmp_path.iterdir())
+
+
+def test_columns_that_make_no_groups_stop_the_run_before_it_starts() -> None:
+    scenario, population = _tenants_and_owners()
+    adapter = MockAdapter()
+    for keep in ("households", "groups"):
+        with pytest.raises(ConfigurationError, match="no such column.*Choose among tenure"):
+            run_scenario(scenario, population=population, adapter=adapter, keep=keep, group_by=["cars"])
+    assert adapter.call_log == []
 
 
 def test_the_manifest_says_which_population() -> None:

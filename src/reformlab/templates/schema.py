@@ -53,7 +53,7 @@ class CarbonTaxParameters(PolicyParameters, policy_type="carbon_tax"):
     """A tax on the emissions of the energies named in ``covered_categories``.
 
     ``redistribution_type`` says what is done with the revenue: nothing (""), the same amount for
-    each household ("lump_sum"), or an amount by tenth of income ("progressive_dividend") with the
+    each household ("lump_sum"), or an amount by tenth of households ("progressive_dividend") with the
     weights of ``income_weights``, such as ``{"decile_1": 1.5}``.
     """
 
@@ -74,7 +74,7 @@ class SubsidyParameters(PolicyParameters, policy_type="subsidy"):
 
 @dataclass(frozen=True)
 class RebateParameters(PolicyParameters, policy_type="rebate"):
-    """An amount given to households, equal or by tenth of income."""
+    """An amount given to households, equal or by tenth of households."""
 
     rebate_type: str = ""
     income_weights: dict[str, float] = field(default_factory=dict)

@@ -4,13 +4,13 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 
-vi.mock("@/api/indicators", () => ({ getEffects: vi.fn(), getSensitivity: vi.fn() }));
+vi.mock("@/api/indicators", () => ({ getEffects: vi.fn(), getEffectsByColumn: vi.fn(), getSensitivity: vi.fn() }));
 vi.mock("@/components/simulation/RunEquipment", () => ({
   RunEquipment: ({ year }: { year: number }) => <p>Equipment of {year}</p>,
 }));
 
 import { ApiError } from "@/api/client";
-import { getEffects, getSensitivity } from "@/api/indicators";
+import { getEffects, getEffectsByColumn, getSensitivity } from "@/api/indicators";
 import { RunEffects } from "@/components/simulation/RunEffects";
 import type { EffectsResponse, SensitivityResponse } from "@/api/types";
 
@@ -32,6 +32,9 @@ const effects: EffectsResponse = {
     compared_with: "current_law",
     current_law_rate: 44.6,
     investment_decisions: false,
+    tenths_by: "income",
+    keep: "households",
+    group_columns: [],
   },
 };
 const sensitivity: SensitivityResponse = {
@@ -138,6 +141,41 @@ describe("RunEffects", () => {
     render(<RunEffects runId="run-1" />);
     expect(await screen.findByText("Figures by tenth")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("shows the effects by a column that the run kept, without a range", async () => {
+    const group_columns = [{ name: "tenure", meaning: "Owner or tenant" }, { name: "zone", meaning: "" }];
+    vi.mocked(getEffects).mockResolvedValue({
+      ...effects, metadata: { ...effects.metadata, tenths_by: "standard_of_living", keep: "groups", group_columns },
+    });
+    vi.mocked(getEffectsByColumn).mockResolvedValue({
+      data: {
+        year: [2026, 2026, 2027, 2027],
+        tenure: ["owner", null, "owner", null],
+        households: [12_000_000, 8_000_000, 12_000_000, 8_000_000],
+        mean_income: [35_000, 22_000, 35_000, 22_000],
+        mean_effect: [-120, 180, -240, 360],
+      },
+    });
+    render(<RunEffects runId="run-1" />);
+    expect(await screen.findByText("Tenth with the lowest standard of living")).toBeInTheDocument();
+    expect(screen.getByText(/income divided by the consumption units/)).toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getByLabelText("By"), "Owner or tenant");
+    expect(getEffectsByColumn).toHaveBeenCalledWith("run-1", "tenure");
+    expect(await screen.findByRole("cell", { name: "-€120" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "not known" })).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "Range" })).not.toBeInTheDocument();
+    expect(screen.getByText(/no range by group/)).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText("Year shown"), "2027");
+    expect(screen.getByRole("cell", { name: "+€360" })).toBeInTheDocument();
+  });
+
+  it("offers no choice of groups when the run has only tenths, and says how they are sorted", async () => {
+    render(<RunEffects runId="run-1" />);
+    expect(await screen.findByText("Tenth with the lowest incomes")).toBeInTheDocument();
+    expect(screen.getByText(/this population does not give their consumption units/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("By")).not.toBeInTheDocument();
   });
 
   it("shows no figure when the run has none", async () => {

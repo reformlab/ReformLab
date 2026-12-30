@@ -5,12 +5,12 @@
 from __future__ import annotations
 
 import logging
+from collections import defaultdict
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from fastapi import APIRouter, Depends, HTTPException
 
-from reformlab.data.weights import WEIGHT_COLUMN
 from reformlab.server.dependencies import (
     ResultCache,
     get_population_library,
@@ -26,8 +26,6 @@ from reformlab.server.models import (
 from reformlab.server.result_store import ResultNotFound
 
 if TYPE_CHECKING:
-    import pyarrow as pa
-
     from reformlab.interfaces.result import SimulationResult
     from reformlab.population.library import PopulationLibrary
     from reformlab.server.result_store import ResultMetadata, ResultStore
@@ -57,9 +55,9 @@ def _metadata_or_404(run_id: str, store: ResultStore) -> ResultMetadata:
 
 
 def _result_or_409(run_id: str, cache: ResultCache, store: ResultStore) -> SimulationResult:
-    """Return the run's result, or raise a 409 when its households are gone."""
+    """Return the run's result, or raise a 409 when it has none."""
     result = cache.get_or_load(run_id, store)
-    if result is None or result.panel_output is None:
+    if result is None or result.kept is None:
         raise HTTPException(
             status_code=409,
             detail={
@@ -78,45 +76,60 @@ async def compute_effects(
     store: ResultStore = Depends(get_result_store),
     library: PopulationLibrary = Depends(get_population_library),
 ) -> IndicatorResponse:
-    """Mean change in household income, by year and tenth of income (0 = all households)."""
-    from reformlab.indicators.effects import household_effects
+    """Mean change in household income, by year and tenth of households, or by year and a column.
+
+    Tenth 0 stands for all households.
+    """
+    from reformlab.data.weights import tenths_by
+    from reformlab.indicators import budget, effects, group_columns
     from reformlab.investment import recorded_investment
+    from reformlab.orchestrator.panel import meaning
     from reformlab.population.table import PopulationError
     from reformlab.templates.carbon_tax.current_law import current_law_rate
 
     metadata = _metadata_or_404(body.run_id, store)
     result = _result_or_409(body.run_id, cache, store)
-    assert result.panel_output is not None
+    assert result.kept is not None
     try:
-        rows = household_effects(result.panel_output.table)
+        groups = result.by_group(body.group_by)
+        rows = effects(groups, body.group_by).to_pylist()
     except ValueError as exc:
         raise _refused(
             f"No effect on households for run '{body.run_id}'",
             str(exc),
-            "Run a carbon tax on a population with one row per household",
+            "Run a carbon tax on a population with one row per household, or choose another column",
         ) from exc
     try:
         about = library.find(metadata.population_id or "").recipe
     except PopulationError:  # deleted since the run: the figures still hold
         about = {}
-    fiscal = result.indicators("fiscal").table.to_pylist()
+    fiscal = budget(groups).table.to_pylist()
     revenue = {row["year"]: row["value"] for row in fiscal if row["metric"] == "revenue"}
     # What households gain is what the State loses, and the other way round.
-    totals = [(row["year"], row["decile"], row.pop("total_effect")) for row in rows]
-    budget = {year: -total for year, decile, total in totals if decile == 0}
+    balance: dict[int, float] = defaultdict(float)
+    for row in rows:
+        effect = row.pop("total_effect")
+        if row.get("decile") != 0:  # it stands for the others together
+            balance[row["year"]] -= effect
     law_rate = current_law_rate(result.manifest.assumptions)
     return IndicatorResponse(
         indicator_type="effects",
         data={
             **{key: [row[key] for row in rows] for key in rows[0]},
             "revenue": [revenue.get(row["year"]) for row in rows],
-            "budget": [budget[row["year"]] for row in rows],
+            "budget": [balance[row["year"]] for row in rows],
         },
         metadata={
             "population_name": about.get("title") or metadata.population_id,
             "population_years": about.get("years") or [],
             # Without weights, revenue covers the rows of the file, not a country.
-            "weighted": WEIGHT_COLUMN in result.panel_output.table.column_names,
+            "weighted": not groups["households"].equals(groups["rows"].cast("double")),
+            "tenths_by": tenths_by(groups.column_names),
+            "group_by": body.group_by,
+            "group_columns": [
+                {"name": name, "meaning": meaning(name)} for name in group_columns(result.kept.schema)
+            ],
+            "keep": "groups" if result.panel_output is None else "households",
             "compared_with": "no_carbon_tax" if law_rate is None else "current_law",
             "current_law_rate": law_rate,
             "investment_decisions": recorded_investment(result.manifest.assumptions) is not None,
@@ -338,7 +351,12 @@ async def compare_runs(
     store: ResultStore = Depends(get_result_store),
 ) -> ComparisonResponse:
     """Put the indicators of two to five runs side by side, compared with the first or a chosen one."""
-    from reformlab.indicators import budget, side_by_side, statistics_by_group, winners_and_losers
+    from reformlab.indicators import (
+        side_by_side,
+        statistics_by_group,
+        statistics_of_groups,
+        winners_and_losers,
+    )
 
     run_ids = body.run_ids
     if not 2 <= len(run_ids) <= 5:
@@ -354,24 +372,30 @@ async def compare_runs(
         )
     labels = _labels([_metadata_or_404(run_id, store) for run_id in run_ids])
     baseline = labels[run_ids.index(baseline_id)]
-    panels: dict[str, pa.Table] = {}
-    for label, run_id in zip(labels, run_ids, strict=True):
-        panel = _result_or_409(run_id, cache, store).panel_output
-        assert panel is not None
-        panels[label] = panel.table
+    runs = {
+        label: _result_or_409(run_id, cache, store) for label, run_id in zip(labels, run_ids, strict=True)
+    }
+    # Two runs can be compared household by household when both kept them.
+    panels = {label: run.panel_output.table for label, run in runs.items() if run.panel_output}
     try:
-        groups = {label: statistics_by_group(panel, body.group_by) for label, panel in panels.items()}
-        budgets = {label: budget(panel) for label, panel in panels.items()}
+        groups = {
+            label: statistics_by_group(panels[label], body.group_by)
+            if label in panels
+            else statistics_of_groups(run.by_group(body.group_by), body.group_by)
+            for label, run in runs.items()
+        }
+        budgets = {label: run.indicators("fiscal") for label, run in runs.items()}
         changes = {
             label: winners_and_losers(panels[baseline], panel, body.group_by)
             for label, panel in panels.items()
-            if label != baseline
+            if label != baseline and baseline in panels
         }
         comparisons = {
             "distributional": side_by_side({name: item.table for name, item in groups.items()}, baseline),
             "fiscal": side_by_side({name: item.table for name, item in budgets.items()}, baseline),
-            "welfare": side_by_side({name: item.table for name, item in changes.items()}),
         }
+        if changes:
+            comparisons["welfare"] = side_by_side({name: item.table for name, item in changes.items()})
     except ValueError as exc:
         raise _refused(
             "These runs cannot be compared",
@@ -383,9 +407,16 @@ async def compare_runs(
         baseline=baseline,
         comparisons={name: table.to_pydict() for name, table in comparisons.items()},
         warnings=[
-            f"{name}: {warning}"
-            for results in (groups, changes)
-            for name, item in results.items()
-            for warning in item.warnings
+            *(
+                f"{name}: {warning}"
+                for results in (groups, changes)
+                for name, item in results.items()
+                for warning in item.warnings
+            ),
+            *(
+                f"{name} only kept its results by group: no median, no winners and no losers"
+                for name in runs
+                if name not in panels
+            ),
         ],
     )

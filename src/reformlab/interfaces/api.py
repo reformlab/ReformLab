@@ -13,11 +13,11 @@ import os
 import re
 import uuid
 import warnings
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, fields, replace
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 import yaml
 
@@ -34,6 +34,9 @@ if TYPE_CHECKING:
     from reformlab.templates.schema import PolicyParameters, Scenario
 
 logger = logging.getLogger(__name__)
+
+# What a run keeps: every household, or only its results by group (``indicators/groups.py``).
+Keep = Literal["households", "groups"]
 
 
 @dataclass(frozen=True)
@@ -91,14 +94,10 @@ def check_memory_requirements(scenario: ScenarioConfig) -> MemoryCheckResult:
         _estimate_population_size(scenario.population_path),
         scenario.end_year - scenario.start_year + 1,
     )
-    many_households_on_a_small_machine = (
-        estimate.population_size > 500_000 and estimate.available_bytes <= 16 * 1024**3
-    )
-    should_warn = estimate.exceeds_threshold or many_households_on_a_small_machine
     return MemoryCheckResult(
-        should_warn=should_warn,
+        should_warn=estimate.exceeds_threshold,
         estimate=estimate,
-        message=str(MemoryWarning(estimate)) if should_warn else "",
+        message=str(MemoryWarning(estimate)) if estimate.exceeds_threshold else "",
     )
 
 
@@ -158,6 +157,8 @@ def run_scenario(
     steps: tuple[Step, ...] | None = None,
     initial_state: dict[str, Any] | None = None,
     skip_memory_check: bool = False,
+    keep: Keep = "households",
+    group_by: Sequence[str] = (),
 ) -> SimulationResult:
     """Simulate one policy, year by year.
 
@@ -170,6 +171,8 @@ def run_scenario(
         steps: Steps to run each year after the computation, in this order.
         initial_state: Data that the steps find in the first year.
         skip_memory_check: Do not compare the size of the run with the memory of the machine.
+        keep: ``groups`` leaves out the households at the end, see ``keep_groups``.
+        group_by: Columns of the population that make the groups, at most three.
 
     Raises:
         ConfigurationError, ValidationErrors: The run cannot start as described.
@@ -185,6 +188,7 @@ def run_scenario(
         >>> population = load_population("data/populations/demo-quickstart-100.csv")
         >>> result = run_scenario(scenario, population=population, adapter=adapter, seed=42)
     """
+    from reformlab.indicators.groups import check_group_by
     from reformlab.interfaces.errors import ConfigurationError
     from reformlab.orchestrator.steps import policy_step
     from reformlab.templates.policy_format import policy_to_dict
@@ -219,16 +223,19 @@ def run_scenario(
     recorded = {**scenario.policy, **policy_to_dict(policy)}
     if policy.policy_type:
         recorded["policy_type"] = policy.policy_type
+    population = population or _load_population_data(scenario.population_path)
+    check_group_by(population.tables.get("default"), group_by)
     adapter = adapter or create_adapter()
-    households = population or _load_population_data(scenario.population_path)
-    computation = policy_step(adapter, households, PolicyConfig(policy=policy, name=scenario.template_name))
-    return _simulate(
+    computation = policy_step(adapter, population, PolicyConfig(policy=policy, name=scenario.template_name))
+    result = _simulate(
         replace(scenario, policy=recorded),
         adapter,
+        population,
         (computation, *(steps or ())),
         initial_state=initial_state,
-        warnings=[*memory_warnings, *households.metadata.get("warnings", [])],
+        warnings=[*memory_warnings, *population.metadata.get("warnings", [])],
     )
+    return keep_groups(result, keep, group_by) if keep == "groups" or group_by else result
 
 
 def run_policy_set(
@@ -242,8 +249,11 @@ def run_policy_set(
     population_id: str | None = None,
     population_source: str | None = None,
     skip_memory_check: bool = False,
+    keep: Keep = "households",
+    group_by: Sequence[str] = (),
 ) -> SimulationResult:
     """Simulate several policies together, and record all of them in the manifest."""
+    from reformlab.indicators.groups import check_group_by
     from reformlab.orchestrator.steps import policy_set_step
     from reformlab.templates.policy_format import policy_to_dict
 
@@ -266,10 +276,41 @@ def run_policy_set(
         population_source=population_source,
     )
     memory_warnings = _check_before_run(scenario, skip_memory_check)
-    households = _load_population_data(population_path)
-    computation = policy_set_step(adapter, households, portfolio)
-    found = [*memory_warnings, *households.metadata.get("warnings", [])]
-    return _simulate(scenario, adapter, (computation,), warnings=found)
+    population = _load_population_data(population_path)
+    check_group_by(population.tables.get("default"), group_by)
+    computation = policy_set_step(adapter, population, portfolio)
+    found = [*memory_warnings, *population.metadata.get("warnings", [])]
+    result = _simulate(scenario, adapter, population, (computation,), warnings=found)
+    return keep_groups(result, keep, group_by) if keep == "groups" or group_by else result
+
+
+def keep_groups(
+    result: SimulationResult, keep: Keep = "groups", group_by: Sequence[str] = ()
+) -> SimulationResult:
+    """Add to a run its results by tenth and by these columns, and leave out its households.
+
+    With ``keep="households"``, they stay. Compare with current law first: it needs them.
+
+    Raises:
+        SimulationError: If the results cannot be grouped.
+    """
+    from reformlab.indicators.groups import group_households
+    from reformlab.interfaces.errors import SimulationError
+    from reformlab.orchestrator.steps import COMPUTATION_RESULT_KEY
+
+    try:
+        groups = group_households(result.households("Grouping").table, group_by)
+    except ValueError as exc:
+        fix = "Keep every household, or run a carbon tax on a population with one row per household"
+        what = "The results cannot be put in groups"
+        raise SimulationError(f"{what} — {exc} — {fix}", cause=exc, fix=fix, status_code=422) from exc
+    if keep == "households":
+        return replace(result, groups=groups)
+    states = {
+        year: replace(state, data={k: v for k, v in state.data.items() if k != COMPUTATION_RESULT_KEY})
+        for year, state in result.yearly_states.items()
+    }
+    return replace(result, groups=groups, panel_output=None, yearly_states=states)
 
 
 def compare_with_current_law(
@@ -290,6 +331,7 @@ def compare_with_current_law(
     ``rate`` is the one in force, in EUR per tonne of CO2, unless an earlier run is reproduced.
     """
     from reformlab.interfaces.errors import SimulationError
+    from reformlab.orchestrator.panel import PanelOutput
     from reformlab.templates.carbon_tax.current_law import (
         CURRENT_LAW_INCOME,
         CURRENT_LAW_RATE,
@@ -299,9 +341,9 @@ def compare_with_current_law(
     from reformlab.templates.policy_format import policy_to_dict
 
     keys = ("household_id", "year")
-    if result.panel_output is None:
+    if result.kept is None:
         return result
-    panel = result.panel_output.table
+    panel = result.households("The comparison with current law").table
     if not {*keys, "income", "disposable_income"} <= set(panel.column_names):
         return result
 
@@ -330,14 +372,16 @@ def compare_with_current_law(
     assumptions = [*result.manifest.assumptions, comparison_entry("current_law", rate)]
     return replace(
         result,
-        panel_output=replace(result.panel_output, table=panel),
+        panel_output=PanelOutput(panel),
         manifest=replace(result.manifest, assumptions=assumptions),
+        groups=None,  # they were made without this income
     )
 
 
 def _simulate(
     scenario: ScenarioConfig,
     adapter: ComputationAdapter,
+    population: PopulationData,
     steps: tuple[Step, ...],
     *,
     warnings: list[str],
@@ -350,7 +394,7 @@ def _simulate(
     from reformlab.governance.hashing import hash_file
     from reformlab.governance.manifest import RunManifest
     from reformlab.interfaces.errors import SimulationError
-    from reformlab.orchestrator.panel import PanelOutput
+    from reformlab.orchestrator.panel import PanelOutput, describe_households
     from reformlab.orchestrator.runner import StepError, run_years, step_name
     from reformlab.population.library import RECIPE_FILE, recipe_of
 
@@ -369,11 +413,15 @@ def _simulate(
             seed=scenario.seed,
             initial_data=initial_state,
         )
-        panel = PanelOutput.from_years(states)
+        panel = PanelOutput.from_years(states).table
     except StepError as exc:
         raise _failure(exc) from exc
     except NormalizationError as exc:
         raise SimulationError(exc.what, cause=exc, fix=exc.fix, status_code=422) from exc
+
+    renamed: list[str] = []
+    if (households := population.tables.get("default")) is not None:
+        panel, renamed = describe_households(panel, households)
 
     manifest = RunManifest(
         manifest_id=str(uuid.uuid4()),
@@ -383,7 +431,11 @@ def _simulate(
         policy=scenario.policy,
         seeds={"master": scenario.seed} if scenario.seed is not None else {},
         assumptions=[*_computed_assumptions(states), *_population_assumptions(recipe)],
-        warnings=[*warnings, *long_horizon_warning(scenario.end_year - scenario.start_year + 1)],
+        warnings=[
+            *warnings,
+            *long_horizon_warning(scenario.end_year - scenario.start_year + 1),
+            *renamed,
+        ],
         step_pipeline=[step_name(step) for step in steps],
         data_hashes=data_hashes,
         population_id=scenario.population_id or "",
@@ -393,7 +445,7 @@ def _simulate(
         success=True,
         scenario_id=scenario.template_name,
         yearly_states=states,
-        panel_output=panel,
+        panel_output=PanelOutput(panel),
         manifest=manifest,
     )
 

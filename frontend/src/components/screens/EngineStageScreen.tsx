@@ -13,8 +13,11 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { useAppState } from "@/contexts/AppContext";
-import { useInvestmentDecisions } from "@/hooks/useInvestmentDecisions";
+import { getInvestmentDecisions } from "@/api/populations";
+import { getGroupColumns } from "@/api/runs";
+import { useAboutPopulation } from "@/hooks/useAboutPopulation";
 import { InvestmentDecisions } from "@/components/engine/InvestmentDecisions";
+import { ResultsKept } from "@/components/engine/ResultsKept";
 import { RunSummaryPanel } from "@/components/engine/RunSummaryPanel";
 import { ValidationGate } from "@/components/engine/ValidationGate";
 import type { ComparisonPoint } from "@/api/types";
@@ -46,14 +49,16 @@ export function EngineStageScreen() {
   // Validation context — hook must be before early return
   // ============================================================================
 
-  const investment = useInvestmentDecisions(activeScenario?.populationIds[0] ?? "");
+  const investment = useAboutPopulation(activeScenario?.populationIds[0] ?? "", getInvestmentDecisions);
+  const groupColumns = useAboutPopulation(activeScenario?.populationIds[0] ?? "", getGroupColumns);
 
   const validationContext = useMemo(() => ({
     scenario: activeScenario,
     populations,
     portfolios,
     investment,
-  }), [activeScenario, populations, portfolios, investment]);
+    groupColumns,
+  }), [activeScenario, populations, portfolios, investment, groupColumns]);
 
   // ============================================================================
   // Null state
@@ -251,6 +256,17 @@ export function EngineStageScreen() {
             startYear={startYear}
             enabled={engineConfig.investmentDecisions ?? false}
             onChange={(investmentDecisions) => { updateEngineConfig({ ...engineConfig, investmentDecisions }); }}
+          />
+
+          <Separator />
+
+          <ResultsKept
+            about={groupColumns}
+            hasPopulation={primaryId !== ""}
+            years={endYear - startYear + 1}
+            keep={engineConfig.keep ?? "households"}
+            groupBy={engineConfig.groupBy ?? []}
+            onChange={(keep, groupBy) => { updateEngineConfig({ ...engineConfig, keep, groupBy }); }}
           />
 
           <Separator />

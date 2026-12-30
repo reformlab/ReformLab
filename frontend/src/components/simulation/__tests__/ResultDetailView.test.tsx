@@ -19,6 +19,7 @@ const mockDetail = (overrides: Partial<ResultDetailResponse> = {}): ResultDetail
   row_count: 600000,
   status: "completed",
   data_available: true,
+  keep: "households",
   template_name: "Carbon Tax — With Dividend",
   policy_type: "carbon_tax",
   portfolio_name: null,
@@ -96,6 +97,14 @@ describe("ResultDetailView", () => {
       expect(csvBtn).not.toBeDisabled();
       expect(parquetBtn).not.toBeDisabled();
     });
+  });
+
+  it("says why a run kept as groups has no export", async () => {
+    render(<ResultDetailView detail={mockDetail({ keep: "groups", row_count: 20 })} />);
+    await userEvent.click(screen.getByRole("tab", { name: /Data Summary/i }));
+    expect(screen.getByText("Groups of households only")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Export as CSV/i })).toBeDisabled();
+    expect(screen.getByText(/run it again and keep every household/)).toBeInTheDocument();
   });
 
   describe("Manifest tab", () => {

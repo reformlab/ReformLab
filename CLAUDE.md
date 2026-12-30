@@ -6,7 +6,7 @@ Turnkey microsimulation of environmental policies on public data: "given today's
 
 ## What works
 
-- **Carbon taxes**, alone or several together, on a table with one row per household: revenue, effect on income by tenth of households, range of sensitivity. The effect is the difference with the carbon tax in force in France, or with none if the user chooses so.
+- **Carbon taxes**, alone or several together, on a table with one row per household: revenue, effect on income by tenth of households, range of sensitivity. The effect is the difference with the carbon tax in force in France, or with none if the user chooses so. A run keeps every household, or only its results by group (`indicators/groups.py`).
 - **Investment decisions**, if the user turns them on: households buy electric cars and leave gas and oil over the years, a little faster with a higher tax (`investment/`). Only for a population with an `investment.json`, which gives each value with its source or its range.
 - Everything else (subsidy, rebate, feebate, vehicle malus, energy aid) is refused with a reason.
 - **Populations** are folders with `data.*` and `recipe.json`: sources, steps, assumptions, checks against published figures. `fr-deciles-2017`, built from public statistics, reproduces a published figure (`tests/acceptance/test_published_figures.py`). A user can also upload a table: `population/table.py` holds its columns, units and refusals. Small tables for tests are in `tests/fixtures/populations/`.
@@ -21,7 +21,7 @@ src/reformlab/
   templates/     policies (carbon_tax/ is the one simulated), portfolios, sets saved by a user
   investment/    cars and heating systems bought: logit.py is the model, calibration.py its values, by role
   orchestrator/  year by year run (the core)
-  indicators/    effects by tenth, revenue, welfare
+  indicators/    results by group of households: effects, revenue, welfare
   governance/    manifest of each run
   interfaces/    Python API
   server/        FastAPI
@@ -53,7 +53,7 @@ cd frontend && npm ci && npm run typecheck && npm run lint && npm test && npm ru
 
 - A feature is done when a test without a mock proves it. Check economic values, not only a status code.
 - Give the public source of every economic assumption and amount. When none exists, show the value as an assumption on screen and in the manifest, with its range. Never a silent one.
-- Units: emissions in tCO2 per year, `income` is disposable income before the policy, `household_weight` is the number of households a row stands for.
+- Units: emissions in tCO2 per year, `income` is disposable income before the policy, `household_weight` is the number of households a row stands for. Tenths sort households by `income / consumption_units`, or by `income` without that column.
 - Runs are reproducible, and each one records its policies, data and assumptions in a manifest.
 - Error answers say `what`, `why` and `fix`, in words a non-developer understands.
 - Nobody uses the product yet: simplify rather than keep compatibility.

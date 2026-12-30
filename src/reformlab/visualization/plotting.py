@@ -16,6 +16,9 @@ if TYPE_CHECKING:
     from matplotlib.axes import Axes
     from matplotlib.figure import Figure
 
+# By standard of living when the population has consumption units: the figures do not say it
+_TENTHS = "Tenth of households, from the lowest incomes (1) to the highest (10)"
+
 
 def plot_bar_series(
     labels: Sequence[object],
@@ -37,13 +40,13 @@ def plot_bar_series(
 def plot_deciles(
     table: pa.Table, field: str, metric: str = "mean", *, title: str | None = None, color: str = "steelblue"
 ) -> tuple[Figure, Axes]:
-    """Draw a column of the results by tenth of income, from ``statistics_by_group``."""
+    """Draw a column of the results by tenth of households, from ``statistics_by_group``."""
     by_tenth = _by_tenth(table, field, metric)
     return plot_bar_series(
         list(by_tenth),
         list(by_tenth.values()),
-        title=title or f"{field} by Income Decile ({metric})",
-        xlabel="Income Decile",
+        title=title or f"{field} by tenth of households ({metric})",
+        xlabel=_TENTHS,
         ylabel=f"{metric.capitalize()} {field}",
         colors=color,
     )
@@ -59,7 +62,7 @@ def plot_comparison(
     reform_label: str = "Reform",
     title: str | None = None,
 ) -> tuple[Figure, Axes]:
-    """Draw the same column of two runs by tenth of income, side by side."""
+    """Draw the same column of two runs by tenth of households, side by side."""
     baseline, reform = (_by_tenth(table, field, metric) for table in (baseline_table, reform_table))
     if list(baseline) != list(reform):
         raise ValueError(f"The runs do not have the same tenths: {list(baseline)} and {list(reform)}")
@@ -75,7 +78,7 @@ def plot_comparison(
     style_axes(
         ax,
         title=title or f"{baseline_label} vs {reform_label}: {field} ({metric})",
-        xlabel="Income Decile",
+        xlabel=_TENTHS,
         ylabel=f"{metric.capitalize()} {field}",
         xticks=list(baseline),
     )

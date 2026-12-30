@@ -2,8 +2,13 @@
 # Copyright 2026 Lucas Vivier
 """Runs saved on disk, one folder each, so that they are still there after a restart.
 
-``~/.reformlab/results/<run_id>/`` has ``metadata.json``, ``panel.parquet`` and ``manifest.json``.
-A run that failed only has the first one.
+``~/.reformlab/results/<run_id>/`` has:
+
+- ``metadata.json``: what the list of runs shows. A run that failed only has this file;
+- ``manifest.json``: the policies, the data and the assumptions;
+- ``groups.parquet``: the results by group of households, see ``indicators/groups.py``. Runs saved
+  before it existed do not have it: it is computed from the households;
+- ``panel.parquet``: one row per household and year, unless the run only kept the groups.
 """
 
 from __future__ import annotations
@@ -18,6 +23,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+import pyarrow as pa
 import pyarrow.parquet as pq
 
 from reformlab.governance.manifest import RunManifest
@@ -60,6 +66,30 @@ class ResultMetadata:
     portfolio_name: str | None = None
     portfolio_policy_count: int | None = None
     population_source: str | None = None  # "bundled" or "uploaded"
+    keep: str = "households"  # or "groups"
+
+
+class SavedPanel(PanelOutput):
+    """The households of a saved run. They stay on disk until they are read, each time they are."""
+
+    def __init__(self, path: Path) -> None:
+        object.__setattr__(self, "_path", path)
+        pq.read_metadata(path)  # a file that is not whole is found now
+
+    _path: Path
+
+    @property
+    def table(self) -> pa.Table:
+        return pq.read_table(self._path)
+
+    @property
+    def schema(self) -> pa.Schema:
+        return pq.read_schema(self._path)
+
+    @property
+    def shape(self) -> tuple[int, int]:
+        about = pq.read_metadata(self._path)
+        return (about.num_rows, about.num_columns)
 
 
 class ResultStore:
@@ -75,6 +105,9 @@ class ResultStore:
 
     def save_panel(self, run_id: str, panel_output: PanelOutput) -> None:
         self._write(run_id, "panel.parquet", panel_output.to_parquet)
+
+    def save_groups(self, run_id: str, groups: pa.Table) -> None:
+        self._write(run_id, "groups.parquet", lambda path: pq.write_table(groups, path))
 
     def save_manifest(self, run_id: str, manifest_json: str) -> None:
         self._write(run_id, "manifest.json", lambda path: path.write_text(manifest_json, encoding="utf-8"))
@@ -92,15 +125,23 @@ class ResultStore:
                 logger.warning("event=corrupt_metadata run_id=%s", path.parent.name)
         return sorted(results, key=lambda run: datetime.fromisoformat(run.timestamp), reverse=True)
 
-    def has_panel(self, run_id: str) -> bool:
-        return (self._folder(run_id) / "panel.parquet").exists()
+    def has_results(self, run_id: str) -> bool:
+        """Say whether the results of a run are there, by household or by group."""
+        return any((self._folder(run_id) / name).exists() for name in ("panel.parquet", "groups.parquet"))
 
     def load_panel(self, run_id: str) -> PanelOutput:
         path = self._file(run_id, "panel.parquet")
         try:
-            return PanelOutput(pq.read_table(path))
+            return SavedPanel(path)
         except Exception as exc:
             raise ResultStoreError(f"panel.parquet of run {run_id!r} cannot be read: {exc}") from exc
+
+    def load_groups(self, run_id: str) -> pa.Table:
+        path = self._file(run_id, "groups.parquet")
+        try:
+            return pq.read_table(path)
+        except Exception as exc:
+            raise ResultStoreError(f"groups.parquet of run {run_id!r} cannot be read: {exc}") from exc
 
     def load_manifest(self, run_id: str) -> RunManifest:
         path = self._file(run_id, "manifest.json")
@@ -110,15 +151,15 @@ class ResultStore:
             raise ResultStoreError(f"manifest.json of run {run_id!r} cannot be read: {exc}") from exc
 
     def load_from_disk(self, run_id: str) -> SimulationResult | None:
-        """Return a saved run, without the state of each year. None when its rows cannot be read."""
+        """Return a saved run, without the state of each year. None when its results cannot be read."""
         from reformlab.interfaces.result import SimulationResult
 
         try:
-            metadata, panel = self.get_metadata(run_id), self.load_panel(run_id)
-        except ResultNotFound:
-            return None
+            metadata = self.get_metadata(run_id)
         except ResultStoreError:
-            logger.warning("event=saved_run_unreadable run_id=%s", run_id)
+            return None
+        panel, groups = self._read(run_id, self.load_panel), self._read(run_id, self.load_groups)
+        if panel is None and groups is None:
             return None
         try:
             manifest = self.load_manifest(run_id)
@@ -135,7 +176,18 @@ class ResultStore:
             yearly_states={},
             panel_output=panel,
             manifest=manifest,
+            groups=groups,
         )
+
+    def _read[Table](self, run_id: str, load: Callable[[str], Table]) -> Table | None:
+        """Read a table of a run, or return None when it is not there or cannot be read."""
+        try:
+            return load(run_id)
+        except ResultNotFound:
+            return None
+        except ResultStoreError as exc:
+            logger.warning("event=saved_run_unreadable run_id=%s error=%s", run_id, exc)
+            return None
 
     def delete_result(self, run_id: str) -> None:
         folder = self._folder(run_id)

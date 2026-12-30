@@ -105,6 +105,8 @@ def _register_exception_handlers(app: FastAPI) -> None:
     """Register exception handlers for domain errors."""
     from reformlab.interfaces.errors import (
         ConfigurationError,
+        GroupingRefused,
+        HouseholdsNotKept,
         SimulationError,
         ValidationErrors,
     )
@@ -128,6 +130,22 @@ def _register_exception_handlers(app: FastAPI) -> None:
                 "fix": "Correct the fields named above",
                 "status_code": 422,
                 "detail": jsonable_encoder(exc.errors(), exclude={"ctx", "input"}),
+            },
+        )
+
+    @app.exception_handler(GroupingRefused)
+    @app.exception_handler(HouseholdsNotKept)
+    async def grouping_error_handler(
+        request: object, exc: GroupingRefused | HouseholdsNotKept
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={
+                "error": "Not possible with these groups",
+                "what": exc.what,
+                "why": exc.why,
+                "fix": exc.fix,
+                "status_code": exc.status_code,
             },
         )
 

@@ -62,6 +62,9 @@ class RunRequest(BaseModel):
     investment_decisions: bool = False
     # What the effects are compared with.
     compare_with: ComparisonPoint = "current_law"
+    # Every household, or only the results by year, tenth of households and these columns
+    keep: Literal["households", "groups"] = "households"
+    group_by: list[str] = []
 
     @field_validator("population_id")
     @classmethod
@@ -103,7 +106,7 @@ class MemoryCheckRequest(BaseModel):
 
 class IndicatorRequest(BaseModel):
     run_id: str
-    group_by: str = "decile"  # or a column of the results
+    group_by: str = "decile"  # tenths of households, or a column of the results
     income_field: str = "income"
     by_year: bool = False
 
@@ -132,6 +135,19 @@ class MemoryCheckResponse(BaseModel):
     estimated_gb: float
     available_gb: float
     message: str
+
+
+class GroupColumn(BaseModel):
+    """A column of a population that can group the results of a run."""
+
+    name: str
+    meaning: str
+    values: list[Any]  # at most 50, and None when some households have no value
+
+
+class GroupColumnsResponse(BaseModel):
+    rows: int  # of the population
+    columns: list[GroupColumn]
 
 
 class IndicatorResponse(BaseModel):
@@ -300,9 +316,10 @@ class ResultListItem(BaseModel):
     run_kind: str  # "scenario" | "portfolio"
     start_year: int
     end_year: int
-    row_count: int
+    row_count: int  # of the table that the run kept
     status: str
-    data_available: bool  # the table of the run can be read
+    data_available: bool  # the results can be read, by household or by group
+    keep: str  # "households" or "groups"
     template_name: str | None = None  # scenario runs only
     policy_type: str | None = None  # scenario runs only
     portfolio_name: str | None = None  # portfolio runs only
@@ -327,6 +344,7 @@ class ResultDetailResponse(BaseModel):
     finished_at: str
     status: str
     data_available: bool
+    keep: str
     template_name: str | None = None
     policy_type: str | None = None
     portfolio_name: str | None = None
@@ -342,7 +360,7 @@ class ResultDetailResponse(BaseModel):
 
 
 class ComparisonRequest(BaseModel):
-    """Two to five runs to compare, by tenth of income or by a column of the results."""
+    """Two to five runs to compare, by tenth of households or by a column of the results."""
 
     run_ids: list[str]
     baseline_run_id: str | None = None  # the first run when left out

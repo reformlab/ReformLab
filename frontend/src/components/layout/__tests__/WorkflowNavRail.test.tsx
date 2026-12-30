@@ -102,7 +102,7 @@ describe("WorkflowNavRail - completion state", () => {
       policyType: null, lastRunId: null,
       stageTouched: { results: true }, // Stage must be touched for completion
     };
-    const results = [{ run_id: "r1", timestamp: "2026-01-01T00:00:00Z", run_kind: "scenario" as const, start_year: 2025, end_year: 2030, row_count: 1000, status: "completed" as const, data_available: true, template_name: "carbon_tax", policy_type: "carbon_tax", portfolio_name: null }];
+    const results = [{ run_id: "r1", timestamp: "2026-01-01T00:00:00Z", run_kind: "scenario" as const, start_year: 2025, end_year: 2030, row_count: 1000, status: "completed" as const, data_available: true, keep: "households" as const, template_name: "carbon_tax", policy_type: "carbon_tax", portfolio_name: null }];
     render(<WorkflowNavRail {...baseProps({ activeScenario, results })} />);
     // Results (stage 4) is complete → no "4" text
     expect(screen.queryByText("4")).not.toBeInTheDocument();
@@ -140,8 +140,8 @@ describe("WorkflowNavRail - summary lines", () => {
 
   it("shows results count summary when results exist", () => {
     const results = [
-      { run_id: "r1", timestamp: "2026-01-01T00:00:00Z", run_kind: "scenario" as const, start_year: 2025, end_year: 2030, row_count: 1000, status: "completed" as const, data_available: true, template_name: "carbon_tax", policy_type: "carbon_tax", portfolio_name: null },
-      { run_id: "r2", timestamp: "2026-01-02T00:00:00Z", run_kind: "scenario" as const, start_year: 2025, end_year: 2030, row_count: 1000, status: "completed" as const, data_available: true, template_name: "carbon_tax", policy_type: "carbon_tax", portfolio_name: null },
+      { run_id: "r1", timestamp: "2026-01-01T00:00:00Z", run_kind: "scenario" as const, start_year: 2025, end_year: 2030, row_count: 1000, status: "completed" as const, data_available: true, keep: "households" as const, template_name: "carbon_tax", policy_type: "carbon_tax", portfolio_name: null },
+      { run_id: "r2", timestamp: "2026-01-02T00:00:00Z", run_kind: "scenario" as const, start_year: 2025, end_year: 2030, row_count: 1000, status: "completed" as const, data_available: true, keep: "households" as const, template_name: "carbon_tax", policy_type: "carbon_tax", portfolio_name: null },
     ];
     render(<WorkflowNavRail {...baseProps({ results })} />);
     const summary = screen.getByTestId("summary-results");

@@ -5,15 +5,24 @@
 import { apiFetch } from "./client";
 import type {
   EffectsResponse,
+  GroupEffectsResponse,
   InvestmentResponse,
   SensitivityResponse,
 } from "./types";
 
-/** Mean change in household income, by year and tenth of income (0 = all households). */
+/** Mean change in household income, by year and tenth of households (0 = all households). */
 export async function getEffects(runId: string): Promise<EffectsResponse> {
   return apiFetch<EffectsResponse>("/api/indicators/effects", {
     method: "POST",
     body: JSON.stringify({ run_id: runId }),
+  });
+}
+
+/** Mean change in household income, by year and value of a column. */
+export async function getEffectsByColumn(runId: string, column: string): Promise<GroupEffectsResponse> {
+  return apiFetch<GroupEffectsResponse>("/api/indicators/effects", {
+    method: "POST",
+    body: JSON.stringify({ run_id: runId, group_by: column }),
   });
 }
 

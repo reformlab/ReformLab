@@ -106,7 +106,7 @@ def test_a_run_that_fails_is_saved_as_failed(
     assert "division by zero" in answer.text
     (saved,) = store.list_results()
     assert (saved.status, saved.row_count, saved.manifest_id) == ("failed", 0, "")
-    assert not store.has_panel(saved.run_id)
+    assert not store.has_results(saved.run_id)
 
 
 def test_results_without_a_column_to_read_are_explained(

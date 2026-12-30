@@ -4,6 +4,7 @@
 
 import { apiFetch } from "./client";
 import type {
+  GroupColumnsResponse,
   MemoryCheckRequest,
   MemoryCheckResponse,
   RunRequest,
@@ -16,6 +17,11 @@ export async function runScenario(request: RunRequest): Promise<RunResponse> {
     method: "POST",
     body: JSON.stringify(request),
   });
+}
+
+/** The columns of a population that can group the results of a run. */
+export async function getGroupColumns(populationId: string): Promise<GroupColumnsResponse> {
+  return apiFetch<GroupColumnsResponse>(`/api/runs/group-columns?population_id=${encodeURIComponent(populationId)}`);
 }
 
 /** Pre-flight memory estimation for a simulation configuration. */

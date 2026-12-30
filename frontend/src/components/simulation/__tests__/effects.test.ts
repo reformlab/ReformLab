@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SensitivityResponse } from "@/api/types";
 import { fromZero } from "@/components/simulation/chart-theme";
-import { rangeOfDifference } from "@/components/simulation/effects";
+import { money, rangeOfDifference, signedMoney } from "@/components/simulation/effects";
 
 const run = (revenue: Record<string, number>, population = "p"): SensitivityResponse => ({
   data: {
@@ -32,6 +32,13 @@ describe("rangeOfDifference", () => {
 
   it("gives no range for two populations", () => {
     expect(difference(run({ central: 10 }), run({ central: 6 }, "other"))).toBeNull();
+  });
+});
+
+describe("money", () => {
+  it("writes no sign before an amount that rounds to zero", () => {
+    expect([money(-1e-6), signedMoney(-1e-6), signedMoney(1e-6)]).toEqual(["€0", "€0", "€0"]);
+    expect([money(-5.5e9), signedMoney(6.8e9)]).toEqual(["-€5.5 bn", "+€6.8 bn"]);
   });
 });
 

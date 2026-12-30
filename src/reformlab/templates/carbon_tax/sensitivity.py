@@ -18,13 +18,11 @@ from typing import Any
 
 import numpy as np
 import pyarrow as pa
-import pyarrow.compute as pc
 
 from reformlab.data.emission_factors import KG_CO2_PER_UNIT
-from reformlab.data.weights import household_weights
+from reformlab.data.weights import household_tenths, household_weights, numbers
 from reformlab.templates.carbon_tax.compute import (
     ENERGY_COLUMN_TO_FACTOR,
-    assign_income_deciles,
     simulate_household_carbon_tax,
     tax_by_row,
 )
@@ -133,10 +131,8 @@ def scale_energy(population: pa.Table, factors: Mapping[str, np.ndarray]) -> pa.
     """Multiply the energy columns that a population has, by one number or one per row."""
     for column, factor in factors.items():
         if column in population.column_names:
-            quantity = pc.cast(population.column(column), pa.float64()).to_numpy()
-            population = population.set_column(
-                population.schema.get_field_index(column), column, pa.array(quantity * factor)
-            )
+            scaled = pa.array(numbers(population, column) * factor)
+            population = population.set_column(population.schema.get_field_index(column), column, scaled)
     return population
 
 
@@ -225,7 +221,7 @@ def carbon_tax_sensitivity(
     """
     central = Variant(CENTRAL, "Inputs of the population, unchanged", "population file")
     weights = household_weights(population)
-    deciles = assign_income_deciles(population.column("income"), weights)
+    deciles = household_tenths(population)
 
     with_policies, with_reference = (scale_energy(population, factors) for factors in equipment)
 

@@ -152,6 +152,8 @@ export function ResultsListPanel({
                   </span>
                 ) : null}
 
+                {item.keep === "groups" ? <span className="shrink-0 text-xs text-slate-500">groups only</span> : null}
+
                 {/* Status badge */}
                 <Badge variant={statusVariant(item.status)} className="shrink-0 text-xs">
                   {item.status}

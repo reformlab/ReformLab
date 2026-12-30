@@ -1,20 +1,37 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""Household weights: how many real households one row stands for.
+"""Household weights: how many real households one row stands for, and the tenths they make.
 
 A panel with a ``household_weight`` column is scaled to the whole population:
 counts, sums, means, medians and deciles all use it. Without that column, every
 row counts for one household. A row with a zero weight stands for nobody, so no
 statistic uses it.
+
+Tenths sort households by standard of living, as published studies do: their income
+divided by their consumption units. Without a ``consumption_units`` column, by income.
 """
 
 from __future__ import annotations
+
+from collections.abc import Collection
+from typing import Literal
 
 import numpy as np
 import pyarrow as pa
 import pyarrow.compute as pc
 
 WEIGHT_COLUMN = "household_weight"
+CONSUMPTION_UNITS = "consumption_units"
+
+TenthsBy = Literal["standard_of_living", "income"]
+
+
+def numbers(table: pa.Table, name: str) -> np.ndarray:
+    """Return a column as numbers, NaN where it is empty."""
+    try:
+        return np.asarray(pc.cast(table[name], pa.float64()).to_numpy(), dtype=float)
+    except pa.ArrowInvalid as exc:
+        raise ValueError(f"The column '{name}' does not hold numbers") from exc
 
 
 def household_weights(table: pa.Table) -> np.ndarray:
@@ -68,6 +85,28 @@ def weighted_deciles(incomes: np.ndarray, weights: np.ndarray) -> np.ndarray:
     positions = np.searchsorted(shares, np.arange(1, 10) / 10 - 1e-9, side="left")
     boundaries = sorted_incomes[np.minimum(positions, len(incomes) - 1)]
     return np.asarray(1 + np.searchsorted(boundaries, incomes, side="left"), dtype=np.int64)
+
+
+def tenths_by(columns: Collection[str]) -> TenthsBy:
+    """Say what sorts the households of a table with these columns, from the first tenth to the last."""
+    return "standard_of_living" if CONSUMPTION_UNITS in columns else "income"
+
+
+def household_tenths(table: pa.Table, income: str = "income") -> np.ndarray:
+    """Return the tenth (1-10) of each household, 1 for the lowest standard of living.
+
+    Raises:
+        ValueError: If the consumption units are there and are not above 0 in every row.
+    """
+    if not table.num_rows:
+        return np.array([], dtype=np.int64)
+    incomes = numbers(table, income)
+    if tenths_by(table.column_names) == "standard_of_living":
+        units = numbers(table, CONSUMPTION_UNITS)
+        if not np.all(np.isfinite(units)) or units.min() <= 0:
+            raise ValueError(f"{CONSUMPTION_UNITS!r} must be a number above 0 in every row")
+        incomes = incomes / units
+    return weighted_deciles(incomes, household_weights(table))
 
 
 def aggregate_field(table: pa.Table, group_keys: list[str], field: str) -> pa.Table:

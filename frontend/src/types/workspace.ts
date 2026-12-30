@@ -9,7 +9,7 @@
  * The stages of the screen.
  */
 
-import type { ComparisonPoint, CompositionEntry } from "@/api/types";
+import type { ComparisonPoint, CompositionEntry, Keep } from "@/api/types";
 
 // ============================================================================
 // Stage and routing types
@@ -62,6 +62,10 @@ export interface EngineConfig {
   investmentDecisions?: boolean;
   // Optional for scenarios saved before it existed: they are compared with current law
   compareWith?: ComparisonPoint;
+  // Optional too: they keep every household
+  keep?: Keep;
+  /** Columns that group the results, when only groups are kept. */
+  groupBy?: string[];
 }
 
 export interface WorkspaceScenario {

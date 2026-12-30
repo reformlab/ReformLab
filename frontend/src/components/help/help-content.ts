@@ -83,7 +83,7 @@ export const HELP_CONTENT: Record<string, HelpEntry> = {
   },
   "results": {
     title: "Results Overview",
-    summary: "Explore the distributional impact of your reform across income deciles.",
+    summary: "Explore the distributional impact of your reform across tenths of households.",
     tips: [
       "Bars above zero mean that households gain income, below zero that they lose some",
       "The starting point is written above the figures: the carbon tax in force today, unless you chose no carbon tax",
@@ -101,7 +101,7 @@ export const HELP_CONTENT: Record<string, HelpEntry> = {
       "The range of a difference changes the same input in both runs",
     ],
     concepts: [
-      { term: "Tenth", definition: "Households are sorted by income and split into ten groups. The groups have the same size unless many households have the same income." },
+      { term: "Tenth", definition: "Households are sorted by income, divided by their consumption units when the population gives them, and split into ten groups. The groups have the same size unless many households have the same income." },
     ],
   },
 
@@ -158,6 +158,7 @@ export const HELP_CONTENT: Record<string, HelpEntry> = {
     tips: [
       "Set the first and the last year simulated. Max 50 years.",
       "Turn on investment decisions to let households buy cars and heating systems over the years. The values used and their sources are listed below the box.",
+      "Keep groups only to save space: the effects are the same, but you can no longer export the households.",
       "The right panel shows a live validation checklist — all red checks must be resolved before Run is enabled.",
       "Save Scenario persists the full configuration (portfolio + population + scenario settings) to your saved list.",
       "Clone Scenario creates a copy with '(copy)' appended — useful for sensitivity analysis variants.",
@@ -198,7 +199,7 @@ export const HELP_CONTENT: Record<string, HelpEntry> = {
       "The range of a difference changes the same input in both runs",
     ],
     concepts: [
-      { term: "Tenth", definition: "Households are sorted by income and split into ten groups. The groups have the same size unless many households have the same income." },
+      { term: "Tenth", definition: "Households are sorted by income, divided by their consumption units when the population gives them, and split into ten groups. The groups have the same size unless many households have the same income." },
     ],
   },
 };

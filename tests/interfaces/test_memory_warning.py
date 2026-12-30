@@ -41,8 +41,8 @@ def large(tmp_path: Path) -> ScenarioConfig:
 
 
 @pytest.fixture(autouse=True)
-def computer_with_8_gb(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("reformlab.governance.memory.get_available_memory", lambda: 8 * _GB)
+def computer_with_2_gb(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("reformlab.governance.memory.get_available_memory", lambda: 2 * _GB)
 
 
 def _memory_warnings(config: ScenarioConfig, **options: bool) -> list[str]:
@@ -63,19 +63,18 @@ def test_a_large_one_warns_and_says_what_to_do(large: ScenarioConfig) -> None:
     result = check_memory_requirements(large)
     assert result.should_warn
     for words in (
-        "Memory warning", "600,000 households", "11 years", "8.0GB available",
+        "Memory warning", "600,000 households", "11 years", "2.0GB available",
         "reduce projection horizon", "skip_memory_check=True", "REFORMLAB_SKIP_MEMORY_WARNING",
     ):  # fmt: skip
         assert words in result.message
     assert _memory_warnings(large) == [result.message]
 
 
-def test_more_than_500_000_households_warn_on_16_gb(
+def test_the_same_run_fits_on_a_usual_computer(
     large: ScenarioConfig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("reformlab.governance.memory.get_available_memory", lambda: 16 * _GB)
-    result = check_memory_requirements(large)
-    assert result.should_warn and not result.estimate.exceeds_threshold
+    monkeypatch.setattr("reformlab.governance.memory.get_available_memory", lambda: 8 * _GB)
+    assert not check_memory_requirements(large).should_warn
 
 
 @pytest.mark.filterwarnings("ignore::reformlab.interfaces.errors.MemoryWarning")

@@ -2,7 +2,7 @@
 // Copyright 2026 Lucas Vivier
 /** What a run changes for households, with the range given by the documented inputs. */
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   Bar,
   BarChart,
@@ -16,8 +16,8 @@ import {
   YAxis,
 } from "recharts";
 
-import { getEffects, getSensitivity } from "@/api/indicators";
-import type { EffectsResponse, SensitivityResponse } from "@/api/types";
+import { getEffects, getEffectsByColumn, getSensitivity } from "@/api/indicators";
+import type { EffectsResponse, GroupEffectsResponse, SensitivityResponse } from "@/api/types";
 import { AXIS_TICK, fromZero, GRID_PROPS, RELATIVE_COLORS } from "@/components/simulation/chart-theme";
 import {
   COMPARISON_POINTS,
@@ -30,15 +30,21 @@ import {
   signed,
   signedMoney,
   startingPoint,
+  TENTHS_BY,
   UNEVEN_TENTHS,
 } from "@/components/simulation/effects";
 import { RunEquipment } from "@/components/simulation/RunEquipment";
 import { Select } from "@/components/ui/select";
 import { brand } from "@/lib/brand-tokens";
 import { formatCurrency, formatNumber } from "@/utils/formatters";
+import { columnLabel } from "@/utils/results-kept";
 
-interface TenthRow {
-  tenth: number;
+/** The choice of tenths, next to the names of columns. */
+const TENTHS = "";
+
+interface GroupRow {
+  /** The number of a tenth, or a value of the column chosen. */
+  group: string;
   households: number;
   income: number;
   effect: number;
@@ -57,12 +63,36 @@ function Figure({ label, value, range }: { label: string; value: string; range: 
   );
 }
 
-function TenthTooltip({ active, payload }: { active?: boolean; payload?: { payload: TenthRow }[] }) {
+/** The lines of one year. `group` and `range` give the name and the range of a line of the answer. */
+function rowsOf(
+  data: Pick<EffectsResponse["data"], "year" | "households" | "mean_income" | "mean_effect">,
+  year: number,
+  group: (i: number) => string,
+  rangeAt: (i: number) => Range | null,
+): GroupRow[] {
+  return data.year.flatMap((value, i) => {
+    if (value !== year) return [];
+    const effect = data.mean_effect[i];
+    const range = rangeAt(i);
+    return [{
+      group: group(i),
+      households: data.households[i],
+      income: data.mean_income[i],
+      effect,
+      range,
+      whiskers: range ? [effect - range[0], range[1] - effect] as Range : [0, 0] as Range,
+    }];
+  });
+}
+
+const valueText = (value: string | number | boolean | null) => (value === null || value === "" ? "not known" : String(value));
+
+function GroupTooltip({ active, payload, unit }: { active?: boolean; payload?: { payload: GroupRow }[]; unit: string }) {
   const row = payload?.[0]?.payload;
   if (!active || !row) return null;
   return (
     <div className="rounded border border-slate-200 bg-white p-2 text-xs text-slate-700 shadow-sm">
-      <p className="font-semibold">Tenth {row.tenth}</p>
+      <p className="font-semibold">{unit}: {row.group}</p>
       <p>{signed(row.effect)} per household and year</p>
       {row.range ? <p>from {signed(row.range[0])} to {signed(row.range[1])}</p> : null}
     </div>
@@ -75,9 +105,14 @@ export function RunEffects({ runId }: { runId: string }) {
   const [problem, setProblem] = useState<string | null>(null);
   const [noRange, setNoRange] = useState<string | null>(null);
   const [chosenYear, setChosenYear] = useState<number | null>(null);
+  const byId = useId();
+  const [column, setColumn] = useState(TENTHS);
+  const [byColumn, setByColumn] = useState<GroupEffectsResponse | null>(null);
+  const [columnProblem, setColumnProblem] = useState<string | null>(null);
 
   useEffect(() => {
     let current = true;
+    setColumn(TENTHS);
     setEffects(null);
     setSensitivity(null);
     setProblem(null);
@@ -91,6 +126,18 @@ export function RunEffects({ runId }: { runId: string }) {
     return () => { current = false; };
   }, [runId]);
 
+  useEffect(() => {
+    let current = true;
+    setByColumn(null);
+    setColumnProblem(null);
+    if (column !== TENTHS) {
+      getEffectsByColumn(runId, column)
+        .then((response) => { if (current) setByColumn(response); })
+        .catch((error: unknown) => { if (current) setColumnProblem(reasonOf(error)); });
+    }
+    return () => { current = false; };
+  }, [runId, column]);
+
   if (problem) {
     return <p className="text-xs text-slate-500">The effect on households is not available: {problem}.</p>;
   }
@@ -101,23 +148,22 @@ export function RunEffects({ runId }: { runId: string }) {
   const { data, metadata } = effects;
   const years = [...new Set(data.year)];
   const year = chosenYear !== null && years.includes(chosenYear) ? chosenYear : years[0];
-  const indexes = data.year.flatMap((value, i) => (value === year ? [i] : []));
-  const rows: TenthRow[] = indexes.map((i) => {
-    const effect = data.mean_effect[i];
-    const range = rangeOf(sensitivity, `mean_effect_d${data.decile[i]}`, year);
-    return {
-      tenth: data.decile[i],
-      households: data.households[i],
-      income: data.mean_income[i],
-      effect,
-      range,
-      whiskers: range ? [effect - range[0], range[1] - effect] : [0, 0],
-    };
-  });
-  const everyone = rows.find((row) => row.tenth === 0);
-  const tenths = rows.filter((row) => row.tenth > 0);
-  const households = data.households[indexes[0]];
-  const revenue = data.revenue[indexes[0]];
+  const first = data.year.indexOf(year);
+  const everyoneAndTenths = rowsOf(
+    data, year, (i) => String(data.decile[i]), (i) => rangeOf(sensitivity, `mean_effect_d${data.decile[i]}`, year),
+  );
+  const everyone = everyoneAndTenths.find((row) => row.group === "0");
+  const tenths = everyoneAndTenths.filter((row) => row.group !== "0");
+  const chosen = metadata.group_columns.find(({ name }) => name === column);
+  const unit = chosen ? columnLabel(chosen) : "Tenth";
+  const shown = chosen
+    ? byColumn ? rowsOf(byColumn.data, year, (i) => valueText(byColumn.data[column][i]), () => null) : null
+    : tenths;
+  // About 100 letters fit side by side under the chart
+  const tilted = Math.max(0, ...(shown ?? []).map((row) => row.group.length)) * (shown?.length ?? 0) > 100;
+  const sorted = TENTHS_BY[metadata.tenths_by];
+  const households = data.households[first];
+  const revenue = data.revenue[first];
   const revenueRange = rangeOf(sensitivity, "revenue", year);
   const againstLaw = metadata.compared_with === "current_law";
 
@@ -125,16 +171,29 @@ export function RunEffects({ runId }: { runId: string }) {
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm font-semibold text-slate-900">Effect on household income</p>
-        {years.length > 1 ? (
-          <Select
-            aria-label="Year shown"
-            className="w-24"
-            value={String(year)}
-            onChange={(event) => { setChosenYear(Number(event.target.value)); }}
-          >
-            {years.map((value) => <option key={value} value={value}>{value}</option>)}
-          </Select>
-        ) : <span className="text-xs text-slate-500">{year}</span>}
+        <div className="flex items-center gap-2">
+          {metadata.group_columns.length > 0 ? (
+            <>
+              <label htmlFor={byId} className="text-xs text-slate-500">By</label>
+              <Select id={byId} className="w-auto max-w-56" value={column} onChange={(event) => { setColumn(event.target.value); }}>
+                <option value={TENTHS}>Tenth of households</option>
+                {metadata.group_columns.map((option) => (
+                  <option key={option.name} value={option.name}>{columnLabel(option)}</option>
+                ))}
+              </Select>
+            </>
+          ) : null}
+          {years.length > 1 ? (
+            <Select
+              aria-label="Year shown"
+              className="w-24"
+              value={String(year)}
+              onChange={(event) => { setChosenYear(Number(event.target.value)); }}
+            >
+              {years.map((value) => <option key={value} value={value}>{value}</option>)}
+            </Select>
+          ) : <span className="text-xs text-slate-500">{year}</span>}
+        </div>
       </div>
 
       <p className="text-xs text-slate-700">{startingPoint(metadata)}</p>
@@ -154,7 +213,7 @@ export function RunEffects({ runId }: { runId: string }) {
         {againstLaw && metadata.weighted ? (
           <Figure
             label="Change in the State budget, before VAT"
-            value={signedMoney(data.budget[indexes[0]])}
+            value={signedMoney(data.budget[first])}
             range={rangeText(rangeOf(sensitivity, "budget", year), signedMoney)}
           />
         ) : null}
@@ -163,8 +222,8 @@ export function RunEffects({ runId }: { runId: string }) {
         ) : null}
         {tenths.length > 1 ? (
           <>
-            <Figure label="Tenth with the lowest incomes" value={signed(tenths[0].effect)} range={rangeText(tenths[0].range, signed)} />
-            <Figure label="Tenth with the highest incomes" value={signed(tenths[tenths.length - 1].effect)} range={rangeText(tenths[tenths.length - 1].range, signed)} />
+            <Figure label={`Tenth with the lowest ${sorted.what}`} value={signed(tenths[0].effect)} range={rangeText(tenths[0].range, signed)} />
+            <Figure label={`Tenth with the highest ${sorted.what}`} value={signed(tenths[tenths.length - 1].effect)} range={rangeText(tenths[tenths.length - 1].range, signed)} />
           </>
         ) : null}
       </div>
@@ -172,33 +231,48 @@ export function RunEffects({ runId }: { runId: string }) {
       <div className="rounded-lg border border-slate-200 bg-white p-3">
         <p className="text-xs text-slate-500">
           Income with this policy minus income under {COMPARISON_POINTS[metadata.compared_with]}, in euros per
-          household and year, from the tenth of households with the lowest incomes (1) to the tenth with the
-          highest (10)
+          household and year, {chosen
+            ? `for each group of households: ${unit.toLowerCase()}`
+            : `from the tenth of households with the lowest ${sorted.what} (1) to the tenth with the highest (10)`}
         </p>
-        <div className="h-64">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={tenths} margin={{ top: 12, bottom: 0 }}>
-              <CartesianGrid {...GRID_PROPS} vertical={false} />
-              <XAxis dataKey="tenth" tick={AXIS_TICK} tickLine={false} axisLine={false} />
-              <YAxis domain={fromZero(tenths.map((row) => row.effect))} tick={AXIS_TICK} tickLine={false} axisLine={false} tickFormatter={signed} width={56} />
-              <ReferenceLine y={0} stroke={AXIS_TICK.fill} />
-              <Tooltip content={<TenthTooltip />} />
-              <Bar dataKey="effect" maxBarSize={24} radius={[4, 4, 0, 0]} isAnimationActive={false}>
-                {tenths.map((row) => (
-                  <Cell key={row.tenth} fill={row.effect < 0 ? RELATIVE_COLORS.negative : RELATIVE_COLORS.positive} />
-                ))}
-                {sensitivity ? <ErrorBar dataKey="whiskers" width={6} strokeWidth={1.5} stroke={brand.slate800} isAnimationActive={false} /> : null}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
+        {shown ? (
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={shown} margin={{ top: 12, bottom: 0 }}>
+                <CartesianGrid {...GRID_PROPS} vertical={false} />
+                <XAxis
+                  dataKey="group"
+                  tick={AXIS_TICK}
+                  tickLine={false}
+                  axisLine={false}
+                  {...(tilted ? { interval: 0, angle: -30, textAnchor: "end", height: 72, tickMargin: 8 } : {})}
+                />
+                <YAxis domain={fromZero(shown.map((row) => row.effect))} tick={AXIS_TICK} tickLine={false} axisLine={false} tickFormatter={signed} width={56} />
+                <ReferenceLine y={0} stroke={AXIS_TICK.fill} />
+                <Tooltip content={<GroupTooltip unit={unit} />} />
+                <Bar dataKey="effect" maxBarSize={24} radius={[4, 4, 0, 0]} isAnimationActive={false}>
+                  {shown.map((row) => (
+                    <Cell key={row.group} fill={row.effect < 0 ? RELATIVE_COLORS.negative : RELATIVE_COLORS.positive} />
+                  ))}
+                  {sensitivity && !chosen ? <ErrorBar dataKey="whiskers" width={6} strokeWidth={1.5} stroke={brand.slate800} isAnimationActive={false} /> : null}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        ) : columnProblem ? (
+          <p role="alert" className="py-4 text-xs text-red-700">These groups cannot be shown: {columnProblem}.</p>
+        ) : (
+          <p role="status" className="py-4 text-xs text-slate-500">Loading the groups…</p>
+        )}
       </div>
 
       <p className="text-xs text-slate-500">
         {sensitivity
           ? "The range runs from the lowest to the highest result when one documented input changes at a time. It is not a confidence interval."
           : noRange ? `No uncertainty range: ${noRange}.` : "Loading the uncertainty range…"}
-        {" "}Averages of {formatNumber(households)} households: they hide winners and losers within a tenth.
+        {chosen && sensitivity ? " There is no range by group: it is computed by tenth only." : ""}
+        {" "}Averages of {formatNumber(households)} households: they hide winners and losers within a {chosen ? "group" : "tenth"}.
+        {" "}{sorted.note}
         {" "}VAT on the tax is not counted, nor the tax paid by firms and administrations.
         {metadata.population_name ? ` Population: ${metadata.population_name}.` : ""}
         {metadata.population_years.length > 0
@@ -209,27 +283,27 @@ export function RunEffects({ runId }: { runId: string }) {
       {metadata.investment_decisions ? <RunEquipment runId={runId} year={year} /> : null}
 
       <details className="rounded-lg border border-slate-200 bg-white p-3 text-xs">
-        <summary className="cursor-pointer font-medium text-slate-700">Figures by tenth</summary>
+        <summary className="cursor-pointer font-medium text-slate-700">Figures by {chosen ? "group" : "tenth"}</summary>
         <table className="mt-2 w-full text-right tabular-nums">
           <thead className="text-slate-500">
             <tr>
-              <th className="text-left font-medium">Tenth</th>
+              <th className="text-left font-medium">{unit}</th>
               <th className="font-medium">Households</th>
               <th className="font-medium">Income under {COMPARISON_POINTS[metadata.compared_with]}</th>
               <th className="font-medium">Effect</th>
               <th className="font-medium">Share of income</th>
-              <th className="font-medium">Range</th>
+              {chosen ? null : <th className="font-medium">Range</th>}
             </tr>
           </thead>
           <tbody>
-            {tenths.map((row) => (
-              <tr key={row.tenth} className="border-t border-slate-100">
-                <td className="text-left">{row.tenth}</td>
+            {shown?.map((row) => (
+              <tr key={row.group} className="border-t border-slate-100">
+                <td className="text-left">{row.group}</td>
                 <td>{formatNumber(row.households)}</td>
                 <td>{formatCurrency(row.income)}</td>
                 <td>{signed(row.effect)}</td>
                 <td>{row.income > 0 ? `${formatNumber((row.effect / row.income) * 100, { decimals: 2 })}%` : "—"}</td>
-                <td>{row.range ? `${signed(row.range[0])} to ${signed(row.range[1])}` : "—"}</td>
+                {chosen ? null : <td>{row.range ? `${signed(row.range[0])} to ${signed(row.range[1])}` : "—"}</td>}
               </tr>
             ))}
           </tbody>

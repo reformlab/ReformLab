@@ -9,7 +9,7 @@ households that rows stand for (see ``data/weights.py``).
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -19,19 +19,20 @@ import pyarrow as pa
 import pyarrow.compute as pc
 
 from reformlab.data.weights import (
+    CONSUMPTION_UNITS,
     WEIGHT_COLUMN,
     aggregate_field,
+    household_tenths,
     household_weights,
-    weighted_deciles,
+    numbers,
     weighted_median,
 )
+from reformlab.indicators.groups import DECILE, amounts, put_together, years
+from reformlab.orchestrator.panel import is_kind
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
     from matplotlib.figure import Figure
-
-# The group of households that is computed from their income, instead of read from a column.
-DECILE = "decile"
 
 _STATISTICS = ("count", "mean", "median", "sum", "min", "max")
 _REVENUE_ENDINGS = ("_revenue", "_tax", "_levy", "_duty")
@@ -60,7 +61,7 @@ class IndicatorResult:
         return Path(path)
 
     def plot_deciles(self, column: str, metric: str = "mean", **style: Any) -> tuple[Figure, Axes]:
-        """Draw a column by tenth of income."""
+        """Draw a column by tenth of households."""
         from reformlab.visualization.plotting import plot_deciles
 
         return plot_deciles(self.table, column, metric, **style)
@@ -71,18 +72,12 @@ def statistics_by_group(
 ) -> IndicatorResult:
     """Count, mean, median, sum, lowest and highest value of each numeric column, by group.
 
-    ``group`` is a column of the results, or ``decile`` for tenths of
-    ``income_field``, each with a tenth of the households of the year.
+    ``group`` is a column of the results, or ``decile`` for tenths of ``income_field`` per
+    consumption unit, each with a tenth of the households of the year.
     """
     grouped, warnings = _grouped(panel, group, income_field)
     keys = [group, "year"] if by_year else [group]
-    identifiers = {"household_id", "year", group, WEIGHT_COLUMN}
-    columns = sorted(
-        column.name
-        for column in grouped.schema
-        if column.name not in identifiers
-        and (pa.types.is_floating(column.type) or pa.types.is_integer(column.type))
-    )
+    columns = [name for name in amounts(grouped.schema) if name != group]
     order = [(key, "ascending") for key in reversed(keys)]
     rows = [
         {"field_name": column, **{key: row[key] for key in keys}, "metric": metric}
@@ -94,12 +89,29 @@ def statistics_by_group(
     return IndicatorResult(_table(rows, grouped, keys), warnings)
 
 
+def statistics_of_groups(groups: pa.Table, group: str = DECILE) -> IndicatorResult:
+    """Count, mean and sum of each amount, by group, for a run that did not keep its households."""
+    together, warnings = _with_a_value(put_together(groups, group), group)
+    rows = [
+        {"field_name": name, group: row[group], "metric": metric, "value": value}
+        for name in amounts(together.schema)
+        for row in together.to_pylist()
+        for metric, value in (
+            ("count", round(row["households"])),
+            ("mean", row[name] / row["households"]),
+            ("sum", row[name]),
+        )
+    ]
+    return IndicatorResult(_table(rows, together, [group]), warnings)
+
+
 def budget(
     panel: pa.Table, revenue_fields: Sequence[str] = (), cost_fields: Sequence[str] = ()
 ) -> IndicatorResult:
     """Revenue, cost and balance of the State each year, and their totals since the first year.
 
-    Without fields, taxes are revenue and what is given back to households is a cost.
+    Without fields, taxes are revenue and what is given back to households is a cost. The table of
+    groups gives the same amounts as the one of households.
     """
     if not revenue_fields and not cost_fields:
         revenue_fields = [name for name in panel.column_names if name.endswith(_REVENUE_ENDINGS)]
@@ -108,11 +120,11 @@ def budget(
         raise ValueError(f"The results have no column {missing}. They have {panel.column_names}")
 
     def total(rows: pa.Table, names: Sequence[str]) -> float:
-        return sum(float(np.nansum(_numbers(rows, name) * household_weights(rows))) for name in names)
+        return sum(float(np.nansum(numbers(rows, name) * household_weights(rows))) for name in names)
 
     figures: list[dict[str, Any]] = []
     so_far = {"revenue": 0.0, "cost": 0.0, "balance": 0.0}
-    for year, rows in _years(panel):
+    for year, rows in years(panel):
         revenue, cost = total(rows, revenue_fields), total(rows, cost_fields)
         of_year = {"revenue": revenue, "cost": cost, "balance": revenue - cost}
         so_far = {name: so_far[name] + value for name, value in of_year.items()}
@@ -147,8 +159,7 @@ def winners_and_losers(
             raise ValueError(f"The {name} run has no column {missing}")
         if panel.select(keys).group_by(keys).aggregate([]).num_rows < panel.num_rows:
             raise ValueError(f"The {name} run has the same household_id several times in a year")
-    if WEIGHT_COLUMN in before.column_names:
-        kept.add(WEIGHT_COLUMN)
+    kept |= {WEIGHT_COLUMN, CONSUMPTION_UNITS} & set(before.column_names)
     new = after.select([*keys, welfare_field]).rename_columns([*keys, "_after"])
     both = before.select(sorted(kept)).join(new, keys=keys, join_type="inner", use_threads=False)
     warnings = []
@@ -156,14 +167,14 @@ def winners_and_losers(
         warnings.append(f"{alone} rows are in only one of the two runs: they are left out")
 
     grouped, left_out = _grouped(both, group, income_field)
-    change = _numbers(grouped, "_after") - _numbers(grouped, welfare_field)
+    change = numbers(grouped, "_after") - numbers(grouped, welfare_field)
     weights = household_weights(grouped)
-    groups = np.asarray(grouped[group].to_pylist())
-    years = np.asarray(grouped["year"])
+    groups = np.asarray(grouped[group])
+    year_of = np.asarray(grouped["year"])
     rows: list[dict[str, Any]] = []
-    for year in np.unique(years).tolist() if by_year else [None]:
+    for year in np.unique(year_of).tolist() if by_year else [None]:
         for value in np.unique(groups).tolist():
-            chosen = (groups == value) & ((years == year) | (year is None))
+            chosen = (groups == value) & ((year_of == year) | (year is None))
             if not chosen.any():
                 continue
             chosen &= np.isfinite(change)
@@ -222,41 +233,37 @@ def side_by_side(tables: Mapping[str, pa.Table], baseline: str | None = None) ->
 
 
 def _grouped(panel: pa.Table, group: str, income_field: str) -> tuple[pa.Table, list[str]]:
-    """Add the tenths of income if they are the groups, and leave out households without a group."""
-    source = income_field if group == DECILE else group
-    if source not in panel.column_names:
-        raise ValueError(f"The results have no column '{source}'. They have {panel.column_names}")
-    column = panel[source]
-    known = pc.is_valid(column)
-    if group == DECILE or pa.types.is_floating(column.type):
-        known = pc.and_(known, pc.is_finite(pc.cast(column, pa.float64())))
-    elif pa.types.is_string(column.type):
-        known = pc.and_(known, pc.not_equal(pc.utf8_trim_whitespace(column), ""))
-    kept = panel.filter(known)
-    if not kept.num_rows:
-        raise ValueError(f"No household has a value in the column '{source}'")
-    warnings = []
-    if left_out := panel.num_rows - kept.num_rows:
-        warnings.append(f"{left_out} rows have no value in the column '{source}': they are left out")
+    """Add the tenths of households if they are the groups, and leave out households without a group."""
+    kept, warnings = _with_a_value(panel, income_field if group == DECILE else group)
+    # The other columns that describe households are not used, and each copy of them takes memory
+    kept = kept.select([field.name for field in kept.schema if field.name == group or not is_kind(field)])
     if group == DECILE:
-        years = [rows for _, rows in _years(kept)]
-        tenths = [weighted_deciles(_numbers(rows, source), household_weights(rows)) for rows in years]
-        kept = pa.concat_tables(years).append_column(DECILE, pa.array(np.concatenate(tenths)))
+        of_years = [rows for _, rows in years(kept)]
+        tenths = [household_tenths(rows, income_field) for rows in of_years]
+        kept = pa.concat_tables(of_years).append_column(DECILE, pa.array(np.concatenate(tenths)))
     return kept, warnings
 
 
-def _years(panel: pa.Table) -> Iterator[tuple[int, pa.Table]]:
-    """Give the rows of each year, in order."""
-    for year in sorted(pc.unique(panel["year"]).to_pylist()):
-        yield year, panel.filter(pc.equal(panel["year"], year))
-
-
-def _numbers(table: pa.Table, name: str) -> np.ndarray:
-    """Return a column as numbers, NaN where it is empty."""
-    try:
-        return np.asarray(pc.cast(table[name], pa.float64()).to_numpy(), dtype=float)
-    except pa.ArrowInvalid as exc:
-        raise ValueError(f"The column '{name}' does not hold numbers") from exc
+def _with_a_value(table: pa.Table, source: str) -> tuple[pa.Table, list[str]]:
+    """Leave out the rows that have no value in a column, and say how many."""
+    if source not in table.column_names:
+        raise ValueError(f"The results have no column '{source}'. They have {table.column_names}")
+    column = table[source]
+    if pa.types.is_dictionary(column.type):
+        column = column.cast(column.type.value_type)
+        table = table.set_column(table.column_names.index(source), source, column)
+    known = pc.is_valid(column)
+    if pa.types.is_floating(column.type):
+        known = pc.and_(known, pc.is_finite(column))
+    elif pa.types.is_string(column.type):
+        known = pc.and_(known, pc.not_equal(pc.utf8_trim_whitespace(column), ""))
+    kept = table if pc.all(known).as_py() else table.filter(known)
+    if not kept.num_rows:
+        raise ValueError(f"No household has a value in the column '{source}'")
+    warnings = []
+    if left_out := table.num_rows - kept.num_rows:
+        warnings.append(f"{left_out} rows have no value in the column '{source}': they are left out")
+    return kept, warnings
 
 
 def _table(rows: list[dict[str, Any]], panel: pa.Table, keys: Sequence[str]) -> pa.Table:

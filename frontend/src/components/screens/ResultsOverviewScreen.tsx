@@ -24,6 +24,7 @@ import { ResultDetailView } from "@/components/simulation/ResultDetailView";
 import type { ResultDetailResponse, ResultListItem } from "@/api/types";
 import { getResult } from "@/api/results";
 import { statusVariant } from "@/lib/status-variants";
+import { NO_HOUSEHOLDS } from "@/utils/results-kept";
 import { policyLabel } from "@/utils/run-labels";
 import { toast } from "sonner";
 
@@ -217,6 +218,7 @@ export function ResultsOverviewScreen({
               <div className="space-y-3">
                 <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
                   <p className="mb-2 text-sm font-semibold text-slate-900">Export Results</p>
+                  {run.keep === "groups" ? <p className="mb-2 text-xs text-slate-700">{NO_HOUSEHOLDS}</p> : null}
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <div>
@@ -227,7 +229,7 @@ export function ResultsOverviewScreen({
                         variant="outline"
                         size="sm"
                         onClick={onExportCsv}
-                        disabled={!completed}
+                        disabled={!completed || run.keep === "groups"}
                       >
                         <Download className="mr-1 h-3.5 w-3.5" /> Export CSV
                       </Button>
@@ -243,7 +245,7 @@ export function ResultsOverviewScreen({
                         variant="outline"
                         size="sm"
                         onClick={onExportParquet}
-                        disabled={!completed}
+                        disabled={!completed || run.keep === "groups"}
                       >
                         <Download className="mr-1 h-3.5 w-3.5" /> Export Parquet
                       </Button>

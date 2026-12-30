@@ -25,6 +25,7 @@ function makeRun(overrides: Partial<ResultListItem> = {}): ResultListItem {
     row_count: 30,
     status: "completed",
     data_available: true,
+    keep: "households",
     template_name: "Carbon Tax — With Dividend",
     policy_type: "carbon_tax",
     portfolio_name: null,
