@@ -162,15 +162,16 @@ These tokens define what colors *mean* in the application context:
 
 When showing scenario comparisons or multi-series data, use the context-appropriate color order:
 
-**Application UI chart color order:**
+**Application UI chart colors** (`--chart-*` in `theme.css`, used by `frontend/src/components/charts/`):
 
-| Position | Scenario | Color | Hex |
-|----------|----------|-------|-----|
-| 1 | Baseline | Slate 400 | `#94A3B8` |
-| 2 | Reform A | Blue 500 | `#3B82F6` |
-| 3 | Reform B | Violet 500 | `#8B5CF6` |
-| 4 | Reform C | Emerald 500 | `#10B981` |
-| 5 | Reform D | Amber 500 | `#F59E0B` |
+| Role | Color | Hex |
+|------|-------|-----|
+| 1st to 5th value | Blue 700, Teal 500, Fuchsia 700, Pink 400, Amber 800 | `#1D4ED8`, `#14B8A6`, `#A21CAF`, `#F472B6`, `#92400E` |
+| Other values | Slate 400 | `#94A3B8` |
+| Ordered values (0, 1, 2 cars) | shades of blue, light to dark | Blue 400 to Blue 950 |
+| Gain, loss, no change | Emerald 700, Orange 400, Slate 300 | `#047857`, `#FB923C`, `#CBD5E1` |
+
+**Rationale:** Dark and light in turn, so that neighbours differ in black and white; checked for colour-blind readers. A value keeps its color from a chart to the next.
 
 **Presentation chart color order:**
 
@@ -182,21 +183,9 @@ When showing scenario comparisons or multi-series data, use the context-appropri
 | 4 | Reform C | Violet 500 | `#8B5CF6` |
 | 5 | Reform D | Amber 500 | `#F59E0B` |
 
-**Rationale:** In presentations, Emerald 500 leads as the primary reform accent to maintain visual continuity with the brand mark (logo). In the application UI, Blue 500 leads because it signals interactivity and focus. Both orders keep Slate 400 as baseline and Amber 500 as the final position.
+**Rationale:** In presentations, Emerald 500 leads as the primary reform accent to maintain visual continuity with the brand mark (logo). Slate 400 stays the baseline and Amber 500 the final position.
 
 Maximum 5 scenarios overlaid before visual degradation — enforced by the UI.
-
-**CSS custom properties (application):**
-
-```css
-:root {
-  --chart-baseline: #94A3B8;  /* slate-400 */
-  --chart-reform-a: #3B82F6;  /* blue-500 */
-  --chart-reform-b: #8B5CF6;  /* violet-500 */
-  --chart-reform-c: #10B981;  /* emerald-500 */
-  --chart-reform-d: #F59E0B;  /* amber-500 */
-}
-```
 
 ### Color Usage Rules
 

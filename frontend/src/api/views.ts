@@ -4,7 +4,7 @@
 
 import type { Value } from "@/components/charts/table";
 import { apiFetch } from "./client";
-import type { EffectsResponse, Unit } from "./types";
+import type { AboutRun } from "./types";
 
 /** `by` takes `year`, `decile` and columns of the population: two at most, the second one for the colours. */
 export interface ViewRequest {
@@ -17,8 +17,7 @@ export interface ViewRequest {
 
 export interface ViewResponse {
   data: Record<string, Value[]>;
-  metadata: EffectsResponse["metadata"] & {
-    unit: Unit;
+  metadata: AboutRun & {
     /** How many values are together under `OTHER_VALUES`. */
     put_together?: number;
     /** The only years, or tenths, that have a colour. */

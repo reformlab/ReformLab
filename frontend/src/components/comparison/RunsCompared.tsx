@@ -3,22 +3,10 @@
 /** Effects of several runs side by side, and how far each is from the first one. */
 
 import { useEffect, useState } from "react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Legend,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import { Download } from "lucide-react";
 
 import { getEffects, getSensitivity } from "@/api/indicators";
 import type { EffectsResponse, SensitivityResponse } from "@/api/types";
-import { AXIS_TICK, CHART_COLORS, fromZero, GRID_PROPS, TOOLTIP_STYLE } from "@/components/simulation/chart-theme";
 import {
   type RangeColumn,
   rangeOf,
@@ -30,6 +18,7 @@ import {
   startingPoint,
   wordsOf,
 } from "@/components/simulation/effects";
+import { RunViews } from "@/components/simulation/RunViews";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { say, t, textsOf } from "@/language";
@@ -173,14 +162,9 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
   const year = chosenYear !== null && years.includes(chosenYear) ? chosenYear : years[0];
   const [reference, ...others] = loaded;
   const populations = new Set(loaded.map((run) => say(run.effects.metadata.population_name ?? "")));
-  const { tenths_by: sortedBy, compared_with: point } = reference.effects.metadata;
+  const { tenths_by: sortedBy } = reference.effects.metadata;
   const words = textsOf(reference.effects.metadata.unit).comparison;
   const purchases = new Set(loaded.map((run) => run.effects.metadata.investment_decisions));
-  const bars = TENTHS.map((tenth) => ({
-    tenth,
-    ...Object.fromEntries(loaded.map((run) => [run.id, valueOf(run, `mean_effect_d${tenth}`, year)])),
-  }));
-  const effects = loaded.flatMap((run) => TENTHS.map((tenth) => valueOf(run, `mean_effect_d${tenth}`, year) ?? 0));
 
   return (
     <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-3">
@@ -223,32 +207,13 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
       )}
 
       <p className="text-xs text-slate-700">{startingPoint(reference.effects.metadata)}</p>
-      <p className="text-xs text-slate-500">
-        {words.chart(t.under[point], t.sorted[sortedBy].fromTo(1, 10))}
-      </p>
-      <div className="h-64">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={bars} margin={{ top: 4, bottom: 0 }} barGap={2}>
-            <CartesianGrid {...GRID_PROPS} vertical={false} />
-            <XAxis dataKey="tenth" tick={AXIS_TICK} tickLine={false} axisLine={false} />
-            <YAxis domain={fromZero(effects)} tick={AXIS_TICK} tickLine={false} axisLine={false} tickFormatter={signed} width={56} />
-            <ReferenceLine y={0} stroke={AXIS_TICK.fill} />
-            <Tooltip
-              contentStyle={TOOLTIP_STYLE}
-              labelFormatter={(tenth) => t.effects.oneTenth(Number(tenth), null)}
-              formatter={(value) => signed(Number(value))}
-            />
-            <Legend
-              itemSorter={null}
-              wrapperStyle={{ fontSize: 12 }}
-              formatter={(label: string) => <span className="text-slate-700">{label}</span>}
-            />
-            {loaded.map((run, i) => (
-              <Bar key={run.id} dataKey={run.id} name={run.label} fill={CHART_COLORS[i]} maxBarSize={16} isAnimationActive={false} />
-            ))}
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
+      <RunViews
+        runs={loaded.map(({ id, label, effects }) => ({ id, label, metadata: effects.metadata }))}
+        years={years}
+        year={year}
+        source={[...loaded.map(({ label, computed }) => (label.includes(computed) ? label : `${label}${t.colon}${computed}`)), "ReformLab"].join(" · ")}
+        rangeOf={(id, column, one) => rangeOf(figures[id].sensitivity, column, one)}
+      />
 
       <div className="overflow-x-auto">
         <table className="w-full text-right text-xs tabular-nums">
