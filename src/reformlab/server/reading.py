@@ -26,7 +26,12 @@ from reformlab.server.dependencies import (
     result_of,
 )
 from reformlab.server.models import EffectsRequest, IndicatorRequest, IndicatorResponse
-from reformlab.server.routes.indicators import compute_effects, compute_sensitivity, read_investment
+from reformlab.server.routes.indicators import (
+    compute_effects,
+    compute_sensitivity,
+    read_choices,
+    read_investment,
+)
 from reformlab.templates.carbon_tax.current_law import COMPARISON_POINT
 from reformlab.templates.carbon_tax.sensitivity import CENTRAL
 from reformlab.text import Refusal, Text
@@ -35,7 +40,8 @@ Answer = dict[str, Any]
 DECILE = "decile"
 EVERYONE = "all"
 # The columns of ``Reading.rows`` that are amounts, with the ends of their ranges
-_AMOUNTS = ("mean_income", "mean_effect", "mean_gain", "mean_loss", "revenue", "budget")
+_COUNTRY = ("revenue", "budget", "aid_cost", "aid_windfall")  # not for one household, but for the State
+_AMOUNTS = ("mean_income", "mean_effect", "mean_gain", "mean_loss", *_COUNTRY)
 IN_EUR = {f"{name}{end}" for name in _AMOUNTS for end in ("", "_lowest", "_highest")}
 # Sentences of a run that say how it is computed. The other ones say what it leaves out
 _HOW_IT_IS_COMPUTED = {"emission_factors_source", "household_weights", "income_concept", "tenths"}
@@ -58,7 +64,7 @@ class Reading:
         """Return the rounded figures of a year: those of the whole country, then those of each group."""
         rows = {row["group"]: row for row in self.rows if row["year"] == year}
         figures = {group: self._figures(row) for group, row in rows.items()}
-        money = {name: _figure(rows[EVERYONE], name, 1e6) for name in ("revenue", "budget")}
+        money = {name: _figure(rows[EVERYONE], name, 1e6) for name in _COUNTRY if name in rows[EVERYONE]}
         return figures.pop(EVERYONE) | money, figures
 
     def _figures(self, row: Answer) -> Answer:
@@ -132,7 +138,10 @@ def read(run_id: str, group_by: Sequence[str]) -> Reading:
             "Without `official_cost`, a result is not verified: no source says what the State expected these "
             "very policies to cost."
         )
-    limits += _limits(result_of(run_id, cache, store).manifest, recipe_of(metadata.population_id))
+    manifest = result_of(run_id, cache, store).manifest
+    if decided := recorded_investment(manifest.assumptions):
+        about["decision_changes"] = decided["changes"]
+    limits += _limits(manifest, recipe_of(metadata.population_id))
     return Reading(run_id, about, rows, variants, limits)
 
 
@@ -149,7 +158,9 @@ def _limits(manifest: RunManifest, recipe: Answer) -> list[str]:
     parts = [compared, *compared.values()]
     limits += [part["assumption"] for part in parts if isinstance(part, Mapping) and "assumption" in part]
     if bought := recorded_investment(manifest.assumptions):
-        limits += assumptions_of([read_decision(written) for written in bought["decisions"]])
+        decisions = [read_decision(written) for written in bought["decisions"]]
+        limits += [text for one in decisions for text in (one.check, one.by_group) if text]
+        limits += assumptions_of(decisions)
     limits += manifest.warnings
     for check in recipe.get("checks", []):
         if not check["passed"]:
@@ -205,6 +216,30 @@ def equipment(run_id: str, year: int) -> Answer:
         for row in _rows(response)
         if row["year"] == year
     }
+
+
+def choices(run_id: str, year: int, group_by: str = DECILE) -> Answer:
+    """Return, for each group, how many choose in the year, and the chances of each option, in %.
+
+    They are ``before`` the policies and ``after``. ``more`` is how many more take the option, with its range.
+    """
+    asked = IndicatorRequest(run_id=run_id, group_by=group_by)
+    response = read_choices(asked, get_result_cache(), get_result_store(), get_population_library())
+    groups: Answer = {}
+    for row in _rows(response):
+        if row["year"] == year:
+            everyone = group_by == DECILE and row["group"] == 0
+            group = groups.setdefault(EVERYONE if everyone else str(row["group"]), {})
+            alone = row["way"] == row["decision"]
+            market = row["decision"] if alone else f"{row['decision']}, {row['way']}"
+            chosen = group.setdefault(market, {"choosing": round(row["weight"]), "options": {}})
+            effects = (row[name] for name in ("effect", "effect_lowest", "effect_highest"))
+            chosen["options"][row["option"]] = {
+                # Three digits, not one decimal: few households choose some options, such as solar panels
+                **{name: float(f"{100 * row[name]:.3g}") for name in ("before", "after")},
+                "more": [round(row["weight"] * effect) for effect in effects],
+            }
+    return groups
 
 
 def english(value: Any) -> Any:
