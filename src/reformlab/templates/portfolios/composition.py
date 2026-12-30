@@ -12,7 +12,7 @@ from typing import Any
 from reformlab.templates.exceptions import PolicyError
 from reformlab.templates.policy_format import plain, policy_from_dict, policy_to_dict
 from reformlab.templates.portfolios.portfolio import PolicyPortfolio
-from reformlab.templates.schema import PolicyConfig, PolicyParameters
+from reformlab.templates.schema import PolicyConfig
 from reformlab.text import Text, in_both, listed, read_written
 
 
@@ -94,7 +94,7 @@ def find_overlaps(portfolio: PolicyPortfolio) -> tuple[Overlap, ...]:
     overlaps: list[Overlap] = []
     for (i, first), (j, second) in combinations(enumerate(portfolio.policies), 2):
         years = tuple(sorted(set(first.policy.rate_schedule) & set(second.policy.rate_schedule)))
-        covered = [_categories(first.policy), _categories(second.policy)]
+        covered = [set(config.policy.covered_categories) for config in (first, second)]
         categories = tuple(sorted(covered[0] & covered[1]))
         same_type = first.policy.policy_type == second.policy.policy_type and not all(covered)
         if not years or not (categories or same_type):
@@ -117,8 +117,3 @@ def find_overlaps(portfolio: PolicyPortfolio) -> tuple[Overlap, ...]:
             )
         )
     return tuple(overlaps)
-
-
-def _categories(policy: PolicyParameters) -> set[str]:
-    """Return what a policy covers, such as motor fuel."""
-    return {*getattr(policy, "covered_categories", ()), *getattr(policy, "eligible_categories", ())}
