@@ -254,7 +254,7 @@ show(aid_table)
 
 from reformlab.templates.schema import CarbonTaxParameters
 from reformlab.templates.portfolios.portfolio import PolicyConfig, PolicyPortfolio
-from reformlab.templates.portfolios.composition import validate_compatibility
+from reformlab.templates.portfolios.composition import find_overlaps
 
 carbon_params = CarbonTaxParameters(rate_schedule={2026: 44.6, 2027: 50.0})
 malus_params = VehicleMalusParameters(rate_schedule={2026: 50.0, 2027: 55.0})
@@ -291,10 +291,10 @@ print(f"Policies: {green_portfolio.policy_count}")
 for p in green_portfolio.policies:
     print(f"  - {p.name} ({p.policy_type.value})")
 
-conflicts = validate_compatibility(green_portfolio)
-print(f"\nConflicts: {len(conflicts)}")
-if not conflicts:
-    print("No conflicts — all policy types are distinct.")
+overlaps = find_overlaps(green_portfolio)
+print(f"\nPolicies that apply to the same thing: {len(overlaps)}")
+for overlap in overlaps:
+    print(f"  {overlap.description}")
 
 
 # ---------------------------------------------------------------------------
@@ -385,7 +385,7 @@ print(yaml_path.read_text(encoding="utf-8"))
 import reformlab.templates.vehicle_malus  # noqa: F401
 import reformlab.templates.energy_poverty_aid  # noqa: F401
 
-reloaded = load_portfolio(yaml_path, validate=False)
+reloaded = load_portfolio(yaml_path)
 print(f"Reloaded portfolio: {reloaded.name}")
 print(f"Policies: {reloaded.policy_count}")
 

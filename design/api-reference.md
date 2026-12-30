@@ -55,7 +55,6 @@ Execute a simulation synchronously. Blocks until complete (<10s for 100k househo
 | `baseline_id` | `string?` | `null` | Run ID of baseline (for reform runs) |
 | `portfolio_name` | `string?` | `null` | Saved set of policies to simulate. With `policies`, only their name |
 | `policies` | `list[PortfolioPolicyRequest]?` | `null` | Policies simulated together as they are given, saved or not |
-| `resolution_strategy` | `string` | `"error"` | What to do when two of the `policies` touch the same thing |
 | `policy_type` | `string?` | `null` | For metadata recording |
 | `compare_with` | `current_law` or `no_carbon_tax` | `current_law` | Starting point of the effects on households, recorded in the manifest |
 
@@ -282,12 +281,11 @@ Get portfolio detail including all policies.
 | `description` | `string` | Description |
 | `version_id` | `string` | Content-addressable version hash |
 | `policies` | `list[PortfolioPolicyItem]` | Individual policies with rate_schedule and parameters |
-| `resolution_strategy` | `string` | How conflicts are resolved: `error`, `sum`, `first_wins`, `last_wins`, `max` |
 | `policy_count` | `int` | Number of policies |
 
 ### `POST /api/portfolios`
 
-Create and save a new portfolio. Requires at least 2 policies.
+Create and save a new portfolio of one or more policies. Their amounts add up.
 
 **Request (`CreatePortfolioRequest`):**
 
@@ -295,8 +293,7 @@ Create and save a new portfolio. Requires at least 2 policies.
 |-------|------|----------|-------------|
 | `name` | `string` | yes | Lowercase slug (`[a-z0-9-]`, max 64 chars) |
 | `description` | `string` | no | Description |
-| `policies` | `list[PortfolioPolicyRequest]` | yes | At least 2 policy definitions |
-| `resolution_strategy` | `string` | no | Default: `"error"` |
+| `policies` | `list[PortfolioPolicyRequest]` | yes | At least 1 policy definition |
 
 **`PortfolioPolicyRequest` fields:**
 
@@ -312,13 +309,13 @@ Create and save a new portfolio. Requires at least 2 policies.
 
 **Response (201):** `{"version_id": "abc123..."}`
 
-**Errors:** `409` name already exists; `422` invalid name, strategy, or policy_type; `400` fewer than 2 policies.
+**Errors:** `409` name already exists; `422` invalid name or policy_type; `400` no policy.
 
 ### `PUT /api/portfolios/{name}`
 
 Update an existing portfolio's policies.
 
-**Request (`UpdatePortfolioRequest`):** Same as create but `description` and `resolution_strategy` are optional (preserved from existing if omitted).
+**Request (`UpdatePortfolioRequest`):** Same as create, but `description` is optional (kept as it was if omitted).
 
 **Response (200):** `PortfolioDetailResponse` with new version_id.
 
@@ -336,21 +333,19 @@ Clone a portfolio with a new name.
 
 ### `POST /api/portfolios/validate`
 
-Validate a draft portfolio for policy conflicts without saving.
+Say which policies apply to the same thing in the same years, so that their amounts add up. Saves nothing.
 
 **Request (`ValidatePortfolioRequest`):**
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `policies` | `list[PortfolioPolicyRequest]` | At least 2 policies |
-| `resolution_strategy` | `string` | Default: `"error"` |
+| `policies` | `list[PortfolioPolicyRequest]` | At least 1 policy |
 
 **Response (200) — `ValidatePortfolioResponse`:**
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `conflicts` | `list[PortfolioConflict]` | Detected conflicts (type, indices, parameter, description) |
-| `is_compatible` | `bool` | True if no conflicts found |
+| `overlaps` | `list[PolicyOverlap]` | One entry per pair of policies: `policy_indices`, `years`, `categories`, and a `description` to show |
 
 ---
 
@@ -538,7 +533,7 @@ These endpoints duplicate the result export functionality. Prefer `GET /api/resu
 
 ### `GET /api/populations`
 
-List the populations: those of `data/populations/`, the uploaded ones and the ones merged from public sources. `households` is the number of rows; `year` is 0 when the file does not say.
+List the populations: those of `data/populations/`, the uploaded ones and the ones merged from public sources. `households` is the number of rows; `year` is 0 when the file does not say. `merge_assumptions` says how a merged population was made, with the number of rows left out.
 
 **Response (200):**
 

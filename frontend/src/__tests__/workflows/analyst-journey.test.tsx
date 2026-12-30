@@ -367,7 +367,7 @@ describe("Analyst Journey — cross-screen navigation", () => {
   describe("Story 20.3 — inline composition and portfolio-scenario integration", () => {
     beforeEach(() => {
       vi.mocked(createPortfolio).mockResolvedValue("v-abc");
-      vi.mocked(validatePortfolio).mockResolvedValue({ conflicts: [], is_compatible: true });
+      vi.mocked(validatePortfolio).mockResolvedValue({ overlaps: [] });
     });
 
     it("navigates to #policies and shows inline composition layout (AC-1)", async () => {

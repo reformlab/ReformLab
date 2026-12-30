@@ -375,7 +375,7 @@ class TestConditionalSamplingMethodMissingStrataColumn:
             strata_columns=("income_bracket",)
         )
         with pytest.raises(
-            MergeValidationError, match="table_a"
+            MergeValidationError, match="The first source has no column income_bracket"
         ):
             method.merge(
                 vehicle_table, energy_vehicle_table, MergeConfig(seed=42)
@@ -391,7 +391,7 @@ class TestConditionalSamplingMethodMissingStrataColumn:
             strata_columns=("income_bracket",)
         )
         with pytest.raises(
-            MergeValidationError, match="table_b"
+            MergeValidationError, match="The second source has no column income_bracket"
         ):
             method.merge(
                 region_income_table, vehicle_table, MergeConfig(seed=42)

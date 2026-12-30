@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import itertools
 import json
 import logging
 import os
@@ -467,6 +468,7 @@ def _scan_populations_with_origin() -> list[PopulationLibraryItem]:
                     trust_status=trust_status,
                     column_count=column_count,
                     created_date=meta.get("created_date"),
+                    merge_assumptions=meta.get("how", {}).get("assumptions", []),
                 )
             )
 
@@ -975,15 +977,21 @@ def _count_households(profile: ColumnProfile, column: pa.ChunkedArray, weights: 
     return profile.model_copy(update=figures)
 
 
-def _household_weights(table: pa.Table) -> np.ndarray | None:
-    """Return the households each row stands for, or None when the file does not say."""
+def _household_weights(table: pa.Table) -> np.ndarray:
+    """Return the households each row stands for.
+
+    Raises:
+        ValueError: If the file does not say, with the reason.
+    """
     if WEIGHT_COLUMN not in table.column_names:
-        return None
+        raise ValueError(f"It has no column {WEIGHT_COLUMN} with the households each row stands for")
     try:
-        return household_weights(table)
+        weights = household_weights(table)
     except (ValueError, pa.ArrowInvalid) as exc:
-        logger.warning("event=household_weight_unusable reason=%s", exc)
-        return None
+        raise ValueError(f"Its column {WEIGHT_COLUMN} must hold a number, 0 or more, in every row") from exc
+    if not weights.sum() > 0:
+        raise ValueError(f"Its column {WEIGHT_COLUMN} says that no row stands for any household")
+    return weights
 
 
 @router.get("/{population_id}/profile", response_model=PopulationProfileResponse)
@@ -1003,7 +1011,11 @@ async def profile_population(population_id: str) -> PopulationProfileResponse:
 
     try:
         table = _load_population_table(file_path)
-        weights = _household_weights(table)
+        try:
+            weights = _household_weights(table)
+        except ValueError as exc:
+            logger.info("event=households_not_counted population=%s reason=%s", population_id, exc)
+            weights = None
         columns = []
 
         for col_name in table.column_names:
@@ -1100,16 +1112,17 @@ async def crosstab_population(
             )
 
         # Compute cross-tabulation using groupby
-        weights = _household_weights(table) if count == "households" else None
-        if count == "households" and weights is None:
+        try:
+            weights = _household_weights(table) if count == "households" else None
+        except ValueError as exc:
             raise HTTPException(
                 status_code=400,
                 detail={
                     "what": "The households of this population cannot be counted",
-                    "why": f"It has no column {WEIGHT_COLUMN} with the households each row stands for",
-                    "fix": "Count the rows of the file, or add this column",
+                    "why": str(exc),
+                    "fix": f"Count the rows of the file, or correct the column {WEIGHT_COLUMN} in it",
                 },
-            )
+            ) from exc
         try:
             if weights is None:
                 grouped = table.group_by([col_a, col_b]).aggregate(
@@ -1294,8 +1307,13 @@ async def upload_population(
 
 
 def save_generated_population(table: pa.Table, name: str, how: dict[str, Any]) -> str:
-    """Keep a population merged on screen, with how it was made. Return its ID."""
+    """Keep a population merged on screen, with how it was made. Return its ID.
+
+    A name already taken gets a number, so that the library tells the merges apart.
+    """
     population_id = f"merged-{uuid.uuid4()}"
+    taken = {item.name for item in _scan_populations_with_origin()}
+    names = itertools.chain([name], (f"{name} ({number})" for number in itertools.count(2)))
     canonical_origin, access_mode, trust_status = _map_to_canonical_evidence("generated")
     meta = {
         "id": population_id,
@@ -1304,7 +1322,7 @@ def save_generated_population(table: pa.Table, name: str, how: dict[str, Any]) -
         "access_mode": access_mode,
         "trust_status": trust_status,
         "created_date": datetime.now(timezone.utc).isoformat(),
-        "original_filename": name,
+        "original_filename": next(candidate for candidate in names if candidate not in taken),
         "how": how,
     }
     uploaded_dir = _get_uploaded_dir()

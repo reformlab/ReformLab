@@ -112,7 +112,6 @@ _CREATE_BODY = {
     "name": "test-portfolio",
     "description": "Test portfolio",
     "policies": _VALID_POLICIES,
-    "resolution_strategy": "error",
 }
 
 
@@ -122,7 +121,7 @@ _CREATE_BODY = {
 
 
 class TestValidateEndpoint:
-    """AC-6: Conflict validation without saving."""
+    """AC-6: check of a set without saving it."""
 
     def test_validate_single_policy_succeeds(
         self, client: TestClient, auth_headers: dict[str, str]
@@ -130,28 +129,34 @@ class TestValidateEndpoint:
         """AC-2: Single-policy portfolio validate returns 200 + valid: true."""
         response = client.post(
             "/api/portfolios/validate",
-            json={"policies": [_VALID_POLICIES[0]], "resolution_strategy": "error"},
+            json={"policies": [_VALID_POLICIES[0]]},
             headers=auth_headers,
         )
         assert response.status_code == 200
-        data = response.json()
-        assert data["is_compatible"] is True
-        assert data["conflicts"] == []
+        assert response.json() == {"overlaps": []}
 
-    def test_validate_non_conflicting_portfolio(
+    def test_validate_policies_with_nothing_in_common(
         self, client: TestClient, auth_headers: dict[str, str]
     ) -> None:
         response = client.post(
             "/api/portfolios/validate",
-            json={"policies": _VALID_POLICIES, "resolution_strategy": "error"},
+            json={"policies": _VALID_POLICIES},
             headers=auth_headers,
         )
         assert response.status_code == 200
-        data = response.json()
-        assert "conflicts" in data
-        assert "is_compatible" in data
-        assert isinstance(data["conflicts"], list)
-        assert isinstance(data["is_compatible"], bool)
+        assert response.json() == {"overlaps": []}
+
+    def test_validate_names_two_taxes_that_add_up(
+        self, client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        tax = {**_VALID_POLICIES[0], "covered_categories": ["transport_fuel"]}
+        body = {"policies": [tax, tax]}
+        response = client.post("/api/portfolios/validate", json=body, headers=auth_headers)
+        assert response.status_code == 200
+        (overlap,) = response.json()["overlaps"]
+        assert overlap["policy_indices"] == [0, 1]
+        assert overlap["categories"] == ["transport_fuel"]
+        assert "their amounts add up" in overlap["description"]
 
     def test_validate_requires_min_1_policy(
         self, client: TestClient, auth_headers: dict[str, str]
@@ -159,7 +164,7 @@ class TestValidateEndpoint:
         """AC-3: Empty policy portfolio returns 400 with new message."""
         response = client.post(
             "/api/portfolios/validate",
-            json={"policies": [], "resolution_strategy": "error"},
+            json={"policies": []},
             headers=auth_headers,
         )
         assert response.status_code == 400
@@ -177,31 +182,10 @@ class TestValidateEndpoint:
         ]
         response = client.post(
             "/api/portfolios/validate",
-            json={"policies": bad_policies, "resolution_strategy": "error"},
+            json={"policies": bad_policies},
             headers=auth_headers,
         )
         assert response.status_code == 422
-
-    def test_validate_invalid_resolution_strategy(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        response = client.post(
-            "/api/portfolios/validate",
-            json={"policies": _VALID_POLICIES, "resolution_strategy": "bad_strategy"},
-            headers=auth_headers,
-        )
-        assert response.status_code == 422
-
-    def test_validate_response_structure(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        response = client.post(
-            "/api/portfolios/validate",
-            json={"policies": _VALID_POLICIES, "resolution_strategy": "error"},
-            headers=auth_headers,
-        )
-        data = response.json()
-        assert set(data.keys()) >= {"conflicts", "is_compatible"}
 
 
 # ---------------------------------------------------------------------------
@@ -338,7 +322,6 @@ class TestGetPortfolio:
         assert "version_id" in data
         assert "policies" in data
         assert data["policy_count"] == 2
-        assert data["resolution_strategy"] == "error"
 
     def test_get_detail_policy_structure(
         self, client: TestClient, auth_headers: dict[str, str]
@@ -366,7 +349,7 @@ class TestUpdatePortfolio:
         self, client: TestClient, auth_headers: dict[str, str]
     ) -> None:
         """PUT /api/portfolios/{name} returns 404 for nonexistent portfolio."""
-        body = {"policies": _VALID_POLICIES, "resolution_strategy": "error"}
+        body = {"policies": _VALID_POLICIES}
         response = client.put("/api/portfolios/does-not-exist", json=body, headers=auth_headers)
         assert response.status_code == 404
 
@@ -380,19 +363,18 @@ class TestUpdatePortfolio:
         update_body = {
             "description": "Updated description",
             "policies": _VALID_POLICIES,
-            "resolution_strategy": "sum",
         }
         response = client.put("/api/portfolios/test-portfolio", json=update_body, headers=auth_headers)
         assert response.status_code == 200
         data = response.json()
-        assert data["resolution_strategy"] == "sum"
+        assert data["description"] == "Updated description"
 
     def test_update_requires_min_1_policy(
         self, client: TestClient, auth_headers: dict[str, str]
     ) -> None:
         """AC-3: Empty policy portfolio update returns 400 with new message."""
         client.post("/api/portfolios", json=_CREATE_BODY, headers=auth_headers)
-        body = {"policies": [], "resolution_strategy": "error"}
+        body = {"policies": []}
         response = client.put("/api/portfolios/test-portfolio", json=body, headers=auth_headers)
         assert response.status_code == 400
         detail = response.json()["detail"]
@@ -533,32 +515,6 @@ class TestPortfolioNameValidation:
         assert response.status_code in {422, 400}
 
 
-# ---------------------------------------------------------------------------
-# Resolution strategy validation
-# ---------------------------------------------------------------------------
-
-
-class TestResolutionStrategy:
-    """Resolution strategy enum validation."""
-
-    @pytest.mark.parametrize("strategy", ["error", "sum", "first_wins", "last_wins", "max"])
-    def test_valid_strategies_accepted(
-        self, client: TestClient, auth_headers: dict[str, str], strategy: str
-    ) -> None:
-        """Valid resolution strategies are accepted."""
-        slug = strategy.replace("_", "-")
-        body = {**_CREATE_BODY, "name": f"test-{slug}", "resolution_strategy": strategy}
-        response = client.post("/api/portfolios", json=body, headers=auth_headers)
-        assert response.status_code == 201
-
-    def test_invalid_strategy_rejected(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        body = {**_CREATE_BODY, "resolution_strategy": "invalid_strategy"}
-        response = client.post("/api/portfolios", json=body, headers=auth_headers)
-        assert response.status_code == 422
-
-
 # =============================================================================
 # Story 24.3: CustomPolicyType Support in Portfolio Routes
 # =============================================================================
@@ -594,7 +550,6 @@ class TestCustomPolicyTypeSupport:
             "name": "test-vehicle-malus-portfolio",
             "description": "Portfolio with vehicle malus",
             "policies": [_VALID_POLICIES[0], vehicle_malus_policy],
-            "resolution_strategy": "error",
         }
 
         response = client.post("/api/portfolios", json=body, headers=auth_headers)
@@ -624,7 +579,6 @@ class TestCustomPolicyTypeSupport:
             "name": "test-energy-aid-portfolio",
             "description": "Portfolio with energy poverty aid",
             "policies": [_VALID_POLICIES[0], energy_aid_policy],
-            "resolution_strategy": "error",
         }
 
         response = client.post("/api/portfolios", json=body, headers=auth_headers)
@@ -648,7 +602,6 @@ class TestCustomPolicyTypeSupport:
             "name": "test-invalid-custom-portfolio",
             "description": "Portfolio with unavailable type",
             "policies": [_VALID_POLICIES[0], invalid_policy],
-            "resolution_strategy": "error",
         }
 
         response = client.post("/api/portfolios", json=body, headers=auth_headers)
@@ -706,7 +659,6 @@ class TestCustomPolicyTypeSupport:
             "name": portfolio_name,
             "description": "Portfolio with custom type",
             "policies": [_VALID_POLICIES[0], unavailable_policy],
-            "resolution_strategy": "error",
         }
 
         # Portfolio creation should succeed — runtime availability is

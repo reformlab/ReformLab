@@ -25,6 +25,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
+import { MergeAssumptions } from "@/components/population/MergeAssumptions";
 import { OriginBadge } from "@/components/population/OriginBadge";
 import { TrustStatusBadge } from "@/components/population/TrustStatusBadge";
 import { SyntheticBadge } from "@/components/population/SyntheticBadge";
@@ -141,6 +142,7 @@ function PopulationCard({
           </span>
         )}
       </div>
+      <MergeAssumptions population={population} />
 
       <Separator />
 

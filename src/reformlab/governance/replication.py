@@ -1007,7 +1007,6 @@ def _recorded_policy_set(recorded: dict[str, Any]) -> PolicyPortfolio:
 
     return PolicyPortfolio(
         name=recorded["name"],
-        resolution_strategy=recorded["resolution_strategy"],
         policies=tuple(
             PolicyConfig(name=item["name"], policy=deserialize_policy(item["policy"], item["policy_type"]))
             for item in recorded["policies"]

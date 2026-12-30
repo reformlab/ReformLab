@@ -513,15 +513,28 @@ class TestWeightedPopulation:
             ("North", True): 1_000,
         }
 
+    @pytest.mark.parametrize(
+        ("replaced", "by", "why"),
+        [
+            ("6000", "-6000", "must hold a number, 0 or more, in every row"),
+            ("6000", "many", "must hold a number, 0 or more, in every row"),
+            ("6000", "", "must hold a number, 0 or more, in every row"),
+            ("000", "000.0e-999", "says that no row stands for any household"),
+            ("household_weight", "weight", "It has no column household_weight"),
+        ],
+    )
     def test_unusable_weights_are_not_used(
         self,
         get: Callable[[str], Any],
         client: TestClient,
         auth_headers: dict[str, str],
         populations_dir: Path,
+        replaced: str,
+        by: str,
+        why: str,
     ) -> None:
         file = populations_dir / "weighted.csv"
-        file.write_text(file.read_text().replace("6000", "-6000"))
+        file.write_text(file.read_text().replace(replaced, by))
         assert all(column["households"] is None for column in get("profile")["columns"])
         refused = client.get(
             "/api/populations/weighted/crosstab?col_a=region&col_b=owner&count=households",
@@ -529,6 +542,7 @@ class TestWeightedPopulation:
         )
         assert refused.status_code == 400
         assert refused.json()["detail"]["what"] == "The households of this population cannot be counted"
+        assert why in refused.json()["detail"]["why"]
 
 
 # =============================================================================

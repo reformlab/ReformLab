@@ -16,7 +16,6 @@ import type {
   Category,
   CompositionEntry,
   EditableParameterGroup,
-  PortfolioConflict,
   PortfolioListItem,
   PortfolioPolicyItem,
 } from "@/api/types";
@@ -71,8 +70,6 @@ function validateClonePortfolioName(name: string, existingNames: Set<string>): s
 export interface SaveDialogParams {
   templates: Template[];
   composition: CompositionEntry[];
-  resolutionStrategy: string;
-  conflicts: PortfolioConflict[];
   loadedPortfolioRef: LoadedPortfolioRef;
   setActivePortfolioName: (name: string | null) => void;
   updateScenarioPortfolioName: (name: string | null) => void;
@@ -82,15 +79,12 @@ export interface SaveDialogParams {
   categories?: Category[] | null;
 }
 
-export interface LoadDialogParams<ResolutionStrategy extends string> {
+export interface LoadDialogParams {
   templates: Template[];
   activeScenarioPortfolioName: string | null | undefined;
   compositionLength: number;
-  validStrategies: readonly ResolutionStrategy[];
-  defaultResolutionStrategy: ResolutionStrategy;
   loadedPortfolioRef: LoadedPortfolioRef;
   setComposition: (composition: CompositionEntry[]) => void;
-  setResolutionStrategy: (strategy: ResolutionStrategy) => void;
   setActivePortfolioName: (name: string | null) => void;
   updateScenarioPortfolioName: (name: string | null) => void;
   setSelectedPortfolioName: (name: string | null) => void;
@@ -147,21 +141,21 @@ export function usePortfolioDialog(
   mode: "save",
   params: Omit<SaveDialogParams, "mode">,
 ): SaveDialogState;
-export function usePortfolioDialog<ResolutionStrategy extends string>(
+export function usePortfolioDialog(
   mode: "load",
-  params: Omit<LoadDialogParams<ResolutionStrategy>, "mode">,
+  params: Omit<LoadDialogParams, "mode">,
 ): LoadDialogState;
 export function usePortfolioDialog(
   mode: "clone",
   params: Omit<CloneDialogParams, "mode">,
 ): CloneDialogState;
-export function usePortfolioDialog<ResolutionStrategy extends string>(
+export function usePortfolioDialog(
   mode: PortfolioDialogMode,
-  params: Omit<SaveDialogParams | LoadDialogParams<ResolutionStrategy> | CloneDialogParams, "mode">,
+  params: Omit<SaveDialogParams | LoadDialogParams | CloneDialogParams, "mode">,
 ): PortfolioDialogState {
   const saveParams = mode === "save" ? (params as Omit<SaveDialogParams, "mode">) : null;
   const loadParams = mode === "load"
-    ? (params as Omit<LoadDialogParams<ResolutionStrategy>, "mode">)
+    ? (params as Omit<LoadDialogParams, "mode">)
     : null;
   const cloneParams = mode === "clone" ? (params as Omit<CloneDialogParams, "mode">) : null;
 
@@ -227,13 +221,6 @@ export function usePortfolioDialog<ResolutionStrategy extends string>(
     setSaveNameError(err);
     if (err) return;
 
-    if (saveParams.resolutionStrategy === "error" && saveParams.conflicts.length > 0) {
-      toast.error("Resolve conflicts before saving", {
-        description: "Change resolution strategy or remove conflicting policies",
-      });
-      return;
-    }
-
     setSaving(true);
     try {
       const isUpdate = portfolioSaveName === saveParams.loadedPortfolioRef.current;
@@ -241,7 +228,6 @@ export function usePortfolioDialog<ResolutionStrategy extends string>(
         name: portfolioSaveName,
         description: portfolioSaveDesc,
         policies: buildPortfolioPolicies(saveParams.composition, saveParams.templates),
-        resolution_strategy: saveParams.resolutionStrategy,
       };
 
       if (isUpdate) {
@@ -330,11 +316,6 @@ export function usePortfolioDialog<ResolutionStrategy extends string>(
       if (loadParams.setInstanceCounter) {
         loadParams.setInstanceCounter(detail.policies.length);
       }
-      loadParams.setResolutionStrategy(
-        loadParams.validStrategies.includes(detail.resolution_strategy as ResolutionStrategy)
-          ? (detail.resolution_strategy as ResolutionStrategy)
-          : loadParams.defaultResolutionStrategy,
-      );
       loadParams.setActivePortfolioName(name);
       return true;
     } catch (err) {

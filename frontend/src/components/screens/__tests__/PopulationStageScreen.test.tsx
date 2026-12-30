@@ -443,6 +443,27 @@ describe("PopulationStageScreen — Story 20.4", () => {
       expect(screen.getByRole("tab", { name: /summary/i })).toBeInTheDocument();
     });
 
+    it("opens the population just merged, not the one of the scenario, and says how it was made", async () => {
+      const sentence = "96 of the 34,929 rows of the first source are left out.";
+      const populations = [
+        ...makeDefaultAppState().populations,
+        { ...MERGED, merge_assumptions: [sentence] },
+      ];
+      const { unmount } = renderScreen({
+        activeSubView: "inspect",
+        activeScenario: makeScenario({ populationIds: [mockPopulations[0].id] }),
+        selectedPopulationId: MERGED.id,
+        populations,
+      });
+      expect(screen.getByText(sentence)).toBeInTheDocument();
+      await waitFor(() => { expect(getPopulationPreview).toHaveBeenCalledWith(MERGED.id, expect.anything()); });
+      unmount();
+
+      renderScreen({ populations });
+      expect(screen.getAllByText("How this population was made")).toHaveLength(1);
+      expect(screen.getByText(sentence)).toBeInTheDocument();
+    });
+
     it("renders empty state when activeSubView is 'inspect' without selected population (AC-9)", () => {
       renderScreen({ activeSubView: "inspect", selectedPopulationId: "" });
       expect(screen.getByText(/select a population to explore/i)).toBeInTheDocument();

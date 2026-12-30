@@ -458,10 +458,10 @@ class TestCustomTemplateInPortfolio:
         )
         assert portfolio.policy_count == 2
 
-    # AC5b: validate_compatibility detects conflicts with custom types
-    def test_validate_compatibility_custom_types(self) -> None:
-        """validate_compatibility detects overlapping years with custom types."""
-        from reformlab.templates.portfolios.composition import validate_compatibility
+    # AC5b: a custom type can overlap with a carbon tax
+    def test_overlap_with_a_custom_type(self) -> None:
+        """A custom policy and a tax on the same fuel add up."""
+        from reformlab.templates.portfolios.composition import find_overlaps
         from reformlab.templates.portfolios.portfolio import PolicyConfig, PolicyPortfolio
         from reformlab.templates.schema import (
             CarbonTaxParameters,
@@ -487,12 +487,8 @@ class TestCustomTemplateInPortfolio:
             name="Overlapping",
             policies=(carbon_config, malus_config),
         )
-        conflicts = validate_compatibility(portfolio)
-        # Should detect overlapping years and overlapping categories
-        assert len(conflicts) >= 2
-        conflict_types = {c.conflict_type.value for c in conflicts}
-        assert "overlapping_years" in conflict_types
-        assert "overlapping_categories" in conflict_types
+        (overlap,) = find_overlaps(portfolio)
+        assert (overlap.years, overlap.categories) == ((2026,), ("transport_fuel",))
 
     # AC5c: portfolio YAML round-trip preserves custom parameters
     def test_portfolio_yaml_round_trip_custom(self, tmp_path: Any) -> None:

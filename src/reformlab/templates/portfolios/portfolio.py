@@ -10,13 +10,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from reformlab.templates.portfolios.enums import ResolutionStrategy
 from reformlab.templates.portfolios.exceptions import PortfolioValidationError
 from reformlab.templates.schema import CustomPolicyType, PolicyParameters, PolicyType, infer_policy_type
-
-# Valid resolution strategies - derived from ResolutionStrategy enum
-# Used for validation in __post_init__
-_VALID_RESOLUTION_STRATEGIES = frozenset({s.value for s in ResolutionStrategy})
 
 
 @dataclass(frozen=True)
@@ -77,35 +72,21 @@ class PolicyPortfolio:
         policies: Tuple of PolicyConfig objects (at least 1 required)
         version: Schema version (defaults to "1.0")
         description: Human-readable description
-        resolution_strategy: Strategy for resolving conflicts (default: "error")
     """
 
     name: str
     policies: tuple[PolicyConfig, ...]
     version: str = "1.0"
     description: str = ""
-    resolution_strategy: str = "error"
 
     def __post_init__(self) -> None:
-        """Validate portfolio has at least 1 policy and valid resolution_strategy."""
+        """Validate portfolio has at least 1 policy."""
         if len(self.policies) < 1:
             raise PortfolioValidationError(
                 summary="Invalid portfolio",
                 reason=f"Portfolio must have at least 1 policy, got {len(self.policies)}",
                 fix="Add at least 1 PolicyConfig object to the portfolio",
                 invalid_fields=("policies",),
-            )
-
-        # Validate resolution_strategy is a valid enum value
-        if self.resolution_strategy not in _VALID_RESOLUTION_STRATEGIES:
-            raise PortfolioValidationError(
-                summary="Invalid resolution strategy",
-                reason=(
-                    f"resolution_strategy must be one of {_VALID_RESOLUTION_STRATEGIES}, "
-                    f"got {self.resolution_strategy!r}"
-                ),
-                fix=f"Use one of: {', '.join(sorted(_VALID_RESOLUTION_STRATEGIES))}",
-                invalid_fields=("resolution_strategy",),
             )
 
     @property

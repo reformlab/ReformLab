@@ -538,6 +538,8 @@ def published_files(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str
 
     monkeypatch.setattr("urllib.request.urlopen", urlopen)
     monkeypatch.setattr("reformlab.population.loaders.cache._DEFAULT_CACHE_ROOT", tmp_path)
+    monkeypatch.setenv("REFORMLAB_UPLOADED_POPULATIONS_DIR", str(tmp_path / "merged"))
+    monkeypatch.setattr("reformlab.server.dependencies._population_resolver", None)
     return files
 
 
@@ -643,6 +645,12 @@ class TestPublishedFiles:
         (assumption,) = data["assumption_chain"]
         assert "2 of the 3 rows of the first source are left out" in assumption["description"]
 
+        # The library still says it when the page is opened again.
+        listed = client.get("/api/populations", headers=auth_headers).json()["populations"]
+        by_id = {population["id"]: population for population in listed}
+        assert by_id[data["population_id"]]["merge_assumptions"] == [assumption["description"]]
+        assert by_id["fr-deciles-2017"]["merge_assumptions"] == []
+
     @pytest.mark.usefixtures("published_files")
     def test_a_merge_on_a_column_that_is_not_shared_is_explained(
         self, client: TestClient, auth_headers: dict[str, str]
@@ -653,8 +661,33 @@ class TestPublishedFiles:
 
         assert response.status_code == 422
         detail = response.json()["detail"]
-        assert "fuel_type" in detail["why"]
-        assert detail["fix"]
+        assert detail["what"] == "The first source has no column fuel_type"
+        assert "commune_code" in detail["why"]
+        assert detail["fix"] == "Match on a column that both sources have"
+
+    @pytest.mark.usefixtures("published_files")
+    @pytest.mark.parametrize("columns", [[], [""]])
+    def test_a_merge_without_a_column_to_match_on_is_explained(
+        self, client: TestClient, auth_headers: dict[str, str], columns: list[str]
+    ) -> None:
+        nothing = _INSEE_AND_SDES | {"merge_method": "conditional", "strata_columns": columns}
+
+        response = client.post("/api/data-fusion/generate", headers=auth_headers, json=nothing)
+
+        assert response.status_code == 422
+        assert response.json()["detail"]["what"] == "No column to match the sources on"
+
+    @pytest.mark.usefixtures("published_files")
+    def test_two_merges_of_the_same_sources_have_different_names(
+        self, client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        for _ in range(2):
+            client.post("/api/data-fusion/generate", headers=auth_headers, json=_INSEE_AND_SDES)
+
+        listed = client.get("/api/populations", headers=auth_headers).json()["populations"]
+        name = "Merge of insee filosofi_2021_commune and sdes vehicle_fleet"
+        names = sorted(item["name"] for item in listed if item["origin"] == "generated")
+        assert names == [name, f"{name} (2)"]
 
     def test_a_renamed_column_is_named_on_screen(
         self, client: TestClient, auth_headers: dict[str, str], monkeypatch: pytest.MonkeyPatch

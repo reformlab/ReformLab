@@ -83,7 +83,6 @@ def _create_surfaced_portfolio(
                 },
                 _policy_request(surfaced_type, surfaced_type),
             ],
-            "resolution_strategy": "sum",
         },
         headers=auth_headers,
     )
@@ -198,7 +197,7 @@ class TestPortfolioValidation:
                 {
                     "name": "vehicle-malus",
                     "policy_type": "vehicle_malus",
-                    "rate_schedule": {"2026": "50.0"},  # Different year to avoid overlapping_years conflict
+                    "rate_schedule": {"2026": "50.0"},  # Different year: the two policies do not add up
                     "exemptions": [],
                     "thresholds": [],
                     "covered_categories": [],
@@ -208,16 +207,13 @@ class TestPortfolioValidation:
                     },
                 },
             ],
-            "resolution_strategy": "sum",
         }
 
         response = client.post("/api/portfolios/validate", json=request_body, headers=auth_headers)
         assert response.status_code == 200
 
         data = response.json()
-        assert "is_compatible" in data
-        # Should be compatible (no conflicts with non-overlapping years)
-        assert data["is_compatible"] is True
+        assert data == {"overlaps": []}
 
     def test_validate_accepts_energy_poverty_aid_policy_type(
         self, client: TestClient, auth_headers: dict[str, str]
@@ -237,7 +233,7 @@ class TestPortfolioValidation:
                 {
                     "name": "energy-poverty",
                     "policy_type": "energy_poverty_aid",
-                    "rate_schedule": {"2026": "150"},  # Different year to avoid overlapping_years conflict
+                    "rate_schedule": {"2026": "150"},  # Different year: the two policies do not add up
                     "exemptions": [],
                     "thresholds": [],
                     "covered_categories": [],
@@ -248,16 +244,13 @@ class TestPortfolioValidation:
                     },
                 },
             ],
-            "resolution_strategy": "sum",
         }
 
         response = client.post("/api/portfolios/validate", json=request_body, headers=auth_headers)
         assert response.status_code == 200
 
         data = response.json()
-        assert "is_compatible" in data
-        # Should be compatible (no conflicts with non-overlapping years)
-        assert data["is_compatible"] is True
+        assert data == {"overlaps": []}
 
     def test_create_portfolio_with_vehicle_malus_succeeds(
         self, client: TestClient, auth_headers: dict[str, str]
@@ -290,7 +283,6 @@ class TestPortfolioValidation:
                     },
                 },
             ],
-            "resolution_strategy": "sum",
         }
 
         response = client.post("/api/portfolios", json=request_body, headers=auth_headers)
@@ -334,7 +326,6 @@ class TestPortfolioValidation:
                     },
                 },
             ],
-            "resolution_strategy": "sum",
         }
 
         response = client.post("/api/portfolios", json=request_body, headers=auth_headers)
@@ -559,7 +550,6 @@ class TestRuntimeAvailabilityGuard:
                         name="unavailable_regression_policy",
                     ),
                 ),
-                resolution_strategy="sum",
             )
             deps.get_registry().save(portfolio, portfolio_name)
 
@@ -637,7 +627,6 @@ class TestPortfolioSaveLoad:
                     },
                 },
             ],
-            "resolution_strategy": "sum",
         }
 
         # Create
@@ -650,7 +639,6 @@ class TestPortfolioSaveLoad:
 
         data = get_response.json()
         assert data["name"] == portfolio_name
-        assert data["resolution_strategy"] == "sum"
         assert data["policy_count"] == 2
 
         # Verify vehicle_malus policy is present
@@ -693,7 +681,6 @@ class TestPortfolioSaveLoad:
                     },
                 },
             ],
-            "resolution_strategy": "sum",
         }
 
         # Create

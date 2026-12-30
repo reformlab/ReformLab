@@ -67,8 +67,7 @@ def _composed(entries: list[dict[str, Any]]) -> dict[str, Any]:
         }
         for i, entry in enumerate(entries)
     ]
-    strategy = "error" if len(entries) == 1 else "sum"
-    return dict(_as_javascript({"policies": policies, "resolution_strategy": strategy}))
+    return dict(_as_javascript({"policies": policies}))
 
 
 def _save(api: TestClient, name: str, entries: list[dict[str, Any]]) -> None:
@@ -324,10 +323,21 @@ def test_a_composed_policy_set_is_simulated_without_being_saved(api: TestClient)
     assert _revenue(api, run_id) == pytest.approx(alone)
     saved = _revenue(api, _run_id(_launch(api, portfolio_name="saved")))
     assert saved == pytest.approx([2 * value for value in alone])
+    answer = api.post("/api/portfolios/validate", json=_composed([tax, tax]))
+    (overlap,) = answer.json()["overlaps"]
+    assert overlap["description"].endswith("their amounts add up.")
 
     empty = _launch(api, **_composed([]))
     assert empty.status_code == 400
     assert empty.json()["detail"]["fix"] == "Add at least 1 policy to the portfolio"
+
+
+def test_a_setting_that_a_run_would_ignore_is_refused(api: TestClient) -> None:
+    tax = _add_template(api, "carbon-tax-flat-no-redistribution")
+    response = _launch(api, resolution_strategy="max", **_composed([tax, tax]))
+    assert response.status_code == 422
+    assert response.json()["why"] == "resolution_strategy: Extra inputs are not permitted"
+    assert response.json()["what"] and response.json()["fix"]
 
 
 def test_the_policy_of_a_set_that_cannot_be_simulated_is_named(api: TestClient) -> None:

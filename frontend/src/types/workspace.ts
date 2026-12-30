@@ -9,7 +9,7 @@
  * Story 20.1 — FR32 stage-based GUI.
  */
 
-import type { ComparisonPoint } from "@/api/types";
+import type { ComparisonPoint, CompositionEntry } from "@/api/types";
 
 // ============================================================================
 // Stage and routing types
@@ -155,6 +155,8 @@ export interface WorkspaceScenario {
   isBaseline: boolean;
   baselineRef: string | null;
   portfolioName: string | null;      // references PortfolioListItem.name
+  /** The policies as step 1 shows them, while they differ from the saved set. A run simulates them. */
+  unsavedPolicies?: CompositionEntry[] | null;
   populationIds: string[];           // references PopulationItem.id
   engineConfig: EngineConfig;
   policyType: string | null;

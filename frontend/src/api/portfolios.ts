@@ -64,7 +64,7 @@ export async function clonePortfolio(
   );
 }
 
-/** Validate a draft portfolio for conflicts (no save). */
+/** Say which of these policies add up on the same thing. Saves nothing. */
 export async function validatePortfolio(
   request: ValidatePortfolioRequest,
 ): Promise<ValidatePortfolioResponse> {

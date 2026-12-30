@@ -743,11 +743,7 @@ class TestCatalogWithRuntimeAvailability:
                         "extra_params": {},
                     },
                 ],
-                "resolution_strategy": "error",
             },
         )
-        # Validation should succeed (may have conflicts, but endpoint returns response)
         assert response.status_code == 200
-        data = response.json()
-        assert "conflicts" in data
-        assert "is_compatible" in data
+        assert response.json() == {"overlaps": []}

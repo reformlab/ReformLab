@@ -19,7 +19,6 @@ from reformlab.templates.portfolios.composition import (
     dump_portfolio,
     load_portfolio,
     portfolio_to_dict,
-    validate_compatibility,
 )
 from reformlab.templates.portfolios.exceptions import (
     PortfolioSerializationError,
@@ -132,7 +131,7 @@ class TestPortfolioYAMLSerialization:
         )
         file_path = temp_portfolio_dir / "test-portfolio.yaml"
         dump_portfolio(original, file_path)
-        loaded = load_portfolio(file_path, validate=False)
+        loaded = load_portfolio(file_path)
         assert loaded == original
 
     def test_round_trip_preserves_order(
@@ -163,7 +162,7 @@ class TestPortfolioYAMLSerialization:
         )
         file_path = temp_portfolio_dir / "test-order.yaml"
         dump_portfolio(original, file_path)
-        loaded = load_portfolio(file_path, validate=False)
+        loaded = load_portfolio(file_path)
         assert loaded.policies[0].name == "First"
         assert loaded.policies[1].name == "Second"
         assert loaded.policies[2].name == "Third"
@@ -189,7 +188,7 @@ class TestPortfolioYAMLSerialization:
         )
         file_path = temp_portfolio_dir / "test-defaults.yaml"
         dump_portfolio(original, file_path)
-        loaded = load_portfolio(file_path, validate=False)
+        loaded = load_portfolio(file_path)
         assert loaded.version == "1.0"
         assert loaded.description == ""
         assert loaded.policies[0].name == ""
@@ -310,30 +309,6 @@ policies:
         portfolio = load_portfolio(file_path)
         assert len(portfolio.policies) == 1
 
-    def test_validate_compatibility_single_policy_returns_no_conflicts(
-        self, carbon_tax_params: CarbonTaxParameters
-    ) -> None:
-        """AC-6: validate_compatibility() returns no conflicts for 1 policy.
-
-        Story 27.1: Single-policy portfolios should not invoke pairwise
-        conflict detection, since the pairwise loops are naturally no-op
-        for one policy.
-        """
-        policy1 = PolicyConfig(
-            policy_type=PolicyType.CARBON_TAX,
-            policy=carbon_tax_params,
-            name="Carbon Tax",
-        )
-        portfolio = PolicyPortfolio(
-            name="Single Policy Portfolio",
-            policies=(policy1,),
-            version="1.0",
-            description="Test single policy portfolio",
-        )
-
-        conflicts = validate_compatibility(portfolio)
-        assert conflicts == ()
-
     def test_load_invalid_policy_type(self, temp_portfolio_dir: Path) -> None:
         """Loading portfolio with invalid policy_type raises clear error."""
         file_path = temp_portfolio_dir / "invalid-type.yaml"
@@ -437,7 +412,7 @@ class TestPortfolioPolicyTypes:
         )
         file_path = temp_portfolio_dir / "rebate.yaml"
         dump_portfolio(portfolio, file_path)
-        loaded = load_portfolio(file_path, validate=False)
+        loaded = load_portfolio(file_path)
         assert loaded.name == "Rebate Portfolio"
         assert loaded.has_policy_type(PolicyType.REBATE)
 
@@ -468,7 +443,7 @@ class TestPortfolioPolicyTypes:
         )
         file_path = temp_portfolio_dir / "feebate.yaml"
         dump_portfolio(portfolio, file_path)
-        loaded = load_portfolio(file_path, validate=False)
+        loaded = load_portfolio(file_path)
         assert loaded.name == "Feebate Portfolio"
         assert loaded.has_policy_type(PolicyType.FEEBATE)
 
@@ -495,7 +470,7 @@ class TestPortfolioPolicyTypes:
         )
         file_path = temp_portfolio_dir / "weights.yaml"
         dump_portfolio(original, file_path)
-        loaded = load_portfolio(file_path, validate=False)
+        loaded = load_portfolio(file_path)
         assert loaded.policies[1].policy.income_weights == {
             "decile_1": 1.5,
             "decile_2": 1.2,

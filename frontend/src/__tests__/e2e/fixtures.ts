@@ -28,7 +28,7 @@ export const demoScenarioConfig = createDemoScenario();
 
 /**
  * Minimal portfolio configuration for editing flow tests.
- * Two-policy portfolio for conflict validation testing.
+ * Two policies.
  */
 export const testPortfolioConfig = {
   name: "Test Portfolio",
@@ -53,24 +53,6 @@ export const singlePolicyConfig = {
     {
       templateName: "carbon-tax",
       parameters: { carbon_tax_rate: 50 },
-    },
-  ],
-};
-
-/**
- * Portfolio with parameter conflicts for validation testing.
- * Two policies both setting the same parameter with different values.
- */
-export const conflictingPortfolioConfig = {
-  name: "Conflicting Portfolio",
-  policies: [
-    {
-      templateName: "carbon-tax",
-      parameters: { carbon_tax_rate: 100 },
-    },
-    {
-      templateName: "carbon-tax", // Same template = conflict
-      parameters: { carbon_tax_rate: 150 }, // Different rate = conflict
     },
   ],
 };

@@ -78,7 +78,14 @@ interface AppState {
   // Canonical scenario state (Story 20.1 — AC-3)
   activeScenario: WorkspaceScenario | null;
   setActiveScenario: (scenario: WorkspaceScenario | null) => void;
-  updateScenarioField: <K extends keyof WorkspaceScenario>(field: K, value: WorkspaceScenario[K]) => void;
+  /** Changes each time a scenario is opened, created or cloned. */
+  scenarioOpenings: number;
+  /** With a scenario id, changes nothing once another scenario is open. */
+  updateScenarioField: <K extends keyof WorkspaceScenario>(
+    field: K,
+    value: WorkspaceScenario[K],
+    scenarioId?: string,
+  ) => void;
 
   // Scenario entry flow actions (Story 20.2 — AC-3, AC-5)
   savedScenarios: WorkspaceScenario[];
@@ -253,13 +260,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // ============================================================================
 
   const [activeScenario, setActiveScenario] = useState<WorkspaceScenario | null>(null);
+  // Counts the scenarios opened, so that step 1 starts again from the policies of the one just opened
+  const [scenarioOpenings, setScenarioOpenings] = useState(0);
+  const openScenario = useCallback((scenario: WorkspaceScenario) => {
+    setActiveScenario(scenario);
+    setScenarioOpenings((count) => count + 1);
+  }, []);
 
   const updateScenarioField = useCallback(<K extends keyof WorkspaceScenario>(
     field: K,
     value: WorkspaceScenario[K],
+    scenarioId?: string,
   ) => {
     setActiveScenario((current) => {
       if (!current) return null;
+      if (scenarioId && scenarioId !== current.id) return current;
 
       // Story 22.3: Track manual edits to the name field
       if (field === "name" && current.id) {
@@ -301,7 +316,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // Story 27.6: mark stages as touched when the user makes an explicit
       // durable scenario change for that stage.
       const touchedStage =
-        field === "portfolioName" ? "policies"
+        field === "portfolioName" || field === "unsavedPolicies" ? "policies"
           : field === "populationIds" ? "population"
             : field === "engineConfig" ? "engine"
               : null;
@@ -361,7 +376,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (isFirstLaunch()) {
       // First launch: load demo scenario
       const demo = createDemoScenario();
-      setActiveScenario(demo);
+      openScenario(demo);
       setSelectedTemplateId(DEMO_TEMPLATE_ID);
       setSelectedPopulationId(DEMO_POPULATION_ID);
       markLaunched();
@@ -372,14 +387,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (saved) {
         // Story 27.13: Record restoration timestamp to prevent auto-renaming
         lastRestoreTimestamp.current = Date.now();
-        setActiveScenario(saved);
+        openScenario(saved);
         // Sync legacy selectors to the restored scenario's values
         if (saved.policyType) setSelectedTemplateId(saved.policyType);
         if (saved.populationIds.length > 0) setSelectedPopulationId(saved.populationIds[0]);
       } else {
         // localStorage externally cleared — fall back to demo (do NOT call markLaunched)
         const demo = createDemoScenario();
-        setActiveScenario(demo);
+        openScenario(demo);
         setSelectedTemplateId(DEMO_TEMPLATE_ID);
         setSelectedPopulationId(DEMO_POPULATION_ID);
       }
@@ -388,7 +403,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (savedStage) navigateTo(savedStage);
       else navigateTo("results", "runner");
     }
-  }, [isAuthenticated, navigateTo]);
+  }, [isAuthenticated, navigateTo, openScenario]);
 
   // Persist activeScenario to localStorage whenever it changes (after init)
   useEffect(() => {
@@ -644,31 +659,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // Story 27.13: Record restoration timestamp to prevent auto-renaming during
       // the race condition window between scenario activation and default selection
       lastRestoreTimestamp.current = Date.now();
-      setActiveScenario(found);
+      openScenario(found);
       // Sync legacy selectors to the loaded scenario's values
       if (found.policyType) setSelectedTemplateId(found.policyType);
       if (found.populationIds.length > 0) setSelectedPopulationId(found.populationIds[0]);
       navigateTo("policies");
     }
-  }, [navigateTo]);
+  }, [navigateTo, openScenario]);
 
   const resetToDemo = useCallback(() => {
-    setActiveScenario(createDemoScenario());
+    openScenario(createDemoScenario());
     setSelectedTemplateId(DEMO_TEMPLATE_ID);
     setSelectedPopulationId(DEMO_POPULATION_ID);
     navigateTo("results", "runner");
     toast.info("Demo scenario loaded");
-  }, [navigateTo]);
+  }, [navigateTo, openScenario]);
 
   const loadFullDemo = useCallback(() => {
     // Story 27.6: Load demo with all stages touched (for "Try the demo" button)
     const fullDemo = createFullDemoScenario();
-    setActiveScenario(fullDemo);
+    openScenario(fullDemo);
     setSelectedTemplateId(DEMO_TEMPLATE_ID);
     setSelectedPopulationId(DEMO_POPULATION_ID);
     navigateTo("results", "runner");
     toast.info("Demo scenario loaded with pre-selected population and skipped decisions");
-  }, [navigateTo]);
+  }, [navigateTo, openScenario]);
 
   const createNewScenario = useCallback((templateId?: string) => {
     // Story 22.3: Generate scenario name from current context
@@ -704,14 +719,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       lastRunId: null,
       stageTouched: {},  // Story 27.6: explicit empty stageTouched for new scenarios
     };
-    setActiveScenario(newScenario);
+    openScenario(newScenario);
     // Story 27.13: Reset selectedPortfolioName for UI state hygiene
     setSelectedPortfolioName(null);
     if (templateId) {
       setSelectedTemplateId(templateId);
     }
     navigateTo("policies");
-  }, [navigateTo, selectedPopulationId, populations, templates]);
+  }, [navigateTo, openScenario, selectedPopulationId, populations, templates]);
 
   const cloneCurrentScenario = useCallback(() => {
     if (!activeScenario) return;
@@ -725,7 +740,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       id: crypto.randomUUID(),
       name: cloneName,
     };
-    setActiveScenario(cloned);
+    openScenario(cloned);
 
     // Story 27.13: Reset selectedPortfolioName for UI state hygiene
     setSelectedPortfolioName(null);
@@ -743,7 +758,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
 
     toast.success("Scenario cloned");
-  }, [activeScenario, savedScenarios]);
+  }, [activeScenario, openScenario, savedScenarios]);
 
   const selectTemplate = useCallback((id: string) => {
     setSelectedTemplateId(id);
@@ -804,6 +819,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       navigateTo,
       activeScenario,
       setActiveScenario,
+      scenarioOpenings,
       updateScenarioField,
       savedScenarios,
       saveCurrentScenario,
@@ -853,7 +869,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [
       isAuthenticated, authLoading, authenticate, logout,
       activeStage, activeSubView, navigateTo,
-      activeScenario, setActiveScenario, updateScenarioField,
+      activeScenario, setActiveScenario, scenarioOpenings, updateScenarioField,
       savedScenarios, saveCurrentScenario, loadSavedScenario, resetToDemo, loadFullDemo, createNewScenario, cloneCurrentScenario,
       populations, templates, templateParams, parameterValues, setParameterValue,
       scenarios,

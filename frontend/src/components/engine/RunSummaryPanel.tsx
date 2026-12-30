@@ -53,7 +53,7 @@ export function RunSummaryPanel({ scenario, populations, portfolios }: RunSummar
 
   // Portfolio info
   const { name: policyName, unsaved } = scenarioPolicy(scenario);
-  const policyCount = unsaved?.composition.length ?? portfolios.find((p) => p.name === policyName)?.policy_count;
+  const policyCount = unsaved?.length ?? portfolios.find((p) => p.name === policyName)?.policy_count;
 
   // Population names
   const selectedPops = populationIds.map((id) => populations.find((p) => p.id === id)).filter(Boolean);

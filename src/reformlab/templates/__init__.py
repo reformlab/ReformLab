@@ -52,18 +52,15 @@ from reformlab.templates.packs import (
     load_vehicle_malus_template,
 )
 from reformlab.templates.portfolios import (
-    Conflict,
-    ConflictType,
+    Overlap,
     PolicyConfig,
     PolicyPortfolio,
     PortfolioError,
     PortfolioSerializationError,
     PortfolioValidationError,
-    ResolutionStrategy,
     dump_portfolio,
+    find_overlaps,
     load_portfolio,
-    resolve_conflicts,
-    validate_compatibility,
 )
 from reformlab.templates.reform import resolve_reform_definition
 from reformlab.templates.registry import (
@@ -120,11 +117,8 @@ __all__ = [
     "PortfolioError",
     "PortfolioSerializationError",
     "PortfolioValidationError",
-    "Conflict",
-    "ConflictType",
-    "ResolutionStrategy",
-    "validate_compatibility",
-    "resolve_conflicts",
+    "Overlap",
+    "find_overlaps",
     "dump_portfolio",
     "load_portfolio",
     # Migration types and functions

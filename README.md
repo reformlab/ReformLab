@@ -39,7 +39,7 @@ Only carbon taxes are simulated, alone or several together, with or without a di
 
 The ReformLab GUI organizes policy analysis into four stages:
 
-- **Stage 1: Policies & Portfolio** — Build policy bundles from templates, compose multiple policies, and manage conflict resolution
+- **Stage 1: Policies & Portfolio** — Build policy bundles from templates, compose multiple policies, and see which ones add up
 - **Stage 2: Population** — Select built-in populations, explore data profiles, or generate synthetic populations via data fusion
 - **Stage 3: Engine** — Configure time horizon, set simulation parameters, and validate before execution
 - **Stage 4: Run / Results / Compare** — Execute simulations, view distributional charts, and compare outcomes across scenarios

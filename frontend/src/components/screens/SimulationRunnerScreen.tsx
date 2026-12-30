@@ -106,8 +106,7 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
     const policy = unsaved
       ? {
           portfolio_name: name ?? undefined,
-          policies: buildPortfolioPolicies(unsaved.composition, templates),
-          resolution_strategy: unsaved.resolutionStrategy,
+          policies: buildPortfolioPolicies(unsaved, templates),
         }
       : portfolioName
         ? { portfolio_name: portfolioName }
@@ -299,7 +298,7 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
             {policyName && unsaved ? (
               <p className="text-xs text-slate-600">
                 This run simulates the policies as step 1 shows them:{" "}
-                {unsaved.composition.map((entry) => entry.name).join(", ")}. They are not saved: save them in step 1
+                {unsaved.map((entry) => entry.name).join(", ")}. They are not saved: save them in step 1
                 to use them again later.
               </p>
             ) : null}

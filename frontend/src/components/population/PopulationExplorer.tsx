@@ -15,11 +15,12 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { DatasetView } from "./DatasetView";
+import { MergeAssumptions } from "./MergeAssumptions";
 import { PopulationDataTable } from "./PopulationDataTable";
 import { PopulationProfiler } from "./PopulationProfiler";
 import { PopulationSummaryView } from "./PopulationSummaryView";
 import { usePopulationCrosstab, usePopulationPreview, usePopulationProfile, type Dataset } from "@/hooks/useApi";
-import type { CountOf, PopulationPreviewResponse, PopulationProfileResponse } from "@/api/types";
+import type { CountOf, PopulationLibraryItem, PopulationPreviewResponse, PopulationProfileResponse } from "@/api/types";
 
 // ============================================================================
 // Types
@@ -35,6 +36,8 @@ export interface PopulationExplorerProps {
   };
   /** Label for the back button (defaults to "Back to Library"). */
   backLabel?: string;
+  /** The entry of the library, which says how a merged population was made. */
+  population?: PopulationLibraryItem;
 }
 
 // ============================================================================
@@ -46,6 +49,7 @@ export function PopulationExplorer({
   onBack,
   externalData,
   backLabel = "Back to Library",
+  population,
 }: PopulationExplorerProps) {
   const [crossed, setCrossed] = useState<{ id: string | null; colA: string; colB: string; count: CountOf } | null>(
     null,
@@ -104,6 +108,12 @@ export function PopulationExplorer({
           </>
         )}
       </div>
+
+      {population?.merge_assumptions?.length ? (
+        <div className="shrink-0 border-b border-slate-200 bg-white px-6 py-2">
+          <MergeAssumptions population={population} />
+        </div>
+      ) : null}
 
       {/* Tabs */}
       <Tabs defaultValue="table" className="flex flex-1 flex-col overflow-hidden">

@@ -1,21 +1,19 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""Portfolio YAML serialization, deserialization, and conflict detection.
+"""Portfolio YAML serialization and deserialization, and detection of overlapping policies.
 
 Story 12.1: Define PolicyPortfolio dataclass and composition logic
-Story 12.2: Implement portfolio compatibility validation and conflict resolution
 """
 
 from __future__ import annotations
 
-import logging
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
+from itertools import combinations
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from reformlab.templates.portfolios.enums import ConflictType
 from reformlab.templates.portfolios.exceptions import (
     PortfolioSerializationError,
     PortfolioValidationError,
@@ -23,34 +21,22 @@ from reformlab.templates.portfolios.exceptions import (
 from reformlab.templates.portfolios.portfolio import PolicyConfig, PolicyPortfolio
 from reformlab.templates.schema import CustomPolicyType, PolicyParameters, PolicyType
 
-logger = logging.getLogger(__name__)
-
 
 @dataclass(frozen=True)
-class Conflict:
-    """Represents a detected conflict between policies in a portfolio.
+class Overlap:
+    """Two policies of a set that apply to the same thing in the same years: their amounts add up.
 
     Attributes:
-        conflict_type: Type of conflict detected
-        policy_indices: Indices of conflicting policies in the portfolio
-        parameter_name: Name of the conflicting parameter (e.g., "policy_type", "rate_schedule")
-        conflicting_values: The actual conflicting values
-        description: Human-readable description of the conflict
+        policy_indices: Positions of the two policies in the set.
+        years: Years when both apply.
+        categories: What both cover, empty when the policies do not say what they cover.
+        description: The same, in words for the screen.
     """
 
-    conflict_type: ConflictType
-    policy_indices: tuple[int, ...]
-    parameter_name: str
-    conflicting_values: tuple[Any, ...]
+    policy_indices: tuple[int, int]
+    years: tuple[int, ...]
+    categories: tuple[str, ...]
     description: str
-
-    def __repr__(self) -> str:
-        """Readable representation of the conflict."""
-        return (
-            f"Conflict({self.conflict_type.value}, "
-            f"indices={self.policy_indices}, "
-            f"parameter={self.parameter_name})"
-        )
 
 
 def portfolio_to_dict(portfolio: PolicyPortfolio) -> dict[str, Any]:
@@ -78,7 +64,6 @@ def portfolio_to_dict(portfolio: PolicyPortfolio) -> dict[str, Any]:
         "version": portfolio.version,
         "description": portfolio.description,
         "policies": policies_data,
-        "resolution_strategy": portfolio.resolution_strategy,
     }
 
 
@@ -278,7 +263,6 @@ def dict_to_portfolio(data: dict[str, Any]) -> PolicyPortfolio:
         policies=tuple(policies),
         version=data.get("version", "1.0"),
         description=data.get("description", ""),
-        resolution_strategy=data.get("resolution_strategy", "error"),
     )
 
 
@@ -536,324 +520,38 @@ def _dict_to_custom_policy_parameters(
         ) from None
 
 
-def validate_compatibility(portfolio: PolicyPortfolio) -> tuple[Conflict, ...]:
-    """Validate portfolio for compatibility conflicts.
+def find_overlaps(portfolio: PolicyPortfolio) -> tuple[Overlap, ...]:
+    """Return the pairs of policies that apply to the same thing in the same years.
 
-    Args:
-        portfolio: The portfolio to validate
-
-    Returns:
-        Tuple of detected conflicts (empty if no conflicts)
+    It is not an error: the simulation adds up what each policy costs or gives. The user
+    has to know it, since the same tax entered twice counts twice.
     """
-    conflicts: list[Conflict] = []
-
-    # Detect same policy type conflicts
-    for i in range(len(portfolio.policies)):
-        for j in range(i + 1, len(portfolio.policies)):
-            if portfolio.policies[i].policy_type == portfolio.policies[j].policy_type:
-                pi_type = portfolio.policies[i].policy_type
-                pj_type = portfolio.policies[j].policy_type
-                assert pi_type is not None and pj_type is not None  # guaranteed by __post_init__
-                conflict = Conflict(
-                    conflict_type=ConflictType.SAME_POLICY_TYPE,
-                    policy_indices=(i, j),
-                    parameter_name="policy_type",
-                    conflicting_values=(
-                        pi_type.value,
-                        pj_type.value,
-                    ),
-                    description=f"Both policies[{i}] and [{j}] are {pi_type.value}",
-                )
-                conflicts.append(conflict)
-
-    # Detect overlapping years conflicts
-    for i in range(len(portfolio.policies)):
-        for j in range(i + 1, len(portfolio.policies)):
-            policy_i_years = set(portfolio.policies[i].policy.rate_schedule.keys())
-            policy_j_years = set(portfolio.policies[j].policy.rate_schedule.keys())
-            overlap = policy_i_years & policy_j_years
-            if overlap:
-                conflict = Conflict(
-                    conflict_type=ConflictType.OVERLAPPING_YEARS,
-                    policy_indices=(i, j),
-                    parameter_name="rate_schedule",
-                    conflicting_values=(
-                        tuple(sorted(policy_i_years)),
-                        tuple(sorted(policy_j_years)),
-                    ),
-                    description=f"rate_schedule years overlap: {sorted(overlap)}",
-                )
-                conflicts.append(conflict)
-
-    # Detect overlapping categories conflicts (symmetric - check all attribute combinations)
-    for i in range(len(portfolio.policies)):
-        for j in range(i + 1, len(portfolio.policies)):
-            # Check all category attribute pairs for overlap
-            for attr_i in ("covered_categories", "eligible_categories"):
-                for attr_j in ("covered_categories", "eligible_categories"):
-                    policy_i_cats = getattr(portfolio.policies[i].policy, attr_i, ())
-                    policy_j_cats = getattr(portfolio.policies[j].policy, attr_j, ())
-                    overlap = set(policy_i_cats) & set(policy_j_cats)
-                    if overlap:
-                        conflict = Conflict(
-                            conflict_type=ConflictType.OVERLAPPING_CATEGORIES,
-                            policy_indices=(i, j),
-                            parameter_name=f"{attr_i} vs {attr_j}",
-                            conflicting_values=(
-                                tuple(sorted(policy_i_cats)),
-                                tuple(sorted(policy_j_cats)),
-                            ),
-                            description=f"categories overlap: {sorted(overlap)}",
-                        )
-                        conflicts.append(conflict)
-
-    # Detect PARAMETER_MISMATCH conflicts
-    # When policies affect overlapping categories but have different parameter values
-    # that affect how the policy is applied (e.g., redistribution_type, income_caps)
-    for i in range(len(portfolio.policies)):
-        for j in range(i + 1, len(portfolio.policies)):
-            # Get overlapping categories between policies
-            cats_i = set(getattr(portfolio.policies[i].policy, "covered_categories", ()))
-            cats_j = set(getattr(portfolio.policies[j].policy, "covered_categories", ()))
-            overlap = cats_i & cats_j
-
-            # Only check for parameter mismatches if categories overlap
-            if not overlap:
-                continue
-
-            # Check for mismatches in key parameters that affect policy application
-            # Note: This is a metadata-based proxy detection as per story requirements
-            params_to_check = [
-                ("redistribution_type", "redistribution_type"),
-                ("rebate_type", "rebate_type"),
-                ("income_caps", "income_caps"),
-                ("pivot_point", "pivot_point"),
-            ]
-
-            for param_name, attr_name in params_to_check:
-                val_i = getattr(portfolio.policies[i].policy, attr_name, None)
-                val_j = getattr(portfolio.policies[j].policy, attr_name, None)
-
-                # Only report mismatch if both policies have the parameter and values differ
-                if val_i is not None and val_j is not None and val_i != val_j:
-                    conflict = Conflict(
-                        conflict_type=ConflictType.PARAMETER_MISMATCH,
-                        policy_indices=(i, j),
-                        parameter_name=param_name,
-                        conflicting_values=(str(val_i), str(val_j)),
-                        description=f"{param_name} mismatch for overlapping categories: {sorted(overlap)}",
-                    )
-                    conflicts.append(conflict)
-
-    # Sort conflicts by policy indices, then parameter name for deterministic ordering
-    conflicts.sort(key=lambda c: (c.policy_indices[0], c.parameter_name))
-
-    return tuple(conflicts)
-
-
-def resolve_conflicts(portfolio: PolicyPortfolio, conflicts: tuple[Conflict, ...]) -> PolicyPortfolio:
-    """Resolve conflicts according to portfolio's resolution strategy.
-
-    Args:
-        portfolio: The portfolio with conflicts
-        conflicts: Detected conflicts
-
-    Returns:
-        New portfolio with resolved conflicts (if strategy != "error")
-
-    Raises:
-        PortfolioValidationError: If strategy is "error" and conflicts exist
-    """
-    if not conflicts:
-        return portfolio
-
-    if portfolio.resolution_strategy == "error":
-        conflict_details = "\n".join(f"  - {c.description}" for c in conflicts)
-        raise PortfolioValidationError(
-            summary="Portfolio has unresolved conflicts",
-            reason=f"{len(conflicts)} conflicts detected:\n{conflict_details}",
-            fix="Set resolution_strategy to 'sum', 'first_wins', 'last_wins', or 'max' "
-            "to automatically resolve conflicts",
-            invalid_fields=tuple(f"policies[{i}]" for c in conflicts for i in c.policy_indices),
-        )
-
-    # Log warning for non-error strategies
-    logger.warning(
-        "event=portfolio_conflicts strategy=%s conflict_count=%d portfolio=%s",
-        portfolio.resolution_strategy,
-        len(conflicts),
-        portfolio.name,
-    )
-
-    # Apply resolution strategy
-    if portfolio.resolution_strategy == "sum":
-        resolved_policies = _apply_sum_strategy(portfolio.policies, conflicts)
-    elif portfolio.resolution_strategy == "first_wins":
-        resolved_policies = _apply_first_wins_strategy(portfolio.policies, conflicts)
-    elif portfolio.resolution_strategy == "last_wins":
-        resolved_policies = _apply_last_wins_strategy(portfolio.policies, conflicts)
-    elif portfolio.resolution_strategy == "max":
-        resolved_policies = _apply_max_strategy(portfolio.policies, conflicts)
-    else:
-        # Unknown strategy - treat as error
-        raise PortfolioValidationError(
-            summary="Invalid resolution strategy",
-            reason=f"Unknown resolution_strategy: {portfolio.resolution_strategy}",
-            fix="Use one of: error, sum, first_wins, last_wins, max",
-            invalid_fields=("resolution_strategy",),
-        )
-
-    # Create description suffix (idempotent - don't duplicate if already resolved)
-    resolution_marker = (
-        f"Resolved {len(conflicts)} conflicts using '{portfolio.resolution_strategy}' strategy."
-    )
-    if resolution_marker not in portfolio.description:
-        description_suffix = f"\n\n{resolution_marker}"
-    else:
-        # Already has resolution metadata - don't add again
-        description_suffix = ""
-
-    # Return new portfolio with resolved policies
-    return PolicyPortfolio(
-        name=portfolio.name,
-        policies=resolved_policies,
-        version=portfolio.version,
-        description=portfolio.description + description_suffix,
-        resolution_strategy=portfolio.resolution_strategy,
-    )
-
-
-def _apply_sum_strategy(policies: tuple[Any, ...], conflicts: tuple[Conflict, ...]) -> tuple[Any, ...]:
-    """Apply sum resolution strategy - add rates for overlapping years.
-
-    Args:
-        policies: Original policies
-        conflicts: Detected conflicts
-
-    Returns:
-        New tuple of policies with resolved rate schedules
-    """
-
-    resolved = list(policies)
-
-    # Group conflicts by overlapping years
-    year_conflicts = [c for c in conflicts if c.conflict_type == ConflictType.OVERLAPPING_YEARS]
-
-    # For each overlapping year conflict, add the rates
-    for conflict in year_conflicts:
-        i, j = conflict.policy_indices[0], conflict.policy_indices[1]
-        policy_i = resolved[i]
-        policy_j = resolved[j]
-
-        # Get overlapping years
-        years_i = set(policy_i.policy.rate_schedule.keys())
-        years_j = set(policy_j.policy.rate_schedule.keys())
-        overlap_years = years_i & years_j
-
-        # Add rates for overlapping years (apply to policy with lower index)
-        new_rate_schedule = dict(policy_i.policy.rate_schedule)
-        for year in overlap_years:
-            new_rate_schedule[year] = (
-                policy_i.policy.rate_schedule[year] + policy_j.policy.rate_schedule[year]
+    overlaps: list[Overlap] = []
+    for (i, first), (j, second) in combinations(enumerate(portfolio.policies), 2):
+        years = tuple(sorted(set(first.policy.rate_schedule) & set(second.policy.rate_schedule)))
+        covered = [_categories(first.policy), _categories(second.policy)]
+        categories = tuple(sorted(covered[0] & covered[1]))
+        same_type = first.policy_type == second.policy_type and not all(covered)
+        if not years or not (categories or same_type):
+            continue
+        names = " and ".join(f"{index + 1} ({config.name})" for index, config in ((i, first), (j, second)))
+        subject = ", ".join(category.replace("_", " ") for category in categories)
+        period = f"{years[0]}" if len(years) == 1 else f"{years[0]} to {years[-1]}"
+        what = f"both apply to {subject}" if subject else "are of the same type"
+        overlaps.append(
+            Overlap(
+                policy_indices=(i, j),
+                years=years,
+                categories=categories,
+                description=f"Policies {names} {what} in {period}: their amounts add up.",
             )
-
-        # Create new policy with merged rate schedule
-        new_policy = replace(policy_i.policy, rate_schedule=new_rate_schedule)
-        resolved[i] = replace(policy_i, policy=new_policy)
-
-    return tuple(resolved)
+        )
+    return tuple(overlaps)
 
 
-def _apply_first_wins_strategy(policies: tuple[Any, ...], conflicts: tuple[Conflict, ...]) -> tuple[Any, ...]:
-    """Apply first_wins resolution strategy - use first policy's values.
-
-    Args:
-        policies: Original policies
-        conflicts: Detected conflicts
-
-    Returns:
-        Original policies tuple (first policy already wins by definition)
-    """
-    # First policy wins by definition - no changes needed
-    return policies
-
-
-def _apply_last_wins_strategy(policies: tuple[Any, ...], conflicts: tuple[Conflict, ...]) -> tuple[Any, ...]:
-    """Apply last_wins resolution strategy - use last policy's values.
-
-    Args:
-        policies: Original policies
-        conflicts: Detected conflicts
-
-    Returns:
-        New tuple with last conflicting policy values
-    """
-
-    resolved = list(policies)
-
-    # For overlapping years, use last policy's rates
-    year_conflicts = [c for c in conflicts if c.conflict_type == ConflictType.OVERLAPPING_YEARS]
-
-    for conflict in year_conflicts:
-        i, j = conflict.policy_indices[0], conflict.policy_indices[1]
-        policy_i = resolved[i]
-        policy_j = resolved[j]
-
-        # Get overlapping years
-        years_i = set(policy_i.policy.rate_schedule.keys())
-        years_j = set(policy_j.policy.rate_schedule.keys())
-        overlap_years = years_i & years_j
-
-        # Use last policy's rates for overlapping years
-        new_rate_schedule = dict(policy_i.policy.rate_schedule)
-        for year in overlap_years:
-            new_rate_schedule[year] = policy_j.policy.rate_schedule[year]
-
-        # Create new policy with updated rate schedule
-        new_policy = replace(policy_i.policy, rate_schedule=new_rate_schedule)
-        resolved[i] = replace(policy_i, policy=new_policy)
-
-    return tuple(resolved)
-
-
-def _apply_max_strategy(policies: tuple[Any, ...], conflicts: tuple[Conflict, ...]) -> tuple[Any, ...]:
-    """Apply max resolution strategy - use maximum rate for overlapping years.
-
-    Args:
-        policies: Original policies
-        conflicts: Detected conflicts
-
-    Returns:
-        New tuple of policies with maximum rates applied
-    """
-
-    resolved = list(policies)
-
-    # For overlapping years, use maximum rate
-    year_conflicts = [c for c in conflicts if c.conflict_type == ConflictType.OVERLAPPING_YEARS]
-
-    for conflict in year_conflicts:
-        i, j = conflict.policy_indices[0], conflict.policy_indices[1]
-        policy_i = resolved[i]
-        policy_j = resolved[j]
-
-        # Get overlapping years
-        years_i = set(policy_i.policy.rate_schedule.keys())
-        years_j = set(policy_j.policy.rate_schedule.keys())
-        overlap_years = years_i & years_j
-
-        # Use maximum rate for overlapping years
-        new_rate_schedule = dict(policy_i.policy.rate_schedule)
-        for year in overlap_years:
-            new_rate_schedule[year] = max(
-                policy_i.policy.rate_schedule[year], policy_j.policy.rate_schedule[year]
-            )
-
-        # Create new policy with updated rate schedule
-        new_policy = replace(policy_i.policy, rate_schedule=new_rate_schedule)
-        resolved[i] = replace(policy_i, policy=new_policy)
-
-    return tuple(resolved)
+def _categories(policy: PolicyParameters) -> set[str]:
+    """Return what a policy covers, such as motor fuel."""
+    return {*getattr(policy, "covered_categories", ()), *getattr(policy, "eligible_categories", ())}
 
 
 def dump_portfolio(portfolio: PolicyPortfolio, path: Path | str) -> None:
@@ -870,19 +568,18 @@ def dump_portfolio(portfolio: PolicyPortfolio, path: Path | str) -> None:
         yaml.safe_dump(data, f, default_flow_style=False, sort_keys=True)
 
 
-def load_portfolio(path: Path | str, validate: bool = True) -> PolicyPortfolio:
+def load_portfolio(path: Path | str) -> PolicyPortfolio:
     """Load portfolio from YAML file.
 
     Args:
         path: Path to YAML file
-        validate: Whether to validate for conflicts (default: True)
 
     Returns:
         PolicyPortfolio instance
 
     Raises:
         PortfolioSerializationError: If file not found or invalid YAML
-        PortfolioValidationError: If data is invalid or conflicts detected
+        PortfolioValidationError: If data is invalid
     """
     file_path = Path(path)
 
@@ -913,11 +610,4 @@ def load_portfolio(path: Path | str, validate: bool = True) -> PolicyPortfolio:
             file_path=file_path,
         )
 
-    portfolio = dict_to_portfolio(data)
-
-    # Validate for conflicts if requested
-    if validate:
-        conflicts = validate_compatibility(portfolio)
-        portfolio = resolve_conflicts(portfolio, conflicts)
-
-    return portfolio
+    return dict_to_portfolio(data)

@@ -87,9 +87,11 @@ L'effet d'une réforme est compté par rapport à la taxe carbone en vigueur, 44
 ### Lot 3. Limites de l'écran (fait)
 
 - Un lien direct (`#results/comparison`) ouvre la page demandée, dès la première visite.
-- Une politique composée est simulée telle qu'affichée, enregistrée ou non (`policies` dans la demande de lancement). L'écran dit si elle n'est pas enregistrée.
+- L'étape 1 montre toujours ce qui sera simulé, enregistré ou non : les politiques non enregistrées appartiennent au scénario (`unsavedPolicies`), donc cloner, rouvrir ou recommencer un scénario ne les mélange pas. L'écran dit si elles ne sont pas enregistrées.
+- Plusieurs politiques s'additionnent. Les cinq réglages « en cas de conflit » n'agissaient sur rien : ils sont retirés, et l'écran nomme les politiques qui portent sur la même chose les mêmes années.
 - Une population fabriquée par fusion est gardée par le serveur, s'ouvre, se supprime, et se simule si elle a `household_id`, `income` et `carbon_emissions`. Sinon l'écran et l'erreur nomment les colonnes absentes. Aucune fusion des sources publiques d'aujourd'hui ne les a toutes.
-- La méthode « conditional » garde ce qui existe des deux côtés et dit combien de lignes sont écartées. Communes de l'INSEE (2021) et voitures du SDES : 34 833 lignes gardées.
+- La méthode « conditional » garde ce qui existe des deux côtés et dit combien de lignes sont écartées. Communes de l'INSEE (2021) et voitures du SDES : 34 833 lignes gardées, 96 écartées. La bibliothèque et l'explorateur le redisent à chaque ouverture (`merge_assumptions`).
+- L'explorateur ouvre la population demandée, même si le scénario en utilise une autre.
 - L'explorateur compte en ménages ou en lignes, au choix, quand le fichier a des poids.
 - Un paquet de réplication refait aussi une simulation de plusieurs politiques.
 - Une politique enregistrée ne contient plus le chemin de la machine.

@@ -699,6 +699,16 @@ async def generate_population(request: GeneratePopulationRequest) -> GeneratePop
             ),
         )
 
+    if request.merge_method == "conditional" and not all(request.strata_columns or [""]):
+        raise HTTPException(
+            status_code=422,
+            detail=_problem_detail(
+                "No column to match the sources on",
+                "Conditional sampling matches rows that have the same value in a column of both sources",
+                "Enter in Stratification Columns a column that both sources have, such as commune_code",
+            ),
+        )
+
     try:
         result = _execute_pipeline(request)
     except HTTPException:

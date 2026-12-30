@@ -1509,11 +1509,7 @@ def run_policy_set(
         ),
         skip_memory_check=skip_memory_check,
     )
-    recorded = {
-        "name": portfolio.name,
-        "resolution_strategy": portfolio.resolution_strategy,
-        "policies": policies,
-    }
+    recorded = {"name": portfolio.name, "policies": policies}
     return replace(result, manifest=replace(result.manifest, policy=recorded))
 
 

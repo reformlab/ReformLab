@@ -53,6 +53,7 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 };
 
+const state = vi.hoisted(() => ({ unsavedPolicies: null as unknown }));
 // Mock AppContext
 vi.mock("@/contexts/AppContext", () => ({
   useAppState: () => ({
@@ -64,6 +65,7 @@ vi.mock("@/contexts/AppContext", () => ({
       isBaseline: false,
       baselineRef: null,
       portfolioName: "carbon-50",
+      unsavedPolicies: state.unsavedPolicies,
       populationIds: ["fr-synthetic-2024"],
       engineConfig: {
         startYear: 2025,
@@ -86,10 +88,9 @@ vi.mock("@/contexts/AppContext", () => ({
 
 import { runScenario } from "@/api/runs";
 import { SimulationRunnerScreen } from "@/components/screens/SimulationRunnerScreen";
-import { saveCompositionDraft } from "@/hooks/useCompositionDraft";
 
 describe("SimulationRunnerScreen", () => {
-  afterEach(() => { saveCompositionDraft(null); });
+  afterEach(() => { state.unsavedPolicies = null; });
 
   const entry = {
     instanceId: "one",
@@ -99,16 +100,9 @@ describe("SimulationRunnerScreen", () => {
     parameters: { redistribution: "none" },
     rateSchedule: { "2026": 100 },
   };
-  const draft = {
-    composition: [entry],
-    resolutionStrategy: "sum",
-    instanceCounter: 1,
-    savedPortfolioName: "carbon-50",
-    scenarioId: "scenario-001",
-  };
 
   it("simulates the policies as composed, without saving them", async () => {
-    saveCompositionDraft(draft);
+    state.unsavedPolicies = [entry];
     render(<SimulationRunnerScreen onCancel={vi.fn()} />);
 
     expect(screen.getByText("carbon-50 (modified)")).toBeInTheDocument();
@@ -116,7 +110,7 @@ describe("SimulationRunnerScreen", () => {
     await userEvent.click(screen.getByRole("button", { name: /run simulation/i }));
 
     const request = vi.mocked(runScenario).mock.lastCall![0];
-    expect(request).toMatchObject({ portfolio_name: "carbon-50 (modified)", resolution_strategy: "sum" });
+    expect(request).toMatchObject({ portfolio_name: "carbon-50 (modified)" });
     expect(request.template_name).toBeUndefined();
     expect(request.policies).toEqual([
       expect.objectContaining({
@@ -128,18 +122,14 @@ describe("SimulationRunnerScreen", () => {
     ]);
   });
 
-  it.each([
-    ["another scenario", { ...draft, scenarioId: "scenario-002" }],
-    ["another policy set", { ...draft, savedPortfolioName: "carbon-100" }],
-  ])("uses the saved policy set when the draft belongs to %s", (_what, other) => {
-    saveCompositionDraft(other);
+  it("simulates the saved policy set when nothing was changed", () => {
     render(<SimulationRunnerScreen onCancel={vi.fn()} />);
     expect(screen.getByText("carbon-50")).toBeInTheDocument();
     expect(screen.queryByText(/not saved/)).not.toBeInTheDocument();
   });
 
   it("has nothing to simulate when every policy was removed", () => {
-    saveCompositionDraft({ ...draft, composition: [] });
+    state.unsavedPolicies = [];
     render(<SimulationRunnerScreen onCancel={vi.fn()} />);
     expect(screen.getByText("no policy selected")).toBeInTheDocument();
   });

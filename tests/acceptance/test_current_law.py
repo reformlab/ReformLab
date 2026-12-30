@@ -165,7 +165,7 @@ def test_a_policy_set_is_compared_with_the_law_too(api: TestClient) -> None:
             ("homes", 100.0, ["heating_fuel", "natural_gas"]),
         )
     ]
-    body = {"name": "homes-at-100", "policies": policies, "resolution_strategy": "sum"}
+    body = {"name": "homes-at-100", "policies": policies}
     assert api.post("/api/portfolios", json=body).status_code == 201
     response = api.post(
         "/api/runs",

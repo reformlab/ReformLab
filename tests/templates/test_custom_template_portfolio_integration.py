@@ -22,8 +22,8 @@ import reformlab.templates.vehicle_malus  # noqa: F401
 from reformlab.templates.energy_poverty_aid.compute import EnergyPovertyAidParameters
 from reformlab.templates.portfolios.composition import (
     dump_portfolio,
+    find_overlaps,
     load_portfolio,
-    validate_compatibility,
 )
 from reformlab.templates.portfolios.portfolio import PolicyConfig, PolicyPortfolio
 from reformlab.templates.schema import (
@@ -93,10 +93,7 @@ class TestCustomTemplatePortfolioExecution:
         )
         assert portfolio.policy_count == 3
 
-        conflicts = validate_compatibility(portfolio)
-        # Different policy types with no overlapping categories → no conflicts
-        conflict_types = {c.conflict_type.value for c in conflicts}
-        assert "same_policy_type" not in conflict_types
+        assert find_overlaps(portfolio) == ()
 
     def test_all_epic13_templates_in_portfolio(self) -> None:
         """Portfolio with VehicleMalusParameters + EnergyPovertyAidParameters +
@@ -162,12 +159,11 @@ class TestCustomTemplateConflictDetection:
     """Tests for conflict detection with custom templates in portfolios.
 
     AC3: Two policies of the same custom type with overlapping rate_schedule years
-    triggers same_policy_type and overlapping_years conflicts.
+    add up, and the user is told so.
     """
 
     def test_two_vehicle_malus_overlapping_years(self) -> None:
-        """Two VehicleMalusParameters with overlapping rate_schedule years triggers
-        same_policy_type + overlapping_years conflicts (AC3)."""
+        """Two vehicle maluses in the same years add up (AC3)."""
         malus1 = VehicleMalusParameters(
             rate_schedule={2026: 50.0, 2027: 55.0},
             emission_threshold=118.0,
@@ -191,14 +187,11 @@ class TestCustomTemplateConflictDetection:
                 ),
             ),
         )
-        conflicts = validate_compatibility(portfolio)
-        assert len(conflicts) >= 2
-        conflict_types = {c.conflict_type.value for c in conflicts}
-        assert "same_policy_type" in conflict_types
-        assert "overlapping_years" in conflict_types
+        (overlap,) = find_overlaps(portfolio)
+        assert overlap.years == (2026, 2027)
 
     def test_two_energy_poverty_aid_same_type(self) -> None:
-        """Two EnergyPovertyAidParameters triggers same_policy_type conflict (AC3)."""
+        """Two energy aids in the same year add up (AC3)."""
         aid1 = EnergyPovertyAidParameters(
             rate_schedule={2026: 0.0},
             income_ceiling=11000.0,
@@ -222,9 +215,7 @@ class TestCustomTemplateConflictDetection:
                 ),
             ),
         )
-        conflicts = validate_compatibility(portfolio)
-        conflict_types = {c.conflict_type.value for c in conflicts}
-        assert "same_policy_type" in conflict_types
+        assert len(find_overlaps(portfolio)) == 1
 
 
 # ====================================================================
@@ -387,7 +378,7 @@ class TestPortfolioYamlRoundTripWithCustomTemplates:
         dump_portfolio(portfolio, yaml_path)
 
         # Registration side effects already triggered by module-level imports (lines 18-19)
-        reloaded = load_portfolio(yaml_path, validate=False)
+        reloaded = load_portfolio(yaml_path)
         assert reloaded.policy_count == 2
         reloaded_malus = reloaded.policies[1].policy
         assert isinstance(reloaded_malus, VehicleMalusParameters)
@@ -424,7 +415,7 @@ class TestPortfolioYamlRoundTripWithCustomTemplates:
         dump_portfolio(portfolio, yaml_path)
 
         # Registration side effects already triggered by module-level imports (lines 18-19)
-        reloaded = load_portfolio(yaml_path, validate=False)
+        reloaded = load_portfolio(yaml_path)
         assert reloaded.policy_count == 2
         reloaded_aid = reloaded.policies[1].policy
         assert isinstance(reloaded_aid, EnergyPovertyAidParameters)
@@ -469,7 +460,7 @@ class TestPortfolioYamlRoundTripWithCustomTemplates:
 
         # Registration side effects already triggered by module-level imports (lines 18-19)
 
-        reloaded = load_portfolio(yaml_path, validate=False)
+        reloaded = load_portfolio(yaml_path)
         assert reloaded.policy_count == 3
 
         reloaded_malus = reloaded.policies[1].policy

@@ -239,11 +239,11 @@ export function PopulationStageScreen() {
   }
 
   // ============================================================================
-  // Compute selected ID (canonical first, then legacy fallback)
+  // Population to inspect: the last one opened, merged or selected, else the one of the scenario
   // ============================================================================
 
-  const effectiveSelectedId =
-    (activeScenario?.populationIds?.[0] ?? "") || selectedPopulationId;
+  const inspectedId =
+    selectedPopulationId || (activeScenario?.populationIds?.[0] ?? "");
 
   // ============================================================================
   // Sub-view routing (Story 27.8: Source → Inspect flow)
@@ -253,7 +253,7 @@ export function PopulationStageScreen() {
     // Inspect sub-view: render PopulationExplorer (gated behind population selection)
     if (activeSubView === "inspect" || activeSubView === "population-explorer") {
       // Story 27.8 AC-9: Empty state when no population is selected
-      if (!effectiveSelectedId) {
+      if (!inspectedId) {
         return (
           <div className="flex h-full flex-col items-center justify-center gap-4 p-12 text-center">
             <p className="text-sm text-slate-500">Select a population to explore</p>
@@ -269,7 +269,8 @@ export function PopulationStageScreen() {
       }
       return (
         <PopulationExplorer
-          populationId={effectiveSelectedId}
+          populationId={inspectedId}
+          population={mergedPopulations.find((population) => population.id === inspectedId)}
           onBack={handleBackToLibrary}
         />
       );

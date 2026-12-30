@@ -76,14 +76,12 @@ async def run_simulation(
     status = "failed"
     row_count = 0
     portfolio_policy_count: int | None = None
-    portfolio_resolution_strategy: str | None = None
 
     try:
         if policy_set:
             from reformlab.interfaces.api import run_policy_set
 
             portfolio_policy_count = policy_set.policy_count
-            portfolio_resolution_strategy = policy_set.resolution_strategy
             result = run_policy_set(
                 policy_set,
                 adapter,
@@ -131,7 +129,6 @@ async def run_simulation(
             row_count=row_count,
             population_source=population_source,
             portfolio_policy_count=portfolio_policy_count,
-            portfolio_resolution_strategy=portfolio_resolution_strategy,
         )
 
     if result is None:
@@ -325,7 +322,6 @@ def _persist_run_outputs(
     row_count: int,
     population_source: str | None,
     portfolio_policy_count: int | None,
-    portfolio_resolution_strategy: str | None,
 ) -> None:
     """Persist run metadata and available artifacts without masking execution errors."""
     from reformlab.server.result_store import ResultMetadata
@@ -357,8 +353,7 @@ def _persist_run_outputs(
                 finished_at=finished_at,
                 status=status,
                 portfolio_policy_count=portfolio_policy_count,
-                portfolio_resolution_strategy=portfolio_resolution_strategy,
-                exogenous_series_hash=exog_hash,
+                    exogenous_series_hash=exog_hash,
                 exogenous_series_names=exog_names,
                 population_source=population_source,
             ),
@@ -429,7 +424,6 @@ def _requested_policy_set(body: RunRequest, registry: ScenarioRegistry) -> Polic
         return _build_portfolio(
             name=body.portfolio_name or "Unsaved policy set",
             description="",
-            resolution_strategy=body.resolution_strategy,
             policies=body.policies,
         )
     if not body.portfolio_name:

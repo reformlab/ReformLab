@@ -1,0 +1,204 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright 2026 Lucas Vivier
+/** Step 1 always shows the policies that a run would simulate, with the real state of the application. */
+
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/api/portfolios", () => ({
+  listPortfolios: vi.fn(),
+  getPortfolio: vi.fn(),
+  createPortfolio: vi.fn(() => Promise.resolve("v1")),
+  updatePortfolio: vi.fn(() => Promise.resolve("v2")),
+  deletePortfolio: vi.fn(() => Promise.resolve()),
+  clonePortfolio: vi.fn(),
+  validatePortfolio: vi.fn(() => Promise.resolve({ overlaps: [] })),
+}));
+vi.mock("@/api/populations", () => ({ listPopulations: vi.fn(() => Promise.resolve([])), getPopulationProfile: vi.fn() }));
+vi.mock("@/api/templates", () => ({ listTemplates: vi.fn(), getTemplate: vi.fn(), createBlankPolicy: vi.fn() }));
+vi.mock("@/api/categories", () => ({ listCategories: vi.fn(() => Promise.resolve([])) }));
+vi.mock("@/api/results", () => ({ listResults: vi.fn(() => Promise.resolve([])) }));
+vi.mock("@/api/data-fusion", () => ({
+  listDataSources: vi.fn(() => Promise.resolve({})),
+  listMergeMethods: vi.fn(() => Promise.resolve([])),
+}));
+
+import { setAuthToken } from "@/api/client";
+import { getPortfolio, listPortfolios } from "@/api/portfolios";
+import { getTemplate, listTemplates } from "@/api/templates";
+import type { PortfolioDetailResponse, TemplateDetailResponse } from "@/api/types";
+import { PoliciesStageScreen } from "@/components/screens/PoliciesStageScreen";
+import { AppProvider, useAppState } from "@/contexts/AppContext";
+import { DEMO_TEMPLATE_ID } from "@/data/demo-scenario";
+import { scenarioPolicy } from "@/utils/scenarioPolicy";
+
+const template = (id: string, name: string): TemplateDetailResponse => ({
+  id,
+  name,
+  type: "carbon_tax",
+  parameter_count: 0,
+  description: "",
+  parameter_groups: [],
+  is_custom: false,
+  runtime_availability: "live_ready",
+  availability_reason: null,
+  default_policy: { rate_schedule: { "2026": 100 } },
+});
+const TEMPLATES = [template(DEMO_TEMPLATE_ID, "Tax of the demo"), template("other-tax", "Other tax")];
+const SAVED: PortfolioDetailResponse = {
+  name: "saved-set",
+  description: "",
+  version_id: "v1",
+  policies: [{ name: "Saved tax", policy_type: "carbon_tax", rate_schedule: { "2026": 50 }, parameters: {} }],
+  policy_count: 1,
+};
+
+/** The actions of the top bar, and the policies that a run would simulate. */
+function Workspace() {
+  const state = useAppState();
+  const { name, unsaved } = scenarioPolicy(state.activeScenario);
+  const simulated = unsaved?.map((entry) => entry.name).join(", ");
+  return (
+    <>
+      <p data-testid="simulated">{`${name ?? "nothing"}${simulated ? `: ${simulated}` : ""}`}</p>
+      <button onClick={() => state.createNewScenario()}>New scenario</button>
+      <button onClick={state.saveCurrentScenario}>Save scenario</button>
+      <button onClick={state.cloneCurrentScenario}>Clone scenario</button>
+      <button onClick={() => state.loadSavedScenario(state.savedScenarios[0].id)}>Open saved scenario</button>
+      <PoliciesStageScreen />
+    </>
+  );
+}
+
+const start = () => render(<AppProvider><Workspace /></AppProvider>);
+const click = (name: string) => act(async () => { fireEvent.click(screen.getByRole("button", { name })); });
+const add = (name: string) => act(async () => {
+  fireEvent.click(within(screen.getByRole("region", { name: "Policy template browser" })).getByText(name));
+});
+const load = async () => {
+  await click("Load");
+  await act(async () => { fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /saved-set/ })); });
+};
+const simulated = () => screen.getByTestId("simulated").textContent;
+const shown = () => {
+  const list = screen.queryByRole("region", { name: "Policy Set Composition" });
+  return ["Tax of the demo", "Other tax", "Saved tax"].flatMap((name) =>
+    list ? within(list).queryAllByText(name).map(() => name) : []);
+};
+
+describe("policies shown in step 1 and policies simulated", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    setAuthToken("token");
+    vi.mocked(listTemplates).mockResolvedValue(TEMPLATES);
+    vi.mocked(getTemplate).mockImplementation((id) => Promise.resolve(TEMPLATES.find((t) => t.id === id)!));
+    vi.mocked(listPortfolios).mockResolvedValue([SAVED]);
+    vi.mocked(getPortfolio).mockResolvedValue(SAVED);
+  });
+
+  it("are the policy of the demo at the first launch", async () => {
+    start();
+    await waitFor(() => { expect(shown()).toEqual(["Tax of the demo"]); });
+    expect(simulated()).toBe(DEMO_TEMPLATE_ID);
+
+    await add("Other tax");
+    expect(shown()).toEqual(["Tax of the demo", "Other tax"]);
+    expect(simulated()).toBe("Unsaved policy set: Tax of the demo, Other tax");
+
+    await click("Clear");
+    expect([shown(), simulated()]).toEqual([[], "nothing"]);
+  });
+
+  it("stay the same when a scenario is cloned", async () => {
+    start();
+    await click("New scenario");
+    await add("Other tax");
+    await click("Clone scenario");
+    expect(shown()).toEqual(["Other tax"]);
+    expect(simulated()).toBe("Unsaved policy set: Other tax");
+  });
+
+  it("are empty in a new scenario", async () => {
+    start();
+    await click("New scenario");
+    expect([shown(), simulated()]).toEqual([[], "nothing"]);
+    await add("Other tax");
+    await click("New scenario");
+    expect([shown(), simulated()]).toEqual([[], "nothing"]);
+  });
+
+  it("are the ones of the saved scenario when it is opened", async () => {
+    start();
+    await click("New scenario");
+    await load();
+    expect([shown(), simulated()]).toEqual([["Saved tax"], "saved-set"]);
+    await add("Other tax");
+    expect(simulated()).toBe("saved-set (modified): Saved tax, Other tax");
+    await click("Save scenario");
+
+    // Goes on with other policies, in the same scenario then in a new one
+    await add("Other tax");
+    await click("Open saved scenario");
+    expect(shown()).toEqual(["Other tax", "Saved tax"]);
+    expect(simulated()).toBe("saved-set (modified): Saved tax, Other tax");
+    await click("New scenario");
+    await click("Open saved scenario");
+    expect(shown()).toEqual(["Other tax", "Saved tax"]);
+    expect(simulated()).toBe("saved-set (modified): Saved tax, Other tax");
+  });
+
+  it("stay the same when the set they come from is deleted", async () => {
+    start();
+    await click("New scenario");
+    await load();
+    await click("Load");
+    await click("Delete policy set saved-set");
+    expect(shown()).toEqual(["Saved tax"]);
+    expect(simulated()).toBe("Unsaved policy set: Saved tax");
+  });
+
+  it("stay the same when the page is opened again, saved or not", async () => {
+    const first = start();
+    await click("New scenario");
+    await load();
+    first.unmount();
+    const second = start();
+    await waitFor(() => { expect(shown()).toEqual(["Saved tax"]); });
+    expect(simulated()).toBe("saved-set");
+
+    await click("Remove policy");
+    expect([shown(), simulated()]).toEqual([[], "nothing"]);
+    second.unmount();
+    start();
+    await waitFor(() => { expect(listPortfolios).toHaveBeenCalledTimes(3); });
+    expect([shown(), simulated()]).toEqual([[], "nothing"]);
+  });
+
+  it("do not change when a saved set arrives after another scenario was opened", async () => {
+    let answer: (set: PortfolioDetailResponse) => void = () => undefined;
+    vi.mocked(getPortfolio).mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    start();
+    await click("New scenario");
+    await add("Other tax");
+    await click("Save scenario");
+    await click("New scenario");
+    await load();
+    await click("Open saved scenario");
+    await act(async () => { answer(SAVED); });
+    expect(shown()).toEqual(["Other tax"]);
+    expect(simulated()).toBe("Unsaved policy set: Other tax");
+  });
+
+  it("get a different number each, even after the page is opened again", async () => {
+    const first = start();
+    await click("New scenario");
+    await add("Other tax");
+    first.unmount();
+    start();
+    await waitFor(() => { expect(shown()).toEqual(["Other tax"]); });
+    await add("Other tax");
+    const { unsavedPolicies } = JSON.parse(localStorage.getItem("reformlab-active-scenario")!);
+    expect(new Set(unsavedPolicies.map((entry: { instanceId: string }) => entry.instanceId)).size).toBe(2);
+  });
+});

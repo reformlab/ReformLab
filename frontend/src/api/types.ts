@@ -14,7 +14,6 @@ export interface RunRequest {
   // policies are given.
   portfolio_name?: string;
   policies?: PortfolioPolicyRequest[];
-  resolution_strategy?: string;
   template_name?: string;
   policy?: Record<string, unknown>;
   start_year: number;
@@ -353,34 +352,31 @@ export interface CreatePortfolioRequest {
   name: string;
   description?: string;
   policies: PortfolioPolicyRequest[];
-  resolution_strategy?: string;
 }
 
 export interface UpdatePortfolioRequest {
   description?: string;
   policies: PortfolioPolicyRequest[];
-  resolution_strategy?: string;
 }
 
 export interface ClonePortfolioRequest {
   new_name: string;
 }
 
-export interface PortfolioConflict {
-  conflict_type: string;
+/** Two policies that apply to the same thing in the same years: their amounts add up. */
+export interface PolicyOverlap {
   policy_indices: number[];
-  parameter_name: string;
+  years: number[];
+  categories: string[];
   description: string;
 }
 
 export interface ValidatePortfolioRequest {
   policies: PortfolioPolicyRequest[];
-  resolution_strategy?: string;
 }
 
 export interface ValidatePortfolioResponse {
-  conflicts: PortfolioConflict[];
-  is_compatible: boolean;
+  overlaps: PolicyOverlap[];
 }
 
 export interface PortfolioPolicyItem {
@@ -426,7 +422,6 @@ export interface PortfolioDetailResponse {
   description: string;
   version_id: string;
   policies: PortfolioPolicyItem[];
-  resolution_strategy: string;
   policy_count: number;
 }
 
@@ -592,6 +587,8 @@ export interface PopulationLibraryItem extends PopulationItem {
     | "not-for-public-inference";
   column_count: number;
   created_date: string | null;
+  /** What a population merged on screen assumes, one sentence per merge, with the rows left out. */
+  merge_assumptions?: string[];
   // Story 21.4 / AC5: Computed field for easier UI filtering
   is_synthetic?: boolean;
 }

@@ -165,12 +165,9 @@ class ConditionalSamplingMethod:
                     col,
                 )
                 raise MergeValidationError(
-                    summary="Missing strata column in table_a",
-                    reason=(
-                        f"Strata column {col!r} not found in table_a. "
-                        f"Available columns: {sorted(a_cols)}"
-                    ),
-                    fix="Use a column that exists in both tables as strata",
+                    summary=f"The first source has no column {col}",
+                    reason=f"Its columns are {', '.join(sorted(a_cols))}",
+                    fix="Match on a column that both sources have",
                 )
             if col not in b_cols:
                 _logger.warning(
@@ -178,12 +175,9 @@ class ConditionalSamplingMethod:
                     col,
                 )
                 raise MergeValidationError(
-                    summary="Missing strata column in table_b",
-                    reason=(
-                        f"Strata column {col!r} not found in table_b. "
-                        f"Available columns: {sorted(b_cols)}"
-                    ),
-                    fix="Use a column that exists in both tables as strata",
+                    summary=f"The second source has no column {col}",
+                    reason=f"Its columns are {', '.join(sorted(b_cols))}",
+                    fix="Match on a column that both sources have",
                 )
 
         # Compute effective drop list: strata columns + config.drop_right_columns
@@ -324,15 +318,12 @@ class ConditionalSamplingMethod:
             for key in strata_a
         }
 
-        strata_column_list = ", ".join(self._strata_columns)
         assumption = MergeAssumption(
             method_name="conditional",
             statement=(
-                f"Rows are matched within strata defined by "
-                f"[{strata_column_list}] \u2014 this assumes that, "
-                f"within each stratum, the unique variables from each "
-                f"source are independent (conditional independence "
-                f"given the stratification variables)."
+                f"Each row of the first source is matched at random with a row of the second one "
+                f"that has the same {columns}. Beyond {columns}, what the two sources measure is "
+                f"assumed to be unrelated (conditional independence)."
                 + (
                     f" {set_aside:,} of the {n:,} rows of the first source are left out: "
                     f"the second source has no row with the same {columns}."

@@ -389,7 +389,6 @@ export interface MockPortfolio {
   version: string;
   policy_count: number;
   policies: MockPortfolioPolicy[];
-  resolution_strategy: string;
 }
 
 export const mockPortfolios: MockPortfolio[] = [
@@ -414,7 +413,6 @@ export const mockPortfolios: MockPortfolio[] = [
         rate_schedule: { "2025": 5000, "2026": 5000, "2027": 4000 },
       },
     ],
-    resolution_strategy: "error",
   },
 ];
 

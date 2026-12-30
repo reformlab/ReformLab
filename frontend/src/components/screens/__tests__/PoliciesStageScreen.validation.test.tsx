@@ -192,7 +192,7 @@ const mockCategories = [
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(validatePortfolio).mockResolvedValue({ conflicts: [], is_compatible: true });
+  vi.mocked(validatePortfolio).mockResolvedValue({ overlaps: [] });
   vi.mocked(createPortfolio).mockResolvedValue("v-abc123");
   vi.mocked(listCategories).mockResolvedValue(mockCategories);
   vi.mocked(getTemplate).mockResolvedValue({
@@ -495,10 +495,8 @@ describe("validateComposition", () => {
 
 // AC-2 (duplicate policy validation behavior) is covered end-to-end by:
 //   - PoliciesStageScreen.test.tsx — Story 25.2 duplicate-instance suite
-//     (duplicate templates produce independent composition entries, and
-//     isPortfolioValid honors resolutionStrategy for conflict blocking)
-//   - PoliciesStageScreen.test.tsx — AC-3 conflict detection suite
-//     (ConflictList renders when validatePortfolio returns conflicts)
+//     (duplicate templates produce independent composition entries)
+//   - PoliciesStageScreen.test.tsx — AC-3 suite: policies that add up
 // No additional tests are added here to avoid duplicating that coverage.
 
 // ============================================================================

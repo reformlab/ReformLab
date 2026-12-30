@@ -80,7 +80,6 @@ seed: int | None
 baseline_id: str | None
 portfolio_name: str | None
 policies: list[PortfolioPolicyRequest] | None
-resolution_strategy: str = "error"
 policy_type: str | None
 compare_with: "current_law" | "no_carbon_tax" = "current_law"
 ```
@@ -226,7 +225,7 @@ is_custom: bool = True
 | `POST` | `/api/portfolios/` | Create a new portfolio |
 | `PUT` | `/api/portfolios/{name}` | Update an existing portfolio |
 | `DELETE` | `/api/portfolios/{name}` | Delete a portfolio |
-| `POST` | `/api/portfolios/validate` | Validate portfolio for conflicts |
+| `POST` | `/api/portfolios/validate` | Say which policies add up on the same thing |
 | `POST` | `/api/portfolios/{name}/clone` | Clone a portfolio |
 
 <details>
@@ -238,7 +237,6 @@ is_custom: bool = True
 name: str
 description: str = ""
 policies: list[PortfolioPolicyRequest]
-resolution_strategy: str = "error"
 # PortfolioPolicyRequest: {name, policy_type, rate_schedule, exemptions, thresholds, covered_categories, extra_params}
 ```
 
@@ -249,7 +247,6 @@ name: str
 description: str
 version_id: str
 policies: list[PortfolioPolicyItem]
-resolution_strategy: str
 policy_count: int
 ```
 
@@ -257,14 +254,13 @@ policy_count: int
 
 ```python
 policies: list[PortfolioPolicyRequest]
-resolution_strategy: str = "error"
 ```
 
 **ValidatePortfolioResponse**
 
 ```python
-conflicts: list[PortfolioConflict]
-is_compatible: bool
+overlaps: list[PolicyOverlap]
+# PolicyOverlap: {policy_indices, years, categories, description}
 ```
 
 </details>
