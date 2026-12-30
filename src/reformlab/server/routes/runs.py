@@ -9,19 +9,22 @@ import uuid
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, cast
+from typing import TYPE_CHECKING
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from reformlab.indicators.groups import check_group_by
 from reformlab.server.dependencies import (
     ResultCache,
     get_adapter,
     get_policy_sets,
-    get_population_resolver,
+    get_population_library,
     get_result_cache,
     get_result_store,
 )
 from reformlab.server.models import (
+    GroupColumn,
+    GroupColumnsResponse,
     MemoryCheckRequest,
     MemoryCheckResponse,
     RunRequest,
@@ -30,10 +33,13 @@ from reformlab.server.models import (
 from reformlab.server.routes.portfolios import build_policy_set
 
 if TYPE_CHECKING:
+    import pyarrow as pa
+
     from reformlab.computation.adapter import ComputationAdapter
     from reformlab.interfaces.api import ScenarioConfig
     from reformlab.interfaces.result import SimulationResult
     from reformlab.investment import InvestmentRun
+    from reformlab.population.library import Origin
     from reformlab.server.result_store import ResultStore
     from reformlab.templates.portfolios.portfolio import PolicyPortfolio
 
@@ -66,8 +72,10 @@ async def run_simulation(
     if policy_set:
         _ensure_live_ready(policy_set)
 
-    adapter = get_adapter()
     population_path, population_source = _resolve_population(body.population_id)
+    if body.group_by:
+        check_group_by(_households(population_path), body.group_by)
+    adapter = get_adapter()
     template_name = body.template_name or ""
     law_adapter = adapter
     investment = _investment_run(body, policy_set, population_path) if body.investment_decisions else None
@@ -119,15 +127,9 @@ async def run_simulation(
             assumptions = [*result.manifest.assumptions, investment.entry()]
             result = replace(result, manifest=replace(result.manifest, assumptions=assumptions))
 
-        result = _with_population_provenance(
-            result,
-            population_id=body.population_id,
-            population_source=population_source,
-        )
-
-        cache.store(run_id, result)
+        result = _with_groups(result, body)
         status = "completed" if result.success else "failed"
-        row_count = result.panel_output.table.num_rows if result.panel_output else 0
+        row_count = result.kept.shape[0] if result.kept is not None else 0
     finally:
         finished_at = datetime.now(timezone.utc).isoformat()
         _persist_run_outputs(
@@ -149,6 +151,10 @@ async def run_simulation(
         # but satisfies type checker
         raise RuntimeError("Simulation failed with no result")  # pragma: no cover
 
+    # The saved run leaves its households on disk. What could not be saved stays in memory.
+    saved = store.load_from_disk(run_id)
+    whole = saved is not None and (saved.panel_output is None) == (result.panel_output is None)
+    cache.store(run_id, saved if saved is not None and whole else result)
     return _build_run_response(run_id, result, row_count, population_source)
 
 
@@ -175,22 +181,19 @@ def _validate_run_dispatch(body: RunRequest) -> None:
         )
 
 
-def _resolve_population(population_id: str | None) -> tuple[Path | None, str | None]:
-    """Resolve a request population ID into an executable data path and source."""
+def _resolve_population(population_id: str | None) -> tuple[Path | None, Origin | None]:
+    """Return the file of a population, and where it comes from."""
     if not population_id:
         return None, None
+    population = get_population_library().find(population_id)
+    return population.data_path, population.origin
 
-    from reformlab.server.population_resolver import PopulationResolutionError
 
-    resolver = get_population_resolver()
-    try:
-        resolved = resolver.resolve(population_id)
-    except PopulationResolutionError as exc:
-        raise HTTPException(
-            status_code=404,
-            detail=exc.args[0],  # Already {"what", "why", "fix"} format
-        ) from exc
-    return resolved.data_path, resolved.source
+def _households(population_path: Path | None) -> pa.Table | None:
+    """Return the table of households of a population."""
+    from reformlab.interfaces.api import load_population
+
+    return load_population(population_path).tables["default"] if population_path else None
 
 
 def _run_single_scenario(
@@ -198,7 +201,7 @@ def _run_single_scenario(
     body: RunRequest,
     adapter: ComputationAdapter,
     population_path: Path | None,
-    population_source: str | None,
+    population_source: Origin | None,
 ) -> SimulationResult:
     """Execute the single-policy scenario path."""
     from reformlab.interfaces.api import run_scenario
@@ -208,7 +211,7 @@ def _run_single_scenario(
 
 
 def _scenario_config(
-    body: RunRequest, population_path: Path | None, population_source: str | None = None
+    body: RunRequest, population_path: Path | None, population_source: Origin | None = None
 ) -> ScenarioConfig:
     """Describe a run of one policy: the template, and the parameters that replace its own."""
     from reformlab.interfaces.api import ScenarioConfig
@@ -277,20 +280,19 @@ def _with_comparison(
     return replace(result, manifest=replace(result.manifest, assumptions=assumptions))
 
 
-def _with_population_provenance(
-    result: SimulationResult,
-    *,
-    population_id: str | None,
-    population_source: str | None,
-) -> SimulationResult:
-    """Patch population provenance into the manifest before cache/disk writes."""
+def _with_groups(result: SimulationResult, body: RunRequest) -> SimulationResult:
+    """Add the results by group, and leave out the households if the request says so."""
+    from reformlab.interfaces.api import keep_groups
+    from reformlab.interfaces.errors import SimulationError
 
-    updated_manifest = replace(
-        result.manifest,
-        population_id=population_id or "",
-        population_source=population_source or "",
-    )
-    return replace(result, manifest=updated_manifest)
+    try:
+        return keep_groups(result, body.keep, body.group_by)
+    except SimulationError:
+        if body.keep == "groups" or body.group_by:
+            raise
+        # A household without income, for example: the run is still there to read and to export.
+        logger.info("event=no_groups", exc_info=True)
+        return result
 
 
 def _policy_type(template_name: str) -> str | None:
@@ -314,7 +316,7 @@ def _persist_run_outputs(
     result: SimulationResult | None,
     status: str,
     row_count: int,
-    population_source: str | None,
+    population_source: Origin | None,
     portfolio_policy_count: int | None,
 ) -> None:
     """Persist run metadata and available artifacts without masking execution errors."""
@@ -344,16 +346,22 @@ def _persist_run_outputs(
                 status=status,
                 portfolio_policy_count=portfolio_policy_count,
                 population_source=population_source,
+                keep=body.keep,
             ),
         )
     except Exception:
         logger.exception("event=metadata_save_failed run_id=%s", run_id)
 
-    if result is not None and result.panel_output is not None:
+    if result is not None and result.panel_output is not None and body.keep == "households":
         try:
             store.save_panel(run_id, result.panel_output)
         except Exception:
             logger.exception("event=panel_save_failed run_id=%s", run_id)
+    if result is not None and result.groups is not None:
+        try:
+            store.save_groups(run_id, result.groups)
+        except Exception:
+            logger.exception("event=groups_save_failed run_id=%s", run_id)
     if result is not None:
         try:
             store.save_manifest(run_id, result.manifest.with_integrity_hash().to_json())
@@ -365,7 +373,7 @@ def _build_run_response(
     run_id: str,
     result: SimulationResult,
     row_count: int,
-    population_source: str | None,
+    population_source: Origin | None,
 ) -> RunResponse:
     """Build the stable API response for a completed run."""
     return RunResponse(
@@ -375,9 +383,7 @@ def _build_run_response(
         years=sorted(result.yearly_states.keys()),
         row_count=row_count,
         manifest_id=result.manifest.manifest_id,
-        population_source=cast(
-            "Literal['bundled', 'uploaded', 'generated'] | None", population_source
-        ),
+        population_source=population_source,
     )
 
 
@@ -412,21 +418,34 @@ def _ensure_live_ready(portfolio: PolicyPortfolio) -> None:
         )
 
 
+@router.get("/group-columns", response_model=GroupColumnsResponse)
+async def group_columns(population_id: str) -> GroupColumnsResponse:
+    """List the columns of a population that can group the results of a run."""
+    from reformlab.orchestrator.panel import kinds_of_household, meaning, values_of
+
+    population = _households(_resolve_population(population_id)[0])
+    assert population is not None
+    columns = [
+        GroupColumn(name=shown, meaning=meaning(name), values=values_of(population[name]))
+        for shown, name in kinds_of_household(population).items()
+    ]
+    return GroupColumnsResponse(rows=population.num_rows, columns=columns)
+
+
 @router.post("/memory-check", response_model=MemoryCheckResponse)
 async def memory_check(body: MemoryCheckRequest) -> MemoryCheckResponse:
     """Pre-flight memory estimation for a simulation configuration."""
     from reformlab.interfaces.api import ScenarioConfig, check_memory_requirements
+    from reformlab.population.table import PopulationError
 
     # Resolve population path from population_id so memory estimate uses
     # the actual row count instead of the 100k default.
     population_path = None
     if body.population_id:
         try:
-            resolver = get_population_resolver()
-            resolved = resolver.resolve(body.population_id)
-            population_path = resolved.data_path
-        except Exception:
-            pass  # Fall back to default estimate
+            population_path, _ = _resolve_population(body.population_id)
+        except PopulationError:
+            pass  # The run itself will say why; the estimate then takes the default size
 
     scenario_config = ScenarioConfig(
         template_name=body.template_name,

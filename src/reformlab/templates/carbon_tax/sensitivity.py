@@ -18,13 +18,11 @@ from typing import Any
 
 import numpy as np
 import pyarrow as pa
-import pyarrow.compute as pc
 
 from reformlab.data.emission_factors import KG_CO2_PER_UNIT
-from reformlab.data.weights import household_weights
+from reformlab.data.weights import household_tenths, household_weights, numbers
 from reformlab.templates.carbon_tax.compute import (
     ENERGY_COLUMN_TO_FACTOR,
-    assign_income_deciles,
     simulate_household_carbon_tax,
     tax_by_row,
 )
@@ -55,8 +53,8 @@ class Variant:
         name: Short identifier.
         label: What changes, in plain words.
         source: Where the alternative value comes from.
-        scale: Factor applied to some energy columns: one number, or one per row of
-            the population.
+        scale: Factor applied to some energy columns: one number, or ten, one per tenth
+            of households from the poorest.
         price_response: Reaction by energy column, for a tax that differs from
             ``observed_rate``.
         observed_rate: Carbon tax rate already in the observed consumption, EUR/tCO2.
@@ -116,6 +114,8 @@ def _read_variants(entries: list[dict[str, Any]]) -> Iterator[Variant]:
         if not variant.scale and not responses:
             raise ValueError(f"variant {variant.name!r} changes nothing")
         for column, factor in variant.scale.items():
+            if np.shape(factor) not in ((), (10,)):
+                raise ValueError(f"variant {variant.name!r} needs 1 or 10 factors for {column!r}")
             if not np.all(np.isfinite(factors := np.asarray(factor, float))) or factors.min() < 0:
                 raise ValueError(f"variant {variant.name!r} has a negative factor for {column!r}")
         for column, response in responses.items():
@@ -133,10 +133,8 @@ def scale_energy(population: pa.Table, factors: Mapping[str, np.ndarray]) -> pa.
     """Multiply the energy columns that a population has, by one number or one per row."""
     for column, factor in factors.items():
         if column in population.column_names:
-            quantity = pc.cast(population.column(column), pa.float64()).to_numpy()
-            population = population.set_column(
-                population.schema.get_field_index(column), column, pa.array(quantity * factor)
-            )
+            scaled = pa.array(numbers(population, column) * factor)
+            population = population.set_column(population.schema.get_field_index(column), column, scaled)
     return population
 
 
@@ -173,13 +171,10 @@ def _apply(
     deciles: np.ndarray,
 ) -> pa.Table:
     """Return the population with the energy use this variant implies under the policies."""
-    factors = {column: np.asarray(factor, float) for column, factor in variant.scale.items()}
-    for column, factor in factors.items():
-        if factor.ndim and len(factor) != population.num_rows:
-            raise ValueError(
-                f"variant {variant.name!r} has {len(factor)} factors for {column!r}, "
-                f"but the population has {population.num_rows} rows"
-            )
+    factors = {}
+    for column, factor in variant.scale.items():
+        amounts = np.asarray(factor, float)
+        factors[column] = amounts[deciles - 1] if amounts.ndim else amounts
     for column, response in variant.price_response.items():
         kg = _kg_per_unit(column)
         rate = rate_paid(population, policies, year, deciles, column)
@@ -225,7 +220,7 @@ def carbon_tax_sensitivity(
     """
     central = Variant(CENTRAL, "Inputs of the population, unchanged", "population file")
     weights = household_weights(population)
-    deciles = assign_income_deciles(population.column("income"), weights)
+    deciles = household_tenths(population)
 
     with_policies, with_reference = (scale_energy(population, factors) for factors in equipment)
 

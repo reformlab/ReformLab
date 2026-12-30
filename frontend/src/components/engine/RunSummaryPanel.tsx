@@ -7,9 +7,10 @@
  */
 
 import type { WorkspaceScenario } from "@/types/workspace";
-import type { PortfolioListItem } from "@/api/types";
-import type { Population } from "@/types/library";
+import type { PopulationLibraryItem, PortfolioListItem } from "@/api/types";
 import { COMPARISON_POINTS } from "@/components/simulation/effects";
+import { sizeOf } from "@/utils/population";
+import { keptText } from "@/utils/results-kept";
 import { scenarioPolicy } from "@/utils/scenarioPolicy";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -20,7 +21,7 @@ import { Separator } from "@/components/ui/separator";
 
 interface RunSummaryPanelProps {
   scenario: WorkspaceScenario | null;
-  populations: Population[];
+  populations: PopulationLibraryItem[];
   portfolios: PortfolioListItem[];
 }
 
@@ -96,7 +97,7 @@ export function RunSummaryPanel({ scenario, populations, portfolios }: RunSummar
           <span className="text-slate-700 text-right">
             {selectedPops.map((p, i) => (
               <span key={p!.id}>
-                {p!.name} ({p!.households.toLocaleString()} rows)
+                {p!.name} ({sizeOf(p!)})
                 {i < selectedPops.length - 1 ? ", " : ""}
               </span>
             ))}
@@ -128,6 +129,11 @@ export function RunSummaryPanel({ scenario, populations, portfolios }: RunSummar
       <div className="flex justify-between">
         <span className="text-slate-500">Investment decisions</span>
         <span className="text-slate-700">{engineConfig.investmentDecisions ? "Simulated" : "Not simulated"}</span>
+      </div>
+
+      <div className="flex justify-between gap-2">
+        <span className="text-slate-500">Results kept</span>
+        <span className="text-right text-slate-700">{keptText(engineConfig)}</span>
       </div>
 
       {/* Seed */}

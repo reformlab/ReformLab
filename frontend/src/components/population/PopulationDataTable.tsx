@@ -55,12 +55,13 @@ function TypeBadge({ type }: { type: string }) {
 
 interface SortableHeaderProps {
   label: string;
+  description: string;
   colType: string;
   isSorted: "asc" | "desc" | false;
   onSort: () => void;
 }
 
-function SortableHeader({ label, colType, isSorted, onSort }: SortableHeaderProps) {
+function SortableHeader({ label, description, colType, isSorted, onSort }: SortableHeaderProps) {
   const icon =
     isSorted === "asc" ? (
       <ArrowUp className="h-3 w-3 text-blue-500" />
@@ -81,6 +82,7 @@ function SortableHeader({ label, colType, isSorted, onSort }: SortableHeaderProp
         {icon}
         <TypeBadge type={colType} />
       </button>
+      {description ? <span className="text-[10px] font-normal text-slate-600">{description}</span> : null}
     </div>
   );
 }
@@ -108,6 +110,7 @@ export function PopulationDataTable({ rows, columns, totalRows }: PopulationData
         header: ({ column }) => (
           <SortableHeader
             label={col.name}
+            description={col.description}
             colType={col.type}
             isSorted={column.getIsSorted()}
             onSort={() => { column.toggleSorting(); }}

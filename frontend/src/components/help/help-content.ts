@@ -10,22 +10,6 @@ export interface HelpEntry {
 }
 
 export const HELP_CONTENT: Record<string, HelpEntry> = {
-  "population/data-fusion": {
-    title: "Population Builder",
-    summary: "Create a synthetic population by selecting and merging data from multiple statistical sources.",
-    tips: [
-      "Select at least two data sources from the available providers to begin",
-      "Use Inspect columns on any source card to verify row counts and available fields before selecting it",
-      "Overlapping variables (shared across sources) enable statistical matching for higher-quality fusion",
-      "The merge method determines how records are combined — conditional sampling preserves correlations best",
-      "Preview the generated population to verify record counts and merged columns before proceeding",
-    ],
-    concepts: [
-      { term: "Data Fusion", definition: "Combining records from multiple data sources into a unified population dataset using statistical matching." },
-      { term: "Overlapping Variables", definition: "Variables present in multiple sources that serve as matching keys for statistical fusion." },
-      { term: "Conditional Sampling", definition: "A merge method that preserves correlations between variables by sampling conditionally on shared keys." },
-    ],
-  },
   "portfolio": {
     title: "Portfolio Composition",
     summary: "Compose policy templates into a single reform package with inline parameter editing.",
@@ -39,15 +23,6 @@ export const HELP_CONTENT: Record<string, HelpEntry> = {
     concepts: [
       { term: "Policy Portfolio", definition: "A bundle of one or more policy templates combined into a coherent reform package." },
       { term: "Year Schedule", definition: "A per-year rate mapping that allows gradual phase-in of policy changes over time." },
-    ],
-  },
-  "configuration:population": {
-    title: "Select Population",
-    summary: "Choose the population dataset for your simulation.",
-    tips: [
-      "Pre-built populations (e.g., French synthetic 2024) are ready to use immediately",
-      "Custom populations created in the Population Builder appear here automatically",
-      "The population defines household composition, income distributions, and consumption patterns used in the simulation",
     ],
   },
   "configuration:template": {
@@ -108,7 +83,7 @@ export const HELP_CONTENT: Record<string, HelpEntry> = {
   },
   "results": {
     title: "Results Overview",
-    summary: "Explore the distributional impact of your reform across income deciles.",
+    summary: "Explore the distributional impact of your reform across tenths of households.",
     tips: [
       "Bars above zero mean that households gain income, below zero that they lose some",
       "The starting point is written above the figures: the carbon tax in force today, unless you chose no carbon tax",
@@ -126,7 +101,7 @@ export const HELP_CONTENT: Record<string, HelpEntry> = {
       "The range of a difference changes the same input in both runs",
     ],
     concepts: [
-      { term: "Tenth", definition: "Households are sorted by income and split into ten groups. The groups have the same size unless many households have the same income." },
+      { term: "Tenth", definition: "Households are sorted by income, divided by their consumption units when the population gives them, and split into ten groups. The groups have the same size unless many households have the same income." },
     ],
   },
 
@@ -149,33 +124,32 @@ export const HELP_CONTENT: Record<string, HelpEntry> = {
   },
   "population": {
     title: "Population Library",
-    summary: "Browse, preview, explore, and select household population datasets. Upload custom CSV/Parquet files or build a new fused population.",
+    summary: "Choose the households that the policies apply to: a population built from public statistics, or your own table.",
     tips: [
-      "Click Inspect on a card to confirm row counts and scan the available columns before opening anything else",
-      "Click Preview (eye icon) for a quick 100-row scan before committing — closes on Escape or backdrop click",
-      "Click Explore (chart icon) to open the Full Data Explorer with Table, Profile, and Summary tabs",
-      "Click Select to link a population to your active scenario — a checkmark appears on the card",
-      "Built-in populations cannot be deleted; only generated and uploaded ones can",
-      "Upload a CSV or Parquet file to add a custom population — schema is validated client-side before confirming",
-      "Click Build New to open the Data Fusion Workbench and merge multiple statistical sources",
+      "Click Select to use a population in your scenario",
+      "Click Sources and checks to see where the figures come from, what was assumed, and how the totals compare with published ones",
+      "Click Preview for the first 100 rows, or Explore for the figures of each column",
+      "Click Upload to send your own table, in CSV or Parquet. It is checked first, and refused with a reason if something is wrong",
+      "You can delete the tables that were uploaded, not the built-in populations",
     ],
     concepts: [
-      { term: "Data Fusion", definition: "Combining records from multiple data sources into a unified population dataset using statistical matching." },
-      { term: "Origin Tag", definition: "[Built-in] for pre-loaded datasets, [Generated] for Data Fusion outputs, [Uploaded] for user-provided files." },
+      { term: "Row and household", definition: "One row can stand for many households that are alike. Its weight (household_weight) says how many." },
+      { term: "Check", definition: "A total computed on the population, next to the figure that a public institution published. It fails when the gap is larger than the tolerance." },
     ],
   },
-  "population/population-explorer": {
-    title: "Full Data Explorer",
-    summary: "Investigate a population dataset with three views: paginated Table, column Profile with histograms, and dataset Summary.",
+  "population/inspect": {
+    title: "Population in detail",
+    summary: "The rows, the figures of each column, a summary, and how the population was made.",
     tips: [
-      "Table tab: click column headers to sort, type in filter boxes to narrow rows, use Prev/Next for pagination",
-      "Profile tab: select any column from the list on the left — numeric columns show histograms and percentile bars",
-      "Profile tab: use the Cross-tabulate selector to overlay a second categorical column as a stacked bar chart",
-      "Summary tab: the completeness table highlights columns with >10% nulls in amber and >50% nulls in red",
+      "Table: click a column header to sort, type in a filter box to keep some rows",
+      "Profile: choose a column on the left to see how its values are spread",
+      "Profile: choose a second column under Cross-tabulate with to see both together",
+      "Summary: columns with more than 10% of empty cells are in amber, more than 50% in red",
+      "Sources and checks: the public sources with their links, the assumptions with their other plausible values, and the comparison with published figures",
     ],
     concepts: [
-      { term: "Column Profile", definition: "Statistical summary of a single column: distribution histogram, percentiles, min/max/mean for numerics; value counts for categoricals." },
-      { term: "Cross-tabulation", definition: "A stacked bar chart showing how values of one column distribute across the categories of another." },
+      { term: "Percentile", definition: "10% of the households are below the 10th percentile (p10), half are below the median." },
+      { term: "Cross-tabulation", definition: "How the values of one column are spread among those of another." },
     ],
   },
   "engine": {
@@ -184,6 +158,7 @@ export const HELP_CONTENT: Record<string, HelpEntry> = {
     tips: [
       "Set the first and the last year simulated. Max 50 years.",
       "Turn on investment decisions to let households buy cars and heating systems over the years. The values used and their sources are listed below the box.",
+      "Keep groups only to save space: the effects are the same, but you can no longer export the households.",
       "The right panel shows a live validation checklist — all red checks must be resolved before Run is enabled.",
       "Save Scenario persists the full configuration (portfolio + population + scenario settings) to your saved list.",
       "Clone Scenario creates a copy with '(copy)' appended — useful for sensitivity analysis variants.",
@@ -224,7 +199,7 @@ export const HELP_CONTENT: Record<string, HelpEntry> = {
       "The range of a difference changes the same input in both runs",
     ],
     concepts: [
-      { term: "Tenth", definition: "Households are sorted by income and split into ten groups. The groups have the same size unless many households have the same income." },
+      { term: "Tenth", definition: "Households are sorted by income, divided by their consumption units when the population gives them, and split into ten groups. The groups have the same size unless many households have the same income." },
     ],
   },
 };

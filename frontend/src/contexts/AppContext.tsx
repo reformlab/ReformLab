@@ -30,13 +30,11 @@ import { getAuthToken, setAuthToken } from "@/api/client";
 import {
   usePopulations,
   useTemplates,
-  useDataSources,
-  useMergeMethods,
   usePortfolios,
   useResults,
 } from "@/hooks/useApi";
-import type { Template, DataSource, MergeMethod } from "@/types/library";
-import type { GenerationResult, PortfolioListItem, ResultListItem, PopulationLibraryItem } from "@/api/types";
+import type { Template } from "@/types/library";
+import type { PortfolioListItem, ResultListItem, PopulationLibraryItem } from "@/api/types";
 import type { StageKey, SubView, WorkspaceScenario } from "@/types/workspace";
 import { isValidStage, isValidSubView, LEGACY_POPULATION_SUBVIEW_MAP } from "@/types/workspace";
 import {
@@ -111,12 +109,6 @@ interface AppState {
 
   // Refetch
   refetchPopulations: () => Promise<void>;
-
-  // Data fusion
-  dataFusionSources: Record<string, DataSource[]>;
-  dataFusionMethods: MergeMethod[];
-  dataFusionResult: GenerationResult | null;
-  setDataFusionResult: (result: GenerationResult | null) => void;
 
   // Portfolios
   portfolios: PortfolioListItem[];
@@ -436,11 +428,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const { populations, loading: populationsLoading, refetch: refetchPopulations } = usePopulations();
   const { templates, refetch: refetchTemplates } = useTemplates();
 
-  // Data fusion hooks
-  const { sources: dataFusionSources, refetch: refetchDataFusionSources } = useDataSources();
-  const { methods: dataFusionMethods, refetch: refetchDataFusionMethods } = useMergeMethods();
-  const [dataFusionResult, setDataFusionResult] = useState<GenerationResult | null>(null);
-
   // Portfolio hooks
   const { portfolios, refetch: refetchPortfolios } = usePortfolios();
 
@@ -453,10 +440,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // Set initial selection once populations/templates are loaded
   useEffect(() => {
-    if (!populationsLoading && populations.length > 0 && !selectedPopulationId) {
+    const usable = populations.find((population) => population.problem === null);
+    if (!populationsLoading && usable && !selectedPopulationId) {
       // Mark this as a default selection (implicit, not user action)
       isDefaultPopulationSelection.current = true;
-      setSelectedPopulationId(populations[0].id);
+      setSelectedPopulationId(usable.id);
     }
   }, [populations, populationsLoading, selectedPopulationId]);
 
@@ -465,12 +453,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (isAuthenticated) {
       refetchPopulations().catch(() => {});
       refetchTemplates().catch(() => {});
-      refetchDataFusionSources().catch(() => {});
-      refetchDataFusionMethods().catch(() => {});
       refetchPortfolios().catch(() => {});
       refetchResults().catch(() => {});
     }
-  }, [isAuthenticated, refetchPopulations, refetchTemplates, refetchDataFusionSources, refetchDataFusionMethods, refetchPortfolios, refetchResults]);
+  }, [isAuthenticated, refetchPopulations, refetchTemplates, refetchPortfolios, refetchResults]);
 
   // Auto-update scenario name when portfolio or population context changes
   // Only applies if the scenario name hasn't been manually edited and it's not the demo scenario
@@ -693,10 +679,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setSelectedPopulationId,
       populationsLoading,
       refetchPopulations,
-      dataFusionSources,
-      dataFusionMethods,
-      dataFusionResult,
-      setDataFusionResult,
       portfolios,
       refetchPortfolios,
       results,
@@ -714,7 +696,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       selectedPopulationId,
       populationsLoading,
       refetchPopulations,
-      dataFusionSources, dataFusionMethods, dataFusionResult, setDataFusionResult,
       portfolios, refetchPortfolios,
       results, refetchResults,
       selectedPortfolioName, setSelectedPortfolioName,

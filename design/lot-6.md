@@ -208,3 +208,31 @@ Risques, du plus grand au plus petit :
 4. Le dixième de l'enquête repose sur un revenu déclaré, et les dixièmes 7 et 8 pèsent 13,9 % et 6,5 % des ménages au lieu de 10 %. Je n'ai pas trouvé l'explication.
 5. L'étape 2 met 9 minutes en Python pur : la récrire avec un regroupement pyarrow.
 6. Publier dans un dépôt public un fichier dérivé ligne à ligne de l'enquête : la licence lue le permet, mais l'historique git ne s'efface pas. Décision de Lucas.
+
+## 11. Ce qui est décidé pour le code
+
+Écrit avant de coder, pour que les trois parties (données, format, résultats) avancent en même temps. Il prime sur les parties 5 à 10 quand il diffère.
+
+**Un dossier par population**, le même pour celles qui sont fournies, construites ou chargées par un utilisateur :
+
+| Fichier | Contenu |
+| --- | --- |
+| `data.parquet` ou `data.csv` | Une ligne par ménage, colonnes de la partie 6 |
+| `recipe.json` | Tout ce qu'il faut savoir d'elle : voir plus bas. Remplace `descriptor.json`, `schema.json`, `source.json` et les fichiers `.meta.json` et `.manifest.json` |
+| `investment.json`, `sensitivity.json`, `_sources.md` | Facultatifs, inchangés |
+| `persons.parquet` | **Réservé au lot 9** : une ligne par personne, avec `person_id`, `household_id`, `tax_household_id`, `family_id`. Le lot 6 ne le lit pas, et rien de ce qu'il écrit ne doit l'empêcher |
+
+`recipe.json` : `id`, `title`, `description`, `years`, `sources` (`id`, `title`, `url`, `file`, `sha256`, `published`, `downloaded`, `licence`), `steps` (`method`, `description`, `seed`, `counts`), `assumptions` (`name`, `label`, `value`, `unit`, `range`, et `source` ou `assumption`), `checks` (`name`, `obtained`, `published`, `unit`, `source`, `tolerance`, `passed`, `explanation`), `warnings`, `output` (`file`, `sha256`, `rows`, `households`). Un fichier chargé par un utilisateur n'a que `id`, `title` (le nom du fichier), `warnings` et `output`.
+
+**`src/reformlab/population/`**, réécrit : `table.py` (colonnes, unités, lecture, refus et avertissements), `library.py` (trouver, lister, ajouter, supprimer un dossier), `synthesis.py` (répartir, caler, écrire la recette), `download.py` (l'ancien `http_download.py`, avec empreinte et date).
+
+**Colonnes.** `carbon_emissions` (tCO2/an) peut remplacer les colonnes d'énergie, comme aujourd'hui. Les colonnes de `table.py` sont la seule liste d'unités du projet. La vérification a lieu au chargement par l'écran et à chaque lecture d'un fichier par `load_population` ou par un calcul.
+
+**Résultats.** Le tableau d'un calcul garde, en plus des montants, le poids, `consumption_units` et chaque colonne de la population qui a au plus 50 valeurs différentes : on peut donc grouper après coup. `keep` vaut `households` (par défaut) ou `groups` ; `group_by` nomme au plus trois colonnes. `groups.parquet` est écrit dans les deux cas, et l'écran lit les effets là. Une ligne par année, dixième et combinaison des colonnes ; le dixième 0 n'existe pas dans le fichier, il se calcule en sommant.
+
+**Deux populations nouvelles**, avec le même code :
+
+- `fr-types-2019` : 1 680 types de ménages, tirés de tableaux publiés (partie 2). Petite, faite d'agrégats : elle est dans le dépôt et dans l'image du serveur.
+- `fr-households-2019` : 485 602 lignes, tirées de l'enquête mobilité et du recensement (partie 1). Un script la construit, elle n'est **pas** dans le dépôt : l'historique git ne s'efface pas, et la licence du fichier de l'INSEE n'est pas vérifiée. Lucas peut décider de la publier.
+
+**Méthodes.** Partir d'une enquête ou de tableaux publiés, répartir selon des parts, caler sur un total. Le calage sur plusieurs totaux à la fois (IPF) reviendra pour une population régionale ; l'ancien est dans git.

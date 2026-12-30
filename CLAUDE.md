@@ -6,26 +6,30 @@ Turnkey microsimulation of environmental policies on public data: "given today's
 
 ## What works
 
-- **Carbon taxes**, alone or several together, on a table with one row per household: revenue, effect on income by tenth of households, range of sensitivity. The effect is the difference with the carbon tax in force in France, or with none if the user chooses so.
+- **Carbon taxes**, alone or several together, on a table with one row per household: revenue, effect on income by tenth of households, range of sensitivity. The effect is the difference with the carbon tax in force in France, or with none if the user chooses so. A run keeps every household, or only its results by group (`indicators/groups.py`).
 - **Investment decisions**, if the user turns them on: households buy electric cars and leave gas and oil over the years, a little faster with a higher tax (`investment/`). Only for a population with an `investment.json`, which gives each value with its source or its range.
 - Everything else (subsidy, rebate, feebate, vehicle malus, energy aid) is refused with a reason.
-- `data/populations/fr-deciles-2017` is built from public statistics and reproduces a published figure (`tests/acceptance/test_published_figures.py`). The other populations are test data.
+- **Populations** are folders with `data.*` and `recipe.json`: sources, steps, assumptions, checks against published figures. `fr-deciles-2017` (ten average households) and `fr-types-2019` (1,680 types) are compared with published amounts, gaps included (`tests/acceptance/test_published_figures.py`). A script builds `fr-households-2019`, 485,602 lines, outside the repository. A user can also upload a table: `population/table.py` holds its columns, units and refusals. Small tables for tests are in `tests/fixtures/populations/`.
+- **Results** in full or by group: a run keeps every household, or only sums by tenth and up to three columns of the population.
 
 ## Where things are
 
 ```
 src/reformlab/
   computation/   adapter to OpenFisca; household formula for carbon taxes
-  data/          populations, weights, emission factors, loaders
+  data/          weights, emission factors
+  population/    format of a table of households, library of populations, methods to build one
   templates/     policies (carbon_tax/ is the one simulated), portfolios, sets saved by a user
   investment/    cars and heating systems bought: logit.py is the model, calibration.py its values, by role
   orchestrator/  year by year run (the core)
-  indicators/    effects by tenth, revenue, welfare
+  indicators/    results by group of households: effects, revenue, welfare
   governance/    manifest of each run
   interfaces/    Python API
   server/        FastAPI
 frontend/        React 19, TypeScript, Vite, Tailwind 4
+examples/populations/  scripts that build the populations from public files
 notebooks/       guide of the Python API, run by the tests
+validation/      published studies done again: script, data, published figure, ours, gap
 tests/acceptance the real server without mocks: the judge of what works
 website/, docs/  public site and documentation (Astro)
 design/          architecture.md describes the code as it is; requirements, epics and UX describe more than what works
@@ -51,7 +55,7 @@ cd frontend && npm ci && npm run typecheck && npm run lint && npm test && npm ru
 
 - A feature is done when a test without a mock proves it. Check economic values, not only a status code.
 - Give the public source of every economic assumption and amount. When none exists, show the value as an assumption on screen and in the manifest, with its range. Never a silent one.
-- Units: emissions in tCO2 per year, `income` is disposable income before the policy, `household_weight` is the number of households a row stands for.
+- Units: emissions in tCO2 per year, `income` is disposable income before the policy, `household_weight` is the number of households a row stands for. Tenths sort households by `income / consumption_units`, or by `income` without that column.
 - Runs are reproducible, and each one records its policies, data and assumptions in a manifest.
 - Error answers say `what`, `why` and `fix`, in words a non-developer understands.
 - Nobody uses the product yet: simplify rather than keep compatibility.

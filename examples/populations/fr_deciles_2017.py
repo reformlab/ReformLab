@@ -13,14 +13,18 @@ Run: ``uv run python examples/populations/fr_deciles_2017.py``
 from __future__ import annotations
 
 import csv
-import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from reformlab.data.emission_factors import HOUSEHOLD_FUEL_FACTORS
+import numpy as np
+import pyarrow as pa
+from french_figures import DECILES_2017, SOURCES, carbon_tax_checks, write_variants
 
-FOLDER = Path(__file__).resolve().parents[2] / "data" / "populations" / "fr-deciles-2017"
+from reformlab.data.emission_factors import HOUSEHOLD_FUEL_FACTORS
+from reformlab.population.synthesis import Assumption, Recipe, Step, write_recipe
+
+FOLDER = DECILES_2017
 _GJ_PER_TOE = 41.868
 
 
@@ -246,6 +250,108 @@ def build(folder: Path = FOLDER) -> Build:
     return Build(households=rows, variants=variants)
 
 
+def recipe(households: list[dict[str, float]]) -> Recipe:
+    """Say how the population was built, and compare it with the published amounts."""
+    litres = (
+        "Partly explained: about 0.20 bn EUR comes from litres that road traffic statistics do not count "
+        "(S4), and probably 0.31 bn from biofuels, which S9 seems to leave out while the tax falls on them."
+    )
+    middle = (
+        "Partly explained by motor fuels, too high by 15 % for all households. S12 uses the survey of 2011 "
+        "and this population the one of 2017: the effect of the year cannot be told from the method."
+    )
+    return Recipe(
+        id="fr-deciles-2017",
+        title="French households by standard of living, 2017",
+        description="Ten average households, one per tenth of the standard of living, each standing for 2.9 "
+        "million French households. Built from published INSEE and SDES statistics.",
+        years=[2017],
+        sources=[SOURCES[f"S{number}"] for number in range(1, 16)],
+        steps=[
+            Step(
+                "spending / price",
+                "Litres bought by an average household: its spending on motor fuels (S3) divided by the "
+                "price at the pump, with the petrol and diesel shares of all cars (S4).",
+                {},
+            ),
+            Step(
+                "national total / households",
+                "Gas and oil products burnt in homes (S3) divided by the number of households (S2).",
+                {},
+            ),
+            Step(
+                "split by shares",
+                "Each energy is split between tenths like the spending of the household budget survey (S1).",
+                {"tenths": len(households)},
+            ),
+            Step(
+                "scale to a total",
+                "Income is the mean standard of living of the tenth (S7) times its consumption units (S12), "
+                "with one factor so that the mean income is the published one (S6), in 2017 euros (S7, S8).",
+                {},
+            ),
+        ],
+        assumptions=[
+            Assumption(
+                "same_prices",
+                "Price of energy",
+                "the same for every tenth",
+                "",
+                "see other_distribution in sensitivity.json: 15 % less to 15 % more energy by tenth",
+                source="S1 for spending, S3 for prices",
+                assumption="The survey gives what a tenth spends, not how much energy it buys.",
+            ),
+            Assumption(
+                "same_petrol_share",
+                "Petrol and diesel shares of motor fuel",
+                "the same for every tenth",
+                "",
+                "all petrol to all diesel: 8 % less to 4 % more CO2 for one litre",
+                source="S4 for all cars",
+                assumption="The survey has one line for both fuels.",
+            ),
+            Assumption(
+                "oil_products",
+                "Bottled and tank gas counted as heating oil",
+                "same energy, in litres of heating oil",
+                "",
+                "0 to 11 % less CO2 from these homes for the part that is bottled or tank gas",
+                source="S3 for the quantity, S5 for the CO2: 73.7 tCO2/TJ for heating oil, 65.5 for LPG",
+                assumption="The engine has no separate column for these gases.",
+            ),
+            Assumption(
+                "consumption",
+                "Energy bought in 2017",
+                "national statistics",
+                "",
+                "20 % less motor fuel, 22 % less oil and 5 % less gas as declared in the survey (S1); "
+                "1 % less petrol and 8 % less diesel in road traffic statistics (S4)",
+                source="S3",
+            ),
+            Assumption(
+                "income",
+                "Income of an average household of each tenth",
+                [round(row["income"]) for row in households],
+                "EUR a year",
+                "in the survey of 2011 (S12, table 1): from 7,462 in tenth 1 to 82,325 in tenth 10",
+                source="S6, S7, S12",
+                assumption="S7 sorts persons, not households, and the consumption units are those of 2011. "
+                "It changes the weight of the tax in the income, not the tax.",
+            ),
+        ],
+        checks=carbon_tax_checks(
+            pa.Table.from_pylist(households),
+            np.arange(1, len(households) + 1),
+            {"Tax paid on motor fuels": litres, "Tax paid by tenth 4": middle},
+        ),
+        warnings=[
+            "Averages only: it cannot show winners and losers within a tenth.",
+            "The total is close to the published one partly because two gaps offset each other: too much on "
+            "motor fuels, too little at home.",
+        ],
+    )
+
+
 def main() -> None:
     built = build()
     rows = built.households
@@ -253,9 +359,8 @@ def main() -> None:
         writer = csv.DictWriter(file, fieldnames=list(rows[0]), lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
-    (FOLDER / "sensitivity.json").write_text(
-        json.dumps(built.variants, indent=2) + "\n", encoding="utf-8"
-    )
+    write_variants(FOLDER, built.variants)
+    write_recipe(FOLDER, recipe(rows), "data.csv")
     print(f"{len(rows)} households and {len(built.variants)} variants written to {FOLDER}")
 
 

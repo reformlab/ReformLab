@@ -6,7 +6,7 @@
 
 ## Où en est le projet
 
-La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'écran comme en Python, sur des ménages tirés de statistiques publiques. Le résultat retrouve des chiffres publiés, écarts expliqués ou signalés comme inexpliqués (`data/populations/fr-deciles-2017/_sources.md`).
+La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'écran comme en Python, sur des ménages tirés de statistiques publiques ou sur la table d'un utilisateur. Le résultat est comparé à des chiffres publiés, écarts expliqués ou signalés comme inexpliqués (`_sources.md` de chaque population).
 
 | Lot | But | État |
 | --- | --- | --- |
@@ -17,8 +17,8 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 4 | Brancher les décisions d'investissement | Fait |
 | 5 | Vérifier les images Docker | Fait |
 | 5 bis | Simplifier : moins de code, moins de tests, rien en double | Fait |
-| 6 | Données de chacun, populations synthétiques détaillées et tracées, résultats complets ou agrégés | À faire |
-| 7 | Retrouver les résultats d'articles publiés | À faire |
+| 6 | Données de chacun, populations synthétiques détaillées et tracées, résultats complets ou agrégés | Fait |
+| 7 | Refaire des études à données ouvertes | Fait |
 | 8 | Un écran clair pour une administration | À faire |
 | 9 | Une réforme fiscale hors environnement, pour valider la plateforme | À faire |
 
@@ -38,7 +38,7 @@ Prises le 30 décembre 2026. Elles ne sont plus à redemander.
 
 Plus anciennes :
 
-- Le revenu vient de sources réelles. Les autres populations fournies ne sont que des données de test.
+- Le revenu vient de sources réelles.
 - Tonnes de CO2 par an partout.
 - Les administrations d'abord.
 - Aucune compatibilité à préserver.
@@ -78,14 +78,14 @@ Un juge LLM partage les angles morts de l'auteur. Pour l'économie, l'arbitre fi
 
 ## Les lots
 
-### Lot 1. Téléchargements de données publiques (fait)
+### Lot 1. Téléchargements de données publiques (fait, puis retiré au lot 6)
 
-Les quatre sources sont lues comme elles sont publiées fin 2026, et `check.sh full` contrôle des chiffres publiés dans les vrais fichiers. Les colonnes à lire sont décrites dans chaque fichier de `src/reformlab/population/loaders/`. Si un producteur change encore son format, l'erreur nomme la colonne manquante, ou cite la réponse du producteur quand il refuse la demande (`http_download.py`). Une copie plus ancienne sert si le réseau ou le serveur du producteur est en panne. L'INSEE répond « erreur 500 » pour un fichier retiré : ce cas ressemble à une panne, et l'ancienne copie sert aussi, avec un avertissement dans le journal du serveur.
+Quatre sources étaient téléchargées, puis fusionnées au hasard sur un écran dédié. Aucune fusion de ces sources n'avait toutes les colonnes qu'une simulation demande : le lot 6 a retiré l'écran et ces lecteurs. Ce qu'ils ont appris sert encore :
 
-- Le lien du SDES porte le millésime (`millesime=2026-06` dans `sdes.py`) : le changer pour lire l'édition suivante. Je n'ai pas vérifié combien de temps un millésime reste en ligne.
+- L'INSEE répond « erreur 500 » pour un fichier retiré : ce cas ressemble à une panne.
+- Le lien du SDES porte le millésime (`millesime=2026-06`) : le changer pour lire l'édition suivante. Je n'ai pas vérifié combien de temps un millésime reste en ligne.
 - Les effectifs de véhicules n'ont ni région ni âge : le fichier par commune ne les donne plus.
-- Paris, Lyon et Marseille sont deux fois dans le fichier des communes de l'INSEE, en entier et par arrondissement. Le tableau reste tel que publié ; la description de la source et la documentation le disent.
-- La fusion retire de la seconde source les colonnes qui portent le même nom, même si leur sens diffère (`value` de deux tables d'Eurostat). L'onglet des hypothèses le dit.
+- Paris, Lyon et Marseille sont deux fois dans le fichier des communes de l'INSEE, en entier et par arrondissement.
 
 ### Lot 2. Comparer à la loi actuelle (fait)
 
@@ -99,14 +99,11 @@ L'effet d'une réforme est compté par rapport à la taxe carbone en vigueur, 44
 - Un lien direct (`#results/comparison`) ouvre la page demandée, dès la première visite.
 - L'étape 1 montre toujours ce qui sera simulé, enregistré ou non : les politiques non enregistrées appartiennent au scénario (`unsavedPolicies`), donc cloner, rouvrir ou recommencer un scénario ne les mélange pas. Une réponse lente du serveur n'efface pas ce que l'utilisateur a changé depuis son clic (`policies-shown-are-simulated.test.tsx`). L'écran dit si elles ne sont pas enregistrées.
 - Plusieurs politiques s'additionnent. Les cinq réglages « en cas de conflit » n'agissaient sur rien : ils sont retirés, et l'écran nomme les politiques qui portent sur la même chose les mêmes années.
-- Une population fabriquée par fusion est gardée par le serveur, s'ouvre, se supprime, et se simule si elle a `household_id`, `income` et `carbon_emissions`. Sinon l'écran et l'erreur nomment les colonnes absentes. Aucune fusion des sources publiques d'aujourd'hui ne les a toutes.
-- La méthode « conditional » garde ce qui existe des deux côtés et dit combien de lignes sont écartées. Communes de l'INSEE (2021) et voitures du SDES : 34 833 lignes gardées, 96 écartées. La bibliothèque et l'explorateur le redisent à chaque ouverture (`merge_assumptions`).
 - L'explorateur ouvre la population demandée, même si le scénario en utilise une autre.
 - L'explorateur compte en ménages ou en lignes, au choix, quand le fichier a des poids.
 - Un paquet de réplication refait aussi une simulation de plusieurs politiques.
 - Une politique enregistrée ne contient plus le chemin de la machine.
-- **Reste** : le bouton « Upload » de la bibliothèque n'envoie pas le fichier. `PopulationUploadZone` ne lit que le début du fichier dans le navigateur, puis montre une carte que le serveur ne connaît pas. L'API, elle, accepte un fichier (`POST /api/populations/upload`).
-- Une population fusionnée recevait deux colonnes inventées (« garde son équipement » pour tous) et l'année 2025. Les deux sont retirées.
+- Le bouton « Upload » et l'écran de fusion des sources ont été refaits ou retirés au lot 6.
 
 Epic 30, points vérifiés : « 0 rows » vient d'un fichier illisible ou vide, et la carte le dit maintenant (30.1). Un nouveau scénario s'appelle « Untitled (population) », puis prend le nom de l'ensemble de politiques dès qu'il est enregistré ou choisi ; il garde « Untitled » tant que rien n'est enregistré, faute de nom à donner (30.2). Le nom de la population n'est plus précédé de « FR » quand il ne commence pas par « France ».
 
@@ -140,8 +137,6 @@ Une case dans l'étape Scénario : les ménages achètent des voitures électriq
 | Écran | 17 771 | 16 551 |
 | Tests de l'écran | 17 607 | 14 588 |
 
-Un tiers du Python restant est `src/reformlab/population/`, que le lot 6 remplace.
-
 **Contrôlé** : 18 simulations de référence, refaites sur le vrai serveur après chaque étape, donnent les mêmes lignes de résultats au chiffre près. Seule la médiane change (0,09 % au plus) : elle était approchée, elle est exacte.
 
 **Modèle d'investissement.** Lucas : c'est un logit, donc un module à part ; tout le reste est dans le calibrage, c'est-à-dire quels paramètres on prend et ce qu'on utilise. `investment/` suit ce découpage : le logit (`logit.py`), les valeurs et leur rôle (`calibration.py`), les achats de chaque année (`purchases.py`), le calcul (`run.py`).
@@ -158,36 +153,51 @@ Un tiers du Python restant est `src/reformlab/population/`, que le lot 6 remplac
 - Variables OpenFisca de l'aide, du malus et du chèque énergie : montants inventés. À récrire avec un barème publié quand ces politiques seront simulées.
 - Mode « replay » et avertissement « non validé » : toute simulation passe par le vrai moteur.
 - Comparaisons deux à deux et classement du « meilleur » ensemble : une comparaison de deux à cinq calculs (`/api/comparison`).
-- Indicateur par région, avec sa table de régions : un indicateur se groupe par une colonne des résultats. Celles de la population y entrent au lot 6.
+- Indicateur par région, avec sa table de régions : un indicateur se groupe par une colonne des résultats. Celles de la population y sont depuis le lot 6.
 - Champs du manifeste jamais remplis, journaux d'étapes : retirés. Un calcul enregistré avant s'ouvre encore ; avec décisions d'investissement, sa fourchette demande de le relancer.
 - Paquet de réplication en dossier avec index : un seul fichier ZIP, refait et comparé par les tests.
 - Les onze guides de `demos/` et huit documents d'architecture : `notebooks/quickstart.ipynb`, exécuté par les tests, et `design/architecture.md`.
 
 **Changé** : un mode de redistribution inconnu est refusé, au lieu d'être ignoré ; les dixièmes sont toujours pondérés et faits année par année ; `tests/server/test_api_reference.py` compare la page publique de l'API aux vraies routes.
 
-**Laissé exprès** : au lot 6, `population/`, `data/synthetic.py`, `server/routes/populations.py` et `data_fusion.py` ; au lot 8, `utils/naming.ts` et les deux plus gros tests de l'écran (`PoliciesStageScreen`, `PortfolioCompositionPanel`).
+**Laissé exprès** : au lot 8, `utils/naming.ts` et les deux plus gros tests de l'écran (`PoliciesStageScreen`, `PortfolioCompositionPanel`).
 
-### Lot 6. Données de chacun, et populations synthétiques
+### Lot 6. Données de chacun, et populations synthétiques (fait)
 
-But donné par Lucas le 30 décembre 2026 : l'outil ne dépend pas des données d'entrée. Chacun peut apporter les siennes ; une population synthétique, construite à partir de statistiques publiques, permet des scénarios plausibles à ceux qui n'en ont pas.
+But donné par Lucas le 30 décembre 2026 : l'outil ne dépend pas des données d'entrée. Chacun peut apporter les siennes ; une population synthétique, construite à partir de statistiques publiques, permet des scénarios plausibles à ceux qui n'en ont pas. Méthode et décisions : `design/lot-6.md`.
 
-La méthode est conçue et essayée : voir `design/lot-6.md` (sources, étapes, chiffres obtenus, format de la table, ordre de travail). À trancher en codant : publier la population tirée de l'enquête, ou la construire par un script. Par défaut, le script.
+- **Table d'un utilisateur.** Le bouton « Upload » envoie le fichier au serveur, qui le garde ou dit quoi corriger, ligne par ligne. Colonnes, unités et refus sont dans `population/table.py` ; la page publique `your-own-table.mdx` les explique. Rien n'est converti. Preuve : `tests/acceptance/test_own_table.py`.
+- **Une recette par population** (`recipe.json`) : empreinte et date de chaque source, étapes, hypothèses, comparaison avec des chiffres publiés, ratés compris. L'écran la montre et le manifeste en copie les hypothèses et l'empreinte.
+- **Deux populations nouvelles**, faites par des scripts (`examples/populations/`) avec les méthodes de `population/synthesis.py` : `fr-types-2019`, 1 680 types tirés de tableaux publiés, dans le dépôt ; `fr-households-2019`, 485 602 lignes tirées de l'enquête mobilité et du recensement, hors du dépôt. Total payé à 8 % sous l'estimation officielle. **Hors tolérance** : le logement (-10,2 %) et les dixièmes 9 et 10 (-18 à -25 %), non expliqués en entier.
+- **Fourchette** : `sensitivity.json`, écrit par les mêmes scripts. Un facteur s'applique à tous ou par dixième.
+- **Logements ramenés à 2019** : le recensement lu décrit 2021 à 2025, et le fioul reculait vite. Un facteur par énergie de chauffage, tiré du SDES, corrige le nombre de logements avant de les répartir.
+- **Résultats complets ou groupés** : `keep` et `group_by`, à l'écran, en Python et par l'API. Les effets se lisent par dixième ou par une colonne de la population. Preuve : `tests/acceptance/test_groups.py`. Pour 485 602 ménages et 10 ans : 100 à 120 Mo si on garde tout, moins de 0,2 Mo par groupes, 5 à 9 secondes dans les deux cas. La fourchette de cette simulation prend jusqu'à 35 secondes ; le serveur répond aux autres pendant ce temps.
+- **Dixièmes de niveau de vie** quand la population donne `consumption_units`, de revenu sinon. L'écran dit lesquels.
+- **Retirés** : l'écran de fusion des sources et ses lecteurs (INSEE, Eurostat, ADEME, SDES), les populations inventées, les badges de confiance.
 
-- **Personnes, foyers fiscaux, familles.** Le lot 9 en a besoin. Le format d'entrée doit les prévoir dès le départ, même si la taxe carbone n'utilise que le ménage.
-- **Import d'un fichier** : le bouton « Upload » de l'écran n'envoie rien au serveur et affiche un nombre de lignes deviné d'après la taille du fichier. À réparer en premier.
-- **Format d'entrée** documenté et vérifié au chargement : colonnes, unités, poids. Aujourd'hui, un fichier chargé se simule s'il a un identifiant, un revenu et des énergies ou des émissions. La loi actuelle est française dans le code, et `investment.json` ne se charge pas.
-- **Population synthétique détaillée**, un ménage par ligne, calée sur des totaux publiés (INSEE, SDES), à la place de `fr-synthetic-2024` dont les formules sont inventées et de `french-household-example-2024`. Principe posé par Lucas : elle doit pouvoir se construire sans fichier détaillé d'enquête. Ces fichiers existent pourtant, en accès libre, et relient mieux les variables entre elles. SDES, enquête mobilité 2018-2019 : 13 825 ménages avec dixième de revenu, voitures, énergie et kilomètres, ouvert et vérifié. INSEE, recensement, logements 2023 : combustible de chauffage et nombre de voitures, sans revenu, d'après son dictionnaire.
-- **Plusieurs méthodes, entièrement tracées.** Le tirage uniforme, le tirage par groupes et le calage (IPF) existent dans `population/methods/`. Une population fusionnée garde sa recette et ses hypothèses. Il manque l'empreinte et la date de chaque fichier source, et la recette dans le manifeste du calcul.
-- **Contrôle** : la comparer à des chiffres publiés qui n'ont pas servi à la construire. Les liens entre variables que les totaux ne donnent pas (revenu, chauffage et voiture d'un même ménage) sont des hypothèses, à montrer avec leur fourchette.
-- **Résultats : tout, ou des agrégats au choix.** Demande de Lucas : pouvoir garder chaque ménage, ou seulement des résultats groupés selon quelques dimensions choisies, pour gagner de la place. Aujourd'hui, un calcul garde toujours une ligne par ménage et par an (`panel.parquet`), et l'écran ne groupe que par dixième de revenu.
+**À la main de Lucas**
 
-### Lot 7. Retrouver des articles publiés
+- Publier `fr-households-2019` ou non. Elle suit une enquête ligne à ligne, et l'historique git ne s'efface pas. Les pages lues indiquent une licence ouverte pour les deux fichiers (`_sources.md`, Licences).
+- Relire le texte du site public : il promettait des connecteurs et disait que les données restent sur la machine.
 
-Un test par article : la même réforme, simulée ici, l'écart avec le chiffre publié et sa cause. Cela valide un profil et un ordre de grandeur, pas chaque ménage. Demande la population du lot 6. Déjà en place : la note de l'OFCE de janvier 2020 (176 € par ménage).
+**Reste, sans gravité**
 
-Candidats, dont je n'ai lu que les résumés : [Bureau 2011](https://hal.archives-ouvertes.fr/hal-00530054), [Berry 2019](https://ui.adsabs.harvard.edu/abs/2019EnPol.124...81B), [Douenne 2020](https://halshs.archives-ouvertes.fr/halshs-02973076).
+- Pas de fourchette quand on lit les effets par une autre colonne que le dixième : l'écran le dit.
+- `investment.json` n'existe que pour `fr-deciles-2017` et ne se charge pas depuis l'écran.
+- La loi actuelle est française dans le code.
+- `/api/comparison` et les indicateurs `distributional` et `fiscal` ne sont plus appelés par l'écran : ils servent à l'API.
+- Les seuils des avertissements (3 000 € de revenu médian, 20 000 litres) sont des garde-fous, sans source.
+- Dans un CSV, une ligne vide n'est pas comptée : les numéros de ligne des refus qui suivent sont décalés d'autant.
+- La fourchette va jusqu'à l'estimation officielle, dont une variante reprend le total. Que ce chiffre soit dans la fourchette ne prouve donc rien, et `_sources.md` le dit.
+- `persons.parquet` est réservé au lot 9, et rien ne le lit.
 
-**Fini quand** : au moins deux articles ont leur test, avec un écart dans la tolérance du lot 6 ou expliqué.
+### Lot 7. Refaire des études à données ouvertes
+
+Décidé par Lucas le 30 décembre 2026 : une étude dont les données ne sont pas en accès libre est inutile ici, car un écart ne prouve rien.
+
+**Fait** : deux études, refaites par l'outil sur leurs propres données. La taxe sur le gazole en Espagne (Tomás et al. 2023, enquête de l'INE) : pertes par dixième et inégalités. Le choix du chauffage en Californie (Train et Croissant), qui valide le logit des décisions d'investissement. S'y ajoute la note de l'OFCE de janvier 2020 (176 € par ménage), comparée à des statistiques publiques. Chiffres, écarts et ce qui reste sans explication : `validation/`, une étude par dossier. Études écartées faute de données ouvertes : `design/lot-7.md`.
+
+L'enquête espagnole (170 Mo) se télécharge : son test ne tourne que dans `check.sh full`.
 
 ### Lot 8. Un écran clair pour une administration
 
@@ -195,7 +205,6 @@ Vu en se servant de l'écran le 30 décembre 2026 :
 
 - La démonstration montre +187 € pour tous les dixièmes : elle simule le taux d'aujourd'hui avec un dividende égal, alors que l'État garde la recette dans la loi. Exact, mais illisible sans explication.
 - Des mots du code sont affichés (`RATE_SCHEDULE`, « 0 PARAMS », l'identifiant d'un modèle comme titre).
-- Les populations de test sont mêlées à la vraie.
 - L'étape 1 n'est pas cochée alors qu'une politique est choisie. Au premier lancement, « Run Simulation » reste grisé tant qu'on n'a pas cliqué sur la démonstration.
 - Une politique créée de zéro montre des champs que le serveur ignore.
 - Le paquet de réplication ne se télécharge pas depuis l'écran.
@@ -224,9 +233,9 @@ Un serveur MCP au-dessus de l'API, pour brancher un assistant sur l'outil (deman
 
 ## Limites connues de l'économie
 
-- Statique : consommation et revenus de 2017 pour toutes les années simulées, sauf la variante « réaction des ménages ».
+- Statique : consommation et revenus de l'année de la population pour toutes les années simulées, sauf la variante « réaction des ménages ».
 - La fourchette montre l'effet de données différentes, une à la fois. Ce n'est pas un intervalle de confiance.
-- Dix ménages moyens : aucune différence à l'intérieur d'un dixième, donc pas de gagnants et de perdants au sein d'un même dixième.
+- `fr-deciles-2017` a dix ménages moyens : aucune différence à l'intérieur d'un dixième, donc pas de gagnants et de perdants au sein d'un même dixième. Les populations de 2019 en montrent, mais tous les ménages d'un dixième y ont le même niveau de vie.
 - Hors TVA.
 - Une population qui décrit des personnes et des familles, et non une ligne par ménage, ne calcule que la loi en vigueur.
 - Les simulations d'un ensemble de politiques enregistrées avant ces changements n'ont pas de fourchette.

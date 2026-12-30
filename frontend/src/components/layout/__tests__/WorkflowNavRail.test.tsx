@@ -28,7 +28,6 @@ function baseProps(overrides: Partial<WorkflowNavRailProps> = {}): WorkflowNavRa
     navigateTo: vi.fn(),
     collapsed: false,
     selectedPopulationId: "",
-    dataFusionResult: null,
     portfolios: [],
     results: [],
     activeScenario: null,
@@ -67,17 +66,11 @@ describe("WorkflowNavRail - completion state", () => {
   });
 
   it("shows checkmark for Population stage when selectedPopulationId is set", () => {
-    render(<WorkflowNavRail {...baseProps({ selectedPopulationId: "fr-synthetic-2024" })} />);
+    render(<WorkflowNavRail {...baseProps({ selectedPopulationId: "made-up-100" })} />);
     // Population (stage 2) is complete (legacy logic, no stageTouched) → no "2" text
     expect(screen.queryByText("2")).not.toBeInTheDocument();
     // Policies (stage 1) still incomplete
     expect(screen.getByText("1")).toBeInTheDocument();
-  });
-
-  it("shows checkmark for Population stage when dataFusionResult exists", () => {
-    const result = { success: true, summary: { record_count: 1000, column_count: 10, columns: [] }, step_log: [], assumption_chain: [], validation_result: null, population_id: "merged-1", missing_columns: [] };
-    render(<WorkflowNavRail {...baseProps({ dataFusionResult: result })} />);
-    expect(screen.queryByText("2")).not.toBeInTheDocument();
   });
 
   it("shows checkmark for Policies stage when activeScenario.portfolioName is set", () => {
@@ -109,7 +102,7 @@ describe("WorkflowNavRail - completion state", () => {
       policyType: null, lastRunId: null,
       stageTouched: { results: true }, // Stage must be touched for completion
     };
-    const results = [{ run_id: "r1", timestamp: "2026-01-01T00:00:00Z", run_kind: "scenario" as const, start_year: 2025, end_year: 2030, row_count: 1000, status: "completed" as const, data_available: true, template_name: "carbon_tax", policy_type: "carbon_tax", portfolio_name: null }];
+    const results = [{ run_id: "r1", timestamp: "2026-01-01T00:00:00Z", run_kind: "scenario" as const, start_year: 2025, end_year: 2030, row_count: 1000, status: "completed" as const, data_available: true, keep: "households" as const, template_name: "carbon_tax", policy_type: "carbon_tax", portfolio_name: null }];
     render(<WorkflowNavRail {...baseProps({ activeScenario, results })} />);
     // Results (stage 4) is complete → no "4" text
     expect(screen.queryByText("4")).not.toBeInTheDocument();
@@ -128,7 +121,7 @@ describe("WorkflowNavRail - completion state", () => {
 
 describe("WorkflowNavRail - summary lines", () => {
   it("shows population summary when population is selected", () => {
-    render(<WorkflowNavRail {...baseProps({ selectedPopulationId: "fr-synthetic-2024" })} />);
+    render(<WorkflowNavRail {...baseProps({ selectedPopulationId: "made-up-100" })} />);
     expect(screen.getByTestId("summary-population")).toBeInTheDocument();
   });
 
@@ -147,8 +140,8 @@ describe("WorkflowNavRail - summary lines", () => {
 
   it("shows results count summary when results exist", () => {
     const results = [
-      { run_id: "r1", timestamp: "2026-01-01T00:00:00Z", run_kind: "scenario" as const, start_year: 2025, end_year: 2030, row_count: 1000, status: "completed" as const, data_available: true, template_name: "carbon_tax", policy_type: "carbon_tax", portfolio_name: null },
-      { run_id: "r2", timestamp: "2026-01-02T00:00:00Z", run_kind: "scenario" as const, start_year: 2025, end_year: 2030, row_count: 1000, status: "completed" as const, data_available: true, template_name: "carbon_tax", policy_type: "carbon_tax", portfolio_name: null },
+      { run_id: "r1", timestamp: "2026-01-01T00:00:00Z", run_kind: "scenario" as const, start_year: 2025, end_year: 2030, row_count: 1000, status: "completed" as const, data_available: true, keep: "households" as const, template_name: "carbon_tax", policy_type: "carbon_tax", portfolio_name: null },
+      { run_id: "r2", timestamp: "2026-01-02T00:00:00Z", run_kind: "scenario" as const, start_year: 2025, end_year: 2030, row_count: 1000, status: "completed" as const, data_available: true, keep: "households" as const, template_name: "carbon_tax", policy_type: "carbon_tax", portfolio_name: null },
     ];
     render(<WorkflowNavRail {...baseProps({ results })} />);
     const summary = screen.getByTestId("summary-results");
@@ -270,7 +263,7 @@ describe("WorkflowNavRail - Not started state", () => {
     // User selected a population (stage 2 touched)
     const scenarioWithPopulation = {
       id: "s1", name: "S", version: "1.0", status: "ready", isBaseline: false,
-      baselineRef: null, portfolioName: null, populationIds: ["fr-synthetic-2024"],
+      baselineRef: null, portfolioName: null, populationIds: ["made-up-100"],
       engineConfig: {
         startYear: 2025, endYear: 2030, seed: null,
       },
@@ -291,7 +284,7 @@ describe("WorkflowNavRail - Not started state", () => {
   it("shows the Scenario stage green once visited with a valid range of years", () => {
     const scenario = (startYear: number, endYear: number, engine: boolean) => ({
       id: "s1", name: "S", version: "1.0", status: "ready", isBaseline: false,
-      baselineRef: null, portfolioName: null, populationIds: ["fr-synthetic-2024"],
+      baselineRef: null, portfolioName: null, populationIds: ["made-up-100"],
       engineConfig: { startYear, endYear, seed: null},
       policyType: null, lastRunId: null,
       stageTouched: { population: true, engine },
@@ -343,7 +336,7 @@ describe("WorkflowNavRail - Population sub-steps", () => {
 
   it("calls navigateTo with population and inspect when Inspect is clicked", async () => {
     const navigateTo = vi.fn();
-    render(<WorkflowNavRail {...baseProps({ activeStage: "population", navigateTo, selectedPopulationId: "fr-synthetic-2024" })} />);
+    render(<WorkflowNavRail {...baseProps({ activeStage: "population", navigateTo, selectedPopulationId: "made-up-100" })} />);
     await userEvent.click(screen.getByTestId("substep-population-inspect"));
     expect(navigateTo).toHaveBeenCalledWith("population", "inspect");
   });
@@ -370,11 +363,11 @@ describe("WorkflowNavRail - Population sub-steps", () => {
   it("Inspect sub-step shows tooltip when disabled", () => {
     render(<WorkflowNavRail {...baseProps({ activeStage: "population", selectedPopulationId: "" })} />);
     const inspectButton = screen.getByTestId("substep-population-inspect");
-    expect(inspectButton).toHaveAttribute("title", "Select or build a population first");
+    expect(inspectButton).toHaveAttribute("title", "Select a population first");
   });
 
   it("Inspect sub-step is enabled when selectedPopulationId is set", () => {
-    render(<WorkflowNavRail {...baseProps({ activeStage: "population", selectedPopulationId: "fr-synthetic-2024" })} />);
+    render(<WorkflowNavRail {...baseProps({ activeStage: "population", selectedPopulationId: "made-up-100" })} />);
     const inspectButton = screen.getByTestId("substep-population-inspect");
     expect(inspectButton).not.toHaveAttribute("aria-disabled", "true");
     expect(inspectButton).not.toHaveClass("cursor-not-allowed");
@@ -383,18 +376,11 @@ describe("WorkflowNavRail - Population sub-steps", () => {
   it("Inspect sub-step is enabled when activeScenario.populationIds has value", () => {
     const activeScenario = {
       id: "s1", name: "S", version: "1.0", status: "ready", isBaseline: false,
-      baselineRef: null, portfolioName: null, populationIds: ["fr-synthetic-2024"],
+      baselineRef: null, portfolioName: null, populationIds: ["made-up-100"],
       engineConfig: { startYear: 2025, endYear: 2030, seed: null},
       policyType: null, lastRunId: null,
     };
     render(<WorkflowNavRail {...baseProps({ activeStage: "population", activeScenario })} />);
-    const inspectButton = screen.getByTestId("substep-population-inspect");
-    expect(inspectButton).not.toHaveAttribute("aria-disabled", "true");
-  });
-
-  it("Inspect sub-step is enabled when dataFusionResult exists", () => {
-    const result = { success: true, summary: { record_count: 1000, column_count: 10, columns: [] }, step_log: [], assumption_chain: [], validation_result: null, population_id: "merged-1", missing_columns: [] };
-    render(<WorkflowNavRail {...baseProps({ activeStage: "population", dataFusionResult: result })} />);
     const inspectButton = screen.getByTestId("substep-population-inspect");
     expect(inspectButton).not.toHaveAttribute("aria-disabled", "true");
   });
@@ -410,12 +396,6 @@ describe("WorkflowNavRail - Population sub-steps", () => {
     render(<WorkflowNavRail {...baseProps({ activeStage: "population", activeSubView: null })} />);
     const sourceButton = screen.getByTestId("substep-population-source");
     // Active sub-step should have text-slate-900 on the span element
-    expect(sourceButton.querySelector("span")).toHaveClass("text-slate-900");
-  });
-
-  it("marks Source sub-step as active when activeSubView is data-fusion (legacy Build within Source)", () => {
-    render(<WorkflowNavRail {...baseProps({ activeStage: "population", activeSubView: "data-fusion" })} />);
-    const sourceButton = screen.getByTestId("substep-population-source");
     expect(sourceButton.querySelector("span")).toHaveClass("text-slate-900");
   });
 

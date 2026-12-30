@@ -229,8 +229,9 @@ def test_mistakes_are_explained(api: TestClient) -> None:
 
 def test_the_library_shows_the_real_size_and_year_of_each_population(api: TestClient) -> None:
     items = {item["id"]: item for item in api.get("/api/populations").json()["populations"]}
-    for name, rows, year in ((_POPULATION, 10, 2017), ("fr-synthetic-2024", 100_000, 2024)):
-        assert (items[name]["households"], items[name]["year"]) == (rows, year)
+    ours = items[_POPULATION]
+    assert (ours["rows"], ours["households"], ours["years"]) == (10, 29_478_400, [2017])
+    assert ours["problem"] is None
 
 
 def test_the_explorer_shows_the_file_that_a_run_uses(api: TestClient) -> None:
@@ -239,7 +240,7 @@ def test_the_explorer_shows_the_file_that_a_run_uses(api: TestClient) -> None:
     for item in library:
         preview = api.get(f"/api/populations/{item['id']}/preview").json()
         profile = api.get(f"/api/populations/{item['id']}/profile").json()
-        assert preview["total_rows"] == item["households"]
+        assert preview["total_rows"] == item["rows"]
         assert preview["name"] == item["name"]
         assert [column["name"] for column in preview["columns"]] == [c["name"] for c in profile["columns"]]
 
@@ -249,27 +250,18 @@ def test_the_explorer_describes_each_column(api: TestClient) -> None:
         columns = api.get(f"/api/populations/{population}/profile").json()["columns"]
         return next(entry["profile"] for entry in columns if entry["name"] == name)
 
-    income = column(_POPULATION, "income")
+    income = column("made-up-100", "income")
     cut = income["percentiles"]
     assert income["min"] < cut["p10"] < cut["p25"] < cut["p50"] < cut["p75"] < cut["p90"] < income["max"]
-
-    heating = column("fr-synthetic-2024", "incumbent_heating")
-    assert sum(entry["count"] for entry in heating["value_counts"]) == 100_000
-
-
-def test_a_run_names_the_columns_missing_from_a_table(api: TestClient) -> None:
-    file = b"household_id,emissions\n1,2.5\n2,3.5\n"
-    uploaded = api.post("/api/populations/upload", files={"file": ("mine.csv", file)}).json()
-    refused = _launch(api, uploaded["id"], template_name="carbon-tax-flat-no-redistribution")
-    assert refused.status_code == 422
-    assert "missing column(s) income, carbon_emissions" in refused.json()["why"]
 
 
 def test_rows_without_a_value_are_counted_too(api: TestClient) -> None:
     households = pa.table(
         {
             "household_id": [0, 1, 2],
-            "income": [1.0, 2.0, 3.0],
+            "household_weight": [1, 1, 1],
+            "income": [20_000.0, 30_000.0, 40_000.0],
+            "carbon_emissions": [1.0, 2.0, 3.0],
             "region": pa.array(["75", None, None], type=pa.string()),
             "heating": ["gas", "oil", "oil"],
         }
@@ -307,7 +299,7 @@ def test_a_run_is_reproduced_from_its_package(api: TestClient, tmp_path: Path) -
     tax = _add_template(api, template)
     _save(api, "one", [tax])
     _save(api, "two", [tax, tax])
-    population = deps.get_population_resolver().resolve(_POPULATION).data_path
+    population = deps.get_population_library().find(_POPULATION).data_path
     packages = {}
     for name, policy in {
         "template": {"template_name": template},

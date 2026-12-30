@@ -31,6 +31,7 @@ function makeRun(runId: string, overrides: Partial<ResultListItem> = {}): Result
     row_count: 10,
     status: "completed",
     data_available: true,
+    keep: "households",
     template_name: null,
     policy_type: null,
     portfolio_name: `Policy ${runId.slice(-1).toUpperCase()}`,
@@ -147,6 +148,12 @@ describe("ComparisonDashboardScreen", () => {
     setup(undefined, { ...FIGURES, "run-b": { ...FIGURES["run-b"], purchases: true } });
     await compare("run-a", "run-b");
     expect(await screen.findByText(/buy cars and heating systems in Policy B only/)).toBeInTheDocument();
+  });
+
+  it("says when the runs do not sort households in the same way", async () => {
+    setup(undefined, { ...FIGURES, "run-b": { ...FIGURES["run-b"], tenthsBy: "standard_of_living" } });
+    await compare("run-a", "run-b");
+    expect(await screen.findByText(/do not sort households in the same way/)).toBeInTheDocument();
   });
 
   it("still compares runs without a range, and says so", async () => {

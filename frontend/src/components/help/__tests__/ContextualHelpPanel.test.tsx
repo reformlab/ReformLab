@@ -41,9 +41,9 @@ describe("ContextualHelpPanel", () => {
     expect(screen.getByText("Comparison Dashboard")).toBeInTheDocument();
   });
 
-  it("renders Population Builder title for population/data-fusion sub-view", () => {
-    render(<ContextualHelpPanel activeStage="population" activeSubView="data-fusion" />);
-    expect(screen.getByText("Population Builder")).toBeInTheDocument();
+  it("explains the tabs of a population once it is open", () => {
+    render(<ContextualHelpPanel activeStage="population" activeSubView="inspect" />);
+    expect(screen.getByText("Population in detail")).toBeInTheDocument();
   });
 
   it("falls back to policies for unrecognized stage", () => {

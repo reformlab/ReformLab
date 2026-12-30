@@ -11,8 +11,10 @@ import pyarrow as pa
 import pytest
 
 from reformlab.data.weights import (
+    CONSUMPTION_UNITS,
     WEIGHT_COLUMN,
     aggregate_field,
+    household_tenths,
     household_weights,
     weighted_deciles,
     weighted_median,
@@ -110,6 +112,21 @@ def test_equal_weights_give_equal_tenths_and_equal_incomes_stay_together() -> No
     assert weighted_deciles(np.arange(10.0), np.full(10, 2_947_840.0)).tolist() == list(range(1, 11))
     tied = weighted_deciles(np.array([1.0, 1.0, 1.0, 5.0]), np.ones(4))
     assert len(set(tied[:3].tolist())) == 1
+
+
+def test_households_are_sorted_by_income_per_consumption_unit() -> None:
+    """Per unit: 20,000, 10,000, 30,000 and 40,000 EUR."""
+    table = pa.table({"income": [20_000.0, 25_000.0, 30_000.0, 40_000.0]})
+    units = pa.array([1.0, 2.5, 1.0, 1.0])
+    assert household_tenths(table).tolist() == [1, 3, 6, 8]
+    assert household_tenths(table.append_column(CONSUMPTION_UNITS, units)).tolist() == [3, 1, 6, 8]
+
+
+@pytest.mark.parametrize("bad", [None, 0.0, -1.0, float("nan")])
+def test_unusable_consumption_units_are_refused(bad: float | None) -> None:
+    table = pa.table({"income": [1.0, 2.0], CONSUMPTION_UNITS: pa.array([1.0, bad], type=pa.float64())})
+    with pytest.raises(ValueError, match="consumption_units"):
+        household_tenths(table)
 
 
 @pytest.mark.parametrize("bad", [None, -1.0, float("nan"), float("inf")])

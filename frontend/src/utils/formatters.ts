@@ -57,6 +57,11 @@ export function formatNumber(
   }).format(value);
 }
 
+/** Format a figure with the decimals of its source, no more. */
+export function formatExact(value: number): string {
+  return formatNumber(value, { decimals: String(value).split(".")[1]?.length ?? 0 });
+}
+
 // ============================================================================
 // Currency formatting
 // ============================================================================

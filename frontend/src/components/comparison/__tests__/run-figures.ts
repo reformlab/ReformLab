@@ -2,7 +2,7 @@
 // Copyright 2026 Lucas Vivier
 /** Effects of made-up runs with two tenths, for the comparison tests. */
 
-import type { ComparisonPoint, EffectsResponse, SensitivityResponse } from "@/api/types";
+import type { ComparisonPoint, EffectsResponse, SensitivityResponse, TenthsBy } from "@/api/types";
 
 interface RunFigures {
   years?: number[];
@@ -10,6 +10,7 @@ interface RunFigures {
   comparedWith?: ComparisonPoint;
   weighted?: boolean;
   purchases?: boolean;
+  tenthsBy?: TenthsBy;
   /** Mean effect on the lowest and on the highest tenth, unchanged inputs then the survey ones. */
   effects: { central: [number, number]; survey: [number, number] };
   revenue: { central: number; survey: number };
@@ -19,7 +20,8 @@ interface RunFigures {
 const budgetOf = ([low, high]: [number, number]) => -10 * (low + high);
 
 export function effectsOf({
-  years = [2026], population = "fr-deciles-2017", comparedWith = "current_law", weighted = true, purchases = false, effects, revenue,
+  years = [2026], population = "fr-deciles-2017", comparedWith = "current_law", weighted = true, purchases = false,
+  tenthsBy = "income", effects, revenue,
 }: RunFigures): EffectsResponse {
   const [low, high] = effects.central;
   const each = (values: number[]) => years.flatMap(() => values);
@@ -40,6 +42,9 @@ export function effectsOf({
       compared_with: comparedWith,
       current_law_rate: comparedWith === "current_law" ? 44.6 : null,
       investment_decisions: purchases,
+      tenths_by: tenthsBy,
+      keep: "households",
+      group_columns: [],
     },
   };
 }

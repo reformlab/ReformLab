@@ -24,7 +24,6 @@ import reformlab
 from reformlab.server.auth import AuthMiddleware
 from reformlab.server.auth import router as auth_router
 from reformlab.server.routes.categories import router as categories_router
-from reformlab.server.routes.data_fusion import router as data_fusion_router
 from reformlab.server.routes.indicators import comparison_router
 from reformlab.server.routes.indicators import router as indicators_router
 from reformlab.server.routes.populations import router as populations_router
@@ -91,7 +90,6 @@ def create_app() -> FastAPI:
     app.include_router(comparison_router, prefix="/api/comparison")
     app.include_router(templates_router, prefix="/api/templates")
     app.include_router(populations_router, prefix="/api/populations")
-    app.include_router(data_fusion_router, prefix="/api/data-fusion", tags=["data-fusion"])
     app.include_router(portfolios_router, prefix="/api/portfolios", tags=["portfolios"])
     app.include_router(results_router, prefix="/api/results", tags=["results"])
 
@@ -107,9 +105,12 @@ def _register_exception_handlers(app: FastAPI) -> None:
     """Register exception handlers for domain errors."""
     from reformlab.interfaces.errors import (
         ConfigurationError,
+        GroupingRefused,
+        HouseholdsNotKept,
         SimulationError,
         ValidationErrors,
     )
+    from reformlab.population.table import PopulationError
     from reformlab.templates.exceptions import PolicyError, PolicySetNotFoundError
 
     @app.exception_handler(RequestValidationError)
@@ -132,6 +133,22 @@ def _register_exception_handlers(app: FastAPI) -> None:
             },
         )
 
+    @app.exception_handler(GroupingRefused)
+    @app.exception_handler(HouseholdsNotKept)
+    async def grouping_error_handler(
+        request: object, exc: GroupingRefused | HouseholdsNotKept
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={
+                "error": "Not possible with these groups",
+                "what": exc.what,
+                "why": exc.why,
+                "fix": exc.fix,
+                "status_code": exc.status_code,
+            },
+        )
+
     @app.exception_handler(ConfigurationError)
     async def configuration_error_handler(
         request: object, exc: ConfigurationError
@@ -144,6 +161,19 @@ def _register_exception_handlers(app: FastAPI) -> None:
                 "why": f"Expected {exc.expected}, got {exc.actual!r}",
                 "fix": exc.fix or f"Provide a valid {exc.expected}",
                 "status_code": 422,
+            },
+        )
+
+    @app.exception_handler(PopulationError)
+    async def population_error_handler(request: object, exc: PopulationError) -> JSONResponse:
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={
+                "error": "Population refused",
+                "what": exc.what,
+                "why": exc.why,
+                "fix": exc.fix,
+                "status_code": exc.status_code,
             },
         )
 

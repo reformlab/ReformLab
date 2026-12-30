@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
 from collections import OrderedDict
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -18,7 +19,7 @@ from fastapi import HTTPException
 if TYPE_CHECKING:
     from reformlab.computation.adapter import ComputationAdapter
     from reformlab.interfaces.result import SimulationResult
-    from reformlab.server.population_resolver import PopulationResolver
+    from reformlab.population.library import PopulationLibrary
     from reformlab.server.result_store import ResultStore
     from reformlab.templates.portfolios import PolicySetStore
 
@@ -26,26 +27,34 @@ logger = logging.getLogger(__name__)
 
 
 class ResultCache:
-    """In-memory LRU cache for SimulationResult objects."""
+    """In-memory LRU cache for SimulationResult objects. Several requests read it at the same time."""
 
     def __init__(self, max_size: int = 10) -> None:
         self._cache: OrderedDict[str, SimulationResult] = OrderedDict()
         self._max_size = max_size
+        self._lock = threading.Lock()
 
     def store(self, run_id: str, result: SimulationResult) -> None:
-        if run_id not in self._cache and len(self._cache) >= self._max_size:
-            self._cache.popitem(last=False)  # Evict oldest
-        self._cache[run_id] = result
+        with self._lock:
+            if run_id not in self._cache and len(self._cache) >= self._max_size:
+                self._cache.popitem(last=False)  # Evict oldest
+            self._cache[run_id] = result
 
     def get(self, run_id: str) -> SimulationResult | None:
-        result = self._cache.get(run_id)
-        if result is not None:
-            self._cache.move_to_end(run_id)  # Mark as recently used
-        return result
+        with self._lock:
+            result = self._cache.get(run_id)
+            if result is not None:
+                self._cache.move_to_end(run_id)  # Mark as recently used
+            return result
+
+    def has_results(self, run_id: str) -> bool:
+        result = self.get(run_id)
+        return result is not None and result.kept is not None
 
     def delete(self, run_id: str) -> None:
         """Remove a result from the cache if present."""
-        self._cache.pop(run_id, None)
+        with self._lock:
+            self._cache.pop(run_id, None)
 
     def get_or_load(
         self, run_id: str, store: ResultStore
@@ -79,7 +88,6 @@ class ResultCache:
 _result_cache = ResultCache(max_size=10)
 _adapter: ComputationAdapter | None = None
 _result_store: ResultStore | None = None
-_population_resolver: PopulationResolver | None = None
 
 
 def get_result_cache() -> ResultCache:
@@ -104,26 +112,15 @@ def get_policy_sets() -> PolicySetStore:
     return PolicySetStore()
 
 
-def get_population_resolver() -> PopulationResolver:
-    """Return the global population resolver (lazy-initialized).
+def get_population_library() -> PopulationLibrary:
+    """Return the shipped populations (``REFORMLAB_DATA_DIR``) and those that users uploaded."""
+    from reformlab.population.library import PopulationLibrary
 
-    Reads directory paths from environment variables:
-    - ``REFORMLAB_DATA_DIR`` (default: ``data``) — bundled populations
-    - ``REFORMLAB_UPLOADED_POPULATIONS_DIR`` (default: ``~/.reformlab/uploaded-populations``)
-    """
-    global _population_resolver  # noqa: PLW0603
-    if _population_resolver is None:
-        from reformlab.server.population_resolver import PopulationResolver
-
-        data_dir = Path(os.environ.get("REFORMLAB_DATA_DIR", "data")) / "populations"
-        uploaded_dir = Path(
-            os.environ.get(
-                "REFORMLAB_UPLOADED_POPULATIONS_DIR",
-                "~/.reformlab/uploaded-populations",
-            )
-        ).expanduser()
-        _population_resolver = PopulationResolver(data_dir, uploaded_dir)
-    return _population_resolver
+    uploaded = os.environ.get("REFORMLAB_UPLOADED_POPULATIONS_DIR", "~/.reformlab/uploaded-populations")
+    return PopulationLibrary(
+        shipped=Path(os.environ.get("REFORMLAB_DATA_DIR", "data")) / "populations",
+        uploaded=Path(uploaded).expanduser(),
+    )
 
 
 def get_adapter() -> ComputationAdapter:

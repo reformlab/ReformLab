@@ -13,12 +13,16 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { useAppState } from "@/contexts/AppContext";
-import { useInvestmentDecisions } from "@/hooks/useInvestmentDecisions";
+import { getInvestmentDecisions } from "@/api/populations";
+import { getGroupColumns } from "@/api/runs";
+import { useAboutPopulation } from "@/hooks/useAboutPopulation";
 import { InvestmentDecisions } from "@/components/engine/InvestmentDecisions";
+import { ResultsKept } from "@/components/engine/ResultsKept";
 import { RunSummaryPanel } from "@/components/engine/RunSummaryPanel";
 import { ValidationGate } from "@/components/engine/ValidationGate";
 import type { ComparisonPoint } from "@/api/types";
 import type { EngineConfig } from "@/types/workspace";
+import { sizeOf } from "@/utils/population";
 
 // ============================================================================
 // Component
@@ -33,7 +37,6 @@ export function EngineStageScreen() {
     createNewScenario,
     navigateTo,
     populations,
-    dataFusionResult,
     portfolios,
     setSelectedPopulationId,
   } = useAppState();
@@ -46,15 +49,16 @@ export function EngineStageScreen() {
   // Validation context — hook must be before early return
   // ============================================================================
 
-  const investment = useInvestmentDecisions(activeScenario?.populationIds[0] ?? "");
+  const investment = useAboutPopulation(activeScenario?.populationIds[0] ?? "", getInvestmentDecisions);
+  const groupColumns = useAboutPopulation(activeScenario?.populationIds[0] ?? "", getGroupColumns);
 
   const validationContext = useMemo(() => ({
     scenario: activeScenario,
     populations,
-    dataFusionResult,
     portfolios,
     investment,
-  }), [activeScenario, populations, dataFusionResult, portfolios, investment]);
+    groupColumns,
+  }), [activeScenario, populations, portfolios, investment, groupColumns]);
 
   // ============================================================================
   // Null state
@@ -214,8 +218,8 @@ export function EngineStageScreen() {
                 >
                   <option value="">— Select population —</option>
                   {populations.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} ({p.households.toLocaleString()} rows)
+                    <option key={p.id} value={p.id} disabled={p.problem !== null}>
+                      {p.name} ({sizeOf(p)})
                     </option>
                   ))}
                 </select>
@@ -252,6 +256,17 @@ export function EngineStageScreen() {
             startYear={startYear}
             enabled={engineConfig.investmentDecisions ?? false}
             onChange={(investmentDecisions) => { updateEngineConfig({ ...engineConfig, investmentDecisions }); }}
+          />
+
+          <Separator />
+
+          <ResultsKept
+            about={groupColumns}
+            hasPopulation={primaryId !== ""}
+            years={endYear - startYear + 1}
+            keep={engineConfig.keep ?? "households"}
+            groupBy={engineConfig.groupBy ?? []}
+            onChange={(keep, groupBy) => { updateEngineConfig({ ...engineConfig, keep, groupBy }); }}
           />
 
           <Separator />

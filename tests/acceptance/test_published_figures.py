@@ -33,6 +33,7 @@ def _run(
     template: str = "carbon-tax-flat-no-redistribution",
     covered: list[str] = [*_FUELS, *_HOMES],
     rates: dict[int, float] = {_YEAR: _RATE},
+    population: str = _POPULATION,
 ) -> str:
     response = api.post(
         "/api/runs",
@@ -44,7 +45,7 @@ def _run(
             },
             "start_year": min(rates),
             "end_year": max(rates),
-            "population_id": _POPULATION,
+            "population_id": population,
             "compare_with": "no_carbon_tax",
         },
     )
@@ -94,6 +95,25 @@ def test_gaps_with_the_published_amounts_are_the_documented_ones(
     assert revenue / published - 1 == pytest.approx(gap, abs=0.002)
     fossil = _variants(api, run_id, "revenue")[_YEAR, "fossil_carbon_only"]
     assert fossil / published - 1 == pytest.approx(gap_without_biofuels, abs=0.002)
+
+
+@pytest.mark.parametrize(
+    ("covered", "published", "gap", "lowest", "highest"),
+    [
+        # The same publications. The range goes up to the official total, by construction. The other
+        # split between tenths keeps the total of all fuels, not the one of homes alone.
+        pytest.param(_FUELS, 3.1313e9, -0.073, -0.103, 0.0, id="motor fuels"),
+        pytest.param(_HOMES, 2.1e9, -0.102, -0.111, 0.0, id="homes"),
+        pytest.param([*_FUELS, *_HOMES], 176.0 * 29_253_125, -0.070, -0.089, 0.017, id="mean"),
+    ],
+)
+def test_types_of_households_give_the_documented_gaps_and_range(
+    api: TestClient, covered: list[str], published: float, gap: float, lowest: float, highest: float
+) -> None:
+    run_id = _run(api, covered=covered, rates={2019: _RATE}, population="fr-types-2019")
+    assert _fiscal(api, run_id)["revenue"] / published - 1 == pytest.approx(gap, abs=0.001)
+    gaps = [revenue / published - 1 for revenue in _variants(api, run_id, "revenue").values()]
+    assert [min(gaps), max(gaps)] == pytest.approx([lowest, highest], abs=0.001)
 
 
 def test_the_two_causes_of_the_motor_fuel_gap_add_up_to_the_published_amount(
@@ -194,7 +214,6 @@ def editable_population(api: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_pa
     folder = tmp_path / "data" / "populations" / _POPULATION
     shutil.copytree(_FOLDER, folder)
     monkeypatch.setenv("REFORMLAB_DATA_DIR", str(tmp_path / "data"))
-    monkeypatch.setattr(deps, "_population_resolver", None)
     return folder
 
 
@@ -265,7 +284,7 @@ def test_range_is_refused_without_documented_alternatives(api: TestClient) -> No
             "template_name": "carbon-tax-flat-no-redistribution",
             "start_year": 2026,
             "end_year": 2026,
-            "population_id": "demo-quickstart-100",
+            "population_id": "made-up-100",
         },
     )
     answer = api.post("/api/indicators/sensitivity", json={"run_id": response.json()["run_id"]})

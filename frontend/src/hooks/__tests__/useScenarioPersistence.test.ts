@@ -35,7 +35,7 @@ function makeScenario(overrides: Partial<WorkspaceScenario> = {}): WorkspaceScen
     isBaseline: false,
     baselineRef: null,
     portfolioName: null,
-    populationIds: ["fr-synthetic-2024"],
+    populationIds: ["made-up-100"],
     engineConfig: {
       startYear: 2025,
       endYear: 2030,

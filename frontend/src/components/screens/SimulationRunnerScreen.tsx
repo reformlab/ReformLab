@@ -25,6 +25,7 @@ import { downloadResult } from "@/utils/download-result";
 import type { ResultDetailResponse, ResultListItem } from "@/api/types";
 import { useAppState } from "@/contexts/AppContext";
 import { buildPortfolioPolicies } from "@/hooks/usePortfolioDialog";
+import { keptText } from "@/utils/results-kept";
 import { scenarioPolicy } from "@/utils/scenarioPolicy";
 
 // ============================================================================
@@ -144,6 +145,8 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
         seed: activeScenario.engineConfig.seed ?? undefined,
         compare_with: activeScenario.engineConfig.compareWith ?? "current_law",
         investment_decisions: activeScenario.engineConfig.investmentDecisions ?? false,
+        keep: activeScenario.engineConfig.keep ?? "households",
+        group_by: activeScenario.engineConfig.keep === "groups" ? activeScenario.engineConfig.groupBy ?? [] : [],
       });
 
       clearTimer();
@@ -279,6 +282,9 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
               <span className="font-medium text-slate-800">
                 {activeScenario.engineConfig.investmentDecisions ? "Simulated" : "Not simulated"}
               </span>
+
+              <span className="text-slate-500">Results kept</span>
+              <span className="font-medium text-slate-800">{keptText(activeScenario.engineConfig)}</span>
             </div>
 
             {policyName && unsaved ? (

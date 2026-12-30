@@ -33,7 +33,7 @@ finish() {
 }
 
 # The downloads mostly wait for the network: they run beside everything else.
-[ "$1" = "full" ] && start downloads uv run pytest -q -m network tests/population/loaders
+[ "$1" = "full" ] && start downloads uv run pytest -q -m network tests/population tests/acceptance
 start ruff uv run ruff check src tests
 start mypy uv run mypy src
 start python uv run pytest -q -n auto

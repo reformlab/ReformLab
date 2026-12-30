@@ -24,7 +24,13 @@ from reformlab.data.emission_factors import (
     HOUSEHOLD_FUEL_FACTORS_SOURCE,
     KG_CO2_PER_UNIT,
 )
-from reformlab.data.weights import WEIGHT_COLUMN, household_weights, weighted_deciles
+from reformlab.data.weights import (
+    WEIGHT_COLUMN,
+    household_tenths,
+    household_weights,
+    numbers,
+    tenths_by,
+)
 from reformlab.templates.schema import CarbonTaxParameters
 
 # Total household emissions, in tonnes of CO2 per year.
@@ -41,13 +47,6 @@ _COLUMN_TO_CATEGORY = {
 ENERGY_COLUMN_TO_FACTOR = {**_COLUMN_TO_CATEGORY, "energy_transport_diesel": "transport_diesel"}
 
 _TENTHS = range(1, 11)
-
-
-def assign_income_deciles(incomes: pa.Array | pa.ChunkedArray, weights: np.ndarray) -> np.ndarray:
-    """Return the tenth of each row (1-10), 1 for the lowest incomes; equal incomes share a tenth."""
-    if not len(incomes):
-        return np.array([], dtype=np.int64)
-    return weighted_deciles(_numbers(incomes), weights)
 
 
 def rate_of_year(rate_schedule: Mapping[int, float], year: int) -> float:
@@ -87,14 +86,14 @@ def tax_by_row(
                 "exemptions and partial coverage need emissions by fuel, but this "
                 f"population only has total {EMISSIONS_COLUMN!r}"
             )
-        tax = _numbers(population.column(EMISSIONS_COLUMN)) * rate
+        tax = numbers(population, EMISSIONS_COLUMN) * rate
     else:
         tax = np.zeros(population.num_rows)
         for column, category in _COLUMN_TO_CATEGORY.items():
             if column in population.column_names and category in policy.covered_categories:
                 tonnes = KG_CO2_PER_UNIT[ENERGY_COLUMN_TO_FACTOR[column]] / 1000
                 fuel_rate = max(0.0, rate * (1 - _exemption(policy, category)))
-                tax = tax + _numbers(population.column(column)) * (tonnes * fuel_rate)
+                tax = tax + numbers(population, column) * (tonnes * fuel_rate)
     return np.asarray(tax * _by_tenth(_rate_multipliers(policy), deciles))
 
 
@@ -138,15 +137,16 @@ def simulate_household_carbon_tax(
         raise ValueError("covered_categories is empty, so the carbon tax applies to nothing")
 
     weights = household_weights(population)
-    income = _numbers(population.column("income"))
-    deciles = assign_income_deciles(population.column("income"), weights)
+    income = numbers(population, "income")
+    deciles = household_tenths(population)
     tax = tax_by_row(population, policy, year, deciles)
     redistribution = _redistribution(policy, float(tax @ weights), deciles, weights)
 
     households = pa.table(
         {
             "household_id": population.column("household_id"),
-            "income": income,
+            # The same memory every year, for a column that does not change
+            "income": pc.cast(population.column("income"), pa.float64()),
             "carbon_tax": tax,
             "redistribution": redistribution,
             "disposable_income": income + (redistribution - tax),
@@ -155,10 +155,6 @@ def simulate_household_carbon_tax(
     if WEIGHT_COLUMN in columns:
         households = households.append_column(WEIGHT_COLUMN, population.column(WEIGHT_COLUMN))
     return households, _assumptions(population, weights)
-
-
-def _numbers(column: pa.Array | pa.ChunkedArray) -> np.ndarray:
-    return np.asarray(pc.cast(column, pa.float64()).to_numpy(zero_copy_only=False), dtype=float)
 
 
 def _has_only_total_emissions(population: pa.Table) -> bool:
@@ -222,6 +218,11 @@ def _assumptions(population: pa.Table, weights: np.ndarray) -> dict[str, Any]:
             f"{WEIGHT_COLUMN}: {weights.sum():.0f} households"
             if WEIGHT_COLUMN in columns
             else "none, every row counts for one household"
+        ),
+        "tenths": (
+            "households sorted by standard of living: income divided by consumption_units"
+            if tenths_by(columns) == "standard_of_living"
+            else "households sorted by income: the population has no consumption_units"
         ),
     }
     if _has_only_total_emissions(population):

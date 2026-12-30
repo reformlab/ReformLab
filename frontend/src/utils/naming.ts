@@ -10,7 +10,10 @@
  * All functions are pure and deterministic — no side effects.
  */
 
-import type { Parameter, Population, Template } from "@/types/library";
+import type { PopulationLibraryItem } from "@/api/types";
+import type { Parameter, Template } from "@/types/library";
+
+type Population = Pick<PopulationLibraryItem, "id" | "name">;
 import type { CompositionEntry } from "@/api/types";
 import type { Category } from "@/api/types";
 
@@ -523,7 +526,7 @@ function generateLegacySuggestion(
  * - Keep year suffix for context
  *
  * Examples:
- * - "France Synthetic 2024" → "FR Synthetic 2024"
+ * - "France 2019" → "FR 2019"
  * - "French households by standard of living, 2017" → no change
  * - "EU Survey 2025" → "EU Survey 2025" (no change)
  *

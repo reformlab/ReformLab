@@ -29,8 +29,6 @@ const ANSWERS: Record<string, unknown> = {
   "GET /api/templates": { templates: [TEMPLATE] },
   "GET /api/templates/flat-tax": TEMPLATE,
   "GET /api/populations": { populations: [] },
-  "GET /api/data-fusion/sources": { sources: {} },
-  "GET /api/data-fusion/merge-methods": { methods: [] },
   "POST /api/portfolios": { version_id: "v1" },
   "POST /api/portfolios/validate": { overlaps: [] },
 };

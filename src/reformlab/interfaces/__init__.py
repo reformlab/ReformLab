@@ -22,6 +22,7 @@ from reformlab.interfaces.errors import (
     ValidationIssue,
 )
 from reformlab.interfaces.result import SimulationResult
+from reformlab.population.table import PopulationError
 
 __all__ = [
     # Core API functions
@@ -37,6 +38,7 @@ __all__ = [
     # Error types
     "ConfigurationError",
     "MemoryWarning",
+    "PopulationError",
     "SimulationError",
     "ValidationErrors",
     "ValidationIssue",

@@ -16,10 +16,10 @@ def _available(monkeypatch: pytest.MonkeyPatch, gigabytes: int) -> None:
     monkeypatch.setattr(memory, "get_available_memory", lambda: gigabytes * _GB)
 
 
-def test_800_bytes_per_household_and_year_doubled() -> None:
+def test_400_bytes_per_household_and_year_doubled() -> None:
     estimate = estimate_memory_usage(population_size=100_000, projection_years=10)
-    assert estimate.estimated_bytes == 100_000 * 10 * 800 * 2
-    assert estimate.estimated_gb == pytest.approx(1.49, abs=0.01)
+    assert estimate.estimated_bytes == 100_000 * 10 * 400 * 2
+    assert estimate.estimated_gb == pytest.approx(0.75, abs=0.01)
     assert estimate.threshold_gb == 12
 
 
@@ -27,8 +27,9 @@ def test_800_bytes_per_household_and_year_doubled() -> None:
     ("households", "available", "too_much"),
     [
         (100_000, 16, False),
-        (1_000_000, 64, True),  # 30 GB: above the limit of 12, even on a large computer
-        (300_000, 4, True),  # 9 GB: below the limit, and more than this computer has
+        (500_000, 8, False),
+        (1_000_000, 64, True),  # 15 GB: above the limit of 12, even on a large computer
+        (300_000, 4, True),  # 4.5 GB: below the limit, and more than this computer has
     ],
 )
 def test_too_much_for_the_limit_or_for_the_computer(
@@ -45,7 +46,7 @@ def test_the_margin_can_be_changed_and_a_wrong_value_is_ignored(
     monkeypatch: pytest.MonkeyPatch, value: str, margin: int
 ) -> None:
     monkeypatch.setenv("REFORMLAB_MEMORY_MULTIPLIER", value)
-    assert estimate_memory_usage(10_000, 5).estimated_bytes == 10_000 * 5 * 800 * margin
+    assert estimate_memory_usage(10_000, 5).estimated_bytes == 10_000 * 5 * 400 * margin
 
 
 def test_nothing_to_simulate_needs_nothing() -> None:

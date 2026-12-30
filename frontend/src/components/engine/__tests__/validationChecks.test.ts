@@ -10,6 +10,7 @@ import {
   populationSelectedCheck,
   timeHorizonValidCheck,
   investmentDecisionsCheck,
+  groupColumnsCheck,
   memoryPreflightCheck,
   type ValidationContext,
   type ValidationCheckResult,
@@ -33,7 +34,6 @@ function makeContext(overrides: Partial<ValidationContext> = {}): ValidationCont
   return {
     scenario: null,
     populations: [],
-    dataFusionResult: null,
     portfolios: [],
     investment: null,
     ...overrides,
@@ -49,7 +49,7 @@ function makeScenario(overrides: Record<string, unknown> = {}) {
     isBaseline: false,
     baselineRef: null,
     portfolioName: "My Portfolio",
-    populationIds: ["fr-synthetic-2024"],
+    populationIds: ["made-up-100"],
     engineConfig: {
       startYear: 2025,
       endYear: 2030,
@@ -196,6 +196,31 @@ describe("investmentDecisionsCheck", () => {
 });
 
 // ============================================================================
+// groupColumnsCheck
+// ============================================================================
+
+describe("groupColumnsCheck", () => {
+  const groupColumns = { rows: 10, columns: [{ name: "tenure", meaning: "Owner or tenant", values: ["owner"] }] };
+  const check = (keep: string, groupBy: string[], known: ValidationContext["groupColumns"] = groupColumns) =>
+    groupColumnsCheck.fn(makeContext({
+      groupColumns: known,
+      scenario: makeScenario({ engineConfig: { startYear: 2026, endYear: 2030, seed: null, keep, groupBy } }),
+    }));
+
+  it("blocks a column that the population does not have, before the run", () => {
+    expect(check("groups", ["tenure"])).toMatchObject({ passed: true });
+    expect(check("groups", ["tenure", "cars"])).toMatchObject({
+      passed: false, severity: "error", message: "This population has no column cars to group the results by",
+    });
+  });
+
+  it("asks nothing when every household is kept, or when the columns are not known", () => {
+    expect(check("households", ["cars"])).toMatchObject({ passed: true });
+    expect(check("groups", ["cars"], null)).toMatchObject({ passed: true });
+  });
+});
+
+// ============================================================================
 // memoryPreflightCheck
 // ============================================================================
 
@@ -218,7 +243,7 @@ describe("memoryPreflightCheck", () => {
       template_name: "carbon-tax",
       start_year: 2025,
       end_year: 2030,
-      population_id: "fr-synthetic-2024",
+      population_id: "made-up-100",
     });
   });
 

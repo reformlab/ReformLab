@@ -7,27 +7,16 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "@/App";
-import type { PopulationLibraryItem, ResultListItem, RunResponse } from "@/api/types";
+import type { ResultListItem, RunResponse } from "@/api/types";
 import { AppProvider } from "@/contexts/AppContext";
 import { createDemoScenario } from "@/data/demo-scenario";
 import { HAS_LAUNCHED_KEY, SCENARIO_STORAGE_KEY, STAGE_STORAGE_KEY } from "@/hooks/useScenarioPersistence";
 import type { WorkspaceScenario } from "@/types/workspace";
 
+import { mockPopulation } from "./mock-library";
 import { mockResultListItem } from "./workflows/helpers";
 
-const POPULATION: PopulationLibraryItem = {
-  id: "fr-deciles-2017",
-  name: "French households",
-  households: 10,
-  source: "INSEE",
-  year: 2017,
-  origin: "built-in",
-  canonical_origin: "synthetic-public",
-  access_mode: "bundled",
-  trust_status: "exploratory",
-  column_count: 5,
-  created_date: null,
-};
+const POPULATION = mockPopulation({ id: "fr-deciles-2017", name: "French households" });
 const RUN: RunResponse = {
   run_id: "run-1",
   success: true,
@@ -48,8 +37,6 @@ const answers: Record<string, () => unknown> = {
   "/api/categories": () => [],
   "/api/portfolios": () => [],
   "/api/results": () => results,
-  "/api/data-fusion/sources": () => ({ sources: {} }),
-  "/api/data-fusion/merge-methods": () => ({ methods: [] }),
   "/api/runs": () => RUN,
 };
 
@@ -93,7 +80,7 @@ describe("the addresses of the screens", () => {
   const SCREENS: [string, RegExp][] = [
     ["#policies", /policy templates/i],
     ["#population", /population library/i],
-    ["#population/data-fusion", /data fusion workbench/i],
+    ["#population/inspect", /back to library/i],
     ["#engine", /scenario configuration/i],
     ["#results", /results\/overview/i],
     ["#results/runner", /results\/runner/i],

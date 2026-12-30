@@ -40,6 +40,7 @@ export default defineConfig({
         { label: 'Home', link: '/' },
         { label: 'Use Cases', link: '/use-cases/' },
         { label: 'Getting Started', link: '/getting-started/' },
+        { label: 'Your Own Table', link: '/your-own-table/' },
         { label: 'Domain Model', link: '/domain-model/' },
         { label: 'Contributing', link: '/contributing/' },
         { label: 'API Reference', link: '/api-reference/' },

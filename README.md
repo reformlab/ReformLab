@@ -37,6 +37,8 @@ Only carbon taxes are simulated, alone or several together, with or without a di
 
 Households can also buy electric cars and leave gas and oil over the years, a little faster with a higher tax. This option is off by default, and each of its values has its source or its range.
 
+You can also use [your own table of households](docs/src/content/docs/your-own-table.mdx), in CSV or Parquet. The app checks it, and says what to correct.
+
 ## Use it
 
 - **On screen**, in four steps: policies, population, years, results.

@@ -26,7 +26,7 @@ vi.mock("@/api/results", () => ({
     run_kind: "scenario",
     start_year: 2025,
     end_year: 2025,
-    population_id: "fr-synthetic-2024",
+    population_id: "made-up-100",
     seed: 42,
     row_count: 1000,
     status: "completed",
@@ -45,7 +45,7 @@ vi.mock("@/api/results", () => ({
   deleteResult: vi.fn().mockResolvedValue(undefined),
 }));
 
-const state = vi.hoisted(() => ({ unsavedPolicies: null as unknown }));
+const state = vi.hoisted(() => ({ unsavedPolicies: null as unknown, kept: {} }));
 // Mock AppContext
 vi.mock("@/contexts/AppContext", () => ({
   useAppState: () => ({
@@ -58,11 +58,12 @@ vi.mock("@/contexts/AppContext", () => ({
       baselineRef: null,
       portfolioName: "carbon-50",
       unsavedPolicies: state.unsavedPolicies,
-      populationIds: ["fr-synthetic-2024"],
+      populationIds: ["made-up-100"],
       engineConfig: {
         startYear: 2025,
         endYear: 2030,
         seed: 42,
+        ...state.kept,
       },
       policyType: "carbon_tax",
       lastRunId: null,
@@ -78,7 +79,7 @@ import { runScenario } from "@/api/runs";
 import { SimulationRunnerScreen } from "@/components/screens/SimulationRunnerScreen";
 
 describe("SimulationRunnerScreen", () => {
-  afterEach(() => { state.unsavedPolicies = null; });
+  afterEach(() => { state.unsavedPolicies = null; state.kept = {}; });
 
   const entry = {
     instanceId: "one",
@@ -140,6 +141,20 @@ describe("SimulationRunnerScreen", () => {
       expect(runScenario).toHaveBeenCalledWith(
         expect.objectContaining({ portfolio_name: "carbon-50", compare_with: "current_law" }),
       );
+    });
+
+    it("asks the server to keep every household, or only the groups chosen", async () => {
+      const { unmount } = render(<SimulationRunnerScreen onCancel={onCancel} />);
+      expect(screen.getByText("Every household")).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: /start|run simulation/i }));
+      expect(runScenario).toHaveBeenLastCalledWith(expect.objectContaining({ keep: "households", group_by: [] }));
+      unmount();
+
+      state.kept = { keep: "groups", groupBy: ["tenure"] };
+      render(<SimulationRunnerScreen onCancel={onCancel} />);
+      expect(screen.getByText("Groups only: tenth, tenure")).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: /start|run simulation/i }));
+      expect(runScenario).toHaveBeenLastCalledWith(expect.objectContaining({ keep: "groups", group_by: ["tenure"] }));
     });
 
     it("calls onCancel when cancel button clicked", async () => {

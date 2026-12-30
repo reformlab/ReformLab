@@ -35,7 +35,7 @@ class RunManifest:
     step_pipeline: list[str] = field(default_factory=list)  # what was done each year, in order
     seeds: dict[str, int] = field(default_factory=dict)
     population_id: str = ""  # empty when the file was given directly
-    population_source: str = ""  # "bundled", "uploaded" or "generated"
+    population_source: str = ""  # "bundled" or "uploaded"
     data_hashes: dict[str, str] = field(default_factory=dict)  # SHA-256 of the files read
     output_hashes: dict[str, str] = field(default_factory=dict)  # and of those written with it
     integrity_hash: str = ""  # SHA-256 of all the rest

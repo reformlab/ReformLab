@@ -60,12 +60,13 @@ class ReproductionResult:
 
 def export_replication_package(result: SimulationResult, folder: Path) -> Path:
     """Write the package of a run in this folder, and return the path of the ZIP file."""
-    if not result.success or result.panel_output is None:
+    if not result.success or result.kept is None:
         raise ReplicationPackageError("Only a run that succeeded, with its results, can be exported")
     if not folder.is_dir():
         raise ReplicationPackageError(f"{folder} is not a folder")
+    households = result.households("A replication package")
     buffer = io.BytesIO()
-    pq.write_table(result.panel_output.table, buffer)
+    pq.write_table(households.table, buffer)
     manifest = replace(result.manifest, output_hashes={_PANEL: hash_bytes(buffer.getvalue())})
     path = folder / f"{manifest.manifest_id}.zip"
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as package:

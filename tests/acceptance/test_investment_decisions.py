@@ -189,7 +189,7 @@ def test_the_manifest_holds_every_value_with_its_source(api: TestClient) -> None
     ("change", "why"),
     [
         ({"start_year": 2020, "end_year": 2024}, "2023"),
-        ({"population_id": "demo-quickstart-100"}, "does not describe"),
+        ({"population_id": "made-up-100"}, "does not describe"),
         ({"population_id": None}, "population"),
     ],
 )
@@ -224,6 +224,6 @@ def test_a_run_without_decisions_has_no_equipment_to_show(api: TestClient) -> No
     assert _indicator(api, "effects", run_id)["metadata"]["investment_decisions"] is False
     response = api.post("/api/indicators/investment", json={"run_id": run_id})
     assert response.status_code == 422
-    other = api.get("/api/populations/demo-quickstart-100/investment-decisions").json()
+    other = api.get("/api/populations/made-up-100/investment-decisions").json()
     assert (other["available"], other["parameters"]) == (False, [])
     assert "does not describe" in other["why"]

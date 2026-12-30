@@ -3,8 +3,7 @@
 """Results CRUD routes.
 
 Exposes saved simulation run metadata via REST endpoints. Full SimulationResult
-objects are served from the in-memory ResultCache when available; on cache miss,
-panel data is loaded from disk (panel.parquet) when present.
+objects are served from the in-memory ResultCache when available, or read from disk.
 
 Endpoint table:
     GET    /api/results                       — list all saved results (metadata)
@@ -75,6 +74,7 @@ def _metadata_to_list_item(
         row_count=meta.row_count,
         status=meta.status,
         data_available=data_available,
+        keep=meta.keep,
         template_name=meta.template_name,
         policy_type=meta.policy_type,
         portfolio_name=meta.portfolio_name,
@@ -87,16 +87,9 @@ def _metadata_to_detail(
     store: ResultStore,
 ) -> ResultDetailResponse:
     """Build a ResultDetailResponse, enriching with cache/disk data if available."""
-    sim_result = cache.get_or_load(meta.run_id, store)
-    data_available = sim_result is not None and sim_result.panel_output is not None
-
-    columns: list[str] | None = None
-    column_count: int | None = None
-
-    if sim_result is not None and sim_result.panel_output is not None:
-        table = sim_result.panel_output.table
-        columns = table.schema.names
-        column_count = len(columns)
+    result = cache.get_or_load(meta.run_id, store)
+    kept = result.kept if result is not None else None
+    columns = kept.schema.names if kept is not None else None
 
     return ResultDetailResponse(
         run_id=meta.run_id,
@@ -113,17 +106,16 @@ def _metadata_to_detail(
         started_at=meta.started_at,
         finished_at=meta.finished_at,
         status=meta.status,
-        data_available=data_available,
+        data_available=kept is not None,
+        keep=meta.keep,
         template_name=meta.template_name,
         policy_type=meta.policy_type,
         portfolio_name=meta.portfolio_name,
         columns=columns,
-        column_count=column_count,
+        column_count=len(columns) if columns is not None else None,
         population_source=cast(
-            "Literal['bundled', 'uploaded', 'generated'] | None",
-            meta.population_source
-            if meta.population_source in ("bundled", "uploaded", "generated")
-            else None,
+            "Literal['bundled', 'uploaded'] | None",
+            meta.population_source if meta.population_source in ("bundled", "uploaded") else None,
         ),
     )
 
@@ -140,20 +132,14 @@ async def list_results(
 ) -> list[ResultListItem]:
     """List all saved simulation results in reverse chronological order.
 
-    data_available is True for any run that has a panel.parquet on disk or
-    a SimulationResult with panel_output in the in-memory cache.
-    Avoids loading panels into memory for listing (uses has_panel() only).
+    data_available is True for any run whose results are on disk or in memory. They are not read.
     """
-    items = store.list_results()
-    result_items = []
-    for meta in items:
-        cache_result = cache.get(meta.run_id)
-        data_available = (
-            store.has_panel(meta.run_id)
-            or (cache_result is not None and cache_result.panel_output is not None)
+    return [
+        _metadata_to_list_item(
+            meta, data_available=store.has_results(meta.run_id) or cache.has_results(meta.run_id)
         )
-        result_items.append(_metadata_to_list_item(meta, data_available=data_available))
-    return result_items
+        for meta in store.list_results()
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -200,7 +186,7 @@ async def delete_result(
 
 
 @router.get("/{run_id}/export/{file_format}")
-async def export_result(
+def export_result(
     run_id: str,
     file_format: Literal["csv", "parquet"],
     cache: ResultCache = Depends(get_result_cache),
@@ -208,11 +194,12 @@ async def export_result(
 ) -> Response:
     """Send every row of a result, one per household and year, as a file.
 
-    Returns 404 for an unknown run, 409 for a run without rows, such as one that failed.
+    Returns 404 for an unknown run, 409 for a run without rows, such as one that failed or one
+    that only kept its results by group.
     """
     _metadata(run_id, store)
     result = cache.get_or_load(run_id, store)
-    if result is None or result.panel_output is None:
+    if result is None or result.kept is None:
         raise HTTPException(
             status_code=409,
             detail={
@@ -221,11 +208,12 @@ async def export_result(
                 "fix": "Run the simulation again, then export it",
             },
         )
+    households = result.households("A file with one row per household").table
     buffer = io.BytesIO()
     if file_format == "csv":
-        pa_csv.write_csv(result.panel_output.table, buffer)
+        pa_csv.write_csv(households, buffer)
     else:
-        pq.write_table(result.panel_output.table, buffer)
+        pq.write_table(households, buffer)
     return Response(  # in one piece: sent line by line, 100,000 households take over a minute
         buffer.getvalue(),
         media_type="text/csv" if file_format == "csv" else "application/octet-stream",

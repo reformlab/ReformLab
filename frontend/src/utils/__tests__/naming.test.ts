@@ -31,7 +31,6 @@ import {
 } from "@/utils/naming";
 import { validatePortfolioName } from "@/components/simulation/portfolioValidation";
 import type { Template } from "@/types/library";
-import type { Population } from "@/types/library";
 import type { CompositionEntry } from "@/api/types";
 import type { Category } from "@/api/types";
 
@@ -46,10 +45,10 @@ const mockTemplates: Template[] = [
   { id: "feebate-vehicle", name: "Vehicle Feebate", type: "feebate", parameterCount: 9, description: "Vehicle feebate", parameterGroups: ["Redistribution"], runtime_availability: "live_ready", availability_reason: null },
 ];
 
-const mockPopulations: Population[] = [
-  { id: "fr-synthetic-2024", name: "France Synthetic 2024", households: 100_000, source: "INSEE", year: 2024 },
-  { id: "fr-household-2023", name: "France Household Panel 2023", households: 50_000, source: "INSEE", year: 2023 },
-  { id: "eu-silc-2022", name: "EU-SILC France Extract 2022", households: 50_000, source: "Eurostat", year: 2022 },
+const mockPopulations = [
+  { id: "made-up-100", name: "France Synthetic 2024" },
+  { id: "fr-household-2023", name: "France Household Panel 2023" },
+  { id: "made-up-20", name: "EU-SILC France Extract 2022" },
 ];
 
 // Mock categories for type-category naming
@@ -246,7 +245,7 @@ describe("getPopulationShortName()", () => {
     expect(result).toBe("EU-SILC France Extract 2022");
   });
 
-  it.each(["French households by standard of living, 2017", "Merge of insee and sdes", "My households"])(
+  it.each(["French households by standard of living, 2017", "My households"])(
     "keeps '%s' as it is",
     (name) => {
       expect(getPopulationShortName({ ...mockPopulations[0]!, name })).toBe(name);
@@ -254,14 +253,7 @@ describe("getPopulationShortName()", () => {
   );
 
   it("keeps year suffix for context", () => {
-    const population: Population = {
-      id: "test",
-      name: "France Test 2030",
-      households: 1000,
-      source: "Test",
-      year: 2030,
-    };
-    const result = getPopulationShortName(population);
+    const result = getPopulationShortName({ id: "test", name: "France Test 2030" });
     expect(result).toContain("2030");
   });
 });
@@ -275,7 +267,7 @@ describe("generateScenarioSuggestion()", () => {
     const composition = makeComposition(["carbon-tax-flat"]);
     const result = generateScenarioSuggestion(
       "my-portfolio",
-      "fr-synthetic-2024",
+      "made-up-100",
       mockPopulations,
       mockTemplates,
       composition,
@@ -299,7 +291,7 @@ describe("generateScenarioSuggestion()", () => {
     const composition = makeComposition(["carbon-tax-flat"]);
     const result = generateScenarioSuggestion(
       null,
-      "fr-synthetic-2024",
+      "made-up-100",
       mockPopulations,
       mockTemplates,
       composition,
@@ -310,7 +302,7 @@ describe("generateScenarioSuggestion()", () => {
   it("returns 'Untitled (population)' when no portfolio and empty composition", () => {
     const result = generateScenarioSuggestion(
       null,
-      "fr-synthetic-2024",
+      "made-up-100",
       mockPopulations,
       mockTemplates,
       [],
@@ -333,7 +325,7 @@ describe("generateScenarioSuggestion()", () => {
     const composition = makeComposition(["carbon-tax-flat", "subsidy-energy"]);
     const result = generateScenarioSuggestion(
       null,
-      "fr-synthetic-2024",
+      "made-up-100",
       mockPopulations,
       mockTemplates,
       composition,
@@ -345,7 +337,7 @@ describe("generateScenarioSuggestion()", () => {
     const composition = makeComposition(["carbon-tax-flat", "subsidy-energy", "feebate-vehicle"]);
     const result = generateScenarioSuggestion(
       null,
-      "fr-synthetic-2024",
+      "made-up-100",
       mockPopulations,
       mockTemplates,
       composition,
@@ -590,7 +582,7 @@ describe("generatePortfolioSuggestion(): type-category naming", () => {
       const composition = makeComposition(["carbon-tax-flat"]);
       const result = generateScenarioSuggestion(
         null,
-        "fr-synthetic-2024",
+        "made-up-100",
         mockPopulations,
         mockTemplates,
         composition,

@@ -10,7 +10,6 @@
 import { vi } from "vitest";
 
 import type {
-  GenerationResult,
   ResultDetailResponse,
   ResultListItem,
   RunResponse,
@@ -44,6 +43,7 @@ export function mockResultListItem(overrides: Partial<ResultListItem> = {}): Res
     row_count: 1000,
     status: "completed",
     data_available: true,
+    keep: "households",
     template_name: "carbon_tax",
     policy_type: "carbon_tax",
     portfolio_name: null,
@@ -61,10 +61,11 @@ export function mockResultDetailResponse(overrides: Partial<ResultDetailResponse
     row_count: 1000,
     status: "completed",
     data_available: true,
+    keep: "households",
     template_name: "carbon_tax",
     policy_type: "carbon_tax",
     portfolio_name: null,
-    population_id: "fr-synthetic-2024",
+    population_id: "made-up-100",
     seed: 42,
     manifest_id: "manifest-001",
     scenario_id: "scenario-001",
@@ -85,23 +86,6 @@ export function mockRunResponse(overrides: Partial<RunResponse> = {}): RunRespon
     years: [2025, 2026, 2027, 2028, 2029, 2030],
     row_count: 1000,
     manifest_id: "manifest-001",
-    ...overrides,
-  };
-}
-
-export function mockGenerationResult(overrides: Partial<GenerationResult> = {}): GenerationResult {
-  return {
-    success: true,
-    summary: {
-      record_count: 1500,
-      column_count: 25,
-      columns: ["revenu_disponible", "menage_id", "age"],
-    },
-    step_log: [],
-    assumption_chain: [],
-    validation_result: null,
-    population_id: "merged-1",
-    missing_columns: [],
     ...overrides,
   };
 }

@@ -32,6 +32,7 @@ import {
   signed,
   signedMoney,
   startingPoint,
+  TENTHS_BY,
   UNEVEN_TENTHS,
 } from "@/components/simulation/effects";
 import { Button } from "@/components/ui/button";
@@ -75,20 +76,27 @@ function tenthsOf(run: LoadedRun, year: number): number[] {
 }
 
 const TENTHS = Array.from({ length: 10 }, (_, i) => i + 1);
-const LINES: { label: string; column: RangeColumn; format: (value: number) => string }[] = [
-  { label: "Tax paid by households, before VAT", column: "revenue", format: money },
-  { label: "Change in the State budget, before VAT", column: "budget", format: signedMoney },
-  { label: "All households", column: "mean_effect_d0", format: signed },
-  ...TENTHS.map((tenth) => ({
-    label: `Tenth ${tenth}${tenth === 1 ? " (lowest incomes)" : tenth === 10 ? " (highest incomes)" : ""}`,
-    column: `mean_effect_d${tenth}` as const,
-    format: signed,
-  })),
-];
+
+interface Line {
+  label: string;
+  column: RangeColumn;
+  format: (value: number) => string;
+}
 
 /** Without weights, the households of a file say nothing about the State budget. */
-function linesFor(runs: LoadedRun[]) {
-  return runs.every((run) => run.effects.metadata.weighted) ? LINES : LINES.filter(({ column }) => column !== "budget");
+function linesFor(runs: LoadedRun[]): Line[] {
+  const { what } = TENTHS_BY[runs[0].effects.metadata.tenths_by];
+  const budget: Line = { label: "Change in the State budget, before VAT", column: "budget", format: signedMoney };
+  return [
+    { label: "Tax paid by households, before VAT", column: "revenue", format: money },
+    ...(runs.every((run) => run.effects.metadata.weighted) ? [budget] : []),
+    { label: "All households", column: "mean_effect_d0", format: signed },
+    ...TENTHS.map((tenth): Line => ({
+      label: `Tenth ${tenth}${tenth === 1 ? ` (lowest ${what})` : tenth === 10 ? ` (highest ${what})` : ""}`,
+      column: `mean_effect_d${tenth}`,
+      format: signed,
+    })),
+  ];
 }
 
 function startOf({ effects: { metadata } }: LoadedRun): string {
@@ -151,6 +159,7 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
   const year = chosenYear !== null && years.includes(chosenYear) ? chosenYear : years[0];
   const [reference, ...others] = loaded;
   const populations = new Set(loaded.map((run) => run.effects.metadata.population_name));
+  const sorted = TENTHS_BY[reference.effects.metadata.tenths_by];
   const purchases = new Set(loaded.map((run) => run.effects.metadata.investment_decisions));
   const bars = TENTHS.map((tenth) => ({
     tenth,
@@ -183,6 +192,12 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
           These runs use different populations: their differences do not come from the policies alone.
         </p>
       ) : null}
+      {loaded.some((run) => TENTHS_BY[run.effects.metadata.tenths_by] !== sorted) ? (
+        <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
+          These runs do not sort households in the same way, by income or by standard of living: compare all households,
+          not tenth by tenth.
+        </p>
+      ) : null}
       {purchases.size > 1 ? (
         <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
           Households buy cars and heating systems in {loaded.filter((run) => run.effects.metadata.investment_decisions).map((run) => run.label).join(", ")} only:
@@ -197,7 +212,7 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
       <p className="text-xs text-slate-700">{startingPoint(reference.effects.metadata)}</p>
       <p className="text-xs text-slate-500">
         Income with each policy minus income under {COMPARISON_POINTS[reference.effects.metadata.compared_with]}, in
-        euros per household and year, by tenth of households from the lowest incomes (1) to the highest (10)
+        euros per household and year, by tenth of households from the lowest {sorted.what} (1) to the highest (10)
       </p>
       <div className="h-64">
         <ResponsiveContainer width="100%" height="100%">
@@ -260,6 +275,7 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
       <p className="text-xs text-slate-500">
         Ranges run from the lowest to the highest result when one documented input changes at a time. They are not
         confidence intervals. For a difference, the same input changes in both runs.
+        {" "}{sorted.note}
         {loaded.map((run) => (run.noRange ? ` No range for ${run.label}: ${run.noRange}.` : ""))}
       </p>
     </div>

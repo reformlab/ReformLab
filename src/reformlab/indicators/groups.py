@@ -1,0 +1,186 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright 2026 Lucas Vivier
+"""The results of a run by group of households: one row per year, tenth and combination of columns.
+
+A row holds sums and numbers of households, never means: rows can be put together without error.
+What the policy changes, by tenth or by a column, and the budget of the State are read from it, whether
+the run kept its households or not.
+
+====================  ==========================================================================
+``year``, ``decile``  and the columns chosen: which households the row is about
+``rows``              rows of the population that the group has
+``households``        households that these rows stand for
+``winners``           households whose income is higher than without the policy
+``losers``            households whose income is lower
+others                sum over these households of each amount of the results, in EUR per year
+====================  ==========================================================================
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator, Sequence
+
+import numpy as np
+import pyarrow as pa
+import pyarrow.compute as pc
+
+from reformlab.data.weights import WEIGHT_COLUMN, household_tenths, household_weights, numbers
+from reformlab.interfaces.errors import GroupingRefused
+from reformlab.orchestrator.panel import (
+    MAX_VALUES,
+    is_kind,
+    kind_field,
+    kinds_of_household,
+    why_not_a_kind,
+)
+from reformlab.templates.carbon_tax.current_law import CURRENT_LAW_INCOME
+
+# The group of households that is computed from their income, instead of read from a column.
+DECILE = "decile"
+MAX_COLUMNS = 3
+
+# The columns that are neither an amount of the results nor a kind of household.
+_IDENTIFIERS = {"household_id", "year", DECILE, WEIGHT_COLUMN}
+_COUNTS = {"rows", "households", "winners", "losers"}
+# A change of less than one cent a year comes from the rounding of the computer.
+_ONE_CENT = 0.01
+
+
+def group_columns(schema: pa.Schema) -> list[str]:
+    """Return the columns by which results can be grouped, besides the tenth."""
+    return [field.name for field in schema if field.name not in _IDENTIFIERS and is_kind(field)]
+
+
+def amounts(schema: pa.Schema) -> list[str]:
+    """Return the columns that hold amounts, of each household or added up, in alphabetical order."""
+    others = _IDENTIFIERS | _COUNTS
+    return sorted(field.name for field in schema if field.name not in others and not is_kind(field))
+
+
+def years(table: pa.Table) -> Iterator[tuple[int, pa.Table]]:
+    """Give the rows of each year, in order."""
+    for year in sorted(pc.unique(table["year"]).to_pylist()):
+        yield year, table.filter(pc.equal(table["year"], year))
+
+
+def check_group_by(population: pa.Table | None, columns: Sequence[str]) -> None:
+    """Refuse columns that cannot group the results of a run, before it starts.
+
+    Raises:
+        GroupingRefused: If one is not in the population or has too many different values, or if
+            there are more than three.
+    """
+    if not columns:
+        return
+    if len(columns) > MAX_COLUMNS or len(set(columns)) < len(columns):
+        raise GroupingRefused(
+            f"The results cannot be grouped by {', '.join(columns)}",
+            f"It takes at most {MAX_COLUMNS} columns, each given once",
+            f"Give {MAX_COLUMNS} columns or fewer: the tenth of households is always there",
+        )
+    population = pa.table({}) if population is None else population
+    possible = list(kinds_of_household(population))
+    for column in columns:
+        if column not in possible:
+            raise GroupingRefused(
+                f"The results cannot be grouped by '{column}'",
+                why_not_a_kind(population, column),
+                f"Choose among {', '.join(possible)}, or give none to group by tenth of households only"
+                if possible
+                else "Give no column: the results are then grouped by tenth of households only",
+            )
+
+
+def group_households(panel: pa.Table, columns: Sequence[str] = ()) -> pa.Table:
+    """Return the table of groups of a run, by year, tenth and combination of the columns.
+
+    Raises:
+        ValueError: If the results have no income before and after the policy, or if a column
+            does not make groups.
+    """
+    if missing := sorted({"year", "income", "disposable_income"} - set(panel.column_names)):
+        raise ValueError(f"the result has no column {missing}")
+    possible = group_columns(panel.schema)
+    for column in columns:
+        if column not in possible:
+            raise ValueError(f"the results cannot be grouped by '{column}', only by {possible}")
+        if len(pc.unique(panel[column])) > MAX_VALUES:
+            raise ValueError(f"'{column}' has more than {MAX_VALUES} different values")
+    keys = ["year", DECILE, *columns]
+    of_years = []
+    for _, rows in years(panel):
+        weights = household_weights(rows)
+        change = numbers(rows, "disposable_income") - numbers(rows, _income_without(rows))
+        if not (np.all(np.isfinite(change)) and np.all(np.isfinite(numbers(rows, "income")))):
+            raise ValueError("some households have no income")
+        figures = {
+            "rows": np.ones(rows.num_rows, dtype=np.int64),
+            "households": weights,
+            "winners": np.where(change > _ONE_CENT, weights, 0.0),
+            "losers": np.where(change < -_ONE_CENT, weights, 0.0),
+        }
+        for name in amounts(panel.schema):
+            values = numbers(rows, name)
+            figures[name] = np.where(np.isnan(values), 0.0, values) * weights
+        table = rows.select(["year", *columns]).append_column(DECILE, pa.array(household_tenths(rows)))
+        for name, values in figures.items():
+            table = table.append_column(name, pa.array(values))
+        of_years.append(_sum(table, keys))
+    groups = pa.concat_tables(of_years)
+    return groups.filter(pc.greater(groups["households"], 0))
+
+
+def _sum(table: pa.Table, keys: Sequence[str]) -> pa.Table:
+    """Add up the rows that have the same keys, and sort them. The other columns are all numbers."""
+    names = [name for name in table.column_names if name not in keys]
+    # One thread: the order of the rows decides the last digit of a sum
+    summed = table.group_by(keys, use_threads=False).aggregate([(name, "sum") for name in names])
+    columns = [summed[key] for key in keys]
+    columns = [c.cast(c.type.value_type) if pa.types.is_dictionary(c.type) else c for c in columns]
+    fields = [
+        pa.field(key, column.type) if key in ("year", DECILE) else kind_field(key, column.type)
+        for key, column in zip(keys, columns, strict=True)
+    ]
+    columns += [summed[f"{name}_sum"] for name in names]
+    fields += [pa.field(name, column.type) for name, column in zip(names, columns[len(keys) :], strict=True)]
+    return pa.table(columns, schema=pa.schema(fields)).sort_by([(key, "ascending") for key in keys])
+
+
+def put_together(groups: pa.Table, *keys: str) -> pa.Table:
+    """Return the groups by some of their columns only, such as ``year`` and ``decile``."""
+    others = [name for name in ("year", DECILE, *group_columns(groups.schema)) if name not in keys]
+    return _sum(groups.drop_columns(others), keys)
+
+
+def effects(groups: pa.Table, column: str = DECILE) -> pa.Table:
+    """Return what the policy changes for households, in EUR per year, by year and group.
+
+    Income without the policy is the income under current law when the run computed it,
+    else the income without any carbon tax. Tenths are the same in both cases: households
+    are sorted before any carbon tax. Tenth 0 stands for all households. A tenth without
+    households has no row.
+    """
+    table = put_together(groups, "year", column)
+    if column == DECILE:
+        everyone = put_together(groups, "year")
+        everyone = everyone.add_column(1, DECILE, pa.array([0] * everyone.num_rows))
+        table = pa.concat_tables([everyone, table]).sort_by([("year", "ascending"), (DECILE, "ascending")])
+    households, before = numbers(table, "households"), numbers(table, _income_without(table))
+    total = numbers(table, "disposable_income") - before
+    figures = {
+        "households": households.round().astype(np.int64),
+        "mean_income": before / households,
+        "mean_effect": total / households,
+        "total_effect": total,
+        "winners": numbers(table, "winners").round().astype(np.int64),
+        "losers": numbers(table, "losers").round().astype(np.int64),
+    }
+    answer = table.select(["year", column])
+    for name, values in figures.items():
+        answer = answer.append_column(name, pa.array(values))
+    return answer
+
+
+def _income_without(table: pa.Table) -> str:
+    """Return the column of the income that households would have without the policy."""
+    return CURRENT_LAW_INCOME if CURRENT_LAW_INCOME in table.column_names else "income"

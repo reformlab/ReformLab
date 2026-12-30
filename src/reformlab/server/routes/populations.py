@@ -1,1143 +1,196 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""Population dataset listing and explorer routes."""
+"""The populations: list, recipe, content, upload and deletion."""
 
 from __future__ import annotations
 
-import itertools
-import json
-import logging
-import os
-import uuid
-from datetime import datetime, timezone
+import tempfile
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal
+from typing import Any, Literal, cast
 
 import numpy as np
 import pyarrow as pa
 import pyarrow.compute as pc
-import pyarrow.parquet as pq
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Query, UploadFile
+from pydantic import ValidationError
 
-# Import canonical evidence literal types from reformlab.data
-from reformlab.data import (
-    DataAssetAccessMode,
-    DataAssetOrigin,
-    DataAssetTrustStatus,
-    compare_populations,
-)
-from reformlab.data.descriptor import DataAssetDescriptor
 from reformlab.data.weights import WEIGHT_COLUMN, household_weights, weighted_quantile
-from reformlab.server.dependencies import get_result_store
+from reformlab.population.library import RECIPE_FILE, Population, PopulationLibrary
+from reformlab.population.table import COLUMN_BY_NAME, COLUMNS, PopulationError, extension_of, read_table
+from reformlab.server.dependencies import get_population_library
 from reformlab.server.models import (
     ColumnProfile,
-    ColumnProfileBoolean,
     ColumnProfileCategorical,
     ColumnProfileEntry,
     ColumnProfileNumeric,
     InvestmentDecisionsResponse,
     InvestmentParameter,
-    NumericColumnComparison,
-    PopulationComparisonResponse,
     PopulationCrosstabResponse,
+    PopulationDetailResponse,
     PopulationLibraryItem,
     PopulationPreviewColumnInfo,
     PopulationPreviewResponse,
     PopulationProfileResponse,
-    PopulationUploadResponse,
+    Problem,
+    TableColumn,
 )
-from reformlab.server.population_resolver import PopulationResolutionError, PopulationResolver
 
-if TYPE_CHECKING:
-    from reformlab.server.result_store import ResultStore
-
-logger = logging.getLogger(__name__)
-
-# Population endpoint constants
-PREVIEW_DEFAULT_LIMIT = 100
-PREVIEW_MAX_LIMIT = 100
 CROSSTAB_MAX_COMBINATIONS = 1000
 HISTOGRAM_BINS = 20
 CATEGORICAL_TOP_VALUES = 50
-# Maximum upload size to prevent memory exhaustion (100 MB)
 MAX_UPLOAD_SIZE = 100 * 1024 * 1024
+_CHUNK = 1024 * 1024
+_PERCENTILES = (1, 5, 10, 25, 50, 75, 90, 95, 99)
 
 router = APIRouter()
 
-# Supported data file extensions
-_DATA_EXTENSIONS = {".csv", ".parquet"}
-
-# Known ReformLab columns for upload validation
-_KNOWN_COLUMNS = {
-    "household_id",
-    "person_id",
-    "income",
-    "disposable_income",
-    "age",
-    "decile",
-    "region",
-    "has_children",
-    "employment_status",
-    "education_level",
-}
-
-# Required columns
-_REQUIRED_COLUMNS = {"household_id"}
-
-# Environment variable for uploaded populations directory
-_UPLOADED_DIR_ENV = "REFORMLAB_UPLOADED_POPULATIONS_DIR"
-
-
-def _get_uploaded_dir() -> Path:
-    """Get the uploaded populations directory, creating if needed."""
-    uploaded_dir = Path(os.environ.get(_UPLOADED_DIR_ENV, "~/.reformlab/uploaded-populations")).expanduser()
-    uploaded_dir.mkdir(parents=True, exist_ok=True)
-    return uploaded_dir
-
-
-def _get_data_dir() -> Path:
-    """Get the data populations directory."""
-    data_dir_env = os.environ.get("REFORMLAB_DATA_DIR", "data")
-    return Path(data_dir_env) / "populations"
-
-
-# =============================================================================
-# Population file resolution
-# =============================================================================
-
-
-def _find_population_file(population_id: str) -> Path | None:
-    """Return the file of a population, the same one a run would use."""
-    try:
-        return PopulationResolver(_get_data_dir(), _get_uploaded_dir()).resolve(population_id).data_path
-    except PopulationResolutionError:
-        return None
-
-
-def _get_population_origin(
-    population_id: str,
-    file_path: Path | None,
-) -> Literal["built-in", "generated", "uploaded"]:
-    """Determine the origin of a population."""
-    if file_path is None:
-        return "built-in"
-
-    uploaded_dir = _get_uploaded_dir()
-
-    # Uploaded populations share their directory with the ones merged on screen
-    if file_path.parent == uploaded_dir:
-        meta = _read_uploaded_metadata(population_id) or {}
-        return "generated" if meta.get("origin") == "generated" else "uploaded"
-
-    # Check for manifest file (generated population)
-    data_dir = _get_data_dir()
-    manifest_path = data_dir / f"{population_id}.manifest.json"
-    if manifest_path.exists():
-        return "generated"
-
-    return "built-in"
-
-
-# What is said of a population that does not describe itself, such as an uploaded one.
-_UNDESCRIBED: tuple[DataAssetOrigin, DataAssetAccessMode, DataAssetTrustStatus] = (
-    "synthetic-public",
-    "bundled",
-    "exploratory",
-)
-
-
-def _load_population_table(file_path: Path) -> pa.Table:
-    """Load a population file as a PyArrow table."""
-    if file_path.suffix.lower() == ".parquet":
-        return pa.parquet.read_table(file_path)
-    else:  # CSV
-        return pa.csv.read_csv(file_path)
-
-
-def _table_size(path: Path) -> tuple[int, int]:
-    """Return the rows and columns of a population file, or zeros when it cannot be read."""
-    try:
-        table = _load_population_table(path)
-    except Exception:
-        return 0, 0
-    return table.num_rows, table.num_columns
-
-
-# =============================================================================
-# Origin detection helpers
-# =============================================================================
-
-
-def _read_generated_metadata(population_id: str) -> dict[str, Any] | None:
-    """Read metadata from a generated population manifest."""
-    data_dir = _get_data_dir()
-    manifest_path = data_dir / f"{population_id}.manifest.json"
-
-    if not manifest_path.exists():
-        return None
-
-    try:
-        result: dict[str, Any] = json.loads(manifest_path.read_text())
-        return result
-    except (json.JSONDecodeError, OSError):
-        return None
-
-
-def _read_uploaded_metadata(population_id: str) -> dict[str, Any] | None:
-    """Read metadata from an uploaded population sidecar."""
-    uploaded_dir = _get_uploaded_dir()
-    meta_path = uploaded_dir / f"{population_id}.meta.json"
-
-    if not meta_path.exists():
-        return None
-
-    try:
-        result: dict[str, Any] = json.loads(meta_path.read_text())
-        return result
-    except (json.JSONDecodeError, OSError):
-        return None
-
-
-def _read_descriptor_from_folder(population_id: str, data_dir: Path) -> dict[str, Any] | None:
-    """Read descriptor.json from a population folder."""
-    pop_folder = data_dir / population_id
-    if not pop_folder.is_dir():
-        return None
-
-    descriptor_path = pop_folder / "descriptor.json"
-    if not descriptor_path.exists():
-        return None
-
-    try:
-        result: dict[str, Any] = json.loads(descriptor_path.read_text())
-        return result
-    except (json.JSONDecodeError, OSError):
-        return None
-
-
-def _display_name(population_id: str) -> str:
-    """Return the name of a population as its descriptor gives it, or one made from its ID."""
-    described = _read_descriptor_from_folder(population_id, _get_data_dir())
-    described = described or _read_uploaded_metadata(population_id) or {}
-    name: str | None = described.get("name") or described.get("original_filename")
-    return name or population_id.replace("-", " ").title()
-
-
-# =============================================================================
-# Extended list endpoint with origin detection
-# =============================================================================
-
-
-def _scan_populations_with_origin() -> list[PopulationLibraryItem]:
-    """Scan all population directories and return PopulationLibraryItem list."""
-    items: list[PopulationLibraryItem] = []
-
-    data_dir = _get_data_dir()
-    uploaded_dir = _get_uploaded_dir()
-
-    # Track seen IDs to avoid duplicates
-    seen_ids: set[str] = set()
-
-    # Scan built-in and generated populations
-    if data_dir.exists():
-        # First scan folder-based populations (with descriptor.json)
-        for pop_folder in sorted(data_dir.iterdir()):
-            if not pop_folder.is_dir():
-                continue
-
-            pop_id = pop_folder.name
-            data_file = _find_population_file(pop_id)
-            # A single file with the same name comes first: the scan below lists it
-            if data_file is None or data_file.parent.resolve() != pop_folder.resolve():
-                continue
-            seen_ids.add(pop_id)
-
-            # Check for descriptor.json in folder
-            descriptor = _read_descriptor_from_folder(pop_id, data_dir)
-
-            households, column_count = _table_size(data_file)
-
-            # Derive display name and metadata
-            name = pop_id.replace("-", " ").title()
-
-            parts = pop_id.split("-")
-            source = parts[0] if parts else "unknown"
-            year = next((int(p) for p in parts if len(p) == 4 and p.isdigit()), 0)
-
-            # Determine canonical evidence from descriptor or use defaults
-            if descriptor and all(k in descriptor for k in ("origin", "access_mode", "trust_status")):
-                canonical_origin = descriptor["origin"]
-                access_mode = descriptor["access_mode"]
-                trust_status = descriptor["trust_status"]
-                # Use descriptor name if available
-                if descriptor.get("name"):
-                    name = descriptor["name"]
-            else:
-                canonical_origin, access_mode, trust_status = _UNDESCRIBED
-
-            # Folder-based populations are treated as "built-in" origin
-            origin: Literal["built-in", "generated", "uploaded"] = "built-in"
-
-            items.append(
-                PopulationLibraryItem(
-                    id=pop_id,
-                    name=name,
-                    households=households,
-                    source=source,
-                    year=year,
-                    origin=origin,
-                    canonical_origin=canonical_origin,
-                    access_mode=access_mode,
-                    trust_status=trust_status,
-                    column_count=column_count,
-                    created_date=None,
-                )
-            )
-
-        # Then scan file-based populations (existing behavior for backward compatibility)
-        for path in sorted(data_dir.iterdir()):
-            if path.suffix.lower() not in _DATA_EXTENSIONS:
-                continue
-
-            pop_id = path.stem
-            if pop_id in seen_ids:
-                continue
-            seen_ids.add(pop_id)
-
-            # Determine origin
-            origin = _get_population_origin(pop_id, path)
-            created_date: str | None = None
-            households, column_count = _table_size(path)
-
-            # Load metadata based on origin
-            if origin == "generated":
-                meta = _read_generated_metadata(pop_id)
-                if meta:
-                    created_date = meta.get("generated_at")
-            elif origin == "uploaded":
-                meta = _read_uploaded_metadata(pop_id)
-                if meta:
-                    created_date = meta.get("created_date")
-
-            # Derive display name from filename
-            name = pop_id.replace("-", " ").title()
-
-            # Derive source and year from filename (legacy parsing)
-            parts = pop_id.split("-")
-            source = parts[0] if parts else "unknown"
-            year = next((int(p) for p in parts if len(p) == 4 and p.isdigit()), 0)
-
-            # Check for descriptor.json in population folder first
-            descriptor = _read_descriptor_from_folder(pop_id, data_dir)
-            if descriptor and all(k in descriptor for k in ("origin", "access_mode", "trust_status")):
-                # Use canonical evidence from descriptor.json
-                canonical_origin = descriptor["origin"]
-                access_mode = descriptor["access_mode"]
-                trust_status = descriptor["trust_status"]
-            else:
-                # Map legacy origin to canonical evidence fields
-                canonical_origin, access_mode, trust_status = _UNDESCRIBED
-
-            items.append(
-                PopulationLibraryItem(
-                    id=pop_id,
-                    name=name,
-                    households=households,
-                    source=source,
-                    year=year,
-                    origin=origin,  # Legacy field preserved for UI compatibility
-                    canonical_origin=canonical_origin,
-                    access_mode=access_mode,
-                    trust_status=trust_status,
-                    column_count=column_count,
-                    created_date=created_date,
-                )
-            )
-
-    # Scan uploaded populations
-    if uploaded_dir.exists():
-        for meta_path in sorted(uploaded_dir.glob("*.meta.json")):
-            # meta_path.stem returns filename without .json, so we get "pop-id.meta"
-            # We need to strip the ".meta" suffix too
-            pop_id = meta_path.stem.removesuffix(".meta")
-            if pop_id in seen_ids:
-                continue
-            seen_ids.add(pop_id)
-
-            # Read metadata (pass the path directly to avoid re-reading env var)
-            try:
-                meta = json.loads(meta_path.read_text()) if meta_path.exists() else None
-            except (json.JSONDecodeError, OSError):
-                meta = None
-
-            if not meta:
-                logger.warning(
-                    "Failed to read metadata for uploaded population '%s' from '%s'",
-                    pop_id,
-                    meta_path,
-                )
-                continue
-
-            data_path = uploaded_dir / f"{pop_id}.csv"
-            if not data_path.exists():
-                data_path = uploaded_dir / f"{pop_id}.parquet"
-            households, column_count = _table_size(data_path)
-
-            canonical_origin, access_mode, trust_status = _UNDESCRIBED
-            origin = "generated" if meta.get("origin") == "generated" else "uploaded"
-
-            items.append(
-                PopulationLibraryItem(
-                    id=pop_id,
-                    name=meta.get("original_filename", pop_id),
-                    households=households,
-                    source=origin,
-                    year=0,
-                    origin=origin,  # Legacy field preserved for UI compatibility
-                    canonical_origin=canonical_origin,
-                    access_mode=access_mode,
-                    trust_status=trust_status,
-                    column_count=column_count,
-                    created_date=meta.get("created_date"),
-                    merge_assumptions=meta.get("how", {}).get("assumptions", []),
-                )
-            )
-
-    return items
-
 
 @router.get("", response_model=dict[str, list[PopulationLibraryItem]])
-async def list_populations() -> dict[str, list[PopulationLibraryItem]]:
-    """List available population datasets with origin tags."""
-    populations = _scan_populations_with_origin()
-    return {"populations": populations}
-
-
-# =============================================================================
-# Comparison endpoint (MUST be before /{population_id} routes)
-# =============================================================================
-
-
-@router.get("/compare", response_model=PopulationComparisonResponse)
-async def compare_populations_endpoint(
-    observed_id: str,
-    synthetic_id: str,
-) -> PopulationComparisonResponse:
-    """Compare observed and synthetic populations.
-
-    Validates:
-    - Both populations exist (404 if not found)
-    - One is observed (open-official) and one is synthetic (synthetic-public) (422 if invalid pairing)
-    - Schemas have at least one common numeric column (400 if no overlap)
-
-    Returns comparison metrics with trust labels for both assets.
-    """
-    # Helper function to get descriptor from metadata
-    def _get_descriptor(pop_id: str, data_file: Path) -> DataAssetDescriptor:
-        """Get DataAssetDescriptor from descriptor.json or create default.
-
-        Raises HTTPException 422 if descriptor.json exists but is malformed.
-        """
-        # Check for folder-based descriptor.json
-        if data_file.parent.is_dir():
-            descriptor_path = data_file.parent / "descriptor.json"
-            if descriptor_path.exists():
-                try:
-                    desc_data = json.loads(descriptor_path.read_text())
-                    return DataAssetDescriptor.from_json(desc_data)
-                except json.JSONDecodeError as e:
-                    raise HTTPException(
-                        status_code=422,
-                        detail={
-                            "what": f"Malformed descriptor.json for population '{pop_id}'",
-                            "why": f"Invalid JSON: {e}",
-                            "fix": "Fix the JSON syntax in descriptor.json",
-                        },
-                    )
-                except Exception as e:
-                    raise HTTPException(
-                        status_code=422,
-                        detail={
-                            "what": f"Invalid descriptor.json for population '{pop_id}'",
-                            "why": f"Validation error: {e}",
-                            "fix": "Ensure descriptor.json conforms to DataAssetDescriptor schema",
-                        },
-                    )
-
-        # No descriptor.json file - create descriptor based on scan metadata
-        items = _scan_populations_with_origin()
-        for item in items:
-            if item.id == pop_id:
-                return DataAssetDescriptor(
-                    asset_id=pop_id,
-                    name=item.name,
-                    description=item.name,
-                    data_class="structural",
-                    origin=item.canonical_origin,
-                    access_mode=item.access_mode,
-                    trust_status=item.trust_status,
+def list_populations(
+    library: PopulationLibrary = Depends(get_population_library),
+) -> dict[str, list[PopulationLibraryItem]]:
+    """List the populations. One that cannot be used is in the list, with the reason."""
+    items: list[PopulationLibraryItem] = []
+    for population_id in library.ids():
+        try:
+            items.append(_detail(library.find(population_id)))
+        except PopulationError as exc:
+            items.append(
+                PopulationLibraryItem(
+                    id=population_id,
+                    name=population_id,
+                    origin=library.origin(population_id),
+                    problem=Problem(what=exc.what, why=exc.why, fix=exc.fix),
                 )
-
-        # Fallback to default (should not happen for known populations)
-        return DataAssetDescriptor(
-            asset_id=pop_id,
-            name=pop_id,
-            description=f"Population {pop_id}",
-            data_class="structural",
-            origin="synthetic-public",
-            access_mode="bundled",
-            trust_status="exploratory",
-        )
-
-    # Validate both populations exist
-    observed_file = _find_population_file(observed_id)
-    synthetic_file = _find_population_file(synthetic_id)
-
-    if observed_file is None:
-        raise HTTPException(
-            status_code=404,
-            detail={
-                "what": f"Observed population '{observed_id}' not found",
-                "why": "No population file exists for this ID",
-                "fix": "Choose a population of the library",
-            },
-        )
-
-    if synthetic_file is None:
-        raise HTTPException(
-            status_code=404,
-            detail={
-                "what": f"Synthetic population '{synthetic_id}' not found",
-                "why": "No population file exists for this ID",
-                "fix": "Choose a population of the library",
-            },
-        )
-
-    # Get descriptors
-    observed_descriptor = _get_descriptor(observed_id, observed_file)
-    synthetic_descriptor = _get_descriptor(synthetic_id, synthetic_file)
-
-    # Validate one is observed and one is synthetic (strict parameter semantics)
-    if observed_descriptor.origin != "open-official":
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "what": "Invalid observed population origin",
-                "why": (
-                    f"The observed_id parameter must refer to an open-official population, "
-                    f"got origin '{observed_descriptor.origin}'"
-                ),
-                "fix": "Use an observed (open-official) population for observed_id parameter",
-            },
-        )
-
-    if synthetic_descriptor.origin != "synthetic-public":
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "what": "Invalid synthetic population origin",
-                "why": (
-                    f"The synthetic_id parameter must refer to a synthetic-public population, "
-                    f"got origin '{synthetic_descriptor.origin}'"
-                ),
-                "fix": "Use a synthetic (synthetic-public) population for synthetic_id parameter",
-            },
-        )
-
-    # Load tables
-    try:
-        observed_table = _load_population_table(observed_file)
-        synthetic_table = _load_population_table(synthetic_file)
-    except Exception as e:
-        logger.exception("Failed to load population tables for comparison")
-        raise HTTPException(
-            status_code=500,
-            detail={
-                "what": "Failed to load population data",
-                "why": str(e),
-                "fix": "Ensure population files are valid CSV or Parquet files",
-            },
-        )
-
-    # Perform comparison
-    try:
-        comparison = compare_populations(
-            observed_table,
-            synthetic_table,
-            observed_descriptor,
-            synthetic_descriptor,
-        )
-    except ValueError as e:
-        raise HTTPException(
-            status_code=400,
-            detail={
-                "what": "Cannot compare populations",
-                "why": str(e),
-                "fix": "Ensure both populations have at least one common numeric column",
-            },
-        )
-
-    # Convert domain models to API response
-    numeric_comparison_response = {
-        col_name: NumericColumnComparison(
-            column_name=comp.column_name,
-            observed_mean=comp.observed_mean,
-            synthetic_mean=comp.synthetic_mean,
-            relative_diff_pct=comp.relative_diff_pct,
-            observed_median=comp.observed_median,
-            synthetic_median=comp.synthetic_median,
-            observed_std=comp.observed_std,
-            synthetic_std=comp.synthetic_std,
-            observed_p10=comp.observed_p10,
-            synthetic_p10=comp.synthetic_p10,
-            observed_p50=comp.observed_p50,
-            synthetic_p50=comp.synthetic_p50,
-            observed_p90=comp.observed_p90,
-            synthetic_p90=comp.synthetic_p90,
-        )
-        for col_name, comp in comparison.numeric_comparison.items()
-    }
-
-    return PopulationComparisonResponse(
-        observed_asset_id=comparison.observed_asset_id,
-        synthetic_asset_id=comparison.synthetic_asset_id,
-        row_counts=comparison.row_counts,
-        column_counts=comparison.column_counts,
-        common_numeric_columns=comparison.common_numeric_columns,
-        numeric_comparison=numeric_comparison_response,
-        trust_labels=comparison.trust_labels,
-    )
+            )
+    return {"populations": items}
 
 
-# =============================================================================
-# Preview endpoint
-# =============================================================================
+@router.get("/columns", response_model=list[TableColumn])
+def list_columns() -> list[TableColumn]:
+    """List the columns that a table can have, with their unit and rule."""
+    return [TableColumn.model_validate(column, from_attributes=True) for column in COLUMNS]
 
 
-def _map_arrow_type_to_string(arrow_type: pa.DataType) -> str:
-    """Map PyArrow type to string type identifier."""
-    if pa.types.is_integer(arrow_type):
-        return "integer"
-    elif pa.types.is_floating(arrow_type):
-        return "float"
-    elif pa.types.is_string(arrow_type) or pa.types.is_large_string(arrow_type):
-        return "string"
-    elif pa.types.is_boolean(arrow_type):
-        return "boolean"
-    else:
-        return "string"
+@router.post("/upload", response_model=PopulationLibraryItem)
+def upload_population(
+    file: UploadFile = File(...),
+    library: PopulationLibrary = Depends(get_population_library),
+) -> PopulationLibraryItem:
+    """Keep the table of a user, or refuse it with the lines to correct."""
+    name = Path(file.filename or "table").name
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / f"table{extension_of(name)}"
+        with path.open("wb") as copy:
+            while chunk := file.file.read(_CHUNK):
+                if copy.tell() + len(chunk) > MAX_UPLOAD_SIZE:
+                    raise PopulationError(
+                        "The file is too large",
+                        f"The limit is {MAX_UPLOAD_SIZE // (1024 * 1024)} MB",
+                        "Save the table as Parquet, which is smaller, or keep fewer columns",
+                        status_code=413,
+                    )
+                copy.write(chunk)
+        return _detail(library.add(path, name))
+
+
+@router.get("/{population_id}", response_model=PopulationDetailResponse)
+def describe_population(
+    population_id: str, library: PopulationLibrary = Depends(get_population_library)
+) -> PopulationDetailResponse:
+    """Say where a population comes from: sources, steps, assumptions, checks and warnings."""
+    return _detail(library.find(population_id))
+
+
+@router.delete("/{population_id}", status_code=204)
+def delete_population(
+    population_id: str, library: PopulationLibrary = Depends(get_population_library)
+) -> None:
+    """Delete a table that a user uploaded."""
+    library.delete(population_id)
 
 
 @router.get("/{population_id}/preview", response_model=PopulationPreviewResponse)
-async def preview_population(
+def preview_population(
     population_id: str,
-    offset: int = 0,
-    limit: int = PREVIEW_DEFAULT_LIMIT,
+    offset: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=100),
     sort_by: str | None = None,
     order: Literal["asc", "desc"] = "asc",
+    library: PopulationLibrary = Depends(get_population_library),
 ) -> PopulationPreviewResponse:
-    """Get a paginated preview of population rows."""
-    file_path = _find_population_file(population_id)
-
-    if file_path is None:
-        raise HTTPException(
-            status_code=404,
-            detail={
-                "what": f"Population '{population_id}' not found",
-                "why": "No population file exists for this ID",
-                "fix": "Choose a population of the library",
-            },
-        )
-
-    # Enforce max limit
-    limit = min(limit, PREVIEW_MAX_LIMIT)
-
-    try:
-        table = _load_population_table(file_path)
-
-        # Apply sorting if requested
-        if sort_by:
-            if sort_by not in table.column_names:
-                raise HTTPException(
-                    status_code=400,
-                    detail={
-                        "what": f"Column '{sort_by}' not found",
-                        "why": "The specified column does not exist in this population",
-                        "fix": "Choose a column that the population has",
-                    },
-                )
-
-            sort_order = "ascending" if order == "asc" else "descending"
-            table = table.sort_by([(sort_by, sort_order)])
-
-        # Apply pagination
-        total_rows = table.num_rows
-        end_idx = min(offset + limit, total_rows)
-        table = table.slice(offset, end_idx - offset)
-
-        # Convert rows to list of dicts
-        rows = table.to_pylist()
-
-        # Build column info
-        columns = []
-        for i, name in enumerate(table.column_names):
-            arrow_type = table.schema[i].type
-            columns.append(
-                PopulationPreviewColumnInfo(
-                    name=name,
-                    type=_map_arrow_type_to_string(arrow_type),
-                    description="",
-                )
-            )
-
-        return PopulationPreviewResponse(
-            id=population_id,
-            name=_display_name(population_id),
-            rows=rows,
-            columns=columns,
-            total_rows=total_rows,
-        )
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.exception("Failed to preview population '%s'", population_id)
-        raise HTTPException(
-            status_code=500,
-            detail={
-                "what": "Failed to load population preview",
-                "why": str(e),
-                "fix": "Check that the file is a valid CSV or Parquet file",
-            },
-        )
-
-
-# =============================================================================
-# Profile endpoint
-# =============================================================================
-
-
-def _compute_numeric_profile(table: pa.Table, column_name: str) -> ColumnProfileNumeric:
-    """Compute profile statistics for a numeric column."""
-    column = table.column(column_name)
-    count = len(column)
-    null_count = column.null_count
-    null_pct = (null_count / count * 100) if count > 0 else 0
-
-    # Get non-null values for statistics
-    valid_data = column.drop_null()
-
-    if valid_data.length == 0:
-        # All nulls
-        return ColumnProfileNumeric(
-            type="numeric",
-            count=count,
-            nulls=null_count,
-            null_pct=null_pct,
-            min=0,
-            max=0,
-            mean=0,
-            median=0,
-            std=0,
-            percentiles={},
-            histogram_buckets=[],
-        )
-
-    # Compute statistics
-    min_val = pc.min(valid_data).as_py()
-    max_val = pc.max(valid_data).as_py()
-    mean_val = float(pc.mean(valid_data).as_py())
-
-    # pc.quantile returns an array with one element
-    median_array = pc.quantile(valid_data, q=0.5)
-    median_val = float(median_array[0].as_py())
-
-    # pc.stddev also returns a scalar
-    std_val = 0.0
-    if len(valid_data) > 1:
-        std_result = pc.stddev(valid_data)
-        std_val = float(std_result.as_py() if hasattr(std_result, "as_py") else std_result)
-
-    # Compute percentiles
-    percentiles = {}
-    for p in [1, 5, 10, 25, 50, 75, 90, 95, 99]:
-        q = p / 100
-        try:
-            result_array = pc.quantile(valid_data, q=q)
-            percentiles[f"p{p}"] = float(result_array[0].as_py())
-        except Exception:
-            percentiles[f"p{p}"] = 0
-
-    # Compute histogram (20 equal-width bins)
-    histogram_buckets = []
-    if max_val > min_val:
-        bin_width = (max_val - min_val) / HISTOGRAM_BINS
-        for i in range(HISTOGRAM_BINS):
-            bin_start = min_val + i * bin_width
-            bin_end = min_val + (i + 1) * bin_width
-
-            # Count values in this bin
-            # Last bin includes the max value
-            if i == HISTOGRAM_BINS - 1:
-                mask = pc.greater_equal(valid_data, bin_start)
-            else:
-                mask = pc.and_(
-                    pc.greater_equal(valid_data, bin_start),
-                    pc.less(valid_data, bin_end),
-                )
-            count_val = pc.sum(mask.cast(pa.int32())).as_py()
-
-            histogram_buckets.append({
-                "bin_start": float(bin_start),
-                "bin_end": float(bin_end),
-                "count": int(count_val) if count_val is not None else 0,
-            })
-
-    return ColumnProfileNumeric(
-        type="numeric",
-        count=count,
-        nulls=null_count,
-        null_pct=null_pct,
-        min=float(min_val),
-        max=float(max_val),
-        mean=mean_val,
-        median=median_val,
-        std=std_val,
-        percentiles=percentiles,
-        histogram_buckets=histogram_buckets,
+    """Return some rows of a population."""
+    population = library.find(population_id)
+    table = read_table(population.data_path).households
+    if sort_by:
+        _check_columns(table, sort_by)
+        table = table.sort_by([(sort_by, "ascending" if order == "asc" else "descending")])
+    return PopulationPreviewResponse(
+        id=population_id,
+        name=population.recipe["title"],
+        rows=table.slice(offset, limit).to_pylist(),
+        columns=[
+            PopulationPreviewColumnInfo(name=name, type=_type_name(column.type), description=_about(name))
+            for name, column in zip(table.column_names, table.columns, strict=True)
+        ],
+        total_rows=table.num_rows,
     )
-
-
-def _compute_categorical_profile(table: pa.Table, column_name: str) -> ColumnProfileCategorical:
-    """Compute profile statistics for a categorical column."""
-    column = table.column(column_name)
-    count = len(column)
-    null_count = column.null_count
-    null_pct = (null_count / count * 100) if count > 0 else 0
-
-    # Compute value counts
-    valid_data = column.drop_null()
-    cardinality = len(valid_data.unique())
-
-    counts = sorted(valid_data.value_counts().to_pylist(), key=lambda entry: entry["counts"], reverse=True)
-    value_counts_list = [
-        {"value": str(entry["values"]), "count": entry["counts"]} for entry in counts[:CATEGORICAL_TOP_VALUES]
-    ]
-
-    return ColumnProfileCategorical(
-        type="categorical",
-        count=count,
-        nulls=null_count,
-        null_pct=null_pct,
-        cardinality=cardinality,
-        value_counts=value_counts_list,
-    )
-
-
-def _compute_boolean_profile(table: pa.Table, column_name: str) -> ColumnProfileBoolean:
-    """Compute profile statistics for a boolean column."""
-    column = table.column(column_name)
-    count = len(column)
-    null_count = column.null_count
-    null_pct = (null_count / count * 100) if count > 0 else 0
-
-    # Count true and false values
-    valid_data = column.drop_null()
-    true_count = 0
-    false_count = 0
-
-    if len(valid_data) > 0:
-        try:
-            true_count = int(pc.sum(valid_data.cast(pa.int32())).as_py())
-            false_count = len(valid_data) - true_count
-        except Exception:
-            pass
-
-    return ColumnProfileBoolean(
-        type="boolean",
-        count=count,
-        nulls=null_count,
-        null_pct=null_pct,
-        true_count=true_count,
-        false_count=false_count,
-    )
-
-
-def _count_households(profile: ColumnProfile, column: pa.ChunkedArray, weights: np.ndarray) -> ColumnProfile:
-    """Return the same profile with each row counted as the households it stands for."""
-    present = column.is_valid().to_numpy() & (weights > 0)
-    held, total = weights[present], float(weights.sum())
-    missing = total - float(held.sum())
-    figures: dict[str, Any] = {
-        "count": round(total),
-        "nulls": round(missing),
-        "null_pct": missing / total * 100 if total else 0,
-    }
-    if isinstance(profile, ColumnProfileBoolean):
-        true = float(weights[column.fill_null(False).to_numpy() & present].sum())
-        figures |= {"true_count": round(true), "false_count": round(float(held.sum()) - true)}
-    elif isinstance(profile, ColumnProfileCategorical):
-        sums = pa.table({"value": column, "weight": weights}).filter(pa.array(present)).group_by("value")
-        by_value = sums.aggregate([("weight", "sum")]).to_pylist()
-        counts = sorted(by_value, key=lambda entry: entry["weight_sum"], reverse=True)
-        figures["cardinality"] = len(counts)
-        figures["value_counts"] = [
-            {"value": str(entry["value"]), "count": round(entry["weight_sum"])}
-            for entry in counts[:CATEGORICAL_TOP_VALUES]
-        ]
-    elif len(held):
-        values = pc.cast(column, pa.float64()).to_numpy()[present]
-        mean = float(np.average(values, weights=held))
-        figures |= {
-            "min": float(values.min()),
-            "max": float(values.max()),
-            "mean": mean,
-            "median": weighted_quantile(values, held, 0.5),
-            "std": float(np.sqrt(np.average((values - mean) ** 2, weights=held))),
-            "percentiles": {
-                name: weighted_quantile(values, held, int(name[1:]) / 100) for name in profile.percentiles
-            },
-            "histogram_buckets": [],
-        }
-        if values.max() > values.min():
-            bars, edges = np.histogram(values, bins=HISTOGRAM_BINS, weights=held)
-            figures["histogram_buckets"] = [
-                {"bin_start": float(edges[i]), "bin_end": float(edges[i + 1]), "count": round(float(bar))}
-                for i, bar in enumerate(bars)
-            ]
-    return profile.model_copy(update=figures)
-
-
-def _household_weights(table: pa.Table) -> np.ndarray:
-    """Return the households each row stands for.
-
-    Raises:
-        ValueError: If the file does not say, with the reason.
-    """
-    if WEIGHT_COLUMN not in table.column_names:
-        raise ValueError(f"It has no column {WEIGHT_COLUMN} with the households each row stands for")
-    try:
-        weights = household_weights(table)
-    except (ValueError, pa.ArrowInvalid) as exc:
-        raise ValueError(f"Its column {WEIGHT_COLUMN} must hold a number, 0 or more, in every row") from exc
-    if not weights.sum() > 0:
-        raise ValueError(f"Its column {WEIGHT_COLUMN} says that no row stands for any household")
-    return weights
 
 
 @router.get("/{population_id}/profile", response_model=PopulationProfileResponse)
-async def profile_population(population_id: str) -> PopulationProfileResponse:
-    """Get per-column profile statistics."""
-    file_path = _find_population_file(population_id)
-
-    if file_path is None:
-        raise HTTPException(
-            status_code=404,
-            detail={
-                "what": f"Population '{population_id}' not found",
-                "why": "No population file exists for this ID",
-                "fix": "Choose a population of the library",
-            },
-        )
-
-    try:
-        table = _load_population_table(file_path)
-        weights = why_rows = None
-        try:
-            weights = _household_weights(table)
-        except ValueError as exc:
-            why_rows = str(exc)
-        columns = []
-
-        for col_name in table.column_names:
-            column = table.column(col_name)
-            arrow_type = column.type
-
-            # Determine profile type based on PyArrow type
-            if pa.types.is_integer(arrow_type) or pa.types.is_floating(arrow_type):
-                profile: ColumnProfile = _compute_numeric_profile(table, col_name)
-            elif pa.types.is_boolean(arrow_type):
-                profile = _compute_boolean_profile(table, col_name)
-            else:
-                # String or other types are treated as categorical
-                profile = _compute_categorical_profile(table, col_name)
-
-            columns.append(
-                ColumnProfileEntry(
-                    name=col_name,
-                    profile=profile,
-                    households=(
-                        _count_households(profile, column, weights)
-                        if weights is not None and col_name != WEIGHT_COLUMN
-                        else None
-                    ),
-                )
+def profile_population(
+    population_id: str, library: PopulationLibrary = Depends(get_population_library)
+) -> PopulationProfileResponse:
+    """Describe each column, counting the rows of the file and the households they stand for."""
+    table = read_table(library.find(population_id).data_path).households
+    rows, households = np.ones(table.num_rows), household_weights(table)
+    return PopulationProfileResponse(
+        id=population_id,
+        columns=[
+            ColumnProfileEntry(
+                name=name,
+                profile=_profile(column, rows),
+                households=None if name == WEIGHT_COLUMN else _profile(column, households),
             )
-
-        return PopulationProfileResponse(
-            id=population_id,
-            columns=columns,
-            why_rows=why_rows,
-        )
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.exception("Failed to profile population '%s'", population_id)
-        raise HTTPException(
-            status_code=500,
-            detail={
-                "what": "Failed to compute population profile",
-                "why": str(e),
-                "fix": "Check that the file is a valid CSV or Parquet file",
-            },
-        )
-
-
-# =============================================================================
-# Crosstab endpoint
-# =============================================================================
+            for name, column in zip(table.column_names, table.columns, strict=True)
+        ],
+    )
 
 
 @router.get("/{population_id}/crosstab", response_model=PopulationCrosstabResponse)
-async def crosstab_population(
+def crosstab_population(
     population_id: str,
     col_a: str,
     col_b: str,
     count: Literal["rows", "households"] = "rows",
+    library: PopulationLibrary = Depends(get_population_library),
 ) -> PopulationCrosstabResponse:
     """Count the rows, or the households they stand for, by pair of values of two columns."""
-    file_path = _find_population_file(population_id)
-
-    if file_path is None:
-        raise HTTPException(
-            status_code=404,
-            detail={
-                "what": f"Population '{population_id}' not found",
-                "why": "No population file exists for this ID",
-                "fix": "Choose a population of the library",
-            },
-        )
-
-    try:
-        table = _load_population_table(file_path)
-
-        # Validate columns exist
-        if col_a not in table.column_names:
-            raise HTTPException(
-                status_code=400,
-                detail={
-                    "what": f"Column '{col_a}' not found",
-                    "why": "The specified column does not exist in this population",
-                    "fix": "Choose a column that the population has",
-                },
-            )
-
-        if col_b not in table.column_names:
-            raise HTTPException(
-                status_code=400,
-                detail={
-                    "what": f"Column '{col_b}' not found",
-                    "why": "The specified column does not exist in this population",
-                    "fix": "Choose a column that the population has",
-                },
-            )
-
-        # Compute cross-tabulation using groupby
-        try:
-            weights = _household_weights(table) if count == "households" else None
-        except ValueError as exc:
-            raise HTTPException(
-                status_code=400,
-                detail={
-                    "what": "The households of this population cannot be counted",
-                    "why": str(exc),
-                    "fix": f"Count the rows of the file, or correct the column {WEIGHT_COLUMN} in it",
-                },
-            ) from exc
-        try:
-            if weights is None:
-                grouped = table.group_by([col_a, col_b]).aggregate(
-                    [(col_a, "count", pc.CountOptions(mode="all"))]  # Rows without a value count too
-                )
-            else:
-                pairs = pa.table({"a": table.column(col_a), "b": table.column(col_b), "weight": weights})
-                sums = pairs.group_by(["a", "b"]).aggregate([("weight", "sum")])
-                households = pc.cast(pc.round(sums.column("weight_sum")), pa.int64())
-                grouped = pa.table(
-                    [sums.column("a"), sums.column("b"), households], names=[col_a, col_b, f"{col_a}_count"]
-                )
-
-            # Sort by count descending
-            sorted_table = grouped.sort_by([(col_a + "_count", "descending")])
-
-            # Limit to max combinations
-            total_rows = sorted_table.num_rows
-            truncated = total_rows > CROSSTAB_MAX_COMBINATIONS
-            limited_table = sorted_table.slice(0, min(CROSSTAB_MAX_COMBINATIONS, total_rows))
-
-            # Convert to list of dicts
-            data = []
-            for i in range(limited_table.num_rows):
-                row = {}
-                for j, name in enumerate(limited_table.column_names):
-                    val = limited_table[j][i].as_py()
-                    row[name] = val
-                data.append(row)
-
-            return PopulationCrosstabResponse(
-                col_a=col_a,
-                col_b=col_b,
-                data=data,
-                truncated=truncated,
-            )
-
-        except Exception as e:
-            logger.exception("Failed to compute crosstab for population '%s'", population_id)
-            raise HTTPException(
-                status_code=500,
-                detail={
-                    "what": "Failed to compute cross-tabulation",
-                    "why": str(e),
-                    "fix": "Ensure both columns contain compatible data types",
-                },
-            )
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.exception("Failed to crosstab population '%s'", population_id)
-        raise HTTPException(
-            status_code=500,
-            detail={
-                "what": "Failed to load population for crosstab",
-                "why": str(e),
-                "fix": "Check that the file is a valid CSV or Parquet file",
-            },
-        )
-
-
-# =============================================================================
-# Upload endpoint
-# =============================================================================
+    table = read_table(library.find(population_id).data_path).households
+    _check_columns(table, col_a, col_b)
+    weights = household_weights(table) if count == "households" else np.ones(table.num_rows)
+    pairs = pa.table({"a": table.column(col_a), "b": table.column(col_b), "weight": weights})
+    counted = pairs.group_by(["a", "b"]).aggregate([("weight", "sum")])
+    order = [("weight_sum", "descending"), ("a", "ascending"), ("b", "ascending")]
+    shown = counted.sort_by(order).slice(0, CROSSTAB_MAX_COMBINATIONS).to_pylist()
+    return PopulationCrosstabResponse(
+        col_a=col_a,
+        col_b=col_b,
+        data=[
+            {col_a: row["a"], col_b: row["b"], f"{col_a}_count": round(row["weight_sum"])} for row in shown
+        ],
+        truncated=counted.num_rows > CROSSTAB_MAX_COMBINATIONS,
+    )
 
 
 @router.get("/{population_id}/investment-decisions", response_model=InvestmentDecisionsResponse)
-async def describe_investment_decisions(population_id: str) -> InvestmentDecisionsResponse:
+def describe_investment_decisions(
+    population_id: str, library: PopulationLibrary = Depends(get_population_library)
+) -> InvestmentDecisionsResponse:
     """Say whether households can buy cars and heating systems, and with which values."""
     from reformlab.investment.calibration import CALIBRATION_FILE, ROLES, load_calibration
 
-    file_path = _find_population_file(population_id)
-    if file_path is None:
-        raise HTTPException(
-            status_code=404,
-            detail={
-                "what": f"Population '{population_id}' not found",
-                "why": "No population file exists for this ID",
-                "fix": "Check available populations via GET /api/populations",
-            },
-        )
-    path = file_path.parent / CALIBRATION_FILE
+    path = library.find(population_id).data_path.parent / CALIBRATION_FILE
     if not path.exists():
         return InvestmentDecisionsResponse(
             available=False, why="This population does not describe cars and heating systems."
@@ -1157,194 +210,99 @@ async def describe_investment_decisions(population_id: str) -> InvestmentDecisio
     )
 
 
-@router.post("/upload", response_model=PopulationUploadResponse)
-async def upload_population(
-    file: UploadFile = File(...),
-) -> PopulationUploadResponse:
-    """Upload a CSV or Parquet file as a new population."""
-    # Validate file extension
-    filename = file.filename or "upload"
-    ext = Path(filename).suffix.lower()
-
-    if ext not in _DATA_EXTENSIONS:
-        raise HTTPException(
-            status_code=400,
-            detail={
-                "what": "Invalid file type",
-                "why": "Only CSV and Parquet files are supported",
-                "fix": "Upload a .csv or .parquet file",
-            },
-        )
-
-    # Generate unique population ID
-    population_id = f"uploaded-{uuid.uuid4()}"
-    uploaded_dir = _get_uploaded_dir()
-
-    # Save file with size limit to prevent memory exhaustion
-    data_file = uploaded_dir / f"{population_id}{ext}"
+def _detail(population: Population) -> PopulationDetailResponse:
+    recipe = population.recipe
+    checks = recipe.get("checks", [])
     try:
-        # Stream file to disk with size limit
-        chunk_size = 64 * 1024  # 64 KB chunks
-        total_size = 0
-        with data_file.open("wb") as f:
-            while chunk := file.file.read(chunk_size):
-                total_size += len(chunk)
-                if total_size > MAX_UPLOAD_SIZE:
-                    raise HTTPException(
-                        status_code=413,
-                        detail={
-                            "what": "File too large",
-                            "why": f"Maximum upload size is {MAX_UPLOAD_SIZE // (1024 * 1024)} MB",
-                            "fix": "Upload a smaller file or split into multiple files",
-                        },
-                    )
-                f.write(chunk)
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.exception("Failed to save uploaded file")
-        raise HTTPException(
-            status_code=500,
-            detail={
-                "what": "Failed to save uploaded file",
-                "why": str(e),
-                "fix": "Try uploading the file again",
-            },
+        return PopulationDetailResponse.model_validate(
+            {
+                **recipe,
+                "id": population.id,
+                "name": recipe["title"],
+                "origin": population.origin,
+                "rows": recipe["output"]["rows"],
+                "households": recipe["output"]["households"],
+                "checks_passed": sum(1 for check in checks if check.get("passed")),
+                "checks_total": len(checks),
+            }
         )
-
-    # Load and validate
-    try:
-        table = _load_population_table(data_file)
-        row_count = table.num_rows
-        column_count = table.num_columns
-        column_names = set(table.column_names)
-
-        # Validate columns
-        matched_columns = list(column_names & _KNOWN_COLUMNS)
-        unrecognized_columns = list(column_names - _KNOWN_COLUMNS)
-        missing_required = list(_REQUIRED_COLUMNS - column_names)
-
-        valid = len(missing_required) == 0
-
-        # Create metadata sidecar with evidence fields
-        canonical_origin, access_mode, trust_status = _UNDESCRIBED
-        meta = {
-            "id": population_id,
-            "origin": "uploaded",  # Legacy field preserved
-            # Canonical evidence fields
-            "canonical_origin": canonical_origin,
-            "access_mode": access_mode,
-            "trust_status": trust_status,
-            "created_date": datetime.now(timezone.utc).isoformat(),
-            "original_filename": filename,
-            "file_path": str(data_file),
-        }
-
-        meta_file = uploaded_dir / f"{population_id}.meta.json"
-        meta_file.write_text(json.dumps(meta, indent=2))
-
-        return PopulationUploadResponse(
-            id=population_id,
-            name=filename,
-            row_count=row_count,
-            column_count=column_count,
-            matched_columns=matched_columns,
-            unrecognized_columns=unrecognized_columns,
-            missing_required=missing_required,
-            valid=valid,
-        )
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.exception("Failed to validate uploaded file")
-        # Clean up data file on error
-        try:
-            data_file.unlink()
-        except Exception:
-            pass
-        raise HTTPException(
-            status_code=400,
-            detail={
-                "what": "Failed to parse uploaded file",
-                "why": str(e),
-                "fix": "Ensure the file is a valid CSV or Parquet file",
-            },
-        )
+    except (ValidationError, AttributeError, TypeError) as exc:
+        reason = str(exc)
+        if isinstance(exc, ValidationError):
+            reason = "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in exc.errors())
+        raise PopulationError(
+            f"The description of the population '{population.id}' cannot be read",
+            f"{RECIPE_FILE}: {reason}",
+            "Build this population again, or upload its table on the screen",
+        ) from exc
 
 
-def save_generated_population(table: pa.Table, name: str, how: dict[str, Any]) -> str:
-    """Keep a population merged on screen, with how it was made. Return its ID.
+def _check_columns(table: pa.Table, *names: str) -> None:
+    for name in names:
+        if name not in table.column_names:
+            raise PopulationError(
+                f"This population has no column called '{name}'",
+                f"Its columns are {', '.join(table.column_names)}",
+                "Choose one of these columns",
+            )
 
-    A name already taken gets a number, so that the library tells the merges apart.
-    """
-    population_id = f"merged-{uuid.uuid4()}"
-    taken = {item.name for item in _scan_populations_with_origin()}
-    names = itertools.chain([name], (f"{name} ({number})" for number in itertools.count(2)))
-    canonical_origin, access_mode, trust_status = _UNDESCRIBED
-    meta = {
-        "id": population_id,
-        "origin": "generated",
-        "canonical_origin": canonical_origin,
-        "access_mode": access_mode,
-        "trust_status": trust_status,
-        "created_date": datetime.now(timezone.utc).isoformat(),
-        "original_filename": next(candidate for candidate in names if candidate not in taken),
-        "how": how,
+
+def _about(name: str) -> str:
+    """Say what the simulation reads in a column, with its unit."""
+    column = COLUMN_BY_NAME.get(name)
+    return ", ".join(part for part in (column.label, column.unit) if part) if column else ""
+
+
+def _is_number(kind: pa.DataType) -> bool:
+    return any(test(kind) for test in (pa.types.is_integer, pa.types.is_floating, pa.types.is_decimal))
+
+
+def _type_name(kind: pa.DataType) -> str:
+    if pa.types.is_integer(kind):
+        return "integer"
+    if _is_number(kind):
+        return "float"
+    return "boolean" if pa.types.is_boolean(kind) else "string"
+
+
+def _profile(column: pa.ChunkedArray, weights: np.ndarray) -> ColumnProfile:
+    """Describe a column, each row counted as many times as its weight."""
+    present = column.is_valid().to_numpy()
+    held, total = weights[present], float(weights.sum())
+    missing = total - float(held.sum())
+    counts: dict[str, Any] = {
+        "count": round(total),
+        "nulls": round(missing),
+        "null_pct": missing / total * 100,
     }
-    uploaded_dir = _get_uploaded_dir()
-    pq.write_table(table, uploaded_dir / f"{population_id}.parquet")
-    (uploaded_dir / f"{population_id}.meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
-    return population_id
-
-
-# =============================================================================
-# Delete endpoint
-# =============================================================================
-
-
-@router.delete("/{population_id}", status_code=204)
-async def delete_population(
-    population_id: str,
-    store: ResultStore = Depends(get_result_store),
-) -> None:
-    """Delete an uploaded or generated population."""
-    file_path = _find_population_file(population_id)
-
-    if file_path is None:
-        raise HTTPException(
-            status_code=404,
-            detail={
-                "what": f"Population '{population_id}' not found",
-                "why": "No population file exists for this ID",
-                "fix": "Choose a population of the library",
-            },
+    if not _is_number(column.type) or not len(held):
+        by_value = pa.table({"value": column, "weight": weights}).filter(pa.array(present)).group_by("value")
+        summed = by_value.aggregate([("weight", "sum")])
+        summed = summed.sort_by([("weight_sum", "descending"), ("value", "ascending")])
+        return ColumnProfileCategorical(
+            type="categorical",
+            **counts,
+            cardinality=summed.num_rows,
+            value_counts=[
+                {"value": str(entry["value"]), "count": round(entry["weight_sum"])}
+                for entry in summed.slice(0, CATEGORICAL_TOP_VALUES).to_pylist()
+            ],
         )
-
-    origin = _get_population_origin(population_id, file_path)
-
-    if origin == "built-in":
-        raise HTTPException(
-            status_code=403,
-            detail={
-                "what": "Cannot delete built-in population",
-                "why": "Built-in populations are protected and cannot be deleted",
-                "fix": "Only uploaded and generated populations can be deleted",
-            },
-        )
-
-    # Delete data file and sidecar
-    try:
-        file_path.unlink()
-    except Exception:
-        pass
-
-    uploaded_dir = _get_uploaded_dir()
-
-    for sidecar in (
-        uploaded_dir / f"{population_id}.meta.json",
-        _get_data_dir() / f"{population_id}.manifest.json",
-    ):
-        sidecar.unlink(missing_ok=True)
-
-    return None
+    values = pc.cast(column, pa.float64()).to_numpy()[present]
+    mean = float(np.average(values, weights=held))
+    quantiles = {f"p{p}": cast(float, weighted_quantile(values, held, p / 100)) for p in _PERCENTILES}
+    bars, edges = np.histogram(values, bins=HISTOGRAM_BINS, weights=held)
+    return ColumnProfileNumeric(
+        type="numeric",
+        **counts,
+        min=float(values.min()),
+        max=float(values.max()),
+        mean=mean,
+        median=quantiles["p50"],
+        std=float(np.sqrt(np.average((values - mean) ** 2, weights=held))),
+        percentiles=quantiles,
+        histogram_buckets=[
+            {"bin_start": float(edges[i]), "bin_end": float(edges[i + 1]), "count": round(float(bar))}
+            for i, bar in enumerate(bars if values.max() > values.min() else [])
+        ],
+    )

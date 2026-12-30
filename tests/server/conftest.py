@@ -23,7 +23,6 @@ def _isolated_home(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
         patch.setenv("REFORMLAB_REGISTRY_PATH", str(home / "registry"))
         patch.setenv("REFORMLAB_UPLOADED_POPULATIONS_DIR", str(home / "uploaded-populations"))
         patch.setattr(deps, "_result_store", ResultStore(base_dir=home / "results"))
-        patch.setattr(deps, "_population_resolver", None)
         yield
 
 

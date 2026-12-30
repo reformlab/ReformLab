@@ -1,493 +1,190 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""Routes of the populations: list, preview, profile, crosstab, upload, delete."""
+"""Routes of the populations: what the library and the explorer show.
+
+Uploads are in ``tests/acceptance/test_own_table.py``.
+"""
 
 from __future__ import annotations
 
-import json
 import math
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-import pyarrow as pa
 import pytest
 from fastapi.testclient import TestClient
 
-# =============================================================================
-# Test fixtures
-# =============================================================================
-
-
-@pytest.fixture()
-def populations_dir(tmp_path: Path) -> Path:
-    """Create a temporary populations directory with test data."""
-    data_dir = tmp_path / "data" / "populations"
-    data_dir.mkdir(parents=True)
-
-    # Create a test CSV population
-    test_csv = data_dir / "test-population.csv"
-    test_csv.write_text(
-        "household_id,person_id,income,age,decile\n"
-        "1,1,50000,45,5\n"
-        "1,2,30000,40,4\n"
-        "2,1,60000,50,6\n"
-    )
-
-    return data_dir
-
-
-@pytest.fixture()
-def uploaded_dir(tmp_path: Path) -> Path:
-    """Create a temporary uploaded populations directory."""
-    uploaded = tmp_path / ".reformlab" / "uploaded-populations"
-    uploaded.mkdir(parents=True)
-    return uploaded
-
-
-@pytest.fixture()
-def sample_csv_population(tmp_path: Path) -> Path:
-    """Create a sample CSV population file for testing."""
-    pop_file = tmp_path / "sample.csv"
-    pop_file.write_text(
-        "household_id,person_id,income,age,decile\n"
-        "1,1,50000,45,5\n"
-        "1,2,30000,40,4\n"
-        "2,1,60000,50,6\n"
-        "3,1,45000,35,3\n"
-    )
-    return pop_file
-
-
-@pytest.fixture()
-def sample_parquet_population(tmp_path: Path) -> Path:
-    """Create a sample Parquet population file for testing."""
-    pop_file = tmp_path / "sample.parquet"
-    table = pa.table({
-        "household_id": [1, 1, 2, 3],
-        "person_id": [1, 2, 1, 1],
-        "income": [50000, 30000, 60000, 45000],
-        "age": [45, 40, 50, 35],
-        "decile": [5, 4, 6, 3],
-    })
-    pa.parquet.write_table(table, pop_file)
-    return pop_file
-
-
-# =============================================================================
-# GET /api/populations with PopulationLibraryItem
-# =============================================================================
-
-
-class TestPopulationListEndpoint:
-    """Tests for GET /api/populations returning PopulationLibraryItem with origin tags."""
-
-    def test_list_populations_returns_library_items_with_origin(
-        self,
-        client: TestClient,
-        auth_headers: dict[str, str],
-        populations_dir: Path,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """GET /api/populations returns PopulationLibraryItem[] with origin field."""
-        # Point to test populations directory
-        monkeypatch.setenv("REFORMLAB_DATA_DIR", str(populations_dir.parent))
-
-        response = client.get("/api/populations", headers=auth_headers)
-        assert response.status_code == 200
-
-        data = response.json()
-        assert "populations" in data
-        populations = data["populations"]
-
-        # Should have at least the test-population
-        assert len(populations) >= 1
-
-        # Check PopulationLibraryItem fields
-        pop = next((p for p in populations if p["id"] == "test-population"), None)
-        assert pop is not None
-        assert "origin" in pop
-        assert pop["origin"] in ["built-in", "generated", "uploaded"]
-        assert "column_count" in pop
-        assert isinstance(pop["column_count"], int)
-        assert "created_date" in pop
-
-    def test_list_populations_includes_uploaded_origin(
-        self,
-        populations_dir: Path,
-        uploaded_dir: Path,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Uploaded populations have origin='uploaded' and metadata from sidecar."""
-        # Set env vars before creating client
-        monkeypatch.setenv("REFORMLAB_DATA_DIR", str(populations_dir.parent))
-        monkeypatch.setenv("REFORMLAB_UPLOADED_POPULATIONS_DIR", str(uploaded_dir))
-
-        # Create client AFTER setting env vars
-        from fastapi.testclient import TestClient
-
-        from reformlab.server.app import create_app
-
-        app = create_app()
-        client = TestClient(app)
-
-        # Authenticate
-        response = client.post("/api/auth/login", json={"password": "test-password-123"})
-        assert response.status_code == 200
-        token = response.json()["token"]
-        auth_headers = {"Authorization": f"Bearer {token}"}
-
-        # Create an uploaded population with sidecar
-        pop_id = "uploaded-test-12345"
-        data_file = uploaded_dir / f"{pop_id}.csv"
-        data_file.write_text("household_id,income\n1,50000\n")
-
-        meta_file = uploaded_dir / f"{pop_id}.meta.json"
-        meta_file.write_text(json.dumps({
-            "id": pop_id,
-            "origin": "uploaded",
-            "created_date": "2026-03-27T12:00:00Z",
-            "original_filename": "my-population.csv",
-            "file_path": str(data_file),
-        }))
-
-        response = client.get("/api/populations", headers=auth_headers)
-        assert response.status_code == 200
-
-        data = response.json()
-        populations = data["populations"]
-
-        uploaded_pop = next((p for p in populations if p["id"] == pop_id), None)
-        assert uploaded_pop is not None
-        assert uploaded_pop["origin"] == "uploaded"
-        assert uploaded_pop["created_date"] == "2026-03-27T12:00:00Z"
-
-    def test_list_populations_detects_generated_origin(
-        self,
-        populations_dir: Path,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Generated populations have origin='generated' detected from manifest."""
-        # Set env vars before creating client
-        monkeypatch.setenv("REFORMLAB_DATA_DIR", str(populations_dir.parent))
-
-        # Create client AFTER setting env vars
-        from fastapi.testclient import TestClient
-
-        from reformlab.server.app import create_app
-
-        app = create_app()
-        client = TestClient(app)
-
-        # Authenticate
-        response = client.post("/api/auth/login", json={"password": "test-password-123"})
-        assert response.status_code == 200
-        token = response.json()["token"]
-        auth_headers = {"Authorization": f"Bearer {token}"}
-
-        # Create a generated population with manifest
-        data_file = populations_dir / "generated-pop.csv"
-        data_file.write_text("household_id,income\n1,50000\n")
-
-        manifest_file = populations_dir / "generated-pop.manifest.json"
-        manifest_file.write_text(json.dumps({
-            "generated_at": "2026-03-27T12:00:00Z",
-        }))
-
-        response = client.get("/api/populations", headers=auth_headers)
-        assert response.status_code == 200
-
-        data = response.json()
-        populations = data["populations"]
-
-        gen_pop = next((p for p in populations if p["id"] == "generated-pop"), None)
-        assert gen_pop is not None
-        assert gen_pop["origin"] == "generated"
-        assert gen_pop["created_date"] == "2026-03-27T12:00:00Z"
-
-
-# =============================================================================
-# GET /api/populations/{id}/preview
-# =============================================================================
-
-
-class TestPopulationPreviewEndpoint:
-    """Tests for GET /api/populations/{id}/preview endpoint."""
-
-    def test_preview_returns_first_100_rows_by_default(
-        self,
-        client: TestClient,
-        auth_headers: dict[str, str],
-        populations_dir: Path,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Preview endpoint returns rows, columns, total_rows matching frontend contract."""
-        # Create test population
-        test_file = populations_dir / "preview-test.csv"
-        test_file.write_text(
-            "household_id,person_id,income,age\n"
-            "1,1,50000,45\n"
-            "1,2,30000,40\n"
-            "2,1,60000,50\n"
-        )
-
-        monkeypatch.setenv("REFORMLAB_DATA_DIR", str(populations_dir.parent))
-
-        response = client.get("/api/populations/preview-test/preview", headers=auth_headers)
-        assert response.status_code == 200
-
-        data = response.json()
-        # Check PopulationPreviewResponse fields
-        assert data["id"] == "preview-test"
-        assert "name" in data
-        assert "rows" in data
-        assert "columns" in data
-        assert "total_rows" in data
-        assert data["total_rows"] == 3
-        assert len(data["rows"]) == 3
-
-        # Check column info
-        columns = data["columns"]
-        assert len(columns) == 4
-        col_names = [c["name"] for c in columns]
-        assert "household_id" in col_names
-        assert "income" in col_names
-
-    def test_preview_respects_limit_offset(
-        self,
-        client: TestClient,
-        auth_headers: dict[str, str],
-        populations_dir: Path,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Preview respects offset and limit query parameters."""
-        # Create test population with 10 rows
-        rows = ["household_id,income\n"]
-        for i in range(10):
-            rows.append(f"{i+1},{50000 + i * 1000}\n")
-        test_file = populations_dir / "paginate-test.csv"
-        test_file.write_text("".join(rows))
-
-        monkeypatch.setenv("REFORMLAB_DATA_DIR", str(populations_dir.parent))
-
-        # Get second page
-        response = client.get(
-            "/api/populations/paginate-test/preview?offset=3&limit=2",
-            headers=auth_headers,
-        )
-        assert response.status_code == 200
-
-        data = response.json()
-        assert len(data["rows"]) == 2
-        assert data["total_rows"] == 10
-        assert data["rows"][0]["household_id"] == 4
-
-    def test_preview_returns_404_for_missing_population(
-        self,
-        client: TestClient,
-        auth_headers: dict[str, str],
-        populations_dir: Path,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Preview returns 404 ErrorResponse for non-existent population."""
-        monkeypatch.setenv("REFORMLAB_DATA_DIR", str(populations_dir.parent))
-
-        response = client.get("/api/populations/nonexistent/preview", headers=auth_headers)
-        assert response.status_code == 404
-
-        data = response.json()
-        assert "detail" in data
-        assert "what" in data["detail"]
-        assert "Population 'nonexistent' not found" in data["detail"]["what"]
-
-
-# =============================================================================
-# GET /api/populations/{id}/profile
-# =============================================================================
-
-
-class TestPopulationProfileEndpoint:
-    """Tests for GET /api/populations/{id}/profile endpoint."""
-
-    def test_profile_returns_per_column_statistics(
-        self,
-        client: TestClient,
-        auth_headers: dict[str, str],
-        populations_dir: Path,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Profile endpoint returns numeric/categorical/boolean profiles."""
-        # Create test population with mixed column types
-        test_file = populations_dir / "profile-test.csv"
-        test_file.write_text(
-            "household_id,income,age,has_children,region\n"
-            "1,50000,45,true,North\n"
-            "2,60000,50,false,South\n"
-            "3,45000,35,true,North\n"
-            "4,70000,55,false,East\n"
-            "5,,30,true,North\n"
-        )
-
-        monkeypatch.setenv("REFORMLAB_DATA_DIR", str(populations_dir.parent))
-
-        response = client.get("/api/populations/profile-test/profile", headers=auth_headers)
-        assert response.status_code == 200
-
-        data = response.json()
-        assert data["id"] == "profile-test"
-        assert "columns" in data
-
-        columns = {c["name"]: c["profile"] for c in data["columns"]}
-
-        # Numeric column profile
-        income_profile = columns["income"]
-        assert income_profile["type"] == "numeric"
-        assert "count" in income_profile
-        assert "mean" in income_profile
-        assert "min" in income_profile
-        assert "max" in income_profile
-        assert "nulls" in income_profile
-        assert income_profile["nulls"] == 1
-        assert "histogram_buckets" in income_profile
-
-        # Boolean column profile
-        has_children_profile = columns["has_children"]
-        assert has_children_profile["type"] == "boolean"
-        assert "true_count" in has_children_profile
-        assert "false_count" in has_children_profile
-
-        # Categorical column profile
-        region_profile = columns["region"]
-        assert region_profile["type"] == "categorical"
-        assert "cardinality" in region_profile
-        assert "value_counts" in region_profile
-
-    def test_profile_returns_404_for_missing_population(
-        self,
-        client: TestClient,
-        auth_headers: dict[str, str],
-        populations_dir: Path,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Profile returns 404 ErrorResponse for non-existent population."""
-        monkeypatch.setenv("REFORMLAB_DATA_DIR", str(populations_dir.parent))
-
-        response = client.get("/api/populations/nonexistent/profile", headers=auth_headers)
-        assert response.status_code == 404
-
-
-# =============================================================================
-# GET /api/populations/{id}/crosstab
-# =============================================================================
-
-
-class TestPopulationCrosstabEndpoint:
-    """Tests for GET /api/populations/{id}/crosstab endpoint."""
-
-    def test_crosstab_returns_cross_tabulated_data(
-        self,
-        client: TestClient,
-        auth_headers: dict[str, str],
-        populations_dir: Path,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Crosstab endpoint returns cross-tabulated data with col_a, col_b, count."""
-        # Create test population
-        test_file = populations_dir / "crosstab-test.csv"
-        test_file.write_text(
-            "household_id,region,decile\n"
-            "1,North,5\n"
-            "2,North,3\n"
-            "3,South,5\n"
-            "4,South,3\n"
-            "5,North,5\n"
-        )
-
-        monkeypatch.setenv("REFORMLAB_DATA_DIR", str(populations_dir.parent))
-
-        response = client.get(
-            "/api/populations/crosstab-test/crosstab?col_a=region&col_b=decile",
-            headers=auth_headers,
-        )
-        assert response.status_code == 200
-
-        data = response.json()
-        assert data["col_a"] == "region"
-        assert data["col_b"] == "decile"
-        assert "data" in data
-        assert "truncated" in data
-
-        # Should have 4 combinations (North-5, North-3, South-5, South-3)
-        assert len(data["data"]) == 4
-
-    def test_crosstab_returns_400_for_invalid_column(
-        self,
-        client: TestClient,
-        auth_headers: dict[str, str],
-        populations_dir: Path,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Crosstab returns 400 ErrorResponse for non-existent column."""
-        test_file = populations_dir / "crosstab-test.csv"
-        test_file.write_text("household_id,income\n1,50000\n")
-
-        monkeypatch.setenv("REFORMLAB_DATA_DIR", str(populations_dir.parent))
-
-        response = client.get(
-            "/api/populations/crosstab-test/crosstab?col_a=nonexistent&col_b=income",
-            headers=auth_headers,
-        )
-        assert response.status_code == 400
-
-        data = response.json()
-        assert "detail" in data
-        assert "what" in data["detail"]
-        assert "Column" in data["detail"]["what"]
-        assert "not found" in data["detail"]["what"]
+import reformlab.server.routes.populations as routes
+from reformlab.population.table import COLUMNS
+from tests.populations import HOUSEHOLDS, make_population
+
+
+@pytest.fixture
+def shipped(tmp_path: Path) -> Path:
+    return tmp_path / "data" / "populations"
+
+
+@pytest.fixture
+def uploaded(tmp_path: Path) -> Path:
+    return tmp_path / ".reformlab" / "uploaded-populations"
+
+
+@pytest.fixture
+def api(client_with_dirs: TestClient, auth_headers: dict[str, str]) -> TestClient:
+    client_with_dirs.headers.update(auth_headers)
+    return client_with_dirs
+
+
+@pytest.fixture
+def get(api: TestClient) -> Callable[[str], Any]:
+    def answer(address: str) -> Any:
+        response = api.get(f"/api/populations{address}")
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    return answer
+
+
+RECIPE: dict[str, Any] = {
+    "title": "France",
+    "description": "Invented for this test.",
+    "years": [2019],
+    "sources": [
+        {"id": "S1", "title": "A survey", "url": "https://example.org", "file": None, "sha256": None}
+    ],
+    "steps": [{"method": "split", "description": "Divide each row", "seed": None, "counts": {"a": 1}}],
+    "assumptions": [
+        {
+            "name": "share",
+            "label": "Homes with gas",
+            "value": 0.4,
+            "unit": "share of homes",
+            "range": "0.3 to 0.5",
+            "source": "",
+            "assumption": "No source gives it",
+        }
+    ],
+    "checks": [
+        {
+            "name": f"check {i}",
+            "obtained": 10.0,
+            "published": 10.0 + i,
+            "unit": "TWh",
+            "source": "S1",
+            "tolerance": 0.05,
+            "passed": not i,
+            "explanation": "Not explained" if i else "",
+        }
+        for i in range(2)
+    ],
+    "warnings": ["Averages only."],
+}
+
+
+def test_the_list_gives_the_size_and_origin_of_each_population(
+    get: Callable[[str], Any], shipped: Path, uploaded: Path
+) -> None:
+    make_population(shipped / "france", **RECIPE)
+    make_population(uploaded / "mine", title="my table.csv")
+
+    france, mine = get("")["populations"]
+
+    assert (france["id"], france["name"], france["origin"]) == ("france", "France", "bundled")
+    assert (france["years"], france["rows"], france["households"]) == ([2019], 2, 40)
+    assert (france["checks_passed"], france["checks_total"]) == (1, 2)
+    assert france["warnings"] == ["Averages only."]
+    assert "sources" not in france
+    assert (mine["name"], mine["origin"], mine["years"]) == ("my table.csv", "uploaded", [])
+
+
+def test_a_population_that_cannot_be_used_is_listed_with_the_reason(
+    get: Callable[[str], Any], api: TestClient, shipped: Path
+) -> None:
+    make_population(shipped / "broken", checks=[{"name": "no figures"}])
+    make_population(shipped / "gone").unlink()
+    make_population(shipped / "kept")
+
+    items = {item["id"]: item for item in get("")["populations"]}
+
+    assert items["kept"]["problem"] is None
+    assert "checks.0.obtained" in items["broken"]["problem"]["why"]
+    assert "no file data.csv" in items["gone"]["problem"]["why"]
+    assert items["gone"]["rows"] is None
+    for name in ("broken", "gone"):
+        answer = api.get(f"/api/populations/{name}")
+        assert answer.status_code == 422
+        assert {key: answer.json()[key] for key in ("what", "why", "fix")} == items[name]["problem"]
+
+
+def test_the_detail_gives_the_whole_recipe(get: Callable[[str], Any], shipped: Path) -> None:
+    make_population(shipped / "france", **RECIPE)
+    detail = get("/france")
+    assert detail["description"] == RECIPE["description"]
+    assert detail["sources"][0] | RECIPE["sources"][0] == detail["sources"][0]
+    for part in ("steps", "assumptions", "checks", "warnings"):
+        assert detail[part] == RECIPE[part]
+
+
+def test_the_columns_of_a_table_are_described(get: Callable[[str], Any]) -> None:
+    columns = get("/columns")
+    assert [column["name"] for column in columns] == [column.name for column in COLUMNS]
+    assert columns[2] == {
+        "name": "income",
+        "label": "Disposable income before the policy",
+        "unit": "EUR per year",
+        "rule": "a number",
+        "required": True,
+        "energy": False,
+    }
+
+
+def test_rows_are_shown_by_page_and_sorted(get: Callable[[str], Any], shipped: Path) -> None:
+    lines = [f"{i},1,{20_000 + i},2" for i in range(150)]
+    make_population(shipped / "france", "\n".join([HOUSEHOLDS.splitlines()[0], *lines]), title="France")
+
+    first = get("/france/preview")
+    assert (first["name"], first["total_rows"], len(first["rows"])) == ("France", 150, 100)
+    assert first["columns"][2] == {
+        "name": "income",
+        "type": "float",
+        "description": "Disposable income before the policy, EUR per year",
+    }
+    page = get("/france/preview?offset=145&limit=10")
+    assert [row["household_id"] for row in page["rows"]] == [145, 146, 147, 148, 149]
+    highest = get("/france/preview?sort_by=income&order=desc&limit=2")
+    assert [row["income"] for row in highest["rows"]] == [20_149, 20_148]
 
 
 class TestWeightedPopulation:
     """Four rows that stand for 12 000 households: both counts are given, and checked by hand."""
 
-    @pytest.fixture()
-    def get(
-        self,
-        client: TestClient,
-        auth_headers: dict[str, str],
-        populations_dir: Path,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> Callable[[str], Any]:
-        (populations_dir / "weighted.csv").write_text(
-            "region,owner,income,household_weight\n"
-            "North,true,10,1000\n"
-            "North,false,20,3000\n"
-            "South,true,30,6000\n"
-            "East,true,,2000\n"
+    @pytest.fixture(autouse=True)
+    def population(self, shipped: Path) -> None:
+        make_population(
+            shipped / "weighted",
+            "household_id,household_weight,income,carbon_emissions,region,surface\n"
+            "1,1000,20000,1,North,10\n"
+            "2,3000,20000,1,North,20\n"
+            "3,6000,20000,1,South,30\n"
+            "4,2000,20000,1,East,\n",
         )
-        monkeypatch.setenv("REFORMLAB_DATA_DIR", str(populations_dir.parent))
-
-        def get(address: str) -> Any:
-            response = client.get(f"/api/populations/weighted/{address}", headers=auth_headers)
-            assert response.status_code == 200, response.text
-            return response.json()
-
-        return get
 
     def test_the_profile_counts_rows_and_households(self, get: Callable[[str], Any]) -> None:
-        columns = {column["name"]: column for column in get("profile")["columns"]}
+        columns = {column["name"]: column for column in get("/weighted/profile")["columns"]}
 
-        assert (columns["income"]["profile"]["count"], columns["income"]["profile"]["mean"]) == (4, 20.0)
-        income = columns["income"]["households"]
-        assert (income["count"], income["nulls"]) == (12_000, 2_000)
-        assert income["null_pct"] == pytest.approx(100 / 6)
-        assert income["mean"] == pytest.approx((10 * 1000 + 20 * 3000 + 30 * 6000) / 10_000)
-        assert income["std"] == pytest.approx(math.sqrt(45))
-        # 4 000 of the 10 000 households with an income have 20 or less, so half of them have 30 or less
-        assert income["median"] == 30
-        assert sum(bucket["count"] for bucket in income["histogram_buckets"]) == 10_000
+        rows = columns["surface"]["profile"]
+        assert (rows["count"], rows["nulls"], rows["mean"], rows["median"]) == (4, 1, 20.0, 20.0)
+        surface = columns["surface"]["households"]
+        assert (surface["count"], surface["nulls"]) == (12_000, 2_000)
+        assert surface["null_pct"] == pytest.approx(100 / 6)
+        assert surface["mean"] == pytest.approx((10 * 1000 + 20 * 3000 + 30 * 6000) / 10_000)
+        assert surface["std"] == pytest.approx(math.sqrt(45))
+        # 4 000 of the 10 000 households with a surface have 20 or less, so the median is 30
+        assert surface["median"] == surface["percentiles"]["p50"] == 30
+        assert sum(bucket["count"] for bucket in surface["histogram_buckets"]) == 10_000
+        assert columns["income"]["households"]["histogram_buckets"] == []  # a single value
 
-        owner = columns["owner"]["households"]
-        assert (owner["true_count"], owner["false_count"]) == (9_000, 3_000)
         assert columns["region"]["profile"]["value_counts"][0] == {"value": "North", "count": 2}
         assert columns["region"]["households"]["value_counts"] == [
             {"value": "South", "count": 6_000},
@@ -497,276 +194,48 @@ class TestWeightedPopulation:
         assert columns["household_weight"]["households"] is None
 
     def test_the_crosstab_counts_rows_or_households(self, get: Callable[[str], Any]) -> None:
-        def counts(address: str) -> dict[tuple[str, bool], int]:
-            return {(row["region"], row["owner"]): row["region_count"] for row in get(address)["data"]}
+        def counts(count: str) -> dict[tuple[str, int | None], int]:
+            answer = get(f"/weighted/crosstab?col_a=region&col_b=surface&count={count}")
+            assert answer["truncated"] is False
+            return {(row["region"], row["surface"]): row["region_count"] for row in answer["data"]}
 
-        assert set(counts("crosstab?col_a=region&col_b=owner").values()) == {1}
-        assert counts("crosstab?col_a=region&col_b=owner&count=households") == {
-            ("South", True): 6_000,
-            ("North", False): 3_000,
-            ("East", True): 2_000,
-            ("North", True): 1_000,
+        assert set(counts("rows").values()) == {1}
+        assert counts("households") == {
+            ("South", 30): 6_000,
+            ("North", 20): 3_000,
+            ("East", None): 2_000,
+            ("North", 10): 1_000,
         }
 
-    @pytest.mark.parametrize(
-        ("replaced", "by", "why"),
-        [
-            ("6000", "-6000", "must hold a number, 0 or more, in every row"),
-            ("6000", "many", "must hold a number, 0 or more, in every row"),
-            ("6000", "", "must hold a number, 0 or more, in every row"),
-            ("000", "000.0e-999", "says that no row stands for any household"),
-            ("household_weight", "weight", "It has no column household_weight"),
-        ],
-    )
-    def test_unusable_weights_are_not_used(
-        self,
-        get: Callable[[str], Any],
-        client: TestClient,
-        auth_headers: dict[str, str],
-        populations_dir: Path,
-        replaced: str,
-        by: str,
-        why: str,
+    def test_a_long_crosstab_says_that_it_is_cut(
+        self, get: Callable[[str], Any], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        file = populations_dir / "weighted.csv"
-        file.write_text(file.read_text().replace(replaced, by))
-        profile = get("profile")
-        assert all(column["households"] is None for column in profile["columns"])
-        assert why in profile["why_rows"]
-        refused = client.get(
-            "/api/populations/weighted/crosstab?col_a=region&col_b=owner&count=households",
-            headers=auth_headers,
-        )
-        assert refused.status_code == 400
-        assert refused.json()["detail"]["what"] == "The households of this population cannot be counted"
-        assert why in refused.json()["detail"]["why"]
+        monkeypatch.setattr(routes, "CROSSTAB_MAX_COMBINATIONS", 2)
+        answer = get("/weighted/crosstab?col_a=region&col_b=surface&count=households")
+        assert answer["truncated"] is True
+        assert [row["region_count"] for row in answer["data"]] == [6_000, 3_000]
+
+    @pytest.mark.parametrize("address", ["preview?sort_by=age", "crosstab?col_a=age&col_b=region"])
+    def test_a_column_that_does_not_exist_is_named(self, api: TestClient, address: str) -> None:
+        answer = api.get(f"/api/populations/weighted/{address}")
+        assert answer.status_code == 422
+        assert "'age'" in answer.json()["what"] and "surface" in answer.json()["why"]
 
 
-# =============================================================================
-# POST /api/populations/upload
-# =============================================================================
+@pytest.mark.parametrize(
+    "address", ["", "/preview", "/profile", "/crosstab?col_a=a&col_b=b", "/investment-decisions"]
+)
+def test_an_unknown_population_is_named_everywhere(api: TestClient, address: str) -> None:
+    answer = api.get(f"/api/populations/missing{address}")
+    assert answer.status_code == 404
+    assert "'missing'" in answer.json()["what"]
+    assert answer.json()["fix"]
 
 
-class TestPopulationUploadEndpoint:
-    """Tests for POST /api/populations/upload endpoint."""
-
-    def test_upload_csv_creates_population_with_sidecar(
-        self,
-        client: TestClient,
-        auth_headers: dict[str, str],
-        uploaded_dir: Path,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Upload endpoint creates population file and metadata sidecar."""
-        monkeypatch.setenv("REFORMLAB_UPLOADED_POPULATIONS_DIR", str(uploaded_dir))
-
-        csv_content = "household_id,person_id,income\n1,1,50000\n1,2,30000\n"
-        files = {"file": ("test-pop.csv", csv_content, "text/csv")}
-
-        response = client.post(
-            "/api/populations/upload",
-            headers=auth_headers,
-            files=files,
-        )
-        assert response.status_code == 200
-
-        data = response.json()
-        assert "id" in data
-        assert data["id"].startswith("uploaded-")
-        assert data["valid"] is True
-        assert "row_count" in data
-        assert "column_count" in data
-        assert "matched_columns" in data
-
-        # Check files were created
-        population_id = data["id"]
-        data_file = uploaded_dir / f"{population_id}.csv"
-        meta_file = uploaded_dir / f"{population_id}.meta.json"
-        assert data_file.exists()
-        assert meta_file.exists()
-
-        # Check metadata
-        meta = json.loads(meta_file.read_text())
-        assert meta["origin"] == "uploaded"
-        assert meta["id"] == population_id
-
-        # Nothing says where the file comes from, so the screen must not show it as official data
-        library = client.get("/api/populations", headers=auth_headers).json()["populations"]
-        (item,) = [population for population in library if population["id"] == population_id]
-        evidence = [item[key] for key in ("canonical_origin", "access_mode", "trust_status")]
-        assert evidence == ["synthetic-public", "bundled", "exploratory"]
-
-    def test_upload_rejects_non_csv_parquet_files(
-        self,
-        client: TestClient,
-        auth_headers: dict[str, str],
-        uploaded_dir: Path,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Upload endpoint rejects non-CSV/Parquet files."""
-        monkeypatch.setenv("REFORMLAB_UPLOADED_POPULATIONS_DIR", str(uploaded_dir))
-
-        files = {"file": ("test.txt", "not a csv", "text/plain")}
-
-        response = client.post(
-            "/api/populations/upload",
-            headers=auth_headers,
-            files=files,
-        )
-        assert response.status_code == 400
-
-
-# =============================================================================
-# DELETE /api/populations/{id}
-# =============================================================================
-
-
-class TestPopulationDeleteEndpoint:
-    """Tests for DELETE /api/populations/{id} endpoint."""
-
-    def test_delete_allows_removing_uploaded_population(
-        self,
-        client: TestClient,
-        auth_headers: dict[str, str],
-        populations_dir: Path,
-        uploaded_dir: Path,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """DELETE endpoint removes uploaded population files and returns 204."""
-        monkeypatch.setenv("REFORMLAB_DATA_DIR", str(populations_dir.parent))
-        monkeypatch.setenv("REFORMLAB_UPLOADED_POPULATIONS_DIR", str(uploaded_dir))
-
-        # Create uploaded population
-        pop_id = "uploaded-test-123"
-        data_file = uploaded_dir / f"{pop_id}.csv"
-        data_file.write_text("household_id,income\n1,50000\n")
-
-        meta_file = uploaded_dir / f"{pop_id}.meta.json"
-        meta_file.write_text(json.dumps({
-            "id": pop_id,
-            "origin": "uploaded",
-            "created_date": "2026-03-27T12:00:00Z",
-        }))
-
-        response = client.delete(f"/api/populations/{pop_id}", headers=auth_headers)
-        assert response.status_code == 204
-        assert not data_file.exists()
-        assert not meta_file.exists()
-
-    def test_delete_rejects_removing_builtin_population(
-        self,
-        client: TestClient,
-        auth_headers: dict[str, str],
-        populations_dir: Path,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """DELETE endpoint returns 403 for built-in populations."""
-        # Create a built-in population (in data/populations/)
-        test_file = populations_dir / "builtin-test.csv"
-        test_file.write_text("household_id,income\n1,50000\n")
-
-        monkeypatch.setenv("REFORMLAB_DATA_DIR", str(populations_dir.parent))
-
-        response = client.delete("/api/populations/builtin-test", headers=auth_headers)
-        assert response.status_code == 403
-
-        data = response.json()
-        assert "detail" in data
-        assert "what" in data["detail"]
-        assert "Cannot delete built-in population" in data["detail"]["what"]
-
-    def test_delete_returns_404_for_nonexistent_population(
-        self,
-        client: TestClient,
-        auth_headers: dict[str, str],
-        populations_dir: Path,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """DELETE endpoint returns 404 for non-existent population."""
-        monkeypatch.setenv("REFORMLAB_DATA_DIR", str(populations_dir.parent))
-
-        response = client.delete("/api/populations/nonexistent", headers=auth_headers)
-        assert response.status_code == 404
-
-
-
-# =============================================================================
-# Parquet file support
-# =============================================================================
-
-
-class TestParquetFileSupport:
-    """Tests for Parquet file handling in population endpoints."""
-
-    def test_preview_works_with_parquet_file(
-        self,
-        client: TestClient,
-        auth_headers: dict[str, str],
-        populations_dir: Path,
-        sample_parquet_population: Path,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Preview endpoint works with Parquet files."""
-        # Copy parquet file to populations directory
-        target_file = populations_dir / "parquet-test.parquet"
-        target_file.write_bytes(sample_parquet_population.read_bytes())
-
-        monkeypatch.setenv("REFORMLAB_DATA_DIR", str(populations_dir.parent))
-
-        response = client.get("/api/populations/parquet-test/preview", headers=auth_headers)
-        assert response.status_code == 200
-
-        data = response.json()
-        assert data["id"] == "parquet-test"
-        assert data["total_rows"] == 4
-        assert len(data["columns"]) == 5
-
-    def test_profile_works_with_parquet_file(
-        self,
-        client: TestClient,
-        auth_headers: dict[str, str],
-        populations_dir: Path,
-        sample_parquet_population: Path,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Profile endpoint works with Parquet files."""
-        target_file = populations_dir / "parquet-test.parquet"
-        target_file.write_bytes(sample_parquet_population.read_bytes())
-
-        monkeypatch.setenv("REFORMLAB_DATA_DIR", str(populations_dir.parent))
-
-        response = client.get("/api/populations/parquet-test/profile", headers=auth_headers)
-        assert response.status_code == 200
-
-        data = response.json()
-        assert data["id"] == "parquet-test"
-        assert len(data["columns"]) == 5
-
-    def test_upload_accepts_parquet_file(
-        self,
-        client: TestClient,
-        auth_headers: dict[str, str],
-        uploaded_dir: Path,
-        sample_parquet_population: Path,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Upload endpoint accepts Parquet files."""
-        monkeypatch.setenv("REFORMLAB_UPLOADED_POPULATIONS_DIR", str(uploaded_dir))
-
-        files = {
-            "file": (
-                "test-pop.parquet",
-                sample_parquet_population.read_bytes(),
-                "application/octet-stream",
-            )
-        }
-
-        response = client.post(
-            "/api/populations/upload",
-            headers=auth_headers,
-            files=files,
-        )
-        assert response.status_code == 200
-
-        data = response.json()
-        assert data["valid"] is True
+def test_only_an_uploaded_population_can_be_deleted(api: TestClient, shipped: Path, uploaded: Path) -> None:
+    make_population(shipped / "france")
+    make_population(uploaded / "mine")
+    statuses = [api.delete(f"/api/populations/{name}").status_code for name in ("france", "mine", "mine")]
+    assert statuses == [403, 204, 404]
+    assert (shipped / "france" / "data.csv").exists()
+    assert not (uploaded / "mine").exists()

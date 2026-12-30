@@ -16,6 +16,7 @@ vi.mock("@/api/runs", () => ({
   checkMemory: vi.fn(),
 }));
 
+import { mockPopulation } from "@/__tests__/mock-library";
 import { checkMemory } from "@/api/runs";
 import { ValidationGate } from "../ValidationGate";
 import type { ValidationContext } from "../validationChecks";
@@ -34,7 +35,7 @@ function makeContext(overrides: Partial<ValidationContext> = {}): ValidationCont
       isBaseline: false,
       baselineRef: null,
       portfolioName: "My Portfolio",
-      populationIds: ["fr-synthetic-2024"],
+      populationIds: ["made-up-100"],
       engineConfig: {
         startYear: 2025,
         endYear: 2030,
@@ -43,8 +44,7 @@ function makeContext(overrides: Partial<ValidationContext> = {}): ValidationCont
       policyType: "carbon-tax",
       lastRunId: null,
     },
-    populations: [{ id: "fr-synthetic-2024", name: "FR 2024", households: 100000, source: "INSEE", year: 2024 }],
-    dataFusionResult: null,
+    populations: [mockPopulation()],
     portfolios: [{ name: "My Portfolio", description: "", version_id: "v1", policy_count: 1 }],
     investment: null,
     ...overrides,

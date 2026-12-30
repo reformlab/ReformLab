@@ -8,9 +8,14 @@
 
 import { checkMemory } from "@/api/runs";
 import type { WorkspaceScenario } from "@/types/workspace";
-import type { GenerationResult, InvestmentDecisions, PortfolioListItem } from "@/api/types";
-import type { Population } from "@/types/library";
+import type {
+  GroupColumnsResponse,
+  InvestmentDecisions,
+  PopulationLibraryItem,
+  PortfolioListItem,
+} from "@/api/types";
 import { whyNoInvestment } from "@/utils/investment";
+import { missingColumns } from "@/utils/results-kept";
 import { scenarioPolicy } from "@/utils/scenarioPolicy";
 
 // ============================================================================
@@ -25,11 +30,12 @@ export interface ValidationCheckResult {
 
 export interface ValidationContext {
   scenario: WorkspaceScenario | null;
-  populations: Population[];
-  dataFusionResult: GenerationResult | null;
+  populations: PopulationLibraryItem[];
   portfolios: PortfolioListItem[];
   /** What the population says of its cars and heating systems, once known. */
   investment: InvestmentDecisions | null;
+  /** The columns of the population that can group the results, once known. */
+  groupColumns?: GroupColumnsResponse | null;
 }
 
 /** `Answer` is a promise for a check that asks the server: it only runs on a click. */
@@ -104,6 +110,21 @@ const investmentDecisionsCheck: ValidationCheck = {
   },
 };
 
+const groupColumnsCheck: ValidationCheck = {
+  id: "group-columns",
+  label: "Groups possible",
+  severity: "error",
+  fn: ({ scenario, groupColumns }) => {
+    const { keep, groupBy = [] } = scenario?.engineConfig ?? {};
+    const missing = keep === "groups" && groupColumns ? missingColumns(groupBy, groupColumns) : [];
+    return {
+      passed: missing.length === 0,
+      message: missing.length > 0 ? `This population has no column ${missing.join(", ")} to group the results by` : "",
+      severity: "error",
+    };
+  },
+};
+
 const memoryPreflightCheck: ValidationCheck<Promise<ValidationCheckResult>> = {
   id: "memory-preflight",
   label: "Memory preflight",
@@ -139,6 +160,7 @@ export const VALIDATION_CHECKS: ValidationCheck[] = [
   populationSelectedCheck,
   timeHorizonValidCheck,
   investmentDecisionsCheck,
+  groupColumnsCheck,
 ];
 
 // Export individual checks for unit testing
@@ -147,5 +169,6 @@ export {
   populationSelectedCheck,
   timeHorizonValidCheck,
   investmentDecisionsCheck,
+  groupColumnsCheck,
   memoryPreflightCheck,
 };

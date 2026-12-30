@@ -11,7 +11,7 @@ The stable Python API for running simulations and managing scenarios.
 
 Core functions:
     - run_scenario: Simulate one policy, year by year
-    - load_population: Load population data from CSV/Parquet
+    - load_population: Read a table with one row per household, CSV or Parquet
     - check_memory_requirements: Preflight memory-risk check before execution
 
 Result types:
@@ -23,6 +23,7 @@ Configuration types:
 
 Error types:
     - ConfigurationError: Invalid configuration before execution
+    - PopulationError: Table that cannot be used, with the lines to correct
     - MemoryWarning: Memory-risk warning category for preflight alerts
     - SimulationError: Execution failure during simulation
 
@@ -35,7 +36,7 @@ Example, run as a test (``tests/interfaces/test_api.py``):
     ...     year_schedule=YearSchedule(2026, 2027),
     ...     policy=CarbonTaxParameters(rate_schedule={2026: 50.0, 2027: 60.0}),  # EUR per tCO2
     ... )
-    >>> population = load_population("data/populations/demo-quickstart-100.csv")  # test data
+    >>> population = load_population("tests/fixtures/populations/made-up-100/data.csv")
     >>> adapter = SimpleCarbonTaxAdapter()
     >>> result = run_scenario(scenario, population=population, adapter=adapter, seed=42)
     >>> print(result)
@@ -48,6 +49,7 @@ from reformlab.interfaces import (
     ConfigurationError,
     MemoryCheckResult,
     MemoryWarning,
+    PopulationError,
     ScenarioConfig,
     SimpleCarbonTaxAdapter,
     SimulationError,
@@ -76,6 +78,7 @@ __all__ = [
     # Error types
     "ConfigurationError",
     "MemoryWarning",
+    "PopulationError",
     "SimulationError",
     "ValidationErrors",
     "ValidationIssue",

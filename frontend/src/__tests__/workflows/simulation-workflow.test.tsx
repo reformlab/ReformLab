@@ -42,7 +42,7 @@ vi.mock("@/contexts/AppContext", () => ({
       isBaseline: false,
       baselineRef: null,
       portfolioName: "carbon-tax-flat",
-      populationIds: ["fr-synthetic-2024"],
+      populationIds: ["made-up-100"],
       engineConfig: {
         startYear: 2025,
         endYear: 2030,
@@ -118,7 +118,7 @@ describe("Simulation Runner workflow", () => {
       expect(runScenario).toHaveBeenCalledWith(
         expect.objectContaining({
           portfolio_name: "carbon-tax-flat",
-          population_id: "fr-synthetic-2024",
+          population_id: "made-up-100",
           start_year: 2025,
           end_year: 2030,
         }),

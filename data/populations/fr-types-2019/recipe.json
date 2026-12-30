@@ -1,0 +1,491 @@
+{
+  "id": "fr-types-2019",
+  "title": "French households in 1,680 types, 2019",
+  "description": "Households of mainland France by standard of living, number of cars, home and heating. Each line stands for up to 208,000 households, all alike. Built from tables published by SDES and INSEE, so it does not show the differences inside a type.",
+  "years": [
+    2019
+  ],
+  "sources": [
+    {
+      "id": "A",
+      "title": "SDES, Enquête mobilité des personnes 2018-2019, données individuelles anonymisées",
+      "url": "https://www.statistiques.developpement-durable.gouv.fr/resultats-detailles-de-lenquete-mobilite-des-personnes-de-2019",
+      "published": "2024-12-16",
+      "downloaded": "2026-12-30",
+      "licence": "Licence Ouverte (https://www.statistiques.developpement-durable.gouv.fr/mentions-legales)",
+      "file": "https://www.statistiques.developpement-durable.gouv.fr/media/5052/download?inline",
+      "sha256": "bf8bf76fcdf4b7700701ff91832e484ec79a0651be53dda9d753069d1be450e3"
+    },
+    {
+      "id": "B",
+      "title": "SDES, Équipement des ménages en véhicules - EMP 2019, tableaux 1, 2, 4.2 et 4.3",
+      "url": "https://www.statistiques.developpement-durable.gouv.fr/resultats-detailles-de-lenquete-mobilite-des-personnes-de-2019",
+      "published": "2021-12-22",
+      "downloaded": "2026-12-30",
+      "licence": "Licence Ouverte (https://www.statistiques.developpement-durable.gouv.fr/mentions-legales)",
+      "file": "https://www.statistiques.developpement-durable.gouv.fr/media/5038/download?inline",
+      "sha256": "1ab2d7876ae719dd1bbb789adcf6a60e84d0449ec611389c84bccd8c70624c28"
+    },
+    {
+      "id": "C",
+      "title": "INSEE, Logements ordinaires en 2023, recensement de la population, fichier détail",
+      "url": "https://www.insee.fr/fr/statistiques/9070285",
+      "published": "2026-10-15",
+      "downloaded": "2026-12-30",
+      "licence": "Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)",
+      "file": "https://www.insee.fr/fr/statistiques/fichier/9070285/RP2023_logemt.parquet",
+      "sha256": "5c3c036df350bb21b4a5109f647f1609683c540ecc5c7d193a801f512bf2e137"
+    },
+    {
+      "id": "D",
+      "title": "SDES (source Ceren), Consommation d'énergie par usage et parc de logements par énergie de chauffage",
+      "url": "https://www.statistiques.developpement-durable.gouv.fr/consommation-denergie-par-usage-et-parc-de-logements-par-energie-de-chauffage",
+      "published": "2026-07-17",
+      "downloaded": "2026-12-30",
+      "licence": "Licence Ouverte (https://www.statistiques.developpement-durable.gouv.fr/mentions-legales)",
+      "file": "https://www.statistiques.developpement-durable.gouv.fr/media/6410/download?inline",
+      "sha256": "ac766d1f06f1d51c3a2a666fe298d5e78f7d0927acd8e7d1597bda2a8923e7cc"
+    },
+    {
+      "id": "E",
+      "title": "SDES, Bilan de la circulation en 2022, tableau G3.b",
+      "url": "https://www.statistiques.developpement-durable.gouv.fr/bilan-de-la-circulation-en-2022",
+      "published": "2023-11-16",
+      "downloaded": "2026-12-30",
+      "licence": "Licence Ouverte (https://www.statistiques.developpement-durable.gouv.fr/mentions-legales)",
+      "file": "https://www.statistiques.developpement-durable.gouv.fr/media/6815/download?inline",
+      "sha256": "cef7c00cebd8222b1a9843a24ae4258305a7fb58f5e967367f9d6f9409c5caac"
+    },
+    {
+      "id": "F",
+      "title": "SDES, Bilan énergétique de la France pour 2019, séries longues",
+      "url": "https://www.statistiques.developpement-durable.gouv.fr/bilan-energetique-de-la-france-pour-2019",
+      "published": "2021-01-27",
+      "downloaded": "2026-12-30",
+      "licence": "Licence Ouverte (https://www.statistiques.developpement-durable.gouv.fr/mentions-legales)",
+      "file": "https://www.statistiques.developpement-durable.gouv.fr/media/4257/download?inline",
+      "sha256": "f09c1c68ccfecd2483547c60e053bb793d0ab0422d9690672e3be55eb2cc931b"
+    },
+    {
+      "id": "S5",
+      "title": "OFEV, Facteurs d'émission de CO2, tableaux 1 et 2",
+      "url": "https://www.bafu.admin.ch/dam/fr/sd-web/NlGIhzJ8OW0t/Faktenblatt_CO2-Emissionsfaktoren_01-2026_FR.pdf",
+      "published": "2026-01",
+      "downloaded": "2026-12-30",
+      "licence": "not checked",
+      "file": null,
+      "sha256": null
+    },
+    {
+      "id": "S6",
+      "title": "INSEE, Revenu disponible des ménages, figure 2",
+      "url": "https://www.insee.fr/fr/statistiques/5371205?sommaire=5371304",
+      "published": "2021-05-27",
+      "downloaded": "2026-12-30",
+      "licence": "Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)",
+      "file": null,
+      "sha256": null
+    },
+    {
+      "id": "S7",
+      "title": "INSEE, Niveau de vie des personnes, figures 1 et 2",
+      "url": "https://www.insee.fr/fr/statistiques/5371207?sommaire=5371304",
+      "published": "2021-05-27",
+      "downloaded": "2026-12-30",
+      "licence": "Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)",
+      "file": null,
+      "sha256": null
+    },
+    {
+      "id": "S9",
+      "title": "Callonnec, Gouëdard, Jolivet, Contribution climat-solidarité, partie 2 et tableau 3",
+      "url": "https://portail.documentation.developpement-durable.gouv.fr/pub/ITMOUV00253925-fiche-technique-sur-contribution-climat-solidarite.html",
+      "published": "2019-03",
+      "downloaded": "2026-12-30",
+      "licence": "not checked",
+      "file": null,
+      "sha256": null
+    },
+    {
+      "id": "S10",
+      "title": "Douenne, document de travail FAERE 2018.10, partie 3",
+      "url": "http://faere.fr/pub/WorkingPapers/Douenne_FAERE_WP2018.10.pdf",
+      "published": "2018",
+      "downloaded": "not read again",
+      "licence": "not checked",
+      "file": null,
+      "sha256": null
+    },
+    {
+      "id": "S12",
+      "title": "Malliet, OFCE Policy brief 62, page 8, tableau 1 et graphique 6 (enquête de 2011)",
+      "url": "https://ife.eco/ofce/pdf/pbrief/2020/OFCEpbrief62.pdf",
+      "published": "2020-01",
+      "downloaded": "2026-12-30",
+      "licence": "not checked",
+      "file": null,
+      "sha256": null
+    }
+  ],
+  "steps": [
+    {
+      "method": "litres = cars x kilometres x litres per 100 km",
+      "description": "One line per tenth and number of cars, from B. Cars that did not drive in the year and cars without petrol or diesel burn nothing.",
+      "counts": {
+        "lines": 40,
+        "households": 29253125
+      },
+      "seed": null
+    },
+    {
+      "method": "scale each tenth to a tenth of the households",
+      "description": "One factor per tenth on the weights, because the tenths of the survey are uneven.",
+      "counts": {
+        "factor of tenth 1": 0.9634,
+        "factor of tenth 2": 1.0397,
+        "factor of tenth 3": 0.9728,
+        "factor of tenth 4": 1.0187,
+        "factor of tenth 5": 1.0168,
+        "factor of tenth 6": 0.9944,
+        "factor of tenth 7": 0.7187,
+        "factor of tenth 8": 1.5487,
+        "factor of tenth 9": 1.0236,
+        "factor of tenth 10": 1.0129
+      },
+      "seed": null
+    },
+    {
+      "method": "bring the homes back to 2019",
+      "description": "One factor by heating energy on the homes of the census (C), whose middle year is 2023: the share of this energy among the main homes in 2019, over its share in 2023 (D).",
+      "counts": {
+        "factor, gas": 1.0061,
+        "factor, oil": 1.3281,
+        "factor, other": 0.9443
+      },
+      "seed": null
+    },
+    {
+      "method": "split by shares",
+      "description": "Each line becomes one line per dwelling (house or flat), heating energy and surface band, with the shares of these homes among households with the same cars. The last of these is dropped while fewer than 100 census lines are alike.",
+      "counts": {
+        "lines": 1680,
+        "lines split with 1 of these 1": 40
+      },
+      "seed": null
+    },
+    {
+      "method": "scale to a total",
+      "description": "Gas and oil are proportional to the surface of the homes heated with them, with one factor each so that the national total of 2019 is the published one (D).",
+      "counts": {
+        "m3 of gas per m2": 15.316,
+        "litres of oil per m2": 16.276
+      },
+      "seed": null
+    },
+    {
+      "method": "scale to a total",
+      "description": "Income is the mean standard of living of the tenth (S7) times the consumption units of the household, with one factor so that the mean income is the published one of 2018 (S6).",
+      "counts": {
+        "factor": 1.0094,
+        "mean income in EUR": 37670.0
+      },
+      "seed": null
+    }
+  ],
+  "assumptions": [
+    {
+      "name": "litres_per_100km",
+      "label": "Fuel used by the cars of households",
+      "value": {
+        "petrol": 6.7,
+        "diesel": 6.34
+      },
+      "unit": "litres per 100 km",
+      "range": "petrol 6.7 to 6.9, diesel 6.0 to 6.34 (E: all cars registered in France in 2019)",
+      "source": "A: mean of the answers of the survey, computed by fr_households_2019.py, because no published table of the survey gives it",
+      "assumption": "The same for every tenth."
+    },
+    {
+      "name": "km_by_energy",
+      "label": "A diesel car drives more than a petrol one",
+      "value": 1.58,
+      "unit": "times the kilometres of a petrol car",
+      "range": "1 (as much) to 1.58 (as published for all households)",
+      "source": "B, table 4.3",
+      "assumption": "The same ratio in every tenth: the table by tenth does not tell energies apart."
+    },
+    {
+      "name": "consumption_units",
+      "label": "Consumption units of a household of each tenth",
+      "value": [
+        1.557,
+        1.518,
+        1.468,
+        1.549,
+        1.497,
+        1.516,
+        1.509,
+        1.554,
+        1.524,
+        1.491
+      ],
+      "unit": "consumption units",
+      "range": "tenths 1 to 10 in the survey of 2011 (S12, table 1): from 1.89 to 1.54",
+      "source": "A: mean of each tenth, computed by fr_households_2019.py",
+      "assumption": "The same for every household of a tenth, whatever its number of cars. It changes the income, not the tax."
+    },
+    {
+      "name": "km_by_car",
+      "label": "Every car of a tenth drives as much",
+      "value": "the same for the only car of a household and for each of three",
+      "unit": "",
+      "range": "not in the tables of B used here, which give the kilometres by tenth",
+      "source": "B, table 4.2",
+      "assumption": "The tax on motor fuels is therefore proportional to the number of cars. fr-households-2019 has the kilometres of each car."
+    },
+    {
+      "name": "heating_link",
+      "label": "How a home and its heating depend on the household",
+      "value": "same shares among households with the same number of cars",
+      "unit": "",
+      "range": "from the same shares for all households to the groups of fr-households-2019",
+      "source": "C for the shares",
+      "assumption": "No public file gives both the income and the heating of a household. Two households alike in the other columns are supposed to have the same heating and the same surface whatever their income."
+    },
+    {
+      "name": "homes_of_2019",
+      "label": "Homes heated with oil, over those of the census of 2021 to 2025",
+      "value": 1.33,
+      "unit": "times",
+      "range": "1 (homes as counted) to 1.33. With 1, each home heated with oil burns a third more of it; the total does not move, and tenths by less than 1 %",
+      "source": "D for the homes of 2019 and 2023",
+      "assumption": "Oil heating went back as fast in houses and flats, in every department and for every household."
+    },
+    {
+      "name": "heating_use",
+      "label": "Gas and oil used by square metre",
+      "value": "the same in every home heated with that energy",
+      "unit": "",
+      "range": "from the same use by square metre to the same use by home",
+      "source": "D for the national totals",
+      "assumption": "The census measures no consumption. Gas for cooking or hot water in a home heated otherwise is counted in the homes heated with gas."
+    },
+    {
+      "name": "surfaces",
+      "label": "Surface taken for each band of the census",
+      "value": [
+        25,
+        35,
+        50,
+        70,
+        90,
+        110,
+        140
+      ],
+      "unit": "m2",
+      "range": "last band: 130 to 160 m2",
+      "source": "C for the bands",
+      "assumption": "Middle of each band. The last one, 120 m2 or more, has no middle."
+    },
+    {
+      "name": "oil_products",
+      "label": "Bottled and tank gas counted as heating oil",
+      "value": "same energy, in litres of heating oil",
+      "unit": "",
+      "range": "0 to 11 % less CO2 from these homes for the part that is bottled or tank gas",
+      "source": "D for the quantity, S5 for the CO2: 73.7 tCO2/TJ for heating oil, 65.5 for LPG",
+      "assumption": "The engine has no separate column for these gases."
+    },
+    {
+      "name": "income_in_a_tenth",
+      "label": "Income of the households of a tenth",
+      "value": "all at the mean standard of living of their tenth",
+      "unit": "EUR a year by consumption unit",
+      "range": "limits between tenths before scaling: 11,210, 14,150, 16,680, 18,990, 21,250, 23,750, 26,680, 30,820 and 39,130",
+      "source": "S7, figure 1, 2018",
+      "assumption": "The survey gives the tenth of a household, not its income. The tenths of S7 are tenths of persons, those of the survey tenths of households."
+    },
+    {
+      "name": "even_tenths",
+      "label": "Households in each tenth",
+      "value": 10,
+      "unit": "% of households",
+      "range": "in the survey: 13.9 % in tenth 7, 6.5 % in tenth 8, 9.6 to 10.4 % in the others",
+      "source": "B, table 1",
+      "assumption": "The tenths of the survey come from declared incomes, often rounded. Without this step the tool would show no household in some tenths."
+    }
+  ],
+  "checks": [
+    {
+      "name": "Tax paid on motor fuels",
+      "obtained": 2.9021,
+      "published": 3.1313,
+      "unit": "bn EUR a year",
+      "source": "S9, table 3, 2019",
+      "tolerance": 0.1,
+      "explanation": "",
+      "passed": true
+    },
+    {
+      "name": "Tax paid on energy at home",
+      "obtained": 1.8848,
+      "published": 2.1,
+      "unit": "bn EUR a year",
+      "source": "S9, part 2.1, 2019",
+      "tolerance": 0.1,
+      "explanation": "Not explained. Homes burn here what D measured in 2019. S9 was written in March 2019, so its amount is a forecast, and its table on homes could not be read.",
+      "passed": false
+    },
+    {
+      "name": "Tax paid in total",
+      "obtained": 4.7869,
+      "published": 5.2,
+      "unit": "bn EUR a year",
+      "source": "S9, part 2.1, 2019",
+      "tolerance": 0.1,
+      "explanation": "",
+      "passed": true
+    },
+    {
+      "name": "Tax paid by household",
+      "obtained": 163.6374,
+      "published": 176.0,
+      "unit": "EUR a year",
+      "source": "S12, page 8, 2011",
+      "tolerance": 0.1,
+      "explanation": "",
+      "passed": true
+    },
+    {
+      "name": "Tax paid by tenth 1",
+      "obtained": 104.9959,
+      "published": 96.1,
+      "unit": "EUR a year",
+      "source": "S12, graph 6, 2011",
+      "tolerance": 0.15,
+      "explanation": "",
+      "passed": true
+    },
+    {
+      "name": "Tax paid by tenth 2",
+      "obtained": 124.4441,
+      "published": 123.3,
+      "unit": "EUR a year",
+      "source": "S12, graph 6, 2011",
+      "tolerance": 0.15,
+      "explanation": "",
+      "passed": true
+    },
+    {
+      "name": "Tax paid by tenth 3",
+      "obtained": 143.7883,
+      "published": 138.4,
+      "unit": "EUR a year",
+      "source": "S12, graph 6, 2011",
+      "tolerance": 0.15,
+      "explanation": "",
+      "passed": true
+    },
+    {
+      "name": "Tax paid by tenth 4",
+      "obtained": 158.1371,
+      "published": 151.8,
+      "unit": "EUR a year",
+      "source": "S12, graph 6, 2011",
+      "tolerance": 0.15,
+      "explanation": "",
+      "passed": true
+    },
+    {
+      "name": "Tax paid by tenth 5",
+      "obtained": 168.4667,
+      "published": 167.9,
+      "unit": "EUR a year",
+      "source": "S12, graph 6, 2011",
+      "tolerance": 0.15,
+      "explanation": "",
+      "passed": true
+    },
+    {
+      "name": "Tax paid by tenth 6",
+      "obtained": 173.3162,
+      "published": 191.8,
+      "unit": "EUR a year",
+      "source": "S12, graph 6, 2011",
+      "tolerance": 0.15,
+      "explanation": "",
+      "passed": true
+    },
+    {
+      "name": "Tax paid by tenth 7",
+      "obtained": 190.1856,
+      "published": 194.8,
+      "unit": "EUR a year",
+      "source": "S12, graph 6, 2011",
+      "tolerance": 0.15,
+      "explanation": "",
+      "passed": true
+    },
+    {
+      "name": "Tax paid by tenth 8",
+      "obtained": 190.061,
+      "published": 205.5,
+      "unit": "EUR a year",
+      "source": "S12, graph 6, 2011",
+      "tolerance": 0.15,
+      "explanation": "",
+      "passed": true
+    },
+    {
+      "name": "Tax paid by tenth 9",
+      "obtained": 195.0958,
+      "published": 241.4,
+      "unit": "EUR a year",
+      "source": "S12, graph 6, 2011",
+      "tolerance": 0.15,
+      "explanation": "Not explained in full. Homes and their heating do not depend directly on income here (see the assumption heating_link), which may hide part of what these households burn. S12 describes the survey of 2011, not 2019.",
+      "passed": false
+    },
+    {
+      "name": "Tax paid by tenth 10",
+      "obtained": 187.8833,
+      "published": 250.3,
+      "unit": "EUR a year",
+      "source": "S12, graph 6, 2011",
+      "tolerance": 0.15,
+      "explanation": "Not explained in full. Homes and their heating do not depend directly on income here (see the assumption heating_link), which may hide part of what these households burn. S12 describes the survey of 2011, not 2019.",
+      "passed": false
+    },
+    {
+      "name": "Homes heated with gas",
+      "obtained": 10.183,
+      "published": 10.58,
+      "unit": "million homes",
+      "source": "D, sheet parc_residences, 2019",
+      "tolerance": 0.1,
+      "explanation": "Almost true by construction: the shares were brought to those of this source. It checks the step, not the population.",
+      "passed": true
+    },
+    {
+      "name": "Homes heated with oil or bottled gas",
+      "obtained": 3.5697,
+      "published": 3.42,
+      "unit": "million homes",
+      "source": "D, sheet parc_residences, 2019",
+      "tolerance": 0.1,
+      "explanation": "Almost true by construction: the shares were brought to those of this source. It checks the step, not the population.",
+      "passed": true
+    }
+  ],
+  "warnings": [
+    "The years are mixed: cars and kilometres from May 2018 to April 2019, energy at home in 2019, income in 2018, homes from 2021 to 2025 with the heating energies of 2019.",
+    "Mainland France only. Motorcycles are not counted.",
+    "Tenths 9 and 10 pay 18 to 25 % less here than in a published study (S12): do not conclude on them."
+  ],
+  "output": {
+    "file": "data.parquet",
+    "sha256": "6954260f240e2e3f5ffae5f0a329fc86e4b235841daa0785ddf14a80aada83bc",
+    "rows": 1680,
+    "households": 29253125
+  }
+}

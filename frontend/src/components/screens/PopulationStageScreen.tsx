@@ -1,75 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/**
- * PopulationStageScreen — stateful coordinator for Stage 2 (Population).
- *
- * Restructured from three peer tabs (Library/Build/Explorer)
- * to two-step flow (Source → Inspect).
- *
- * Reads activeSubView from AppContext and renders:
- *   - "source" or null or "data-fusion": Source flow (Library default, Build via button)
- *   - "inspect" or "population-explorer": PopulationExplorer (gated behind selection)
- *
- * Also manages local state: Quick Preview overlay, uploaded populations.
- */
+/** Step 2: the library of populations ("source"), then one population in detail ("inspect"). */
 
-import { useMemo, useState, useEffect, useRef } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
-import { useAppState } from "@/contexts/AppContext";
-import { DataFusionWorkbench } from "@/components/screens/DataFusionWorkbench";
-import { PopulationLibraryScreen } from "@/components/screens/PopulationLibraryScreen";
+import { ApiError } from "@/api/client";
+import { deletePopulation } from "@/api/populations";
+import { PopulationExplorer, type ExplorerTab } from "@/components/population/PopulationExplorer";
 import { PopulationQuickPreview } from "@/components/population/PopulationQuickPreview";
-import { PopulationExplorer } from "@/components/population/PopulationExplorer";
 import { PopulationUploadZone } from "@/components/population/PopulationUploadZone";
-import type { GenerationResult, PopulationLibraryItem } from "@/api/types";
-import { deletePopulation, getPopulationPreview } from "@/api/populations";
-
-// ============================================================================
-// Constants
-// ============================================================================
-
-// ============================================================================
-// Helpers
-// ============================================================================
-
-/** Map API populations to PopulationLibraryItem.
-
-Preserves all evidence fields from API response.
-The API returns PopulationLibraryItem with dual-field design (legacy + canonical).
-*/
-function toLibraryItem(p: PopulationLibraryItem): PopulationLibraryItem {
-  return p;
-}
-
-// ============================================================================
-// Module-level cache for uploaded populations
-// ============================================================================
-
-// Uploaded populations are cached at module level so they survive stage switches
-// (PopulationStageScreen unmounts when the user navigates to another stage).
-// The cache is cleared when the page reloads, matching the "session only" contract.
-let _uploadedPopulationsCache: PopulationLibraryItem[] = [];
-
-// ============================================================================
-// Types
-// ============================================================================
-
-// No props needed — all state comes from AppContext
-
-// ============================================================================
-// Main component
-// ============================================================================
+import { PopulationLibraryScreen } from "@/components/screens/PopulationLibraryScreen";
+import { useAppState } from "@/contexts/AppContext";
 
 export function PopulationStageScreen() {
   const {
     populations,
     populationsLoading,
     refetchPopulations,
-    dataFusionSources,
-    dataFusionMethods,
-    dataFusionResult,
-    setDataFusionResult,
     activeSubView,
     navigateTo,
     activeScenario,
@@ -78,178 +26,38 @@ export function PopulationStageScreen() {
     setSelectedPopulationId,
   } = useAppState();
 
-  // Local state
   const [previewPopulationId, setPreviewPopulationId] = useState<string | null>(null);
-  const [uploadedPopulations, setUploadedPopulations] = useState<PopulationLibraryItem[]>(() => _uploadedPopulationsCache);
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
-  const [populationPreviewMeta, setPopulationPreviewMeta] = useState<
-    Record<string, { totalRows: number; columns: string[] }>
-  >({});
-  const requestedPreviewMetaRef = useRef<Set<string>>(new Set());
+  const [explorerTab, setExplorerTab] = useState<ExplorerTab>("table");
 
-  // Merge all population sources
-  const mergedPopulations = useMemo((): PopulationLibraryItem[] => {
-    const builtIn: PopulationLibraryItem[] = populations.map(toLibraryItem);
-
-    // Once the list is read again, the server lists the uploaded ones too
-    const known = new Set(builtIn.map((population) => population.id));
-    return [...builtIn, ...uploadedPopulations.filter((population) => !known.has(population.id))];
-  }, [populations, uploadedPopulations]);
-
-  useEffect(() => {
-    const populationsToFetch = mergedPopulations.filter(
-      (population) => !requestedPreviewMetaRef.current.has(population.id),
-    );
-
-    if (populationsToFetch.length === 0) {
-      return;
-    }
-
-    populationsToFetch.forEach((population) => {
-      requestedPreviewMetaRef.current.add(population.id);
-    });
-
-    let cancelled = false;
-
-    void Promise.allSettled(
-      populationsToFetch.map(async (population) => {
-        const preview = await getPopulationPreview(population.id, { limit: 1 });
-        return [
-          population.id,
-          {
-            totalRows: preview.total_rows,
-            columns: preview.columns.map((column) => column.name),
-          },
-        ] as const;
-      }),
-    ).then((results) => {
-      if (cancelled) {
-        return;
-      }
-
-      const nextMeta: Record<string, { totalRows: number; columns: string[] }> = {};
-      for (const result of results) {
-        if (result.status === "fulfilled") {
-          const [id, meta] = result.value;
-          nextMeta[id] = meta;
-        }
-      }
-
-      if (Object.keys(nextMeta).length > 0) {
-        setPopulationPreviewMeta((prev) => ({ ...prev, ...nextMeta }));
-      }
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [mergedPopulations]);
-
-  // Resolve the preview population name
-  const previewPopulationName = useMemo(() => {
-    if (!previewPopulationId) return "";
-    return mergedPopulations.find((p) => p.id === previewPopulationId)?.name ?? previewPopulationId;
-  }, [previewPopulationId, mergedPopulations]);
-
-  // ============================================================================
-  // Callbacks
-  // ============================================================================
-
-  function handlePreview(id: string) {
-    setPreviewPopulationId(id);
-  }
-
-  function handleExplore(id: string) {
-    // Select the population and navigate to Inspect
-    setSelectedPopulationId(id);
-    navigateTo("population", "inspect");
-  }
-
-  function handleSelect(id: string) {
-    const isDeselecting = activeScenario?.populationIds.includes(id) ?? false;
-    if (isDeselecting) {
-      updateScenarioField("populationIds", []);
-      setSelectedPopulationId("");
-    } else {
-      updateScenarioField("populationIds", [id]);
-      setSelectedPopulationId(id);
-    }
-  }
-
-  function handleDelete(id: string) {
-    // If the deleted population is the selected one, clear selection
-    if (
-      (activeScenario?.populationIds.includes(id) ?? false) ||
-      selectedPopulationId === id
-    ) {
-      updateScenarioField("populationIds", []);
-      setSelectedPopulationId("");
-    }
-
-    if (id === dataFusionResult?.population_id) setDataFusionResult(null);
-
-    // For uploaded populations: optimistic delete (no revert on failure per story spec)
-    setUploadedPopulations((prev) => {
-      const next = prev.filter((p) => p.id !== id);
-      _uploadedPopulationsCache = next;
-      return next;
-    });
-
-    // Fire API call and warn on failure
-    void deletePopulation(id)
-      .then(refetchPopulations)
-      .catch(() => {
-        toast.warning("Population deleted locally", {
-          description: "Backend sync failed — the population will reappear on next reload.",
-        });
-      });
-  }
-
-  function handleUploadConfirm(population: PopulationLibraryItem) {
-    setUploadedPopulations((prev) => {
-      const next = [population, ...prev];
-      _uploadedPopulationsCache = next;
-      return next;
-    });
-    setUploadDialogOpen(false);
-    toast.success(`"${population.name}" added to library`);
-  }
-
-  function handleOpenFullView(id: string) {
-    // Select the population and navigate to Inspect
+  function open(id: string, tab: ExplorerTab) {
     setPreviewPopulationId(null);
     setSelectedPopulationId(id);
+    setExplorerTab(tab);
     navigateTo("population", "inspect");
   }
 
-  function handleBackToLibrary() {
-    // Navigate back to Source
-    navigateTo("population", "source");
+  function select(id: string) {
+    updateScenarioField("populationIds", id ? [id] : []);
+    setSelectedPopulationId(id);
   }
 
-  function handleDataFusionGenerated(result: GenerationResult) {
-    // Set the generated population as selected and navigate to Inspect
-    setDataFusionResult(result);
+  async function handleDelete(id: string) {
+    try {
+      await deletePopulation(id);
+    } catch (err) {
+      if (err instanceof ApiError) toast.error(`${err.what} — ${err.why}`, { description: err.fix });
+      else toast.error("The population was not deleted", { description: "Check your connection, then try again" });
+      return;
+    }
+    if (activeScenario?.populationIds.includes(id) || selectedPopulationId === id) select("");
     void refetchPopulations();
-    setSelectedPopulationId(result.population_id);
-    navigateTo("population", "inspect");
   }
-
-  // ============================================================================
-  // Population to inspect: the last one opened, merged or selected, else the one of the scenario
-  // ============================================================================
-
-  const inspectedId =
-    selectedPopulationId || (activeScenario?.populationIds?.[0] ?? "");
-
-  // ============================================================================
-  // Sub-view routing
-  // ============================================================================
 
   const content = (() => {
-    // Inspect sub-view: render PopulationExplorer (gated behind population selection)
     if (activeSubView === "inspect" || activeSubView === "population-explorer") {
-      // Empty state when no population is selected
+      // The last population opened, else the one of the scenario
+      const inspectedId = selectedPopulationId || (activeScenario?.populationIds[0] ?? "");
       if (!inspectedId) {
         return (
           <div className="flex h-full flex-col items-center justify-center gap-4 p-12 text-center">
@@ -266,38 +74,25 @@ export function PopulationStageScreen() {
       }
       return (
         <PopulationExplorer
+          key={inspectedId}
           populationId={inspectedId}
-          population={mergedPopulations.find((population) => population.id === inspectedId)}
-          onBack={handleBackToLibrary}
+          firstTab={explorerTab}
+          onBack={() => { navigateTo("population", "source"); }}
         />
       );
     }
 
-    // Source sub-view: render DataFusionWorkbench or PopulationLibraryScreen
-    if (activeSubView === "data-fusion") {
-      return (
-        <DataFusionWorkbench
-          sources={dataFusionSources}
-          methods={dataFusionMethods}
-          initialResult={dataFusionResult}
-          onPopulationGenerated={handleDataFusionGenerated}
-        />
-      );
-    }
-
-    // Default (activeSubView === null || "source"): Population Library
     return (
       <PopulationLibraryScreen
-        populations={mergedPopulations}
-        populationPreviewMeta={populationPreviewMeta}
+        populations={populations}
         selectedPopulationId={activeScenario ? (activeScenario.populationIds[0] ?? "") : selectedPopulationId}
         loading={populationsLoading}
-        onPreview={handlePreview}
-        onExplore={handleExplore}
-        onSelect={handleSelect}
-        onDelete={handleDelete}
+        onPreview={setPreviewPopulationId}
+        onExplore={(id) => { open(id, "table"); }}
+        onRecipe={(id) => { open(id, "recipe"); }}
+        onSelect={(id) => { select(activeScenario?.populationIds.includes(id) ? "" : id); }}
+        onDelete={(id) => void handleDelete(id)}
         onUpload={() => { setUploadDialogOpen(true); }}
-        onBuildNew={() => { navigateTo("population", "data-fusion"); }}
       />
     );
   })();
@@ -306,21 +101,23 @@ export function PopulationStageScreen() {
     <div className="flex h-full flex-col">
       {content}
 
-      {/* Quick Preview slide-over (above library content) */}
       {previewPopulationId && (
         <PopulationQuickPreview
           populationId={previewPopulationId}
-          populationName={previewPopulationName}
+          populationName={populations.find((p) => p.id === previewPopulationId)?.name ?? previewPopulationId}
           onClose={() => { setPreviewPopulationId(null); }}
-          onOpenFullView={handleOpenFullView}
+          onOpenFullView={(id) => { open(id, "table"); }}
         />
       )}
 
-      {/* Upload overlay */}
       {uploadDialogOpen && (
         <PopulationUploadZone
           onClose={() => { setUploadDialogOpen(false); }}
-          onConfirm={handleUploadConfirm}
+          onUploaded={() => void refetchPopulations()}
+          onSelect={(id) => {
+            select(id);
+            setUploadDialogOpen(false);
+          }}
         />
       )}
     </div>

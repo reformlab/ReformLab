@@ -16,10 +16,13 @@ import yaml
 
 from reformlab import (
     ConfigurationError,
+    PopulationError,
     ScenarioConfig,
+    SimpleCarbonTaxAdapter,
     SimulationError,
     SimulationResult,
     ValidationErrors,
+    load_population,
     run_scenario,
 )
 from reformlab.computation.exceptions import ApiMappingError
@@ -27,9 +30,12 @@ from reformlab.computation.mock_adapter import MockAdapter
 from reformlab.computation.types import PopulationData
 from reformlab.governance.hashing import hash_file
 from reformlab.governance.manifest import RunManifest
+from reformlab.indicators import effects
+from reformlab.interfaces.api import compare_with_current_law
 from reformlab.orchestrator.panel import PanelOutput
 from reformlab.orchestrator.runner import YearState
 from reformlab.templates.schema import CarbonTaxParameters, PolicyConfig, Scenario, YearSchedule
+from tests.populations import HOUSEHOLDS, make_population
 
 
 def _result(tax: float = 150.0, *, success: bool = True) -> SimulationResult:
@@ -253,17 +259,48 @@ class TestRunScenario:
 
     def test_the_manifest_describes_the_file_as_it_was_before_the_run(self, tmp_path: Path) -> None:
         path = tmp_path / "population.csv"
-        path.write_text("household_id,income\n1,20000\n", encoding="utf-8")
+        path.write_text(HOUSEHOLDS, encoding="utf-8")
         before = hash_file(path)
 
         class EditsTheFile(MockAdapter):
             def compute(self, population: PopulationData, policy: PolicyConfig, period: int) -> Any:
-                path.write_text("household_id,income\n1,99999\n", encoding="utf-8")
+                path.write_text(HOUSEHOLDS.replace("20000", "99999"), encoding="utf-8")
                 return super().compute(population, policy, period)
 
         result = run_scenario({**SCENARIO, "population_path": str(path)}, adapter=EditsTheFile())
 
         assert result.manifest.data_hashes == {"population": before}
+
+    def test_the_manifest_repeats_how_the_population_was_made(self, tmp_path: Path) -> None:
+        share = {"name": "gas_share", "label": "Homes with gas", "value": 0.4, "range": "0.3 to 0.5"}
+        data = make_population(tmp_path / "mine", assumptions=[share], warnings=["Averages only."])
+
+        manifest = run_scenario({**SCENARIO, "population_path": data}, adapter=MockAdapter()).manifest
+
+        assert manifest.data_hashes == {
+            "population": hash_file(data),
+            "recipe": hash_file(data.parent / "recipe.json"),
+        }
+        assert manifest.warnings == ["Averages only."]
+        (entry,) = [entry for entry in manifest.assumptions if entry["source"] == "population"]
+        assert (entry["key"], entry["value"]) == ("population.gas_share", share)
+
+    def test_a_recipe_about_other_households_is_not_recorded(self, tmp_path: Path) -> None:
+        data = make_population(tmp_path / "mine")
+        data.write_text(HOUSEHOLDS.replace("20000", "20001"), encoding="utf-8")
+
+        with pytest.raises(PopulationError, match="changed after recipe.json was written"):
+            run_scenario({**SCENARIO, "population_path": data}, adapter=MockAdapter())
+
+    def test_what_looks_wrong_in_a_table_is_in_the_manifest(self, tmp_path: Path) -> None:
+        path = tmp_path / "mine.csv"
+        path.write_text(HOUSEHOLDS.replace("0000,", "00,"), encoding="utf-8")  # 200 and 400 EUR
+
+        from_file = run_scenario({**SCENARIO, "population_path": path}, adapter=MockAdapter())
+        loaded = run_scenario(SCENARIO, adapter=MockAdapter(), population=load_population(path))
+
+        assert "looks like a monthly income" in from_file.manifest.warnings[0]
+        assert loaded.manifest.warnings == from_file.manifest.warnings
 
     def test_a_typed_scenario_needs_its_households(self) -> None:
         scenario = Scenario(
@@ -370,6 +407,7 @@ class TestPublicAPIImports:
         expected_exports = {
             "run_scenario",
             "load_population",
+            "PopulationError",
             "check_memory_requirements",
             "SimpleCarbonTaxAdapter",
             "SimulationResult",
@@ -435,8 +473,58 @@ def test_steps_and_initial_state_are_part_of_the_run() -> None:
     assert [result.yearly_states[year].data["count"] for year in (2025, 2026)] == [11, 12]
 
 
+def _tenants_and_owners() -> tuple[Scenario, PopulationData]:
+    households = pa.table(
+        {
+            "household_id": [1, 2, 3, 4],
+            "income": [10_000.0, 20_000.0, 30_000.0, 40_000.0],
+            "carbon_emissions": [1.0, 2.0, 3.0, 4.0],
+            "tenure": ["tenant", "tenant", "owner", "owner"],
+        }
+    )
+    policy = CarbonTaxParameters(rate_schedule={2026: 50.0})
+    scenario = Scenario(name="tax", policy=policy, year_schedule=YearSchedule(2026, 2026))
+    return scenario, PopulationData(tables={"default": households}, metadata={})
+
+
+def test_a_run_can_keep_its_groups_only(tmp_path: Path) -> None:
+    scenario, population = _tenants_and_owners()
+    options: dict[str, Any] = {"population": population, "adapter": SimpleCarbonTaxAdapter()}
+    full = run_scenario(scenario, **options, group_by=["tenure"])
+    result = run_scenario(scenario, **options, keep="groups", group_by=["tenure"])
+
+    assert result.panel_output is None and full.panel_output is not None
+    assert result.groups is not None and result.groups.equals(full.groups)
+    assert "rows=4" in repr(result)
+    assert effects(result.by_group("tenure"), "tenure")["mean_effect"].to_pylist() == [-175.0, -75.0]
+    assert result.indicators("fiscal").table.equals(full.indicators("fiscal").table)
+    for needs_households in (
+        lambda: result.indicators("distributional"),
+        lambda: result.indicators("welfare", reform_result=full),
+        lambda: full.indicators("welfare", reform_result=result),
+        lambda: result.by_group("cars"),
+        lambda: result.export_csv(tmp_path / "rows.csv"),
+        lambda: result.export_parquet(tmp_path / "rows.parquet"),
+        lambda: result.export_replication_package(tmp_path),
+        lambda: result.plot_yearly("carbon_tax"),
+        lambda: compare_with_current_law(result, SimpleCarbonTaxAdapter(), population_path=None),
+    ):
+        with pytest.raises(SimulationError, match="needs every household.*keep every household"):
+            needs_households()
+    assert not list(tmp_path.iterdir())
+
+
+def test_columns_that_make_no_groups_stop_the_run_before_it_starts() -> None:
+    scenario, population = _tenants_and_owners()
+    adapter = MockAdapter()
+    for keep in ("households", "groups"):
+        with pytest.raises(ConfigurationError, match="no such column.*Choose among tenure"):
+            run_scenario(scenario, population=population, adapter=adapter, keep=keep, group_by=["cars"])
+    assert adapter.call_log == []
+
+
 def test_the_manifest_says_which_population() -> None:
-    config = {**SCENARIO, "population_id": "fr-synthetic-2024", "population_source": "bundled"}
+    config = {**SCENARIO, "population_id": "fr-deciles-2017", "population_source": "bundled"}
     manifest = run_scenario(config, adapter=MockAdapter()).manifest
 
-    assert (manifest.population_id, manifest.population_source) == ("fr-synthetic-2024", "bundled")
+    assert (manifest.population_id, manifest.population_source) == ("fr-deciles-2017", "bundled")

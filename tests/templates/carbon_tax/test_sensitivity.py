@@ -122,13 +122,19 @@ def test_means_by_tenth_use_the_weights() -> None:
     assert max(central.mean_tax_by_decile) == pytest.approx(262.0 * 3 / 4) == central.mean_tax
 
 
-def test_one_factor_per_row_must_match_the_population() -> None:
-    variant = Variant("rows", "rows", "test", scale={"energy_transport_diesel": [0.5]})
-    halved = carbon_tax_sensitivity(_ONE, [_policy(100.0)], 2018, [variant])[1]
-    assert halved.revenue == pytest.approx(131.0)
-    too_many = Variant("rows", "rows", "test", scale={"energy_transport_diesel": [0.5, 1.0]})
-    with pytest.raises(ValueError, match="2 factors"):
-        carbon_tax_sensitivity(_ONE, [_policy(100.0)], 2018, [too_many])
+def test_ten_factors_apply_to_the_tenths_and_not_to_the_rows() -> None:
+    """Twenty households, the richest first: the factor of a tenth changes both of its households."""
+    population = pa.table(
+        {
+            "household_id": range(20),
+            "income": [float(20 - row) for row in range(20)],
+            "energy_transport_diesel": [1000.0] * 20,
+        }
+    )
+    factors = [tenth / 10 for tenth in range(1, 11)]
+    variant = Variant("tenths", "tenths", "test", scale={"energy_transport_diesel": factors})
+    result = carbon_tax_sensitivity(population, [_policy(100.0)], 2018, [variant])[1]
+    assert result.mean_tax_by_decile == pytest.approx([262.0 * factor for factor in factors])
 
 
 def test_no_reaction_at_the_rate_already_observed() -> None:
@@ -159,7 +165,8 @@ def test_an_undocumented_variant_is_refused(
     ("change", "reason"),
     [
         ({"scale": {"energy_transport_diesel": -0.1}}, "negative factor"),
-        ({"scale": {"energy_transport_diesel": [1.0, float("nan")]}}, "negative factor"),
+        ({"scale": {"energy_transport_diesel": [1.0] * 9 + [float("nan")]}}, "negative factor"),
+        ({"scale": {"energy_transport_diesel": [0.5, 1.0]}}, "1 or 10 factors"),
         (
             {"price_response": {"energy_transport_diesel": {"elasticity": -0.5, "price": 0}}},
             "price above 0",

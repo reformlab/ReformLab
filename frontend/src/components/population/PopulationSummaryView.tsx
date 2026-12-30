@@ -18,8 +18,8 @@ import { formatNumber } from "@/utils/formatters";
 
 export interface PopulationSummaryViewProps {
   rows: number;
-  /** How many households the rows stand for, when the file says it. */
-  households?: number;
+  /** How many households the rows stand for, once known. */
+  households: number | null;
   profile: PopulationProfileResponse;
 }
 
@@ -31,7 +31,6 @@ export function PopulationSummaryView({ rows, households, profile }: PopulationS
   const count = (type: string) => profile.columns.filter((column) => column.profile.type === type).length;
   const numericCount = count("numeric");
   const categoricalCount = count("categorical");
-  const booleanCount = count("boolean");
 
   return (
     <div className="flex flex-col gap-6 p-4">
@@ -47,7 +46,7 @@ export function PopulationSummaryView({ rows, households, profile }: PopulationS
             </p>
             <p className="text-xs text-slate-500">rows</p>
           </div>
-          {households !== undefined && (
+          {households !== null && (
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-center">
               <p className="text-2xl font-bold text-slate-900">{formatNumber(households)}</p>
               <p className="text-xs text-slate-500">households they stand for</p>
@@ -71,9 +70,6 @@ export function PopulationSummaryView({ rows, households, profile }: PopulationS
           )}
           {categoricalCount > 0 && (
             <Badge variant="outline">{categoricalCount} categorical</Badge>
-          )}
-          {booleanCount > 0 && (
-            <Badge variant="default">{booleanCount} boolean</Badge>
           )}
         </div>
       </div>
