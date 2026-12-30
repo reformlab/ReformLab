@@ -8,17 +8,14 @@ import pyarrow as pa
 
 from reformlab.computation.types import ComputationResult
 
-# OpenFisca variable: column in ReformLab. The last four are variables that ReformLab adds to OpenFisca.
+# OpenFisca variable: column in ReformLab
 OUTPUT_NAMES: dict[str, str] = {
     "revenu_disponible": "disposable_income",
     "irpp_economique": "income_tax",
     "impots_directs": "direct_taxes",
     "salaire_net": "income",
     "prestations_sociales": "social_benefits",
-    "montant_subvention": "subsidy_amount",
-    "eligible_subvention": "subsidy_eligible",
-    "malus_ecologique": "vehicle_malus",
-    "aide_energie": "energy_poverty_aid",
+    "cheque_energie": "energy_poverty_aid",
 }
 
 # The variables asked from OpenFisca.
@@ -39,14 +36,9 @@ class NormalizationError(Exception):
 
 
 def normalize_computation_result(result: ComputationResult) -> pa.Table:
-    """Return the outputs with their names in ReformLab. Unknown columns are kept as they are.
-
-    In a policy set, the columns of each policy start with its type and rank, such as
-    ``subsidy_1_montant_subvention``: this prefix is kept.
-    """
+    """Return the outputs with their names in ReformLab. Other columns are kept as they are."""
     table = result.output_fields
-    in_a_set = result.metadata.get("source") == "portfolio"
-    names = [_name(column, in_a_set) for column in table.column_names]
+    names = [OUTPUT_NAMES.get(column, column) for column in table.column_names]
 
     if twice := sorted({name for name in names if names.count(name) > 1}):
         raise NormalizationError(
@@ -64,13 +56,3 @@ def normalize_computation_result(result: ComputationResult) -> pa.Table:
             fix="Add one of them to the output variables of the adapter",
         )
     return table.rename_columns(names)
-
-
-def _name(column: str, in_a_set: bool) -> str:
-    if column in OUTPUT_NAMES:
-        return OUTPUT_NAMES[column]
-    if in_a_set:
-        for variable, name in OUTPUT_NAMES.items():
-            if column.endswith(f"_{variable}"):
-                return column.removesuffix(variable) + name
-    return column
