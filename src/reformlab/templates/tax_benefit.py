@@ -4,126 +4,88 @@
 
 OpenFisca has thousands of parameters. Only those whose effect the population of tax households can
 show are here. The law in force is the one of the incomes of 2019, before the changes that the
-finance law for 2020 made for the next year.
+finance law for 2020 made for the next year. The bounds also keep the thresholds of the scale in order.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import dataclass
 
-from reformlab.templates.exceptions import PolicyError
-from reformlab.text import Text, number
+from reformlab.templates.parameters import SHARE, Parameter
+from reformlab.text import Text
 
 INCOME_YEAR = 2019
+_LAW = (
+    "Sénat, rapport général n° 140 (2019-2020), tome II, article 2, "
+    "https://www.senat.fr/rap/l19-140-21-1/l19-140-21-1_mono.html"
+)
 
 _SCALE = "impot_revenu.bareme_ir_depuis_1945.bareme"
 _OTHERS = "impot_revenu.calcul_impot_revenu.plaf_qf"
 
 
 @dataclass(frozen=True)
-class TaxParameter:
-    """One amount or rate of the law.
+class TaxParameter(Parameter):
+    """An amount or a rate of the income tax. ``path`` is its place in OpenFisca-France."""
 
-    ``lowest`` and ``highest`` catch a typing mistake and keep the thresholds of the scale in
-    order: they have no source. ``path`` is its place in OpenFisca-France.
-    """
-
-    name: str
-    label: Text
-    unit: Text
-    in_force: float
-    lowest: float
-    highest: float
     path: str
 
 
-_SHARE = Text("share, 0.11 for 11 %", "part, 0.11 pour 11 %")
+_BANDS = Text("Scale", "Barème")
+_LOW_TAXES = Text("Lower tax for modest incomes", "Allègements pour les revenus modestes")
 _PART = Text("EUR of taxable income per part", "€ de revenu imposable par part")
 _YEAR = Text("EUR per year", "€ par an")
 
 _PARAMETERS = (
-    TaxParameter("first_threshold",
-                 Text("Start of the first taxed band", "Seuil de la première tranche imposée"),
-                 _PART, 10064, 0, 20000, f"{_SCALE}[1].threshold"),
-    TaxParameter("first_rate",
-                 Text("Rate of the first taxed band", "Taux de la première tranche imposée"),
-                 _SHARE, 0.14, 0, 1, f"{_SCALE}[1].rate"),
-    TaxParameter("second_threshold",
-                 Text("Start of the second band", "Seuil de la deuxième tranche"),
-                 _PART, 27794, 20000, 50000, f"{_SCALE}[2].threshold"),
-    TaxParameter("second_rate",
-                 Text("Rate of the second band", "Taux de la deuxième tranche"),
-                 _SHARE, 0.30, 0, 1, f"{_SCALE}[2].rate"),
-    TaxParameter("third_threshold",
-                 Text("Start of the third band", "Seuil de la troisième tranche"),
-                 _PART, 74517, 50000, 120000, f"{_SCALE}[3].threshold"),
-    TaxParameter("third_rate",
-                 Text("Rate of the third band", "Taux de la troisième tranche"),
-                 _SHARE, 0.41, 0, 1, f"{_SCALE}[3].rate"),
-    TaxParameter("fourth_threshold",
-                 Text("Start of the last band", "Seuil de la dernière tranche"),
-                 _PART, 157806, 120000, 1000000, f"{_SCALE}[4].threshold"),
-    TaxParameter("fourth_rate",
-                 Text("Rate of the last band", "Taux de la dernière tranche"),
-                 _SHARE, 0.45, 0, 1, f"{_SCALE}[4].rate"),
-    TaxParameter("discount_single",
+    TaxParameter("first_threshold", _BANDS,
+                 Text("Start of the 1st taxed band", "Seuil de la 1re tranche imposée"),
+                 _PART, 10064, 0, 20000, _LAW, f"{_SCALE}[1].threshold"),
+    TaxParameter("first_rate", _BANDS,
+                 Text("Rate of the 1st taxed band", "Taux de la 1re tranche imposée"),
+                 SHARE, 0.14, 0, 1, _LAW, f"{_SCALE}[1].rate"),
+    TaxParameter("second_threshold", _BANDS,
+                 Text("Start of the 2nd taxed band", "Seuil de la 2e tranche imposée"),
+                 _PART, 27794, 20000, 50000, _LAW, f"{_SCALE}[2].threshold"),
+    TaxParameter("second_rate", _BANDS,
+                 Text("Rate of the 2nd taxed band", "Taux de la 2e tranche imposée"),
+                 SHARE, 0.30, 0, 1, _LAW, f"{_SCALE}[2].rate"),
+    TaxParameter("third_threshold", _BANDS,
+                 Text("Start of the 3rd taxed band", "Seuil de la 3e tranche imposée"),
+                 _PART, 74517, 50000, 120000, _LAW, f"{_SCALE}[3].threshold"),
+    TaxParameter("third_rate", _BANDS,
+                 Text("Rate of the 3rd taxed band", "Taux de la 3e tranche imposée"),
+                 SHARE, 0.41, 0, 1, _LAW, f"{_SCALE}[3].rate"),
+    TaxParameter("fourth_threshold", _BANDS,
+                 Text("Start of the 4th and last taxed band", "Seuil de la 4e et dernière tranche imposée"),
+                 _PART, 157806, 120000, 1000000, _LAW, f"{_SCALE}[4].threshold"),
+    TaxParameter("fourth_rate", _BANDS,
+                 Text("Rate of the 4th and last taxed band", "Taux de la 4e et dernière tranche imposée"),
+                 SHARE, 0.45, 0, 1, _LAW, f"{_SCALE}[4].rate"),
+    TaxParameter("discount_single", _LOW_TAXES,
                  Text("Highest discount on a low tax (décote), one person",
                       "Décote maximale, personne seule"),
-                 _YEAR, 1208, 0, 5000, f"{_OTHERS}.decote.seuil_celib"),
-    TaxParameter("discount_couple",
-                 Text("Highest discount on a low tax (décote), couple", "Décote maximale, couple"),
-                 _YEAR, 1990, 0, 5000, f"{_OTHERS}.decote.seuil_couple"),
-    TaxParameter("discount_slope",
-                 Text("Discount lost for each euro of tax", "Baisse de la décote pour chaque euro d'impôt"),
-                 _SHARE, 0.75, 0, 1, f"{_OTHERS}.decote.taux"),
-    TaxParameter("modest_income_reduction",
-                 Text("Reduction of the tax for modest incomes",
-                      "Réduction d'impôt pour les revenus modestes"),
-                 _SHARE, 0.20, 0, 1, f"{_OTHERS}.reduction_ss_condition_revenus.taux"),
+                 _YEAR, 1208, 0, 5000, _LAW, f"{_OTHERS}.decote.seuil_celib"),
+    TaxParameter("discount_couple", _LOW_TAXES,
+                 Text("Highest discount on a low tax (décote), couple",
+                      "Décote maximale, couple marié ou pacsé"),
+                 _YEAR, 1990, 0, 5000, _LAW, f"{_OTHERS}.decote.seuil_couple"),
+    TaxParameter("discount_slope", _LOW_TAXES,
+                 Text("Share of the tax taken off the highest discount",
+                      "Part de l'impôt retranchée de la décote maximale"),
+                 SHARE, 0.75, 0, 1, _LAW, f"{_OTHERS}.decote.taux"),
+    TaxParameter("modest_income_reduction", _LOW_TAXES,
+                 Text("Rate of the tax reduction for modest incomes",
+                      "Taux de la réduction d'impôt pour les revenus modestes"),
+                 SHARE, 0.20, 0, 1, _LAW, f"{_OTHERS}.reduction_ss_condition_revenus.taux"),
 )  # fmt: skip
 TAX_PARAMETERS = {parameter.name: parameter for parameter in _PARAMETERS}
 
 
-def check_changes(changes: Mapping[str, float]) -> None:
-    """Refuse a parameter that is not in the list, or a value out of its bounds.
-
-    Raises:
-        PolicyError: With the names that exist, or the bounds.
-    """
-    for name, value in changes.items():
-        parameter = TAX_PARAMETERS.get(name)
-        if parameter is None:
-            raise PolicyError(
-                Text(f"'{name}' cannot be changed", f"« {name} » ne peut pas être modifié"),
-                Text(
-                    "Only the scale of the income tax, its discount on low taxes and its reduction for "
-                    "modest incomes are simulated. The population does not say who receives benefits, nor "
-                    "how many children families with high incomes have",
-                    "Seuls le barème de l'impôt sur le revenu, sa décote et sa réduction pour les revenus "
-                    "modestes sont simulés. La population ne dit ni qui reçoit des prestations, ni combien "
-                    "d'enfants ont les familles aux revenus élevés",
-                ),
-                Text(
-                    f"Change one or more of these: {', '.join(TAX_PARAMETERS)}",
-                    f"Modifiez un ou plusieurs de ces paramètres : {', '.join(TAX_PARAMETERS)}",
-                ),
-                invalid_fields=(f"policy.changes.{name}",),
-            )
-        if not parameter.lowest <= value <= parameter.highest:  # also refuses what is not a number
-            label, unit = parameter.label, parameter.unit
-            given, now, low, high = (
-                number(one, "g") for one in (value, parameter.in_force, parameter.lowest, parameter.highest)
-            )
-            raise PolicyError(
-                Text(f"{label.en}: {given.en} is out of bounds", f"{label.fr} : {given.fr} est hors limites"),
-                Text(
-                    f"The unit is: {unit.en}. The law in force says {now.en}",
-                    f"L'unité est : {unit.fr}. La loi en vigueur dit {now.fr}",
-                ),
-                Text(
-                    f"Give {name} a value from {low.en} to {high.en}",
-                    f"Donnez à {name} une valeur de {low.fr} à {high.fr}",
-                ),
-                invalid_fields=(f"policy.changes.{name}",),
-            )
+WHY_NO_OTHER = Text(
+    "Only the scale of the income tax, its discount on low taxes and its reduction for modest incomes are "
+    "simulated. The population does not say who receives benefits, nor how many children families with high "
+    "incomes have",
+    "Seuls sont simulés le barème de l'impôt sur le revenu, la décote et la réduction d'impôt pour les "
+    "revenus modestes. La population ne dit ni qui reçoit des prestations, ni combien d'enfants ont les "
+    "familles aux revenus élevés",
+)

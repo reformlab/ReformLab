@@ -10,14 +10,17 @@ import { cn } from "@/lib/utils";
 import { STAGES, type StageKey } from "@/types/workspace";
 import { policiesText } from "@/utils/policies";
 import { yearsText } from "@/utils/runs";
-import { populationIsGone, savedSetText, whatPoliciesLack } from "@/utils/scenario";
+import { populationIsGone, savedSetText, whatPoliciesLack, whyNotThisPopulation } from "@/utils/scenario";
 
 /** `compact` only shows the numbers; `row` is for a narrow screen. */
 export function StageNav({ layout }: { layout: "full" | "compact" | "row" }) {
-  const { stage: active, navigateTo, scenario, populations } = useAppState();
+  const { stage: active, navigateTo, scenario, populations, templates } = useAppState();
   const { policies, populationId, settings, lastRunId } = scenario;
   const gone = populationIsGone(scenario, populations);
-  const toFix: Partial<Record<StageKey, boolean>> = { policies: whatPoliciesLack(scenario).length > 0, population: gone };
+  const toFix: Partial<Record<StageKey, boolean>> = {
+    policies: whatPoliciesLack(scenario, templates).length > 0,
+    population: gone || whyNotThisPopulation(scenario, populations) !== null,
+  };
   // What was chosen in each step, or null when nothing was
   const chosen: Record<StageKey, string | null> = {
     policies: policies.length > 0 ? savedSetText(scenario) ?? policiesText(policies, settings) : null,

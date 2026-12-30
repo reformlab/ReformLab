@@ -7,6 +7,7 @@
 
 import { useSyncExternalStore } from "react";
 
+import type { Unit } from "@/api/types";
 import { loadLanguage, storeLanguage } from "@/utils/storage";
 import { en } from "./en";
 import { fr } from "./fr";
@@ -20,9 +21,10 @@ export type Written = Text | string;
 /** French keeps these signs on the line of the word before. */
 const typeset = (french: string): string => french.replace(/ (?=[:;?!%€»])/g, "\u00a0").replaceAll("« ", "«\u00a0");
 
-function typesetAll<T>(texts: T): T {
+/** The same texts, each one written by `write`. */
+function rewrite<T>(texts: T, write: (text: string) => string): T {
   const change = (value: unknown): unknown => {
-    if (typeof value === "string") return typeset(value);
+    if (typeof value === "string") return write(value);
     if (typeof value === "function") return (...given: unknown[]) => change(value(...given));
     if (Array.isArray(value)) return value.map(change);
     if (value === null || typeof value !== "object") return value;
@@ -31,7 +33,13 @@ function typesetAll<T>(texts: T): T {
   return change(texts) as T;
 }
 
-const TEXTS = { en, fr: typesetAll(fr) };
+const TEXTS = { en, fr: rewrite(fr, typeset) };
+
+const OF_TAX_HOUSEHOLDS = {
+  en: rewrite(en, (text) => text.replace(/(?<![Tt]ax )household(?!_)/g, "tax household").replaceAll("Household", "Tax household")),
+  fr: rewrite(TEXTS.fr, (text) => text
+    .replace(/(m)énage(s?)/gi, (_, first: string, many: string) => `${first === "M" ? "F" : "f"}oyer${many} ${many ? "fiscaux" : "fiscal"}`)),
+};
 
 export let language: Language = loadLanguage() ?? (navigator.language.toLowerCase().startsWith("fr") ? "fr" : "en");
 /** What the screen says, in the language shown. Read it while drawing, never when a file is loaded. */
@@ -55,6 +63,9 @@ export function setLanguage(next: Language): void {
 /** For the top of the page: everything under it is drawn again when the language changes. */
 export const useLanguage = (): Language =>
   useSyncExternalStore((listener) => { listeners.add(listener); return () => { listeners.delete(listener); }; }, () => language);
+
+/** The same texts when the population counts tax households, which are never called households. */
+export const textsOf = (unit: Unit): typeof t => (unit === "tax_household" ? OF_TAX_HOUSEHOLDS[language] : t);
 
 /** The words to show. */
 export const say = (text: Written): string =>

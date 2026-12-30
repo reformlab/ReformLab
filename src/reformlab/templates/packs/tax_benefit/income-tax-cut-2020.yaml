@@ -3,15 +3,19 @@ name:
   fr: "Baisse de l'impôt sur le revenu de 2020"
 description:
   en: >-
-    The cut of the income tax voted in the finance law for 2020, article 2, applied to the incomes of
-    2019: a first rate of 11 % instead of 14 %, a lower second and third threshold, a new discount on low
-    taxes, and no more reduction for modest incomes. The Government expected it to cost 5.04 billion EUR.
+    The cut voted in the finance law for 2020, article 2, applied to the incomes of 2019: a first rate of
+    11 % instead of 14 %, the bands at 30 % and 41 % start lower, a new discount on low taxes, and no more
+    tax reduction for modest incomes.
   fr: >-
-    La baisse de l'impôt sur le revenu votée dans la loi de finances pour 2020, article 2, appliquée aux
-    revenus de 2019 : un premier taux de 11 % au lieu de 14 %, des seuils plus bas pour les deuxième et
-    troisième tranches, une nouvelle décote et la fin de la réduction pour les revenus modestes. Le
-    Gouvernement prévoyait un coût de 5,04 milliards d'euros.
+    La baisse votée dans la loi de finances pour 2020, article 2, appliquée aux revenus de 2019 : un
+    premier taux de 11 % au lieu de 14 %, des seuils plus bas pour les tranches à 30 % et à 41 %, une
+    nouvelle décote et la fin de la réduction d'impôt pour les revenus modestes.
 policy_type: tax_benefit
+official_cost:
+  amount: 5040000000
+  source: >-
+    Direction de la législation fiscale, d'après Sénat, rapport général n° 140 (2019-2020), tome II,
+    article 2, https://www.senat.fr/rap/l19-140-21-1/l19-140-21-1_mono.html
 
 year_schedule:
   start_year: 2019

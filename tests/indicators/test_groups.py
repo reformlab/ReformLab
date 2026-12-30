@@ -90,6 +90,10 @@ def test_effects_are_those_of_a_direct_calculation() -> None:
         assert found["households"] == round(chosen.sum())
         assert found["winners"] == round(chosen[after > before].sum())
         assert found["losers"] == round(chosen[after < before].sum())
+        for who, mean in ((after > before, "mean_gain"), (after < before, "mean_loss")):
+            count = chosen[who].sum()
+            expected = abs(after - before)[who] @ chosen[who] / count if count else None
+            assert found[mean] == (expected and pytest.approx(expected))
 
 
 def test_households_without_a_value_make_their_own_group() -> None:
