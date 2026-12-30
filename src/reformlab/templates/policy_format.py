@@ -72,15 +72,9 @@ def policy_from_dict(
 
     kinds = get_type_hints(cls)
     if policy_type:
-<<<<<<< HEAD
         names_known = [field.name for field in fields(cls)]
         # The manifest of a run writes the type among the parameters
         _check_names([name for name in data if name != "policy_type"], names_known, where)
-=======
-        # The manifest of a run writes the type among the parameters
-        given = [name for name in data if name != "policy_type"]
-        _check_names(given, [field.name for field in fields(cls)], where)
->>>>>>> ac41ab1 (A parameter or a fuel that does not exist is refused, and a run can be made without the web server)
     values = {
         field.name: _read(data[field.name], kinds[field.name], f"{where}.{field.name}")
         for field in fields(cls)
@@ -114,14 +108,6 @@ def _check_names(given: Iterable[str], known: Collection[str], where: str) -> No
                 Text("There is no parameter with this name", "Il n'y a pas de paramètre de ce nom"),
                 Text(f"Use one of: {', '.join(known)}", f"Prenez un de ceux-ci : {', '.join(known)}"),
             )
-
-
-def _check_names(given: Iterable[str], known: Collection[str], where: str) -> None:
-    for name in given:
-        if name not in known:
-            why = Text("There is no parameter with this name", "Il n'y a pas de paramètre de ce nom")
-            names = ", ".join(known)
-            raise _wrong(f"{where}.{name}", why, Text(f"Use one of: {names}", f"Prenez l'un de : {names}"))
 
 
 def _read(value: Any, kind: Any, where: str) -> Any:

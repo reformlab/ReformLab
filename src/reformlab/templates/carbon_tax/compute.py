@@ -48,6 +48,7 @@ _COLUMN_TO_CATEGORY = {
 ENERGY_COLUMN_TO_FACTOR = {**_COLUMN_TO_CATEGORY, "energy_transport_diesel": "transport_diesel"}
 
 _TENTHS = range(1, 11)
+_MULTIPLIERS = "progressive_rate_multipliers"
 
 
 def rate_of_year(rate_schedule: Mapping[int, float], year: int) -> float:
@@ -205,15 +206,19 @@ def _exemption(policy: CarbonTaxParameters, category: str) -> float:
 
 
 def _rate_multipliers(policy: CarbonTaxParameters) -> Mapping[str, Any]:
-    """Return the multipliers of the rate, ``decile_1`` to ``decile_10``.
-
-    They are in a threshold of that name. A policy that pays nothing back can also give
-    them as ``income_weights``, which are otherwise the shares of the dividend.
-    """
+    """Return what multiplies the rate of each tenth, from the threshold that has them, if any."""
+    multipliers: Mapping[str, Any] = {}
     for threshold in policy.thresholds:
-        if threshold.get("name") == "progressive_rate_multipliers":
-            return threshold
-    return {} if policy.redistribution_type else policy.income_weights
+        if threshold.get("name") != _MULTIPLIERS:  # it would be left out without a word
+            name = threshold.get("name")
+            raise ValueError(
+                Text(
+                    f"A carbon tax has no threshold '{name}': its only one is '{_MULTIPLIERS}'",
+                    f"Une taxe carbone n'a pas de seuil « {name} » : le seul est « {_MULTIPLIERS} »",
+                )
+            )
+        multipliers = threshold
+    return multipliers
 
 
 def _by_tenth(values: Mapping[str, Any], deciles: np.ndarray) -> np.ndarray:
@@ -226,6 +231,17 @@ def _redistribution(
     policy: CarbonTaxParameters, revenue: float, deciles: np.ndarray, weights: np.ndarray
 ) -> np.ndarray:
     """Return what each row gets back: the same for all, or more in some tenths."""
+    if policy.income_weights and policy.redistribution_type != "progressive_dividend":
+        raise ValueError(
+            Text(
+                "income_weights share the revenue between tenths, and only the redistribution_type "
+                "'progressive_dividend' does it: use this type, or give no income_weights. The threshold "
+                f"'{_MULTIPLIERS}' changes the rate of a tenth",
+                "income_weights partage la recette entre les dixièmes, et seul le redistribution_type "
+                "« progressive_dividend » le fait : utilisez ce type, ou ne donnez pas income_weights. Le "
+                f"seuil « {_MULTIPLIERS} » change le taux d'un dixième",
+            )
+        )
     if policy.redistribution_type == "":
         return np.zeros(len(deciles))
     if policy.redistribution_type == "lump_sum":
@@ -260,10 +276,14 @@ def _assumptions(population: pa.Table, weights: np.ndarray) -> dict[str, Any]:
             "Income is disposable income before the carbon tax",
             "Le revenu est le revenu disponible avant la taxe carbone",
         ),
-        "behavioural_response": Text("None within the year", "Aucune dans l'année"),
+        "behavioural_response": Text(
+            "Households burn as much energy as before within the year, whatever the tax",
+            "Les ménages consomment autant d'énergie qu'avant dans l'année, quelle que soit la taxe",
+        ),
         "not_counted": Text(
-            "VAT on the carbon tax, and the tax paid by firms and administrations",
-            "La TVA sur la taxe carbone, et la taxe payée par les entreprises et les administrations",
+            "VAT on the carbon tax is not counted, nor the tax paid by firms and administrations",
+            "La TVA sur la taxe carbone n'est pas comptée, ni la taxe payée par les entreprises et les "
+            "administrations",
         ),
         "household_weights": (
             Text(f"{WEIGHT_COLUMN}: {households.en} households", f"{WEIGHT_COLUMN} : {households.fr} ménages")

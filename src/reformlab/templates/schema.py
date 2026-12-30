@@ -17,8 +17,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, ClassVar
 
-from reformlab.templates.exceptions import TemplateError
-from reformlab.templates.tax_benefit import check_changes
+from reformlab.templates.exceptions import PolicyError, TemplateError
+from reformlab.templates.parameters import Parameter, check_changes
+from reformlab.templates.tax_benefit import TAX_PARAMETERS, WHY_NO_OTHER
 from reformlab.text import Text, Written
 
 _CLASSES: dict[str, type[PolicyParameters]] = {}
@@ -29,6 +30,8 @@ class PolicyParameters:
     """What all policies have in common. Rates are in EUR per tonne of CO2 for a carbon tax."""
 
     policy_type: ClassVar[str] = ""
+    # What a user changes one number at a time. Empty for a type that has another form, such as a carbon tax
+    can_change: ClassVar[tuple[Parameter, ...]] = ()
 
     rate_schedule: dict[int, float]
     exemptions: tuple[dict[str, Any], ...] = ()
@@ -67,11 +70,11 @@ class CarbonTaxParameters(PolicyParameters, policy_type="carbon_tax"):
     "heating_fuel" (heating oil) and "natural_gas".
     ``redistribution_type``: what is done with all the revenue of this tax. "" keeps it, "lump_sum" gives
     the same amount to each household, "progressive_dividend" gives more to some tenths of households.
-    ``income_weights``: for "progressive_dividend", the weight of each tenth, 1 for one left out, such as
-    {"decile_1": 1.5, "decile_10": 0}. It has no unit.
+    ``income_weights``: only with "progressive_dividend", the weight of each tenth in what is paid back, 1 for
+    one left out, such as {"decile_1": 1.5, "decile_10": 0}.
     ``exemptions``: such as [{"category": "heating_fuel", "rate_reduction": 1}], where 1 is no tax at all.
-    ``thresholds``: multiplies the rate of some tenths, such as [{"name": "progressive_rate_multipliers",
-    "decile_1": 0.5}].
+    ``thresholds``: only to multiply the rate of some tenths, such as
+    [{"name": "progressive_rate_multipliers", "decile_1": 0.5}].
 
     Several taxes add up. To pay back only the rise of today's tax, simulate two: the one in force, which
     keeps its revenue, and the rise alone, which pays it back.
@@ -83,17 +86,31 @@ class CarbonTaxParameters(PolicyParameters, policy_type="carbon_tax"):
 
 @dataclass(frozen=True)
 class TaxBenefitParameters(PolicyParameters, policy_type="tax_benefit"):
-    """A reform of the income tax: the new values, by name of ``tax_benefit.TAX_PARAMETERS``.
+    """A reform of the income tax, alone, on the incomes of 2019 and the law that applied to them.
 
-    ``source`` says where they come from, such as a bill. A choice of the user has none.
+    ``changes``: the new values by name, such as {"first_rate": 0.11}. The law keeps the others.
+    ``source``: where they come from, such as a bill. A choice of the user has none.
     """
+
+    can_change: ClassVar[tuple[Parameter, ...]] = tuple(TAX_PARAMETERS.values())
 
     rate_schedule: dict[int, float] = field(default_factory=dict)  # not used: a reform is of one year
     changes: dict[str, float] = field(default_factory=dict)
     source: str = ""
 
     def __post_init__(self) -> None:
-        check_changes(self.changes)
+        for name in ("rate_schedule", "exemptions", "thresholds", "covered_categories"):
+            if getattr(self, name):  # it would be left out without a word
+                raise PolicyError(
+                    Text(
+                        f"A reform of the income tax has no {name}",
+                        f"Une réforme de l'impôt sur le revenu n'a pas de {name}",
+                    ),
+                    Text("Its new values are in changes, by name", "Ses nouvelles valeurs sont dans changes"),
+                    Text("Give changes instead", "Donnez plutôt changes"),
+                    invalid_fields=(f"policy.{name}",),
+                )
+        check_changes(self.changes, self.can_change, WHY_NO_OTHER)
 
 
 # The server refuses to simulate the policies below: their amounts have no source yet.
@@ -172,6 +189,14 @@ class YearSchedule:
 
 
 @dataclass(frozen=True)
+class OfficialCost:
+    """What a policy was expected to cost the State, in EUR per year, and who says so."""
+
+    amount: float
+    source: str
+
+
+@dataclass(frozen=True)
 class Scenario:
     """A policy, and the years it is simulated for."""
 
@@ -179,3 +204,4 @@ class Scenario:
     year_schedule: YearSchedule
     policy: PolicyParameters
     description: Written = ""
+    official_cost: OfficialCost | None = None
