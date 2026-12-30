@@ -67,7 +67,7 @@ it("a ceiling is changed by hand, is told in words, and one click puts back the 
   type("1 person, under the 1st ceiling", "200,5");
   expect(changes()).toEqual({ ceiling_4: 12_000, amount_1_1: 200.5 });
   expect(chosen().getByText(/^4th ceiling: 12,000 instead of 11,000\sEUR per year and consumption unit$/)).toBeInTheDocument();
-  expect(button("Step 1: Policy, done")).toHaveTextContent(`${VOUCHER}, amounts × 1 · ceilings or amounts changed`);
+  expect(button("Step 1: Policy, done")).toHaveTextContent(`${VOUCHER}, amounts × 1 · with other values than the law`);
   await click("Put back the value in force: 1 person, under the 1st ceiling");
   await click("Put back the value in force: 4th ceiling");
   expect(changes()).toEqual({});
@@ -86,7 +86,7 @@ it.each([["abc"], ["-1"], ["200000"]])("a ceiling of %s is neither saved nor sim
 it("a voucher is simulated with a carbon tax, and both are compared with the law that they replace", async () => {
   await add();
   expect(button(`Add ${VOUCHER}`)).toBeDisabled();
-  expect(screen.getByText(/^This scenario already has an energy voucher/)).toBeInTheDocument();
+  expect(screen.getByText(/^This scenario already has this policy/)).toBeInTheDocument();
   await click("Carbon tax");
   await click("Add Carbon tax, paid back equally");
   await click(/^Step 3/);

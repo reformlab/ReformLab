@@ -127,7 +127,7 @@ export const fr: Texts = {
     kinds: { carbon_tax: "Taxe carbone", energy_voucher: "Chèque énergie", tax_benefit: "Impôt sur le revenu" },
     aboutTaxReform: (year) => `Se simule seule, pour ${year} uniquement, avec une population de foyers fiscaux.`,
     alone: "Une réforme de l'impôt sur le revenu se simule seule : retirez d'abord ce que contient ce scénario.",
-    oneVoucher: "Ce scénario contient déjà un chèque énergie : changez ses valeurs, ou retirez-le d'abord.",
+    already: "Ce scénario contient déjà cette politique : changez ses valeurs, ou retirez-la d'abord.",
     fromLaw: "Réforme de l'impôt sur le revenu",
     fromLawText: (year) => `Partez de la loi appliquée aux revenus de ${year}, et changez vous-même ses valeurs.`,
     addOne: (name) => `Ajouter ${name}`,
@@ -143,8 +143,8 @@ export const fr: Texts = {
     fuelsTaxed: "Énergies taxées",
     tickFuel: "Cochez au moins une énergie",
     rate: "Taux, en € par tonne de CO2",
-    multiplier: "Montants multipliés par : 1 les laisse tels quels, 2 les double, 0 supprime le chèque",
-    scale: "Plafonds de revenu et montants",
+    multiplier: "Montants multipliés par : 1 les laisse tels quels, 2 les double, 0 les supprime",
+    scale: "Changer ses valeurs une à une",
     everyYear: "Le même chaque année",
     orByYear: "ou par an :",
 
@@ -160,7 +160,7 @@ export const fr: Texts = {
 
     noRate: "sans valeur",
     times: (values) => `montants × ${values}`,
-    scaleChanged: "plafonds ou montants modifiés",
+    otherValues: "avec d'autres valeurs que la loi",
     perTonne: (rate) => `${rate} par tonne`,
     withRate: (name, rate, fuels) => `${name}, ${rate}${fuels === null ? "" : ` sur ${fuels}`}`,
     lower: (share, fuel) => `Le taux est réduit de ${share} sur ${fuel}.`,

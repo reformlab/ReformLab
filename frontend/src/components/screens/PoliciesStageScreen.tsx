@@ -68,7 +68,7 @@ export function PoliciesStageScreen() {
   const types = [...new Set(templates.map(({ type }) => type))];
   const kind = picked ?? policies.find(({ policy_type }) => types.includes(policy_type))?.policy_type ?? types[0] ?? "";
   const ofKind = templates.filter(({ type }) => type === kind);
-  const refused = whyNotWith(kind, policies);
+  const refused = whyNotWith(kind, policies, templates);
   const reform = isTaxReform(policies);
   const cannotBeSaved = policies.length === 0 || policies.some((policy) => whatValuesLack(policy, templates).length > 0);
 

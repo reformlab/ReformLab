@@ -86,6 +86,25 @@ describe("the policies of step 1", () => {
     expect(shown.mock.calls).toEqual([["Tax A"], ["Tax B"]]);
   });
 
+  it("get their form from what the server says of them, whatever their type", async () => {
+    const parameters = [{
+      name: "ceiling", group: text("Ceilings"), label: text("Highest price"), unit: text("EUR"), percent: false,
+      in_force: 47_000, lowest: 0, highest: 100_000, source: "S1",
+    }];
+    const aid = mockTemplate("Aid", { type: "new_aid", parameters, default_policy: { rate_schedule: { "2026": 1 }, changes: {} } });
+    answer({ "GET /api/templates": { templates: [mockTemplate("Tax A"), aid] } });
+    await openApp("#policies");
+    await click("new_aid");
+    await click("Add Aid");
+    expect(button("Add Aid")).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("The same every year"), { target: { value: "1,5" } });
+    fireEvent.change(screen.getByLabelText("Highest price"), { target: { value: "35000" } });
+    expect(simulated().policies[0]).toMatchObject({ policy_type: "new_aid", rate_schedule: { 2026: 1.5 }, extra_params: { changes: { ceiling: 35_000 } } });
+    await click(/^Step 3/);
+    expect(screen.getByText("Aid: amounts × 1.5")).toBeInTheDocument();
+    expect(screen.getByText(/^Highest price: 35,000 instead of 47,000\sEUR$/)).toBeInTheDocument();
+  });
+
   it("say when they add up, and only ask for it when there are several", async () => {
     answer({ "POST /api/portfolios/validate": { overlaps: [{ policy_indices: [0, 1], description: text("Both tax gas.") }] } });
     await openApp("#policies");

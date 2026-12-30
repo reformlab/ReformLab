@@ -144,7 +144,7 @@ export const en = {
     kinds: { carbon_tax: "Carbon tax", energy_voucher: "Energy voucher", tax_benefit: "Income tax" } as Record<string, string>,
     aboutTaxReform: (year: number) => `Simulated alone, for ${year} only, with a population of tax households.`,
     alone: "A reform of the income tax is simulated alone: remove what this scenario has first.",
-    oneVoucher: "This scenario already has an energy voucher: change its values, or remove it first.",
+    already: "This scenario already has this policy: change its values, or remove it first.",
     fromLaw: "Reform of the income tax",
     fromLawText: (year: number) => `Start from the law applied to the incomes of ${year}, and change its values yourself.`,
     addOne: (name: string) => `Add ${name}`,
@@ -160,8 +160,8 @@ export const en = {
     fuelsTaxed: "Fuels taxed",
     tickFuel: "Tick at least one fuel",
     rate: "Rate, in € per tonne of CO2",
-    multiplier: "Amounts multiplied by: 1 keeps them, 2 doubles them, 0 removes the voucher",
-    scale: "Ceilings of income and amounts",
+    multiplier: "Amounts multiplied by: 1 keeps them, 2 doubles them, 0 removes them",
+    scale: "Change its values one by one",
     everyYear: "The same every year",
     orByYear: "or by year:",
 
@@ -177,7 +177,7 @@ export const en = {
 
     noRate: "no value",
     times: (values: string) => `amounts × ${values}`,
-    scaleChanged: "ceilings or amounts changed",
+    otherValues: "with other values than the law",
     perTonne: (rate: string) => `${rate} per tonne`,
     withRate: (name: string, rate: string, fuels: string | null) => `${name}, ${rate}${fuels === null ? "" : ` on ${fuels}`}`,
     lower: (share: string, fuel: string) => `The rate is ${share} lower on ${fuel}.`,
