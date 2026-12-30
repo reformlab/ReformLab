@@ -85,7 +85,7 @@ Lucas demande au moins 12 heures de travail sans lui : « si jamais tu es bloqu�
 | --- | --- |
 | 8 bis, écran en deux langues | Rien |
 | 9, écran de l'impôt sur le revenu | 8 bis |
-| OpenFisca version de décembre 2026 | Rien |
+| OpenFisca version de décembre 2026 (177.1.10) | Fait. Ses montants 2026 sont à comparer aux textes officiels avant le lot 14 |
 | 10, chèque énergie : calcul | Rien. Son écran attend 8 bis |
 | 10 bis, modèle de décision : étude, puis code | Rien. Son écran attend 10 quater |
 | 10 ter, ménages synthétiques : étude, puis code | 10, qui change les mêmes scripts |
@@ -96,6 +96,8 @@ Lucas demande au moins 12 heures de travail sans lui : « si jamais tu es bloqu�
 | 14, prestations familiales | 13 et OpenFisca |
 
 Un travail bloqué : écrire ici pourquoi, puis passer à un autre de la liste.
+
+Le travail en cours de chaque agent est sauvegardé toutes les 20 minutes dans une branche `claude/wip-…` (accord de Lucas). Elles se fusionnent dans la branche de travail quand leur lot est fini, puis se suppriment. Ne pas en ouvrir de pull request vers `master`.
 
 ### Le juge
 
@@ -260,10 +262,10 @@ L'enquête espagnole (170 Mo) se télécharge : son test ne tourne que dans `che
 
 Demande de Lucas : montrer que la plateforme n'est pas liée au carbone. **Le calcul est fait et accepté par un juge ; l'écran reste à écrire, après le lot 8 bis.** Méthode : `design/lot-9.md`.
 
-- **La réforme** : baisse de l'impôt sur le revenu de 2020, calculée par OpenFisca sur `fr-foyers-2019` (153 706 types de foyers fiscaux faits de données ouvertes).
+- **La réforme** : baisse de l'impôt sur le revenu de 2020, calculée par OpenFisca sur `fr-foyers-2019` (153 761 types de foyers fiscaux faits de données ouvertes).
 - **La loi est exacte** : les neuf familles du rapport du Sénat sont retrouvées à un euro près.
-- **Le chiffrage est approché** : coût de 5 502 M€ pour 5 040 publiés (+9,2 %, tolérance 10 %), gagnants +6,1 %, gain moyen +1,5 %. Écrire « comparé à un chiffrage officiel, écart de 9 % », jamais « validé ».
-- **Ne pas conclure** sur le niveau de l'impôt (+24 %), les hauts revenus ni les familles nombreuses. Les quelques foyers perdants sont un artefact de la population.
+- **Le chiffrage est approché** : coût de 5 513 M€ pour 5 040 publiés (+9,4 %, tolérance 10 %), gagnants +6,3 %, gain moyen +1,5 %. Écrire « comparé à un chiffrage officiel, écart de 9 % », jamais « validé ».
+- **Ne pas conclure** sur le niveau de l'impôt (+25 %), les hauts revenus ni les familles nombreuses. Les quelques foyers perdants sont un artefact de la population.
 
 **Fini quand** : la réforme se choisit et se lit à l'écran, dans les deux langues, avec ses écarts.
 
