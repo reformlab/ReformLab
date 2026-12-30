@@ -97,3 +97,22 @@ def test_the_tax_on_diesel_in_spain_has_the_documented_gaps() -> None:
         for reform in ("not paid back", "paid back to tenths 1 to 4", "paid back to tenths 1 to 7"):
             published, ours = pairs[f"{index} index, tax {reform}"]
             assert ours - today == pytest.approx(published - published_today, abs=within), (index, reform)
+
+
+@pytest.mark.network()
+def test_the_tables_of_spain_come_from_the_survey(tmp_path: Path) -> None:
+    """What the tests of the pipeline read is what the script takes from the file of INE today."""
+    study = runpy.run_path(str(_STUDIES / "spain_households" / "study.py"))
+    try:
+        study["download"](study["URL"], study["DATA"])
+    except OSError as exc:
+        pytest.skip(f"the survey could not be downloaded now: {exc}")
+    homes = study["survey"]()
+    study["write_tables"](homes, tmp_path)
+
+    kept = sorted(study["FOLDER"].rglob("*.csv"))
+    assert len(kept) == 25
+    for file in kept:
+        assert (tmp_path / file.relative_to(study["FOLDER"])).read_bytes() == file.read_bytes(), file.name
+    # The gap between two halves of the survey, the last line of ``result.md``: what chance does
+    assert study["halves"](homes) == pytest.approx(4.1, abs=0.05)
