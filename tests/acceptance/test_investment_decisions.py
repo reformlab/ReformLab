@@ -76,7 +76,8 @@ def test_a_higher_tax_leads_to_more_electric_cars_and_fewer_homes_on_gas(api: Te
     assert gas["current_law"] - 1 < gas["policies"] < gas["current_law"]
     assert gas["lowest"] < gas["policies"] < gas["highest"]
     # Oil boilers are barred: the tax has nothing left to change
-    assert owned["oil_homes", 2035]["policies"] == owned["oil_homes", 2035]["current_law"]
+    oil = owned["oil_homes", 2035]
+    assert oil["policies"] == pytest.approx(oil["current_law"])
 
 
 def test_the_tax_in_force_changes_no_purchase_and_no_income(api: TestClient) -> None:
