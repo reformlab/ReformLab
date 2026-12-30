@@ -23,6 +23,9 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 8 bis | L'écran en français et en anglais, avec un bouton | En cours |
 | 9 | Une réforme fiscale hors environnement, pour valider la plateforme | En cours |
 | 10 | Chèque énergie, seul ou avec une taxe carbone | À faire |
+| 10 bis | Un seul cadre de décision : options, barrières, préférences | Étude en cours |
+| 10 ter | Plusieurs graphiques clairs pour un même résultat | À faire |
+| 10 quater | Serveur MCP, pour essayer beaucoup de combinaisons | À faire |
 | 11 | Aide à l'achat d'une voiture | À faire |
 | 11 bis | Malus automobile | À faire, selon les données |
 | 12 | Aide à la rénovation (MaPrimeRénov') | À faire |
@@ -47,6 +50,7 @@ Prises le 30 décembre 2026. Elles ne sont plus à redemander.
 8. **Politique sans chiffrage officiel à comparer** : l'ouvrir quand même, marquée « non vérifiée » à l'écran et dans le manifeste.
 9. **Langue de l'écran** : français et anglais, avec un bouton.
 10. **`fr-households-2019`** : ne pas la publier. Le script suffit.
+11. **Ce que l'utilisateur attend** (30 décembre 2026, « je te laisse juge ») : un seul cadre de décision qui s'applique à tout (choix du modèle, barrières, préférences) et facile à prendre en main ; un serveur MCP pour essayer beaucoup de combinaisons ; des données synthétiques sur beaucoup de dimensions ; des graphiques très clairs, avec plusieurs vues.
 
 Plus anciennes :
 
@@ -248,9 +252,34 @@ Demande de Lucas du 30 décembre 2026 : « Il faut l'ensemble des politiques pub
 
 **Fini quand**, pour chaque politique : elle se lance de l'écran, un test sans mock compare le résultat à un chiffre officiel, ou elle est marquée « non vérifiée ».
 
-### Plus tard, une fois l'outil en ligne
+### Lot 10 bis. Un seul cadre de décision
 
-Un serveur MCP au-dessus de l'API, pour brancher un assistant sur l'outil (demande de Lucas, 30 décembre 2026) : lister les populations, lancer une taxe, lire les effets et leur fourchette, comparer. Prévoir d'abord un accès par utilisateur.
+**Aujourd'hui** : deux choix seulement (voiture électrique ou non, garder le gaz ou non), à deux options, pour dix ménages moyens. Les barrières ne sont pas séparées des préférences : tout est dans une constante calée sur les parts observées. Ni isolation, ni type de pompe à chaleur, ni locataire, ni crédit.
+
+**Le cadre** : toute décision répond aux mêmes questions, et chaque politique change une des réponses.
+
+1. Qui peut choisir ? (propriétaire, plafond de revenu)
+2. Quand ? (panne, renouvellement, départ d'une aide)
+3. Entre quelles options ?
+4. Combien coûte chacune ? (prix, aide, énergie, taxe)
+5. Qu'est-ce qui l'arrête ? (crédit, copropriété, recharge, aide mal connue)
+6. Que préfère-t-il, et à quel point le coût compte-t-il ?
+
+Étude d'abord, dans `design/decisions.md`. Les lots 11 et 12 s'écrivent ensuite dans ce cadre.
+
+**Fini quand** : les deux choix actuels passent par ce cadre avec les mêmes résultats, une troisième décision s'ajoute sans nouveau code de modèle, chaque barrière a une source ou une fourchette, et l'écran la montre avec un réglage simple.
+
+### Lot 10 ter. Des graphiques clairs
+
+**Aujourd'hui** : un seul graphique par résultat, l'effet moyen par groupe.
+
+**Fini quand** : un même résultat se lit de plusieurs façons : effet moyen en euros ou en part du revenu, gagnants et perdants, dispersion dans un groupe, évolution par année, recettes et dépenses de l'État, deux dimensions croisées. Chaque vue répond à une question écrite en titre, dans les deux langues, et se télécharge en image et en CSV.
+
+### Lot 10 quater. Serveur MCP
+
+Brancher un assistant sur l'outil : lister les populations et les politiques, lancer une ou plusieurs combinaisons, lire les effets, leur fourchette et leurs limites, comparer. Il utilise l'API Python sur la machine de l'utilisateur : il n'attend pas la mise en ligne. L'accès à distance, lui, demande d'abord un accès par utilisateur.
+
+**Fini quand** : un assistant qui ne connaît pas l'outil trouve seul, parmi une vingtaine de combinaisons, celle qui répond à une question, et cite les limites.
 
 ## Avant la première mise en ligne, avec Lucas
 
