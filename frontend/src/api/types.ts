@@ -308,6 +308,9 @@ export interface PopulationCrosstabResponse {
   truncated: boolean;
 }
 
+/** What one line of a population stands for. */
+export type Unit = "household" | "tax_household";
+
 /** A population of the library. One that cannot be used gives its `problem`, and no rows. */
 export interface PopulationLibraryItem {
   id: string;
@@ -316,8 +319,9 @@ export interface PopulationLibraryItem {
   description: Text | null;
   years: number[];
   rows: number | null;
-  /** What the rows stand for: the sum of their weights. */
+  /** How many households or tax households the rows stand for: the sum of their weights. */
   households: number | null;
+  unit: Unit;
   warnings: Written[];
   checks_passed: number;
   checks_total: number;
