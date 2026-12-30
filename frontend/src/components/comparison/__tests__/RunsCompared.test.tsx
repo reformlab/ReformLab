@@ -91,7 +91,7 @@ describe("RunsCompared", () => {
     serve(withB({ weighted: false }));
     compare();
     expect(await screen.findByText("Policy B minus Policy A")).toBeInTheDocument();
-    expect(screen.queryByText(/State budget/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Change in the State budget/)).not.toBeInTheDocument();
   });
 
   it("takes the first run as the reference", async () => {

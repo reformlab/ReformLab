@@ -37,7 +37,7 @@ export function ResultsStageScreen() {
           {run.status !== "completed" ? (
             <p className="text-sm text-slate-700">{t.results.notFinished}</p>
           ) : run.data_available ? (
-            <RunEffects runId={run.run_id} policies={run.policies} />
+            <RunEffects runId={run.run_id} policies={run.policies} source={[runTitle(run), computed, aboutRun(run), "ReformLab"].filter(Boolean).join(" · ")} />
           ) : (
             <p className="text-sm text-slate-700">{t.results.gone}</p>
           )}
