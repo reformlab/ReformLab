@@ -9,12 +9,14 @@ from pathlib import Path
 from typing import Any
 
 import pyarrow as pa
+import pyarrow.csv as pa_csv
 import pyarrow.parquet as pq
 import pytest
 
 from reformlab.data.emission_factors import HOUSEHOLD_FUEL_FACTORS
-from reformlab.population.table import COLUMN_BY_NAME, COLUMNS, PopulationError, read_table
+from reformlab.population.table import COLUMNS, PopulationError, columns_by_name, read_table
 from reformlab.templates.carbon_tax.compute import EMISSIONS_COLUMN, ENERGY_COLUMN_TO_FACTOR
+from tests.tax_households import tax_households
 
 _HEADER = "household_id,household_weight,income,carbon_emissions"
 
@@ -46,7 +48,7 @@ def test_the_columns_are_those_of_the_simulation() -> None:
     for name, category in ENERGY_COLUMN_TO_FACTOR.items():
         per = {"litres per year": "kgCO2/L", "m³ per year": "kgCO2/m³"}[str(fuels[name].unit)]
         assert factors[category] == per
-    assert str(COLUMN_BY_NAME[EMISSIONS_COLUMN].unit) == "tCO2 per year"
+    assert str(columns_by_name([])[EMISSIONS_COLUMN].unit) == "tCO2 per year"
 
 
 def test_the_page_about_tables_gives_each_column_and_a_good_example(tmp_path: Path) -> None:
@@ -153,6 +155,42 @@ def test_a_negative_income_is_possible(tmp_path: Path) -> None:
     table = read_table(_csv(tmp_path, f"{_HEADER}\n1,1,-500,2\n2,2,30000,2\n"))
     assert table.households.column("income").to_pylist() == [-500, 30_000]
     assert table.warnings == ()
+
+
+def test_a_table_of_tax_households_has_its_own_columns(tmp_path: Path) -> None:
+    """No energy is asked for, and words stay words."""
+    table = tax_households()
+    path = tmp_path / "mine.csv"
+    pa_csv.write_csv(table, path)
+    read = read_table(path)
+    assert (read.households["situation"].to_pylist(), read.warnings) == (table["situation"].to_pylist(), ())
+
+    pa_csv.write_csv(table.drop_columns(["wages"]), path)
+    assert "wages declared by the couple or the person, in EUR per year" in _refusal(path).why.en
+    pa_csv.write_csv(table.drop_columns(["tax_parts"]), path)
+    assert _refusal(path).what.en == "The table has no tax_parts"
+
+
+@pytest.mark.parametrize(
+    ("column", "value", "words"),
+    [
+        ("situation", "divorced", "'divorced' on line 2"),
+        ("situation", None, "empty on line 2"),
+        ("half_part_box", "Z", "'Z' on line 2"),
+        ("overseas_reduction", 25, "'25.0' on line 2"),
+        ("children", 1.5, "1.5 on line 2"),
+        ("over_65", 2, "2 on line 2. A couple has two declarants"),
+    ],
+)
+def test_a_wrong_cell_of_a_tax_household_is_refused(
+    tmp_path: Path, column: str, value: Any, words: str
+) -> None:
+    """The first family is a single person. Nothing is rounded, cut or read as zero."""
+    table = tax_households()
+    others = table[column].to_pylist()[1:] if column in table.column_names else [0] * (len(table) - 1)
+    path = tmp_path / "mine.csv"
+    pa_csv.write_csv(tax_households(**{column: [value, *others]}), path)
+    assert words in _refusal(path).why.en
 
 
 def test_the_refusal_survives_a_change_of_process() -> None:

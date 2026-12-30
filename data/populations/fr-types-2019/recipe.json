@@ -1073,6 +1073,7 @@
     "file": "data.parquet",
     "sha256": "6954260f240e2e3f5ffae5f0a329fc86e4b235841daa0785ddf14a80aada83bc",
     "rows": 1680,
-    "households": 29253125
+    "households": 29253125,
+    "unit": "household"
   }
 }

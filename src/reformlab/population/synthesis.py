@@ -8,7 +8,8 @@ Start from a table with one row per household, or per type of household, and its
    households, for example "36 % of them heat with gas";
 2. ``scale_to_total`` multiplies a column by one factor, so that its total is the
    published one;
-3. ``write_population`` writes the table with its ``recipe.json``: sources, steps,
+3. ``calibrate`` changes the weights as little as possible to give several totals at once;
+4. ``write_population`` writes the table with its ``recipe.json``: sources, steps,
    assumptions, comparison with published figures.
 
 Nothing is drawn at random: the same inputs give the same file.
@@ -29,8 +30,7 @@ import pyarrow.csv as pa_csv
 import pyarrow.parquet as pq
 
 from reformlab.data.weights import WEIGHT_COLUMN, household_weights
-from reformlab.governance.hashing import hash_file
-from reformlab.population.library import RECIPE_FILE
+from reformlab.population.library import RECIPE_FILE, output_of
 from reformlab.text import Text, Written
 
 DATA_FILE = "data.parquet"
@@ -199,6 +199,36 @@ def scale_to_total(amounts: np.ndarray, weights: np.ndarray, total: float) -> tu
     return amounts * factor, factor
 
 
+def calibrate(weights: np.ndarray, amounts: np.ndarray, totals: np.ndarray) -> np.ndarray:
+    """Return the weights closest to these whose totals are the published ones.
+
+    ``amounts`` has one line per total: what each row counts for in it. Closest in relative
+    entropy, so that a weight stays above 0. Newton's method finds one multiplier per total.
+
+    Raises:
+        ValueError: If no weights give all these totals.
+    """
+    lines = amounts / totals[:, None]
+    multipliers = np.zeros(len(totals))
+
+    def scaled(at: np.ndarray) -> np.ndarray:
+        changed: np.ndarray = weights * np.exp(np.minimum(at @ lines, 500))
+        return changed
+
+    for _ in range(100):
+        now = scaled(multipliers)
+        gaps = 1 - lines @ now
+        if np.abs(gaps).max() < 1e-6:
+            return now
+        move = np.linalg.lstsq((lines * now) @ lines.T, gaps, rcond=None)[0]
+        reached = multipliers.sum() - now.sum()
+        # Half the move while it goes too far
+        while (at := multipliers + move).sum() - scaled(at).sum() < reached and np.abs(move).max() > 1e-9:
+            move = move / 2
+        multipliers = at
+    raise ValueError(f"no weights give all the totals: the worst gap is {np.abs(gaps).max():.1%}")
+
+
 def even_tenths(weights: np.ndarray, tenths: np.ndarray) -> tuple[np.ndarray, dict[int, float]]:
     """Scale the weights so that each tenth holds a tenth of the households.
 
@@ -227,11 +257,6 @@ def write_recipe(folder: Path, recipe: Recipe, data_file: str) -> None:
     content = asdict(recipe)
     for shown, check in zip(content["checks"], recipe.checks, strict=True):
         shown["passed"] = check.passed
-    content["output"] = {
-        "file": data_file,
-        "sha256": hash_file(path),
-        "rows": table.num_rows,
-        "households": round(math.fsum(household_weights(table))),
-    }
+    content["output"] = output_of(path, table)
     text = json.dumps(content, indent=2, ensure_ascii=False)
     (folder / RECIPE_FILE).write_text(text + "\n", encoding="utf-8")

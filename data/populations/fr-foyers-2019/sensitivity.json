@@ -1,0 +1,50 @@
+[
+  {
+    "name": "same_incomes",
+    "label": {
+      "en": "Same incomes by consumption unit in every type of home",
+      "fr": "Mêmes revenus par unité de consommation, quel que soit le type de ménage"
+    },
+    "source": {
+      "en": "F, all households together",
+      "fr": "F, tous ménages confondus"
+    },
+    "data": "same_incomes.parquet"
+  },
+  {
+    "name": "no_flat_tax_income",
+    "label": {
+      "en": "No capital income at the flat tax: all incomes are in the scale",
+      "fr": "Aucun revenu du capital au prélèvement forfaitaire : tous les revenus sont au barème"
+    },
+    "source": {
+      "en": "assumption, instead of the amount of D",
+      "fr": "hypothèse, à la place du montant de D"
+    },
+    "data": "no_flat_tax_income.parquet"
+  },
+  {
+    "name": "twice_flat_tax_income",
+    "label": {
+      "en": "Twice as much capital income at the flat tax",
+      "fr": "Deux fois plus de revenus du capital au prélèvement forfaitaire"
+    },
+    "source": {
+      "en": "assumption, instead of the amount of D",
+      "fr": "hypothèse, à la place du montant de D"
+    },
+    "data": "twice_flat_tax_income.parquet"
+  },
+  {
+    "name": "no_reductions",
+    "label": {
+      "en": "No tax reduction, and nobody overseas",
+      "fr": "Aucune réduction d'impôt, et personne outre-mer"
+    },
+    "source": {
+      "en": "assumption, instead of D, G and I",
+      "fr": "hypothèse, à la place de D, G et I"
+    },
+    "data": "no_reductions.parquet"
+  }
+]

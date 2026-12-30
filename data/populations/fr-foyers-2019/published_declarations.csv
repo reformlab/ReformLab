@@ -1,0 +1,29 @@
+box,counts,value,unit
+0AM,married couples,11590378,tax households
+0AO,couples with a PACS,1462327,tax households
+0AV,widowed persons,3908423,tax households
+0CF,with children under 18,9028382,tax households
+0CF,children under 18,15669748,children
+0CH,with children in shared custody,827278,tax households
+0CH,children in shared custody,1246716,children
+0DJ,with adult children attached,1606254,tax households
+0DJ,adult children attached,1876907,children
+0BT,one parent (box T),1646891,tax households
+0AL,brought up a child alone (box L),1197266,tax households
+0AW,"veteran card, one person (box W)",374475,tax households
+0AS,"veteran card, couple (box S)",487814,tax households
+0AP,declarant with a disability (box P),1222865,tax households
+0AF,spouse with a disability (box F),237805,tax households
+2DC,dividends,24202570951,EUR
+2FU,dividends of unlisted shares in a PEA,116577920,EUR
+2TS,life insurance under 8 years,888289748,EUR
+2TR,interest,4494339065,EUR
+2TT,interest of participative loans,5552955,EUR
+2TQ,interest of redeemable bonds,221364,EUR
+2GO,amounts deemed distributed,31140017,EUR
+3VG,gains on shares,12348102572,EUR
+3UA,"gains on shares, managers who retire",4620028088,EUR
+7CD,with costs of a care home,422328,tax households
+7EA,children in collège,1937326,children
+7EC,children in lycée,1655514,children
+7EF,children in higher education,1612327,children

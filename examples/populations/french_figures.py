@@ -29,7 +29,7 @@ POPULATIONS = Path(__file__).resolve().parents[2] / "data" / "populations"
 DECILES_2017 = POPULATIONS / "fr-deciles-2017"
 
 _SDES = "https://www.statistiques.developpement-durable.gouv.fr"
-_INSEE_LICENCE = "Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)"
+INSEE_LICENCE = "Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)"
 _SDES_LICENCE = f"Licence Ouverte ({_SDES}/mentions-legales)"
 _UNKNOWN = Text("not checked", "non vérifiée")
 _NO_DATE = Text("not given", "date non donnée")
@@ -68,7 +68,7 @@ _SOURCES = [
         "https://www.insee.fr/fr/statistiques/9070285",
         "2026-10-15",
         _READ_ON,
-        _INSEE_LICENCE,
+        INSEE_LICENCE,
         "https://www.insee.fr/fr/statistiques/fichier/9070285/RP2023_logemt.parquet",
         "5c3c036df350bb21b4a5109f647f1609683c540ecc5c7d193a801f512bf2e137",
     ),
@@ -108,7 +108,7 @@ _SOURCES = [
         "https://www.insee.fr/fr/statistiques/4648335",
         "2020-09-15",
         _READ_ON,
-        _INSEE_LICENCE,
+        INSEE_LICENCE,
     ),
     Source(
         "S2",
@@ -116,7 +116,7 @@ _SOURCES = [
         "https://www.insee.fr/fr/statistiques/2381514",
         "2026-06-25",
         _READ_ON,
-        _INSEE_LICENCE,
+        INSEE_LICENCE,
     ),
     Source(
         "S3",
@@ -149,7 +149,7 @@ _SOURCES = [
         "https://www.insee.fr/fr/statistiques/5371205?sommaire=5371304",
         "2021-05-27",
         _READ_ON,
-        _INSEE_LICENCE,
+        INSEE_LICENCE,
     ),
     Source(
         "S7",
@@ -157,7 +157,7 @@ _SOURCES = [
         "https://www.insee.fr/fr/statistiques/5371207?sommaire=5371304",
         "2021-05-27",
         _READ_ON,
-        _INSEE_LICENCE,
+        INSEE_LICENCE,
     ),
     Source(
         "S8",
@@ -165,7 +165,7 @@ _SOURCES = [
         "https://www.insee.fr/fr/statistiques/4238393",
         "2019-11-19",
         _READ_ON,
-        _INSEE_LICENCE,
+        INSEE_LICENCE,
     ),
     Source(
         "S9",

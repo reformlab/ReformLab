@@ -18,7 +18,7 @@ from reformlab.computation.result_normalizer import normalize_computation_result
 from reformlab.data.weights import CONSUMPTION_UNITS, WEIGHT_COLUMN
 from reformlab.orchestrator.runner import YearState
 from reformlab.orchestrator.steps import COMPUTATION_RESULT_KEY
-from reformlab.templates.carbon_tax.compute import EMISSIONS_COLUMN, ENERGY_COLUMN_TO_FACTOR
+from reformlab.population.table import PERSONS, columns_by_name
 from reformlab.templates.carbon_tax.current_law import CURRENT_LAW_INCOME
 from reformlab.text import Text, number
 
@@ -28,12 +28,8 @@ MAX_VALUES = 50
 # What a run computes or adds up, in the table of households, in the one of groups or in its effects.
 _NAMES_OF_THE_RUN = {
     "year", "decile", "rows", "households", "winners", "losers", "revenue", "budget",
-    "carbon_tax", "redistribution", "disposable_income", CURRENT_LAW_INCOME,
+    "carbon_tax", "income_tax", "redistribution", "disposable_income", CURRENT_LAW_INCOME,
     "mean_income", "mean_effect", "total_effect",
-}  # fmt: skip
-# Identifiers and quantities: they are used by the calculation, and say nothing of a kind of household.
-_NOT_A_KIND = {
-    "household_id", "income", WEIGHT_COLUMN, CONSUMPTION_UNITS, EMISSIONS_COLUMN, *ENERGY_COLUMN_TO_FACTOR,
 }  # fmt: skip
 
 # What the usual columns mean. Of another one, the screen can only show the name.
@@ -54,6 +50,27 @@ _MEANINGS = {
     "region": Text("Region", "Région"),
     "region_code": Text("Region", "Région"),
     "department": Text("Department", "Département"),
+    "situation": Text(
+        "Single person, couple or widowed person",
+        "Personne seule, couple marié ou pacsé, ou personne veuve",
+    ),
+    "children": Text("Number of children under 18", "Nombre d'enfants de moins de 18 ans"),
+    "shared_children": Text(
+        "Number of children under 18 in shared custody",
+        "Nombre d'enfants de moins de 18 ans en résidence alternée",
+    ),
+    "adult_children": Text(
+        "Number of adult children on the tax declaration",
+        "Nombre d'enfants majeurs sur la déclaration de revenus",
+    ),
+    "over_65": Text("Number of declarants aged over 65", "Nombre de déclarants de plus de 65 ans"),
+    "half_part_box": Text(
+        "Box of the tax declaration that gives a half part",
+        "Case de la déclaration de revenus qui donne une demi-part",
+    ),
+    "overseas_reduction": Text(
+        "Lives overseas: 30 or 40 % off the tax", "Réside outre-mer : 30 ou 40 % d'impôt en moins"
+    ),
 }
 
 # Written on a column of the results that describes households, and is not an amount of the simulation.
@@ -78,9 +95,10 @@ def kinds_of_household(population: pa.Table, taken: Collection[str] = ()) -> dic
     the names ``taken``, gets another name: it never replaces an amount.
     """
     taken = _NAMES_OF_THE_RUN.union(taken)
+    quantities = _quantities(population)
     kept = {}
     for name in population.column_names:
-        if name in _NOT_A_KIND or not 0 < _different_values(population[name]) <= MAX_VALUES:
+        if name in quantities or not 0 < _different_values(population[name]) <= MAX_VALUES:
             continue
         shown = name
         while shown in taken or (shown != name and shown in population.column_names):
@@ -89,11 +107,17 @@ def kinds_of_household(population: pa.Table, taken: Collection[str] = ()) -> dic
     return kept
 
 
+def _quantities(population: pa.Table) -> set[str]:
+    """Return the identifiers and quantities of the calculation, which say nothing of a kind of household."""
+    known = columns_by_name(population.column_names).values()
+    return {c.name for c in known if not c.choices and c.unit != PERSONS}
+
+
 def why_not_a_kind(population: pa.Table, column: str) -> Text:
     """Say why a column that is not a name of ``kinds_of_household`` cannot group the results."""
     if column not in population.column_names:
         return Text("The population has no such column", "La population n'a pas cette colonne")
-    if column in _NOT_A_KIND:
+    if column in _quantities(population):
         return Text(
             "It is an amount or an identifier, not a kind of household",
             "C'est un montant ou un identifiant, pas un type de ménage",

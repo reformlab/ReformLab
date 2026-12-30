@@ -12,10 +12,12 @@ import pytest
 
 from reformlab.data.weights import (
     CONSUMPTION_UNITS,
+    TAX_PARTS,
     WEIGHT_COLUMN,
     aggregate_field,
     household_tenths,
     household_weights,
+    unit_of,
     weighted_deciles,
     weighted_median,
 )
@@ -120,12 +122,16 @@ def test_households_are_sorted_by_income_per_consumption_unit() -> None:
     units = pa.array([1.0, 2.5, 1.0, 1.0])
     assert household_tenths(table).tolist() == [1, 3, 6, 8]
     assert household_tenths(table.append_column(CONSUMPTION_UNITS, units)).tolist() == [3, 1, 6, 8]
+    # A tax household is sorted by income per part, and nothing else says what a row is
+    assert household_tenths(table.append_column(TAX_PARTS, units)).tolist() == [3, 1, 6, 8]
+    assert (unit_of([TAX_PARTS, "income"]), unit_of(["income"])) == ("tax_household", "household")
 
 
+@pytest.mark.parametrize("divider", [CONSUMPTION_UNITS, TAX_PARTS])
 @pytest.mark.parametrize("bad", [None, 0.0, -1.0, float("nan")])
-def test_unusable_consumption_units_are_refused(bad: float | None) -> None:
-    table = pa.table({"income": [1.0, 2.0], CONSUMPTION_UNITS: pa.array([1.0, bad], type=pa.float64())})
-    with pytest.raises(ValueError, match="consumption_units"):
+def test_unusable_consumption_units_are_refused(bad: float | None, divider: str) -> None:
+    table = pa.table({"income": [1.0, 2.0], divider: pa.array([1.0, bad], type=pa.float64())})
+    with pytest.raises(ValueError, match=divider):
         household_tenths(table)
 
 

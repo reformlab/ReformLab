@@ -305,9 +305,10 @@ def _with_comparison(
 ) -> SimulationResult:
     """Say what the effects are compared with, and compute it when it is current law."""
     from reformlab.interfaces.api import compare_with_current_law
-    from reformlab.templates.carbon_tax.current_law import comparison_entry
+    from reformlab.templates.carbon_tax.current_law import comparison_entry, comparison_point
 
-    if body.compare_with == "current_law":
+    # A reform of the income tax comes with its comparison: the law of the year, whatever the choice
+    if body.compare_with == "current_law" or comparison_point(result.manifest.assumptions) == "tax_law":
         return compare_with_current_law(result, adapter, population_path=population_path, seed=body.seed)
     assumptions = [*result.manifest.assumptions, comparison_entry("no_carbon_tax")]
     return replace(result, manifest=replace(result.manifest, assumptions=assumptions))

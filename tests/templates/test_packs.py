@@ -17,6 +17,7 @@ from reformlab.templates.schema import (
     PolicyParameters,
     RebateParameters,
     SubsidyParameters,
+    TaxBenefitParameters,
     VehicleMalusParameters,
 )
 
@@ -61,6 +62,21 @@ _SHIPPED: dict[str, tuple[str, type[PolicyParameters], dict[str, Any]]] = {
         EnergyPovertyAidParameters,
         {"income_ceiling": 15000.0, "energy_share_threshold": 0.10, "base_aid_amount": 300.0},
     ),
+    "income-tax-cut-2020": (
+        "tax_benefit",
+        TaxBenefitParameters,
+        {
+            "changes": {
+                "first_rate": 0.11,
+                "second_threshold": 25659.0,
+                "third_threshold": 73369.0,
+                "discount_single": 777.0,
+                "discount_couple": 1286.0,
+                "discount_slope": 0.4525,
+                "modest_income_reduction": 0.0,
+            }
+        },
+    ),
 }
 
 
@@ -76,7 +92,8 @@ def test_a_shipped_template(name: str) -> None:
     assert name in list_templates(policy_type)
     assert type(template.policy) is parameters
     assert template.policy.policy_type == policy_type
-    assert template.year_schedule.end_year - template.year_schedule.start_year >= 9
+    years = template.year_schedule.end_year - template.year_schedule.start_year
+    assert years == 0 if policy_type == "tax_benefit" else years >= 9  # incomes are those of one year
     assert {field: getattr(template.policy, field) for field in values} == values
 
 

@@ -13,10 +13,14 @@ import math
 import re
 import shutil
 import uuid
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Literal
 
+import pyarrow as pa
+
+from reformlab.data.weights import household_weights, unit_of
 from reformlab.governance.hashing import hash_file
 from reformlab.population.table import EXTENSIONS, PopulationError, read_table
 from reformlab.text import Text, listed, said
@@ -108,13 +112,18 @@ class PopulationLibrary:
             )
         return Population(population_id, origin, data, recipe)
 
-    def add(self, file: Path, name: str) -> Population:
+    def add(
+        self, file: Path, name: str, check: Callable[[pa.Table], None] = lambda households: None
+    ) -> Population:
         """Check the table that a user sends, and keep it under its file name.
+
+        ``check`` can refuse the households for a reason that needs the engine.
 
         Raises:
             PopulationError: If the table is refused. Nothing is kept then.
         """
         table = read_table(file)
+        check(table.households)
         population_id = f"uploaded-{uuid.uuid4()}"
         # Hidden until it is complete
         folder = self._uploaded / f".{population_id}"
@@ -126,12 +135,7 @@ class PopulationLibrary:
                 "id": population_id,
                 "title": name,
                 "warnings": [asdict(warning) for warning in table.warnings],
-                "output": {
-                    "file": data.name,
-                    "sha256": hash_file(data),
-                    "rows": table.households.num_rows,
-                    "households": round(math.fsum(table.households.column("household_weight").to_pylist())),
-                },
+                "output": output_of(data, table.households),
             }
             text = json.dumps(recipe, indent=2, ensure_ascii=False)
             (folder / RECIPE_FILE).write_text(text + "\n", encoding="utf-8")
@@ -163,6 +167,17 @@ class PopulationLibrary:
 
     def _folder(self, population_id: str, origin: Origin) -> Path:
         return (self._shipped if origin == "bundled" else self._uploaded) / population_id
+
+
+def output_of(data: Path, households: pa.Table) -> dict[str, Any]:
+    """Return what a recipe says of its data file. ``unit`` says what ``households`` counts."""
+    return {
+        "file": data.name,
+        "sha256": hash_file(data),
+        "rows": households.num_rows,
+        "households": round(math.fsum(household_weights(households))),
+        "unit": unit_of(households.column_names),
+    }
 
 
 def read_recipe(folder: Path) -> dict[str, Any]:

@@ -113,7 +113,13 @@ def test_a_table_is_added_then_deleted(library: PopulationLibrary, tmp_path: Pat
         "id": added.id,
         "title": "my table.csv",
         "warnings": [],
-        "output": {"file": "data.csv", "sha256": hash_file(sent), "rows": 2, "households": 40},
+        "output": {
+            "file": "data.csv",
+            "sha256": hash_file(sent),
+            "rows": 2,
+            "households": 40,
+            "unit": "household",
+        },
     }
     library.delete(added.id)
     assert library.ids() == []

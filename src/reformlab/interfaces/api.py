@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""Public Python API: run a carbon tax, or several policies together, on a population.
+"""Public Python API: run a carbon tax, a reform of the income tax, or several policies together.
 
 ``run_scenario`` and ``run_policy_set`` end in the same function, ``_simulate``, which runs
 the orchestrator year by year and writes the manifest.
@@ -219,7 +219,7 @@ def run_scenario(
         scenario = replace(scenario, seed=seed)
 
     memory_warnings = _check_before_run(scenario, skip_memory_check)
-    # The names given by the caller are recorded too, even those the typed policy does not know.
+    # Without a type, the policy does not know the other names given by the caller: they are recorded too
     recorded = {**scenario.policy, **policy_to_dict(policy)}
     if policy.policy_type:
         recorded["policy_type"] = policy.policy_type
@@ -333,7 +333,8 @@ def compare_with_current_law(
     Current law is simulated for the same years and the same population. The panel gets
     a column, the disposable income under current law, and the manifest says that the
     effects are compared with it. A run without the income of households before and after
-    the policy has no effect to compare: it comes back unchanged.
+    the policy has no effect to compare: it comes back unchanged. So does a reform of the income
+    tax: it is always compared with the law of its year.
 
     ``rate`` is the one in force, in EUR per tonne of CO2, unless an earlier run is reproduced.
     """
@@ -343,12 +344,13 @@ def compare_with_current_law(
         CURRENT_LAW_INCOME,
         CURRENT_LAW_RATE,
         comparison_entry,
+        comparison_point,
         current_law,
     )
     from reformlab.templates.policy_format import policy_to_dict
 
     keys = ("household_id", "year")
-    if result.kept is None:
+    if result.kept is None or comparison_point(result.manifest.assumptions) == "tax_law":
         return result
     need = Text("The comparison with current law", "La comparaison avec la loi actuelle")
     panel = result.households(need).table
@@ -594,10 +596,10 @@ def resolve_policy(scenario: ScenarioConfig) -> PolicyParameters:
     template = find_template(scenario.template_name)
     if template is None:
         return policy_from_dict(scenario.policy, scenario.policy_type)
-    return policy_from_dict(
-        {**policy_to_dict(template.policy), **scenario.policy},
-        template.policy.policy_type,
-    )
+    given = policy_to_dict(template.policy)
+    if "changes" in scenario.policy:
+        given["source"] = ""  # the one of the template is about its own values
+    return policy_from_dict({**given, **scenario.policy}, template.policy.policy_type)
 
 
 def _computed_assumptions(states: dict[int, YearState]) -> list[AssumptionEntry]:

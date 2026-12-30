@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import re
 import sys
 from types import ModuleType
 from typing import Any
@@ -168,6 +169,12 @@ def test_a_period_is_a_year(country: str, year: int) -> None:
         _compute(_tiny(country), year, person={"wage": [1.0]})
 
 
+def test_the_version_is_also_that_of_the_law(country: str) -> None:
+    france = OpenFiscaApiAdapter(country_package="openfisca_france", output_variables=("wage",))
+    assert re.fullmatch(r"openfisca-core [\d.]+, openfisca-france [\d.]+", france.version())
+    assert re.fullmatch(r"openfisca-core [\d.]+", _tiny(country).version())
+
+
 def test_a_country_that_is_not_installed() -> None:
     adapter = OpenFiscaApiAdapter(country_package="openfisca_atlantis", output_variables=("wage",))
     with pytest.raises(EngineNotInstalledError, match="openfisca_atlantis is not installed"):
@@ -176,6 +183,7 @@ def test_a_country_that_is_not_installed() -> None:
 
 # The real French system. Tax amounts computed with openfisca-france 175.0.18 and
 # openfisca-core 44.2.2 on 28 February and 2 March 2026, for the income of 2024.
+# openfisca-france 177.1.10 gives the same within 50 cents.
 
 
 _TAX = "impot_revenu_restant_a_payer"  # negative: the household pays

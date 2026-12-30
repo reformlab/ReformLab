@@ -17,6 +17,7 @@ from fastapi import APIRouter, Depends
 
 from reformlab.server.dependencies import (
     ResultCache,
+    get_adapter,
     get_population_library,
     get_result_cache,
     get_result_store,
@@ -54,12 +55,12 @@ def compute_effects(
 
     Tenth 0 stands for all households.
     """
-    from reformlab.data.weights import tenths_by
+    from reformlab.data.weights import tenths_by, unit_of
     from reformlab.indicators import budget, effects, group_columns
     from reformlab.investment import recorded_investment
     from reformlab.orchestrator.panel import meaning
     from reformlab.population.table import PopulationError
-    from reformlab.templates.carbon_tax.current_law import current_law_rate
+    from reformlab.templates.carbon_tax.current_law import comparison_point, current_law_rate
 
     metadata = metadata_of(body.run_id, store)
     result = result_of(body.run_id, cache, store)
@@ -102,6 +103,7 @@ def compute_effects(
             "population_years": about.get("years") or [],
             # Without weights, revenue covers the rows of the file, not a country.
             "weighted": not groups["households"].equals(groups["rows"].cast("double")),
+            "unit": unit_of(groups.column_names),
             "tenths_by": tenths_by(groups.column_names),
             "group_by": body.group_by,
             "group_columns": [
@@ -109,7 +111,7 @@ def compute_effects(
                 for name in group_columns(result.kept.schema)
             ],
             "keep": "groups" if result.panel_output is None else "households",
-            "compared_with": "no_carbon_tax" if law_rate is None else "current_law",
+            "compared_with": comparison_point(result.manifest.assumptions),
             "current_law_rate": law_rate,
             "investment_decisions": recorded_investment(result.manifest.assumptions) is not None,
         },
@@ -171,8 +173,11 @@ def compute_sensitivity(
     store: ResultStore = Depends(get_result_store),
     library: PopulationLibrary = Depends(get_population_library),
 ) -> IndicatorResponse:
-    """Rerun carbon taxes with each documented variant of the population's inputs."""
+    """Rerun the policies with each documented variant of the population's inputs."""
+    from reformlab.computation.tax_sensitivity import tax_reform_sensitivity
     from reformlab.governance.hashing import hash_file
+    from reformlab.indicators.groups import DECILE, put_together
+    from reformlab.indicators.groups import years as years_of
     from reformlab.interfaces.api import load_population
     from reformlab.investment import recorded_investment, recorded_run
     from reformlab.population.table import PopulationError
@@ -181,9 +186,13 @@ def compute_sensitivity(
         carbon_tax_sensitivity,
         load_variants,
     )
-    from reformlab.templates.carbon_tax.current_law import current_law, current_law_rate
+    from reformlab.templates.carbon_tax.current_law import (
+        comparison_point,
+        current_law,
+        current_law_rate,
+    )
     from reformlab.templates.policy_format import policy_from_dict
-    from reformlab.templates.schema import CarbonTaxParameters
+    from reformlab.templates.schema import CarbonTaxParameters, PolicyConfig, TaxBenefitParameters
 
     metadata = metadata_of(body.run_id, store)
     result = cache.get_or_load(body.run_id, store)
@@ -201,18 +210,17 @@ def compute_sensitivity(
         raise unavailable(
             Text("This run did not record its policies", "Cette simulation n'a pas conservé ses politiques")
         )
-    policies: list[CarbonTaxParameters] = []
-    for entry in entries:
-        policy = policy_from_dict(entry["policy"], entry["policy_type"])
-        if not isinstance(policy, CarbonTaxParameters):
-            raise unavailable(
-                Text("Only carbon taxes have one", "Seules les taxes carbone en ont une"),
-                Text(
-                    "Choose a run with only carbon taxes",
-                    "Choisissez une simulation qui n'a que des taxes carbone",
-                ),
-            )
-        policies.append(policy)
+    given = [policy_from_dict(entry["policy"], entry["policy_type"]) for entry in entries]
+    policies = [policy for policy in given if isinstance(policy, CarbonTaxParameters)]
+    reforms = [policy for policy in given if isinstance(policy, TaxBenefitParameters)]
+    if len(policies) + len(reforms) < len(given):
+        raise unavailable(
+            Text(
+                "Only carbon taxes and reforms of the income tax have one",
+                "Seules les taxes carbone et les réformes de l'impôt sur le revenu en ont une",
+            ),
+            Text("Choose a run with only these", "Choisissez une simulation qui n'a rien d'autre"),
+        )
     try:
         data_path = library.find(metadata.population_id or "").data_path
     except PopulationError as exc:
@@ -264,7 +272,16 @@ def compute_sensitivity(
     try:
         population = load_population(data_path).tables["default"]
         variants = load_variants(variants_path)
-        if recorded_decisions:
+        if reforms:  # always alone
+            reform = PolicyConfig(reforms[0], metadata.template_name or "")
+            groups = put_together(result.by_group(), "year", DECILE)
+            outcomes = {
+                year: tax_reform_sensitivity(
+                    get_adapter(), data_path.parent, reform, year, variants, of_year
+                )
+                for year, of_year in years_of(groups)
+            }
+        elif recorded_decisions:
             run = recorded_run(recorded_decisions, population, policies, years)
             outcomes = run.sensitivity(variants, reference)
         else:
@@ -301,7 +318,7 @@ def compute_sensitivity(
         data={key: [row[key] for row in rows] for key in rows[0]},
         metadata={
             "population_id": metadata.population_id,
-            "compared_with": "no_carbon_tax" if law_rate is None else "current_law",
+            "compared_with": comparison_point(result.manifest.assumptions),
             "reading": "range of sensitivity to documented inputs, not a confidence interval",
         },
         warnings=[],
@@ -372,6 +389,7 @@ def compare_runs(
     store: ResultStore = Depends(get_result_store),
 ) -> ComparisonResponse:
     """Put the indicators of two to five runs side by side, compared with the first or a chosen one."""
+    from reformlab.data.weights import unit_of
     from reformlab.indicators import (
         side_by_side,
         statistics_by_group,
@@ -411,6 +429,22 @@ def compare_runs(
     labels = _labels([metadata_of(run_id, store) for run_id in run_ids])
     baseline = labels[run_ids.index(baseline_id)]
     runs = {label: result_of(run_id, cache, store) for label, run_id in zip(labels, run_ids, strict=True)}
+    tables = [run.panel_output.table if run.panel_output else run.groups for run in runs.values()]
+    units = {unit_of(table.column_names) for table in tables if table is not None}
+    if len(units) > 1:
+        raise Refusal(
+            Text("These runs do not count the same thing", "Ces simulations ne comptent pas la même chose"),
+            Text(
+                "One has results by household, and another by tax household: two partners who are not "
+                "married are one household and two tax households",
+                "L'une a des résultats par ménage, une autre par foyer fiscal : deux partenaires ni mariés "
+                "ni pacsés sont un ménage et deux foyers fiscaux",
+            ),
+            Text(
+                "Select runs made with populations of the same kind",
+                "Choisissez des simulations faites avec des populations de même nature",
+            ),
+        )
     # Two runs can be compared household by household when both kept them.
     panels = {label: run.panel_output.table for label, run in runs.items() if run.panel_output}
     try:

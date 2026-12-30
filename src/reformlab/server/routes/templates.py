@@ -20,10 +20,10 @@ router = APIRouter()
 
 # Types that a run really simulates. The others can be described and saved, but no
 # computation applies them to households yet.
-LIVE_READY_TYPES = {"carbon_tax"}
+LIVE_READY_TYPES = {"carbon_tax", "tax_benefit"}
 NOT_SIMULATED = Text(
-    "not simulated yet, only the carbon tax is computed on households",
-    "pas encore simulé, seule la taxe carbone est calculée sur les ménages",
+    "not simulated yet, only carbon taxes and reforms of the income tax are computed",
+    "pas encore simulé, seules les taxes carbone et les réformes de l'impôt sur le revenu sont calculées",
 )
 
 
