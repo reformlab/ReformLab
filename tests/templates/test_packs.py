@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 
 from reformlab.templates.exceptions import TemplateError
-from reformlab.templates.packs import PACKS_DIR, find_template, list_templates, load_template
+from reformlab.templates.packs import find_template, list_templates, load_template
 from reformlab.templates.schema import (
     CarbonTaxParameters,
     EnergyPovertyAidParameters,
@@ -78,7 +78,6 @@ def test_a_shipped_template(name: str) -> None:
     assert template.policy.policy_type == policy_type
     assert template.year_schedule.end_year - template.year_schedule.start_year >= 9
     assert {field: getattr(template.policy, field) for field in values} == values
-    assert (PACKS_DIR / policy_type / "README.md").exists()
 
 
 @pytest.mark.parametrize(

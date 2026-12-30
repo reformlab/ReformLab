@@ -22,13 +22,6 @@ jobs:
       - run: uv run ruff check src tests
       - run: uv run mypy src
       - run: uv run pytest -n auto --cov=src/reformlab --cov-report=term-missing tests/
-      - run: uv run python demos/guides/01_data_foundation.py
-      - run: uv run python demos/guides/02_scenario_templates.py
-      - run: uv run python demos/guides/04_indicators_comparison.py
-      - run: uv run python demos/guides/06_portfolio_comparison.py
-      - run: uv run python demos/guides/07_custom_templates.py
-      - run: uv run python demos/guides/09_population_generation.py
-      - run: uv run python demos/guides/11_replication_workflow.py
 
   frontend:
     runs-on: ubuntu-latest

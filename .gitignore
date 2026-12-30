@@ -69,8 +69,6 @@ logs/
 .kamal/secrets
 
 # === Data artifacts ===
-demos/guides/data/*_outputs/
-demos/guides/data/replication_demo/
 *.parquet
 /data/*
 !/data/populations/

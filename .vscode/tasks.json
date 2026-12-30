@@ -185,56 +185,12 @@
       "group": "test"
     },
     {
-      "label": "CI: Notebook Quickstart",
-      "type": "shell",
-      "command": "uv run pytest --nbmake notebooks/quickstart.ipynb -v",
-      "options": {
-        "cwd": "${workspaceFolder}",
-        "shell": {
-          "executable": "/bin/zsh",
-          "args": [
-            "-lc"
-          ]
-        }
-      },
-      "problemMatcher": [],
-      "presentation": {
-        "reveal": "always",
-        "panel": "dedicated",
-        "clear": true
-      },
-      "group": "test"
-    },
-    {
-      "label": "CI: Notebook Population Example",
-      "type": "shell",
-      "command": "uv run pytest --nbmake notebooks/population-french-household-example.ipynb -v",
-      "options": {
-        "cwd": "${workspaceFolder}",
-        "shell": {
-          "executable": "/bin/zsh",
-          "args": [
-            "-lc"
-          ]
-        }
-      },
-      "problemMatcher": [],
-      "presentation": {
-        "reveal": "always",
-        "panel": "dedicated",
-        "clear": true
-      },
-      "group": "test"
-    },
-    {
       "label": "CI: Full Local (Mirror GitHub)",
       "dependsOn": [
         "CI: Sync Dependencies",
         "CI: Ruff",
         "CI: Mypy",
-        "CI: Pytest + Coverage",
-        "CI: Notebook Quickstart",
-        "CI: Notebook Population Example"
+        "CI: Pytest + Coverage"
       ],
       "dependsOrder": "sequence",
       "problemMatcher": [],

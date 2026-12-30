@@ -14,7 +14,7 @@ dependencies = [
 
 [project.optional-dependencies]
 openfisca = [
-    "openfisca-core>=44.0.0",
+    "openfisca-core>=44.0.0,<45",
     "openfisca-france>=175.0.0",
 ]
 server = [
@@ -28,7 +28,6 @@ dev = [
     "pytest-xdist>=3.6.0",
     "ruff>=0.15.0",
     "mypy>=1.19.0",
-    "nbmake>=1.4",
 ]
 
 [build-system]

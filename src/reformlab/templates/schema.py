@@ -50,7 +50,7 @@ def parameters_class(policy_type: str) -> type[PolicyParameters]:
 
 @dataclass(frozen=True)
 class CarbonTaxParameters(PolicyParameters, policy_type="carbon_tax"):
-    """A tax on the emissions of the energies of ``covered_categories``, all of them if empty.
+    """A tax on the emissions of the energies named in ``covered_categories``.
 
     ``redistribution_type`` says what is done with the revenue: nothing (""), the same amount for
     each household ("lump_sum"), or an amount by tenth of income ("progressive_dividend") with the

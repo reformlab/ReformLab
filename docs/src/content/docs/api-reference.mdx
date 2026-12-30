@@ -3,410 +3,83 @@ title: API Reference
 description: Python API and REST API reference for ReformLab.
 ---
 
-ReformLab exposes two interfaces: a **Python API** for programmatic use in notebooks and scripts, and a **REST API** (FastAPI) for integration with external tools and the no-code GUI.
+Everything the app does goes through these two interfaces.
 
----
+## Python
 
-## Python API
+[`notebooks/quickstart.ipynb`](https://github.com/reformlab/reformlab/blob/master/notebooks/quickstart.ipynb) shows them on a real question.
 
-Import from the `reformlab` package top-level (`from reformlab import ...`).
+| Function | What it does |
+|---|---|
+| `reformlab.run_scenario(config, population=…)` | Simulates one policy, year by year, and returns a `SimulationResult` |
+| `reformlab.interfaces.api.run_policy_set(portfolio, adapter, …)` | Simulates several policies together |
+| `reformlab.interfaces.api.compare_with_current_law(result, population_path=…)` | Adds the income of the same households with the carbon tax in force |
+| `reformlab.load_population(path)` | Reads a CSV or Parquet file, one row per household |
+| `reformlab.check_memory_requirements(config)` | Says before a run if it needs too much memory |
 
-| Function | Description |
-|----------|-------------|
-| `run_scenario(config, adapter, ...)` | Simulate one policy, year by year; returns `SimulationResult`. `config` is a typed scenario, a `ScenarioConfig`, or its fields in a dict or a YAML file |
-| `load_population(path)` | Load population data from CSV or Parquet; returns `PopulationData` |
-| `check_memory_requirements(config)` | Preflight memory-risk check; returns `MemoryCheckResult` |
+A `SimulationResult` has `panel_output.table` (one row per household and year), `manifest`, `indicators("distributional" | "fiscal" | "welfare")`, `export_csv`, `export_parquet` and `export_replication_package`.
 
-<details>
-<summary>Key return types</summary>
+## REST
 
-**`SimulationResult`** — immutable result container.
+A run in two calls:
 
-| Attribute / Method | Type | Description |
-|--------------------|------|-------------|
-| `success` | `bool` | Whether the run completed without error |
-| `panel_output` | `PanelOutput` | One row per household and year, in `.table` |
-| `manifest` | `RunManifest` | Policies, data, seeds, hashes, assumptions and warnings of the run |
-| `.indicators()` | method | Compute indicators from panel output |
-| `.export_csv(path)` | method | Export panel to CSV |
-| `.export_parquet(path)` | method | Export panel to Parquet |
-| `.export_replication_package(path)` | method | Export full replication bundle |
-
-**`ScenarioConfig`** — scenario definition (template, policy, years, population, seed).
-
-**`MemoryCheckResult`** — memory pre-check (`should_warn: bool`, `estimate: MemoryEstimate`, `message: str`).
-
-</details>
-
----
-
-## REST API
-
-The backend runs on FastAPI. All endpoints are under `/api/`. Error responses use a consistent structure:
-
-```json
-{
-  "what": "user-facing error title",
-  "why": "root cause explanation",
-  "fix": "actionable guidance"
-}
+```bash
+curl -X POST https://<server>/api/auth/login -H "Content-Type: application/json" -d '{"password": "…"}'
 ```
 
-### Runs — `/api/runs`
-
-| Method | Path | Description |
-|--------|------|-------------|
-| `POST` | `/api/runs/` | Execute a simulation run |
-| `POST` | `/api/runs/memory-check` | Preflight memory-risk check |
-
-<details>
-<summary>Request and response models</summary>
-
-**RunRequest**
-
-```python
-template_name: str | None
-policy: dict[str, Any]
-start_year: int = 2026
-end_year: int = 2031
-population_id: str | None
-seed: int | None
-baseline_id: str | None
-portfolio_name: str | None
-policies: list[PortfolioPolicyRequest] | None
-policy_type: str | None
-compare_with: "current_law" | "no_carbon_tax" = "current_law"
-investment_decisions: bool = False
+```bash
+curl -X POST https://<server>/api/runs -H "Authorization: Bearer <token>" -H "Content-Type: application/json" -d '{
+  "template_name": "carbon-tax-flat-lump-sum-dividend",
+  "policy": {"rate_schedule": {"2026": 100}},
+  "start_year": 2026,
+  "end_year": 2026,
+  "population_id": "fr-deciles-2017",
+  "compare_with": "current_law"
+}'
 ```
 
-`compare_with` sets the starting point of the effects on households: the carbon tax in force in France, or no
-carbon tax at all. The manifest records it.
-
-`investment_decisions` lets households buy electric cars and leave gas and oil over the years, a little faster with a
-higher carbon tax. It needs a population that describes them.
-
-`policies` simulates several policies together without saving them first. `portfolio_name` alone simulates a
-saved set; with `policies`, it only names them.
-
-A carbon tax needs a rate for every simulated year, 0 for no tax: a year without one is refused.
-
-**RunResponse**
-
-```python
-run_id: str
-success: bool
-scenario_id: str
-years: list[int]
-row_count: int
-manifest_id: str
-```
-
-**MemoryCheckRequest**
-
-```python
-template_name: str              # required (not optional)
-policy: dict[str, Any] = {}
-start_year: int                 # required (no default)
-end_year: int                   # required (no default)
-population_id: str | None
-```
-
-**MemoryCheckResponse**
-
-```python
-should_warn: bool
-estimated_gb: float
-available_gb: float
-message: str
-```
-
-</details>
-
----
-
-### Templates — `/api/templates`
-
-| Method | Path | Description |
-|--------|------|-------------|
-| `GET` | `/api/templates/` | List all available templates |
-| `GET` | `/api/templates/{name}` | Get template detail and parameter schema |
-
-<details>
-<summary>Request and response models</summary>
-
-**TemplateListItem**
-
-```python
-id: str
-name: str
-type: str
-parameter_count: int
-description: str
-parameter_groups: list[str]
-is_custom: bool = False
-```
-
-**TemplateDetailResponse** — extends `TemplateListItem` with `default_policy: dict[str, Any]`.
-
-</details>
-
----
-
-### Portfolios — `/api/portfolios`
-
-| Method | Path | Description |
-|--------|------|-------------|
-| `GET` | `/api/portfolios/` | List all portfolios |
-| `GET` | `/api/portfolios/{name}` | Get portfolio detail |
-| `POST` | `/api/portfolios/` | Create a new portfolio |
-| `PUT` | `/api/portfolios/{name}` | Update an existing portfolio |
-| `DELETE` | `/api/portfolios/{name}` | Delete a portfolio |
-| `POST` | `/api/portfolios/validate` | Say which policies add up on the same thing |
-| `POST` | `/api/portfolios/{name}/clone` | Clone a portfolio |
-
-<details>
-<summary>Request and response models</summary>
-
-**CreatePortfolioRequest**
-
-```python
-name: str
-description: str = ""
-policies: list[PortfolioPolicyRequest]
-# PortfolioPolicyRequest: {name, policy_type, rate_schedule, exemptions, thresholds, covered_categories, extra_params}
-```
-
-**PortfolioDetailResponse**
-
-```python
-name: str
-description: str
-version_id: str
-policies: list[PortfolioPolicyItem]
-policy_count: int
-```
-
-**ValidatePortfolioRequest**
-
-```python
-policies: list[PortfolioPolicyRequest]
-```
-
-**ValidatePortfolioResponse**
-
-```python
-overlaps: list[PolicyOverlap]
-# PolicyOverlap: {policy_indices, years, categories, description}
-```
-
-</details>
-
----
-
-### Results — `/api/results`
-
-| Method | Path | Description |
-|--------|------|-------------|
-| `GET` | `/api/results/` | List all stored results |
-| `GET` | `/api/results/{run_id}` | Get result detail and status |
-| `DELETE` | `/api/results/{run_id}` | Delete a stored result |
-| `GET` | `/api/results/{run_id}/export/csv` | Download panel as CSV |
-| `GET` | `/api/results/{run_id}/export/parquet` | Download panel as Parquet |
-
-<details>
-<summary>Request and response models</summary>
-
-**ResultDetailResponse**
-
-```python
-run_id: str
-timestamp: str
-run_kind: str                    # "scenario" | "portfolio"
-start_year: int
-end_year: int
-population_id: str | None
-seed: int | None
-row_count: int
-manifest_id: str
-scenario_id: str
-status: str
-data_available: bool
-template_name: str | None
-policy_type: str | None
-portfolio_name: str | None
-indicators: dict[str, Any] | None   # only when data_available is True
-columns: list[str] | None
-column_count: int | None
-```
-
-**ResultListItem**
-
-```python
-run_id: str
-timestamp: str
-run_kind: str
-start_year: int
-end_year: int
-row_count: int
-status: str
-data_available: bool
-template_name: str | None
-policy_type: str | None
-portfolio_name: str | None
-```
-
-</details>
-
----
-
-### Indicators — `/api/indicators`
-
-| Method | Path | Description |
-|--------|------|-------------|
-| `POST` | `/api/indicators/distributional` | Compute per-decile distributional indicators |
-| `POST` | `/api/indicators/geographic` | Compute per-region geographic indicators |
-| `POST` | `/api/indicators/fiscal` | Compute fiscal indicators (revenue, cost, balance) |
-| `POST` | `/api/indicators/effects` | Mean change in household income by year and tenth of income, and change in the State budget |
-| `POST` | `/api/indicators/sensitivity` | The same effects with each documented variant of the inputs |
-| `POST` | `/api/indicators/investment` | Electric cars, and homes heated with gas and oil, by year and tenth, for a run with investment decisions |
-
-<details>
-<summary>Request and response models</summary>
-
-**IndicatorRequest**
-
-```python
-run_id: str
-income_field: str = "income"
-by_year: bool = False
-```
-
-**IndicatorResponse**
-
-```python
-indicator_type: str
-data: dict[str, list[Any]]       # Columnar data (PyArrow-style)
-metadata: dict[str, Any]
-warnings: list[str]
-excluded_count: int
-```
-
-</details>
-
----
-
-### Comparison — `/api/comparison`
-
-| Method | Path | Description |
-|--------|------|-------------|
-| `POST` | `/api/comparison/` | Compare a baseline run against a reform run |
-| `POST` | `/api/comparison/portfolios` | Compare multiple portfolios side by side |
-
-<details>
-<summary>Request and response models</summary>
-
-**ComparisonRequest**
-
-```python
-baseline_run_id: str
-reform_run_id: str
-welfare_field: str = "disposable_income"
-threshold: float = 0.0
-```
-
-**PortfolioComparisonRequest**
-
-```python
-run_ids: list[str]                  # 2–5 run IDs
-baseline_run_id: str | None         # defaults to first run_id
-indicator_types: list[str] = ["distributional", "fiscal"]
-include_welfare: bool = True
-include_deltas: bool = True
-include_pct_deltas: bool = True
-```
-
-**PortfolioComparisonResponse**
-
-```python
-comparisons: dict[str, ComparisonData]   # keyed by indicator type
-cross_metrics: list[CrossMetricItem]
-portfolio_labels: list[str]
-metadata: dict[str, Any]
-warnings: list[str]
-```
-
-</details>
-
----
-
-### Data Fusion — `/api/data-fusion`
-
-| Method | Path | Description |
-|--------|------|-------------|
-| `GET` | `/api/data-fusion/sources` | List available data sources |
-| `GET` | `/api/data-fusion/sources/{provider}/{dataset_id}` | Get source detail and field schema |
-| `GET` | `/api/data-fusion/merge-methods` | List available merge strategies |
-| `POST` | `/api/data-fusion/generate` | Generate a synthetic population |
-
-<details>
-<summary>Request and response models</summary>
-
-**GeneratePopulationRequest**
-
-```python
-sources: list[DataFusionSourceSelection]   # {provider, dataset_id}
-merge_method: str = "uniform"              # "uniform" | "ipf" | "conditional"
-seed: int = 42
-ipf_constraints: list[IPFConstraintRequest] = []
-strata_columns: list[str] = []
-```
-
-**GeneratePopulationResponse**
-
-```python
-success: bool
-summary: PopulationSummary          # {record_count, column_count, columns}
-step_log: list[StepLogItem]
-assumption_chain: list[AssumptionRecordItem]
-validation_result: ValidationResultResponse | None
-population_id: str
-missing_columns: list[str]
-```
-
-The server keeps the population: `population_id` opens it and simulates it like any other. `missing_columns`
-lists what it lacks for a carbon tax; when the list is not empty, a run is refused with the same names.
-
-</details>
-
----
-
-### Populations — `/api/populations`
-
-| Method | Path | Description |
-|--------|------|-------------|
-| `GET` | `/api/populations` | List the populations: shipped, uploaded, and merged from public sources |
-| `GET` | `/api/populations/{id}/preview` | Rows of the table |
-| `GET` | `/api/populations/{id}/profile` | Distribution of each column, counted in rows and, when the table has a weight, in households |
-| `GET` | `/api/populations/{id}/investment-decisions` | Whether purchases of cars and heating systems can be simulated, and every value used with its source |
-| `GET` | `/api/populations/{id}/crosstab` | Two columns crossed; `count=rows` or `count=households` |
-| `POST` | `/api/populations/upload` | Add a CSV or Parquet file |
-| `DELETE` | `/api/populations/{id}` | Delete an uploaded or merged population |
-
-<details>
-<summary>Response model</summary>
-
-**PopulationItem**
-
-```python
-id: str
-name: str
-households: int   # number of rows
-source: str
-year: int         # 0 when the file does not say
-```
-
-</details>
-
----
-
-For the full interactive API documentation with live request testing, run the backend in development mode (`REFORMLAB_ENV=dev`) and visit `http://localhost:8000/api/docs`.
+The answer has a `run_id`: send it to `/api/indicators/effects` for the change in income by tenth of households.
+
+Every error says `what` happened, `why`, and how to `fix` it. The fields of each request are in the interactive documentation: start the server with `REFORMLAB_ENV=dev` and open `/api/docs`.
+
+| Route | What it does |
+|---|---|
+| `POST /api/auth/login` | Gives the token of a session |
+| `POST /api/auth/logout` | Ends the session |
+| `POST /api/runs` | Simulates policies on a population. `policies` sends them, `portfolio_name` names a saved set, `template_name` a template. `investment_decisions` lets households buy cars and heating systems |
+| `POST /api/runs/memory-check` | Says if a run needs too much memory |
+| `GET /api/results` | Lists the saved runs |
+| `GET /api/results/{run_id}` | Gives one run: status, policies, manifest |
+| `DELETE /api/results/{run_id}` | Deletes a run |
+| `GET /api/results/{run_id}/export/{file_format}` | Every row of a run, in `csv` or `parquet` |
+| `POST /api/indicators/effects` | Change in income by year and tenth, and change in the State budget |
+| `POST /api/indicators/sensitivity` | The same effects with each documented variant of the inputs |
+| `POST /api/indicators/investment` | Cars and heating systems by year, for a run with investment decisions |
+| `POST /api/indicators/{indicator_type}` | `distributional`: statistics by group of households; `fiscal`: budget of the State |
+| `POST /api/comparison` | Puts two to five runs side by side |
+| `GET /api/templates` | Lists the policies shipped |
+| `GET /api/templates/{name}` | Gives the values of one of them |
+| `POST /api/templates/from-scratch` | Gives an empty policy of a type |
+| `GET /api/categories` | Lists what a policy can apply to, such as natural gas |
+| `GET /api/portfolios` | Lists the saved sets of policies |
+| `POST /api/portfolios` | Saves a set |
+| `GET /api/portfolios/{name}` | Gives a set |
+| `PUT /api/portfolios/{name}` | Replaces its policies |
+| `DELETE /api/portfolios/{name}` | Deletes it |
+| `POST /api/portfolios/{name}/clone` | Copies it under another name |
+| `POST /api/portfolios/validate` | Names the policies that apply to the same thing |
+| `GET /api/populations` | Lists the populations shipped, uploaded and merged |
+| `POST /api/populations/upload` | Adds a CSV or Parquet file |
+| `DELETE /api/populations/{population_id}` | Deletes an uploaded or merged population |
+| `GET /api/populations/{population_id}/preview` | Rows of the table |
+| `GET /api/populations/{population_id}/profile` | Distribution of each column |
+| `GET /api/populations/{population_id}/crosstab` | Two columns crossed, counted in rows or in households |
+| `GET /api/populations/{population_id}/investment-decisions` | Says if purchases can be simulated, with every value and its source |
+| `GET /api/populations/compare` | Compares the columns of two populations |
+| `GET /api/data-fusion/sources` | Lists the public data that can be merged |
+| `GET /api/data-fusion/sources/{provider}/{dataset_id}` | Describes one of them |
+| `GET /api/data-fusion/sources/{provider}/{dataset_id}/preview` | Rows of a source |
+| `GET /api/data-fusion/sources/{provider}/{dataset_id}/profile` | Distribution of its columns |
+| `GET /api/data-fusion/merge-methods` | Lists the ways to merge two tables |
+| `POST /api/data-fusion/generate` | Merges tables into a population |
+| `GET /api/health` | Says that the server answers |

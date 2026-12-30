@@ -1,7 +1,7 @@
 #!/bin/bash
 # Runs the checks side by side. One line per check, and the end of the log of those that fail.
 #   bash .claude/check.sh         what a change must pass before each push
-#   bash .claude/check.sh full    also the guides, the real OpenFisca, large populations and public downloads
+#   bash .claude/check.sh full    also the real OpenFisca, large populations and public downloads
 case "$1" in
   "" | full) ;;
   *) echo "Unknown option '$1'. Use: bash .claude/check.sh [full]"; exit 2 ;;
@@ -32,12 +32,6 @@ finish() {
   names=(); pids=()
 }
 
-guides() {
-  for guide in demos/guides/[0-9]*.py; do
-    MPLBACKEND=Agg uv run python "$guide" || { echo "Failed: $guide"; return 1; }
-  done
-}
-
 # The downloads mostly wait for the network: they run beside everything else.
 [ "$1" = "full" ] && start downloads uv run pytest -q -m network tests/population/loaders
 start ruff uv run ruff check src tests
@@ -50,7 +44,6 @@ finish
 
 if [ "$1" = "full" ]; then
   start openfisca uv run pytest -q -n 2 -m integration tests/computation
-  start guides guides
   start web-build npm --prefix frontend run build
   finish
   start large uv run pytest -q -m "scale or nightly" tests/benchmarks tests/orchestrator
