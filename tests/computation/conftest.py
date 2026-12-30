@@ -11,6 +11,7 @@ import pytest
 
 from reformlab.computation.types import PopulationData
 from reformlab.templates.schema import CarbonTaxParameters, PolicyConfig
+from tests.acceptance.conftest import api  # noqa: F401  the same server as the acceptance tests
 
 FIXTURES_DIR = Path(__file__).parent.parent / "fixtures"
 

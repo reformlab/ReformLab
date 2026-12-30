@@ -1,0 +1,26 @@
+[
+  {
+    "name": "same_incomes",
+    "label": "Same incomes by consumption unit in every type of home",
+    "source": "F, all households together",
+    "data": "same_incomes.parquet"
+  },
+  {
+    "name": "no_flat_tax_income",
+    "label": "No capital income at the flat tax: all incomes are in the scale",
+    "source": "assumption, instead of the amount of D",
+    "data": "no_flat_tax_income.parquet"
+  },
+  {
+    "name": "twice_flat_tax_income",
+    "label": "Twice as much capital income at the flat tax",
+    "source": "assumption, instead of the amount of D",
+    "data": "twice_flat_tax_income.parquet"
+  },
+  {
+    "name": "no_reductions",
+    "label": "No tax reduction, and nobody overseas",
+    "source": "assumption, instead of D, G and I",
+    "data": "no_reductions.parquet"
+  }
+]

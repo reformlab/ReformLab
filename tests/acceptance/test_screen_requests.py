@@ -125,7 +125,9 @@ def test_the_example_shows_who_gains_and_who_loses(api: TestClient) -> None:
 
 
 def test_every_template_shown_as_ready_can_be_saved_then_run(api: TestClient) -> None:
+    """On households. The other one needs tax households: ``tests/computation/test_income_tax_reform.py``."""
     ready = _templates(api, "live_ready")
+    ready.remove("income-tax-cut-2020")
     assert len(ready) >= 5
     for template in ready:
         _save(api, template, [_add_template(api, template)])

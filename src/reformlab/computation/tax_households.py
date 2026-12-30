@@ -60,6 +60,7 @@ def as_openfisca_reads_it(households: pa.Table, year: int) -> PopulationData:
         "statut_marital": np.where(declares, status[of], _SITUATIONS["single"]),
         "garde_alternee": kind == 3,
         "salaire_imposable": of_each("wages"),
+        "chomage_imposable": np.zeros(len(of)),  # OpenFisca would look for it in the taxes of 2017
         "retraite_imposable": of_each("pensions"),
         "foyer_fiscal_role": np.where(declares, "declarants", "personnes_a_charge"),
         "famille_role": np.where(declares, "parents", "enfants"),

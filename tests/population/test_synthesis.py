@@ -28,6 +28,7 @@ from reformlab.population.synthesis import (
     Assumption,
     Check,
     Recipe,
+    calibrate,
     even_tenths,
     scale_to_total,
     split_by_shares,
@@ -113,6 +114,20 @@ def test_a_column_reaches_its_total() -> None:
         scale_to_total(np.zeros(2), np.ones(2), 100.0)
 
 
+def test_calibrated_weights_give_the_totals_and_stay_the_closest() -> None:
+    """Four rows, two totals. The first two rows count for the same, so they keep their proportion."""
+    start = np.array([1.0, 3.0, 4.0, 2.0])
+    amounts = np.array([[1.0, 1.0, 1.0, 1.0], [0.0, 0.0, 1.0, 2.0]])
+    weights = calibrate(start, amounts, np.array([20.0, 10.0]))
+    assert amounts @ weights == pytest.approx([20.0, 10.0])
+    assert weights[1] / weights[0] == pytest.approx(3.0)
+    # The closest in relative entropy: each total multiplies the weights by a factor, once per unit
+    ratio = weights / start
+    assert ratio[3] / ratio[2] == pytest.approx(ratio[2] / ratio[0])
+    with pytest.raises(ValueError):
+        calibrate(start, amounts, np.array([20.0, 50.0]))
+
+
 def test_each_tenth_holds_a_tenth_of_the_households() -> None:
     tenths = np.array([1, 1, *range(2, 11)])
     weights = np.array([1.0, 3.0, *[10.0] * 7, 6.0, 20.0])
@@ -164,10 +179,14 @@ def test_the_shipped_types_are_what_their_builder_produces(tmp_path: Path) -> No
         assert (tmp_path / file).read_bytes() == (POPULATIONS / "fr-types-2019" / file).read_bytes(), file
 
 
-@pytest.mark.parametrize("population", ["fr-types-2019", "fr-deciles-2017"])
+@pytest.mark.parametrize("population", ["fr-types-2019", "fr-deciles-2017", "fr-foyers-2019"])
 def test_a_recipe_describes_the_file_next_to_it(population: str) -> None:
     recipe = _read_recipe(POPULATIONS / population)
     assert recipe["id"] == population
+    for step in recipe["steps"]:
+        for name, value in step["counts"].items():
+            if name.startswith("SHA-256 of "):
+                assert hash_file(POPULATIONS / population / name.removeprefix("SHA-256 of ")) == value
     assert hash_file(POPULATIONS / population / recipe["output"]["file"]) == recipe["output"]["sha256"]
     page = (POPULATIONS / population / "_sources.md").read_text(encoding="utf-8")
     for source in recipe["sources"]:

@@ -9,12 +9,14 @@ from pathlib import Path
 from typing import Any
 
 import pyarrow as pa
+import pyarrow.csv as pa_csv
 import pyarrow.parquet as pq
 import pytest
 
 from reformlab.data.emission_factors import HOUSEHOLD_FUEL_FACTORS
 from reformlab.population.table import COLUMNS, PopulationError, columns_by_name, read_table
 from reformlab.templates.carbon_tax.compute import EMISSIONS_COLUMN, ENERGY_COLUMN_TO_FACTOR
+from tests.tax_households import tax_households
 
 _HEADER = "household_id,household_weight,income,carbon_emissions"
 
@@ -153,6 +155,18 @@ def test_a_negative_income_is_possible(tmp_path: Path) -> None:
     table = read_table(_csv(tmp_path, f"{_HEADER}\n1,1,-500,2\n2,2,30000,2\n"))
     assert table.households.column("income").to_pylist() == [-500, 30_000]
     assert table.warnings == ()
+
+
+def test_a_table_of_tax_households_has_its_own_columns(tmp_path: Path) -> None:
+    """No energy is asked for, and words stay words."""
+    table = tax_households()
+    path = tmp_path / "mine.csv"
+    pa_csv.write_csv(table, path)
+    read = read_table(path)
+    assert (read.households["situation"].to_pylist(), read.warnings) == (table["situation"].to_pylist(), ())
+
+    pa_csv.write_csv(table.drop_columns(["wages"]), path)
+    assert "wages declared by the couple or the person, in EUR per year" in _refusal(path).why
 
 
 def test_the_refusal_survives_a_change_of_process() -> None:
