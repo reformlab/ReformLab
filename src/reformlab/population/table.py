@@ -315,7 +315,7 @@ def _typed(text: pa.ChunkedArray) -> pa.ChunkedArray:
 
 
 _ROW = Text("row", "rangée")
-IN_A_CSV = Lines(Text("line", "ligne"), 2)  # a spreadsheet numbers its lines from 1, the first one holds names
+IN_A_CSV = Lines(Text("line", "ligne"), 2)  # a spreadsheet numbers lines from 1, and names come first
 
 
 def check_table(table: pa.Table, lines: Lines = Lines(_ROW, 1)) -> HouseholdTable:

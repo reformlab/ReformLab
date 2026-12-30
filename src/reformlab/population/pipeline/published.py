@@ -15,7 +15,7 @@ three kinds:
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from difflib import get_close_matches
 from pathlib import Path
 from typing import Any
@@ -24,7 +24,7 @@ import numpy as np
 import pyarrow as pa
 import pyarrow.compute as pc
 
-from reformlab.population.fitting import number_alike
+from reformlab.population.pipeline.fitting import number_alike
 from reformlab.population.table import IN_A_CSV, PopulationError, read_cells
 from reformlab.text import Text, listed
 
@@ -32,6 +32,7 @@ Columns = dict[str, np.ndarray]  # each one holds whole numbers, decimal numbers
 LOW, HIGH, MEAN = "from", "to", "mean"
 _COUNTS = ("count", "share")
 _CASES_SHOWN = 3
+_NOTHING = np.empty(0)
 
 
 @dataclass(frozen=True)
@@ -41,22 +42,34 @@ class PublishedTable:
     name: str
     keys: Columns
     numbers: np.ndarray  # the count, the share or the mean of each line
-    cases: np.ndarray | None = None  # value of the new characteristic
-    low: np.ndarray | None = None  # or limits of the amount
-    high: np.ndarray | None = None
+    cases: np.ndarray  # value of the new characteristic. Empty when the table gives limits, or means
+    low: np.ndarray  # limits of the amount. Empty when the table gives no limits
+    high: np.ndarray
 
     def __len__(self) -> int:
         return len(self.numbers)
 
+    @property
+    def has_limits(self) -> bool:
+        """Whether it is about an amount, between limits."""
+        return len(self.low) > 0
+
     def only(self, column: str, value: Any) -> PublishedTable:
         """Return the lines about one value of a column, without this column."""
-        rows, wanted = _comparable(self.keys[column], np.array([value]))
-        kept = rows == wanted
-        lines = {name: getattr(self, name) for name in ("numbers", "cases", "low", "high")}
-        return replace(
-            self,
-            keys={name: values[kept] for name, values in self.keys.items() if name != column},
-            **{name: values if values is None else values[kept] for name, values in lines.items()},
+        values, wanted = _comparable(self.keys[column], np.array([value]))
+        kept = values == wanted
+        if not kept.any():
+            raise self.refusal(
+                Text(
+                    f"It has no line for {column} = {value}", f"Il n'a aucune ligne pour {column} = {value}"
+                ),
+                Text("Add these lines", "Ajoutez ces lignes"),
+            )
+        return PublishedTable(
+            self.name,
+            {name: values[kept] for name, values in self.keys.items() if name != column},
+            self.numbers[kept],
+            *(values[kept] if len(values) else values for values in (self.cases, self.low, self.high)),
         )
 
     def groups(self, households: Columns, size: int) -> tuple[np.ndarray, np.ndarray]:
@@ -118,17 +131,18 @@ def read_published(path: Path, adds: str, known: Collection[str], *, mean: bool 
     cells = _read(path)
     number = _check_names(path.name, cells.column_names, adds, known, mean)
     _check_cells(path.name, cells, number)
-    columns = {name: _as_array(cells[name]) for name in cells.column_names}
+    columns = {name: as_array(cells[name]) for name in cells.column_names}
     keys = {name: values for name, values in columns.items() if name not in (adds, number, LOW, HIGH)}
     numbers = columns[number].astype(float)
     if LOW in columns:
         low, high = columns[LOW].astype(float), columns[HIGH].astype(float)
         low, high = np.where(np.isnan(low), 0.0, low), np.where(np.isnan(high), np.inf, high)
-        table = PublishedTable(path.name, keys, numbers, low=low, high=high)
+        table = PublishedTable(path.name, keys, numbers, _NOTHING, low, high)
         _check_limits(table)
     else:
-        table = PublishedTable(path.name, keys, numbers, cases=None if mean else columns[adds])
-        _check_written_once(table, keys if mean else {**keys, adds: columns[adds]})
+        cases = _NOTHING if mean else columns[adds]
+        table = PublishedTable(path.name, keys, numbers, cases, _NOTHING, _NOTHING)
+        _check_written_once(table, keys if mean else {**keys, adds: cases})
     return table
 
 
@@ -150,9 +164,7 @@ def _read(path: Path) -> pa.Table:
     if not cells.num_rows:
         raise _refusal(
             path.name,
-            Text(
-                "It has names of columns and nothing below", "Il a des noms de colonnes et rien en dessous"
-            ),
+            Text("It has names of columns and nothing below", "Il a des noms de colonnes et rien en dessous"),
             Text("Add one line per case", "Ajoutez une ligne par cas"),
         )
     return cells
@@ -184,9 +196,10 @@ def _check_names(name: str, names: list[str], adds: str, known: Collection[str],
         raise _refusal(
             name,
             Text(
-                f"The households have no column '{column}' when '{adds}' is added. They have {have.en}{guess.en}"
+                f"The households have no column '{column}' when '{adds}' is added. They have "
+                f"{have.en}{guess.en}"
                 if known
-                else f"The households have no column yet when '{adds}' is added, and the table has '{column}'",
+                else f"The households have no column yet when '{adds}' is added. The table has '{column}'",
                 f"Les ménages n'ont pas de colonne « {column} » quand « {adds} » est ajouté. Ils ont "
                 f"{have.fr}{guess.fr}"
                 if known
@@ -223,7 +236,9 @@ def _check_cells(name: str, cells: pa.Table, number: str) -> None:
                     f"The column '{column}' must hold {held.en}, and does not on {where.en}",
                     f"La colonne « {column} » doit contenir {held.fr}, ce qui n'est pas le cas : {where.fr}",
                 ),
-                Text("Correct these cells, or remove the lines", "Corrigez ces cellules, ou retirez les lignes"),
+                Text(
+                    "Correct these cells, or remove the lines", "Corrigez ces cellules, ou retirez les lignes"
+                ),
             )
 
 
@@ -247,7 +262,6 @@ def _check_written_once(table: PublishedTable, described: Columns) -> None:
 
 def _check_limits(table: PublishedTable) -> None:
     """Refuse intervals that leave a hole or overlap: each one starts where the one before stops."""
-    assert table.low is not None and table.high is not None
     group = number_alike(list(table.keys.values()), len(table))
     order = np.lexsort([table.low, group])
     follows = group[order][1:] == group[order][:-1]
@@ -267,9 +281,12 @@ def _check_limits(table: PublishedTable) -> None:
         )
 
 
-def _as_array(column: pa.ChunkedArray) -> np.ndarray:
+def as_array(column: pa.ChunkedArray) -> np.ndarray:
+    """Return numbers as they are, words as text, and an empty column as missing numbers."""
     if column.null_count == len(column):
         return np.full(len(column), np.nan)
+    if pa.types.is_dictionary(column.type):
+        column = column.cast(column.type.value_type)
     values = np.asarray(column.to_numpy())
     return values.astype(str) if values.dtype == object else values
 

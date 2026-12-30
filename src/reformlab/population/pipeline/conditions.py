@@ -11,13 +11,13 @@ never given to a household, and each household is checked at the end. Nothing is
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
-from dataclasses import dataclass
+from collections.abc import Collection, Iterator, Mapping
+from dataclasses import dataclass, replace
 from typing import Any
 
 import numpy as np
 
-from reformlab.population.published import Columns
+from reformlab.population.pipeline.published import Columns
 from reformlab.text import Text, Written
 
 _LIMITS = ("min", "max")
@@ -51,8 +51,13 @@ class Condition:
         """Say of each household whether all is true."""
         met = np.ones(size, dtype=bool)
         for name, value in self.wanted.items():
-            column = columns[name]
+            column, is_words = columns[name], columns[name].dtype.kind == "U"
             if isinstance(value, dict):
+                if is_words:
+                    raise ValueError(
+                        Text(f"'{name}' holds words, so it has no min and no max",
+                             f"« {name} » contient des mots, donc ni min ni max")
+                    )  # fmt: skip
                 low, high = (
                     columns[limit] if isinstance(limit, str) else limit
                     for limit in (value.get("min", -np.inf), value.get("max", np.inf))
@@ -60,7 +65,8 @@ class Condition:
                 room = 1e-9 * np.maximum(1, np.abs(column))  # what a computer loses in a sum
                 met &= (column >= low - room) & (column <= high + room)
             else:
-                met &= np.isin(column, value)
+                values = np.ravel(value)
+                met &= np.isin(column, values.astype(str) if is_words else values)
         return met
 
     @property
@@ -68,6 +74,11 @@ class Condition:
         """Every column that it reads, those used as limits included."""
         limits = (value.values() for value in self.wanted.values() if isinstance(value, dict))
         return {*self.wanted, *(limit for some in limits for limit in some if isinstance(limit, str))}
+
+    @property
+    def compares_columns(self) -> bool:
+        """Whether a column is the limit of another one."""
+        return bool(self.columns - self.wanted.keys())
 
     def limits_of(self, column: str) -> list[float]:
         """Return the numbers that limit a column."""
@@ -103,17 +114,33 @@ class Rule:
 
     def broken(self, columns: Columns, size: int) -> np.ndarray:
         """Say of each household whether it breaks the rule."""
-        return self.when.met(columns, size) & ~self.must.met(columns, size)
+        return np.asarray(self.when.met(columns, size) & ~self.must.met(columns, size))
 
     @property
     def columns(self) -> set[str]:
         """Every column that it reads."""
         return self.when.columns | self.must.columns
 
+    @property
+    def compares_columns(self) -> bool:
+        """Whether a column is the limit of another one."""
+        return self.when.compares_columns or self.must.compares_columns
+
+    def about(self, known: Collection[str]) -> Rule | None:
+        """Return the rule for the columns that a population has, or None when nothing is left of it."""
+        if not self.when.columns <= set(known):
+            return None
+        must = {
+            column: value
+            for column, value in self.must.wanted.items()
+            if Condition({column: value}).columns <= set(known)
+        }
+        return replace(self, must=Condition(must)) if must else None
+
     def parts(self) -> Iterator[Rule]:
         """Return one rule for each column that must have a value: a part can be used before the others."""
         for column, value in self.must.wanted.items():
-            yield Rule(self.name, Condition({column: value}), self.when, self.tolerated, self.why)
+            yield replace(self, must=Condition({column: value}))
 
 
 # True in every country. Each one is used when the population has its columns
@@ -124,10 +151,7 @@ ALWAYS = (
         when=Condition({"cars": 0}),
     ),
     Rule(
-        Text(
-            "Consumption units between 1 and the number of persons",
-            "Unités de consommation entre 1 et le nombre de personnes",
-        ),
-        must=Condition({"consumption_units": {"min": 1, "max": "persons"}}),
+        Text("One consumption unit or more", "Une unité de consommation ou plus"),
+        must=Condition({"consumption_units": {"min": 1}}),
     ),
 )

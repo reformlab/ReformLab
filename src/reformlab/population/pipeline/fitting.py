@@ -140,7 +140,7 @@ def _rank_in_kind(
     starts = np.cumsum(sizes) - sizes
     rank = np.empty(len(kind))
     rank[order] = np.arange(len(kind)) - starts[kind[order]]
-    return (rank + first) / sizes[kind]
+    return np.asarray((rank + first) / sizes[kind])
 
 
 # --- 3. Amounts between published limits --------------------------------------------------------------
@@ -166,23 +166,22 @@ class Curve:
         inside = np.clip(amounts, 1e-9, 1e300)  # 0 and no limit have no logarithm
         logits = _follow(np.log(inside), np.log(self.amounts), _logit(self.shares))
         shares = 1 / (1 + np.exp(np.clip(-logits, -700, 700)))
-        return np.where(amounts <= 0, 0.0, np.where(np.isinf(amounts), 1.0, shares))
+        return np.asarray(np.where(amounts <= 0, 0.0, np.where(np.isinf(amounts), 1.0, shares)))
 
     def amount_at(self, shares: np.ndarray) -> np.ndarray:
         """Return the amount that this share of the households is under."""
         if self.shape == "even":
             return _follow(shares, self.shares, self.amounts)
         kept = np.clip(shares, _RAREST, 1 - _RAREST)
-        return np.exp(_follow(_logit(kept), _logit(self.shares), np.log(self.amounts)))
+        return np.asarray(np.exp(_follow(_logit(kept), _logit(self.shares), np.log(self.amounts))))
 
 
 def _logit(shares: np.ndarray) -> np.ndarray:
-    return np.log(shares / (1 - shares))
+    return np.asarray(np.log(shares / (1 - shares)))
 
 
 def _follow(at: np.ndarray, x: np.ndarray, y: np.ndarray) -> np.ndarray:
     """Read a line through these points. Its two ends go straight on."""
     piece = np.clip(np.searchsorted(x, at) - 1, 0, len(x) - 2)
-    slope = np.diff(y) / np.diff(x)
-    result: np.ndarray = y[piece] + (at - x[piece]) * slope[piece]
-    return result
+    slope = np.divide(np.diff(y), np.diff(x), out=np.zeros(len(x) - 1), where=np.diff(x) > 0)
+    return np.asarray(y[piece] + (at - x[piece]) * slope[piece])
