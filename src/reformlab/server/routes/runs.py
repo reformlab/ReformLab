@@ -70,9 +70,6 @@ async def run_simulation(
     _validate_run_dispatch(body)
 
     policy_set = _requested_policy_set(body)
-    if policy_set:
-        _ensure_live_ready(policy_set)
-
     population = get_population_library().find(body.population_id) if body.population_id else None
     population_path = population.data_path if population else None
     population_source = population.origin if population else None
@@ -277,12 +274,12 @@ def _with_comparison(
 ) -> SimulationResult:
     """Say what the effects are compared with, and compute it when it is current law."""
     from reformlab.interfaces.api import compare_with_current_law
-    from reformlab.templates.carbon_tax.current_law import comparison_entry, comparison_point
+    from reformlab.templates.current_law import comparison_entry, comparison_point
 
     # A reform of the income tax comes with its comparison: the law of the year, whatever the choice
     if body.compare_with == "current_law" or comparison_point(result.manifest.assumptions) == "tax_law":
         return compare_with_current_law(result, adapter, population_path=population_path, seed=body.seed)
-    assumptions = [*result.manifest.assumptions, comparison_entry("no_carbon_tax")]
+    assumptions = [*result.manifest.assumptions, comparison_entry()]
     return replace(result, manifest=replace(result.manifest, assumptions=assumptions))
 
 
@@ -399,30 +396,6 @@ def _requested_policy_set(body: RunRequest) -> PolicyPortfolio | None:
     if body.policies is not None:
         return build_policy_set(body.portfolio_name or "Unsaved policy set", "", body.policies)
     return get_policy_sets().get(body.portfolio_name) if body.portfolio_name else None
-
-
-def _ensure_live_ready(portfolio: PolicyPortfolio) -> None:
-    """Reject live runs of a set that contains policies without a simulation."""
-    from reformlab.server.routes.templates import LIVE_READY_TYPES
-
-    unavailable: list[str] = []
-    for index, policy_cfg in enumerate(portfolio.policies):
-        policy_type = policy_cfg.policy.policy_type
-        if policy_type not in LIVE_READY_TYPES:
-            unavailable.append(f"policy[{index}] '{policy_cfg.name or policy_type}' ({policy_type})")
-
-    if unavailable:
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "what": "This policy set cannot be simulated",
-                "why": f"'{portfolio.name}' has policies without a simulation: {', '.join(unavailable)}",
-                "fix": (
-                    "Remove them from the set. Policy types that can be simulated: "
-                    f"{', '.join(sorted(LIVE_READY_TYPES))}"
-                ),
-            },
-        )
 
 
 @router.get("/group-columns", response_model=GroupColumnsResponse)

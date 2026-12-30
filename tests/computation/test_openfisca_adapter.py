@@ -24,7 +24,7 @@ from openfisca_core.variables import Variable
 from reformlab.computation.exceptions import ApiMappingError, EngineNotInstalledError
 from reformlab.computation.openfisca_api_adapter import OpenFiscaApiAdapter
 from reformlab.computation.types import ComputationResult, PopulationData
-from reformlab.templates.schema import CarbonTaxParameters, PolicyConfig, PolicyParameters, SubsidyParameters
+from reformlab.templates.schema import CarbonTaxParameters, PolicyConfig, PolicyParameters
 
 _CURRENT_LAW = PolicyConfig(policy=PolicyParameters(rate_schedule={}), name="current law")
 
@@ -143,7 +143,7 @@ def test_a_policy_that_openfisca_would_ignore_is_refused(country: str) -> None:
         _tiny(country).compute(persons, policy, 2024)
 
 
-def test_only_a_carbon_tax_runs_on_households(country: str) -> None:
+def test_a_policy_runs_on_households_when_it_has_a_formula(country: str) -> None:
     households = PopulationData.from_table(
         pa.table({"household_id": [1], "income": [30_000.0], "carbon_emissions": [2.0]})
     )
@@ -158,9 +158,9 @@ def test_only_a_carbon_tax_runs_on_households(country: str) -> None:
 
     with pytest.raises(ApiMappingError, match="no rate for 2025"):
         adapter.compute(households, PolicyConfig(policy=tax, name="tax"), 2025)
-    subsidy = PolicyConfig(policy=SubsidyParameters(rate_schedule={2024: 50.0}), name="aid")
+    unknown = PolicyConfig(policy=PolicyParameters(rate_schedule={2024: 50.0}), name="aid")
     with pytest.raises(ApiMappingError, match="cannot be simulated on a population with one row"):
-        adapter.compute(households, subsidy, 2024)
+        adapter.compute(households, unknown, 2024)
 
 
 @pytest.mark.parametrize("year", [0, -2024, 24, 20245])

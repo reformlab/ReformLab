@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""The computation engine: carbon taxes on households, taxes and benefits with OpenFisca.
+"""The computation engine: formulas on households, taxes and benefits with OpenFisca.
 
 Three kinds of population:
 
-- **one row per household**, under the name ``default``: a carbon tax is computed by
-  ``templates/carbon_tax/compute.py``, without OpenFisca.
+- **one row per household**, under the name ``default``: a formula of
+  ``templates/household_policies.py`` computes the policy, without OpenFisca.
 - **one row per tax household**, under the same name and with ``tax_parts``: OpenFisca computes
   the income tax twice, with the law in force and with the changes of a reform.
 - **persons**, in a table named after the persons of OpenFisca (``individu``): OpenFisca
@@ -38,7 +38,8 @@ from reformlab.computation.tax_households import (
 from reformlab.computation.types import ComputationResult, PopulationData
 from reformlab.data.weights import TAX_PARTS, unit_of
 from reformlab.population.table import check_table
-from reformlab.templates.carbon_tax.current_law import CURRENT_LAW_INCOME
+from reformlab.templates.current_law import CURRENT_LAW_INCOME
+from reformlab.templates.household_policies import FORMULAS
 from reformlab.templates.schema import PolicyConfig, TaxBenefitParameters
 from reformlab.templates.tax_benefit import INCOME_YEAR
 
@@ -90,33 +91,31 @@ class OpenFiscaApiAdapter:
             )
         households = population.tables.get("default")
         if households is not None and isinstance(policy.policy, TaxBenefitParameters):
-            return self._tax_reform(households, policy.name, policy.policy, period)
+            return self._tax_reform(households, str(policy.name), policy.policy, period)
         if households is not None:
-            return self._carbon_tax(households, policy, period)
+            return self._on_households(households, policy, period)
         return self._current_law(population, policy, period)
 
-    def _carbon_tax(self, households: pa.Table, policy: PolicyConfig, year: int) -> ComputationResult:
-        from reformlab.templates.carbon_tax import simulate_household_carbon_tax
-        from reformlab.templates.schema import CarbonTaxParameters
-
-        if unit_of(households.column_names) == "tax_household":
+    def _on_households(self, households: pa.Table, policy: PolicyConfig, year: int) -> ComputationResult:
+        type_ = policy.policy.policy_type
+        if type_ == "carbon_tax" and unit_of(households.column_names) == "tax_household":
             raise ApiMappingError(
                 summary="This population cannot pay a carbon tax",
                 reason=f"'{policy.name}' is a tax on energy, and these tax households only say what "
                 "they earn, not the fuels they burn",
                 fix="Choose a population of households, such as fr-types-2019, or a reform of the income tax",
             )
-        if not isinstance(policy.policy, CarbonTaxParameters):
+        if type_ not in FORMULAS:
             raise ApiMappingError(
                 summary="Policy not available for this population",
                 reason=(
                     f"'{policy.name}' ({type(policy.policy).__name__}) cannot be "
                     "simulated on a population with one row per household"
                 ),
-                fix="Use a carbon tax template",
+                fix="Use a carbon tax or an energy voucher",
             )
         try:
-            output, assumptions = simulate_household_carbon_tax(households, policy.policy, year)
+            output, assumptions = FORMULAS[type_](households, policy.policy, year)
         except ValueError as exc:
             raise ApiMappingError(
                 summary="Carbon tax cannot be computed",

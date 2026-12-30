@@ -10,8 +10,9 @@ from typing import Any
 import yaml
 
 from reformlab.templates.exceptions import PolicyError
-from reformlab.templates.policy_format import policy_from_dict, policy_to_dict
+from reformlab.templates.policy_format import plain, policy_from_dict, policy_to_dict
 from reformlab.templates.schema import Scenario, YearSchedule
+from reformlab.text import read_written
 
 _REQUIRED = ("name", "policy_type", "year_schedule", "policy")
 
@@ -38,19 +39,23 @@ def load_scenario_template(path: str | Path) -> Scenario:
             fix="Give year_schedule a start_year and an end_year",
             invalid_fields=("year_schedule",),
         ) from None
-    return Scenario(
-        name=str(data["name"]),
-        year_schedule=years,
-        policy=policy,
-        description=str(data.get("description", "")),
-    )
+    try:
+        name, description = (read_written(data.get(key, ""), key) for key in ("name", "description"))
+    except TypeError as exc:
+        raise PolicyError(
+            summary=f"Cannot read '{path.name}'",
+            reason=str(exc),
+            fix="Give a text, or one for en and one for fr",
+            invalid_fields=("name", "description"),
+        ) from None
+    return Scenario(name=name, year_schedule=years, policy=policy, description=description)
 
 
 def dump_scenario_template(scenario: Scenario, path: str | Path) -> None:
     """Write a scenario so that ``load_scenario_template`` reads the same one."""
     data = {
-        "name": scenario.name,
-        "description": scenario.description,
+        "name": plain(scenario.name),
+        "description": plain(scenario.description),
         "policy_type": scenario.policy.policy_type,
         "year_schedule": {
             "start_year": scenario.year_schedule.start_year,

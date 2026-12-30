@@ -17,12 +17,6 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-# Types that a run really simulates. The others can be described and saved, but no
-# computation applies them to households yet.
-LIVE_READY_TYPES = {"carbon_tax", "tax_benefit"}
-NOT_SIMULATED = "Not simulated yet: only carbon taxes and reforms of the income tax are computed"
-
-
 def _describe(name: str) -> TemplateItem | None:
     """Describe a shipped template, or return None if it does not exist or cannot be read."""
     try:
@@ -32,15 +26,11 @@ def _describe(name: str) -> TemplateItem | None:
         return None
     if template is None:
         return None
-    type_ = template.policy.policy_type
-    simulated = type_ in LIVE_READY_TYPES
     return TemplateItem(
         id=name,
         name=template.name,
-        type=type_,
+        type=template.policy.policy_type,
         description=template.description,
-        runtime_availability="live_ready" if simulated else "live_unavailable",
-        availability_reason=None if simulated else NOT_SIMULATED,
         default_policy=asdict(template.policy),
     )
 

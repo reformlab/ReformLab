@@ -25,6 +25,7 @@ from reformlab.templates.exceptions import PolicyError
 from reformlab.templates.policy_format import policy_from_dict, policy_to_dict
 from reformlab.templates.portfolios import PolicyPortfolio, find_overlaps
 from reformlab.templates.schema import PolicyConfig
+from reformlab.text import Refusal
 
 logger = logging.getLogger(__name__)
 
@@ -97,7 +98,7 @@ async def list_portfolios() -> list[PortfolioListItem]:
     for name in store.names():
         try:
             policy_set = store.get(name)
-        except PolicyError as exc:
+        except (PolicyError, Refusal) as exc:
             logger.warning("event=policy_set_unreadable name=%s error=%s", name, exc)
             continue
         items.append(

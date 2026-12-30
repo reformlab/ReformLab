@@ -5,36 +5,36 @@
 from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Mapping
-from dataclasses import fields
+from dataclasses import asdict, fields
 from typing import Any, get_args, get_origin, get_type_hints
 
 from reformlab.templates.exceptions import PolicyError, TemplateError
 from reformlab.templates.schema import (
     CarbonTaxParameters,
     PolicyParameters,
-    RebateParameters,
     TaxBenefitParameters,
     parameters_class,
 )
 from reformlab.templates.tax_benefit import TAX_PARAMETERS
+from reformlab.text import Text
 
 # In files, what is done with the revenue can be a block: ``redistribution: {type: lump_sum}``.
-_REDISTRIBUTION_FIELDS: dict[type[PolicyParameters], dict[str, str]] = {
-    CarbonTaxParameters: {"type": "redistribution_type", "income_weights": "income_weights"},
-    RebateParameters: {"type": "rebate_type", "income_weights": "income_weights"},
-}
+_REDISTRIBUTION_FIELDS = {"type": "redistribution_type", "income_weights": "income_weights"}
 
 
 def policy_to_dict(policy: PolicyParameters) -> dict[str, Any]:
     """Return every parameter as plain data. Years become text, as JSON wants them."""
-    return {field.name: _plain(getattr(policy, field.name)) for field in fields(policy)}
+    return {field.name: plain(getattr(policy, field.name)) for field in fields(policy)}
 
 
-def _plain(value: Any) -> Any:
+def plain(value: Any) -> Any:
+    """Return a value as JSON and YAML write it: names as text, lists, and a ``Text`` as its languages."""
+    if isinstance(value, Text):
+        return asdict(value)
     if isinstance(value, Mapping):
-        return {str(key): _plain(item) for key, item in value.items()}
+        return {str(key): plain(item) for key, item in value.items()}
     if isinstance(value, (list, tuple)):
-        return [_plain(item) for item in value]
+        return [plain(item) for item in value]
     return value
 
 
@@ -58,12 +58,11 @@ def policy_from_dict(
         raise _wrong(f"{where}_type", str(exc), "Use one of the types of the catalogue") from None
 
     data = _mapping(data, where)
-    if "redistribution" in data and cls in _REDISTRIBUTION_FIELDS:
+    if "redistribution" in data and cls is CarbonTaxParameters:
         block = _mapping(data["redistribution"], f"{where}.redistribution")
-        names = _REDISTRIBUTION_FIELDS[cls]
-        _check_names(block, names, f"{where}.redistribution")
+        _check_names(block, _REDISTRIBUTION_FIELDS, f"{where}.redistribution")
         data = {key: value for key, value in data.items() if key != "redistribution"}
-        data |= {names[key]: value for key, value in block.items()}
+        data |= {_REDISTRIBUTION_FIELDS[key]: value for key, value in block.items()}
 
     kinds = get_type_hints(cls)
     if policy_type:

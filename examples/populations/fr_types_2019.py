@@ -44,7 +44,7 @@ from reformlab.population.synthesis import (
     split_by_shares,
     write_population,
 )
-from reformlab.templates.carbon_tax.current_law import CURRENT_LAW_RATE
+from reformlab.templates.current_law import CURRENT_LAW_RATE
 
 ID = "fr-types-2019"
 FOLDER = POPULATIONS / ID

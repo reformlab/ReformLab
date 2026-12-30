@@ -9,25 +9,15 @@ from fastapi.testclient import TestClient
 from reformlab.templates import packs
 
 
-def test_every_template_says_whether_a_run_simulates_it(runs_api: TestClient) -> None:
+def test_the_catalogue_only_has_policies_that_a_run_simulates(runs_api: TestClient) -> None:
     templates = runs_api.get("/api/templates").json()["templates"]
 
     assert sorted(item["id"] for item in templates) == sorted(packs.list_templates())
     assert [(item["type"], item["id"]) for item in templates] == sorted(
         (item["type"], item["id"]) for item in templates
     )
-    assert {(item["type"], item["runtime_availability"]) for item in templates} == {
-        ("carbon_tax", "live_ready"),
-        ("energy_poverty_aid", "live_unavailable"),
-        ("feebate", "live_unavailable"),
-        ("rebate", "live_unavailable"),
-        ("subsidy", "live_unavailable"),
-        ("tax_benefit", "live_ready"),
-        ("vehicle_malus", "live_unavailable"),
-    }
-    for item in templates:
-        reason = item["availability_reason"] or ""
-        assert ("only carbon taxes" in reason) == (item["runtime_availability"] != "live_ready")
+    assert {item["type"] for item in templates} == {"carbon_tax", "energy_voucher", "tax_benefit"}
+    assert {item["runtime_availability"] for item in templates} == {"live_ready"}
 
 
 def test_a_template_comes_with_its_parameters(runs_api: TestClient) -> None:

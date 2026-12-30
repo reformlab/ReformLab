@@ -12,14 +12,9 @@ from pathlib import Path
 import pyarrow as pa
 import pytest
 
-from reformlab.templates.carbon_tax import (
-    Variant,
-    carbon_tax_sensitivity,
-    load_variants,
-    simulate_household_carbon_tax,
-)
-from reformlab.templates.carbon_tax.sensitivity import PriceResponse
+from reformlab.templates.carbon_tax import simulate_household_carbon_tax
 from reformlab.templates.schema import CarbonTaxParameters
+from reformlab.templates.sensitivity import PriceResponse, Variant, household_sensitivity, load_variants
 
 _ROOT = Path(__file__).resolve().parents[3]
 _FOLDER = _ROOT / "data" / "populations" / "fr-deciles-2017"
@@ -51,7 +46,7 @@ def test_scale_and_price_response_change_the_tax_as_computed_by_hand() -> None:
         observed_rate=30.0,
         vat=0.2,
     )
-    central, less, react = carbon_tax_sensitivity(_ONE, [_policy(100.0)], 2018, [scaled, reacting])
+    central, less, react = household_sensitivity(_ONE, [_policy(100.0)], 2018, [scaled, reacting])
     assert central.revenue == pytest.approx(262.0)
     assert less.revenue == pytest.approx(235.8)
     # (100 - 30) EUR/t x 2.62 kg/L, VAT included, adds 22.0 cents to 1.20 EUR per litre.
@@ -88,7 +83,7 @@ def test_two_taxes_add_up_and_households_react_to_what_they_pay_on_each_fuel() -
             "energy_natural_gas": response,
         },
     )
-    central, react = carbon_tax_sensitivity(population, [on_diesel, on_both], 2018, [reacting])
+    central, react = household_sensitivity(population, [on_diesel, on_both], 2018, [reacting])
 
     gas_kg = simulate_household_carbon_tax(
         pa.table({"household_id": [1], "income": [1.0], "energy_natural_gas": [1000.0]}),
@@ -118,7 +113,7 @@ def test_means_by_tenth_use_the_weights() -> None:
             "energy_transport_diesel": [1000.0, 0.0],
         }
     )
-    central = carbon_tax_sensitivity(population, [_policy(100.0)], 2018, ())[0]
+    central = household_sensitivity(population, [_policy(100.0)], 2018, ())[0]
     assert max(central.mean_tax_by_decile) == pytest.approx(262.0 * 3 / 4) == central.mean_tax
 
 
@@ -133,13 +128,13 @@ def test_ten_factors_apply_to_the_tenths_and_not_to_the_rows() -> None:
     )
     factors = [tenth / 10 for tenth in range(1, 11)]
     variant = Variant("tenths", "tenths", "test", scale={"energy_transport_diesel": factors})
-    result = carbon_tax_sensitivity(population, [_policy(100.0)], 2018, [variant])[1]
+    result = household_sensitivity(population, [_policy(100.0)], 2018, [variant])[1]
     assert result.mean_tax_by_decile == pytest.approx([262.0 * factor for factor in factors])
 
 
 def test_no_reaction_at_the_rate_already_observed() -> None:
     variants = [v for v in load_variants(_FOLDER / "sensitivity.json") if v.price_response]
-    central, reacting = carbon_tax_sensitivity(_ONE, [_policy(30.5)], 2018, variants)
+    central, reacting = household_sensitivity(_ONE, [_policy(30.5)], 2018, variants)
     assert reacting.revenue == pytest.approx(central.revenue)
 
 

@@ -20,6 +20,8 @@ import pyarrow.csv as pa_csv
 import pyarrow.parquet as pq
 
 from reformlab.data.weights import TAX_PARTS, unit_of, weighted_median
+from reformlab.templates.energy_voucher import TAX_INCOME, TAX_UNITS
+from reformlab.text import Refusal, Text
 
 
 @dataclass(frozen=True)
@@ -29,7 +31,7 @@ class Column:
     name: str
     label: str
     unit: str
-    rule: Literal["used once", "one of", "a number", "a whole number", "0 or more", "above 0"]
+    rule: Literal["used once", "one of", "a number", "a whole number", "0 or more", "above 0", "1 or more"]
     required: bool = False
     energy: bool = False
     choices: tuple[str | int, ...] = ()  # for "one of"
@@ -45,7 +47,11 @@ COLUMNS = (
     Column("energy_heating_fuel", "Heating oil", "litres per year", "0 or more", energy=True),
     Column("energy_natural_gas", "Natural gas", "m³ per year", "0 or more", energy=True),
     Column("carbon_emissions", "CO2 from all fuels, when they are not known", "tCO2 per year", "0 or more"),
-)
+    Column(TAX_INCOME, "Reference tax income of the tax household with the electricity contract",
+           "EUR per year", "0 or more"),
+    Column(TAX_UNITS, "Consumption units of this tax household: 1, then 0.5, then 0.3 per person", "units",
+           "1 or more"),
+)  # fmt: skip
 # A table with ``tax_parts`` has one row per tax household: the persons on one tax declaration
 TAX_HOUSEHOLD_COLUMNS = (
     Column("household_id", "Name or number of the tax household", "", "used once", required=True),
@@ -252,8 +258,20 @@ def _check_names(names: list[str]) -> None:
         )
     if unit_of(names) == "tax_household":
         return
+    of_vouchers = [name for name in (TAX_INCOME, TAX_UNITS) if name in names]
+    if len(of_vouchers) == 1:
+        (given,), (other,) = of_vouchers, {TAX_INCOME, TAX_UNITS} - {*of_vouchers}
+        raise Refusal(
+            Text(f"The table has {given} without {other}", f"La table a {given} sans {other}"),
+            Text(
+                "The energy voucher depends on both: the tax income divided by the tax consumption units",
+                "Le chèque énergie dépend des deux : le revenu fiscal divisé par les unités de consommation "
+                "fiscales",
+            ),
+            Text(f"Add {other}, or remove {given}", f"Ajoutez {other}, ou retirez {given}"),
+        )
     fuels = [column for column in COLUMNS if column.energy]
-    if not {"carbon_emissions", *(column.name for column in fuels)} & {*names}:
+    if not of_vouchers and not {"carbon_emissions", *(column.name for column in fuels)} & {*names}:
         declared = [column.name for column in TAX_HOUSEHOLD_COLUMNS if column.name in names]
         if declared := [name for name in declared if name not in known]:
             raise PopulationError(
@@ -268,7 +286,8 @@ def _check_names(names: list[str]) -> None:
             "A carbon tax is computed from the energy that each household uses, and no column gives it",
             "Add at least one of these columns: "
             + ", ".join(f"{column.name} ({column.label.lower()}, {column.unit})" for column in fuels)
-            + ". If you only know the emissions, add carbon_emissions (tCO2 per year)",
+            + ". If you only know the emissions, add carbon_emissions (tCO2 per year). For an energy voucher "
+            f"alone, add {TAX_INCOME} and {TAX_UNITS}",
         )
 
 
@@ -328,6 +347,7 @@ def _numbers(values: pa.ChunkedArray, column: Column, lines: _Lines) -> pa.Chunk
     wrong = {
         "0 or more": amounts < 0,
         "above 0": amounts <= 0,
+        "1 or more": amounts < 1,
         "a whole number": (amounts < 0) | (amounts % 1 != 0),
     }.get(column.rule)
     if wrong is not None and wrong.any():

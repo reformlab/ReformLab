@@ -56,8 +56,8 @@ def test_a_reform_is_not_saved_with_another_policy(api: TestClient) -> None:
     answer = api.post("/api/portfolios", json={"name": "both", "policies": policies})
 
     assert answer.status_code == 422, answer.text
-    assert "do not add up" in answer.json()["why"]
-    assert "in one reform" in answer.json()["fix"]
+    assert "do not add up" in answer.json()["why"]["en"]
+    assert "in one reform" in answer.json()["fix"]["en"]
 
 
 def test_a_reform_with_a_typing_error_is_not_saved(api: TestClient) -> None:

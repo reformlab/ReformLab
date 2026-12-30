@@ -14,7 +14,7 @@ import pyarrow as pa
 from reformlab.computation.exceptions import ApiMappingError
 from reformlab.computation.types import PopulationData
 from reformlab.data.weights import TAX_PARTS, numbers
-from reformlab.templates.carbon_tax.current_law import COMPARISON_POINT
+from reformlab.templates.current_law import COMPARISON_POINT
 from reformlab.templates.tax_benefit import INCOME_YEAR, TAX_PARAMETERS
 
 _SITUATIONS = {"single": "celibataire", "couple": "marie", "widowed": "veuf"}

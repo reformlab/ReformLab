@@ -29,6 +29,7 @@ from reformlab.server.models import (
     IndicatorResponse,
 )
 from reformlab.server.result_store import ResultNotFound
+from reformlab.templates.energy_voucher import SENT
 
 if TYPE_CHECKING:
     from reformlab.interfaces.result import SimulationResult
@@ -90,7 +91,7 @@ def compute_effects(
     from reformlab.investment import recorded_investment
     from reformlab.orchestrator.panel import meaning
     from reformlab.population.table import PopulationError
-    from reformlab.templates.carbon_tax.current_law import comparison_point, current_law_rate
+    from reformlab.templates.current_law import comparison_point, current_law_rate
 
     metadata = _metadata_or_404(body.run_id, store)
     result = _result_or_409(body.run_id, cache, store)
@@ -102,14 +103,17 @@ def compute_effects(
         raise _refused(
             f"No effect on households for run '{body.run_id}'",
             str(exc),
-            "Run a carbon tax on a population with one row per household, or choose another column",
+            "Run a policy on a population with one row per household, or choose another column",
         ) from exc
     try:
         about = library.find(metadata.population_id or "").recipe
     except PopulationError:  # deleted since the run: the figures still hold
         about = {}
     fiscal = budget(groups).table.to_pylist()
-    revenue = {row["year"]: row["value"] for row in fiscal if row["metric"] == "revenue"}
+    revenue, spending = (
+        {row["year"]: row["value"] for row in fiscal if row["metric"] == metric}
+        for metric in ("revenue", "cost")
+    )
     # What households gain is what the State loses, and the other way round.
     balance: dict[int, float] = defaultdict(float)
     for row in rows:
@@ -122,6 +126,7 @@ def compute_effects(
         data={
             **{key: [row[key] for row in rows] for key in rows[0]},
             "revenue": [revenue.get(row["year"]) for row in rows],
+            "spending": [spending.get(row["year"]) for row in rows],
             "budget": [balance[row["year"]] for row in rows],
         },
         metadata={
@@ -139,9 +144,16 @@ def compute_effects(
             "compared_with": comparison_point(result.manifest.assumptions),
             "current_law_rate": law_rate,
             "investment_decisions": recorded_investment(result.manifest.assumptions) is not None,
+            "energy_voucher": _about_vouchers(about) if "entitled" in rows[0] else None,
         },
         warnings=[],
     )
+
+
+def _about_vouchers(recipe: dict[str, Any]) -> dict[str, Any]:
+    """Return what must be read next to the vouchers of a run: those sent, and what is known to be wrong."""
+    checks = [check for check in recipe.get("checks", []) if check.get("policy") == "energy_voucher"]
+    return {"sent": SENT, "failed_checks": [check for check in checks if not check["passed"]]}
 
 
 @router.post("/investment", response_model=IndicatorResponse)
@@ -197,18 +209,16 @@ def compute_sensitivity(
     from reformlab.interfaces.api import load_population
     from reformlab.investment import recorded_investment, recorded_run
     from reformlab.population.table import PopulationError
-    from reformlab.templates.carbon_tax import (
-        SENSITIVITY_FILE,
-        carbon_tax_sensitivity,
-        load_variants,
-    )
-    from reformlab.templates.carbon_tax.current_law import (
-        comparison_point,
-        current_law,
-        current_law_rate,
-    )
+    from reformlab.templates.current_law import comparison_point, recorded_law
+    from reformlab.templates.household_policies import FORMULAS
     from reformlab.templates.policy_format import policy_from_dict
     from reformlab.templates.schema import CarbonTaxParameters, PolicyConfig, TaxBenefitParameters
+    from reformlab.templates.sensitivity import (
+        SENSITIVITY_FILE,
+        concerning,
+        household_sensitivity,
+        load_variants,
+    )
 
     metadata = _metadata_or_404(body.run_id, store)
     result = cache.get_or_load(body.run_id, store)
@@ -225,12 +235,8 @@ def compute_sensitivity(
     if not entries:
         raise unavailable("This run did not record its policies", "Run the simulation again")
     given = [policy_from_dict(entry["policy"], entry["policy_type"]) for entry in entries]
-    policies = [policy for policy in given if isinstance(policy, CarbonTaxParameters)]
+    policies = [policy for policy in given if policy.policy_type in FORMULAS]
     reforms = [policy for policy in given if isinstance(policy, TaxBenefitParameters)]
-    if len(policies) + len(reforms) < len(given):
-        raise unavailable(
-            "Only carbon taxes and reforms of the income tax have one", "Select a run with only these"
-        )
     try:
         data_path = library.find(metadata.population_id or "").data_path
     except PopulationError as exc:
@@ -255,8 +261,7 @@ def compute_sensitivity(
         )
 
     years = range(metadata.start_year, metadata.end_year + 1)
-    law_rate = current_law_rate(result.manifest.assumptions)
-    reference = [] if law_rate is None else [current_law(years, law_rate)]
+    reference = recorded_law(result.manifest.assumptions, years)
     recorded_decisions = recorded_investment(result.manifest.assumptions)
     if recorded_decisions and not all("role" in entry for entry in recorded_decisions["parameters"]):
         raise unavailable(
@@ -275,11 +280,24 @@ def compute_sensitivity(
                 for year, of_year in years_of(groups)
             }
         elif recorded_decisions:
-            run = recorded_run(recorded_decisions, population, policies, years)
-            outcomes = run.sensitivity(variants, reference)
+            taxes = [policy for policy in policies if isinstance(policy, CarbonTaxParameters)]
+            run = recorded_run(recorded_decisions, population, taxes, years)
+            outcomes = run.sensitivity(concerning(variants, taxes), reference)
         else:
+            variants = concerning(variants, policies)
+            if not variants:
+                raise unavailable(
+                    "This population gives no other value for what decides who is entitled to the voucher",
+                    "Choose fr-types-2019",
+                )
+            made_again = {
+                name: load_population(data_path.parent / name).tables["default"]
+                for name in {variant.data for variant in variants} - {""}
+            }
             outcomes = {
-                year: carbon_tax_sensitivity(population, policies, year, variants, reference=reference)
+                year: household_sensitivity(
+                    population, policies, year, variants, reference=reference, made_again=made_again
+                )
                 for year in years
             }
     except (ValueError, KeyError, PopulationError) as exc:
@@ -295,6 +313,7 @@ def compute_sensitivity(
                     "source": outcome.variant.source,
                     "revenue": outcome.revenue,
                     "budget": outcome.budget,
+                    "entitled_households": outcome.entitled_households,
                     "mean_tax": outcome.mean_tax,
                     "mean_effect_d0": outcome.mean_effect,
                     **{f"mean_tax_d{i}": tax for i, tax in enumerate(outcome.mean_tax_by_decile, 1)},

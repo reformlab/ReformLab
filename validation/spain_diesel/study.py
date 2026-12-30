@@ -30,8 +30,8 @@ from reformlab.data.emission_factors import KG_CO2_PER_UNIT
 from reformlab.data.weights import household_tenths
 from reformlab.interfaces.api import ScenarioConfig, load_population, run_scenario
 from reformlab.population.download import download
-from reformlab.templates.carbon_tax.sensitivity import PriceResponse, Variant, carbon_tax_sensitivity
 from reformlab.templates.schema import CarbonTaxParameters
+from reformlab.templates.sensitivity import PriceResponse, Variant, household_sensitivity
 
 HERE = Path(__file__).resolve().parent
 URL = "https://www.ine.es/ftp/microdatos/epf2006/datos_2019.zip"
@@ -138,7 +138,7 @@ def figures(data: Path = DATA) -> list[tuple[str, float, float, int, str]]:
         "Tomás et al. 2023, section 3.1",
         price_response={LITRES: PriceResponse(ELASTICITY, price)},
     )
-    same_litres, fewer_litres = carbon_tax_sensitivity(
+    same_litres, fewer_litres = household_sensitivity(
         read, [CarbonTaxParameters(**policy)], YEAR, [less_diesel]
     )
     after_tax, _ = spending_after(0)
@@ -196,6 +196,6 @@ if __name__ == "__main__":
         HERE / "result.md",
         "Tax on diesel in Spain: ours against the published figures",
         DATA,
-        "ReformLab, `load_population`, `run_scenario` and `carbon_tax_sensitivity`",
+        "ReformLab, `load_population`, `run_scenario` and `household_sensitivity`",
         [Figure(*figure) for figure in figures()],
     )

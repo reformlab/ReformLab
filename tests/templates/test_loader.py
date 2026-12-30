@@ -16,6 +16,7 @@ from reformlab.templates import (
     dump_scenario_template,
     load_scenario_template,
 )
+from reformlab.text import Text
 
 _COMPLETE = """
 name: Tax
@@ -35,6 +36,19 @@ def test_a_scenario_written_then_read_is_the_same(tmp_path: Path) -> None:
     dump_scenario_template(scenario, tmp_path / "tax.yaml")
 
     assert load_scenario_template(tmp_path / "tax.yaml") == scenario
+
+
+def test_a_name_of_reformlab_is_given_in_both_languages(tmp_path: Path) -> None:
+    path, again = tmp_path / "tax.yaml", tmp_path / "again.yaml"
+    path.write_text(_COMPLETE.replace("name: Tax", "name: {en: Tax, fr: Taxe}"))
+
+    scenario = load_scenario_template(path)
+    dump_scenario_template(scenario, again)
+
+    assert scenario.name == load_scenario_template(again).name == Text("Tax", "Taxe")
+    path.write_text(_COMPLETE.replace("name: Tax", "name: {en: Tax}"))
+    with pytest.raises(PolicyError, match="not given in both languages"):
+        load_scenario_template(path)
 
 
 @pytest.mark.parametrize("missing", ["name", "policy_type", "year_schedule", "policy"])

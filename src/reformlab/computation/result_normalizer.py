@@ -15,7 +15,6 @@ OUTPUT_NAMES: dict[str, str] = {
     "impots_directs": "direct_taxes",
     "salaire_net": "income",
     "prestations_sociales": "social_benefits",
-    "cheque_energie": "energy_poverty_aid",
 }
 
 # The variables asked from OpenFisca.

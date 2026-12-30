@@ -21,12 +21,11 @@ import pyarrow as pa
 
 from reformlab.data.emission_factors import KG_CO2_PER_UNIT
 from reformlab.data.weights import household_tenths, household_weights, numbers
-from reformlab.templates.carbon_tax.compute import (
-    ENERGY_COLUMN_TO_FACTOR,
-    simulate_household_carbon_tax,
-    tax_by_row,
-)
-from reformlab.templates.schema import CarbonTaxParameters
+from reformlab.templates.carbon_tax.compute import ENERGY_COLUMN_TO_FACTOR, tax_by_row
+from reformlab.templates.energy_voucher import ENTITLED
+from reformlab.templates.household_policies import FORMULAS
+from reformlab.templates.schema import CarbonTaxParameters, EnergyVoucherParameters, PolicyParameters
+from reformlab.text import Written, read_written
 
 SENSITIVITY_FILE = "sensitivity.json"
 
@@ -58,13 +57,14 @@ class Variant:
             ``observed_rate``.
         observed_rate: Carbon tax rate already in the observed consumption, EUR/tCO2.
         vat: VAT rate added on top of the carbon tax in the consumer price.
-        data: Another file of the same folder: the population made again with this change. For a
-            population of tax households, whose weights must be computed again.
+        data: Another file of the same folder: the population made again with this change. For an
+            input that changes the incomes or the weights, so who pays the income tax or is entitled
+            to the energy voucher. It does not change the energy.
     """
 
     name: str
-    label: str
-    source: str
+    label: Written
+    source: Written
     scale: Mapping[str, float | Sequence[float]] = field(default_factory=dict)
     price_response: Mapping[str, PriceResponse] = field(default_factory=dict)
     observed_rate: float = 0.0
@@ -85,6 +85,7 @@ class VariantResult:
     # Income with the policies minus income under the reference
     mean_effect: float
     mean_effect_by_decile: tuple[float, ...]
+    entitled_households: float | None = None  # to the energy voucher, None without one
 
 
 CENTRAL = Variant("central", "Inputs of the population, unchanged", "population file")
@@ -107,14 +108,14 @@ def load_variants(path: Path) -> tuple[Variant, ...]:
 def _read_variants(entries: list[dict[str, Any]]) -> Iterator[Variant]:
     for entry in entries:
         responses = {
-            column: PriceResponse(**response)
-            for column, response in entry.pop("price_response", {}).items()
+            column: PriceResponse(**response) for column, response in entry.pop("price_response", {}).items()
         }
-        variant = Variant(**entry, price_response=responses)
+        label, source = (read_written(entry.pop(name, None), name) for name in ("label", "source"))
+        variant = Variant(**entry, label=label, source=source, price_response=responses)
         unknown = ({*variant.scale} | {*responses}) - set(ENERGY_COLUMN_TO_FACTOR)
         if unknown:
             raise ValueError(f"variant {variant.name!r} has unknown column(s) {sorted(unknown)}")
-        if not variant.source.strip():
+        if not str(variant.source).strip():
             raise ValueError(f"variant {variant.name!r} has no source")
         if not variant.scale and not responses and not variant.data:
             raise ValueError(f"variant {variant.name!r} changes nothing")
@@ -171,18 +172,19 @@ def rate_paid(
 def _apply(
     population: pa.Table,
     variant: Variant,
-    policies: Sequence[CarbonTaxParameters],
+    policies: Sequence[PolicyParameters],
     year: int,
     deciles: np.ndarray,
 ) -> pa.Table:
     """Return the population with the energy use this variant implies under the policies."""
+    taxes = [policy for policy in policies if isinstance(policy, CarbonTaxParameters)]
     factors = {}
     for column, factor in variant.scale.items():
         amounts = np.asarray(factor, float)
         factors[column] = amounts[deciles - 1] if amounts.ndim else amounts
     for column, response in variant.price_response.items():
         kg = _kg_per_unit(column)
-        rate = rate_paid(population, policies, year, deciles, column)
+        rate = rate_paid(population, taxes, year, deciles, column)
         added_tax = (rate - variant.observed_rate) * kg / 1000 * (1 + variant.vat)
         reaction = (1 + added_tax / response.price) ** response.elasticity
         factors[column] = factors.get(column, np.asarray(1.0)) * reaction
@@ -191,59 +193,72 @@ def _apply(
 
 
 def _simulate(
-    population: pa.Table, policies: Sequence[CarbonTaxParameters], year: int
-) -> tuple[np.ndarray, np.ndarray]:
-    """Return the tax paid by each row, and its income after the taxes minus before."""
+    population: pa.Table, policies: Sequence[PolicyParameters], year: int
+) -> tuple[np.ndarray, np.ndarray, np.ndarray | None]:
+    """Return the tax paid by each row, its income after the policies minus before, and who has a voucher."""
     tax = np.zeros(population.num_rows)
     effect = np.zeros(population.num_rows)
+    entitled = None
     for policy in policies:
-        households, _ = simulate_household_carbon_tax(population, policy, year)
-        paid, before, after = (
-            np.asarray(households.column(name).to_numpy(), dtype=float)
-            for name in ("carbon_tax", "income", "disposable_income")
-        )
-        tax += paid
-        effect += after - before
-    return tax, effect
+        households, _ = FORMULAS[policy.policy_type](population, policy, year)
+        effect += numbers(households, "disposable_income") - numbers(households, "income")
+        if isinstance(policy, EnergyVoucherParameters):
+            entitled = numbers(households, ENTITLED)
+        else:
+            tax += numbers(households, "carbon_tax")
+    return tax, effect, entitled
 
 
-def carbon_tax_sensitivity(
+def concerning(variants: Sequence[Variant], policies: Sequence[PolicyParameters]) -> tuple[Variant, ...]:
+    """Keep the variants that change something: the energy for a tax, who is entitled for a voucher."""
+    taxed = any(isinstance(policy, CarbonTaxParameters) for policy in policies)
+    given = any(isinstance(policy, EnergyVoucherParameters) for policy in policies)
+    return tuple(variant for variant in variants if (given if variant.data else taxed))
+
+
+def household_sensitivity(
     population: pa.Table,
-    policies: Sequence[CarbonTaxParameters],
+    policies: Sequence[PolicyParameters],
     year: int,
     variants: Sequence[Variant],
     *,
-    reference: Sequence[CarbonTaxParameters] = (),
+    reference: Sequence[PolicyParameters] = (),
     equipment: tuple[Mapping[str, np.ndarray], Mapping[str, np.ndarray]] = ({}, {}),
+    made_again: Mapping[str, pa.Table] | None = None,
 ) -> list[VariantResult]:
-    """Simulate one year of carbon taxes with the central inputs, then each variant.
+    """Simulate one year of the policies with the central inputs, then each variant.
 
-    Several taxes add up, as in a run of a policy set. The effect is the difference with
-    the taxes of ``reference``, computed with the same variant; by default, no carbon tax.
+    Several policies add up, as in a run of a policy set. The effect is the difference with
+    the policies of ``reference``, computed with the same variant; by default, none.
     ``equipment`` multiplies energy columns, under the policies then under the reference: it
-    is how cars and heating systems bought over the years change what is taxed.
+    is how cars and heating systems bought over the years change what is taxed. ``made_again``
+    holds the populations that the variants name in ``data``.
     """
-    weights = household_weights(population)
-    deciles = household_tenths(population)
-
-    with_policies, with_reference = (scale_energy(population, factors) for factors in equipment)
-
     results = []
     for variant in (CENTRAL, *variants):
-        tax, effect = _simulate(
+        table = (made_again or {})[variant.data] if variant.data else population
+        deciles = household_tenths(table)
+        with_policies, with_reference = (scale_energy(table, factors) for factors in equipment)
+        tax, effect, entitled = _simulate(
             _apply(with_policies, variant, policies, year, deciles), policies, year
         )
-        _, effect_of_reference = _simulate(
+        _, effect_of_reference, _ = _simulate(
             _apply(with_reference, variant, reference, year, deciles), reference, year
         )
-        results.append(outcome(variant, tax, effect - effect_of_reference, weights, deciles))
+        weights = household_weights(table)
+        results.append(outcome(variant, tax, effect - effect_of_reference, weights, deciles, entitled))
     return results
 
 
 def outcome(
-    variant: Variant, tax: np.ndarray, effect: np.ndarray, weights: np.ndarray, deciles: np.ndarray
+    variant: Variant,
+    tax: np.ndarray,
+    effect: np.ndarray,
+    weights: np.ndarray,
+    deciles: np.ndarray,
+    entitled: np.ndarray | None = None,
 ) -> VariantResult:
-    """Add up what each row pays, and what the policy changes for it."""
+    """Add up what each row pays, what the policy changes for it, and who is entitled to a voucher."""
 
     def by_decile(amounts: np.ndarray) -> tuple[float, ...]:
         groups = [np.where(deciles == decile, weights, 0.0) for decile in range(1, 11)]
@@ -257,4 +272,5 @@ def outcome(
         budget=-float(effect @ weights),
         mean_effect=float(np.average(effect, weights=weights)),
         mean_effect_by_decile=by_decile(effect),
+        entitled_households=None if entitled is None else float(entitled @ weights),
     )

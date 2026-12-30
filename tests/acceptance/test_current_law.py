@@ -144,7 +144,7 @@ def test_a_year_without_a_rate_is_refused_and_not_read_as_the_end_of_the_tax(api
 def test_a_run_keeps_the_law_it_was_computed_with(api: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     run_id = _run(api, 100.0)
     before = _effects(api, run_id), _indicator(api, "sensitivity", run_id)["data"]
-    monkeypatch.setattr("reformlab.templates.carbon_tax.current_law.CURRENT_LAW_RATE", 60.0)
+    monkeypatch.setattr("reformlab.templates.current_law.CURRENT_LAW_RATE", 60.0)
     assert _indicator(api, "effects", run_id)["metadata"]["current_law_rate"] == 44.6
     assert (_effects(api, run_id), _indicator(api, "sensitivity", run_id)["data"]) == before
 

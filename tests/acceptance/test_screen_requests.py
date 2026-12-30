@@ -98,11 +98,6 @@ def _revenue(api: TestClient, run_id: str) -> list[float]:
     return [value for metric, value in pairs if metric == "revenue"]
 
 
-def _templates(api: TestClient, availability: str) -> list[str]:
-    templates = api.get("/api/templates").json()["templates"]
-    return [t["id"] for t in templates if t["runtime_availability"] == availability]
-
-
 def test_the_example_shows_who_gains_and_who_loses(api: TestClient) -> None:
     run_id = _run_id(api.post("/api/runs", json=_sent("example-run.json")))
 
@@ -124,28 +119,16 @@ def test_the_example_shows_who_gains_and_who_loses(api: TestClient) -> None:
     assert min(losses, key=losses.__getitem__) == "oil"
 
 
-def test_every_template_shown_as_ready_can_be_saved_then_run(api: TestClient) -> None:
-    """On households. The other one needs tax households: ``tests/computation/test_income_tax_reform.py``."""
-    ready = _templates(api, "live_ready")
-    ready.remove("income-tax-cut-2020")
-    assert len(ready) >= 5
-    for template in ready:
+def test_every_carbon_tax_can_be_saved_then_run(api: TestClient) -> None:
+    catalogue = api.get("/api/templates").json()["templates"]
+    templates = [item["id"] for item in catalogue if item["type"] == "carbon_tax"]
+    assert len(templates) >= 5
+    for template in templates:
         _save(api, template, [_add_template(api, template)])
         saved = _revenue(api, _run_id(_launch(api, portfolio_name=template)))
         direct = _revenue(api, _run_id(_launch(api, template_name=template)))
         assert saved == pytest.approx(direct)
         assert min(saved) > 1e9
-
-
-def test_every_other_template_is_refused_with_a_reason(api: TestClient) -> None:
-    others = _templates(api, "live_unavailable")
-    assert len(others) >= 5
-    for i, template in enumerate(others):
-        _save(api, f"set-{i}", [_add_template(api, template)])
-        for policy in ({"portfolio_name": f"set-{i}"}, {"template_name": template}):
-            response = _launch(api, **policy)
-            assert response.status_code in (404, 422), (template, response.text)
-            assert response.json().get("detail", response.json())["fix"]
 
 
 def test_a_policy_set_opened_and_saved_again_gives_the_same_result(api: TestClient) -> None:
@@ -210,13 +193,6 @@ def test_two_taxes_add_up_and_compare_with_one(api: TestClient) -> None:
     # Welfare compares the income left after every policy, so adding the tax on gas costs its revenue.
     pairs = zip(tables["welfare"]["metric"], tables["welfare"]["fuel-and-gas"], strict=True)
     assert sum(value for metric, value in pairs if metric == "net_change") == pytest.approx(-totals[1])
-
-
-def test_only_the_carbon_tax_can_be_run_from_a_policy_set(api: TestClient) -> None:
-    cases = {"carbon-tax-flat-no-redistribution": True, "subsidy-energy-retrofit": False}
-    for template, expected in cases.items():
-        _save(api, template, [_add_template(api, template)])
-        assert (_launch(api, portfolio_name=template).status_code == 200) is expected
 
 
 def test_mistakes_are_explained(api: TestClient) -> None:

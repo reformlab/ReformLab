@@ -16,7 +16,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import reformlab.server.dependencies as deps
-import reformlab.templates.carbon_tax as carbon_tax
+import reformlab.templates.sensitivity as sensitivity
 
 _YEARS = (2026, 2027)
 _RATES = {2026: 100.0, 2027: 110.0}
@@ -291,14 +291,14 @@ def test_a_long_range_does_not_make_the_others_wait(
     api: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     started, others_answered = threading.Event(), threading.Event()
-    compute = carbon_tax.carbon_tax_sensitivity
+    compute = sensitivity.household_sensitivity
 
     def slow(*args: Any, **options: Any) -> Any:
         started.set()
         assert others_answered.wait(10), "the server answered nobody during the calculation"
         return compute(*args, **options)
 
-    monkeypatch.setattr(carbon_tax, "carbon_tax_sensitivity", slow)
+    monkeypatch.setattr(sensitivity, "household_sensitivity", slow)
     run_id = _run(api, "fr-deciles-2017")
     answers = []
     # With one connection for all, the requests share the loop of the server as they do online.

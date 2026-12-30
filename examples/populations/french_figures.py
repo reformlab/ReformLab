@@ -19,9 +19,9 @@ import pyarrow as pa
 from reformlab.data.weights import household_weights
 from reformlab.population.synthesis import Check, Source
 from reformlab.templates.carbon_tax.compute import tax_by_row
-from reformlab.templates.carbon_tax.current_law import CURRENT_LAW_RATE
-from reformlab.templates.carbon_tax.sensitivity import SENSITIVITY_FILE
+from reformlab.templates.current_law import CURRENT_LAW_RATE
 from reformlab.templates.schema import CarbonTaxParameters
+from reformlab.templates.sensitivity import SENSITIVITY_FILE
 
 POPULATIONS = Path(__file__).resolve().parents[2] / "data" / "populations"
 DECILES_2017 = POPULATIONS / "fr-deciles-2017"

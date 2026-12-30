@@ -13,8 +13,9 @@ from __future__ import annotations
 
 import logging
 import os
+from dataclasses import asdict
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -30,6 +31,7 @@ from reformlab.server.routes.portfolios import router as portfolios_router
 from reformlab.server.routes.results import router as results_router
 from reformlab.server.routes.runs import router as runs_router
 from reformlab.server.routes.templates import router as templates_router
+from reformlab.text import Refusal
 
 logger = logging.getLogger(__name__)
 
@@ -194,12 +196,16 @@ def _register_exception_handlers(app: FastAPI) -> None:
             },
         )
 
+    app.add_exception_handler(Refusal, _refusal)
+
     @app.exception_handler(SimulationError)
     async def simulation_error_handler(
-        request: object, exc: SimulationError
+        request: Request, exc: SimulationError
     ) -> JSONResponse:
         status_code = exc.status_code
         cause = exc.cause
+        if isinstance(cause, Refusal):
+            return await _refusal(request, cause)
         what = exc.message
         why = str(cause) if cause else "Unknown cause"
         fix = exc.fix or "Check server logs for details"
@@ -243,3 +249,10 @@ def _register_exception_handlers(app: FastAPI) -> None:
                 "status_code": status_code,
             },
         )
+
+
+async def _refusal(request: Request, exc: Exception) -> JSONResponse:
+    """Send what a refusal says, in both languages."""
+    assert isinstance(exc, Refusal)
+    content = {name: asdict(getattr(exc, name)) for name in ("what", "why", "fix")}
+    return JSONResponse(status_code=exc.status_code, content=content)

@@ -14,10 +14,8 @@ from typing import Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
-from reformlab.templates.carbon_tax.current_law import ComparisonPoint
-
-# Runtime availability literal type
-RuntimeAvailability = Literal["live_ready", "live_unavailable"]
+from reformlab.templates.current_law import ComparisonPoint
+from reformlab.text import Written
 
 _SAFE_IDENTIFIER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
 _MIN_RUN_YEAR = 1900
@@ -157,11 +155,10 @@ class IndicatorResponse(BaseModel):
 
 class TemplateItem(BaseModel):
     id: str
-    name: str
+    name: Written
     type: str
-    description: str
-    runtime_availability: RuntimeAvailability = "live_unavailable"
-    availability_reason: str | None = None
+    description: Written
+    runtime_availability: Literal["live_ready"] = "live_ready"  # the screen still reads it
     default_policy: dict[str, Any]
 
 
@@ -220,7 +217,7 @@ class PortfolioPolicyItem(BaseModel):
     """One policy of a saved set."""
 
     model_config = {"from_attributes": True}
-    name: str
+    name: Written
     policy_type: str
     rate_schedule: dict[str, float]
     parameters: dict[str, Any]

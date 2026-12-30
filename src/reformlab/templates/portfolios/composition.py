@@ -10,9 +10,10 @@ from itertools import combinations
 from typing import Any
 
 from reformlab.templates.exceptions import PolicyError
-from reformlab.templates.policy_format import policy_from_dict, policy_to_dict
+from reformlab.templates.policy_format import plain, policy_from_dict, policy_to_dict
 from reformlab.templates.portfolios.portfolio import PolicyPortfolio
-from reformlab.templates.schema import PolicyConfig, PolicyParameters
+from reformlab.templates.schema import PolicyConfig
+from reformlab.text import read_written
 
 
 def portfolio_to_dict(portfolio: PolicyPortfolio) -> dict[str, Any]:
@@ -22,7 +23,7 @@ def portfolio_to_dict(portfolio: PolicyPortfolio) -> dict[str, Any]:
         "description": portfolio.description,
         "policies": [
             {
-                "name": config.name,
+                "name": plain(config.name),
                 "policy_type": config.policy.policy_type,
                 "policy": policy_to_dict(config.policy),
             }
@@ -39,7 +40,7 @@ def portfolio_from_dict(data: Mapping[str, Any]) -> PolicyPortfolio:
             description=data.get("description", ""),
             policies=tuple(
                 PolicyConfig(
-                    name=item.get("name", ""),
+                    name=read_written(item.get("name", "")),
                     policy=policy_from_dict(item["policy"], item["policy_type"], f"policies[{index}].policy"),
                 )
                 for index, item in enumerate(data["policies"])
@@ -83,7 +84,7 @@ def find_overlaps(portfolio: PolicyPortfolio) -> tuple[Overlap, ...]:
     overlaps: list[Overlap] = []
     for (i, first), (j, second) in combinations(enumerate(portfolio.policies), 2):
         years = tuple(sorted(set(first.policy.rate_schedule) & set(second.policy.rate_schedule)))
-        covered = [_categories(first.policy), _categories(second.policy)]
+        covered = [set(config.policy.covered_categories) for config in (first, second)]
         categories = tuple(sorted(covered[0] & covered[1]))
         same_type = first.policy.policy_type == second.policy.policy_type and not all(covered)
         if not years or not (categories or same_type):
@@ -102,8 +103,3 @@ def find_overlaps(portfolio: PolicyPortfolio) -> tuple[Overlap, ...]:
             )
         )
     return tuple(overlaps)
-
-
-def _categories(policy: PolicyParameters) -> set[str]:
-    """Return what a policy covers, such as motor fuel."""
-    return {*getattr(policy, "covered_categories", ()), *getattr(policy, "eligible_categories", ())}
