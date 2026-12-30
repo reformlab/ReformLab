@@ -34,6 +34,7 @@ from reformlab.orchestrator.panel import (
     why_not_a_kind,
 )
 from reformlab.templates.carbon_tax.current_law import CURRENT_LAW_INCOME
+from reformlab.text import Text, listed
 
 # The group of households that is computed from their income, instead of read from a column.
 DECILE = "decile"
@@ -74,21 +75,41 @@ def check_group_by(population: pa.Table | None, columns: Sequence[str]) -> None:
         return
     if len(columns) > MAX_COLUMNS or len(set(columns)) < len(columns):
         raise GroupingRefused(
-            f"The results cannot be grouped by {', '.join(columns)}",
-            f"It takes at most {MAX_COLUMNS} columns, each given once",
-            f"Give {MAX_COLUMNS} columns or fewer: the tenth of households is always there",
+            _not_by(columns),
+            Text(
+                f"It takes at most {MAX_COLUMNS} columns, each given once",
+                f"Un regroupement accepte au plus {MAX_COLUMNS} colonnes, chacune une seule fois",
+            ),
+            Text(
+                f"Give {MAX_COLUMNS} columns or fewer: the tenth of households is always there",
+                f"Donnez {MAX_COLUMNS} colonnes ou moins : le dixième de ménages est toujours là",
+            ),
         )
     population = pa.table({}) if population is None else population
     possible = list(kinds_of_household(population))
     for column in columns:
         if column not in possible:
             raise GroupingRefused(
-                f"The results cannot be grouped by '{column}'",
+                _not_by([column]),
                 why_not_a_kind(population, column),
-                f"Choose among {', '.join(possible)}, or give none to group by tenth of households only"
+                Text(
+                    f"Choose among {', '.join(possible)}, or give none to group by tenth of households only",
+                    f"Choisissez parmi {', '.join(possible)}, ou aucune pour regrouper par dixième seulement",
+                )
                 if possible
-                else "Give no column: the results are then grouped by tenth of households only",
+                else Text(
+                    "Give no column: the results are then grouped by tenth of households only",
+                    "Ne donnez aucune colonne : les résultats sont alors regroupés par dixième seulement",
+                ),
             )
+
+
+def _not_by(columns: Sequence[str]) -> Text:
+    names = listed(columns)
+    return Text(
+        f"The results cannot be grouped by {names.en}",
+        f"Les résultats ne peuvent pas être regroupés par {names.fr}",
+    )
 
 
 def group_households(panel: pa.Table, columns: Sequence[str] = ()) -> pa.Table:
@@ -99,20 +120,28 @@ def group_households(panel: pa.Table, columns: Sequence[str] = ()) -> pa.Table:
             does not make groups.
     """
     if missing := sorted({"year", "income", "disposable_income"} - set(panel.column_names)):
-        raise ValueError(f"the result has no column {missing}")
+        names = listed(missing)
+        raise ValueError(
+            Text(f"The results have no {names.en}", f"Les résultats n'ont pas de colonne {names.fr}")
+        )
     possible = group_columns(panel.schema)
     for column in columns:
         if column not in possible:
-            raise ValueError(f"the results cannot be grouped by '{column}', only by {possible}")
+            raise ValueError(_not_by([column]))
         if len(pc.unique(panel[column])) > MAX_VALUES:
-            raise ValueError(f"'{column}' has more than {MAX_VALUES} different values")
+            raise ValueError(
+                Text(
+                    f"'{column}' has more than {MAX_VALUES} different values",
+                    f"« {column} » a plus de {MAX_VALUES} valeurs différentes",
+                )
+            )
     keys = ["year", DECILE, *columns]
     of_years = []
     for _, rows in years(panel):
         weights = household_weights(rows)
         change = numbers(rows, "disposable_income") - numbers(rows, _income_without(rows))
         if not (np.all(np.isfinite(change)) and np.all(np.isfinite(numbers(rows, "income")))):
-            raise ValueError("some households have no income")
+            raise ValueError(Text("Some households have no income", "Des ménages n'ont pas de revenu"))
         figures = {
             "rows": np.ones(rows.num_rows, dtype=np.int64),
             "households": weights,

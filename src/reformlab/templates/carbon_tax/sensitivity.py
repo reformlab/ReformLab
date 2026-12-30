@@ -27,6 +27,7 @@ from reformlab.templates.carbon_tax.compute import (
     tax_by_row,
 )
 from reformlab.templates.schema import CarbonTaxParameters
+from reformlab.text import Text, read_text, said
 
 SENSITIVITY_FILE = "sensitivity.json"
 CENTRAL = "central"
@@ -62,8 +63,8 @@ class Variant:
     """
 
     name: str
-    label: str
-    source: str
+    label: Text
+    source: Text
     scale: Mapping[str, float | Sequence[float]] = field(default_factory=dict)
     price_response: Mapping[str, PriceResponse] = field(default_factory=dict)
     observed_rate: float = 0.0
@@ -90,13 +91,13 @@ def load_variants(path: Path) -> tuple[Variant, ...]:
 
     Raises:
         ValueError: If the file cannot be read, or if a variant has no source, no effect,
-            or an unknown column.
+            or an unknown column. These files come with ReformLab: the message is in English only.
     """
     try:
         entries = json.loads(path.read_text(encoding="utf-8"))
         return tuple(_read_variants(entries))
     except (TypeError, AttributeError, json.JSONDecodeError) as exc:
-        raise ValueError(f"{path.name} is not a list of variants: {exc}") from exc
+        raise ValueError(f"{path.name} is not a list of variants: {said(exc)}") from exc
 
 
 def _read_variants(entries: list[dict[str, Any]]) -> Iterator[Variant]:
@@ -105,12 +106,11 @@ def _read_variants(entries: list[dict[str, Any]]) -> Iterator[Variant]:
             column: PriceResponse(**response)
             for column, response in entry.pop("price_response", {}).items()
         }
-        variant = Variant(**entry, price_response=responses)
+        label, source = (read_text(entry.pop(name, None), name) for name in ("label", "source"))
+        variant = Variant(label=label, source=source, price_response=responses, **entry)
         unknown = ({*variant.scale} | {*responses}) - set(ENERGY_COLUMN_TO_FACTOR)
         if unknown:
             raise ValueError(f"variant {variant.name!r} has unknown column(s) {sorted(unknown)}")
-        if not variant.source.strip():
-            raise ValueError(f"variant {variant.name!r} has no source")
         if not variant.scale and not responses:
             raise ValueError(f"variant {variant.name!r} changes nothing")
         for column, factor in variant.scale.items():
@@ -218,7 +218,11 @@ def carbon_tax_sensitivity(
     ``equipment`` multiplies energy columns, under the policies then under the reference: it
     is how cars and heating systems bought over the years change what is taxed.
     """
-    central = Variant(CENTRAL, "Inputs of the population, unchanged", "population file")
+    central = Variant(
+        CENTRAL,
+        Text("Inputs of the population, unchanged", "Données de la population, sans changement"),
+        Text("population file", "fichier de la population"),
+    )
     weights = household_weights(population)
     deciles = household_tenths(population)
 

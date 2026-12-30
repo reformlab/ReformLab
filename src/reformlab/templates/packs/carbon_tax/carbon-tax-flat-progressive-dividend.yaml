@@ -1,9 +1,17 @@
-name: "Carbon tax, paid back more to low incomes"
-description: >
-  Every household pays the same rate. All that the tax brings in is paid back, with more for
-  low incomes than for high ones.
-  The 2026 rate is the one in force in France since 2018. Later years are illustrative
-  values, not an official trajectory, nor are the shares by tenth official.
+name:
+  en: "Carbon tax, paid back more to low incomes"
+  fr: "Taxe carbone, rendue davantage aux bas revenus"
+description:
+  en: >
+    Every household pays the same rate. All that the tax brings in is paid back, with more for
+    low incomes than for high ones. The 2026 rate is the one in force in France since 2018.
+    Later years are illustrative values, not an official trajectory, nor are the shares by tenth
+    official.
+  fr: >
+    Chaque ménage paie le même taux. Tout ce que la taxe rapporte est rendu, davantage aux bas
+    revenus qu'aux hauts revenus. Le taux de 2026 est celui qui est en vigueur en France depuis
+    2018. Les années suivantes sont des valeurs d'illustration, pas une trajectoire officielle ;
+    la répartition par dixième n'est pas officielle non plus.
 policy_type: carbon_tax
 
 year_schedule:

@@ -1,7 +1,13 @@
 {
   "id": "fr-deciles-2017",
-  "title": "French households by standard of living, 2017",
-  "description": "Ten average households, one per tenth of the standard of living, each standing for 2.9 million French households. Built from published INSEE and SDES statistics.",
+  "title": {
+    "en": "French households by standard of living, 2017",
+    "fr": "Ménages français par niveau de vie, 2017"
+  },
+  "description": {
+    "en": "Ten average households, one per tenth of the standard of living, each standing for 2.9 million French households. Built from published INSEE and SDES statistics.",
+    "fr": "Dix ménages moyens, un par dixième de niveau de vie, qui représentent chacun 2,9 millions de ménages français. Construite à partir de statistiques publiées par l'INSEE et le SDES."
+  },
   "years": [
     2017
   ],
@@ -52,7 +58,10 @@
       "url": "https://www.bafu.admin.ch/dam/fr/sd-web/NlGIhzJ8OW0t/Faktenblatt_CO2-Emissionsfaktoren_01-2026_FR.pdf",
       "published": "2026-01",
       "downloaded": "2026-12-30",
-      "licence": "not checked",
+      "licence": {
+        "en": "not checked",
+        "fr": "non vérifiée"
+      },
       "file": null,
       "sha256": null
     },
@@ -92,7 +101,10 @@
       "url": "https://portail.documentation.developpement-durable.gouv.fr/pub/ITMOUV00253925-fiche-technique-sur-contribution-climat-solidarite.html",
       "published": "2019-03",
       "downloaded": "2026-12-30",
-      "licence": "not checked",
+      "licence": {
+        "en": "not checked",
+        "fr": "non vérifiée"
+      },
       "file": null,
       "sha256": null
     },
@@ -101,8 +113,14 @@
       "title": "Douenne, document de travail FAERE 2018.10, partie 3",
       "url": "http://faere.fr/pub/WorkingPapers/Douenne_FAERE_WP2018.10.pdf",
       "published": "2018",
-      "downloaded": "not read again",
-      "licence": "not checked",
+      "downloaded": {
+        "en": "not read again",
+        "fr": "page non rouverte"
+      },
+      "licence": {
+        "en": "not checked",
+        "fr": "non vérifiée"
+      },
       "file": null,
       "sha256": null
     },
@@ -112,7 +130,10 @@
       "url": "https://www.citepa.org/wp-content/uploads/2026/06/2026_Analyse_Evolution_Emission_GES_Transport.pdf",
       "published": "2026-06",
       "downloaded": "2026-12-30",
-      "licence": "not checked",
+      "licence": {
+        "en": "not checked",
+        "fr": "non vérifiée"
+      },
       "file": null,
       "sha256": null
     },
@@ -122,7 +143,10 @@
       "url": "https://ife.eco/ofce/pdf/pbrief/2020/OFCEpbrief62.pdf",
       "published": "2020-01",
       "downloaded": "2026-12-30",
-      "licence": "not checked",
+      "licence": {
+        "en": "not checked",
+        "fr": "non vérifiée"
+      },
       "file": null,
       "sha256": null
     },
@@ -132,7 +156,10 @@
       "url": "https://www.legislation.gov.uk/eudr/2009/28/annex/III",
       "published": "2009",
       "downloaded": "2026-12-30",
-      "licence": "not checked",
+      "licence": {
+        "en": "not checked",
+        "fr": "non vérifiée"
+      },
       "file": null,
       "sha256": null
     },
@@ -142,7 +169,10 @@
       "url": "https://www.fipeco.fr/pdf/Carburants2021.pdf",
       "published": "2021-09-30",
       "downloaded": "2026-12-30",
-      "licence": "not checked",
+      "licence": {
+        "en": "not checked",
+        "fr": "non vérifiée"
+      },
       "file": null,
       "sha256": null
     },
@@ -150,81 +180,177 @@
       "id": "S15",
       "title": "Ministère de la Transition écologique, Guide 2026 sur la fiscalité des énergies",
       "url": "https://www.ecologie.gouv.fr/sites/default/files/documents/Guide%202026%20sur%20fiscalit%C3%A9%20des%20%C3%A9nergies%202026.pdf",
-      "published": "not given",
+      "published": {
+        "en": "not given",
+        "fr": "date non donnée"
+      },
       "downloaded": "2026-12-30",
-      "licence": "not checked",
+      "licence": {
+        "en": "not checked",
+        "fr": "non vérifiée"
+      },
       "file": null,
       "sha256": null
     }
   ],
   "steps": [
     {
-      "method": "spending / price",
-      "description": "Litres bought by an average household: its spending on motor fuels (S3) divided by the price at the pump, with the petrol and diesel shares of all cars (S4).",
-      "counts": {},
-      "seed": null
-    },
-    {
-      "method": "national total / households",
-      "description": "Gas and oil products burnt in homes (S3) divided by the number of households (S2).",
-      "counts": {},
-      "seed": null
-    },
-    {
-      "method": "split by shares",
-      "description": "Each energy is split between tenths like the spending of the household budget survey (S1).",
-      "counts": {
-        "tenths": 10
+      "method": {
+        "en": "Spending / price",
+        "fr": "Dépense / prix"
       },
+      "description": {
+        "en": "Litres bought by an average household: its spending on motor fuels (S3) divided by the price at the pump, with the petrol and diesel shares of all cars (S4).",
+        "fr": "Litres achetés par un ménage moyen : sa dépense en carburants (S3) divisée par le prix à la pompe, avec les parts d'essence et de gazole de l'ensemble des voitures (S4)."
+      },
+      "counts": [],
       "seed": null
     },
     {
-      "method": "scale to a total",
-      "description": "Income is the mean standard of living of the tenth (S7) times its consumption units (S12), with one factor so that the mean income is the published one (S6), in 2017 euros (S7, S8).",
-      "counts": {},
+      "method": {
+        "en": "National total / households",
+        "fr": "Total national / ménages"
+      },
+      "description": {
+        "en": "Gas and oil products burnt in homes (S3) divided by the number of households (S2).",
+        "fr": "Gaz et produits pétroliers consommés dans les logements (S3), divisés par le nombre de ménages (S2)."
+      },
+      "counts": [],
+      "seed": null
+    },
+    {
+      "method": {
+        "en": "Split by shares",
+        "fr": "Répartition selon des parts observées"
+      },
+      "description": {
+        "en": "Each energy is split between tenths like the spending of the household budget survey (S1).",
+        "fr": "Chaque énergie est répartie entre les dixièmes comme les dépenses de l'enquête Budget de famille (S1)."
+      },
+      "counts": [
+        {
+          "label": {
+            "en": "tenths",
+            "fr": "dixièmes"
+          },
+          "value": 10
+        }
+      ],
+      "seed": null
+    },
+    {
+      "method": {
+        "en": "Scale to a total",
+        "fr": "Ajustement à un total publié"
+      },
+      "description": {
+        "en": "Income is the mean standard of living of the tenth (S7) times its consumption units (S12), with one factor so that the mean income is the published one (S6), in 2017 euros (S7, S8).",
+        "fr": "Le revenu est le niveau de vie moyen du dixième (S7) multiplié par ses unités de consommation (S12), avec un coefficient afin que le revenu moyen soit celui publié (S6), en euros de 2017 (S7, S8)."
+      },
+      "counts": [],
       "seed": null
     }
   ],
   "assumptions": [
     {
       "name": "same_prices",
-      "label": "Price of energy",
-      "value": "the same for every tenth",
-      "unit": "",
-      "range": "see other_distribution in sensitivity.json: 15 % less to 15 % more energy by tenth",
-      "source": "S1 for spending, S3 for prices",
-      "assumption": "The survey gives what a tenth spends, not how much energy it buys."
+      "label": {
+        "en": "Price of energy",
+        "fr": "Prix de l'énergie"
+      },
+      "value": {
+        "en": "the same for every tenth",
+        "fr": "le même pour chaque dixième"
+      },
+      "unit": null,
+      "range": {
+        "en": "see other_distribution in sensitivity.json: 15% less to 15% more energy by tenth",
+        "fr": "voir other_distribution dans sensitivity.json : de 15 % d'énergie en moins à 15 % en plus par dixième"
+      },
+      "source": {
+        "en": "S1 for spending, S3 for prices",
+        "fr": "S1 pour les dépenses, S3 pour les prix"
+      },
+      "assumption": {
+        "en": "The survey gives what a tenth spends, not how much energy it buys.",
+        "fr": "L'enquête donne ce qu'un dixième dépense, pas la quantité d'énergie qu'il achète."
+      }
     },
     {
       "name": "same_petrol_share",
-      "label": "Petrol and diesel shares of motor fuel",
-      "value": "the same for every tenth",
-      "unit": "",
-      "range": "all petrol to all diesel: 8 % less to 4 % more CO2 for one litre",
-      "source": "S4 for all cars",
-      "assumption": "The survey has one line for both fuels."
+      "label": {
+        "en": "Petrol and diesel shares of motor fuel",
+        "fr": "Parts d'essence et de gazole dans les carburants"
+      },
+      "value": {
+        "en": "the same for every tenth",
+        "fr": "les mêmes pour chaque dixième"
+      },
+      "unit": null,
+      "range": {
+        "en": "all petrol to all diesel: 8% less to 4% more CO2 for one litre",
+        "fr": "du tout essence au tout gazole : de 8 % de CO2 en moins à 4 % en plus pour un litre"
+      },
+      "source": {
+        "en": "S4 for all cars",
+        "fr": "S4 pour l'ensemble des voitures"
+      },
+      "assumption": {
+        "en": "The survey has one line for both fuels.",
+        "fr": "L'enquête n'a qu'une ligne pour les deux carburants."
+      }
     },
     {
       "name": "oil_products",
-      "label": "Bottled and tank gas counted as heating oil",
-      "value": "same energy, in litres of heating oil",
-      "unit": "",
-      "range": "0 to 11 % less CO2 from these homes for the part that is bottled or tank gas",
-      "source": "S3 for the quantity, S5 for the CO2: 73.7 tCO2/TJ for heating oil, 65.5 for LPG",
-      "assumption": "The engine has no separate column for these gases."
+      "label": {
+        "en": "Bottled and tank gas counted as heating oil",
+        "fr": "Gaz en bouteille ou en citerne compté comme du fioul domestique"
+      },
+      "value": {
+        "en": "same energy, in litres of heating oil",
+        "fr": "même énergie, en litres de fioul"
+      },
+      "unit": null,
+      "range": {
+        "en": "0 to 11% less CO2 from these homes for the part that is bottled or tank gas",
+        "fr": "de 0 à 11 % de CO2 en moins pour ces logements, sur la part qui est du gaz en bouteille ou en citerne"
+      },
+      "source": {
+        "en": "S3 for the quantity, S5 for the CO2: 73.7 tCO2/TJ for heating oil, 65.5 for LPG",
+        "fr": "S3 pour la quantité, S5 pour le CO2 : 73,7 tCO2/TJ pour le fioul, 65,5 pour le GPL"
+      },
+      "assumption": {
+        "en": "The engine has no separate column for these gases.",
+        "fr": "Le moteur de calcul n'a pas de colonne séparée pour ces gaz."
+      }
     },
     {
       "name": "consumption",
-      "label": "Energy bought in 2017",
-      "value": "national statistics",
-      "unit": "",
-      "range": "20 % less motor fuel, 22 % less oil and 5 % less gas as declared in the survey (S1); 1 % less petrol and 8 % less diesel in road traffic statistics (S4)",
-      "source": "S3",
-      "assumption": ""
+      "label": {
+        "en": "Energy bought in 2017",
+        "fr": "Énergie achetée en 2017"
+      },
+      "value": {
+        "en": "national statistics",
+        "fr": "statistiques nationales"
+      },
+      "unit": null,
+      "range": {
+        "en": "20% less motor fuel, 22% less oil and 5% less gas as declared in the survey (S1); 1% less petrol and 8% less diesel in road traffic statistics (S4)",
+        "fr": "20 % de carburant, 22 % de fioul et 5 % de gaz en moins d'après les déclarations de l'enquête (S1) ; 1 % d'essence et 8 % de gazole en moins d'après les statistiques de circulation (S4)"
+      },
+      "source": {
+        "en": "S3",
+        "fr": "S3"
+      },
+      "assumption": null
     },
     {
       "name": "income",
-      "label": "Income of an average household of each tenth",
+      "label": {
+        "en": "Income of an average household of each tenth",
+        "fr": "Revenu d'un ménage moyen de chaque dixième"
+      },
       "value": [
         14762,
         20575,
@@ -237,158 +363,309 @@
         50171,
         85525
       ],
-      "unit": "EUR a year",
-      "range": "in the survey of 2011 (S12, table 1): from 7,462 in tenth 1 to 82,325 in tenth 10",
-      "source": "S6, S7, S12",
-      "assumption": "S7 sorts persons, not households, and the consumption units are those of 2011. It changes the weight of the tax in the income, not the tax."
+      "unit": {
+        "en": "EUR a year",
+        "fr": "€ par an"
+      },
+      "range": {
+        "en": "in the survey of 2011 (S12, table 1): from 7,462 in tenth 1 to 82,325 in tenth 10",
+        "fr": "dans l'enquête de 2011 (S12, tableau 1) : de 7 462 dans le 1er dixième à 82 325 dans le 10e"
+      },
+      "source": {
+        "en": "S6, S7, S12",
+        "fr": "S6, S7, S12"
+      },
+      "assumption": {
+        "en": "S7 sorts persons, not households, and the consumption units are those of 2011. It changes the weight of the tax in the income, not the tax.",
+        "fr": "S7 classe des personnes, pas des ménages, et les unités de consommation sont celles de 2011. Cela change le poids de la taxe dans le revenu, pas la taxe."
+      }
     }
   ],
   "checks": [
     {
-      "name": "Tax paid on motor fuels",
+      "name": {
+        "en": "Tax paid on motor fuels",
+        "fr": "Taxe payée sur les carburants"
+      },
       "obtained": 3.5946,
       "published": 3.1313,
-      "unit": "bn EUR a year",
-      "source": "S9, table 3, 2019",
+      "unit": {
+        "en": "bn EUR a year",
+        "fr": "Md€ par an"
+      },
+      "source": {
+        "en": "S9, table 3, 2019",
+        "fr": "S9, tableau 3, 2019"
+      },
       "tolerance": 0.1,
-      "explanation": "Partly explained: about 0.20 bn EUR comes from litres that road traffic statistics do not count (S4), and probably 0.31 bn from biofuels, which S9 seems to leave out while the tax falls on them.",
+      "explanation": {
+        "en": "Partly explained: about 0.20 bn EUR comes from litres that road traffic statistics do not count (S4), and probably 0.31 bn from biofuels, which S9 seems to leave out while the tax falls on them.",
+        "fr": "Écart expliqué en partie : environ 0,20 Md€ vient de litres que les statistiques de circulation ne comptent pas (S4), et probablement 0,31 Md€ des biocarburants, que S9 semble laisser de côté alors que la taxe porte aussi sur eux."
+      },
       "passed": false
     },
     {
-      "name": "Tax paid on energy at home",
+      "name": {
+        "en": "Tax paid on energy at home",
+        "fr": "Taxe payée sur l'énergie du logement"
+      },
       "obtained": 1.9161,
       "published": 2.1,
-      "unit": "bn EUR a year",
-      "source": "S9, part 2.1, 2019",
+      "unit": {
+        "en": "bn EUR a year",
+        "fr": "Md€ par an"
+      },
+      "source": {
+        "en": "S9, part 2.1, 2019",
+        "fr": "S9, partie 2.1, 2019"
+      },
       "tolerance": 0.1,
-      "explanation": "",
+      "explanation": null,
       "passed": true
     },
     {
-      "name": "Tax paid in total",
+      "name": {
+        "en": "Tax paid in total",
+        "fr": "Taxe payée au total"
+      },
       "obtained": 5.5107,
       "published": 5.2,
-      "unit": "bn EUR a year",
-      "source": "S9, part 2.1, 2019",
+      "unit": {
+        "en": "bn EUR a year",
+        "fr": "Md€ par an"
+      },
+      "source": {
+        "en": "S9, part 2.1, 2019",
+        "fr": "S9, partie 2.1, 2019"
+      },
       "tolerance": 0.1,
-      "explanation": "",
+      "explanation": null,
       "passed": true
     },
     {
-      "name": "Tax paid by household",
+      "name": {
+        "en": "Tax paid by household",
+        "fr": "Taxe payée par ménage"
+      },
       "obtained": 186.939,
       "published": 176.0,
-      "unit": "EUR a year",
-      "source": "S12, page 8, 2011",
+      "unit": {
+        "en": "EUR a year",
+        "fr": "€ par an"
+      },
+      "source": {
+        "en": "S12, page 8, 2011",
+        "fr": "S12, page 8, 2011"
+      },
       "tolerance": 0.1,
-      "explanation": "",
+      "explanation": null,
       "passed": true
     },
     {
-      "name": "Tax paid by tenth 1",
+      "name": {
+        "en": "Tax paid by tenth 1",
+        "fr": "Taxe payée par le 1er dixième"
+      },
       "obtained": 108.6824,
       "published": 96.1,
-      "unit": "EUR a year",
-      "source": "S12, graph 6, 2011",
+      "unit": {
+        "en": "EUR a year",
+        "fr": "€ par an"
+      },
+      "source": {
+        "en": "S12, graph 6, 2011",
+        "fr": "S12, graphique 6, 2011"
+      },
       "tolerance": 0.15,
-      "explanation": "",
+      "explanation": null,
       "passed": true
     },
     {
-      "name": "Tax paid by tenth 2",
+      "name": {
+        "en": "Tax paid by tenth 2",
+        "fr": "Taxe payée par le 2e dixième"
+      },
       "obtained": 137.8243,
       "published": 123.3,
-      "unit": "EUR a year",
-      "source": "S12, graph 6, 2011",
+      "unit": {
+        "en": "EUR a year",
+        "fr": "€ par an"
+      },
+      "source": {
+        "en": "S12, graph 6, 2011",
+        "fr": "S12, graphique 6, 2011"
+      },
       "tolerance": 0.15,
-      "explanation": "",
+      "explanation": null,
       "passed": true
     },
     {
-      "name": "Tax paid by tenth 3",
+      "name": {
+        "en": "Tax paid by tenth 3",
+        "fr": "Taxe payée par le 3e dixième"
+      },
       "obtained": 154.9056,
       "published": 138.4,
-      "unit": "EUR a year",
-      "source": "S12, graph 6, 2011",
+      "unit": {
+        "en": "EUR a year",
+        "fr": "€ par an"
+      },
+      "source": {
+        "en": "S12, graph 6, 2011",
+        "fr": "S12, graphique 6, 2011"
+      },
       "tolerance": 0.15,
-      "explanation": "",
+      "explanation": null,
       "passed": true
     },
     {
-      "name": "Tax paid by tenth 4",
+      "name": {
+        "en": "Tax paid by tenth 4",
+        "fr": "Taxe payée par le 4e dixième"
+      },
       "obtained": 179.6167,
       "published": 151.8,
-      "unit": "EUR a year",
-      "source": "S12, graph 6, 2011",
+      "unit": {
+        "en": "EUR a year",
+        "fr": "€ par an"
+      },
+      "source": {
+        "en": "S12, graph 6, 2011",
+        "fr": "S12, graphique 6, 2011"
+      },
       "tolerance": 0.15,
-      "explanation": "Partly explained by motor fuels, too high by 15 % for all households. S12 uses the survey of 2011 and this population the one of 2017: the effect of the year cannot be told from the method.",
+      "explanation": {
+        "en": "Partly explained by motor fuels, too high by 15% for all households. S12 uses the survey of 2011 and this population the one of 2017: the effect of the year cannot be told from the method.",
+        "fr": "Écart expliqué en partie par les carburants, trop élevés de 15 % pour l'ensemble des ménages. S12 utilise l'enquête de 2011 et cette population celle de 2017 : on ne peut pas séparer l'effet de l'année de celui de la méthode."
+      },
       "passed": false
     },
     {
-      "name": "Tax paid by tenth 5",
+      "name": {
+        "en": "Tax paid by tenth 5",
+        "fr": "Taxe payée par le 5e dixième"
+      },
       "obtained": 192.8399,
       "published": 167.9,
-      "unit": "EUR a year",
-      "source": "S12, graph 6, 2011",
+      "unit": {
+        "en": "EUR a year",
+        "fr": "€ par an"
+      },
+      "source": {
+        "en": "S12, graph 6, 2011",
+        "fr": "S12, graphique 6, 2011"
+      },
       "tolerance": 0.15,
-      "explanation": "",
+      "explanation": null,
       "passed": true
     },
     {
-      "name": "Tax paid by tenth 6",
+      "name": {
+        "en": "Tax paid by tenth 6",
+        "fr": "Taxe payée par le 6e dixième"
+      },
       "obtained": 196.8884,
       "published": 191.8,
-      "unit": "EUR a year",
-      "source": "S12, graph 6, 2011",
+      "unit": {
+        "en": "EUR a year",
+        "fr": "€ par an"
+      },
+      "source": {
+        "en": "S12, graph 6, 2011",
+        "fr": "S12, graphique 6, 2011"
+      },
       "tolerance": 0.15,
-      "explanation": "",
+      "explanation": null,
       "passed": true
     },
     {
-      "name": "Tax paid by tenth 7",
+      "name": {
+        "en": "Tax paid by tenth 7",
+        "fr": "Taxe payée par le 7e dixième"
+      },
       "obtained": 215.8231,
       "published": 194.8,
-      "unit": "EUR a year",
-      "source": "S12, graph 6, 2011",
+      "unit": {
+        "en": "EUR a year",
+        "fr": "€ par an"
+      },
+      "source": {
+        "en": "S12, graph 6, 2011",
+        "fr": "S12, graphique 6, 2011"
+      },
       "tolerance": 0.15,
-      "explanation": "",
+      "explanation": null,
       "passed": true
     },
     {
-      "name": "Tax paid by tenth 8",
+      "name": {
+        "en": "Tax paid by tenth 8",
+        "fr": "Taxe payée par le 8e dixième"
+      },
       "obtained": 209.5535,
       "published": 205.5,
-      "unit": "EUR a year",
-      "source": "S12, graph 6, 2011",
+      "unit": {
+        "en": "EUR a year",
+        "fr": "€ par an"
+      },
+      "source": {
+        "en": "S12, graph 6, 2011",
+        "fr": "S12, graphique 6, 2011"
+      },
       "tolerance": 0.15,
-      "explanation": "",
+      "explanation": null,
       "passed": true
     },
     {
-      "name": "Tax paid by tenth 9",
+      "name": {
+        "en": "Tax paid by tenth 9",
+        "fr": "Taxe payée par le 9e dixième"
+      },
       "obtained": 228.1409,
       "published": 241.4,
-      "unit": "EUR a year",
-      "source": "S12, graph 6, 2011",
+      "unit": {
+        "en": "EUR a year",
+        "fr": "€ par an"
+      },
+      "source": {
+        "en": "S12, graph 6, 2011",
+        "fr": "S12, graphique 6, 2011"
+      },
       "tolerance": 0.15,
-      "explanation": "",
+      "explanation": null,
       "passed": true
     },
     {
-      "name": "Tax paid by tenth 10",
+      "name": {
+        "en": "Tax paid by tenth 10",
+        "fr": "Taxe payée par le 10e dixième"
+      },
       "obtained": 245.1158,
       "published": 250.3,
-      "unit": "EUR a year",
-      "source": "S12, graph 6, 2011",
+      "unit": {
+        "en": "EUR a year",
+        "fr": "€ par an"
+      },
+      "source": {
+        "en": "S12, graph 6, 2011",
+        "fr": "S12, graphique 6, 2011"
+      },
       "tolerance": 0.15,
-      "explanation": "",
+      "explanation": null,
       "passed": true
     }
   ],
   "warnings": [
-    "Averages only: it cannot show winners and losers within a tenth.",
-    "The total is close to the published one partly because two gaps offset each other: too much on motor fuels, too little at home."
+    {
+      "en": "Averages only: it cannot show winners and losers within a tenth.",
+      "fr": "Ce ne sont que des moyennes : elles ne montrent pas les gagnants et les perdants à l'intérieur d'un dixième."
+    },
+    {
+      "en": "The total is close to the published one partly because two gaps offset each other: too much on motor fuels, too little at home.",
+      "fr": "Le total est proche de celui qui est publié en partie parce que deux écarts se compensent : trop sur les carburants, trop peu sur le logement."
+    }
   ],
+  "values": {},
   "output": {
     "file": "data.csv",
     "sha256": "a5676a1952ceeae68cd9fa4b1127280915f7b0a80667c27ae5f97005af11cfe9",

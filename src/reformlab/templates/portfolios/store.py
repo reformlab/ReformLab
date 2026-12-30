@@ -26,6 +26,7 @@ from reformlab.templates.exceptions import PolicyError, PolicySetNotFoundError
 from reformlab.templates.loader import read_yaml
 from reformlab.templates.portfolios.composition import portfolio_from_dict, portfolio_to_dict
 from reformlab.templates.portfolios.portfolio import PolicyPortfolio
+from reformlab.text import Text
 
 logger = logging.getLogger(__name__)
 
@@ -56,9 +57,12 @@ class PolicySetStore:
         folder = self._folder(name)
         if folder.exists() and not _is_set(folder):
             raise PolicyError(
-                summary=f"Cannot save the policy set '{name}'",
-                reason="this name is used by something else",
-                fix="Choose another name",
+                Text(
+                    f"Cannot save the policy set '{name}'",
+                    f"Les politiques ne peuvent pas être enregistrées sous le nom « {name} »",
+                ),
+                Text("This name is used by something else", "Ce nom est pris par autre chose"),
+                Text("Choose another name", "Choisissez un autre nom"),
             )
         # A browser sends 1 where a file gives back 1.0: the version must not depend on it.
         policy_set = portfolio_from_dict(portfolio_to_dict(policy_set))
@@ -86,9 +90,18 @@ class PolicySetStore:
         content = read_yaml(self._folder(name) / "versions" / f"{version_id}.yaml")
         if _version_id(content) != version_id:
             raise PolicyError(
-                summary=f"The policy set '{name}' was modified outside ReformLab",
-                reason=f"its file is no longer the version '{version_id}' that was saved",
-                fix="Restore this file, or delete the policy set and compose it again",
+                Text(
+                    f"The policy set '{name}' was modified outside ReformLab",
+                    f"Les politiques enregistrées sous le nom « {name} » ont été modifiées hors de ReformLab",
+                ),
+                Text(
+                    f"Its file is no longer the version '{version_id}' that was saved",
+                    f"Le fichier n'est plus la version « {version_id} » qui a été enregistrée",
+                ),
+                Text(
+                    "Restore this file, or delete the policy set and compose it again",
+                    "Rétablissez ce fichier, ou supprimez ces politiques et composez-les de nouveau",
+                ),
             )
         return portfolio_from_dict(content)
 
@@ -96,11 +109,7 @@ class PolicySetStore:
         """Return the identifier of the latest version of a set."""
         folder = self._folder(name)
         if not _is_set(folder):
-            raise PolicySetNotFoundError(
-                summary=f"Policy set '{name}' not found",
-                reason="it was deleted, or never saved",
-                fix="Choose a policy set of the list",
-            )
+            raise PolicySetNotFoundError(name)
         return str(read_yaml(folder / "metadata.yaml").get("latest_version"))
 
     def delete(self, name: str) -> None:
@@ -113,9 +122,19 @@ class PolicySetStore:
         wrong = set(name) & {"\\", "\0"}
         if wrong or not name.strip(" .") or name != name.strip() or len(name) > _LONGEST_NAME:
             raise PolicyError(
-                summary=f"'{name}' cannot be the name of a policy set",
-                reason="it is empty or too long, or has a backslash or spaces around it",
-                fix=f"Use letters, digits and spaces, {_LONGEST_NAME} characters at most",
+                Text(
+                    f"'{name}' cannot be the name of a policy set",
+                    f"Des politiques ne peuvent pas être enregistrées sous le nom « {name} »",
+                ),
+                Text(
+                    "It is empty or too long, or has a backslash or spaces around it",
+                    "Il est vide ou trop long, ou il a une barre oblique inversée ou des espaces au début "
+                    "ou à la fin",
+                ),
+                Text(
+                    f"Use letters, digits and spaces, {_LONGEST_NAME} characters at most",
+                    f"Utilisez des lettres, des chiffres et des espaces, {_LONGEST_NAME} caractères au plus",
+                ),
             )
         return self.path / name.replace("%", "%25").replace("/", "%2F")  # "100 EUR/t" is one folder
 

@@ -1,8 +1,14 @@
 [
   {
     "name": "all_cars_litres",
-    "label": "Fuel used per 100 km by all cars registered in France, company cars included",
-    "source": "E, table G3.b, 2019",
+    "label": {
+      "en": "Fuel used per 100 km by all cars registered in France, company cars included",
+      "fr": "Consommation aux 100 km de toutes les voitures immatriculées en France, voitures d'entreprise comprises"
+    },
+    "source": {
+      "en": "E, table G3.b, 2019",
+      "fr": "E, tableau G3.b, 2019"
+    },
     "scale": {
       "energy_transport_fuel": 1.0299,
       "energy_transport_diesel": 0.9464
@@ -10,8 +16,14 @@
   },
   {
     "name": "official_total",
-    "label": "Same total as the official estimate for 2019, which is higher",
-    "source": "S9, table 3 for motor fuels and part 2.1 for homes",
+    "label": {
+      "en": "Same total as the official estimate for 2019, which is higher",
+      "fr": "Même total que l'estimation officielle pour 2019, plus élevée"
+    },
+    "source": {
+      "en": "S9, table 3 for motor fuels and part 2.1 for homes",
+      "fr": "S9, tableau 3 pour les carburants et partie 2.1 pour les logements"
+    },
     "scale": {
       "energy_transport_fuel": 1.079,
       "energy_transport_diesel": 1.079,
@@ -21,8 +33,14 @@
   },
   {
     "name": "other_distribution",
-    "label": "Same national total, shared between tenths as in the OFCE study of 2020",
-    "source": "S12, graph 6, survey of 2011",
+    "label": {
+      "en": "Same national total, shared between tenths as in the OFCE study of 2020",
+      "fr": "Même total national, réparti entre dixièmes comme dans l'étude de l'OFCE de 2020"
+    },
+    "source": {
+      "en": "S12, graph 6, survey of 2011",
+      "fr": "S12, graphique 6, enquête de 2011"
+    },
     "scale": {
       "energy_transport_fuel": [
         0.8504,
@@ -76,8 +94,14 @@
   },
   {
     "name": "same_homes",
-    "label": "Same kinds of homes and heating in every household, with or without a car",
-    "source": "C for the shares, all households together",
+    "label": {
+      "en": "Same kinds of homes and heating in every household, with or without a car",
+      "fr": "Mêmes logements et mêmes chauffages pour tous les ménages, avec ou sans voiture"
+    },
+    "source": {
+      "en": "C for the shares, all households together",
+      "fr": "C pour les parts, tous ménages confondus"
+    },
     "scale": {
       "energy_heating_fuel": [
         1.2861,
@@ -107,8 +131,14 @@
   },
   {
     "name": "same_use_by_home",
-    "label": "Same quantity in every home heated with gas, or with oil, whatever its surface",
-    "source": "D for the national totals",
+    "label": {
+      "en": "Same quantity in every home heated with gas, or with oil, whatever its surface",
+      "fr": "Même quantité dans chaque logement chauffé au gaz, ou au fioul, quelle que soit sa surface"
+    },
+    "source": {
+      "en": "D for the national totals",
+      "fr": "D pour les totaux nationaux"
+    },
     "scale": {
       "energy_heating_fuel": [
         1.088,
@@ -138,8 +168,14 @@
   },
   {
     "name": "behavioural_response",
-    "label": "Households adjust energy use to the gap between this rate and the 44.6 EUR/tCO2 in 2019 prices",
-    "source": "S10 for elasticities, F for the prices of 2019, S9 for the rate of 2019",
+    "label": {
+      "en": "Households adjust energy use to the gap between this rate and the 44.6 EUR/tCO2 in 2019 prices",
+      "fr": "Les ménages adaptent leur consommation d'énergie à l'écart entre ce taux et les 44,6 €/tCO2 déjà compris dans les prix de 2019"
+    },
+    "source": {
+      "en": "S10 for elasticities, F for the prices of 2019, S9 for the rate of 2019",
+      "fr": "S10 pour les élasticités, F pour les prix de 2019, S9 pour le taux de 2019"
+    },
     "observed_rate": 44.6,
     "vat": 0.2,
     "price_response": {
@@ -163,8 +199,14 @@
   },
   {
     "name": "same_km",
-    "label": "A diesel car drives as much as a petrol one",
-    "source": "B, table 4.3 for all households, not by tenth",
+    "label": {
+      "en": "A diesel car drives as much as a petrol one",
+      "fr": "Une voiture au gazole roule autant qu'une voiture à essence"
+    },
+    "source": {
+      "en": "B, table 4.3 for all households, not by tenth",
+      "fr": "B, tableau 4.3 pour l'ensemble des ménages, pas par dixième"
+    },
     "scale": {
       "energy_transport_fuel": [
         1.3953,

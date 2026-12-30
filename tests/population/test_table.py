@@ -35,7 +35,7 @@ def _parquet(tmp_path: Path, **columns: Any) -> Path:
 def _refusal(path: Path) -> PopulationError:
     with pytest.raises(PopulationError) as error:
         read_table(path)
-    assert error.value.what and error.value.why and error.value.fix
+    assert error.value.what.en and error.value.why.en and error.value.fix.en
     return error.value
 
 
@@ -44,9 +44,9 @@ def test_the_columns_are_those_of_the_simulation() -> None:
     assert set(fuels) == set(ENERGY_COLUMN_TO_FACTOR)
     factors = {category: unit for category, _, unit, _ in HOUSEHOLD_FUEL_FACTORS}
     for name, category in ENERGY_COLUMN_TO_FACTOR.items():
-        per = {"litres per year": "kgCO2/L", "m³ per year": "kgCO2/m3"}[fuels[name].unit]
+        per = {"litres per year": "kgCO2/L", "m³ per year": "kgCO2/m³"}[str(fuels[name].unit)]
         assert factors[category] == per
-    assert COLUMN_BY_NAME[EMISSIONS_COLUMN].unit == "tCO2 per year"
+    assert str(COLUMN_BY_NAME[EMISSIONS_COLUMN].unit) == "tCO2 per year"
 
 
 def test_the_page_about_tables_gives_each_column_and_a_good_example(tmp_path: Path) -> None:
@@ -108,19 +108,19 @@ def test_a_text_after_many_numbers_does_not_stop_the_reading(tmp_path: Path) -> 
     ],
 )
 def test_what_a_spreadsheet_can_get_wrong_is_explained(tmp_path: Path, text: str, words: str) -> None:
-    assert words in _refusal(_csv(tmp_path, text)).what
+    assert words in _refusal(_csv(tmp_path, text)).what.en
 
 
 def test_letters_in_another_encoding_are_explained(tmp_path: Path) -> None:
     for text in (f"{_HEADER},région\n1,1,20000,2,Nord\n", f"{_HEADER},region\n1,1,20000,2,Rhône\n"):
-        assert "not in UTF-8" in _refusal(_csv(tmp_path, text, encoding="latin-1")).why
+        assert "not in UTF-8" in _refusal(_csv(tmp_path, text, encoding="latin-1")).why.en
 
 
 def test_the_first_lines_are_named_as_a_spreadsheet_numbers_them(tmp_path: Path) -> None:
     lines = [f"{i},1,{'' if i % 2 else 20000},2" for i in range(20)]
-    why = _refusal(_csv(tmp_path, "\n".join([_HEADER, *lines]))).why
+    why = _refusal(_csv(tmp_path, "\n".join([_HEADER, *lines]))).why.en
     assert "lines 3, 5, 7, 9, 11 and 5 more" in why
-    assert "row 2." in _refusal(_parquet(tmp_path, income=[20_000.0, None])).why
+    assert "row 2." in _refusal(_parquet(tmp_path, income=[20_000.0, None])).why.en
 
 
 @pytest.mark.parametrize(
@@ -134,7 +134,7 @@ def test_the_first_lines_are_named_as_a_spreadsheet_numbers_them(tmp_path: Path)
     ],
 )
 def test_the_rules_are_the_same_in_parquet(tmp_path: Path, columns: dict[str, Any], words: str) -> None:
-    assert words in _refusal(_parquet(tmp_path, **columns)).what
+    assert words in _refusal(_parquet(tmp_path, **columns)).what.en
 
 
 def test_an_empty_cell_of_another_column_is_kept_empty(tmp_path: Path) -> None:
@@ -143,10 +143,10 @@ def test_an_empty_cell_of_another_column_is_kept_empty(tmp_path: Path) -> None:
 
 
 def test_other_files_are_refused(tmp_path: Path) -> None:
-    assert "'.xlsx'" in _refusal(tmp_path / "mine.xlsx").why
+    assert "'.xlsx'" in _refusal(tmp_path / "mine.xlsx").why.en
     damaged = tmp_path / "mine.parquet"
     damaged.write_bytes(b"PAR1 no longer a table")
-    assert "cannot be read" in _refusal(damaged).what
+    assert "cannot be read" in _refusal(damaged).what.en
 
 
 def test_a_negative_income_is_possible(tmp_path: Path) -> None:

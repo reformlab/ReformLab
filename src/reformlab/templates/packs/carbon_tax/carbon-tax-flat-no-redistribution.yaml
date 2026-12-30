@@ -1,9 +1,15 @@
-name: "Carbon tax, kept by the State"
-description: >
-  Every household pays the same rate, and the State keeps what the tax brings in, as under
-  today's law.
-  The 2026 rate is the one in force in France since 2018. Later years are illustrative
-  values, not an official trajectory.
+name:
+  en: "Carbon tax, kept by the State"
+  fr: "Taxe carbone, conservée par l'État"
+description:
+  en: >
+    Every household pays the same rate, and the State keeps what the tax brings in, as under
+    today's law. The 2026 rate is the one in force in France since 2018. Later years are
+    illustrative values, not an official trajectory.
+  fr: >
+    Chaque ménage paie le même taux, et l'État conserve ce que la taxe rapporte, comme dans la
+    loi actuelle. Le taux de 2026 est celui qui est en vigueur en France depuis 2018. Les années
+    suivantes sont des valeurs d'illustration, pas une trajectoire officielle.
 policy_type: carbon_tax
 
 year_schedule:

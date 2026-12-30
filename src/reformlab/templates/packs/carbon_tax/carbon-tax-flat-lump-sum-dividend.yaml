@@ -1,9 +1,15 @@
-name: "Carbon tax, paid back equally"
-description: >
-  Every household pays the same rate, and gets the same amount back: all that the tax
-  brings in.
-  The 2026 rate is the one in force in France since 2018. Later years are illustrative
-  values, not an official trajectory.
+name:
+  en: "Carbon tax, paid back equally"
+  fr: "Taxe carbone, rendue à parts égales"
+description:
+  en: >
+    Every household pays the same rate, and gets the same amount back: all that the tax brings
+    in. The 2026 rate is the one in force in France since 2018. Later years are illustrative
+    values, not an official trajectory.
+  fr: >
+    Chaque ménage paie le même taux et reçoit le même montant : tout ce que la taxe rapporte est
+    rendu. Le taux de 2026 est celui qui est en vigueur en France depuis 2018. Les années
+    suivantes sont des valeurs d'illustration, pas une trajectoire officielle.
 policy_type: carbon_tax
 
 year_schedule:

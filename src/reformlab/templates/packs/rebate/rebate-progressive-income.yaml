@@ -1,5 +1,14 @@
-name: "Rebate - Progressive Income Dividend"
-description: "Progressive rebate distributed based on income decile weights. Lower-income households receive higher rebates than higher-income households. Designed for redistributing environmental policy revenues."
+name:
+  en: "Rebate - Progressive Income Dividend"
+  fr: "Remise selon le revenu"
+description:
+  en: >
+    Progressive rebate distributed based on income decile weights. Lower-income households
+    receive higher rebates than higher-income households. Designed for redistributing
+    environmental policy revenues.
+  fr: >
+    Remise versée selon le dixième de revenus : les bas revenus reçoivent davantage que les
+    hauts revenus. Conçue pour rendre aux ménages la recette d'une politique environnementale.
 policy_type: rebate
 
 year_schedule:

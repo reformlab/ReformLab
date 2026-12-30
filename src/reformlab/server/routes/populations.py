@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, File, Query, UploadFile
 from pydantic import ValidationError
 
 from reformlab.data.weights import WEIGHT_COLUMN, household_weights, weighted_quantile
+from reformlab.orchestrator.panel import meaning
 from reformlab.population.library import RECIPE_FILE, Population, PopulationLibrary
 from reformlab.population.table import COLUMN_BY_NAME, COLUMNS, PopulationError, extension_of, read_table
 from reformlab.server.dependencies import get_population_library
@@ -34,6 +35,7 @@ from reformlab.server.models import (
     Problem,
     TableColumn,
 )
+from reformlab.text import Text, said
 
 CROSSTAB_MAX_COMBINATIONS = 1000
 HISTOGRAM_BINS = 20
@@ -60,7 +62,7 @@ def list_populations(
                     id=population_id,
                     name=population_id,
                     origin=library.origin(population_id),
-                    problem=Problem(what=exc.what, why=exc.why, fix=exc.fix),
+                    problem=Problem.model_validate(exc, from_attributes=True),
                 )
             )
     return {"populations": items}
@@ -84,10 +86,14 @@ def upload_population(
         with path.open("wb") as copy:
             while chunk := file.file.read(_CHUNK):
                 if copy.tell() + len(chunk) > MAX_UPLOAD_SIZE:
+                    limit = MAX_UPLOAD_SIZE // (1024 * 1024)
                     raise PopulationError(
-                        "The file is too large",
-                        f"The limit is {MAX_UPLOAD_SIZE // (1024 * 1024)} MB",
-                        "Save the table as Parquet, which is smaller, or keep fewer columns",
+                        Text("The file is too large", "Le fichier est trop gros"),
+                        Text(f"The limit is {limit} MB", f"La limite est de {limit} Mo"),
+                        Text(
+                            "Save the table as Parquet, which is smaller, or keep fewer columns",
+                            "Enregistrez la table en Parquet, plus léger, ou gardez moins de colonnes",
+                        ),
                         status_code=413,
                     )
                 copy.write(chunk)
@@ -193,7 +199,11 @@ def describe_investment_decisions(
     path = library.find(population_id).data_path.parent / CALIBRATION_FILE
     if not path.exists():
         return InvestmentDecisionsResponse(
-            available=False, why="This population does not describe cars and heating systems."
+            available=False,
+            why=Text(
+                "This population does not describe cars and heating systems.",
+                "Cette population ne décrit pas les voitures et les chauffages.",
+            ),
         )
     calibration = load_calibration(path)
     return InvestmentDecisionsResponse(
@@ -227,13 +237,20 @@ def _detail(population: Population) -> PopulationDetailResponse:
             }
         )
     except (ValidationError, AttributeError, TypeError) as exc:
-        reason = str(exc)
+        reason = said(exc)
         if isinstance(exc, ValidationError):
-            reason = "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in exc.errors())
+            errors = (f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in exc.errors())
+            reason = Text.same("; ".join(errors))
         raise PopulationError(
-            f"The description of the population '{population.id}' cannot be read",
-            f"{RECIPE_FILE}: {reason}",
-            "Build this population again, or upload its table on the screen",
+            Text(
+                f"The description of the population '{population.id}' cannot be read",
+                f"La description de la population « {population.id} » ne peut pas être lue",
+            ),
+            Text(f"{RECIPE_FILE}: {reason.en}", f"{RECIPE_FILE} : {reason.fr}"),
+            Text(
+                "Build this population again, or upload its table on the screen",
+                "Construisez de nouveau cette population, ou importez sa table à l'écran",
+            ),
         ) from exc
 
 
@@ -241,16 +258,25 @@ def _check_columns(table: pa.Table, *names: str) -> None:
     for name in names:
         if name not in table.column_names:
             raise PopulationError(
-                f"This population has no column called '{name}'",
-                f"Its columns are {', '.join(table.column_names)}",
-                "Choose one of these columns",
+                Text(
+                    f"This population has no column called '{name}'",
+                    f"Cette population n'a pas de colonne « {name} »",
+                ),
+                Text(
+                    f"Its columns are {', '.join(table.column_names)}",
+                    f"Ses colonnes sont {', '.join(table.column_names)}",
+                ),
+                Text("Choose one of these columns", "Choisissez une de ces colonnes"),
             )
 
 
-def _about(name: str) -> str:
-    """Say what the simulation reads in a column, with its unit."""
+def _about(name: str) -> Text | None:
+    """Say what a column is, with its unit for one that the simulation reads."""
     column = COLUMN_BY_NAME.get(name)
-    return ", ".join(part for part in (column.label, column.unit) if part) if column else ""
+    if column is None:
+        return meaning(name)
+    label, unit = column.label, column.unit
+    return Text(f"{label.en}, {unit.en}", f"{label.fr}, {unit.fr}") if unit else label
 
 
 def _is_number(kind: pa.DataType) -> bool:

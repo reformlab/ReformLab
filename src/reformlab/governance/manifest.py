@@ -10,6 +10,7 @@ from dataclasses import asdict, dataclass, field, fields, replace
 from typing import Any, TypedDict
 
 from reformlab.governance.errors import ManifestIntegrityError, ManifestValidationError
+from reformlab.text import Written
 
 
 class AssumptionEntry(TypedDict):
@@ -17,7 +18,7 @@ class AssumptionEntry(TypedDict):
 
     key: str
     value: Any
-    source: str  # where it was set, such as "computation"
+    source: Written  # where it was set, such as "computation"
     is_default: bool
 
 
@@ -31,7 +32,7 @@ class RunManifest:
     adapter_version: str  # OpenFisca-Core, or the engine given instead
     policy: dict[str, Any] = field(default_factory=dict)
     assumptions: list[AssumptionEntry] = field(default_factory=list)
-    warnings: list[str] = field(default_factory=list)
+    warnings: list[Any] = field(default_factory=list)  # texts, as ``{"en": ..., "fr": ...}`` once created
     step_pipeline: list[str] = field(default_factory=list)  # what was done each year, in order
     seeds: dict[str, int] = field(default_factory=dict)
     population_id: str = ""  # empty when the file was given directly

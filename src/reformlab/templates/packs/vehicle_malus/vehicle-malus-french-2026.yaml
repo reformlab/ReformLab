@@ -1,5 +1,15 @@
-name: "Vehicle Malus - French 2026"
-description: "Simplified French malus ecologique 2026. Starts at 108 gCO2/km threshold with progressive tightening over 11 years. Linear rate model: malus = max(0, emissions - threshold) * rate_per_gkm."
+name:
+  en: "Vehicle Malus - French 2026"
+  fr: "Malus automobile français de 2026"
+description:
+  en: >
+    Simplified French malus ecologique 2026. Starts at 108 gCO2/km threshold with progressive
+    tightening over 11 years. Linear rate model: malus = max(0, emissions - threshold) *
+    rate_per_gkm.
+  fr: >
+    Version simplifiée du malus écologique français de 2026. Le seuil part de 108 gCO2/km et se
+    durcit pendant 11 ans. Le malus est égal aux grammes au-dessus du seuil multipliés par un
+    taux par gramme.
 policy_type: vehicle_malus
 
 year_schedule:

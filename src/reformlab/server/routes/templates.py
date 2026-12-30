@@ -7,11 +7,12 @@ from __future__ import annotations
 import logging
 from dataclasses import asdict
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 
 from reformlab.server.models import TemplateItem
 from reformlab.templates import packs
 from reformlab.templates.exceptions import PolicyError, TemplateError
+from reformlab.text import Refusal, Text
 
 logger = logging.getLogger(__name__)
 
@@ -20,7 +21,10 @@ router = APIRouter()
 # Types that a run really simulates. The others can be described and saved, but no
 # computation applies them to households yet.
 LIVE_READY_TYPES = {"carbon_tax"}
-NOT_SIMULATED = "Not simulated yet: only the carbon tax is computed on households"
+NOT_SIMULATED = Text(
+    "not simulated yet, only the carbon tax is computed on households",
+    "pas encore simulé, seule la taxe carbone est calculée sur les ménages",
+)
 
 
 def _describe(name: str) -> TemplateItem | None:
@@ -57,12 +61,10 @@ async def get_template(name: str) -> TemplateItem:
     """Return a template with its parameters."""
     template = _describe(name)
     if template is None:
-        raise HTTPException(
+        raise Refusal(
+            Text(f"There is no template '{name}'", f"Il n'y a pas de modèle « {name} »"),
+            Text("ReformLab does not have this one", "ReformLab n'a pas celui-ci"),
+            Text("Take one from the catalogue", "Prenez-en un dans le catalogue"),
             status_code=404,
-            detail={
-                "what": f"Template '{name}' not found",
-                "why": f"No template named '{name}' is shipped with ReformLab",
-                "fix": "Check the template name",
-            },
         )
     return template

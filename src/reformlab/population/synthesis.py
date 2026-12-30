@@ -18,8 +18,8 @@ from __future__ import annotations
 
 import json
 import math
-from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -31,31 +31,43 @@ import pyarrow.parquet as pq
 from reformlab.data.weights import WEIGHT_COLUMN, household_weights
 from reformlab.governance.hashing import hash_file
 from reformlab.population.library import RECIPE_FILE
+from reformlab.text import Text, Written
 
 DATA_FILE = "data.parquet"
 
 
 @dataclass(frozen=True)
 class Source:
-    """A public file or page. ``sha256`` is None when the figures were copied by hand."""
+    """A public file or page. ``sha256`` is None when the figures were copied by hand.
+
+    ``title`` is a plain string when it is the title of the publication, in its own language.
+    """
 
     id: str
-    title: str
+    title: Written
     url: str
-    published: str
-    downloaded: str
-    licence: str
+    published: Written
+    downloaded: Written
+    licence: Written
     file: str | None = None
     sha256: str | None = None
+
+
+@dataclass(frozen=True)
+class Figure:
+    """One figure among several, with the words that say which one."""
+
+    label: Text
+    value: Any
 
 
 @dataclass(frozen=True)
 class Step:
     """One operation. ``counts`` says what it did; ``seed`` is None when nothing is random."""
 
-    method: str
-    description: str
-    counts: dict[str, Any]
+    method: Text
+    description: Text
+    counts: Sequence[Figure] = ()
     seed: int | None = None
 
 
@@ -63,37 +75,40 @@ class Step:
 class Assumption:
     """A choice that changes the results, with the range of the other plausible choices.
 
-    ``source`` says where the value was read, ``assumption`` why it had to be supposed.
+    ``value`` is a number, a list of numbers, a ``Text`` or a list of ``Figure``. ``source`` says
+    where it was read, ``assumption`` why it had to be supposed.
     """
 
     name: str
-    label: str
+    label: Text
     value: Any
-    unit: str
-    range: str
-    source: str = ""
-    assumption: str = ""
+    unit: Text | None
+    range: Text
+    source: Text | None = None
+    assumption: Text | None = None
 
     def __post_init__(self) -> None:
-        if not self.range or not (self.source or self.assumption):
-            raise ValueError(f"assumption {self.name!r} needs a range, and a source or a reason")
+        if not self.range.en:
+            raise ValueError(f"assumption {self.name!r} needs a range")
+        if not (self.source or self.assumption):
+            raise ValueError(f"assumption {self.name!r} needs a source or a reason")
 
 
 @dataclass(frozen=True)
 class Check:
     """A result of the population next to the published one."""
 
-    name: str
+    name: Text
     obtained: float
     published: float
-    unit: str
-    source: str
+    unit: Text
+    source: Text
     tolerance: float
-    explanation: str = ""
+    explanation: Text | None = None
 
     def __post_init__(self) -> None:
         if not self.passed and not self.explanation:
-            raise ValueError(f"check {self.name!r} is out of tolerance: say why, or that it is not explained")
+            raise ValueError(f"check '{self.name}' is out of tolerance: say why, or that it is not explained")
 
     @property
     def passed(self) -> bool:
@@ -102,17 +117,22 @@ class Check:
 
 @dataclass(frozen=True)
 class Recipe:
-    """All there is to know about a population."""
+    """All there is to know about a population.
+
+    ``values`` gives the words for the values of a column of the table, by column then by value. A
+    value without words, such as a number, is shown as it is.
+    """
 
     id: str
-    title: str
-    description: str
+    title: Text
+    description: Text
     years: Sequence[int]
     sources: Sequence[Source]
     steps: Sequence[Step]
     assumptions: Sequence[Assumption]
     checks: Sequence[Check]
-    warnings: Sequence[str] = ()
+    warnings: Sequence[Text] = ()
+    values: Mapping[str, Mapping[str, Text]] = field(default_factory=dict)
 
 
 def split_by_shares(

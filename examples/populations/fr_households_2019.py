@@ -29,9 +29,12 @@ import pyarrow.compute as pc
 import pyarrow.csv as pa_csv
 import pyarrow.parquet as pq
 from fr_types_2019 import (
+    FUEL_NAMES,
     FUELS,
+    RANGE_OF_LITRES,
     SHARED_SOURCES,
     SURFACES,
+    VALUES,
     add_heating_and_income,
     heating_checks,
     known_gaps,
@@ -43,14 +46,21 @@ from french_figures import SOURCES, carbon_tax_checks, write_variants
 
 from reformlab.data.weights import WEIGHT_COLUMN
 from reformlab.population.download import download
-from reformlab.population.synthesis import Assumption, Recipe, Source, Step, write_population
+from reformlab.population.synthesis import Assumption, Figure, Recipe, Source, Step, write_population
+from reformlab.text import Text
 
 ID = "fr-households-2019"
 DOWNLOADS = Path.home() / ".reformlab" / "downloads"
 # What makes a household of the census like one of the survey, the most important first.
 # Cars and persons are capped, so that the groups are not too small.
 _CARS, _PERSONS = "cars (up to 2)", "persons (up to 5)"
-KEYS = ("department", "tenure", _CARS, _PERSONS, "age_band")
+KEYS = {
+    "department": Text("department", "département"),
+    "tenure": Text("tenure", "statut d'occupation"),
+    _CARS: Text("number of cars (up to 2)", "nombre de voitures (jusqu'à 2)"),
+    _PERSONS: Text("number of persons (up to 5)", "nombre de personnes (jusqu'à 5)"),
+    "age_band": Text("age", "âge"),
+}
 _HOME = ("dwelling", "heating", "surface_band")
 
 _CAR_ENERGY = {
@@ -60,8 +70,39 @@ _CAR_ENERGY = {
     "4": "hybrid",
     "5": "electric",
 }
+# The words shown for the values of the columns that ``fr-types-2019`` does not have.
+_VALUES = {
+    "tenure": {
+        "owner": Text("owner", "propriétaire"),
+        "social tenant": Text("social tenant", "locataire du parc social"),
+        "private tenant": Text("private tenant", "locataire du parc privé"),
+        "free of charge": Text("free of charge", "logé gratuitement"),
+    },
+    "age_band": {
+        "under 40": Text("under 40", "moins de 40 ans"),
+        "40 to 64": Text("40 to 64", "40 à 64 ans"),
+        "65 or more": Text("65 or more", "65 ans ou plus"),
+    },
+    "commune_density": {
+        "dense": Text("dense", "dense"),
+        "intermediate": Text("intermediate", "intermédiaire"),
+        "low": Text("low", "peu dense"),
+        "very low": Text("very low", "très peu dense"),
+    },
+    "main_car_energy": {
+        "petrol": FUEL_NAMES["petrol"],
+        "diesel": FUEL_NAMES["diesel"],
+        "LPG or natural gas": Text("LPG or natural gas", "GPL ou gaz naturel"),
+        "hybrid": Text("hybrid", "hybride"),
+        "electric": Text("electric", "électrique"),
+        "unknown": Text("unknown", "inconnue"),
+        "none": Text("no car", "pas de voiture"),
+    },
+}
 # A declared consumption outside these litres per 100 km is a code ("does not know") or an error.
 _PLAUSIBLE_LITRES = (3.0, 15.0)
+_MEAN_KM = Text("mean kilometres", "kilomètres en moyenne")
+_MEAN_LITRES = Text("mean litres per 100 km", "litres aux 100 km en moyenne")
 
 
 def read_survey(path: Path) -> tuple[pa.Table, Step]:
@@ -97,14 +138,17 @@ def read_survey(path: Path) -> tuple[pa.Table, Step]:
 
     # A car of unknown energy counts as a part petrol, a part diesel car, like the known ones.
     known = {fuel: float(car_weights[cars_of].sum()) for fuel, cars_of in burnt.items()}
-    litres, means = {}, {}
+    litres: dict[str, np.ndarray] = {}
+    means: list[Figure] = []
     for fuel, cars_of in burnt.items():
         part = np.where(cars_of, 1.0, np.where(unknown, known[fuel] / sum(known.values()), 0.0))
         filled = []
-        for name, values in (("km", km), ("litres per 100 km", litres_100)):
+        in_words = FUEL_NAMES[fuel]
+        for name, values in ((_MEAN_KM, km), (_MEAN_LITRES, litres_100)):
             answered = cars_of & ~np.isnan(values)
             mean = float(np.average(values[answered], weights=car_weights[answered]))
-            means[f"mean {name}, {fuel}"] = round(mean, 2)
+            label = Text(f"{name.en}, {in_words.en}", f"{name.fr}, {in_words.fr}")
+            means.append(Figure(label, round(mean, 2)))
             filled.append(np.where(np.isnan(values), mean, values))
         burnt_by_car = part * driven * filled[0] * filled[1] / 100
         litres[FUELS[fuel]] = np.bincount(owner, burnt_by_car, minlength=count)
@@ -152,20 +196,42 @@ def read_survey(path: Path) -> tuple[pa.Table, Step]:
         }
     )
     step = Step(
-        "litres = kilometres x litres per 100 km",
-        "One line per household of the survey (A), with the litres of all its cars. A missing "
-        "answer is replaced by the mean of the cars with the same energy, and a car of unknown energy counts "
-        "as part petrol, part diesel, like the others.",
-        {
-            "households": count,
-            "cars": cars.num_rows,
-            "cars whose litres per 100 km were replaced": int((np.isnan(litres_100) & counted).sum()),
-            "cars whose kilometres were replaced": int((np.isnan(km) & counted).sum()),
-            "cars of unknown energy": int((unknown & driven).sum()),
-            "cars without petrol or diesel": int((without_fuel & driven).sum()),
-            "cars not driven in the year": int((~driven).sum()),
-            **means,
-        },
+        Text("Litres = kilometres x litres per 100 km", "Litres = kilomètres x litres aux 100 km"),
+        Text(
+            "One line per household of the survey (A), with the litres of all its cars. A missing "
+            "answer is replaced by the mean of the cars with the same energy, and a car of unknown energy "
+            "counts as part petrol, part diesel, like the others.",
+            "Une ligne par ménage de l'enquête (A), avec les litres de toutes ses voitures. Une réponse "
+            "manquante est remplacée par la moyenne des voitures de même énergie, et une voiture d'énergie "
+            "inconnue compte pour partie comme essence et pour partie comme gazole, à l'image des autres.",
+        ),
+        [
+            Figure(Text("households", "ménages"), count),
+            Figure(Text("cars", "voitures"), cars.num_rows),
+            Figure(
+                Text(
+                    "cars whose litres per 100 km were replaced",
+                    "voitures dont les litres aux 100 km sont remplacés",
+                ),
+                int((np.isnan(litres_100) & counted).sum()),
+            ),
+            Figure(
+                Text("cars whose kilometres were replaced", "voitures dont les kilomètres sont remplacés"),
+                int((np.isnan(km) & counted).sum()),
+            ),
+            Figure(
+                Text("cars of unknown energy", "voitures d'énergie inconnue"), int((unknown & driven).sum())
+            ),
+            Figure(
+                Text("cars without petrol or diesel", "voitures sans essence ni gazole"),
+                int((without_fuel & driven).sum()),
+            ),
+            Figure(
+                Text("cars not driven in the year", "voitures qui n'ont pas roulé dans l'année"),
+                int((~driven).sum()),
+            ),
+            *means,
+        ],
     )
     return households, step
 
@@ -213,15 +279,26 @@ def read_census(path: Path) -> tuple[pa.Table, Step]:
     )
     counted = _count(named, ["department", "tenure", "cars", "persons", "age_band", *_HOME])
     step = Step(
-        "count homes",
-        "The census file (C) is reduced to a table: main homes of mainland France by department, tenure, "
-        "cars, persons, age of the reference person, house or flat, heating energy and surface band.",
-        {
-            "census lines": file.metadata.num_rows,
-            "main homes read": pc.sum(counted["rows"]).as_py(),
-            "main homes, weighted": round(pc.sum(counted["count"]).as_py()),
-            "lines of the table": counted.num_rows,
-        },
+        Text("Count homes", "Comptage des logements"),
+        Text(
+            "The census file (C) is reduced to a table: main homes of mainland France by department, tenure, "
+            "cars, persons, age of the reference person, house or flat, heating energy and surface band.",
+            "Le fichier du recensement (C) est réduit à un tableau : résidences principales de France "
+            "métropolitaine par département, statut d'occupation, nombre de voitures, nombre de personnes, "
+            "âge de la personne de référence, maison ou appartement, énergie de chauffage et tranche de "
+            "surface.",
+        ),
+        [
+            Figure(Text("census lines", "lignes du recensement"), file.metadata.num_rows),
+            Figure(
+                Text("main homes read", "résidences principales lues"), pc.sum(counted["rows"]).as_py()
+            ),
+            Figure(
+                Text("main homes, weighted", "résidences principales, pondérées"),
+                round(pc.sum(counted["count"]).as_py()),
+            ),
+            Figure(Text("lines of the table", "lignes du tableau"), counted.num_rows),
+        ],
     )
     return counted, step
 
@@ -259,36 +336,56 @@ def build(survey: Path, census: Path) -> Build:
 
 
 def recipe_of(
-    table: pa.Table, steps: Sequence[Step], sources: Sequence[Source], warnings: Sequence[str]
+    table: pa.Table, steps: Sequence[Step], sources: Sequence[Source], warnings: Sequence[Text]
 ) -> Recipe:
     """Describe the population, and compare it with the published amounts."""
-    means = steps[0].counts
     return Recipe(
         id=ID,
-        title="French households, 2019",
-        description="The 13,825 households of the mobility survey of 2018-2019, with their cars and "
-        "kilometres, each split between the homes and heatings of similar households in the census. A line "
-        "stands for up to 4,000 households of mainland France, and half of the lines for less than 11.",
+        title=Text("French households, 2019", "Ménages français, 2019"),
+        description=Text(
+            "The 13,825 households of the mobility survey of 2018-2019, with their cars and "
+            "kilometres, each split between the homes and heatings of similar households in the census. A "
+            "line stands for up to 4,000 households of mainland France, and half of the lines for less than "
+            "11.",
+            "Les 13\u00a0825 ménages de l'enquête mobilité de 2018-2019, avec leurs voitures et leurs "
+            "kilomètres, chacun réparti entre les logements et les chauffages de ménages semblables du "
+            "recensement. Une ligne représente jusqu'à 4\u00a0000 ménages de France métropolitaine, et la "
+            "moitié des lignes moins de 11.",
+        ),
         years=[2019],
         sources=[*sources, *(SOURCES[name] for name in SHARED_SOURCES)],
         steps=steps,
         assumptions=[
             Assumption(
                 "litres_per_100km",
-                "Fuel used by a car whose household does not know it",
-                {
-                    "petrol": means["mean litres per 100 km, petrol"],
-                    "diesel": means["mean litres per 100 km, diesel"],
-                },
-                "litres per 100 km",
-                "petrol 6.7 to 6.9, diesel 6.0 to 6.34 (E: all cars registered in France in 2019)",
-                source="A: mean of the cars with the same energy whose household answered",
-                assumption="An answer below 3 or above 15 litres counts as none.",
+                Text(
+                    "Fuel used by a car whose household does not know it",
+                    "Consommation d'une voiture quand son ménage ne la connaît pas",
+                ),
+                [figure for figure in steps[0].counts if figure.label.en.startswith(_MEAN_LITRES.en)],
+                None,
+                RANGE_OF_LITRES,
+                source=Text(
+                    "A: mean of the cars with the same energy whose household answered",
+                    "A : moyenne des voitures de même énergie dont le ménage a répondu",
+                ),
+                assumption=Text(
+                    "An answer below 3 or above 15 litres counts as none.",
+                    "Une réponse inférieure à 3 litres ou supérieure à 15 litres compte comme une absence "
+                    "de réponse.",
+                ),
             ),
             *shared_assumptions(
-                "same shares among census households of the same department, tenure, number of cars, "
-                "number of persons and age",
-                "from the same shares for all households to these groups",
+                Text(
+                    "same shares among census households of the same department, tenure, number of cars, "
+                    "number of persons and age",
+                    "mêmes parts pour les ménages du recensement de même département, statut d'occupation, "
+                    "nombre de voitures, nombre de personnes et âge",
+                ),
+                Text(
+                    "from the same shares for all households to these groups",
+                    "des mêmes parts pour tous les ménages à ces groupes",
+                ),
             ),
         ],
         checks=[
@@ -296,6 +393,7 @@ def recipe_of(
             *heating_checks(table),
         ],
         warnings=[*shared_warnings(), *warnings],
+        values={**VALUES, **_VALUES},
     )
 
 
@@ -307,7 +405,13 @@ def main(folder: Path, downloads: Path = DOWNLOADS) -> None:
         print(f"Reading {known.title}", flush=True)
         found = download(str(known.file), path)
         if found.sha256 != known.sha256:
-            warnings.append(f"File {name} changed since {known.downloaded}: the results may differ.")
+            warnings.append(
+                Text(
+                    f"File {name} changed since {known.downloaded}: the results may differ.",
+                    f"Le fichier {name} a changé depuis le {known.downloaded} : les résultats peuvent "
+                    "différer.",
+                )
+            )
         sources[name] = replace(known, sha256=found.sha256, downloaded=found.downloaded)
     built = build(files["A"], files["C"])
     recipe = recipe_of(built.table, built.steps, list(sources.values()), warnings)
