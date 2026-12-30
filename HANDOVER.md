@@ -181,13 +181,13 @@ La méthode est conçue et essayée : voir `design/lot-6.md` (sources, étapes, 
 - **Contrôle** : la comparer à des chiffres publiés qui n'ont pas servi à la construire. Les liens entre variables que les totaux ne donnent pas (revenu, chauffage et voiture d'un même ménage) sont des hypothèses, à montrer avec leur fourchette.
 - **Résultats : tout, ou des agrégats au choix.** Demande de Lucas : pouvoir garder chaque ménage, ou seulement des résultats groupés selon quelques dimensions choisies, pour gagner de la place. Aujourd'hui, un calcul garde toujours une ligne par ménage et par an (`panel.parquet`), et l'écran ne groupe que par dixième de revenu.
 
-### Lot 7. Retrouver des articles publiés
+### Lot 7. Refaire des études à données ouvertes
 
-Un test par article : la même réforme, simulée ici, l'écart avec le chiffre publié et sa cause. Cela valide un profil et un ordre de grandeur, pas chaque ménage. Demande la population du lot 6. Déjà en place : la note de l'OFCE de janvier 2020 (176 € par ménage).
+Décidé par Lucas le 30 décembre 2026 : une étude dont les données ne sont pas en accès libre est inutile ici, car un écart ne prouve rien.
 
-Candidats, dont je n'ai lu que les résumés : [Bureau 2011](https://hal.archives-ouvertes.fr/hal-00530054), [Berry 2019](https://ui.adsabs.harvard.edu/abs/2019EnPol.124...81B), [Douenne 2020](https://halshs.archives-ouvertes.fr/halshs-02973076).
+Deux études retenues, données téléchargées et premiers chiffres refaits hors de l'outil : la taxe sur le gazole en Espagne (Tomás et al. 2023, enquête de l'INE), et le choix du chauffage en Californie (Train et Croissant), qui valide le logit des décisions d'investissement. Méthode, chiffres et études écartées : `design/lot-7.md`. Déjà en place : la note de l'OFCE de janvier 2020 (176 € par ménage), comparée à des statistiques publiques.
 
-**Fini quand** : au moins deux articles ont leur test, avec un écart dans la tolérance du lot 6 ou expliqué.
+**Fini quand** : les deux études ont leur test, qui passe par l'outil, avec chaque écart expliqué ou affiché comme non expliqué.
 
 ### Lot 8. Un écran clair pour une administration
 
