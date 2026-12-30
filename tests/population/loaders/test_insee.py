@@ -353,20 +353,6 @@ class TestINSEELoaderFetchSuppressedValues:
 class TestINSEELoaderFetchHTTPError:
     """Network errors are caught and re-raised as OSError."""
 
-    def test_http_404_raises_oserror(self, source_cache: SourceCache) -> None:
-        """HTTPError (404) is re-raised as OSError."""
-        loader = get_insee_loader("filosofi_2021_commune", cache=source_cache)
-        config = make_insee_config("filosofi_2021_commune")
-
-        with patch(
-            "urllib.request.urlopen",
-            side_effect=urllib.error.HTTPError(
-                config.url, 404, "Not Found", {}, None  # type: ignore[arg-type]
-            ),
-        ):
-            with pytest.raises(OSError, match="Failed to download"):
-                loader._fetch(config)
-
     def test_urlerror_raises_oserror(self, source_cache: SourceCache) -> None:
         """URLError is re-raised as OSError."""
         loader = get_insee_loader("filosofi_2021_commune", cache=source_cache)

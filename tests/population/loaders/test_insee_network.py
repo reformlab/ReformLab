@@ -39,13 +39,20 @@ class TestINSEELoaderRealDownload:
         # Median standard of living in Paris in 2021: https://www.insee.fr/fr/statistiques/7752770
         rows = {row["commune_code"]: row for row in table.to_pylist()}
         assert rows["75056"]["median_income"] == 29_730
-        # The households of the municipalities add up to those of France, about 30 million
-        households = sum(row["nb_fiscal_households"] or 0 for row in rows.values())
-        assert households == pytest.approx(30.3e6, rel=0.02)
+        # Paris, Lyon and Marseille are there as a whole and by arrondissement
+        households = {code: row["nb_fiscal_households"] or 0 for code, row in rows.items()}
+        for city, arrondissements in (("75056", "751"), ("69123", "6938"), ("13055", "132")):
+            parts = [code for code in households if code.startswith(arrondissements)]
+            assert len(parts) in (20, 9, 16)
+            assert sum(households.pop(code) for code in parts) == households[city]
+        # INSEE counts 28 762 184 households in the departments (FILO2021_DISP_DEP.csv,
+        # https://www.insee.fr/fr/statistiques/7756855); it hides those of the smallest municipalities.
+        assert 0.99 * 28_762_184 < sum(households.values()) <= 28_762_184
 
     @pytest.mark.parametrize(
         ("dataset_id", "median", "usual_first_decile"),
         [
+            # Computed from the files themselves, not published: they show that the two are not mixed up.
             # Benefits raise the lowest incomes: the first decile is higher once they are counted.
             ("filosofi_2021_iris_declared", "median_declared_income", 7_330),
             ("filosofi_2021_iris_disposable", "median_disposable_income", 11_770),

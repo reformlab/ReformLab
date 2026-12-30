@@ -16,10 +16,7 @@ available datasets).
 
 from __future__ import annotations
 
-import http.client
 import logging
-import urllib.error
-import urllib.request
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -30,6 +27,7 @@ from reformlab.data.descriptor import DatasetDescriptor
 from reformlab.population.loaders.base import CachedLoader, SourceConfig
 from reformlab.population.loaders.csv_columns import read_columns
 from reformlab.population.loaders.errors import DataSourceValidationError
+from reformlab.population.loaders.http_download import download_file
 
 if TYPE_CHECKING:
     from reformlab.population.loaders.cache import SourceCache
@@ -74,7 +72,7 @@ _VEHICLE_FLEET_COLUMNS: tuple[tuple[str, str], ...] = (
     ("PARC_2026", "fleet_count_2026"),
 )
 
-# The server of the SDES returns only the rows and columns asked for: about 20 MB instead of more than 230 MB.
+# The server of the SDES returns only the rows and columns asked for: less than 30 MB instead of 230 MB.
 # "millesime" sets the edition, so that the same request always gives the same data.
 _VEHICLE_FLEET_URL = (
     "https://data.statistiques.developpement-durable.gouv.fr/dido/api/v1/datafiles/"
@@ -123,15 +121,6 @@ _DATASET_SCHEMAS: dict[str, pa.Schema] = {
 # ====================================================================
 # SDESLoader
 # ====================================================================
-
-_NETWORK_ERRORS: tuple[type[Exception], ...] = (
-    urllib.error.URLError,
-    OSError,
-    http.client.HTTPException,
-)
-
-_HTTP_TIMEOUT_SECONDS = 300
-"""Timeout for SDES HTTP downloads (5 minutes)."""
 
 
 class SDESLoader(CachedLoader):
@@ -192,14 +181,11 @@ class SDESLoader(CachedLoader):
             config.url,
         )
 
-        try:
-            with urllib.request.urlopen(config.url, timeout=_HTTP_TIMEOUT_SECONDS) as response:  # noqa: S310
-                raw_bytes = response.read()
-        except _NETWORK_ERRORS as exc:
-            raise OSError(
-                f"Failed to download sdes/{self._dataset.dataset_id} "
-                f"from {config.url}: {exc}"
-            ) from exc
+        raw_bytes = download_file(
+            config.url,
+            source=f"sdes/{self._dataset.dataset_id}",
+            columns=tuple(name for name, _ in self._dataset.columns),
+        )
 
         table = self._parse_csv(raw_bytes)
 

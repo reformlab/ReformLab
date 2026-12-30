@@ -47,7 +47,18 @@ def test_a_renamed_column_is_named_in_the_error() -> None:
     assert "reformlab/population/loaders" in error.value.fix
 
 
-@pytest.mark.parametrize("raw", [b"", b"\xff\xfe\xff"])
+def test_names_the_missing_column_in_the_encoding_that_reads_the_others() -> None:
+    with pytest.raises(DataSourceValidationError) as error:
+        _read("Médiane;CODGEO\n1,5;01001\n".encode(), encodings=("windows-1252", "utf-8"))
+    assert error.value.reason == "insee/incomes has no column 'Code'. Its columns are: Médiane, CODGEO"
+
+
+def test_a_file_without_rows_is_refused() -> None:
+    with pytest.raises(DataSourceValidationError, match="holds the names of its columns and nothing else"):
+        _read("Code;Médiane\n".encode())
+
+
+@pytest.mark.parametrize("raw", [b"", b"\xff\xfe\xff", "Code;Médiane\r\n01001;1,5\r\n".encode("utf-16-be")])
 def test_an_empty_or_unreadable_file_is_refused(raw: bytes) -> None:
     with pytest.raises(DataSourceValidationError, match="insee/incomes is empty or is not text in utf-8"):
         _read(raw)

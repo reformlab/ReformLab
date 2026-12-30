@@ -95,7 +95,7 @@ async def compute_effects(
     """Mean change in household income, by year and tenth of income (0 = all households)."""
     from reformlab.indicators.effects import household_effects
     from reformlab.server.population_resolver import PopulationResolutionError
-    from reformlab.templates.carbon_tax.current_law import CURRENT_LAW_RATE, comparison_point
+    from reformlab.templates.carbon_tax.current_law import current_law_rate
 
     metadata = _metadata_or_404(body.run_id, store)
     result = _result_or_409(body.run_id, cache, store)
@@ -120,7 +120,7 @@ async def compute_effects(
     # What households gain is what the State loses, and the other way round.
     totals = [(row["year"], row["decile"], row.pop("total_effect")) for row in rows]
     budget = {year: -total for year, decile, total in totals if decile == 0}
-    compared_with = comparison_point(result.manifest.assumptions)
+    law_rate = current_law_rate(result.manifest.assumptions)
     return IndicatorResponse(
         indicator_type="effects",
         data={
@@ -133,8 +133,8 @@ async def compute_effects(
             "population_years": about.get("years") or [],
             # Without weights, revenue covers the rows of the file, not a country.
             "weighted": WEIGHT_COLUMN in result.panel_output.table.column_names,
-            "compared_with": compared_with,
-            "current_law_rate": CURRENT_LAW_RATE if compared_with == "current_law" else None,
+            "compared_with": "no_carbon_tax" if law_rate is None else "current_law",
+            "current_law_rate": law_rate,
         },
         warnings=[],
         excluded_count=0,
@@ -159,7 +159,7 @@ async def compute_sensitivity(
         carbon_tax_sensitivity,
         load_variants,
     )
-    from reformlab.templates.carbon_tax.current_law import comparison_point, current_law
+    from reformlab.templates.carbon_tax.current_law import current_law, current_law_rate
     from reformlab.templates.schema import CarbonTaxParameters
 
     metadata = _metadata_or_404(body.run_id, store)
@@ -207,8 +207,8 @@ async def compute_sensitivity(
         )
 
     years = range(metadata.start_year, metadata.end_year + 1)
-    compared_with = comparison_point(result.manifest.assumptions)
-    reference = [current_law(years)] if compared_with == "current_law" else []
+    law_rate = current_law_rate(result.manifest.assumptions)
+    reference = [] if law_rate is None else [current_law(years, law_rate)]
     try:
         population = load_population(data_path).tables["default"]
         variants = load_variants(variants_path)
@@ -247,7 +247,7 @@ async def compute_sensitivity(
         data={key: [row[key] for row in rows] for key in rows[0]},
         metadata={
             "population_id": metadata.population_id,
-            "compared_with": compared_with,
+            "compared_with": "no_carbon_tax" if law_rate is None else "current_law",
             "reading": "range of sensitivity to documented inputs, not a confidence interval",
         },
         warnings=[],

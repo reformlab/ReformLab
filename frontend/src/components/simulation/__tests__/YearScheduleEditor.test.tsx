@@ -56,7 +56,7 @@ describe("YearScheduleEditor", () => {
     );
 
     // Change second row year to match first
-    const yearInputs = screen.getAllByPlaceholderText("2025");
+    const yearInputs = screen.getAllByPlaceholderText("2026");
     fireEvent.change(yearInputs[1], { target: { value: "2025" } });
     expect(screen.getAllByText(/Duplicate year/i).length).toBeGreaterThan(0);
   });

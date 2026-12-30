@@ -15,7 +15,7 @@ ReformLab ships with loaders for open institutional data sources covering income
 | INSEE | Filosofi IRIS declared income | 10 | ~16,000 | ZIP/CSV | Official |
 | INSEE | Filosofi IRIS disposable income | 10 | ~16,000 | ZIP/CSV | Official |
 | Eurostat | Income distribution (ilc_di01) | 8 | ~141,000 | CSV.GZ | Official |
-| Eurostat | Household energy (nrg_d_hhq) | 8 | ~62,000 | CSV.GZ | Official |
+| Eurostat | Household energy (nrg_d_hhq) | 8 | ~67,000 | CSV.GZ | Official |
 | ADEME | Base Carbone emission factors | 16 | ~18,600 | CSV | Official |
 | SDES | Cars of private individuals by commune | 6 | ~523,000 | CSV | Official |
 | EU-SILC | Household register (FR) | 5 | ~11,000/yr | ZIP/CSV | Synthetic |
@@ -31,7 +31,7 @@ Official income statistics for France at commune and IRIS level: median and deci
 
 ### filosofi_2021_commune
 
-Standard of living by commune (disposable income per consumption unit, 2021). 11 variables, ~35,000 rows.
+Standard of living by commune (disposable income per consumption unit, 2021). 11 variables, ~35,000 rows. Paris (75056), Lyon (69123) and Marseille (13055) are there twice, as a whole and by arrondissement: leave one out before adding up households, or the total is about 5% too high.
 
 | Variable | Description | Type |
 |---|---|---|
@@ -81,7 +81,7 @@ Income distribution by decile from EU-SILC. 8 variables, ~141,000 rows (all coun
 
 ### nrg_d_hhq — Household Energy Consumption
 
-Disaggregated final energy consumption in households. 8 variables, ~62,000 rows.
+Disaggregated final energy consumption in households. 8 variables, ~67,000 rows.
 
 | Variable | Description | Type |
 |---|---|---|
@@ -98,7 +98,7 @@ Disaggregated final energy consumption in households. 8 variables, ~62,000 rows.
 
 ## ADEME — Base Carbone Emission Factors
 
-Source: [data.gouv.fr](https://www.data.gouv.fr/fr/datasets/base-carbone-r/)
+Source: [data.gouv.fr](https://www.data.gouv.fr/datasets/base-carbone-r-2)
 
 Official French emission factor database. Provides CO₂-equivalent factors for energy sources, transport, agriculture, industry. 16 variables, ~18,600 rows. A factor (`Elément`) is followed by the rows it is made of (`Poste`): do not add them up. Rows whose status is `Archivé` are out of date.
 
@@ -125,7 +125,7 @@ Official French emission factor database. Provides CO₂-equivalent factors for 
 
 ## SDES — Vehicle Fleet
 
-Source: [SDES, vehicle fleet by commune](https://www.data.gouv.fr/api/1/datasets/r/2f9fd9c8-e6e1-450e-8548-f479b8a401cd), edition of June 2026
+Source: [SDES, vehicle fleet](https://www.data.gouv.fr/datasets/parc-de-vehicules-routiers), file by commune, edition of June 2026
 
 Passenger cars owned by private individuals on 1 January, by commune, fuel type and Crit'Air sticker. Published by the statistical service of the Ministry of Ecological Transition. 6 variables, ~523,000 rows. The published file has neither the region nor the age of the vehicles.
 

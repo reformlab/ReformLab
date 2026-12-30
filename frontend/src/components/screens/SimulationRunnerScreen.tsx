@@ -317,7 +317,7 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
             <span className="text-slate-500">Start year</span>
             <Input
               type="number"
-              value={activeScenario?.engineConfig.startYear ?? 2025}
+              value={activeScenario?.engineConfig.startYear ?? 2026}
               min={2020}
               max={activeScenario?.engineConfig.endYear ? activeScenario.engineConfig.endYear - 1 : 2049}
               onChange={(e) => {

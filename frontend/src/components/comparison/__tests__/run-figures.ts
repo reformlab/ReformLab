@@ -8,6 +8,7 @@ interface RunFigures {
   years?: number[];
   population?: string;
   comparedWith?: ComparisonPoint;
+  weighted?: boolean;
   /** Mean effect on the lowest and on the highest tenth, unchanged inputs then the survey ones. */
   effects: { central: [number, number]; survey: [number, number] };
   revenue: { central: number; survey: number };
@@ -17,7 +18,7 @@ interface RunFigures {
 const budgetOf = ([low, high]: [number, number]) => -10 * (low + high);
 
 export function effectsOf({
-  years = [2026], population = "fr-deciles-2017", comparedWith = "current_law", effects, revenue,
+  years = [2026], population = "fr-deciles-2017", comparedWith = "current_law", weighted = true, effects, revenue,
 }: RunFigures): EffectsResponse {
   const [low, high] = effects.central;
   const each = (values: number[]) => years.flatMap(() => values);
@@ -34,7 +35,7 @@ export function effectsOf({
     metadata: {
       population_name: population,
       population_years: [2017],
-      weighted: true,
+      weighted,
       compared_with: comparedWith,
       current_law_rate: comparedWith === "current_law" ? 44.6 : null,
     },

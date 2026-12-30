@@ -73,8 +73,8 @@ The backend runs on FastAPI. All endpoints are under `/api/`. Error responses us
 ```python
 template_name: str | None
 policy: dict[str, Any]
-start_year: int = 2025
-end_year: int = 2030
+start_year: int = 2026
+end_year: int = 2031
 population_id: str | None
 seed: int | None
 baseline_id: str | None
@@ -85,6 +85,8 @@ compare_with: "current_law" | "no_carbon_tax" = "current_law"
 
 `compare_with` sets the starting point of the effects on households: the carbon tax in force in France, or no
 carbon tax at all. The manifest records it.
+
+A carbon tax needs a rate for every simulated year, 0 for no tax: a year without one is refused.
 
 **RunResponse**
 

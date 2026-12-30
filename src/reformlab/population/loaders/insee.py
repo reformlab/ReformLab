@@ -16,11 +16,8 @@ available datasets).
 
 from __future__ import annotations
 
-import http.client
 import io
 import logging
-import urllib.error
-import urllib.request
 import zipfile
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
@@ -32,6 +29,7 @@ from reformlab.data.descriptor import DatasetDescriptor
 from reformlab.population.loaders.base import CachedLoader, SourceConfig
 from reformlab.population.loaders.csv_columns import read_columns
 from reformlab.population.loaders.errors import DataSourceValidationError
+from reformlab.population.loaders.http_download import download_file
 
 if TYPE_CHECKING:
     from reformlab.population.loaders.cache import SourceCache
@@ -95,7 +93,8 @@ INSEE_CATALOG: dict[str, INSEEDataset] = {
     "filosofi_2021_commune": INSEEDataset(
         dataset_id="filosofi_2021_commune",
         description="Standard of living by municipality in 2021 (Filosofi): disposable income per "
-        "consumption unit, median and deciles",
+        "consumption unit, median and deciles. Paris, Lyon and Marseille are there twice, as a whole and by "
+        "arrondissement: leave one out before adding up households",
         url="https://www.insee.fr/fr/statistiques/fichier/7756855/indic-struct-distrib-revenu-2021-COMMUNES_csv.zip",
         file_format="zip",
         file_in_zip="FILO2021_DISP_COM.csv",
@@ -160,15 +159,6 @@ _DATASET_SCHEMAS: dict[str, pa.Schema] = {
 # ====================================================================
 
 # Network-error types caught in _fetch and re-raised as OSError
-_NETWORK_ERRORS: tuple[type[Exception], ...] = (
-    urllib.error.URLError,
-    OSError,
-    http.client.HTTPException,
-)
-
-_HTTP_TIMEOUT_SECONDS = 300
-"""Timeout for INSEE HTTP downloads (5 minutes, accommodates large IRIS files)."""
-
 
 class INSEELoader(CachedLoader):
     """Concrete loader for INSEE institutional data sources.
@@ -230,14 +220,7 @@ class INSEELoader(CachedLoader):
             config.url,
         )
 
-        try:
-            with urllib.request.urlopen(config.url, timeout=_HTTP_TIMEOUT_SECONDS) as response:  # noqa: S310
-                raw_bytes = response.read()
-        except _NETWORK_ERRORS as exc:
-            raise OSError(
-                f"Failed to download insee/{self._dataset.dataset_id} "
-                f"from {config.url}: {exc}"
-            ) from exc
+        raw_bytes = download_file(config.url, source=f"insee/{self._dataset.dataset_id}")
 
         # Extract CSV from ZIP if needed
         csv_bytes = self._extract_csv_bytes(raw_bytes)

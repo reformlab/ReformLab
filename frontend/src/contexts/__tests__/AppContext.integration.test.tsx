@@ -214,6 +214,9 @@ describe("Story 27.13: AppContext naming-state hardening", () => {
       // Should be generic "Untitled (FR Synthetic 2024)" since no portfolio but population is selected
       expect(getState().activeScenario?.name).toContain("Untitled");
     });
+
+    // The shipped carbon taxes have rates from 2026 to 2036, and a year without a rate is refused
+    expect(getState().activeScenario?.engineConfig).toMatchObject({ startYear: 2026, endYear: 2031 });
   });
 
   /**

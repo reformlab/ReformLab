@@ -89,13 +89,41 @@ describe("ComparisonDashboardScreen", () => {
     expect(screen.getByText(/Compared with today's law/)).toBeInTheDocument();
   });
 
-  it("warns when the runs do not start from the same point", async () => {
+  it("does not compare runs that do not start from the same point", async () => {
     setup(undefined, { ...FIGURES, "run-b": { ...FIGURES["run-b"], comparedWith: "no_carbon_tax" } });
     await compare("run-a", "run-b");
     expect(
-      await screen.findByText(/Policy A is compared with today's law, Policy B is compared with no carbon tax/),
+      await screen.findByText(
+        /cannot be compared: Policy A is compared with today's law \(€44.6 per tonne\), Policy B is compared with no carbon tax/,
+      ),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/^Compared with today's law/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Policy B minus Policy A")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Export CSV" })).not.toBeInTheDocument();
+  });
+
+  it("gives no State budget for a file without weights", async () => {
+    setup(undefined, { ...FIGURES, "run-b": { ...FIGURES["run-b"], weighted: false } });
+    await compare("run-a", "run-b");
+    expect(await screen.findByText("Policy B minus Policy A")).toBeInTheDocument();
+    expect(screen.queryByText(/State budget/)).not.toBeInTheDocument();
+  });
+
+  it("exports the figures with what they are compared with", async () => {
+    const written: string[] = [];
+    vi.stubGlobal("Blob", class { constructor(parts: string[]) { written.push(parts.join("")); } });
+    vi.stubGlobal("URL", { createObjectURL: () => "blob:x", revokeObjectURL: vi.fn() });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    try {
+      setup();
+      await compare("run-a", "run-b");
+      await userEvent.click(await screen.findByRole("button", { name: "Export CSV" }));
+      const [header, first] = written[0].split("\n");
+      expect(header).toBe("run,run_id,compared_with,year,line,value,low,high");
+      expect(first).toMatch(/^Policy A,run-a,today's law \(€44\.6 per tonne\),2026,/);
+    } finally {
+      click.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("takes the first run selected as the reference", async () => {

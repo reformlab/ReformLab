@@ -11,7 +11,7 @@
  * - Rows sorted by year ascending
  * - Mini Recharts line chart preview of the trajectory
  *
- * Default year range 2025–2035. Dynamic scenario-driven range is out of scope.
+ * Default year range 2026–2036, the years of the shipped carbon taxes. Dynamic scenario-driven range is out of scope.
  */
 
 import { useState } from "react";
@@ -20,8 +20,8 @@ import { LineChart, Line, XAxis, YAxis, ResponsiveContainer, Tooltip } from "rec
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-const DEFAULT_START_YEAR = 2025;
-const DEFAULT_END_YEAR = 2035;
+const DEFAULT_START_YEAR = 2026;
+const DEFAULT_END_YEAR = 2036;
 
 interface YearRow {
   year: string; // Editable as string to allow partial input
@@ -155,7 +155,7 @@ export function YearScheduleEditor({
                   onChange={(e) => updateRow(index, "year", e.target.value)}
                   className={`h-7 text-xs font-mono ${row.yearError ? "border-red-400" : ""}`}
                   aria-label={`Year ${index + 1}`}
-                  placeholder="2025"
+                  placeholder="2026"
                 />
                 {row.yearError ? (
                   <p className="mt-0.5 text-xs text-red-600">{row.yearError}</p>

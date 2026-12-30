@@ -112,6 +112,37 @@ def test_the_range_surrounds_the_effect_against_the_law(api: TestClient) -> None
     assert unchanged["mean_effect_d1"] == pytest.approx([0.0] * len(unchanged["year"]), abs=1e-9)
 
 
+def test_a_year_without_a_rate_is_refused_and_not_read_as_the_end_of_the_tax(api: TestClient) -> None:
+    """The shipped tax starts in 2026: 2025 would show the State losing the tax in force."""
+    request = {"template_name": _FLAT, "end_year": 2027, "population_id": _POPULATION}
+    shipped = api.post("/api/runs", json={**request, "start_year": 2025})
+    assert shipped.status_code == 422, shipped.text
+    problem = shipped.json()
+    assert "no rate for 2025, only for 2026, 2027" in problem["why"]
+    assert "Give a rate for 2025 (0 for no tax), or simulate other years" in problem["why"]
+    assert problem["what"] and problem["fix"]
+
+    ended = {"rate_schedule": {"2026": 100.0}}
+    after = api.post("/api/runs", json={**request, "start_year": 2026, "policy": ended})
+    assert "no rate for 2027, only for 2026" in after.json()["why"]
+
+    # The end of the tax can still be asked for: 44.6 euros per tonne less for households
+    chosen = {"rate_schedule": {"2026": 44.6, "2027": 0.0}}
+    run = api.post("/api/runs", json={**request, "start_year": 2026, "policy": chosen})
+    assert run.status_code == 200, run.text
+    effects = _effects(api, run.json()["run_id"])
+    assert effects["mean_effect"][0] == pytest.approx(0.0, abs=1e-9)
+    assert effects["budget"][11] == pytest.approx(-5.51e9, rel=0.002)
+
+
+def test_a_run_keeps_the_law_it_was_computed_with(api: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    run_id = _run(api, 100.0)
+    before = _effects(api, run_id), _indicator(api, "sensitivity", run_id)["data"]
+    monkeypatch.setattr("reformlab.templates.carbon_tax.current_law.CURRENT_LAW_RATE", 60.0)
+    assert _indicator(api, "effects", run_id)["metadata"]["current_law_rate"] == 44.6
+    assert (_effects(api, run_id), _indicator(api, "sensitivity", run_id)["data"]) == before
+
+
 def test_a_policy_set_is_compared_with_the_law_too(api: TestClient) -> None:
     policies = [
         {

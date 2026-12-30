@@ -86,13 +86,23 @@ const LINES: { label: string; column: RangeColumn; format: (value: number) => st
   })),
 ];
 
+/** Without weights, the households of a file say nothing about the State budget. */
+function linesFor(runs: LoadedRun[]) {
+  return runs.every((run) => run.effects.metadata.weighted) ? LINES : LINES.filter(({ column }) => column !== "budget");
+}
+
+function startOf({ effects: { metadata } }: LoadedRun): string {
+  const point = COMPARISON_POINTS[metadata.compared_with];
+  return metadata.current_law_rate === null ? point : `${point} (€${metadata.current_law_rate} per tonne)`;
+}
+
 function exportCsv(runs: LoadedRun[], years: number[]) {
-  const lines = [["run", "run_id", "year", "line", "value", "low", "high"].join(",")];
+  const lines = [["run", "run_id", "compared_with", "year", "line", "value", "low", "high"].join(",")];
   for (const run of runs) {
     for (const year of years) {
-      for (const { label, column } of LINES) {
+      for (const { label, column } of linesFor(runs)) {
         const range = rangeOf(run.sensitivity, column, year);
-        lines.push([run.label, run.id, year, label, valueOf(run, column, year), range?.[0], range?.[1]].map(escapeCsvField).join(","));
+        lines.push([run.label, run.id, startOf(run), year, label, valueOf(run, column, year), range?.[0], range?.[1]].map(escapeCsvField).join(","));
       }
     }
   }
@@ -124,6 +134,15 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
   }
   if (!loaded) return <p role="status" className="text-xs text-slate-500">Loading the runs…</p>;
 
+  if (new Set(loaded.map(startOf)).size > 1) {
+    return (
+      <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
+        These runs do not have the same starting point, so their effects cannot be compared:{" "}
+        {loaded.map((run) => `${run.label} is compared with ${startOf(run)}`).join(", ")}. Run them again with the same one.
+      </p>
+    );
+  }
+
   const years = [...new Set(loaded[0].effects.data.year)].filter((year) =>
     loaded.every((run) => run.effects.data.year.includes(year)));
   if (years.length === 0) {
@@ -132,7 +151,6 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
   const year = chosenYear !== null && years.includes(chosenYear) ? chosenYear : years[0];
   const [reference, ...others] = loaded;
   const populations = new Set(loaded.map((run) => run.effects.metadata.population_name));
-  const sameStart = new Set(loaded.map((run) => run.effects.metadata.compared_with)).size === 1;
   const bars = TENTHS.map((tenth) => ({
     tenth,
     ...Object.fromEntries(loaded.map((run) => [run.id, valueOf(run, `mean_effect_d${tenth}`, year)])),
@@ -164,23 +182,14 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
         </p>
       ) : null}
 
-      {sameStart ? null : (
-        <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
-          These runs do not have the same starting point, so their effects cannot be compared:{" "}
-          {loaded.map((run) => `${run.label} is compared with ${COMPARISON_POINTS[run.effects.metadata.compared_with]}`).join(", ")}.
-          Run them again with the same one.
-        </p>
-      )}
-
       {loaded.every((run) => sameSize(tenthsOf(run, year))) ? null : (
         <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">{UNEVEN_TENTHS}</p>
       )}
 
-      {sameStart ? <p className="text-xs text-slate-700">{startingPoint(reference.effects.metadata)}</p> : null}
+      <p className="text-xs text-slate-700">{startingPoint(reference.effects.metadata)}</p>
       <p className="text-xs text-slate-500">
-        Income with each policy minus income under{" "}
-        {sameStart ? COMPARISON_POINTS[reference.effects.metadata.compared_with] : "its own starting point"}, in euros
-        per household and year, by tenth of households from the lowest incomes (1) to the highest (10)
+        Income with each policy minus income under {COMPARISON_POINTS[reference.effects.metadata.compared_with]}, in
+        euros per household and year, by tenth of households from the lowest incomes (1) to the highest (10)
       </p>
       <div className="h-64">
         <ResponsiveContainer width="100%" height="100%">
@@ -217,7 +226,7 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
             </tr>
           </thead>
           <tbody>
-            {LINES.map(({ label, column, format }) => (
+            {linesFor(loaded).map(({ label, column, format }) => (
               <tr key={column} className="border-t border-slate-100 align-top">
                 <td className="py-1 text-left text-slate-700">{label}</td>
                 {loaded.map((run) => (

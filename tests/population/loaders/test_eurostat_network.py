@@ -55,5 +55,16 @@ class TestEurostatNetworkDownload:
         table = pop.primary_table
 
         assert isinstance(table, pa.Table)
-        assert table.num_rows > 100
+        assert table.num_rows > 60_000
         assert table.schema.equals(loader.schema())
+
+        # French households, 2022, terajoules: 1 583 784 of energy, 400 891 of it natural gas
+        # https://ec.europa.eu/eurostat/databrowser/view/nrg_d_hhq/default/table
+        france = {
+            row["energy_product"]: row["value"]
+            for row in table.to_pylist()
+            if (row["country"], row["time_period"], row["unit"], row["energy_balance"])
+            == ("FR", "2022", "TJ", "FC_OTH_HH_E")
+        }
+        assert france["TOTAL"] == pytest.approx(1_583_784, rel=0.02)
+        assert france["G3000"] == pytest.approx(400_891, rel=0.02)

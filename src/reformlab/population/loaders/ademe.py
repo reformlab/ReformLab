@@ -16,10 +16,7 @@ available datasets).
 
 from __future__ import annotations
 
-import http.client
 import logging
-import urllib.error
-import urllib.request
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -30,6 +27,7 @@ from reformlab.data.descriptor import DatasetDescriptor
 from reformlab.population.loaders.base import CachedLoader, SourceConfig
 from reformlab.population.loaders.csv_columns import read_columns
 from reformlab.population.loaders.errors import DataSourceValidationError
+from reformlab.population.loaders.http_download import download_file
 
 if TYPE_CHECKING:
     from reformlab.population.loaders.cache import SourceCache
@@ -129,15 +127,6 @@ _DATASET_SCHEMAS: dict[str, pa.Schema] = {
 # ADEMELoader
 # ====================================================================
 
-_NETWORK_ERRORS: tuple[type[Exception], ...] = (
-    urllib.error.URLError,
-    OSError,
-    http.client.HTTPException,
-)
-
-_HTTP_TIMEOUT_SECONDS = 300
-"""Timeout for ADEME HTTP downloads (5 minutes)."""
-
 
 class ADEMELoader(CachedLoader):
     """Concrete loader for ADEME institutional data sources.
@@ -197,14 +186,7 @@ class ADEMELoader(CachedLoader):
             config.url,
         )
 
-        try:
-            with urllib.request.urlopen(config.url, timeout=_HTTP_TIMEOUT_SECONDS) as response:  # noqa: S310
-                raw_bytes = response.read()
-        except _NETWORK_ERRORS as exc:
-            raise OSError(
-                f"Failed to download ademe/{self._dataset.dataset_id} "
-                f"from {config.url}: {exc}"
-            ) from exc
+        raw_bytes = download_file(config.url, source=f"ademe/{self._dataset.dataset_id}")
 
         table = self._parse_csv(raw_bytes)
 

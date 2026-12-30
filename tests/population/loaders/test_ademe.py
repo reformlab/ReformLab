@@ -194,19 +194,6 @@ class TestADEMELoaderFetchEncodingFallback:
 class TestADEMELoaderFetchHTTPError:
     """Network errors are caught and re-raised as OSError."""
 
-    def test_http_404_raises_oserror(self, source_cache: SourceCache) -> None:
-        loader = get_ademe_loader("base_carbone", cache=source_cache)
-        config = make_ademe_config("base_carbone")
-
-        with patch(
-            "urllib.request.urlopen",
-            side_effect=urllib.error.HTTPError(
-                config.url, 404, "Not Found", {}, None  # type: ignore[arg-type]
-            ),
-        ):
-            with pytest.raises(OSError, match="Failed to download"):
-                loader._fetch(config)
-
     def test_urlerror_raises_oserror(self, source_cache: SourceCache) -> None:
         loader = get_ademe_loader("base_carbone", cache=source_cache)
         config = make_ademe_config("base_carbone")

@@ -9,8 +9,13 @@ AC-1 through AC-5 from Story 17.1.
 from __future__ import annotations
 
 import io
+import json
+import urllib.error
+import urllib.request
 import zipfile
+from email.message import Message
 from pathlib import Path
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pyarrow as pa
@@ -566,11 +571,22 @@ class TestPublishedFiles:
             "Both sources have commune_code: the values of the first one are kept."
         )
 
+    @pytest.mark.usefixtures("published_files")
     def test_a_renamed_column_is_named_on_screen(
-        self, client: TestClient, auth_headers: dict[str, str], published_files: dict[str, bytes]
+        self, client: TestClient, auth_headers: dict[str, str], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        host = "developpement-durable.gouv.fr"
-        published_files[host] = published_files[host].replace(b"CARBURANT", b"ENERGIE")
+        """The server of the SDES sends no file when a column is gone: it refuses the request."""
+        published = urllib.request.urlopen
+        allowed = "COMMUNE_CODE, COMMUNE_NOM, ENERGIE, CRIT_AIR, PARC_2017, PARC_2026"
+        refusal = {"code": 400, "errors": [f'Le champ "columns" ne doit comporter que {allowed}']}
+
+        def urlopen(url: str, **options: Any) -> Any:
+            if "developpement-durable.gouv.fr" not in url:
+                return published(url, **options)
+            body = io.BytesIO(json.dumps(refusal).encode())
+            raise urllib.error.HTTPError(url, 400, "Bad Request", Message(), body)
+
+        monkeypatch.setattr("urllib.request.urlopen", urlopen)
 
         for response in (
             client.get("/api/data-fusion/sources/sdes/vehicle_fleet/preview", headers=auth_headers),
@@ -580,6 +596,6 @@ class TestPublishedFiles:
             assert response.status_code == 500
             detail = response.json()["detail"]
             assert detail["what"] == "The publisher changed the format of the file"
-            assert detail["why"].startswith("sdes/vehicle_fleet has no column 'CARBURANT'. Its columns are: ")
+            assert detail["why"].startswith("sdes/vehicle_fleet has no column 'CARBURANT'. The publisher")
             assert "ENERGIE" in detail["why"]
             assert detail["fix"]

@@ -21,8 +21,8 @@ export function startingPoint({ compared_with, current_law_rate }: EffectsRespon
   }
   return (
     `Compared with today's law, counted as a carbon tax of €${current_law_rate} per tonne on motor fuels, heating oil ` +
-    "and gas, without dividend, in every year simulated. A policy that pays all its revenue back also pays back what " +
-    "this tax brings in today. Later rises of the excise on heating fuels are not counted."
+    "and gas, without dividend, in every year simulated. The policy replaces this tax: what it does not cover is no " +
+    "longer taxed, and paying all its revenue back also pays back what the tax brings in today. Later rises of the excise on heating fuels are not counted."
   );
 }
 

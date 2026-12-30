@@ -27,14 +27,12 @@ CURRENT_LAW_INCOME = "current_law_disposable_income"
 COMPARISON_POINT = "comparison_point"  # key of the manifest entry
 
 
-def current_law(years: Iterable[int]) -> CarbonTaxParameters:
+def current_law(years: Iterable[int], rate: float = CURRENT_LAW_RATE) -> CarbonTaxParameters:
     """Return the carbon tax in force, for each of the years, without redistribution."""
-    return CarbonTaxParameters(
-        rate_schedule=dict.fromkeys(years, CURRENT_LAW_RATE), covered_categories=_CATEGORIES
-    )
+    return CarbonTaxParameters(rate_schedule=dict.fromkeys(years, rate), covered_categories=_CATEGORIES)
 
 
-def comparison_entry(point: ComparisonPoint) -> AssumptionEntry:
+def comparison_entry(point: ComparisonPoint, rate: float = CURRENT_LAW_RATE) -> AssumptionEntry:
     """Return the manifest entry that says what the effects of a run are compared with."""
     if point == "no_carbon_tax":
         return {
@@ -47,7 +45,7 @@ def comparison_entry(point: ComparisonPoint) -> AssumptionEntry:
         "key": COMPARISON_POINT,
         "value": {
             "point": point,
-            "rate_eur_per_tonne": CURRENT_LAW_RATE,
+            "rate_eur_per_tonne": rate,
             "covered_categories": list(_CATEGORIES),
             "redistribution": "none",
             "assumption": (
@@ -62,9 +60,13 @@ def comparison_entry(point: ComparisonPoint) -> AssumptionEntry:
     }
 
 
-def comparison_point(assumptions: Sequence[AssumptionEntry]) -> ComparisonPoint:
-    """Read back from a manifest what the effects of the run are compared with."""
+def current_law_rate(assumptions: Sequence[AssumptionEntry]) -> float | None:
+    """Read back from a manifest the rate that the effects of the run are compared with.
+
+    None when they are compared with no carbon tax. The rate comes from the manifest, not from
+    this module: a run keeps the law it was computed with.
+    """
     for entry in assumptions:
         if entry["key"] == COMPARISON_POINT and entry["value"]["point"] == "current_law":
-            return "current_law"
-    return "no_carbon_tax"
+            return float(entry["value"]["rate_eur_per_tonne"])
+    return None

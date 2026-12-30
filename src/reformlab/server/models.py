@@ -52,8 +52,8 @@ class LoginRequest(BaseModel):
 class RunRequest(BaseModel):
     template_name: str | None = None
     policy: dict[str, Any] = {}
-    start_year: int = 2025
-    end_year: int = 2030
+    start_year: int = 2026  # first year of the shipped carbon taxes
+    end_year: int = 2031
     population_id: str | None = None
     seed: int | None = None
     baseline_id: str | None = None

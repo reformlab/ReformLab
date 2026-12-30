@@ -70,14 +70,16 @@ Un juge LLM partage les angles morts de l'auteur. Pour l'économie, l'arbitre fi
 
 ### Lot 1. Téléchargements de données publiques (fait)
 
-Les quatre sources sont lues comme elles sont publiées fin 2026, et `check.sh full` contrôle des chiffres publiés dans les vrais fichiers. Les colonnes à lire sont décrites dans chaque fichier de `src/reformlab/population/loaders/`. Si un producteur change encore son format, l'erreur nomme la colonne manquante.
+Les quatre sources sont lues comme elles sont publiées fin 2026, et `check.sh full` contrôle des chiffres publiés dans les vrais fichiers. Les colonnes à lire sont décrites dans chaque fichier de `src/reformlab/population/loaders/`. Si un producteur change encore son format, l'erreur nomme la colonne manquante, ou cite la réponse du producteur quand il refuse la demande (`http_download.py`). Une copie plus ancienne ne sert que si le réseau est en panne.
 
 - Le lien du SDES porte le millésime (`millesime=2026-06` dans `sdes.py`) : le changer pour lire l'édition suivante. Je n'ai pas vérifié combien de temps un millésime reste en ligne.
 - Les effectifs de véhicules n'ont ni région ni âge : le fichier par commune ne les donne plus.
+- Paris, Lyon et Marseille sont deux fois dans le fichier des communes de l'INSEE, en entier et par arrondissement. Le tableau reste tel que publié ; la description de la source et la documentation le disent.
+- La fusion retire de la seconde source les colonnes qui portent le même nom, même si leur sens diffère (`value` de deux tables d'Eurostat). L'onglet des hypothèses le dit.
 
 ### Lot 2. Comparer à la loi actuelle (fait)
 
-L'effet d'une réforme est compté par rapport à la taxe carbone en vigueur, 44,6 €/t sans reversement (`src/reformlab/templates/carbon_tax/current_law.py`), ou par rapport à l'absence de taxe si l'utilisateur le choisit au lancement. L'écran et le manifeste disent lequel. Preuve : `tests/acceptance/test_current_law.py`.
+L'effet d'une réforme est compté par rapport à la taxe carbone en vigueur, 44,6 €/t sans reversement (`src/reformlab/templates/carbon_tax/current_law.py`), ou par rapport à l'absence de taxe si l'utilisateur le choisit au lancement. L'écran et le manifeste disent lequel. Une année simulée sans taux est refusée : lue comme zéro, elle montrerait la fin de la taxe en vigueur. Preuve : `tests/acceptance/test_current_law.py`.
 
 - Les hausses de l'accise sur le gaz et le fioul de chauffage depuis 2018 ne sont pas comptées : le guide officiel ne les présente pas comme un prix du carbone (`_sources.md`, Limites).
 - `tests/acceptance/test_published_figures.py` demande l'absence de taxe. Ne changer ni ses montants, ni ses tolérances.

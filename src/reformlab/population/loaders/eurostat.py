@@ -14,10 +14,8 @@ available datasets).
 from __future__ import annotations
 
 import gzip
-import http.client
 import logging
-import urllib.error
-import urllib.request
+import zlib
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -28,6 +26,7 @@ from reformlab.data.descriptor import DatasetDescriptor
 from reformlab.population.loaders.base import CachedLoader, SourceConfig
 from reformlab.population.loaders.csv_columns import read_columns
 from reformlab.population.loaders.errors import DataSourceValidationError
+from reformlab.population.loaders.http_download import download_file
 
 if TYPE_CHECKING:
     from reformlab.population.loaders.cache import SourceCache
@@ -141,15 +140,6 @@ _DATASET_SCHEMAS: dict[str, pa.Schema] = {
 # EurostatLoader
 # ====================================================================
 
-_NETWORK_ERRORS: tuple[type[Exception], ...] = (
-    urllib.error.URLError,
-    OSError,
-    http.client.HTTPException,
-)
-
-_HTTP_TIMEOUT_SECONDS = 300
-"""Timeout for Eurostat HTTP downloads (5 minutes)."""
-
 
 class EurostatLoader(CachedLoader):
     """Concrete loader for Eurostat institutional data sources.
@@ -211,22 +201,13 @@ class EurostatLoader(CachedLoader):
             config.url,
         )
 
-        try:
-            with urllib.request.urlopen(config.url, timeout=_HTTP_TIMEOUT_SECONDS) as response:  # noqa: S310
-                raw_bytes = response.read()
-        except _NETWORK_ERRORS as exc:
-            raise OSError(
-                f"Failed to download eurostat/{self._dataset.dataset_id} "
-                f"from {config.url}: {exc}"
-            ) from exc
+        raw_bytes = download_file(config.url, source=f"eurostat/{self._dataset.dataset_id}")
 
-        # Decompress gzip (file-level, NOT http-level).
-        # CRITICAL: gzip.BadGzipFile inherits from OSError. If not caught
-        # explicitly here, it propagates as OSError and CachedLoader.download()
-        # triggers stale-cache fallback instead of raising a validation error.
+        # A broken file is not a failure of the network: gzip.BadGzipFile, an OSError, must not leave
+        # this method, or CachedLoader would use an older copy.
         try:
             csv_bytes = gzip.decompress(raw_bytes)
-        except (OSError, gzip.BadGzipFile) as exc:
+        except (OSError, EOFError, zlib.error) as exc:
             raise DataSourceValidationError(
                 summary="Gzip decompression failed",
                 reason=f"Downloaded content for eurostat/{self._dataset.dataset_id} "

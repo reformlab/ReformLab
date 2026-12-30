@@ -27,7 +27,7 @@ class TestSDESNetworkDownload:
     """Real network downloads from data.gouv.fr."""
 
     def test_vehicle_fleet_download(self, source_cache: SourceCache) -> None:
-        """Download the cars of private individuals (~20 MB)."""
+        """Download the cars of private individuals (less than 30 MB)."""
         loader = get_sdes_loader("vehicle_fleet", cache=source_cache)
         config = make_sdes_config("vehicle_fleet")
         pop, manifest = loader.download(config)

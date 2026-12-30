@@ -948,8 +948,12 @@ class TestSimpleCarbonTaxAdapter:
         output = self._compute({"rate_schedule": {"2025": 44.0}})
         assert output.column("carbon_tax").to_pylist() == pytest.approx([176.0, 352.0, 528.0])
 
-    def test_a_year_without_a_rate_has_no_tax(self) -> None:
-        assert self._compute({"rate_schedule": {2030: 44.0}}).column("carbon_tax").to_pylist() == [0.0, 0.0, 0.0]
+    def test_a_year_without_a_rate_is_refused(self) -> None:
+        from reformlab.interfaces.errors import ConfigurationError
+
+        with pytest.raises(ConfigurationError, match="no rate for 2025, only for 2030"):
+            self._compute({"rate_schedule": {2030: 44.0}})
+        assert self._compute({"rate_schedule": {2025: 0.0}}).column("carbon_tax").to_pylist() == [0.0, 0.0, 0.0]
 
     def test_it_refuses_to_compute_without_rates_or_households(self) -> None:
         from reformlab.interfaces.errors import ConfigurationError

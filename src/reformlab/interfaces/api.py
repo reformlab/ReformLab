@@ -481,7 +481,7 @@ class SimpleCarbonTaxAdapter:
         disposable_income = income − carbon_tax
 
     The rate comes from the ``rate_schedule`` of the policy, for the year simulated: a year
-    without a rate has no tax.
+    without a rate is refused.
 
     Example::
 
@@ -516,6 +516,7 @@ class SimpleCarbonTaxAdapter:
 
         from reformlab.computation.types import ComputationResult
         from reformlab.interfaces.errors import ConfigurationError
+        from reformlab.templates.carbon_tax.compute import rate_of_year
 
         parameters = policy.policy
         rates = parameters.get("rate_schedule") if isinstance(parameters, dict) else getattr(parameters, "rate_schedule", None)
@@ -539,7 +540,15 @@ class SimpleCarbonTaxAdapter:
                 fix="Run this policy with OpenFisca (uv sync --extra openfisca), or remove these parameters",
             )
         # Keys are text when the policy was read from a JSON file
-        rate = float({int(year): value for year, value in rates.items()}.get(period, 0.0))
+        try:
+            rate = rate_of_year({int(year): value for year, value in rates.items()}, period)
+        except ValueError as exc:
+            raise ConfigurationError(
+                field_path="policy.rate_schedule",
+                expected=f"a rate for {period}",
+                actual=sorted(rates),
+                fix=str(exc),
+            ) from exc
 
         required = {"household_id", "income", "carbon_emissions"}
         table = population.tables.get("default")
@@ -1448,6 +1457,7 @@ def compare_with_current_law(
     *,
     population_path: Path | None,
     seed: int | None = None,
+    rate: float | None = None,
 ) -> SimulationResult:
     """Add to a run of carbon taxes what the same households have under current law.
 
@@ -1455,11 +1465,14 @@ def compare_with_current_law(
     a column, the disposable income under current law, and the manifest says that the
     effects are compared with it. A run without the income of households before and after
     the policy has no effect to compare: it comes back unchanged.
+
+    ``rate`` is the one in force, in EUR per tonne of CO2, unless an earlier run is reproduced.
     """
     from reformlab.computation.types import serialize_policy
     from reformlab.interfaces.errors import SimulationError
     from reformlab.templates.carbon_tax.current_law import (
         CURRENT_LAW_INCOME,
+        CURRENT_LAW_RATE,
         comparison_entry,
         current_law,
     )
@@ -1471,11 +1484,12 @@ def compare_with_current_law(
     if not {*keys, "income", "disposable_income"} <= set(panel.column_names):
         return result
 
+    rate = CURRENT_LAW_RATE if rate is None else rate
     years = sorted(result.yearly_states)
     law = run_scenario(
         ScenarioConfig(
             template_name="current-law",
-            policy=serialize_policy(current_law(years)),
+            policy=serialize_policy(current_law(years, rate)),
             policy_type="carbon_tax",
             start_year=years[0],
             end_year=years[-1],
@@ -1492,7 +1506,7 @@ def compare_with_current_law(
             fix="Run the simulation again, or compare with no carbon tax",
         )
     panel = panel.append_column(CURRENT_LAW_INCOME, law_panel.column("disposable_income"))
-    assumptions = [*result.manifest.assumptions, comparison_entry("current_law")]
+    assumptions = [*result.manifest.assumptions, comparison_entry("current_law", rate)]
     return replace(
         result,
         panel_output=replace(result.panel_output, table=panel),
