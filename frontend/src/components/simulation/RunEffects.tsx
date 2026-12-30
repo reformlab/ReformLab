@@ -2,7 +2,7 @@
 // Copyright 2026 Lucas Vivier
 /** What a run changes for households, with the range given by the documented inputs. */
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { getEffects, getSensitivity } from "@/api/indicators";
 import type { EffectsResponse, Policy, SensitivityResponse } from "@/api/types";
 import {
@@ -33,18 +33,32 @@ interface KeyFigure {
   format: (value: number) => string;
 }
 
-function Figure({ label, value, range }: { label: string; value: string; range: string | null }) {
+/** `about` can be written on two lines, each kept whole. `warning` is what to know before reading the figure. */
+function Figure({ label, value, about, warning }: { label: string; value: string; about: string | null; warning?: string | null }) {
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-3">
+    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 max-sm:last:odd:col-span-2">
       <p className="text-xs text-slate-500">{label}</p>
       <p className="text-lg font-semibold text-slate-900">{value}</p>
-      {range ? <p className="whitespace-pre-line text-xs text-slate-500">{range}</p> : null}
+      {about ? (
+        <p className="text-xs text-slate-500">
+          {about.split("\n").map((line, i) => <Fragment key={i}>{i > 0 ? " " : null}<span className="inline-block">{line}</span></Fragment>)}
+        </p>
+      ) : null}
+      {warning ? <p className="text-xs text-amber-800">{warning}</p> : null}
     </div>
   );
 }
 
-/** `source` says what was simulated, on whom and when: it goes below the images of the charts. */
-export function RunEffects({ runId, policies, source }: { runId: string; policies: Policy[]; source: string }) {
+interface RunEffectsProps {
+  runId: string;
+  policies: Policy[];
+  /** What was simulated, on whom and when: it goes below the images of the charts. */
+  source: string;
+  /** Whether the population says what it is not good for. */
+  limited: boolean;
+}
+
+export function RunEffects({ runId, policies, source, limited }: RunEffectsProps) {
   const [effects, setEffects] = useState<EffectsResponse | null>(null);
   const [sensitivity, setSensitivity] = useState<SensitivityResponse | null>(null);
   const [problem, setProblem] = useState<unknown>(null);
@@ -84,8 +98,6 @@ export function RunEffects({ runId, policies, source }: { runId: string; policie
   }] : []));
   const everyone = ofYear.find((row) => row.group === 0);
   const tenths = ofYear.filter((row) => row.group !== 0);
-  // A small population does not have all ten
-  const [lowest, highest] = [tenths[0]?.group, tenths[tenths.length - 1]?.group];
   const sorted = t.sorted[metadata.tenths_by];
   const households = data.households[first];
   const revenue = data.revenue[first];
@@ -107,7 +119,11 @@ export function RunEffects({ runId, policies, source }: { runId: string; policie
       label: words.budget, column: "budget" as const, value: budget, format: signedTotal,
     }]),
     ...average,
-    ...(tenths.length > 1 ? [[sorted.lowest, tenths[0]] as const, [sorted.highest, tenths[tenths.length - 1]] as const] : []).map(
+  ];
+  /** The first and the last tenth are read in the chart: the table of what gives a range has them too. */
+  const ranged: KeyFigure[] = [
+    ...figures,
+    ...(!reform && tenths.length > 1 ? [[sorted.lowest, tenths[0]] as const, [sorted.highest, tenths[tenths.length - 1]] as const] : []).map(
       ([which, row]) => ({
         label: words.oneTenth(row.group, which),
         column: `mean_effect_d${row.group}` as const, value: row.effect, format: signed,
@@ -115,14 +131,18 @@ export function RunEffects({ runId, policies, source }: { runId: string; policie
     ),
   ];
 
+  const official = metadata.official_cost;
+  const costs = rangeOf(sensitivity, "cost", year);
+  const outside = official !== null && costs !== null && (official.amount < costs[0] || official.amount > costs[1]);
+
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <h2 className="text-sm font-semibold text-slate-900">{words.title}</h2>
+      <div className="flex items-start justify-between gap-3">
+        <h2 className="text-base text-slate-900">{tenths.length > 1 ? whoPays(year, tenths, budget, words) : words.title}</h2>
         {years.length > 1 ? (
           <Select
             aria-label={words.year}
-            className="w-24"
+            className="w-24 shrink-0"
             value={String(year)}
             onChange={(event) => { setChosenYear(Number(event.target.value)); }}
           >
@@ -131,56 +151,69 @@ export function RunEffects({ runId, policies, source }: { runId: string; policie
         ) : <span className="text-xs text-slate-500">{year}</span>}
       </div>
 
-      {tenths.length > 1 ? (
-        <p className="text-base text-slate-900">
-          {whoPays(year, tenths, budget, words)} {sorted.whoIsWho(lowest, highest)}
-        </p>
-      ) : null}
-
-      <p className="text-xs text-slate-700">{startingPoint(metadata, policies)}</p>
-
       {sameSize(tenths.map((row) => row.households)) ? null : (
         <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">{words.uneven}</p>
       )}
 
-      <div className="grid grid-cols-2 gap-2 xl:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
-        {figures.map(({ label, column: name, value, format }) => (
-          <Figure key={name} label={label} value={format(value)} range={rangeText(rangeOf(sensitivity, name, year), format)} />
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
+        {figures.map(({ label, column: name, value, format }, i) => (
+          <Figure
+            key={name}
+            label={label}
+            value={format(value)}
+            about={i === 0 && !sensitivity && !noRange ? words.loadingRange : rangeText(rangeOf(sensitivity, name, year), format)}
+          />
         ))}
         {reform ? ([
           [t.taxReform.winners, data.winners[first], data.mean_gain[first], 1],
           [t.taxReform.losers, data.losers[first], data.mean_loss[first], -1],
         ] as const).map(([label, count, mean, sign]) => (
-          <Figure key={label} label={label} value={formatCount(count)} range={mean === null ? null : t.taxReform.onAverage(signed(sign * mean))} />
+          <Figure
+            key={label}
+            label={label}
+            value={formatCount(count)}
+            about={mean === null ? null : t.taxReform.onAverage(signed(sign * mean))}
+            warning={sign < 0 && count > 0 && official?.losers ? say(official.losers) : null}
+          />
         )) : null}
       </div>
 
-      {metadata.official_cost ? (
+      {official ? (
         <p className="text-xs text-slate-700">
-          {words.official(formatPercent(Math.abs(metadata.official_cost.gap)), formatTotal(metadata.official_cost.amount, 2))}{" "}
-          <Source text={metadata.official_cost.source} />
+          {words.official(formatTotal(official.amount, 2), formatPercent(Math.abs(official.gap)), official.gap > 0, outside)}{" "}
+          <Source text={official.source} />
         </p>
       ) : reform ? <p className="text-xs font-medium text-amber-800">{words.notVerified}</p> : null}
-      {reform ? <p className="text-xs text-slate-700">{t.taxReform.limits}</p> : null}
 
       <div className="rounded-lg border border-slate-200 bg-white p-3">
         <RunViews runs={[{ id: runId, label: "", metadata }]} years={years} year={year} source={source} rangeOf={(_, column, one) => rangeOf(sensitivity, column, one)} />
       </div>
 
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-slate-700">
         {[
-          sensitivity ? words.whatRange : noRange ? words.noRange(reasonOf(noRange)) : words.loadingRange,
-          words.averages(formatNumber(households)),
-          sorted.note,
-          words.leftOut,
-          ...(metadata.population_name ? [words.population(say(metadata.population_name))] : []),
-          ...(metadata.population_years.length > 0
-            ? [words.estimates(metadata.population_years.join(", "), metadata.investment_decisions)]
-            : []),
+          startingPoint(metadata, policies),
+          ...(noRange ? [words.noRange(reasonOf(noRange))] : []),
+          ...(reform && limited ? [t.taxReform.limits] : []),
         ].join(" ")}
       </p>
 
       {metadata.investment_decisions ? <RunEquipment runId={runId} year={year} /> : null}
+
+      <details className="rounded-lg border border-slate-200 bg-white p-3 text-xs">
+        <summary className="cursor-pointer font-medium text-slate-700">{words.howToRead}</summary>
+        <ul className="mt-2 list-disc space-y-1 pl-4 text-slate-700">
+          {[
+            ...(sensitivity ? [words.whatRange] : []),
+            words.averages(formatNumber(households)),
+            sorted.note,
+            words.leftOut,
+            ...(metadata.population_name ? [words.population(say(metadata.population_name))] : []),
+            ...(metadata.population_years.length > 0
+              ? [words.estimates(metadata.population_years.join(", "), metadata.investment_decisions)]
+              : []),
+          ].map((sentence) => <li key={sentence}>{sentence}</li>)}
+        </ul>
+      </details>
 
       {sensitivity ? (
         <details className="rounded-lg border border-slate-200 bg-white p-3 text-xs">
@@ -194,7 +227,7 @@ export function RunEffects({ runId, policies, source }: { runId: string; policie
               </tr>
             </thead>
             <tbody>
-              {figures.map(({ label, column: name, format }) => {
+              {ranged.map(({ label, column: name, format }) => {
                 const range = rangeOf(sensitivity, name, year);
                 const inputs = endsOf(sensitivity, name, year);
                 return range && inputs ? (

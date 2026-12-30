@@ -7,11 +7,11 @@ import { useEffect, useId, useState } from "react";
 import type { AboutRun } from "@/api/types";
 import { getViews } from "@/api/views";
 import { Chart } from "@/components/charts/Chart";
-import { Safe } from "@/components/charts/Safe";
 import { ErrorAlert } from "@/components/simulation/ErrorAlert";
 import {
   type Answer, chartOf, type Choice, columnOf, type Look, LOOKS, NOTHING, type RangeOf, requestOf, TENTH, YEAR,
 } from "@/components/simulation/views";
+import { Safe } from "@/components/ui/safe";
 import { Select } from "@/components/ui/select";
 import { t } from "@/language";
 import { describeError } from "@/utils/errors";
@@ -94,7 +94,7 @@ export function RunViews({ runs, years, year, rangeOf = () => null, source }: Ru
       ) : null}
       {drawn && answers.length > 0 && !problem ? (
         <div className={waiting ? "opacity-50" : undefined} aria-busy={waiting}>
-          <Safe of={JSON.stringify([drawn, answers.map(({ id }) => id)])}>
+          <Safe chart of={JSON.stringify([drawn, answers.map(({ id }) => id)])}>
             <Drawn choice={drawn} answers={answers} rangeOf={rangeOf} source={source} />
           </Safe>
         </div>
@@ -117,7 +117,7 @@ function Choose({ label, value, options, onChange }: {
   return (
     <div className="contents sm:flex sm:min-w-0 sm:max-w-72 sm:flex-1 sm:items-center sm:gap-2">
       <label htmlFor={id} className="shrink-0 text-xs text-slate-500">{label}</label>
-      <Select id={id} className="min-w-0" value={value} onChange={(event) => { onChange(event.target.value); }}>
+      <Select id={id} className="min-w-0 px-1" value={value} onChange={(event) => { onChange(event.target.value); }}>
         {options.map(({ key, name }) => <option key={key} value={key}>{name}</option>)}
       </Select>
     </div>

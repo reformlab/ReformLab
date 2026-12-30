@@ -10,13 +10,13 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { Safe } from "@/components/ui/safe";
 import { t } from "@/language";
 import { saveFile } from "@/utils/save-file";
 import { Bars } from "./Bars";
 import { Swatch } from "./Groups";
 import { pictureOf } from "./picture";
 import { Points } from "./Points";
-import { Safe } from "./Safe";
 import { Spread } from "./Spread";
 import { type Column, columnsOf, csvOf, type Drawing, legendOf, type Line, type Parts } from "./table";
 
@@ -43,7 +43,7 @@ export interface ChartProps {
 }
 
 /** An error in what it draws does not reach the rest of the page. */
-export const Chart = (props: ChartProps) => <Safe of={`${props.file} ${props.title}`}><Figure {...props} /></Safe>;
+export const Chart = (props: ChartProps) => <Safe chart of={`${props.file} ${props.title}`}><Figure {...props} /></Safe>;
 
 function Figure({ title, note = "", lines, drawing, panels, more = [], source = "", file }: ChartProps) {
   const body = useRef<HTMLDivElement>(null);
