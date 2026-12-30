@@ -13,18 +13,7 @@ Tomás et al., 2023, *Energy Policy* 177, 113558, [doi](https://doi.org/10.1016/
 - **Données** : enquête espagnole sur les budgets des ménages 2019, 20 817 ménages, avec dépenses et litres de gazole. [Fichier de l'INE](https://www.ine.es/ftp/microdatos/epf2006/datos_2019.zip), 86 Mo, sans inscription. L'INE demande d'être cité.
 - **Réforme** : le gazole des ménages taxé comme l'essence, un peu plus de 9 c€/l, soit 8,7 % de hausse du prix. Les ménages réduisent leur consommation (élasticité -0,201). Trois variantes rendent la recette : 166 € aux dixièmes 1 à 4, 95 € aux dixièmes 1 à 7, 178 € aux ménages ruraux ou vulnérables.
 
-Essai fait hors de l'outil, avec ce seul fichier :
-
-| | Publié | Refait |
-| --- | --- | --- |
-| Indice de Gini de la dépense des ménages | 0,313 | 0,3125 |
-| Perte, % de la dépense, dixième 1 | environ 0,13 | 0,13 |
-| Dixième 4 | environ 0,19 | 0,18 |
-| Dixième 10 | environ 0,11 | 0,11 |
-
-Les pertes publiées sont lues sur la figure 4, donc approchées ; le tableau S.1 du supplément n'a pas été trouvé en accès libre.
-
-**Écarts à expliquer.** Recette publiée : 1,242 Md€, TVA comprise. L'étude prend les litres nationaux du CORES, le fichier en donne 10,3 milliards. La hausse de dépense de gazole publiée est de 4,8 %, le calcul direct donne 6,8 %. L'indice de Palma ne retombe pas (0,886 publié, 1,15 calculé), sans doute une autre définition : à vérifier.
+Le fichier suffit : hors de l'outil, il redonne l'indice de Gini publié et les pertes par dixième à 0,012 point près. Chiffres, script et écarts non expliqués : [`validation/`](../validation/README.md).
 
 ## Étude 2 : choix du chauffage en Californie, pour le logit
 
@@ -33,13 +22,9 @@ Exercice publié de Kenneth Train et Yves Croissant, [bibliothèque R `mlogit`](
 - **Données** : 900 maisons, cinq chauffages, coût d'achat et coût annuel de chacun. Dans la bibliothèque, licence GPL 2 ou suivante.
 - **Réforme** : une aide de 10 % sur le prix des pompes à chaleur.
 
-| | Publié | Refait |
-| --- | --- | --- |
-| Part du gaz central prédite sans constantes | 51,695 % | 51,696 % |
-| Pompes à chaleur avant l'aide | 5,55 % | 5,556 % |
-| Pompes à chaleur avec l'aide | 6,45 % | 6,446 % |
+**Fait** : `investment/logit.py` redonne les huit chiffres publiés, et un test le vérifie ([résultat](../validation/heating_california/result.md)).
 
-C'est le calcul de `investment/logit.py` : des constantes calées sur les parts observées, une sensibilité au coût, puis un coût qui change. Le test passe par ce module, pas par une copie. Il valide la formule, pas les valeurs françaises de `investment.json`.
+C'est le calcul de `investment/logit.py` : des constantes calées sur les parts observées, une sensibilité au coût, puis un coût qui change. Cela valide la formule, pas les valeurs françaises de `investment.json`.
 
 ## Étude suivante possible
 
@@ -61,6 +46,6 @@ Gago et al., 2021, taxes sur les transports en Espagne, [doi](https://doi.org/10
 
 ## Règles
 
-- Un test par étude dans `tests/acceptance/`. Les 900 maisons tiennent dans le dépôt ; l'enquête espagnole se télécharge dans `check.sh full`.
+- Chaque étude garde sa trace dans `validation/` : script, empreinte des données, chiffre publié, le nôtre, écart. Un test dans `tests/acceptance/` la relit ; l'enquête espagnole se télécharge dans `check.sh full`.
 - Ne rien régler pour se rapprocher d'une étude.
 - La page publique de validation montre aussi les mauvais écarts.

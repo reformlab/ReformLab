@@ -26,6 +26,7 @@ src/reformlab/
   server/        FastAPI
 frontend/        React 19, TypeScript, Vite, Tailwind 4
 notebooks/       guide of the Python API, run by the tests
+validation/      published studies done again: script, data, published figure, ours, gap
 tests/acceptance the real server without mocks: the judge of what works
 website/, docs/  public site and documentation (Astro)
 design/          architecture.md describes the code as it is; requirements, epics and UX describe more than what works

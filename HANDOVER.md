@@ -185,7 +185,7 @@ La méthode est conçue et essayée : voir `design/lot-6.md` (sources, étapes, 
 
 Décidé par Lucas le 30 décembre 2026 : une étude dont les données ne sont pas en accès libre est inutile ici, car un écart ne prouve rien.
 
-Deux études retenues, données téléchargées et premiers chiffres refaits hors de l'outil : la taxe sur le gazole en Espagne (Tomás et al. 2023, enquête de l'INE), et le choix du chauffage en Californie (Train et Croissant), qui valide le logit des décisions d'investissement. Méthode, chiffres et études écartées : `design/lot-7.md`. Déjà en place : la note de l'OFCE de janvier 2020 (176 € par ménage), comparée à des statistiques publiques.
+Deux études retenues, données téléchargées et premiers chiffres refaits hors de l'outil : la taxe sur le gazole en Espagne (Tomás et al. 2023, enquête de l'INE), et le choix du chauffage en Californie (Train et Croissant), qui valide le logit des décisions d'investissement. La seconde est faite et testée. Méthode et études écartées : `design/lot-7.md`. **Traces de validation à garder** : `validation/`, une étude par dossier. Déjà en place : la note de l'OFCE de janvier 2020 (176 € par ménage), comparée à des statistiques publiques.
 
 **Fini quand** : les deux études ont leur test, qui passe par l'outil, avec chaque écart expliqué ou affiché comme non expliqué.
 
