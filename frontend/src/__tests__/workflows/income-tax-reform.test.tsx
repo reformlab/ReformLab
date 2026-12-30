@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright 2026 Lucas Vivier
+/**
+ * A reform of the income tax, from the choice of its values to what it costs, on answers of the real server. The run
+ * sent here is replayed on that server by tests/computation/test_income_tax_reform.py, which records `reform-answers`.
+ */
+
+import { fireEvent, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, expect, it } from "vitest";
+
+import reformAnswers from "../fixtures/reform-answers.json";
+import reformRun from "../fixtures/reform-run.json";
+import serverAnswers from "../fixtures/server-answers.json";
+import { answer, button, click, openApp, sentTo, simulated } from "../open-app";
+
+const CUT = "Income tax cut of 2020 (France)";
+const TAX = "Carbon tax, paid back equally";
+const OWN = "Reform of the income tax";
+const [THRESHOLD, RATE] = ["Start of the 1st taxed band", "Rate of the 1st taxed band"];
+const field = (label: string) => screen.getByLabelText<HTMLInputElement>(label);
+const type = (label: string, text: string) => { fireEvent.change(field(label), { target: { value: text } }); };
+const changes = () => simulated().policies[0].extra_params?.changes;
+/** Add a policy of step 1, after the kind it belongs to. */
+const add = async (name: string, kind = "Income tax") => { await click(kind); await click(`Add ${name}`); };
+const choose = (population: RegExp) => within(screen.getByRole("article", { name: population })).getByRole("button", { name: /^Cho/ });
+
+beforeEach(() => { answer({ ...serverAnswers, "GET /api/results": [] }); });
+
+it("a user runs the cut of 2020 and reads what it costs, who gains, and how far this is from the official costing", async () => {
+  await openApp("#policies");
+  await add(CUT);
+  await click(/^Step 2/);
+  await userEvent.click(choose(/tax households/));
+  await click(/^Step 3/);
+  expect(screen.getByText(/^2019 only/)).toBeInTheDocument();
+  answer({ ...reformAnswers, "POST /api/runs": reformAnswers["GET /api/results/run-1"] });
+  await click("Run the simulation");
+  expect(sentTo("POST /api/runs")).toEqual([reformRun]);
+
+  expect(await screen.findByText(/^from €5\.2 bn\s+to €5\.6 bn$/)).toBeInTheDocument();
+  const said = screen.getByRole("main");
+  expect(said).toHaveTextContent("Cost to the State€5.5 bn");
+  expect(said).toHaveTextContent("Tax households that gain17.9 million+€307 a year on average");
+  expect(said).toHaveTextContent("Tax households that lose82,000-€44 a year on average");
+  expect(said).toHaveTextContent("Compared with an official costing, gap of 9%: €5.04 bn. Source: Direction de la législation fiscale");
+  // The words of another policy, except in the title of a table of INSEE
+  expect(said.textContent?.match(/VAT|carbon tax|validated|(?<!tax )household(?!s together)/gi)).toBeNull();
+});
+
+it("a value is changed in the unit of a person, is marked, and one click puts back the law", async () => {
+  await openApp("#policies");
+  await add(OWN);
+  expect(field(RATE)).toHaveValue("14");
+  type(RATE, "12,5");
+  type(THRESHOLD, "10 500");
+  expect(changes()).toEqual({ first_rate: 0.125, first_threshold: 10_500 });
+  type(THRESHOLD, "10064");
+  await click(`Put back the value in force: ${RATE}`);
+  expect(field(RATE)).toHaveValue("14");
+  expect(changes()).toEqual({});
+  expect(screen.queryByRole("button", { name: /^Put back/ })).not.toBeInTheDocument();
+});
+
+it("the cut of 2020 keeps its name and its source as long as it has its own values", async () => {
+  await openApp("#policies");
+  await add(CUT);
+  const { source } = simulated().policies[0].extra_params as { source: string };
+  expect(source).toBeTruthy();
+  type(RATE, "10");
+  expect(simulated().policies[0]).toMatchObject({ name: { en: OWN } });
+  expect(simulated().policies[0].extra_params?.source).toBeUndefined();
+  type(RATE, "11");
+  expect(simulated().policies[0]).toMatchObject({ name: { en: CUT }, extra_params: { source } });
+});
+
+it.each([
+  ["nothing changed", "14", "The reform changes nothing yet: give a new value in step 1."],
+  ["a value that cannot be read", "abc", `"${RATE}": correct this value in step 1.`],
+  ["a value out of its bounds", "110", `"${RATE}": correct this value in step 1.`],
+])("a reform with %s is not run", async (_what, text, why) => {
+  await openApp("#policies");
+  await add(OWN);
+  type(RATE, text);
+  await click(/^Step 3/);
+  expect(screen.getByText(why)).toBeInTheDocument();
+  expect(button("Run the simulation")).toBeDisabled();
+});
+
+it("what the server would refuse is said before the click: with another policy, or with the wrong population", async () => {
+  await openApp("#policies");
+  await add(TAX, "Carbon tax");
+  await click("Income tax");
+  expect(button(`Add ${CUT}`)).toBeDisabled();
+  expect(screen.getByText(/^A reform of the income tax is simulated alone/)).toBeInTheDocument();
+  await click(/^Step 2/);
+  expect(choose(/tax households/)).toBeDisabled();
+  await userEvent.click(choose(/1,680 types/));
+
+  await click(/^Step 1/);
+  await click(`Remove ${TAX}`);
+  await add(CUT);
+  await click("Carbon tax");
+  expect(button(`Add ${TAX}`)).toBeDisabled();
+  await click(/^Step 3/);
+  expect(screen.getByText(/needs tax households\. Choose another one in step 2\.$/)).toBeInTheDocument();
+});

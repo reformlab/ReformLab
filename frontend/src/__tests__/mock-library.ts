@@ -74,8 +74,28 @@ export function mockTemplate(name: string, overrides: Partial<Template> = {}): T
       covered_categories: ["transport_fuel", "heating_fuel", "natural_gas"],
       redistribution_type: "",
     },
+    parameters: [],
+    start_year: 2026,
+    end_year: 2031,
     ...overrides,
   };
+}
+
+/** The cut of the income tax that the server simulates, with two of the values that a user can change. */
+export function mockTaxReform(): Template {
+  const share = text("share");
+  const euros = text("€ per part", "€ par part");
+  const one = { group: text("Scale", "Barème"), source: "Law, https://example.org/law" };
+  return mockTemplate("Cut of 2020", {
+    type: "tax_benefit",
+    start_year: 2019,
+    end_year: 2019,
+    default_policy: { rate_schedule: {}, changes: { first_rate: 0.11 }, source: "Law of 2020, https://example.org/cut" },
+    parameters: [
+      { ...one, name: "first_threshold", label: text("First threshold", "Premier seuil"), unit: euros, percent: false, in_force: 10_064, lowest: 0, highest: 50_000 },
+      { ...one, name: "first_rate", label: text("First rate", "Premier taux"), unit: share, percent: true, in_force: 0.14, lowest: 0, highest: 1 },
+    ],
+  });
 }
 
 /** A carbon tax with the same rate every year, on every fuel unless some are named. */

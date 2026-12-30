@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { useAppState } from "@/contexts/AppContext";
 import { t } from "@/language";
 import { toastError } from "@/utils/errors";
+import { whyNotOn } from "@/utils/policies";
 
 export function PopulationStageScreen() {
   const { populations, populationsLoading, refetchPopulations, detail, navigateTo, scenario, changeScenario } = useAppState();
@@ -54,6 +55,7 @@ export function PopulationStageScreen() {
             key={population.id}
             population={population}
             chosen={population.id === scenario.populationId}
+            whyNot={whyNotOn(population, scenario.policies)}
             onChoose={() => { changeScenario({ populationId: population.id }); }}
             onOpen={(firstTab) => {
               setTab(firstTab);

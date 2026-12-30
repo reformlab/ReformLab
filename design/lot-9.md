@@ -1,6 +1,6 @@
 # Lot 9 : une réforme fiscale hors environnement
 
-Écrit le 30 décembre 2026. Le serveur et la population existent. L'écran reste à faire.
+Écrit le 30 décembre 2026. Le serveur, la population et l'écran existent.
 
 **But.** Montrer que l'outil n'est pas lié au carbone : une réforme de l'impôt sur le revenu, calculée par OpenFisca, comparée à un chiffrage officiel.
 
@@ -44,6 +44,14 @@ La grandeur est l'impôt **recouvré** : moins de 61 € ne sont pas demandés. 
 | La fourchette refait la population | Une hypothèse sur les revenus change tous les poids : un facteur ne suffit pas |
 
 Sources, méthode, hypothèses, écarts et limites de la population : [`_sources.md`](../data/populations/fr-foyers-2019/_sources.md). Comparaison complète : [`result.md`](../validation/income_tax_2020/result.md) et [écarts commentés](../validation/README.md).
+
+## Ce que l'écran montre
+
+- **Deux points de départ** : la baisse de 2020 déjà remplie, ou la loi à changer. La liste des douze valeurs, leurs unités et leurs limites viennent du serveur (`parameters` dans `/api/templates`). `ParametersForm.tsx` ne connaît rien d'autre, et sert à toute politique qui donne une telle liste.
+- **Ce qui serait refusé est dit avant le clic** : la réforme se simule seule, pour 2019, sur des foyers fiscaux.
+- **Une réforme garde son nom et sa source tant qu'elle a exactement les valeurs du texte.** Une valeur changée, et elle devient « Réforme de l'impôt sur le revenu », sans source.
+- **Le chiffrage officiel n'est cité que pour ces valeurs exactes** et la population livrée : « comparé à un chiffrage officiel, écart de 9 % ». Sinon l'écran dit « non vérifié ».
+- **Le niveau de l'impôt n'est pas montré**, puisqu'il est 25 % trop haut. Seuls le sont le coût, les gagnants, les perdants et les gains.
 
 ## Le coût, passage par passage
 

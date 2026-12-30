@@ -21,7 +21,7 @@ interface RunsListProps {
 }
 
 export function RunsList({ shownId, compared, onCompare }: RunsListProps) {
-  const { results, refetchResults, setScenario, navigateTo } = useAppState();
+  const { templates, results, refetchResults, setScenario, navigateTo } = useAppState();
   if (results.length === 0) return null;
 
   async function remove(runId: string) {
@@ -43,7 +43,7 @@ export function RunsList({ shownId, compared, onCompare }: RunsListProps) {
       <ul className="mt-2 divide-y divide-slate-100">
         {results.map((run) => {
           const id = run.run_id;
-          const [title, computed, about] = [runTitle(run), underTitle(run), aboutRun(run)];
+          const [title, computed, about] = [runTitle(run), underTitle(run, templates), aboutRun(run)];
           const usable = run.status === "completed" && run.data_available;
           return (
             <li key={id} className={cn("flex flex-wrap items-center gap-2 py-1.5", id === shownId && "bg-blue-50")}>
@@ -55,7 +55,7 @@ export function RunsList({ shownId, compared, onCompare }: RunsListProps) {
               />
               <button type="button" className="min-w-0 flex-1 text-left" aria-current={id === shownId} onClick={() => { navigateTo("results", id); }}>
                 <span className="block sm:truncate text-sm text-slate-900">{title}</span>
-                {computed ? <span className="block sm:truncate text-xs text-slate-900">{computed}</span> : null}
+                {computed ? <span className="line-clamp-3 sm:line-clamp-1 text-xs text-slate-900">{computed}</span> : null}
                 <span className="block sm:truncate text-xs text-slate-600">
                   {about}{run.status !== "completed" ? ` · ${t.runs.notFinished}` : usable ? "" : ` · ${t.runs.gone}`}
                 </span>
