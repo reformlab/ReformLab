@@ -85,7 +85,7 @@ export function TopBar() {
 
         {/* GitHub link */}
         <a
-          href="https://github.com/lucasvivier/reformlab"
+          href="https://github.com/reformlab/reformlab"
           target="_blank"
           rel="noopener noreferrer"
           aria-label="View source code on GitHub"

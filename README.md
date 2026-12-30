@@ -27,7 +27,11 @@ npm install
 npm run dev
 ```
 
-First launch loads a demo scenario automatically — a carbon tax with dividend policy on a French synthetic population — so you can explore the workspace immediately.
+On first launch, "Try the demo" loads a carbon tax with an equal dividend on French households built from public INSEE and SDES statistics (`data/populations/fr-deciles-2017`).
+
+## What works today
+
+Only carbon taxes are simulated, alone or several together, with or without a dividend. Results show the revenue, the change in household income by tenth of households, and how far they move when a documented input changes. Subsidies, rebates, feebates, vehicle malus and energy aid can be described but not run: the app says so.
 
 ## Features
 
@@ -76,7 +80,7 @@ ReformLab uses a trust-governed evidence model that classifies all data sources 
 
 ### Current-Phase Scope
 
-The current phase supports **open official data** and **public synthetic data**. Restricted data access and internal synthetic generation are reserved for future phases. All datasets are documented in the [evidence source matrix](_bmad-output/planning-artifacts/evidence-source-matrix-v1-2026-03-27.md).
+The current phase supports **open official data** and **public synthetic data**. Restricted data access and internal synthetic generation are reserved for future phases.
 
 ### Evidence Governance
 

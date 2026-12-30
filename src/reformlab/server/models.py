@@ -441,8 +441,8 @@ class PortfolioPolicyRequest(BaseModel):
     name: str
     policy_type: str
     rate_schedule: dict[str, float] = {}
-    exemptions: list[str] = []
-    thresholds: list[float] = []
+    exemptions: list[dict[str, Any]] = []
+    thresholds: list[dict[str, Any]] = []
     covered_categories: list[str] = []
     extra_params: dict[str, Any] = {}
     # Story 25.3: Optional fields for from-scratch policies

@@ -11,7 +11,7 @@ import { renderHook, act } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { usePortfolioSaveDialog } from "@/hooks/usePortfolioSaveDialog";
-import type { CompositionEntry } from "@/components/simulation/PortfolioCompositionPanel";
+import type { CompositionEntry } from "@/api/types";
 import type { Template } from "@/data/mock-data";
 
 // Mock the API
@@ -38,8 +38,8 @@ const mockTemplates: Template[] = [
     name: "Tax on Carbon Emissions",
     type: "carbon_tax",
     description: "Carbon tax policy",
-    parameter_count: 2,
-    parameter_groups: ["Mechanism", "Schedule"],
+    parameterCount: 2,
+    parameterGroups: ["Mechanism", "Schedule"],
     is_custom: false,
     runtime_availability: "live_ready",
     availability_reason: null,
@@ -50,8 +50,8 @@ const mockTemplates: Template[] = [
     name: "Subsidy on Energy Consumption",
     type: "subsidy",
     description: "Energy subsidy policy",
-    parameter_count: 3,
-    parameter_groups: ["Mechanism", "Schedule", "Eligibility"],
+    parameterCount: 3,
+    parameterGroups: ["Mechanism", "Schedule", "Eligibility"],
     is_custom: false,
     runtime_availability: "live_ready",
     availability_reason: null,
@@ -62,8 +62,8 @@ const mockTemplates: Template[] = [
     name: "Income Transfer",
     type: "transfer",
     description: "Transfer policy",
-    parameter_count: 2,
-    parameter_groups: ["Mechanism", "Redistribution"],
+    parameterCount: 2,
+    parameterGroups: ["Mechanism", "Redistribution"],
     is_custom: false,
     runtime_availability: "live_ready",
     availability_reason: null,

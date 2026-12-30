@@ -598,12 +598,7 @@ class TestDocumentationCoherence:
     """
 
     def test_evidence_literal_values_match_source_matrix(self) -> None:
-        """Verify evidence literal values match the evidence source matrix.
-
-        Story 21.8 / AC8: Terminology matches evidence source matrix glossary.
-
-        These values should match _bmad-output/planning-artifacts/evidence-source-matrix-v1-2026-03-27.md.
-        """
+        """The accepted values of the evidence fields."""
         # Origin values from source matrix
         valid_origins = ("open-official", "synthetic-public", "synthetic-internal", "restricted")
 

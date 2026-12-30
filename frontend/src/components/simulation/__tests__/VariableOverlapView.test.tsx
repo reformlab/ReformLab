@@ -17,6 +17,8 @@ vi.mock("@/api/data-fusion", () => ({
     source_url: "",
     columns: [],
   }),
+  getDataSourcePreview: vi.fn(),
+  getDataSourceProfile: vi.fn(),
 }));
 
 describe("VariableOverlapView", () => {

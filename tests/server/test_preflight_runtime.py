@@ -384,7 +384,7 @@ class TestPopulationSchemaCompatibility:
         data_dir.mkdir()
         uploaded_dir.mkdir()
         (data_dir / "bad-schema.csv").write_text(
-            "household_id,income\n1,50000\n",
+            "household_id,emissions\n1,2.5\n",
             encoding="utf-8",
         )
         monkeypatch.setattr(
@@ -402,8 +402,7 @@ class TestPopulationSchemaCompatibility:
         assert result.id == "population-executable"
         assert result.passed is False
         assert "Missing required columns" in result.message
-        assert "disposable_income" in result.message
-        assert "carbon_tax" in result.message
+        assert "income" in result.message
 
 
 # =============================================================================
@@ -414,54 +413,25 @@ class TestPopulationSchemaCompatibility:
 class TestPortfolioRuntimeAvailabilityValidation:
     """Tests for portfolio runtime availability validation (Story 24.3 / AC-1, AC-4)."""
 
-    def test_all_live_ready_policies_pass_validation(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """AC-1, AC-4: Portfolio with all live_ready policies passes runtime availability check."""
-        import reformlab.templates.energy_poverty_aid  # noqa: F401 - ensure types are registered
-        import reformlab.templates.subsidy  # noqa: F401
-        import reformlab.templates.vehicle_malus  # noqa: F401
+    def test_carbon_taxes_pass_and_a_subsidy_does_not(self) -> None:
+        """AC-1, AC-4: only policies that a run really simulates pass the check."""
         from reformlab.server.dependencies import get_registry
         from reformlab.server.validation import _check_portfolio_runtime_availability
         from reformlab.templates.portfolios.portfolio import PolicyConfig, PolicyPortfolio
-        from reformlab.templates.schema import (
-            CarbonTaxParameters,
-            SubsidyParameters,
-        )
-        from reformlab.templates.vehicle_malus.compute import VehicleMalusParameters
+        from reformlab.templates.schema import CarbonTaxParameters, SubsidyParameters
 
-        # Create a portfolio with all live-ready types
-        portfolio = PolicyPortfolio(
-            name="test-live-ready-portfolio",
-            policies=(
-                PolicyConfig(
-                    policy=CarbonTaxParameters(rate_schedule={2025: 44.6}),
-                    name="carbon_tax",
-                ),
-                PolicyConfig(
-                    policy=SubsidyParameters(rate_schedule={2025: 100.0}),
-                    name="subsidy",
-                ),
-                PolicyConfig(
-                    policy=VehicleMalusParameters(rate_schedule={2025: 100.0}),
-                    name="vehicle_malus",
-                ),
-            ),
-        )
-
-        # Save portfolio to registry
-        registry = get_registry()
-        registry.save(portfolio, "test-live-ready-portfolio")
-
-        request = PreflightRequest(
-            scenario={"portfolioName": "test-live-ready-portfolio"},
-            runtime_mode="live",
-        )
-        result = _check_portfolio_runtime_availability(request)
-
-        assert result.id == "portfolio-runtime-availability"
-        assert result.passed is True
-        assert "3 policies in portfolio are live-ready" in result.message
+        fuel = PolicyConfig(policy=CarbonTaxParameters(rate_schedule={2025: 44.6}), name="fuel")
+        gas = PolicyConfig(policy=CarbonTaxParameters(rate_schedule={2025: 20.0}), name="gas")
+        subsidy = PolicyConfig(policy=SubsidyParameters(rate_schedule={2025: 100.0}), name="aid")
+        for name, policies, passes in (
+            ("test-two-taxes", (fuel, gas), True),
+            ("test-tax-and-subsidy", (fuel, subsidy), False),
+        ):
+            get_registry().save(PolicyPortfolio(name=name, policies=policies), name)
+            request = PreflightRequest(scenario={"portfolioName": name}, runtime_mode="live")
+            result = _check_portfolio_runtime_availability(request)
+            assert result.passed is passes
+        assert "'aid' (subsidy)" in result.message
 
     def test_unavailable_policy_fails_validation(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

@@ -3,10 +3,12 @@ version: "1.0"
 
 name: "Carbon Tax - Flat Rate with Lump-Sum Dividend"
 description: >
-  Uniform carbon tax with equal per-capita dividend redistribution. 100% of
+  Uniform carbon tax with equal dividend per household. 100% of
   tax revenue is returned to households as an equal payment regardless of
   income. This design is revenue-neutral and tends to benefit lower-income
   households who consume less energy but receive the same dividend.
+  The 2026 rate is the one in force in France since 2018. Later years are illustrative
+  values, not an official trajectory.
 policy_type: carbon_tax
 
 year_schedule:
@@ -15,7 +17,8 @@ year_schedule:
 
 policy:
   rate_schedule:
-    # EUR per tonne CO2 - based on EU ETS and French carbon tax trajectory
+    # EUR per tonne CO2. 2026 rate: in force in France since 2018 (ministry of ecology, energy taxation guide 2026, p. 9).
+    # Later years: illustrative values, not an official trajectory.
     2026: 44.60
     2027: 50.00
     2028: 55.00
@@ -37,4 +40,4 @@ policy:
 
   redistribution:
     type: "lump_sum"
-    # Equal per-capita dividend - no income weighting needed
+    # Equal dividend per household - no income weighting needed

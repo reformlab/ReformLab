@@ -61,7 +61,7 @@ import pyarrow as pa
 import pyarrow.csv as pa_csv
 import pyarrow.parquet as pq
 
-DATA_DIR = REPO_ROOT / "notebooks" / "guides" / "data"
+DATA_DIR = REPO_ROOT / "demos" / "guides" / "data"
 OUTPUT_DIR = DATA_DIR / "epic5_outputs"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 

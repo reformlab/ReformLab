@@ -24,7 +24,7 @@ try:
     from openfisca_core import periods
     from openfisca_core.variables import Variable
 except ImportError:
-    Variable = object  # type: ignore
+    Variable = object
     periods = None  # type: ignore
 
 

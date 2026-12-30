@@ -430,8 +430,8 @@ def _load_energy_source() -> tuple[_FixtureLoader, SourceConfig]:
     energy_kwh = [8500.0, 12000.0, 5200.0, 6800.0, 9500.0,
                   7200.0, 10500.0, 4800.0, 11000.0, 7800.0,
                   6500.0, 9000.0]
-    # Carbon = energy_kWh * emission_factor (kgCO2e/kWh) → kgCO2e
-    carbon_emissions = [e * emission_factors[ht] for e, ht in zip(energy_kwh, heating_types)]
+    # Carbon = energy_kWh * emission_factor (kgCO2e/kWh) / 1000 → tCO2e
+    carbon_emissions = [e * emission_factors[ht] / 1000 for e, ht in zip(energy_kwh, heating_types)]
 
     table = pa.table({
         "heating_type": pa.array(heating_types, type=pa.utf8()),
@@ -459,9 +459,6 @@ def _create_evidence_descriptors() -> list[DataAssetDescriptor]:
     Returns a list of DataAssetDescriptor instances documenting the
     provenance, classification, and trust status of each data source
     used in the pipeline.
-
-    See _bmad-output/planning-artifacts/evidence-source-matrix-v1-2026-03-27.md
-    for the complete evidence taxonomy.
     """
     descriptors = [
         # INSEE Filosofi income data
@@ -722,9 +719,9 @@ def write_summary(
         col = table.column(col_name)
         if pa.types.is_floating(col.type):
             lines.append(
-                f"  {col_name}: min={pc.min(col).as_py():.1f}, "
-                f"max={pc.max(col).as_py():.1f}, "
-                f"mean={pc.mean(col).as_py():.1f}"
+                f"  {col_name}: min={pc.min(col).as_py():.3f}, "
+                f"max={pc.max(col).as_py():.3f}, "
+                f"mean={pc.mean(col).as_py():.3f}"
             )
         elif pa.types.is_string(col.type):
             unique = col.unique().to_pylist()

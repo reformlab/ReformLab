@@ -16,6 +16,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/api/data-fusion", () => ({
   generatePopulation: vi.fn(),
+  getDataSourcePreview: vi.fn(),
+  getDataSourceProfile: vi.fn(),
 }));
 
 import { generatePopulation } from "@/api/data-fusion";

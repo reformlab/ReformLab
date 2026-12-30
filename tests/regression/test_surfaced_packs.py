@@ -32,12 +32,6 @@ if TYPE_CHECKING:
     from reformlab.templates.schema import SubsidyParameters
     from reformlab.templates.vehicle_malus.compute import VehicleMalusParameters
 
-# Import shared fixtures and helpers
-from tests.regression.conftest import (
-    assert_live_ready_metadata,
-    assert_surfaced_pack_columns_present,
-)
-
 
 def _unique_name(prefix: str) -> str:
     return f"{prefix}-{uuid.uuid4().hex[:10]}"
@@ -145,95 +139,30 @@ class TestCatalogExposure:
     pack metadata in GET /api/templates response"
     """
 
-    def test_get_templates_returns_surfaces_subsidy_with_live_ready(
-        self, client: TestClient, auth_headers: dict[str, str]
+    @pytest.mark.parametrize(
+        ("policy_type", "availability"),
+        [
+            ("carbon_tax", "live_ready"),
+            ("subsidy", "live_unavailable"),
+            ("rebate", "live_unavailable"),
+            ("feebate", "live_unavailable"),
+            ("vehicle_malus", "live_unavailable"),
+            ("energy_poverty_aid", "live_unavailable"),
+        ],
+    )
+    def test_every_pack_is_listed_with_its_availability(
+        self,
+        client: TestClient,
+        auth_headers: dict[str, str],
+        policy_type: str,
+        availability: str,
     ) -> None:
-        """Verify subsidy pack is surfaced in catalog with live_ready status."""
-        response = client.get("/api/templates", headers=auth_headers)
-        assert response.status_code == 200
+        """The six packs are in the catalogue; only the carbon tax can be simulated."""
+        templates = client.get("/api/templates", headers=auth_headers).json()["templates"]
+        shipped = [t for t in templates if t["type"] == policy_type]
 
-        templates = response.json().get("templates", [])
-        subsidy_templates = [t for t in templates if t.get("type") == "subsidy"]
-
-        assert len(subsidy_templates) > 0, "Subsidy pack should be surfaced in catalog"
-
-        # Verify at least one subsidy template has live_ready metadata
-        live_ready_subsidy = [t for t in subsidy_templates if t.get("runtime_availability") == "live_ready"]
-        assert len(live_ready_subsidy) > 0, "Subsidy pack should have live_ready templates"
-
-        # Verify metadata structure
-        template = live_ready_subsidy[0]
-        assert_live_ready_metadata(template, "subsidy")
-
-    def test_get_templates_returns_surfaces_vehicle_malus_with_live_ready(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """Verify vehicle_malus pack is surfaced in catalog with live_ready status."""
-        response = client.get("/api/templates", headers=auth_headers)
-        assert response.status_code == 200
-
-        templates = response.json().get("templates", [])
-        vehicle_malus_templates = [t for t in templates if t.get("type") == "vehicle_malus"]
-
-        assert len(vehicle_malus_templates) > 0, "Vehicle malus pack should be surfaced in catalog"
-
-        # Verify live_ready metadata
-        live_ready_templates = [
-            t for t in vehicle_malus_templates
-            if t.get("runtime_availability") == "live_ready"
-        ]
-        assert len(live_ready_templates) > 0, "Vehicle malus pack should have live_ready templates"
-
-        template = live_ready_templates[0]
-        assert_live_ready_metadata(template, "vehicle_malus")
-
-    def test_get_templates_returns_surfaces_energy_poverty_aid_with_live_ready(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """Verify energy_poverty_aid pack is surfaced in catalog with live_ready status."""
-        response = client.get("/api/templates", headers=auth_headers)
-        assert response.status_code == 200
-
-        templates = response.json().get("templates", [])
-        epa_templates = [t for t in templates if t.get("type") == "energy_poverty_aid"]
-
-        assert len(epa_templates) > 0, "Energy poverty aid pack should be surfaced in catalog"
-
-        # Verify live_ready metadata
-        live_ready_templates = [t for t in epa_templates if t.get("runtime_availability") == "live_ready"]
-        assert len(live_ready_templates) > 0, "Energy poverty aid pack should have live_ready templates"
-
-        template = live_ready_templates[0]
-        assert_live_ready_metadata(template, "energy_poverty_aid")
-
-    def test_catalog_includes_all_live_ready_types_from_story_24_2(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """Verify all six live-ready policy types from Story 24.2 are surfaced.
-
-        Story 24.2 added vehicle_malus and energy_poverty_aid to the existing
-        live_ready types (carbon_tax, subsidy, rebate, feebate).
-
-        Story 24.5 / AC-1: Catalog exposure for all surfaced packs.
-        """
-        response = client.get("/api/templates", headers=auth_headers)
-        assert response.status_code == 200
-
-        templates = response.json().get("templates", [])
-        live_ready_types = {t.get("type") for t in templates if t.get("runtime_availability") == "live_ready"}
-
-        # All six types from Story 24.2 should be present
-        expected_types = {
-            "carbon_tax",
-            "subsidy",
-            "rebate",
-            "feebate",
-            "vehicle_malus",
-            "energy_poverty_aid",
-        }
-
-        missing = expected_types - live_ready_types
-        assert not missing, f"Missing live_ready policy types: {missing}"
+        assert shipped
+        assert {t["runtime_availability"] for t in shipped} == {availability}
 
 
 # ---------------------------------------------------------------------------
@@ -542,192 +471,22 @@ class TestLiveExecution:
         assert hasattr(result, "aid_amount")
         assert len(result.household_ids) == len(minimal_population_for_surfaced_packs)
 
-    def test_vehicle_malus_runs_through_live_portfolio_adapter(
-        self, client: TestClient, auth_headers: dict[str, str]
+    @pytest.mark.parametrize("policy_type", ["subsidy", "vehicle_malus", "energy_poverty_aid"])
+    def test_policy_without_a_computation_does_not_run(
+        self, client: TestClient, auth_headers: dict[str, str], policy_type: str
     ) -> None:
-        """Verify vehicle_malus executes through POST /api/runs portfolio path."""
-        portfolio_name = _unique_name("live-vehicle-malus")
-        _create_surfaced_portfolio(
-            client,
-            auth_headers,
-            name=portfolio_name,
-            surfaced_type="vehicle_malus",
-        )
-
-        run_id = _run_portfolio(client, auth_headers, portfolio_name=portfolio_name)
-        columns = _result_columns(client, auth_headers, run_id)
-
-        assert_surfaced_pack_columns_present({"columns": columns}, ("vehicle_malus",))
-
-    def test_energy_poverty_aid_runs_through_live_portfolio_adapter(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """Verify energy_poverty_aid executes through POST /api/runs portfolio path."""
-        portfolio_name = _unique_name("live-energy-poverty")
-        _create_surfaced_portfolio(
-            client,
-            auth_headers,
-            name=portfolio_name,
-            surfaced_type="energy_poverty_aid",
-        )
-
-        run_id = _run_portfolio(client, auth_headers, portfolio_name=portfolio_name)
-        columns = _result_columns(client, auth_headers, run_id)
-
-        assert_surfaced_pack_columns_present({"columns": columns}, ("energy_poverty_aid",))
-
-
-# ---------------------------------------------------------------------------
-# Test Classes: Comparison Tests (AC-1)
-# ---------------------------------------------------------------------------
-
-
-class TestComparisonFlows:
-    """AC-1: Comparison tests verifying surfaced pack outputs work.
-
-    Validates that surfaced pack outputs work correctly in comparison flows.
-    At least 2 comparison tests.
-
-    Story 24.5 / AC-1: "At least 2 comparison tests verifying surfaced pack
-    outputs work in comparison flows"
-    """
-
-    def test_welfare_comparison_accepts_actual_surfaced_pack_runs(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """Verify POST /api/comparison works with real surfaced pack run IDs."""
-        baseline_name = _unique_name("comparison-baseline")
-        reform_name = _unique_name("comparison-reform")
-        _create_surfaced_portfolio(
-            client,
-            auth_headers,
-            name=baseline_name,
-            surfaced_type="subsidy",
-        )
-        _create_surfaced_portfolio(
-            client,
-            auth_headers,
-            name=reform_name,
-            surfaced_type="energy_poverty_aid",
-        )
-
-        baseline_id = _run_portfolio(client, auth_headers, portfolio_name=baseline_name)
-        reform_id = _run_portfolio(client, auth_headers, portfolio_name=reform_name)
+        """A run that would ignore one of its policies is refused."""
+        name = _unique_name("live")
+        _create_surfaced_portfolio(client, auth_headers, name=name, surfaced_type=policy_type)
 
         response = client.post(
-            "/api/comparison",
-            json={
-                "baseline_run_id": baseline_id,
-                "reform_run_id": reform_id,
-                "welfare_field": "disposable_income",
-                "threshold": 0,
-            },
+            "/api/runs",
+            json={"portfolio_name": name, "start_year": 2025, "end_year": 2025},
             headers=auth_headers,
         )
 
-        assert response.status_code == 200, response.json()
-        assert "data" in response.json()
-
-    def test_portfolio_comparison_accepts_actual_surfaced_pack_runs(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """Verify multi-portfolio comparison works with surfaced pack outputs."""
-        vehicle_name = _unique_name("portfolio-comparison-vehicle")
-        energy_name = _unique_name("portfolio-comparison-energy")
-        _create_surfaced_portfolio(
-            client,
-            auth_headers,
-            name=vehicle_name,
-            surfaced_type="vehicle_malus",
-        )
-        _create_surfaced_portfolio(
-            client,
-            auth_headers,
-            name=energy_name,
-            surfaced_type="energy_poverty_aid",
-        )
-
-        vehicle_id = _run_portfolio(client, auth_headers, portfolio_name=vehicle_name)
-        energy_id = _run_portfolio(client, auth_headers, portfolio_name=energy_name)
-
-        vehicle_columns = _result_columns(client, auth_headers, vehicle_id)
-        energy_columns = _result_columns(client, auth_headers, energy_id)
-        assert_surfaced_pack_columns_present({"columns": vehicle_columns}, ("vehicle_malus",))
-        assert_surfaced_pack_columns_present({"columns": energy_columns}, ("energy_poverty_aid",))
-
-        response = client.post(
-            "/api/comparison/portfolios",
-            json={
-                "run_ids": [vehicle_id, energy_id],
-                "baseline_run_id": vehicle_id,
-                "indicator_types": ["fiscal"],
-                "include_welfare": False,
-            },
-            headers=auth_headers,
-        )
-        assert response.status_code == 200, response.json()
-        assert response.json()["portfolio_labels"] == [vehicle_name, energy_name]
-
-
-# ---------------------------------------------------------------------------
-# Test Classes: Non-Regression (AC-1)
-# ---------------------------------------------------------------------------
-
-
-class TestNonRegressionExistingPacks:
-    """AC-1: Non-regression tests for existing packs.
-
-    Validates that existing packs (carbon_tax, rebate, feebate) continue
-    to work correctly after Epic 24 changes. At least 3 non-regression tests.
-
-    Story 24.5 / AC-1: "At least 3 non-regression tests for existing packs
-    (carbon_tax, rebate, feebate)"
-    """
-
-    def test_carbon_tax_remains_live_ready(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """Verify carbon_tax remains live_ready after Epic 24 changes."""
-        response = client.get("/api/templates", headers=auth_headers)
-        assert response.status_code == 200
-
-        templates = response.json().get("templates", [])
-        carbon_tax_templates = [t for t in templates if t.get("type") == "carbon_tax"]
-
-        assert len(carbon_tax_templates) > 0, "Carbon tax should still be in catalog"
-
-        live_ready = [t for t in carbon_tax_templates if t.get("runtime_availability") == "live_ready"]
-        assert len(live_ready) > 0, "Carbon tax should remain live_ready"
-
-    def test_rebate_remains_live_ready(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """Verify rebate remains live_ready after Epic 24 changes."""
-        response = client.get("/api/templates", headers=auth_headers)
-        assert response.status_code == 200
-
-        templates = response.json().get("templates", [])
-        rebate_templates = [t for t in templates if t.get("type") == "rebate"]
-
-        assert len(rebate_templates) > 0, "Rebate should still be in catalog"
-
-        live_ready = [t for t in rebate_templates if t.get("runtime_availability") == "live_ready"]
-        assert len(live_ready) > 0, "Rebate should remain live_ready"
-
-    def test_feebate_remains_live_ready(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """Verify feebate remains live_ready after Epic 24 changes."""
-        response = client.get("/api/templates", headers=auth_headers)
-        assert response.status_code == 200
-
-        templates = response.json().get("templates", [])
-        feebate_templates = [t for t in templates if t.get("type") == "feebate"]
-
-        assert len(feebate_templates) > 0, "Feebate should still be in catalog"
-
-        live_ready = [t for t in feebate_templates if t.get("runtime_availability") == "live_ready"]
-        assert len(live_ready) > 0, "Feebate should remain live_ready"
+        assert response.status_code == 422
+        assert f"({policy_type})" in response.json()["detail"]["why"]
 
 
 # ---------------------------------------------------------------------------
@@ -815,7 +574,7 @@ class TestRuntimeAvailabilityGuard:
                 headers=auth_headers,
             )
             assert live_response.status_code == 422
-            assert "unavailable for live execution" in live_response.json()["detail"]["why"]
+            assert "without a simulation" in live_response.json()["detail"]["why"]
 
             adapter = deps._adapter
             monkeypatch.setattr(

@@ -21,7 +21,7 @@ import json
 import math
 import re
 from copy import deepcopy
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any, TypedDict
 
 from reformlab.governance.errors import (
@@ -610,40 +610,7 @@ class RunManifest:
         Returns:
             New RunManifest instance with integrity_hash computed and set.
         """
-        computed_hash = self.compute_integrity_hash()
-
-        # Create new instance with all fields plus computed hash
-        return RunManifest(
-            manifest_id=self.manifest_id,
-            created_at=self.created_at,
-            engine_version=self.engine_version,
-            openfisca_version=self.openfisca_version,
-            adapter_version=self.adapter_version,
-            scenario_version=self.scenario_version,
-            data_hashes=self.data_hashes,
-            output_hashes=self.output_hashes,
-            seeds=self.seeds,
-            policy=self.policy,
-            assumptions=self.assumptions,
-            mappings=self.mappings,
-            warnings=self.warnings,
-            step_pipeline=self.step_pipeline,
-            parent_manifest_id=self.parent_manifest_id,
-            child_manifests=self.child_manifests,
-            exogenous_series=self.exogenous_series,  # Story 21.6 / AC4
-            taste_parameters=self.taste_parameters,  # Story 21.7 / AC8
-            evidence_assets=self.evidence_assets,  # Story 21.8 / AC5
-            calibration_assets=self.calibration_assets,  # Story 21.8 / AC5
-            validation_assets=self.validation_assets,  # Story 21.8 / AC5
-            evidence_summary=self.evidence_summary,  # Story 21.8 / AC5
-            runtime_mode=self.runtime_mode,  # Story 23.1 / AC-4
-            # Story 23.5 / AC-2: Population provenance
-            population_id=self.population_id,
-            population_source=self.population_source,
-            # Story 28.3 / AC-6: Technology set for investment decisions
-            technology_set=self.technology_set,
-            integrity_hash=computed_hash,
-        )
+        return replace(self, integrity_hash=self.compute_integrity_hash())
 
 
 def _validate_json_compatible(value: Any, path: str) -> None:

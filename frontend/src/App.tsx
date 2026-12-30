@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { LeftPanel } from "@/components/layout/LeftPanel";
@@ -36,9 +36,6 @@ function Workspace() {
   const {
     selectedPopulationId,
     populations,
-    decileData,
-    startRun,
-    runResult,
     dataFusionResult,
     portfolios,
     results,
@@ -95,30 +92,17 @@ function Workspace() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  // Run simulation using real API — navigates to results/runner stage
-  const handleStartRun = async () => {
-    navigateTo("results", "runner");
-    try {
-      await startRun();
-      navigateTo("results");
-    } catch (err) {
-      // Already on results/runner — just show toast
-      if (err instanceof ApiError) {
-        toast.error(`${err.what} — ${err.why}`, { description: err.fix });
-      } else if (err instanceof Error) {
-        toast.error("Simulation failed", { description: err.message });
-      }
-    }
-  };
+  // The run shown in the results: the last one of the active scenario
+  const lastRun = results.find((r) => r.run_id === activeScenario?.lastRunId) ?? null;
 
   // Export handlers
   const handleExportCsv = async () => {
-    if (!runResult?.run_id) {
+    if (!lastRun) {
       toast.error("No results to export", { description: "Run a simulation first" });
       return;
     }
     try {
-      await exportCsv(runResult.run_id);
+      await exportCsv(lastRun.run_id);
       toast.success("CSV exported");
     } catch (err) {
       if (err instanceof ApiError) {
@@ -130,12 +114,12 @@ function Workspace() {
   };
 
   const handleExportParquet = async () => {
-    if (!runResult?.run_id) {
+    if (!lastRun) {
       toast.error("No results to export", { description: "Run a simulation first" });
       return;
     }
     try {
-      await exportParquet(runResult.run_id);
+      await exportParquet(lastRun.run_id);
       toast.success("Parquet exported");
     } catch (err) {
       if (err instanceof ApiError) {
@@ -145,11 +129,6 @@ function Workspace() {
       }
     }
   };
-
-  const selectedScenario = useMemo(
-    () => results.find((r) => r.run_id === runResult?.run_id),
-    [results, runResult],
-  );
 
   // Stage 5 sub-view breadcrumb label (Story 27.12, AC-1)
   const subViewLabel = activeSubView
@@ -171,7 +150,7 @@ function Workspace() {
       );
     }
     if (activeSubView === "decisions") {
-      if (!runResult?.run_id) {
+      if (!lastRun) {
         return (
           <div className="flex flex-col items-center justify-center gap-3 p-12 text-center">
             <p className="text-sm text-slate-500">No simulation run available. Run a simulation first to view behavioral decisions.</p>
@@ -180,7 +159,7 @@ function Workspace() {
       }
       return (
         <BehavioralDecisionViewerScreen
-          runId={runResult.run_id}
+          runId={lastRun.run_id}
           onBack={() => { navigateTo("results"); }}
         />
       );
@@ -188,12 +167,9 @@ function Workspace() {
     // Default results overview (activeSubView === null)
     return (
       <ResultsOverviewScreen
-        decileData={decileData}
-        runResult={runResult}
-        reformLabel={selectedScenario?.template_name ?? "Reform"}
+        run={lastRun}
         onCompare={() => { navigateTo("results", "comparison"); }}
-        onViewDecisions={() => { navigateTo("results", "decisions"); }}
-        onRunAgain={handleStartRun}
+        onRunAgain={() => { navigateTo("results", "runner"); }}
         onExportCsv={handleExportCsv}
         onExportParquet={handleExportParquet}
       />

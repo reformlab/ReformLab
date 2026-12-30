@@ -1,37 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/**
- * Comparison Dashboard Screen — workflow integration tests (Story 17.8, AC-1, AC-4).
- *
- * Exercises the complete multi-step comparison journey:
- *   Run Selection → Compare → Tabs (Distributional / Fiscal / Welfare) →
- *   Absolute/Relative Toggle → Cross-Portfolio Rankings → Export CSV
- *
- * Complements existing component unit tests by verifying the full sequential
- * workflow including API call sequence and cross-tab navigation.
- */
+/** From two runs to a file of figures: what the exported comparison contains. */
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, expect, it, vi } from "vitest";
 
-vi.mock("@/api/indicators", () => ({
-  comparePortfolios: vi.fn(),
-}));
+vi.mock("@/api/indicators", () => ({ getEffects: vi.fn(), getSensitivity: vi.fn() }));
 
-import { comparePortfolios } from "@/api/indicators";
-import { ApiError } from "@/api/client";
+import { getEffects, getSensitivity } from "@/api/indicators";
+import { effectsOf, sensitivityOf } from "@/components/comparison/__tests__/run-figures";
 import { ComparisonDashboardScreen } from "@/components/screens/ComparisonDashboardScreen";
-import {
-  mockComparisonResponse,
-  mockResultListItem,
-  setupExportMocks,
-  setupResizeObserver,
-} from "./helpers";
-
-// ============================================================================
-// Setup
-// ============================================================================
+import { mockResultListItem, setupExportMocks, setupResizeObserver } from "./helpers";
 
 beforeAll(() => {
   setupResizeObserver();
@@ -39,181 +19,34 @@ beforeAll(() => {
   vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
 });
 
-// ============================================================================
-// Fixtures
-// ============================================================================
+it("exports the figures of the runs compared, with their ranges", async () => {
+  const figures = {
+    effects: { central: [-100.5, 200] as [number, number], survey: [-90, 180] as [number, number] },
+    revenue: { central: 5e9, survey: 4.5e9 },
+  };
+  vi.mocked(getEffects).mockResolvedValue(effectsOf(figures));
+  vi.mocked(getSensitivity).mockResolvedValue(sensitivityOf(figures));
+  render(
+    <ComparisonDashboardScreen
+      results={["run-a", "run-b"].map((id) => mockResultListItem({ run_id: id, template_name: `Tax, ${id}` }))}
+      onBack={vi.fn()}
+      activeScenarioId={null}
+    />,
+  );
+  for (const box of screen.getAllByRole("checkbox")) await userEvent.click(box);
+  await userEvent.click(screen.getByRole("button", { name: "Compare 2 Runs" }));
+  await userEvent.click(await screen.findByRole("button", { name: /export csv/i }));
 
-const THREE_RESULTS = [
-  mockResultListItem({ run_id: "run-a", template_name: "Policy A" }),
-  mockResultListItem({ run_id: "run-b", template_name: "Policy B" }),
-  mockResultListItem({ run_id: "run-c", template_name: "Policy C" }),
-];
-
-// ============================================================================
-// Tests
-// ============================================================================
-
-describe("Comparison Dashboard workflow", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
+  const file = vi.mocked(URL.createObjectURL).mock.lastCall?.[0] as Blob;
+  const text = await new Promise<string>((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => { resolve(String(reader.result)); };
+    reader.readAsText(file);
   });
-
-  describe("Task 5.2 — completes full comparison workflow: select → compare → inspect", () => {
-    it("loads comparison data and shows distributional tab by default", async () => {
-      vi.mocked(comparePortfolios).mockResolvedValueOnce(mockComparisonResponse());
-      const user = userEvent.setup();
-
-      render(<ComparisonDashboardScreen results={THREE_RESULTS} onBack={vi.fn()} />);
-
-      // Select 2 runs
-      const checkboxes = screen.getAllByRole("checkbox");
-      await user.click(checkboxes[0]);
-      await user.click(checkboxes[1]);
-
-      // Click Compare
-      const compareBtn = screen.getByRole("button", { name: /compare/i });
-      expect(compareBtn).not.toBeDisabled();
-      await user.click(compareBtn);
-
-      // Distributional tab should render
-      await waitFor(() => {
-        expect(screen.getByText("Distributional")).toBeInTheDocument();
-        expect(screen.getByText("Fiscal")).toBeInTheDocument();
-        expect(screen.getByText("Welfare")).toBeInTheDocument();
-      });
-
-      // Income Decile Impact chart heading (distributional tab default)
-      await waitFor(() => {
-        expect(screen.getByText("Income Decile Impact")).toBeInTheDocument();
-      });
-
-      // Cross-Portfolio Rankings visible
-      expect(screen.getByText("Cross-Portfolio Rankings")).toBeInTheDocument();
-      expect(comparePortfolios).toHaveBeenCalledOnce();
-    });
-
-    it("switches between distributional, fiscal, and welfare tabs", async () => {
-      vi.mocked(comparePortfolios).mockResolvedValueOnce(mockComparisonResponse());
-      const user = userEvent.setup();
-
-      render(<ComparisonDashboardScreen results={THREE_RESULTS} onBack={vi.fn()} />);
-
-      const checkboxes = screen.getAllByRole("checkbox");
-      await user.click(checkboxes[0]);
-      await user.click(checkboxes[1]);
-      await user.click(screen.getByRole("button", { name: /compare/i }));
-
-      await waitFor(() => {
-        expect(screen.getByText("Fiscal")).toBeInTheDocument();
-      });
-
-      // Switch to Fiscal tab
-      await user.click(screen.getByRole("tab", { name: /fiscal/i }));
-
-      // Fiscal tab content: look for fiscal data columns
-      await waitFor(() => {
-        expect(screen.getAllByText(/Policy A|Policy B|revenue/i).length).toBeGreaterThan(0);
-      });
-
-      // Switch to Welfare tab
-      await user.click(screen.getByRole("tab", { name: /welfare/i }));
-      // Welfare tab renders (no error)
-      expect(screen.getByRole("tab", { name: /welfare/i })).toBeInTheDocument();
-    });
-
-    it("toggles between absolute and relative views", async () => {
-      vi.mocked(comparePortfolios).mockResolvedValueOnce(mockComparisonResponse());
-      const user = userEvent.setup();
-
-      render(<ComparisonDashboardScreen results={THREE_RESULTS} onBack={vi.fn()} />);
-
-      const checkboxes = screen.getAllByRole("checkbox");
-      await user.click(checkboxes[0]);
-      await user.click(checkboxes[1]);
-      await user.click(screen.getByRole("button", { name: /compare/i }));
-
-      await waitFor(() => {
-        expect(screen.getByRole("button", { name: /relative/i })).toBeInTheDocument();
-      });
-
-      // Toggle to Relative view
-      await user.click(screen.getByRole("button", { name: /relative/i }));
-      expect(screen.getByRole("button", { name: /relative/i })).toHaveAttribute("aria-pressed", "true");
-
-      // Toggle back to Absolute
-      await user.click(screen.getByRole("button", { name: /absolute/i }));
-      expect(screen.getByRole("button", { name: /absolute/i })).toHaveAttribute("aria-pressed", "true");
-    });
-  });
-
-  describe("Task 5.3 — shows error when comparison fails", () => {
-    it("shows structured error alert when comparePortfolios rejects", async () => {
-      vi.mocked(comparePortfolios).mockRejectedValueOnce(
-        new ApiError({
-          error: "run_evicted",
-          what: "Run data unavailable",
-          why: "The result has been evicted from the store",
-          fix: "Re-run the simulation to restore data",
-          status_code: 409,
-        }),
-      );
-      const user = userEvent.setup();
-
-      render(<ComparisonDashboardScreen results={THREE_RESULTS} onBack={vi.fn()} />);
-
-      const checkboxes = screen.getAllByRole("checkbox");
-      await user.click(checkboxes[0]);
-      await user.click(checkboxes[1]);
-      await user.click(screen.getByRole("button", { name: /compare/i }));
-
-      await waitFor(() => {
-        expect(screen.getByRole("alert")).toBeInTheDocument();
-        expect(screen.getByText("Run data unavailable")).toBeInTheDocument();
-      });
-    });
-  });
-
-  describe("Task 5.4 — shows evicted badge for unavailable runs", () => {
-    it("marks evicted run and does not allow it to block the UI", () => {
-      const resultsWithEvicted = [
-        mockResultListItem({ run_id: "run-live", template_name: "Live Policy" }),
-        mockResultListItem({
-          run_id: "run-evicted",
-          template_name: "Evicted Policy",
-          data_available: false,
-        }),
-      ];
-
-      render(<ComparisonDashboardScreen results={resultsWithEvicted} onBack={vi.fn()} />);
-
-      expect(screen.getByText("(evicted)")).toBeInTheDocument();
-      expect(screen.getByText("Evicted Policy")).toBeInTheDocument();
-    });
-  });
-
-  describe("Task 5.5 — exports comparison data as CSV", () => {
-    it("triggers a download when Export CSV is clicked", async () => {
-      // Track anchor click to verify the download was triggered (AC-3: regression detection)
-      const anchorClickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
-
-      vi.mocked(comparePortfolios).mockResolvedValueOnce(mockComparisonResponse());
-      const user = userEvent.setup();
-
-      render(<ComparisonDashboardScreen results={THREE_RESULTS} onBack={vi.fn()} />);
-
-      const checkboxes = screen.getAllByRole("checkbox");
-      await user.click(checkboxes[0]);
-      await user.click(checkboxes[1]);
-      await user.click(screen.getByRole("button", { name: /compare/i }));
-
-      await waitFor(() => {
-        expect(screen.getByRole("button", { name: /export csv/i })).toBeInTheDocument();
-      });
-
-      await user.click(screen.getByRole("button", { name: /export csv/i }));
-
-      // Verify download was triggered via anchor.click() (CSV blob download path)
-      expect(anchorClickSpy).toHaveBeenCalledOnce();
-    });
-  });
+  const lines = text.split("\n");
+  expect(lines[0]).toBe("run,run_id,year,line,value,low,high");
+  expect(lines[1]).toBe('"Tax, run-a",run-a,2026,"Tax paid by households, before VAT",5000000000,4500000000,5000000000');
+  // A loss stays a number that a spreadsheet can add up.
+  expect(lines[3]).toBe('"Tax, run-a",run-a,2026,Tenth 1 (lowest incomes),-100.5,-100.5,-90');
+  expect(lines).toHaveLength(1 + 2 * 12);
 });

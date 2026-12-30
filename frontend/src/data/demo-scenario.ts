@@ -18,11 +18,11 @@ import { DEFAULT_TASTE_PARAMETERS } from "@/types/workspace";
 
 export const DEMO_SCENARIO_ID = "demo-carbon-tax-dividend";
 
-/** Template ID matching mockTemplates entry and OpenFisca policy type. */
-export const DEMO_TEMPLATE_ID = "carbon-tax-dividend";
+/** A template shipped with the server; its rates start in 2026. */
+export const DEMO_TEMPLATE_ID = "carbon-tax-flat-lump-sum-dividend";
 
-/** Population ID always present in mockPopulations. */
-export const DEMO_POPULATION_ID = "fr-synthetic-2024";
+/** Built from published statistics, with a documented range; shipped with the server. */
+export const DEMO_POPULATION_ID = "fr-deciles-2017";
 
 // ============================================================================
 // Factory
@@ -43,7 +43,7 @@ export function createDemoScenario(): WorkspaceScenario {
     portfolioName: null,
     populationIds: [],  // Story 27.6: Empty (not pre-filled)
     engineConfig: {
-      startYear: 2025,
+      startYear: 2026,
       endYear: 2030,
       seed: 42,
       investmentDecisionsEnabled: null,  // Story 27.6: null (not started) instead of false
@@ -52,7 +52,7 @@ export function createDemoScenario(): WorkspaceScenario {
       tasteParameters: DEFAULT_TASTE_PARAMETERS,  // Story 22.6
       calibrationState: "not_configured",  // Story 22.6
     },
-    policyType: "carbon-tax",
+    policyType: DEMO_TEMPLATE_ID,
     lastRunId: null,
     stageTouched: {},  // Story 27.6: No stages pre-touched
   };
@@ -75,7 +75,7 @@ export function createFullDemoScenario(): WorkspaceScenario {
     portfolioName: null,
     populationIds: [DEMO_POPULATION_ID],  // Pre-selected population
     engineConfig: {
-      startYear: 2025,
+      startYear: 2026,
       endYear: 2030,
       seed: 42,
       investmentDecisionsEnabled: false,  // Explicitly skipped
@@ -84,7 +84,7 @@ export function createFullDemoScenario(): WorkspaceScenario {
       tasteParameters: DEFAULT_TASTE_PARAMETERS,
       calibrationState: "not_configured",
     },
-    policyType: "carbon-tax",
+    policyType: DEMO_TEMPLATE_ID,
     lastRunId: null,
     stageTouched: {
       // Mark the stages this affordance explicitly pre-fills.

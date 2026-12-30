@@ -1,0 +1,316 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright 2026 Lucas Vivier
+"""What the web screens send, replayed on the real server.
+
+Each helper below copies one screen action. The names of the demo are read from the
+frontend code, so the test fails if the two sides stop agreeing.
+"""
+
+from __future__ import annotations
+
+import io
+import re
+from pathlib import Path
+from typing import Any
+
+import pyarrow as pa
+import pyarrow.parquet as pq
+import pytest
+from fastapi.testclient import TestClient
+
+from reformlab.governance.errors import ReplicationPackageError
+from reformlab.governance.replication import (
+    export_replication_package,
+    import_replication_package,
+    reproduce_from_package,
+)
+from reformlab.server import dependencies as deps
+from reformlab.templates.schema import unregister_policy_type
+
+_ROOT = Path(__file__).resolve().parents[2]
+_POPULATION = "fr-deciles-2017"
+_TOP_LEVEL = ("exemptions", "thresholds", "covered_categories")
+
+
+def _demo(constant: str) -> str:
+    source = (_ROOT / "frontend/src/data/demo-scenario.ts").read_text(encoding="utf-8")
+    found = re.search(rf'{constant} = "([^"]+)"', source)
+    assert found is not None
+    return found.group(1)
+
+
+def _as_javascript(value: Any) -> Any:
+    """JavaScript has one type of number: it sends 1.0 as 1."""
+    if isinstance(value, dict):
+        return {key: _as_javascript(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_as_javascript(item) for item in value]
+    return int(value) if isinstance(value, float) and value.is_integer() else value
+
+
+def _add_template(api: TestClient, template_id: str) -> dict[str, Any]:
+    """Click on a template: PoliciesStageScreen.addTemplateInstance."""
+    detail = api.get(f"/api/templates/{template_id}").json()
+    parameters = dict(detail["default_policy"])
+    rates = parameters.pop("rate_schedule", {})
+    return {"type": detail["type"], "rates": rates, "parameters": parameters}
+
+
+def _save(api: TestClient, name: str, entries: list[dict[str, Any]]) -> None:
+    """Save a policy set: usePortfolioDialog.buildPortfolioPolicies."""
+    policies = [
+        {
+            "name": f"policy {i}",
+            "policy_type": entry["type"],
+            "rate_schedule": entry["rates"],
+            **{key: entry["parameters"].get(key, []) for key in _TOP_LEVEL},
+            "extra_params": {k: v for k, v in entry["parameters"].items() if k not in _TOP_LEVEL},
+        }
+        for i, entry in enumerate(entries)
+    ]
+    response = api.post(
+        "/api/portfolios",
+        json=_as_javascript(
+            {
+                "name": name,
+                "policies": policies,
+                "resolution_strategy": "error" if len(entries) == 1 else "sum",
+            }
+        ),
+    )
+    assert response.status_code == 201, response.text
+
+
+def _load(api: TestClient, name: str) -> list[dict[str, Any]]:
+    """Open a saved policy set: usePortfolioDialog.loadPortfolioIntoComposition."""
+    policies = api.get(f"/api/portfolios/{name}").json()["policies"]
+    return [
+        {"type": p["policy_type"], "rates": p["rate_schedule"], "parameters": p["parameters"]}
+        for p in policies
+    ]
+
+
+def _launch(api: TestClient, population: str | None = _POPULATION, **policy: str) -> Any:
+    """Click on Run: SimulationRunnerScreen.handleStartRun."""
+    body = {"start_year": 2026, "end_year": 2027, "seed": 42, "population_id": population}
+    return api.post("/api/runs", json={**body, **policy})
+
+
+def _run_id(response: Any) -> str:
+    assert response.status_code == 200, response.text
+    return str(response.json()["run_id"])
+
+
+def _revenue(api: TestClient, run_id: str) -> list[float]:
+    data = api.post("/api/indicators/fiscal", json={"run_id": run_id}).json()["data"]
+    pairs = zip(data["metric"], data["value"], strict=True)
+    return [value for metric, value in pairs if metric == "revenue"]
+
+
+def _templates(api: TestClient, availability: str) -> list[str]:
+    templates = api.get("/api/templates").json()["templates"]
+    return [t["id"] for t in templates if t["runtime_availability"] == availability]
+
+
+def test_the_demo_runs(api: TestClient) -> None:
+    template, population = _demo("DEMO_TEMPLATE_ID"), _demo("DEMO_POPULATION_ID")
+    run_id = _run_id(_launch(api, population, template_name=template))
+    assert all(revenue > 0 for revenue in _revenue(api, run_id))
+
+
+def test_every_template_shown_as_ready_can_be_saved_then_run(api: TestClient) -> None:
+    ready = _templates(api, "live_ready")
+    assert len(ready) >= 5
+    for template in ready:
+        _save(api, template, [_add_template(api, template)])
+        saved = _revenue(api, _run_id(_launch(api, portfolio_name=template)))
+        direct = _revenue(api, _run_id(_launch(api, template_name=template)))
+        assert saved == pytest.approx(direct)
+        assert min(saved) > 1e9
+
+
+def test_every_other_template_is_refused_with_a_reason(api: TestClient) -> None:
+    others = _templates(api, "live_unavailable")
+    assert len(others) >= 5
+    for i, template in enumerate(others):
+        _save(api, f"set-{i}", [_add_template(api, template)])
+        for policy in ({"portfolio_name": f"set-{i}"}, {"template_name": template}):
+            response = _launch(api, **policy)
+            assert response.status_code in (404, 422), (template, response.text)
+            assert response.json().get("detail", response.json())["fix"]
+
+
+def test_a_policy_set_opened_and_saved_again_gives_the_same_result(api: TestClient) -> None:
+    template = "carbon-tax-progressive-progressive-dividend"
+    _save(api, "first", [_add_template(api, template)])
+    _save(api, "again", _load(api, "first"))
+    first, again = (
+        _revenue(api, _run_id(_launch(api, portfolio_name=name))) for name in ("first", "again")
+    )
+    assert first == again
+
+
+def test_two_taxes_add_up_and_compare_with_one(api: TestClient) -> None:
+    entry = _add_template(api, "carbon-tax-flat-no-redistribution")
+    fuel = {**entry, "parameters": {**entry["parameters"], "covered_categories": ["transport_fuel"]}}
+    gas = {**entry, "parameters": {**entry["parameters"], "covered_categories": ["natural_gas"]}}
+    _save(api, "fuel", [fuel])
+    _save(api, "fuel-and-gas", [fuel, gas])
+    _save(api, "gas", [gas])
+    one, both, other = (
+        _run_id(_launch(api, portfolio_name=name)) for name in ("fuel", "fuel-and-gas", "gas")
+    )
+
+    totals = [sum(_revenue(api, run)) for run in (one, other, both)]
+    assert totals[2] == pytest.approx(totals[0] + totals[1])
+
+    # The record of the run holds both policies, and the assumptions behind them.
+    result = deps.get_result_cache().get(both)
+    assert result is not None
+    recorded = [entry["policy"]["covered_categories"] for entry in result.manifest.policy["policies"]]
+    assert recorded == [["transport_fuel"], ["natural_gas"]]
+    assert "emission_factors_source" in {entry["key"] for entry in result.manifest.assumptions}
+
+    # The range covers both taxes, and starts from the figures of the run.
+    answer = api.post("/api/indicators/sensitivity", json={"run_id": both})
+    assert answer.status_code == 200, answer.text
+    data = answer.json()["data"]
+    central = [r for r, v in zip(data["revenue"], data["variant"], strict=True) if v == "central"]
+    assert central == pytest.approx(_revenue(api, both))
+    assert min(data["revenue"]) < min(central) and max(data["revenue"]) > max(central)
+
+    # Welfare compares the income left after every policy, so adding the tax on gas costs its revenue.
+    welfare = api.post("/api/comparison", json={"baseline_run_id": one, "reform_run_id": both})
+    assert welfare.status_code == 200, welfare.text
+    data = welfare.json()["data"]
+    pairs = zip(data["metric"], data["value"], strict=True)
+    change = sum(value for metric, value in pairs if metric == "net_change")
+    assert change == pytest.approx(-totals[1])
+
+    side_by_side = api.post(
+        "/api/comparison/portfolios",
+        json={"run_ids": [one, both], "indicator_types": ["fiscal", "distributional"]},
+    )
+    assert side_by_side.status_code == 200, side_by_side.text
+    assert side_by_side.json()["portfolio_labels"] == ["fuel", "fuel-and-gas"]
+
+
+def test_the_check_before_a_run_agrees_with_the_run(api: TestClient) -> None:
+    cases = {"carbon-tax-flat-no-redistribution": True, "subsidy-energy-retrofit": False}
+    for template, expected in cases.items():
+        _save(api, template, [_add_template(api, template)])
+        response = api.post(
+            "/api/validation/preflight",
+            json={
+                "scenario": {
+                    "portfolioName": template,
+                    "populationIds": [_POPULATION],
+                    "engineConfig": {
+                        "startYear": 2026,
+                        "endYear": 2027,
+                        "investmentDecisionsEnabled": False,
+                    },
+                },
+                "population_id": _POPULATION,
+            },
+        )
+        assert response.status_code == 200, response.text
+        assert response.json()["passed"] is expected, response.text
+        assert (_launch(api, portfolio_name=template).status_code == 200) is expected
+
+
+def test_mistakes_are_explained(api: TestClient) -> None:
+    unknown = _launch(api, template_name="carbon-tax")
+    assert unknown.status_code == 404
+    assert "carbon-tax" in unknown.json()["detail"]["why"]
+
+    no_policy = _launch(api)
+    assert no_policy.status_code == 404
+
+    no_population = _launch(api, None, template_name="carbon-tax-flat-no-redistribution")
+    assert no_population.status_code == 422
+    assert "population" in no_population.text
+
+
+def test_the_library_shows_the_real_size_and_year_of_each_population(api: TestClient) -> None:
+    items = {item["id"]: item for item in api.get("/api/populations").json()["populations"]}
+    for name, rows, year in ((_POPULATION, 10, 2017), ("fr-synthetic-2024", 100_000, 2024)):
+        assert (items[name]["households"], items[name]["year"]) == (rows, year)
+
+
+def test_the_explorer_shows_the_file_that_a_run_uses(api: TestClient) -> None:
+    library = api.get("/api/populations").json()["populations"]
+    assert _POPULATION in {item["id"] for item in library}
+    for item in library:
+        preview = api.get(f"/api/populations/{item['id']}/preview").json()
+        profile = api.get(f"/api/populations/{item['id']}/profile").json()
+        assert preview["total_rows"] == item["households"]
+        assert preview["name"] == item["name"]
+        assert [column["name"] for column in preview["columns"]] == [c["name"] for c in profile["columns"]]
+
+
+def test_the_explorer_describes_each_column(api: TestClient) -> None:
+    def column(population: str, name: str) -> dict[str, Any]:
+        columns = api.get(f"/api/populations/{population}/profile").json()["columns"]
+        return next(entry["profile"] for entry in columns if entry["name"] == name)
+
+    income = column(_POPULATION, "income")
+    cut = income["percentiles"]
+    assert income["min"] < cut["p10"] < cut["p25"] < cut["p50"] < cut["p75"] < cut["p90"] < income["max"]
+
+    heating = column("fr-synthetic-2024", "incumbent_heating")
+    assert sum(entry["count"] for entry in heating["value_counts"]) == 100_000
+
+
+def test_rows_without_a_value_are_counted_too(api: TestClient) -> None:
+    households = pa.table(
+        {
+            "household_id": [0, 1, 2],
+            "income": [1.0, 2.0, 3.0],
+            "region": pa.array(["75", None, None], type=pa.string()),
+            "heating": ["gas", "oil", "oil"],
+        }
+    )
+    file = io.BytesIO()
+    pq.write_table(households, file)
+    uploaded = api.post("/api/populations/upload", files={"file": ("mine.parquet", file.getvalue())}).json()
+    url = f"/api/populations/{uploaded['id']}"
+    assert api.get(f"{url}/preview").json()["name"] == "mine.parquet"
+    pairs = api.get(f"{url}/crosstab", params={"col_a": "region", "col_b": "heating"}).json()["data"]
+    counts = {(pair["region"], pair["heating"]): pair["region_count"] for pair in pairs}
+    assert counts == {("75", "gas"): 1, (None, "oil"): 2}
+
+
+def test_a_policy_set_of_a_forgotten_type_does_not_hide_the_others(api: TestClient) -> None:
+    """The types created through the API are lost when the server restarts."""
+    custom = {"name": "forgotten_type", "parameters": [{"name": "amount"}]}
+    assert api.post("/api/templates/custom", json=custom).status_code == 201
+    try:
+        _save(api, "lost", [{"type": "forgotten_type", "rates": {"2026": 1}, "parameters": {"amount": 2.0}}])
+        _save(api, "kept", [_add_template(api, "carbon-tax-flat-no-redistribution")])
+    finally:
+        unregister_policy_type("forgotten_type")
+    assert [entry["name"] for entry in api.get("/api/portfolios").json()] == ["kept"]
+    assert api.get("/api/portfolios/lost").status_code == 404
+
+
+def test_a_run_is_reproduced_from_its_package(api: TestClient, tmp_path: Path) -> None:
+    template = "carbon-tax-flat-lump-sum-dividend"
+    tax = _add_template(api, template)
+    _save(api, "one", [tax])
+    _save(api, "two", [tax, tax])
+    population = deps.get_population_resolver().resolve(_POPULATION).data_path
+    packages = {}
+    for name, policy in {
+        "template": {"template_name": template},
+        "one": {"portfolio_name": "one"},
+        "two": {"portfolio_name": "two"},
+    }.items():
+        result = deps.get_result_store().load_from_disk(_run_id(_launch(api, **policy)))
+        assert result is not None
+        packages[name] = import_replication_package(export_replication_package(result, tmp_path).package_path)
+    for name in ("template", "one"):
+        again = reproduce_from_package(packages[name], deps.get_adapter(), population_path=population)
+        assert again.passed, (name, again.discrepancies)
+    with pytest.raises(ReplicationPackageError, match="set of 2 policies"):
+        reproduce_from_package(packages["two"], deps.get_adapter(), population_path=population)

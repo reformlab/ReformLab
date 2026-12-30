@@ -916,94 +916,69 @@ class TestRunBenchmarks:
             run_benchmarks()
 
 
-class TestQuickstartAdapter:
-    """Test public quickstart adapter helper."""
+class TestSimpleCarbonTaxAdapter:
+    """The engine of the notebooks taxes tonnes at a rate in EUR per tonne."""
 
-    def test_create_quickstart_adapter_returns_callable_adapter(self) -> None:
-        """create_quickstart_adapter builds a compatible adapter object."""
-        from reformlab import create_quickstart_adapter
+    @staticmethod
+    def _compute(policy: object, rows: int = 3) -> pa.Table:
+        from reformlab import SimpleCarbonTaxAdapter
         from reformlab.computation.types import PolicyConfig, PopulationData
 
-        adapter = create_quickstart_adapter(carbon_tax_rate=44.0, year=2025)
-        result = adapter.compute(
-            population=PopulationData(tables={}, metadata={}),
-            policy=PolicyConfig(name="carbon-tax", policy={}),
-            period=2025,
-        )
-
-        # Fallback output when population is empty
-        assert result.output_fields.num_rows == 100
-        assert "carbon_tax" in result.output_fields.column_names
-
-    def test_quickstart_adapter_computes_from_population(self) -> None:
-        """Adapter computes carbon tax from actual population data."""
-        from reformlab import create_quickstart_adapter
-        from reformlab.computation.types import PolicyConfig, PopulationData
-
-        population_table = pa.table(
+        households = pa.table(
             {
-                "household_id": pa.array([0, 1, 2], type=pa.int64()),
-                "income": pa.array([20000.0, 40000.0, 60000.0], type=pa.float64()),
-                "carbon_emissions": pa.array([4.0, 8.0, 12.0], type=pa.float64()),
+                "household_id": pa.array([0, 1, 2]),
+                "income": pa.array([20000.0, 40000.0, 60000.0]),
+                "carbon_emissions": pa.array([4.0, 8.0, 12.0]),
             }
-        )
-        population = PopulationData(
-            tables={"default": population_table},
-            metadata={"source": "test"},
-        )
-
-        adapter = create_quickstart_adapter(carbon_tax_rate=44.0, year=2025)
-        result = adapter.compute(
-            population=population,
-            policy=PolicyConfig(name="carbon-tax", policy={}),
+        ).slice(0, rows)
+        return SimpleCarbonTaxAdapter().compute(
+            population=PopulationData(tables={"default": households}, metadata={}),
+            policy=PolicyConfig(name="carbon-tax", policy=policy),
             period=2025,
-        )
+        ).output_fields
 
-        output = result.output_fields
-        assert output.num_rows == 3
-        assert "carbon_tax" in output.column_names
-        assert "disposable_income" in output.column_names
-        assert "income" in output.column_names
+    def test_the_tax_is_emissions_times_the_rate(self) -> None:
+        from reformlab.templates.schema import CarbonTaxParameters
 
-        # At baseline rate (44.0), multiplier is 1.0, so carbon_tax == emissions
-        carbon_taxes = output.column("carbon_tax").to_pylist()
-        assert carbon_taxes[0] == pytest.approx(4.0)
-        assert carbon_taxes[1] == pytest.approx(8.0)
-        assert carbon_taxes[2] == pytest.approx(12.0)
+        output = self._compute(CarbonTaxParameters(rate_schedule={2025: 44.0}))
+        assert output.column("carbon_tax").to_pylist() == pytest.approx([176.0, 352.0, 528.0])
+        assert output.column("disposable_income").to_pylist() == pytest.approx([19824.0, 39648.0, 59472.0])
 
-        # disposable_income = income - carbon_tax
-        disposable = output.column("disposable_income").to_pylist()
-        assert disposable[0] == pytest.approx(20000.0 - 4.0)
-        assert disposable[1] == pytest.approx(40000.0 - 8.0)
-        assert disposable[2] == pytest.approx(60000.0 - 12.0)
+    def test_rates_read_from_a_file_give_the_same_tax(self) -> None:
+        output = self._compute({"rate_schedule": {"2025": 44.0}})
+        assert output.column("carbon_tax").to_pylist() == pytest.approx([176.0, 352.0, 528.0])
 
-    def test_quickstart_adapter_scales_with_rate(self) -> None:
-        """Higher carbon tax rate scales carbon_tax proportionally."""
-        from reformlab import create_quickstart_adapter
-        from reformlab.computation.types import PolicyConfig, PopulationData
+    def test_a_year_without_a_rate_has_no_tax(self) -> None:
+        assert self._compute({"rate_schedule": {2030: 44.0}}).column("carbon_tax").to_pylist() == [0.0, 0.0, 0.0]
 
-        population_table = pa.table(
-            {
-                "household_id": pa.array([0], type=pa.int64()),
-                "income": pa.array([50000.0], type=pa.float64()),
-                "carbon_emissions": pa.array([10.0], type=pa.float64()),
-            }
-        )
-        population = PopulationData(
-            tables={"default": population_table},
-            metadata={"source": "test"},
-        )
+    def test_it_refuses_to_compute_without_rates_or_households(self) -> None:
+        from reformlab.interfaces.errors import ConfigurationError
 
-        # At rate 88.0 (double baseline), multiplier = 88/44 = 2.0
-        adapter = create_quickstart_adapter(carbon_tax_rate=88.0, year=2025)
-        result = adapter.compute(
-            population=population,
-            policy=PolicyConfig(name="carbon-tax", policy={}),
-            period=2025,
-        )
+        with pytest.raises(ConfigurationError, match="rate_schedule"):
+            self._compute({"carbon_tax_rate": 44.0})
+        with pytest.raises(ConfigurationError, match="rate_schedule"):
+            self._compute({"rate_schedule": {}})
+        with pytest.raises(ConfigurationError, match="household"):
+            self._compute({"rate_schedule": {2025: 44.0}}, rows=0)
 
-        carbon_tax = result.output_fields.column("carbon_tax").to_pylist()[0]
-        assert carbon_tax == pytest.approx(20.0)  # 10.0 * 2.0
+    def test_it_refuses_a_dividend_that_it_would_ignore(self) -> None:
+        from reformlab.interfaces.errors import ConfigurationError
+        from reformlab.templates.schema import CarbonTaxParameters
+
+        with pytest.raises(ConfigurationError, match="redistribution_type"):
+            self._compute(CarbonTaxParameters(rate_schedule={2025: 44.0}, redistribution_type="lump_sum"))
+
+
+def test_without_openfisca_a_run_is_refused_not_replaced_by_the_demo(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The demo engine ignores dividends, so it cannot stand in silently."""
+    import sys
+
+    from reformlab.interfaces.api import _create_live_adapter
+    from reformlab.interfaces.errors import ConfigurationError
+
+    monkeypatch.setitem(sys.modules, "reformlab.computation.openfisca_api_adapter", None)
+    with pytest.raises(ConfigurationError, match="Install OpenFisca"):
+        _create_live_adapter()
 
 
 class TestScenarioManagement:
@@ -1208,12 +1183,6 @@ class TestPublicAPIImports:
 
         assert callable(run_scenario)
 
-    def test_import_create_quickstart_adapter(self) -> None:
-        """create_quickstart_adapter is importable from reformlab package root."""
-        from reformlab import create_quickstart_adapter
-
-        assert callable(create_quickstart_adapter)
-
     def test_import_create_scenario(self) -> None:
         """create_scenario is importable from reformlab package root."""
         from reformlab import create_scenario
@@ -1296,7 +1265,6 @@ class TestPublicAPIImports:
             "run_benchmarks",
             "check_memory_requirements",
             "SimpleCarbonTaxAdapter",
-            "create_quickstart_adapter",
             "create_scenario",
             "clone_scenario",
             "generate_population",

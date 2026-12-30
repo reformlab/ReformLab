@@ -172,9 +172,10 @@ def _register_exception_handlers(app: FastAPI) -> None:
         error = "Simulation error"
 
         if status_code == 422:
-            error = "Normalization error"
-            cause_what = getattr(cause, "what", None)
-            cause_why = getattr(cause, "why", None)
+            if hasattr(cause, "what"):
+                error = "Normalization error"
+            cause_what = getattr(cause, "what", None) or getattr(cause, "summary", None)
+            cause_why = getattr(cause, "why", None) or getattr(cause, "reason", None)
             cause_fix = getattr(cause, "fix", None)
             if isinstance(cause_what, str):
                 what = cause_what

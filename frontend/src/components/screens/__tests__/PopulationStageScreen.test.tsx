@@ -52,7 +52,9 @@ vi.mock("sonner", () => ({
 import { useAppState } from "@/contexts/AppContext";
 import { PopulationStageScreen } from "@/components/screens/PopulationStageScreen";
 import { PopulationExplorer } from "@/components/population/PopulationExplorer";
+import { getPopulationPreview } from "@/api/populations";
 import { mockPopulations } from "@/data/mock-data";
+import { mockPopulationPreview } from "@/data/mock-population-explorer";
 import type { WorkspaceScenario } from "@/types/workspace";
 import type { GenerationResult } from "@/api/types";
 
@@ -123,14 +125,10 @@ function makeDefaultAppState(overrides: Partial<ReturnType<typeof useAppState>> 
     parameterValues: {},
     setParameterValue: vi.fn(),
     scenarios: [],
-    decileData: [],
     selectedTemplateId: "",
     selectTemplate: vi.fn(),
     selectedScenarioId: "",
     setSelectedScenarioId: vi.fn(),
-    startRun: vi.fn(),
-    runLoading: false,
-    runResult: null,
     cloneScenario: vi.fn(),
     deleteScenario: vi.fn(),
     templatesLoading: false,
@@ -220,12 +218,12 @@ describe("PopulationStageScreen — Story 20.4", () => {
     });
 
     it("Quick Preview shows table rows", async () => {
+      vi.mocked(getPopulationPreview).mockResolvedValue(mockPopulationPreview);
       const user = userEvent.setup();
       renderScreen();
       const previewButtons = screen.getAllByTitle(/quick preview/i);
       await user.click(previewButtons[0]);
       await waitFor(() => {
-        // The preview shows row data from mock (household_id column header should be visible)
         expect(screen.getByText("household_id")).toBeInTheDocument();
       });
     });

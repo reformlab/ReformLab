@@ -236,7 +236,7 @@ export function InvestmentDecisionsWizard({ engineConfig, onUpdateEngineConfig }
           <p className="text-xs text-slate-500">Model household technology adoption</p>
         </div>
         <Switch
-          checked={isEnabled}
+          checked={isEnabled ?? false}
           onChange={(e) => handleToggle(e.target.checked)}
           aria-label="Toggle investment decisions"
         />

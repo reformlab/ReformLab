@@ -7,6 +7,8 @@ description: >
   households pay higher rates) with income-weighted redistribution (lower-income
   households receive larger dividends). This dual mechanism provides the strongest
   redistributive impact while maintaining carbon price incentives.
+  The 2026 rate is the one in force in France since 2018. Later years are illustrative
+  values, not an official trajectory, nor are the scales by income official.
 policy_type: carbon_tax
 
 year_schedule:
@@ -15,7 +17,8 @@ year_schedule:
 
 policy:
   rate_schedule:
-    # Base EUR per tonne CO2 - effective rate varies by income
+    # EUR per tonne CO2, multiplied by a factor for each tenth. 2026 rate: in force in France since 2018 (ministry of ecology, energy taxation guide 2026, p. 9).
+    # Later years: illustrative values, not an official trajectory.
     2026: 44.60
     2027: 50.00
     2028: 55.00
@@ -38,6 +41,7 @@ policy:
   redistribution:
     type: "progressive_dividend"
     income_weights:
+      # Illustrative weights, not an official or proposed scale.
       # Weights for progressive redistribution
       # Lower deciles receive higher share of total revenue
       decile_1: 1.5    # Bottom 10% income - highest share
@@ -57,6 +61,7 @@ policy:
   # 1. Tax rate multipliers make higher earners pay more tax
   # 2. Redistribution weights give lower earners more dividend
   thresholds:
+    # Illustrative multipliers, not an official or proposed scale.
     - name: "progressive_rate_multipliers"
       decile_1: 0.5
       decile_2: 0.6

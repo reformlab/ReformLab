@@ -40,7 +40,7 @@ export function RunSummaryPanel({ scenario, populations, portfolios, dataFusionR
   }
 
   const { engineConfig, populationIds, portfolioName, isBaseline, baselineRef, name, status } = scenario;
-  const { startYear, endYear, seed, investmentDecisionsEnabled, logitModel } = engineConfig;
+  const { startYear, endYear, seed } = engineConfig;
 
   // Status badge variant
   const statusVariant: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
@@ -63,16 +63,8 @@ export function RunSummaryPanel({ scenario, populations, portfolios, dataFusionR
   const selectedPops = populationIds.map((id) => allPopulations.find((p) => p.id === id)).filter(Boolean);
 
   // Time horizon
-  const horizonYears = endYear - startYear;
-  const horizonValid = startYear < endYear && horizonYears <= 50;
-
-  // Investment decisions label
-  const investmentLabel = investmentDecisionsEnabled
-    ? `Enabled (${logitModel?.replace(/_/g, " ") ?? "logit model"})`
-    : "Disabled";
-
-  // Total runs — 0 when no population selected (not "1 run")
-  const totalRuns = populationIds.filter((id) => id.trim().length > 0).length;
+  const horizonYears = endYear - startYear + 1;
+  const horizonValid = startYear < endYear && endYear - startYear <= 50;
 
   return (
     <div className="rounded-lg border border-slate-200 bg-white p-4 text-sm space-y-3">
@@ -110,7 +102,7 @@ export function RunSummaryPanel({ scenario, populations, portfolios, dataFusionR
           <span className="text-slate-700 text-right">
             {selectedPops.map((p, i) => (
               <span key={p!.id}>
-                {p!.name} ({p!.households.toLocaleString()})
+                {p!.name} ({p!.households.toLocaleString()} rows)
                 {i < selectedPops.length - 1 ? ", " : ""}
               </span>
             ))}
@@ -134,27 +126,11 @@ export function RunSummaryPanel({ scenario, populations, portfolios, dataFusionR
         )}
       </div>
 
-      {/* Investment decisions */}
-      <div className="flex justify-between">
-        <span className="text-slate-500">Inv. decisions</span>
-        <span className="text-slate-700">{investmentLabel}</span>
-      </div>
-
       {/* Seed */}
       <div className="flex justify-between">
         <span className="text-slate-500">Seed</span>
         <span className="text-slate-700">
           {seed !== null ? `Fixed (seed: ${seed})` : "Random"}
-        </span>
-      </div>
-
-      <Separator />
-
-      {/* Estimated runs */}
-      <div className="flex justify-between font-medium">
-        <span className="text-slate-600">Estimated runs</span>
-        <span className={totalRuns === 0 ? "text-red-500" : "text-slate-900"}>
-          {totalRuns === 0 ? "— no population" : `${totalRuns} ${totalRuns === 1 ? "run" : "runs"}`}
         </span>
       </div>
     </div>

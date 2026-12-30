@@ -20,19 +20,12 @@ import {
   GRID_PROPS,
   AXIS_TICK,
   TOOLTIP_STYLE,
+  type SeriesSpec,
 } from "./chart-theme";
 import { formatLargeNumber } from "@/utils/formatters";
 
 export { CHART_COLORS };
-
-export interface SeriesSpec {
-  /** Column key in the data array. */
-  key: string;
-  /** Human-readable label for legend and tooltip. */
-  label: string;
-  /** Optional CSS color override. Defaults to CHART_COLORS[index]. */
-  color?: string;
-}
+export type { SeriesSpec };
 
 interface MultiRunChartProps {
   /** Row-oriented data array. Each row has xKey plus one entry per series key. */

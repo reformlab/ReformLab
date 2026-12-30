@@ -95,12 +95,10 @@ function getStageStatus(
       }
       break;
     case "engine":
-      // Story 27.6: engine is complete when scenario exists AND
-      // investmentDecisionsEnabled is explicitly set (true or false)
       if (activeScenario !== null) {
-        const { investmentDecisionsEnabled } = activeScenario.engineConfig;
-        // null = not started, false/true = explicitly decided
-        dataSatisfied = investmentDecisionsEnabled !== null;
+        const { startYear, endYear } = activeScenario.engineConfig;
+        // The default years are valid, so they count only once the stage was visited.
+        dataSatisfied = startYear < endYear && (isTouched || !hasStageTouched);
       }
       break;
     case "results":
@@ -158,8 +156,8 @@ function getSummary(
       return activeScenario?.portfolioName ?? null;
     }
     case "population": {
-      // Prefer the explicitly selected population (canonical + legacy) over data fusion result
-      const popId = activeScenario?.populationIds?.[0] ?? selectedPopulationId;
+      // Name only what the scenario will run on, not the population proposed by default
+      const popId = activeScenario ? activeScenario.populationIds?.[0] : selectedPopulationId;
       if (popId) {
         return populations.find((p) => p.id === popId)?.name ?? popId;
       }

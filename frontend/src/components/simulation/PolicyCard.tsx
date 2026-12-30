@@ -36,11 +36,17 @@ import { Input } from "@/components/ui/input";
 /**
  * Format a parameter value for display, matching ParameterRow.formatValue() logic.
  */
-function formatParameterValue(value: number, unit: string): string {
-  if (unit === "%") {
+function formatParameterValue(value: unknown, unit: string): string {
+  if (typeof value === "number" && unit === "%") {
     return `${Math.round(value * 100)}%`;
   }
-  return `${value} ${unit}`;
+  if (Array.isArray(value)) {
+    return value.map((item) => (typeof item === "object" ? JSON.stringify(item) : String(item))).join(", ");
+  }
+  if (typeof value === "object") {
+    return JSON.stringify(value);
+  }
+  return `${String(value)} ${unit}`;
 }
 
 /**
@@ -51,12 +57,12 @@ function formatParameterValue(value: number, unit: string): string {
  */
 function resolveParameterValue(
   paramId: string,
-  entryParameters: Record<string, number>,
+  entryParameters: Record<string, unknown>,
   schema?: Parameter
-): number | null {
+): unknown {
   // Check configured value first
   if (paramId in entryParameters) {
-    return entryParameters[paramId];
+    return entryParameters[paramId] ?? null;
   }
   // Fall back to schema baseline
   if (schema?.baseline !== undefined) {
@@ -93,7 +99,7 @@ function summarizeParameterGroup(
     }
 
     if (!schema) {
-      return `${value}`;
+      return formatParameterValue(value, "").trim();
     }
 
     return formatParameterValue(value, schema.unit);
@@ -299,7 +305,7 @@ export function PolicyCard({
               </Badge>
             )}
             {/* Story 27.3: Collapsed card parameter summaries */}
-            {!isExpanded && (entry.editableParameterGroups || parameterGroups.length > 0) && (
+            {!isExpanded && (entry.editableParameterGroups || parameterGroups.length > 0 || Object.keys(entry.rateSchedule).length > 0) && (
               <div className="flex flex-wrap gap-1.5 mt-1">
                 {/* editableParameterGroups (Story 25.4) */}
                 {entry.editableParameterGroups && entry.editableParameterGroups.length > 0
@@ -685,7 +691,7 @@ export function PolicyCard({
                 <ParameterRow
                   key={param.id}
                   parameter={param}
-                  value={entry.parameters[param.id] ?? param.value}
+                  value={Number(entry.parameters[param.id] ?? param.value)}
                   onChange={(val) => onParameterChange(index, param.id, val)}
                 />
               ))

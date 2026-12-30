@@ -42,7 +42,7 @@ if TYPE_CHECKING:
     from reformlab.indicators.types import IndicatorResult
     from reformlab.orchestrator.panel import PanelOutput
     from reformlab.orchestrator.types import PipelineStep, YearState
-    from reformlab.templates.schema import BaselineScenario, ReformScenario
+    from reformlab.templates.schema import BaselineScenario, PolicyParameters, ReformScenario
 
 
 @dataclass(frozen=True)
@@ -63,6 +63,8 @@ class ScenarioConfig:
             Story 23.3 / AC-2.
         population_source: Optional population source (bundled/uploaded/generated).
             Story 23.3 / AC-2.
+        policy_type: Optional policy type (e.g. "carbon_tax"). Only needed when
+            ``template_name`` is not a shipped template, which has its own type.
     """
 
     template_name: str
@@ -75,6 +77,7 @@ class ScenarioConfig:
     exogenous_series: list[str] | None = None  # Story 21.6 / AC2
     population_id: str | None = None  # Story 23.3 / AC-2
     population_source: str | None = None  # Story 23.3 / AC-2
+    policy_type: str | None = None
 
 
 @dataclass(frozen=True)
@@ -237,6 +240,8 @@ class SimulationResult:
                 revenue_fields = [
                     c for c in column_names if any(c.endswith(s) for s in _rev_suffixes)
                 ]
+                # Revenue handed back to households is spending.
+                cost_fields = [c for c in column_names if c.endswith("redistribution")]
             config_fiscal = FiscalConfig(
                 revenue_fields=revenue_fields,
                 cost_fields=cost_fields,
@@ -468,17 +473,15 @@ class SimulationResult:
 
 
 class SimpleCarbonTaxAdapter:
-    """Transparent demo adapter that reads the rate from the typed policy.
+    """Demo engine that taxes the emissions of each household at the rate of the policy.
 
-    The formula applied is::
+    The formula is::
 
-        rate = policy.rate_schedule[period]   # from the typed CarbonTaxParameters
-        carbon_tax = carbon_emissions × (rate / 44.0)
+        carbon_tax = carbon_emissions (tCO2 per year) × rate (EUR per tCO2)
         disposable_income = income − carbon_tax
 
-    The adapter has **no constructor parameters for rate or year** — it reads
-    both from the policy and period it receives at ``compute()`` time.  This is
-    the whole point of typed policies as runtime source of truth.
+    The rate comes from the ``rate_schedule`` of the policy, for the year simulated: a year
+    without a rate has no tax.
 
     Example::
 
@@ -486,9 +489,7 @@ class SimpleCarbonTaxAdapter:
         >>> result = run_scenario(scenario, adapter=adapter, population=pop, seed=42)
     """
 
-    _BASELINE_RATE = 44.0
-
-    def __init__(self, *, version_string: str = "simple-carbon-tax-v1") -> None:
+    def __init__(self, *, version_string: str = "simple-carbon-tax-v2") -> None:
         self._version_string = version_string
 
     def version(self) -> str:
@@ -501,193 +502,73 @@ class SimpleCarbonTaxAdapter:
         policy: Any,
         period: int,
     ) -> Any:
-        """Apply carbon tax formula to population data.
-
-        Reads ``rate_schedule`` from the typed policy to get the rate for
-        the current ``period``.  Falls back to 0.0 if the period is not
-        in the schedule.
+        """Apply the formula to each household.
 
         Args:
-            population: Population data with household_id, income, carbon_emissions.
-            policy: PolicyConfig whose ``.policy`` is a typed PolicyParameters.
-            period: Simulation year (used to look up the rate schedule).
+            population: Table with household_id, income and carbon_emissions (tCO2 per year).
+            policy: PolicyConfig whose ``.policy`` has a ``rate_schedule`` (EUR per tCO2 by year).
+            period: Simulation year.
 
-        Returns:
-            ComputationResult with carbon_tax and disposable_income columns.
+        Raises:
+            ConfigurationError: If the policy has no rates, or the population no usable household.
         """
         import pyarrow as pa
 
         from reformlab.computation.types import ComputationResult
         from reformlab.interfaces.errors import ConfigurationError
 
-        # Read rate from the typed policy for this period
-        rate_schedule = getattr(policy.policy, "rate_schedule", {})
-        carbon_tax_rate = float(rate_schedule.get(period, 0.0))
-        rate_multiplier = carbon_tax_rate / self._BASELINE_RATE if self._BASELINE_RATE else 1.0
+        parameters = policy.policy
+        rates = parameters.get("rate_schedule") if isinstance(parameters, dict) else getattr(parameters, "rate_schedule", None)
+        if not rates:
+            raise ConfigurationError(
+                field_path="policy.rate_schedule",
+                expected="a rate in EUR per tCO2 for each year, e.g. {2025: 44.6}",
+                actual=parameters,
+                fix="Give the policy a rate_schedule",
+            )
+        ignored = [
+            name
+            for name in ("redistribution", "redistribution_type", "exemptions", "thresholds")
+            if (parameters.get(name) if isinstance(parameters, dict) else getattr(parameters, name, None))
+        ]
+        if ignored:
+            raise ConfigurationError(
+                field_path="policy",
+                expected="a single rate on all emissions: the demo engine knows nothing else",
+                actual=ignored,
+                fix="Run this policy with OpenFisca (uv sync --extra openfisca), or remove these parameters",
+            )
+        # Keys are text when the policy was read from a JSON file
+        rate = float({int(year): value for year, value in rates.items()}.get(period, 0.0))
 
+        required = {"household_id", "income", "carbon_emissions"}
         table = population.tables.get("default")
-        if table is None or table.num_rows == 0:
-            output = self._build_fallback_output(period, rate_multiplier)
-        else:
-            required_columns = {"household_id", "income", "carbon_emissions"}
-            missing = required_columns - set(table.column_names)
-            if missing:
-                raise ConfigurationError(
-                    field_path="population.columns",
-                    expected=f"columns {sorted(required_columns)}",
-                    actual=f"missing {sorted(missing)} in {table.column_names}",
-                    fix="Ensure population CSV contains household_id, income, "
-                    "and carbon_emissions columns",
-                )
-
-            household_ids = table.column("household_id")
-            incomes = table.column("income").to_pylist()
-            emissions = table.column("carbon_emissions").to_pylist()
-            n = len(incomes)
-
-            carbon_taxes = [max(0.0, e * rate_multiplier) for e in emissions]
-            disposable = [incomes[i] - carbon_taxes[i] for i in range(n)]
-
-            output = pa.table(
-                {
-                    "household_id": household_ids,
-                    "year": pa.array([period] * n, type=pa.int64()),
-                    "income": pa.array(incomes, type=pa.float64()),
-                    "carbon_tax": pa.array(carbon_taxes, type=pa.float64()),
-                    "disposable_income": pa.array(disposable, type=pa.float64()),
-                }
+        if table is None or table.num_rows == 0 or not required <= set(table.column_names):
+            raise ConfigurationError(
+                field_path="population",
+                expected=f"at least one household, with columns {sorted(required)}",
+                actual="no household" if table is None or table.num_rows == 0 else table.column_names,
+                fix="Provide a population with household_id, income and carbon_emissions (tCO2 per year)",
             )
 
+        incomes = table.column("income").to_pylist()
+        taxes = [emissions * rate for emissions in table.column("carbon_emissions").to_pylist()]
         return ComputationResult(
-            output_fields=output,
+            output_fields=pa.table(
+                {
+                    "household_id": table.column("household_id"),
+                    "year": pa.array([period] * table.num_rows, type=pa.int64()),
+                    "income": pa.array(incomes, type=pa.float64()),
+                    "carbon_tax": pa.array(taxes, type=pa.float64()),
+                    "disposable_income": pa.array(
+                        [income - tax for income, tax in zip(incomes, taxes, strict=True)], type=pa.float64()
+                    ),
+                }
+            ),
             adapter_version=self._version_string,
             period=period,
-            metadata={"source": "SimpleCarbonTaxAdapter", "rate": carbon_tax_rate},
+            metadata={"source": "SimpleCarbonTaxAdapter", "rate": rate},
         )
-
-    @staticmethod
-    def _build_fallback_output(period: int, rate_multiplier: float) -> Any:
-        """Build synthetic fallback table for empty populations."""
-        import pyarrow as pa
-
-        size = 100
-        income_base = [15000.0 + (i * 800.0) for i in range(size)]
-        carbon_tax_base = [150.0 + (i * 0.5) for i in range(size)]
-        scaled = [max(0.0, tax * rate_multiplier) for tax in carbon_tax_base]
-
-        return pa.table(
-            {
-                "household_id": pa.array(range(size), type=pa.int64()),
-                "year": pa.array([period] * size, type=pa.int64()),
-                "income": pa.array(income_base, type=pa.float64()),
-                "carbon_tax": pa.array(scaled, type=pa.float64()),
-                "disposable_income": pa.array(
-                    [income_base[i] - scaled[i] for i in range(size)],
-                    type=pa.float64(),
-                ),
-            }
-        )
-
-
-def create_quickstart_adapter(
-    *,
-    carbon_tax_rate: float,
-    year: int = 2025,
-    version_string: str = "quickstart-demo-v1",
-) -> ComputationAdapter:
-    """Create a demo adapter for quickstart notebooks.
-
-    .. deprecated::
-        Use ``SimpleCarbonTaxAdapter`` directly instead. This function is
-        retained as a compatibility shim.
-
-    Returns a ``SimpleCarbonTaxAdapter`` wrapped in ``MockAdapter`` for
-    backward compatibility with existing call-sites.
-    """
-    import pyarrow as pa
-
-    from reformlab.computation.mock_adapter import MockAdapter
-    from reformlab.computation.types import PolicyConfig
-    from reformlab.interfaces.errors import ConfigurationError
-
-    if year < 0:
-        raise ConfigurationError(
-            field_path="year",
-            expected="non-negative integer year",
-            actual=year,
-            fix="Provide a valid year (0 or greater)",
-        )
-    if carbon_tax_rate < 0:
-        raise ConfigurationError(
-            field_path="carbon_tax_rate",
-            expected="non-negative tax rate",
-            actual=carbon_tax_rate,
-            fix="Provide a non-negative tax rate value",
-        )
-
-    baseline_rate = 44.0
-    rate_multiplier = carbon_tax_rate / baseline_rate if baseline_rate else 1.0
-
-    # Fallback output for empty-population calls (backward compatibility)
-    _fallback_size = 100
-    income_base = [15000.0 + (i * 800.0) for i in range(_fallback_size)]
-    carbon_tax_base = [150.0 + (i * 0.5) for i in range(_fallback_size)]
-    scaled_carbon_tax = [max(0.0, tax * rate_multiplier) for tax in carbon_tax_base]
-
-    fallback_output = pa.table(
-        {
-            "household_id": pa.array(range(_fallback_size), type=pa.int64()),
-            "year": pa.array([year] * _fallback_size, type=pa.int64()),
-            "income": pa.array(income_base, type=pa.float64()),
-            "carbon_tax": pa.array(scaled_carbon_tax, type=pa.float64()),
-            "disposable_income": pa.array(
-                [income_base[i] - scaled_carbon_tax[i] for i in range(_fallback_size)],
-                type=pa.float64(),
-            ),
-        }
-    )
-
-    def _compute_from_population(
-        population: PopulationData, policy: PolicyConfig, period: int
-    ) -> pa.Table:
-        """Compute carbon tax output from actual population data."""
-        table = population.tables.get("default")
-        if table is None or table.num_rows == 0:
-            return fallback_output
-
-        required_columns = {"household_id", "income", "carbon_emissions"}
-        missing = required_columns - set(table.column_names)
-        if missing:
-            raise ConfigurationError(
-                field_path="population.columns",
-                expected=f"columns {sorted(required_columns)}",
-                actual=f"missing {sorted(missing)} in {table.column_names}",
-                fix="Ensure population CSV contains household_id, income, and carbon_emissions columns",
-            )
-
-        household_ids = table.column("household_id")
-        incomes = table.column("income").to_pylist()
-        emissions = table.column("carbon_emissions").to_pylist()
-        n = len(incomes)
-
-        carbon_taxes = [max(0.0, e * rate_multiplier) for e in emissions]
-        disposable = [incomes[i] - carbon_taxes[i] for i in range(n)]
-
-        return pa.table(
-            {
-                "household_id": household_ids,
-                "year": pa.array([period] * n, type=pa.int64()),
-                "income": pa.array(incomes, type=pa.float64()),
-                "carbon_tax": pa.array(carbon_taxes, type=pa.float64()),
-                "disposable_income": pa.array(disposable, type=pa.float64()),
-            }
-        )
-
-    return MockAdapter(
-        default_output=fallback_output,
-        version_string=version_string,
-        compute_fn=_compute_from_population,
-    )
 
 
 def check_memory_requirements(
@@ -973,10 +854,12 @@ def run_scenario(
 
             why = f"{why}{context_suffix}" if why else context_suffix.strip() or "An operational step failed"
 
+            user_can_fix = isinstance(root_cause, ApiMappingError)
             raise SimulationError(
                 f"{what} — {why} — {fix}",
-                cause=exc,
+                cause=root_cause if user_can_fix else exc,
                 fix=fix,
+                status_code=422 if user_can_fix else 500,
                 partial_states=exc.partial_states,
             ) from exc
         else:
@@ -1084,6 +967,45 @@ def _sanitize_error_text(value: str) -> str:
         return "An internal error occurred"
     cleaned = _ERROR_PREFIX_RE.sub("", text)
     return cleaned.strip(" :-")
+
+
+def _resolve_policy(scenario: ScenarioConfig) -> PolicyParameters:
+    """Build the typed policy: the template's parameters, then the scenario's."""
+    from reformlab.computation.types import deserialize_policy, serialize_policy
+    from reformlab.templates.packs import find_template
+
+    template = find_template(scenario.template_name)
+    if template is None or template.policy_type is None:
+        return deserialize_policy(scenario.policy, scenario.policy_type)
+    return deserialize_policy(
+        {**serialize_policy(template.policy), **scenario.policy},
+        template.policy_type.value,
+    )
+
+
+def _with_policy_type(parameters: dict[str, Any], policy: PolicyParameters) -> dict[str, Any]:
+    """Add the type of the policy to its recorded parameters: a replication needs it."""
+    from reformlab.templates.exceptions import TemplateError
+    from reformlab.templates.schema import infer_policy_type
+
+    try:
+        return {**parameters, "policy_type": infer_policy_type(policy).value}
+    except TemplateError:  # The type was never given
+        return parameters
+
+
+def _computed_assumptions(yearly_states: dict[int, YearState]) -> list[dict[str, Any]]:
+    """Collect the assumptions reported by the computations, for the manifest."""
+    from reformlab.governance.capture import capture_assumptions
+    from reformlab.orchestrator.computation_step import COMPUTATION_RESULT_KEY
+
+    collected: dict[str, Any] = {}
+    for year in sorted(yearly_states):
+        result = yearly_states[year].data.get(COMPUTATION_RESULT_KEY)
+        metadata = getattr(result, "metadata", None)
+        if isinstance(metadata, dict):
+            collected.update(metadata.get("assumptions") or {})
+    return capture_assumptions(defaults=collected, source_label="computation")
 
 
 def _translate_policy_for_live_execution(
@@ -1705,6 +1627,7 @@ def _run_direct_scenario(
             year=failed_year,
             step_name=failed_step,
             partial_states=yearly_states,
+            original_error=workflow_result.metadata.get("original_error"),
         )
 
     orchestrator_result = OrchestratorResult(
@@ -1759,9 +1682,10 @@ def _run_direct_scenario(
         openfisca_version=adapter_version,
         adapter_version=adapter_version,
         scenario_version=scenario.version,
-        policy=serialized_policy,
+        policy=_with_policy_type(serialized_policy, execution_policy),
         seeds={"master": seed} if seed is not None else {},
-        assumptions=_coerce_dict_list(workflow_result.metadata.get("assumptions")),  # type: ignore[arg-type]
+        assumptions=_coerce_dict_list(workflow_result.metadata.get("assumptions"))  # type: ignore[arg-type]
+        + _computed_assumptions(yearly_states),
         mappings=_coerce_dict_list(workflow_result.metadata.get("mappings")),  # type: ignore[arg-type]
         warnings=_coerce_string_list(workflow_result.metadata.get("warnings")),
         step_pipeline=_coerce_string_list(workflow_result.metadata.get("step_pipeline")),
@@ -1800,8 +1724,7 @@ def _initialize_default_adapter_for_direct(
 ) -> ComputationAdapter:
     """Create a default adapter for direct-scenario execution.
 
-    Story 23.4: Prefers live OpenFiscaApiAdapter, falls back to
-    SimpleCarbonTaxAdapter for demo scenarios when OpenFisca is not installed.
+    OpenFisca by default, precomputed files in replay mode.
     """
     from reformlab.interfaces.errors import ConfigurationError
 
@@ -1819,28 +1742,29 @@ def _initialize_default_adapter_for_direct(
                 fix=f"Ensure precomputed data files exist in {data_dir}",
             ) from exc
 
-    # Story 23.4: Try live adapter first
+    return _create_live_adapter()
+
+
+def _create_live_adapter() -> ComputationAdapter:
+    """Start OpenFisca. Nothing replaces it silently: another engine would give other figures."""
+    from reformlab.interfaces.errors import ConfigurationError
+
     try:
         from reformlab.computation.openfisca_api_adapter import OpenFiscaApiAdapter
-        from reformlab.computation.result_normalizer import (
-            _DEFAULT_LIVE_OUTPUT_VARIABLES,
-        )
+        from reformlab.computation.result_normalizer import _DEFAULT_LIVE_OUTPUT_VARIABLES
 
         return OpenFiscaApiAdapter(
             country_package="openfisca_france",
             output_variables=_DEFAULT_LIVE_OUTPUT_VARIABLES,
         )
-    except ImportError:
-        # OpenFisca not installed — use demo adapter for quickstart scenarios
-        return SimpleCarbonTaxAdapter()
     except Exception as exc:
         raise ConfigurationError(
             field_path="adapter",
             expected="initializable live OpenFisca adapter",
             actual=str(exc),
             fix=(
-                "Ensure OpenFisca is properly installed, or pass "
-                "adapter=create_quickstart_adapter(carbon_tax_rate=44.6) explicitly"
+                "Install OpenFisca: uv sync --extra openfisca. For a demo without it, "
+                "pass adapter=SimpleCarbonTaxAdapter()"
             ),
         ) from exc
 
@@ -1879,7 +1803,7 @@ def _execute_orchestration(
         NormalizationError,
         create_live_normalizer,
     )
-    from reformlab.computation.types import PolicyConfig, deserialize_policy, serialize_policy
+    from reformlab.computation.types import PolicyConfig, serialize_policy
     from reformlab.governance.manifest import RunManifest
     from reformlab.interfaces.errors import SimulationError
     from reformlab.orchestrator.computation_step import ComputationStep
@@ -1888,8 +1812,7 @@ def _execute_orchestration(
     from reformlab.orchestrator.types import OrchestratorResult, YearState
     from reformlab.templates.workflow import WorkflowResult
 
-    # Reconstruct typed PolicyParameters from the dict-based ScenarioConfig.
-    typed_policy = deserialize_policy(scenario.policy)
+    typed_policy = _resolve_policy(scenario)
 
     # Story 24.2: Translate domain policy for live execution
     typed_policy = _translate_policy_for_live_execution(typed_policy, scenario.template_name)
@@ -1919,6 +1842,8 @@ def _execute_orchestration(
         "policy": normalized_params,
         "additional_warnings": list(additional_warnings or []),
     }
+    if scenario.population_path is not None:
+        request["input_paths"] = {"population": scenario.population_path}
 
     # Use seed from run_config if provided, otherwise from scenario
     seed = run_config.seed if run_config.seed is not None else scenario.seed
@@ -1980,6 +1905,7 @@ def _execute_orchestration(
             year=failed_year,
             step_name=failed_step,
             partial_states=yearly_states,
+            original_error=workflow_result.metadata.get("original_error"),
         )
 
     orchestrator_result = OrchestratorResult(
@@ -2034,9 +1960,10 @@ def _execute_orchestration(
         openfisca_version=adapter_version,
         adapter_version=adapter_version,
         scenario_version="1.0.0",
-        policy=normalized_params,
+        policy=_with_policy_type(normalized_params, typed_policy),
         seeds={"master": seed} if seed is not None else {},
-        assumptions=_coerce_dict_list(workflow_result.metadata.get("assumptions")),  # type: ignore[arg-type]
+        assumptions=_coerce_dict_list(workflow_result.metadata.get("assumptions"))  # type: ignore[arg-type]
+        + _computed_assumptions(yearly_states),
         mappings=_coerce_dict_list(workflow_result.metadata.get("mappings")),  # type: ignore[arg-type]
         warnings=_coerce_string_list(workflow_result.metadata.get("warnings")),
         step_pipeline=_coerce_string_list(workflow_result.metadata.get("step_pipeline")),
@@ -2074,36 +2001,12 @@ def _execute_orchestration(
 def _initialize_default_adapter(run_config: RunConfig) -> ComputationAdapter:
     """Create the default adapter when one is not provided.
 
-    Story 23.4: Prefers live OpenFiscaApiAdapter, uses replay adapter
-    when explicitly requested.
+    OpenFisca by default, precomputed files in replay mode.
     """
     from reformlab.interfaces.errors import ConfigurationError
 
     if run_config.runtime_mode == "live":
-        # Story 23.4 / AC-1: Live mode prefers OpenFiscaApiAdapter
-        try:
-            from reformlab.computation.openfisca_api_adapter import OpenFiscaApiAdapter
-            from reformlab.computation.result_normalizer import (
-                _DEFAULT_LIVE_OUTPUT_VARIABLES,
-            )
-
-            return OpenFiscaApiAdapter(
-                country_package="openfisca_france",
-                output_variables=_DEFAULT_LIVE_OUTPUT_VARIABLES,
-            )
-        except ImportError:
-            # OpenFisca not installed — use demo adapter
-            return SimpleCarbonTaxAdapter()
-        except Exception as exc:
-            raise ConfigurationError(
-                field_path="adapter",
-                expected="initializable live OpenFisca adapter",
-                actual=str(exc),
-                fix=(
-                    "Ensure OpenFisca is properly installed, or pass "
-                    "adapter=SimpleCarbonTaxAdapter() explicitly"
-                ),
-            ) from exc
+        return _create_live_adapter()
     else:
         # Replay mode: precomputed file adapter
         data_dir = _resolve_openfisca_data_dir(run_config)

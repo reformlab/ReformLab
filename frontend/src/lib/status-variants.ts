@@ -8,9 +8,9 @@
  * ResultDetailView, and comparison-helpers.
  */
 
-import type { BadgeVariant } from "@/components/ui/badge";
+import type { BadgeProps } from "@/components/ui/badge";
 
-export type StatusVariant = BadgeVariant;
+export type StatusVariant = NonNullable<BadgeProps["variant"]>;
 
 /**
  * Returns the badge variant for a given status string.

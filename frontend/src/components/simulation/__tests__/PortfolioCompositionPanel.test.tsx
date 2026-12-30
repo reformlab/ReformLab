@@ -3,11 +3,11 @@
 import { render, screen, fireEvent, act } from "@testing-library/react";
 
 import { PortfolioCompositionPanel } from "@/components/simulation/PortfolioCompositionPanel";
-import type { CompositionEntry } from "@/components/simulation/PortfolioCompositionPanel";
+import type { CompositionEntry } from "@/api/types";
 import { mockTemplates } from "@/data/mock-data";
 
 const baseEntry = (id: string): CompositionEntry => ({
-  templateId: id,
+  instanceId: "test", templateId: id,
   name: mockTemplates.find((t) => t.id === id)?.name ?? id,
   parameters: {},
   rateSchedule: {},
@@ -61,6 +61,21 @@ describe("PortfolioCompositionPanel", () => {
 
     expect(screen.getByText(/Carbon Tax — Flat Rate/)).toBeInTheDocument();
     expect(screen.getByText(/Energy Efficiency Subsidy/)).toBeInTheDocument();
+  });
+
+  it("shows the rate of a saved policy that has no parameter group", () => {
+    render(
+      <PortfolioCompositionPanel
+        templates={mockTemplates}
+        composition={[{ ...baseEntry("carbon_tax"), policy_type: "carbon_tax", rateSchedule: { 2026: 44.6, 2027: 50 } }]}
+        onReorder={() => {}}
+        onRemove={() => {}}
+        onParameterChange={() => {}}
+        onRateScheduleChange={() => {}}
+      />,
+    );
+
+    expect(screen.getByText("Schedule: 44.6 in 2026")).toBeInTheDocument();
   });
 
   it("move-up disabled for first item (AC-3)", () => {

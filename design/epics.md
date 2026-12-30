@@ -9,13 +9,13 @@ stepsCompleted:
   - step-03-create-stories
   - step-04-final-validation
 inputDocuments:
-  - _bmad-output/planning-artifacts/prd.md
-  - _bmad-output/planning-artifacts/architecture.md
-  - _bmad-output/planning-artifacts/ux-design-specification.md
+  - design/prd.md
+  - design/architecture.md
+  - design/ux-design-specification.md
 source_documents:
-  - _bmad-output/planning-artifacts/prd.md
-  - _bmad-output/planning-artifacts/architecture.md
-  - _bmad-output/planning-artifacts/ux-design-specification.md
+  - design/prd.md
+  - design/architecture.md
+  - design/ux-design-specification.md
 ---
 
 # Epics and Stories
@@ -34,6 +34,7 @@ Epics 1-24 are complete (see git history and implementation artifacts for detail
 | EPIC-27 | Workspace UX Stabilization | 3 | done | 16 |
 | EPIC-28 | Investment Decisions — Technology-Set as a First-Class Concept | 4 | done | 6 |
 | EPIC-29 | OpenFisca Variable Coverage and Live-Output Recovery | 3 | done | 5 |
+| EPIC-30 | Population & Investment-Decisions UX Fixes | 4 | backlog | 4 |
 
 ## Conventions
 
@@ -132,8 +133,8 @@ Analyst can move through the canonical five-stage workspace, configure optional 
 **PRD Refs:** FR43, FR46, UX-DR7, UX-DR8, UX-DR9, UX-DR10
 
 **Primary source documents:**
-- `_bmad-output/planning-artifacts/ux-design-specification.md` (Revision 4.1, dated 2026-04-01)
-- `_bmad-output/planning-artifacts/prd.md`
+- `design/ux-design-specification.md` (Revision 4.1, dated 2026-04-01)
+- `design/prd.md`
 
 | ID | Type | Pri | SP | Title | Status | PRD Refs |
 |------|------|-----|----|-------|--------|----------|
@@ -402,9 +403,9 @@ Close the Policies redesign with validation and regression coverage for the revi
 **PRD Refs:** FR25, FR26, FR32, FR32a, FR32c, UX-DR6, UX-DR11, UX-DR12, UX-DR13, UX-DR14, UX-DR15
 
 **Primary source documents:**
-- `_bmad-output/planning-artifacts/ux-design-specification.md` (Revision 4.1, dated 2026-04-01)
-- `_bmad-output/planning-artifacts/prd.md`
-- `_bmad-output/planning-artifacts/architecture.md`
+- `design/ux-design-specification.md` (Revision 4.1, dated 2026-04-01)
+- `design/prd.md`
+- `design/architecture.md`
 
 | ID | Type | Pri | SP | Title | Status | PRD Refs |
 |------|------|-----|----|-------|--------|----------|
@@ -1040,3 +1041,71 @@ Reference: `_bmad-output/implementation-artifacts/29-4-sweep-test-fixtures-off-g
 Add regression coverage for schema-mismatch handling in `panel.py` so future output-shape regressions are caught early.
 
 Reference: `_bmad-output/implementation-artifacts/29-5-add-concat-tables-schema-mismatch-regression-tests.md`
+
+## Epic 30: Population & Investment-Decisions UX Fixes
+
+**User outcome:** the Population library and the Investment-Decisions flow stop blocking and misleading analysts — population cards show real row counts instead of "0 rows", new scenarios default to a policy-derived name, the technology step can be cleared and reflects the actual default set, and Investment Decisions is once again reachable as its own workspace stage.
+
+**Status:** backlog
+
+**Builds on:** EPIC-26 (five-stage workspace migration) and EPIC-28 (technology-set as a first-class concept). Several findings indicate EPIC-26/EPIC-28 deliverables regressed or were closed without the intended UI wiring.
+
+**PRD Refs:** FR32 (no-code stage GUI), FR32a (population inherited across stages), FR32c (Scenario stage configuration), FR60 (Investment Decisions wizard)
+
+**Source documents:**
+- Code-review findings, 2026-05-27 (population library + investment-decisions flow)
+- `frontend/src/components/screens/PopulationLibraryScreen.tsx:79`, `PopulationStageScreen.tsx:155-165`
+- `frontend/src/contexts/AppContext.tsx:691-732`, `frontend/src/utils/naming.ts:583-609`
+- `frontend/src/components/engine/TechnologyStep.tsx:487-514`, `InvestmentDecisionsWizard.tsx:59-64`
+- `frontend/src/types/workspace.ts:174-179` (STAGES has four entries; EPIC-26 specified five)
+
+| ID | Type | Pri | SP | Title | Status | PRD Refs |
+|----|------|-----|----|-------|--------|----------|
+| BKL-3001 | Story | P1 | 2 | Fix population card "0 rows" display (async-preview race + missing zero-guard) | backlog | FR32 |
+| BKL-3002 | Story | P1 | 3 | Default new-scenario name from selected policy/template names | backlog | FR32c |
+| BKL-3003 | Story | P0 | 5 | Technology-step fixes: clear/reset control, dynamic alternative counts, real population incumbents | backlog | FR60 |
+| BKL-3004 | Spike | P1 | 3 | Investigate & restore the dedicated Investment Decisions stage (EPIC-26 five-stage regression) | backlog | FR32, FR60 |
+
+## Epic-Level Acceptance Criteria
+
+- Population cards never display "0 rows" for a population that has rows; the count reflects either the resolved preview total or a non-zero fallback, and a genuinely empty population is labelled distinctly.
+- A newly created scenario's default name is derived from the selected policy/template composition rather than only the population, falling back gracefully when no policy is selected.
+- The Investment-Decisions technology step exposes a way to clear/reset the selected technology set, shows alternative counts derived from the actual set, and reflects population incumbents from real population data.
+- The root cause of the four-stage vs. five-stage discrepancy is documented (regression vs. falsely-closed story), and Investment Decisions is reachable as a dedicated stage consistent with EPIC-26's intent.
+- All existing frontend and backend quality checks pass (ruff, mypy, typecheck, lint, pytest, vitest).
+
+### Story 30.1: Fix population card "0 rows" display (async-preview race + missing zero-guard)
+
+**Status:** backlog
+**Dependencies:** None
+
+Population cards compute `totalRows = previewMeta?.totalRows ?? population.households`, where `previewMeta` arrives via an async per-card `getPopulationPreview(id, {limit: 1})` fetch. Until that resolves the card shows the static fallback, and there is no guard against a preview that legitimately (or erroneously) returns `total_rows: 0`. As a result "French Household Example 2024" (`fr-synthetic-2024`) sometimes shows "0 rows". Resolve the race and add a sensible zero-guard so a populated population never renders as empty, while a truly empty population is still distinguishable.
+
+Reference: `_bmad-output/implementation-artifacts/30-1-fix-population-card-zero-rows-display.md`
+
+### Story 30.2: Default new-scenario name from selected policy/template names
+
+**Status:** backlog
+**Dependencies:** None
+
+`createNewScenario()` calls `generateScenarioSuggestion()` with an empty `composition` array, so new scenarios fall back to population-based names like `"Untitled (FR Synthetic 2024)"` rather than a name derived from the selected policy/template. Pass the selected template/policy context into the naming logic so a new scenario's default name reflects its policies, falling back to the population-based name (and then to a generic name) when no policy is selected.
+
+Reference: `_bmad-output/implementation-artifacts/30-2-default-scenario-name-from-policy-names.md`
+
+### Story 30.3: Technology-step fixes: clear/reset control, dynamic alternative counts, real population incumbents
+
+**Status:** backlog
+**Dependencies:** None
+
+The Investment-Decisions technology step has three defects that combine to block users: (1) once the default French technology set is loaded, there is no control to clear/reset it back to null, so a user who picked it cannot back out; (2) the "5 heating, 6 vehicle" counts are hard-coded strings rather than derived from the loaded set; and (3) `populationIncumbents` is stubbed to empty sets behind a deferred Story 28.4 TODO, so the population-aware badges/warnings never reflect real data. Add a clear/reset affordance, derive alternative counts from the actual technology set, and wire real population incumbents from the active population. Confirm whether a validation check is also needed so progression isn't silently blocked.
+
+Reference: `_bmad-output/implementation-artifacts/30-3-technology-step-clear-dynamic-counts-incumbents.md`
+
+### Story 30.4: Investigate & restore the dedicated Investment Decisions stage (EPIC-26 five-stage regression)
+
+**Status:** backlog
+**Dependencies:** Story 30.3
+
+EPIC-26 (stories 26-1 "migrate nav rail to five stages" and 26-2 "extract Investment Decisions into a dedicated Stage 3") is marked `done` in `sprint-status.yaml`, but `workspace.ts` `STAGES` currently defines only four stages and Investment Decisions is embedded inside the Engine/Scenario stage via `InvestmentDecisionsWizard`. **Investigation-first:** before changing UI, determine via git history whether the five-stage work was implemented and later reverted, or whether 26-1/26-2 were closed without the dedicated stage ever shipping. Document the finding. Then restore Investment Decisions as a dedicated stage consistent with EPIC-26's `UX-DR6`/`UX-DR11` intent (five-stage nav rail; Investment Decisions as Stage 3, optional and skippable when disabled), reconciling the sprint-status records with reality.
+
+Reference: `_bmad-output/implementation-artifacts/30-4-investigate-restore-investment-decisions-stage.md`

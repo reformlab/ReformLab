@@ -18,8 +18,10 @@ from dataclasses import replace
 from typing import TYPE_CHECKING, Any, Literal
 
 import pyarrow as pa
+import pyarrow.compute as pc
 
 from reformlab.computation.translator import TranslationError, translate_policy
+from reformlab.data.weights import WEIGHT_COLUMN
 from reformlab.orchestrator.computation_step import (
     COMPUTATION_METADATA_KEY,
     COMPUTATION_RESULT_KEY,
@@ -56,6 +58,9 @@ _LIVE_TRANSLATED_POLICY_TYPES = frozenset({
 })
 _LIVE_PASSTHROUGH_POLICY_TYPES = frozenset({"carbon_tax", "rebate", "feebate"})
 
+
+# Household characteristics that every policy result repeats
+_HOUSEHOLD_COLUMNS = ("income", WEIGHT_COLUMN)
 
 # ============================================================================
 # Error class
@@ -128,6 +133,13 @@ def _merge_policy_results(
     keeps column names as-is. Subsequent results prefix columns with
     ``{policy_type}_`` to avoid collisions. If two policies share the
     same policy_type, ALL are prefixed with ``{policy_type}_{index}_``.
+
+    ``income`` and ``household_weight`` describe the household, not the policy:
+    they are kept once, without a prefix, and must be the same in every result.
+
+    When every result has ``income`` and ``disposable_income``, the merged table
+    gets one more ``disposable_income`` without a prefix: income plus what each
+    policy adds or takes. Each policy's own value keeps its prefix.
 
     All policy results must contain identical ``household_id`` sets with
     no duplicates — mismatches raise ``PortfolioComputationStepError``
@@ -208,6 +220,13 @@ def _merge_policy_results(
 
     has_duplicate_types = any(count > 1 for count in type_counts.values())
 
+    # Household characteristics, already in the merged table
+    kept_once: set[str] = set()
+    combine = len(results) > 1 and all(
+        {"income", "disposable_income"} <= set(r.output_fields.column_names) for r in results
+    )
+    own_disposable: list[str] = []
+
     # Build merged table starting from household_id of first result
     merged = results[0].output_fields.select(["household_id"])
 
@@ -232,7 +251,16 @@ def _merge_policy_results(
         col_arrays = [table.column("household_id")]
         col_names = ["household_id"]
         for col_name in non_id_cols:
-            new_name = f"{prefix}{col_name}" if prefix else col_name
+            if col_name in kept_once:
+                _check_same_households(results[0], result, col_name, i, policy_cfg)
+                continue
+            new_name = f"{prefix}{col_name}"
+            if combine and col_name == "disposable_income":
+                new_name = f"{prefix or f'{ptype}_'}{col_name}"
+                own_disposable.append(new_name)
+            if col_name in _HOUSEHOLD_COLUMNS:
+                kept_once.add(col_name)
+                new_name = col_name
             col_arrays.append(table.column(col_name))
             col_names.append(new_name)
         renamed_table = pa.table(
@@ -252,7 +280,46 @@ def _merge_policy_results(
                 join_type="left outer",
             )
 
+    if combine:
+        total = income = merged.column("income")
+        for column in own_disposable:
+            total = pc.add(total, pc.subtract(merged.column(column), income))
+        merged = merged.append_column("disposable_income", total)
+
     return merged
+
+
+def _check_same_households(
+    first: ComputationResult,
+    other: ComputationResult,
+    column: str,
+    index: int,
+    policy_cfg: PortfolioPolicyConfig,
+) -> None:
+    """Refuse to merge results that do not describe the same households."""
+    if column not in first.output_fields.column_names:
+        return
+    values = [
+        dict(
+            zip(
+                r.output_fields.column("household_id").to_pylist(),
+                r.output_fields.column(column).to_pylist(),
+                strict=True,
+            )
+        )
+        for r in (first, other)
+    ]
+    if values[0] != values[1]:
+        name = policy_cfg.name or f"policy_{index}"
+        raise PortfolioComputationStepError(
+            f"Policy[{index}] '{name}' has another {column!r} than policy[0] "
+            "for the same households",
+            year=other.period,
+            adapter_version=other.adapter_version,
+            policy_index=index,
+            policy_name=name,
+            policy_type=policy_cfg.policy_type.value if policy_cfg.policy_type else "",
+        )
 
 
 # ============================================================================
@@ -460,11 +527,19 @@ class PortfolioComputationStep:
         # Build merged ComputationResult for panel compatibility
         from reformlab.computation.types import ComputationResult
 
+        assumptions: dict[str, Any] = {}
+        for result in policy_results:
+            assumptions.update(result.metadata.get("assumptions") or {})
+
         merged_result = ComputationResult(
             output_fields=merged_table,
             adapter_version=adapter_version,
             period=year,
-            metadata={"source": "portfolio", "policy_count": len(policy_results)},
+            metadata={
+                "source": "portfolio",
+                "policy_count": len(policy_results),
+                "assumptions": assumptions,
+            },
             entity_tables={},
         )
 

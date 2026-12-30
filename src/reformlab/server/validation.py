@@ -11,7 +11,9 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime, timezone
-from typing import TYPE_CHECKING, Callable, Literal
+from typing import TYPE_CHECKING, Callable, Literal, cast
+
+from fastapi import HTTPException
 
 from reformlab.server.models import (
     PreflightRequest,
@@ -610,10 +612,9 @@ def _check_population_executable(request: PreflightRequest) -> ValidationCheckRe
         # AC-4: Lightweight schema validation — check for minimum required columns
         # Required columns for live execution (minimum viable schema):
         #   - household_id: entity identifier
-        #   - income: pre-tax household income
-        #   - disposable_income: post-tax household income (needed for redistribution)
-        #   - carbon_tax: carbon tax liability (needed for policy scenarios)
-        required_columns = {"household_id", "income", "disposable_income", "carbon_tax"}
+        #   - income: household income before the policy
+        # disposable_income and carbon_tax are results of the run.
+        required_columns = {"household_id", "income"}
         try:
             suffixes = tuple(part.lower() for part in resolved.data_path.suffixes)
             if suffixes[-2:] == (".csv", ".gz") or suffixes[-1:] == (".csv",):
@@ -704,7 +705,17 @@ def _check_runtime_info(request: PreflightRequest) -> ValidationCheckResult:
             message="Using replay mode — results come from precomputed outputs",
         )
 
-    adapter = get_adapter()
+    try:
+        adapter = get_adapter()
+    except HTTPException as exc:
+        detail = cast("dict[str, str]", exc.detail)
+        return ValidationCheckResult(
+            id="runtime-info",
+            label="Runtime status",
+            passed=False,
+            severity="error",
+            message=f"{detail['why']}. {detail['fix']}",
+        )
 
     if isinstance(adapter, MockAdapter):
         return ValidationCheckResult(
@@ -789,7 +800,6 @@ def _check_portfolio_runtime_availability(request: PreflightRequest) -> Validati
 
     # Check runtime availability for each policy
     # Runtime availability is determined by policy type
-    # Story 24.2: subsidy, vehicle_malus, energy_poverty_aid are now live_ready
     from reformlab.server.routes.templates import LIVE_READY_TYPES
 
     unavailable_policies = []

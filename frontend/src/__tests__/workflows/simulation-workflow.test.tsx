@@ -63,6 +63,7 @@ vi.mock("@/contexts/AppContext", () => ({
       lastRunId: null,
     },
     updateExecutionCell: vi.fn(),
+    refetchResults: vi.fn(() => Promise.resolve()),
     updateScenarioField: vi.fn(),
   }),
   AppProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
@@ -128,7 +129,7 @@ describe("Simulation Runner workflow", () => {
       });
       expect(runScenario).toHaveBeenCalledWith(
         expect.objectContaining({
-          template_name: "carbon-tax-flat",
+          portfolio_name: "carbon-tax-flat",
           population_id: "fr-synthetic-2024",
           start_year: 2025,
           end_year: 2030,
@@ -188,7 +189,7 @@ describe("Simulation Runner workflow", () => {
       expect(screen.getByText("Policy B")).toBeInTheDocument();
 
       // Delete the first result
-      const deleteButtons = screen.getAllByRole("button", { name: /delete/i });
+      const deleteButtons = screen.getAllByRole("button", { name: /^delete run/i });
       const user = userEvent.setup();
       await user.click(deleteButtons[0]);
 

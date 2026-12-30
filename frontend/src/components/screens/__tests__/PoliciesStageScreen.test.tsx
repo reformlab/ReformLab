@@ -33,6 +33,11 @@ vi.mock("@/api/portfolios", () => ({
   validatePortfolio: vi.fn(),
 }));
 
+vi.mock("@/api/templates", () => ({
+  getTemplate: vi.fn(),
+  createBlankPolicy: vi.fn(),
+}));
+
 // Story 25.2: Mock categories API
 vi.mock("@/api/categories", () => ({
   listCategories: vi.fn(),
@@ -59,10 +64,11 @@ import {
   deletePortfolio,
 } from "@/api/portfolios";
 import { listCategories } from "@/api/categories";
+import { getTemplate } from "@/api/templates";
 import { PoliciesStageScreen } from "@/components/screens/PoliciesStageScreen";
 import { mockTemplates } from "@/data/mock-data";
 import type { WorkspaceScenario } from "@/types/workspace";
-import type { PortfolioListItem } from "@/api/types";
+import type { PortfolioListItem, TemplateDetailResponse } from "@/api/types";
 
 // ============================================================================
 // Helpers
@@ -116,16 +122,12 @@ function makeDefaultAppState(overrides: Partial<ReturnType<typeof useAppState>> 
     parameterValues: {},
     setParameterValue: vi.fn(),
     scenarios: [],
-    decileData: [],
     selectedPopulationId: "",
     setSelectedPopulationId: vi.fn(),
     selectedTemplateId: "",
     selectTemplate: vi.fn(),
     selectedScenarioId: "",
     setSelectedScenarioId: vi.fn(),
-    startRun: vi.fn(),
-    runLoading: false,
-    runResult: null,
     cloneScenario: vi.fn(),
     deleteScenario: vi.fn(),
     populationsLoading: false,
@@ -157,8 +159,15 @@ function renderScreen(overrides: Partial<ReturnType<typeof useAppState>> = {}) {
   return render(<PoliciesStageScreen />);
 }
 
-function addTemplate(name: RegExp = /Carbon Tax.*Flat Rate/i) {
-  fireEvent.click(screen.getByRole("button", { name }));
+/** Add a policy; the screen first asks the server for the details of the template. */
+async function clickTemplate(button: HTMLElement) {
+  await act(async () => {
+    fireEvent.click(button);
+  });
+}
+
+async function addTemplate(name: RegExp = /Carbon Tax.*Flat Rate/i) {
+  await clickTemplate(screen.getByRole("button", { name }));
 }
 
 // ============================================================================
@@ -169,6 +178,17 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(validatePortfolio).mockResolvedValue({ conflicts: [], is_compatible: true });
   vi.mocked(createPortfolio).mockResolvedValue("v-abc123");
+  vi.mocked(getTemplate).mockResolvedValue({
+    parameter_groups: ["Tax Rates"],
+    default_policy: {
+      rate_schedule: { "2026": 44.6 },
+      exemptions: [],
+      thresholds: [],
+      covered_categories: ["transport_fuel"],
+      redistribution_type: "lump_sum",
+      malus_rate_per_gkm: 50,
+    },
+  } as unknown as TemplateDetailResponse);
   vi.mocked(getPortfolio).mockResolvedValue({
     name: "my-portfolio",
     description: "Test",
@@ -197,6 +217,9 @@ afterEach(() => {
 // ============================================================================
 // AC-1: Inline layout
 // ============================================================================
+
+// The draft of the composition must not pass from one test to the next.
+afterEach(() => { localStorage.clear(); });
 
 describe("PoliciesStageScreen — AC-1: Inline layout", () => {
   it("renders template browser section heading", () => {
@@ -237,10 +260,10 @@ describe("PoliciesStageScreen — AC-2: Single-policy portfolios", () => {
     expect(saveBtn).toBeDisabled();
   });
 
-  it("Save button is enabled after adding a single template", () => {
+  it("Save button is enabled after adding a single template", async () => {
     renderScreen();
 
-    addTemplate();
+    await addTemplate();
 
     // Save button title changes to "Save policy set" when enabled
     const saveBtn = screen.getByTitle("Save policy set");
@@ -257,7 +280,7 @@ describe("PoliciesStageScreen — AC-3: Conflict detection", () => {
     vi.useFakeTimers();
     renderScreen();
 
-    addTemplate();
+    await addTemplate();
 
     await act(async () => {
       vi.advanceTimersByTime(600);
@@ -271,8 +294,8 @@ describe("PoliciesStageScreen — AC-3: Conflict detection", () => {
     vi.useFakeTimers();
     renderScreen();
 
-    addTemplate();
-    addTemplate(/Carbon Tax.*Progressive/i);
+    await addTemplate();
+    await addTemplate(/Carbon Tax.*Progressive/i);
 
     // Advance debounce timer
     await act(async () => {
@@ -292,10 +315,10 @@ describe("PoliciesStageScreen — AC-3: Conflict detection", () => {
 // ============================================================================
 
 describe("PoliciesStageScreen — AC-4, AC-5: Portfolio-scenario integration", () => {
-  it("Save dialog opens when Save button is clicked with a policy added", () => {
+  it("Save dialog opens when Save button is clicked with a policy added", async () => {
     renderScreen();
 
-    addTemplate();
+    await addTemplate();
     fireEvent.click(screen.getByTitle("Save policy set"));
 
     expect(screen.getByRole("dialog", { name: /save policy set/i })).toBeInTheDocument();
@@ -307,7 +330,7 @@ describe("PoliciesStageScreen — AC-4, AC-5: Portfolio-scenario integration", (
 
     renderScreen({ updateScenarioField, setSelectedPortfolioName });
 
-    addTemplate();
+    await addTemplate();
     fireEvent.click(screen.getByTitle("Save policy set"));
 
     const dialog = screen.getByRole("dialog", { name: /save policy set/i });
@@ -332,7 +355,7 @@ describe("PoliciesStageScreen — AC-4, AC-5: Portfolio-scenario integration", (
 
     renderScreen({ saveCurrentScenario, cloneCurrentScenario });
 
-    addTemplate();
+    await addTemplate();
     fireEvent.click(screen.getByTitle("Save policy set"));
 
     const dialog = screen.getByRole("dialog", { name: /save policy set/i });
@@ -391,7 +414,7 @@ describe("PoliciesStageScreen — AC-4, AC-5: Portfolio-scenario integration", (
 
     renderScreen({ updateScenarioField, setSelectedPortfolioName });
 
-    addTemplate();
+    await addTemplate();
 
     await waitFor(() => {
       expect(screen.getByTitle("Clear composition")).toBeInTheDocument();
@@ -400,6 +423,7 @@ describe("PoliciesStageScreen — AC-4, AC-5: Portfolio-scenario integration", (
     fireEvent.click(screen.getByTitle("Clear composition"));
 
     expect(updateScenarioField).toHaveBeenCalledWith("portfolioName", null);
+    expect(updateScenarioField).toHaveBeenCalledWith("policyType", null);
     expect(setSelectedPortfolioName).toHaveBeenCalledWith(null);
   });
 
@@ -445,6 +469,7 @@ describe("PoliciesStageScreen — AC-4, AC-5: Portfolio-scenario integration", (
     await waitFor(() => {
       expect(deletePortfolio).toHaveBeenCalledWith("my-portfolio");
       expect(updateScenarioField).toHaveBeenCalledWith("portfolioName", null);
+      expect(updateScenarioField).toHaveBeenCalledWith("policyType", null);
       expect(setSelectedPortfolioName).toHaveBeenCalledWith(null);
     });
   });
@@ -461,10 +486,10 @@ describe("PoliciesStageScreen — AC-6: Validity indicator", () => {
     expect(screen.queryByTestId("validity-indicator-invalid")).not.toBeInTheDocument();
   });
 
-  it("shows green checkmark when 1 policy added (single-policy is always valid)", () => {
+  it("shows green checkmark when 1 policy added (single-policy is always valid)", async () => {
     renderScreen();
 
-    addTemplate();
+    await addTemplate();
 
     expect(screen.getByTestId("validity-indicator-valid")).toBeInTheDocument();
     expect(screen.queryByTestId("validity-indicator-invalid")).not.toBeInTheDocument();
@@ -486,8 +511,8 @@ describe("PoliciesStageScreen — AC-6: Validity indicator", () => {
 
     renderScreen();
 
-    addTemplate();
-    addTemplate(/Carbon Tax.*Progressive/i);
+    await addTemplate();
+    await addTemplate(/Carbon Tax.*Progressive/i);
 
     await act(async () => {
       vi.advanceTimersByTime(600);
@@ -553,13 +578,13 @@ describe("PoliciesStageScreen — Story 22.2: Layout rebalance and typography", 
   });
 
   describe("AC-2: Denser parameter typography", () => {
-    it("parameter labels use text-xs (denser than text-sm)", () => {
+    it("parameter labels use text-xs (denser than text-sm)", async () => {
       // This requires checking the ParameterRow component directly
       // We'll verify by adding a policy and checking the rendered parameter row
       const { container } = renderScreen();
 
       // Add a template to trigger parameter display
-      addTemplate();
+      await addTemplate();
 
       // Expand the first policy card to show parameters
       const expandButtons = container.querySelectorAll('button[aria-label="Expand parameters"]');
@@ -575,10 +600,10 @@ describe("PoliciesStageScreen — Story 22.2: Layout rebalance and typography", 
       expect(parameterLabels.length).toBeGreaterThan(0);
     });
 
-    it("baseline display remains text-xs (no change)", () => {
+    it("baseline display remains text-xs (no change)", async () => {
       const { container } = renderScreen();
 
-      addTemplate();
+      await addTemplate();
 
       const expandButtons = container.querySelectorAll('button[aria-label="Expand parameters"]');
       if (expandButtons.length > 0) {
@@ -590,10 +615,10 @@ describe("PoliciesStageScreen — Story 22.2: Layout rebalance and typography", 
       expect(baselineText.length).toBeGreaterThan(0);
     });
 
-    it("composition panel renders without layout errors", () => {
+    it("composition panel renders without layout errors", async () => {
       renderScreen();
 
-      addTemplate();
+      await addTemplate();
 
       // Verify that the composition panel renders correctly
       const compositionPanel = screen.getByRole("heading", { name: /policy set composition/i })
@@ -603,13 +628,13 @@ describe("PoliciesStageScreen — Story 22.2: Layout rebalance and typography", 
   });
 
   describe("AC-3: Multi-policy layout compatibility", () => {
-    it("composition panel accommodates 3+ policies without horizontal overflow", () => {
+    it("composition panel accommodates 3+ policies without horizontal overflow", async () => {
       const { container } = renderScreen();
 
       // Add multiple templates (3+)
-      addTemplate();
-      addTemplate(/Carbon Tax.*Progressive/i);
-      addTemplate(/Carbon Tax.*With Dividend/i);
+      await addTemplate();
+      await addTemplate(/Carbon Tax.*Progressive/i);
+      await addTemplate(/Carbon Tax.*With Dividend/i);
 
       // Verify all selected are in the composition
       // Policy cards are in section with class="space-y-2"
@@ -622,13 +647,13 @@ describe("PoliciesStageScreen — Story 22.2: Layout rebalance and typography", 
       expect(compositionPanel).not.toHaveStyle("overflow-x: auto");
     });
 
-    it("all add/edit/reorder/validate/save/load operations work with 3+ policies", () => {
+    it("all add/edit/reorder/validate/save/load operations work with 3+ policies", async () => {
       const { container } = renderScreen();
 
       // Add 3 templates
-      addTemplate();
-      addTemplate(/Carbon Tax.*Progressive/i);
-      addTemplate(/Carbon Tax.*With Dividend/i);
+      await addTemplate();
+      await addTemplate(/Carbon Tax.*Progressive/i);
+      await addTemplate(/Carbon Tax.*With Dividend/i);
 
       // Verify save button is enabled
       const saveBtn = screen.getByTitle("Save policy set");
@@ -704,7 +729,7 @@ describe("Story 24.4: Portfolio with Surfaced Policies", () => {
       const templateButtons = screen.getAllByRole("button");
       const vehicleButton = templateButtons.find((btn) => btn.textContent?.includes("Vehicle Malus"));
       expect(vehicleButton).toBeDefined();
-      fireEvent.click(vehicleButton!);
+      await clickTemplate(vehicleButton!);
 
       // Open save dialog
       fireEvent.click(screen.getByTitle("Save policy set"));
@@ -760,7 +785,7 @@ describe("Story 24.4: Portfolio with Surfaced Policies", () => {
       const templateButtons = screen.getAllByRole("button");
       const energyButton = templateButtons.find((btn) => btn.textContent?.includes("Energy Poverty Aid"));
       expect(energyButton).toBeDefined();
-      fireEvent.click(energyButton!);
+      await clickTemplate(energyButton!);
 
       fireEvent.click(screen.getByTitle("Save policy set"));
 
@@ -901,7 +926,7 @@ describe("Story 24.4: Portfolio with Surfaced Policies", () => {
   });
 
   describe("Composition panel displays surfaced policies correctly (AC-7)", () => {
-    it("should show correct type label 'Vehicle Malus' for vehicle_malus policy in composition", () => {
+    it("should show correct type label 'Vehicle Malus' for vehicle_malus policy in composition", async () => {
       const templatesWithSurfaced = [
         ...mockTemplates,
         {
@@ -921,7 +946,7 @@ describe("Story 24.4: Portfolio with Surfaced Policies", () => {
 
       const templateButtons = screen.getAllByRole("button");
       const vehicleButton = templateButtons.find((btn) => btn.textContent?.includes("Vehicle Malus"));
-      fireEvent.click(vehicleButton!);
+      await clickTemplate(vehicleButton!);
 
       // Check that "Vehicle Malus" type label appears in composition panel (rose badge)
       const typeBadge = container.querySelector('.bg-rose-100.text-rose-800');
@@ -929,7 +954,7 @@ describe("Story 24.4: Portfolio with Surfaced Policies", () => {
       expect(typeBadge).toHaveTextContent("Vehicle Malus");
     });
 
-    it("should show correct type label 'Energy Poverty Aid' for energy_poverty_aid policy in composition", () => {
+    it("should show correct type label 'Energy Poverty Aid' for energy_poverty_aid policy in composition", async () => {
       const templatesWithSurfaced = [
         ...mockTemplates,
         {
@@ -949,7 +974,7 @@ describe("Story 24.4: Portfolio with Surfaced Policies", () => {
 
       const templateButtons = screen.getAllByRole("button");
       const energyButton = templateButtons.find((btn) => btn.textContent?.includes("Energy Poverty Aid"));
-      fireEvent.click(energyButton!);
+      await clickTemplate(energyButton!);
 
       // Check that "Energy Poverty Aid" type label appears in composition panel (cyan badge)
       const typeBadge = container.querySelector('.bg-cyan-100.text-cyan-800');
@@ -998,10 +1023,10 @@ describe("Story 25.2: Redesign Policies stage", () => {
       expect(screen.getByRole("heading", { name: /policy set composition/i })).toBeInTheDocument();
     });
 
-    it("should show 'Save Policy Set' in dialog title when saving", () => {
+    it("should show 'Save Policy Set' in dialog title when saving", async () => {
       renderScreen();
 
-      addTemplate();
+      await addTemplate();
       fireEvent.click(screen.getByTitle("Save policy set"));
 
       // Dialog title should contain "Policy Set"
@@ -1019,26 +1044,24 @@ describe("Story 25.2: Redesign Policies stage", () => {
   });
 
   describe("Task 3: Implement duplicate policy instances (AC-5, AC-6)", () => {
-    it("should allow adding the same template twice with unique instance IDs", () => {
-      const onParameterChange = vi.fn();
-      const { container } = renderScreen({ onParameterChange });
+    it("should allow adding the same template twice with unique instance IDs", async () => {
+      const { container } = renderScreen();
 
       // Click the same template twice
-      addTemplate();
-      addTemplate();
+      await addTemplate();
+      await addTemplate();
 
       // Should have 2 entries in composition (AC-6)
       const policyCards = container.querySelectorAll('section[aria-label="Policy Set Composition"] > div');
       expect(policyCards.length).toBe(2);
     });
 
-    it("should keep instances independently editable (AC-5)", () => {
-      const onParameterChange = vi.fn();
-      const { container } = renderScreen({ onParameterChange });
+    it("should keep instances independently editable (AC-5)", async () => {
+      const { container } = renderScreen();
 
       // Add same template twice
-      addTemplate();
-      addTemplate();
+      await addTemplate();
+      await addTemplate();
 
       // Expand both instances to verify independent editing
       const expandButtons = container.querySelectorAll('button[aria-label="Expand parameters"]');
@@ -1052,13 +1075,13 @@ describe("Story 25.2: Redesign Policies stage", () => {
       expect(rateScheduleHeaders.length).toBe(2);
     });
 
-    it("should generate unique instance IDs using monotonic counter", () => {
+    it("should generate unique instance IDs using monotonic counter", async () => {
       const { container } = renderScreen();
 
       // Add same template 3 times rapidly
-      addTemplate();
-      addTemplate();
-      addTemplate();
+      await addTemplate();
+      await addTemplate();
+      await addTemplate();
 
       // Should have 3 distinct entries
       const policyCards = container.querySelectorAll('section[aria-label="Policy Set Composition"] > div');
@@ -1099,7 +1122,7 @@ describe("Story 25.2: Redesign Policies stage", () => {
       });
 
       // Add the template with category
-      addTemplate(/Carbon Tax.*With Category/i);
+      await addTemplate(/Carbon Tax.*With Category/i);
 
       // Category badge should appear with neutral slate color
       await waitFor(() => {
@@ -1109,7 +1132,7 @@ describe("Story 25.2: Redesign Policies stage", () => {
       });
     });
 
-    it("should hide category badge gracefully when template has no category", () => {
+    it("should hide category badge gracefully when template has no category", async () => {
       const templatesWithoutCategory = [
         {
           id: "carbon-tax-no-category",
@@ -1129,7 +1152,7 @@ describe("Story 25.2: Redesign Policies stage", () => {
       });
 
       // Add the template without category
-      addTemplate(/Carbon Tax.*No Category/i);
+      await addTemplate(/Carbon Tax.*No Category/i);
 
       // No category badge should be rendered for this specific card
       const compositionCards = container.querySelectorAll('section[aria-label="Policy Set Composition"] > div');
@@ -1138,13 +1161,13 @@ describe("Story 25.2: Redesign Policies stage", () => {
   });
 
   describe("AC-8: Composite template adds as single policy entry", () => {
-    it("should add feebate template as single policy entry (deferred expansion to 25.3)", () => {
+    it("should add feebate template as single policy entry (deferred expansion to 25.3)", async () => {
       const { container } = renderScreen();
 
       const templateButtons = screen.getAllByRole("button");
       const feebateButton = templateButtons.find((btn) => btn.textContent?.includes("Feebate"));
 
-      fireEvent.click(feebateButton!);
+      await clickTemplate(feebateButton!);
 
       // Should add as single entry, not expanded into tax + subsidy
       const policyCards = container.querySelectorAll('section[aria-label="Policy Set Composition"] > div');

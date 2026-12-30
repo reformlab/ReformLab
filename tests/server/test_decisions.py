@@ -465,6 +465,37 @@ class TestDecisionSummarySuccess:
         assert abs(outcome["percentages"]["keep_current"] - 80.0) < 0.01
         assert abs(outcome["percentages"]["buy_ev"] - 20.0) < 0.01
 
+    def test_weighted_panel_is_summarised_in_households(
+        self,
+        client_with_deps: TestClient,
+        tmp_store: ResultStore,
+        empty_cache: ResultCache,
+        auth_headers: dict[str, str],
+    ) -> None:
+        """80 rows of 10 households keep their car, 20 rows of 60 buy an electric one."""
+        panel = _make_vehicle_panel(n=100)
+        weights = pa.array([10.0] * 80 + [60.0] * 20)
+        table = panel.table.append_column("household_weight", weights)
+        _seed(tmp_store, empty_cache, "run-w", PanelOutput(table=table, metadata=panel.metadata))
+
+        def outcome(**filters: Any) -> Any:
+            response = client_with_deps.post(
+                "/api/decisions/summary",
+                json={"run_id": "run-w", "year": 2025, **filters},
+                headers=auth_headers,
+            )
+            assert response.status_code == 200, response.text
+            return response.json()["domains"][0]["yearly_outcomes"][0]
+
+        everyone = outcome()
+        assert everyone["total_households"] == 2000
+        assert (everyone["counts"]["keep_current"], everyone["counts"]["buy_ev"]) == (800, 1200)
+        # Alternative 5 is chosen with probability 0.1 by the first group, 0.75 by the second.
+        assert list(everyone["mean_probabilities"].values())[4] == pytest.approx(0.49)
+        # A tenth of the households is 200 of them: 20 rows at the bottom, 3 or 4 at the top.
+        assert outcome(group_by="decile", group_value="1")["total_households"] == 200
+        assert outcome(group_by="decile", group_value="10")["total_households"] == pytest.approx(200, abs=60)
+
     def test_years_returned_ascending(
         self,
         client_with_deps: TestClient,

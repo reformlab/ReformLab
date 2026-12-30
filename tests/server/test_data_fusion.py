@@ -197,17 +197,16 @@ class TestListMergeMethods:
 
 def _make_mock_pipeline_result(row_count: int = 100) -> MagicMock:
     """Build a mock PipelineResult with the minimal structure needed."""
-    # Mock table
-    mock_table = MagicMock(spec=pa.Table)
-    mock_table.num_rows = row_count
-    mock_table.num_columns = 5
-    mock_table.column_names = [
-        "commune_code",
-        "median_income",
-        "region_code",
-        "fuel_type",
-        "fleet_count_2022",
-    ]
+    # A real table: the route adds columns to it, which a mock would not do.
+    table = pa.table(
+        {
+            "commune_code": ["01001"] * row_count,
+            "median_income": [21_000.0] * row_count,
+            "region_code": ["84"] * row_count,
+            "fuel_type": ["diesel"] * row_count,
+            "fleet_count_2022": [100] * row_count,
+        }
+    )
 
     # Mock step log entry
     step_log_entry = MagicMock()
@@ -244,7 +243,7 @@ def _make_mock_pipeline_result(row_count: int = 100) -> MagicMock:
     mock_chain.pipeline_description = "User population"
 
     mock_result = MagicMock()
-    mock_result.table = mock_table
+    mock_result.table = table
     mock_result.step_log = (step_log_entry, merge_log_entry)
     mock_result.assumption_chain = mock_chain
 

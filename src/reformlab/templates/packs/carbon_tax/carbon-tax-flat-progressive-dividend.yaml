@@ -8,6 +8,8 @@ description: >
   share. This design combines environmental pricing with explicit redistribution
   to lower income deciles, maximizing progressivity while maintaining carbon
   price signal.
+  The 2026 rate is the one in force in France since 2018. Later years are illustrative
+  values, not an official trajectory, nor are the dividend weights official.
 policy_type: carbon_tax
 
 year_schedule:
@@ -16,7 +18,8 @@ year_schedule:
 
 policy:
   rate_schedule:
-    # EUR per tonne CO2 - based on EU ETS and French carbon tax trajectory
+    # EUR per tonne CO2. 2026 rate: in force in France since 2018 (ministry of ecology, energy taxation guide 2026, p. 9).
+    # Later years: illustrative values, not an official trajectory.
     2026: 44.60
     2027: 50.00
     2028: 55.00
@@ -39,6 +42,7 @@ policy:
   redistribution:
     type: "progressive_dividend"
     income_weights:
+      # Illustrative weights, not an official or proposed scale.
       # Weights determine share of redistribution per decile
       # Higher weights = larger share of total redistribution
       decile_1: 1.5    # Bottom 10% income - highest share

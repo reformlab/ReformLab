@@ -197,8 +197,8 @@ export function DataFusionWorkbench({
         onBack={() => { setExplorerSource(null); }}
         backLabel="Back to Sources"
         externalData={{
-          preview: explorerPreviewHook.data,
-          profile: explorerProfileHook.data,
+          preview: explorerPreviewHook,
+          profile: explorerProfileHook,
         }}
       />
     );

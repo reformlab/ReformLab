@@ -61,9 +61,13 @@ vi.mock("@/api/data-fusion", () => ({
   listDataSources: vi.fn(),
   listMergeMethods: vi.fn(),
   generatePopulation: vi.fn(),
+  getDataSourcePreview: vi.fn(),
+  getDataSourceProfile: vi.fn(),
 }));
 vi.mock("@/api/runs", () => ({ runScenario: vi.fn() }));
 vi.mock("@/api/indicators", () => ({
+  getEffects: vi.fn(() => new Promise(() => {})),
+  getSensitivity: vi.fn(() => new Promise(() => {})),
   getIndicators: vi.fn(),
   comparePortfolios: vi.fn(),
 }));
@@ -129,7 +133,7 @@ describe("First Launch Flow", () => {
    *
    * Given: localStorage is clean (first launch)
    * When: User authenticates
-   * Then: Demo scenario loads, hash is #results/runner, Run button enabled
+   * Then: Demo scenario loads, hash is #results/runner; running waits for a population
    */
   it("first launch loads demo scenario and navigates to runner", async () => {
     const user = userEvent.setup();
@@ -152,10 +156,9 @@ describe("First Launch Flow", () => {
     // Assert: has-launched flag set
     expect(localStorage.getItem(HAS_LAUNCHED_KEY)).toBe("true");
 
-    // Assert: Run Simulation button present and enabled (validation passed)
-    const runButton = screen.getByRole("button", { name: /run simulation/i });
-    expect(runButton).toBeInTheDocument();
-    expect(runButton).not.toBeDisabled();
+    // Assert: no population is chosen for the user (Story 27.6), so nothing can run yet
+    expect(screen.getByRole("button", { name: /run simulation/i })).toBeDisabled();
+    expect(screen.getByText("no population selected")).toBeInTheDocument();
   });
 
   /**
@@ -188,6 +191,9 @@ describe("First Launch Flow", () => {
     await user.click(screen.getByRole("button", { name: /enter/i }));
     await waitForNavigation("results", "runner");
 
+    // The run screen offers the demo, which fills in the population
+    await user.click(await screen.findByRole("button", { name: /try the demo/i }));
+
     // Click Run Simulation
     const runButton = screen.getByRole("button", { name: /run simulation/i });
     await user.click(runButton);
@@ -195,10 +201,10 @@ describe("First Launch Flow", () => {
     // Assert: runScenario called with demo config
     expect(runScenario).toHaveBeenCalledWith(
       expect.objectContaining({
-        template_name: demoScenarioConfig.policyType,
+        template_name: "carbon-tax-flat-lump-sum-dividend",
         start_year: demoScenarioConfig.engineConfig.startYear,
         end_year: demoScenarioConfig.engineConfig.endYear,
-        population_id: demoScenarioConfig.populationIds[0],
+        population_id: "fr-deciles-2017",
         seed: demoScenarioConfig.engineConfig.seed,
       }),
     );

@@ -14,11 +14,22 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+import numpy as np
 import pyarrow as pa
 import pyarrow.compute as pc
 
-from reformlab.data.emission_factors import EmissionFactorIndex
+from reformlab.data.emission_factors import (
+    HOUSEHOLD_FUEL_FACTORS,
+    HOUSEHOLD_FUEL_FACTORS_SOURCE,
+    EmissionFactorIndex,
+    household_fuel_emission_index,
+)
 from reformlab.data.schemas import fill_missing_energy_columns
+from reformlab.data.weights import (
+    WEIGHT_COLUMN,
+    household_weights,
+    weighted_deciles,
+)
 from reformlab.templates.schema import CarbonTaxParameters
 
 
@@ -39,6 +50,7 @@ class CarbonTaxResult:
     total_redistribution: float
     year: int
     template_name: str
+    weights: np.ndarray | None = None  # households per row; None = one each
 
 
 @dataclass(frozen=True)
@@ -58,12 +70,28 @@ class DecileResults:
     total_net_impact: tuple[float, ...]
 
 
-# Mapping from energy column names to emission factor categories
+# Mapping from energy column names to the categories a policy covers or exempts
 _ENERGY_COLUMN_TO_CATEGORY = {
     "energy_transport_fuel": "transport_fuel",
+    "energy_transport_diesel": "transport_fuel",
     "energy_heating_fuel": "heating_fuel",
     "energy_natural_gas": "natural_gas",
 }
+# Diesel is taxed as transport fuel, with its own emission factor.
+ENERGY_COLUMN_TO_FACTOR = {
+    **_ENERGY_COLUMN_TO_CATEGORY,
+    "energy_transport_diesel": "transport_diesel",
+}
+
+
+# Total household emissions, in tonnes of CO2 per year.
+EMISSIONS_COLUMN = "carbon_emissions"
+
+
+def _has_only_total_emissions(population: pa.Table) -> bool:
+    """True when emissions are known in total but not by fuel."""
+    columns = set(population.column_names)
+    return EMISSIONS_COLUMN in columns and columns.isdisjoint(_ENERGY_COLUMN_TO_CATEGORY)
 
 
 def _as_array(values: pa.Array | pa.ChunkedArray) -> pa.Array:
@@ -116,41 +144,28 @@ def _extract_progressive_rate_multipliers(
     return {}
 
 
-def assign_income_deciles(incomes: pa.Array) -> pa.Array:
+def assign_income_deciles(
+    incomes: pa.Array, weights: np.ndarray | None = None
+) -> pa.Array:
     """Assign decile labels 1-10 based on income distribution.
 
-    Uses percentile-based assignment where decile 1 contains the bottom 10%
-    of incomes and decile 10 contains the top 10%.
+    Each decile holds a tenth of the households, decile 1 the lowest incomes. Rows with
+    the same income share a decile.
 
     Args:
         incomes: Array of household incomes.
+        weights: Number of households each row stands for. Without it, every row
+            counts for one.
 
     Returns:
         Array of decile assignments (1-10) as int64.
     """
-    n = len(incomes)
-    if n == 0:
+    if len(incomes) == 0:
         return pa.array([], type=pa.int64())
-
-    # Get sort indices to rank incomes
-    indices = pc.sort_indices(incomes)
-
-    # Create rank mapping: original index -> rank
-    ranks = [0] * n
-    for rank, idx in enumerate(indices.to_pylist()):
-        ranks[idx] = rank
-
-    # Convert ranks to deciles (1-10).
-    # Use n-1 in denominator so min rank maps to decile 1 and max rank maps to 10.
-    if n == 1:
-        return pa.array([1], type=pa.int64())
-
-    deciles = []
-    for rank in ranks:
-        decile = int((rank / (n - 1)) * 9) + 1
-        deciles.append(decile)
-
-    return pa.array(deciles, type=pa.int64())
+    values = np.asarray(pc.cast(incomes, pa.float64()), dtype=float)
+    if weights is None:
+        weights = np.ones(len(values))
+    return pa.array(weighted_deciles(values, weights), type=pa.int64())
 
 
 def get_exemption_rate(
@@ -186,6 +201,9 @@ def compute_tax_burden(
     tax_burden = Σ (energy_consumption[category] × emission_factor_kg / 1000 ×
                     rate_eur_per_tonne × (1 - exemption_rate))
 
+    When the population has no energy column but has ``carbon_emissions``
+    (tCO2 per year), the tax is emissions × rate.
+
     Args:
         population: Population table with household data and energy columns.
         policy: Carbon tax parameters including rate schedule and exemptions.
@@ -194,10 +212,11 @@ def compute_tax_burden(
 
     Returns:
         Array of tax burden amounts in EUR per household.
-    """
-    # Ensure energy columns exist (fill with 0.0 if missing)
-    population = fill_missing_energy_columns(population)
 
+    Raises:
+        ValueError: If the policy treats fuels differently but the population only
+            has total emissions.
+    """
     # Get the carbon tax rate for this year
     rate_eur_per_tonne = float(policy.rate_schedule.get(year, 0.0))
     num_households = population.num_rows
@@ -206,9 +225,29 @@ def compute_tax_burden(
 
     tax_burdens = pa.array([0.0] * num_households, type=pa.float64())
 
+    fuel_columns = _ENERGY_COLUMN_TO_CATEGORY
+    if _has_only_total_emissions(population):
+        # Emissions are already in tonnes, so there is no fuel to convert.
+        all_categories = set(_ENERGY_COLUMN_TO_CATEGORY.values())
+        if policy.exemptions or not all_categories <= set(policy.covered_categories):
+            raise ValueError(
+                "exemptions and partial coverage need emissions by fuel, but this "
+                f"population only has total {EMISSIONS_COLUMN!r}"
+            )
+        emissions = pc.cast(
+            _as_array(population.column(EMISSIONS_COLUMN)), pa.float64()
+        )
+        tax_burdens = pc.multiply(pc.fill_null(emissions, 0.0), rate_eur_per_tonne)
+        fuel_columns = {}
+    else:
+        # Ensure energy columns exist (fill with 0.0 if missing)
+        population = fill_missing_energy_columns(population)
+
     # Process each covered category
-    for energy_col, category in _ENERGY_COLUMN_TO_CATEGORY.items():
+    for energy_col, category in fuel_columns.items():
         if category not in policy.covered_categories:
+            continue
+        if energy_col not in population.column_names:  # diesel is optional
             continue
 
         # Get exemption rate for this category
@@ -220,7 +259,9 @@ def compute_tax_burden(
 
         # Get emission factor for this category and year
         try:
-            factor_table = emission_index.by_category_and_year(category, year)
+            factor_table = emission_index.by_category_and_year(
+                ENERGY_COLUMN_TO_FACTOR[energy_col], year
+            )
             if factor_table.num_rows == 0:
                 continue
             emission_factor_kg = float(factor_table.column("factor_value")[0].as_py())
@@ -263,12 +304,14 @@ def compute_tax_burden(
 def compute_lump_sum_redistribution(
     total_revenue: float,
     num_households: int,
+    weights: np.ndarray | None = None,
 ) -> pa.Array:
     """Compute lump sum redistribution (equal per-capita dividend).
 
     Args:
         total_revenue: Total tax revenue to redistribute.
-        num_households: Number of households to distribute to.
+        num_households: Number of rows to distribute to.
+        weights: Number of households each row stands for.
 
     Returns:
         Array of redistribution amounts per household.
@@ -276,7 +319,8 @@ def compute_lump_sum_redistribution(
     if num_households == 0:
         return pa.array([], type=pa.float64())
 
-    per_household = total_revenue / num_households
+    recipients = num_households if weights is None else float(weights.sum())
+    per_household = total_revenue / recipients
     return pa.array([per_household] * num_households, type=pa.float64())
 
 
@@ -284,6 +328,7 @@ def compute_progressive_redistribution(
     total_revenue: float,
     deciles: pa.Array,
     income_weights: dict[str, float],
+    weights: np.ndarray | None = None,
 ) -> pa.Array:
     """Compute progressive redistribution based on income decile weights.
 
@@ -298,6 +343,7 @@ def compute_progressive_redistribution(
         total_revenue: Total tax revenue to redistribute.
         deciles: Array of decile assignments (1-10) for each household.
         income_weights: Mapping of decile names to weight multipliers.
+        weights: Number of households each row stands for.
 
     Returns:
         Array of redistribution amounts per household.
@@ -309,15 +355,14 @@ def compute_progressive_redistribution(
     decile_list = deciles.to_pylist()
 
     # Calculate weighted population
+    households = [1.0] * n if weights is None else weights.tolist()
     weighted_sum = 0.0
-    for decile in decile_list:
-        weight_key = f"decile_{decile}"
-        weight = income_weights.get(weight_key, 1.0)
-        weighted_sum += weight
+    for decile, count in zip(decile_list, households, strict=True):
+        weighted_sum += income_weights.get(f"decile_{decile}", 1.0) * count
 
     if weighted_sum == 0:
         # Fallback to equal distribution
-        return compute_lump_sum_redistribution(total_revenue, n)
+        return compute_lump_sum_redistribution(total_revenue, n, weights)
 
     # Calculate redistribution per household based on their decile
     redistributions = []
@@ -328,6 +373,13 @@ def compute_progressive_redistribution(
         redistributions.append(household_share)
 
     return pa.array(redistributions, type=pa.float64())
+
+
+def _population_total(amounts: pa.Array, weights: np.ndarray | None) -> float:
+    """Sum amounts over households, scaled by the weights when there are some."""
+    if weights is None:
+        return float(pc.sum(amounts).as_py() or 0.0)
+    return float(np.asarray(amounts, dtype=float) @ weights)
 
 
 def compute_carbon_tax(
@@ -355,12 +407,14 @@ def compute_carbon_tax(
     Returns:
         CarbonTaxResult with all per-household and aggregate metrics.
     """
-    # Ensure energy columns exist
-    population = fill_missing_energy_columns(population)
-
     # Assign income deciles
     incomes = _as_array(population.column("income"))
-    income_deciles = assign_income_deciles(incomes)
+    weights = (
+        household_weights(population)
+        if WEIGHT_COLUMN in population.column_names
+        else None
+    )
+    income_deciles = assign_income_deciles(incomes, weights)
 
     # Get household IDs
     household_ids = _as_array(population.column("household_id"))
@@ -373,21 +427,23 @@ def compute_carbon_tax(
         year,
         income_deciles=income_deciles,
     )
-    total_revenue = float(pc.sum(tax_burden).as_py() or 0.0)
+    total_revenue = _population_total(tax_burden, weights)
 
     # Compute redistribution based on type
     num_households = population.num_rows
     if policy.redistribution_type == "lump_sum":
-        redistribution = compute_lump_sum_redistribution(total_revenue, num_households)
+        redistribution = compute_lump_sum_redistribution(
+            total_revenue, num_households, weights
+        )
     elif policy.redistribution_type == "progressive_dividend":
         redistribution = compute_progressive_redistribution(
-            total_revenue, income_deciles, policy.income_weights
+            total_revenue, income_deciles, policy.income_weights, weights
         )
     else:
         # No redistribution
         redistribution = pa.array([0.0] * num_households, type=pa.float64())
 
-    total_redistribution = float(pc.sum(redistribution).as_py() or 0.0)
+    total_redistribution = _population_total(redistribution, weights)
 
     # Compute net impact (redistribution - tax_burden)
     net_impact = pc.subtract(redistribution, tax_burden)
@@ -402,7 +458,100 @@ def compute_carbon_tax(
         total_redistribution=total_redistribution,
         year=year,
         template_name=template_name,
+        weights=weights,
     )
+
+
+def simulate_household_carbon_tax(
+    population: pa.Table,
+    policy: CarbonTaxParameters,
+    year: int,
+) -> tuple[pa.Table, dict[str, Any]]:
+    """Apply a carbon tax to one row per household, without a tax-benefit model.
+
+    ``income`` is the household's disposable income before the carbon tax, so the
+    result is ``disposable_income = income - carbon_tax + redistribution``.
+
+    Args:
+        population: One row per household, with ``household_id``, ``income`` and
+            either energy columns or ``carbon_emissions`` (tCO2 per year). An
+            optional ``household_weight`` says how many households a row stands
+            for; the revenue and the dividend then cover the whole population.
+        policy: Carbon tax parameters.
+        year: Simulated year.
+
+    Returns:
+        The household results, and the assumptions behind them.
+
+    Raises:
+        ValueError: If the population or the policy cannot give a correct tax.
+    """
+    columns = set(population.column_names)
+    missing = sorted({"household_id", "income"} - columns)
+    if missing:
+        raise ValueError(f"population is missing column(s) {missing}")
+    if EMISSIONS_COLUMN not in columns and columns.isdisjoint(_ENERGY_COLUMN_TO_CATEGORY):
+        raise ValueError(
+            f"population needs {EMISSIONS_COLUMN!r} (tCO2 per year) or at least "
+            f"one of {list(_ENERGY_COLUMN_TO_CATEGORY)}"
+        )
+    used = columns & {
+        "household_id",
+        "income",
+        WEIGHT_COLUMN,
+        EMISSIONS_COLUMN,
+        *_ENERGY_COLUMN_TO_CATEGORY,
+    }
+    with_nulls = sorted(c for c in used if population.column(c).null_count)
+    if with_nulls:
+        raise ValueError(f"population has missing values in {with_nulls}")
+    if not policy.covered_categories:
+        raise ValueError(
+            "covered_categories is empty, so the carbon tax applies to nothing"
+        )
+
+    assumptions: dict[str, Any] = {
+        "income_concept": "income = disposable income before the carbon tax",
+        "behavioural_response": "none within the year",
+        "household_weights": (
+            f"{WEIGHT_COLUMN}: {household_weights(population).sum():.0f} households"
+            if WEIGHT_COLUMN in columns
+            else "none, every row counts for one household"
+        ),
+    }
+    if _has_only_total_emissions(population):
+        assumptions["taxed_emissions"] = (
+            f"all of {EMISSIONS_COLUMN}, read as tCO2 per year"
+        )
+    else:
+        assumptions["emission_factors"] = {
+            category: f"{value} {unit} ({fuel})"
+            for category, value, unit, fuel in HOUSEHOLD_FUEL_FACTORS
+            if any(
+                ENERGY_COLUMN_TO_FACTOR[column] == category
+                for column in columns & set(ENERGY_COLUMN_TO_FACTOR)
+            )
+        }
+        assumptions["emission_factors_source"] = HOUSEHOLD_FUEL_FACTORS_SOURCE
+
+    result = compute_carbon_tax(
+        population, policy, household_fuel_emission_index(year), year
+    )
+    income = pc.cast(_as_array(population.column("income")), pa.float64())
+    households = pa.table(
+        {
+            "household_id": result.household_ids,
+            "income": income,
+            "carbon_tax": result.tax_burden,
+            "redistribution": result.redistribution,
+            "disposable_income": pc.add(income, result.net_impact),
+        }
+    )
+    if WEIGHT_COLUMN in columns:
+        households = households.append_column(
+            WEIGHT_COLUMN, population.column(WEIGHT_COLUMN)
+        )
+    return households, assumptions
 
 
 def aggregate_by_decile(result: CarbonTaxResult) -> DecileResults:
@@ -412,59 +561,34 @@ def aggregate_by_decile(result: CarbonTaxResult) -> DecileResults:
         result: Per-household carbon tax computation result.
 
     Returns:
-        DecileResults with mean and total metrics per decile.
+        DecileResults with mean and total metrics per decile. Counts and totals
+        cover the whole population when the result has household weights.
     """
-    decile_data: dict[int, dict[str, list[float]]] = {
-        d: {"tax": [], "redist": [], "net": []} for d in range(1, 11)
-    }
+    deciles = np.asarray(result.income_decile)
+    weights = np.ones(len(deciles)) if result.weights is None else result.weights
+    per_decile = [np.where(deciles == decile, weights, 0.0) for decile in range(1, 11)]
+    households = [float(w.sum()) for w in per_decile]
 
-    deciles = result.income_decile.to_pylist()
-    taxes = result.tax_burden.to_pylist()
-    redists = result.redistribution.to_pylist()
-    nets = result.net_impact.to_pylist()
+    def totals(amounts: pa.Array) -> tuple[float, ...]:
+        values = np.asarray(amounts, dtype=float)
+        return tuple(float(values @ w) for w in per_decile)
 
-    for i, decile in enumerate(deciles):
-        decile_data[decile]["tax"].append(taxes[i])
-        decile_data[decile]["redist"].append(redists[i])
-        decile_data[decile]["net"].append(nets[i])
+    def means(amounts: tuple[float, ...]) -> tuple[float, ...]:
+        return tuple(
+            amount / count if count else 0.0
+            for amount, count in zip(amounts, households, strict=True)
+        )
 
-    decile_nums = []
-    counts = []
-    mean_taxes = []
-    mean_redists = []
-    mean_nets = []
-    total_taxes = []
-    total_redists = []
-    total_nets = []
-
-    for d in range(1, 11):
-        data = decile_data[d]
-        count = len(data["tax"])
-        decile_nums.append(d)
-        counts.append(count)
-
-        if count > 0:
-            mean_taxes.append(sum(data["tax"]) / count)
-            mean_redists.append(sum(data["redist"]) / count)
-            mean_nets.append(sum(data["net"]) / count)
-            total_taxes.append(sum(data["tax"]))
-            total_redists.append(sum(data["redist"]))
-            total_nets.append(sum(data["net"]))
-        else:
-            mean_taxes.append(0.0)
-            mean_redists.append(0.0)
-            mean_nets.append(0.0)
-            total_taxes.append(0.0)
-            total_redists.append(0.0)
-            total_nets.append(0.0)
-
+    tax = totals(result.tax_burden)
+    redistribution = totals(result.redistribution)
+    net_impact = totals(result.net_impact)
     return DecileResults(
-        decile=tuple(decile_nums),
-        household_count=tuple(counts),
-        mean_tax_burden=tuple(mean_taxes),
-        mean_redistribution=tuple(mean_redists),
-        mean_net_impact=tuple(mean_nets),
-        total_tax_burden=tuple(total_taxes),
-        total_redistribution=tuple(total_redists),
-        total_net_impact=tuple(total_nets),
+        decile=tuple(range(1, 11)),
+        household_count=tuple(round(count) for count in households),
+        mean_tax_burden=means(tax),
+        mean_redistribution=means(redistribution),
+        mean_net_impact=means(net_impact),
+        total_tax_burden=tax,
+        total_redistribution=redistribution,
+        total_net_impact=net_impact,
     )

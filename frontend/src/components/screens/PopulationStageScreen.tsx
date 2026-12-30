@@ -330,7 +330,7 @@ export function PopulationStageScreen() {
       <PopulationLibraryScreen
         populations={mergedPopulations}
         populationPreviewMeta={populationPreviewMeta}
-        selectedPopulationId={effectiveSelectedId}
+        selectedPopulationId={activeScenario ? (activeScenario.populationIds[0] ?? "") : selectedPopulationId}
         loading={populationsLoading}
         onPreview={handlePreview}
         onExplore={handleExplore}

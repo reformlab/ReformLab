@@ -39,16 +39,10 @@ TYPE_TO_CATEGORY: dict[str, str | None] = {
 }
 
 
-# Story 24.1 / AC-1: Live-ready policy types (from Epic 23)
-# Story 24.2: Added vehicle_malus and energy_poverty_aid to live-ready types
-LIVE_READY_TYPES = {
-    "carbon_tax",
-    "subsidy",
-    "rebate",
-    "feebate",
-    "vehicle_malus",       # Story 24.2 — now live-ready
-    "energy_poverty_aid",  # Story 24.2 — now live-ready
-}
+# Types that a run really simulates. The others can be described and saved, but no
+# computation applies them to households yet.
+LIVE_READY_TYPES = {"carbon_tax"}
+NOT_SIMULATED = "Not simulated yet: only the carbon tax is computed on households"
 
 
 def _classify_runtime_availability(
@@ -66,7 +60,6 @@ def _classify_runtime_availability(
     Returns:
         Tuple of (runtime_availability, availability_reason).
     """
-    # Story 24.2: All listed types are now live-ready
     if policy_type in LIVE_READY_TYPES:
         return "live_ready", None
 
@@ -74,8 +67,7 @@ def _classify_runtime_availability(
     if not is_builtin:
         return "live_unavailable", None
 
-    # Fallback for unknown built-in types (safe default)
-    return "live_unavailable", None
+    return "live_unavailable", NOT_SIMULATED
 
 
 def _template_to_list_item(
@@ -237,7 +229,7 @@ async def list_templates() -> dict[str, list[TemplateListItem]]:
         # Story 24.2: Built-in custom types (vehicle_malus, energy_poverty_aid)
         # are shipped with the package and should be classified as built-in
         # for runtime availability purposes.
-        is_builtin_custom = type_name in LIVE_READY_TYPES
+        is_builtin_custom = params_class.__module__.startswith("reformlab.")
         runtime_availability, availability_reason = _classify_runtime_availability(
             type_name, is_builtin=is_builtin_custom
         )

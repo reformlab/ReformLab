@@ -10,13 +10,13 @@
  * - Cross-tab selector triggers crosstab callback
  */
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { setupResizeObserver } from "@/__tests__/workflows/helpers";
 
 import { PopulationProfiler } from "@/components/population/PopulationProfiler";
-import { mockPopulationProfile, mockCrosstabData } from "@/data/mock-population-explorer";
+import { mockPopulationProfile } from "@/data/mock-population-explorer";
 
 // ============================================================================
 // Setup
@@ -37,7 +37,6 @@ beforeEach(() => {
 describe("PopulationProfiler — Story 20.4", () => {
   const defaultProps = {
     profile: mockPopulationProfile,
-    crosstabData: null,
     onCrosstabRequest: vi.fn(),
   };
 
@@ -89,22 +88,42 @@ describe("PopulationProfiler — Story 20.4", () => {
       />,
     );
 
-    // The cross-tab selector is visible for numeric column (income is selected by default)
+    // Income is selected first: one bar per amount could not be read, so it cannot be crossed
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /region/i }));
     const selector = screen.getByRole("combobox", { name: /cross-tab column selector/i });
-    await user.selectOptions(selector, "region");
-    expect(onCrosstabRequest).toHaveBeenCalledWith("income", "region");
+    expect(within(selector).queryByRole("option", { name: "income" })).not.toBeInTheDocument();
+    await user.selectOptions(selector, "housing_type");
+    expect(onCrosstabRequest).toHaveBeenCalledWith("region", "housing_type");
   });
 
-  it("shows crosstab chart when crosstabData is provided and matches selected col", async () => {
+  it("shows the crossing of two columns", async () => {
+    const user = userEvent.setup();
+    const data = {
+      col_a: "region",
+      col_b: "housing_type",
+      data: [{ region: "IDF", housing_type: "house", region_count: 3 }],
+      truncated: false,
+    };
     render(
       <PopulationProfiler
         {...defaultProps}
-        crosstabData={{ ...mockCrosstabData, col_a: "income", col_b: "region" }}
+        crosstab={{ data, loading: false, error: null }}
       />,
     );
-    await waitFor(() => {
-      expect(screen.getByLabelText(/cross-tab: income × region/i)).toBeInTheDocument();
-    });
+    await user.click(screen.getByRole("button", { name: /region/i }));
+    expect(screen.getByLabelText("Cross-tab: region × housing_type")).toBeInTheDocument();
+  });
+
+  it("says that the weights are not used, when the table has some", () => {
+    const [income] = mockPopulationProfile.columns;
+    const { rerender } = render(<PopulationProfiler {...defaultProps} />);
+    expect(screen.queryByText(/do not use household_weight/)).not.toBeInTheDocument();
+
+    const profile = { id: "weighted", columns: [income, { ...income, name: "household_weight" }] };
+    rerender(<PopulationProfiler {...defaultProps} profile={profile} />);
+    expect(screen.getByText(/do not use household_weight/)).toBeInTheDocument();
   });
 
   it("renders column type badges (num/cat) in sidebar", () => {

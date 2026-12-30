@@ -4,13 +4,13 @@
  * Unit tests for EngineStageScreen — Story 20.5.
  *
  * Tests:
- * - AC-1: Engine configuration form (time horizon, population, seed, investment decisions, discount rate)
+ * - AC-1: Engine configuration form (time horizon, population, seed)
  * - AC-2: Scenario save and clone toolbar actions
  * - AC-3: Cross-stage validation gate displayed in right panel
  * - AC-4: Run button state depends on validation
  */
 
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { setupResizeObserver } from "@/__tests__/workflows/helpers";
@@ -131,15 +131,11 @@ function makeDefaultAppState(overrides: Partial<ReturnType<typeof useAppState>> 
     parameterValues: {},
     setParameterValue: vi.fn(),
     scenarios: [],
-    decileData: [],
     selectedPopulationId: "",
     selectedTemplateId: "",
     selectTemplate: vi.fn(),
     selectedScenarioId: "",
     setSelectedScenarioId: vi.fn(),
-    startRun: vi.fn(),
-    runLoading: false,
-    runResult: null,
     cloneScenario: vi.fn(),
     deleteScenario: vi.fn(),
     populationsLoading: false,
@@ -203,9 +199,9 @@ describe("EngineStageScreen — Story 20.5", () => {
       expect(endInput).toHaveValue(2030);
     });
 
-    it("shows 'N-year projection' label when endYear > startYear", () => {
-      renderScreen();
-      expect(screen.getByText(/5-year projection/i)).toBeInTheDocument();
+    it("counts the first and the last year simulated", () => {
+      renderScreen(); // 2025 to 2030
+      expect(screen.getByText("6 years simulated")).toBeInTheDocument();
     });
 
     it("shows 'End year must be after start year' error when startYear >= endYear", () => {
@@ -284,40 +280,18 @@ describe("EngineStageScreen — Story 20.5", () => {
           },
         ],
       });
-      const select = screen.getByRole("combobox", { name: /primary population/i });
+      const select = screen.getByRole("combobox", { name: "Population" });
       fireEvent.change(select, { target: { value: "eu-silc-2023" } });
       expect(mockUpdateScenarioField).toHaveBeenCalledWith("populationIds", ["eu-silc-2023"]);
       expect(mockSetSelectedPopulationId).toHaveBeenCalledWith("eu-silc-2023");
     });
 
-    it("'+ Add population for sensitivity' appears and shows second dropdown on click", async () => {
-      const user = userEvent.setup();
+    it("offers no setting that the simulation ignores, and says what is not simulated", () => {
       renderScreen();
-      const addBtn = screen.getByText(/add population for sensitivity/i);
-      expect(addBtn).toBeInTheDocument();
-      await user.click(addBtn);
-      await waitFor(() => {
-        expect(screen.getByRole("combobox", { name: /secondary population/i })).toBeInTheDocument();
-      });
-    });
-
-    it("investment decisions toggle shows wizard when clicked", async () => {
-      renderScreen();
-      // The Switch component renders as a checkbox input with the aria-label
-      const toggle = screen.getByRole("checkbox", { name: /toggle investment decisions/i });
-      fireEvent.click(toggle);
-      await waitFor(() => {
-        expect(mockUpdateScenarioField).toHaveBeenCalledWith(
-          "engineConfig",
-          expect.objectContaining({ investmentDecisionsEnabled: true }),
-        );
-      });
-    });
-
-    it("wizard renders Enable Investment Decisions text", () => {
-      renderScreen();
-      // The wizard should render the "Enable Investment Decisions" heading
-      expect(screen.getByText("Enable Investment Decisions")).toBeInTheDocument();
+      expect(screen.queryByText(/investment decisions/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/discount rate/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/for sensitivity/i)).not.toBeInTheDocument();
+      expect(screen.getByText(/buying new ones is not simulated yet/)).toBeInTheDocument();
     });
   });
 

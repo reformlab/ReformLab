@@ -12,21 +12,24 @@ RUN apt-get update && \
 
 # Install server dependencies first (cached layer), without the local package.
 COPY pyproject.toml uv.lock README.md ./
-RUN uv sync --frozen --no-dev --extra server --no-install-project
+RUN uv sync --frozen --no-dev --extra server --extra openfisca --no-install-project
 
 # Copy application code and bundled data
 COPY src/ ./src/
-COPY data/ ./data/
+# Kept out of /app/data, which the production volume covers.
+COPY data/ ./bundled-data/
+ENV REFORMLAB_DATA_DIR=/app/bundled-data
 
 # Install the local package, then remove the build toolchain.
-RUN uv sync --frozen --no-dev --extra server && \
+RUN uv sync --frozen --no-dev --extra server --extra openfisca && \
     apt-get purge -y --auto-remove build-essential && \
     rm -rf /var/lib/apt/lists/*
 
-# Create data directory and set ownership for non-root user
+# Create the writable directories and set ownership for the non-root user
 RUN mkdir -p /app/data && \
     adduser --disabled-password --gecos "" --uid 1000 appuser && \
-    chown -R appuser:appuser /app
+    mkdir -p /home/appuser/.reformlab && \
+    chown -R appuser:appuser /app /home/appuser/.reformlab
 
 USER appuser
 

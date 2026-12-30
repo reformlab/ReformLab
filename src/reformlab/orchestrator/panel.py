@@ -332,9 +332,9 @@ def _build_decision_columns(
         )
 
     # Story 28.3 / Task 3.3-3.4: Add transition columns
-    for record in transitions:
-        domain = record.domain_name
-        n = len(record.household_ids)
+    for transition in transitions:
+        domain = transition.domain_name
+        n = len(transition.household_ids)
 
         # Invariant: transition record must match table row count
         if n != output_table.num_rows:
@@ -347,12 +347,12 @@ def _build_decision_columns(
         # {domain}_from: incumbent technology before choice
         from_col_name = f"{domain}_from"
         if from_col_name not in output_table.column_names:
-            output_table = output_table.append_column(from_col_name, record.from_alternative_ids)
+            output_table = output_table.append_column(from_col_name, transition.from_alternative_ids)
 
         # {domain}_to: chosen technology after choice
         to_col_name = f"{domain}_to"
         if to_col_name not in output_table.column_names:
-            output_table = output_table.append_column(to_col_name, record.to_alternative_ids)
+            output_table = output_table.append_column(to_col_name, transition.to_alternative_ids)
 
     # Return appropriate type based on whether decision_log was provided
     if decision_log:

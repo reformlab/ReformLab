@@ -24,7 +24,7 @@ import pyarrow as pa
 
 from reformlab import (
     ScenarioConfig,
-    create_quickstart_adapter,
+    SimpleCarbonTaxAdapter,
     run_scenario,
 )
 from reformlab.governance.replication import (
@@ -44,6 +44,10 @@ REPO_ROOT = (SCRIPT_DIR / "../..").resolve()
 OUTPUT_DIR = SCRIPT_DIR / "data" / "replication_demo"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
+# 100 made-up households, only there to show how the tool works.
+POPULATION = REPO_ROOT / "data" / "populations" / "demo-quickstart-100.csv"
+CARBON_TAX = {"rate_schedule": {year: 44.0 for year in range(2025, 2028)}}  # EUR per tCO2
+
 print(f"Repo root:  {REPO_ROOT}")
 print(f"Output dir: {OUTPUT_DIR}")
 
@@ -55,10 +59,11 @@ print(f"Output dir: {OUTPUT_DIR}")
 # results with a co-author for publication. French carbon tax rate of
 # EUR 44/tCO2, 3-year simulation (2025-2027), fixed seed for reproducibility.
 
-adapter = create_quickstart_adapter(carbon_tax_rate=44.0)
+adapter = SimpleCarbonTaxAdapter()
 config = ScenarioConfig(
     template_name="carbon-tax",
-    policy={"carbon_tax_rate": 44.0},
+    policy=CARBON_TAX,
+    population_path=POPULATION,
     start_year=2025,
     end_year=2027,
     seed=42,
@@ -280,9 +285,7 @@ print(f"policy:             {pkg.policy}")
 # a fresh adapter and calls reproduce_from_package() with zero tolerance --
 # requiring an exact numerical match.
 
-carbon_tax_rate = float(pkg.policy["carbon_tax_rate"])
-fresh_adapter = create_quickstart_adapter(carbon_tax_rate=carbon_tax_rate)
-repro = reproduce_from_package(pkg, fresh_adapter, tolerance=0.0)
+repro = reproduce_from_package(pkg, SimpleCarbonTaxAdapter(), tolerance=0.0, population_path=POPULATION)
 
 print("\nReproduction result:")
 print(f"  passed:          {repro.passed}")
@@ -384,10 +387,11 @@ print(json.dumps(pkg_prov.calibration_provenance, indent=2))
 # For distribution via email or file sharing, the package can be compressed
 # into a single ZIP file. import_replication_package() auto-detects the format.
 
-adapter2 = create_quickstart_adapter(carbon_tax_rate=44.0)
+adapter2 = SimpleCarbonTaxAdapter()
 config2 = ScenarioConfig(
     template_name="carbon-tax",
-    policy={"carbon_tax_rate": 44.0},
+    policy=CARBON_TAX,
+    population_path=POPULATION,
     start_year=2025,
     end_year=2027,
     seed=42,
@@ -408,9 +412,9 @@ print(f"integrity_verified: {pkg_zip.integrity_verified}")
 print(f"panel_table rows:   {pkg_zip.panel_table.num_rows}")
 
 # Verify numerical equivalence via reproduction.
-zip_carbon_tax_rate = float(pkg_zip.policy["carbon_tax_rate"])
-zip_adapter = create_quickstart_adapter(carbon_tax_rate=zip_carbon_tax_rate)
-repro_zip = reproduce_from_package(pkg_zip, zip_adapter, tolerance=0.0)
+repro_zip = reproduce_from_package(
+    pkg_zip, SimpleCarbonTaxAdapter(), tolerance=0.0, population_path=POPULATION
+)
 assert repro_zip.passed is True, f"ZIP reproduction failed: {repro_zip.summary()}"
 assert repro_zip.numerical_match is True
 

@@ -8,6 +8,8 @@ description: >
   Note: Progressive rates require income-based rate lookup during computation,
   which is handled by the computation module using decile-specific rate multipliers.
   The base rate_schedule is multiplied by household-specific factors.
+  The 2026 rate is the one in force in France since 2018. Later years are illustrative
+  values, not an official trajectory, nor is the scale by income official.
 policy_type: carbon_tax
 
 year_schedule:
@@ -16,7 +18,8 @@ year_schedule:
 
 policy:
   rate_schedule:
-    # Base EUR per tonne CO2 - multiplied by income-based factor
+    # EUR per tonne CO2, multiplied by a factor for each tenth. 2026 rate: in force in France since 2018 (ministry of ecology, energy taxation guide 2026, p. 9).
+    # Later years: illustrative values, not an official trajectory.
     2026: 44.60
     2027: 50.00
     2028: 55.00
@@ -41,6 +44,7 @@ policy:
   redistribution:
     type: ""  # No redistribution
     income_weights:
+      # Illustrative weights, not an official or proposed scale.
       # These weights are applied as rate multipliers for progressive taxation
       # Effective rate = base_rate * weight
       decile_1: 0.5     # Bottom 10% pays 50% of base rate

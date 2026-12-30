@@ -59,9 +59,13 @@ vi.mock("@/api/data-fusion", () => ({
   listDataSources: vi.fn(),
   listMergeMethods: vi.fn(),
   generatePopulation: vi.fn(),
+  getDataSourcePreview: vi.fn(),
+  getDataSourceProfile: vi.fn(),
 }));
 vi.mock("@/api/runs", () => ({ runScenario: vi.fn() }));
 vi.mock("@/api/indicators", () => ({
+  getEffects: vi.fn(() => new Promise(() => {})),
+  getSensitivity: vi.fn(() => new Promise(() => {})),
   getIndicators: vi.fn(),
   comparePortfolios: vi.fn(),
 }));
@@ -78,6 +82,7 @@ import { listDataSources, listMergeMethods } from "@/api/data-fusion";
 import { listPopulations } from "@/api/populations";
 import { listResults } from "@/api/results";
 import { getTemplate, listTemplates } from "@/api/templates";
+import type { TemplateDetailResponse } from "@/api/types";
 import { listCategories } from "@/api/categories";
 import App from "@/App";
 import { AppProvider } from "@/contexts/AppContext";
@@ -144,9 +149,34 @@ beforeEach(() => {
   window.location.hash = "";
   vi.clearAllMocks();
 
-  // Defaults: hooks fall back to built-in mock data when API calls fail.
-  vi.mocked(listPopulations).mockRejectedValue(new Error("offline"));
-  vi.mocked(listTemplates).mockRejectedValue(new Error("offline"));
+  vi.mocked(listPopulations).mockResolvedValue([
+    {
+      id: "fr-synthetic-2024",
+      name: "French households",
+      households: 100,
+      source: "fr",
+      year: 2024,
+      origin: "built-in",
+      canonical_origin: "synthetic-public",
+      access_mode: "bundled",
+      trust_status: "exploratory",
+      column_count: 5,
+      created_date: null,
+    },
+  ]);
+  vi.mocked(listTemplates).mockResolvedValue([
+    {
+      id: "flat-tax",
+      name: "Flat tax",
+      type: "carbon_tax",
+      parameter_count: 1,
+      description: "",
+      parameter_groups: [],
+      is_custom: false,
+      runtime_availability: "live_ready",
+      availability_reason: null,
+    },
+  ]);
   vi.mocked(getTemplate).mockRejectedValue(new Error("not found"));
   vi.mocked(listCategories).mockResolvedValue([]);
   vi.mocked(listResults).mockResolvedValue([]);
@@ -356,6 +386,10 @@ describe("Analyst Journey — cross-screen navigation", () => {
     });
 
     it("portfolio save/load/clone do not call saveCurrentScenario or cloneCurrentScenario (AC-4)", async () => {
+      vi.mocked(getTemplate).mockResolvedValue({
+        parameter_groups: [],
+        default_policy: {},
+      } as unknown as TemplateDetailResponse);
       const user = userEvent.setup();
       renderApp();
       await authenticate(user);
@@ -527,7 +561,6 @@ describe("Analyst Journey — cross-screen navigation", () => {
         // getAllByText since the help panel also shows "Population Library"
         expect(screen.getAllByText("Population Library").length).toBeGreaterThanOrEqual(1);
       });
-      // Mock populations appear as cards (from mockPopulations fallback)
       expect(screen.getAllByText("[Built-in]").length).toBeGreaterThan(0);
     });
 
@@ -579,6 +612,7 @@ describe("Analyst Journey — cross-screen navigation", () => {
       localStorage.setItem(SCENARIO_STORAGE_KEY, JSON.stringify({
         ...savedScenario,
         populationIds: ["fr-synthetic-2024"],
+        stageTouched: { population: true },
       }));
       localStorage.setItem(STAGE_STORAGE_KEY, "population");
 

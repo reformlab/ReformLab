@@ -79,16 +79,12 @@ function makeDefaultAppState(overrides: Partial<ReturnType<typeof useAppState>> 
     parameterValues: {},
     setParameterValue: vi.fn(),
     scenarios: [],
-    decileData: [],
     selectedPopulationId: "",
     setSelectedPopulationId: vi.fn(),
     selectedTemplateId: "",
     selectTemplate: vi.fn(),
     selectedScenarioId: "",
     setSelectedScenarioId: vi.fn(),
-    startRun: vi.fn(),
-    runLoading: false,
-    runResult: null,
     cloneScenario: vi.fn(),
     deleteScenario: vi.fn(),
     populationsLoading: false,
@@ -175,7 +171,7 @@ describe("AC-2: External links (docs and GitHub)", () => {
     renderTopBar();
     const githubLink = screen.getByRole("link", { name: /github/i });
     expect(githubLink).toBeInTheDocument();
-    expect(githubLink).toHaveAttribute("href", "https://github.com/lucasvivier/reformlab");
+    expect(githubLink).toHaveAttribute("href", "https://github.com/reformlab/reformlab");
   });
 
   it("external links have target='_blank'", () => {

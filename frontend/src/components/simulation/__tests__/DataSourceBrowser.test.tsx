@@ -26,6 +26,8 @@ vi.mock("@/api/data-fusion", () => ({
       { name: "disposable_income", type: "float", description: "Disposable income" },
     ],
   }),
+  getDataSourcePreview: vi.fn(),
+  getDataSourceProfile: vi.fn(),
 }));
 
 describe("DataSourceBrowser", () => {

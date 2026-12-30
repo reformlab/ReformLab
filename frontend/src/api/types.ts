@@ -16,8 +16,10 @@ export interface LoginRequest {
 }
 
 export interface RunRequest {
-  template_name: string;
-  policy: Record<string, unknown>;
+  // Exactly one of the two: a saved policy set, or a single template.
+  portfolio_name?: string;
+  template_name?: string;
+  policy?: Record<string, unknown>;
   start_year: number;
   end_year: number;
   population_id?: string | null;
@@ -98,6 +100,31 @@ export interface IndicatorResponse {
   metadata: Record<string, unknown>;
   warnings: string[];
   excluded_count: number;
+}
+
+/** One entry per year and tenth of income; tenth 0 stands for all households. */
+export interface EffectsResponse {
+  data: {
+    year: number[];
+    decile: number[];
+    households: number[];
+    mean_income: number[];
+    mean_effect: number[];
+    revenue: (number | null)[];
+  };
+  metadata: { population_name: string | null; population_years: number[]; weighted: boolean };
+}
+
+/** One entry per year and variant, with the columns `mean_effect_d0` to `mean_effect_d10`. */
+export interface SensitivityResponse {
+  data: {
+    year: number[];
+    variant: string[];
+    label: string[];
+    source: string[];
+    revenue: number[];
+  } & Record<`mean_effect_d${number}`, number[]>;
+  metadata: { population_id: string | null };
 }
 
 export interface ScenarioResponse {
@@ -403,7 +430,10 @@ export interface PortfolioPolicyItem {
  * Story 27.11: Moved from PortfolioCompositionPanel to api/types for
  * type system unification and to resolve circular import risks.
  */
-export interface CompositionEntry extends PortfolioPolicyItem {
+export interface CompositionEntry
+  extends Omit<PortfolioPolicyItem, "policy_type" | "rate_schedule"> {
+  /** Set for saved and from-scratch policies; otherwise read from the template. */
+  policy_type?: string;
   /** Unique instance ID for duplicate policy support (Story 25.2) */
   instanceId: string;
   /** Template ID for template-instantiated policies (empty for from-scratch) */
@@ -585,18 +615,6 @@ export interface PopulationLibraryItem extends PopulationItem {
   created_date: string | null;
   // Story 21.4 / AC5: Computed field for easier UI filtering
   is_synthetic?: boolean;
-}
-
-export interface PopulationSummaryData {
-  record_count: number;
-  column_count: number;
-  estimated_memory_mb: number;
-  columns: Array<{
-    name: string;
-    type: "numeric" | "categorical" | "boolean" | "string";
-    null_pct: number;
-    cardinality: number | null;
-  }>;
 }
 
 // ============================================================================

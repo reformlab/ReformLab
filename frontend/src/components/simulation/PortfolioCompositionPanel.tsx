@@ -20,6 +20,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { PolicyCard } from "@/components/simulation/PolicyCard";
 import type { Template, Parameter } from "@/data/mock-data";
+import { normalizePolicyType } from "@/utils/policyTypes";
 // Story 27.11: Import CompositionEntry from api/types (moved from PortfolioCompositionPanel)
 import type { CompositionEntry, Category } from "@/api/types";
 // Story 25.6: Import validation error type
@@ -127,7 +128,9 @@ export function PortfolioCompositionPanel({
       ) : null}
 
       {composition.map((entry, index) => {
-        const template = templates.find((t) => t.id === entry.templateId);
+        // A saved set can be read before the templates: its entries then only know their type.
+        const template = templates.find((t) => t.id === entry.templateId)
+          ?? templates.find((t) => normalizePolicyType(t.type) === entry.policy_type);
         const isFirst = index === 0;
         const isLast = index === composition.length - 1;
         const isExpanded = expandedIndices.has(index);

@@ -13,6 +13,8 @@ from collections import OrderedDict
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from fastapi import HTTPException
+
 if TYPE_CHECKING:
     from reformlab.computation.adapter import ComputationAdapter
     from reformlab.interfaces.api import SimulationResult
@@ -140,48 +142,36 @@ def _create_adapter() -> ComputationAdapter:
     """Create the default computation adapter based on REFORMLAB_RUNTIME_MODE.
 
     Story 23.4: Defaults to live OpenFiscaApiAdapter, supports replay mode
-    via REFORMLAB_RUNTIME_MODE env var, falls back to MockAdapter for dev.
+    via REFORMLAB_RUNTIME_MODE env var.
+
+    Raises:
+        HTTPException: 503 when the adapter cannot be created. A mock would answer
+            with made-up figures that look like results.
     """
     runtime_mode = os.environ.get("REFORMLAB_RUNTIME_MODE", "live").strip().lower()
     if runtime_mode not in ("live", "replay"):
         logger.warning("Invalid REFORMLAB_RUNTIME_MODE=%s, defaulting to 'live'", runtime_mode)
         runtime_mode = "live"
 
-    if runtime_mode == "replay":
-        try:
-            logger.info("Using replay adapter (REFORMLAB_RUNTIME_MODE=replay)")
-            return _create_replay_adapter()
-        except (FileNotFoundError, OSError):
-            from reformlab.computation.mock_adapter import MockAdapter
+    from reformlab.computation.exceptions import CompatibilityError
 
-            logger.warning("Replay adapter failed (precomputed data not found), using MockAdapter")
-            return MockAdapter()
-        except (ImportError, ValueError, KeyError):
-            from reformlab.computation.mock_adapter import MockAdapter
-
-            logger.warning("Replay adapter failed, using MockAdapter")
-            return MockAdapter()
-        except Exception:
-            from reformlab.computation.mock_adapter import MockAdapter
-
-            logger.exception("Replay adapter failed unexpectedly, using MockAdapter")
-            return MockAdapter()
-
-    # Default: live mode
+    create = _create_replay_adapter if runtime_mode == "replay" else _create_live_adapter
     try:
-        adapter = _create_live_adapter()
-        logger.info("Using live OpenFiscaApiAdapter (default)")
-        return adapter
-    except ImportError:
-        from reformlab.computation.mock_adapter import MockAdapter
-
-        logger.info("OpenFisca not installed — using MockAdapter (dev mode)")
-        return MockAdapter()
-    except (OSError, RuntimeError) as exc:
-        from reformlab.computation.mock_adapter import MockAdapter
-
-        logger.warning("Live adapter init failed (%s) — using MockAdapter", exc)
-        return MockAdapter()
+        adapter = create()
+    except (ImportError, CompatibilityError, OSError, RuntimeError, ValueError, KeyError) as exc:
+        logger.exception("event=adapter_unavailable mode=%s", runtime_mode)
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "what": "No computation engine",
+                "why": f"The {runtime_mode} engine cannot start: {exc}",
+                "fix": "Install OpenFisca on the server: uv sync --extra server --extra openfisca"
+                if runtime_mode == "live"
+                else "Provide the precomputed files, or remove REFORMLAB_RUNTIME_MODE",
+            },
+        ) from exc
+    logger.info("Using %s adapter", runtime_mode)
+    return adapter
 
 
 def _create_live_adapter() -> ComputationAdapter:

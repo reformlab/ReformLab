@@ -16,9 +16,15 @@ from __future__ import annotations
 import warnings
 from typing import TYPE_CHECKING, Sequence
 
+import numpy as np
 import pyarrow as pa
 import pyarrow.compute as pc
 
+from reformlab.data.weights import (
+    WEIGHT_COLUMN,
+    household_weights,
+    weighted_median,
+)
 from reformlab.indicators.deciles import assign_deciles
 from reformlab.indicators.types import (
     IndicatorResult,
@@ -164,26 +170,33 @@ def compare_households(
     return result_table, unmatched_count
 
 
-def _classify_welfare(
-    net_change: pa.ChunkedArray,
-    threshold: float,
-) -> tuple[pa.ChunkedArray, pa.ChunkedArray, pa.ChunkedArray]:
-    """Classify households as winners, losers, or neutral based on net change.
+def _summarise_changes(group: pa.Table, threshold: float) -> dict[str, float | int | None]:
+    """Count winners and losers in one group, and sum up their gains and losses.
 
-    Args:
-        net_change: Array of net welfare changes.
-        threshold: Classification threshold.
-
-    Returns:
-        Tuple of (winner_mask, loser_mask, neutral_mask).
+    Uses the household weights when the panel has them, so counts are households.
     """
-    winner_mask = pc.greater(net_change, pa.scalar(threshold))
-    loser_mask = pc.less(net_change, pa.scalar(-threshold))
-    neutral_mask = pc.and_(
-        pc.greater_equal(net_change, pa.scalar(-threshold)),
-        pc.less_equal(net_change, pa.scalar(threshold)),
+    known = group.filter(pc.is_finite(pc.cast(group.column("net_change"), pa.float64())))
+    changes = np.asarray(
+        pc.cast(known.column("net_change"), pa.float64()).to_numpy(), dtype=float
     )
-    return winner_mask, loser_mask, neutral_mask
+    weights = household_weights(known)
+
+    winners, losers = changes > threshold, changes < -threshold
+    gains, losses = changes > 0, changes < 0
+    total_gain = float(changes[gains] @ weights[gains])
+    total_loss = float(-changes[losses] @ weights[losses])
+    gaining, losing = float(weights[gains].sum()), float(weights[losses].sum())
+    return {
+        "winner_count": round(float(weights[winners].sum())),
+        "loser_count": round(float(weights[losers].sum())),
+        "neutral_count": round(float(weights[~(winners | losers)].sum())),
+        "mean_gain": total_gain / gaining if gaining else 0.0,
+        "mean_loss": total_loss / losing if losing else 0.0,
+        "median_change": weighted_median(changes, weights),
+        "total_gain": total_gain,
+        "total_loss": total_loss,
+        "net_change": total_gain - total_loss,
+    }
 
 
 def aggregate_welfare_by_decile(
@@ -235,44 +248,17 @@ def aggregate_welfare_by_decile(
             stacklevel=2,
         )
 
-    # Classify winners/losers/neutral
-    net_change = table_with_deciles.column("net_change")
-    winner_mask, loser_mask, neutral_mask = _classify_welfare(net_change, threshold)
-
-    # Add classification columns
-    table_with_deciles = table_with_deciles.append_column("is_winner", winner_mask)
-    table_with_deciles = table_with_deciles.append_column("is_loser", loser_mask)
-    table_with_deciles = table_with_deciles.append_column("is_neutral", neutral_mask)
-
     # Group and aggregate
     group_keys = ["decile", "year"] if group_by_year else ["decile"]
-    grouped = table_with_deciles.group_by(group_keys)
-
-    # Compute aggregations
-    agg_result = grouped.aggregate(
-        [
-            ("is_winner", "sum"),
-            ("is_loser", "sum"),
-            ("is_neutral", "sum"),
-            ("net_change", "mean"),
-            ("net_change", "approximate_median"),
-            ("net_change", "sum"),
-        ]
-    )
-
-    # Compute mean_gain and mean_loss separately (requires filtering)
+    groups = table_with_deciles.group_by(group_keys).aggregate([])
     result_rows: list[dict[str, int | float | str | None]] = []
 
-    for i in range(agg_result.num_rows):
-        decile = agg_result.column("decile")[i].as_py()
-        winner_count = agg_result.column("is_winner_sum")[i].as_py()
-        loser_count = agg_result.column("is_loser_sum")[i].as_py()
-        neutral_count = agg_result.column("is_neutral_sum")[i].as_py()
-        median_change = agg_result.column("net_change_approximate_median")[i].as_py()
+    for i in range(groups.num_rows):
+        decile = groups.column("decile")[i].as_py()
 
         year = None
         if group_by_year:
-            year = agg_result.column("year")[i].as_py()
+            year = groups.column("year")[i].as_py()
 
         # Filter for this group to compute mean_gain and mean_loss
         if group_by_year:
@@ -285,50 +271,10 @@ def aggregate_welfare_by_decile(
                 table_with_deciles.column("decile"), pa.scalar(decile)
             )
 
-        group_table = table_with_deciles.filter(group_mask)
-        group_changes = group_table.column("net_change")
-
-        # Compute mean_gain (mean of positive changes)
-        positive_mask = pc.greater(group_changes, pa.scalar(0.0))
-        positive_changes = pc.filter(group_changes, positive_mask)
-        mean_gain = (
-            pc.mean(positive_changes).as_py() if positive_changes.length() > 0 else 0.0
-        )
-
-        # Compute mean_loss (mean of negative changes, absolute value)
-        negative_mask = pc.less(group_changes, pa.scalar(0.0))
-        negative_changes = pc.filter(group_changes, negative_mask)
-        if negative_changes.length() > 0:
-            abs_negative = pc.abs(negative_changes)
-            mean_loss = pc.mean(abs_negative).as_py()
-        else:
-            mean_loss = 0.0
-
-        # Compute total_gain and total_loss
-        total_gain = (
-            pc.sum(positive_changes).as_py() if positive_changes.length() > 0 else 0.0
-        )
-        total_loss = (
-            pc.sum(pc.abs(negative_changes)).as_py()
-            if negative_changes.length() > 0
-            else 0.0
-        )
-
-        # Net change
-        net_change_val = total_gain - total_loss
-
-        row = {
+        row: dict[str, int | float | str | None] = {
             "field_name": welfare_field,
             "decile": decile,
-            "winner_count": winner_count,
-            "loser_count": loser_count,
-            "neutral_count": neutral_count,
-            "mean_gain": mean_gain,
-            "mean_loss": mean_loss,
-            "median_change": median_change,
-            "total_gain": total_gain,
-            "total_loss": total_loss,
-            "net_change": net_change_val,
+            **_summarise_changes(table_with_deciles.filter(group_mask), threshold),
         }
 
         if group_by_year:
@@ -453,15 +399,6 @@ def aggregate_welfare_by_region(
             group_by_year, group_type="region"
         ), excluded_count
 
-    # Classify winners/losers/neutral
-    net_change = valid_table.column("net_change")
-    winner_mask, loser_mask, neutral_mask = _classify_welfare(net_change, threshold)
-
-    # Add classification columns
-    valid_table = valid_table.append_column("is_winner", winner_mask)
-    valid_table = valid_table.append_column("is_loser", loser_mask)
-    valid_table = valid_table.append_column("is_neutral", neutral_mask)
-
     # Rename region_field to "region" for consistent aggregation (if needed)
     if region_field != "region":
         col_names = [
@@ -471,33 +408,15 @@ def aggregate_welfare_by_region(
 
     # Group and aggregate
     group_keys = ["region", "year"] if group_by_year else ["region"]
-    grouped = valid_table.group_by(group_keys)
-
-    # Compute aggregations
-    agg_result = grouped.aggregate(
-        [
-            ("is_winner", "sum"),
-            ("is_loser", "sum"),
-            ("is_neutral", "sum"),
-            ("net_change", "mean"),
-            ("net_change", "approximate_median"),
-            ("net_change", "sum"),
-        ]
-    )
-
-    # Compute mean_gain and mean_loss separately
+    groups = valid_table.group_by(group_keys).aggregate([])
     result_rows: list[dict[str, int | float | str | None]] = []
 
-    for i in range(agg_result.num_rows):
-        region = agg_result.column("region")[i].as_py()
-        winner_count = agg_result.column("is_winner_sum")[i].as_py()
-        loser_count = agg_result.column("is_loser_sum")[i].as_py()
-        neutral_count = agg_result.column("is_neutral_sum")[i].as_py()
-        median_change = agg_result.column("net_change_approximate_median")[i].as_py()
+    for i in range(groups.num_rows):
+        region = groups.column("region")[i].as_py()
 
         year = None
         if group_by_year:
-            year = agg_result.column("year")[i].as_py()
+            year = groups.column("year")[i].as_py()
 
         # Filter for this group
         if group_by_year:
@@ -508,50 +427,10 @@ def aggregate_welfare_by_region(
         else:
             group_mask = pc.equal(valid_table.column("region"), pa.scalar(region))
 
-        group_table = valid_table.filter(group_mask)
-        group_changes = group_table.column("net_change")
-
-        # Compute mean_gain (mean of positive changes)
-        positive_mask = pc.greater(group_changes, pa.scalar(0.0))
-        positive_changes = pc.filter(group_changes, positive_mask)
-        mean_gain = (
-            pc.mean(positive_changes).as_py() if positive_changes.length() > 0 else 0.0
-        )
-
-        # Compute mean_loss (mean of negative changes, absolute value)
-        negative_mask = pc.less(group_changes, pa.scalar(0.0))
-        negative_changes = pc.filter(group_changes, negative_mask)
-        if negative_changes.length() > 0:
-            abs_negative = pc.abs(negative_changes)
-            mean_loss = pc.mean(abs_negative).as_py()
-        else:
-            mean_loss = 0.0
-
-        # Compute total_gain and total_loss
-        total_gain = (
-            pc.sum(positive_changes).as_py() if positive_changes.length() > 0 else 0.0
-        )
-        total_loss = (
-            pc.sum(pc.abs(negative_changes)).as_py()
-            if negative_changes.length() > 0
-            else 0.0
-        )
-
-        # Net change
-        net_change_val = total_gain - total_loss
-
-        row = {
+        row: dict[str, int | float | str | None] = {
             "field_name": welfare_field,
             "region": str(region),
-            "winner_count": winner_count,
-            "loser_count": loser_count,
-            "neutral_count": neutral_count,
-            "mean_gain": mean_gain,
-            "mean_loss": mean_loss,
-            "median_change": median_change,
-            "total_gain": total_gain,
-            "total_loss": total_loss,
-            "net_change": net_change_val,
+            **_summarise_changes(valid_table.filter(group_mask), threshold),
         }
 
         if group_by_year:
@@ -709,6 +588,8 @@ def compute_welfare_indicators(
         carry_fields = (
             [config.income_field] if config.group_by_decile else [config.region_field]
         )
+        if WEIGHT_COLUMN in baseline.table.column_names:
+            carry_fields.append(WEIGHT_COLUMN)
         comparison_table, unmatched_count = compare_households(
             baseline,
             reform,

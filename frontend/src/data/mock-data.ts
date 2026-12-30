@@ -100,7 +100,7 @@ export const mockTemplates: Template[] = [
   {
     id: "carbon-tax-flat",
     name: "Carbon Tax \u2014 Flat Rate",
-    type: "carbon-tax",
+    type: "carbon_tax",
     parameterCount: 8,
     description: "Flat carbon tax rate applied uniformly across all households",
     parameterGroups: ["Tax Rates", "Thresholds"],
@@ -112,7 +112,7 @@ export const mockTemplates: Template[] = [
   {
     id: "carbon-tax-progressive",
     name: "Carbon Tax \u2014 Progressive",
-    type: "carbon-tax",
+    type: "carbon_tax",
     parameterCount: 12,
     description: "Progressive rate by income decile with exemptions",
     parameterGroups: ["Tax Rates", "Thresholds"],
@@ -121,9 +121,9 @@ export const mockTemplates: Template[] = [
     availability_reason: null,
   },
   {
-    id: "carbon-tax-dividend",
+    id: "carbon-tax-flat-lump-sum-dividend",
     name: "Carbon Tax \u2014 With Dividend",
-    type: "carbon-tax",
+    type: "carbon_tax",
     parameterCount: 10,
     description: "Flat tax with equal per-capita dividend redistribution",
     parameterGroups: ["Tax Rates", "Thresholds", "Redistribution"],
@@ -326,7 +326,7 @@ export const mockScenarios: Scenario[] = [
     parameterChanges: 3,
     linkedBaseline: "baseline",
     lastRun: "2026-02-27 14:35",
-    templateId: "carbon-tax-dividend",
+    templateId: "carbon-tax-flat-lump-sum-dividend",
     templateName: "Carbon Tax \u2014 With Dividend",
   },
 ];

@@ -7,7 +7,7 @@ RUN npm ci && \
       lightningcss-linux-arm64-gnu@1.31.1 \
       @tailwindcss/oxide-linux-arm64-gnu@4.2.1
 COPY frontend/ .
-COPY _bmad-output/branding/ /_bmad-output/branding/
+COPY branding/ /branding/
 RUN npm run build
 
 FROM nginx:alpine

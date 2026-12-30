@@ -22,7 +22,7 @@ SRC_DIR = REPO_ROOT / "src"
 if SRC_DIR.exists() and str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-DATA_DIR = REPO_ROOT / "notebooks" / "guides" / "data"
+DATA_DIR = REPO_ROOT / "demos" / "guides" / "data"
 OUTPUT_DIR = DATA_DIR / "epic4_outputs"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 

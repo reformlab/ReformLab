@@ -11,6 +11,7 @@ import yaml
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 CI_WORKFLOW_PATH = PROJECT_ROOT / ".github" / "workflows" / "ci.yml"
+DEPLOY_WORKFLOW_PATH = PROJECT_ROOT / ".github" / "workflows" / "deploy.yml"
 PYPROJECT_PATH = PROJECT_ROOT / "pyproject.toml"
 
 
@@ -22,12 +23,12 @@ def _load_ci_workflow() -> dict[str, object]:
     return {}
 
 
-def _check_job_run_commands() -> list[str]:
+def _check_job_run_commands(job: str = "check") -> list[str]:
     workflow = _load_ci_workflow()
     jobs = workflow.get("jobs")
     if not isinstance(jobs, dict):
         return []
-    check_job = jobs.get("check")
+    check_job = jobs.get(job)
     if not isinstance(check_job, dict):
         return []
     steps = check_job.get("steps")
@@ -60,6 +61,24 @@ def test_ci_workflow_has_required_quality_gate_commands() -> None:
     assert "uv run pytest --cov=src/reformlab --cov-report=term-missing tests/" in commands
     assert "uv run python demos/guides/01_data_foundation.py" in commands
     assert "uv run python demos/guides/07_custom_templates.py" in commands
+
+
+def test_ci_workflow_checks_the_frontend() -> None:
+    commands = _check_job_run_commands("frontend")
+    for command in ("npm ci", "npm run typecheck", "npm run lint", "npm test", "npm run build"):
+        assert command in commands
+
+
+def test_nothing_is_deployed_before_the_checks_pass() -> None:
+    jobs = yaml.safe_load(DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8"))["jobs"]
+    assert jobs["checks"] == {"uses": "./.github/workflows/ci.yml"}
+
+    def waits_for_checks(name: str) -> bool:
+        needs = jobs[name].get("needs", [])
+        parents = [needs] if isinstance(needs, str) else needs
+        return "checks" in parents or any(waits_for_checks(parent) for parent in parents)
+
+    assert all(waits_for_checks(name) for name in jobs if name != "checks")
 
 
 def test_pyproject_coverage_threshold_is_configured() -> None:

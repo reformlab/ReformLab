@@ -14,13 +14,23 @@ import {
   XAxis,
   YAxis,
   Tooltip,
+  Legend,
   ResponsiveContainer,
 } from "recharts";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import type { ColumnProfile, PopulationProfileResponse, PopulationCrosstabResponse } from "@/api/types";
+import { CHART_COLORS } from "@/components/simulation/chart-theme";
+import type { Dataset } from "@/hooks/useApi";
 import { formatNumber } from "@/utils/formatters";
+
+/** A statistic: with decimals when they matter, as for tonnes of CO2. */
+function figure(value: number): string {
+  return formatNumber(value, { decimals: Number.isInteger(value) || Math.abs(value) >= 1000 ? 0 : 2 });
+}
+import { OTHER, toBars } from "./crosstab";
+import { DatasetView } from "./DatasetView";
 
 // ============================================================================
 // Types
@@ -28,9 +38,13 @@ import { formatNumber } from "@/utils/formatters";
 
 export interface PopulationProfilerProps {
   profile: PopulationProfileResponse;
-  crosstabData: PopulationCrosstabResponse | null;
-  onCrosstabRequest: (colA: string, colB: string) => void;
+  crosstab?: Dataset<PopulationCrosstabResponse>;
+  /** Without it, columns cannot be crossed. */
+  onCrosstabRequest?: (colA: string, colB: string) => void;
 }
+
+/** Above this, a chart of one bar per value cannot be read. */
+const MAX_CROSSED_VALUES = 50;
 
 // ============================================================================
 // Stats card
@@ -40,7 +54,7 @@ function StatCard({ label, value }: { label: string; value: string | number }) {
   return (
     <div className="flex flex-col rounded border border-slate-200 bg-slate-50 px-2 py-1.5">
       <span className="text-[10px] font-medium uppercase tracking-wide text-slate-400">{label}</span>
-      <span className="text-xs font-semibold text-slate-800">{typeof value === "number" ? formatNumber(value) : value}</span>
+      <span className="text-xs font-semibold text-slate-800">{typeof value === "number" ? figure(value) : value}</span>
     </div>
   );
 }
@@ -78,12 +92,6 @@ function PercentileBar({ p10, p25, p50, p75, p90, min, max }: PercentileBarProps
       {/* Whiskers */}
       <div className="absolute inset-y-[40%] w-px bg-slate-400" style={{ left: pct(p10) }} />
       <div className="absolute inset-y-[40%] w-px bg-slate-400" style={{ left: pct(p90) }} />
-      {/* Labels */}
-      <div className="absolute -bottom-4 flex w-full justify-between text-[10px] text-slate-400">
-        <span style={{ marginLeft: pct(p10) }}>P10</span>
-        <span style={{ marginLeft: pct(p50) }}>P50</span>
-        <span>P90</span>
-      </div>
     </div>
   );
 }
@@ -92,21 +100,19 @@ function PercentileBar({ p10, p25, p50, p75, p90, min, max }: PercentileBarProps
 // Numeric profile panel
 // ============================================================================
 
-function NumericProfile({
-  name,
-  profile,
-  allColumnNames,
-  onCrosstab,
-}: {
-  name: string;
-  profile: Extract<ColumnProfile, { type: "numeric" }>;
-  allColumnNames: string[];
-  onCrosstab: (colB: string) => void;
-}) {
-  const [crosstabCol, setCrosstabCol] = useState("");
+function NumericProfile({ name, profile }: { name: string; profile: Extract<ColumnProfile, { type: "numeric" }> }) {
+  if (profile.histogram_buckets.length === 0) {
+    return (
+      <p className="text-sm text-slate-600">
+        {profile.count === profile.nulls
+          ? "This column is empty."
+          : `Every row has the same value: ${figure(profile.min)}.`}
+      </p>
+    );
+  }
 
   const histData = profile.histogram_buckets.map((b) => ({
-    bin: `${formatNumber(b.bin_start)}`,
+    bin: figure(b.bin_start),
     count: b.count,
   }));
 
@@ -130,17 +136,21 @@ function NumericProfile({
       </div>
 
       {/* Percentile bar */}
-      <div className="mb-6">
+      <div>
         <p className="mb-2 text-xs font-semibold text-slate-700">Percentiles</p>
         <PercentileBar
-          p10={profile.percentiles["p10"] ?? profile.min}
-          p25={profile.percentiles["p25"] ?? profile.min}
-          p50={profile.percentiles["p50"] ?? profile.mean}
-          p75={profile.percentiles["p75"] ?? profile.max}
-          p90={profile.percentiles["p90"] ?? profile.max}
+          p10={profile.percentiles.p10}
+          p25={profile.percentiles.p25}
+          p50={profile.percentiles.p50}
+          p75={profile.percentiles.p75}
+          p90={profile.percentiles.p90}
           min={profile.min}
           max={profile.max}
         />
+        <p className="mt-1 text-[10px] text-slate-500">
+          Box: middle half of the rows. Line: median. Small marks: 10% of the rows are below the first, 10% above the
+          second.
+        </p>
       </div>
 
       {/* Stats grid */}
@@ -148,28 +158,11 @@ function NumericProfile({
         <StatCard label="min" value={profile.min} />
         <StatCard label="max" value={profile.max} />
         <StatCard label="mean" value={Math.round(profile.mean)} />
+        <StatCard label="p10" value={Math.round(profile.percentiles.p10)} />
         <StatCard label="median" value={Math.round(profile.median)} />
+        <StatCard label="p90" value={Math.round(profile.percentiles.p90)} />
         <StatCard label="std" value={Math.round(profile.std)} />
         <StatCard label="nulls" value={`${profile.null_pct.toFixed(1)}%`} />
-      </div>
-
-      {/* Cross-tab selector */}
-      <div>
-        <p className="mb-1.5 text-xs font-semibold text-slate-700">Cross-tabulate with</p>
-        <select
-          className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700"
-          value={crosstabCol}
-          onChange={(e) => {
-            setCrosstabCol(e.target.value);
-            if (e.target.value) onCrosstab(e.target.value);
-          }}
-          aria-label="Cross-tab column selector"
-        >
-          <option value="">Select column…</option>
-          {allColumnNames.filter((c) => c !== name).map((c) => (
-            <option key={c} value={c}>{c}</option>
-          ))}
-        </select>
       </div>
     </div>
   );
@@ -182,12 +175,13 @@ function NumericProfile({
 function CategoricalProfile({
   name,
   profile,
-  allColumnNames,
+  others,
   onCrosstab,
 }: {
   name: string;
   profile: Extract<ColumnProfile, { type: "categorical" }>;
-  allColumnNames: string[];
+  /** Columns that can be crossed with this one. */
+  others: string[];
   onCrosstab: (colB: string) => void;
 }) {
   const [crosstabCol, setCrosstabCol] = useState("");
@@ -228,7 +222,7 @@ function CategoricalProfile({
       </div>
 
       {/* Cross-tab selector */}
-      <div>
+      {others.length > 0 && <div>
         <p className="mb-1.5 text-xs font-semibold text-slate-700">Cross-tabulate with</p>
         <select
           className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700"
@@ -240,11 +234,11 @@ function CategoricalProfile({
           aria-label="Cross-tab column selector"
         >
           <option value="">Select column…</option>
-          {allColumnNames.filter((c) => c !== name).map((c) => (
+          {others.map((c) => (
             <option key={c} value={c}>{c}</option>
           ))}
         </select>
-      </div>
+      </div>}
     </div>
   );
 }
@@ -293,20 +287,11 @@ function BooleanProfile({ profile }: { profile: Extract<ColumnProfile, { type: "
 // Cross-tab chart
 // ============================================================================
 
-function CrosstabChart({
-  data,
-  colA,
-  colB,
-}: {
-  data: Array<Record<string, unknown>>;
-  colA: string;
-  colB: string;
-}) {
-  if (data.length === 0) return null;
+const [OTHER_COLOR, ...GROUP_COLORS] = CHART_COLORS;
 
-  // Determine category keys (all keys except colA)
-  const categoryKeys = Object.keys(data[0]).filter((k) => k !== colA);
-  const COLORS = ["#3b82f6", "#8b5cf6", "#10b981", "#f59e0b", "#ef4444", "#6366f1"];
+function CrosstabChart({ crosstab }: { crosstab: PopulationCrosstabResponse }) {
+  const { col_a: colA, col_b: colB, truncated } = crosstab;
+  const { bars, groups } = toBars(crosstab, GROUP_COLORS.length);
 
   return (
     <div className="mt-4">
@@ -314,23 +299,27 @@ function CrosstabChart({
         {colA} × {colB}
       </p>
       <div aria-label={`Cross-tab: ${colA} × ${colB}`}>
-      <ResponsiveContainer width="100%" height={200}>
-        <BarChart data={data} margin={{ top: 2, right: 4, bottom: 20, left: 4 }}>
-          <XAxis dataKey={colA} tick={{ fontSize: 9 }} angle={-30} textAnchor="end" />
+      <ResponsiveContainer width="100%" height={240}>
+        <BarChart data={bars} margin={{ top: 2, right: 4, bottom: 20, left: 4 }}>
+          <XAxis dataKey="value" tick={{ fontSize: 9 }} angle={-30} textAnchor="end" />
           <YAxis tick={{ fontSize: 9 }} width={40} />
           <Tooltip contentStyle={{ fontSize: 11 }} />
-          {categoryKeys.map((key, i) => (
+          <Legend verticalAlign="top" wrapperStyle={{ fontSize: 11 }} />
+          {groups.map((group, i) => (
             <Bar
-              key={key}
-              dataKey={key}
+              key={group}
+              dataKey={`n:${group}`}
+              name={group}
               stackId="cross-tab"
-              fill={COLORS[i % COLORS.length]}
-              radius={i === categoryKeys.length - 1 ? [2, 2, 0, 0] : undefined}
+              fill={group === OTHER ? OTHER_COLOR : GROUP_COLORS[i]}
             />
           ))}
         </BarChart>
       </ResponsiveContainer>
       </div>
+      {truncated && (
+        <p className="text-[10px] text-slate-500">Only the {formatNumber(crosstab.data.length)} most frequent pairs are counted.</p>
+      )}
     </div>
   );
 }
@@ -341,7 +330,7 @@ function CrosstabChart({
 
 export function PopulationProfiler({
   profile,
-  crosstabData,
+  crosstab,
   onCrosstabRequest,
 }: PopulationProfilerProps) {
   const [selectedCol, setSelectedCol] = useState<string>(
@@ -349,11 +338,11 @@ export function PopulationProfiler({
   );
 
   const selectedEntry = profile.columns.find((c) => c.name === selectedCol);
-  const allColumnNames = profile.columns.map((c) => c.name);
-
-  function handleCrosstab(colB: string) {
-    onCrosstabRequest(selectedCol, colB);
-  }
+  const crossable = onCrosstabRequest
+    ? profile.columns.filter((c) => c.profile.type === "categorical" && c.profile.cardinality <= MAX_CROSSED_VALUES)
+    : [];
+  const canCross = crossable.some((c) => c.name === selectedCol);
+  const others = canCross ? crossable.map((c) => c.name).filter((name) => name !== selectedCol) : [];
 
   return (
     <div className="flex h-full">
@@ -405,21 +394,23 @@ export function PopulationProfiler({
               </Badge>
             </div>
             <Separator className="mb-4" />
+            {profile.columns.some((c) => c.name === "household_weight") && (
+              <p className="mb-4 text-xs text-slate-500">
+                These figures count the rows of the file. They do not use household_weight, the number of households each
+                row stands for.
+              </p>
+            )}
 
             {selectedEntry.profile.type === "numeric" && (
-              <NumericProfile
-                name={selectedEntry.name}
-                profile={selectedEntry.profile}
-                allColumnNames={allColumnNames}
-                onCrosstab={handleCrosstab}
-              />
+              <NumericProfile name={selectedEntry.name} profile={selectedEntry.profile} />
             )}
             {selectedEntry.profile.type === "categorical" && (
               <CategoricalProfile
                 name={selectedEntry.name}
+                key={selectedEntry.name}
                 profile={selectedEntry.profile}
-                allColumnNames={allColumnNames}
-                onCrosstab={handleCrosstab}
+                others={others}
+                onCrosstab={(colB) => { onCrosstabRequest?.(selectedCol, colB); }}
               />
             )}
             {selectedEntry.profile.type === "boolean" && (
@@ -427,12 +418,8 @@ export function PopulationProfiler({
             )}
 
             {/* Cross-tab result */}
-            {crosstabData && crosstabData.col_a === selectedCol && (
-              <CrosstabChart
-                data={crosstabData.data}
-                colA={crosstabData.col_a}
-                colB={crosstabData.col_b}
-              />
+            {canCross && crosstab && (crosstab.data === null || crosstab.data.col_a === selectedCol) && (
+              <DatasetView dataset={crosstab}>{(data) => <CrosstabChart crosstab={data} />}</DatasetView>
             )}
           </div>
         ) : (

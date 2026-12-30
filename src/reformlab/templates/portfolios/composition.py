@@ -108,10 +108,15 @@ def _policy_parameters_to_dict(policy: Any) -> dict[str, Any]:
         result["covered_categories"] = list(policy.covered_categories)
 
     # Carbon tax specific
-    if hasattr(policy, "redistribution_type") and policy.redistribution_type:
-        result["redistribution"] = {"type": policy.redistribution_type}
-        if hasattr(policy, "income_weights") and policy.income_weights:
-            result["redistribution"]["income_weights"] = dict(policy.income_weights)
+    # Without a redistribution type, the weights are progressive tax rates: keep them too.
+    if hasattr(policy, "redistribution_type"):
+        redistribution: dict[str, Any] = {}
+        if policy.redistribution_type:
+            redistribution["type"] = policy.redistribution_type
+        if policy.income_weights:
+            redistribution["income_weights"] = dict(policy.income_weights)
+        if redistribution:
+            result["redistribution"] = redistribution
 
     # Subsidy specific
     if hasattr(policy, "eligible_categories") and policy.eligible_categories:
@@ -402,7 +407,7 @@ def _dict_to_policy_parameters(
         )
 
     elif policy_type == PolicyType.REBATE:
-        rebate_type = data.get("rebate_type", "lump_sum")
+        rebate_type = data.get("rebate_type", "")
         income_weights_data = data.get("income_weights", {})
         if not isinstance(income_weights_data, dict):
             raise PortfolioValidationError(

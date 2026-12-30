@@ -85,7 +85,7 @@ export const HELP_CONTENT: Record<string, HelpEntry> = {
     title: "Run Simulation",
     summary: "Execute the configured simulation across the specified year range.",
     tips: [
-      "The simulation computes both baseline and reform scenarios year by year",
+      "Each year is computed with the policy, and compared with no carbon tax at all",
       "Results include distributional impact, fiscal balance, and welfare indicators",
       "Each run gets a unique ID for tracking, export, and cross-run comparison",
     ],
@@ -111,25 +111,23 @@ export const HELP_CONTENT: Record<string, HelpEntry> = {
     title: "Results Overview",
     summary: "Explore the distributional impact of your reform across income deciles.",
     tips: [
-      "The bar chart shows net impact by income decile — positive values mean households gain",
-      "Summary statistics highlight the mean impact and the most affected groups",
-      "Use 'Compare Runs' to see side-by-side analysis of multiple scenarios",
+      "Bars above zero mean that households gain income, below zero that they lose some",
+      "The starting point is no carbon tax at all, not the tax already in fuel prices",
+      "The range shows how far the result moves when one documented input changes",
+      "Use 'Compare Runs' to see the effects of several runs side by side",
       "Export data as CSV (for spreadsheets) or Parquet (for programmatic analysis) from the Data & Export tab",
     ],
   },
   "comparison": {
     title: "Comparison Dashboard",
-    summary: "Compare up to 5 simulation runs side-by-side with distributional and fiscal indicators.",
+    summary: "Compare the revenue and the effect on household income of up to 5 runs.",
     tips: [
       "Select 2–5 completed runs from the list, then click Compare",
-      "The first selected run is treated as the baseline for relative comparisons",
-      "Toggle between absolute and relative views to see raw values or percentage changes",
-      "Click any chart bar to see detailed indicator values in the panel below",
+      "The other runs are compared with the first one you select",
+      "The range of a difference changes the same input in both runs",
     ],
     concepts: [
-      { term: "Baseline Run", definition: "The reference run against which all other selected runs are compared to compute deltas." },
-      { term: "Distributional Indicators", definition: "Metrics showing how reform impact varies across income deciles." },
-      { term: "Cross-Portfolio Metrics", definition: "Aggregate metrics that rank and compare reform packages on key dimensions." },
+      { term: "Tenth", definition: "Households are sorted by income and split into ten groups. The groups have the same size unless many households have the same income." },
     ],
   },
   "decisions": {
@@ -197,10 +195,10 @@ export const HELP_CONTENT: Record<string, HelpEntry> = {
   },
   "engine": {
     title: "Scenario Configuration",
-    summary: "Assemble your scenario: bind portfolio and population, configure time horizon, seed, and investment-decision model. Cross-stage validation must pass before running.",
+    summary: "Assemble your scenario: bind portfolio and population, configure time horizon and seed. Cross-stage validation must pass before running.",
     tips: [
-      "Set Start and End year — the 'N-year projection' label updates automatically. Max 50 years.",
-      "Investment decisions expand inline when enabled — logit model and taste parameters appear without leaving the stage.",
+      "Set the first and the last year simulated. Max 50 years.",
+      "Households keep their car and heating system: buying new ones is not simulated yet.",
       "The right panel shows a live validation checklist — all red checks must be resolved before Run is enabled.",
       "Save Scenario persists the full configuration (portfolio + population + scenario settings) to your saved list.",
       "Clone Scenario creates a copy with '(copy)' appended — useful for sensitivity analysis variants.",
@@ -208,7 +206,6 @@ export const HELP_CONTENT: Record<string, HelpEntry> = {
     ],
     concepts: [
       { term: "Random Seed", definition: "A value that initialises the random number generator, ensuring reproducible stochastic results." },
-      { term: "Logit Model", definition: "A discrete choice model (multinomial, nested, or mixed logit) governing how households respond to policy-driven cost changes." },
       { term: "Cross-stage validation", definition: "A checklist that verifies portfolio, population, time horizon, and memory constraints are all satisfied before the simulation can run." },
     ],
   },
@@ -218,7 +215,7 @@ export const HELP_CONTENT: Record<string, HelpEntry> = {
     title: "Simulation Runner",
     summary: "Configure and execute a full multi-year simulation run with explicit controls.",
     tips: [
-      "First launch? The demo scenario is pre-configured — click Run Simulation to see your first distributional chart.",
+      "First launch? Click Try the demo, then Run Simulation, to see your first distributional chart.",
       "Set start and end years to define the simulation horizon",
       "An explicit seed ensures reproducible results — leave blank for random",
       "Past simulation results are listed below the configuration form",
@@ -235,15 +232,14 @@ export const HELP_CONTENT: Record<string, HelpEntry> = {
   },
   "results/comparison": {
     title: "Comparison Dashboard",
-    summary: "Compare up to 5 simulation runs side-by-side with distributional and fiscal indicators.",
+    summary: "Compare the revenue and the effect on household income of up to 5 runs.",
     tips: [
       "Select 2–5 completed runs from the list, then click Compare",
-      "The first selected run is treated as the baseline for relative comparisons",
-      "Toggle between absolute and relative views to see raw values or percentage changes",
+      "The other runs are compared with the first one you select",
+      "The range of a difference changes the same input in both runs",
     ],
     concepts: [
-      { term: "Baseline Run", definition: "The reference run against which all other selected runs are compared to compute deltas." },
-      { term: "Distributional Indicators", definition: "Metrics showing how reform impact varies across income deciles." },
+      { term: "Tenth", definition: "Households are sorted by income and split into ten groups. The groups have the same size unless many households have the same income." },
     ],
   },
   "results/decisions": {

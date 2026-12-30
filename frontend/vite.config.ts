@@ -8,7 +8,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
-      "@brand": path.resolve(__dirname, "../_bmad-output/branding"),
+      "@brand": path.resolve(__dirname, "../branding"),
     },
   },
   server: {
@@ -24,7 +24,7 @@ export default defineConfig({
     setupFiles: "./src/test/setup.ts",
     css: false,
     globals: true,
-    testTimeout: 120000, // E2E tests need longer timeout (2 minutes)
+    testTimeout: 20000, // the slowest journey takes about 2 seconds
     hookTimeout: 30000, // Test hooks timeout (30 seconds)
     pool: "forks",
     poolOptions: {

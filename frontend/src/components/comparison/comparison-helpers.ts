@@ -5,8 +5,7 @@
  */
 
 import type { ResultListItem, PortfolioComparisonResponse } from "@/api/types";
-import { CHART_COLORS } from "@/components/simulation/MultiRunChart";
-import type { SeriesSpec } from "@/components/simulation/MultiRunChart";
+import { CHART_COLORS, type SeriesSpec } from "@/components/simulation/chart-theme";
 import { statusVariant } from "@/lib/status-variants";
 
 // ============================================================================
@@ -62,6 +61,7 @@ export function buildSeries(labels: string[]): SeriesSpec[] {
 
 /** Escape a CSV field: quote if it contains commas/quotes/newlines; prefix formula characters. */
 export function escapeCsvField(val: unknown): string {
+  if (typeof val === "number") return String(val); // -58 is a number, not a formula
   let s = String(val ?? "");
   // Prefix formula-injection characters to prevent spreadsheet formula execution
   if (s.length > 0 && "=+-@\t".includes(s[0])) {

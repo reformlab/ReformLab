@@ -19,12 +19,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DistributionalChart } from "@/components/simulation/DistributionalChart";
-import { SummaryStatCard } from "@/components/simulation/SummaryStatCard";
+import { RunEffects } from "@/components/simulation/RunEffects";
 import { ResultDetailView } from "@/components/simulation/ResultDetailView";
-import type { DecileData, SummaryStatistic } from "@/data/mock-data";
-import type { ResultDetailResponse, RunResponse } from "@/api/types";
+import type { ResultDetailResponse, ResultListItem } from "@/api/types";
 import { getResult } from "@/api/results";
+import { statusVariant } from "@/lib/status-variants";
+import { policyLabel } from "@/utils/run-labels";
 import { toast } from "sonner";
 
 // ============================================================================
@@ -90,67 +90,12 @@ function RunIdDisplay({ runId }: RunIdDisplayProps) {
 type TabValue = "overview" | "export" | "detail";
 
 export interface ResultsOverviewScreenProps {
-  decileData: DecileData[];
-  runResult: RunResponse | null;
-  reformLabel: string;
+  /** The run to show, or null when nothing has been run yet. */
+  run: ResultListItem | null;
   onCompare: () => void;
-  onViewDecisions: () => void;
   onRunAgain: () => void;
   onExportCsv: () => void;
   onExportParquet: () => void;
-}
-
-// ============================================================================
-// Summary stats computation
-// ============================================================================
-
-function placeholderStats(): SummaryStatistic[] {
-  return [
-    { id: "mean-impact", label: "Mean impact", value: "—", trend: "neutral", trendValue: "—" },
-    { id: "most-benefit", label: "Most benefit", value: "—", trend: "neutral", trendValue: "—" },
-    { id: "most-cost", label: "Most cost", value: "—", trend: "neutral", trendValue: "—" },
-  ];
-}
-
-function computeSummaryStats(data: DecileData[]): SummaryStatistic[] {
-  if (data.length === 0) return placeholderStats();
-
-  const deltas = data.map((d) => d.delta);
-  const allZero = deltas.every((d) => d === 0);
-  if (allZero) return placeholderStats();
-
-  // Story 27.12, AC-5: Guard against NaN/Infinity in delta values
-  const validDeltas = deltas.filter(d => Number.isFinite(d));
-  if (validDeltas.length === 0) return placeholderStats();
-
-  const meanDelta = validDeltas.reduce((a, b) => a + b, 0) / validDeltas.length;
-  const roundedMean = Math.round(meanDelta);
-  const maxPos = data.reduce((best, d) => (Number.isFinite(d.delta) && d.delta > best.delta ? d : best), data[0]);
-  const maxNeg = data.reduce((best, d) => (Number.isFinite(d.delta) && d.delta < best.delta ? d : best), data[0]);
-
-  return [
-    {
-      id: "mean-impact",
-      label: "Mean impact",
-      value: `€${roundedMean.toLocaleString()}/yr`,
-      trend: meanDelta > 0 ? "up" : meanDelta < 0 ? "down" : "neutral",
-      trendValue: roundedMean === 0 ? "0" : `${roundedMean > 0 ? "+" : ""}${roundedMean.toLocaleString()}`,
-    },
-    {
-      id: "most-benefit",
-      label: "Most benefit",
-      value: maxPos.decile,
-      trend: maxPos.delta > 0 ? "up" : "neutral",
-      trendValue: `€${Math.round(maxPos.delta).toLocaleString()}/yr`,
-    },
-    {
-      id: "most-cost",
-      label: "Most cost",
-      value: maxNeg.decile,
-      trend: maxNeg.delta < 0 ? "down" : "neutral",
-      trendValue: `€${Math.round(maxNeg.delta).toLocaleString()}/yr`,
-    },
-  ];
 }
 
 // ============================================================================
@@ -158,11 +103,8 @@ function computeSummaryStats(data: DecileData[]): SummaryStatistic[] {
 // ============================================================================
 
 export function ResultsOverviewScreen({
-  decileData,
-  runResult,
-  reformLabel,
+  run,
   onCompare,
-  onViewDecisions,
   onRunAgain,
   onExportCsv,
   onExportParquet,
@@ -177,14 +119,14 @@ export function ResultsOverviewScreen({
   // Reset cached detail when the active run changes; update ref so async callbacks
   // can guard against committing results for a superseded run.
   useEffect(() => {
-    activeRunIdRef.current = runResult?.run_id ?? null;
+    activeRunIdRef.current = run?.run_id ?? null;
     setResultDetail(null);
     setDetailError(false);
-  }, [runResult?.run_id]);
+  }, [run?.run_id]);
 
   const loadDetail = useCallback(async () => {
-    if (!runResult?.run_id || resultDetail !== null || detailLoading) return;
-    const capturedRunId = runResult.run_id;
+    if (!run?.run_id || resultDetail !== null || detailLoading) return;
+    const capturedRunId = run.run_id;
     setDetailLoading(true);
     setDetailError(false);
     try {
@@ -202,7 +144,7 @@ export function ResultsOverviewScreen({
         setDetailLoading(false);
       }
     }
-  }, [runResult, resultDetail, detailLoading]);
+  }, [run, resultDetail, detailLoading]);
 
   const handleTabChange = (value: string) => {
     const tab = value as TabValue;
@@ -212,57 +154,39 @@ export function ResultsOverviewScreen({
     }
   };
 
-  const summaryStats = computeSummaryStats(decileData);
-  const isPlaceholder = decileData.length === 0 || decileData.every((d) => d.delta === 0);
+  if (run === null) {
+    return (
+      <div className="flex flex-col items-center gap-3 rounded-lg border border-slate-200 bg-white p-12 text-center">
+        <p className="text-sm text-slate-500">Nothing has been run yet for this scenario.</p>
+        <div className="flex gap-2">
+          <Button size="sm" onClick={onRunAgain}>Go to the simulation</Button>
+          <Button size="sm" variant="outline" onClick={onCompare}>Compare Runs</Button>
+        </div>
+      </div>
+    );
+  }
 
-  // Year range badge label
-  const yearRange =
-    runResult && runResult.years.length > 0
-      ? `${runResult.years[0]}–${runResult.years[runResult.years.length - 1]}`
-      : null;
-
-  // Status badge
-  const statusVariant =
-    runResult === null ? "default" : runResult.success ? "success" : "destructive";
-  const statusLabel =
-    runResult === null ? "mock data" : runResult.success ? "completed" : "failed";
+  const completed = run.status === "completed";
 
   return (
     <section className="space-y-3">
       {/* Header — metadata left, actions right */}
-      <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-white p-3">
-        <div className="flex min-w-0 items-center gap-3">
-          {runResult !== null ? (
-            <>
-              {/* Run ID with copy button (Story 27.12, AC-4) */}
-              <RunIdDisplay runId={runResult.run_id} />
-              <span className="truncate text-sm font-semibold text-slate-900">{reformLabel}</span>
-              <Badge variant="secondary" className="text-xs">
-                {yearRange ?? "—"}
-              </Badge>
-              <Badge variant={statusVariant} className="text-xs">
-                {statusLabel}
-              </Badge>
-            </>
-          ) : (
-            <>
-              <span className="text-sm font-semibold text-slate-900">{reformLabel}</span>
-              <Badge variant="secondary" className="text-xs">—</Badge>
-              <Badge variant="default" className="text-xs">
-                mock data
-              </Badge>
-            </>
-          )}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white p-3">
+        <div className="flex min-w-0 items-center gap-3 whitespace-nowrap">
+          {/* Run ID with copy button (Story 27.12, AC-4) */}
+          <RunIdDisplay runId={run.run_id} />
+          <span className="truncate text-sm font-semibold text-slate-900">{policyLabel(run)}</span>
+          <Badge variant="secondary" className="text-xs">
+            {run.start_year}–{run.end_year}
+          </Badge>
+          <Badge variant={statusVariant(run.status)} className="text-xs">
+            {run.status}
+          </Badge>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <Button size="sm" onClick={onCompare}>
             Compare Runs
           </Button>
-          {runResult?.run_id ? (
-            <Button variant="outline" size="sm" onClick={onViewDecisions}>
-              Behavioral Decisions
-            </Button>
-          ) : null}
           <Button variant="ghost" size="sm" onClick={onRunAgain}>
             Run Again
           </Button>
@@ -281,17 +205,11 @@ export function ResultsOverviewScreen({
           <div className="p-3">
             {/* Overview tab */}
             <TabsContent value="overview">
-              <div className="space-y-3">
-                <DistributionalChart data={decileData} reformLabel={reformLabel} />
-                <div className="grid gap-2 xl:grid-cols-3">
-                  {summaryStats.map((stat) => (
-                    <SummaryStatCard key={stat.id} stat={stat} />
-                  ))}
-                </div>
-                {isPlaceholder ? (
-                  <p className="text-xs text-slate-400">No indicator data available.</p>
-                ) : null}
-              </div>
+              {completed ? (
+                <RunEffects runId={run.run_id} />
+              ) : (
+                <p className="text-xs text-slate-500">This run did not complete, so it has no results.</p>
+              )}
             </TabsContent>
 
             {/* Data & Export tab */}
@@ -309,7 +227,7 @@ export function ResultsOverviewScreen({
                         variant="outline"
                         size="sm"
                         onClick={onExportCsv}
-                        disabled={!runResult?.success}
+                        disabled={!completed}
                       >
                         <Download className="mr-1 h-3.5 w-3.5" /> Export CSV
                       </Button>
@@ -325,24 +243,19 @@ export function ResultsOverviewScreen({
                         variant="outline"
                         size="sm"
                         onClick={onExportParquet}
-                        disabled={!runResult?.success}
+                        disabled={!completed}
                       >
                         <Download className="mr-1 h-3.5 w-3.5" /> Export Parquet
                       </Button>
                     </div>
                   </div>
-                  {!runResult?.success ? (
-                    <p className="mt-2 text-xs text-slate-400">
-                      Run a simulation first to enable exports.
-                    </p>
-                  ) : null}
                 </div>
               </div>
             </TabsContent>
 
             {/* Detail tab */}
             <TabsContent value="detail">
-              {detailLoading ? (
+              {detailLoading || (resultDetail === null && !detailError) ? (
                 <div aria-busy="true" role="status" className="space-y-2">
                   <span className="sr-only">Loading detail</span>
                   <Skeleton className="h-3 w-full" />
@@ -354,20 +267,7 @@ export function ResultsOverviewScreen({
                 <p className="text-xs text-slate-400">Detail unavailable.</p>
               ) : resultDetail !== null ? (
                 <ResultDetailView detail={resultDetail} />
-              ) : runResult ? (
-                // Story 27.12, AC-8: Show skeleton immediately when Detail tab is opened with a valid run
-                <div aria-busy="true" role="status" className="space-y-2">
-                  <span className="sr-only">Loading detail</span>
-                  <Skeleton className="h-3 w-full" />
-                  <Skeleton className="h-3 w-5/6" />
-                  <Skeleton className="h-3 w-full" />
-                  <Skeleton className="h-3 w-2/3" />
-                </div>
-              ) : (
-                <p className="text-xs text-slate-400">
-                  Run a simulation to see detailed results.
-                </p>
-              )}
+              ) : null}
             </TabsContent>
           </div>
         </div>

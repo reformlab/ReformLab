@@ -201,9 +201,6 @@ export const VALIDATION_CHECKS: ValidationCheck[] = [
   portfolioSelectedCheck,
   populationSelectedCheck,
   timeHorizonValidCheck,
-  logitModelRequiredCheck,  // Story 22.6
-  tasteParametersRequiredCheck,  // Story 22.6
-  investmentDecisionsCalibratedCheck,
   memoryPreflightCheck,
 ];
 

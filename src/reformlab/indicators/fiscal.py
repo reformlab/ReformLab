@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING
 import pyarrow as pa
 import pyarrow.compute as pc
 
+from reformlab.data.weights import household_weights
 from reformlab.indicators.types import FiscalConfig, FiscalIndicators, IndicatorResult
 
 if TYPE_CHECKING:
@@ -38,13 +39,13 @@ def _is_supported_numeric(field_type: pa.DataType) -> bool:
 
 
 def _sum_fiscal_fields(panel: pa.Table, field_names: list[str]) -> pa.Array:
-    """Sum selected fiscal fields row-wise after numeric normalization."""
+    """Sum selected fiscal fields row-wise, scaled by the household weights."""
     total = pa.array([0.0] * panel.num_rows, type=pa.float64())
     for field in field_names:
         numeric_column = pc.cast(panel.column(field), pa.float64())
         filled_column = pc.fill_null(numeric_column, pa.scalar(0.0, type=pa.float64()))
         total = pc.add(total, filled_column)
-    return total
+    return pc.multiply(total, pa.array(household_weights(panel)))
 
 
 def _compute_annual_totals(

@@ -33,13 +33,11 @@ class TestAssignIncomeDeciles:
         assert sorted(result) == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 
     def test_assign_deciles_equal_incomes(self) -> None:
-        """Equal incomes get assigned to deciles based on position."""
+        """Households with the same income are treated the same."""
         incomes = pa.array([50000.0] * 10)
         deciles = assign_income_deciles(incomes)
         result = deciles.to_pylist()
-        # All should be spread across deciles
-        assert len(result) == 10
-        assert all(1 <= d <= 10 for d in result)
+        assert result == [1] * 10
 
     def test_assign_deciles_returns_int_array(self) -> None:
         """Result is an int64 array."""
@@ -47,15 +45,10 @@ class TestAssignIncomeDeciles:
         deciles = assign_income_deciles(incomes)
         assert deciles.type == pa.int64()
 
-    def test_assign_deciles_small_population(self) -> None:
-        """Small populations still get valid decile assignments."""
-        incomes = pa.array([20000.0, 50000.0, 100000.0])
-        deciles = assign_income_deciles(incomes)
-        result = deciles.to_pylist()
-        # Smallest income should be lower decile, largest should be higher
-        assert result[0] < result[2]
-        assert min(result) == 1
-        assert max(result) == 10
+    def test_each_decile_holds_a_tenth_of_the_households(self) -> None:
+        """The highest decile is a tenth of the households, not the richest one alone."""
+        result = assign_income_deciles(pa.array([float(i) for i in range(100)])).to_pylist()
+        assert result == [1 + i // 10 for i in range(100)]
 
 
 class TestGetExemptionRate:
@@ -222,11 +215,11 @@ class TestComputeTaxBurden:
         """Progressive-rate template applies higher rates to higher-income deciles."""
         population = pa.table(
             {
-                "household_id": pa.array([1, 2], type=pa.int64()),
-                "income": pa.array([20000.0, 100000.0], type=pa.float64()),
-                "energy_transport_fuel": pa.array([1000.0, 1000.0], type=pa.float64()),
-                "energy_heating_fuel": pa.array([500.0, 500.0], type=pa.float64()),
-                "energy_natural_gas": pa.array([800.0, 800.0], type=pa.float64()),
+                "household_id": pa.array(range(10), type=pa.int64()),
+                "income": pa.array([10000.0 * i for i in range(1, 11)], type=pa.float64()),
+                "energy_transport_fuel": pa.array([1000.0] * 10, type=pa.float64()),
+                "energy_heating_fuel": pa.array([500.0] * 10, type=pa.float64()),
+                "energy_natural_gas": pa.array([800.0] * 10, type=pa.float64()),
             }
         )
         emission_index = build_emission_factor_index(emission_factor_table)
@@ -249,11 +242,11 @@ class TestComputeTaxBurden:
         ).to_pylist()
 
         # Flat variant produces identical burden for identical consumption.
-        assert abs(flat_tax[0] - flat_tax[1]) < 1e-9
+        assert abs(flat_tax[0] - flat_tax[-1]) < 1e-9
         # Progressive variant lowers burden for lower income and raises for higher income.
         assert progressive_tax[0] < flat_tax[0]
-        assert progressive_tax[1] > flat_tax[1]
-        assert progressive_tax[0] < progressive_tax[1]
+        assert progressive_tax[-1] > flat_tax[-1]
+        assert progressive_tax == sorted(progressive_tax)
 
     def test_progressive_rate_thresholds_applied_with_progressive_dividend(
         self,

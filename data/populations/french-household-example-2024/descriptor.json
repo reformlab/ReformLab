@@ -5,7 +5,7 @@
   "data_class": "structural",
   "origin": "open-official",
   "access_mode": "bundled",
-  "trust_status": "production-safe",
+  "trust_status": "exploratory",
   "source_url": "https://www.insee.fr/",
   "license": "AGPL-3.0-or-later",
   "version": "1.0.0",
@@ -15,6 +15,6 @@
   "redistribution_allowed": true,
   "redistribution_notes": "Example data provided for demonstration purposes.",
   "update_cadence": "static",
-  "quality_notes": "This is a small example dataset (100 households) for demonstration. Not suitable for production analysis.",
+  "quality_notes": "Test data: 15 made-up households, housing energy only. Not for analysis.",
   "references": ["https://www.insee.fr/"]
 }

@@ -316,7 +316,7 @@ export function PortfolioTemplateBrowser({
 
       {/* Story 25.1 / AC-6: Flat list when categories failed or still loading */}
       {!shouldShowGrouped ? (
-        <div className="grid gap-2 xl:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 xl:grid-cols-2">
           {filtered.map((template) => {
             const inComposition = selectedIds.includes(template.id);
             const instanceCount = templateInstanceCounts[template.id] || 0;
@@ -346,7 +346,7 @@ export function PortfolioTemplateBrowser({
               <p className="mb-1 text-xs font-semibold uppercase text-slate-500">
                 {categoryLabel}
               </p>
-              <div className="grid gap-2 xl:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2 xl:grid-cols-2">
                 {items.map((template) => {
                   const inComposition = selectedIds.includes(template.id);
                   const instanceCount = templateInstanceCounts[template.id] || 0;

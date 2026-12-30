@@ -1,17 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * Mock data for the Population Data Explorer — Story 20.4.
- *
- * Provides realistic French household data for preview, profile, and summary views.
- * Used as fallback when the real API endpoints (Story 20.7) are unavailable.
+ * Made-up population for the tests of the data explorer. Never shown on screen.
  */
 
 import type {
   PopulationPreviewResponse,
   PopulationProfileResponse,
-  PopulationCrosstabResponse,
-  PopulationSummaryData,
   ColumnInfo,
 } from "@/api/types";
 
@@ -296,46 +291,4 @@ export const mockPopulationProfile: PopulationProfileResponse = {
       },
     },
   ],
-};
-
-// ============================================================================
-// Mock summary — dataset-level overview
-// ============================================================================
-
-export const mockPopulationSummary: PopulationSummaryData = {
-  record_count: 100000,
-  column_count: 10,
-  estimated_memory_mb: 12.5,
-  columns: [
-    { name: "household_id", type: "string", null_pct: 0, cardinality: 100000 },
-    { name: "income", type: "numeric", null_pct: 0, cardinality: null },
-    { name: "region", type: "categorical", null_pct: 0, cardinality: 10 },
-    { name: "housing_type", type: "categorical", null_pct: 0, cardinality: 4 },
-    { name: "heating_type", type: "categorical", null_pct: 0, cardinality: 6 },
-    { name: "vehicle_type", type: "categorical", null_pct: 0, cardinality: 6 },
-    { name: "vehicle_age", type: "numeric", null_pct: 16, cardinality: null },
-    { name: "energy_consumption", type: "numeric", null_pct: 0, cardinality: null },
-    { name: "carbon_emissions", type: "numeric", null_pct: 0, cardinality: null },
-    { name: "household_size", type: "numeric", null_pct: 0, cardinality: null },
-  ],
-};
-
-// ============================================================================
-// Mock crosstab — region × housing_type
-// ============================================================================
-
-export const mockCrosstabData: PopulationCrosstabResponse = {
-  col_a: "region",
-  col_b: "housing_type",
-  data: REGIONS.map((region, i) => {
-    const total = 5000 + Math.floor(pseudoRand(i * 7) * 20000);
-    return {
-      region,
-      apartment: Math.floor(total * (0.3 + pseudoRand(i + 1) * 0.3)),
-      house: Math.floor(total * (0.3 + pseudoRand(i + 2) * 0.3)),
-      collective: Math.floor(total * 0.1),
-      mobile: Math.floor(total * 0.05),
-    };
-  }),
-  truncated: false,
 };
