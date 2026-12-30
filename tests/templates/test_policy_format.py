@@ -5,8 +5,10 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from typing import Any
 
+import pyarrow as pa
 import pytest
 import yaml
 
@@ -20,7 +22,9 @@ from reformlab.templates import (
     policy_from_dict,
     policy_to_dict,
 )
+from reformlab.templates.carbon_tax.compute import simulate_household_carbon_tax
 from reformlab.templates.packs import list_templates, load_template
+from reformlab.templates.policy_format import EXAMPLES
 from reformlab.templates.schema import EnergyPovertyAidParameters, VehicleMalusParameters
 
 _POLICIES: dict[str, PolicyParameters] = {
@@ -129,3 +133,19 @@ def test_a_wrong_value_names_its_field(policy_type: str, data: dict[str, Any], f
 
     assert error.value.invalid_fields == (field,)
     assert error.value.what.en and error.value.why.en and error.value.fix.en
+
+
+@pytest.mark.parametrize("name", EXAMPLES)
+def test_a_wrong_form_is_refused_with_an_example_of_the_same_field(name: str) -> None:
+    policy_type = "tax_benefit" if name == "changes" else "carbon_tax"
+    with pytest.raises(PolicyError) as error:
+        policy_from_dict({name: 0.1}, policy_type)
+    assert EXAMPLES[name] in error.value.fix.en
+
+    policy = policy_from_dict({name: json.loads(EXAMPLES[name])}, policy_type)
+    if isinstance(policy, CarbonTaxParameters):
+        others: dict[str, Any] = {"rate_schedule": {2026: 44.6}, "covered_categories": ("transport_fuel",)}
+        others["redistribution_type"] = "progressive_dividend" if name == "income_weights" else ""
+        others.pop(name, None)
+        home = {"household_id": [0], "income": [3e4], "energy_transport_fuel": [1e3]}
+        simulate_household_carbon_tax(pa.table(home), replace(policy, **others), 2026)

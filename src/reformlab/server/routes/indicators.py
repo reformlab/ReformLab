@@ -74,9 +74,8 @@ def compute_effects(
     result = result_of(body.run_id, cache, store)
     assert result.kept is not None
     try:
-        columns = [body.group_by] if isinstance(body.group_by, str) else [*dict.fromkeys(body.group_by)]
-        groups = result.by_group(*columns)
-        rows = effects(groups, *columns).to_pylist()
+        groups = result.by_group(*body.group_by)
+        rows = effects(groups, *body.group_by).to_pylist()
     except ValueError as exc:
         raise Refusal(
             Text("This run has no effect to show", "Cette simulation n'a pas d'effet à montrer"),
@@ -265,8 +264,8 @@ def compute_sensitivity(
                 "Cette population ne documente aucune autre valeur possible de ses données",
             ),
             Text(
-                f"Simulate on a population that documents some, such as '{BEST_DOCUMENTED.en}'",
-                f"Simulez sur une population qui en documente, comme « {BEST_DOCUMENTED.fr} »",
+                f"Simulate on a population that documents some, such as {BEST_DOCUMENTED.en}",
+                f"Simulez sur une population qui en documente, comme {BEST_DOCUMENTED.fr}",
             ),
         )
 
@@ -300,9 +299,7 @@ def compute_sensitivity(
             reform = PolicyConfig(reforms[0], metadata.template_name or "")
             groups = put_together(result.by_group(), "year", DECILE)
             outcomes = {
-                year: tax_reform_sensitivity(
-                    get_adapter(), data_path.parent, reform, year, variants, of_year
-                )
+                year: tax_reform_sensitivity(get_adapter(), data_path.parent, reform, year, variants, of_year)
                 for year, of_year in years_of(groups)
             }
         elif recorded_decisions:

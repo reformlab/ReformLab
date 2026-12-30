@@ -60,7 +60,7 @@ Every error says `what` happened, `why`, and how to `fix` it. The fields of each
 | `GET /api/results/{run_id}/export/{file_format}` | Every row of a run, in `csv` or `parquet`, or its `replication` package: these rows and the manifest, to check the run or do it again |
 | `POST /api/indicators/effects` | Change in income by year and tenth, or by year and `group_by`, a column or a list of columns to cross, and change in the State budget |
 | `POST /api/indicators/sensitivity` | The same effects with each documented variant of the inputs, computed once then saved with the run |
-| `POST /api/indicators/investment` | Cars and heating systems by year, for a run with investment decisions. `effect_lowest` and `effect_highest` are the range of the difference with today's law |
+| `POST /api/indicators/investment` | Cars and heating systems by year, for a run with investment decisions. `effect` is the difference with today's law, `effect_lowest` and `effect_highest` its range |
 | `POST /api/indicators/{indicator_type}` | `distributional`: statistics by group of households; `fiscal`: budget of the State |
 | `POST /api/comparison` | Puts two to five runs side by side |
 | `GET /api/templates` | Lists the policies shipped, with their values |

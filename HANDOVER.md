@@ -20,13 +20,13 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 6 | Données de chacun, populations synthétiques détaillées et tracées, résultats complets ou agrégés | Fait |
 | 7 | Refaire des études à données ouvertes | Fait |
 | 8 | Un écran clair pour une administration | Fait |
-| 8 bis | L'écran en français et en anglais, avec un bouton | Écrit, juge en cours |
-| 9 | Une réforme fiscale hors environnement, pour valider la plateforme | Calcul accepté ; écran fait, à juger |
+| 8 bis | L'écran en français et en anglais, avec un bouton | Fait |
+| 9 | Une réforme fiscale hors environnement, pour valider la plateforme | Fait |
 | 10 | Chèque énergie, seul ou avec une taxe carbone | Calcul écrit, écran à faire |
-| 10 bis | Un seul cadre de décision : options, barrières, préférences | Étape 1 faite, étapes 2 et 3 en cours |
+| 10 bis | Un seul cadre de décision : options, barrières, préférences | Étape 1 faite, étapes 2 et 3 à juger, puis écran |
 | 10 ter | Fabriquer des ménages synthétiques à partir de tableaux agrégés | Étude faite ; chaîne écrite et prouvée sur l'Espagne ; France en cours |
-| 10 quater | Plusieurs graphiques clairs pour un même résultat | À faire |
-| 10 quinquies | Serveur MCP, pour essayer beaucoup de combinaisons | Écrit, corrections puis juge |
+| 10 quater | Plusieurs graphiques clairs pour un même résultat | En cours |
+| 10 quinquies | Serveur MCP, pour essayer beaucoup de combinaisons | Fait |
 | 11 | Aide à l'achat d'une voiture | À faire |
 | 11 bis | Malus automobile | À faire, selon les données |
 | 12 | Aide à la rénovation (MaPrimeRénov') | À faire |
@@ -83,14 +83,13 @@ Lucas demande au moins 12 heures de travail sans lui : « si jamais tu es bloqu�
 
 | Travail | Attend |
 | --- | --- |
-| 8 bis, écran en deux langues | Rien |
-| 9, écran de l'impôt sur le revenu | 8 bis |
+| 8 bis, écran en deux langues ; 9, écran de l'impôt sur le revenu | Faits |
 | OpenFisca version de décembre 2026 (177.1.10) | Fait. Ses montants 2026 sont à comparer aux textes officiels avant le lot 14 |
 | 10, chèque énergie : calcul | Rien. Son écran attend 8 bis |
 | 10 bis, modèle de décision : étude, puis code | Rien. Son écran attend 10 quater |
 | 10 ter, ménages synthétiques : étude, puis code | 10, qui change les mêmes scripts |
 | 10 quater, graphiques | 8 bis |
-| 10 quinquies, serveur MCP | Rien |
+| 10 quinquies, serveur MCP | Fait |
 | 11 et 12, voiture et rénovation | 10 et 10 bis |
 | 13, personnes et familles | 9, 10 et 10 ter |
 | 14, prestations familiales | 13 et OpenFisca |
@@ -260,7 +259,7 @@ L'enquête espagnole (170 Mo) se télécharge : son test ne tourne que dans `che
 
 ### Lot 9. Une réforme fiscale hors environnement
 
-Demande de Lucas : montrer que la plateforme n'est pas liée au carbone. **Le calcul est fait et accepté par un juge ; l'écran est écrit dans les deux langues, reste à le juger avec un vrai calcul lancé depuis le navigateur.** Méthode : `design/lot-9.md`.
+Demande de Lucas : montrer que la plateforme n'est pas liée au carbone. **Fait : le calcul et l'écran sont acceptés par deux juges, avec de vrais calculs lancés depuis le navigateur** (coût en 8 à 12 s, fourchette environ 30 s plus tard). Méthode : `design/lot-9.md`.
 
 - **La réforme** : baisse de l'impôt sur le revenu de 2020, calculée par OpenFisca sur `fr-foyers-2019` (153 761 types de foyers fiscaux faits de données ouvertes).
 - **La loi est exacte** : les neuf familles du rapport du Sénat sont retrouvées à un euro près.
@@ -342,7 +341,7 @@ Choix faits en l'absence de Lucas, à revoir s'il le souhaite :
 
 Brancher un assistant sur l'outil : lister les populations et les politiques, lancer une ou plusieurs combinaisons, lire les effets, leur fourchette et leurs limites, comparer. Il utilise l'API Python sur la machine de l'utilisateur : il n'attend pas la mise en ligne. L'accès à distance, lui, demande d'abord un accès par utilisateur.
 
-**Fini quand** : un assistant qui ne connaît pas l'outil trouve seul, parmi une vingtaine de combinaisons, celle qui répond à une question, et cite les limites.
+**Fait** : un assistant neuf a répondu juste à neuf questions, dont une parmi 22 combinaisons, avec les fourchettes et les limites. Taxe carbone : 20 combinaisons en 2 s environ. Impôt sur le revenu : 35 s chacune, parce que la loi en vigueur est recalculée à chaque fois. Jamais essayé dans Claude Desktop, Cursor ni VS Code.
 
 ## Avant la première mise en ligne, avec Lucas
 

@@ -22,6 +22,7 @@ const equipment = {
     current_law: [2.81, 33.89, 5.03, 31.51],
     lowest: [2.8, 32.34, 5.04, 27.39],
     highest: [2.82, 34.79, 6.83, 33.9],
+    effect: [0, 0, 0.06, -0.19],
     effect_lowest: [0, 0, 0.02, -0.4],
     effect_highest: [0, 0, 0.08, 0],
     ...byTenth("policies", [0.5, 30, 0.9, 29]),
