@@ -81,7 +81,7 @@ def test_a_higher_tax_leads_to_more_electric_cars_and_fewer_homes_on_gas(api: Te
 
 
 def test_the_effect_has_its_own_range(api: TestClient) -> None:
-    """How fast cars become electric is unknown, tax or no tax: this does not make the effect of the tax so."""
+    """How fast cars become electric is unknown, tax or no tax: the effect of the tax is better known."""
     owned = _equipment(api, _run(api, 150.0, 2026, 2036, investment_decisions=True))
     cars, gas, oil = (owned[name, 2036] for name in ("electric_cars", "gas_homes", "oil_homes"))
     assert (cars["lowest"], cars["highest"]) == pytest.approx((8.79, 18.86), abs=0.01)

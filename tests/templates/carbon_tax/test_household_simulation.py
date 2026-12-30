@@ -138,7 +138,7 @@ def test_a_table_without_households_pays_nothing() -> None:
             "nobody would get anything back",
         ),
         (_emissions(2.0), _policy(income_weights={"decile_1": 0.5}), "or give no income_weights"),
-        (_emissions(2.0), _policy(thresholds=({"name": "multipliers"},)), "no threshold 'multipliers'"),
+        (_emissions(2.0), _policy(covered_categories=("coal",)), "'coal' does not exist. Use transport_fuel"),
         (_emissions(2.0), _policy(covered_categories=()), "applies to no fuel"),
         (_emissions(2.0), _policy(covered_categories=("natural_gas",)), "on some fuels only"),
         (
@@ -154,3 +154,25 @@ def test_refuses_what_it_cannot_compute(
     """A wrong or silent zero tax is worse than an error."""
     with pytest.raises(ValueError, match=message):
         simulate_household_carbon_tax(population, policy, 2026)
+
+
+@pytest.mark.parametrize(
+    ("wrong", "message"),
+    [
+        ({"income_weights": {"1": 3, "2": 2}}, "'1' does not exist. Use decile_1 to decile_10"),
+        ({"income_weights": {"decile_11": 2}}, "'decile_11' does not exist"),
+        ({"income_weights": {"decile_1": -2}}, "decile_1 is -2. Give a number, 0 or more"),
+        ({"thresholds": ({"name": "multipliers"},)}, "'multipliers' does not exist"),
+        ({"thresholds": ({"name": "progressive_rate_multipliers", "1": 0.5},)}, "'1' does not exist"),
+        ({"exemptions": ({"category": "coal", "rate_reduction": 1},)}, "'coal' does not exist"),
+        ({"exemptions": ({"category": "heating_fuel", "reduction": 1},)}, "Use rate_reduction"),
+        ({"exemptions": ({"category": "heating_fuel"},)}, "rate_reduction is None"),
+        ({"exemptions": ({"category": "heating_fuel", "rate_reduction": 1},) * 2}, "is given twice"),
+        ({"exemptions": ({"category": "heating_fuel", "rate_reduction": 100},)}, "from 0 to 1"),
+    ],
+)
+def test_no_name_and_no_number_is_left_out_without_a_word(wrong: dict[str, Any], message: str) -> None:
+    """With the keys "1" and "2", the first tenth got 210 euros instead of 594."""
+    policy = _policy(redistribution_type="progressive_dividend", **wrong)
+    with pytest.raises(ValueError, match=message):
+        simulate_household_carbon_tax(_fuels(), policy, 2026)
