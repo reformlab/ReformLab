@@ -23,7 +23,7 @@ import logging
 from typing import Any, Literal, cast
 
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response
 
 from reformlab.server.dependencies import ResultCache, get_result_cache, get_result_store
 from reformlab.server.models import ResultDetailResponse, ResultListItem
@@ -239,8 +239,8 @@ async def export_csv(
     run_id: str,
     cache: ResultCache = Depends(get_result_cache),
     store: ResultStore = Depends(get_result_store),
-) -> StreamingResponse:
-    """Stream the panel data table as a CSV download.
+) -> Response:
+    """Send the panel data table as a CSV download.
 
     Returns 404 if run_id not found in persistent store.
     Returns 409 if result has no panel data (failed run or pre-17.7 run).
@@ -282,10 +282,9 @@ async def export_csv(
 
     buf = io.BytesIO()
     pa_csv.write_csv(sim_result.panel_output.table, buf)
-    buf.seek(0)
 
-    return StreamingResponse(
-        buf,
+    return Response(
+        buf.getvalue(),
         media_type="text/csv",
         headers={"Content-Disposition": f'attachment; filename="{run_id}.csv"'},
     )
@@ -301,8 +300,8 @@ async def export_parquet(
     run_id: str,
     cache: ResultCache = Depends(get_result_cache),
     store: ResultStore = Depends(get_result_store),
-) -> StreamingResponse:
-    """Stream the panel data table as a Parquet download.
+) -> Response:
+    """Send the panel data table as a Parquet download.
 
     Returns 404 if run_id not found in persistent store.
     Returns 409 if result has no panel data (failed run or pre-17.7 run).
@@ -344,10 +343,9 @@ async def export_parquet(
 
     buf = io.BytesIO()
     pq.write_table(sim_result.panel_output.table, buf)
-    buf.seek(0)
 
-    return StreamingResponse(
-        buf,
+    return Response(
+        buf.getvalue(),
         media_type="application/octet-stream",
         headers={"Content-Disposition": f'attachment; filename="{run_id}.parquet"'},
     )

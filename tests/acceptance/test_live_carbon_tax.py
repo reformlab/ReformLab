@@ -53,6 +53,7 @@ def _column(api: TestClient, run_id: str, name: str) -> list[float]:
     """Read one household-level column from the exported panel."""
     response = api.post("/api/exports/csv", json={"run_id": run_id})
     assert response.status_code == 200, response.text
+    assert "content-length" in response.headers, "sent line by line: over a minute for 100,000 households"
     rows = list(csv.DictReader(io.StringIO(response.text)))
     assert rows, "exported panel is empty"
     assert name in rows[0], f"column {name!r} missing, got {sorted(rows[0])}"
