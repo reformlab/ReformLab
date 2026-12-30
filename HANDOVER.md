@@ -197,7 +197,7 @@ Décidé par Lucas le 30 décembre 2026 : une étude dont les données ne sont p
 
 **Fait** : deux études, refaites par l'outil sur leurs propres données. La taxe sur le gazole en Espagne (Tomás et al. 2023, enquête de l'INE) : pertes par dixième et inégalités. Le choix du chauffage en Californie (Train et Croissant), qui valide le logit des décisions d'investissement. S'y ajoute la note de l'OFCE de janvier 2020 (176 € par ménage), comparée à des statistiques publiques. Chiffres, écarts et ce qui reste sans explication : `validation/`, une étude par dossier. Études écartées faute de données ouvertes : `design/lot-7.md`.
 
-L'enquête espagnole (86 Mo) se télécharge : son test ne tourne que dans `check.sh full`.
+L'enquête espagnole (170 Mo) se télécharge : son test ne tourne que dans `check.sh full`.
 
 ### Lot 8. Un écran clair pour une administration
 

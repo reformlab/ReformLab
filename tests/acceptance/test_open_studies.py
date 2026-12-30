@@ -35,10 +35,16 @@ def test_the_tax_on_diesel_in_spain_has_the_documented_gaps() -> None:
     written = (_STUDIES / "spain_diesel" / "result.md").read_text(encoding="utf-8").splitlines()
     assert [row(*figure).row() for figure in figures] == written[-len(figures) :]
 
-    losses = [(published, ours) for label, published, ours, *_ in figures if label.startswith("Loss")]
-    assert len(losses) == 10
-    # The published ones are read on a picture, within about 0.01 point
-    assert all(ours == pytest.approx(published, abs=0.011) for published, ours in losses)
-    indices = [(published, ours) for label, published, ours, *_ in figures if "index" in label]
-    assert len(indices) == 6
-    assert all(ours == pytest.approx(published, abs=0.007) for published, ours in indices)
+    pairs = {label: (published, ours) for label, published, ours, *_ in figures}
+    euros = [pair for label, pair in pairs.items() if label.startswith("Loss") and "EUR" in label]
+    percents = [pair for label, pair in pairs.items() if label.startswith("Loss") and "%" in label]
+    assert len(euros) == len(percents) == 10
+    # An elasticity of -0.15 or a price up by 9.3 % would already be out
+    assert all(ours == pytest.approx(published, rel=0.05) for published, ours in euros)
+    assert all(ours == pytest.approx(published, abs=0.01) for published, ours in percents)
+    # What the reform changes, not only the level, which comes from the survey
+    for index, within in (("Gini", 0.001), ("Palma", 0.004)):
+        published_today, today = pairs[f"{index} index of spending, today"]
+        for reform in ("not paid back", "paid back to tenths 1 to 4", "paid back to tenths 1 to 7"):
+            published, ours = pairs[f"{index} index, tax {reform}"]
+            assert ours - today == pytest.approx(published - published_today, abs=within), (index, reform)

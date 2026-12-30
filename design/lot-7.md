@@ -10,12 +10,12 @@
 
 Tomás et al., 2023, *Energy Policy* 177, 113558, [doi](https://doi.org/10.1016/j.enpol.2023.113558), [texte en accès libre](https://zaguan.unizar.es/record/126440).
 
-- **Données** : enquête espagnole sur les budgets des ménages 2019, 20 817 ménages, avec dépenses et litres de gazole. [Fichier de l'INE](https://www.ine.es/ftp/microdatos/epf2006/datos_2019.zip), 86 Mo, sans inscription. L'INE demande d'être cité.
+- **Données** : enquête espagnole sur les budgets des ménages 2019, 20 817 ménages, avec dépenses et litres de gazole. [Fichier de l'INE](https://www.ine.es/ftp/microdatos/epf2006/datos_2019.zip), 170 Mo, sans inscription. L'INE demande d'être cité.
 - **Réforme** : le gazole des ménages taxé comme l'essence, un peu plus de 9 c€/l, soit 8,7 % de hausse du prix. Les ménages réduisent leur consommation (élasticité -0,201). Trois variantes rendent la recette : 166 € aux dixièmes 1 à 4, 95 € aux dixièmes 1 à 7, 178 € aux ménages ruraux ou vulnérables.
 
-**Fait** : l'outil lit l'enquête comme la table de n'importe quel utilisateur, range les ménages, calcule la taxe et la reverse. Les pertes par dixième sont à 0,011 point près, les indices d'inégalité à 0,006 près. Chiffres et écarts, dont ceux qui restent sans explication : [`validation/`](../validation/README.md).
+**Fait** : l'outil lit l'enquête comme la table de n'importe quel utilisateur, range les ménages, calcule la taxe et la reverse. Les pertes par dixième sont à 5 % près, les indices d'inégalité à 0,006 près. Chiffres et écarts, dont ceux qui restent sans explication : [`validation/`](../validation/README.md).
 
-Aucune fonction n'a été ajoutée pour cela. La hausse du prix s'écrit comme une taxe carbone sur le seul gazole, la réaction des ménages comme une variante avec sa source, l'aide aux premiers dixièmes comme un dividende progressif. L'étude classe les ménages selon leur dépense : la colonne `income` de la table contient donc la dépense.
+Aucune fonction n'a été ajoutée pour cela. La hausse du prix s'écrit comme une taxe carbone (la table n'a pas d'autre carburant que le gazole), la réaction des ménages comme une variante avec sa source, l'aide aux premiers dixièmes comme un dividende progressif. L'étude classe les ménages selon leur dépense : la colonne `income` de la table contient donc la dépense.
 
 Non refait : l'aide aux ménages ruraux ou vulnérables, car l'outil ne verse un dividende que par dixième.
 
