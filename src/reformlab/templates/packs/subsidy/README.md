@@ -32,22 +32,6 @@ This pack contains templates for subsidy policy scenarios.
 3. Rate declines over time as market matures and adoption increases
 4. Income caps tighten over time to focus on lower-income households
 
-## Usage
-
-```python
-from reformlab.templates.packs import load_subsidy_template, list_subsidy_templates
-
-# List available templates
-templates = list_subsidy_templates()
-
-# Load a specific template
-scenario = load_subsidy_template("subsidy-energy-retrofit")
-
-# Use with compute_subsidy
-from reformlab.templates.subsidy import compute_subsidy
-result = compute_subsidy(population, scenario.policy, year=2026, template_name=scenario.name)
-```
-
 ## Data Requirements
 
 The population table should include:
@@ -58,3 +42,7 @@ The population table should include:
 | `income` | float64 | Yes | Annual household income (EUR) |
 | `owner_occupier` | bool | If in eligible_categories | True if household owns home |
 | `low_efficiency_home` | bool | If in eligible_categories | True if home has low energy rating |
+
+## Status
+
+The server refuses this policy: its amounts have no public source and nothing computes it.

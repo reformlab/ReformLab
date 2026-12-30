@@ -782,7 +782,6 @@ class TestPortfolioTranslationIntegration:
         year_state: YearState,
     ) -> None:
         """AC-2: Subsidy policy in portfolio is translated before execution."""
-        import reformlab.templates.subsidy  # noqa: F401 - ensure subsidy is loaded
         from reformlab.templates.portfolios.portfolio import PolicyConfig, PolicyPortfolio
         from reformlab.templates.schema import SubsidyParameters
 

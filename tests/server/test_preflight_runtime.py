@@ -439,7 +439,6 @@ class TestPortfolioRuntimeAvailabilityValidation:
         """AC-4: Portfolio with unavailable policy type fails validation with error message."""
         from dataclasses import dataclass
 
-        import reformlab.templates.subsidy  # noqa: F401
         from reformlab.server.dependencies import get_registry
         from reformlab.server.validation import _check_portfolio_runtime_availability
         from reformlab.templates.portfolios.portfolio import PolicyConfig, PolicyPortfolio

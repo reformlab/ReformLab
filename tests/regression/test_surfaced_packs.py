@@ -390,26 +390,6 @@ class TestLiveExecution:
         assert hasattr(result, "income_ceiling")
         assert result.income_ceiling == surfaced_energy_poverty_aid_params.income_ceiling
 
-    def test_subsidy_compute_with_population(
-        self, surfaced_subsidy_params: SubsidyParameters, minimal_population_for_surfaced_packs: pa.Table
-    ) -> None:
-        """Verify subsidy compute produces correct result structure."""
-        from reformlab.templates.subsidy.compute import SubsidyResult, compute_subsidy
-
-        result = compute_subsidy(
-            population=minimal_population_for_surfaced_packs,
-            policy=surfaced_subsidy_params,
-            year=2025,
-        )
-
-        # Verify result is correct type
-        assert isinstance(result, SubsidyResult)
-        # Verify result has expected structure
-        assert hasattr(result, "household_ids")
-        assert hasattr(result, "subsidy_amount")
-        assert hasattr(result, "is_eligible")
-        assert len(result.household_ids) == len(minimal_population_for_surfaced_packs)
-
     def test_vehicle_malus_compute_with_population(
         self, surfaced_vehicle_malus_params: VehicleMalusParameters
     ) -> None:

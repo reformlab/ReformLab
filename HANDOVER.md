@@ -136,7 +136,7 @@ Décidé par Lucas le 30 décembre 2026 : un code qu'un auditeur lit en entier, 
   - Fait : `investment/` sépare le logit (`logit.py`), les valeurs et leur rôle (`calibration.py`), les achats de chaque année (`purchases.py`) et le calcul (`run.py`). Les chiffres n'ont pas changé.
   - `discrete_choice/`, `calibration/` et `vintage/` refont le même logit ménage par ménage, en 7 100 lignes, sans donnée réelle. À reprendre avant de les retirer : le choix entre plus de deux options, le tirage reproductible par ménage, les constantes calées sur des taux observés selon l'équipement de départ, le contrôle sur des années laissées de côté, l'âge des voitures et le tri de ceux qui achètent dans l'année.
   - À ne pas reprendre : la sensibilité au coût calée sur des parts observées (elles ne la disent pas), le double mode de paramètres, les coûts et valeurs sans source.
-- **Code que rien n'utilise** : `templates/{feebate,rebate,subsidy}/`, et ce que seuls les `__init__` importent encore. L'historique git les garde.
+- **Code que rien n’utilise** : ce que seuls les `__init__` importent encore. L’historique git le garde. Fait : `templates/{feebate,rebate,subsidy}/`, qui additionnaient les lignes sans leur poids.
 - **Tests** : un test par règle. Retirer ceux qui répètent un autre, qui vérifient un appel simulé plutôt qu'un résultat, ou qui portent sur du code retiré. Ne jamais retirer le seul test d'une règle.
 - **Redondances repérées** : l'export d'un résultat existe deux fois (`/api/exports/…` et `/api/results/{id}/export/…`).
 - **Commentaires d'historique** (« Story 25.3 », « AC-4 ») : environ 1 600 dans le code. Garder ce qui explique pourquoi, retirer le reste.

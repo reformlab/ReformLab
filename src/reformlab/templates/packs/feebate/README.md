@@ -47,33 +47,6 @@ net_impact = rebate - fee
 3. Fee and rebate rates are symmetric by default
 4. Households at exactly pivot point pay/receive nothing
 
-## Usage
-
-```python
-from reformlab.templates.packs import load_feebate_template, list_feebate_templates
-
-# List available templates
-templates = list_feebate_templates()
-
-# Load a specific template
-scenario = load_feebate_template("feebate-vehicle-emissions")
-
-# Use with compute_feebate
-from reformlab.templates.feebate import compute_feebate
-result = compute_feebate(
-    population,
-    scenario.policy,
-    metric_column="vehicle_emissions_gkm",
-    year=2026,
-    template_name=scenario.name
-)
-
-# Check fiscal balance
-print(f"Total fees: {result.total_fees}")
-print(f"Total rebates: {result.total_rebates}")
-print(f"Net fiscal balance: {result.net_fiscal_balance}")
-```
-
 ## Data Requirements
 
 The population table should include:
@@ -84,34 +57,6 @@ The population table should include:
 | `income` | float64 | Yes | Annual household income (EUR) for decile analysis |
 | `vehicle_emissions_gkm` | float64 | Yes | Vehicle CO2 emissions (g/km) |
 
-## Revenue Neutrality
+## Status
 
-With symmetric rates and pivot at population average:
-- Sum of fees should approximately equal sum of rebates
-- Net fiscal balance should be near zero
-- Actual balance depends on emissions distribution shape
-
-To achieve exact revenue neutrality, adjust rates based on population:
-```python
-# Compute with initial rates
-result = compute_feebate(population, params, "vehicle_emissions_gkm", year)
-
-# Calculate adjustment factor for revenue neutrality
-adjustment = result.total_rebates / result.total_fees if result.total_fees > 0 else 1.0
-
-# Adjust fee_rate = fee_rate * adjustment
-```
-
-## Distributional Analysis
-
-Use `aggregate_feebate_by_decile()` to analyze impacts by income:
-
-```python
-from reformlab.templates.feebate import aggregate_feebate_by_decile
-
-decile_results = aggregate_feebate_by_decile(result)
-
-# Lower deciles may benefit if they own lower-emission vehicles
-for d in range(10):
-    print(f"Decile {d+1}: mean net impact = {decile_results.mean_net_impact[d]:.2f}")
-```
+The server refuses this policy: its amounts have no public source and nothing computes it.
