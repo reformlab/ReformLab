@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from reformlab.text import Refusal, Text, listed, number
+from reformlab.text import Refusal, Text, Written, in_both, listed, number
 
 if TYPE_CHECKING:
     from reformlab.governance.memory import MemoryEstimate
@@ -70,8 +70,11 @@ RUN_AGAIN = Text("Run the simulation again", "Relancez la simulation")
 class HouseholdsNotKept(SimulationError):
     """What is asked needs every household, and the run only kept its results by group."""
 
-    def __init__(self, need: Text, columns: Sequence[str]) -> None:
-        kept = listed([Text("year", "année"), Text("tenth of households", "dixième de ménages"), *columns])
+    def __init__(self, need: Text, columns: Sequence[Written]) -> None:
+        names = [Text("year", "année"), Text("tenth of households", "dixième de ménages")]
+        for name in map(in_both, columns):
+            names.append(Text(name.en[:1].lower() + name.en[1:], name.fr[:1].lower() + name.fr[1:]))
+        kept = listed(names)
         super().__init__(
             Text(f"{need.en} needs every household", f"{need.fr} demande le détail de chaque ménage"),
             Text(
