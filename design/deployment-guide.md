@@ -5,7 +5,7 @@ This guide covers deploying ReformLab (FastAPI backend + React frontend) to a He
 ## Overview
 
 ```
-git push origin master → GitHub Actions → kamal deploy → Hetzner VPS
+GitHub Actions, Deploy, Run workflow → checks → kamal deploy → Hetzner VPS
 ```
 
 - **Kamal 2**: Docker-based deployment tool. Builds images, pushes to registry, deploys via SSH, manages Traefik reverse proxy with automatic HTTPS.
@@ -270,7 +270,7 @@ jobs:
 
 Replace `65.21.xxx.xxx` with your server IP.
 
-After this, every `git push origin master` automatically deploys.
+Merging into `master` deploys nothing. To deploy, run the Deploy workflow by hand: Actions tab, Deploy, Run workflow.
 
 ## Daily Operations
 

@@ -224,7 +224,7 @@ docker build -t reformlab .
 2. `uv sync --locked --all-extras --dev`
 3. `ruff check` → `mypy` → `pytest --cov` → `nbmake` (6 notebooks)
 
-### CD (on push to master)
+### CD (by hand: Actions tab, Deploy, Run workflow)
 
 1. Ruby 3.3 + Kamal gem installed
 2. Docker Buildx multi-platform build

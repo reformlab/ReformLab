@@ -14,7 +14,7 @@
  */
 
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Mock ResizeObserver for Recharts compatibility
 global.ResizeObserver = vi.fn().mockImplementation(() => ({
@@ -205,8 +205,9 @@ beforeEach(() => {
 // AC-1: Per-policy validation tests
 // ============================================================================
 
-// The draft of the composition must not pass from one test to the next.
-afterEach(() => { localStorage.clear(); });
+// The draft of the composition must not pass from one test to the next. Cleared before each test, not
+// after: an answer of the server that comes late makes the screen save it once more until it is unmounted.
+beforeEach(() => { localStorage.clear(); });
 
 describe("PoliciesStageScreen — AC-1: Per-policy validation", () => {
   // Note: From-scratch field-level error detection (missing policy_type,

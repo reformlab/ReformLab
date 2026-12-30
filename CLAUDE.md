@@ -2,7 +2,7 @@
 
 Turnkey microsimulation of environmental policies on public data: "given today's data, here is the effect this policy would have, and with what uncertainty". French households first, for administrations. OpenFisca computes taxes and benefits; this project does the rest.
 
-`HANDOVER.md`, while it exists, says what was decided, what is left to do and what is known to be wrong.
+`HANDOVER.md`, while it exists, is where to pick up the work: decisions already taken, lots in order, when each one is done, how to work and be judged without a human.
 
 ## What works
 
@@ -32,33 +32,39 @@ branding/        colours and logos, used by the frontend build
 ## Commands
 
 ```bash
+bash .claude/check.sh                             # before each push, about 2 minutes; GitHub adds the guides, the build and coverage
+bash .claude/check.sh full                        # also guides, real OpenFisca, large populations, downloads
+
 uv sync --locked --all-extras --dev
-uv run pytest                                     # default suite
+uv run pytest -n auto                             # default suite on every core; drop -n for a single file
 uv run pytest -m integration tests/computation    # real OpenFisca, slow
 uv run ruff check src tests && uv run mypy src
+REFORMLAB_PASSWORD=x uv run uvicorn reformlab.server.app:create_app --factory   # server on :8000; without a password every login fails
+cd frontend && npm run dev                        # screen on :5173, talks to that server
 cd frontend && npm ci && npm run typecheck && npm run lint && npm test && npm run build
 ```
 
 ## Rules
 
 - A feature is done when a test without a mock proves it. Check economic values, not only a status code.
-- Never invent an economic assumption or an amount: give its source, or ask.
+- Give the public source of every economic assumption and amount. When none exists, show the value as an assumption on screen and in the manifest, with its range. Never a silent one.
 - Units: emissions in tCO2 per year, `income` is disposable income before the policy, `household_weight` is the number of households a row stands for.
 - Runs are reproducible, and each one records its policies, data and assumptions in a manifest.
 - Error answers say `what`, `why` and `fix`, in words a non-developer understands.
 - Nobody uses the product yet: simplify rather than keep compatibility.
-- `master` is protected on GitHub: work on a branch and open a pull request. Merging it deploys once the checks pass.
+- `master` is protected on GitHub: work on a branch and open a pull request. Merging puts nothing online: only Lucas starts the Deploy and Docs workflows, by hand.
 - The repository is public: no secret, personal data or weakness of the live server in it. Such notes go in a `*.local.md` file, which git ignores.
 - Error toasts only for something the user clicked; automatic loading fails silently.
 
 ## Cloud sessions
 
 - `.claude/cloud-setup.sh` installs the packages at the start of the session.
-- The tests need no outside site. Public data does: `www.insee.fr`, `ec.europa.eu` and `www.data.gouv.fr` must be allowed in the environment.
+- Choose the environment named ReformLab: it reaches the whole internet. Default blocks INSEE, Eurostat and data.gouv.fr, which only `check.sh full` needs.
+- Push after each commit: the machine is erased at the end. One agent at a time runs `check.sh`, which uses all 4 cores.
 - Files that git ignores are not there: grant application, deployment secrets, `*.local.md`.
 
 ## Frontend traps
 
 - `npx tsc --noEmit` checks nothing here: use `npm run typecheck`.
 - vitest can fail with every test green: a `vi.mock("@/api/...")` lacks a function that the screen now calls.
-- Tests of the first launch must call `localStorage.clear()` in `beforeEach`.
+- Tests that use `localStorage` clear it in `beforeEach`, never in `afterEach`: the screen still mounted can write to it again, and the next test then fails when the machine is busy.

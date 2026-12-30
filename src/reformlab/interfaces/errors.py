@@ -152,7 +152,7 @@ class MemoryWarning(UserWarning):
             estimate: MemoryEstimate instance with memory usage details.
         """
         self.estimate = estimate
-        message = (
+        self.message = (
             f"Memory warning — Population of {estimate.population_size:,} households "
             f"over {estimate.projection_years} years requires ~{estimate.estimated_gb:.1f}GB, "
             f"but only {estimate.available_gb:.1f}GB available "
@@ -161,4 +161,9 @@ class MemoryWarning(UserWarning):
             "or intentionally bypass with skip_memory_check=True / "
             "REFORMLAB_SKIP_MEMORY_WARNING=true"
         )
-        super().__init__(message)
+        # The estimate, not the text: Python rebuilds an exception from these
+        # arguments when it passes from one process to another.
+        super().__init__(estimate)
+
+    def __str__(self) -> str:
+        return self.message

@@ -1,9 +1,8 @@
 name: CI
 
-# On master, deploy.yml runs these checks first and deploys only if they pass.
+# deploy.yml runs these checks first and deploys only if they pass.
 on:
   push:
-    branches-ignore: [master]
   pull_request:
   workflow_call:
 
@@ -19,7 +18,7 @@ jobs:
       - run: uv sync --locked --all-extras --dev
       - run: uv run ruff check src tests
       - run: uv run mypy src
-      - run: uv run pytest --cov=src/reformlab --cov-report=term-missing tests/
+      - run: uv run pytest -n auto --cov=src/reformlab --cov-report=term-missing tests/
       - run: uv run python demos/guides/01_data_foundation.py
       - run: uv run python demos/guides/02_scenario_templates.py
       - run: uv run python demos/guides/03_multiyear_orchestration.py

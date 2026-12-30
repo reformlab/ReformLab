@@ -12,6 +12,7 @@ Tests:
 - Warning appears in run manifest warnings field
 """
 
+import pickle
 import warnings
 from pathlib import Path
 
@@ -177,6 +178,18 @@ def test_memory_warning_class():
     assert "reduce projection horizon" in message.lower()
     assert "skip_memory_check=True" in message
     assert "REFORMLAB_SKIP_MEMORY_WARNING" in message
+
+
+def test_memory_warning_survives_a_change_of_process():
+    """The warning keeps its estimate and its text once pickled."""
+    from reformlab.governance.memory import estimate_memory_usage
+
+    warning = MemoryWarning(estimate_memory_usage(population_size=600_000, projection_years=11))
+
+    copy = pickle.loads(pickle.dumps(warning))
+
+    assert copy.estimate == warning.estimate
+    assert str(copy) == str(warning)
 
 
 def test_memory_warning_integration_with_mock_adapter(

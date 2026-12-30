@@ -218,8 +218,9 @@ afterEach(() => {
 // AC-1: Inline layout
 // ============================================================================
 
-// The draft of the composition must not pass from one test to the next.
-afterEach(() => { localStorage.clear(); });
+// The draft of the composition must not pass from one test to the next. Cleared before each test, not
+// after: an answer of the server that comes late makes the screen save it once more until it is unmounted.
+beforeEach(() => { localStorage.clear(); });
 
 describe("PoliciesStageScreen — AC-1: Inline layout", () => {
   it("renders template browser section heading", () => {
