@@ -69,7 +69,7 @@ class PopulationLibrary:
                 return "uploaded"
         raise PopulationError(
             f"There is no population called '{population_id}'",
-            "It was deleted, or it was never on this server",
+            "This population was deleted, or it was never on this server",
             "Choose a population of the library, or upload your table",
             status_code=404,
         )

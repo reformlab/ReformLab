@@ -143,11 +143,11 @@ def test_a_table_without_households_pays_nothing() -> None:
             "nobody would get the dividend",
         ),
         (_emissions(2.0), _policy(covered_categories=()), "covered_categories is empty"),
-        (_emissions(2.0), _policy(covered_categories=("natural_gas",)), "partial coverage"),
+        (_emissions(2.0), _policy(covered_categories=("natural_gas",)), "on some fuels only"),
         (
             _emissions(2.0),
             _policy(exemptions=({"category": "natural_gas", "rate_reduction": 0.5},)),
-            "exemptions",
+            "with an exemption",
         ),
     ],
 )
