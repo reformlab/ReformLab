@@ -39,12 +39,14 @@ React, in `frontend/src`. Everything the user chooses is one object, the `Scenar
 | `contexts/` | What the steps share: the scenario, the step open, the lists of the server, the run | `AppContext.tsx` |
 | `components/screens/` | The first page and one file per step | `RunStageScreen.tsx` |
 | `components/simulation/` | Editor of the rates, effects, range and details of a run | `RunEffects.tsx`, `effects.ts` |
+| `language/` | What the screen says, one file per language with the same type | `index.ts`, `en.ts`, `fr.ts` |
 | `api/` | One function per route of the server | `client.ts`, `types.ts` |
 
 - **The place is in the address**: `#population/fr-types-2019` is a step and what is open in it. The welcome page has none.
 - **What is shown is what runs.** Policies travel with the run, whether they are saved or not. Before something replaces policies saved nowhere, the screen asks.
 - **A run says what it computed.** Its policies and the name of its population are saved with it: titles, comparisons and exports read them there, never in the scenario on screen or in a name.
 - **An answer that comes late changes nothing** if the user changed the scenario since.
+- **Changing the language asks nothing from the server.** It sends every text in both, runs keep both, and the screen chooses when it draws (`say`).
 
 ## Packages
 
@@ -108,6 +110,8 @@ class ParkingLevyParameters(PolicyParameters, policy_type="parking_levy"):
 **A population.** A folder in `data/populations/` with `data.csv` or `data.parquet`, and `recipe.json`: title, years, sources, steps, assumptions, comparison with published figures. The screen shows the recipe, and the manifest of a run copies its assumptions and its SHA-256. `population/table.py` is the only list of columns, units and refusals, for shipped and uploaded tables alike. `sensitivity.json` gives other values of its uncertain inputs, as one factor or one per tenth: this is the range on screen. `investment.json` allows investment decisions. A script in `examples/populations/` writes these files, with the methods of `population/synthesis.py` (split by shares, scale to a total) and `population/download.py`: `fr_types_2019.py` is the example to follow, with the `_sources.md` of its population. If `recipe.json` gives the SHA-256 of the data, a table changed since is refused: build the recipe again.
 
 **A step of the yearly loop.** A function `(year, state) -> state`, given to `run_scenario(steps=...)`. It runs after the computation.
+
+**A text that a person reads.** In English and in French: `Text(en, fr)` of `text.py` in Python, `{"en": ..., "fr": ...}` in JSON and YAML files, a line in `language/en.ts` and the same one in `language/fr.ts` for the screen. A sentence with values is a function, since the order of words differs. What programs read has one language, English: names of columns, `str(error)`. What the user wrote is never translated.
 
 **An indicator.** If sums are enough, a function that takes the table of groups, as `effects` in `indicators/groups.py`: it then works for every run. Else a function in `indicators/tables.py` that takes the panel and returns an `IndicatorResult`, then a line in `SimulationResult.indicators` and in `routes/indicators.py`.
 

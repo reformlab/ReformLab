@@ -58,6 +58,7 @@ cd frontend && npm ci && npm run typecheck && npm run lint && npm test && npm ru
 - Units: emissions in tCO2 per year, `income` is disposable income before the policy, `household_weight` is the number of households a row stands for. Tenths sort households by `income / consumption_units`, or by `income` without that column.
 - Runs are reproducible, and each one records its policies, data and assumptions in a manifest.
 - Error answers say `what`, `why` and `fix`, in words a non-developer understands.
+- What a person reads is in English and in French, side by side: `Text(en, fr)` in Python (`text.py`), `{"en": ..., "fr": ...}` in data files, `frontend/src/language/en.ts` and `fr.ts` for the screen, which chooses with `say()`. A text in one language fails the checks. French keeps one word per thing: ménage, dixième, fourchette, hypothèse, énergies (fuels), simulation (a run).
 - Nobody uses the product yet: simplify rather than keep compatibility.
 - `master` is protected on GitHub: work on a branch and open a pull request. Merging puts nothing online: only Lucas starts the Deploy and Docs workflows, by hand.
 - The repository is public: no secret, personal data or weakness of the live server in it. Such notes go in a `*.local.md` file, which git ignores.

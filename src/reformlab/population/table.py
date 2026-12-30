@@ -84,7 +84,7 @@ COLUMNS = (
         "carbon_emissions",
         Text(
             "CO2 from all fuels, when they are not known",
-            "CO2 de tous les combustibles, quand on ne les connaît pas un par un",
+            "CO2 de toutes les énergies, quand on ne les connaît pas une par une",
         ),
         Text("tCO2 per year", "tCO2 par an"),
         _ZERO_OR_MORE,

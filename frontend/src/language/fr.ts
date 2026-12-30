@@ -7,8 +7,8 @@
 
 import type { Tenths, Texts } from "./en";
 
-const ordinal = (tenth: number) => (tenth === 1 ? "1er" : `${tenth}e`);
-const inTenths = ({ text, many }: Tenths) => (many ? `dans les ${text} dixièmes` : `dans le ${text} dixième`);
+const ordinal = (tenth: number | string) => (String(tenth) === "1" ? "1er" : `${tenth}e`);
+const inTenths = ({ text, many }: Tenths) => (many ? `dans les dixièmes ${text}` : `dans le ${ordinal(text)} dixième`);
 
 export const fr: Texts = {
   locale: "fr-FR",
@@ -20,7 +20,6 @@ export const fr: Texts = {
   or: " ; ou ",
   colon: " : ",
   to: (low, high) => `de ${low} à ${high}`,
-  ordinal,
   series: (first, last) => `${first} à ${last}`,
   range: (low, high, between = " ") => `de ${low}${between}à ${high}`,
 
@@ -451,7 +450,7 @@ export const fr: Texts = {
 
     noTaxStart: "Effets mesurés par rapport à l'absence de toute taxe carbone, et non à la loi actuelle : en France, les prix de l'énergie comprennent déjà une taxe carbone.",
     todayStart: (rate, fuels) =>
-      `Effets mesurés par rapport à la loi actuelle, comptée comme une taxe carbone de ${rate} par tonne sur ${fuels}, dont rien n'est rendu aux ménages, chaque année simulée.`,
+      `Effets mesurés par rapport à la loi actuelle, comptée pour chaque année simulée comme une taxe carbone de ${rate} par tonne sur ${fuels}, dont rien n'est rendu aux ménages.`,
     replaced: "Les politiques remplacent cette taxe.",
     replacedEverywhere: "Les politiques remplacent cette taxe, y compris sur les énergies qu'elles ne taxent pas.",
     onlyTax: (fuels) => `Les politiques ne taxent que ${fuels}.`,
