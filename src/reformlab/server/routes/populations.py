@@ -211,10 +211,10 @@ def describe_investment_decisions(
     population_id: str, library: PopulationLibrary = Depends(get_population_library)
 ) -> InvestmentDecisionsResponse:
     """Say whether households can buy cars and heating systems, and with which values."""
-    from reformlab.investment.calibration import CALIBRATION_FILE, ROLES, load_calibration
+    from reformlab.investment import ROLES, assumptions_of, load_decisions, values_of
 
-    path = library.find(population_id).data_path.parent / CALIBRATION_FILE
-    if not path.exists():
+    decisions = load_decisions(library.find(population_id).data_path.parent)
+    if not decisions:
         return InvestmentDecisionsResponse(
             available=False,
             why=Text(
@@ -222,18 +222,14 @@ def describe_investment_decisions(
                 "Cette population ne décrit pas les voitures et les chauffages.",
             ),
         )
-    calibration = load_calibration(path)
     return InvestmentDecisionsResponse(
         available=True,
-        first_year=calibration.first_year,
+        first_year=max(decision.first_year or 0 for decision in decisions) or None,
         parameters=[
-            InvestmentParameter(
-                **{**entry, "role": ROLES[entry["role"]]},
-                tested_range=calibration.tested_range(entry["name"]),
-            )
-            for entry in calibration.parameters
+            InvestmentParameter(**{**entry, "role": ROLES[entry["role"]]}, tested_range=tested)
+            for entry, tested in values_of(decisions)
         ],
-        assumptions=list(calibration.assumptions),
+        assumptions=assumptions_of(decisions),
     )
 
 

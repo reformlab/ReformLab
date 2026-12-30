@@ -139,8 +139,7 @@ def test_the_range_of_a_run_of_an_older_version_says_to_run_it_again(api: TestCl
     result = deps.get_result_cache().get(run_id)
     assert result is not None
     (entry,) = [e for e in result.manifest.assumptions if e["key"] == "investment_decisions"]
-    for parameter in entry["value"]["parameters"]:
-        del parameter["role"]
+    del entry["value"]["decisions"]  # what a run of an older version does not have
 
     answer = api.post("/api/indicators/sensitivity", json={"run_id": run_id})
 
@@ -172,13 +171,16 @@ def test_the_manifest_holds_every_value_with_its_source(api: TestClient) -> None
     shown = api.get(f"/api/populations/{_POPULATION}/investment-decisions").json()
 
     assert shown["available"] is True
-    recorded = {p["name"]: p for p in entry["value"]["parameters"]}
+    recorded = {value["name"]: value for d in entry["value"]["decisions"] for value in d["values"]}
+    recorded["vat"] = entry["value"]["vat"]
     assert {p["name"] for p in shown["parameters"]} == set(recorded)
     for parameter in shown["parameters"]:
         assert parameter["source"]["en"].strip()
         assert recorded[parameter["name"]]["value"] == parameter["value"]
     assert set(entry["value"]["equipment"]) == {str(year) for year in range(2026, 2036)}
-    assert "price of the new car" in " ".join(text["en"] for text in entry["value"]["assumptions"])
+    left_out = [text["en"] for text in _indicator(api, "investment", run_id)["metadata"]["assumptions"]]
+    assert left_out == [text["en"] for text in shown["assumptions"]]
+    assert len(left_out) == 5 and "price of the new car" in " ".join(left_out)
 
     without = deps.get_result_cache().get(_run(api, 100.0))
     assert without is not None
