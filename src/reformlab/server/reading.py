@@ -68,7 +68,7 @@ class Reading:
             unit: count,
             "mean_income": _rounded(income),
             "mean_effect": _figure(row, "mean_effect"),
-            "effect_pct_of_income": round(100 * row["mean_effect"] / income, 2) if income else None,
+            "effect_pct_of_income": (round(100 * row["mean_effect"] / income, 2) or 0) if income else None,
             "winners_pct": _rounded(100 * row["winners"] / count),
             "losers_pct": _rounded(100 * row["losers"] / count),
             "mean_gain": _figure(row, "mean_gain"),
@@ -202,11 +202,8 @@ def equipment(run_id: str, year: int) -> Answer:
             "with_current_law": round(row["current_law"], 1),
             "effect": [round(row[key], 1) or 0 for key in ("effect", "effect_lowest", "effect_highest")],
         }
-        for row in [
-            row | {"effect": row["policies"] - row["current_law"]}
-            for row in _rows(response)
-            if row["year"] == year
-        ]
+        for row in _rows(response)
+        if row["year"] == year
     }
 
 

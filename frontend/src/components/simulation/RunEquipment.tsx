@@ -63,7 +63,7 @@ export function RunEquipment({ runId, year }: { runId: string; year: number }) {
               <td>{percent(data.current_law[i])}</td>
               <td>{percent(data.policies[i])}</td>
               <td>{t.to(percent(data.lowest[i]), percent(data.highest[i]))}</td>
-              <td>{points(data.policies[i] - data.current_law[i])}</td>
+              <td>{points(data.effect[i])}</td>
               <td>{t.to(points(data.effect_lowest[i]), points(data.effect_highest[i]))}</td>
             </tr>
           ))}

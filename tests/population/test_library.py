@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 import json
-from dataclasses import asdict
 from pathlib import Path
 
 import pytest
@@ -13,6 +12,7 @@ import pytest
 from reformlab.governance.hashing import hash_file
 from reformlab.population.library import BEST_DOCUMENTED, PopulationLibrary, recipe_of
 from reformlab.population.table import PopulationError
+from reformlab.text import Text
 from tests.populations import HOUSEHOLDS, make_population
 
 
@@ -46,7 +46,8 @@ def test_shipped_and_uploaded_populations_are_found(library: PopulationLibrary, 
 def test_the_population_that_refusals_advise_has_this_name() -> None:
     shipped = Path(__file__).resolve().parents[2] / "data" / "populations" / "fr-deciles-2017"
     title = json.loads((shipped / "recipe.json").read_text(encoding="utf-8"))["title"]
-    assert title == asdict(BEST_DOCUMENTED)
+    advised = Text(f"'{title['en']}' ({shipped.name})", f"« {title['fr']} » ({shipped.name})")
+    assert advised == BEST_DOCUMENTED
 
 
 def test_another_table_in_the_folder_changes_nothing(library: PopulationLibrary, tmp_path: Path) -> None:

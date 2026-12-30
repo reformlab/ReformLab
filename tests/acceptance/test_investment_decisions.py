@@ -86,7 +86,8 @@ def test_the_effect_has_its_own_range(api: TestClient) -> None:
     cars, gas, oil = (owned[name, 2036] for name in ("electric_cars", "gas_homes", "oil_homes"))
     assert (cars["lowest"], cars["highest"]) == pytest.approx((8.79, 18.86), abs=0.01)
     assert (cars["effect_lowest"], cars["effect_highest"]) == pytest.approx((0.13, 0.42), abs=0.01)
-    assert cars["policies"] - cars["current_law"] == pytest.approx(0.32, abs=0.01)
+    assert cars["effect"] == pytest.approx(cars["policies"] - cars["current_law"])
+    assert cars["effect"] == pytest.approx(0.32, abs=0.01)
     # When no gas system is replaced by another, whatever the tax, it changes nothing
     assert (gas["effect_lowest"], gas["effect_highest"]) == pytest.approx((-1.48, 0), abs=0.01)
     assert (oil["effect_lowest"], oil["effect_highest"]) == pytest.approx((0, 0))
