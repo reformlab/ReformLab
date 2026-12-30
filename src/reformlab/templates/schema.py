@@ -17,7 +17,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, ClassVar
 
-from reformlab.templates.energy_voucher import AMOUNTS, CEILINGS, check_scale
+from reformlab.templates.energy_voucher import VOUCHER_PARAMETERS, check_scale
+from reformlab.templates.energy_voucher import WHY_NO_OTHER as ONLY_THE_SCALE
 from reformlab.templates.exceptions import PolicyError, TemplateError
 from reformlab.templates.parameters import Parameter, check_changes
 from reformlab.templates.tax_benefit import TAX_PARAMETERS, WHY_NO_OTHER
@@ -123,17 +124,17 @@ class TaxBenefitParameters(PolicyParameters, policy_type="tax_benefit"):
 class EnergyVoucherParameters(PolicyParameters, policy_type="energy_voucher"):
     """A voucher for homes with a low income. By default, the French scale since 2025 (chèque énergie).
 
-    ``rate_schedule`` multiplies the amounts in each year: 1 for those of ``amounts``. ``energy_voucher.py``
-    says how ``ceilings`` and ``amounts`` are read. ``source`` says where they come from, such as a bill. A
-    choice of the user has none.
+    ``rate_schedule`` multiplies the amounts in each year: 1 for those of the scale. ``changes`` gives other
+    ceilings and amounts, by name of ``energy_voucher.VOUCHER_PARAMETERS``.
     """
 
-    ceilings: tuple[float, ...] = CEILINGS
-    amounts: tuple[tuple[float, ...], ...] = AMOUNTS
-    source: str = ""
+    can_change: ClassVar[tuple[Parameter, ...]] = VOUCHER_PARAMETERS
+
+    changes: dict[str, float] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        check_scale(self.rate_schedule, self.ceilings, self.amounts)
+        check_changes(self.changes, self.can_change, ONLY_THE_SCALE)
+        check_scale(self.rate_schedule, self.changes)
 
 
 @dataclass(frozen=True)

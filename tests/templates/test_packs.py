@@ -41,15 +41,7 @@ _SHIPPED: dict[str, tuple[str, type[PolicyParameters], dict[str, Any]]] = {
     "energy-voucher-france": (
         "energy_voucher",
         EnergyVoucherParameters,
-        {
-            "rate_schedule": dict.fromkeys(range(2026, 2037), 1.0),
-            "ceilings": (5700.0, 6800.0, 7850.0, 11000.0),
-            "amounts": (
-                (194.0, 146.0, 98.0, 48.0),
-                (240.0, 176.0, 113.0, 63.0),
-                (277.0, 202.0, 126.0, 76.0),
-            ),
-        },
+        {"rate_schedule": dict.fromkeys(range(2026, 2037), 1.0), "changes": {}},
     ),
     "income-tax-cut-2020": (
         "tax_benefit",

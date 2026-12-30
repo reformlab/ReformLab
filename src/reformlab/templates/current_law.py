@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, Literal
 
-from reformlab.templates.energy_voucher import LAW_SOURCE, LAW_YEARS
+from reformlab.templates.energy_voucher import LAW_SOURCE, LAW_YEARS, scale
 from reformlab.templates.schema import CarbonTaxParameters, EnergyVoucherParameters, PolicyParameters
 from reformlab.text import Text
 
@@ -37,9 +37,11 @@ def current_law(years: Iterable[int], rate: float = CURRENT_LAW_RATE) -> CarbonT
     return CarbonTaxParameters(rate_schedule=dict.fromkeys(years, rate), covered_categories=_CATEGORIES)
 
 
-def voucher_in_force(years: Iterable[int], scale: Mapping[str, Any] | None = None) -> EnergyVoucherParameters:
-    """Return the energy voucher in force, for each of the years. ``scale`` is the one of an earlier run."""
-    return EnergyVoucherParameters(dict.fromkeys(years, 1.0), source=LAW_SOURCE, **(scale or {}))
+def voucher_in_force(
+    years: Iterable[int], recorded: Mapping[str, float] | None = None
+) -> EnergyVoucherParameters:
+    """Return the energy voucher in force, for each of the years. ``recorded`` is the scale of an old run."""
+    return EnergyVoucherParameters(dict.fromkeys(years, 1.0), changes=dict(recorded or {}))
 
 
 def law_in_force(types: Iterable[str], years: Iterable[int]) -> tuple[PolicyParameters, ...]:
@@ -85,9 +87,8 @@ def comparison_entry(laws: Sequence[PolicyParameters] = ()) -> AssumptionEntry:
             }
             sources.append(CURRENT_LAW_SOURCE)
         elif isinstance(law, EnergyVoucherParameters):
-            scale = {"ceilings": list(law.ceilings), "amounts": [list(line) for line in law.amounts]}
-            value["energy_voucher"] = {"scale": scale, "assumption": LAW_YEARS}
-            sources.append(Text.same(law.source))
+            value["energy_voucher"] = {"scale": scale(law.changes), "assumption": LAW_YEARS}
+            sources.append(Text.same(LAW_SOURCE))
     return {
         "key": COMPARISON_POINT,
         "value": value,

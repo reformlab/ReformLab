@@ -52,7 +52,7 @@ def test_the_energy_voucher_of_2021_has_the_documented_gaps(api: TestClient) -> 
         "name": "voucher of 2021",
         "policy_type": "energy_voucher",
         "rate_schedule": {"2021": 1},
-        "extra_params": {"ceilings": list(study["CEILINGS_2021"])},
+        "extra_params": {"changes": study["CHANGES"]},
     }
     run = api.post(
         "/api/runs",
