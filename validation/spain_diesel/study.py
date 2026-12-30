@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import io
 import sys
-import urllib.request
 import zipfile
 from pathlib import Path
 
@@ -23,6 +22,8 @@ import numpy as np
 import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
+
+from reformlab.population.download import download
 
 HERE = Path(__file__).resolve().parent
 URL = "https://www.ine.es/ftp/microdatos/epf2006/datos_2019.zip"
@@ -103,11 +104,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(HERE.parent))
     from report import Figure, write
 
-    if not DATA.exists():
-        DATA.parent.mkdir(parents=True, exist_ok=True)
-        partial = DATA.with_suffix(".part")
-        urllib.request.urlretrieve(URL, partial)
-        partial.rename(DATA)
+    download(URL, DATA)
     write(
         HERE / "result.md",
         "Tax on diesel in Spain: ours against the published figures",
