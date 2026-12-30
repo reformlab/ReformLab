@@ -63,6 +63,25 @@ def _figures(value: Any, where: str = "") -> Iterator[tuple[str, float]]:
         yield from _figures(inside, f"{where}/{key}")
 
 
+def _replaced_as_before(heating: Decision) -> Decision:
+    """Take the 4.07 % of systems replaced in a year on the homes still on gas at the end of the year.
+
+    So did the first version. It is now taken on the homes on gas when the year starts.
+    """
+    central = {entry["name"]: entry["value"] for entry in heating.values}
+
+    def at_the_start(changed: dict[str, float]) -> float:
+        replaced, kept = ({**central, **changed}[name] / 100 for name in ("gas_replaced", "gas_kept"))
+        return 100 * replaced / (1 + replaced * (1 - kept))
+
+    variants = [
+        {**variant, "set": {**variant["set"], "gas_replaced": at_the_start(variant["set"])}}
+        for variant in heating.variants
+    ]
+    changed = heating.with_variant({"set": {"gas_replaced": at_the_start({})}})
+    return read_decision({**changed.written, "variants": variants})
+
+
 def test_the_results_are_those_of_the_first_version(
     decisions: tuple[Decision, ...], population: pa.Table
 ) -> None:
@@ -70,6 +89,8 @@ def test_the_results_are_those_of_the_first_version(
 
     It holds each share by year and tenth, and the effect of each documented variant in the last year.
     """
+    car, heating = decisions
+    decisions = (car, _replaced_as_before(heating))
     before = json.loads((Path(__file__).parent / "before.json").read_text(encoding="utf-8"))
     years = range(2023, 2032)
     rising = {year: 30.0 * (year - 2022) for year in years}
@@ -187,6 +208,17 @@ def test_the_response_of_one_tenth_by_hand(decisions: tuple[Decision, ...], popu
     bought = [o / (1 + o) for o in (without, without * np.exp(shift))]
     expected = (bought[1] - bought[0]) * 18081 / 1736710
     assert policies[0] - law[0] == pytest.approx(expected, rel=1e-6)
+
+
+def test_the_homes_that_leave_gas_by_hand(decisions: tuple[Decision, ...], population: pa.Table) -> None:
+    """First tenth, 100 EUR/t from 2026: 4.07 % of the homes on gas replace their system, 68.6 % keep gas."""
+    policies, law = _by_tenth(_run(decisions, population, 100.0), 2027, "gas_homes")
+
+    tonnes = 271.453 / 0.3571 * 2.086 / 1000  # only homes on gas burn it
+    annuity = (1 - 1.19**-17) / 0.19
+    odds = 0.686 / 0.314 * np.exp(-0.0964 * (100 - 44.6) * tonnes * 1.2 * annuity / 1000)
+    kept = odds / (1 + odds)
+    assert policies[0] / law[0] == pytest.approx((1 - 0.0407 * (1 - kept)) / (1 - 0.0407 * 0.314), rel=1e-6)
 
 
 def test_households_of_a_tenth_share_its_equipment(

@@ -141,7 +141,7 @@ class InvestmentRun:
         columns = {column for decision in decisions for column in decision.columns} - {TENTH}
         table = {column: self.population.column(column).to_numpy() for column in sorted(columns)}
         model = Model(
-            [_as_before(decision) for decision in decisions],
+            decisions,
             {**table, TENTH: self._tenths},
             household_weights(self.population),
         )
@@ -259,16 +259,6 @@ def _share(decision: Decision, condition: Condition) -> Callable[[Situations], f
 
 def _by_tenth(share: Callable[[Situations], float], situations: Situations) -> list[float]:
     return [share(situations.where(situations.columns[TENTH] == tenth)) for tenth in TENTHS]
-
-
-def _as_before(decision: Decision) -> Decision:
-    """Keep the results of the version before: it took the 4.07 % on the homes still on gas a year later."""
-    values = {entry["name"]: entry["value"] for entry in decision.values}
-    if "gas_replaced" not in values:
-        return decision
-    replaced = values["gas_replaced"] / 100
-    of_the_start = replaced / (1 + replaced * (1 - values["gas_kept"] / 100))
-    return decision.with_variant({"set": {"gas_replaced": of_the_start * 100}})
 
 
 def recorded_investment(assumptions: Sequence[AssumptionEntry]) -> dict[str, Any] | None:
