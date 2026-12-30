@@ -1,125 +1,80 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/** Step 2: the library of populations ("source"), then one population in detail ("inspect"). */
+/** Step 2: the library of populations, or one of them in detail. */
 
 import { useState } from "react";
-import { toast } from "sonner";
+import { Upload } from "lucide-react";
 
-import { ApiError } from "@/api/client";
 import { deletePopulation } from "@/api/populations";
+import { NextStep } from "@/components/layout/NextStep";
+import { PopulationCard } from "@/components/population/PopulationCard";
 import { PopulationExplorer, type ExplorerTab } from "@/components/population/PopulationExplorer";
-import { PopulationQuickPreview } from "@/components/population/PopulationQuickPreview";
 import { PopulationUploadZone } from "@/components/population/PopulationUploadZone";
-import { PopulationLibraryScreen } from "@/components/screens/PopulationLibraryScreen";
+import { Button } from "@/components/ui/button";
 import { useAppState } from "@/contexts/AppContext";
+import { toastError } from "@/utils/errors";
 
 export function PopulationStageScreen() {
-  const {
-    populations,
-    populationsLoading,
-    refetchPopulations,
-    activeSubView,
-    navigateTo,
-    activeScenario,
-    updateScenarioField,
-    selectedPopulationId,
-    setSelectedPopulationId,
-  } = useAppState();
+  const { populations, populationsLoading, refetchPopulations, detail, navigateTo, scenario, changeScenario } = useAppState();
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [tab, setTab] = useState<ExplorerTab>("table");
 
-  const [previewPopulationId, setPreviewPopulationId] = useState<string | null>(null);
-  const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
-  const [explorerTab, setExplorerTab] = useState<ExplorerTab>("table");
-
-  function open(id: string, tab: ExplorerTab) {
-    setPreviewPopulationId(null);
-    setSelectedPopulationId(id);
-    setExplorerTab(tab);
-    navigateTo("population", "inspect");
-  }
-
-  function select(id: string) {
-    updateScenarioField("populationIds", id ? [id] : []);
-    setSelectedPopulationId(id);
-  }
-
-  async function handleDelete(id: string) {
+  async function remove(id: string) {
     try {
       await deletePopulation(id);
-    } catch (err) {
-      if (err instanceof ApiError) toast.error(`${err.what} — ${err.why}`, { description: err.fix });
-      else toast.error("The population was not deleted", { description: "Check your connection, then try again" });
-      return;
+      if (scenario.populationId === id) changeScenario({ populationId: "" });
+      void refetchPopulations();
+    } catch (error) {
+      toastError(error, "The population was not deleted");
     }
-    if (activeScenario?.populationIds.includes(id) || selectedPopulationId === id) select("");
-    void refetchPopulations();
   }
 
-  const content = (() => {
-    if (activeSubView === "inspect" || activeSubView === "population-explorer") {
-      // The last population opened, else the one of the scenario
-      const inspectedId = selectedPopulationId || (activeScenario?.populationIds[0] ?? "");
-      if (!inspectedId) {
-        return (
-          <div className="flex h-full flex-col items-center justify-center gap-4 p-12 text-center">
-            <p className="text-sm text-slate-500">Select a population to explore</p>
-            <button
-              type="button"
-              onClick={() => navigateTo("population", "source")}
-              className="rounded-md bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200"
-            >
-              Back to Library
-            </button>
-          </div>
-        );
-      }
-      return (
-        <PopulationExplorer
-          key={inspectedId}
-          populationId={inspectedId}
-          firstTab={explorerTab}
-          onBack={() => { navigateTo("population", "source"); }}
-        />
-      );
-    }
-
-    return (
-      <PopulationLibraryScreen
-        populations={populations}
-        selectedPopulationId={activeScenario ? (activeScenario.populationIds[0] ?? "") : selectedPopulationId}
-        loading={populationsLoading}
-        onPreview={setPreviewPopulationId}
-        onExplore={(id) => { open(id, "table"); }}
-        onRecipe={(id) => { open(id, "recipe"); }}
-        onSelect={(id) => { select(activeScenario?.populationIds.includes(id) ? "" : id); }}
-        onDelete={(id) => void handleDelete(id)}
-        onUpload={() => { setUploadDialogOpen(true); }}
-      />
-    );
-  })();
+  if (detail) {
+    return <PopulationExplorer key={detail} populationId={detail} firstTab={tab} onBack={() => { navigateTo("population"); }} />;
+  }
 
   return (
-    <div className="flex h-full flex-col">
-      {content}
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-lg font-semibold text-slate-900">Choose the households</h1>
+        <Button size="sm" variant="outline" onClick={() => { setUploadOpen(true); }}>
+          <Upload className="h-3.5 w-3.5" /> Upload your own table
+        </Button>
+      </div>
 
-      {previewPopulationId && (
-        <PopulationQuickPreview
-          populationId={previewPopulationId}
-          populationName={populations.find((p) => p.id === previewPopulationId)?.name ?? previewPopulationId}
-          onClose={() => { setPreviewPopulationId(null); }}
-          onOpenFullView={(id) => { open(id, "table"); }}
-        />
-      )}
+      {populations.length === 0 ? (
+        <p role="status" className="py-16 text-center text-sm text-slate-600">
+          {populationsLoading ? "Loading populations…" : "No population is available: upload your own table."}
+        </p>
+      ) : null}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {populations.map((population) => (
+          <PopulationCard
+            key={population.id}
+            population={population}
+            chosen={population.id === scenario.populationId}
+            onChoose={() => { changeScenario({ populationId: population.id }); }}
+            onOpen={(firstTab) => {
+              setTab(firstTab);
+              navigateTo("population", population.id);
+            }}
+            onDelete={() => void remove(population.id)}
+          />
+        ))}
+      </div>
 
-      {uploadDialogOpen && (
+      <NextStep to="run" missing={scenario.populationId === "" ? "Choose a population first." : null} />
+
+      {uploadOpen ? (
         <PopulationUploadZone
-          onClose={() => { setUploadDialogOpen(false); }}
+          onClose={() => { setUploadOpen(false); }}
           onUploaded={() => void refetchPopulations()}
-          onSelect={(id) => {
-            select(id);
-            setUploadDialogOpen(false);
+          onSelect={(populationId) => {
+            changeScenario({ populationId });
+            setUploadOpen(false);
           }}
         />
-      )}
+      ) : null}
     </div>
   );
 }

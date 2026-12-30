@@ -1,1341 +1,147 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/**
- * PoliciesStageScreen — Stage 1: Policy.
- *
- * Inline composition layout: template browser and portfolio composition panel side-by-side
- * on a single page (no multi-step wizard). Replaces the PortfolioDesignerScreen 3-step flow.
- *
- * Integrates:
- * - PortfolioTemplateBrowser (left column) — unchanged component
- * - PortfolioCompositionPanel (right column) — minimumPolicies=1
- * - Toolbar: save/load/clone/clear + validity indicator
- * - Says which policies add up on the same thing
- * - Portfolio ↔ activeScenario integration via updateScenarioField
- * - Nav rail completion via activeScenario.portfolioName
- */
+/** Step 1: choose one or several policies and their rates. A run simulates them as shown here, saved or not. */
 
-import { useState, useCallback, useEffect, useRef, useMemo } from "react";
-import {
-  Save, FolderOpen, Copy, X, CheckCircle2, Trash2, Plus, AlertCircle, Info,
-} from "lucide-react";
-import { toast } from "sonner";
+import { useEffect, useState } from "react";
+import { FolderOpen, Plus, Save } from "lucide-react";
+
+import { findOverlaps, getPortfolio } from "@/api/portfolios";
+import type { Policy, PolicyOverlap } from "@/api/types";
+import { NextStep } from "@/components/layout/NextStep";
+import { OpenPolicySet, SavePolicySet } from "@/components/scenario/PolicySets";
+import { PolicyCard } from "@/components/simulation/PolicyCard";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { PortfolioTemplateBrowser } from "@/components/simulation/PortfolioTemplateBrowser";
-import { PortfolioCompositionPanel } from "@/components/simulation/PortfolioCompositionPanel";
-// Import CreateFromScratchDialog for from-scratch flow
-import { CreateFromScratchDialog } from "@/components/simulation/CreateFromScratchDialog";
-import type { CompositionEntry } from "@/api/types";
-import type { Template } from "@/types/library";
-import { ApiError } from "@/api/client";
-import {
-  deletePortfolio,
-  validatePortfolio,
-} from "@/api/portfolios";
-// Import listCategories
-import { listCategories } from "@/api/categories";
-// Import createBlankPolicy for from-scratch flow
-import { createBlankPolicy, getTemplate } from "@/api/templates";
-import { mapTemplateParameters } from "@/hooks/useApi";
-// Import getPopulationProfile for population column warnings
-import { getPopulationProfile } from "@/api/populations";
 import { useAppState } from "@/contexts/AppContext";
-import { Play } from "lucide-react";
-import type { PolicyOverlap, Category, EditableParameterGroup, TemplateDetailResponse } from "@/api/types";
-import type { WorkspaceScenario } from "@/types/workspace";
-// Use unified portfolio dialog hook
-import { buildPortfolioPolicies, usePortfolioDialog } from "@/hooks/usePortfolioDialog";
-// Import validation functions
-import {
-  validateComposition,
-  type PolicyValidationError,
-} from "@/components/simulation/portfolioValidation";
-import { cn } from "@/lib/utils";
+import { toastError } from "@/utils/errors";
+import { listText, policiesRequest, policyFromTemplate, yearsOf } from "@/utils/policies";
+import { yearsText } from "@/utils/runs";
+import { changed, savedSetText } from "@/utils/scenario";
 
-// ============================================================================
-// Helper to build editableParameterGroups from template details
-// ============================================================================
+const TYPING_MS = 500;
 
-/**
- * Build editable parameter groups from template detail response.
- * Groups parameters by their 'group' field deterministically.
- *
- * Used by addTemplateInstance and backward-compat scaffolding effect.
- *
- * @param detail - Template detail response from API
- * @returns EditableParameterGroup array with stable IDs and sorted parameter lists
- */
-function buildEditableParameterGroups(detail: TemplateDetailResponse): EditableParameterGroup[] {
-  const parameters = mapTemplateParameters(detail);
-
-  // Group parameters by their 'group' field, deterministically
-  const groupsMap = new Map<string, string[]>();
-  for (const param of parameters) {
-    const groupName = param.group || "Other";
-    if (!groupsMap.has(groupName)) {
-      groupsMap.set(groupName, []);
-    }
-    groupsMap.get(groupName)!.push(param.id);
-  }
-
-  // Sort group names alphabetically for stable ordering
-  const sortedGroupNames = Array.from(groupsMap.keys()).sort();
-
-  // Build editableParameterGroups with deterministic IDs
-  return sortedGroupNames.map((name, idx) => {
-    const paramIds = groupsMap.get(name)!;
-    return {
-      id: `group-${idx}`,
-      name,
-      parameterIds: paramIds.sort(), // Sort params within group for stability
-    };
-  });
+/** The policies that apply to the same thing: their amounts add up, and the user must know it. */
+function useOverlaps(policies: Policy[]): PolicyOverlap[] {
+  const [overlaps, setOverlaps] = useState<PolicyOverlap[]>([]);
+  useEffect(() => {
+    let current = true;
+    const timer = setTimeout(() => {
+      const answer = policies.length < 2 ? Promise.resolve([]) : findOverlaps(policiesRequest(policies));
+      answer.catch(() => []).then((found) => { if (current) setOverlaps(found); });
+    }, policies.length < 2 ? 0 : TYPING_MS);
+    return () => { current = false; clearTimeout(timer); };
+  }, [policies]);
+  return overlaps;
 }
-
-// ============================================================================
-// PoliciesStageScreen Component
-// ============================================================================
-
-// ============================================================================
-// Constants
-// ============================================================================
-
-/** Follows the numbers already given, such as the 3 of "carbon-tax-ins3": no two policies share one. */
-function nextInstanceNumber(composition: CompositionEntry[]): number {
-  return Math.max(-1, ...composition.map((entry) => Number(/\d+$/.exec(entry.instanceId)?.[0] ?? -1))) + 1;
-}
-
-// ============================================================================
-// PoliciesStageScreen
-// ============================================================================
 
 export function PoliciesStageScreen() {
-  // Opening another scenario starts again from its own policies
-  return <PolicyComposer key={useAppState().scenarioOpenings} />;
-}
+  const { templates, scenario, changeScenario, setScenario, replacePolicies } = useAppState();
+  const { policies, settings } = scenario;
+  const [dialog, setDialog] = useState<"save" | "open" | null>(null);
+  const [opening, setOpening] = useState(false);
+  const overlaps = useOverlaps(policies);
 
-function PolicyComposer() {
-  const {
-    templates,
-    portfolios,
-    refetchPortfolios,
-    activeScenario,
-    updateScenarioField: updateActiveScenario,
-    setSelectedPortfolioName,
-    loadFullDemo,
-  } = useAppState();
-  // An answer of the server that arrives late never changes another scenario, opened meanwhile
-  const scenarioId = activeScenario?.id;
-  const updateScenarioField = useCallback(<K extends keyof WorkspaceScenario>(
-    field: K,
-    value: WorkspaceScenario[K],
-    unless?: (now: WorkspaceScenario) => boolean,
-  ) => {
-    if (unless) updateActiveScenario(field, value, scenarioId, unless);
-    else updateActiveScenario(field, value, scenarioId);
-  }, [scenarioId, updateActiveScenario]);
-  // Nor does it undo what the user changed in this scenario since the click
-  const updateUnlessChanged = <K extends "portfolioName" | "unsavedPolicies">(field: K, value: WorkspaceScenario[K]) => {
-    updateScenarioField(field, value, (now) => now[field] !== activeScenario?.[field]);
-  };
-  // False once the user left step 1: an answer then finds no screen to fill
-  const onScreenRef = useRef(true);
-  useEffect(() => {
-    onScreenRef.current = true;
-    return () => { onScreenRef.current = false; };
-  }, []);
+  const available = templates.filter((template) => template.runtime_availability === "live_ready");
+  const others = templates.filter((template) => template.runtime_availability !== "live_ready");
 
-  // ============================================================================
-  // Local composition state
-  // ============================================================================
-
-  // Duplicate instance support - use monotonic counter instead of selection toggle
-  // Use useRef for counter to avoid stale closure bugs with rapid-fire adds
-  const unsavedPolicies = activeScenario?.unsavedPolicies ?? null;
-  const [composition, setComposition] = useState<CompositionEntry[]>(unsavedPolicies ?? []);
-  const instanceCounterRef = useRef(nextInstanceNumber(composition));
-  const [overlaps, setOverlaps] = useState<PolicyOverlap[]>([]);
-
-  // Per-policy validation errors state
-  const [validationErrors, setValidationErrors] = useState<PolicyValidationError[]>([]);
-
-  // Categories state (null = loading, [] = failed/empty)
-  const [categories, setCategories] = useState<Category[] | null>(null);
-
-  // Population column warnings state
-  const [populationColumnWarnings, setPopulationColumnWarnings] = useState<string[]>([]);
-
-  // Choice dialog state for "+ Add Policy" button
-  const [choiceDialogOpen, setChoiceDialogOpen] = useState(false);
-
-  // From-scratch dialog state
-  const [fromScratchDialogOpen, setFromScratchDialogOpen] = useState(false);
-  const [autoExpandInstanceId, setAutoExpandInstanceId] = useState<string | null>(null);
-
-  // Edit groups mode state
-  const [editGroupsIndex, setEditGroupsIndex] = useState<number | null>(null);
-
-  // Reset autoExpandInstanceId after expansion (prevents re-expanding on reorder)
-  useEffect(() => {
-    if (autoExpandInstanceId !== null) {
-      const timeoutId = setTimeout(() => {
-        setAutoExpandInstanceId(null);
-      }, 100); // Brief delay to allow expansion effect to run
-      return () => clearTimeout(timeoutId);
-    }
-  }, [autoExpandInstanceId]);
-
-  // Track the portfolio name currently loaded into the composition panel
-  const modifiedSetName = unsavedPolicies ? (activeScenario?.portfolioName ?? null) : null;
-  const [activePortfolioName, setActivePortfolioName] = useState<string | null>(modifiedSetName);
-
-  // Prevent auto-load from triggering after a save (which sets portfolioName, which fires effect)
-  const loadedRef = useRef<string | null>(modifiedSetName);
-  // The scenario keeps the policies as soon as the user edits them, not when they come from a saved set.
-  const editedRef = useRef(false);
-  const markEdited = useCallback(() => {
-    editedRef.current = true;
-  }, []);
-
-  // ============================================================================
-  // Computed validity
-  // ============================================================================
-
-  const isPortfolioValid = composition.length >= 1 && validationErrors.length === 0;
-
-  // Derive browser highlighting from composition (templateIds in composition)
-  const inCompositionTemplateIds = useMemo(
-    () => composition.map((c) => c.templateId),
-    [composition],
-  );
-
-  // Count instances per template for browser badges
-  const templateInstanceCounts = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const entry of composition) {
-      counts[entry.templateId] = (counts[entry.templateId] || 0) + 1;
-    }
-    return counts;
-  }, [composition]);
-
-  // ============================================================================
-  // Composition handlers
-  // ============================================================================
-
-  /** A new policy with the parameters of a template. */
-  const policyFromTemplate = useCallback(async (template: Template): Promise<CompositionEntry> => {
-    const detail = await getTemplate(template.id);
-    const { rate_schedule: rateSchedule, ...parameters } = detail.default_policy;
-    return {
-      instanceId: `${template.id}-ins${instanceCounterRef.current++}`,
-      templateId: template.id,
-      name: template.name,
-      parameters,
-      rateSchedule: (rateSchedule ?? {}) as Record<string, number>,
-      editableParameterGroups: buildEditableParameterGroups(detail),
-    };
-  }, []);
-
-  const addTemplateInstance = useCallback(async (templateId: string) => {
+  async function openSet(name: string) {
+    setOpening(true);
     try {
-      const template = templates.find((tmpl) => tmpl.id === templateId);
-      if (!template) {
-        toast.error(`Template "${templateId}" not found in template library`, {
-          description: "Refresh the page and try again.",
-        });
-        return;
-      }
-      const newInstance = await policyFromTemplate(template);
-      markEdited();
-      setComposition((prev) => [...prev, newInstance]);
-    } catch (err) {
-      if (err instanceof ApiError) {
-        toast.error(`${err.what} — ${err.why}`, { description: err.fix });
-      } else if (err instanceof Error) {
-        toast.error(`Failed to load template details for ${templateId}`, { description: err.message });
-      }
-      // Do not add policy on failure
-    }
-  }, [markEdited, policyFromTemplate, templates]);
-
-  // The demo runs a template that no one added here: show it, since it is what a run simulates
-  const readyMadeTemplate =
-    activeScenario && !activeScenario.portfolioName && !activeScenario.unsavedPolicies
-      ? templates.find((tmpl) => tmpl.id === activeScenario.policyType)
-      : undefined;
-  const readyMadeShownRef = useRef(false);
-  useEffect(() => {
-    if (!readyMadeTemplate || readyMadeShownRef.current) return;
-    readyMadeShownRef.current = true;
-    policyFromTemplate(readyMadeTemplate)
-      .then((entry) => setComposition((prev) => (prev.length === 0 ? [entry] : prev)))
-      .catch(() => undefined); // Loaded without a click: no message
-  }, [policyFromTemplate, readyMadeTemplate]);
-
-  // Handle blank policy creation from from-scratch flow
-  const handleCreateBlankPolicy = useCallback(async (
-    policyType: "tax" | "subsidy" | "transfer",
-    categoryId: string,
-  ) => {
-    try {
-      const response = await createBlankPolicy({
-        policy_type: policyType,
-        category_id: categoryId,
-      });
-
-      // Default parameter-to-group assignments for from-scratch policies
-      const DEFAULT_PARAM_ASSIGNMENTS: Record<string, string[]> = {
-        "Mechanism": ["rate", "unit"],
-        "Eligibility": ["threshold", "ceiling", "income_cap"],
-        "Schedule": [], // Uses year schedule editor
-        "Redistribution": ["divisible", "recipients", "income_weights"],
-      };
-
-      // Convert parameter_groups string[] to editable groups structure
-      const editableParameterGroups = response.parameter_groups.map((groupName: string, idx: number) => ({
-        id: `group-${idx}`,
-        name: groupName,
-        parameterIds: DEFAULT_PARAM_ASSIGNMENTS[groupName] ?? [],
-      }));
-
-      // Create new composition entry from blank policy response
-      const id = instanceCounterRef.current++;
-      const newInstance: CompositionEntry = {
-        instanceId: `blank-${id}`, // MUST use counter pattern per story spec
-        templateId: "", // Empty for from-scratch policies
-        name: response.name,
-        parameters: response.parameters,
-        rateSchedule: response.rate_schedule,
-        policy_type: response.policy_type,
-        category_id: response.category_id,
-        parameter_groups: response.parameter_groups,
-        editableParameterGroups, // Initialize editable groups
-      };
-
-      markEdited();
-      setComposition((prev) => [...prev, newInstance]);
-
-      // Set auto-expand instance ID to expand the newly created policy card
-      setAutoExpandInstanceId(newInstance.instanceId);
-
-      toast.success(`Created "${response.name}" policy from scratch`);
-    } catch (err) {
-      if (err instanceof ApiError) {
-        toast.error(`${err.what} — ${err.why}`, { description: err.fix });
-      } else if (err instanceof Error) {
-        toast.error("Failed to create policy from scratch", { description: err.message });
-      }
-    }
-  }, [markEdited]);
-
-  // Backward compatibility - scaffold editableParameterGroups for template policies
-  // that were saved before this feature was implemented
-  useEffect(() => {
-    let cancelled = false;
-
-    const scaffoldEditableParameterGroups = async () => {
-      // Find template entries lacking editableParameterGroups
-      const entriesNeedingScaffolding = composition.filter(
-        (entry) => entry.templateId && !entry.editableParameterGroups
-      );
-
-      if (entriesNeedingScaffolding.length === 0 || cancelled) return;
-
-      // Fetch template details for each entry and scaffold groups
-      const scaffoldingPromises = entriesNeedingScaffolding.map(async (entry) => {
-        try {
-          const detail = await getTemplate(entry.templateId);
-          const editableParameterGroups = buildEditableParameterGroups(detail);
-          return { entryId: entry.instanceId || entry.templateId, editableParameterGroups };
-        } catch {
-          // Silent failure: skip this entry on error (backward-compat only, non-critical)
-          return null;
-        }
-      });
-
-      const results = await Promise.allSettled(scaffoldingPromises);
-
-      // Without any new group, updating the composition would only start this effect again,
-      // and send the same failing requests without end.
-      if (cancelled || !results.some((r) => r.status === "fulfilled" && r.value)) return;
-
-      // Update composition with scaffolded groups
-      setComposition((prev) =>
-        prev.map((entry) => {
-          if (!entry.templateId || entry.editableParameterGroups) return entry;
-
-          // Find the scaffolding result for this entry
-          const result = results.find((r) =>
-            r.status === "fulfilled" &&
-            r.value &&
-            (r.value.entryId === entry.instanceId || r.value.entryId === entry.templateId)
-          );
-
-          if (result && result.status === "fulfilled" && result.value) {
-            return {
-              ...entry,
-              editableParameterGroups: result.value.editableParameterGroups,
-            };
-          }
-
-          return entry;
-        })
-      );
-    };
-
-    scaffoldEditableParameterGroups();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [composition]); // Re-run when composition changes (e.g., after portfolio load)
-
-  // Removed: toggleTemplate (replaced by addTemplateInstance for duplicate support)
-
-  const handleReorder = useCallback((from: number, to: number) => {
-    markEdited();
-    setComposition((prev) => {
-      const next = [...prev];
-      const [item] = next.splice(from, 1);
-      if (item) next.splice(to, 0, item);
-      return next;
-    });
-  }, [markEdited]);
-
-  const handleRemove = useCallback((index: number) => {
-    markEdited();
-    setComposition((prev) => prev.filter((_, i) => i !== index));
-  }, [markEdited]);
-
-  const handleParameterChange = useCallback(
-    (index: number, paramId: string, value: number) => {
-      markEdited();
-      setComposition((prev) =>
-        prev.map((e, i) =>
-          i === index ? { ...e, parameters: { ...e.parameters, [paramId]: value } } : e,
-        ),
-      );
-    },
-    [markEdited],
-  );
-
-  const handleRateScheduleChange = useCallback(
-    (index: number, schedule: Record<string, number>) => {
-      markEdited();
-      setComposition((prev) =>
-        prev.map((e, i) => (i === index ? { ...e, rateSchedule: schedule } : e)),
-      );
-    },
-    [markEdited],
-  );
-
-  // ============================================================================
-  // Edit groups mode handlers
-  // ============================================================================
-
-  const handleToggleEditGroups = useCallback((index: number) => {
-    setEditGroupsIndex((prev) => (prev === index ? null : index));
-  }, []);
-
-  const handleGroupRename = useCallback((policyIndex: number, groupId: string, newName: string) => {
-    markEdited();
-    setComposition((prev) =>
-      prev.map((entry, i) => {
-        if (i !== policyIndex || !entry.editableParameterGroups) return entry;
-
-        // Validate group name
-        const trimmedName = newName.trim();
-
-        // Check for empty name
-        if (!trimmedName) {
-          toast.error("Group name cannot be empty");
-          return entry;
-        }
-
-        // Check for duplicate name (exclude current group from check)
-        const existingNames = entry.editableParameterGroups
-          .filter((g) => g.id !== groupId)
-          .map((g) => g.name.trim().toLowerCase());
-
-        if (existingNames.includes(trimmedName.toLowerCase())) {
-          toast.error(`Group "${trimmedName}" already exists`);
-          return entry;
-        }
-
-        return {
-          ...entry,
-          editableParameterGroups: entry.editableParameterGroups.map((g) =>
-            g.id === groupId ? { ...g, name: trimmedName } : g,
-          ),
-        };
-      }),
-    );
-  }, [markEdited]);
-
-  const handleAddGroup = useCallback((policyIndex: number) => {
-    markEdited();
-    setComposition((prev) =>
-      prev.map((entry, i) =>
-        i === policyIndex
-          ? {
-              ...entry,
-              editableParameterGroups: [
-                ...(entry.editableParameterGroups ?? []),
-                {
-                  // Use deterministic counter instead of Math.random()
-                  id: `group-${instanceCounterRef.current++}`,
-                  name: "New Group",
-                  parameterIds: [],
-                },
-              ],
-            }
-          : entry,
-      ),
-    );
-  }, [markEdited]);
-
-  const handleDeleteGroup = useCallback((policyIndex: number, groupId: string) => {
-    markEdited();
-    setComposition((prev) =>
-      prev.map((entry, i) => {
-        if (i !== policyIndex || !entry.editableParameterGroups) return entry;
-
-        // Cannot delete the last group
-        if (entry.editableParameterGroups.length <= 1) {
-          toast.error("Cannot delete the last group");
-          return entry;
-        }
-
-        const targetGroup = entry.editableParameterGroups.find((g) => g.id === groupId);
-
-        // Cannot delete non-empty group
-        if (targetGroup && targetGroup.parameterIds.length > 0) {
-          toast.error("Remove all parameters before deleting this group");
-          return entry;
-        }
-
-        return {
-          ...entry,
-          editableParameterGroups: entry.editableParameterGroups.filter((g) => g.id !== groupId),
-        };
-      }),
-    );
-  }, [markEdited]);
-
-  const handleMoveParameter = useCallback((policyIndex: number, paramId: string, fromGroupId: string, toGroupId: string) => {
-    markEdited();
-    setComposition((prev) =>
-      prev.map((entry, i) => {
-        if (i !== policyIndex || !entry.editableParameterGroups) return entry;
-
-        // First pass: remove from source group
-        const groupsAfterRemoval = entry.editableParameterGroups.map((group) => {
-          if (group.id === fromGroupId) {
-            return { ...group, parameterIds: group.parameterIds.filter((id) => id !== paramId) };
-          }
-          return group;
-        });
-
-        // Second pass: add to target group and return updated entry
-        const newGroups = groupsAfterRemoval.map((group) => {
-          if (group.id === toGroupId) {
-            return { ...group, parameterIds: [...group.parameterIds, paramId] };
-          }
-          return group;
-        });
-
-        return { ...entry, editableParameterGroups: newGroups };
-      }),
-    );
-  }, [markEdited]);
-
-  // ============================================================================
-  // Policies that apply to the same thing: their amounts add up, and the user must know it
-  // ============================================================================
-
-  useEffect(() => {
-    if (composition.length < 2) {
-      setOverlaps([]);
-      return;
-    }
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      try {
-        const result = await validatePortfolio({ policies: buildPortfolioPolicies(composition, templates) });
-        if (!cancelled) setOverlaps(result.overlaps);
-      } catch {
-        if (!cancelled) setOverlaps([]);
-      }
-    }, 500);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [composition, templates]);
-
-  // Fetch categories on mount
-  useEffect(() => {
-    const fetchCategories = async () => {
-      try {
-        const cats = await listCategories();
-        setCategories(cats);
-      } catch {
-        // Non-blocking warning - templates still shown ungrouped
-        setCategories([]); // Empty categories array causes ungrouped display
-      }
-    };
-    void fetchCategories();
-  }, []);
-
-  // Recalculate validation errors when composition changes
-  useEffect(() => {
-    const errors = validateComposition(composition);
-    setValidationErrors(errors);
-  }, [composition]);
-
-  // Check population column compatibility
-  useEffect(() => {
-    let cancelled = false;
-
-    const checkPopulationColumnCompatibility = async () => {
-      const populationIds = activeScenario?.populationIds ?? [];
-      if (populationIds.length === 0 || composition.length === 0 || !categories) {
-        if (!cancelled) setPopulationColumnWarnings([]);
-        return;
-      }
-
-      const requiredColumns: string[] = [];
-      for (const entry of composition) {
-        if (!entry.category_id) continue;
-        const category = categories.find((c) => c.id === entry.category_id);
-        if (category && category.columns && category.columns.length > 0) {
-          requiredColumns.push(...category.columns);
-        }
-      }
-
-      if (requiredColumns.length === 0) {
-        if (!cancelled) setPopulationColumnWarnings([]);
-        return;
-      }
-
-      const uniqueRequiredColumns = [...new Set(requiredColumns)];
-      const results = await Promise.allSettled(
-        populationIds.map((popId) => getPopulationProfile(popId)),
-      );
-
-      if (cancelled) return;
-
-      const missingColumns: string[] = [];
-      results.forEach((result) => {
-        if (result.status === "fulfilled") {
-          const availableColumns = result.value.columns.map((c) => c.name);
-          for (const col of uniqueRequiredColumns) {
-            if (!availableColumns.includes(col)) {
-              missingColumns.push(col);
-            }
-          }
-        } else {
-          // Silent failure: profile fetch is non-critical
-          // Missing columns will be tracked in warnings state
-        }
-      });
-
-      setPopulationColumnWarnings([...new Set(missingColumns)].sort());
-    };
-
-    void checkPopulationColumnCompatibility();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [composition, activeScenario?.populationIds, categories]);
-
-  // ============================================================================
-  // The scenario keeps the unsaved policies, which are the ones a run simulates
-  // ============================================================================
-
-  useEffect(() => {
-    if (editedRef.current) updateScenarioField("unsavedPolicies", composition);
-  }, [composition, updateScenarioField]);
-
-  const forgetUnsaved = useCallback(() => {
-    editedRef.current = false;
-    updateScenarioField("unsavedPolicies", null);
-  }, [updateScenarioField]);
-
-  // ============================================================================
-  // Portfolio dialog hooks
-  // ============================================================================
-
-  // Unified portfolio dialog hook - save mode
-  const {
-    saveDialogOpen,
-    portfolioSaveName,
-    portfolioSaveDesc,
-    saveNameError,
-    saving,
-    openSaveDialog,
-    closeSaveDialog,
-    handleSaveNameChange,
-    setPortfolioSaveDesc,
-    handleSave,
-  } = usePortfolioDialog("save", {
-    portfolios,
-    templates,
-    composition,
-    loadedPortfolioRef: loadedRef,
-    setActivePortfolioName,
-    updateScenarioPortfolioName: (name) => { updateUnlessChanged("portfolioName", name); },
-    setSelectedPortfolioName,
-    refetchPortfolios,
-    // A policy that arrived during the save is not in the set: it stays an unsaved one.
-    // `editedRef` stays as it is: that policy may not be on screen yet.
-    onSavedSuccessfully: () => { updateUnlessChanged("unsavedPolicies", null); },
-    // Pass categories for type-category naming
-    categories,
-  });
-
-  // Unified portfolio dialog hook - load mode
-  const {
-    loadDialogOpen,
-    loading,
-    unreadable,
-    openLoadDialog,
-    closeLoadDialog,
-    handleLoad,
-  } = usePortfolioDialog("load", {
-    templates,
-    activeScenarioPortfolioName: activeScenario?.portfolioName,
-    compositionLength: composition.length,
-    loadedPortfolioRef: loadedRef,
-    setComposition,
-    setActivePortfolioName,
-    updateScenarioPortfolioName: (name) => {
-      if (onScreenRef.current) updateScenarioField("portfolioName", name);
-      else updateUnlessChanged("portfolioName", name);
-    },
-    setSelectedPortfolioName,
-    setInstanceCounter: (value: number) => {
-      instanceCounterRef.current = value;
-    },
-    // The set takes the place of everything on screen, even of a policy that arrived meanwhile
-    onLoadedSuccessfully: () => {
-      if (onScreenRef.current) forgetUnsaved();
-      else updateUnlessChanged("unsavedPolicies", null);
-    },
-  });
-
-  // Unified portfolio dialog hook - clone mode
-  const {
-    cloneDialogName,
-    cloneNewName,
-    cloneNameError,
-    cloning,
-    openCloneDialog,
-    closeCloneDialog,
-    handleCloneNameChange,
-    handleClone,
-  } = usePortfolioDialog("clone", {
-    portfolios,
-    refetchPortfolios,
-  });
-
-  // ============================================================================
-  // Portfolio Clear
-  // ============================================================================
-
-  const handleClear = useCallback(() => {
-    setComposition([]);
-    setActivePortfolioName(null);
-    loadedRef.current = null;
-    updateScenarioField("portfolioName", null);
-    updateScenarioField("policyType", null); // Else a run would use the policy of the demo
-    setSelectedPortfolioName(null);
-    instanceCounterRef.current = 0; // Reset counter on clear
-    forgetUnsaved();
-  }, [forgetUnsaved, updateScenarioField, setSelectedPortfolioName]);
-
-  // ============================================================================
-  // Portfolio Delete
-  // ============================================================================
-
-  const [deleting, setDeleting] = useState(false);
-  const handleDeletePortfolio = useCallback(async (name: string) => {
-    setDeleting(true);
-    try {
-      await deletePortfolio(name);
-      void refetchPortfolios();
-      toast.success(`Policy set '${name}' deleted`);
-      // Step 1 still shows its policies: from now on they are unsaved ones
-      if (activeScenario?.portfolioName === name) {
-        const otherSet = (now: WorkspaceScenario) => now.portfolioName !== name;
-        loadedRef.current = null;
-        updateScenarioField("unsavedPolicies", composition, (now) => otherSet(now) || now.unsavedPolicies !== null);
-        updateScenarioField("policyType", null, otherSet);
-        updateScenarioField("portfolioName", null, otherSet);
-        setSelectedPortfolioName(null);
-        setActivePortfolioName(null);
-      }
-    } catch (err) {
-      if (err instanceof ApiError) {
-        toast.error(`${err.what} — ${err.why}`, { description: err.fix });
-      } else if (err instanceof Error) {
-        toast.error("Delete failed", { description: err.message });
-      }
+      const set = await getPortfolio(name);
+      // A slow answer does not erase what the user changed since the click
+      setScenario((now) => (now.policies === policies
+        ? { ...changed(now, { policies: set.policies }), savedSet: { name, description: set.description }, policiesChanged: false }
+        : now));
+    } catch (error) {
+      toastError(error, `"${name}" was not opened`);
     } finally {
-      setDeleting(false);
+      setOpening(false);
     }
-  }, [activeScenario?.portfolioName, composition, refetchPortfolios, updateScenarioField, setSelectedPortfolioName]);
-
-  // ============================================================================
-  // Render
-  // ============================================================================
-
-  // While a set is read, saved or deleted, a change on screen could miss what a run simulates
-  const busy = loading || saving || deleting;
+  }
 
   return (
-    <fieldset disabled={busy} aria-busy={busy} className="flex min-w-0 flex-col gap-3 h-full">
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white p-3">
-        {/* Portfolio name / status */}
-        <div className="flex items-center gap-2 flex-1 min-w-0">
-          {activePortfolioName ? (
-            <span className="text-sm font-medium text-slate-700 truncate">
-              {activePortfolioName}
-            </span>
-          ) : (
-            <span className="text-sm text-slate-500 italic">{loading ? "Loading the policy set…" : "Unsaved policy set"}</span>
-          )}
-          {/* Validity indicator */}
-          {composition.length >= 1 ? (
-            isPortfolioValid ? (
-              <CheckCircle2
-                className="h-4 w-4 shrink-0 text-emerald-500"
-                aria-label="Policy set valid"
-                data-testid="validity-indicator-valid"
-              />
-            ) : (
-              <AlertCircle
-                className={cn(
-                  "h-4 w-4 shrink-0",
-                  validationErrors.length > 0 ? "text-red-500" : "text-amber-500",
-                )}
-                aria-label="Policy set has issues"
-                data-testid="validity-indicator-invalid"
-              />
-            )
-          ) : null}
+    <fieldset disabled={opening} aria-busy={opening} className="min-w-0 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-lg font-semibold text-slate-900">Choose a policy</h1>
+        <div className="flex gap-2">
+          <Button size="sm" variant="outline" onClick={() => { setDialog("open"); }}>
+            <FolderOpen className="h-3.5 w-3.5" /> Open saved policies
+          </Button>
+          <Button size="sm" variant="outline" disabled={policies.length === 0} onClick={() => { setDialog("save"); }}>
+            <Save className="h-3.5 w-3.5" /> Save these policies
+          </Button>
         </div>
-
-        {/* Action buttons */}
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {/* "+ Add Policy" button with choice dialog */}
-          <Button
-            size="sm"
-            onClick={() => setChoiceDialogOpen(true)}
-            className="bg-blue-600 hover:bg-blue-700 text-white"
-            title="Add a policy to your composition"
-          >
-            <Plus className="mr-1.5 h-3 w-3" />
-            Add Policy
-          </Button>
-
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={openSaveDialog}
-            disabled={composition.length < 1}
-            title={composition.length < 1 ? "Add at least 1 policy template" : "Save policy set"}
-          >
-            <Save className="mr-1.5 h-3 w-3" />
-            Save
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={openLoadDialog}
-            title="Load a saved policy set"
-          >
-            <FolderOpen className="mr-1.5 h-3 w-3" />
-            Load
-          </Button>
-          {activePortfolioName ? (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => openCloneDialog(activePortfolioName)}
-              title="Clone active policy set"
-            >
-              <Copy className="mr-1.5 h-3 w-3" />
-              Clone
-            </Button>
-          ) : null}
-          {composition.length > 0 ? (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleClear}
-              title="Clear composition"
-            >
-              <X className="mr-1.5 h-3 w-3" />
-              Clear
-            </Button>
-          ) : null}
-        </div>
-
       </div>
 
-      {unreadable && unreadable === activeScenario?.portfolioName && composition.length === 0 ? (
-        <p role="alert" className="rounded-lg border border-red-200 bg-red-50/50 p-3 text-xs text-red-700">
-          The policy set &ldquo;{unreadable}&rdquo; of this scenario cannot be read: it was deleted, or the server does not
-          answer. Load another one or add policies, else a run is refused.
-        </p>
-      ) : null}
-
-      {overlaps.length > 0 ? (
-        <ul className="rounded-lg border border-amber-200 bg-amber-50/50 p-3 text-xs text-amber-800 space-y-0.5">
-          {overlaps.map((overlap) => (
-            <li key={overlap.policy_indices.join("-")}>{overlap.description}</li>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section aria-label="Policies to add" className="space-y-2">
+          <h2 className="text-sm font-semibold text-slate-700">Policies to add</h2>
+          {available.map((template) => (
+            <article key={template.id} aria-label={template.name} className="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <div className="min-w-0 flex-1 space-y-1">
+                <h3 className="text-sm font-medium text-slate-900">{template.name}</h3>
+                <p className="text-xs text-slate-600">{template.description}</p>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                aria-label={`Add ${template.name}`}
+                onClick={() => { changeScenario({ policies: [...policies, policyFromTemplate(template, policies)] }); }}
+              >
+                <Plus className="h-3.5 w-3.5" /> Add
+              </Button>
+            </article>
           ))}
-        </ul>
-      ) : null}
+          {others.length > 0 ? (
+            <p className="text-xs text-slate-600">
+              Not in this list: {listText([...new Set(others.map(({ type }) => type.replaceAll("_", " ")))])}.{" "}
+              {[...new Set(others.map((template) => template.availability_reason))].join(" ")}.
+            </p>
+          ) : null}
+        </section>
 
-      {/* Validation errors display */}
-      {validationErrors.length > 0 ? (
-        <div className="rounded-lg border border-red-200 bg-red-50/50 p-3">
-          <p className="text-xs font-semibold text-red-700 mb-1">
-            Policy validation errors
-          </p>
-          <ul className="text-xs text-red-600 space-y-0.5">
-            {validationErrors.map((err) => (
-              <li key={err.policyIndex}>
-                <strong>{err.policyName}</strong>:{" "}
-                {err.missingFields.length > 0 && `Missing: ${err.missingFields.join(", ")}. `}
-                {err.invalidFields.length > 0 && `Invalid: ${err.invalidFields.join(", ")}.`}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-
-      {/* Population column compatibility warning (non-blocking)
-       * Multi-paragraph warning structure is intentional:
-       * heading improves scannability; separate <p> elements group problem statement
-       * from action item for screen-reader navigation; collapsing to a single <p>
-       * would reduce readability and break the action item grouping. */}
-      {populationColumnWarnings.length > 0 ? (
-        <div className="rounded-lg border border-amber-200 bg-amber-50/50 p-3 flex items-start gap-2">
-            <Info className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-            <div className="text-xs text-amber-700">
-              <p className="font-semibold mb-1">Population data compatibility warning</p>
-              <p>
-                Some policies require population columns that may not be available in the selected population:{" "}
-                <strong>{populationColumnWarnings.join(", ")}</strong>.
-              </p>
-              <p className="mt-1">
-                Validate data compatibility in Stage 2 (Population) before running.
-              </p>
-            </div>
+        <section aria-label="Policies of this scenario" className="space-y-2">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-sm font-semibold text-slate-700">Policies of this scenario</h2>
+            {policies.length > 0 ? (
+              <span className="truncate text-xs text-slate-600">{savedSetText(scenario) ?? "Not saved"}</span>
+            ) : null}
           </div>
-      ) : null}
-
-      {/* Main two-column layout, in two equal parts */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 flex-1 min-h-0">
-        {/* Left: Template browser */}
-        <div className="rounded-lg border border-slate-200 bg-white p-3 overflow-y-auto min-w-0 min-h-0">
-          <h2 className="text-sm font-semibold text-slate-900 mb-2">Policy Templates</h2>
-          {/* Use add-instance instead of toggle selection; pass highlighting state */}
-          <PortfolioTemplateBrowser
-            templates={templates}
-            selectedIds={inCompositionTemplateIds}
-            onAddTemplate={addTemplateInstance}
-            disabled={busy}
-            categories={categories}
-            templateInstanceCounts={templateInstanceCounts}
-          />
-        </div>
-
-        {/* Right: Composition panel */}
-        <div className="rounded-lg border border-slate-200 bg-white p-3 overflow-y-auto min-w-0 min-h-0">
-          <h2 className="text-sm font-semibold text-slate-900 mb-2">Policy Set Composition</h2>
-          {composition.length === 0 ? (
-            <div className="border border-slate-200 bg-slate-50 p-6 text-center mt-2">
-              <p className="text-sm text-slate-500 mb-3">
-                Add at least 1 policy template to compose a policy set.
-              </p>
-              {/* "Try the demo" affordance on empty Policies stage */}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={loadFullDemo}
-                className="gap-2"
-              >
-                <Play className="h-4 w-4" />
-                Try the demo
-              </Button>
-              <p className="text-xs text-slate-400 mt-2">
-                Load a pre-filled Carbon Tax + Dividend scenario
-              </p>
-            </div>
+          {policies.length === 0 ? (
+            <p className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-600">
+              Add a policy from the list: you can then change its rate.
+            </p>
           ) : (
-            <PortfolioCompositionPanel
-              templates={templates}
-              composition={composition}
-              onReorder={handleReorder}
-              onRemove={handleRemove}
-              onParameterChange={handleParameterChange}
-              onRateScheduleChange={handleRateScheduleChange}
-              minimumPolicies={1}
-              categories={categories}
-              autoExpandInstanceId={autoExpandInstanceId}
-              editGroupsIndex={editGroupsIndex}
-              onToggleEditGroups={handleToggleEditGroups}
-              onGroupRename={handleGroupRename}
-              onAddGroup={handleAddGroup}
-              onDeleteGroup={handleDeleteGroup}
-              onMoveParameter={handleMoveParameter}
-              validationErrors={validationErrors}
-            />
+            <p className="text-xs text-slate-600">
+              Rates for {yearsText(settings.startYear, settings.endYear)}, the years to simulate: you can change them in step 3.
+            </p>
           )}
-        </div>
+          {overlaps.length > 0 ? (
+            <ul className="space-y-0.5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+              {overlaps.map((overlap) => <li key={overlap.policy_indices.join("-")}>{overlap.description}</li>)}
+            </ul>
+          ) : null}
+          {policies.map((policy, index) => (
+            <PolicyCard
+              key={`${index}-${policy.name}`}
+              policy={policy}
+              years={yearsOf(settings)}
+              onChange={(next) => { changeScenario({ policies: policies.map((other, i) => (i === index ? next : other)) }); }}
+              onRemove={() => { changeScenario({ policies: policies.filter((_, i) => i !== index) }); }}
+            />
+          ))}
+        </section>
       </div>
 
-      {/* Saved policy sets section */}
-      {portfolios.length > 0 ? (
-        <div className="rounded-lg border border-slate-200 bg-white p-3">
-          <p className="text-xs font-semibold text-slate-700 mb-2">
-            Saved Policy Sets ({portfolios.length})
-          </p>
-          <div className="space-y-1.5">
-            {portfolios.map((p) => (
-              <div
-                key={p.name}
-                className="flex items-center gap-2 text-xs text-slate-700"
-              >
-                <span className="font-mono flex-1 truncate">{p.name}</span>
-                <Badge variant="default" className="text-xs shrink-0">
-                  {p.policy_count} {p.policy_count === 1 ? "policy" : "policies"}
-                </Badge>
-                {p.description ? (
-                  <span className="text-slate-400 truncate flex-1">{p.description}</span>
-                ) : null}
-                {activeScenario?.portfolioName === p.name ? (
-                  <Badge variant="secondary" className="text-xs shrink-0">
-                    active
-                  </Badge>
-                ) : null}
-                <button
-                  type="button"
-                  onClick={() => void handleLoad(p.name)}
-                  className="shrink-0 border border-slate-200 p-1 text-blue-500 hover:bg-blue-50"
-                  aria-label={`Load policy set ${p.name}`}
-                  title="Load into editor"
-                >
-                  <FolderOpen className="h-3 w-3" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openCloneDialog(p.name)}
-                  className="shrink-0 border border-slate-200 p-1 text-slate-500 hover:bg-slate-50"
-                  aria-label={`Clone policy set ${p.name}`}
-                  title="Clone"
-                >
-                  <Copy className="h-3 w-3" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleDeletePortfolio(p.name)}
-                  className="shrink-0 border border-slate-200 p-1 text-red-500 hover:bg-red-50"
-                  aria-label={`Delete policy set ${p.name}`}
-                  title="Delete"
-                >
-                  <Trash2 className="h-3 w-3" />
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-      ) : null}
+      <NextStep to="population" missing={policies.length === 0 ? "Add a policy first." : null} />
 
-      {/* Save dialog */}
-      {saveDialogOpen ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="save-portfolio-dialog-title"
-          className="fixed inset-0 z-50 flex items-center justify-center"
-          onKeyDown={(e) => { if (e.key === "Escape") closeSaveDialog(); }}
-        >
-          <div
-            className="absolute inset-0 bg-black/30"
-            onClick={closeSaveDialog}
-            aria-hidden="true"
-          />
-          <div className="relative z-10 w-full max-w-md rounded-lg border border-slate-200 bg-white p-6 shadow-lg">
-            <h3 id="save-portfolio-dialog-title" className="text-sm font-semibold text-slate-900 mb-4">
-              Save Policy Set
-            </h3>
-
-            <div className="space-y-3">
-              <div>
-                <label className="text-xs font-medium text-slate-700 block mb-1" htmlFor="save-portfolio-name">
-                  Policy set name <span className="text-red-500">*</span>
-                </label>
-                <Input
-                  id="save-portfolio-name"
-                  type="text"
-                  value={portfolioSaveName}
-                  onChange={(e) => {
-                    handleSaveNameChange(e.target.value);
-                  }}
-                  placeholder="my-policy-set-2030"
-                  className={saveNameError ? "border-red-400" : ""}
-                  aria-describedby={saveNameError ? "save-name-error" : undefined}
-                />
-                {saveNameError ? (
-                  <p id="save-name-error" className="mt-0.5 text-xs text-red-600">{saveNameError}</p>
-                ) : (
-                  <p className="mt-0.5 text-xs text-slate-400">
-                    Lowercase slug: letters, digits, hyphens (max 64 chars)
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label className="text-xs font-medium text-slate-700 block mb-1" htmlFor="save-portfolio-desc">
-                  Description
-                </label>
-                <Input
-                  id="save-portfolio-desc"
-                  type="text"
-                  value={portfolioSaveDesc}
-                  onChange={(e) => setPortfolioSaveDesc(e.target.value)}
-                  placeholder="Brief description of this policy set"
-                />
-              </div>
-
-            </div>
-
-            <div className="mt-4 flex justify-end gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={closeSaveDialog}
-                disabled={saving}
-              >
-                Cancel
-              </Button>
-              <Button
-                size="sm"
-                onClick={() => void handleSave()}
-                disabled={
-                  saving ||
-                  !!saveNameError ||
-                  !portfolioSaveName.trim()
-                }
-              >
-                {saving ? "Saving…" : "Save"}
-              </Button>
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      {/* Load dialog */}
-      {loadDialogOpen ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="load-portfolio-dialog-title"
-          className="fixed inset-0 z-50 flex items-center justify-center"
-          onKeyDown={(e) => { if (e.key === "Escape") closeLoadDialog(); }}
-        >
-          <div
-            className="absolute inset-0 bg-black/30"
-            onClick={closeLoadDialog}
-            aria-hidden="true"
-          />
-          <div className="relative z-10 w-full max-w-md rounded-lg border border-slate-200 bg-white p-6 shadow-lg">
-            <h3 id="load-portfolio-dialog-title" className="text-sm font-semibold text-slate-900 mb-4">
-              Load Policy Set
-            </h3>
-
-            {portfolios.length === 0 ? (
-              <p className="text-sm text-slate-500">No saved policy sets found.</p>
-            ) : (
-              <div className="space-y-1.5 max-h-64 overflow-y-auto">
-                {portfolios.map((p) => (
-                  <button
-                    key={p.name}
-                    type="button"
-                    onClick={() => void handleLoad(p.name)}
-                    className="w-full text-left border border-slate-200 p-3 hover:bg-slate-50 rounded"
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-sm text-slate-900 flex-1 truncate">{p.name}</span>
-                      <Badge variant="default" className="text-xs shrink-0">
-                        {p.policy_count} {p.policy_count === 1 ? "policy" : "policies"}
-                      </Badge>
-                    </div>
-                    {p.description ? (
-                      <p className="mt-0.5 text-xs text-slate-500 truncate">{p.description}</p>
-                    ) : null}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <div className="mt-4 flex justify-end">
-              <Button variant="outline" size="sm" onClick={closeLoadDialog}>
-                Cancel
-              </Button>
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      {/* Clone dialog */}
-      {cloneDialogName !== null ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="clone-portfolio-dialog-title"
-          className="fixed inset-0 z-50 flex items-center justify-center"
-          onKeyDown={(e) => { if (e.key === "Escape") closeCloneDialog(); }}
-        >
-          <div
-            className="absolute inset-0 bg-black/30"
-            onClick={closeCloneDialog}
-            aria-hidden="true"
-          />
-          <div className="relative z-10 w-full max-w-sm rounded-lg border border-slate-200 bg-white p-6 shadow-lg">
-            <h3 id="clone-portfolio-dialog-title" className="text-sm font-semibold text-slate-900 mb-4">
-              Clone &ldquo;{cloneDialogName}&rdquo;
-            </h3>
-
-            <div>
-              <label className="text-xs font-medium text-slate-700 block mb-1" htmlFor="clone-name">
-                New name <span className="text-red-500">*</span>
-              </label>
-              <Input
-                id="clone-name"
-                type="text"
-                value={cloneNewName}
-                onChange={(e) => {
-                  handleCloneNameChange(e.target.value);
-                }}
-                placeholder="my-policy-set-copy"
-                className={cloneNameError ? "border-red-400" : ""}
-              />
-              {cloneNameError ? (
-                <p className="mt-0.5 text-xs text-red-600">{cloneNameError}</p>
-              ) : (
-                <p className="mt-0.5 text-xs text-slate-400">
-                  Lowercase slug: letters, digits, hyphens (max 64 chars)
-                </p>
-              )}
-            </div>
-
-            <div className="mt-4 flex justify-end gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={closeCloneDialog}
-                disabled={cloning}
-              >
-                Cancel
-              </Button>
-              <Button
-                size="sm"
-                onClick={() => void handleClone()}
-                disabled={cloning || !!cloneNameError || !cloneNewName.trim()}
-              >
-                {cloning ? "Cloning…" : "Clone"}
-              </Button>
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      {/* Choice dialog for "+ Add Policy" button */}
-      {choiceDialogOpen ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="add-policy-choice-title"
-          className="fixed inset-0 z-50 flex items-center justify-center"
-          onKeyDown={(e) => { if (e.key === "Escape") setChoiceDialogOpen(false); }}
-          onClick={(e) => { if (e.target === e.currentTarget) setChoiceDialogOpen(false); }}
-        >
-          <div
-            className="absolute inset-0 bg-black/30"
-            aria-hidden="true"
-          />
-          <div className="relative z-10 w-full max-w-md rounded-lg border border-slate-200 bg-white p-6 shadow-lg">
-            <h3 id="add-policy-choice-title" className="text-sm font-semibold text-slate-900 mb-4">
-              Add Policy
-            </h3>
-
-            <p className="text-sm text-slate-700 mb-4">
-              How would you like to add a policy to your composition?
-            </p>
-
-            <div className="space-y-3">
-              {/* From template: closes dialog, user clicks template cards */}
-              <button
-                type="button"
-                onClick={() => {
-                  setChoiceDialogOpen(false);
-                  // User can now click template cards directly (existing behavior)
-                }}
-                className="w-full text-left border border-slate-200 p-4 hover:bg-slate-50 rounded-lg transition-colors"
-              >
-                <div className="font-medium text-sm text-slate-900">From template</div>
-                <div className="text-xs text-slate-600 mt-1">
-                  Select from existing policy templates in the browser
-                </div>
-              </button>
-
-              {/* From scratch: opens CreateFromScratchDialog */}
-              <button
-                type="button"
-                onClick={() => {
-                  setChoiceDialogOpen(false);
-                  setFromScratchDialogOpen(true);
-                }}
-                disabled={!categories || categories.length === 0}
-                className="w-full text-left border border-slate-200 p-4 hover:bg-slate-50 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <div className="font-medium text-sm text-slate-900">From scratch</div>
-                <div className="text-xs text-slate-600 mt-1">
-                  Create a new policy by selecting type and category
-                </div>
-              </button>
-            </div>
-
-            <div className="mt-4 flex justify-end">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setChoiceDialogOpen(false)}
-              >
-                Cancel
-              </Button>
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      {/* Create from scratch dialog */}
-      {fromScratchDialogOpen ? (
-        <CreateFromScratchDialog
-          categories={categories}
-          onCreatePolicy={handleCreateBlankPolicy}
-          onClose={() => setFromScratchDialogOpen(false)}
+      {dialog === "save" ? <SavePolicySet onClose={() => { setDialog(null); }} /> : null}
+      {dialog === "open" ? (
+        <OpenPolicySet
+          onClose={() => { setDialog(null); }}
+          onOpen={(name) => {
+            setDialog(null);
+            replacePolicies(() => void openSet(name));
+          }}
         />
       ) : null}
     </fieldset>

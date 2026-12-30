@@ -2,9 +2,9 @@
 // Copyright 2026 Lucas Vivier
 /** How the effects of a run, and their range, are read and written on screen. */
 
-import { ApiError } from "@/api/client";
 import type { ComparisonPoint, EffectsResponse, SensitivityResponse, TenthsBy } from "@/api/types";
 import { formatCurrency, formatNumber } from "@/utils/formatters";
+import { listText } from "@/utils/policies";
 
 export type Range = [low: number, high: number];
 export type RangeColumn = "revenue" | "budget" | `mean_effect_d${number}`;
@@ -33,8 +33,8 @@ export function startingPoint({ compared_with, current_law_rate }: EffectsRespon
   }
   return (
     `Compared with today's law, counted as a carbon tax of €${current_law_rate} per tonne on motor fuels, heating oil ` +
-    "and gas, without dividend, in every year simulated. The policy replaces this tax: what it does not cover is no " +
-    "longer taxed, and paying all its revenue back also pays back what the tax brings in today. Later rises of the excise on heating fuels are not counted."
+    "and gas, without dividend, in every year simulated. The policies replace this tax, also on the fuels that they " +
+    "leave out. Later rises of the excise on heating fuels are not counted."
   );
 }
 
@@ -45,11 +45,6 @@ export const UNEVEN_TENTHS =
 export function sameSize(households: number[]): boolean {
   const tenth = households.reduce((sum, n) => sum + n, 0) / 10;
   return households.length === 10 && households.every((n) => Math.abs(n - tenth) <= tenth / 10);
-}
-
-export function reasonOf(error: unknown): string {
-  if (error instanceof ApiError) return error.why;
-  return error instanceof Error ? error.message : String(error);
 }
 
 /** "+€78" or "-€95". */
@@ -69,10 +64,10 @@ export function signedMoney(value: number): string {
   return `${value >= 0.5 ? "+" : ""}${money(value)}`;
 }
 
-/** Both ends in words, or null when they would print the same. */
+/** Both ends in words, or null when they would print the same. The line can break between them, not after a sign. */
 export function rangeText(range: Range | null, format: (value: number) => string): string | null {
   if (!range || format(range[0]) === format(range[1])) return null;
-  return `from ${format(range[0])} to ${format(range[1])}`;
+  return `from ${format(range[0])}\nto ${format(range[1])}`;
 }
 
 /** The value of each variant of the inputs, for one year. */
@@ -85,6 +80,17 @@ const ends = (values: number[]): Range | null => (values.length > 0 ? [Math.min(
 
 export function rangeOf(sensitivity: SensitivityResponse | null, column: RangeColumn, year: number): Range | null {
   return sensitivity ? ends([...byVariant(sensitivity, column, year).values()]) : null;
+}
+
+/** The documented inputs that give each end of a range: several when they give the same amount. */
+export function endsOf(sensitivity: SensitivityResponse, column: RangeColumn, year: number): [low: string, high: string] | null {
+  const values = byVariant(sensitivity, column, year);
+  const range = ends([...values.values()]);
+  if (!range) return null;
+  const { variant, label } = sensitivity.data;
+  const inputs = (end: number) => variant.flatMap((name, i) =>
+    (sensitivity.data.year[i] === year && values.get(name) === end ? [label[i]] : [])).join("; or ");
+  return [inputs(range[0]), inputs(range[1])];
 }
 
 /** Range of run minus reference. The same input changes in both runs, so what they share cancels out. */
@@ -104,4 +110,46 @@ export function rangeOfDifference(
     return value === undefined || other === undefined ? [] : [value - other];
   });
   return ends(differences);
+}
+
+/** "1 to 4", or "1, 2 and 10". */
+function tenthsText(tenths: number[]): string {
+  const series: number[][] = [];
+  for (const tenth of tenths) {
+    const last = series[series.length - 1];
+    if (last && last[last.length - 1] === tenth - 1) last.push(tenth);
+    else series.push([tenth]);
+  }
+  return listText(series.flatMap((one): (string | number)[] => (one.length > 2 ? [`${one[0]} to ${one[one.length - 1]}`] : one)));
+}
+
+/**
+ * Who gains and who loses in a year, in one or two sentences, from the lowest tenth to the highest.
+ * `budget` is what the State gains, or null when it is not known.
+ */
+export function whoPays(
+  year: number,
+  tenths: { group: string; effect: number; range: Range | null }[],
+  budget: number | null,
+): string {
+  const which = (test: (row: (typeof tenths)[number]) => boolean) => tenths.filter(test).map((row) => Number(row.group));
+  const named = (some: number[], one: string, many: string) =>
+    `${some.length === 1 ? "tenth" : "tenths"} ${tenthsText(some)} ${some.length === 1 ? one : many}`;
+  const gain = which((row) => Math.round(row.effect) > 0);
+  const lose = which((row) => Math.round(row.effect) < 0);
+  const unsure = which(({ range }) => range !== null && Math.round(range[0]) < 0 && Math.round(range[1]) > 0);
+
+  let answer = "no tenth of households gains or loses income";
+  if (gain.length === tenths.length) {
+    answer = `every tenth of households gains income${budget !== null && budget < 0 ? ": the State pays, as it gives up or pays back what today's tax brings in" : ""}`;
+  } else if (lose.length === tenths.length) {
+    answer = `every tenth of households loses income${budget !== null && budget > 0 ? ": the State receives it" : ""}`;
+  } else if (gain.length + lose.length > 0) {
+    answer = [
+      ...(lose.length > 0 ? [`${named(lose, "loses", "lose")} income`] : []),
+      ...(gain.length > 0 ? [`${named(gain, "gains", "gain")} ${lose.length > 0 ? "some" : "income"}`] : []),
+    ].join(" and ");
+  }
+  return `On average in ${year}, ${answer}.` +
+    (unsure.length > 0 ? ` But ${named(unsure, "can gain or lose", "can gain or lose")}, depending on the inputs tested.` : "");
 }

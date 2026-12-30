@@ -31,18 +31,9 @@ export async function getTableColumns(): Promise<TableColumn[]> {
   return apiFetch<TableColumn[]>("/api/populations/columns");
 }
 
-/** Get a paginated preview of population rows (first N rows with sort/filter). */
-export async function getPopulationPreview(
-  id: string,
-  params?: { offset?: number; limit?: number; sort_by?: string; order?: "asc" | "desc" },
-): Promise<PopulationPreviewResponse> {
-  const query = new URLSearchParams();
-  if (params?.offset !== undefined) query.set("offset", String(params.offset));
-  if (params?.limit !== undefined) query.set("limit", String(params.limit));
-  if (params?.sort_by) query.set("sort_by", params.sort_by);
-  if (params?.order) query.set("order", params.order);
-  const qs = query.toString() ? `?${query.toString()}` : "";
-  return apiFetch<PopulationPreviewResponse>(`/api/populations/${id}/preview${qs}`);
+/** The first rows of a population. */
+export async function getPopulationPreview(id: string): Promise<PopulationPreviewResponse> {
+  return apiFetch<PopulationPreviewResponse>(`/api/populations/${id}/preview`);
 }
 
 /** Get per-column profile statistics for a population. */

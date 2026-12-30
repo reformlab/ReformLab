@@ -21,21 +21,24 @@ import type { EffectsResponse, GroupEffectsResponse, SensitivityResponse } from 
 import { AXIS_TICK, fromZero, GRID_PROPS, RELATIVE_COLORS } from "@/components/simulation/chart-theme";
 import {
   COMPARISON_POINTS,
+  endsOf,
   money,
   type Range,
+  type RangeColumn,
   rangeOf,
   rangeText,
-  reasonOf,
   sameSize,
   signed,
   signedMoney,
   startingPoint,
   TENTHS_BY,
   UNEVEN_TENTHS,
+  whoPays,
 } from "@/components/simulation/effects";
 import { RunEquipment } from "@/components/simulation/RunEquipment";
 import { Select } from "@/components/ui/select";
 import { brand } from "@/lib/brand-tokens";
+import { reasonOf } from "@/utils/errors";
 import { formatCurrency, formatNumber } from "@/utils/formatters";
 import { columnLabel } from "@/utils/results-kept";
 
@@ -53,12 +56,20 @@ interface GroupRow {
   whiskers: Range;
 }
 
+/** One of the figures at the top. */
+interface KeyFigure {
+  label: string;
+  column: RangeColumn;
+  value: number;
+  format: (value: number) => string;
+}
+
 function Figure({ label, value, range }: { label: string; value: string; range: string | null }) {
   return (
     <div className="rounded-lg border border-slate-200 bg-white p-3">
       <p className="text-xs text-slate-500">{label}</p>
       <p className="text-lg font-semibold text-slate-900">{value}</p>
-      {range ? <p className="text-xs text-slate-500">{range}</p> : null}
+      {range ? <p className="whitespace-pre-line text-xs text-slate-500">{range}</p> : null}
     </div>
   );
 }
@@ -164,13 +175,30 @@ export function RunEffects({ runId }: { runId: string }) {
   const sorted = TENTHS_BY[metadata.tenths_by];
   const households = data.households[first];
   const revenue = data.revenue[first];
-  const revenueRange = rangeOf(sensitivity, "revenue", year);
-  const againstLaw = metadata.compared_with === "current_law";
+  const budget = metadata.compared_with === "current_law" && metadata.weighted ? data.budget[first] : null;
+  const figures: KeyFigure[] = [
+    ...(revenue === null ? [] : [{
+      label: metadata.weighted ? "Tax paid by households, before VAT" : "Tax paid by the households of the file, before VAT",
+      column: "revenue" as const, value: revenue, format: money,
+    }]),
+    ...(budget === null ? [] : [{
+      label: "Change in the State budget, before VAT", column: "budget" as const, value: budget, format: signedMoney,
+    }]),
+    ...(everyone ? [{
+      label: "All households, on average", column: "mean_effect_d0" as const, value: everyone.effect, format: signed,
+    }] : []),
+    ...(tenths.length > 1 ? [["lowest", tenths[0]] as const, ["highest", tenths[tenths.length - 1]] as const] : []).map(
+      ([end, row]) => ({
+        label: `Tenth with the ${end} ${sorted.what}`,
+        column: `mean_effect_d${Number(row.group)}` as const, value: row.effect, format: signed,
+      }),
+    ),
+  ];
 
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm font-semibold text-slate-900">Effect on household income</p>
+        <h2 className="text-sm font-semibold text-slate-900">Who pays?</h2>
         <div className="flex items-center gap-2">
           {metadata.group_columns.length > 0 ? (
             <>
@@ -196,6 +224,13 @@ export function RunEffects({ runId }: { runId: string }) {
         </div>
       </div>
 
+      {tenths.length > 1 ? (
+        <p className="text-base text-slate-900">
+          {whoPays(year, tenths, budget)} Tenth 1 has the
+          lowest {sorted.what}, tenth 10 the highest.
+        </p>
+      ) : null}
+
       <p className="text-xs text-slate-700">{startingPoint(metadata)}</p>
 
       {sameSize(tenths.map((row) => row.households)) ? null : (
@@ -203,29 +238,9 @@ export function RunEffects({ runId }: { runId: string }) {
       )}
 
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
-        {revenue !== null ? (
-          <Figure
-            label={metadata.weighted ? "Tax paid by households, before VAT" : "Tax paid by the households of the file, before VAT"}
-            value={money(revenue)}
-            range={rangeText(revenueRange, money)}
-          />
-        ) : null}
-        {againstLaw && metadata.weighted ? (
-          <Figure
-            label="Change in the State budget, before VAT"
-            value={signedMoney(data.budget[first])}
-            range={rangeText(rangeOf(sensitivity, "budget", year), signedMoney)}
-          />
-        ) : null}
-        {everyone ? (
-          <Figure label="All households, on average" value={signed(everyone.effect)} range={rangeText(everyone.range, signed)} />
-        ) : null}
-        {tenths.length > 1 ? (
-          <>
-            <Figure label={`Tenth with the lowest ${sorted.what}`} value={signed(tenths[0].effect)} range={rangeText(tenths[0].range, signed)} />
-            <Figure label={`Tenth with the highest ${sorted.what}`} value={signed(tenths[tenths.length - 1].effect)} range={rangeText(tenths[tenths.length - 1].range, signed)} />
-          </>
-        ) : null}
+        {figures.map(({ label, column: name, value, format }) => (
+          <Figure key={name} label={label} value={format(value)} range={rangeText(rangeOf(sensitivity, name, year), format)} />
+        ))}
       </div>
 
       <div className="rounded-lg border border-slate-200 bg-white p-3">
@@ -313,7 +328,33 @@ export function RunEffects({ runId }: { runId: string }) {
       {sensitivity ? (
         <details className="rounded-lg border border-slate-200 bg-white p-3 text-xs">
           <summary className="cursor-pointer font-medium text-slate-700">Where the range comes from</summary>
-          <ul className="mt-2 space-y-1">
+          <table className="mt-2 w-full text-left">
+            <thead className="text-slate-500">
+              <tr>
+                <th className="font-medium">In {year}</th>
+                <th className="pl-3 font-medium">Lowest result, and the input that gives it</th>
+                <th className="pl-3 font-medium">Highest result, and the input that gives it</th>
+              </tr>
+            </thead>
+            <tbody>
+              {figures.map(({ label, column: name, format }) => {
+                const range = rangeOf(sensitivity, name, year);
+                const inputs = endsOf(sensitivity, name, year);
+                return range && inputs ? (
+                  <tr key={name} className="border-t border-slate-100 align-top text-slate-700">
+                    <th className="py-1 font-normal">{label}</th>
+                    {inputs.map((input, i) => (
+                      <td key={i} className="py-1 pl-3">
+                        <span className="tabular-nums text-slate-900">{format(range[i])}</span>: {input}
+                      </td>
+                    ))}
+                  </tr>
+                ) : null;
+              })}
+            </tbody>
+          </table>
+          <p className="mt-3 font-medium text-slate-700">Tax paid by households with each input</p>
+          <ul className="mt-1 space-y-1">
             {sensitivity.data.variant.map((variant, i) => (
               sensitivity.data.year[i] === year ? (
                 <li key={variant} className="flex justify-between gap-4 border-t border-slate-100 pt-1">
@@ -326,7 +367,7 @@ export function RunEffects({ runId }: { runId: string }) {
             ))}
           </ul>
           <p className="mt-2 text-slate-500">
-            Tax paid by households with each input. S1, S2… are listed in the population step, under Sources and checks.
+            The sources are listed in step 2, under Sources and checks.
           </p>
         </details>
       ) : null}

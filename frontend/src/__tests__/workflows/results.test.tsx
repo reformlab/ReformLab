@@ -1,0 +1,169 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright 2026 Lucas Vivier
+/** Step 4: runs have a name a person recognises, and their details, downloads and comparison are one click away. */
+
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { ResultDetailResponse, ResultListItem } from "@/api/types";
+import { effectsOf, sensitivityOf } from "@/components/comparison/__tests__/run-figures";
+import { mockRun, mockTemplate } from "../mock-library";
+import { answer, button, click, openApp, refused, sent } from "../open-app";
+
+const FIGURES = {
+  effects: { central: [-100.5, 200] as [number, number], survey: [-90, 180] as [number, number] },
+  revenue: { central: 5e9, survey: 4.5e9 },
+};
+const DETAIL: ResultDetailResponse = {
+  ...mockRun(),
+  manifest_id: "record-1",
+  adapter_version: "44.2.2",
+  started_at: "2026-03-08T00:00:00Z",
+  finished_at: "2026-03-08T00:00:10Z",
+  investment_decisions: true,
+  columns: ["income", "carbon_tax"],
+  column_count: 2,
+};
+
+/** Open the results with these runs on the server. */
+async function openResults(runs: Partial<ResultListItem>[], address = "#results") {
+  answer({ "GET /api/results": runs.map(mockRun) });
+  return openApp(address);
+}
+const list = () => within(screen.getByRole("region", { name: "All runs" }));
+const openDetails = async () => {
+  const summary = await screen.findByText("Downloads and details of this run");
+  const details = summary.closest("details")!;
+  details.open = true;
+  fireEvent(details, new Event("toggle"));
+  return within(details);
+};
+
+beforeEach(() => {
+  answer({
+    "GET /api/templates": { templates: [mockTemplate("Carbon tax", { id: "carbon-tax-flat" })] },
+    "POST /api/indicators/effects": effectsOf(FIGURES),
+    "POST /api/indicators/sensitivity": sensitivityOf(FIGURES),
+    "GET /api/results/run-1": DETAIL,
+  });
+});
+
+describe("the list of runs", () => {
+  it("names each run by its policies, its population, its years and its date, never by its identifier", async () => {
+    await openResults([
+      { run_id: "one" },
+      { run_id: "two", portfolio_name: null, template_name: "carbon-tax-flat", population_id: "gone", start_year: 2026, end_year: 2026 },
+      { run_id: "three", portfolio_name: null, template_name: null, status: "failed" },
+      { run_id: "four", data_available: false },
+    ]);
+    await waitFor(() => { expect(list().getAllByRole("listitem")).toHaveLength(4); });
+    const lines = list().getAllByRole("listitem").map((item) => item.textContent);
+    expect(lines[0]).toMatch(/^My taxA hundred made-up households · 2026–2030 · Mar 0\d, 2026/);
+    expect(lines[1]).toMatch(/^Carbon taxgone · 2026 · /);
+    expect(lines[2]).toMatch(/^Run without a name.* · did not finish$/);
+    expect(lines[3]).toMatch(/ · results no longer on the server$/);
+  });
+
+  it("opens a run at its own address, and deletes one", async () => {
+    await openResults([{ run_id: "one" }, { run_id: "two", portfolio_name: "Other tax" }]);
+    expect(screen.getByRole("status")).toHaveTextContent("This scenario has not been run yet");
+    await click(/^Other tax/);
+    expect(window.location.hash).toBe("#results/two");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Other tax");
+    expect(await screen.findByText("Who pays?")).toBeInTheDocument();
+
+    answer({ "DELETE /api/results/two": () => { answer({ "GET /api/results": [mockRun({ run_id: "one" })] }); } });
+    await click(/^Delete Other tax/);
+    await waitFor(() => { expect(screen.queryByText("Other tax")).not.toBeInTheDocument(); });
+    expect(window.location.hash).toBe("#results");
+  });
+
+  it("only compares runs with results", async () => {
+    await openResults([{ run_id: "one" }, { run_id: "two", data_available: false }, { run_id: "three", status: "failed" }]);
+    await waitFor(() => { expect(list().getAllByRole("checkbox")).toHaveLength(3); });
+    expect(list().getAllByRole("checkbox").map((box) => (box as HTMLInputElement).disabled)).toEqual([false, true, true]);
+  });
+});
+
+describe("a run", () => {
+  it("shows no figure when it did not finish or when they are gone", async () => {
+    const first = await openResults([{ run_id: "one", status: "failed" }], "#results/one");
+    expect(await screen.findByText(/did not finish, so it has no results/)).toBeInTheDocument();
+    first.unmount();
+    await openResults([{ run_id: "one", data_available: false }], "#results/one");
+    expect(await screen.findByText(/no longer on the server\. Run it again/)).toBeInTheDocument();
+    expect(screen.queryByText("Who pays?")).not.toBeInTheDocument();
+  });
+
+  it("gives its identifiers, its rows and its investment decisions in its details only", async () => {
+    await openResults([{}], "#results/run-1");
+    const details = await openDetails();
+    expect(await details.findByText("1,000, one per row of the population and year")).toBeInTheDocument();
+    const value = (label: string) => details.getByText(label).nextElementSibling;
+    expect(value("Cars and heating systems bought")).toHaveTextContent("Simulated");
+    expect(value("Identifier of its record")).toHaveTextContent("record-1");
+    expect(value("Columns")).toHaveTextContent("income, carbon_tax");
+    expect(screen.getAllByText("run-1")).toHaveLength(1);
+  });
+
+  it.each([
+    ["CSV", "csv"], ["Parquet", "parquet"], ["Replication package", "replication"],
+  ])("can be downloaded as %s", async (name, format) => {
+    const save = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    vi.stubGlobal("URL", { ...URL, createObjectURL: () => "blob:x", revokeObjectURL: vi.fn() });
+    answer({ [`GET /api/results/run-1/export/${format}`]: () => new Response("data") });
+    await openResults([{}], "#results/run-1");
+    await openDetails();
+    await click(name);
+    await waitFor(() => { expect(save).toHaveBeenCalledOnce(); });
+    save.mockRestore();
+  });
+
+  it("says why it cannot be downloaded", async () => {
+    answer({ "GET /api/results/run-1/export/replication": refused("Its record was deleted", 410) });
+    await openResults([{}], "#results/run-1");
+    await openDetails();
+    await click("Replication package");
+    expect(await screen.findByText("Refused: Its record was deleted")).toBeInTheDocument();
+  });
+
+  it("has no download when it only kept groups, and says why", async () => {
+    await openResults([{ keep: "groups" }], "#results/run-1");
+    await openDetails();
+    expect(button("CSV")).toBeDisabled();
+    expect(screen.getByText(/run it again and keep every household/)).toBeInTheDocument();
+  });
+});
+
+it("compares the runs ticked, the first one as the reference, and exports the figures", async () => {
+  const written: string[] = [];
+  vi.stubGlobal("Blob", class { constructor(parts: string[]) { written.push(parts.join("")); } });
+  vi.stubGlobal("URL", { ...URL, createObjectURL: () => "blob:x", revokeObjectURL: vi.fn() });
+  const save = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+  await openResults([
+    { run_id: "run-b", portfolio_name: "Tax, higher" },
+    { run_id: "run-a", timestamp: "2026-03-07T12:00:00Z" },
+    { run_id: "run-c", timestamp: "2026-03-06T12:00:00Z" },
+  ]);
+  const boxes = await screen.findAllByRole("checkbox", { name: /^Compare/ });
+  await userEvent.click(boxes[1]);
+  await userEvent.click(boxes[0]);
+  expect(await screen.findByText("Tax, higher minus My tax")).toBeInTheDocument();
+  // Two runs of the same name are told apart by when they were made
+  await userEvent.click(boxes[2]);
+  expect(await screen.findByText(/^My tax \(Mar 06, 2026.*\) minus My tax \(Mar 07, 2026.*\)$/)).toBeInTheDocument();
+  await userEvent.click(boxes[2]);
+
+  await click("Export CSV");
+  const lines = written[0].split("\n");
+  // The mark at the start tells Excel to read the euro sign as UTF-8
+  expect(lines[0]).toBe("\ufeffrun,run_id,compared_with,year,line,value,low,high");
+  expect(lines[1]).toBe('My tax,run-a,today\'s law (€44.6 per tonne),2026,"Tax paid by households, before VAT",5000000000,4500000000,5000000000');
+  // A loss stays a number that a spreadsheet can add up
+  expect(lines[4]).toBe("My tax,run-a,today's law (€44.6 per tonne),2026,Tenth 1 (lowest incomes),-100.5,-100.5,-90");
+  expect(lines[14]).toMatch(/^"Tax, higher",run-b,/);
+  expect(lines).toHaveLength(1 + 2 * 13);
+  expect(sent.map((one) => one.request)).not.toContain("POST /api/runs");
+  save.mockRestore();
+});

@@ -4,21 +4,9 @@
 
 import { AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { ErrorState } from "@/utils/errors";
 
-export interface ErrorState {
-  what: string;
-  why: string;
-  fix: string;
-}
-
-interface ErrorAlertProps {
-  what: string;
-  why: string;
-  fix: string;
-  className?: string;
-}
-
-export function ErrorAlert({ what, why, fix, className }: ErrorAlertProps) {
+export function ErrorAlert({ what, why, fix, className }: ErrorState & { className?: string }) {
   return (
     <div
       role="alert"

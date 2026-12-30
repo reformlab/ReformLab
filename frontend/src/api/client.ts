@@ -53,123 +53,41 @@ export class AuthError extends Error {
   }
 }
 
-/**
- * Make an authenticated API request.
- * All paths are relative (e.g. "/api/scenarios") — Vite proxy handles routing.
- */
-export async function apiFetch<T>(
-  path: string,
-  options: RequestInit = {},
-): Promise<T> {
+/** Send a request with the token of the session, and turn a refusal into an error. */
+async function send(path: string, options: RequestInit): Promise<Response> {
   const token = getAuthToken();
   const headers = new Headers(options.headers);
-
-  if (token) {
-    headers.set("Authorization", `Bearer ${token}`);
-  }
-
+  if (token) headers.set("Authorization", `Bearer ${token}`);
   // The browser writes the type of a form itself, with the separator of its parts
   if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
 
   const response = await fetch(path, { ...options, headers });
-
   if (response.status === 401) {
     setAuthToken(null);
     _onAuthInvalid?.();
     throw new AuthError();
   }
+  if (response.ok) return response;
 
-  if (!response.ok) {
-    let rawBody: Record<string, unknown> | undefined;
-    try {
-      rawBody = (await response.json()) as Record<string, unknown>;
-    } catch {
-      // Response body wasn't valid JSON
-    }
-
-    // Top-level what/why/fix — from custom exception handlers (ConfigurationError etc.)
-    const topLevel = rawBody as Partial<ErrorResponse> | undefined;
-    if (topLevel?.what) {
-      throw new ApiError(topLevel as ErrorResponse);
-    }
-
-    // Nested under "detail" — from FastAPI HTTPException(detail={...})
-    const detail = rawBody?.detail;
-    if (detail !== null && typeof detail === "object" && !Array.isArray(detail) && "what" in detail) {
-      throw new ApiError({
-        ...(detail as Partial<ErrorResponse>),
-        status_code: response.status,
-      } as ErrorResponse);
-    }
-
-    throw new Error(`API request failed: ${response.status} ${response.statusText}`);
+  const body = (await response.json().catch(() => null)) as (Partial<ErrorResponse> & { detail?: unknown }) | null;
+  // Our own handlers answer what, why and fix; FastAPI puts them under "detail"
+  const problem = body?.what ? body : body?.detail as Partial<ErrorResponse> | undefined;
+  if (problem && typeof problem === "object" && "what" in problem) {
+    throw new ApiError({ ...problem, status_code: response.status } as ErrorResponse);
   }
-
-  // Handle empty responses (204 No Content)
-  if (response.status === 204) {
-    return undefined as T;
-  }
-
-  return (await response.json()) as T;
+  throw new Error(`The server answered ${response.status} ${response.statusText}`);
 }
 
-/**
- * Make an authenticated API request that returns a file download.
- * Returns a Blob for the caller to trigger a browser download.
- */
-export async function apiFetchBlob(
-  path: string,
-  options: RequestInit = {},
-): Promise<{ blob: Blob; filename: string }> {
-  const token = getAuthToken();
-  const headers = new Headers(options.headers);
+/** Paths are relative, such as "/api/results": Vite and the server handle the rest. */
+export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const response = await send(path, options);
+  return (response.status === 204 ? undefined : await response.json()) as T;
+}
 
-  if (token) {
-    headers.set("Authorization", `Bearer ${token}`);
-  }
-
-  if (options.body && !headers.has("Content-Type")) {
-    headers.set("Content-Type", "application/json");
-  }
-
-  const response = await fetch(path, { ...options, headers });
-
-  if (response.status === 401) {
-    setAuthToken(null);
-    _onAuthInvalid?.();
-    throw new AuthError();
-  }
-
-  if (!response.ok) {
-    let rawBody: Record<string, unknown> | undefined;
-    try {
-      rawBody = (await response.json()) as Record<string, unknown>;
-    } catch {
-      // Response body wasn't valid JSON
-    }
-
-    const topLevel = rawBody as Partial<ErrorResponse> | undefined;
-    if (topLevel?.what) {
-      throw new ApiError(topLevel as ErrorResponse);
-    }
-
-    const detail = rawBody?.detail;
-    if (detail !== null && typeof detail === "object" && !Array.isArray(detail) && "what" in detail) {
-      throw new ApiError({
-        ...(detail as Partial<ErrorResponse>),
-        status_code: response.status,
-      } as ErrorResponse);
-    }
-
-    throw new Error(`Export failed: ${response.status} ${response.statusText}`);
-  }
-
-  const disposition = response.headers.get("Content-Disposition") ?? "";
-  const filenameMatch = disposition.match(/filename="?([^"]+)"?/);
-  const filename = filenameMatch?.[1] ?? "reformlab-export";
-
-  const blob = await response.blob();
-  return { blob, filename };
+export async function apiFetchBlob(path: string): Promise<{ blob: Blob; filename: string }> {
+  const response = await send(path, {});
+  const filename = /filename="?([^"]+)"?/.exec(response.headers.get("Content-Disposition") ?? "")?.[1];
+  return { blob: await response.blob(), filename: filename ?? "reformlab-export" };
 }

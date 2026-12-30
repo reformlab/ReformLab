@@ -1,204 +1,29 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/** Data fetching hooks for the ReformLab API. */
+/** What the screens read from the server without a click. */
 
 import { useCallback, useEffect, useState } from "react";
 
-import {
-  listPopulations,
-  getPopulation,
-  getPopulationPreview,
-  getPopulationProfile,
-  getPopulationCrosstab,
-} from "@/api/populations";
-import { listTemplates } from "@/api/templates";
-import { listPortfolios as apiListPortfolios } from "@/api/portfolios";
-import { listResults as apiListResults, deleteResult as apiDeleteResult } from "@/api/results";
-import { AuthError } from "@/api/client";
-import { reasonOf } from "@/components/simulation/effects";
-import type {
-  CountOf,
-  PopulationLibraryItem,
-  TemplateListItem,
-  TemplateDetailResponse,
-  PortfolioListItem,
-  ResultListItem,
-} from "@/api/types";
-import type { Template, Parameter } from "@/types/library";
+import { getPopulation, getPopulationCrosstab, getPopulationPreview, getPopulationProfile } from "@/api/populations";
+import type { CountOf } from "@/api/types";
+import { reasonOf } from "@/utils/errors";
 
-// ============================================================================
-// Populations
-// ============================================================================
-
-export function usePopulations() {
-  const [populations, setPopulations] = useState<PopulationLibraryItem[]>([]);
+/** A list of the server, empty until `refetch` is called. When it cannot be read, it stays as it was. */
+export function useList<T>(load: () => Promise<T[]>) {
+  const [items, setItems] = useState<T[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<Error | null>(null);
-
-  const fetch = useCallback(async () => {
+  const refetch = useCallback(async () => {
     setLoading(true);
-    setError(null);
     try {
-      const items = await listPopulations();
-      setPopulations(items);
-    } catch (err) {
-      if (err instanceof AuthError) throw err;
-      setError(err instanceof Error ? err : new Error(String(err)));
+      setItems(await load());
+    } catch {
+      // Loaded without a click: no message
     } finally {
       setLoading(false);
     }
-  }, []);
-
-  return { populations, loading, error, refetch: fetch };
+  }, [load]);
+  return { items, loading, refetch };
 }
-
-// ============================================================================
-// Templates
-// ============================================================================
-
-export function useTemplates() {
-  const [templates, setTemplates] = useState<Template[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<Error | null>(null);
-
-  const fetch = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const items = await listTemplates();
-      setTemplates(items.map(mapTemplate));
-    } catch (err) {
-      if (err instanceof AuthError) throw err;
-      setError(err instanceof Error ? err : new Error(String(err)));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  return { templates, loading, error, refetch: fetch };
-}
-
-function mapTemplate(item: TemplateListItem): Template {
-  return {
-    id: item.id,
-    name: item.name,
-    type: item.type,
-    parameterCount: item.parameter_count,
-    description: item.description,
-    parameterGroups: item.parameter_groups,
-    // Include runtime availability metadata in mapping
-    runtime_availability: item.runtime_availability,
-    availability_reason: item.availability_reason,
-    // Pass category_id through mapping
-    category_id: item.category_id,
-  };
-}
-
-/** Map template detail response to Parameter[] with group field — exported for template policy scaffolding. */
-export function mapTemplateParameters(detail: TemplateDetailResponse): Parameter[] {
-  const params: Parameter[] = [];
-  const defaults = detail.default_policy;
-
-  for (const [key, value] of Object.entries(defaults)) {
-    if (typeof value !== "number") continue;
-
-    // Infer parameter metadata from key name
-    const label = key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-    const unit = inferUnit(key);
-    const group = inferGroup(key, detail.parameter_groups);
-
-    params.push({
-      id: key,
-      label,
-      value,
-      baseline: value,
-      unit,
-      group,
-      type: value > 100 || key.includes("threshold") || key.includes("ceiling") ? "number" : "slider",
-      min: 0,
-      max: value > 100 ? value * 3 : value > 1 ? value * 5 : 1,
-    });
-  }
-
-  return params;
-}
-
-function inferUnit(key: string): string {
-  if (key.includes("rate") && !key.includes("growth")) return "%";
-  if (key.includes("growth")) return "EUR/yr";
-  if (key.includes("threshold") || key.includes("ceiling") || key.includes("dividend")) return "EUR";
-  if (key.includes("year") || key.includes("period")) return "years";
-  return "";
-}
-
-function inferGroup(key: string, groups: string[]): string {
-  if (key.includes("rate") || key.includes("tax")) return groups.find((g) => g.toLowerCase().includes("rate")) ?? "Tax Rates";
-  if (key.includes("threshold") || key.includes("year") || key.includes("period") || key.includes("phase")) return groups.find((g) => g.toLowerCase().includes("threshold")) ?? "Thresholds";
-  if (key.includes("dividend") || key.includes("rebate") || key.includes("subsidy") || key.includes("means") || key.includes("ceiling")) return groups.find((g) => g.toLowerCase().includes("redistribution")) ?? "Redistribution";
-  return groups[0] ?? "General";
-}
-
-// ============================================================================
-// Portfolios
-// ============================================================================
-
-export function usePortfolios() {
-  const [portfolios, setPortfolios] = useState<PortfolioListItem[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
-
-  const fetch = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await apiListPortfolios();
-      setPortfolios(data);
-    } catch (err) {
-      if (err instanceof AuthError) throw err;
-      setError(err instanceof Error ? err : new Error(String(err)));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  return { portfolios, loading, error, refetch: fetch };
-}
-
-// ============================================================================
-// Results
-// ============================================================================
-
-export function useResults() {
-  const [results, setResults] = useState<ResultListItem[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
-
-  const fetch = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await apiListResults();
-      setResults(data);
-    } catch (err) {
-      if (err instanceof AuthError) throw err;
-      setError(err instanceof Error ? err : new Error(String(err)));
-      // Fall back to empty list rather than showing mock data
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const remove = useCallback(async (runId: string) => {
-    await apiDeleteResult(runId);
-    setResults((current) => current.filter((r) => r.run_id !== runId));
-  }, []);
-
-  return { results, loading, error, refetch: fetch, remove };
-}
-
-// ============================================================================
-// Data explorer
-// ============================================================================
 
 /** What the server says about one table. No data until it has answered, and none when it cannot. */
 export interface Dataset<T> {
@@ -241,10 +66,9 @@ export function usePopulation(id: string | null) {
   return useDataset(getPopulation, id);
 }
 
-const loadPopulationPreview = (id: string) => getPopulationPreview(id);
 
 export function usePopulationPreview(id: string | null) {
-  return useDataset(loadPopulationPreview, id);
+  return useDataset(getPopulationPreview, id);
 }
 
 export function usePopulationProfile(id: string | null) {

@@ -90,7 +90,7 @@ describe("RunEffects", () => {
     expect(screen.getByText("Income under today's law")).toBeInTheDocument();
     expect(await screen.findByText("from -€2.1 bn to -€1.7 bn")).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText("Year shown"), "2027");
-    expect(screen.getByText("+€3.2 bn")).toBeInTheDocument();
+    expect(screen.getByText("+€3.2 bn", { selector: "p" })).toBeInTheDocument();
   });
 
   it("says when it starts from no carbon tax", async () => {
@@ -113,10 +113,16 @@ describe("RunEffects", () => {
     expect(screen.queryByText(/^from /)).not.toBeInTheDocument();
   });
 
+  it("names the input that gives each end of the range", async () => {
+    render(<RunEffects runId="run-1" />);
+    const row = (await screen.findByText("Tenth with the lowest incomes", { selector: "td, th" })).closest("tr");
+    expect(row).toHaveTextContent("Tenth with the lowest incomes+€65: Energy use as declared+€80: Inputs unchanged");
+  });
+
   it("does not present the revenue of a sample as national", async () => {
     vi.mocked(getEffects).mockResolvedValue({ ...effects, metadata: { ...effects.metadata, weighted: false } });
     render(<RunEffects runId="run-1" />);
-    expect(await screen.findByText("Tax paid by the households of the file, before VAT")).toBeInTheDocument();
+    expect(await screen.findByText("Tax paid by the households of the file, before VAT", { selector: "p" })).toBeInTheDocument();
   });
 
   it("warns only when the groups do not hold a tenth of the households each", async () => {
@@ -158,7 +164,7 @@ describe("RunEffects", () => {
       },
     });
     render(<RunEffects runId="run-1" />);
-    expect(await screen.findByText("Tenth with the lowest standard of living")).toBeInTheDocument();
+    expect(await screen.findByText("Tenth with the lowest standard of living", { selector: "p" })).toBeInTheDocument();
     expect(screen.getByText(/income divided by the consumption units/)).toBeInTheDocument();
 
     await userEvent.selectOptions(screen.getByLabelText("By"), "Owner or tenant");
@@ -173,7 +179,7 @@ describe("RunEffects", () => {
 
   it("offers no choice of groups when the run has only tenths, and says how they are sorted", async () => {
     render(<RunEffects runId="run-1" />);
-    expect(await screen.findByText("Tenth with the lowest incomes")).toBeInTheDocument();
+    expect(await screen.findByText("Tenth with the lowest incomes", { selector: "p" })).toBeInTheDocument();
     expect(screen.getByText(/this population does not give their consumption units/)).toBeInTheDocument();
     expect(screen.queryByLabelText("By")).not.toBeInTheDocument();
   });

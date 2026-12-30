@@ -38,12 +38,12 @@ describe("RunEquipment", () => {
     expect(screen.getByText("Neither the price of the new car nor the energy it saves.")).toBeInTheDocument();
   });
 
-  it("lists every year, and electric cars by tenth", async () => {
+  it("lists every year, and cars and heating by tenth", async () => {
     render(<RunEquipment runId="run-1" year={2030} />);
     const years = within((await screen.findByText("Every year")).closest("details")!);
     expect(years.getByText("2026").closest("tr")).toHaveTextContent("20262.81%33.89%—");
-    const tenths = within(screen.getByText("Electric cars by tenth of income").closest("details")!);
-    expect(tenths.getByText("10").closest("tr")).toHaveTextContent("108.00%9.00%");
+    const tenths = within(screen.getByText("By tenth of income").closest("details")!);
+    expect(tenths.getByText("10").closest("tr")).toHaveTextContent("108.00%9.00%295.00%290.00%");
   });
 
   it("says why there is nothing to show", async () => {

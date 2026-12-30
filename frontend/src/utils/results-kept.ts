@@ -3,7 +3,6 @@
 /** What a run keeps, in words, with the space it takes. */
 
 import type { GroupColumn, GroupColumnsResponse } from "@/api/types";
-import type { EngineConfig } from "@/types/workspace";
 import { formatNumber } from "@/utils/formatters";
 
 /** The server refuses more. */
@@ -47,8 +46,3 @@ export function groupsSize(groups: number, years: number): string {
 /** Why the households of a run cannot be exported. */
 export const NO_HOUSEHOLDS =
   "This run only kept its results by group. To export the households, run it again and keep every household.";
-
-/** What a scenario keeps, for its summary. */
-export function keptText({ keep, groupBy = [] }: EngineConfig): string {
-  return keep === "groups" ? `Groups only: ${["tenth", ...groupBy].join(", ")}` : "Every household";
-}

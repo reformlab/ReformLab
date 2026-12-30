@@ -18,7 +18,6 @@ import { Download } from "lucide-react";
 
 import { getEffects, getSensitivity } from "@/api/indicators";
 import type { EffectsResponse, SensitivityResponse } from "@/api/types";
-import { escapeCsvField } from "@/components/comparison/comparison-helpers";
 import { AXIS_TICK, CHART_COLORS, fromZero, GRID_PROPS, TOOLTIP_STYLE } from "@/components/simulation/chart-theme";
 import {
   COMPARISON_POINTS,
@@ -27,7 +26,6 @@ import {
   rangeOf,
   rangeOfDifference,
   rangeText,
-  reasonOf,
   sameSize,
   signed,
   signedMoney,
@@ -37,6 +35,8 @@ import {
 } from "@/components/simulation/effects";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
+import { reasonOf } from "@/utils/errors";
+import { escapeCsvField, saveFile } from "@/utils/save-file";
 
 export interface ComparedRun {
   id: string;
@@ -114,12 +114,7 @@ function exportCsv(runs: LoadedRun[], years: number[]) {
       }
     }
   }
-  const url = URL.createObjectURL(new Blob(["\ufeff", lines.join("\n")], { type: "text/csv" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "comparison.csv";
-  link.click();
-  URL.revokeObjectURL(url);
+  saveFile(new Blob(["\ufeff", lines.join("\n")], { type: "text/csv" }), "comparison.csv");
 }
 
 export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
@@ -227,6 +222,7 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
               formatter={(value) => signed(Number(value))}
             />
             <Legend
+              itemSorter={null}
               wrapperStyle={{ fontSize: 12 }}
               formatter={(label: string) => <span className="text-slate-700">{label}</span>}
             />

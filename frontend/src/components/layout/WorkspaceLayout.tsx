@@ -20,8 +20,8 @@ interface WorkspaceLayoutProps {
   leftPanel: ReactNode;
   mainPanel: ReactNode;
   rightPanel: ReactNode;
-  topBar?: ReactNode;
-  mobileStageSwitcher?: ReactNode;
+  topBar: ReactNode;
+  stepsRow: ReactNode;
   isNarrow: boolean;
   leftCollapsed: boolean;
   rightCollapsed: boolean;
@@ -32,24 +32,20 @@ export function WorkspaceLayout({
   mainPanel,
   rightPanel,
   topBar,
-  mobileStageSwitcher,
+  stepsRow,
   isNarrow,
   leftCollapsed,
   rightCollapsed,
 }: WorkspaceLayoutProps) {
   return (
     <div className="flex flex-1 flex-col overflow-hidden rounded-none border border-slate-200 bg-white">
-      {topBar ? <div className="shrink-0">{topBar}</div> : null}
+      {topBar}
 
       {isNarrow ? (
         <>
           {/* Mobile layout - single column, main content only */}
-          {mobileStageSwitcher}
-          <div className="flex flex-col flex-1 overflow-hidden">
-            <main className="flex-1 overflow-auto">
-              {mainPanel}
-            </main>
-          </div>
+          {stepsRow}
+          <div className="min-h-0 flex-1">{mainPanel}</div>
         </>
       ) : (
         /* Desktop layout - resizable three-panel layout */

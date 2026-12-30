@@ -1,707 +1,212 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/** Shared application state context for ReformLab.
- *
- * Provides API data (populations, templates, scenarios) and auth state
- * to all components via React Context.
- *
- * Adds hash-based stage routing (activeStage, activeSubView, navigateTo)
- * and canonical scenario state (activeScenario, setActiveScenario, updateScenarioField).
- * Adds first-launch demo scenario, returning-user restore, scenario
- * persistence (localStorage), and scenario entry flow actions.
- */
+/** What all the screens share: the session, the place in the four steps, the scenario and the lists of the server. */
 
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+
+import { login } from "@/api/auth";
+import { getAuthToken, setAuthToken, setOnAuthInvalid } from "@/api/client";
+import { listPopulations } from "@/api/populations";
+import { listPortfolios } from "@/api/portfolios";
+import { listResults } from "@/api/results";
+import { checkMemory, runScenario } from "@/api/runs";
+import { listTemplates } from "@/api/templates";
+import type { PopulationLibraryItem, PortfolioListItem, ResultListItem, Template } from "@/api/types";
+import { useList } from "@/hooks/useApi";
+import { isStage, type Scenario, type StageKey } from "@/types/workspace";
+import { describeError, type ErrorState } from "@/utils/errors";
+import { changed, losesPolicies, newScenario, runRequest, sameInputs, type ScenarioChange } from "@/utils/scenario";
 import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+  loadSavedScenarios, loadScenario, loadStage, storeSavedScenarios, storeScenario, storeStage,
+} from "@/utils/storage";
 
-import { toast } from "sonner";
+/** Where the user is: a step, and what is open in it (a population, a run). No step is the welcome page. */
+interface Place {
+  stage: StageKey | null;
+  detail: string | null;
+}
 
-import { setOnAuthInvalid } from "@/api/client";
-import { login, logout as apiLogout } from "@/api/auth";
-import { getAuthToken, setAuthToken } from "@/api/client";
-import {
-  usePopulations,
-  useTemplates,
-  usePortfolios,
-  useResults,
-} from "@/hooks/useApi";
-import type { Template } from "@/types/library";
-import type { PortfolioListItem, ResultListItem, PopulationLibraryItem } from "@/api/types";
-import type { StageKey, SubView, WorkspaceScenario } from "@/types/workspace";
-import { isValidStage, isValidSubView, LEGACY_POPULATION_SUBVIEW_MAP } from "@/types/workspace";
-import {
-  isFirstLaunch,
-  markLaunched,
-  saveScenario as persistScenario,
-  loadScenario,
-  saveStage as persistStage,
-  loadStage,
-  getSavedScenarios,
-  saveScenarioToList,
-  getManuallyEditedNames,
-  saveManuallyEditedNames,
-} from "@/hooks/useScenarioPersistence";
-import { createDemoScenario, createFullDemoScenario, DEMO_SCENARIO_ID, DEMO_POPULATION_ID } from "@/data/demo-scenario";
-import {
-  generateScenarioSuggestion,
-  generateScenarioCloneName,
-} from "@/utils/naming";
+/** The address of the page ends with "#population/fr-types-2019". */
+function readPlace(): Place {
+  const [stage, ...detail] = window.location.hash.slice(1).split("/");
+  return isStage(stage) ? { stage, detail: decodeURIComponent(detail.join("/")) || null } : { stage: null, detail: null };
+}
 
-// ============================================================================
-// Context types
-// ============================================================================
-
-interface AppState {
-  // Auth
+interface AppState extends Place {
   isAuthenticated: boolean;
   authLoading: boolean;
+  /** Return what is wrong with the password, or null. */
   authenticate: (password: string) => Promise<string | null>;
-  logout: () => void;
 
-  // Stage routing
-  activeStage: StageKey;
-  activeSubView: SubView | null;
-  navigateTo: (stage: StageKey, subView?: SubView | null) => void;
+  navigateTo: (stage: StageKey, detail?: string) => void;
 
-  // Canonical scenario state
-  activeScenario: WorkspaceScenario | null;
-  setActiveScenario: (scenario: WorkspaceScenario | null) => void;
-  /** Changes each time a scenario is opened, created or cloned. */
-  scenarioOpenings: number;
-  /**
-   * With a scenario id, changes nothing once another scenario is open.
-   * With `unless`, changes nothing when it says so of the scenario as it is now: for an answer that comes late.
-   */
-  updateScenarioField: <K extends keyof WorkspaceScenario>(
-    field: K,
-    value: WorkspaceScenario[K],
-    scenarioId?: string,
-    unless?: (now: WorkspaceScenario) => boolean,
-  ) => void;
+  scenario: Scenario;
+  /** What the user changes in the three first steps. */
+  changeScenario: (change: ScenarioChange) => void;
+  /** Everything else. A function gets the scenario as it is now: for an answer that comes late. */
+  setScenario: (next: Scenario | ((now: Scenario) => Scenario)) => void;
+  /** Do something that replaces the policies, after a question if they are saved nowhere. */
+  replacePolicies: (action: () => void) => void;
+  /** The action that waits for the answer to this question. */
+  replacing: (() => void) | null;
+  setReplacing: (action: (() => void) | null) => void;
 
-  // Scenario entry flow actions
-  savedScenarios: WorkspaceScenario[];
-  saveCurrentScenario: () => void;
-  loadSavedScenario: (id: string) => void;
-  resetToDemo: () => void;
-  loadFullDemo: () => void;  // Load demo with all stages touched (for "Try the demo" button)
-  createNewScenario: (templateId?: string) => void;
-  cloneCurrentScenario: () => void;
+  savedScenarios: Scenario[];
+  /** Return false when the browser has no room left. */
+  saveScenarios: (scenarios: Scenario[]) => boolean;
 
-  // Data
-  populations: PopulationLibraryItem[];
+  running: boolean;
+  runProblem: ErrorState | null;
+  startRun: () => Promise<void>;
+
   templates: Template[];
-
-  // Selections
-  selectedPopulationId: string;
-  setSelectedPopulationId: (id: string) => void;
-
-  // Loading states
+  populations: PopulationLibraryItem[];
   populationsLoading: boolean;
-
-  // Refetch
   refetchPopulations: () => Promise<void>;
-
-  // Portfolios
-  portfolios: PortfolioListItem[];
-  refetchPortfolios: () => Promise<void>;
-
-  // Results
+  policySets: PortfolioListItem[];
+  refetchPolicySets: () => Promise<void>;
   results: ResultListItem[];
+  resultsLoading: boolean;
   refetchResults: () => Promise<void>;
-  selectedPortfolioName: string | null;
-  setSelectedPortfolioName: (name: string | null) => void;
 
-  // Comparison
-
-  // Execution matrix
-
-  // API connection status
-  apiConnected: boolean;
+  serverReachable: boolean;
 }
 
 const AppContext = createContext<AppState | null>(null);
 
 export function useAppState(): AppState {
-  const ctx = useContext(AppContext);
-  if (!ctx) throw new Error("useAppState must be used within AppProvider");
-  return ctx;
+  const state = useContext(AppContext);
+  if (!state) throw new Error("useAppState must be used within AppProvider");
+  return state;
 }
 
-// ============================================================================
-// Provider
-// ============================================================================
+const HEALTH_CHECK_MS = 30_000;
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  // Auth state
-  const [isAuthenticated, setIsAuthenticated] = useState(() => !!getAuthToken());
+  const [isAuthenticated, setIsAuthenticated] = useState(() => getAuthToken() !== null);
   const [authLoading, setAuthLoading] = useState(false);
 
-  // Global 401 handler — any apiFetch 401 forces back to password prompt
   useEffect(() => {
-    setOnAuthInvalid(() => {
-      setIsAuthenticated(false);
-      initializedRef.current = false;
-    });
+    setOnAuthInvalid(() => { setIsAuthenticated(false); });
     return () => { setOnAuthInvalid(null); };
   }, []);
 
-  const authenticate = useCallback(async (password: string): Promise<string | null> => {
+  const authenticate = useCallback(async (password: string) => {
     setAuthLoading(true);
     try {
-      const response = await login(password);
-      setAuthToken(response.token);
+      setAuthToken((await login(password)).token);
       setIsAuthenticated(true);
       return null;
-    } catch (err) {
-      return err instanceof Error ? err.message : "Login failed";
+    } catch (error) {
+      return error instanceof Error ? error.message : "Login failed";
     } finally {
       setAuthLoading(false);
     }
   }, []);
 
-  const logout = useCallback(() => {
-    apiLogout();  // revoke token server-side (best-effort)
-    setAuthToken(null);
-    setIsAuthenticated(false);
-    initializedRef.current = false;
+  const [place, setPlace] = useState(readPlace);
+  const navigateTo = useCallback((stage: StageKey, detail?: string) => {
+    window.location.hash = detail ? `${stage}/${encodeURIComponent(detail)}` : stage;
   }, []);
-
-  // ============================================================================
-  // Stage routing — hash-based
-  // ============================================================================
-
-  const [activeStage, setActiveStage] = useState<StageKey>("policies");
-  const [activeSubView, setActiveSubView] = useState<SubView | null>(null);
-
   useEffect(() => {
-    function onHashChange() {
-      const hash = window.location.hash.slice(1); // remove leading #
-      const [stage, sub] = hash.split("/");
-
-      if (stage && isValidStage(stage)) {
-        setActiveStage(stage);
-
-        // Migrate legacy Population sub-view values
-        let subView: SubView | null = null;
-        // Check for legacy Population sub-view values FIRST (before isValidSubView check)
-        // This ensures migration happens even for legacy values still in VALID_SUBVIEWS
-        if (stage === "population" && sub) {
-          const migrated = LEGACY_POPULATION_SUBVIEW_MAP[sub];
-          if (migrated) {
-            subView = migrated;
-          } else if (isValidSubView(sub)) {
-            subView = sub;
-          }
-        } else if (sub && isValidSubView(sub)) {
-          subView = sub;
-        }
-
-        setActiveSubView(subView);
-      } else {
-        // Empty hash or unknown stage → default to policies
-        setActiveStage("policies");
-        setActiveSubView(null);
-      }
-    }
+    const onHashChange = () => { setPlace(readPlace()); };
     window.addEventListener("hashchange", onHashChange);
-    onHashChange(); // read initial hash on mount
-    return () => window.removeEventListener("hashchange", onHashChange);
+    // Without a link to a step, someone who comes back finds the last one open
+    const last = loadStage();
+    if (last && readPlace().stage === null) navigateTo(last);
+    return () => { window.removeEventListener("hashchange", onHashChange); };
+  }, [navigateTo]);
+  useEffect(() => { if (place.stage) storeStage(place.stage); }, [place.stage]);
+
+  const [scenario, setScenario] = useState<Scenario>(() => loadScenario() ?? newScenario());
+  useEffect(() => { storeScenario(scenario); }, [scenario]);
+
+  const [savedScenarios, setSavedScenarios] = useState(loadSavedScenarios);
+  const saveScenarios = useCallback((scenarios: Scenario[]) => {
+    const stored = storeSavedScenarios(scenarios);
+    if (stored) setSavedScenarios(scenarios);
+    return stored;
   }, []);
 
-  const navigateTo = useCallback((stage: StageKey, subView?: SubView | null) => {
-    const hash = subView ? `${stage}/${subView}` : stage;
-    window.location.hash = hash;
-    // hashchange event fires automatically, updating state via the listener above
-  }, []);
+  const [replacing, setReplacing] = useState<(() => void) | null>(null);
+  const replacePolicies = useCallback((action: () => void) => {
+    if (losesPolicies(scenario, savedScenarios)) setReplacing(() => action);
+    else action();
+  }, [scenario, savedScenarios]);
 
-  // ============================================================================
-  // Canonical scenario state —
-  // ============================================================================
-
-  const [activeScenario, setActiveScenario] = useState<WorkspaceScenario | null>(null);
-  // Counts the scenarios opened, so that step 1 starts again from the policies of the one just opened
-  const [scenarioOpenings, setScenarioOpenings] = useState(0);
-  const openScenario = useCallback((scenario: WorkspaceScenario) => {
-    setActiveScenario(scenario);
-    setScenarioOpenings((count) => count + 1);
-  }, []);
-
-  const updateScenarioField = useCallback(<K extends keyof WorkspaceScenario>(
-    field: K,
-    value: WorkspaceScenario[K],
-    scenarioId?: string,
-    unless?: (now: WorkspaceScenario) => boolean,
-  ) => {
-    setActiveScenario((current) => {
-      if (!current) return null;
-      if (scenarioId && scenarioId !== current.id) return current;
-      if (unless?.(current)) return current;
-
-      // Track manual edits to the name field
-      if (field === "name" && current.id) {
-        // Don't mark demo scenario as manually edited (should always get auto-updates)
-        if (current.id !== DEMO_SCENARIO_ID) {
-          setManuallyEditedScenarioNames((prev) => {
-            // Avoid creating new Set if ID already exists (performance optimization)
-            if (prev.has(current.id)) return prev;
-
-            const updated = new Set(prev);
-            updated.add(current.id);
-            // Persist to localStorage
-            saveManuallyEditedNames(updated);
-            return updated;
-          });
-        }
-      }
-
-      // Clear manual-edit lock when portfolioName changes
-      // When a user explicitly changes the portfolio, this signals intent to
-      // re-enable auto-naming for that scenario.
-      if (field === "portfolioName" && current.id) {
-        setManuallyEditedScenarioNames((prev) => {
-          // Avoid creating new Set if ID is not present (performance optimization)
-          if (!prev.has(current.id)) return prev;
-
-          const updated = new Set(prev);
-          updated.delete(current.id);
-          // Persist to localStorage
-          saveManuallyEditedNames(updated);
-          return updated;
-        });
-      }
-      // Note: We do NOT clear the lock for populationIds changes - those are more
-      // exploratory and shouldn't override manual name curation
-
-      const nextScenario: WorkspaceScenario = { ...current, [field]: value };
-
-      // Mark stages as touched when the user makes an explicit
-      // durable scenario change for that stage.
-      const touchedStage =
-        field === "portfolioName" || field === "unsavedPolicies" ? "policies"
-          : field === "populationIds" ? "population"
-            : field === "engineConfig" ? "engine"
-              : null;
-
-      if (touchedStage !== null) {
-        nextScenario.stageTouched = {
-          ...(current.stageTouched ?? {}),
-          [touchedStage]: true,
-        };
-      }
-
-      return nextScenario;
-    });
-  }, []);
-
-  // ============================================================================
-  // Scenario persistence —
-  // ============================================================================
-
-  // Gate that ensures the initialization effect fires exactly once per auth session
-  // and prevents persistence effects from overwriting restored state before init completes.
-  const initializedRef = useRef(false);
-
-  // Track when the default-selection effect is running
-  // This prevents auto-renaming restored scenarios when the default population is selected
-  const isDefaultPopulationSelection = useRef(false);
-  // Track restoration timestamp to detect scenarios just loaded from storage
-  // This prevents auto-renaming during the race condition window between activation and default selection
-  const lastRestoreTimestamp = useRef(0);
-  // Track whether we've seen the current scenario ID in the auto-name effect
-  // This allows us to protect the FIRST effect run after activation (for default selection)
-  // but allow subsequent runs (for explicit user actions)
-  const seenScenarioIdsInAutoName = useRef(new Set<string>());
-
-  // Saved scenarios React state (lazy-initialized from localStorage)
-  const [savedScenarios, setSavedScenarios] = useState<WorkspaceScenario[]>(() => getSavedScenarios());
-
-  // Track scenario IDs with manually edited names (lazy-initialized from localStorage)
-  const [manuallyEditedScenarioNames, setManuallyEditedScenarioNames] = useState<Set<string>>(
-    () => getManuallyEditedNames(),
-  );
-
-  const refreshSavedScenarios = useCallback(
-    () => setSavedScenarios(getSavedScenarios()),
-    [],
-  );
-
-  // Initialization effect — first-launch vs returning-user
-  // Runs after hash routing is set up (above) but before mock-data warning (below).
+  const { items: templates, refetch: refetchTemplates } = useList(listTemplates);
+  const { items: populations, loading: populationsLoading, refetch: refetchPopulations } = useList(listPopulations);
+  const { items: policySets, refetch: refetchPolicySets } = useList(listPortfolios);
+  const { items: results, loading: resultsLoading, refetch: refetchResults } = useList(listResults);
   useEffect(() => {
     if (!isAuthenticated) return;
-    if (initializedRef.current) return;
-    initializedRef.current = true;
-    // A link to a screen, such as #results/comparison, wins over the screen open last time.
-    const linkedStage = isValidStage(window.location.hash.slice(1).split("/")[0]);
+    void refetchTemplates();
+    void refetchPopulations();
+    void refetchPolicySets();
+    void refetchResults();
+  }, [isAuthenticated, refetchTemplates, refetchPopulations, refetchPolicySets, refetchResults]);
 
-    if (isFirstLaunch()) {
-      // First launch: load demo scenario
-      const demo = createDemoScenario();
-      openScenario(demo);
-      setSelectedPopulationId(DEMO_POPULATION_ID);
-      markLaunched();
-      if (!linkedStage) navigateTo("results", "runner");
-    } else {
-      // Returning user: restore saved scenario
-      const saved = loadScenario();
-      if (saved) {
-        // Record restoration timestamp to prevent auto-renaming
-        lastRestoreTimestamp.current = Date.now();
-        openScenario(saved);
-        // Sync legacy selectors to the restored scenario's values
-        if (saved.populationIds.length > 0) setSelectedPopulationId(saved.populationIds[0]);
-      } else {
-        // localStorage externally cleared — fall back to demo (do NOT call markLaunched)
-        const demo = createDemoScenario();
-        openScenario(demo);
-        setSelectedPopulationId(DEMO_POPULATION_ID);
+  const [running, setRunning] = useState(false);
+  const [runProblem, setRunProblem] = useState<ErrorState | null>(null);
+  const changeScenario = useCallback((change: ScenarioChange) => {
+    setRunProblem(null);
+    setScenario((now) => changed(now, change));
+  }, []);
+  const startRun = useCallback(async () => {
+    setRunning(true);
+    setRunProblem(null);
+    try {
+      const request = runRequest(scenario);
+      const { start_year, end_year, population_id } = request;
+      // When the server cannot say, the run itself does
+      const memory = await checkMemory({ start_year, end_year, population_id }).catch(() => null);
+      if (memory?.should_warn) {
+        setRunProblem({
+          what: "This run needs more memory than the server has",
+          why: memory.message,
+          fix: "Simulate fewer years, or choose a population with fewer rows",
+        });
+        return;
       }
-      const savedStage = loadStage();
-      if (linkedStage) return;
-      if (savedStage) navigateTo(savedStage);
-      else navigateTo("results", "runner");
+      const { run_id } = await runScenario(request);
+      await refetchResults();
+      setScenario((now) => (sameInputs(now, scenario) ? { ...now, lastRunId: run_id } : now));
+      // Someone who went to another step in the meantime stays there
+      if (readPlace().stage === "run") navigateTo("results", run_id);
+    } catch (error) {
+      setRunProblem(describeError(error, "The simulation did not finish"));
+    } finally {
+      setRunning(false);
     }
-  }, [isAuthenticated, navigateTo, openScenario]);
+  }, [scenario, refetchResults, navigateTo]);
 
-  // Persist activeScenario to localStorage whenever it changes (after init)
+  const [serverReachable, setServerReachable] = useState(true);
   useEffect(() => {
-    if (!isAuthenticated || !initializedRef.current) return;
-    persistScenario(activeScenario);
-  }, [activeScenario, isAuthenticated]);
-
-  // Clear seen scenario IDs when activeScenario changes to null
-  // This resets the tracking for the next scenario
-  useEffect(() => {
-    if (!activeScenario) {
-      seenScenarioIdsInAutoName.current.clear();
-    }
-  }, [activeScenario?.id]);
-
-  // Persist activeStage to localStorage whenever it changes (after init)
-  useEffect(() => {
-    if (!isAuthenticated || !initializedRef.current) return;
-    persistStage(activeStage);
-  }, [activeStage, isAuthenticated]);
-
-  // ============================================================================
-  // API health check — pings /api/health to determine real connectivity
-  // ============================================================================
-
-  const [apiConnected, setApiConnected] = useState(false);
-
-  useEffect(() => {
-    if (!isAuthenticated) {
-      setApiConnected(false);
-      return;
-    }
-
-    let cancelled = false;
-
+    if (!isAuthenticated) return;
+    let current = true;
     const check = async () => {
-      try {
-        const res = await fetch("/api/health", { method: "GET" });
-        if (!cancelled) setApiConnected(res.ok);
-      } catch {
-        if (!cancelled) setApiConnected(false);
-      }
+      const reachable = await fetch("/api/health").then((response) => response.ok, () => false);
+      if (current) setServerReachable(reachable);
     };
-
-    // Check immediately on auth, then every 30s
-    check();
-    const id = setInterval(check, 30_000);
-    return () => { cancelled = true; clearInterval(id); };
+    void check();
+    const timer = setInterval(() => void check(), HEALTH_CHECK_MS);
+    return () => { current = false; clearInterval(timer); };
   }, [isAuthenticated]);
 
-  // ============================================================================
-  // Data hooks
-  // ============================================================================
-
-  const { populations, loading: populationsLoading, refetch: refetchPopulations } = usePopulations();
-  const { templates, refetch: refetchTemplates } = useTemplates();
-
-  // Portfolio hooks
-  const { portfolios, refetch: refetchPortfolios } = usePortfolios();
-
-  // Results hooks
-  const { results, refetch: refetchResults } = useResults();
-  const [selectedPortfolioName, setSelectedPortfolioName] = useState<string | null>(null);
-
-  // Selections
-  const [selectedPopulationId, setSelectedPopulationId] = useState("");
-
-  // Set initial selection once populations/templates are loaded
-  useEffect(() => {
-    const usable = populations.find((population) => population.problem === null);
-    if (!populationsLoading && usable && !selectedPopulationId) {
-      // Mark this as a default selection (implicit, not user action)
-      isDefaultPopulationSelection.current = true;
-      setSelectedPopulationId(usable.id);
-    }
-  }, [populations, populationsLoading, selectedPopulationId]);
-
-  // Fetch data on auth
-  useEffect(() => {
-    if (isAuthenticated) {
-      refetchPopulations().catch(() => {});
-      refetchTemplates().catch(() => {});
-      refetchPortfolios().catch(() => {});
-      refetchResults().catch(() => {});
-    }
-  }, [isAuthenticated, refetchPopulations, refetchTemplates, refetchPortfolios, refetchResults]);
-
-  // Auto-update scenario name when portfolio or population context changes
-  // Only applies if the scenario name hasn't been manually edited and it's not the demo scenario
-  useEffect(() => {
-    if (!activeScenario) return; // Null guard - no active scenario to update
-
-    const demoId = DEMO_SCENARIO_ID;
-    const isManuallyEdited = manuallyEditedScenarioNames.has(activeScenario.id);
-    const isDemo = activeScenario.id === demoId;
-
-    // Preserve the curated first-launch demo name; auto-naming is for user scenarios.
-    if (isDemo) {
-      // Clear flag on early return to prevent leak
-      isDefaultPopulationSelection.current = false;
-      return;
-    }
-
-    // Skip auto-update if name was manually edited.
-    if (isManuallyEdited) {
-      // Clear flag on early return to prevent leak
-      isDefaultPopulationSelection.current = false;
-      return;
-    }
-
-    // Capture default selection flag at effect execution time
-    // This prevents race conditions where the flag is cleared before the updater runs
-    const capturedIsDefaultSelection = isDefaultPopulationSelection.current;
-
-    // Detect recently restored scenarios (via loadSavedScenario within 100ms)
-    const now = Date.now();
-    const isRecentlyRestored = (now - lastRestoreTimestamp.current) < 100;
-
-    // Track whether this is the first time we're seeing this scenario ID
-    // This allows us to protect the FIRST effect run after activation (for default selection)
-    // but allow subsequent runs (for explicit user actions like population/portfolio changes)
-    const isFirstRunForScenario = !seenScenarioIdsInAutoName.current.has(activeScenario.id);
-
-    // Generate suggested name from current context
-    const suggestedName = generateScenarioSuggestion(
-      selectedPortfolioName,
-      selectedPopulationId,
-      populations,
-      templates,
-      [], // Composition not available in AppContext
-    );
-
-    // Move equality check AND isDefaultName check inside functional updater
-    // to avoid stale closure on activeScenario.name. Using prev.name ensures we read
-    // the latest scenario state, not the closure-captured value.
-    setActiveScenario((prev) => {
-      if (!prev || suggestedName === prev.name) return prev;
-
-      // Check if this is a default name using prev.name (stale-closure-safe)
-      const isDefaultName = prev.name === "Untitled Scenario" ||
-                          prev.name.startsWith("Untitled (");
-
-      // Skip auto-rename for default population selection with curated name
-      // This prevents overwriting restored scenario names when the default population is selected
-      if (capturedIsDefaultSelection && !isDefaultName) return prev;
-
-      // Skip auto-rename for first effect run after activation/restore with non-default names
-      // This prevents race conditions between scenario activation and default selection
-      // Subsequent runs (for explicit user actions) are allowed
-      if ((isRecentlyRestored || isFirstRunForScenario) && !isDefaultName) return prev;
-
-      return { ...prev, name: suggestedName };
-    });
-
-    // Mark this scenario ID as seen in auto-name effect
-    // This allows subsequent effect runs to proceed with renames
-    seenScenarioIdsInAutoName.current.add(activeScenario.id);
-
-    // Clear the flag after the effect completes
-    isDefaultPopulationSelection.current = false;
-    // activeScenario object reference is intentionally omitted to avoid stale closure.
-    // Individual derived fields (id, portfolioName, populationIds) are in the dep array.
-    // We use functional updater to read prev.name instead of activeScenario.name.
-  }, [
-    activeScenario?.portfolioName,
-    activeScenario?.populationIds,
-    activeScenario?.id,
-    selectedPortfolioName,
-    selectedPopulationId,
-    populations,
-    templates,
-    manuallyEditedScenarioNames,
+  const value = useMemo<AppState>(() => ({
+    isAuthenticated, authLoading, authenticate,
+    ...place, navigateTo,
+    scenario, changeScenario, setScenario, replacePolicies, replacing, setReplacing,
+    savedScenarios, saveScenarios,
+    running, runProblem, startRun,
+    templates, populations, populationsLoading, refetchPopulations, policySets, refetchPolicySets,
+    results, resultsLoading, refetchResults,
+    serverReachable,
+  }), [
+    isAuthenticated, authLoading, authenticate, place, navigateTo, scenario, changeScenario, replacePolicies, replacing,
+    savedScenarios, saveScenarios, running, runProblem, startRun, templates, populations, populationsLoading,
+    refetchPopulations, policySets, refetchPolicySets, results, resultsLoading, refetchResults, serverReachable,
   ]);
-
-  // ============================================================================
-  // Scenario entry flow actions —
-  // ============================================================================
-
-  const saveCurrentScenario = useCallback(() => {
-    if (!activeScenario) return;
-    saveScenarioToList(activeScenario);
-    refreshSavedScenarios();
-    toast.success("Scenario saved");
-  }, [activeScenario, refreshSavedScenarios]);
-
-  const loadSavedScenario = useCallback((id: string) => {
-    const list = getSavedScenarios();
-    const found = list.find((s) => s.id === id);
-    if (found) {
-      // Record restoration timestamp to prevent auto-renaming during
-      // the race condition window between scenario activation and default selection
-      lastRestoreTimestamp.current = Date.now();
-      openScenario(found);
-      // Sync legacy selectors to the loaded scenario's values
-      if (found.populationIds.length > 0) setSelectedPopulationId(found.populationIds[0]);
-      navigateTo("policies");
-    }
-  }, [navigateTo, openScenario]);
-
-  const resetToDemo = useCallback(() => {
-    openScenario(createDemoScenario());
-    setSelectedPopulationId(DEMO_POPULATION_ID);
-    navigateTo("results", "runner");
-    toast.info("Demo scenario loaded");
-  }, [navigateTo, openScenario]);
-
-  const loadFullDemo = useCallback(() => {
-    // Load demo with all stages touched (for "Try the demo" button)
-    const fullDemo = createFullDemoScenario();
-    openScenario(fullDemo);
-    setSelectedPopulationId(DEMO_POPULATION_ID);
-    navigateTo("results", "runner");
-    toast.info("Demo scenario loaded");
-  }, [navigateTo, openScenario]);
-
-  const createNewScenario = useCallback((templateId?: string) => {
-    // Generate scenario name from current context
-    // Pass null for portfolioName since new scenarios have no portfolio
-    const suggestedName = generateScenarioSuggestion(
-      null, // New scenarios have no portfolio, use null instead of selectedPortfolioName
-      selectedPopulationId,
-      populations,
-      templates,
-      [], // Composition not available in AppContext; portfolioName is used instead
-    );
-
-    const newScenario: WorkspaceScenario = {
-      id: crypto.randomUUID(),
-      name: suggestedName,
-      version: "1.0",
-      status: "draft",
-      isBaseline: false,
-      baselineRef: null,
-      portfolioName: null,
-      populationIds: selectedPopulationId ? [selectedPopulationId] : [],
-      engineConfig: {
-        startYear: 2026,  // first year of the shipped carbon taxes: a year without a rate is refused
-        endYear: 2031,
-        seed: null,
-      },
-      policyType: templateId ?? null,
-      lastRunId: null,
-      stageTouched: {},  // Explicit empty stageTouched for new scenarios
-    };
-    openScenario(newScenario);
-    // Reset selectedPortfolioName for UI state hygiene
-    setSelectedPortfolioName(null);
-    navigateTo("policies");
-  }, [navigateTo, openScenario, selectedPopulationId, populations, templates]);
-
-  const cloneCurrentScenario = useCallback(() => {
-    if (!activeScenario) return;
-
-    // Use collision handling for clone names
-    const existingNames = new Set(savedScenarios.map((s) => s.name));
-    const cloneName = generateScenarioCloneName(activeScenario.name, existingNames);
-
-    const cloned: WorkspaceScenario = {
-      ...activeScenario,
-      id: crypto.randomUUID(),
-      name: cloneName,
-    };
-    openScenario(cloned);
-
-    // Reset selectedPortfolioName for UI state hygiene
-    setSelectedPortfolioName(null);
-
-    // Mark cloned name as manually edited (cloned name is "manual" by definition)
-    setManuallyEditedScenarioNames((prev) => {
-      // Avoid creating new Set if ID already exists (performance optimization)
-      if (prev.has(cloned.id)) return prev;
-
-      const updated = new Set(prev);
-      updated.add(cloned.id);
-      // Persist to localStorage
-      saveManuallyEditedNames(updated);
-      return updated;
-    });
-
-    toast.success("Scenario cloned");
-  }, [activeScenario, openScenario, savedScenarios]);
-
-  const value = useMemo<AppState>(
-    () => ({
-      isAuthenticated,
-      authLoading,
-      authenticate,
-      logout,
-      activeStage,
-      activeSubView,
-      navigateTo,
-      activeScenario,
-      setActiveScenario,
-      scenarioOpenings,
-      updateScenarioField,
-      savedScenarios,
-      saveCurrentScenario,
-      loadSavedScenario,
-      resetToDemo,
-      loadFullDemo,
-      createNewScenario,
-      cloneCurrentScenario,
-      populations,
-      templates,
-      selectedPopulationId,
-      setSelectedPopulationId,
-      populationsLoading,
-      refetchPopulations,
-      portfolios,
-      refetchPortfolios,
-      results,
-      refetchResults,
-      selectedPortfolioName,
-      setSelectedPortfolioName,
-      apiConnected,
-    }),
-    [
-      isAuthenticated, authLoading, authenticate, logout,
-      activeStage, activeSubView, navigateTo,
-      activeScenario, setActiveScenario, scenarioOpenings, updateScenarioField,
-      savedScenarios, saveCurrentScenario, loadSavedScenario, resetToDemo, loadFullDemo, createNewScenario, cloneCurrentScenario,
-      populations, templates,
-      selectedPopulationId,
-      populationsLoading,
-      refetchPopulations,
-      portfolios, refetchPortfolios,
-      results, refetchResults,
-      selectedPortfolioName, setSelectedPortfolioName,
-      apiConnected,
-    ],
-  );
 
   return <AppContext value={value}>{children}</AppContext>;
 }

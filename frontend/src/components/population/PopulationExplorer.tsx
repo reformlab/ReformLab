@@ -38,7 +38,7 @@ export function PopulationExplorer({ populationId, firstTab = "table", onBack }:
       <div className="flex shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-6 py-3">
         <Button size="sm" variant="ghost" className="h-8 gap-1.5 text-xs" onClick={onBack}>
           <ArrowLeft className="h-3.5 w-3.5" />
-          Back to Library
+          All populations
         </Button>
         <span className="text-slate-300">|</span>
         <span className="text-sm font-semibold text-slate-900">{population.data?.name ?? populationId}</span>

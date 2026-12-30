@@ -5,76 +5,50 @@
  * tests/acceptance/test_screen_requests.py sends the same file to the real server.
  */
 
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, expect, it } from "vitest";
 
-import { setAuthToken } from "@/api/client";
-import { PoliciesStageScreen } from "@/components/screens/PoliciesStageScreen";
-import { AppProvider, useAppState } from "@/contexts/AppContext";
 import saves from "../fixtures/policy-set-saves.json";
+import { mockTemplate } from "../mock-library";
+import { answer, click, openApp, refused, sentTo } from "../open-app";
 
 const { rate_schedule, covered_categories, exemptions, thresholds, extra_params } = saves.create.policies[0];
-const TEMPLATE = {
-  id: "flat-tax",
-  name: "Carbon tax",
-  type: "carbon_tax",
-  parameter_count: 0,
-  description: "",
-  parameter_groups: [],
-  runtime_availability: "live_ready",
-  availability_reason: null,
-  default_policy: { rate_schedule, covered_categories, exemptions, thresholds, ...extra_params },
-};
-const ANSWERS: Record<string, unknown> = {
-  "GET /api/templates": { templates: [TEMPLATE] },
-  "GET /api/templates/flat-tax": TEMPLATE,
-  "GET /api/populations": { populations: [] },
-  "POST /api/portfolios": { version_id: "v1" },
-  "POST /api/portfolios/validate": { overlaps: [] },
-};
-const sent: [string, unknown][] = [];
+const NAME = saves.create.name;
 
-function Start() {
-  const { createNewScenario } = useAppState();
-  return <><button onClick={() => { createNewScenario(); }}>New scenario</button><PoliciesStageScreen /></>;
-}
+const save = async (name: string) => {
+  await click("Save these policies");
+  fireEvent.change(screen.getByLabelText("Name"), { target: { value: name } });
+  await click(/^Save( the changes)?$/);
+};
 
-beforeEach(() => {
-  localStorage.clear();
-  sent.length = 0;
-  setAuthToken("token");
-  vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => {
-    const request = `${init?.method ?? "GET"} ${url}`;
-    if (/^(POST \/api\/portfolios|PUT .*)$/.test(request)) sent.push([request, JSON.parse(String(init?.body))]);
-    return Promise.resolve(Response.json(ANSWERS[request] ?? []));
-  }));
+beforeEach(async () => {
+  answer({
+    "GET /api/templates": { templates: [mockTemplate("Carbon tax", {
+      default_policy: { rate_schedule, covered_categories, exemptions, thresholds, ...extra_params },
+    })] },
+    "POST /api/portfolios": null,
+    [`PUT /api/portfolios/${encodeURIComponent(NAME)}`]: null,
+  });
+  await openApp("#policies");
+  await click("Add Carbon tax");
 });
-afterEach(() => { vi.unstubAllGlobals(); });
-
-const click = (element: HTMLElement) => act(async () => { fireEvent.click(element); });
-const button = (name: string) => screen.getByRole("button", { name });
-const inDialog = () => within(screen.getByRole("dialog"));
 
 it("saves a policy set, then the same one with new rates", async () => {
-  await act(async () => { render(<AppProvider><Start /></AppProvider>); });
-  await click(button("New scenario"));
-  await click(within(screen.getByRole("region", { name: "Policy template browser" })).getByText("Carbon tax"));
+  await save(NAME);
+  await waitFor(() => { expect(screen.queryByRole("dialog")).not.toBeInTheDocument(); });
+  for (const year of ["2026", "2027"]) fireEvent.change(screen.getByLabelText(year), { target: { value: "60" } });
+  await save(NAME);
 
-  await click(button("Save"));
-  fireEvent.change(inDialog().getByLabelText(/Policy set name/), { target: { value: "daily-work" } });
-  await click(inDialog().getByRole("button", { name: "Save" }));
+  expect(sentTo("POST /api/portfolios")).toEqual([saves.create]);
+  await waitFor(() => { expect(sentTo(`PUT /api/portfolios/${encodeURIComponent(NAME)}`)).toEqual([saves.update]); });
+});
 
-  await click(button("Expand parameters"));
-  for (const year of [2026, 2027]) {
-    await act(async () => {
-      fireEvent.change(screen.getByLabelText(`Value for year ${year}`), { target: { value: "60" } });
-    });
-  }
-  await click(button("Save"));
-  await click(inDialog().getByRole("button", { name: "Save" }));
-
-  expect(sent).toEqual([
-    ["POST /api/portfolios", saves.create],
-    ["PUT /api/portfolios/daily-work", saves.update],
-  ]);
+it("says why a name is refused, then closes with Escape", async () => {
+  answer({ "POST /api/portfolios": refused("This name is taken") });
+  await save("Taken");
+  expect(await within(screen.getByRole("dialog")).findByRole("alert")).toHaveTextContent("This name is taken");
+  await userEvent.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(screen.getByText("Not saved")).toBeInTheDocument();
 });
