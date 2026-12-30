@@ -51,7 +51,7 @@ it("answers each question with its chart and its figures", async () => {
   await question("Is the effect large next to their income?");
   expect((await figures()).map((row) => row.at(-1))).toEqual(["-0.53%", "+1.00%"]);
 
-  await choose("Look at", "Spread within a group");
+  await choose("Look at", "Spread");
   await question("Within a group, is the effect the same for all?");
   expect(await figures()).toEqual([
     ["owner", "4", "-€233", "-€233", "-€233", "-€167", "-€100"], ["tenant", "6", "€0", "€0", "+€200", "+€200", "+€200"],
@@ -104,7 +104,7 @@ it("puts the range of each year next to its amount, and says when a group has no
 it("says why a view is not possible and what to do, and still shows the others", async () => {
   setLanguage("fr");
   show({ runs: [{ ...RUN, id: "run-2" }] });
-  await choose("Regarder", "Dispersion dans un groupe");
+  await choose("Regarder", "Dispersion");
   const why = await screen.findByRole("alert");
   expect(why).toHaveTextContent("La dispersion dans un groupe demande le détail de chaque ménage");
   expect(why).toHaveTextContent("Relancez la simulation en conservant chaque ménage");
@@ -119,6 +119,9 @@ it("puts two runs on the same chart, or one next to the other when the colours a
   const colours = screen.getByRole("list", { name: "What the colours stand for" });
   expect(within(colours).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Tax", "Same tax, groups only"]);
   expect((await figures()).filter(([tenth]) => tenth === "1").map((row) => [row[1], row.at(-1)])).toEqual([["Tax", "+€200"], ["Same tax, groups only", "+€200"]]);
+  // A view that one of them cannot give says which one
+  await choose("Look at", "Spread");
+  expect((await screen.findByRole("alert")).previousElementSibling).toHaveTextContent("Same tax, groups only");
   await choose("Look at", "State budget");
   expect(await screen.findAllByRole("group", { name: /What does the State receive.*(Tax|only)$/ })).toHaveLength(2);
 });
@@ -149,7 +152,7 @@ it("keeps the page when a chart cannot be drawn, and draws the next one", async 
   vi.stubGlobal("fetch", vi.fn(async (address: string, options: RequestInit) =>
     ((options.body as string).includes("spread") ? Response.json({ data: null, metadata }) : played(address, options))));
   show();
-  await choose("Look at", "Spread within a group");
+  await choose("Look at", "Spread");
   expect(await screen.findByRole("alert")).toHaveTextContent(/^This chart could not be drawn/);
   await choose("Look at", "State budget");
   await question("What does the State receive, and what does it gain or lose?");

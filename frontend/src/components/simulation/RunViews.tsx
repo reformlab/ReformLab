@@ -36,7 +36,7 @@ interface Shown {
 export function RunViews({ runs, years, year, rangeOf = () => null, source }: RunViewsProps) {
   const [chosen, setChosen] = useState<Omit<Choice, "year">>({ look: "effect", by: TENTH, then: NOTHING });
   const [shown, setShown] = useState<Shown | null>(null);
-  const [problem, setProblem] = useState<unknown>(null);
+  const [problem, setProblem] = useState<Error | null>(null);
   const [waiting, setWaiting] = useState(true);
 
   const choice: Choice = { ...chosen, year };
@@ -51,7 +51,7 @@ export function RunViews({ runs, years, year, rangeOf = () => null, source }: Ru
       .then((views) => {
         if (current) setShown({ choice, answers: views.map((view, i) => ({ id: ids[i], view })) });
       })
-      .catch((error: unknown) => { if (current) setProblem(error); })
+      .catch((error: Error) => { if (current) setProblem(error); })
       .finally(() => { if (current) setWaiting(false); });
     return () => { current = false; };
     // `choice` changes with what is asked
@@ -86,7 +86,12 @@ export function RunViews({ runs, years, year, rangeOf = () => null, source }: Ru
         ) : null}
       </div>
 
-      {problem ? <ErrorAlert {...describeError(problem, t.views.notShown)} /> : null}
+      {problem ? (
+        <>
+          {runs.length > 1 ? <p className="text-xs font-semibold text-slate-900">{runs.find(({ id }) => id === problem.message)?.label}</p> : null}
+          <ErrorAlert {...describeError(problem.cause, t.views.notShown)} />
+        </>
+      ) : null}
       {drawn && answers.length > 0 && !problem ? (
         <div className={waiting ? "opacity-50" : undefined} aria-busy={waiting}>
           <Safe of={JSON.stringify([drawn, answers.map(({ id }) => id)])}>

@@ -7,7 +7,7 @@ import { Bar, Cell, ErrorBar, LabelList } from "recharts";
 import { t } from "@/language";
 import { brand } from "@/lib/brand-tokens";
 import { Groups, Tip } from "./Groups";
-import { type ChartOf, groupsOf, type Layout, marksOf, shadeOf, usePlace } from "./layout";
+import { type ChartOf, groupsOf, type Layout, marksOf, shadeOf, usePlace, widthOf } from "./layout";
 import { type Color, type Column, COLORS, type Line } from "./table";
 
 /** One bar of each group, or a piece of one. */
@@ -25,7 +25,6 @@ interface Series {
 type Row = { name: string } & Record<string, number | string | null | [number, number]>;
 
 const LABEL = { fontSize: 11, className: "tabular-nums" } as const;
-const wide = (text: string) => text.length * 6.6 + 3;
 
 export function Bars({ lines, panels, drawing, width }: ChartOf<"bars">) {
   const { by, values, parts, stacked, tones, lying, following } = drawing;
@@ -76,7 +75,7 @@ export function Bars({ lines, panels, drawing, width }: ChartOf<"bars">) {
       rows={rows}
       amounts={amounts}
       tick={values[0].tick ?? values[0].text}
-      letters={Math.max(0, ...texts.map(({ length }) => length))}
+      label={Math.max(0, ...texts.map(widthOf))}
       ranged={series.some((one) => rows.some((row) => row[`${one.key} range`]))}
       lying={lying}
       following={following}
@@ -136,7 +135,7 @@ interface LabelProps { x?: number; y?: number; width?: number; height?: number; 
 /** A figure on a piece of a bar, if the piece is large enough. */
 function Inside({ x = 0, y = 0, width = 0, height = 0, index = 0, at, ink }: LabelProps & { at: (index: number) => string; ink: string }) {
   const written = at(index);
-  if (Math.abs(width) < wide(written) || Math.abs(height) < 13) return null;
+  if (Math.abs(width) < widthOf(written) || Math.abs(height) < 13) return null;
   return <text x={x + width / 2} y={y + height / 2} dy="0.35em" textAnchor="middle" fill={ink} {...LABEL}>{written}</text>;
 }
 
