@@ -14,7 +14,13 @@ import pyarrow as pa
 
 from reformlab.data.emission_factors import KG_CO2_PER_UNIT
 from reformlab.data.weights import household_tenths, household_weights
-from reformlab.investment.decision import DECISIONS_FOLDER, Condition, Decision, read_decision
+from reformlab.investment.decision import (
+    DECISIONS_FOLDER,
+    Condition,
+    Decision,
+    check_columns,
+    read_decision,
+)
 from reformlab.investment.model import Model, Path
 from reformlab.investment.situations import TENTH, Situations
 from reformlab.templates.carbon_tax.compute import ENERGY_COLUMN_TO_FACTOR
@@ -27,7 +33,7 @@ from reformlab.templates.carbon_tax.sensitivity import (
     scale_energy,
 )
 from reformlab.templates.schema import CarbonTaxParameters
-from reformlab.text import Text, listed
+from reformlab.text import Text, in_both
 
 if TYPE_CHECKING:
     from reformlab.computation.adapter import ComputationAdapter
@@ -99,12 +105,7 @@ class InvestmentRun:
                     f"{self.years[0]}",
                 )
             )
-        needed = {"income"}.union(*(decision.columns for decision in self.decisions)) - {TENTH}
-        if missing := needed - set(self.population.column_names):
-            names = listed(sorted(missing))
-            raise ValueError(
-                Text(f"The population has no {names.en}", f"La population n'a pas de colonne {names.fr}")
-            )
+        check_columns(self.decisions, {*self.population.column_names, TENTH})
         if not set(TENTHS) <= set(self._tenths):
             raise ValueError(
                 Text(
@@ -138,13 +139,13 @@ class InvestmentRun:
 
     def _outcome(self, decisions: Sequence[Decision]) -> Outcome:
         """Follow the households under the law, then under the policies."""
-        columns = {column for decision in decisions for column in decision.columns} - {TENTH}
-        table = {column: self.population.column(column).to_numpy() for column in sorted(columns)}
-        model = Model(
-            decisions,
-            {**table, TENTH: self._tenths},
-            household_weights(self.population),
-        )
+        read = set().union(*(decision.columns for decision in decisions)) - {TENTH}
+        columns = {
+            column: self.population.column(column).to_numpy()
+            for column in self.population.column_names
+            if column in read
+        }
+        model = Model(decisions, {**columns, TENTH: self._tenths}, household_weights(self.population))
         law = model.follow(self.years[-1], {})
         return Outcome(model, model.follow(self.years[-1], self._added_prices, law), law)
 
@@ -230,6 +231,7 @@ class InvestmentRun:
         return {
             "key": INVESTMENT_DECISIONS,
             "value": {
+                "order": [in_both(decision.name) for decision in self.decisions],
                 "decisions": [dict(decision.written) for decision in self.decisions],
                 "vat": VAT,
                 "current_law_rate": self.law_rate,
