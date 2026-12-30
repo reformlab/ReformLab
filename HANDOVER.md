@@ -132,7 +132,8 @@ Une case dans l'étape Scénario : les ménages achètent des voitures électriq
 
 Décidé par Lucas le 30 décembre 2026 : un code qu'un auditeur lit en entier, sans redondance. Mesuré ce jour-là : 74 000 lignes de code (Python et écran) et 107 000 lignes de tests, pour simuler des taxes carbone. Les tests d'acceptation, sur le vrai serveur, en font 1 200, et n'exécutent que 46 % des instructions Python : le reste est la première liste à examiner (`pytest tests/acceptance --cov=reformlab`).
 
-- **Code que rien n'utilise** : `calibration/`, `discrete_choice/`, `templates/{feebate,rebate,subsidy}/`, et ce que seuls les `__init__` importent encore. L'historique git les garde.
+- **À garder** : `discrete_choice/`, `calibration/` et `vintage/`. Lucas, le 30 décembre 2026 : ils sont peut-être dépassés, mais ils sont clés dans l'approche des modèles d'investissement. Ne pas les supprimer, même si le serveur ne les utilise pas encore.
+- **Code que rien n'utilise** : `templates/{feebate,rebate,subsidy}/`, et ce que seuls les `__init__` importent encore. L'historique git les garde.
 - **Tests** : un test par règle. Retirer ceux qui répètent un autre, qui vérifient un appel simulé plutôt qu'un résultat, ou qui portent sur du code retiré. Ne jamais retirer le seul test d'une règle.
 - **Redondances repérées** : l'export d'un résultat existe deux fois (`/api/exports/…` et `/api/results/{id}/export/…`).
 - **Commentaires d'historique** (« Story 25.3 », « AC-4 ») : environ 1 600 dans le code. Garder ce qui explique pourquoi, retirer le reste.
