@@ -266,7 +266,7 @@ describe("policies shown in step 1 and policies simulated", () => {
     await click("Save");
     const dialog = within(screen.getByRole("dialog"));
     expect(dialog.getByLabelText<HTMLInputElement>("Description").value).toBe("Kept");
-    await act(async () => { fireEvent.change(dialog.getByLabelText(/Policy set name/), { target: { value: "saved-set" } }); });
+    expect(dialog.getByLabelText<HTMLInputElement>(/Policy set name/).value).toBe("saved-set");
     await act(async () => { fireEvent.click(dialog.getByRole("button", { name: "Save" })); });
     expect(rate(2026)).toBeDisabled();
     await act(async () => { fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" }); });

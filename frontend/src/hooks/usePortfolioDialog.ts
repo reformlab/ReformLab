@@ -189,24 +189,17 @@ export function usePortfolioDialog(
 
   useEffect(() => {
     if (!saveParams || !saveDialogOpen || saveDialogNameManuallyEdited) return;
-    const suggestion = generatePortfolioSuggestion(
-      saveParams.templates,
-      saveParams.composition,
-      saveParams.categories,
+    // A set that was loaded is saved again under its name, unless the user gives another
+    setPortfolioSaveName(
+      saveParams.loadedPortfolioRef.current ??
+        generatePortfolioSuggestion(saveParams.templates, saveParams.composition, saveParams.categories),
     );
-    setPortfolioSaveName(suggestion);
   }, [saveDialogNameManuallyEdited, saveDialogOpen, saveParams]);
 
   const openSaveDialog = useCallback(() => {
     if (!saveParams) return;
 
-    const suggestion = generatePortfolioSuggestion(
-      saveParams.templates,
-      saveParams.composition,
-      saveParams.categories,
-    );
-    setPortfolioSaveName(suggestion);
-    // Saved again under its name, a set keeps its description
+    // The name comes from the effect above; the description is the one of the set that was loaded
     const loaded = saveParams.portfolios.find((set) => set.name === saveParams.loadedPortfolioRef.current);
     setPortfolioSaveDesc(loaded?.description ?? "");
     setSaveNameError(null);
