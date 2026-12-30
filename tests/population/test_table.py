@@ -13,7 +13,7 @@ import pyarrow.parquet as pq
 import pytest
 
 from reformlab.data.emission_factors import HOUSEHOLD_FUEL_FACTORS
-from reformlab.population.table import COLUMN_BY_NAME, COLUMNS, PopulationError, read_table
+from reformlab.population.table import COLUMNS, PopulationError, columns_by_name, read_table
 from reformlab.templates.carbon_tax.compute import EMISSIONS_COLUMN, ENERGY_COLUMN_TO_FACTOR
 
 _HEADER = "household_id,household_weight,income,carbon_emissions"
@@ -46,7 +46,7 @@ def test_the_columns_are_those_of_the_simulation() -> None:
     for name, category in ENERGY_COLUMN_TO_FACTOR.items():
         per = {"litres per year": "kgCO2/L", "m³ per year": "kgCO2/m3"}[fuels[name].unit]
         assert factors[category] == per
-    assert COLUMN_BY_NAME[EMISSIONS_COLUMN].unit == "tCO2 per year"
+    assert columns_by_name([])[EMISSIONS_COLUMN].unit == "tCO2 per year"
 
 
 def test_the_page_about_tables_gives_each_column_and_a_good_example(tmp_path: Path) -> None:

@@ -154,6 +154,7 @@ def test_same_inputs_give_the_same_files(tmp_path: Path) -> None:
         "sha256": hash_file(tmp_path / "first" / "data.parquet"),
         "rows": 2,
         "households": 100,
+        "unit": "household",
     }
 
 

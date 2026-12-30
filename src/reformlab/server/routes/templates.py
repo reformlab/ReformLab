@@ -19,8 +19,8 @@ router = APIRouter()
 
 # Types that a run really simulates. The others can be described and saved, but no
 # computation applies them to households yet.
-LIVE_READY_TYPES = {"carbon_tax"}
-NOT_SIMULATED = "Not simulated yet: only the carbon tax is computed on households"
+LIVE_READY_TYPES = {"carbon_tax", "tax_benefit"}
+NOT_SIMULATED = "Not simulated yet: only carbon taxes and reforms of the income tax are computed"
 
 
 def _describe(name: str) -> TemplateItem | None:

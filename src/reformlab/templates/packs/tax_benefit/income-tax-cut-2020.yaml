@@ -1,0 +1,23 @@
+name: "Income tax cut of 2020 (France)"
+description: >
+  The cut of the income tax voted in the finance law for 2020, article 2, applied to the incomes of
+  2019: a first rate of 11 % instead of 14 %, a lower second and third threshold, a new discount on low
+  taxes, and no more reduction for modest incomes. The Government expected it to cost 5.04 billion EUR.
+policy_type: tax_benefit
+
+year_schedule:
+  start_year: 2019
+  end_year: 2019
+
+policy:
+  source: >-
+    Finance law for 2020, article 2, as written in Sénat, rapport général n° 140 (2019-2020), tome II,
+    https://www.senat.fr/rap/l19-140-21-1/l19-140-21-1_mono.html
+  changes:
+    first_rate: 0.11
+    second_threshold: 25659
+    third_threshold: 73369
+    discount_single: 777
+    discount_couple: 1286
+    discount_slope: 0.4525
+    modest_income_reduction: 0

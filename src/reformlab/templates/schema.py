@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from typing import Any, ClassVar
 
 from reformlab.templates.exceptions import TemplateError
+from reformlab.templates.tax_benefit import check_changes
 
 _CLASSES: dict[str, type[PolicyParameters]] = {}
 
@@ -59,6 +60,21 @@ class CarbonTaxParameters(PolicyParameters, policy_type="carbon_tax"):
 
     redistribution_type: str = ""
     income_weights: dict[str, float] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class TaxBenefitParameters(PolicyParameters, policy_type="tax_benefit"):
+    """A reform of the income tax: the new values, by name of ``tax_benefit.TAX_PARAMETERS``.
+
+    ``source`` says where they come from, such as a bill. A choice of the user has none.
+    """
+
+    rate_schedule: dict[int, float] = field(default_factory=dict)  # not used: a reform is of one year
+    changes: dict[str, float] = field(default_factory=dict)
+    source: str = ""
+
+    def __post_init__(self) -> None:
+        check_changes(self.changes)
 
 
 # The server refuses to simulate the policies below: their amounts have no source yet.

@@ -22,11 +22,12 @@ def test_every_template_says_whether_a_run_simulates_it(runs_api: TestClient) ->
         ("feebate", "live_unavailable"),
         ("rebate", "live_unavailable"),
         ("subsidy", "live_unavailable"),
+        ("tax_benefit", "live_ready"),
         ("vehicle_malus", "live_unavailable"),
     }
     for item in templates:
         reason = item["availability_reason"] or ""
-        assert ("only the carbon tax" in reason) == (item["type"] != "carbon_tax")
+        assert ("only carbon taxes" in reason) == (item["runtime_availability"] != "live_ready")
 
 
 def test_a_template_comes_with_its_parameters(runs_api: TestClient) -> None:

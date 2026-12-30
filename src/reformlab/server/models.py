@@ -372,6 +372,7 @@ class PopulationLibraryItem(BaseModel):
     years: list[int] = []
     rows: int | None = None
     households: int | None = None  # the rows, each counted for the households it stands for
+    unit: Literal["household", "tax_household"] = "household"  # what ``households`` counts
     warnings: list[str] = []
     checks_passed: int = 0
     checks_total: int = 0

@@ -16,7 +16,7 @@ from pydantic import ValidationError
 
 from reformlab.data.weights import WEIGHT_COLUMN, household_weights, weighted_quantile
 from reformlab.population.library import RECIPE_FILE, Population, PopulationLibrary
-from reformlab.population.table import COLUMN_BY_NAME, COLUMNS, PopulationError, extension_of, read_table
+from reformlab.population.table import COLUMNS, PopulationError, columns_by_name, extension_of, read_table
 from reformlab.server.dependencies import get_population_library
 from reformlab.server.models import (
     ColumnProfile,
@@ -125,13 +125,16 @@ def preview_population(
     if sort_by:
         _check_columns(table, sort_by)
         table = table.sort_by([(sort_by, "ascending" if order == "asc" else "descending")])
+    names = table.column_names
     return PopulationPreviewResponse(
         id=population_id,
         name=population.recipe["title"],
         rows=table.slice(offset, limit).to_pylist(),
         columns=[
-            PopulationPreviewColumnInfo(name=name, type=_type_name(column.type), description=_about(name))
-            for name, column in zip(table.column_names, table.columns, strict=True)
+            PopulationPreviewColumnInfo(
+                name=name, type=_type_name(column.type), description=_about(name, names)
+            )
+            for name, column in zip(names, table.columns, strict=True)
         ],
         total_rows=table.num_rows,
     )
@@ -222,6 +225,7 @@ def _detail(population: Population) -> PopulationDetailResponse:
                 "origin": population.origin,
                 "rows": recipe["output"]["rows"],
                 "households": recipe["output"]["households"],
+                "unit": recipe["output"].get("unit", "household"),
                 "checks_passed": sum(1 for check in checks if check.get("passed")),
                 "checks_total": len(checks),
             }
@@ -247,9 +251,9 @@ def _check_columns(table: pa.Table, *names: str) -> None:
             )
 
 
-def _about(name: str) -> str:
-    """Say what the simulation reads in a column, with its unit."""
-    column = COLUMN_BY_NAME.get(name)
+def _about(name: str, names: list[str]) -> str:
+    """Say what the simulation reads in a column of a table with these names, with its unit."""
+    column = columns_by_name(names).get(name)
     return ", ".join(part for part in (column.label, column.unit) if part) if column else ""
 
 

@@ -29,8 +29,7 @@ import pyarrow.csv as pa_csv
 import pyarrow.parquet as pq
 
 from reformlab.data.weights import WEIGHT_COLUMN, household_weights
-from reformlab.governance.hashing import hash_file
-from reformlab.population.library import RECIPE_FILE
+from reformlab.population.library import RECIPE_FILE, output_of
 
 DATA_FILE = "data.parquet"
 
@@ -207,11 +206,6 @@ def write_recipe(folder: Path, recipe: Recipe, data_file: str) -> None:
     content = asdict(recipe)
     for shown, check in zip(content["checks"], recipe.checks, strict=True):
         shown["passed"] = check.passed
-    content["output"] = {
-        "file": data_file,
-        "sha256": hash_file(path),
-        "rows": table.num_rows,
-        "households": round(math.fsum(household_weights(table))),
-    }
+    content["output"] = output_of(path, table)
     text = json.dumps(content, indent=2, ensure_ascii=False)
     (folder / RECIPE_FILE).write_text(text + "\n", encoding="utf-8")

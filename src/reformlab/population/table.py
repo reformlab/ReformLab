@@ -2,13 +2,13 @@
 # Copyright 2026 Lucas Vivier
 """The table of a population, one row per household: its columns, their units, and what is refused.
 
-``COLUMNS`` is the only list of units in the project. A file is never corrected or converted:
-it is refused with the lines concerned, or read as it is with a warning.
+``COLUMNS`` and ``TAX_HOUSEHOLD_COLUMNS`` are the only lists of units in the project. A file is never
+corrected or converted: it is refused with the lines concerned, or read as it is with a warning.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -19,7 +19,7 @@ import pyarrow.compute as pc
 import pyarrow.csv as pa_csv
 import pyarrow.parquet as pq
 
-from reformlab.data.weights import weighted_median
+from reformlab.data.weights import TAX_PARTS, unit_of, weighted_median
 
 
 @dataclass(frozen=True)
@@ -29,7 +29,7 @@ class Column:
     name: str
     label: str
     unit: str
-    rule: Literal["used once", "a number", "0 or more", "above 0"]
+    rule: Literal["used once", "a word", "a number", "0 or more", "above 0"]
     required: bool = False
     energy: bool = False
 
@@ -45,19 +45,46 @@ COLUMNS = (
     Column("energy_natural_gas", "Natural gas", "m³ per year", "0 or more", energy=True),
     Column("carbon_emissions", "CO2 from all fuels, when they are not known", "tCO2 per year", "0 or more"),
 )
-COLUMN_BY_NAME = {column.name: column for column in COLUMNS}
+# A table with ``tax_parts`` has one row per tax household: the persons on one tax declaration
+TAX_HOUSEHOLD_COLUMNS = (
+    Column("household_id", "Name or number of the tax household", "", "used once", required=True),
+    Column("household_weight", "Weight of the row", "tax households", "above 0", required=True),
+    Column("income", "Reference tax income, before the tax", "EUR per year", "0 or more", required=True),
+    Column(TAX_PARTS, "Parts that divide the income (quotient familial)", "parts", "above 0", required=True),
+    Column("situation", "Who declares: single, couple or widowed", "", "a word", required=True),
+    Column("over_65", "Declarants aged over 65", "persons", "0 or more", required=True),
+    Column("children", "Children under 18, not in shared custody", "persons", "0 or more", required=True),
+    Column("shared_children", "Children under 18 in shared custody", "persons", "0 or more", required=True),
+    Column("adult_children", "Adult children on the declaration", "persons", "0 or more", required=True),
+    Column("half_part_box", "Box that gives a half part: L, P, S, T, W or none", "", "a word", required=True),
+    Column("wages", "Wages declared by the couple or the person", "EUR per year", "0 or more", required=True),
+    Column("pensions", "Pensions declared", "EUR per year", "0 or more", required=True),
+    Column("flat_tax_income", "Capital income at the flat tax", "EUR per year", "0 or more", required=True),
+    Column("gifts", "Gifts that reduce the tax by 66 % (box 7UF)", "EUR per year", "0 or more"),
+    Column("care_home", "Cost of a care home (box 7CD)", "EUR per year", "0 or more"),
+    Column("school_reduction", "Tax reduction for children at school", "EUR per year", "0 or more"),
+    Column("overseas_reduction", "Tax reduction overseas: 0, 30 or 40", "%", "0 or more"),
+)
 EXTENSIONS = (".parquet", ".csv")
 
 # Under this median, an income is probably monthly; above these litres, a quantity is probably in kWh
 _LOWEST_MEDIAN_INCOME = 3_000
 _MOST_LITRES = 20_000
 _LINES_SHOWN = 5
+# Rules of the columns that do not hold numbers
+_WORDS = ("used once", "a word")
 
 _NUMBER_TYPES = (pa.types.is_integer, pa.types.is_floating, pa.types.is_decimal)
 _NUMBER = r"^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$"
 # A code such as 01 is not a number: read as one, it would lose its zero
 _WHOLE_NUMBER = r"^-?(0|[1-9]\d*)$"
 _PLAIN_NUMBER = r"^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?$"
+
+
+def columns_by_name(names: Collection[str]) -> dict[str, Column]:
+    """Return the columns that a table with these names can have: those of its unit."""
+    columns = TAX_HOUSEHOLD_COLUMNS if unit_of(names) == "tax_household" else COLUMNS
+    return {column.name: column for column in columns}
 
 
 class PopulationError(Exception):
@@ -152,10 +179,11 @@ def _read_csv(path: Path) -> pa.Table:
     """Read every cell as text first: a cell that is not a number is then found, with its line."""
     with pa_csv.open_csv(path) as reader:
         names = reader.schema.names
+    known = columns_by_name(names)
     text = pa_csv.ConvertOptions(column_types={name: pa.string() for name in names}, strings_can_be_null=True)
     table = pa_csv.read_csv(path, convert_options=text)
     columns = [
-        column if name in COLUMN_BY_NAME and name != "household_id" else _typed(column)
+        column if name in known and known[name].rule not in _WORDS else _typed(column)
         for name, column in zip(table.column_names, table.columns, strict=True)
     ]
     return pa.table(columns, names=table.column_names)
@@ -183,9 +211,10 @@ def _checked(table: pa.Table, lines: _Lines) -> HouseholdTable:
             "Add one line per household",
         )
     _check_identifiers(table.column("household_id"), lines)
+    known = columns_by_name(names)
     for i, name in enumerate(names):
-        values, column = table.column(name), COLUMN_BY_NAME.get(name)
-        if column and name != "household_id":
+        values, column = table.column(name), known.get(name)
+        if column and column.rule not in _WORDS:
             table = table.set_column(i, name, _numbers(values, column, lines))
         elif pa.types.is_floating(values.type):
             table = table.set_column(i, name, pc.if_else(pc.is_nan(values), None, values))
@@ -198,7 +227,8 @@ def _check_names(names: list[str]) -> None:
         raise PopulationError(
             "Two columns have the same name", f"The table has several {in_words(twice)}", "Keep one of each"
         )
-    missing = [column for column in COLUMNS if column.required and column.name not in names]
+    known = columns_by_name(names).values()
+    missing = [column for column in known if column.required and column.name not in names]
     if missing:
         needed = [f"{c.name} ({c.label.lower()}{f', in {c.unit}' if c.unit else ''})" for c in missing]
         ones = " Write 1 on every line if each line is one household."
@@ -208,6 +238,8 @@ def _check_names(names: list[str]) -> None:
             "Add what is missing, with exactly these names."
             + (ones if "household_weight" in [column.name for column in missing] else ""),
         )
+    if unit_of(names) == "tax_household":
+        return
     fuels = [column for column in COLUMNS if column.energy]
     if not {"carbon_emissions", *(column.name for column in fuels)} & {*names}:
         raise PopulationError(

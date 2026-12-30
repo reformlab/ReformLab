@@ -18,7 +18,7 @@ from reformlab.computation.result_normalizer import normalize_computation_result
 from reformlab.data.weights import CONSUMPTION_UNITS, WEIGHT_COLUMN
 from reformlab.orchestrator.runner import YearState
 from reformlab.orchestrator.steps import COMPUTATION_RESULT_KEY
-from reformlab.templates.carbon_tax.compute import EMISSIONS_COLUMN, ENERGY_COLUMN_TO_FACTOR
+from reformlab.population.table import columns_by_name
 from reformlab.templates.carbon_tax.current_law import CURRENT_LAW_INCOME
 
 # A column of the population with more values than this makes groups that nobody can read.
@@ -27,12 +27,8 @@ MAX_VALUES = 50
 # What a run computes or adds up, in the table of households, in the one of groups or in its effects.
 _NAMES_OF_THE_RUN = {
     "year", "decile", "rows", "households", "winners", "losers", "revenue", "budget",
-    "carbon_tax", "redistribution", "disposable_income", CURRENT_LAW_INCOME,
+    "carbon_tax", "income_tax", "redistribution", "disposable_income", CURRENT_LAW_INCOME,
     "mean_income", "mean_effect", "total_effect",
-}  # fmt: skip
-# Identifiers and quantities: they are used by the calculation, and say nothing of a kind of household.
-_NOT_A_KIND = {
-    "household_id", "income", WEIGHT_COLUMN, CONSUMPTION_UNITS, EMISSIONS_COLUMN, *ENERGY_COLUMN_TO_FACTOR,
 }  # fmt: skip
 
 # What the usual columns mean. Of another one, the screen can only show the name and the values.
@@ -51,6 +47,11 @@ _MEANINGS = {
     "region": "Region",
     "region_code": "Region",
     "department": "Department",
+    "situation": "Single person, couple or widowed person",
+    "children": "Number of children under 18",
+    "adult_children": "Number of adult children on the tax declaration",
+    "over_65": "Number of declarants aged over 65",
+    "overseas_reduction": "Lives overseas: 30 or 40 % off the tax",
 }
 
 # Written on a column of the results that describes households, and is not an amount of the simulation.
@@ -75,9 +76,10 @@ def kinds_of_household(population: pa.Table, taken: Collection[str] = ()) -> dic
     the names ``taken``, gets another name: it never replaces an amount.
     """
     taken = _NAMES_OF_THE_RUN.union(taken)
+    quantities = _quantities(population)
     kept = {}
     for name in population.column_names:
-        if name in _NOT_A_KIND or not 0 < _different_values(population[name]) <= MAX_VALUES:
+        if name in quantities or not 0 < _different_values(population[name]) <= MAX_VALUES:
             continue
         shown = name
         while shown in taken or (shown != name and shown in population.column_names):
@@ -86,11 +88,17 @@ def kinds_of_household(population: pa.Table, taken: Collection[str] = ()) -> dic
     return kept
 
 
+def _quantities(population: pa.Table) -> set[str]:
+    """Return the identifiers and quantities of the calculation, which say nothing of a kind of household."""
+    known = columns_by_name(population.column_names).values()
+    return {c.name for c in known if c.rule != "a word" and c.unit not in ("persons", "%")}
+
+
 def why_not_a_kind(population: pa.Table, column: str) -> str:
     """Say why a column that is not a name of ``kinds_of_household`` cannot group the results."""
     if column not in population.column_names:
         return "The population has no such column"
-    if column in _NOT_A_KIND:
+    if column in _quantities(population):
         return "It is an amount or an identifier, not a kind of household"
     for shown, name in kinds_of_household(population).items():
         if name == column:
