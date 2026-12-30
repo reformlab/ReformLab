@@ -12,6 +12,7 @@ import type { Language } from "@/language";
 import { en } from "@/language/en";
 import reformAnswers from "../fixtures/reform-answers.json";
 import answers from "../fixtures/server-answers.json";
+import voucherAnswers from "../fixtures/voucher-answers.json";
 import { answer, click, openApp } from "../open-app";
 
 /** Words that only one of the two languages has. */
@@ -117,6 +118,13 @@ const PAGES: Record<string, () => Promise<unknown>> = {
   },
   "the results of a reform": async () => {
     answer(reformAnswers);
+    await openApp("#results/run-1");
+    await screen.findByText(en.effects.whereRange);
+    openAll();
+    await screen.findByText(en.details.started);
+  },
+  "the results of an energy voucher": async () => {
+    answer(voucherAnswers);
     await openApp("#results/run-1");
     await screen.findByText(en.effects.whereRange);
     openAll();
