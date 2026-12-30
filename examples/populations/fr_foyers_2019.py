@@ -695,6 +695,14 @@ WARNINGS = [
         "réforme qui vise les familles aux revenus élevés.",
     ),
     Text(
+        "The tax computed, 95.8 billion EUR, is 25 % above the published one, 76.9 billion, which is counted "
+        "after tax credits. Half of the gap comes from incomes above 100,000 EUR, and no source explains it: "
+        "do not conclude on a reform that aims at them.",
+        "L'impôt calculé, 95,8 milliards d'euros, dépasse de 25 % l'impôt publié, 76,9 milliards, qui est "
+        "compté après les crédits d'impôt. La moitié de l'écart vient des revenus de plus de 100 000 €, et "
+        "aucune source ne l'explique : ne tirez pas de conclusion sur une réforme qui les vise.",
+    ),
+    Text(
         "With the cut of 2020, 0.2 % of the tax households lose a little: do not conclude on them, this "
         "comes from an assumption. All have some capital income at the flat tax here, while the "
         "declarations (D) count 9.3 million tax households with interest and 8.9 million with dividends, "

@@ -569,7 +569,7 @@ export const en = {
     winners: "Tax households that gain",
     losers: "Tax households that lose",
     onAverage: (amount: string) => `${amount} a year on average`,
-    limits: "Before you conclude on losers or on one kind of family, read the limits of the population in step 2, under Before you use it.",
+    limits: "Before you conclude on losers, on one kind of family or on high incomes, read the limits of the population in step 2, under Before you use it.",
   },
 
   equipment: {

@@ -33,6 +33,12 @@ TAX_PARTS = "tax_parts"
 TenthsBy = Literal["standard_of_living", "income_per_part", "income"]
 Unit = Literal["household", "tax_household"]
 
+# What a row stands for: one, several. Tax households are never called households
+ROW_STANDS_FOR: dict[Unit, tuple[Text, Text]] = {
+    "household": (Text("household", "ménage"), Text("households", "ménages")),
+    "tax_household": (Text("tax household", "foyer fiscal"), Text("tax households", "foyers fiscaux")),
+}
+
 # What the income is divided by before sorting, and what this gives
 _DIVIDED_BY: dict[str, TenthsBy] = {TAX_PARTS: "income_per_part", CONSUMPTION_UNITS: "standard_of_living"}
 

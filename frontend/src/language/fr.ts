@@ -544,7 +544,7 @@ export const fr: Texts = {
     winners: "Foyers fiscaux gagnants",
     losers: "Foyers fiscaux perdants",
     onAverage: (amount) => `${amount} par an en moyenne`,
-    limits: "Avant de conclure sur les perdants ou sur un type de famille, lisez les limites de la population à l'étape 2, sous « Avant de l'utiliser ».",
+    limits: "Avant de conclure sur les perdants, sur un type de famille ou sur les hauts revenus, lisez les limites de la population à l'étape 2, sous « Avant de l'utiliser ».",
   },
 
   equipment: {
