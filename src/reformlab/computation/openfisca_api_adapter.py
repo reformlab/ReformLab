@@ -20,6 +20,7 @@ OpenFisca is imported at the first computation that needs it.
 from __future__ import annotations
 
 import difflib
+import gc
 import importlib.metadata
 from collections.abc import Collection, Mapping
 from typing import Any
@@ -226,6 +227,7 @@ class OpenFiscaApiAdapter:
         # it. Nobody does here, but OpenFisca would compute the two years before: 20 times longer, 7 GB
         not_used = [("rfr", INCOME_YEAR - 1), ("rfr", INCOME_YEAR - 2)]
         result = _calculate(law, persons, ("rfr", "nbptr", due), INCOME_YEAR, not_used)["foyers_fiscaux"]
+        gc.collect()  # a simulation of OpenFisca refers to itself: 500 MB would stay until Python looks
         # OpenFisca counts what people receive: a tax is negative, and minus zero is zero
         tax = pc.add(pc.negate(result[due]), 0.0)
         return pa.table({"income": result["rfr"], TAX_PARTS: result["nbptr"], "income_tax": tax})

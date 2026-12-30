@@ -2,7 +2,7 @@
 // Copyright 2026 Lucas Vivier
 /** How the effects of a run, and their range, are read and written on screen. */
 
-import type { EffectsResponse, Policy, SensitivityResponse } from "@/api/types";
+import type { AboutRun, Policy, SensitivityResponse } from "@/api/types";
 import { say, t, textsOf } from "@/language";
 import type { Tenths } from "@/language/en";
 import { formatCurrency, formatRate, formatTotal } from "@/utils/formatters";
@@ -13,7 +13,7 @@ export type Range = [low: number, high: number];
 export type RangeColumn = "revenue" | "budget" | "cost" | `mean_effect_d${number}`;
 
 /** The words for the effects of a run: those of a reform of the income tax are about tax households and what it costs. */
-export function wordsOf({ unit, compared_with }: Pick<EffectsResponse["metadata"], "unit" | "compared_with">): typeof t.effects {
+export function wordsOf({ unit, compared_with }: AboutRun): typeof t.effects {
   const words = textsOf(unit).effects;
   return compared_with === "tax_law" ? { ...words, ...t.taxReform.effects } : words;
 }
@@ -22,7 +22,7 @@ export function wordsOf({ unit, compared_with }: Pick<EffectsResponse["metadata"
  * What the effects start from, what this leaves out, and the fuels that `policies` tax when it is not all of them.
  * Without policies (several runs, or an old one that did not record them), the text holds for any.
  */
-export function startingPoint({ compared_with, current_law_rate }: EffectsResponse["metadata"], policies: Policy[] = []): string {
+export function startingPoint({ compared_with, current_law_rate }: AboutRun, policies: Policy[] = []): string {
   if (compared_with === "tax_law") return t.taxReform.start;
   const known = policies.length > 0;
   const [taxed, untaxed] = [fuelsText(fuelsOf(policies)), known ? fuelsOf(policies, false) : []];

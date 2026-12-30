@@ -169,21 +169,15 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
   return (
     <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-3">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm font-semibold text-slate-900">{words.title}</p>
-        <div className="flex items-center gap-2">
-          <Select
-            aria-label={t.comparison.year}
-            className="w-24"
-            value={String(year)}
-            onChange={(event) => { setChosenYear(Number(event.target.value)); }}
-          >
-            {years.map((value) => <option key={value} value={value}>{value}</option>)}
-          </Select>
-          <Button variant="outline" size="sm" onClick={() => { exportCsv(loaded, years); }}>
-            <Download className="mr-1 h-3.5 w-3.5" />
-            {t.comparison.export}
-          </Button>
-        </div>
+        <p className="text-sm font-semibold text-slate-900">{t.comparison.title}</p>
+        <Select
+          aria-label={t.comparison.year}
+          className="w-24"
+          value={String(year)}
+          onChange={(event) => { setChosenYear(Number(event.target.value)); }}
+        >
+          {years.map((value) => <option key={value} value={value}>{value}</option>)}
+        </Select>
       </div>
 
       {populations.size > 1 ? (
@@ -209,11 +203,18 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
       <p className="text-xs text-slate-700">{startingPoint(reference.effects.metadata)}</p>
       <RunViews
         runs={loaded.map(({ id, label, effects }) => ({ id, label, metadata: effects.metadata }))}
+        years={years}
         year={year}
         source={[...loaded.map(({ label, computed }) => (label.includes(computed) ? label : `${label}${t.colon}${computed}`)), "ReformLab"].join(" · ")}
         rangeOf={(id, column, one) => rangeOf(figures[id].sensitivity, column, one)}
       />
 
+      <div className="flex items-center justify-between gap-3 border-t border-slate-200 pt-3">
+        <h3 className="text-base font-semibold text-slate-900">{t.comparison.table}</h3>
+        <Button variant="outline" size="sm" onClick={() => { exportCsv(loaded, years); }}>
+          <Download className="h-3.5 w-3.5" aria-hidden />{t.comparison.export}
+        </Button>
+      </div>
       <div className="overflow-x-auto">
         <table className="w-full text-right text-xs tabular-nums">
           <thead className="align-bottom text-slate-500">

@@ -19,14 +19,9 @@ import pyarrow.compute as pc
 import pyarrow.csv as pa_csv
 import pyarrow.parquet as pq
 
-from reformlab.data.weights import TAX_PARTS, Unit, unit_of, weighted_median
+from reformlab.data.weights import ROW_STANDS_FOR, TAX_PARTS, unit_of, weighted_median
 from reformlab.text import Refusal, Text, listed, number
 
-# What a row stands for: one, several. Tax households are never called households
-_ROW_STANDS_FOR: dict[Unit, tuple[Text, Text]] = {
-    "household": (Text("household", "ménage"), Text("households", "ménages")),
-    "tax_household": (Text("tax household", "foyer fiscal"), Text("tax households", "foyers fiscaux")),
-}
 _USED_ONCE = Text("used once", "utilisé une seule fois")
 _ONE_OF = Text("one of", "au choix parmi")
 _A_NUMBER = Text("a number", "un nombre")
@@ -62,7 +57,7 @@ COLUMNS = (
     Column(
         "household_weight",
         Text("Weight of the row", "Poids de la ligne"),
-        _ROW_STANDS_FOR["household"][1],
+        ROW_STANDS_FOR["household"][1],
         _ABOVE_ZERO,
         required=True,
     ),
@@ -106,7 +101,7 @@ TAX_HOUSEHOLD_COLUMNS = (
     Column("household_id", Text("Name or number of the tax household", "Nom ou numéro du foyer fiscal"),
            None, _USED_ONCE, required=True),
     Column("household_weight", Text("Weight of the row", "Poids de la ligne"),
-           _ROW_STANDS_FOR["tax_household"][1], _ABOVE_ZERO, required=True),
+           ROW_STANDS_FOR["tax_household"][1], _ABOVE_ZERO, required=True),
     Column("income", Text("Reference tax income, before the tax",
                           "Revenu fiscal de référence, avant l'impôt"),
            _EUROS, _ZERO_OR_MORE, required=True),
@@ -307,7 +302,7 @@ _LINE, _ROW = Text("line", "ligne"), Text("row", "rangée")
 def check_table(table: pa.Table, lines: _Lines = _Lines(_ROW, 1)) -> HouseholdTable:
     """Return the households of a table that follows the rules of its columns, or refuse it."""
     names = table.column_names
-    one, _ = _ROW_STANDS_FOR[unit_of(names)]
+    one, _ = ROW_STANDS_FOR[unit_of(names)]
     _check_names(names)
     if not table.num_rows:
         raise PopulationError(
@@ -346,7 +341,7 @@ def _check_names(names: list[str]) -> None:
             listed(some) for some in ([c.name for c in missing], [_described(c) for c in missing], names)
         )
         no_weight = "household_weight" in [column.name for column in missing]
-        one, _ = _ROW_STANDS_FOR[unit_of(names)]
+        one, _ = ROW_STANDS_FOR[unit_of(names)]
         raise PopulationError(
             Text(f"The table has no {absent.en}", f"Il manque au tableau {absent.fr}"),
             Text(
@@ -576,7 +571,7 @@ def _warnings(table: pa.Table, lines: _Lines) -> list[Text]:
     incomes, weights = (table.column(name).to_numpy() for name in ("income", "household_weight"))
     median = weighted_median(incomes, weights)
     if median is not None and median < _LOWEST_MEDIAN_INCOME:
-        income, (_, several) = number(median, ",.0f"), _ROW_STANDS_FOR[unit_of(names)]
+        income, (_, several) = number(median, ",.0f"), ROW_STANDS_FOR[unit_of(names)]
         found.append(
             Text(
                 f"Half of the {several.en} have {income.en} EUR of income or less: "

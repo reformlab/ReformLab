@@ -51,7 +51,7 @@ Sources, méthode, hypothèses, écarts et limites de la population : [`_sources
 - **Ce qui serait refusé est dit avant le clic** : la réforme se simule seule, pour 2019, sur des foyers fiscaux.
 - **Une réforme garde son nom et sa source tant qu'elle a exactement les valeurs du texte.** Une valeur changée, et elle devient « Réforme de l'impôt sur le revenu », sans source.
 - **Le chiffrage officiel n'est cité que pour ces valeurs exactes** et la population livrée : « comparé à un chiffrage officiel, écart de 9 % ». Sinon l'écran dit « non vérifié ».
-- **Le niveau de l'impôt n'est pas montré**, puisqu'il est 25 % trop haut. Seuls le sont le coût, les gagnants, les perdants et les gains.
+- **Le niveau de l'impôt n'est pas montré**, puisqu'il est 25 % au-dessus de l'impôt publié. Seuls le sont le coût, les gagnants, les perdants et les gains. L'écart est dit à l'étape 2, sous « Avant de l'utiliser » : il fausse surtout une réforme qui vise les hauts revenus.
 
 ## Le coût, passage par passage
 
@@ -74,7 +74,7 @@ Aucune tolérance n'a bougé.
 
 Le retour aux cases de 250 € est venu après avoir vu un dixième hors tolérance avec des cases de 500 €. Il est gardé parce que 250 et 125 € donnaient le même résultat, et 500 € non.
 
-**La nouvelle version d'OpenFisca éloigne du chiffre publié, et elle est gardée.** Elle double l'abattement des couples dont les deux membres ont plus de 65 ans, ce que l'ancienne oubliait. La [brochure pratique 2020 de la DGFiP](https://data.economie.gouv.fr/api/v2/catalog/datasets/ir-declarations-2042-nat/attachments/brochure_revenus_2019_pdf) l'écrit page 328 : « L'abattement est doublé si vous êtes tous les deux âgés de plus de 65 ans ou invalides ». Tout l'écart vient de là. Elle arrondit aussi à l'euro la décote et la contribution sur les hauts revenus : 2 € au plus par foyer.
+**La nouvelle version d'OpenFisca éloigne du chiffre publié, et elle est gardée.** Elle double l'abattement des couples dont les deux membres ont plus de 65 ans, ce que l'ancienne oubliait. La [brochure pratique 2020 de la DGFiP](https://data.economie.gouv.fr/api/v2/catalog/datasets/ir-declarations-2042-nat/attachments/brochure_revenus_2019_pdf) l'écrit page 328 : « L'abattement est doublé si vous êtes tous les deux âgés de plus de 65 ans ou invalides ». Tout l'écart vient de là, par les poids des foyers, calés de nouveau sur les revenus publiés : dans ces deux lois, l'abattement doublé ne change l'impôt d'aucun couple. Elle arrondit aussi à l'euro la décote et la contribution sur les hauts revenus : 2 € au plus par foyer.
 
 ## Ce qui tromperait un lecteur
 

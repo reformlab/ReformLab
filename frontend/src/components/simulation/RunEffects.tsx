@@ -143,7 +143,7 @@ export function RunEffects({ runId, policies, source }: { runId: string; policie
         <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">{words.uneven}</p>
       )}
 
-      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
+      <div className="grid grid-cols-2 gap-2 xl:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
         {figures.map(({ label, column: name, value, format }) => (
           <Figure key={name} label={label} value={format(value)} range={rangeText(rangeOf(sensitivity, name, year), format)} />
         ))}
@@ -164,7 +164,7 @@ export function RunEffects({ runId, policies, source }: { runId: string; policie
       {reform ? <p className="text-xs text-slate-700">{t.taxReform.limits}</p> : null}
 
       <div className="rounded-lg border border-slate-200 bg-white p-3">
-        <RunViews runs={[{ id: runId, label: "", metadata }]} year={year} source={source} rangeOf={(_, column, one) => rangeOf(sensitivity, column, one)} />
+        <RunViews runs={[{ id: runId, label: "", metadata }]} years={years} year={year} source={source} rangeOf={(_, column, one) => rangeOf(sensitivity, column, one)} />
       </div>
 
       <p className="text-xs text-slate-500">

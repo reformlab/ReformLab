@@ -532,7 +532,7 @@ export const fr: Texts = {
     winners: "Foyers fiscaux gagnants",
     losers: "Foyers fiscaux perdants",
     onAverage: (amount) => `${amount} par an en moyenne`,
-    limits: "Avant de conclure sur les perdants ou sur un type de famille, lisez les limites de la population à l'étape 2, sous « Avant de l'utiliser ».",
+    limits: "Avant de conclure sur les perdants, sur un type de famille ou sur les hauts revenus, lisez les limites de la population à l'étape 2, sous « Avant de l'utiliser ».",
   },
 
   equipment: {
@@ -590,6 +590,7 @@ export const fr: Texts = {
     hide: "Masquer les chiffres",
     moreLines: (shown) => `Les ${shown} premières lignes. Le fichier CSV les contient toutes.`,
     noImage: "Ce navigateur n'a pas pu créer l'image",
+    failed: "Ce graphique n'a pas pu être dessiné : choisissez autre chose à regarder. Le reste de la page n'est pas touché.",
   },
   views: {
     look: "Regarder",
@@ -607,7 +608,7 @@ export const fr: Texts = {
       effect: "Effet en euros",
       winners: "Gagnants et perdants",
       share: "Effet en part du revenu",
-      spread: "Dispersion dans un groupe",
+      spread: "Dispersion",
       distribution: "Répartition des montants",
       points: "Un point par ligne",
       budget: "Budget de l'État",
@@ -677,7 +678,8 @@ export const fr: Texts = {
   },
 
   comparison: {
-    title: "Effet sur le revenu des ménages",
+    title: "Simulations côte à côte",
+    table: "Écart avec la première simulation",
     notPossible: (why) => `Ces simulations ne peuvent pas être comparées. ${why}.`,
     otherStart: (starts) =>
       `Ces simulations n'ont pas le même point de départ : leurs effets ne peuvent pas être comparés. ${starts}. Relancez-les avec le même.`,
@@ -749,12 +751,13 @@ export const fr: Texts = {
     results: {
       summary: "Au-dessus de zéro, le revenu augmente. Au-dessous, il baisse.",
       tips: [
-        "Changez l'année au-dessus du graphique. Si la population en dit plus sur ses ménages, groupez-les aussi par logement ou par chauffage",
+        "Choisissez au-dessus du graphique ce qu'il montre, et par quels groupes : par dixième, par année, ou selon ce que la population dit de ses ménages, comme leur chauffage",
+        "Sous chaque graphique : ses chiffres dans un tableau, et le téléchargement en image ou en CSV",
         "Chaque simulation est conservée : retrouvez-la dans la liste, et cochez-en plusieurs pour les comparer",
       ],
       words: [
         { word: "Dixième", meaning: "Les ménages sont classés selon leur revenu, divisé par leurs unités de consommation quand la population les donne, et les foyers fiscaux selon leur revenu par part. Ils sont ensuite répartis en dix groupes de même taille, sauf si beaucoup ont le même revenu." },
-        { word: "Fourchette", meaning: "De combien un chiffre varie quand une hypothèse documentée change. Ce n'est pas un intervalle de confiance. Sous le graphique, un tableau nomme l'hypothèse qui donne chaque extrémité." },
+        { word: "Fourchette", meaning: "De combien un chiffre varie quand une hypothèse documentée change. Ce n'est pas un intervalle de confiance. Plus bas dans la page, un tableau nomme l'hypothèse qui donne chaque extrémité." },
       ],
     },
     onePopulation: {

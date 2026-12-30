@@ -556,7 +556,7 @@ export const en = {
     winners: "Tax households that gain",
     losers: "Tax households that lose",
     onAverage: (amount: string) => `${amount} a year on average`,
-    limits: "Before you conclude on losers or on one kind of family, read the limits of the population in step 2, under Before you use it.",
+    limits: "Before you conclude on losers, on one kind of family or on high incomes, read the limits of the population in step 2, under Before you use it.",
   },
 
   equipment: {
@@ -615,6 +615,7 @@ export const en = {
     hide: "Hide the figures",
     moreLines: (shown: number) => `The first ${shown} lines. The CSV file has them all.`,
     noImage: "This browser could not make the image",
+    failed: "This chart could not be drawn: choose something else to look at. The rest of the page is not affected.",
   },
   views: {
     look: "Look at",
@@ -632,7 +633,7 @@ export const en = {
       effect: "Effect in euros",
       winners: "Winners and losers",
       share: "Effect as a share of income",
-      spread: "Spread within a group",
+      spread: "Spread",
       distribution: "Number by amount",
       points: "One point per row",
       budget: "State budget",
@@ -703,7 +704,8 @@ export const en = {
   },
 
   comparison: {
-    title: "Effect on household income",
+    title: "Runs side by side",
+    table: "Difference from the first run",
     notPossible: (why: string) => `These runs cannot be compared. ${why}.`,
     otherStart: (starts: string) =>
       `These runs do not have the same starting point, so their effects cannot be compared: ${starts}. Run them again with the same one.`,
@@ -775,12 +777,13 @@ export const en = {
     results: {
       summary: "Above zero, income goes up. Below zero, it goes down.",
       tips: [
-        "Change the year above the chart. If the population says more of its households, group them by housing or heating too",
+        "Choose above the chart what it shows, and by which groups: by tenth, by year, or by what the population says of its households, such as their heating",
+        "Under each chart: its figures in a table, and the chart as an image or its figures as a CSV file",
         "Each run is kept: find it again in the list, and tick several to compare them",
       ],
       words: [
         { word: "Tenth", meaning: "Households are sorted by income, divided by their consumption units when the population gives them, and tax households by income per tax part. They are then split into ten groups of the same size, unless many have the same income." },
-        { word: "Range", meaning: "How far a figure moves when one documented input changes. It is not a confidence interval. Under the chart, a table names the input behind each end." },
+        { word: "Range", meaning: "How far a figure moves when one documented input changes. It is not a confidence interval. Lower on the page, a table names the input behind each end." },
       ],
     } as HelpEntry,
     onePopulation: {

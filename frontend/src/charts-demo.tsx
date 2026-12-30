@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { setAuthToken } from "@/api/client";
-import { getSensitivity } from "@/api/indicators";
-import type { SensitivityResponse } from "@/api/types";
+import { getEffects, getSensitivity } from "@/api/indicators";
+import type { AboutRun, SensitivityResponse } from "@/api/types";
 import { rangeOf } from "@/components/simulation/effects";
 import { RunViews } from "@/components/simulation/RunViews";
 import { setLanguage } from "@/language";
@@ -25,7 +25,9 @@ const runs = q.get("runs")!.split(",").map((one) => { const [id, label] = one.sp
 setLanguage((q.get("lang") ?? "fr") as "fr" | "en");
 function Demo() {
   const [found, setFound] = useState<Record<string, SensitivityResponse>>({});
-  useEffect(() => { for (const { id } of runs) getSensitivity(id).then((one) => setFound((all) => ({ ...all, [id]: one })), () => undefined); }, []);
-  return <main className="mx-auto max-w-[1100px] bg-white p-3 font-sans"><RunViews runs={runs} year={Number(q.get("year") ?? 2026)} source="Taxe carbone à 100 € par tonne, rendue aux ménages à parts égales. Population : ménages français, 2019. ReformLab." rangeOf={(run, column, year) => rangeOf(found[run] ?? null, column, year)} /></main>;
+  const [about, setAbout] = useState<{ metadata: AboutRun; years: number[] }[]>([]);
+  useEffect(() => { void Promise.all(runs.map(({ id }) => getEffects(id))).then((all) => setAbout(all.map(({ metadata, data }) => ({ metadata, years: [...new Set(data.year)] })))); for (const { id } of runs) getSensitivity(id).then((one) => setFound((all) => ({ ...all, [id]: one })), () => undefined); }, []);
+  if (about.length === 0) return null;
+  return <main className="mx-auto max-w-[1100px] bg-white p-3 font-sans"><RunViews runs={runs.map((run, i) => ({ ...run, metadata: about[i].metadata }))} years={about[0].years} year={Number(q.get("year") ?? 2026)} source="Taxe carbone à 100 € par tonne, rendue aux ménages à parts égales. Population : ménages français, 2019. ReformLab." rangeOf={(run, column, year) => rangeOf(found[run] ?? null, column, year)} /></main>;
 }
 fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: '{"password":"x"}' }).then((r) => r.json()).then(({ token }) => { setAuthToken(token); createRoot(document.getElementById("root")!).render(q.has("decisions") ? <main className="mx-auto max-w-[1100px] bg-white p-3 font-sans"><Decisions /></main> : <Demo />); });

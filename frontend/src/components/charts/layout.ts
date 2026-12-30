@@ -10,6 +10,8 @@ import { type Color, type Column, type Drawing, type DrawingOf, type Line, type 
 /** Pixels of a letter of the axes, on average, and of a letter of an amount: digits are wide. */
 export const LETTER = 6.4;
 export const DIGIT = 7.4;
+/** Pixels of an amount written at the end of a bar: all but spaces and points are about as wide. */
+export const widthOf = (text: string) => [...text].reduce((sum, letter) => sum + (/[\s.,]/.test(letter) ? 3 : 7), 0);
 export const HEIGHT = 260;
 export const AXIS_TEXT = { fontSize: 12, fill: brand.slate500 };
 export const AXIS = { tick: AXIS_TEXT, tickLine: false, axisLine: false } as const;
