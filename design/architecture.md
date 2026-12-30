@@ -58,7 +58,7 @@ React, in `frontend/src`. Everything the user chooses is one object, the `Scenar
 | `computation/` | Engines. `openfisca_api_adapter.py` applies the carbon tax to a table of households, and calls OpenFisca for the income tax. `tax_households.py` turns a table of tax households into what OpenFisca reads, `tax_sensitivity.py` gives the range | `adapter.py`, `types.py` |
 | `orchestrator/` | The loop over the years and the panel | `runner.py`, `steps.py`, `panel.py` |
 | `investment/` | Electric cars bought, gas and oil left | `logit.py`, `calibration.py` |
-| `indicators/` | Results by group of households and the effects read from them, statistics, budget, winners and losers | `groups.py`, `tables.py` |
+| `indicators/` | Results by group of households and the effects read from them, statistics, budget, winners and losers, and the table of each chart | `groups.py`, `tables.py`, `views.py` |
 | `governance/` | Manifest, hashes, replication package, memory check | `manifest.py`, `replication.py` |
 | `data/` | Weights of households, emission factors | `weights.py`, `emission_factors.py` |
 | `population/` | Columns and units of a table, what is refused, the folder of each population, methods to build one | `table.py`, `library.py`, `synthesis.py` |
@@ -114,6 +114,8 @@ class ParkingLevyParameters(PolicyParameters, policy_type="parking_levy"):
 **A step of the yearly loop.** A function `(year, state) -> state`, given to `run_scenario(steps=...)`. It runs after the computation.
 
 **A text that a person reads.** In English and in French: `Text(en, fr)` of `text.py` in Python, `{"en": ..., "fr": ...}` in JSON and YAML files, a line in `language/en.ts` and the same one in `language/fr.ts` for the screen. A sentence with values is a function, since the order of words differs. What programs read has one language, English: names of columns, `str(error)`. What the user wrote is never translated.
+
+**A chart.** A function in `indicators/views.py` that returns a flat table, one line per bar, box or point, then its line in `_VIEWS`. `POST /api/views` gives it to the screen, which draws it with a component of `frontend/src/components/charts/` and computes nothing. See `charts.md`.
 
 **An indicator.** If sums are enough, a function that takes the table of groups, as `effects` in `indicators/groups.py`: it then works for every run. Else a function in `indicators/tables.py` that takes the panel and returns an `IndicatorResult`, then a line in `SimulationResult.indicators` and in `routes/indicators.py`.
 
