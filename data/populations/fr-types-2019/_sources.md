@@ -25,6 +25,8 @@ Logements par énergie de chauffage, en millions (D, 2019), même tolérance de 
 | Gaz | 10,58 | 10,18 | -3,8 % | 10,49 | -0,9 % |
 | Fioul, butane ou propane | 3,42 | 3,57 | +4,4 % | 3,56 | +4,1 % |
 
+Ce contrôle est presque vrai par construction : les parts ont été ramenées à celles de cette source (méthode, point 3). Il vérifie l'étape, pas la population.
+
 Par dixième de niveau de vie (euros par ménage) :
 
 | | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
@@ -70,7 +72,7 @@ Une variante à la fois (`sensitivity.json`, écrit par le script). C'est une pl
 
 1. **Voitures.** `fr-types-2019` : pour chaque dixième et chaque nombre de voitures (0, 1, 2, 3 ou plus), litres = voitures × kilomètres × litres aux 100 km (B). Le kilométrage publié d'un dixième vaut pour toutes ses voitures ; il est partagé entre essence et diesel avec le rapport national (12 990 km contre 8 201). Les voitures d'énergie inconnue sont réparties comme les autres, les électriques et le GPL ne sont pas comptés. `fr-households-2019` : la même multiplication pour chacune des 18 693 voitures de l'enquête (A). Les litres aux 100 km de 4 373 voitures et les kilomètres de 178 manquent ou sont invraisemblables : elles reçoivent la moyenne des voitures de même énergie.
 2. **Dixièmes égaux.** Un facteur par dixième sur les poids (voir plus bas).
-3. **Logement et chauffage.** Chaque ligne est répartie selon les parts du recensement (C) parmi les ménages semblables : même nombre de voitures pour `fr-types-2019` ; même département, statut d'occupation, nombre de voitures, nombre de personnes et âge pour `fr-households-2019`. Dans ce second cas, il faut au moins 100 lignes du recensement ; sinon le dernier critère est abandonné, ce qui arrive pour 135 ménages sur 13 825. Ces logements sont ceux de 2021 à 2025. Le fioul reculait vite : 2,99 millions de logements en 2019, 2,25 en 2023 (D). Chaque logement du recensement est donc d'abord multiplié par un facteur, la part de son énergie en 2019 sur sa part en 2023 (D) : 1,33 pour le fioul, le butane et le propane, 1,01 pour le gaz, 0,94 pour le reste.
+3. **Logement et chauffage.** Chaque ligne est répartie selon les parts du recensement (C) parmi les ménages semblables : même nombre de voitures pour `fr-types-2019` ; même département, statut d'occupation, nombre de voitures, nombre de personnes et âge pour `fr-households-2019`. Dans ce second cas, il faut au moins 100 lignes du recensement ; sinon le dernier critère est abandonné, ce qui arrive pour 135 ménages sur 13 825. Ces logements sont ceux de 2021 à 2025. Le fioul reculait vite : 2,99 millions de logements en 2019, 2,25 en 2023 (D). Chaque logement du recensement est donc d'abord multiplié par un facteur, la part de son énergie en 2019 sur sa part en 2023 (D) : 1,33 pour le fioul, le butane et le propane, 1,01 pour le gaz, 0,94 pour le reste. Hypothèse : le fioul a reculé aussi vite partout, en maison comme en appartement.
 4. **Gaz et fioul.** Proportionnels à la surface des logements chauffés avec cette énergie, puis calés sur la consommation nationale du résidentiel en 2019, en climat réel (D).
 5. **Revenu.** Niveau de vie moyen du dixième (S7) × unités de consommation, puis calé sur le revenu disponible moyen de 2018 (S6) : le facteur est de 1,009.
 

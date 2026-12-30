@@ -245,6 +245,17 @@ def shared_assumptions(link: str, link_range: str) -> list[Assumption]:
             "surface whatever their income.",
         ),
         Assumption(
+            "homes_of_2019",
+            "Homes heated with oil, over those of the census of 2021 to 2025",
+            round(homes_heated_with(2019)["oil"] / homes_heated_with(2023)["oil"], 2),
+            "times",
+            "1 (homes as counted) to 1.33. With 1, each home heated with oil burns a third more of it; "
+            "the total does not move, and tenths by less than 1 %",
+            source="D for the homes of 2019 and 2023",
+            assumption="Oil heating went back as fast in houses and flats, in every department and for "
+            "every household.",
+        ),
+        Assumption(
             "heating_use",
             "Gas and oil used by square metre",
             "the same in every home heated with that energy",
@@ -335,6 +346,8 @@ def heating_checks(households: pa.Table) -> list[Check]:
             "million homes",
             "D, sheet parc_residences, 2019",
             0.10,
+            "Almost true by construction: the shares were brought to those of this source. It checks the "
+            "step, not the population.",
         )
         for name, homes in published.items()
     ]

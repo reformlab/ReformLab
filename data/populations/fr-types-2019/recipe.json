@@ -253,6 +253,15 @@
       "assumption": "No public file gives both the income and the heating of a household. Two households alike in the other columns are supposed to have the same heating and the same surface whatever their income."
     },
     {
+      "name": "homes_of_2019",
+      "label": "Homes heated with oil, over those of the census of 2021 to 2025",
+      "value": 1.33,
+      "unit": "times",
+      "range": "1 (homes as counted) to 1.33. With 1, each home heated with oil burns a third more of it; the total does not move, and tenths by less than 1 %",
+      "source": "D for the homes of 2019 and 2023",
+      "assumption": "Oil heating went back as fast in houses and flats, in every department and for every household."
+    },
+    {
       "name": "heating_use",
       "label": "Gas and oil used by square metre",
       "value": "the same in every home heated with that energy",
@@ -454,7 +463,7 @@
       "unit": "million homes",
       "source": "D, sheet parc_residences, 2019",
       "tolerance": 0.1,
-      "explanation": "",
+      "explanation": "Almost true by construction: the shares were brought to those of this source. It checks the step, not the population.",
       "passed": true
     },
     {
@@ -464,7 +473,7 @@
       "unit": "million homes",
       "source": "D, sheet parc_residences, 2019",
       "tolerance": 0.1,
-      "explanation": "",
+      "explanation": "Almost true by construction: the shares were brought to those of this source. It checks the step, not the population.",
       "passed": true
     }
   ],
