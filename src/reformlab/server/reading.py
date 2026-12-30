@@ -3,7 +3,8 @@
 """What a run says, in few words and figures: its effects, their range and their limits, for the MCP server.
 
 The figures come from the functions behind the routes, those of the screen. Here they are only put together
-and rounded: whole numbers from 10, in million EUR for the country and in EUR for a household.
+and rounded to whole numbers, in million EUR for the country and in EUR for a household. Below 1, one digit
+is kept.
 """
 
 from __future__ import annotations
@@ -70,6 +71,7 @@ def read(run_id: str, group_by: str) -> Reading:
             "The range is the lowest and the highest result when one documented input changes at a time. "
             "It is not a confidence interval."
         ]
+        limits += [] if group_by == DECILE else ["Groups other than tenths have no range."]
     except Refusal as exc:
         limits = [f"The figures have no range. {exc.why}."]
     for row in rows if variants else ():
@@ -102,7 +104,12 @@ def _limits(manifest: RunManifest, recipe: Answer) -> list[str]:
     compared = next(entry["value"] for entry in manifest.assumptions if entry["key"] == COMPARISON_POINT)
     parts = [compared, *compared.values()]
     limits += [part["assumption"] for part in parts if isinstance(part, Mapping) and "assumption" in part]
-    limits += (recorded_investment(manifest.assumptions) or {}).get("assumptions", [])
+    if bought := recorded_investment(manifest.assumptions):
+        limits.append(
+            "The range of the shares of cars and homes is not that of the effect of the policies: the same "
+            "inputs also change these shares with the law in force."
+        )
+        limits += bought["assumptions"]
     limits += manifest.warnings
     for check in recipe.get("checks", []):
         if not check["passed"]:
@@ -147,7 +154,7 @@ def _figure(row: Answer, name: str, unit: float = 1) -> Any:
 
 
 def _rounded(value: float) -> float:
-    return round(value) if abs(value) >= 10 else round(value, 2) + 0.0
+    return round(value) if abs(value) >= 1 else float(f"{value:.1g}") or 0
 
 
 def causes_of_range(run: Reading) -> Answer:
@@ -167,8 +174,8 @@ def equipment(run_id: str, year: int) -> Answer:
     response = read_investment(IndicatorRequest(run_id=run_id), get_result_cache(), get_result_store())
     return {
         row["equipment"]: {
-            "policies_pct": [round(row[key], 1) for key in ("policies", "lowest", "highest")],
-            "current_law_pct": round(row["current_law"], 1),
+            "with_policies": [round(row[key], 1) for key in ("policies", "lowest", "highest")],
+            "with_current_law": round(row["current_law"], 1),
         }
         for row in _rows(response)
         if row["year"] == year
