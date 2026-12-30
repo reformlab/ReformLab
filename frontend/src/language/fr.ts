@@ -123,9 +123,10 @@ export const fr: Texts = {
     open: "Ouvrir des politiques enregistrées",
     save: "Enregistrer ces politiques",
     toAdd: "Politiques à ajouter",
+    kind: "Type de politique",
     kinds: { carbon_tax: "Taxe carbone", tax_benefit: "Impôt sur le revenu" },
     aboutTaxReform: (year) => `Se simule seule, pour ${year} uniquement, avec une population de foyers fiscaux.`,
-    alone: "Une réforme de l'impôt sur le revenu se simule seule : retirez d'abord les politiques de ce scénario.",
+    alone: "Une réforme de l'impôt sur le revenu se simule seule : retirez d'abord ce que contient ce scénario.",
     fromLaw: "Réforme de l'impôt sur le revenu",
     fromLawText: (year) => `Partez de la loi appliquée aux revenus de ${year}, et changez vous-même ses valeurs.`,
     addOne: (name) => `Ajouter ${name}`,
@@ -148,7 +149,7 @@ export const fr: Texts = {
     inForce: (value) => `En vigueur : ${value}`,
     between: (low, high) => `de ${low} à ${high}`,
     outOfBounds: (low, high) => `Doit aller de ${low} à ${high}`,
-    putBack: "Rétablir",
+    putBack: (value) => `Rétablir ${value}`,
     putBackOne: (label) => `Rétablir la valeur en vigueur : ${label}`,
     valuesInForce: "Valeurs en vigueur",
     valuesOfReform: "Valeurs de la réforme",
@@ -523,7 +524,7 @@ export const fr: Texts = {
     highest: "Résultat le plus élevé, et hypothèse qui le donne",
     taxByInput: "Taxe payée par les ménages selon chaque hypothèse",
     listed: "Les sources figurent à l'étape 2, sous « Sources et vérifications ».",
-    official: (gap, amount) => `Comparé à un chiffrage officiel, écart de ${gap} : ${amount} selon `,
+    official: (gap, amount) => `Comparé à un chiffrage officiel, écart de ${gap} : ${amount}. Source :`,
     notVerified: "Non vérifié : ReformLab n'a pas de chiffrage officiel auquel comparer ce résultat.",
   },
 
@@ -542,7 +543,7 @@ export const fr: Texts = {
     winners: "Foyers fiscaux gagnants",
     losers: "Foyers fiscaux perdants",
     onAverage: (amount) => `${amount} par an en moyenne`,
-    limits: "Ce que cette population ne permet pas de conclure est dit à l'étape 2, sous « Avant de l'utiliser ».",
+    limits: "Avant de conclure sur les perdants ou sur un type de famille, lisez les limites de la population à l'étape 2, sous « Avant de l'utiliser ».",
   },
 
   equipment: {
@@ -666,13 +667,13 @@ export const fr: Texts = {
       words: [],
     },
     results: {
-      summary: "Au-dessus de zéro, le revenu des ménages augmente. Au-dessous, il baisse.",
+      summary: "Au-dessus de zéro, le revenu augmente. Au-dessous, il baisse.",
       tips: [
         "Changez l'année au-dessus du graphique. Si la population en dit plus sur ses ménages, groupez-les aussi par logement ou par chauffage",
         "Chaque simulation est conservée : retrouvez-la dans la liste, et cochez-en plusieurs pour les comparer",
       ],
       words: [
-        { word: "Dixième", meaning: "Les ménages sont classés selon leur revenu, divisé par leurs unités de consommation quand la population les donne, puis répartis en dix groupes. Ces groupes ont la même taille, sauf si de nombreux ménages ont le même revenu." },
+        { word: "Dixième", meaning: "Les ménages sont classés selon leur revenu, divisé par leurs unités de consommation quand la population les donne, et les foyers fiscaux selon leur revenu par part. Ils sont ensuite répartis en dix groupes de même taille, sauf si beaucoup ont le même revenu." },
         { word: "Fourchette", meaning: "De combien un chiffre varie quand une hypothèse documentée change. Ce n'est pas un intervalle de confiance. Sous le graphique, un tableau nomme l'hypothèse qui donne chaque extrémité." },
       ],
     },

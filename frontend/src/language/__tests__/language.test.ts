@@ -28,7 +28,7 @@ describe("the texts of the screen", () => {
 
   it("are translated: what is the same in both languages is in this list", () => {
     expect(english.filter(([place, text]) => typeof text === "string" && french.get(place) === text).map(([, text]) => text)).toEqual([
-      "Source", "Population", "cat", "Type", "Sources", "Population",
+      "Source", "Population", "cat", "Type", "Sources", "Population", "Part",
     ]);
   });
 });

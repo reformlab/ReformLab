@@ -140,9 +140,10 @@ export const en = {
     open: "Open saved policies",
     save: "Save these policies",
     toAdd: "Policies to add",
+    kind: "Kind of policy",
     kinds: { carbon_tax: "Carbon tax", tax_benefit: "Income tax" } as Record<string, string>,
     aboutTaxReform: (year: number) => `Simulated alone, for ${year} only, with a population of tax households.`,
-    alone: "A reform of the income tax is simulated alone: remove the policies of this scenario first.",
+    alone: "A reform of the income tax is simulated alone: remove what this scenario has first.",
     fromLaw: "Reform of the income tax",
     fromLawText: (year: number) => `Start from the law applied to the incomes of ${year}, and change its values yourself.`,
     addOne: (name: string) => `Add ${name}`,
@@ -165,7 +166,7 @@ export const en = {
     inForce: (value: string) => `In force: ${value}`,
     between: (low: string, high: string) => `from ${low} to ${high}`,
     outOfBounds: (low: string, high: string) => `Must be from ${low} to ${high}`,
-    putBack: "Put back",
+    putBack: (value: string) => `Put back ${value}`,
     putBackOne: (label: string) => `Put back the value in force: ${label}`,
     valuesInForce: "Values in force",
     valuesOfReform: "Values of the reform",
@@ -546,7 +547,7 @@ export const en = {
     highest: "Highest result, and the input that gives it",
     taxByInput: "Tax paid by households with each input",
     listed: "The sources are listed in step 2, under Sources and checks.",
-    official: (gap: string, amount: string) => `Compared with an official costing, gap of ${gap}: ${amount} according to `,
+    official: (gap: string, amount: string) => `Compared with an official costing, gap of ${gap}: ${amount}. Source:`,
     notVerified: "Not verified: ReformLab has no official costing to compare this result with.",
   },
 
@@ -567,7 +568,7 @@ export const en = {
     winners: "Tax households that gain",
     losers: "Tax households that lose",
     onAverage: (amount: string) => `${amount} a year on average`,
-    limits: "What this population cannot tell is said in step 2, under Before you use it.",
+    limits: "Before you conclude on losers or on one kind of family, read the limits of the population in step 2, under Before you use it.",
   },
 
   equipment: {
@@ -692,13 +693,13 @@ export const en = {
       words: [],
     } as HelpEntry,
     results: {
-      summary: "Above zero, households gain income. Below zero, they lose some.",
+      summary: "Above zero, income goes up. Below zero, it goes down.",
       tips: [
         "Change the year above the chart. If the population says more of its households, group them by housing or heating too",
         "Each run is kept: find it again in the list, and tick several to compare them",
       ],
       words: [
-        { word: "Tenth", meaning: "Households are sorted by income, divided by their consumption units when the population gives them, and split into ten groups. The groups have the same size unless many households have the same income." },
+        { word: "Tenth", meaning: "Households are sorted by income, divided by their consumption units when the population gives them, and tax households by income per tax part. They are then split into ten groups of the same size, unless many have the same income." },
         { word: "Range", meaning: "How far a figure moves when one documented input changes. It is not a confidence interval. Under the chart, a table names the input behind each end." },
       ],
     } as HelpEntry,

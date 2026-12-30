@@ -54,7 +54,7 @@ React, in `frontend/src`. Everything the user chooses is one object, the `Scenar
 |---|---|---|
 | `templates/` | Policies: one class of values per type, their files, the sets saved by a user | `schema.py`, `policy_format.py` |
 | `templates/carbon_tax/` | Carbon taxes: formula, law in force, range of the results | `compute.py`, `current_law.py`, `sensitivity.py` |
-| `templates/tax_benefit.py` | Reforms of the income tax: the parameters that can change, with their bounds | |
+| `templates/parameters.py`, `tax_benefit.py` | What a user can change in a policy, one number at a time, and the list of the income tax | |
 | `computation/` | Engines. `openfisca_api_adapter.py` applies the carbon tax to a table of households, and calls OpenFisca for the income tax. `tax_households.py` turns a table of tax households into what OpenFisca reads, `tax_sensitivity.py` gives the range | `adapter.py`, `types.py` |
 | `orchestrator/` | The loop over the years and the panel | `runner.py`, `steps.py`, `panel.py` |
 | `investment/` | Electric cars bought, gas and oil left | `logit.py`, `calibration.py` |
@@ -101,7 +101,7 @@ All the rest is calibration. The file `investment.json` of a population gives 27
 
 ## How to add something
 
-**A type of policy.** A class with its values and its name in `templates/schema.py`. Files, saved sets and manifests then know it. To simulate it, the engine needs a formula, and the server must stop refusing it (`LIVE_READY_TYPES` in `routes/templates.py`). Each amount needs a source.
+**A type of policy.** A class with its values and its name in `templates/schema.py`. Files, saved sets and manifests then know it. To simulate it, the engine needs a formula, and the server must stop refusing it (`LIVE_READY_TYPES` in `routes/templates.py`). Each amount needs a source. A class with `can_change`, a list of `Parameter` (`templates/parameters.py`), and `changes`, the new values by name, has its form on screen without more code: `/api/templates` gives the list and `ParametersForm.tsx` draws it.
 
 ```python
 @dataclass(frozen=True)

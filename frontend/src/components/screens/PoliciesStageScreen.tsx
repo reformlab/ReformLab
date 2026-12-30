@@ -16,7 +16,7 @@ import { say, t, type Written } from "@/language";
 import { toastError } from "@/utils/errors";
 import { canJoin, isTaxReform, listText, policiesRequest, policyFromTemplate, taxReformWith, yearsOf } from "@/utils/policies";
 import { yearsText } from "@/utils/runs";
-import { changed, whereSaved } from "@/utils/scenario";
+import { changed, whatPoliciesLack, whereSaved } from "@/utils/scenario";
 
 const TYPING_MS = 500;
 
@@ -54,6 +54,7 @@ export function PoliciesStageScreen() {
   const { policies, settings } = scenario;
   const [dialog, setDialog] = useState<"save" | "open" | null>(null);
   const [opening, setOpening] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
   const overlaps = useOverlaps(policies);
 
   // On a phone, what is added goes far under the list: bring it on screen
@@ -67,7 +68,12 @@ export function PoliciesStageScreen() {
   const available = templates.filter((template) => template.runtime_availability === "live_ready");
   const others = templates.filter((template) => template.runtime_availability !== "live_ready");
   const types = [...new Set(available.map(({ type }) => type))];
+  const kind = picked ?? policies.find(({ policy_type }) => types.includes(policy_type))?.policy_type ?? types[0] ?? "";
+  const ofKind = available.filter(({ type }) => type === kind);
+  const possible = canJoin(kind, policies);
   const reform = isTaxReform(policies);
+  // The server keeps no reform that changes nothing, or with a value it cannot read
+  const cannotBeSaved = policies.length === 0 || (reform && whatPoliciesLack(scenario, templates).length > 0);
 
   async function openSet(name: string) {
     setOpening(true);
@@ -92,7 +98,7 @@ export function PoliciesStageScreen() {
           <Button size="sm" variant="outline" onClick={() => { setDialog("open"); }}>
             <FolderOpen className="h-3.5 w-3.5" /> {t.policies.open}
           </Button>
-          <Button size="sm" variant="outline" disabled={policies.length === 0} onClick={() => { setDialog("save"); }}>
+          <Button size="sm" variant="outline" disabled={cannotBeSaved} onClick={() => { setDialog("save"); }}>
             <Save className="h-3.5 w-3.5" /> {t.policies.save}
           </Button>
         </div>
@@ -101,36 +107,36 @@ export function PoliciesStageScreen() {
       <div className="grid gap-4 lg:grid-cols-2">
         <section aria-label={t.policies.toAdd} className="space-y-2">
           <h2 className="text-sm font-semibold text-slate-700">{t.policies.toAdd}</h2>
-          {types.map((type) => {
-            const ofType = available.filter((template) => template.type === type);
-            const possible = canJoin(type, policies);
-            return (
-              <div key={type} className="space-y-2">
-                <h3 className="pt-1 text-xs font-semibold text-slate-600">{t.policies.kinds[type] ?? type}</h3>
-                {isTaxReform([{ policy_type: type }]) ? (
-                  <p className="text-xs text-slate-600">{t.policies.aboutTaxReform(ofType[0].start_year)}</p>
-                ) : null}
-                {possible ? null : <p className="text-xs text-amber-800">{t.policies.alone}</p>}
-                {startsOf(ofType, policies).map(({ name, description, policy }) => (
-                  <article key={say(name)} aria-label={say(name)} className="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <h4 className="text-sm font-medium text-slate-900">{say(name)}</h4>
-                      <p className="text-xs text-slate-600">{say(description)}</p>
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={!possible}
-                      aria-label={t.policies.addOne(say(name))}
-                      onClick={() => { changeScenario({ policies: [...policies, policy] }); }}
-                    >
-                      <Plus className="h-3.5 w-3.5" /> {t.add}
-                    </Button>
-                  </article>
-                ))}
+          {types.length > 1 ? (
+            <div role="group" aria-label={t.policies.kind} className="flex flex-wrap gap-1.5">
+              {types.map((one) => (
+                <Button key={one} size="sm" variant={one === kind ? "default" : "outline"} aria-pressed={one === kind} onClick={() => { setPicked(one); }}>
+                  {t.policies.kinds[one] ?? one}
+                </Button>
+              ))}
+            </div>
+          ) : null}
+          {isTaxReform([{ policy_type: kind }]) ? (
+            <p className="text-xs text-slate-600">{t.policies.aboutTaxReform(ofKind[0].start_year)}</p>
+          ) : null}
+          {possible ? null : <p className="text-xs text-amber-800">{t.policies.alone}</p>}
+          {startsOf(ofKind, policies).map(({ name, description, policy }) => (
+            <article key={say(name)} aria-label={say(name)} className="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <div className="min-w-0 flex-1 space-y-1">
+                <h3 className="text-sm font-medium text-slate-900">{say(name)}</h3>
+                <p className="text-xs text-slate-600">{say(description)}</p>
               </div>
-            );
-          })}
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!possible}
+                aria-label={t.policies.addOne(say(name))}
+                onClick={() => { changeScenario({ policies: [...policies, policy] }); }}
+              >
+                <Plus className="h-3.5 w-3.5" /> {t.add}
+              </Button>
+            </article>
+          ))}
           {others.length > 0 ? (
             <p className="text-xs text-slate-600">
               {t.policies.notInList(

@@ -259,19 +259,20 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
           <Figure key={name} label={label} value={format(value)} range={rangeText(rangeOf(sensitivity, name, year), format)} />
         ))}
         {reform ? ([
-          [t.taxReform.winners, data.winners[first], data.mean_gain[first]],
-          [t.taxReform.losers, data.losers[first], data.mean_loss[first]],
-        ] as const).map(([label, count, mean]) => (
-          <Figure key={label} label={label} value={formatCount(count)} range={mean === null ? null : t.taxReform.onAverage(signed(mean))} />
+          [t.taxReform.winners, data.winners[first], data.mean_gain[first], 1],
+          [t.taxReform.losers, data.losers[first], data.mean_loss[first], -1],
+        ] as const).map(([label, count, mean, sign]) => (
+          <Figure key={label} label={label} value={formatCount(count)} range={mean === null ? null : t.taxReform.onAverage(signed(sign * mean))} />
         )) : null}
       </div>
 
       {metadata.official_cost ? (
         <p className="text-xs text-slate-700">
-          {words.official(formatPercent(Math.abs(metadata.official_cost.gap)), formatTotal(metadata.official_cost.amount))}
+          {words.official(formatPercent(Math.abs(metadata.official_cost.gap)), formatTotal(metadata.official_cost.amount, 2))}{" "}
           <Source text={metadata.official_cost.source} />
         </p>
       ) : reform ? <p className="text-xs font-medium text-amber-800">{words.notVerified}</p> : null}
+      {reform ? <p className="text-xs text-slate-700">{t.taxReform.limits}</p> : null}
 
       <div className="rounded-lg border border-slate-200 bg-white p-3">
         <p className="text-xs text-slate-500">
@@ -318,7 +319,6 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
           words.averages(formatNumber(households), chosen !== undefined),
           sorted.note,
           words.leftOut,
-          ...(reform ? [t.taxReform.limits] : []),
           ...(metadata.population_name ? [words.population(say(metadata.population_name))] : []),
           ...(metadata.population_years.length > 0
             ? [words.estimates(metadata.population_years.join(", "), metadata.investment_decisions)]

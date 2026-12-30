@@ -126,11 +126,11 @@ export const fuelsText = (fuels: readonly Fuel[]): string => listText(fuels.map(
 
 /**
  * "Carbon tax, €80 per tonne on motor fuels". Fuels are only named when some are left out. A reform of the income tax
- * comes with the values it changes when `templates` say what they are.
+ * is the values it changes when `templates` say what they are, or else its name.
  */
 export const policiesText = (policies: Policy[], years: Years, templates: Template[] = []): string =>
   policies.map((policy) => {
-    if (isTaxReform([policy])) return [say(policy.name), ...changesText(policy, parametersOf(policy, templates))].join(" · ");
+    if (isTaxReform([policy])) return changesText(policy, parametersOf(policy, templates)).join(" · ") || say(policy.name);
     const only = policy.policy_type === "carbon_tax" && fuelsOf([policy], false).length > 0;
     return t.policies.withRate(say(policy.name), rateText(policy, years), only ? fuelsText(fuelsOf([policy])) : null);
   }).join(" + ");

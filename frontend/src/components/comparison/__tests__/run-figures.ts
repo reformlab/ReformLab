@@ -3,12 +3,12 @@
 /** Effects of made-up runs with two tenths, for the comparison tests. */
 
 import { text } from "@/__tests__/mock-library";
-import type { ComparisonPoint, EffectsResponse, SensitivityResponse, TenthsBy } from "@/api/types";
+import type { EffectsResponse, SensitivityResponse, StartingPoint, TenthsBy } from "@/api/types";
 
 interface RunFigures {
   years?: number[];
   population?: string;
-  comparedWith?: ComparisonPoint;
+  comparedWith?: StartingPoint;
   weighted?: boolean;
   purchases?: boolean;
   tenthsBy?: TenthsBy;
@@ -44,7 +44,7 @@ export function effectsOf({
       population_name: population,
       population_years: [2017],
       weighted,
-      unit: "household",
+      unit: comparedWith === "tax_law" ? "tax_household" : "household",
       official_cost: null,
       compared_with: comparedWith,
       current_law_rate: comparedWith === "current_law" ? 44.6 : null,

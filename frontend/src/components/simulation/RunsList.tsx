@@ -55,7 +55,7 @@ export function RunsList({ shownId, compared, onCompare }: RunsListProps) {
               />
               <button type="button" className="min-w-0 flex-1 text-left" aria-current={id === shownId} onClick={() => { navigateTo("results", id); }}>
                 <span className="block sm:truncate text-sm text-slate-900">{title}</span>
-                {computed ? <span className="block sm:truncate text-xs text-slate-900">{computed}</span> : null}
+                {computed ? <span className="line-clamp-3 sm:line-clamp-1 text-xs text-slate-900">{computed}</span> : null}
                 <span className="block sm:truncate text-xs text-slate-600">
                   {about}{run.status !== "completed" ? ` · ${t.runs.notFinished}` : usable ? "" : ` · ${t.runs.gone}`}
                 </span>

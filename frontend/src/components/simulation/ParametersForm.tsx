@@ -6,11 +6,9 @@
  */
 
 import { useId, useState } from "react";
-import { Undo2 } from "lucide-react";
 
 import type { Parameter } from "@/api/types";
 import { Source } from "@/components/population/Source";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { say, t } from "@/language";
 import { cn } from "@/lib/utils";
@@ -57,11 +55,16 @@ export function ParametersForm({ parameters, changes, onChange }: ParametersForm
 
     return (
       <div key={name} className={cn("flex flex-wrap items-center gap-x-2 border-l-2 py-1.5 pl-2 pr-1", isChanged ? "border-blue-600 bg-blue-50" : "border-slate-200")}>
-        <div className="min-w-0 flex-1 basis-52">
+        <div className="min-w-0 flex-1 basis-44">
           <label htmlFor={`${id}-${name}`} className={cn("block text-slate-900", isChanged && "font-medium")}>{label}</label>
           <p id={`${id}-${name}-law`} className="text-slate-600">
             {t.policies.inForce(valueText(parameter, in_force))} · {t.policies.between(low, high)}
           </p>
+          {isChanged ? (
+            <button type="button" className="text-blue-700 underline" aria-label={t.policies.putBackOne(label)} onClick={() => { change(null); }}>
+              {t.policies.putBack(figureText(parameter, in_force))}
+            </button>
+          ) : null}
         </div>
         <Input
           id={`${id}-${name}`}
@@ -73,13 +76,6 @@ export function ParametersForm({ parameters, changes, onChange }: ParametersForm
           onChange={(event) => { change(event.target.value); }}
         />
         <span className="w-3 text-slate-600">{percent ? "%" : null}</span>
-        <span className="w-24">
-          {isChanged ? (
-            <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" aria-label={t.policies.putBackOne(label)} onClick={() => { change(null); }}>
-              <Undo2 className="h-3.5 w-3.5" /> {t.policies.putBack}
-            </Button>
-          ) : null}
-        </span>
         {problem ? <p id={`${id}-${name}-problem`} role="alert" className="basis-full text-red-600">{problem}</p> : null}
       </div>
     );

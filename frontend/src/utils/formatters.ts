@@ -39,10 +39,10 @@ export function formatCurrency(value: number | Unknown): string {
 export const formatRate = (value: number): string => t.euros(formatExact(value));
 
 /** An amount for a whole country: 5.2e9 → "€5.2 bn" or "5,2 Md€". */
-export function formatTotal(value: number): string {
+export function formatTotal(value: number, decimals = 1): string {
   const size = Math.abs(value);
   if (size < 1e6) return formatCurrency(size < 0.5 ? 0 : value);
-  const total = size < 1e9 ? t.euros(formatNumber(size / 1e6), "M") : t.euros(formatNumber(size / 1e9, { decimals: 1 }), "bn");
+  const total = size < 1e9 ? t.euros(formatNumber(size / 1e6), "M") : t.euros(formatNumber(size / 1e9, { decimals }), "bn");
   return `${value < 0 ? "-" : ""}${total}`;
 }
 
