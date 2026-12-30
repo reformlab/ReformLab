@@ -183,6 +183,7 @@ def test_a_country_that_is_not_installed() -> None:
 
 # The real French system. Tax amounts computed with openfisca-france 175.0.18 and
 # openfisca-core 44.2.2 on 28 February and 2 March 2026, for the income of 2024.
+# openfisca-france 177.1.10 gives the same within 50 cents.
 
 
 _TAX = "impot_revenu_restant_a_payer"  # negative: the household pays

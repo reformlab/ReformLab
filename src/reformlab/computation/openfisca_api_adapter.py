@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import difflib
 import importlib.metadata
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from typing import Any
 
 import numpy as np
@@ -180,9 +180,12 @@ class OpenFiscaApiAdapter:
         law = self._system()
         if changes:
             law = with_changes(law, changes, INCOME_YEAR)
-        due = "impot_revenu_restant_a_payer"  # nothing is asked for when the tax is 61 EUR or less
+        due = "impot_revenu_restant_a_payer"  # nothing is asked for when the tax is under 61 EUR
         persons = as_openfisca_reads_it(households, INCOME_YEAR)
-        result = _calculate(law, persons, ("rfr", "nbptr", due), INCOME_YEAR)["foyers_fiscaux"]
+        # The contribution on high incomes can be smoothed over three years, if the tax household asks for
+        # it. Nobody does here, but OpenFisca would compute the two years before: 20 times longer, 7 GB
+        not_used = [("rfr", INCOME_YEAR - 1), ("rfr", INCOME_YEAR - 2)]
+        result = _calculate(law, persons, ("rfr", "nbptr", due), INCOME_YEAR, not_used)["foyers_fiscaux"]
         # OpenFisca counts what people receive: a tax is negative, and minus zero is zero
         tax = pc.add(pc.negate(result[due]), 0.0)
         return pa.table({"income": result["rfr"], TAX_PARTS: result["nbptr"], "income_tax": tax})
@@ -255,10 +258,19 @@ def _installed_versions(core: str, country: str) -> str:
 
 
 def _calculate(
-    system: Any, population: PopulationData, names: tuple[str, ...], year: int
+    system: Any,
+    population: PopulationData,
+    names: tuple[str, ...],
+    year: int,
+    not_used: Collection[tuple[str, int]] = (),
 ) -> dict[str, pa.Table]:
-    """Return these variables of OpenFisca for a year, one table per kind of entity."""
+    """Return these variables of OpenFisca for a year, one table per kind of entity.
+
+    ``not_used`` gives variables and years that do not count in the result: they are zero, not computed.
+    """
     simulation = _simulation(population, system, str(year))
+    for name, of_year in not_used:
+        simulation.set_input(name, str(of_year), np.zeros(simulation.populations["foyer_fiscal"].count))
     columns: dict[str, dict[str, pa.Array]] = {}
     for name in names:
         variable = system.variables[name]

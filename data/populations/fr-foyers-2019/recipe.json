@@ -58,7 +58,7 @@
     },
     {
       "id": "O",
-      "title": "OpenFisca-France 175.0.18: allowances and tax reductions of the law for the incomes of 2019",
+      "title": "OpenFisca-France 177.1.10: allowances and tax reductions of the law for the incomes of 2019",
       "url": "https://github.com/openfisca/openfisca-france",
       "published": "not given",
       "downloaded": "2026-12-30",
@@ -118,7 +118,7 @@
       "method": "split by tax reduction",
       "description": "Each row becomes one row without reduction, one with a gift, one with a care home and two overseas, with the published shares. The totals of the step before do not move.",
       "counts": {
-        "lines": 153706
+        "lines": 153761
       },
       "seed": null
     },
@@ -126,10 +126,10 @@
       "method": "make the population again for the range",
       "description": "The same steps with another assumption: sensitivity.json says which one.",
       "counts": {
-        "SHA-256 of same_incomes.parquet": "962713667338f2997d5fc4dc32747c5a3334bd2317926f4b7de7650ed061caa4",
-        "SHA-256 of no_flat_tax_income.parquet": "28ae636991aa7e402f57ea833f369a7b00880f55de684fbf8749828fe4f47946",
-        "SHA-256 of twice_flat_tax_income.parquet": "80809572e9810bcb7f4c230f5e983b99f0fe9c69ca9902dc82bf138ddbf89255",
-        "SHA-256 of no_reductions.parquet": "50eab107df2b4ecde140f534ce92e72ca4c8e699ba0a752a4895261746af32dd"
+        "SHA-256 of same_incomes.parquet": "d4d7938147f93f3ad058f7bce0c8abf920db9deb270db433e13869e75a24836a",
+        "SHA-256 of no_flat_tax_income.parquet": "b20fb55ae91c37cda86b42dd2d1eed1cc3767c7d2240944c9e3945dadef250c0",
+        "SHA-256 of twice_flat_tax_income.parquet": "a4f86664f53c7741a44f37646733193bb42a4367444a66169237a2dadffe31c5",
+        "SHA-256 of no_reductions.parquet": "9fb88ac46dde9935c41ae16b3fa0958aec62f7ba928ad775dc97f09c05c78b76"
       },
       "seed": null
     }
@@ -253,7 +253,7 @@
       "unit": "million tax households",
       "source": "I",
       "tolerance": 0.1,
-      "explanation": "With wages or pensions alone, the law asks for nothing at these incomes: the publication does not say who pays. This error and the next one offset each other: the total is only 1.5 % lower.",
+      "explanation": "With wages or pensions alone, the law asks for nothing at these incomes: the publication does not say who pays. This error and the next one offset each other: the total is only 1.3 % lower.",
       "passed": false
     },
     {
@@ -268,27 +268,27 @@
     },
     {
       "name": "Income tax",
-      "obtained": 95.664,
+      "obtained": 95.812,
       "published": 76.929319,
       "unit": "billion EUR",
       "source": "I",
       "tolerance": 0.1,
-      "explanation": "Not the same amount: ours is before tax credits, and the published one after them. Half of the gap, 9.0 of 18.7 billion EUR, comes from incomes above 100,000 EUR: it would take credits of about 10,000 EUR for each of them, which nothing proves.",
+      "explanation": "Not the same amount: ours is before tax credits, and the published one after them. Half of the gap, 9.1 of 18.9 billion EUR, comes from incomes above 100,000 EUR: it would take credits of about 10,000 EUR for each of them, which nothing proves.",
       "passed": false
     },
     {
       "name": "Cost of the tax cut of 2020",
-      "obtained": 5502.184,
+      "obtained": 5513.217,
       "published": 5040.0,
       "unit": "million EUR",
       "source": "S",
       "tolerance": 0.1,
-      "explanation": "Within the tolerance only with the tax reductions for care homes and for homes overseas, whose split by income and family is an assumption: 10.5 % above without them.",
+      "explanation": "Within the tolerance only with both tax reductions, for care homes and for homes overseas, whose split by income and family is an assumption: 10.1 % above without one, 10.8 % without both.",
       "passed": true
     },
     {
       "name": "Tax households that gain from it",
-      "obtained": 17.908,
+      "obtained": 17.942,
       "published": 16.877,
       "unit": "million tax households",
       "source": "S",
@@ -298,7 +298,7 @@
     },
     {
       "name": "Mean gain of these tax households",
-      "obtained": 307.452,
+      "obtained": 307.478,
       "published": 303.0,
       "unit": "EUR a year",
       "source": "S",
@@ -315,9 +315,9 @@
   ],
   "output": {
     "file": "data.parquet",
-    "sha256": "695793cffcd5103efe3dfc5247c09b9409d99cb78e7caa199763c44a3601c8d8",
-    "rows": 153706,
-    "households": 39323440,
+    "sha256": "49c45bc1c903e44cfe16c6b541292a884ba5dcd8c6dd103d5bb19763fb39bb6a",
+    "rows": 153761,
+    "households": 39323574,
     "unit": "tax_household"
   }
 }

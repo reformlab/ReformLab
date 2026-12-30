@@ -4,7 +4,7 @@
 
 **But.** Montrer que l'outil n'est pas lié au carbone : une réforme de l'impôt sur le revenu, calculée par OpenFisca, comparée à un chiffrage officiel.
 
-**Résultat.** ReformLab applique exactement la loi : les neuf familles du rapport du Sénat sont retrouvées à un euro près. Sur des foyers fiscaux reconstruits avec des données ouvertes, il donne le bon ordre de grandeur et la bonne répartition de la baisse de 2020, avec un coût 9 % au-dessus du chiffrage officiel. Cela ne valide ni le niveau de l'impôt (+24 %), ni les réformes qui visent les hauts revenus ou les familles nombreuses. L'écart sur le coût est juste sous la tolérance de 10 %, écrite avant le premier calcul.
+**Résultat.** ReformLab applique exactement la loi : les neuf familles du rapport du Sénat sont retrouvées à un euro près. Sur des foyers fiscaux reconstruits avec des données ouvertes, il donne le bon ordre de grandeur et la bonne répartition de la baisse de 2020, avec un coût 9 % au-dessus du chiffrage officiel. Cela ne valide ni le niveau de l'impôt (+25 %), ni les réformes qui visent les hauts revenus ou les familles nombreuses. L'écart sur le coût est juste sous la tolérance de 10 %, écrite avant le premier calcul.
 
 ## La réforme choisie
 
@@ -33,7 +33,7 @@ La baisse de l'impôt sur le revenu de la loi de finances pour 2020, article 2, 
 
 « Comparé à » veut dire : mêmes foyers, mêmes revenus, deux calculs d'OpenFisca, la loi de l'année puis la même avec les changements. Personne ne change de comportement.
 
-La grandeur est l'impôt **recouvré** : 61 € ou moins ne sont pas demandés. Les crédits d'impôt n'y sont pas : ils sont remboursés même sans impôt, donc une réforme du barème ne change pas ce qu'ils rapportent.
+La grandeur est l'impôt **recouvré** : moins de 61 € ne sont pas demandés. Les crédits d'impôt n'y sont pas : ils sont remboursés même sans impôt, donc une réforme du barème ne change pas ce qu'ils rapportent.
 
 | Choix | Raison |
 | --- | --- |
@@ -57,22 +57,25 @@ Aucune tolérance n'a bougé.
 | Cases de revenu de 250 € | 5 585 M€ | +10,8 % |
 | Code du dépôt, sans réductions d'impôt | 5 573 M€ | +10,6 % |
 | Réductions d'impôt et outre-mer, un seul essai (cases de 500 €) | 5 508 M€ | +9,3 % |
-| **Retour aux cases de 250 €** | **5 502 M€** | **+9,2 %** |
+| Retour aux cases de 250 € | 5 502 M€ | +9,2 % |
+| **OpenFisca-France 177.1.10 au lieu de 175.0.18** | **5 513 M€** | **+9,4 %** |
 
 **Un essai de plus que prévu.** Avant les réductions d'impôt, le journal disait : « Aucune autre correction ne sera faite pour réduire l'écart ». L'essai a été fait quand même, parce qu'une partie connue de la loi manquait : un impôt déjà effacé par une réduction ne peut plus baisser. Il ne pouvait donc que réduire le coût, et passer sous 10 % ne confirme rien. Sources et méthode étaient écrites avant, le premier résultat a été gardé.
 
-**Tout vient de deux réductions.** Hébergement en établissement (-33 M€) et outre-mer (-36 M€), dont la répartition par revenu et par famille est une hypothèse. Sans l'une ou l'autre, l'écart est de 9,8 ou 9,9 %. Sans les deux, 10,5 %, hors tolérance. Dons (-1,6 M€) et école (-0,4 M€) ne changent rien.
+**Tout vient de deux réductions.** Hébergement en établissement (-34 M€) et outre-mer (-36 M€), dont la répartition par revenu et par famille est une hypothèse. Sans l'une ou l'autre, l'écart est de 10,1 %, sans les deux de 10,8 % : hors tolérance. Dons (-1,6 M€) et école (-0,4 M€) ne changent rien.
 
-Le dernier changement est venu après avoir vu un dixième hors tolérance avec des cases de 500 €. Il est gardé parce que 250 et 125 € donnent le même résultat, et 500 € non.
+Le retour aux cases de 250 € est venu après avoir vu un dixième hors tolérance avec des cases de 500 €. Il est gardé parce que 250 et 125 € donnaient le même résultat, et 500 € non.
+
+**La nouvelle version d'OpenFisca éloigne du chiffre publié, et elle est gardée.** Elle double l'abattement des couples dont les deux membres ont plus de 65 ans, ce que l'ancienne oubliait. La [brochure pratique 2020 de la DGFiP](https://data.economie.gouv.fr/api/v2/catalog/datasets/ir-declarations-2042-nat/attachments/brochure_revenus_2019_pdf) l'écrit page 328 : « L'abattement est doublé si vous êtes tous les deux âgés de plus de 65 ans ou invalides ». Tout l'écart vient de là. Elle arrondit aussi à l'euro la décote et la contribution sur les hauts revenus : 2 € au plus par foyer.
 
 ## Ce qui tromperait un lecteur
 
 - **Lire « foyer fiscal » comme « ménage ».**
 - **Lire `income` comme un revenu disponible.** C'est le revenu fiscal de référence.
 - **Croire que l'accord vaut pour toute réforme.** Celle-ci touche le milieu de l'échelle. Pour les familles aisées, tout dépendrait de nos hypothèses.
-- **Croire qu'il y a des perdants.** Les 81 000 affichés viennent des revenus du capital, donnés à tous les foyers d'une tranche. La population le dit dans ses avertissements.
+- **Croire qu'il y a des perdants.** Les 82 000 affichés viennent des revenus du capital, donnés à tous les foyers d'une tranche. La population le dit dans ses avertissements.
 - **Croire que l'impôt de 2019 est bon.** Le nombre de foyers imposés ne l'est que par deux erreurs qui se compensent, et la moitié de l'écart sur l'impôt vient des revenus au-dessus de 100 000 €.
-- **Prendre la fourchette pour une garantie.** De 5 183 à 5 573 M€, elle ne contient pas le chiffre du Gouvernement.
+- **Prendre la fourchette pour une garantie.** De 5 194 à 5 585 M€, elle ne contient pas le chiffre du Gouvernement.
 - **Prendre le calage pour une preuve.** Seuls les neuf familles, le coût, les gagnants et les gains prouvent quelque chose.
 
 ## Hors du lot
