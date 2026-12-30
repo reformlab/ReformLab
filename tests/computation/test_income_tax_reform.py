@@ -33,6 +33,7 @@ from reformlab.templates.portfolios.portfolio import PolicyPortfolio
 from reformlab.templates.schema import CarbonTaxParameters, PolicyConfig, TaxBenefitParameters
 from reformlab.templates.tax_benefit import TAX_PARAMETERS
 from tests.acceptance.test_screen_answers import FIXTURES, check_recorded_answers
+from tests.assistant import ask
 from tests.tax_households import STUDY, tax_households
 
 _ROOT = Path(__file__).resolve().parents[2]
@@ -210,6 +211,31 @@ def test_a_user_simulates_the_cut_of_2020_and_reads_its_effects(api: TestClient)
     assert -min(costs.values()) == pytest.approx(5_585e6, rel=0.001)
     assert -max(costs.values()) == pytest.approx(5_194e6, rel=0.001)
     check_recorded_answers(api, "reform-answers.json", run_id["run_id"])
+
+
+@pytest.mark.integration
+def test_an_assistant_tries_the_cut_of_2020_and_compares_it_with_the_official_cost(api: TestClient) -> None:
+    cut = {"policy": "income-tax-cut-2020", "name": "cut"}
+    tried = {"cut.changes.first_rate": [0.11, 0.12], "cut.changes.second_threshold": [25659]}
+    study = {"population": "fr-foyers-2019", "policies": [cut], "start_year": 2019, "vary": tried}
+    answer = ask("simulate", **study)
+
+    voted, other = answer["runs"]
+    cost, lowest, highest = (-amount for amount in voted["budget"])
+    assert cost == pytest.approx(5_040 * 1.094, rel=0.001)  # million EUR, 9.4 % above the report
+    assert highest < cost < lowest
+    assert voted["official_cost"]["million_eur"] == 5_040
+    assert voted["official_cost"]["gap_of_our_result"] == "+9%"
+    assert -other["budget"][0] < cost and "official_cost" not in other
+
+    # Tax households are never called households
+    assert (answer["unit"], answer["tenths_by"]) == ("tax_households", "income_per_part")
+    everyone = ask("read_run", run_id=voted["run_id"])["all_tax_households"]["2019"]
+    assert everyone["tax_households"] == pytest.approx(39.3e6, rel=0.01)
+    assert everyone["mean_gain"] == pytest.approx(303, rel=0.10)
+    explained = ask("explain_run", run_id=voted["run_id"])
+    assert all(isinstance(limit, str) for limit in answer["limits"] + explained["limits"])
+    assert explained["assumptions"]["comparison_point"]["changes"][0]["in_force"] == 0.14
 
 
 @pytest.mark.integration
