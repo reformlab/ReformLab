@@ -23,7 +23,7 @@ router = APIRouter()
 LIVE_READY_TYPES = {"carbon_tax", "tax_benefit"}
 NOT_SIMULATED = Text(
     "not simulated yet, only carbon taxes and reforms of the income tax are computed",
-    "pas encore simulé, seules les taxes carbone et les réformes de l'impôt sur le revenu sont calculées",
+    "seules les taxes carbone et les réformes de l'impôt sur le revenu sont calculées pour l'instant",
 )
 
 

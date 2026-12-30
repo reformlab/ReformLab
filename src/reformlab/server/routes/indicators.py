@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from fastapi import APIRouter, Depends
 
+from reformlab.interfaces.errors import RUN_AGAIN
 from reformlab.server.dependencies import (
     ResultCache,
     get_adapter,
@@ -41,7 +42,6 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-_RUN_AGAIN = Text("Run the simulation again", "Relancez la simulation")
 _NO_EQUIPMENT = Text(
     "No cars and heating systems for this run", "Pas de voitures ni de chauffages dans cette simulation"
 )
@@ -151,7 +151,7 @@ def read_investment(
             ),
         )
     if "decisions" not in recorded:
-        raise Refusal(_NO_EQUIPMENT, _OLDER_VERSION, _RUN_AGAIN)
+        raise Refusal(_NO_EQUIPMENT, _OLDER_VERSION, RUN_AGAIN)
     rows: list[dict[str, Any]] = []
     for year, equipment in recorded["equipment"].items():
         for name, shares in equipment.items():
@@ -186,6 +186,7 @@ def compute_sensitivity(
     from reformlab.indicators.groups import years as years_of
     from reformlab.interfaces.api import load_population
     from reformlab.investment import recorded_investment, recorded_run
+    from reformlab.population.library import BEST_DOCUMENTED
     from reformlab.population.table import PopulationError
     from reformlab.templates.carbon_tax import (
         SENSITIVITY_FILE,
@@ -203,7 +204,7 @@ def compute_sensitivity(
     metadata = metadata_of(body.run_id, store)
     result = cache.get_or_load(body.run_id, store)
 
-    def unavailable(why: Text, fix: Text = _RUN_AGAIN) -> Refusal:
+    def unavailable(why: Text, fix: Text = RUN_AGAIN) -> Refusal:
         return Refusal(Text("No range for this run", "Pas de fourchette pour cette simulation"), why, fix)
 
     if result is None or metadata.status != "completed":
@@ -241,8 +242,8 @@ def compute_sensitivity(
                 "Cette population ne documente aucune autre valeur possible de ses données",
             ),
             Text(
-                f"Use a population with a {SENSITIVITY_FILE} file, such as fr-deciles-2017",
-                f"Prenez une population avec un fichier {SENSITIVITY_FILE}, comme fr-deciles-2017",
+                f"Simulate on a population that documents some, such as '{BEST_DOCUMENTED.en}'",
+                f"Simulez sur une population qui en documente, comme « {BEST_DOCUMENTED.fr} »",
             ),
         )
 
