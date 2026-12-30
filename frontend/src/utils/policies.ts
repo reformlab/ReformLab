@@ -47,10 +47,12 @@ export function pointOf(compared: StartingPoint, types: string[]): keyof typeof 
 }
 
 /** Why a policy of this type cannot join these ones, or null: the server refuses such a set. */
-export function whyNotWith(policy_type: string, policies: Policy[]): string | null {
+export function whyNotWith(policy_type: string, policies: Policy[], templates: Template[]): string | null {
   if (policies.length === 0) return null;
   if (isTaxReform([...policies, { policy_type }])) return t.policies.alone;
-  return policy_type === "energy_voucher" && policies.some((policy) => policy.policy_type === policy_type) ? t.policies.oneVoucher : null;
+  // Two policies cannot change the same values of the law
+  const twice = parametersOf({ policy_type }, templates).length > 0 && policies.some((policy) => policy.policy_type === policy_type);
+  return twice ? t.policies.already : null;
 }
 
 /** What the rows of a population must stand for with these policies. */
@@ -69,6 +71,12 @@ export const changesOf = ({ parameters }: Policy): Changes => (parameters.change
 export const parametersOf = ({ policy_type }: Pick<Policy, "policy_type">, templates: Template[]): Parameter[] =>
   templates.find(({ type }) => type === policy_type)?.parameters ?? [];
 
+/** Whether a policy has a value for each year, a rate or what multiplies its amounts, or only changes the law. */
+export const hasYearlyValues = (policy: Policy, templates: Template[]): boolean => {
+  const { rate_schedule } = templates.find(({ type }) => type === policy.policy_type)?.default_policy ?? policy;
+  return Object.keys(rate_schedule).length > 0;
+};
+
 /**
  * A reform of the income tax with these values. A reform of the list has its name and its source as long as it has its
  * very values: any other one is the choice of the user.
@@ -81,6 +89,10 @@ export function taxReformWith(changes: Changes, templates: Template[]): Policy {
     ? policyFromTemplate(known, [])
     : { name: both(() => t.policies.fromLaw), policy_type: TAX_REFORM, rate_schedule: {}, parameters: { changes } };
 }
+
+/** The policy with other values of the law. */
+export const withChanges = (policy: Policy, changes: Changes, templates: Template[]): Policy =>
+  (isTaxReform([policy]) ? taxReformWith(changes, templates) : { ...policy, parameters: { ...policy.parameters, changes } });
 
 /** The values of a policy that a run cannot use: those that cannot be read, or out of their bounds. */
 export const wrongValues = (policy: Policy, templates: Template[]): Parameter[] =>
@@ -131,14 +143,17 @@ export const yearsOf = ({ startYear, endYear }: Years): number[] =>
 export const missingRates = (policy: Policy, years: Years): number[] =>
   yearsOf(years).filter((year) => policy.rate_schedule[year] === undefined);
 
-/** "€44.6 per tonne" or "amounts × 2", and "€44.6 to €65 per tonne" when this changes over the years simulated. */
+/**
+ * "€44.6 per tonne", or "€44.6 to €65 per tonne" when this changes over the years simulated. "amounts × 2" for a policy
+ * whose amounts are in its parameters.
+ */
 export function rateText(policy: Policy, years: Years): string {
   const rates = yearsOf(years).flatMap((year) => policy.rate_schedule[year] ?? []);
   if (rates.length === 0) return t.policies.noRate;
-  const { voucher } = kindsOf([policy.policy_type]);
-  const [low, high] = [Math.min(...rates), Math.max(...rates)].map((rate) => (voucher ? formatExact(rate) : formatRate(rate)));
+  const tax = policy.policy_type === "carbon_tax";
+  const [low, high] = [Math.min(...rates), Math.max(...rates)].map((rate) => (tax ? formatRate(rate) : formatExact(rate)));
   const text = low === high ? low : t.to(low, high);
-  return voucher ? t.policies.times(text) : t.policies.perTonne(text);
+  return tax ? t.policies.perTonne(text) : t.policies.times(text);
 }
 
 /** The fuels that at least one of the policies taxes, or the other ones, as the server names them. */
@@ -156,12 +171,12 @@ export const fuelsText = (fuels: readonly Fuel[]): string => listText(fuels.map(
 export const policiesText = (policies: Policy[], years: Years, templates: Template[] = []): string =>
   policies.map((policy) => {
     const values = changesText(policy, parametersOf(policy, templates));
-    if (isTaxReform([policy])) return values.join(" · ") || say(policy.name);
+    if (!hasYearlyValues(policy, templates)) return values.join(" · ") || say(policy.name);
     const only = policy.policy_type === "carbon_tax" && fuelsOf([policy], false).length > 0;
     const unnamed = values.length === 0 && Object.keys(changesOf(policy)).length > 0;
     return [
       t.policies.withRate(say(policy.name), rateText(policy, years), only ? fuelsText(fuelsOf([policy])) : null),
-      ...(unnamed ? [t.policies.scaleChanged] : values),
+      ...(unnamed ? [t.policies.otherValues] : values),
     ].join(" · ");
   }).join(" + ");
 
