@@ -2,7 +2,7 @@
 // Copyright 2026 Lucas Vivier
 /** The policies of a scenario: made from a template, told in words, and as the server receives them. */
 
-import type { Parameter, Policy, PopulationLibraryItem, PortfolioPolicyRequest, Template, Unit } from "@/api/types";
+import type { Parameter, Policy, PopulationLibraryItem, PortfolioPolicyRequest, StartingPoint, Template, Unit } from "@/api/types";
 import { both, say, t } from "@/language";
 import type { RunSettings } from "@/types/workspace";
 import { formatExact, formatPercent, formatRate, toPercent } from "@/utils/formatters";
@@ -35,6 +35,19 @@ export function policyFromTemplate({ name, type, default_policy }: Template, oth
 const TAX_REFORM = "tax_benefit";
 export const isTaxReform = (policies: Pick<Policy, "policy_type">[]): boolean =>
   policies.some(({ policy_type }) => policy_type === TAX_REFORM);
+
+/** Which policies of households a run has. One that did not record them had carbon taxes. */
+export const kindsOf = (types: string[]): { tax: boolean; voucher: boolean } => ({
+  tax: types.length === 0 || types.includes("carbon_tax"),
+  voucher: types.includes("energy_voucher"),
+});
+
+/** What the effects of these policies start from: without them, the words depend on what they are. */
+export function pointOf(compared: StartingPoint, types: string[]): keyof typeof t.points {
+  if (compared !== "none") return compared;
+  const { tax, voucher } = kindsOf(types);
+  return !voucher ? "no_tax" : tax ? "no_tax_nor_voucher" : "no_voucher";
+}
 
 /** Whether a policy of this type can join these ones. */
 export const canJoin = (policy_type: string, policies: Policy[]): boolean =>

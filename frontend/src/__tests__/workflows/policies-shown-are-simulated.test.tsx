@@ -223,7 +223,7 @@ describe("a scenario", () => {
     await scenarios("New scenario");
     expect(simulated()).toMatchObject({ end_year: 2030, compare_with: "current_law" });
     await scenarios(/^Mine/);
-    expect(simulated()).toMatchObject({ portfolio_name: "Mine", end_year: 2028, compare_with: "no_carbon_tax" });
+    expect(simulated()).toMatchObject({ portfolio_name: "Mine", end_year: 2028, compare_with: "none" });
   });
 
   it("is deleted alone, after a question", async () => {
