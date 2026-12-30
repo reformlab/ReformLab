@@ -183,7 +183,7 @@ export const HELP_CONTENT: Record<string, HelpEntry> = {
     summary: "Assemble your scenario: bind portfolio and population, configure time horizon and seed. Cross-stage validation must pass before running.",
     tips: [
       "Set the first and the last year simulated. Max 50 years.",
-      "Turn on investment decisions to let households buy cars and heating systems over the years. The values used and their sources are listed below the switch.",
+      "Turn on investment decisions to let households buy cars and heating systems over the years. The values used and their sources are listed below the box.",
       "The right panel shows a live validation checklist — all red checks must be resolved before Run is enabled.",
       "Save Scenario persists the full configuration (portfolio + population + scenario settings) to your saved list.",
       "Clone Scenario creates a copy with '(copy)' appended — useful for sensitivity analysis variants.",

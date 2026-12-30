@@ -47,6 +47,7 @@ function Parameter({ parameter }: { parameter: InvestmentParameter }) {
       </p>
       <p className="tabular-nums text-slate-900">{valueText(parameter)} <span className="text-slate-500">({unit})</span></p>
       {tested ? <p className="tabular-nums text-slate-700">Range tested: from {number(tested[0])} to {number(tested[1])}</p> : null}
+      {assumption && !tested ? <p className="text-slate-700">No range tested for this value.</p> : null}
       {assumption ? <p className="text-slate-700">{assumption}</p> : null}
       <p className="text-slate-500">Source: <Source text={source} /></p>
     </li>

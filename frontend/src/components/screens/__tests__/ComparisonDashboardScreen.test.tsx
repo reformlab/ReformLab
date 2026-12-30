@@ -147,6 +147,12 @@ describe("ComparisonDashboardScreen", () => {
     expect((await line("Tenth 1 (lowest incomes)"))[2]).toBe("-€100");
   });
 
+  it("says when households buy cars and heating in one run only", async () => {
+    setup(undefined, { ...FIGURES, "run-b": { ...FIGURES["run-b"], purchases: true } });
+    await compare("run-a", "run-b");
+    expect(await screen.findByText(/buy cars and heating systems in Policy B only/)).toBeInTheDocument();
+  });
+
   it("still compares runs without a range, and says so", async () => {
     setup();
     vi.mocked(getSensitivity).mockRejectedValue(new Error("no variants"));

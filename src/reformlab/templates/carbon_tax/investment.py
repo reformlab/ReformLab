@@ -356,20 +356,24 @@ class InvestmentRun:
             raise ValueError(f"purchases are known from {first} on, and the run starts in {self.years[0]}")
         if missing := {_PETROL, _GAS, _OIL, "income"} - set(self.population.column_names):
             raise ValueError(f"the population is missing column(s) {', '.join(sorted(missing))}")
+        if not self._households.all():
+            raise ValueError("the population has no household in some tenths")
 
     @property
     def _tenths(self) -> np.ndarray:
         incomes = self.population.column("income").combine_chunks()
         return np.asarray(assign_income_deciles(incomes, household_weights(self.population)))
 
+    @property
+    def _households(self) -> np.ndarray:
+        """Number of households in each tenth."""
+        return np.bincount(self._tenths, household_weights(self.population), TENTHS + 1)[1:]
+
     def equipment(self, investment: Investment | None = None) -> tuple[dict[int, Shares], dict[int, Shares]]:
         """Return the equipment of each year under the policies, then under today's law."""
         model = investment or self.investment
         gas = np.asarray(self.population.column(_GAS), dtype=float) * household_weights(self.population)
-        weights = np.bincount(self._tenths, household_weights(self.population), TENTHS + 1)[1:]
-        if not weights.all():
-            raise ValueError("the population has no household in some tenths")
-        gas_per_household = np.bincount(self._tenths, gas, TENTHS + 1)[1:] / weights
+        gas_per_household = np.bincount(self._tenths, gas, TENTHS + 1)[1:] / self._households
         rates = added_rates(self.policies, self.years, self.law_rate)
         last = self.years[-1]
         return model.equipment(last, rates, gas_per_household), model.equipment(last)

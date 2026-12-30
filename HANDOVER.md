@@ -114,7 +114,7 @@ Retiré : la page `live-policy-catalog` de la documentation et son exemple. Ils 
 Une case dans l'étape Scénario : les ménages achètent des voitures électriques et quittent le gaz et le fioul au fil des ans. Seule `fr-deciles-2017` le permet, à partir de 2023. Méthode, contrôles et limites : `_sources.md` de cette population.
 
 - Le calcul est nouveau : `src/reformlab/templates/carbon_tax/investment.py`, par dixième, sans tirage au sort. Les valeurs de l'ancien code (`discrete_choice/`, `calibration/`) n'avaient pas de source ; aucune n'est reprise.
-- Chaque valeur est dans `investment.json`, avec sa source ou sa mention d'hypothèse et sa fourchette. L'écran et le manifeste les montrent toutes. Pour changer une valeur : ce fichier, puis les tests.
+- Chaque valeur est dans `investment.json`, avec sa source ou sa mention d'hypothèse. Sept hypothèses qui complètent une valeur mesurée n'ont pas de fourchette, et l'écran le dit. L'écran et le manifeste les montrent toutes. Pour changer une valeur : ce fichier, puis les tests.
 - Preuve : `tests/acceptance/test_investment_decisions.py`. Le parc électrique calculé pour 2024 à 2026 retombe sur la statistique à 0,05 point près.
 - Une taxe de 100 €/t change peu les achats (8,28 % de voitures électriques en 2035 au lieu de 8,13 %). La recette, elle, baisse avec le parc qui brûle du carburant : 9,9 Md€ en 2035 au lieu de 11,2 en 2026.
 - Retirés : l'assistant en cinq étapes, l'écran des décisions, `/api/decisions` et `/api/discrete-choice`. Aucun ne montrait de résultat.

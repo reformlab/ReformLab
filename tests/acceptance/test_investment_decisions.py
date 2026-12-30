@@ -191,6 +191,19 @@ def test_what_cannot_be_simulated_is_refused_with_a_reason(
     assert problem["fix"]
 
 
+@pytest.mark.parametrize("start", [2024, 2026])
+def test_a_year_without_a_rate_is_refused_with_or_without_purchases(api: TestClient, start: int) -> None:
+    """The templates have rates from 2026 to 2036 only: a longer run used to crash with purchases."""
+    for purchases in (False, True):
+        request = _request(100.0, 2026, 2036, investment_decisions=purchases)
+        response = api.post("/api/runs", json={**request, "start_year": start, "end_year": 2040})
+        assert response.status_code == 422, response.text
+        problem = response.json().get("detail", response.json())
+        assert problem["what"] == "Carbon tax cannot be computed"
+        assert f"no rate for {2024 if start == 2024 else 2037}" in problem["why"]
+        assert problem["fix"]
+
+
 def test_a_run_without_decisions_has_no_equipment_to_show(api: TestClient) -> None:
     run_id = _run(api, 100.0, 2026, 2027)
     assert _indicator(api, "effects", run_id)["metadata"]["investment_decisions"] is False

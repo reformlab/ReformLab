@@ -151,6 +151,7 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
   const year = chosenYear !== null && years.includes(chosenYear) ? chosenYear : years[0];
   const [reference, ...others] = loaded;
   const populations = new Set(loaded.map((run) => run.effects.metadata.population_name));
+  const purchases = new Set(loaded.map((run) => run.effects.metadata.investment_decisions));
   const bars = TENTHS.map((tenth) => ({
     tenth,
     ...Object.fromEntries(loaded.map((run) => [run.id, valueOf(run, `mean_effect_d${tenth}`, year)])),
@@ -180,6 +181,12 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
       {populations.size > 1 ? (
         <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
           These runs use different populations: their differences do not come from the policies alone.
+        </p>
+      ) : null}
+      {purchases.size > 1 ? (
+        <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
+          Households buy cars and heating systems in {loaded.filter((run) => run.effects.metadata.investment_decisions).map((run) => run.label).join(", ")} only:
+          the differences do not come from the policies alone.
         </p>
       ) : null}
 

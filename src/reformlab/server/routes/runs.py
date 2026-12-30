@@ -73,7 +73,17 @@ async def run_simulation(
     law_adapter = adapter
     investment = _investment_run(body, policy_set, population_path) if body.investment_decisions else None
     if investment is not None:
-        adapter, law_adapter = investment.adapters(adapter)
+        try:
+            adapter, law_adapter = investment.adapters(adapter)
+        except ValueError as exc:  # a year without a rate: the same answer as without purchases
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "what": "Carbon tax cannot be computed",
+                    "why": str(exc),
+                    "fix": "Correct the policy parameters or the years simulated.",
+                },
+            ) from exc
 
     run_id = str(uuid.uuid4())
     started_at = datetime.now(timezone.utc).isoformat()

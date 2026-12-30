@@ -21,6 +21,7 @@ const description: Description = {
       assumption: "Measured between models of cars.",
       tested_range: [-0.081, -0.0152],
     },
+    { name: "km_per_car", label: "Distance driven", unit: "km", value: 11000, source: "SDES", assumption: "A new car is driven as much.", tested_range: null },
     { name: "vat", label: "VAT paid on the carbon tax", unit: "%", value: 20, source: "SDES", assumption: null, tested_range: null },
     { name: "gas_homes", label: "Homes heated with gas", unit: "%", value: { "2023": 35.79, "2024": 35.14 }, source: "CEREN", assumption: null, tested_range: null },
   ],
@@ -43,7 +44,8 @@ describe("InvestmentDecisions", () => {
     expect(screen.getByText(/by tenth: -0.045 · -0.0152/)).toBeInTheDocument();
     expect(screen.getByText("Range tested: from -0.081 to -0.0152")).toBeInTheDocument();
     expect(screen.getByText("Measured between models of cars.")).toBeInTheDocument();
-    expect(screen.getAllByText("assumption")).toHaveLength(1);
+    expect(screen.getAllByText("assumption")).toHaveLength(2);
+    expect(screen.getAllByText("No range tested for this value.")).toHaveLength(1);
     expect(screen.getByRole("link", { name: "www.ipp.eu" })).toHaveAttribute("href", "https://www.ipp.eu/chapter.pdf");
     expect(screen.getByText(/2023: 35.79 · 2024: 35.14/)).toBeInTheDocument();
     expect(screen.getByText("The effect on income counts the carbon tax only.")).toBeInTheDocument();
