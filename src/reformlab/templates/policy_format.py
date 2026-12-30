@@ -12,7 +12,6 @@ from reformlab.templates.exceptions import PolicyError, TemplateError
 from reformlab.templates.schema import (
     CarbonTaxParameters,
     PolicyParameters,
-    RebateParameters,
     TaxBenefitParameters,
     parameters_class,
 )
@@ -20,10 +19,7 @@ from reformlab.templates.tax_benefit import TAX_PARAMETERS
 from reformlab.text import Text, said
 
 # In files, what is done with the revenue can be a block: ``redistribution: {type: lump_sum}``.
-_REDISTRIBUTION_FIELDS: dict[type[PolicyParameters], dict[str, str]] = {
-    CarbonTaxParameters: {"type": "redistribution_type", "income_weights": "income_weights"},
-    RebateParameters: {"type": "rebate_type", "income_weights": "income_weights"},
-}
+_REDISTRIBUTION_FIELDS = {"type": "redistribution_type", "income_weights": "income_weights"}
 
 
 def policy_to_dict(policy: PolicyParameters) -> dict[str, Any]:
@@ -63,12 +59,11 @@ def policy_from_dict(
         raise _wrong(f"{where}_type", said(exc), fix) from None
 
     data = _mapping(data, where)
-    if "redistribution" in data and cls in _REDISTRIBUTION_FIELDS:
+    if "redistribution" in data and cls is CarbonTaxParameters:
         block = _mapping(data["redistribution"], f"{where}.redistribution")
-        names = _REDISTRIBUTION_FIELDS[cls]
-        _check_names(block, names, f"{where}.redistribution")
+        _check_names(block, _REDISTRIBUTION_FIELDS, f"{where}.redistribution")
         data = {key: value for key, value in data.items() if key != "redistribution"}
-        data |= {names[key]: value for key, value in block.items()}
+        data |= {_REDISTRIBUTION_FIELDS[key]: value for key, value in block.items()}
 
     kinds = get_type_hints(cls)
     if policy_type:

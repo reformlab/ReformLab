@@ -3,7 +3,7 @@ title: Your Own Table
 description: "How to prepare a table of households: columns, units, an example, and what is refused."
 ---
 
-ReformLab simulates a carbon tax on your own households. Prepare a CSV or Parquet file with **one line per household**, then use the upload box of the Population screen. From Python, `load_population(path)` applies the same rules.
+ReformLab simulates a carbon tax and an energy voucher (chèque énergie) on your own households. Prepare a CSV or Parquet file with **one line per household**, then use the upload box of the Population screen. From Python, `load_population(path)` applies the same rules.
 
 ## Columns
 
@@ -18,8 +18,10 @@ ReformLab simulates a carbon tax on your own households. Prepare a CSV or Parque
 | `energy_heating_fuel` | litres per year | Heating oil, 0 or more |
 | `energy_natural_gas` | m³ per year | Natural gas, 0 or more |
 | `carbon_emissions` | tCO2 per year | Only if you do not know the energy: CO₂ from all fuels, 0 or more |
+| `tax_income` | EUR per year | For an energy voucher, 0 or more. The reference tax income (revenu fiscal de référence) of the tax household that holds the electricity contract |
+| `tax_units` | units | For an energy voucher, 1 or more. The size of this tax household: 1 for the first person, 0.5 for the second, 0.3 for each other one |
 
-At least one of the four energy columns is needed, or `carbon_emissions`. Spell the names exactly like this.
+A carbon tax needs at least one of the four energy columns, or `carbon_emissions`. An energy voucher needs `tax_income` and `tax_units`. Spell the names exactly like this.
 
 Any other column is kept: region, age, type of housing.
 
@@ -40,7 +42,7 @@ In a spreadsheet, choose "CSV UTF-8" when you save. The columns must be separate
 
 The message names the first lines to correct. Nothing is kept until the table is right.
 
-- A required column is missing, or no column gives the energy.
+- A required column is missing, or no column gives what a policy needs: the energy, or the tax income with the tax units.
 - A cell of a column above is empty, or is not a number. An empty cell is never read as zero.
 - A weight is zero or negative, or a quantity of energy is negative.
 - Two lines have the same `household_id`. This often means one line per person: bring each household together on one line.

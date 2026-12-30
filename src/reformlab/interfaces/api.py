@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""Public Python API: run a carbon tax, a reform of the income tax, or several policies together.
+"""Public Python API: run one policy, or several together.
 
 ``run_scenario`` and ``run_policy_set`` end in the same function, ``_simulate``, which runs
 the orchestrator year by year and writes the manifest.
@@ -326,28 +326,28 @@ def compare_with_current_law(
     *,
     population_path: Path | None,
     seed: int | None = None,
-    rate: float | None = None,
+    laws: Sequence[PolicyParameters] = (),
 ) -> SimulationResult:
-    """Add to a run of carbon taxes what the same households have under current law.
+    """Add to a run what the same households have under current law.
 
-    Current law is simulated for the same years and the same population. The panel gets
-    a column, the disposable income under current law, and the manifest says that the
+    Current law is simulated for the same types of policy, the same years and the same population.
+    The panel gets a column, the disposable income under current law, and the manifest says that the
     effects are compared with it. A run without the income of households before and after
     the policy has no effect to compare: it comes back unchanged. So does a reform of the income
     tax: it is always compared with the law of its year.
 
-    ``rate`` is the one in force, in EUR per tonne of CO2, unless an earlier run is reproduced.
+    ``laws`` are those in force, unless an earlier run is reproduced with its own.
     """
     from reformlab.interfaces.errors import SimulationError
     from reformlab.orchestrator.panel import PanelOutput
-    from reformlab.templates.carbon_tax.current_law import (
+    from reformlab.templates.current_law import (
         CURRENT_LAW_INCOME,
-        CURRENT_LAW_RATE,
         comparison_entry,
         comparison_point,
-        current_law,
+        law_in_force,
     )
-    from reformlab.templates.policy_format import policy_to_dict
+    from reformlab.templates.portfolios.portfolio import PolicyPortfolio
+    from reformlab.templates.schema import PolicyConfig
 
     keys = ("household_id", "year")
     if result.kept is None or comparison_point(result.manifest.assumptions) == "tax_law":
@@ -357,19 +357,18 @@ def compare_with_current_law(
     if not {*keys, "income", "disposable_income"} <= set(panel.column_names):
         return result
 
-    rate = CURRENT_LAW_RATE if rate is None else rate
     years = sorted(result.yearly_states)
-    law = run_scenario(
-        ScenarioConfig(
-            template_name="current-law",
-            policy=policy_to_dict(current_law(years, rate)),
-            policy_type="carbon_tax",
-            start_year=years[0],
-            end_year=years[-1],
-            population_path=population_path,
-            seed=seed,
-        ),
-        adapter=adapter,
+    policy = result.manifest.policy
+    types = [recorded.get("policy_type", "") for recorded in policy.get("policies", [policy])]
+    laws = laws or law_in_force(types, years)
+    in_force = tuple(PolicyConfig(law, f"{law.policy_type} in force") for law in laws)
+    law = run_policy_set(
+        PolicyPortfolio("current-law", in_force),
+        adapter or create_adapter(),
+        start_year=years[0],
+        end_year=years[-1],
+        population_path=population_path,
+        seed=seed,
         skip_memory_check=True,
     )
     law_panel = law.panel_output.table if law.panel_output else None
@@ -390,7 +389,7 @@ def compare_with_current_law(
             status_code=500,
         )
     panel = panel.append_column(CURRENT_LAW_INCOME, law_panel.column("disposable_income"))
-    assumptions = [*result.manifest.assumptions, comparison_entry("current_law", rate)]
+    assumptions = [*result.manifest.assumptions, comparison_entry(laws)]
     return replace(
         result,
         panel_output=PanelOutput(panel),
@@ -597,7 +596,7 @@ def resolve_policy(scenario: ScenarioConfig) -> PolicyParameters:
     if template is None:
         return policy_from_dict(scenario.policy, scenario.policy_type)
     given = policy_to_dict(template.policy)
-    if "changes" in scenario.policy:
+    if {"changes", "ceilings", "amounts"} & scenario.policy.keys():
         given["source"] = ""  # the one of the template is about its own values
     return policy_from_dict({**given, **scenario.policy}, template.policy.policy_type)
 

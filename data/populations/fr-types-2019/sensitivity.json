@@ -233,5 +233,65 @@
         0.8358
       ]
     }
+  },
+  {
+    "name": "voucher_half_of_income",
+    "label": {
+      "en": "In a home with several tax households, the one with the electricity contract has half of the income",
+      "fr": "Dans un logement où vivent plusieurs foyers fiscaux, celui du contrat d'électricité a la moitié du revenu"
+    },
+    "source": {
+      "en": "assumption: no open file gives this value",
+      "fr": "hypothèse : aucun fichier ouvert ne donne cette valeur"
+    },
+    "data": "voucher_half_of_income.parquet"
+  },
+  {
+    "name": "voucher_all_income",
+    "label": {
+      "en": "In a home with several tax households, the one with the electricity contract has all the income",
+      "fr": "Dans un logement où vivent plusieurs foyers fiscaux, celui du contrat d'électricité a tout le revenu"
+    },
+    "source": {
+      "en": "assumption: no open file gives this value",
+      "fr": "hypothèse : aucun fichier ouvert ne donne cette valeur"
+    },
+    "data": "voucher_all_income.parquet"
+  },
+  {
+    "name": "voucher_taxed_85",
+    "label": {
+      "en": "The reference tax income is 85 % of the declared income, instead of 90 %",
+      "fr": "Le revenu fiscal de référence est de 85 % du revenu déclaré, au lieu de 90 %"
+    },
+    "source": {
+      "en": "assumption: no open file gives this value",
+      "fr": "hypothèse : aucun fichier ouvert ne donne cette valeur"
+    },
+    "data": "voucher_taxed_85.parquet"
+  },
+  {
+    "name": "voucher_taxed_95",
+    "label": {
+      "en": "The reference tax income is 95 % of the declared income, instead of 90 %",
+      "fr": "Le revenu fiscal de référence est de 95 % du revenu déclaré, au lieu de 90 %"
+    },
+    "source": {
+      "en": "assumption: no open file gives this value",
+      "fr": "hypothèse : aucun fichier ouvert ne donne cette valeur"
+    },
+    "data": "voucher_taxed_95.parquet"
+  },
+  {
+    "name": "voucher_other_ranks",
+    "label": {
+      "en": "Homes do not have the same rank by declared and by disposable income: correlation of 0.9",
+      "fr": "Les ménages n'ont pas le même rang selon le revenu déclaré et selon le revenu disponible : corrélation de 0,9"
+    },
+    "source": {
+      "en": "assumption: no open file gives this value",
+      "fr": "hypothèse : aucun fichier ouvert ne donne cette valeur"
+    },
+    "data": "voucher_other_ranks.parquet"
   }
 ]

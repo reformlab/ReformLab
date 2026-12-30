@@ -37,7 +37,7 @@ from reformlab.server.dependencies import (
 )
 from reformlab.server.models import PortfolioPolicyItem, ResultDetailResponse, ResultListItem
 from reformlab.server.result_store import ResultMetadata, ResultStore
-from reformlab.templates.carbon_tax.current_law import ComparisonPoint
+from reformlab.templates.current_law import ComparisonPoint
 
 logger = logging.getLogger(__name__)
 

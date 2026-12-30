@@ -32,7 +32,7 @@ from reformlab.server.models import (
     RunResponse,
 )
 from reformlab.server.routes.portfolios import build_policy_set, policy_items
-from reformlab.text import Refusal, Text, in_both, listed, said
+from reformlab.text import Refusal, Text, said
 
 if TYPE_CHECKING:
     import pyarrow as pa
@@ -72,9 +72,6 @@ async def run_simulation(
     _validate_run_dispatch(body)
 
     policy_set = _requested_policy_set(body)
-    if policy_set:
-        _ensure_live_ready(policy_set)
-
     population = get_population_library().find(body.population_id) if body.population_id else None
     population_path = population.data_path if population else None
     population_source = population.origin if population else None
@@ -305,12 +302,12 @@ def _with_comparison(
 ) -> SimulationResult:
     """Say what the effects are compared with, and compute it when it is current law."""
     from reformlab.interfaces.api import compare_with_current_law
-    from reformlab.templates.carbon_tax.current_law import comparison_entry, comparison_point
+    from reformlab.templates.current_law import comparison_entry, comparison_point
 
     # A reform of the income tax comes with its comparison: the law of the year, whatever the choice
     if body.compare_with == "current_law" or comparison_point(result.manifest.assumptions) == "tax_law":
         return compare_with_current_law(result, adapter, population_path=population_path, seed=body.seed)
-    assumptions = [*result.manifest.assumptions, comparison_entry("no_carbon_tax")]
+    assumptions = [*result.manifest.assumptions, comparison_entry()]
     return replace(result, manifest=replace(result.manifest, assumptions=assumptions))
 
 
@@ -430,26 +427,6 @@ def _requested_policy_set(body: RunRequest) -> PolicyPortfolio | None:
         unnamed = Text("Unsaved policies", "Politiques non enregistrées")
         return build_policy_set(body.portfolio_name or unnamed, "", body.policies)
     return get_policy_sets().get(str(body.portfolio_name)) if body.portfolio_name else None
-
-
-def _ensure_live_ready(portfolio: PolicyPortfolio) -> None:
-    """Reject live runs of a set that contains policies without a simulation."""
-    from reformlab.server.routes.templates import LIVE_READY_TYPES, NOT_SIMULATED
-
-    names = [in_both(policy.name or policy.policy.policy_type) for policy in portfolio.policies]
-    unavailable = listed(
-        [
-            Text(f"'{name.en}'", f"« {name.fr} »")
-            for name, policy in zip(names, portfolio.policies, strict=True)
-            if policy.policy.policy_type not in LIVE_READY_TYPES
-        ]
-    )
-    if unavailable.en:
-        raise Refusal(
-            Text("These policies cannot be simulated", "Ces politiques ne peuvent pas être simulées"),
-            Text(f"{unavailable.en}: {NOT_SIMULATED.en}", f"{unavailable.fr} : {NOT_SIMULATED.fr}"),
-            Text("Keep only carbon taxes", "Ne gardez que des taxes carbone"),
-        )
 
 
 @router.get("/group-columns", response_model=GroupColumnsResponse)

@@ -31,6 +31,7 @@ from reformlab.templates.packs import load_template
 from reformlab.templates.portfolios.portfolio import PolicyPortfolio
 from reformlab.templates.schema import CarbonTaxParameters, PolicyConfig, TaxBenefitParameters
 from reformlab.templates.tax_benefit import TAX_PARAMETERS
+from reformlab.text import Refusal
 from tests.tax_households import STUDY, tax_households
 
 _ROOT = Path(__file__).resolve().parents[2]
@@ -80,7 +81,7 @@ def test_a_reform_is_not_put_with_another_policy() -> None:
     tax = PolicyConfig(policy=CarbonTaxParameters(rate_schedule={2019: 44.6}), name="tax")
     cut = PolicyConfig(policy=_CUT, name="cut")
     assert PolicyPortfolio("alone", (cut,)).policy_count == 1
-    with pytest.raises(PolicyError, match="their effects do not add up"):
+    with pytest.raises(Refusal, match="do not add up"):
         PolicyPortfolio("both", (cut, tax))
 
 

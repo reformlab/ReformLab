@@ -14,11 +14,8 @@ from typing import Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
-from reformlab.templates.carbon_tax.current_law import ComparisonPoint
+from reformlab.templates.current_law import ComparisonPoint
 from reformlab.text import Text, Written
-
-# Runtime availability literal type
-RuntimeAvailability = Literal["live_ready", "live_unavailable"]
 
 _SAFE_IDENTIFIER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
 _MIN_RUN_YEAR = 1900
@@ -177,8 +174,6 @@ class TemplateItem(BaseModel):
     name: Written
     type: str
     description: Written
-    runtime_availability: RuntimeAvailability = "live_unavailable"
-    availability_reason: Text | None = None
     default_policy: dict[str, Any]
 
 
@@ -451,6 +446,7 @@ class RecipeCheck(BaseModel):
     tolerance: float | None = None
     passed: bool
     explanation: Text | None = None
+    policy: str = ""  # the type of the only policy that this check is about
 
 
 class PopulationDetailResponse(PopulationLibraryItem):
