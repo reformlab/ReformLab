@@ -1,0 +1,284 @@
+######## chauff_7799
+--- Sommaire 16 3
+   1 Les énergies de chauffage des ménages en France métropolitaine
+--- Par énergie 16 4
+   2 Répartition des logements selon leur énergie principale de chauffage e
+--- Par année de construction 85 16378
+   2 Energie de chauffage principale en 2020 selon l’année de construction 
+--- Par zone climatique 18 4
+   2 Energie de chauffage principale en 2020 selon la zone climatique
+--- Par surface appartements 20 3
+   2 Part de l’électricité comme énergie principale de chauffage des appart
+--- Par statut occupation appartem. 13 7
+   2 Energie de chauffage principale des appartements en 2020 selon le stat
+--- Par tail. unité urbaine maisons 14 7
+   2 Energie de chauffage principale des maisons en 2020 selon la taille d’
+--- Par surface maisons 14 7
+   2 Energie de chauffage principale des maisons en 2020 selon leur surface
+--- Par catég. socioprofessionnelle 16 7
+   2 Energie de chauffage principale des maisons en 2020 selon la catégorie
+######## cond_6048
+--- Sommaire 14 2
+   1 Les conditions de logement des ménages résidant en France en 2020
+--- Graphique 1 19 4
+   1 Satisfaction vis-à-vis du logement
+   2 Part des ménages estimant leurs conditions de logement satisfaisantes 
+   3 Sommaire
+--- Graphique 2 17 6
+   1 Les surfaces de logement par occupant (angle logement*)
+   2 * en donnant le même poids à chaque logement
+   3 Surface moyenne par occupant selon l’âge de la personne de référence
+--- Graphique 2bis (annexe) 17 6
+   1 Les surfaces de logement par occupant (angle individu*)
+   2 * en donnant le même poids à chaque personne
+   3 Surface moyenne par occupant selon l’âge de la personne de référence
+--- Graphique 3 14 7
+   1 Les défauts graves de confort des logements
+   2 Part des ménages occupant un logement présentant au moins un défaut ma
+   3 Sommaire
+--- Graphique 4 24 8
+   1 Les souhaits de déménagement
+   2 Proportion des ménages désirant changer de logement, sans être contrai
+   3 Sommaire
+--- Tableau 1 23 13
+   1 Les défauts de confort des logements (détaillés)
+   2 Proportion de logements affectés par un défaut selon le statut d'occup
+   3 Sommaire
+--- Tableau 2 23 11
+   1 L'opinion des ménages sur l'environnement des logements
+   2 Proportion des ménages ayant une mauvaise opinion concernant l’environ
+   3 Sommaire
+--- Tableau A (annexe) 18 11
+   1 Le peuplement des logements (hors ménages étudiants)
+   2 Répartition des ménages selon la situation vis-à-vis du peuplement des
+   3 Sommaire
+--- Tableau Abis (annexe) 18 11
+   1 Le peuplement des logements (y compris ménages étudiants)
+   2 Répartition des ménages selon la situation vis-à-vis du peuplement des
+   3 Sommaire
+--- Tableau B (annexe) 20 8
+   1 Les espaces attenants des logements
+   2 Part des logements dotés d'espaces attenants, selon la période de cons
+   3 Sommaire
+######## ip2088x
+--- Sommaire 26 10
+   1 Données de l'Insee Première no 2088 « 2,6 millions de résidences princ
+   3 Donnée des figures de la publication
+--- Figure 1a 36575 3
+   1 Figure 1a – Part des résidences principales chauffées au fioul par com
+   2 en %
+   3 Code | Libellé commune | Part
+--- Figure 1b 1048575 3
+   1 Figure 1b – Part des résidences principales chauffées au fioul par com
+   2 en %
+   3 Code | Libellé commune | Part
+--- Figure 2 1048573 2
+   1 Figure 2 – Part de résidences principales chauffées au fioul selon les
+   2 en %
+   3 Caractéristiques  | Part
+--- Figure 3a 13 5
+   1 Figure 3a – Nombre de résidences principales selon le combustible de c
+   2 en milliers
+   3 Années | Électricité | Fioul | Gaz | Autre
+--- Figure 3b 13 5
+   1 Figure 3b – Nombre de résidences principales selon le combustible de c
+   2 en milliers
+   3 Années | Électricité | Fioul | Gaz | Autre
+--- Figure 4  1240 4
+   1 Figure 4 – Intensité de la baisse des logements chauffés au fioul entr
+   3 Code des EPCI | Libellé des EPCI | Part de résidences principales chauffées au fioul en 2006
+ (en %) | Intensité de la baisse des résidences principales chauffées en fioul
+ 
+--- Tableau complémentaire 1 10 5
+   1 Tableau complémentaire 1 – Part de résidences principales chauffées au
+   2 en %
+   3 Densité | Appartement | Maison | Ensemble
+--- Tableau complémentaire 2 20 3
+   1 Tableau complémentaire 2 – Part de résidences principales chauffées au
+   2 en %
+   3 Période de construction | Appartement | Maison
+--- Tableau complémentaire 3 21 6
+   1 Tableau complémentaire 3 – Répartition dess résidences principales sel
+   2 en %
+   3 Années | Électricité | Fioul | Gaz | Autre | Ensemble
+--- Tableau complémentaire 4 42 4
+   1 Tableau complémentaire 4 – Prix TTC des énergies domestiques pour la c
+   2 en euros
+   3 Année | Gaz naturel | Fioul domestique | Électricité
+######## dpe24_7940
+--- Sommaire 12 2
+   1 Données relatives à la consommation énergétique des logements
+   2 Sommaire
+   3 Graphique 1 : répartition des étiquettes DPE des résidences principale
+--- Graphique_1 27 5
+   1 Graphique 1 : répartition des étiquettes DPE des résidences principale
+   2 En %
+   3 DPE 2024
+--- Graphique_2 19 10
+   1 Graphique 2 : répartition des étiquettes DPE des passoires énergétique
+   2 En %
+   3 DPE 2023 - Résidences principales  | DPE 2024 - Résidences principales  | DPE 2023 | DPE 2024
+--- Graphique_3 32 9
+   1 Graphique 3 : répartition des étiquettes DPE du parc de logements au 1
+   3 Etiquette DPE | DPE 2024 - Tous les logements | DPE 2024 - Résiences principales | DPE 2024 - Résiences secondaires | DPE 2024 - Logements vacants
+--- Graphique_4 33 9
+   1 Graphique 4 : répartition des étiquettes DPE des résidences principale
+   3 A | B | C | D | E | F | G | Passoires
+--- Graphique_5 27 10
+   1 Graphique 5 : part des passoires énergétiques (F et G) dans les réside
+   3 Ensemble | Appartement | Maison | Ensemble | Appartement | Maison
+--- Graphique_6 41 9
+   1 Graphique 6 : part des étiquettes E, F, G dans les résidences principa
+   3 E | F | G - | G + | G | Passoires | E à G | Total
+--- Graphique_7 17 4
+   1 Graphique 7 : structure comparée des résidences principales et des log
+   3 Résidences principales | Parc locatif Privé
+--- Graphique_8 17 10
+   1 Graphique 8 : répartition des étiquettes E, F et G du parc locatif pri
+   2 DPE 2023 - Résidences principales  | DPE 2024 - Parc locatif privé | Parc locatif privé au 1er janvier 2023 | Parc locatif privé au 1er janvier 2024
+   3 A | 120 | 167.5 | A | 0.01486 | 0.02046
+--- Graphique_9 20 7
+   1 Graphique 9 : part des étiquettes E, F, G du parc locatif privé par dé
+   3 E | F | G | Total | Passoires
+--- Graphique_10 10 14
+   1 Graphique 10 : évolution du nombre de déclarations de DPE par mois et 
+   3 Années | Janv | Fev | mars | avril | mai | juin | juil | août | sept | oct | nov | déc
+######## dpe24_7941
+--- Sommaire 9 2
+   1 Données complémentaires relatives à la consommation énergétique des lo
+   2 Sommaire
+   3 Répartition des étiquettes DPE des logements au 1er janvier 2024 et au
+--- Ensemble 28 11
+   1 Répartition des étiquettes DPE des logements au 1er janvier 2024 et au
+   3 DPE 2023
+Résidences principales | DPE 2024
+Résidences principales | DPE 2024
+Résidences secondaires | DPE 2024
+Logements vacants | DPE 2024
+Tous logements
+--- LogementsRésidencesPrincipales 94 14
+   1 Résidences principales par classe de performance énergétique (étiquett
+   2 En milliers de logements
+   3 A | B | C | D | E | F | G | Total  | Passoires | Très énergivores
+--- OccupantsRésidencesPrincipales 43 15
+   1 Résidences principales par classe de performance énergétique selon le 
+   3 En milliers de logements
+--- RevenusRésidencesPrincipales 83 14
+   1 Résidences principales par classe de performance énergétique selon le 
+   3 En milliers de logements
+--- RégionRésidencesPrincipales 56 32
+   1 Résidences principales par classe de performance énergétique selon les
+   3 En milliers de logements
+--- LogementsSecondaires_et_Vacants 34 11
+   1 Résidences secondaires et logements vacants par classe de performance 
+   3 En milliers de logements
+--- PassoiresDepartement 105 11
+   1 Nombre de passoires énergétiques selon les départements, au 1er janvie
+   3 En milliers de logements
+######## dpe24_8436
+--- Sommaire 13 2
+   2 Tableaux relatifs à la performance énergétique des logements du parc l
+   3 Sommaire
+--- Tableau 1 57 12
+   1 Structure comparée des résidences principales et des logements du parc
+--- Tableau 2 78 23
+   1 Parc locatif privé par classe de performance énergétique ( étiquettes 
+--- Tableau 3 80 15
+   1 Parc locatif privé par classe de performance énergétique ( étiquettes 
+   3 En milliers de logements
+--- Tableau 4 68 15
+   1 Parc locatif privé par classe de performance énergétique ( étiquettes 
+   3 En milliers de logements
+--- Tableau 5 68 12
+   1 Parc locatif privé par classe de performance énergétique ( étiquettes 
+   3 En milliers de logements
+--- Tableau 6 21 14
+   1 Revenus des propriétaires (personnes physiques) de passoires énergétiq
+   3 En milliers de logements
+--- Tableau 7 72 12
+   1 Appartements du parc locatif privé par classe de performance énergétiq
+   3 En milliers de logements
+--- Tableau 8 72 12
+   1 Copropriétés du parc locatif privé par classe de performance énergétiq
+   3 En milliers de logements
+--- Tableau 9 72 23
+   1 Immeubles en monopropriété du parc locatif privé par classe de perform
+   3 En milliers de logements
+--- Tableau 10 72 24
+   1 Maisons individuelles du parc locatif privé par classe de performance 
+   3 En milliers de logements
+######## dpe25_8809
+--- Tableau 1 57 12
+   1 Structure comparée des résidences principales et des logements du parc
+--- Tableau 2 78 23
+   1 Parc locatif privé par classe de performance énergétique ( étiquettes 
+--- Tableau 3 80 21
+   1 Parc locatif privé par classe de performance énergétique ( étiquettes 
+   3 En milliers de logements
+--- Tableau 4 68 21
+   1 Parc locatif privé par classe de performance énergétique ( étiquettes 
+   3 En milliers de logements
+--- Tableau 5 68 14
+   1 Parc locatif privé par classe de performance énergétique ( étiquettes 
+   3 En milliers de logements
+--- Tableau 6 21 15
+   1 Revenus des propriétaires (personnes physiques) de passoires énergétiq
+   3 En milliers de logements
+--- Tableau 7 72 13
+   1 Appartements du parc locatif privé par classe de performance énergétiq
+   3 En milliers de logements
+--- Tableau 8 72 14
+   1 Copropriétés du parc locatif privé par classe de performance énergétiq
+   3 En milliers de logements
+--- Tableau 9 72 23
+   1 Immeubles en monopropriété du parc locatif privé par classe de perform
+   3 En milliers de logements
+--- Tableau 10 72 24
+   1 Maisons individuelles du parc locatif privé par classe de performance 
+   3 En milliers de logements
+######## dpe25_8810
+--- Ensemble 28 11
+   1 Répartition des étiquettes DPE des logements au 1er janvier 2025 et au
+   3 DPE 2024
+Résidences principales | DPE 2025
+Résidences principales | DPE 2025
+Résidences secondaires | DPE 2025
+Logements vacants | DPE 2025
+Tous logements
+--- LogementsRésidencesPrincipales 94 22
+   1 Résidences principales par classe de performance énergétique (étiquett
+   2 En milliers de logements
+   3 A | B | C | D | E | F | G | Total  | Passoires | Très énergivores
+--- OccupantsRésidencesPrincipales 43 23
+   1 Résidences principales par classe de performance énergétique selon le 
+   3 En milliers de logements
+--- RevenusRésidencesPrincipales 83 21
+   1 Résidences principales par classe de performance énergétique selon le 
+   3 En milliers de logements
+--- RégionRésidencesPrincipales 56 32
+   1 Résidences principales par classe de performance énergétique selon les
+   3 En milliers de logements
+--- PassoiresDepartement 105 11
+   1 Nombre de passoires énergétiques selon les départements, au 1er janvie
+   3 En milliers de logements
+--- LogementsSecondaires_et_Vacants 34 11
+   1 Résidences secondaires et logements vacants par classe de performance 
+   3 En milliers de logements
+######## foyers_8851
+--- Sommaire 248 53
+   2 Opinions et pratiques en matière de consommation énergétique dans les  | Data01
+   3 Régulation thermique du logement, évolution entre 2009 et 2024 | Data02
+--- Data01 13 8
+   2 Dans votre foyer, la consommation d'énergie est un sujet de préoccupat
+   3 Dans votre budget, quelle importance représentent les factures d'énerg
+--- Data02 22 10
+   2 À votre domicile, vous arrive-t-il de baisser le chauffage ou la clima
+--- Data03 30 7
+   2 De manière générale, comment décririez-vous le confort thermique de vo
+   3 En moyenne, savez-vous quelle est la température de votre logement en 
+--- Data04 15 8
+   2 Quel pourcentage de votre budget énergie seriez-vous prêt à mettre en 
+--- Data05 17 8
+   2 Avez-vous le projet, dans les 12 prochains mois, d'investir dans une o
+--- Data06 9 10
+   2 Considérez-vous qu'un ou plusieurs travaux de rénovation énergétique s
