@@ -175,10 +175,13 @@ _REFUSED: dict[str, tuple[str, dict[str, Any]]] = {
     "a voucher for a population without tax incomes": ("/api/runs", {**_RUN, "policies": [_VOUCHER]}),
     "two vouchers": ("/api/runs", {**_RUN, "policies": [_VOUCHER, _VOUCHER]}),
     "a voucher of 150 times the law": ("/api/runs", _voucher(rate_schedule={"2026": 150})),
-    "a scale without its amounts": ("/api/runs", _voucher(extra_params={"amounts": [[194, 146]]})),
+    "an amount out of its bounds": (
+        "/api/runs",
+        _voucher(extra_params={"changes": {"amount_2_3": -1}}),
+    ),
     "ceilings in the wrong order": (
         "/api/runs",
-        _voucher(extra_params={"ceilings": [6800, 5700, 7850, 11000]}),
+        _voucher(extra_params={"changes": {"ceiling_1": 7000}}),
     ),
     "a voucher with an income tax": (
         "/api/runs",

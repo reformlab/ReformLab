@@ -600,8 +600,8 @@ def resolve_policy(scenario: ScenarioConfig) -> PolicyParameters:
     if template is None:
         return policy_from_dict(scenario.policy, scenario.policy_type)
     given = policy_to_dict(template.policy)
-    if {"changes", "ceilings", "amounts"} & scenario.policy.keys():
-        given["source"] = ""  # the one of the template is about its own values
+    if "changes" in scenario.policy:
+        given.pop("source", None)  # the one of the template is about its own values
     return policy_from_dict({**given, **scenario.policy}, template.policy.policy_type)
 
 

@@ -78,22 +78,30 @@ def test_no_voucher_means_nobody_is_entitled() -> None:
 
 
 def test_other_ceilings_and_amounts() -> None:
-    same_for_all = EnergyVoucherParameters(
-        {2026: 1.0}, ceilings=(1e3, 2e3, 3e3, 15e3), amounts=((100.0,) * 4,) * 3
-    )
+    table = _households((5_600, 1), (5_700, 1), (12_999, 1), (13_000, 1))
+    changes = {"ceiling_4": 13_000, "amount_1_2": 100, "amount_1_4": 60, "amount_2_4": 1_000}
 
-    assert _vouchers(_households((14_999, 1), (15_000, 1)), same_for_all) == [100, 0]
+    assert _vouchers(table) == [194, 146, 0, 0]
+    assert _vouchers(table, EnergyVoucherParameters({2026: 1.0}, changes=changes)) == [194, 100, 60, 0]
+
+
+def test_what_a_user_can_change_is_the_scale_in_force() -> None:
+    """Sixteen numbers, in the order of the form: the four ceilings, then the amounts of each size."""
+    given = {one.name: one.in_force for one in EnergyVoucherParameters.can_change}
+
+    assert [*given.values()] == [*CEILINGS, *(amount for line in AMOUNTS for amount in line)]
+    assert (given["ceiling_1"], given["amount_1_1"], given["amount_3_4"]) == (5700, 194, 76)
+    assert _vouchers(_households((5_000, 1)), EnergyVoucherParameters({2026: 1.0}, changes=given)) == [194]
 
 
 @pytest.mark.parametrize(
     ("change", "message"),
     [
-        ({"ceilings": [6800, 5700, 7850, 11000]}, "above the one before"),
-        ({"ceilings": [5700]}, "4 ceilings"),
-        ({"amounts": [[1, 2, 3, 4]]}, "3 lines of 4 amounts"),
-        ({"amounts": [[-1, 2, 3, 4]] * 3}, "-1 is out of bounds for an amount"),
-        ({"ceilings": [5700, 6800, 7850, 30000]}, "30,000 is out of bounds for a ceiling"),
-        ({"rate_schedule": {"2026": 150}}, "150 is out of bounds for a number that multiplies"),
+        ({"changes": {"ceiling_1": 7000}}, "7,000, 6,800, 7,850 and 11,000: none can be below"),
+        ({"changes": {"ceiling_5": 12000}}, "Only the ceilings of income and the amounts"),
+        ({"changes": {"amount_1_1": -1}}, "1 person, under the 1st ceiling: -1 is out of bounds"),
+        ({"changes": {"ceiling_4": 30000}}, "4th ceiling: 30000 is out of bounds"),
+        ({"rate_schedule": {"2026": 150}}, "150 is out of bounds for the number that multiplies"),
     ],
 )
 def test_a_scale_that_cannot_be_used_is_refused(change: dict[str, Any], message: str) -> None:
