@@ -493,11 +493,6 @@ export const fr: Texts = {
   },
 
   equipment: {
-    names: {
-      electric_cars: "Voitures électriques, parmi les voitures des ménages",
-      gas_homes: "Logements chauffés au gaz",
-      oil_homes: "Logements chauffés au fioul ou au gaz en bouteille",
-    },
     title: (year) => `Voitures et chauffages au 1er janvier ${year}`,
     notAvailable: (why) => `Les voitures et les chauffages ne sont pas disponibles : ${why}.`,
     loading: "Chargement des voitures et des chauffages…",

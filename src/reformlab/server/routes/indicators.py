@@ -160,12 +160,14 @@ def read_investment(
                 by_tenth = percent.pop(f"{key}_by_tenth")
                 percent |= {f"{key}_d{tenth}": share for tenth, share in enumerate(by_tenth, start=1)}
             rows.append({"equipment": name, "year": int(year), **percent})
+    decisions = [read_decision(written) for written in recorded["decisions"]]
     return IndicatorResponse(
         indicator_type="investment",
         data={key: [row[key] for row in rows] for key in rows[0]},
         metadata={
             "current_law_rate": recorded["current_law_rate"],
-            "assumptions": assumptions_of([read_decision(written) for written in recorded["decisions"]]),
+            "names": {key: share.name for decision in decisions for key, share in decision.shown.items()},
+            "assumptions": assumptions_of(decisions),
             "reading": "lowest and highest: one documented value changed at a time",
         },
         warnings=[],

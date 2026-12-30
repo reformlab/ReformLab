@@ -5,12 +5,10 @@
 import { Fragment, useEffect, useState } from "react";
 
 import { getInvestment } from "@/api/indicators";
-import type { Equipment, InvestmentResponse } from "@/api/types";
+import type { InvestmentResponse } from "@/api/types";
 import { say, t } from "@/language";
 import { reasonOf } from "@/utils/errors";
 import { formatPercent, formatRate } from "@/utils/formatters";
-
-const EQUIPMENT: Equipment[] = ["electric_cars", "gas_homes", "oil_homes"];
 
 const TENTHS = Array.from({ length: 10 }, (_, i) => i + 1);
 /** The server gives these shares in %. */
@@ -36,6 +34,8 @@ export function RunEquipment({ runId, year }: { runId: string; year: number }) {
   const { data, metadata } = equipment;
   const rows = data.year.map((value, i) => ({ year: value, name: data.equipment[i], i }));
   const shown = rows.filter((row) => row.year === year);
+  const names = Object.keys(metadata.names);
+  const nameOf = (name: string) => say(metadata.names[name]);
 
   return (
     <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 text-xs">
@@ -52,7 +52,7 @@ export function RunEquipment({ runId, year }: { runId: string; year: number }) {
         <tbody>
           {shown.map(({ name, i }) => (
             <tr key={name} className="border-t border-slate-100">
-              <td className="text-left">{t.equipment.names[name]}</td>
+              <td className="text-left">{nameOf(name)}</td>
               <td>{percent(data.current_law[i])}</td>
               <td>{percent(data.policies[i])}</td>
               <td>{t.to(percent(data.lowest[i]), percent(data.highest[i]))}</td>
@@ -67,14 +67,14 @@ export function RunEquipment({ runId, year }: { runId: string; year: number }) {
           <thead className="text-slate-500">
             <tr>
               <th className="text-left font-medium">{t.equipment.year}</th>
-              {EQUIPMENT.map((name) => <th key={name} className="font-medium">{t.equipment.names[name]}</th>)}
+              {names.map((name) => <th key={name} className="font-medium">{nameOf(name)}</th>)}
             </tr>
           </thead>
           <tbody>
             {[...new Set(data.year)].map((value) => (
               <tr key={value} className="border-t border-slate-100">
                 <td className="text-left">{value}</td>
-                {EQUIPMENT.map((name) => {
+                {names.map((name) => {
                   const row = rows.find((other) => other.year === value && other.name === name);
                   return <td key={name}>{row ? percent(data.policies[row.i]) : "—"}</td>;
                 })}
@@ -89,7 +89,7 @@ export function RunEquipment({ runId, year }: { runId: string; year: number }) {
           <thead className="text-slate-500">
             <tr>
               <th rowSpan={2} className="text-left align-bottom font-medium">{t.effects.tenth}</th>
-              {shown.map(({ name }) => <th key={name} colSpan={2} className="font-medium">{t.equipment.names[name]}</th>)}
+              {shown.map(({ name }) => <th key={name} colSpan={2} className="font-medium">{nameOf(name)}</th>)}
             </tr>
             <tr>
               {shown.map(({ name }) => (

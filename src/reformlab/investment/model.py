@@ -11,6 +11,10 @@ plus a sensitivity times the cost (negative: dearer is less chosen). The chance 
 
 So an observed share says nothing of the reaction to a cost, which has to come from a study.
 
+**The barriers.** A household is split between those who count every cost and those who ignore the bills, or
+the aid. The constants are read on all of them together, so a barrier does not change today's shares: it
+changes who takes what, and how a policy moves them.
+
 **The years.** Each year, those who can decide do so at a given rate. The others keep what they have. Nobody
 is drawn at random: each household is split between its situations, see ``situations.py``.
 
@@ -26,7 +30,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from reformlab.investment.decision import Condition, Decision, Number, Option, Owned, Way
+from reformlab.investment.decision import ZERO, Condition, Decision, Number, Option, Owned, Way
 from reformlab.investment.situations import Situations, joined
 from reformlab.text import Text
 
@@ -65,7 +69,7 @@ class Model:
         """Split average households between what they own, then read the constants of each choice.
 
         Args:
-            columns: The columns of the population that the decisions name.
+            columns: The columns that the decisions read, except those of what average households own.
             weight: Number of households that each row stands for.
 
         Raises:
@@ -73,11 +77,14 @@ class Model:
         """
         self.decisions = decisions
         self.owned = [decision.owned for decision in decisions if decision.owned]
+        options = [option for decision in decisions for way in decision.ways for option in way.options]
+        self._things = sorted({column for option in options for column in option.sets})
+        self._energies = {column for option in options for column in option.energy}
         self._if_burnt: dict[str, np.ndarray] = {}  # energy of a household that owns what burns it
         self.start = Situations.of(columns, weight)
         for owned in self.owned:
             self.start = self._split(owned, self.start)
-        self._constants = {
+        self.constants = {
             (decision.id, way.id): self._calibrated(decision, way)
             for decision in decisions
             for way in decision.ways
@@ -104,7 +111,8 @@ class Model:
 
     def energy(self, situations: Situations) -> dict[str, np.ndarray]:
         """Return the energy that each household can expect to burn, for the columns that decisions change."""
-        return {column: situations.by_household(situations.columns[column]) for column in self._if_burnt}
+        changed = sorted(self._energies | self._if_burnt.keys())
+        return {column: situations.by_household(situations.columns[column]) for column in changed}
 
     def _split(self, owned: Owned, situations: Situations) -> Situations:
         """Split each average household between the things it may own, and give each part what it burns."""
@@ -131,6 +139,11 @@ class Model:
                     changed[column] = amount if column in burns else np.zeros(len(situations))
         return situations.with_columns(changed)
 
+    def _after(self, option: Option, rows: Situations) -> Situations:
+        """Return the rows once they took an option: what they own, and the energy that they burn."""
+        burnt = {column: energy.read(rows) for column, energy in option.energy.items()}
+        return self._own(option.sets, rows).with_columns(burnt)
+
     def _decide(self, decision: Decision, situations: Situations, now: Year) -> Situations:
         """Let those who can decide do so during a year: each one is split between what it may choose."""
         facing = decision.who.met(situations)
@@ -143,43 +156,82 @@ class Model:
             rate, chances = way.rate.read(rows), self.chances(decision, way, rows, now)
             as_before -= rate
             for option, chance in zip(way.options, chances.T, strict=True):
-                parts.append(self._own(option.sets, rows).with_chance(rate * chance))
+                parts.append(self._after(option, rows).with_chance(rate * chance))
         parts.append(rows.with_chance(as_before))
-        return joined(parts).merged([owned.column for owned in self.owned])
+        return joined(parts).merged(self._things)
 
     def chances(self, decision: Decision, way: Way, rows: Situations, now: Year) -> np.ndarray:
         """Return the chance of each option (columns) for each row, when it decides in this year."""
         names, group = np.unique(_groups(way, rows), return_inverse=True)
-        known = self._constants[decision.id, way.id]
-        constants = np.array([known[str(name)] for name in names])[group]
-        return shares(self._values(way, rows, now.prices) + constants + _moved(decision, way, now))
+        known = self.constants[decision.id, way.id]
+        constants = np.array([known[str(name)] for name in names])[group] + _moved(decision, way, now)
+        chances = np.zeros(constants.shape)
+        for part, ignored in _by_barrier(decision, rows):
+            values = self._values(decision, way, rows, now.prices, ignored)
+            chances += part[:, None] * shares(values + constants)
+        return chances
 
-    def _values(self, way: Way, rows: Situations, prices: Prices) -> np.ndarray:
-        """Return the value of each option (columns) for each row, without its constant."""
-        bills = np.zeros((len(rows), len(way.options)))
+    def _values(
+        self, decision: Decision, way: Way, rows: Situations, added: Prices, ignored: frozenset[str]
+    ) -> np.ndarray:
+        """Return the value of each option (columns) for each row, without its constant.
+
+        Args:
+            added: What the policies add to the price of each energy.
+            ignored: The costs that these households do not count: ``bills``, ``aid``.
+        """
+        a_euro_a_year = way.bill_weight.read(rows) * present_value(
+            way.interest.read(rows), way.years.read(rows)
+        )
+        costs = np.zeros((len(rows), len(way.options)))
         for i, option in enumerate(way.options):
-            if option.uses is None:
-                used = self._own(option.sets, rows).columns
-            else:
-                used = {column: use.read(rows) for column, use in option.uses.items()}
-            for column in prices.keys() & used.keys():
-                bills[:, i] += prices[column][rows.household] * used[column]
-        interest, years = way.interest.read(rows), way.years.read(rows)
-        a_euro_a_year = way.bill_weight.read(rows) * present_value(interest, years)
-        return np.asarray((way.sensitivity.read(rows) * a_euro_a_year)[:, None] * bills / 1000)
+            costs[:, i] = option.price.read(rows)
+            if "aid" not in ignored:
+                costs[:, i] -= option.aid.read(rows)
+            if "bills" not in ignored:
+                costs[:, i] += a_euro_a_year * self._bill(decision, option, rows, added)
+        return np.asarray(way.sensitivity.read(rows)[:, None] * costs / 1000)
+
+    def _bill(self, decision: Decision, option: Option, rows: Situations, added: Prices) -> np.ndarray:
+        """Return what each row pays in a year for energy, once it took the option."""
+        if option.uses is None:
+            used = self._after(option, rows).columns
+        else:
+            used = {column: use.read(rows) for column, use in option.uses.items()}
+        bill = np.zeros(len(rows))
+        for column in sorted(used.keys() & (decision.prices.keys() | added.keys())):
+            price = decision.prices.get(column, ZERO).read(rows)
+            if column in added:
+                price = price + added[column][rows.household]
+            bill += price * used[column]
+        return bill
 
     def _calibrated(self, decision: Decision, way: Way) -> dict[str, np.ndarray]:
         """Read the constants of a choice on the shares observed, for each group that has its own."""
         rows = self.start.where(decision.who.met(self.start))
-        observed = with_the_rest([option.share for option in way.options], rows)
+        kinds = _by_barrier(decision, rows)
+        values = np.concatenate([self._values(decision, way, rows, {}, ignored) for _, ignored in kinds])
         deciders = rows.weight * rows.chance * way.rate.read(rows) * decision.count.read(rows)
-        values, groups = self._values(way, rows, {}), _groups(way, rows)
+        deciders = np.concatenate([deciders * part for part, _ in kinds])
+        observed = np.tile(with_the_rest([option.share for option in way.options], rows), (len(kinds), 1))
+        groups = np.tile(_groups(way, rows), len(kinds))
         constants = {}
         for name in np.unique(groups):
             these = groups == name
             share = np.average(observed[these], axis=0, weights=deciders[these])
             constants[str(name)] = calibrate(values[these], deciders[these], share)
         return constants
+
+
+def _by_barrier(decision: Decision, rows: Situations) -> list[tuple[np.ndarray, frozenset[str]]]:
+    """Split those who decide by the costs that they ignore: the share of each kind, and these costs."""
+    kinds = [(np.ones(len(rows)), frozenset[str]())]
+    for barrier in decision.barriers:
+        share = np.where(barrier.who.met(rows), barrier.share.read(rows), 0)
+        kinds = [(part * (1 - share), ignored) for part, ignored in kinds] + [
+            (part * share, ignored | {barrier.ignores}) for part, ignored in kinds
+        ]
+    return kinds
 
 
 def _groups(way: Way, rows: Situations) -> np.ndarray:

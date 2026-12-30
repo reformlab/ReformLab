@@ -6,6 +6,7 @@ Every comparison between ReformLab and figures published by others, kept with it
 | --- | --- | --- | --- |
 | OFCE, January 2020: French carbon tax at 44.6 EUR/t | Tax by tenth of households and on average | Yes | [Sources and gaps](../data/populations/fr-deciles-2017/_sources.md), checked by `tests/acceptance/test_published_figures.py` |
 | Train and Croissant: heating systems in California | The logit of the investment decisions: constants, then a cost that changes. Not the French values | Yes, `investment/model.py` | [Result](heating_california/result.md), checked by `tests/acceptance/test_open_studies.py` |
+| SDES, surveys Tremi 2020 and Trelo 2023: heating systems in French houses on gas | The logit on choices that it did not see: from 2019 to 2022-2023, then by income. **Both checks fail** | Yes, with the decision of `fr-households-2019` | [Result](heating_france/result.md), checked by the same file as expected failures |
 | Tomás et al. 2023: tax on diesel in Spain | A tax on a survey of real households, in another country: loss by tenth, revenue paid back, inequality | Yes | [Result](spain_diesel/result.md), checked by the same file, in `check.sh full` |
 | Sénat, report 140 of 2019-2020: French income tax cut of 2020 | A reform outside the environment, on tax households: cost, winners, gain by tenth, nine families | Yes, with OpenFisca | [Result](income_tax_2020/result.md), checked by `tests/computation/test_income_tax_reform.py`, in `check.sh full` |
 
@@ -16,6 +17,15 @@ uv run python validation/heating_california/study.py
 ```
 
 If `result.md` changes, the commit says why. Nothing is tuned to get closer to a study.
+
+## Gaps of heating systems in French houses
+
+The model of `fr-households-2019` gives back the choices observed in 2022-2023, because its constants are read on them. These two checks ask what it was not told. The tolerances, 4 and 3 points, were set before any calculation. Both fail, and nothing was changed to make them pass.
+
+- **Over time.** With the constants of 2019 and the prices, aid and energy prices of 2022-2023, heat pumps rise from 7.6 to 8.8 % of choices. They rose to 18.7 %: costs explain about one sixth of the move, in log-odds. The rest is not in the model: habits, installers, advertising, rules to come. So a simulation keeps the tastes of 2022-2023, and says so.
+- **By income.** Below 18,000 EUR a year, 10.8 % of owners chose a heat pump in 2019, and the model gives 7.0 %. It gives more to high incomes, whose interest rate is lower. This survey does not show that. In 2019 it has 113 answers below 18,000 EUR, so its own margin is several points. How a policy changes the choices of one income class is not reliable. The mean of all houses is less exposed.
+
+`homes/` is `fr-households-2019` in 444 types: the change made by a tax of 100 EUR/t is -2.86 points of gas boilers with it, -2.88 with the 485,602 lines.
 
 ## Gaps of the tax on diesel in Spain
 
