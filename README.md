@@ -33,7 +33,7 @@ The first page offers two ways in: an example, a higher carbon tax paid back in 
 
 ## What works today
 
-Only carbon taxes are simulated, alone or several together, with or without a dividend, on French households. Results show the revenue, the change in household income by tenth of households, and how far they move when a documented input changes. Subsidies, rebates, feebates, vehicle malus and energy aid can be described but not run: the app says so.
+Only carbon taxes are simulated, alone or several together, with or without a dividend, on French households. Results show the revenue, the change in household income by tenth of households, and how far they move when a documented input changes. Nothing else is simulated: no subsidy, rebate, feebate, vehicle malus or energy aid.
 
 Households can also buy electric cars and leave gas and oil over the years, a little faster with a higher tax. This option is off by default, and each of its values has its source or its range.
 

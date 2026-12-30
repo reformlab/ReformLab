@@ -43,6 +43,7 @@ React, in `frontend/src`. Everything the user chooses is one object, the `Scenar
 
 - **The place is in the address**: `#population/fr-types-2019` is a step and what is open in it. The welcome page has none.
 - **What is shown is what runs.** Policies travel with the run, whether they are saved or not. Before something replaces policies saved nowhere, the screen asks.
+- **A run says what it computed.** Its policies and the name of its population are saved with it: titles, comparisons and exports read them there, never in the scenario on screen or in a name.
 - **An answer that comes late changes nothing** if the user changed the scenario since.
 
 ## Packages
@@ -126,4 +127,4 @@ class ParkingLevyParameters(PolicyParameters, policy_type="parking_levy"):
 
 1. Read `what`, `why` and `fix` in the answer of the server: they name the column, the year or the value refused.
 2. If the message is "An internal error occurred", the log of the server has the trace.
-3. A run saved is in `~/.reformlab/results/<run_id>/`: `metadata.json` has its status, `manifest.json` its inputs, `groups.parquet` its results by group, `panel.parquet` its rows if the run kept them.
+3. A run saved is in `~/.reformlab/results/<run_id>/`: `metadata.json` has its status, its policies and the name of its population, `manifest.json` its inputs, `groups.parquet` its results by group, `panel.parquet` its rows if the run kept them.

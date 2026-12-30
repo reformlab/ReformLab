@@ -54,7 +54,7 @@ Every error says `what` happened, `why`, and how to `fix` it. The fields of each
 | `POST /api/runs` | Simulates policies on a population. `policies` sends them, `portfolio_name` names a saved set, `template_name` a template. `investment_decisions` lets households buy cars and heating systems. `keep` and `group_by` say what is saved |
 | `GET /api/runs/group-columns` | Columns of a population, `population_id`, that can group the results |
 | `POST /api/runs/memory-check` | Says if a run needs too much memory |
-| `GET /api/results` | Lists the saved runs: status, years, population, number of rows |
+| `GET /api/results` | Lists the saved runs: status, policies computed, years, population, number of rows |
 | `GET /api/results/{run_id}` | Gives one run, with the columns of its results and the identifier of its manifest |
 | `DELETE /api/results/{run_id}` | Deletes a run |
 | `GET /api/results/{run_id}/export/{file_format}` | Every row of a run, in `csv` or `parquet`, or its `replication` package: these rows and the manifest, to check the run or do it again |
