@@ -69,8 +69,8 @@ class Reading:
             "mean_income": _rounded(income),
             "mean_effect": _figure(row, "mean_effect"),
             "effect_pct_of_income": round(100 * row["mean_effect"] / income, 2) if income else None,
-            "winners_pct": round(100 * row["winners"] / count),
-            "losers_pct": round(100 * row["losers"] / count),
+            "winners_pct": _rounded(100 * row["winners"] / count),
+            "losers_pct": _rounded(100 * row["losers"] / count),
             "mean_gain": _figure(row, "mean_gain"),
             "mean_loss": _figure(row, "mean_loss"),
         }
