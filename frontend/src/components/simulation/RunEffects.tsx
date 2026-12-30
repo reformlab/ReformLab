@@ -32,6 +32,7 @@ import {
   whoPays,
 } from "@/components/simulation/effects";
 import { RunEquipment } from "@/components/simulation/RunEquipment";
+import { Source } from "@/components/population/Source";
 import { Select } from "@/components/ui/select";
 import { say, t } from "@/language";
 import { brand } from "@/lib/brand-tokens";
@@ -359,7 +360,7 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
               sensitivity.data.year[i] === year ? (
                 <li key={variant} className="flex justify-between gap-4 border-t border-slate-100 pt-1">
                   <span className="text-slate-700">
-                    {say(sensitivity.data.label[i])} <span className="text-slate-500">({say(sensitivity.data.source[i])})</span>
+                    {say(sensitivity.data.label[i])} <span className="text-slate-500">(<Source text={say(sensitivity.data.source[i])} />)</span>
                   </span>
                   <span className="shrink-0 tabular-nums">{formatTotal(sensitivity.data.revenue[i])}</span>
                 </li>

@@ -2,7 +2,7 @@
 // Copyright 2026 Lucas Vivier
 /** Step 1 always shows the policies that a run would simulate, and they are never lost without a question. */
 
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -29,7 +29,12 @@ const expectShown = async (policies: string, name: string) => {
   expect(say(simulated().portfolio_name)).toBe(name);
 };
 const openSet = async (name = /^Saved set/) => { await click("Open saved policies"); await click(name); };
-const scenarios = async (action: string | RegExp) => { await click("Scenarios"); await click(action); };
+const scenarios = async (action: string | RegExp) => {
+  // In a browser a click gives the focus, which the window gives back when it closes. In jsdom the panels prevent it.
+  act(() => { button("Scenarios").focus(); });
+  await click("Scenarios");
+  await click(action);
+};
 const dialog = () => within(screen.getByRole("dialog"));
 
 beforeEach(() => {
@@ -218,11 +223,16 @@ describe("a scenario", () => {
     await saveAs("Second");
     const saved = () => loadSavedScenarios().map(({ name }) => name);
     await scenarios("Delete First");
+    expect(button("Keep")).toHaveFocus();
     await click("Keep");
+    expect(button("Delete First")).toHaveFocus();
     expect(saved()).toEqual(["Second", "First"]);
     await click("Delete First");
     await click("Delete");
     expect(saved()).toEqual(["Second"]);
+    expect(screen.getByRole("dialog")).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    expect(button("Scenarios")).toHaveFocus();
   });
 
   it("is not said to be saved when the browser has no room left", async () => {
