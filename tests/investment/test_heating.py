@@ -46,7 +46,7 @@ def _chances(
     rows = model.start.where(decision.who.met(model.start))
     added = {"energy_natural_gas": np.full(homes.num_rows, tax)}
     asked = now or decision
-    return model.chances(asked, asked.ways[0], rows, Year(2023, model.start, added, Years()))
+    return model.chances(asked, asked.ways[0], rows, Year(2023, model.start, Years(), added))
 
 
 def _houses(homes: pa.Table) -> list[dict[str, Any]]:
@@ -57,13 +57,13 @@ def _mean(chances: np.ndarray, homes: pa.Table) -> np.ndarray:
     return np.average(chances, axis=0, weights=[house["household_weight"] for house in _houses(homes)])
 
 
-def _barriers(decision: Decision, *kept: str) -> Decision:
-    barriers = [barrier for barrier in decision.written["barriers"] if barrier["ignores"] in kept]
-    return read_decision({**decision.written, "barriers": barriers})
+def _without(decision: Decision, *barriers: str) -> Decision:
+    return with_variant(decision, {"set": dict.fromkeys(barriers, 0)})
 
 
 def test_houses_together_choose_as_observed_whatever_the_barriers(heating: Decision, homes: pa.Table) -> None:
-    for decision in (heating, _barriers(heating, "bills"), _barriers(heating)):
+    nobody = _without(heating, "landlords", "aid_unknown")
+    for decision in (heating, _without(heating, "aid_unknown"), nobody):
         for tax in (0.0, _TAX):
             chances = _chances(decision, homes, tax)
             assert chances.min() > 0
@@ -103,7 +103,8 @@ def test_who_does_not_pay_the_bill_does_not_react_to_the_tax(heating: Decision, 
     rented = np.array([house["tenure"] != "owner" for house in _houses(homes)])
     np.testing.assert_allclose(change[rented], 0, atol=1e-12)
     assert (change[~rented, 0] < 0).all() and (change[~rented, 1] > 0).all()
-    alone = _mean(_chances(_barriers(heating), homes, _TAX) - _chances(_barriers(heating), homes), homes)
+    nobody = _without(heating, "landlords", "aid_unknown")
+    alone = _mean(_chances(nobody, homes, _TAX) - _chances(nobody, homes), homes)
     assert alone[0] < _mean(change, homes)[0] < 0
 
 

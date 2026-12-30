@@ -196,7 +196,7 @@ def test_the_manifest_holds_every_value_with_its_source(api: TestClient) -> None
     assert set(entry["value"]["equipment"]) == {str(year) for year in range(2026, 2036)}
     left_out = [text["en"] for text in _indicator(api, "investment", run_id)["metadata"]["assumptions"]]
     assert left_out == [text["en"] for text in shown["assumptions"]]
-    assert len(left_out) == 6 and "price of the new car" in " ".join(left_out)
+    assert len(left_out) == 7 and "The price of what is chosen" in " ".join(left_out)
 
     without = deps.get_result_cache().get(_run(api, 100.0))
     assert without is not None
@@ -206,7 +206,6 @@ def test_the_manifest_holds_every_value_with_its_source(api: TestClient) -> None
 @pytest.mark.parametrize(
     ("change", "why"),
     [
-        ({"start_year": 2020, "end_year": 2024}, "2023"),
         ({"population_id": "made-up-100"}, "does not describe"),
         ({"population_id": None}, "population"),
     ],
@@ -214,12 +213,11 @@ def test_the_manifest_holds_every_value_with_its_source(api: TestClient) -> None
 def test_what_cannot_be_simulated_is_refused_with_a_reason(
     api: TestClient, change: dict[str, Any], why: str
 ) -> None:
-    years = range(change.get("start_year", 2026), change.get("end_year", 2027) + 1)
-    request = _request(100.0, years[0], years[-1], investment_decisions=True)
+    request = _request(100.0, 2026, 2027, investment_decisions=True)
     response = api.post("/api/runs", json={**request, **change})
     assert response.status_code == 422, response.text
     problem = response.json()
-    assert problem["what"]["en"] == "Purchases of cars and heating systems cannot be simulated"
+    assert problem["what"]["en"] == "The investment decisions of households cannot be simulated"
     assert why in problem["why"]["en"]
     assert problem["fix"]["en"]
 

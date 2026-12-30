@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import logging
 import uuid
+from collections.abc import Sequence
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -72,12 +73,16 @@ def simulate_and_save(body: RunRequest, cache: ResultCache, store: ResultStore) 
     - ``portfolio_name`` alone → load this saved set and simulate all its policies
     - ``template_name`` provided → existing single-policy path
     - A set and a template provided → 422 error
+    - Nothing but investment decisions → the carbon tax in force, and what changes in the decisions
     """
+    from reformlab.interfaces.api import run_policy_set, run_scenario, run_with_decisions
+
     _validate_run_dispatch(body)
 
     policy_set = _requested_policy_set(body)
     if policy_set:
         _ensure_live_ready(policy_set)
+    policies = policy_set.policies if policy_set else (_single_policy(body),)
 
     population = get_population_library().find(body.population_id) if body.population_id else None
     population_path = population.data_path if population else None
@@ -88,56 +93,40 @@ def simulate_and_save(body: RunRequest, cache: ResultCache, store: ResultStore) 
         _check_first_year(body.start_year, population)
     adapter = get_adapter()
     template_name = body.template_name or ""
-    law_adapter = adapter
-    investment = _investment_run(body, policy_set, population_path) if body.investment_decisions else None
-    if investment is not None:
-        try:
-            adapter, law_adapter = investment.adapters(adapter)
-        except ValueError as exc:  # a year without a rate: the same answer as without purchases
-            raise Refusal(
-                CANNOT_BE_COMPUTED,
-                said(exc),
-                Text(
-                    "Correct the policy or the years simulated",
-                    "Corrigez la politique ou les années simulées",
-                ),
-            ) from exc
+    investment = _investment_run(body, policies, population_path) if body.with_decisions else None
 
     run_id = str(uuid.uuid4())
     started_at = datetime.now(timezone.utc).isoformat()
     result: SimulationResult | None = None
     status, refused = "failed", False
     row_count = 0
-    policies = policy_set.policies if policy_set else ()
+
+    def simulate(adapter: ComputationAdapter) -> SimulationResult:
+        if policy_set is None:
+            return run_scenario(_scenario_config(body, population_path, population_source), adapter)
+        return run_policy_set(
+            policy_set,
+            adapter,
+            start_year=body.start_year,
+            end_year=body.end_year,
+            seed=body.seed,
+            population_path=population_path,
+            population_id=body.population_id,
+            population_source=population_source,
+        )
 
     try:
-        if policy_set:
-            from reformlab.interfaces.api import run_policy_set
-
-            result = run_policy_set(
-                policy_set,
+        if investment:
+            result = run_with_decisions(
+                simulate,
+                investment,
                 adapter,
-                start_year=body.start_year,
-                end_year=body.end_year,
-                seed=body.seed,
                 population_path=population_path,
-                population_id=body.population_id,
-                population_source=population_source,
+                seed=body.seed,
+                compare_with=body.compare_with,
             )
         else:
-            policies = (_single_policy(body),)
-            result = _run_single_scenario(
-                body=body,
-                adapter=adapter,
-                population_path=population_path,
-                population_source=population_source,
-            )
-
-        result = _with_comparison(result, body, law_adapter, population_path)
-        if investment is not None:
-            assumptions = [*result.manifest.assumptions, investment.entry()]
-            result = replace(result, manifest=replace(result.manifest, assumptions=assumptions))
-
+            result = _with_comparison(simulate(adapter), body, adapter, population_path)
         result = _with_groups(result, body)
         status = "completed" if result.success else "failed"
         row_count = result.kept.shape[0] if result.kept is not None else 0
@@ -185,7 +174,9 @@ def _validate_run_dispatch(body: RunRequest) -> None:
             ),
             Text("Give only one of them", "N'en donnez qu'un"),
         )
-    if not has_set and not body.policy and _policy_type(body.template_name or "") is None:
+    if has_set or _is_about_decisions_only(body):
+        return
+    if not body.policy and _policy_type(body.template_name or "") is None:
         name = body.template_name or ""
         raise Refusal(
             Text("No policy to simulate", "Aucune politique à simuler"),
@@ -231,20 +222,6 @@ def _single_policy(body: RunRequest) -> PolicyConfig:
     return PolicyConfig(resolve_policy(_scenario_config(body, None)), template.name if template else "")
 
 
-def _run_single_scenario(
-    *,
-    body: RunRequest,
-    adapter: ComputationAdapter,
-    population_path: Path | None,
-    population_source: Origin | None,
-) -> SimulationResult:
-    """Execute the single-policy scenario path."""
-    from reformlab.interfaces.api import run_scenario
-
-    scenario = _scenario_config(body, population_path, population_source)
-    return run_scenario(scenario, adapter)
-
-
 def _scenario_config(
     body: RunRequest, population_path: Path | None, population_source: Origin | None = None
 ) -> ScenarioConfig:
@@ -265,59 +242,59 @@ def _scenario_config(
 
 
 def _investment_run(
-    body: RunRequest, policy_set: PolicyPortfolio | None, population_path: Path | None
+    body: RunRequest, configs: Sequence[PolicyConfig], population_path: Path | None
 ) -> InvestmentRun:
-    """Prepare what households buy during the run, or refuse with the reason."""
+    """Compute what households decide during the run, or refuse with the reason."""
     from reformlab.interfaces.api import load_population
-    from reformlab.investment import InvestmentRun, load_decisions
+    from reformlab.investment import InvestmentRun, load_decisions, read_decision
     from reformlab.population.library import BEST_DOCUMENTED
     from reformlab.templates.schema import CarbonTaxParameters
 
-    def refused(why: Text, fix: Text) -> Refusal:
-        what = Text(
-            "Purchases of cars and heating systems cannot be simulated",
-            "Les achats de voitures et de chauffages ne peuvent pas être simulés",
-        )
-        return Refusal(what, why, fix)
-
+    what = Text(
+        "The investment decisions of households cannot be simulated",
+        "Les décisions d'investissement des ménages ne peuvent pas être simulées",
+    )
     fix = Text(
-        f"Choose the population {BEST_DOCUMENTED.en}, or run without these purchases",
-        f"Choisissez la population {BEST_DOCUMENTED.fr}, ou simulez sans ces achats",
+        f"Choose the population {BEST_DOCUMENTED.en}, or run without these decisions",
+        f"Choisissez la population {BEST_DOCUMENTED.fr}, ou simulez sans ces décisions",
     )
     if population_path is None:
-        raise refused(Text("No population was chosen", "Aucune population n'a été choisie"), fix)
-    decisions = load_decisions(population_path.parent)
-    if not decisions:
+        raise Refusal(what, Text("No population was chosen", "Aucune population n'a été choisie"), fix)
+    decisions = load_decisions(population_path.parent) if body.investment_decisions else ()
+    if body.investment_decisions and not decisions:
         why = Text(
             "This population does not describe cars and heating systems",
             "Cette population ne décrit pas les voitures et les chauffages",
         )
-        raise refused(why, fix)
-    policies = [config.policy for config in policy_set.policies] if policy_set else []
-    if policy_set is None:
-        policies = [_single_policy(body).policy]
-    taxes = [policy for policy in policies if isinstance(policy, CarbonTaxParameters)]
-    if len(taxes) < len(policies):
-        raise refused(
+        raise Refusal(what, why, fix)
+    decisions += tuple(read_decision(written) for written in body.decisions)
+    taxes = [config.policy for config in configs if isinstance(config.policy, CarbonTaxParameters)]
+    if len(taxes) < len(configs):
+        raise Refusal(
+            what,
             Text(
-                "Only a carbon tax changes what households buy here",
-                "Seule une taxe carbone change ici ce que les ménages achètent",
+                "Among the policies, only a carbon tax changes what households decide. For an aid, change "
+                "a value of the decision",
+                "Parmi les politiques, seule une taxe carbone change ce que les ménages décident. Pour une "
+                "aide, changez une valeur de la décision",
             ),
             KEEP_CARBON_TAXES,
         )
+    run = InvestmentRun(
+        decisions,
+        load_population(population_path).tables["default"],
+        tuple(taxes),
+        range(body.start_year, body.end_year + 1),
+        changes=body.decision_changes,
+    )
     try:
-        return InvestmentRun(
-            decisions,
-            load_population(population_path).tables["default"],
-            tuple(taxes),
-            range(body.start_year, body.end_year + 1),
-        )
-    except ValueError as exc:
+        run.entry  # noqa: B018 - computed here, it is kept: what is wrong is refused before the run starts
+    except ValueError as exc:  # a year without a rate: the same answer as without these decisions
         fix = Text(
-            "Start the simulation later, or run without these purchases",
-            "Commencez la simulation plus tard, ou simulez sans ces achats",
+            "Correct the policy or the years simulated", "Corrigez la politique ou les années simulées"
         )
-        raise refused(said(exc), fix) from exc
+        raise Refusal(CANNOT_BE_COMPUTED, said(exc), fix) from exc
+    return run
 
 
 def _with_comparison(
@@ -405,7 +382,7 @@ def _persist_run_outputs(
                 population_name=population.recipe["title"] if population else None,
                 population_source=population.origin if population else None,
                 keep=body.keep,
-                investment_decisions=body.investment_decisions,
+                investment_decisions=body.with_decisions,
                 compare_with=body.compare_with,
             ),
         )
@@ -452,7 +429,27 @@ def _requested_policy_set(body: RunRequest) -> PolicyPortfolio | None:
     if body.policies is not None:
         unnamed = Text("Unsaved policies", "Politiques non enregistrées")
         return build_policy_set(body.portfolio_name or unnamed, "", body.policies)
+    if _is_about_decisions_only(body):
+        return _todays_carbon_tax(body)
     return get_policy_sets().get(str(body.portfolio_name)) if body.portfolio_name else None
+
+
+def _is_about_decisions_only(body: RunRequest) -> bool:
+    """Say whether the run has no policy but what it changes in the decisions, or none at all."""
+    return body.with_decisions and not (
+        body.template_name or body.policy or body.portfolio_name or body.policies is not None
+    )
+
+
+def _todays_carbon_tax(body: RunRequest) -> PolicyPortfolio:
+    """Return the carbon tax in force: a run that changes only decisions keeps it."""
+    from reformlab.templates.carbon_tax.current_law import current_law
+    from reformlab.templates.portfolios.portfolio import PolicyPortfolio
+    from reformlab.templates.schema import PolicyConfig
+
+    name = Text("Carbon tax in force", "Taxe carbone en vigueur")
+    law = current_law(range(body.start_year, body.end_year + 1))
+    return PolicyPortfolio(name=name, policies=(PolicyConfig(law, name),))
 
 
 def _ensure_live_ready(portfolio: PolicyPortfolio) -> None:

@@ -860,10 +860,6 @@
     {
       "en": "Prices and aid explain only a small part of the move to heat pumps from 2019 to 2023: this check fails, see validation/heating_france.",
       "fr": "Les prix et les aides n'expliquent qu'une petite partie de l'essor des pompes à chaleur de 2019 à 2023 : ce contrôle échoue, voir validation/heating_france."
-    },
-    {
-      "en": "The electricity and wood bought instead of gas count in the choice, not in the effect on incomes. Nor does the aid paid count in the public budget.",
-      "fr": "L'électricité et le bois achetés à la place du gaz comptent dans le choix, pas dans l'effet sur les revenus. De même, les aides versées ne comptent pas dans le budget public."
     }
   ],
   "by_group": {

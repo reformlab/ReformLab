@@ -107,11 +107,22 @@ class RunRequest(BaseModel):
     policy_type: str | None = None  # for metadata recording
     # Households buy cars and heating systems over the years, and the policies change what they buy
     investment_decisions: bool = False
+    # Decisions written by the user, as JSON: see investment/reader.py. Households take them after those of
+    # the population, in this order
+    decisions: list[dict[str, Any]] = []
+    # What the policies change in a decision, besides the price of energy: the new value of some of its costs
+    # or barriers, such as {"solar_panels": {"small_aid": 1000}}
+    decision_changes: dict[str, dict[str, Any]] = {}
     # What the effects are compared with.
     compare_with: ComparisonPoint = "current_law"
     # Every household, or only the results by year, tenth of households and these columns
     keep: Literal["households", "groups"] = "households"
     group_by: list[str] = []
+
+    @property
+    def with_decisions(self) -> bool:
+        """Whether households decide: those of the population, or those of the user."""
+        return bool(self.investment_decisions or self.decisions or self.decision_changes)
 
     @field_validator("population_id")
     @classmethod

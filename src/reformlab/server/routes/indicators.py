@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import logging
 from collections import defaultdict
+from collections.abc import Callable
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -36,6 +38,7 @@ from reformlab.server.routes.populations import parameters_of
 from reformlab.text import Refusal, Text, said
 
 if TYPE_CHECKING:
+    from reformlab.interfaces.result import SimulationResult
     from reformlab.population.library import PopulationLibrary
     from reformlab.server.result_store import ResultMetadata, ResultStore
 
@@ -45,11 +48,24 @@ router = APIRouter()
 
 
 _NO_EQUIPMENT = Text(
-    "No cars and heating systems for this run", "Pas de voitures ni de chauffages dans cette simulation"
+    "No investment decisions in this run", "Pas de décision d'investissement dans cette simulation"
 )
 _OLDER_VERSION = Text(
     "An older version saved this run, and described the decisions of households in another way",
     "Une version précédente a enregistré cette simulation, et décrivait autrement les décisions des ménages",
+)
+
+
+_NOTHING_DECIDED = Refusal(
+    _NO_EQUIPMENT,
+    Text(
+        "Households decided nothing: it was run without their investment decisions",
+        "Les ménages n'ont rien décidé : elle a été lancée sans leurs décisions d'investissement",
+    ),
+    Text(
+        "Turn on these decisions in the scenario, then run it again",
+        "Activez ces décisions dans le scénario, puis relancez-la",
+    ),
 )
 
 
@@ -157,17 +173,7 @@ def read_investment(
     result = result_of(body.run_id, cache, store)
     recorded = recorded_investment(result.manifest.assumptions)
     if recorded is None:
-        raise Refusal(
-            _NO_EQUIPMENT,
-            Text(
-                "Households bought nothing: it was run without these purchases",
-                "Les ménages n'ont rien acheté : elle a été lancée sans ces achats",
-            ),
-            Text(
-                "Turn on the purchases in the scenario, then run it again",
-                "Activez les achats dans le scénario, puis relancez-la",
-            ),
-        )
+        raise _NOTHING_DECIDED
     if "decisions" not in recorded:
         raise Refusal(_NO_EQUIPMENT, _OLDER_VERSION, RUN_AGAIN)
     rows: list[dict[str, Any]] = []
@@ -181,7 +187,7 @@ def read_investment(
     decisions = [read_decision(written) for written in recorded["decisions"]]
     return IndicatorResponse(
         indicator_type="investment",
-        data={key: [row[key] for row in rows] for key in rows[0]},
+        data={key: [row[key] for row in rows] for key in (rows[0] if rows else ())},
         metadata={
             "current_law_rate": recorded["current_law_rate"],
             "names": {key: share.name for decision in decisions for key, share in decision.shown.items()},
@@ -189,6 +195,92 @@ def read_investment(
             "by_group": [decision.by_group for decision in decisions if decision.by_group],
             "assumptions": assumptions_of(decisions),
             "reading": "lowest and highest: one documented value changed at a time",
+        },
+        warnings=[],
+    )
+
+
+def _population_of(
+    metadata: ResultMetadata,
+    result: SimulationResult,
+    library: PopulationLibrary,
+    unavailable: Callable[..., Refusal],
+) -> Path:
+    """Return the file of the population of a run, or refuse if it is not the same any more."""
+    from reformlab.governance.hashing import hash_file
+    from reformlab.population.table import PopulationError
+
+    try:
+        data_path = library.find(metadata.population_id or "").data_path
+    except PopulationError as exc:
+        fix = Text("Put the population back, then try again", "Remettez la population, puis réessayez")
+        raise unavailable(exc.why, fix) from exc
+    recorded = result.manifest.data_hashes.get("population")
+    if recorded is None:
+        raise unavailable(
+            Text(
+                "This run did not record which version of the population file it used",
+                "Cette simulation n'a pas noté quelle version du fichier de la population elle a utilisée",
+            )
+        )
+    if recorded != hash_file(data_path):
+        raise unavailable(
+            Text(
+                "The population file is not the one this run used: the figures would not match it",
+                "Le fichier de la population n'est plus celui de cette simulation : les chiffres n'y "
+                "correspondraient pas",
+            )
+        )
+    return data_path
+
+
+@router.post("/choices", response_model=IndicatorResponse)
+def read_choices(
+    body: IndicatorRequest,
+    cache: ResultCache = Depends(get_result_cache),
+    store: ResultStore = Depends(get_result_store),
+    library: PopulationLibrary = Depends(get_population_library),
+) -> IndicatorResponse:
+    """How likely each option of each decision is, by group: before the policies, and after.
+
+    One entry for each year, decision, way, option and group, with ``weight``, the number of those who choose
+    in the year. The tenth 0 stands for all.
+    """
+    from reformlab.governance.replication import recorded_purchases
+    from reformlab.investment import assumptions_of, recorded_investment
+
+    metadata = metadata_of(body.run_id, store)
+    result = result_of(body.run_id, cache, store)
+    recorded = recorded_investment(result.manifest.assumptions)
+    if recorded is None:
+        raise _NOTHING_DECIDED
+    if "changes" not in recorded:
+        raise Refusal(_NO_EQUIPMENT, _OLDER_VERSION, RUN_AGAIN)
+
+    def unavailable(why: Text, fix: Text = RUN_AGAIN) -> Refusal:
+        return Refusal(Text("No choices for this run", "Pas de choix pour cette simulation"), why, fix)
+
+    path = _population_of(metadata, result, library, unavailable)
+    years = range(metadata.start_year, metadata.end_year + 1)
+    run = recorded_purchases(recorded, result.manifest.policy, path, years)
+    table = run.choices(body.group_by)
+    return IndicatorResponse(
+        indicator_type="choices",
+        data=table.to_pydict(),
+        metadata={
+            "group_by": body.group_by,
+            "decisions": {
+                decision.id: {
+                    "name": decision.name,
+                    "ways": {way.id: way.name for way in decision.ways},
+                    "options": {option.id: option.name for option in decision.options},
+                    "by_group": decision.by_group,
+                }
+                for decision in run.decisions
+            },
+            "changes": recorded["changes"],
+            "barriers": parameters_of(run.decisions, "barrier"),
+            "assumptions": assumptions_of(run.decisions),
         },
         warnings=[],
     )
@@ -206,7 +298,6 @@ def compute_sensitivity(
     It is computed once: for a reform of the income tax, this takes longer than the run.
     """
     from reformlab.computation.tax_sensitivity import tax_reform_sensitivity
-    from reformlab.governance.hashing import hash_file
     from reformlab.indicators.groups import DECILE, put_together
     from reformlab.indicators.groups import years as years_of
     from reformlab.interfaces.api import load_population
@@ -255,12 +346,7 @@ def compute_sensitivity(
             ),
             Text("Choose a run with only these", "Choisissez une simulation qui n'a rien d'autre"),
         )
-    try:
-        data_path = library.find(metadata.population_id or "").data_path
-    except PopulationError as exc:
-        raise unavailable(
-            exc.why, Text("Put the population back, then try again", "Remettez la population, puis réessayez")
-        ) from exc
+    data_path = _population_of(metadata, result, library, unavailable)
     variants_path = data_path.parent / SENSITIVITY_FILE
     if not variants_path.exists():
         raise unavailable(
@@ -272,23 +358,6 @@ def compute_sensitivity(
                 f"Simulate on a population that documents some, such as {BEST_DOCUMENTED.en}",
                 f"Simulez sur une population qui en documente, comme {BEST_DOCUMENTED.fr}",
             ),
-        )
-
-    recorded = result.manifest.data_hashes.get("population")
-    if recorded is None:
-        raise unavailable(
-            Text(
-                "This run did not record which version of the population file it used",
-                "Cette simulation n'a pas noté quelle version du fichier de la population elle a utilisée",
-            )
-        )
-    if recorded != hash_file(data_path):
-        raise unavailable(
-            Text(
-                "The population file is not the one this run used, so the range would not match it",
-                "Le fichier de la population n'est plus celui de cette simulation : la fourchette n'y "
-                "correspondrait pas",
-            )
         )
 
     years = range(metadata.start_year, metadata.end_year + 1)
