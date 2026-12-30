@@ -102,8 +102,7 @@ function tenthsOf(tenths: number[]): Tenths {
     if (last && last[last.length - 1] === tenth - 1) last.push(tenth);
     else series.push([tenth]);
   }
-  const written = series.map((one) => one.map(t.ordinal))
-    .flatMap((one) => (one.length > 2 ? [t.series(one[0], one[one.length - 1])] : one));
+  const written = series.flatMap((one): (string | number)[] => (one.length > 2 ? [t.series(one[0], one[one.length - 1])] : one));
   return { text: listText(written), many: tenths.length > 1 };
 }
 

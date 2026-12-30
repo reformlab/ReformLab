@@ -62,8 +62,8 @@ export function ScenariosDialog({ onClose }: { onClose: () => void }) {
             {savedScenarios.map((saved) => (
               <li key={say(saved.name)} className="flex flex-wrap items-center gap-1 rounded border border-slate-200">
                 <button type="button" className="min-w-0 flex-1 p-2 text-left hover:bg-slate-50" onClick={() => { open(saved, "policies"); }}>
-                  <span className="block truncate text-sm text-slate-900">{say(saved.name)}</span>
-                  <span className="block truncate text-xs text-slate-600">
+                  <span className="block sm:truncate text-sm text-slate-900">{say(saved.name)}</span>
+                  <span className="block sm:truncate text-xs text-slate-600">
                     {yearsText(saved.settings.startYear, saved.settings.endYear)} · {policiesText(saved.policies, saved.settings)}
                   </span>
                 </button>
