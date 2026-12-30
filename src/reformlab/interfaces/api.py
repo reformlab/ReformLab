@@ -399,6 +399,21 @@ def compare_with_current_law(
     )
 
 
+def with_unchanged_behaviour(result: SimulationResult, unchanged: SimulationResult) -> SimulationResult:
+    """Add to a run where households decide what they buy the income that they would have without reacting.
+
+    ``unchanged`` is the same run with the adapter of current law: the policies apply, and households decide
+    as without them. The effect of the policies is then the sum of two parts, see ``indicators.effects``.
+    """
+    from reformlab.orchestrator.panel import PanelOutput
+    from reformlab.templates.carbon_tax.current_law import UNCHANGED_INCOME
+
+    need = Text("The effect at unchanged behaviour", "L'effet à comportement inchangé")
+    panel, other = (run.households(need).table for run in (result, unchanged))
+    panel = panel.append_column(UNCHANGED_INCOME, other.column("disposable_income"))
+    return replace(result, panel_output=PanelOutput(panel), groups=None)
+
+
 def _simulate(
     scenario: ScenarioConfig,
     adapter: ComputationAdapter,

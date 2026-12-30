@@ -25,14 +25,8 @@ def show(table: pa.Table, n: int = 10) -> None:
         n = 1
     sliced = table.slice(0, n) if table.num_rows > n else table
     cols = sliced.column_names
-    rows = [
-        [str(sliced.column(c)[i].as_py()) for c in cols]
-        for i in range(sliced.num_rows)
-    ]
-    widths = [
-        max(len(c), *(len(r[j]) for r in rows)) if rows else len(c)
-        for j, c in enumerate(cols)
-    ]
+    rows = [[str(sliced.column(c)[i].as_py()) for c in cols] for i in range(sliced.num_rows)]
+    widths = [max(len(c), *(len(r[j]) for r in rows)) if rows else len(c) for j, c in enumerate(cols)]
     header = "  ".join(c.ljust(w) for c, w in zip(cols, widths))
     sep = "  ".join("-" * w for w in widths)
     print(header)

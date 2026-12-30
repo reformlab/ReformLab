@@ -53,6 +53,7 @@
       "rate": {"value": "used_cars_2022", "of": "cars_2023"},
       "group": "income_decile",
       "observed_in": 2022,
+      "sensitivity": 0,
       "options": [
         {
           "id": "electric",
@@ -422,6 +423,10 @@
     }
   ],
   "assumptions": [
+    {
+      "en": "The tax changes the new cars that are bought, not the used ones.",
+      "fr": "La taxe change les voitures neuves achetées, pas celles d'occasion."
+    },
     {
       "en": "Buyers expect the carbon tax of the year they buy to stay the same.",
       "fr": "Les acheteurs s'attendent à ce que la taxe carbone de l'année de leur achat ne change plus."

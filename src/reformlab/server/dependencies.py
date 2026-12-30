@@ -57,9 +57,7 @@ class ResultCache:
         with self._lock:
             self._cache.pop(run_id, None)
 
-    def get_or_load(
-        self, run_id: str, store: ResultStore
-    ) -> SimulationResult | None:
+    def get_or_load(self, run_id: str, store: ResultStore) -> SimulationResult | None:
         """Return cached result or load from disk on cache miss.
 
         Checks cache first. On miss, calls store.load_from_disk(), stores the

@@ -45,9 +45,7 @@ def _prune_expired_sessions(now: float | None = None) -> None:
     """Remove expired sessions from the process-local session store."""
     current = time.monotonic() if now is None else now
     expired = [
-        token
-        for token, created_at in _active_sessions.items()
-        if current - created_at > SESSION_TTL_SECONDS
+        token for token, created_at in _active_sessions.items() if current - created_at > SESSION_TTL_SECONDS
     ]
     for token in expired:
         _active_sessions.pop(token, None)
@@ -78,9 +76,7 @@ def _record_attempt(client_ip: str) -> None:
 class AuthMiddleware(BaseHTTPMiddleware):
     """Shared-password auth for MVP (2-10 trusted colleagues)."""
 
-    async def dispatch(
-        self, request: Request, call_next: RequestResponseEndpoint
-    ) -> Response:
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         if request.url.path in SKIP_PATHS:
             return await call_next(request)
 

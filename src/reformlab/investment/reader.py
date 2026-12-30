@@ -2,18 +2,22 @@
 # Copyright 2026 Lucas Vivier
 """Reads a decision of households, written as a JSON file.
 
-Those of ``data/populations/fr-deciles-2017/decisions/`` are examples, and the one of
-``examples/populations/fr-households-2019/decisions/`` has prices, aid and barriers.
+``examples/decisions/solar_panels.json`` is a short example, written as a user would. The one of
+``examples/populations/fr-households-2019/decisions/`` has aid by income class and barriers.
 
 - ``who`` can decide: a condition on the columns of the population. ``rate``: the share of them who do so
   each year.
 - ``options``: the choices. The ``share`` who took each one in a year observed sets how much households like
   it, all that is not a cost. One option may leave its share out: it takes the rest.
 - An option costs its ``price``, less its ``aid``, plus the bills of the energy burnt afterwards (``energy``,
-  what it does not name stays as it is) at the ``prices`` of the decision, for each energy it names. A cost
-  left out is part of what the share says, as long as no policy changes it.
-- ``sensitivity``: how a cost of 1,000 euros changes the choice, in log-odds. ``interest``, ``years`` and
-  ``bill_weight`` turn a bill paid every year into a cost paid on the day of the choice.
+  what it does not name stays as it is) at the ``prices`` of the decision, for each energy it names, plus its
+  ``bill``, any other amount paid or earned each year. A cost left out is part of what the share says, as long
+  as no policy changes it.
+- ``only_if``: the households that can take an option, when some cannot.
+- ``sales_if_10_percent_cheaper``: how much more is sold when all options cost 10 % less. Or ``sensitivity``:
+  how a cost of 1,000 euros changes the choice, in log-odds.
+- ``interest``, ``years`` and ``bill_weight`` turn a bill paid every year into a cost paid on the day of the
+  choice.
 - ``barriers``: a ``share`` of some households chooses as if it had no ``bills``, or no ``aid``.
 - ``classes``: groups made from other columns before the first year. A household is in the first one whose
   condition it meets, and the last one takes all others.
@@ -24,12 +28,14 @@ Those of ``data/populations/fr-deciles-2017/decisions/`` are examples, and the o
 - ``ways``: several markets for the same thing, such as new and used cars. A thing is replaced once a year at
   most, by one of them. Each has its own rate, options and sensitivity.
 - ``owned``: what the average households of a population own, when its table does not say it.
+- ``shown``: the shares of households to follow each year. Without it, those who took each option.
 
 Beside these files, ``order.json`` lists their names: each year, households decide in this order, and a
 decision sees what the ones before it changed.
 
 A number is written as it is, or by the name of one of the ``values`` of the file, where it has its unit, its
-source and its assumption. A value in % is read as a share. No number is hidden in the code. It can also be a
+source and its assumption. Only 0, 1 and conversions of units go without a source. A value in % is read as a
+share. It can also be a
 ``column`` of the population, and have factors (``times``), what divides it (``of``), what is added to it
 (``plus``) and a ceiling (``at_most``).
 """
@@ -37,14 +43,18 @@ source and its assumption. A value in % is read as a share. No number is hidden 
 from __future__ import annotations
 
 import json
-from collections.abc import Collection, Mapping, Sequence
+from collections import Counter
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import replace
+from math import isfinite
 from pathlib import Path
 from typing import Any
 
 from reformlab.investment.decision import (
     BARRIERS,
+    CHANGED_BY_A_POLICY,
     ROLES,
+    ZERO,
     Barrier,
     Condition,
     Decision,
@@ -55,12 +65,19 @@ from reformlab.investment.decision import (
     Shown,
     State,
     Way,
+    refusal,
+    wrong,
 )
 from reformlab.investment.situations import TENTH
-from reformlab.text import Refusal, Text, Written, in_both, listed, read_written, said
+from reformlab.text import Text, Written, in_both, listed, read_written, said
 
 DECISIONS_FOLDER = "decisions"
 ORDER = "order"  # name of the file that gives the order of the others
+_WITHOUT_A_SOURCE = {0, 1, 0.001, 0.01, 0.1, 10, 100, 1000}
+_SEE_THE_FORMAT = Text(
+    "Correct it: examples/decisions/solar_panels.json shows the format",
+    "Corrigez-la : examples/decisions/solar_panels.json montre le format",
+)
 
 
 def load_decisions(folder: Path) -> tuple[Decision, ...]:
@@ -74,15 +91,13 @@ def load_decisions(folder: Path) -> tuple[Decision, ...]:
         return ()
     order = _content(files.pop(ORDER)) if ORDER in files else []
     if sorted(order) != sorted(files):
-        names = listed(sorted(files))
-        raise _refusal(
+        names, file = listed(sorted(files)), f"{DECISIONS_FOLDER}/{ORDER}.json"
+        raise refusal(
             f"{ORDER}.json",
             Text("The order of the decisions is not known", "L'ordre des décisions n'est pas connu"),
             Text(
-                f"Write in {DECISIONS_FOLDER}/{ORDER}.json the list of {names.en}, in the order in which "
-                "households decide",
-                f"Écrivez dans {DECISIONS_FOLDER}/{ORDER}.json la liste de {names.fr}, dans l'ordre où les "
-                "ménages décident",
+                f"Write in {file} the list of {names.en}, in the order in which households decide",
+                f"Écrivez dans {file} la liste de {names.fr}, dans l'ordre où les ménages décident",
             ),
         )
     return tuple(read_decision(_content(files[name])) for name in order)
@@ -92,47 +107,8 @@ def _content(path: Path) -> Any:
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
-        raise _refusal(
-            path.name,
-            Text(f"It is not a JSON file: {exc}", f"Ce n'est pas un fichier JSON : {exc}"),
-            Text("Correct the file", "Corrigez le fichier"),
-        ) from exc
-
-
-def check_columns(decisions: Sequence[Decision], population: Collection[str]) -> None:
-    """Refuse a decision that reads a column which is nowhere, or which only a later decision fills."""
-    known = set(population)
-    for i, decision in enumerate(decisions):
-        name = in_both(decision.name)
-        if missing := (decision.columns | decision.for_classes) - decision.fills - known:
-            columns = listed(sorted(missing))
-            later = [in_both(other.name) for other in decisions[i + 1 :] if other.fills & missing]
-            if later:
-                raise _refusal(
-                    name,
-                    Text(
-                        f"It reads {columns.en}, which '{later[0].en}' fills after it",
-                        f"Elle lit {columns.fr}, que « {later[0].fr} » remplit après elle",
-                    ),
-                    Text(
-                        f"Put '{later[0].en}' before it, in {ORDER}.json",
-                        f"Placez « {later[0].fr} » avant elle, dans {ORDER}.json",
-                    ),
-                )
-            raise _refusal(
-                name,
-                Text(f"The population has no {columns.en}", f"La population n'a pas de colonne {columns.fr}"),
-                Text(
-                    "Choose a population that has it, or run without the investment decisions",
-                    "Choisissez une population qui l'a, ou simulez sans les décisions d'investissement",
-                ),
-            )
-        known |= decision.fills
-
-
-def assumptions_of(decisions: Sequence[Decision]) -> list[Text]:
-    """Return what the decisions leave out. What several of them leave out is said once."""
-    return list(dict.fromkeys(text for decision in decisions for text in decision.assumptions))
+        why = Text(f"It is not a JSON file: {exc}", f"Ce n'est pas un fichier JSON : {exc}")
+        raise refusal(path.name, why, _SEE_THE_FORMAT) from exc
 
 
 def read_decision(data: Mapping[str, Any]) -> Decision:
@@ -145,41 +121,124 @@ def read_decision(data: Mapping[str, Any]) -> Decision:
     try:
         name = read_written(data["name"], "name")
         return _Reader(name, data).decision()
-    except (KeyError, TypeError, ValueError, AttributeError, IndexError) as exc:
-        missing = isinstance(exc, KeyError)
-        why = Text(f"It does not say {exc}", f"Il manque {exc}") if missing else said(exc)
-        raise _refusal(name, why, _SEE_THE_FORMAT) from exc
+    except KeyError as exc:
+        why = Text(f"It does not say {exc}", f"Il manque {exc}")
+        raise refusal(name, why, _SEE_THE_FORMAT) from exc
+    except ValueError as exc:
+        raise refusal(name, said(exc), _SEE_THE_FORMAT) from exc
+    except (TypeError, AttributeError, IndexError) as exc:
+        problem = said(exc)
+        why = Text(
+            f"A part does not have the form expected: {problem.en}",
+            f"Une partie n'a pas la forme prévue : {problem.fr}",
+        )
+        raise refusal(name, why, _SEE_THE_FORMAT) from exc
 
 
 def with_variant(decision: Decision, variant: Mapping[str, Any]) -> Decision:
-    """Return the same decision with the values of one variant."""
+    """Return the same decision with the values of one variant. A refusal then names the variant too."""
     values = [
         {**entry, "value": variant["set"].get(entry["name"], entry["value"])}
         for entry in decision.written["values"]
     ]
-    return read_decision({**decision.written, "values": values})
+    name = in_both(decision.name)
+    if label := variant.get("label"):
+        name = Text(f"{name.en}, {label.en}", f"{name.fr}, {label.fr}")
+    written = {**decision.written, "id": decision.id, "values": values}
+    return read_decision({**written, "name": {"en": name.en, "fr": name.fr}})
 
 
-_SEE_THE_FORMAT = Text(
-    "Correct it: the files of data/populations/fr-deciles-2017/decisions show the format",
-    "Corrigez-la : les fichiers de data/populations/fr-deciles-2017/decisions montrent le format",
-)
+def with_policy(decision: Decision, changes: Mapping[str, Any]) -> Decision:
+    """Return the same decision once a policy changes some of its values.
+
+    Raises:
+        Refusal: If one is not a cost or a barrier: the others are read before any policy.
+    """
+    possible = [entry["name"] for entry in decision.values if entry["role"] in CHANGED_BY_A_POLICY]
+    if others := sorted(changes.keys() - possible):
+        names, choice = listed(others), listed(possible)
+        raise refusal(
+            decision.name,
+            Text(f"A policy cannot change {names.en}", f"Une politique ne peut pas changer {names.fr}"),
+            Text(
+                f"Change a cost or a barrier among its values: {choice.en or 'it has none yet'}",
+                f"Changez un coût ou un frein parmi ses valeurs : {choice.fr or 'elle n’en a pas encore'}",
+            ),
+        )
+    return with_variant(decision, {"set": changes})
 
 
-def _refusal(decision: Written, why: Text, fix: Text) -> Refusal:
-    name = in_both(decision)
-    what = Text(
-        f"The decision '{name.en}' cannot be used",
-        f"La décision « {name.fr} » ne peut pas être utilisée",
+def check_together(decisions: Sequence[Decision], changed: Collection[str], columns: Iterable[str]) -> None:
+    """Refuse decisions that do not go together, or with a population that has these ``columns``.
+
+    Args:
+        changed: The decisions that policies change.
+
+    Raises:
+        Refusal: If a name is used twice, if a policy changes a decision that is not there, or if a decision
+            reads a column, or gives a thing, that nobody knows.
+    """
+    ids = [decision.id for decision in decisions]
+    for twice in _twice(ids) + _twice([share for decision in decisions for share in decision.shown]):
+        why = Text("Its name is used twice", "Son nom est utilisé deux fois")
+        raise refusal(twice, why, Text("Give each one its own 'id'", "Donnez à chacun son propre « id »"))
+    for absent in sorted(set(changed) - set(ids)):
+        why = Text(
+            "A policy changes it, but it is not there", "Une politique la change, mais elle est absente"
+        )
+        raise refusal(absent, why, _choose(ids))
+
+    known, before = set(columns), set(columns)  # before: what is known when classes are made
+    states = {decision.owned.column: decision.owned.states for decision in decisions if decision.owned}
+    for i, decision in enumerate(decisions):
+        before |= {*decision.start, *decision.classes}
+        known |= decision.fills
+        if missing := sorted((decision.columns - known) | (decision.for_classes - before)):
+            raise _no_column(decision, missing, decisions[i + 1 :])
+        for column, thing in (item for option in decision.options for item in option.sets.items()):
+            if thing not in states.get(column, {thing}):
+                why = Text(f"'{column}' cannot be '{thing}'", f"« {column} » ne peut pas valoir « {thing} »")
+                raise refusal(decision.name, why, _choose(list(states[column])))
+
+
+def _choose(names: Sequence[str]) -> Text:
+    return Text(f"Choose among {listed(names).en}", f"Choisissez parmi {listed(names).fr}")
+
+
+def _twice(names: Iterable[str]) -> list[str]:
+    return [name for name, count in Counter(names).items() if count > 1]
+
+
+def _no_column(decision: Decision, missing: list[str], after: Sequence[Decision]) -> Exception:
+    """Say that a decision reads columns which are nowhere, or which only a later decision fills."""
+    columns = listed(missing)
+    for later in (in_both(other.name) for other in after if other.fills & set(missing)):
+        return refusal(
+            decision.name,
+            Text(
+                f"It reads {columns.en}, which '{later.en}' fills after it",
+                f"Elle lit {columns.fr}, que « {later.fr} » remplit après elle",
+            ),
+            Text(f"Put '{later.en}' before it", f"Placez « {later.fr} » avant elle"),
+        )
+    return refusal(
+        decision.name,
+        Text(f"The population has no {columns.en}", f"La population n'a pas de colonne {columns.fr}"),
+        Text(
+            "Choose a population that has it, or say in 'start' what every household has at first",
+            "Choisissez une population qui l'a, ou dites dans « start » ce que chaque ménage a au début",
+        ),
     )
-    return Refusal(what, why, fix)
 
 
 class _Reader:
     """Reads one decision, looks up the documented values that it names, and notes the columns it needs."""
 
-    NUMBERS = ("rate", "sensitivity", "interest", "years", "bill_weight")
+    REACTION = ("sales_if_10_percent_cheaper", "sensitivity")
+    NUMBERS = ("rate", *REACTION, "interest", "years", "bill_weight")
     WAY = ("id", "name", "group", "observed_in", "options", *NUMBERS)
+    COSTS = ("price", "aid", "bill")
+    OPTION = ("id", "name", "share", "by_year", *COSTS, "energy", "uses", "sets", "only_if")
     OWN = (
         *("ways", "who", "prices", "barriers", "classes", "start", "first_year", "owned", "shown"),
         *("values", "variants", "assumptions", "by_group", "words"),
@@ -189,35 +248,35 @@ class _Reader:
         self.name = name
         self.data = data
         self.values: dict[str, dict[str, Any]] = {}
+        self.used: set[str] = set()
         self.columns: set[str] = set()
 
     def decision(self) -> Decision:
         data = self._known(self.data, (*self.WAY, *self.OWN))
         for entry in data.get("values", ()):
             self.values[entry["name"]] = self._documented(entry, "label", "unit", "source")
-            if entry["role"] not in ROLES:
-                raise ValueError(f"unknown role {entry['role']!r}")
+            _one_of("role", entry["role"], ROLES)
+        _once("values", [entry["name"] for entry in data.get("values", ())])
         variants = tuple(self._documented(entry, "label", "source") for entry in data.get("variants", ()))
-        for variant in variants:
-            if unknown := variant["set"].keys() - self.values.keys():
-                raise ValueError(f"the variant {variant['name']!r} changes unknown {sorted(unknown)}")
+        for name in (name for variant in variants for name in variant["set"]):
+            _one_of("set", name, self.values)
         owned = self._owned(data["owned"]) if "owned" in data else None
         only_way = {key: data[key] for key in self.WAY if key in data}
         ways = tuple(self._way(way) for way in data.get("ways", [only_way]))
+        _once("ways", [way.id for way in ways])
         start = data.get("start", {})
-        fills = {*start, *data.get("classes", ()), *({owned.column} if owned else ())}
         read = Decision(
             id=self._id(data),
             name=self.name,
             ways=ways,
             who=self._condition(data.get("who", {})),
-            prices=self._prices(data.get("prices", {}), ways, owned),
+            prices=self._each(self._number, data.get("prices", {})),
             barriers=tuple(self._barrier(barrier) for barrier in data.get("barriers", ())),
             classes={},
             start={key: value if isinstance(value, str) else float(value) for key, value in start.items()},
             first_year=data.get("first_year"),
             owned=owned,
-            shown={name: self._shown(share) for name, share in data.get("shown", {}).items()},
+            shown=self._each(self._shown, data["shown"]) if "shown" in data else _taken(ways),
             values=tuple(self.values.values()),
             variants=variants,
             assumptions=tuple(in_both(read_written(text)) for text in data.get("assumptions", ())),
@@ -225,62 +284,74 @@ class _Reader:
             words={key: in_both(read_written(word)) for key, word in data.get("words", {}).items()},
             columns=frozenset(self.columns),
             for_classes=frozenset(),
-            fills=frozenset(fills),
+            fills=frozenset({*start, *data.get("classes", ()), *({owned.column} if owned else ())}),
             written=self.data,
         )
         self.columns = set()
-        classes = {column: self._classes(rules) for column, rules in data.get("classes", {}).items()}
-        return replace(read, classes=classes, for_classes=frozenset(self.columns))
+        read = replace(read, classes=self._each(self._classes, data.get("classes", {})))
+        read = replace(read, for_classes=frozenset(self.columns))
+        self._check_costs(read)
+        for name in sorted(self.values.keys() - self.used):
+            raise wrong(f"Nothing uses the value '{name}'", f"Rien n'utilise la valeur « {name} »")
+        return read
+
+    def _check_costs(self, decision: Decision) -> None:
+        """Refuse an energy without a price, which would be free, and a choice that no cost can change."""
+        energies = listed(sorted(decision.energies))
+        if decision.prices and decision.prices.keys() != decision.energies:
+            raise wrong(
+                f"The options change {energies.en}: give the price of each one and no other",
+                f"Les options changent {energies.fr} : donnez le prix de chacune, et aucun autre",
+            )
+        costs = [getattr(option, cost) for option in decision.options for cost in self.COSTS]
+        if not decision.energies and all(cost == ZERO for cost in costs):
+            raise wrong(
+                "No option has a price, an aid, a bill or an energy: no policy can change this choice",
+                "Aucune option n'a de prix, d'aide, de facture ou d'énergie : aucune politique ne peut "
+                "changer ce choix",
+            )
 
     def _way(self, data: Mapping[str, Any]) -> Way:
         self._known(data, self.WAY)
-        if group := data.get("group", ""):
-            self.columns.add(group)
+        if len(data.keys() & set(self.REACTION)) != 1:
+            one, other = self.REACTION
+            raise wrong(
+                f"It must say how a cost changes the choice: either {one} or {other}",
+                f"Elle doit dire comment un coût change le choix : soit {one}, soit {other}",
+            )
+        group = data.get("group", "")
+        self.columns.update({group} - {""})
+        options = tuple(self._option(option) for option in data["options"])
+        _once("options", [option.id for option in options])
         return Way(
             id=self._id(data),
             name=read_written(data["name"]),
-            options=tuple(self._option(option) for option in data["options"]),
+            options=options,
             group=group,
             observed_in=data.get("observed_in"),
             **{key: self._number(data[key]) for key in self.NUMBERS if key in data},
         )
 
     def _option(self, data: Mapping[str, Any]) -> Option:
-        self._known(data, ("id", "name", "share", "by_year", "price", "aid", "energy", "uses", "sets"))
-        sets, energy = dict(data.get("sets", {})), self._numbers(data.get("energy", {}))
-        self.columns.update(sets, energy)
+        self._known(data, self.OPTION)
+        sets, energy = dict(data.get("sets", {})), self._each(self._number, data.get("energy", {}))
+        uses = self._each(self._number, data["uses"]) if "uses" in data else None
+        self.columns.update(sets, energy, uses or ())
         return Option(
             id=self._id(data),
             name=read_written(data["name"]),
-            share=self._number(data["share"]) if "share" in data else None,
-            by_year=self._by_year(data["by_year"]) if "by_year" in data else None,
-            price=self._number(data.get("price", 0)),
-            aid=self._number(data.get("aid", 0)),
+            share=self._if_given(self._number, data, "share"),
+            by_year=self._if_given(self._by_year, data, "by_year"),
             energy=energy,
-            uses=self._numbers(data["uses"]) if "uses" in data else None,
+            uses=uses,
             sets=sets,
+            only_if=self._condition(data.get("only_if", {})),
+            **{cost: self._number(data.get(cost, 0)) for cost in self.COSTS},
         )
-
-    def _prices(self, data: Mapping[str, Any], ways: Sequence[Way], owned: Owned | None) -> dict[str, Number]:
-        """Read the price of each energy. An energy without a price would be free without a warning."""
-        named = set(owned.energies if owned else ())
-        for way in ways:
-            for option in way.options:
-                named.update(option.energy, option.uses or ())
-        if data and data.keys() != named:
-            raise ValueError(
-                Text(
-                    f"The options change {listed(sorted(named)).en}: give the price of each one and no other",
-                    f"Les options changent {listed(sorted(named)).fr} : donnez le prix de chacune, et aucun "
-                    "autre",
-                )
-            )
-        return self._numbers(data)
 
     def _barrier(self, data: Mapping[str, Any]) -> Barrier:
         self._known(data, ("name", "who", "share", "ignores"))
-        if data["ignores"] not in BARRIERS:
-            raise ValueError(f"'ignores' is one of {listed(BARRIERS)}, not {data['ignores']!r}")
+        _one_of("ignores", data["ignores"], BARRIERS)
         who = self._condition(data.get("who", {}))
         return Barrier(read_written(data["name"]), who, self._number(data["share"]), data["ignores"])
 
@@ -288,7 +359,10 @@ class _Reader:
         """Read the classes that a column holds. The last one takes everybody else."""
         rules = [self._known(rule, ("name", "who")) for rule in data]
         if any(("who" in rule) != (rule is not rules[-1]) for rule in rules):
-            raise ValueError("each class has a 'who' except the last one, which takes all others")
+            raise wrong(
+                "Each class has a 'who', except the last one, which takes all others",
+                "Chaque classe a un « who », sauf la dernière, qui prend tous les autres",
+            )
         return tuple((rule["name"], self._condition(rule.get("who", {}))) for rule in rules)
 
     def _shown(self, data: Mapping[str, Any]) -> Shown:
@@ -297,7 +371,7 @@ class _Reader:
 
     def _owned(self, data: Mapping[str, Any]) -> Owned:
         self._known(data, ("column", "count", "states"))
-        states = {name: self._state(state) for name, state in data["states"].items()}
+        states = self._each(self._state, data["states"])
         owned = Owned(data["column"], states, self._number(data.get("count", 1)))
         self.columns.update(owned.energies)
         return owned
@@ -305,18 +379,22 @@ class _Reader:
     def _state(self, data: Mapping[str, Any]) -> State:
         self._known(data, ("share", "in_the_data", "by_year", "burns"))
         return State(
-            share=self._number(data["share"]) if "share" in data else None,
-            in_the_data=self._number(data["in_the_data"]) if "in_the_data" in data else None,
-            by_year=self._by_year(data["by_year"]) if "by_year" in data else None,
+            share=self._if_given(self._number, data, "share"),
+            in_the_data=self._if_given(self._number, data, "in_the_data"),
+            by_year=self._if_given(self._by_year, data, "by_year"),
             burns=tuple(data.get("burns", ())),
         )
-
-    def _numbers(self, data: Mapping[str, Any]) -> dict[str, Number]:
-        return {name: self._number(number) for name, number in data.items()}
 
     def _number(self, data: Any) -> Number:
         """Read a number: as it is, by the name of a value or of a column, or computed from others."""
         if isinstance(data, (int, float)) and not isinstance(data, bool):
+            if data not in _WITHOUT_A_SOURCE:
+                raise wrong(
+                    f"{data} has no source: put it in 'values' with its unit and its source, and write its "
+                    "name here",
+                    f"{data} n'a pas de source : mettez-le dans « values » avec son unité et sa source, et "
+                    "écrivez son nom ici",
+                )
             return Number(float(data))
         if isinstance(data, str):
             data = {"value": data}
@@ -324,11 +402,11 @@ class _Reader:
         value, by, column = None, "", data.get("column", "")
         if not column:
             value = self._value(data["value"])
-            if isinstance(value, dict):
-                if "year" in data:
-                    value = value[str(data["year"])]
-                else:
-                    by = self._by(data["value"])
+            if isinstance(value, dict) and "year" in data:
+                value = value[str(data["year"])]
+            elif isinstance(value, dict):
+                entry = self.values[data["value"]]
+                by = TENTH if isinstance(entry["value"], list) else entry["by"]
         self.columns.update({by, column} - {""})
 
         def several(key: str) -> tuple[Number, ...]:
@@ -340,77 +418,121 @@ class _Reader:
             by,
             column,
             times=several("times"),
-            of=self._number(data["of"]) if "of" in data else None,
+            of=self._if_given(self._number, data, "of"),
             plus=several("plus"),
-            at_most=self._number(data["at_most"]) if "at_most" in data else None,
+            at_most=self._if_given(self._number, data, "at_most"),
         )
-
-    def _by(self, name: str) -> str:
-        """Return the column that tells which number of a value a household takes."""
-        entry = self.values[name]
-        return TENTH if isinstance(entry["value"], list) else str(entry["by"])
 
     def _value(self, name: str) -> float | dict[str, float]:
         """Look up a documented value. A list has one number for each tenth of households."""
+        _one_of("value", name, self.values)
+        self.used.add(name)
         entry = self.values[name]
         value, unit = entry["value"], 100 if entry["unit"].en.startswith("%") else 1
         if isinstance(value, list):
             value = {str(tenth): amount for tenth, amount in enumerate(value, start=1)}
+            if len(value) != 10:
+                raise wrong(
+                    f"'{name}' has {len(value)} numbers, and there are ten tenths of households",
+                    f"« {name} » a {len(value)} nombres, et il y a dix dixièmes de ménages",
+                )
+        for number in value.values() if isinstance(value, dict) else [value]:
+            if isinstance(number, bool) or not isinstance(number, (int, float)) or not isfinite(number):
+                raise wrong(
+                    f"'{name}' holds {number!r}, which is not a number",
+                    f"« {name} » contient {number!r}, qui n'est pas un nombre",
+                )
         if isinstance(value, dict):
             return {key: float(amount) / unit for key, amount in value.items()}
         return float(value) / unit
 
     def _by_year(self, data: Mapping[str, Any]) -> ShareByYear:
         self._known(data, ("value", "then"))
-        observed = self._value(data["value"])
+        observed, name = self._value(data["value"]), data["value"]
         if not isinstance(observed, dict):
-            raise TypeError(f"{data['value']!r} must give a share for each year")
+            raise wrong(
+                f"'{name}' must give a share for each year", f"« {name} » doit donner une part par année"
+            )
         then = self._known(data["then"], ("change", "share", "in", "as_owned"))
-        change, target = (self._one(then[key]) if key in then else None for key in ("change", "share"))
+        change, target = (self._if_given(self._number, then, key) for key in ("change", "share"))
+        for number in (change, target):
+            if number and not isinstance(number.value, float):
+                raise wrong("'then' is one number for all", "« then » est un nombre, le même pour tous")
         return ShareByYear(
             {int(year): share for year, share in observed.items()},
-            change=change,
-            target=target,
+            change=change.value if change else None,  # type: ignore[arg-type]
+            target=target.value if target else None,  # type: ignore[arg-type]
             target_year=then.get("in", 0),
             as_owned=then.get("as_owned", False),
         )
 
-    def _one(self, data: Any) -> float:
-        """Read a number that is the same for all households."""
-        value = self._number(data).value
-        if not isinstance(value, float):
-            raise TypeError(f"{data!r} must be one number")
-        return value
-
     def _condition(self, data: Mapping[str, Any]) -> Condition:
         self.columns.update(data)
-        return Condition(
-            {
-                column: self._number(self._known(accepted, ("at_most",))["at_most"])
-                if isinstance(accepted, Mapping)
-                else tuple(accepted)
-                for column, accepted in data.items()
-            }
-        )
+        accepted: dict[str, tuple[str | float, ...] | Number] = {}
+        for column, given in data.items():
+            if isinstance(given, Mapping):
+                accepted[column] = self._number(self._known(given, ("at_most",))["at_most"])
+            elif isinstance(given, list):
+                accepted[column] = tuple(given)
+            else:
+                raise wrong(
+                    f"'{column}' needs the list of the values accepted: [{given!r}]",
+                    f"« {column} » demande la liste des valeurs acceptées : [{given!r}]",
+                )
+        return Condition(accepted)
 
     def _documented(self, entry: Mapping[str, Any], *texts: str) -> dict[str, Any]:
         """Read the texts of a value or of a variant. None goes without a source."""
         if "assumption" in entry:
             texts = (*texts, "assumption")
-        return {**entry, **{key: in_both(read_written(entry[key], key)) for key in texts}}
+        read = {key: in_both(read_written(entry[key], key)) for key in texts}
+        for key in (key for key, text in read.items() if not text.en.strip()):
+            raise wrong(f"'{key}' is empty", f"« {key} » est vide")
+        return {**entry, **read}
 
     def _known(self, data: Mapping[str, Any], keys: Collection[str]) -> Mapping[str, Any]:
         """Refuse a word that the format does not have: it would be ignored without a warning."""
-        if unknown := [key for key in data if key not in keys]:
-            names, known = listed(unknown), listed(list(keys))
-            raise _refusal(
-                self.name,
-                Text(f"The format has no {names.en} here", f"Le format n'a pas de {names.fr} ici"),
-                Text(f"Use only {known.en}", f"N'utilisez que {known.fr}"),
-            )
+        for word in data:
+            if word not in keys:
+                raise wrong(
+                    f"The format has no '{word}' here, only {listed(list(keys)).en}",
+                    f"Le format n'a pas de « {word} » ici, seulement {listed(list(keys)).fr}",
+                )
         return data
+
+    @staticmethod
+    def _each[T](read: Callable[[Any], T], data: Mapping[str, Any]) -> dict[str, T]:
+        return {name: read(given) for name, given in data.items()}
+
+    @staticmethod
+    def _if_given[T](read: Callable[[Any], T], data: Mapping[str, Any], key: str) -> T | None:
+        return read(data[key]) if key in data else None
 
     @staticmethod
     def _id(data: Mapping[str, Any]) -> str:
         """Return the short name that the rest of the file uses: the name itself if none is given."""
         return str(data.get("id") or read_written(data["name"]))
+
+
+def _taken(ways: Sequence[Way]) -> dict[str, Shown]:
+    """Return the shares of households to follow by default: those who own what each option gives."""
+    return {
+        option.id: Shown(option.name, Condition({column: (thing,) for column, thing in option.sets.items()}))
+        for way in ways
+        for option in way.options
+        if option.sets
+    }
+
+
+def _once(word: str, names: Iterable[str]) -> None:
+    for name in _twice(names):
+        raise wrong(f"'{name}' is twice in '{word}'", f"« {name} » est deux fois dans « {word} »")
+
+
+def _one_of(word: str, given: Any, possible: Collection[str]) -> None:
+    if given not in possible:
+        names = listed(list(possible))
+        raise wrong(
+            f"'{word}' is {given!r}: choose among {names.en}",
+            f"« {word} » vaut {given!r} : choisissez parmi {names.fr}",
+        )

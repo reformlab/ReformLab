@@ -275,7 +275,7 @@ def _missing(data: dict[str, Any]) -> None:
         (_no_source, "source is not given in both languages"),
         (_unknown_value, "car_colour"),
         (_unknown_word, "colour"),
-        (_no_role, "unknown role"),
+        (_no_role, "'role' is 'other'"),
         (_missing, "options"),
     ],
 )

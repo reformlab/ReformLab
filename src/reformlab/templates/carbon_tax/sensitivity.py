@@ -112,8 +112,7 @@ def load_variants(path: Path) -> tuple[Variant, ...]:
 def _read_variants(entries: list[dict[str, Any]]) -> Iterator[Variant]:
     for entry in entries:
         responses = {
-            column: PriceResponse(**response)
-            for column, response in entry.pop("price_response", {}).items()
+            column: PriceResponse(**response) for column, response in entry.pop("price_response", {}).items()
         }
         label, source = (read_text(entry.pop(name, None), name) for name in ("label", "source"))
         variant = Variant(label=label, source=source, price_response=responses, **entry)
@@ -234,9 +233,7 @@ def carbon_tax_sensitivity(
 
     results = []
     for variant in (CENTRAL, *variants):
-        tax, effect = _simulate(
-            _apply(with_policies, variant, policies, year, deciles), policies, year
-        )
+        tax, effect = _simulate(_apply(with_policies, variant, policies, year, deciles), policies, year)
         _, effect_of_reference = _simulate(
             _apply(with_reference, variant, reference, year, deciles), reference, year
         )

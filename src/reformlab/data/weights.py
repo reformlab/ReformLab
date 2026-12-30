@@ -157,8 +157,10 @@ def aggregate_field(table: pa.Table, group_keys: list[str], field: str) -> pa.Ta
     rows = rows.append_column("_value", pc.cast(table.column(field), pa.float64()))
     rows = rows.append_column("_weight", weight)
     # One thread: the order of the rows decides the last digit of a sum
-    grouped = rows.filter(counted).group_by(group_keys, use_threads=False).aggregate(
-        [("_value", "list"), ("_weight", "list")]
+    grouped = (
+        rows.filter(counted)
+        .group_by(group_keys, use_threads=False)
+        .aggregate([("_value", "list"), ("_weight", "list")])
     )
 
     stats: dict[str, list[float | None]] = {
