@@ -5,7 +5,7 @@
  * A sentence with values is a function, so that each language keeps its own order of words.
  */
 
-import type { ComparisonPoint, Equipment, TenthsBy, Unit } from "@/api/types";
+import type { ComparisonPoint, TenthsBy, Unit } from "@/api/types";
 import type { StageKey } from "@/types/workspace";
 import type { Fuel } from "@/utils/policies";
 
@@ -514,11 +514,6 @@ export const en = {
   },
 
   equipment: {
-    names: {
-      electric_cars: "Electric cars, among cars owned",
-      gas_homes: "Homes heated with gas",
-      oil_homes: "Homes heated with oil or bottled gas",
-    } as Record<Equipment, string>,
     title: (year: number) => `Cars and heating systems on 1 January ${year}`,
     notAvailable: (why: string) => `Cars and heating systems are not available: ${why}.`,
     loading: "Loading cars and heating systems…",

@@ -388,7 +388,7 @@ class InvestmentParameter(BaseModel):
     role: Text  # what the value is for
     label: Text
     unit: Text
-    value: float | list[float] | dict[str, float]  # for all, by tenth, or by year
+    value: float | list[float] | dict[str, float]  # for all, by tenth, or by year or group
     source: Text
     assumption: Text | None = None  # what the source does not measure
     tested_range: tuple[float, float] | None = None
@@ -401,6 +401,7 @@ class InvestmentDecisionsResponse(BaseModel):
     why: Text | None = None
     first_year: int | None = None
     parameters: list[InvestmentParameter] = []
+    words: dict[str, Text] = {}  # the groups of households that some values name
     assumptions: list[Text] = []
 
 
