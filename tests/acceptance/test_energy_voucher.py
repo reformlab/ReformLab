@@ -22,9 +22,9 @@ household_id,household_weight,income,energy_transport_fuel,energy_transport_dies
 _FUELS = {"covered_categories": ["transport_fuel", "heating_fuel", "natural_gas"]}
 
 
-def _voucher(times: float = 1, **scale: Any) -> dict[str, Any]:
+def _voucher(times: float = 1, **changes: float) -> dict[str, Any]:
     policy = {"name": "voucher", "policy_type": "energy_voucher", "rate_schedule": {"2026": times}}
-    return {**policy, "extra_params": scale}
+    return {**policy, "extra_params": {"changes": changes}}
 
 
 def _tax(rate: float) -> dict[str, Any]:
@@ -88,7 +88,7 @@ def test_the_voucher_in_force_changes_nothing(api: TestClient, table: str) -> No
 
 
 def test_other_ceilings_help_other_households(api: TestClient, table: str) -> None:
-    raised = _voucher(ceilings=[5700, 6800, 11000, 20000])
+    raised = _voucher(ceiling_3=11000, ceiling_4=20000)
     # The third one goes from the last band to the one before: 126 EUR instead of 76
     assert _changes(_run(api, table, raised)) == [0, 0, 50, 0]
 
@@ -119,7 +119,7 @@ def test_the_record_says_the_law_and_what_is_not_counted(api: TestClient, table:
 
     law = recorded["comparison_point"]
     assert law["value"]["rate_eur_per_tonne"] == 44.6
-    assert law["value"]["energy_voucher"]["scale"]["ceilings"] == [5700, 6800, 7850, 11000]
+    assert law["value"]["energy_voucher"]["scale"]["ceiling_4"] == 11000
     assert "service-public.gouv.fr/particuliers/vosdroits/F33667" in law["source"]["fr"]
     assert "Every household entitled" in str(recorded["energy_voucher.take_up"]["value"])
 

@@ -35,9 +35,7 @@ _POLICIES: dict[str, PolicyParameters] = {
     ),
     "energy_voucher": EnergyVoucherParameters(
         rate_schedule={2026: 1.0, 2027: 2.0},
-        ceilings=(6000.0, 7000.0, 8000.0, 12000.0),
-        amounts=((200.0, 150.0, 100.0, 50.0), (250.0, 180.0, 120.0, 70.0), (280.0, 210.0, 130.0, 80.0)),
-        source="a bill",
+        changes={"ceiling_4": 12000.0, "amount_1_1": 200.0},
     ),
     "tax_benefit": TaxBenefitParameters(changes={"first_rate": 0.12}),
 }
@@ -99,8 +97,8 @@ def test_without_a_type_only_what_all_policies_have_is_read() -> None:
         ("carbon_tax", {"covered_categories": "transport_fuel"}, "policy.covered_categories"),
         ("carbon_tax", {"redistribution": "lump_sum"}, "policy.redistribution"),
         ("carbon_tax", {"redistribution": {"income_weights": {"decile_1": None}}}, "policy.income_weights"),
-        ("energy_voucher", {"ceilings": ["none"]}, "policy.ceilings"),
-        ("energy_voucher", {"amounts": [194, 146, 98, 48]}, "policy.amounts"),
+        ("energy_voucher", {"changes": {"ceiling_1": "none"}}, "policy.changes"),
+        ("energy_voucher", {"changes": [194, 146, 98, 48]}, "policy.changes"),
         ("window_tax", {}, "policy_type"),
         ("carbon_tax", {"rates": {2026: 50}}, "policy.rates"),
         ("carbon_tax", {"redistribution": {"kind": "lump_sum"}}, "policy.redistribution.kind"),

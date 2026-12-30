@@ -55,7 +55,7 @@ def test_a_saved_set_comes_back_as_the_screen_sent_it(api: TestClient) -> None:
         "parameters": {"covered_categories": ["transport_fuel"], "redistribution_type": "lump_sum"},
     }
     assert (voucher["policy_type"], voucher["rate_schedule"]) == ("energy_voucher", {"2025": 2.0})
-    assert voucher["parameters"]["ceilings"] == [5700.0, 6800.0, 7850.0, 11000.0]  # those of the law
+    assert voucher["parameters"] == {}  # nothing changed: the scale of the law
     assert api.get("/api/portfolios").json() == [detail]
 
 
@@ -142,13 +142,12 @@ def test_policies_that_cannot_be_read(api: TestClient, policies: list[dict[str, 
 
 
 def test_the_scale_written_by_the_user_is_saved(api: TestClient) -> None:
-    amounts = [[100.0] * 4, [200.0] * 4, [300.0] * 4]
-    scale = {"ceilings": [6000.0, 7000.0, 8000.0, 12000.0], "amounts": amounts}
-    policy = {**_VOUCHER, "extra_params": scale}
+    given = {"changes": {"ceiling_4": 12000.0, "amount_1_1": 200.0}}
+    policy = {**_VOUCHER, "extra_params": given}
     assert api.post("/api/portfolios", json={**_BODY, "policies": [policy]}).status_code == 201
 
     saved = api.get("/api/portfolios/my-set").json()["policies"][0]["parameters"]
-    assert saved == {**scale, "source": ""}
+    assert saved == given
 
 
 def test_two_taxes_on_the_same_thing_are_pointed_out(api: TestClient) -> None:
