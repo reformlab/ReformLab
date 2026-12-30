@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 
 _ROOT = Path(__file__).resolve().parents[2]
-_CONTROL: dict[str, Any] = runpy.run_path(str(_ROOT / "scripts" / "check_sources.py"))
+_CONTROL: dict[str, Any] = runpy.run_path(str(_ROOT / "examples" / "populations" / "check_sources.py"))
 _FILE = b"region,households\nnorth,40\n"
 _ANSWERS = {
     "/robots.txt": (200, b"User-agent: *\nDisallow: /closed/\nDisallow: *.zip\n"),  # as INSEE does

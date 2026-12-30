@@ -36,8 +36,12 @@ assumptions:
   unit: {en: "from -1 to 1", fr: "de -1 à 1"}
   range: {en: "0.3 to 0.5", fr: "0,3 à 0,5"}
   source:
-    en: "INE survey: the strength, in steps of 0.1, that misplaces the fewest households by tenth and heating"
-    fr: "Enquête de l'INE : la force, par pas de 0,1, qui place mal le moins de ménages par dixième et chauffage"
+    en: >-
+      INE survey: the strength, in steps of 0.1, that misplaces the fewest households by tenth and heating. So
+      this table no longer checks the result
+    fr: >-
+      Enquête de l'INE : la force, par pas de 0,1, qui place mal le moins de ménages par dixième et chauffage.
+      Ce tableau ne vérifie donc plus le résultat
 
 names:
   community: {en: Autonomous community, fr: Communauté autonome}

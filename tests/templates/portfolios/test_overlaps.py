@@ -9,10 +9,9 @@ import pytest
 from reformlab.templates.portfolios import PolicyPortfolio, find_overlaps
 from reformlab.templates.schema import (
     CarbonTaxParameters,
+    EnergyVoucherParameters,
     PolicyConfig,
     PolicyParameters,
-    RebateParameters,
-    SubsidyParameters,
 )
 
 _ALL_FUELS = ("transport_fuel", "heating_fuel", "natural_gas")
@@ -48,7 +47,7 @@ def test_names_what_two_taxes_share() -> None:
         (_tax(range(2026, 2028), *_ALL_FUELS),),
         (_tax(range(2026, 2028), "transport_fuel"), _tax(range(2026, 2028), "natural_gas")),
         (_tax(range(2026, 2028), *_ALL_FUELS), _tax(range(2028, 2030), *_ALL_FUELS)),
-        (_tax(range(2026, 2028), *_ALL_FUELS), RebateParameters(rate_schedule={2026: 100.0})),
+        (_tax(range(2026, 2028), *_ALL_FUELS), EnergyVoucherParameters(rate_schedule={2026: 1.0})),
     ],
     ids=["one policy", "other fuels", "other years", "nothing in common"],
 )
@@ -56,18 +55,7 @@ def test_says_nothing_when_nothing_is_shared(policies: tuple[PolicyParameters, .
     assert find_overlaps(_set(*policies)) == ()
 
 
-def test_covers_what_a_subsidy_pays_for() -> None:
-    subsidy = SubsidyParameters(rate_schedule={2026: 1000.0}, eligible_categories=("heating_fuel",))
-
-    (overlap,) = find_overlaps(_set(_tax(range(2026, 2027), "heating_fuel"), subsidy))
-
-    assert overlap.categories == ("heating_fuel",)
-    assert overlap.years == (2026,)
-
-
 def test_two_policies_of_the_same_type_add_up_even_when_they_do_not_say_what_they_cover() -> None:
-    twice = (RebateParameters(rate_schedule={2026: 100.0}), RebateParameters(rate_schedule={2026: 50.0}))
-
-    (overlap,) = find_overlaps(_set(*twice))
+    (overlap,) = find_overlaps(_set(_tax(range(2026, 2027)), _tax(range(2026, 2027))))
 
     assert "are of the same type" in overlap.description.en

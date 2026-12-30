@@ -107,7 +107,7 @@ def test_the_weekly_control_of_the_sources_fails_when_the_script_does() -> None:
     workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
     assert set(workflow[True]) == {"schedule", "workflow_dispatch"}
     *_, control = workflow["jobs"]["sources"]["steps"]
-    assert "scripts/check_sources.py" in control["run"]
+    assert "examples/populations/check_sources.py" in control["run"]
     # "bash" alone adds pipefail: without it, tee would hide the failure
     assert control["shell"] == "bash"
 

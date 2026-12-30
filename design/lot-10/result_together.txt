@@ -1,4 +1,0 @@
-columns ['household_id', 'income', 'carbon_tax', 'redistribution', 'carbon_tax_disposable_income', 'energy_voucher_energy_cheque', 'energy_voucher_disposable_income', 'disposable_income'] seconds 0.47
-largest gap to the sum of the two effects, EUR 2.808064891723916e-11
-mean effect by tenth, EUR [  77.7  -92.1 -173.5 -194.7 -204.8 -213.8 -233.2 -233.9 -244.8 -239.9]
-budget of the State, MEUR 5127.873009670935

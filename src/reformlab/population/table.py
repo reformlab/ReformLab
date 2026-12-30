@@ -20,6 +20,7 @@ import pyarrow.csv as pa_csv
 import pyarrow.parquet as pq
 
 from reformlab.data.weights import ROW_STANDS_FOR, TAX_PARTS, unit_of, weighted_median
+from reformlab.templates.energy_voucher import TAX_INCOME, TAX_UNITS
 from reformlab.text import Refusal, Text, listed, number
 
 _USED_ONCE = Text("used once", "utilisé une seule fois")
@@ -28,6 +29,7 @@ _A_NUMBER = Text("a number", "un nombre")
 _A_WHOLE_NUMBER = Text("a whole number", "un nombre entier, 0 ou plus")
 _ZERO_OR_MORE = Text("0 or more", "0 ou plus")
 _ABOVE_ZERO = Text("above 0", "supérieur à 0")
+_ONE_OR_MORE = Text("1 or more", "1 ou plus")
 
 
 @dataclass(frozen=True)
@@ -94,6 +96,26 @@ COLUMNS = (
         ),
         Text("tCO2 per year", "tCO2 par an"),
         _ZERO_OR_MORE,
+    ),
+    Column(
+        TAX_INCOME,
+        Text(
+            "Reference tax income of the tax household with the electricity contract",
+            "Revenu fiscal de référence du foyer fiscal qui a le contrat d'électricité",
+        ),
+        _EUROS,
+        _ZERO_OR_MORE,
+    ),
+    Column(
+        TAX_UNITS,
+        Text(
+            "Consumption units of this tax household: 1 for the first person, 0.5 for the second, 0.3 for "
+            "each other one",
+            "Unités de consommation de ce foyer fiscal : 1 pour la première personne, 0,5 pour la deuxième, "
+            "0,3 pour chacune des autres",
+        ),
+        Text("units", "unités"),
+        _ONE_OR_MORE,
     ),
 )
 # A table with ``tax_parts`` has one row per tax household: the persons on one tax declaration
@@ -376,8 +398,20 @@ def _check_names(names: list[str]) -> None:
         )
     if unit_of(names) == "tax_household":
         return
+    of_vouchers = [name for name in (TAX_INCOME, TAX_UNITS) if name in names]
+    if len(of_vouchers) == 1:
+        (given,), (other,) = of_vouchers, {TAX_INCOME, TAX_UNITS} - {*of_vouchers}
+        raise PopulationError(
+            Text(f"The table has {given} without {other}", f"Le tableau a {given} sans {other}"),
+            Text(
+                "The energy voucher depends on both: the tax income divided by the tax consumption units",
+                "Le chèque énergie dépend des deux : le revenu fiscal divisé par les unités de consommation "
+                "fiscales",
+            ),
+            Text(f"Add {other}, or remove {given}", f"Ajoutez {other}, ou retirez {given}"),
+        )
     fuels = [column for column in COLUMNS if column.energy]
-    if not {"carbon_emissions", *(column.name for column in fuels)} & {*names}:
+    if not of_vouchers and not {"carbon_emissions", *(column.name for column in fuels)} & {*names}:
         declared = [column.name for column in TAX_HOUSEHOLD_COLUMNS if column.name in names]
         if declared := [name for name in declared if name not in known]:
             several, are = listed(declared), len(declared) > 1
@@ -407,9 +441,11 @@ def _check_names(names: list[str]) -> None:
             ),
             Text(
                 f"Add at least one of these columns: {', '.join(column.en for column in columns)}. "
-                "If you only know the emissions, add carbon_emissions (tCO2 per year)",
+                "If you only know the emissions, add carbon_emissions (tCO2 per year). For an energy "
+                f"voucher alone, add {TAX_INCOME} and {TAX_UNITS}",
                 f"Ajoutez au moins une de ces colonnes : {', '.join(column.fr for column in columns)}. "
-                "Si vous ne connaissez que les émissions, ajoutez carbon_emissions (tCO2 par an)",
+                "Si vous ne connaissez que les émissions, ajoutez carbon_emissions (tCO2 par an). Pour un "
+                f"chèque énergie seul, ajoutez {TAX_INCOME} et {TAX_UNITS}",
             ),
         )
 
@@ -509,6 +545,7 @@ def _numbers(values: pa.ChunkedArray, column: Column, lines: Lines) -> pa.Chunke
     wrong = {
         _ZERO_OR_MORE: amounts < 0,
         _ABOVE_ZERO: amounts <= 0,
+        _ONE_OR_MORE: amounts < 1,
         _A_WHOLE_NUMBER: (amounts < 0) | (amounts % 1 != 0),
     }.get(column.rule)
     if wrong is not None and wrong.any():

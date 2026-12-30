@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useAppState } from "@/contexts/AppContext";
 import { say, t } from "@/language";
-import { changesOf, type Fuel, FUELS, fuelsOf, isTaxReform, parametersOf, policyText, taxReformWith } from "@/utils/policies";
+import { changesOf, type Fuel, FUELS, fuelsOf, hasForm, isTaxReform, parametersOf, policyText, taxReformWith } from "@/utils/policies";
 
 interface PolicyCardProps {
   policy: Policy;
@@ -66,11 +66,13 @@ export function PolicyCard({ policy, years, onChange, onRemove }: PolicyCardProp
               {taxed.length === 0 ? <p role="alert" className="text-red-600">{t.policies.tickFuel}</p> : null}
             </fieldset>
           ) : null}
-          <RateEditor
-            rates={policy.rate_schedule}
-            years={years}
-            onChange={(rate_schedule) => { onChange({ ...policy, rate_schedule }); }}
-          />
+          {hasForm(policy.policy_type) ? (
+            <RateEditor
+              rates={policy.rate_schedule}
+              years={years}
+              onChange={(rate_schedule) => { onChange({ ...policy, rate_schedule }); }}
+            />
+          ) : null}
         </>
       )}
     </article>

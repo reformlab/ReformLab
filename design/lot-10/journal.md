@@ -1,5 +1,7 @@
 # Journal, étude du lot 10
 
+Les prototypes `proto/` et leurs résultats, sauf ceux des prestations et du bonus, ont été supprimés quand le code du produit les a remplacés. Ils sont dans le commit `7acd04a`.
+
 ## 30 décembre 2026
 - Lu : CLAUDE.md, HANDOVER.md, design/architecture.md, design/lot-6.md, _sources.md des populations, investment.json, src/reformlab/investment/, templates/schema.py et packs/, lot 9 (lot9wt).
 - Ouvert (dl/index.tsv donne adresse et SHA-256) : DREES Minima sociaux 2022 fiche 35 et 2024 fiche 36 ; Cour des comptes, Le chèque énergie, février 2022 (143 p.) et ses données (zip, ODbL) dont la note CGDD du 8 mars 2021 (Prometheus). Assemblée nationale (rapport 2932, 2026) en maintenance le 30/12. vie-publique.fr demande JavaScript : non contourné.
