@@ -24,7 +24,7 @@ describe("whyNoRun", () => {
   });
 
   it("gives what the server says of the population", () => {
-    const investment = { available: false, why: text("This population does not describe cars."), first_year: null, parameters: [], assumptions: [] };
+    const investment = { available: false, why: text("This population does not describe cars."), first_year: null, parameters: [], words: {}, assumptions: [] };
     expect(whyNoRun(settings({ investmentDecisions: true }), { ...NOTHING_KNOWN, investment })).toEqual([investment.why.en]);
     const groupColumns = { available: true, why: null, columns: [], rows: 10 };
     expect(whyNoRun(settings({ keep: "groups", groupBy: ["zone"] }), { ...NOTHING_KNOWN, groupColumns }))

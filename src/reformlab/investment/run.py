@@ -14,15 +14,10 @@ import pyarrow as pa
 
 from reformlab.data.emission_factors import KG_CO2_PER_UNIT
 from reformlab.data.weights import household_tenths, household_weights
-from reformlab.investment.decision import (
-    DECISIONS_FOLDER,
-    Condition,
-    Decision,
-    check_columns,
-    read_decision,
-)
+from reformlab.investment.decision import Condition, Decision
 from reformlab.investment.model import Model, Path
-from reformlab.investment.situations import TENTH, Situations
+from reformlab.investment.reader import DECISIONS_FOLDER, check_columns, read_decision, with_variant
+from reformlab.investment.situations import TENTH, Situations, alike
 from reformlab.templates.carbon_tax.compute import ENERGY_COLUMN_TO_FACTOR
 from reformlab.templates.carbon_tax.current_law import CURRENT_LAW_RATE, CURRENT_LAW_SOURCE, current_law
 from reformlab.templates.carbon_tax.sensitivity import (
@@ -78,11 +73,19 @@ class InvestmentAdapter:
 
 @dataclass(frozen=True)
 class Outcome:
-    """What some decisions give over the years: the model, then its two paths."""
+    """What some decisions give over the years: the model, its two paths, and the kind of each household.
+
+    The model follows one household of each kind: see ``InvestmentRun._outcome``.
+    """
 
     model: Model
     policies: Path
     law: Path
+    kind: np.ndarray
+
+    def energy(self, path: Path, year: int) -> dict[str, np.ndarray]:
+        """Return the energy that each household of the population can expect to burn in a year."""
+        return {name: burnt[self.kind] for name, burnt in self.model.energy(path.situations[year]).items()}
 
 
 @dataclass(frozen=True)
@@ -138,16 +141,21 @@ class InvestmentRun:
         return self._outcome(self.decisions)
 
     def _outcome(self, decisions: Sequence[Decision]) -> Outcome:
-        """Follow the households under the law, then under the policies."""
-        read = set().union(*(decision.columns for decision in decisions)) - {TENTH}
-        columns = {
-            column: self.population.column(column).to_numpy()
-            for column in self.population.column_names
-            if column in read
+        """Follow the households under the law, then under the policies.
+
+        Those that the decisions cannot tell apart are followed as one, with the sum of their weights. The
+        carbon tax cannot tell them apart either: what it adds to a price depends on the tenth only.
+        """
+        columns = columns_read(self.population, decisions)
+        first, kind = alike([columns[name] for name in sorted(columns)])
+        weight = np.bincount(kind, household_weights(self.population))
+        model = Model(decisions, {name: column[first] for name, column in columns.items()}, weight)
+        added = {
+            year: {column: price[first] for column, price in prices.items()}
+            for year, prices in self._added_prices.items()
         }
-        model = Model(decisions, {**columns, TENTH: self._tenths}, household_weights(self.population))
         law = model.follow(self.years[-1], {})
-        return Outcome(model, model.follow(self.years[-1], self._added_prices, law), law)
+        return Outcome(model, model.follow(self.years[-1], added, law), law, kind)
 
     @cached_property
     def _variants(self) -> list[tuple[Mapping[str, Any], Outcome]]:
@@ -155,29 +163,32 @@ class InvestmentRun:
         found = []
         for i, decision in enumerate(self.decisions):
             for variant in decision.variants:
-                changed = [*self.decisions[:i], decision.with_variant(variant), *self.decisions[i + 1 :]]
+                changed = [*self.decisions[:i], with_variant(decision, variant), *self.decisions[i + 1 :]]
                 found.append((variant, self._outcome(changed)))
         return found
 
-    def _scales(self, model: Model, path: Path) -> dict[int, Scale]:
+    def _scales(self, outcome: Outcome, path: Path) -> dict[int, Scale]:
         """Return what the energy of each household is multiplied by, each year."""
 
         def scale(column: str, burnt: np.ndarray) -> np.ndarray:
             before = self.population.column(column).to_numpy()
             return np.asarray(np.divide(burnt, before, out=np.ones(len(burnt)), where=before != 0))
 
-        energies = {year: model.energy(path.situations[year]) for year in self.years}
         return {
-            year: {column: scale(column, burnt) for column, burnt in energy.items()}
-            for year, energy in energies.items()
+            year: {
+                column: scale(column, burnt)
+                for column, burnt in outcome.energy(path, year).items()
+                if column in self.population.column_names
+            }
+            for year in self.years
         }
 
     def adapters(self, adapter: ComputationAdapter) -> tuple[InvestmentAdapter, InvestmentAdapter]:
         """Return the adapter that computes the policies, then the one for today's law."""
-        model, policies, law = self._central.model, self._central.policies, self._central.law
+        central = self._central
         return (
-            InvestmentAdapter(adapter, self._scales(model, policies)),
-            InvestmentAdapter(adapter, self._scales(model, law)),
+            InvestmentAdapter(adapter, self._scales(central, central.policies)),
+            InvestmentAdapter(adapter, self._scales(central, central.law)),
         )
 
     def sensitivity(
@@ -186,7 +197,7 @@ class InvestmentRun:
         """Compute the effects of each year with every variant of the data, then of the decisions."""
         results: dict[int, list[VariantResult]] = {year: [] for year in self.years}
         for entry, outcome in [(None, self._central), *self._variants]:
-            policies, law = (self._scales(outcome.model, path) for path in (outcome.policies, outcome.law))
+            policies, law = (self._scales(outcome, path) for path in (outcome.policies, outcome.law))
             for year in self.years:
                 effects = carbon_tax_sensitivity(
                     self.population,
@@ -207,9 +218,9 @@ class InvestmentRun:
         variants = [outcome.policies for _, outcome in self._variants]
         policies, law = self._central.policies, self._central.law
         followed = {
-            name: _share(decision, condition)
+            name: _share(decision, shown.who)
             for decision in self.decisions
-            for name, condition in decision.shown.items()
+            for name, shown in decision.shown.items()
         }
         return {
             str(year): {
@@ -246,12 +257,38 @@ class InvestmentRun:
         }
 
 
+def columns_read(population: pa.Table, decisions: Sequence[Decision]) -> dict[str, np.ndarray]:
+    """Return what the choices read of each household: columns of the population, then those that they add."""
+    read: set[str] = set().union(*(decision.columns | decision.for_classes for decision in decisions))
+    columns = {
+        name: _as_numbers_or_words(population.column(name).to_numpy())
+        for name in population.column_names
+        if name in read
+    }
+    households = Situations.of(
+        {**columns, TENTH: household_tenths(population)}, household_weights(population)
+    )
+    for decision in decisions:
+        absent = {name: value for name, value in decision.start.items() if name not in households.columns}
+        households = households.with_columns({k: np.full(len(households), v) for k, v in absent.items()})
+        for name, rules in decision.classes.items():
+            met = np.stack([who.met(households) for _, who in rules])
+            classes = np.array([label for label, _ in rules])
+            households = households.with_columns({name: classes[met.argmax(axis=0)]})  # the first one met
+    chosen_on = {TENTH}.union(*(decision.columns for decision in decisions))
+    return {name: column for name, column in households.columns.items() if name in chosen_on}
+
+
 def values_of(decisions: Sequence[Decision]) -> list[tuple[Mapping[str, Any], tuple[float, float] | None]]:
     """Return every documented value behind the decisions, with the range tested if there is one."""
     values = [
         (entry, decision.tested_range(entry["name"])) for decision in decisions for entry in decision.values
     ]
     return [*values, (VAT, None)]
+
+
+def _as_numbers_or_words(column: np.ndarray) -> np.ndarray:
+    return column.astype(str if column.dtype == object else float)
 
 
 def _share(decision: Decision, condition: Condition) -> Callable[[Situations], float]:
