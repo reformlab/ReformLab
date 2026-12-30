@@ -12,7 +12,7 @@ import math
 import re
 from typing import Any, Literal, Self
 
-from pydantic import BaseModel, Field, computed_field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator, model_validator
 
 # Story 21.2 / AC7: Import canonical evidence literal types from reformlab.data
 from reformlab.data import (  # type: ignore[attr-defined]
@@ -51,6 +51,8 @@ class LoginRequest(BaseModel):
 
 
 class RunRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")  # A field that would be ignored is refused instead
+
     template_name: str | None = None
     policy: dict[str, Any] = {}
     start_year: int = 2026  # first year of the shipped carbon taxes
@@ -59,6 +61,8 @@ class RunRequest(BaseModel):
     seed: int | None = None
     baseline_id: str | None = None
     portfolio_name: str | None = None  # set for portfolio runs
+    # The policies as composed on screen, saved or not. portfolio_name is then only their name.
+    policies: list[PortfolioPolicyRequest] | None = None
     policy_type: str | None = None  # for metadata recording
     exogenous_series: list[str] | None = None  # Story 21.6 / AC2: exogenous series names for scenario
     # Story 23.1 / AC-1, AC-2: Runtime mode with live default
@@ -281,7 +285,7 @@ class PopulationItem(BaseModel):
     name: str
     households: int
     source: str
-    year: int
+    year: int  # 0 when the file does not say
 
 
 class ErrorResponse(BaseModel):
@@ -436,6 +440,10 @@ class GeneratePopulationResponse(BaseModel):
     step_log: list[StepLogItem]
     assumption_chain: list[AssumptionRecordItem]
     validation_result: ValidationResultResponse | None = None
+    # The server keeps the population: this ID opens it and runs it like any other
+    population_id: str
+    # Columns it lacks to simulate a carbon tax
+    missing_columns: list[str]
 
 
 # ---------------------------------------------------------------------------
@@ -450,7 +458,7 @@ class PortfolioPolicyRequest(BaseModel):
     Story 25.4: Added optional editable_parameter_groups for editable parameter groups.
     """
 
-    model_config = {"from_attributes": True}
+    model_config = {"from_attributes": True, "extra": "forbid"}
     name: str
     policy_type: str
     rate_schedule: dict[str, float] = {}
@@ -467,43 +475,41 @@ class PortfolioPolicyRequest(BaseModel):
 
 
 class CreatePortfolioRequest(BaseModel):
-    model_config = {"from_attributes": True}
+    model_config = {"from_attributes": True, "extra": "forbid"}
     name: str
     description: str = ""
     policies: list[PortfolioPolicyRequest]
-    resolution_strategy: str = "error"
 
 
 class UpdatePortfolioRequest(BaseModel):
-    model_config = {"from_attributes": True}
+    model_config = {"from_attributes": True, "extra": "forbid"}
     description: str | None = None
     policies: list[PortfolioPolicyRequest]
-    resolution_strategy: str | None = None
 
 
 class ClonePortfolioRequest(BaseModel):
-    model_config = {"from_attributes": True}
+    model_config = {"from_attributes": True, "extra": "forbid"}
     new_name: str
 
 
-class PortfolioConflict(BaseModel):
+class PolicyOverlap(BaseModel):
+    """Two policies that apply to the same thing in the same years: their amounts add up."""
+
     model_config = {"from_attributes": True}
-    conflict_type: str
     policy_indices: list[int]
-    parameter_name: str
+    years: list[int]
+    categories: list[str]
     description: str
 
 
 class ValidatePortfolioRequest(BaseModel):
-    model_config = {"from_attributes": True}
+    model_config = {"from_attributes": True, "extra": "forbid"}
     policies: list[PortfolioPolicyRequest]
-    resolution_strategy: str = "error"
 
 
 class ValidatePortfolioResponse(BaseModel):
     model_config = {"from_attributes": True}
-    conflicts: list[PortfolioConflict]
-    is_compatible: bool
+    overlaps: list[PolicyOverlap]
 
 
 class PortfolioPolicyItem(BaseModel):
@@ -529,7 +535,6 @@ class PortfolioDetailResponse(BaseModel):
     description: str
     version_id: str
     policies: list[PortfolioPolicyItem]
-    resolution_strategy: str
     policy_count: int
 
 
@@ -710,7 +715,7 @@ class PopulationLibraryItem(BaseModel):
     name: str
     households: int
     source: str
-    year: int
+    year: int  # 0 when the file does not say
     # Legacy field preserved for UI compatibility (edit/delete button logic)
     origin: Literal["built-in", "generated", "uploaded"]
     # Story 21.2 / AC1, AC7: New canonical fields for evidence governance
@@ -719,6 +724,8 @@ class PopulationLibraryItem(BaseModel):
     trust_status: DataAssetTrustStatus  # "production-safe" | "exploratory" | ...
     column_count: int
     created_date: str | None = None  # ISO 8601 UTC for generated/uploaded, null for built-in
+    # What a population merged on screen assumes, one sentence per merge, with the rows left out
+    merge_assumptions: list[str] = []
 
     @computed_field
     def is_synthetic(self) -> bool:
@@ -789,7 +796,9 @@ class ColumnProfileEntry(BaseModel):
     """Single column profile entry."""
 
     name: str
-    profile: ColumnProfile
+    profile: ColumnProfile  # counts the rows of the file
+    # Same figures with each row counted as the households it stands for, when it has a weight
+    households: ColumnProfile | None = None
 
 
 class PopulationProfileResponse(BaseModel):
@@ -797,6 +806,7 @@ class PopulationProfileResponse(BaseModel):
 
     id: str
     columns: list[ColumnProfileEntry]
+    why_rows: str | None = None  # Why only the rows are counted, when households cannot be
 
 
 class PopulationCrosstabResponse(BaseModel):

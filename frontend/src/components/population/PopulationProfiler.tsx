@@ -20,7 +20,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
-import type { ColumnProfile, PopulationProfileResponse, PopulationCrosstabResponse } from "@/api/types";
+import type { ColumnProfile, CountOf, PopulationProfileResponse, PopulationCrosstabResponse } from "@/api/types";
 import { CHART_COLORS } from "@/components/simulation/chart-theme";
 import type { Dataset } from "@/hooks/useApi";
 import { formatNumber } from "@/utils/formatters";
@@ -40,7 +40,7 @@ export interface PopulationProfilerProps {
   profile: PopulationProfileResponse;
   crosstab?: Dataset<PopulationCrosstabResponse>;
   /** Without it, columns cannot be crossed. */
-  onCrosstabRequest?: (colA: string, colB: string) => void;
+  onCrosstabRequest?: (colA: string, colB: string, count: CountOf) => void;
 }
 
 /** Above this, a chart of one bar per value cannot be read. */
@@ -106,7 +106,7 @@ function NumericProfile({ name, profile }: { name: string; profile: Extract<Colu
       <p className="text-sm text-slate-600">
         {profile.count === profile.nulls
           ? "This column is empty."
-          : `Every row has the same value: ${figure(profile.min)}.`}
+          : `The value is the same everywhere: ${figure(profile.min)}.`}
       </p>
     );
   }
@@ -148,8 +148,7 @@ function NumericProfile({ name, profile }: { name: string; profile: Extract<Colu
           max={profile.max}
         />
         <p className="mt-1 text-[10px] text-slate-500">
-          Box: middle half of the rows. Line: median. Small marks: 10% of the rows are below the first, 10% above the
-          second.
+          Box: middle half. Line: median. Small marks: 10% are below the first, 10% above the second.
         </p>
       </div>
 
@@ -337,7 +336,12 @@ export function PopulationProfiler({
     profile.columns[0]?.name ?? "",
   );
 
+  const [counted, setCounted] = useState<CountOf>("households");
+  const [crossedWith, setCrossedWith] = useState<string | null>(null);
+  const hasHouseholds = profile.columns.some((c) => c.households);
+
   const selectedEntry = profile.columns.find((c) => c.name === selectedCol);
+  const shown = (counted === "households" && selectedEntry?.households) || selectedEntry?.profile;
   const crossable = onCrosstabRequest
     ? profile.columns.filter((c) => c.profile.type === "categorical" && c.profile.cardinality <= MAX_CROSSED_VALUES)
     : [];
@@ -370,7 +374,10 @@ export function PopulationProfiler({
                       ? "bg-blue-50 text-blue-700 font-medium"
                       : "text-slate-600 hover:bg-slate-100"
                   }`}
-                  onClick={() => { setSelectedCol(col.name); }}
+                  onClick={() => {
+                    setSelectedCol(col.name);
+                    setCrossedWith(null);
+                  }}
                 >
                   <Badge variant="secondary" className="shrink-0 text-[9px] px-1 py-0">
                     {badge}
@@ -394,28 +401,43 @@ export function PopulationProfiler({
               </Badge>
             </div>
             <Separator className="mb-4" />
-            {profile.columns.some((c) => c.name === "household_weight") && (
-              <p className="mb-4 text-xs text-slate-500">
-                These figures count the rows of the file. They do not use household_weight, the number of households each
-                row stands for.
-              </p>
+            {!hasHouseholds && profile.why_rows ? (
+              <p className="mb-4 text-xs text-slate-600">Counted in rows, not in households. {profile.why_rows}.</p>
+            ) : null}
+            {hasHouseholds && (
+              <div className="mb-4 flex items-center gap-2 text-xs text-slate-600">
+                <label htmlFor="counted">Count</label>
+                <select
+                  id="counted"
+                  className="rounded border border-slate-200 bg-white px-2 py-1 text-slate-700"
+                  value={counted}
+                  onChange={(e) => {
+                    const count = e.target.value as CountOf;
+                    setCounted(count);
+                    if (crossedWith) onCrosstabRequest?.(selectedCol, crossedWith, count);
+                  }}
+                >
+                  <option value="households">Households (household_weight)</option>
+                  <option value="rows">Rows of the file</option>
+                </select>
+                {counted === "households" && !selectedEntry.households && <span>This column is counted in rows.</span>}
+              </div>
             )}
 
-            {selectedEntry.profile.type === "numeric" && (
-              <NumericProfile name={selectedEntry.name} profile={selectedEntry.profile} />
-            )}
-            {selectedEntry.profile.type === "categorical" && (
+            {shown?.type === "numeric" && <NumericProfile name={selectedEntry.name} profile={shown} />}
+            {shown?.type === "categorical" && (
               <CategoricalProfile
                 name={selectedEntry.name}
                 key={selectedEntry.name}
-                profile={selectedEntry.profile}
+                profile={shown}
                 others={others}
-                onCrosstab={(colB) => { onCrosstabRequest?.(selectedCol, colB); }}
+                onCrosstab={(colB) => {
+                  setCrossedWith(colB);
+                  onCrosstabRequest?.(selectedCol, colB, hasHouseholds ? counted : "rows");
+                }}
               />
             )}
-            {selectedEntry.profile.type === "boolean" && (
-              <BooleanProfile profile={selectedEntry.profile} />
-            )}
+            {shown?.type === "boolean" && <BooleanProfile profile={shown} />}
 
             {/* Cross-tab result */}
             {canCross && crosstab && (crosstab.data === null || crosstab.data.col_a === selectedCol) && (

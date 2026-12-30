@@ -25,7 +25,7 @@ from reformlab.server.dependencies import get_registry
 from reformlab.server.models import (
     ClonePortfolioRequest,
     CreatePortfolioRequest,
-    PortfolioConflict,
+    PolicyOverlap,
     PortfolioDetailResponse,
     PortfolioListItem,
     PortfolioPolicyItem,
@@ -50,7 +50,6 @@ _CANNOT_LOAD = (KeyError, FileNotFoundError, ValueError, RegistryError, Portfoli
 
 _NAME_RE = re.compile(r"^(?:[a-z0-9]{1,64}|[a-z0-9][a-z0-9-]{0,62}[a-z0-9])$")
 _RESERVED_NAMES = frozenset({"validate", "clone"})
-_VALID_RESOLUTION_STRATEGIES = frozenset({"error", "sum", "first_wins", "last_wins", "max"})
 
 
 def _validate_portfolio_name(name: str) -> None:
@@ -74,19 +73,6 @@ def _validate_portfolio_name(name: str) -> None:
                 "what": f"Invalid portfolio name: '{name}'",
                 "why": "Portfolio name must match ^[a-z0-9][a-z0-9-]{0,62}[a-z0-9]$ or ^[a-z0-9]{1,64}$",
                 "fix": "Use only lowercase letters, digits, and hyphens (max 64 chars)",
-            },
-        )
-
-
-def _validate_resolution_strategy(strategy: str) -> None:
-    """Raise HTTPException(422) if strategy is not valid."""
-    if strategy not in _VALID_RESOLUTION_STRATEGIES:
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "what": f"Invalid resolution_strategy: '{strategy}'",
-                "why": f"Must be one of: {sorted(_VALID_RESOLUTION_STRATEGIES)}",
-                "fix": "Use one of: error, sum, first_wins, last_wins, max",
             },
         )
 
@@ -297,8 +283,7 @@ def _build_policy_config(req: PortfolioPolicyRequest) -> Any:
     return PolicyConfig(policy_type=policy_type, policy=policy, name=req.name)
 
 
-def _build_portfolio(name: str, description: str, resolution_strategy: str,
-                     policies: list[PortfolioPolicyRequest]) -> Any:
+def _build_portfolio(name: str, description: str, policies: list[PortfolioPolicyRequest]) -> PolicyPortfolio:
     """Build a PolicyPortfolio from request data.
 
     Raises HTTPException on validation errors.
@@ -316,8 +301,6 @@ def _build_portfolio(name: str, description: str, resolution_strategy: str,
             },
         )
 
-    _validate_resolution_strategy(resolution_strategy)
-
     configs = []
     for req_policy in policies:
         configs.append(_build_policy_config(req_policy))
@@ -327,7 +310,6 @@ def _build_portfolio(name: str, description: str, resolution_strategy: str,
             name=name,
             description=description,
             policies=tuple(configs),
-            resolution_strategy=resolution_strategy,
         )
     except PortfolioValidationError as exc:
         raise HTTPException(
@@ -401,7 +383,6 @@ def _portfolio_to_detail(
         description=portfolio.description,
         version_id=version_id,
         policies=policy_items,
-        resolution_strategy=portfolio.resolution_strategy,
         policy_count=portfolio.policy_count,
     )
 
@@ -414,63 +395,12 @@ def _portfolio_to_detail(
 
 @router.post("/validate", response_model=ValidatePortfolioResponse)
 async def validate_portfolio(body: ValidatePortfolioRequest) -> ValidatePortfolioResponse:
-    """Validate a draft portfolio for policy conflicts (no save)."""
-    from reformlab.templates.portfolios import validate_compatibility
-    from reformlab.templates.portfolios.exceptions import PortfolioValidationError
+    """Check a set of policies without saving it, and list those that add up."""
+    from reformlab.templates.portfolios import find_overlaps
 
-    if len(body.policies) < 1:
-        raise HTTPException(
-            status_code=400,
-            detail={
-                "what": "Insufficient policies",
-                "why": f"Validation requires at least 1 policy, got {len(body.policies)}",
-                "fix": "Add at least 1 policy before validating",
-            },
-        )
-
-    _validate_resolution_strategy(body.resolution_strategy)
-
-    try:
-        portfolio = _build_portfolio(
-            name="__validate__",
-            description="",
-            resolution_strategy=body.resolution_strategy,
-            policies=body.policies,
-        )
-    except HTTPException:
-        raise
-    except PortfolioValidationError as exc:
-        raise HTTPException(
-            status_code=422,
-            detail={"what": exc.summary, "why": exc.reason, "fix": exc.fix},
-        ) from exc
-
-    try:
-        conflicts_raw = validate_compatibility(portfolio)
-    except (ValueError, TypeError) as exc:
-        logger.error("event=validate_compatibility_error error=%s", str(exc))
-        raise HTTPException(
-            status_code=500,
-            detail={
-                "what": "Conflict validation failed unexpectedly",
-                "why": str(exc),
-                "fix": "Check server logs and retry",
-            },
-        ) from exc
-
-    conflicts = [
-        PortfolioConflict(
-            conflict_type=c.conflict_type.value,
-            policy_indices=list(c.policy_indices),
-            parameter_name=c.parameter_name,
-            description=c.description,
-        )
-        for c in conflicts_raw
-    ]
-
+    portfolio = _build_portfolio(name="__validate__", description="", policies=body.policies)
     return ValidatePortfolioResponse(
-        conflicts=conflicts,
-        is_compatible=len(conflicts) == 0,
+        overlaps=[PolicyOverlap.model_validate(overlap) for overlap in find_overlaps(portfolio)]
     )
 
 
@@ -565,7 +495,6 @@ async def create_portfolio(body: CreatePortfolioRequest) -> dict[str, str]:
     portfolio = _build_portfolio(
         name=body.name,
         description=body.description,
-        resolution_strategy=body.resolution_strategy,
         policies=body.policies,
     )
 
@@ -595,7 +524,7 @@ async def update_portfolio(name: str, body: UpdatePortfolioRequest) -> Portfolio
             detail={
                 "what": f"Portfolio '{name}' not found",
                 "why": f"No entry named '{name}' exists in the registry",
-                "fix": "Create the portfolio first via POST /api/portfolios",
+                "fix": "Choose a policy set of the list, or save this one under a new name",
             },
         )
 
@@ -617,13 +546,11 @@ async def update_portfolio(name: str, body: UpdatePortfolioRequest) -> Portfolio
     # Get existing to preserve fields not in the update request
     existing = cast("PolicyPortfolio", registry.get(name))
 
-    resolution_strategy = body.resolution_strategy or existing.resolution_strategy
     description = body.description if body.description is not None else existing.description
 
     portfolio = _build_portfolio(
         name=name,
         description=description,
-        resolution_strategy=resolution_strategy,
         policies=body.policies,
     )
 

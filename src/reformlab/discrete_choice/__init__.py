@@ -62,7 +62,6 @@ from reformlab.discrete_choice.logit import (
     draw_choices,
 )
 from reformlab.discrete_choice.population_validation import (
-    add_incumbent_columns_to_population,
     validate_population_for_technology_set,
 )
 from reformlab.discrete_choice.reshape import reshape_to_cost_matrix
@@ -103,7 +102,6 @@ __all__ = [
     "DEFAULT_VEHICLE_TECHNOLOGY_SET",
     "DomainTechnologySet",
     "TechnologySet",
-    "add_incumbent_columns_to_population",
     "apply_choices_to_population",
     "compute_probabilities",
     "compute_utilities",

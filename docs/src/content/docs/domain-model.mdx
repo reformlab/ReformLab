@@ -38,12 +38,12 @@ Data sources implement the `DataSourceLoader` protocol; merge strategies impleme
 
 ## Policy
 
-A policy defines the reform being evaluated — tax rates, exemptions, thresholds, and redistribution rules. ReformLab provides templates for common instruments: carbon tax, energy subsidy, rebate, feebate, vehicle malus, and energy poverty aid. You configure a template by adjusting its parameters, or combine multiple policies into a portfolio to simulate package deals. Conflict detection flags overlapping parameters so you know when two policies interact.
+A policy defines the reform being evaluated — tax rates, exemptions, thresholds, and redistribution rules. ReformLab provides templates for common instruments: carbon tax, energy subsidy, rebate, feebate, vehicle malus, and energy poverty aid. You configure a template by adjusting its parameters, or combine multiple policies into a portfolio to simulate package deals. The amounts of several policies add up, and the screen names the ones that apply to the same thing.
 
 <details>
 <summary>How it works in code</summary>
 
-Policies are built from a `PolicyParameters` base with typed subclasses for each instrument. A `PolicyPortfolio` bundles 2+ policies together with conflict resolution strategies.
+Policies are built from a `PolicyParameters` base with typed subclasses for each instrument. A `PolicyPortfolio` bundles one or more policies, whose amounts add up.
 
 ```python
 @dataclass(frozen=True)

@@ -371,7 +371,7 @@ Close the Policies redesign with validation and regression coverage for the revi
 
 - Validate every policy has type, category, required parameters, and valid year schedule before the policy set is considered ready.
 - Add non-blocking population-column warnings in Stage 1 when a selected population is already known and lacks required category columns.
-- Preserve duplicate-policy validation so two instances of the same template are allowed but conflicts are surfaced inline.
+- Preserve duplicate-policy validation so two instances of the same template are allowed, and the screen says that their amounts add up.
 - Verify Stage 1 copy uses Policies and Policy Set terminology, not Portfolio.
 - Add responsive checks for the 50/50 split and stacked phone layout.
 
@@ -385,7 +385,7 @@ Close the Policies redesign with validation and regression coverage for the revi
 ### Acceptance Criteria
 
 - Given a policy is missing type, category, or required parameters, when validation runs, then the policy set is not marked ready and the failing field is identified.
-- Given two instances of the same template, when validation runs, then duplicates are allowed and any real conflicts are shown as inline warnings.
+- Given two instances of the same template, when validation runs, then duplicates are allowed and an inline note says that their amounts add up.
 - Given selected policies require `vehicle_co2` and the selected population lacks that column, when Stage 1 renders, then a non-blocking warning explains the missing data.
 - Given Stage 1 renders, when visible copy is inspected, then the stage says Policies and Policy Set rather than Portfolio.
 - Given the Stage 1 regression suite, when it runs, then it covers from-template creation, from-scratch creation, editable groups, policy set save/load, and responsive layout.

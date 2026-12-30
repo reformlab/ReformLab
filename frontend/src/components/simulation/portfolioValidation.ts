@@ -96,6 +96,11 @@ export function validateCompositionEntry(
     });
     if (hasInvalidEntry) {
       invalidFields.push("rateSchedule (malformed entries)");
+    } else {
+      const years = Object.keys(entry.rateSchedule).map(Number);
+      for (let year = Math.min(...years); year < Math.max(...years); year++) {
+        if (!years.includes(year)) missingFields.push(`rate for ${year}`);
+      }
     }
   }
   // Note: Empty rate schedule is NOT invalid—some policies don't use schedules

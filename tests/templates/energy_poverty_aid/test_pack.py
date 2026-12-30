@@ -114,9 +114,9 @@ class TestPortfolioIntegration:
         )
         assert len(portfolio.policies) == 2
 
-    def test_validate_compatibility_detects_same_type_conflicts(self) -> None:
-        """AC #7b: validate_compatibility detects same-policy-type conflicts."""
-        from reformlab.templates.portfolios import PolicyConfig, PolicyPortfolio, validate_compatibility
+    def test_two_aids_in_the_same_year_overlap(self) -> None:
+        """AC #7b: two aids of the same year add up, and the user is told so."""
+        from reformlab.templates.portfolios import PolicyConfig, PolicyPortfolio, find_overlaps
         from reformlab.templates.schema import infer_policy_type
 
         p1 = EnergyPovertyAidParameters(
@@ -136,8 +136,5 @@ class TestPortfolioIntegration:
                 PolicyConfig(policy_type=energy_type, policy=p2, name="aid-2"),
             ),
         )
-        conflicts = validate_compatibility(portfolio)
-        assert len(conflicts) >= 2
-        conflict_types = [c.conflict_type.value for c in conflicts]
-        assert "same_policy_type" in conflict_types
-        assert "overlapping_years" in conflict_types
+        (overlap,) = find_overlaps(portfolio)
+        assert overlap.years == (2026,)

@@ -64,7 +64,7 @@ Built the foundation: computation adapter, data ingestion, scenario templates, m
 
 ### Phase 2 — Advanced Features (Epics 11–17)
 
-Added population generation from institutional data (INSEE, Eurostat, ADEME, SDES), policy portfolios with conflict resolution, custom templates (vehicle malus, energy poverty aid), discrete choice behavioral modeling (vehicle/heating investment), calibration against observed transition rates, replication packages, and the full no-code GUI with data fusion, portfolio designer, comparison dashboard, and behavioral decision viewer.
+Added population generation from institutional data (INSEE, Eurostat, ADEME, SDES), policy portfolios, custom templates (vehicle malus, energy poverty aid), discrete choice behavioral modeling (vehicle/heating investment), calibration against observed transition rates, replication packages, and the full no-code GUI with data fusion, portfolio designer, comparison dashboard, and behavioral decision viewer.
 
 ## Key Documentation
 

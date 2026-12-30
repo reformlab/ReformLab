@@ -25,18 +25,12 @@ import { PopulationLibraryScreen } from "@/components/screens/PopulationLibraryS
 import { PopulationQuickPreview } from "@/components/population/PopulationQuickPreview";
 import { PopulationExplorer } from "@/components/population/PopulationExplorer";
 import { PopulationUploadZone } from "@/components/population/PopulationUploadZone";
-import type { PopulationLibraryItem } from "@/api/types";
+import type { GenerationResult, PopulationLibraryItem } from "@/api/types";
 import { deletePopulation, getPopulationPreview } from "@/api/populations";
 
 // ============================================================================
 // Constants
 // ============================================================================
-
-/** ID used for the generated population from DataFusionWorkbench.
- * Story 27.8: This ID is used when a population is generated via data fusion
- * and needs to be set as the selected population.
- */
-const DATA_FUSION_RESULT_ID = "data-fusion-result" as const;
 
 // ============================================================================
 // Helpers
@@ -74,6 +68,7 @@ export function PopulationStageScreen() {
   const {
     populations,
     populationsLoading,
+    refetchPopulations,
     dataFusionSources,
     dataFusionMethods,
     dataFusionResult,
@@ -99,47 +94,14 @@ export function PopulationStageScreen() {
   const mergedPopulations = useMemo((): PopulationLibraryItem[] => {
     const builtIn: PopulationLibraryItem[] = populations.map(toLibraryItem);
 
-    const generated: PopulationLibraryItem[] = dataFusionResult
-      ? [
-          {
-            id: DATA_FUSION_RESULT_ID,
-            name: "Fused Population",
-            households: dataFusionResult.summary.record_count,
-            source: "Data Fusion",
-            year: new Date().getFullYear(),
-            origin: "generated",
-            // Story 21.2 / AC4: Canonical evidence fields for generated populations
-            canonical_origin: "synthetic-public",
-            access_mode: "bundled",
-            trust_status: "exploratory",
-            column_count: dataFusionResult.summary.column_count,
-            created_date: new Date().toISOString(),
-            is_synthetic: true,
-          },
-        ]
-      : [];
-
-    return [...builtIn, ...generated, ...uploadedPopulations];
-  }, [populations, dataFusionResult, uploadedPopulations]);
+    // Once the list is read again, the server lists the uploaded ones too
+    const known = new Set(builtIn.map((population) => population.id));
+    return [...builtIn, ...uploadedPopulations.filter((population) => !known.has(population.id))];
+  }, [populations, uploadedPopulations]);
 
   useEffect(() => {
-    const localMeta: Record<string, { totalRows: number; columns: string[] }> = {};
-
-    if (dataFusionResult) {
-      localMeta[DATA_FUSION_RESULT_ID] = {
-        totalRows: dataFusionResult.summary.record_count,
-        columns: dataFusionResult.summary.columns,
-      };
-    }
-
-    if (Object.keys(localMeta).length > 0) {
-      setPopulationPreviewMeta((prev) => ({ ...prev, ...localMeta }));
-    }
-
     const populationsToFetch = mergedPopulations.filter(
-      (population) =>
-        population.id !== DATA_FUSION_RESULT_ID &&
-        !requestedPreviewMetaRef.current.has(population.id),
+      (population) => !requestedPreviewMetaRef.current.has(population.id),
     );
 
     if (populationsToFetch.length === 0) {
@@ -184,7 +146,7 @@ export function PopulationStageScreen() {
     return () => {
       cancelled = true;
     };
-  }, [mergedPopulations, dataFusionResult]);
+  }, [mergedPopulations]);
 
   // Resolve the preview population name
   const previewPopulationName = useMemo(() => {
@@ -227,10 +189,7 @@ export function PopulationStageScreen() {
       setSelectedPopulationId("");
     }
 
-    if (id === DATA_FUSION_RESULT_ID) {
-      setDataFusionResult(null);
-      return;
-    }
+    if (id === dataFusionResult?.population_id) setDataFusionResult(null);
 
     // For uploaded populations: optimistic delete (no revert on failure per story spec)
     setUploadedPopulations((prev) => {
@@ -240,11 +199,13 @@ export function PopulationStageScreen() {
     });
 
     // Fire API call (Story 20.7 endpoint) and warn on failure
-    void deletePopulation(id).catch(() => {
-      toast.warning("Population deleted locally", {
-        description: "Backend sync failed — the population will reappear on next reload.",
+    void deletePopulation(id)
+      .then(refetchPopulations)
+      .catch(() => {
+        toast.warning("Population deleted locally", {
+          description: "Backend sync failed — the population will reappear on next reload.",
+        });
       });
-    });
   }
 
   function handleUploadConfirm(population: PopulationLibraryItem) {
@@ -269,19 +230,20 @@ export function PopulationStageScreen() {
     navigateTo("population", "source");
   }
 
-  function handleDataFusionGenerated(result: Parameters<typeof setDataFusionResult>[0]) {
+  function handleDataFusionGenerated(result: GenerationResult) {
     // Story 27.8: Set the generated population as selected and navigate to Inspect
     setDataFusionResult(result);
-    setSelectedPopulationId(DATA_FUSION_RESULT_ID);
+    void refetchPopulations();
+    setSelectedPopulationId(result.population_id);
     navigateTo("population", "inspect");
   }
 
   // ============================================================================
-  // Compute selected ID (canonical first, then legacy fallback)
+  // Population to inspect: the last one opened, merged or selected, else the one of the scenario
   // ============================================================================
 
-  const effectiveSelectedId =
-    (activeScenario?.populationIds?.[0] ?? "") || selectedPopulationId;
+  const inspectedId =
+    selectedPopulationId || (activeScenario?.populationIds?.[0] ?? "");
 
   // ============================================================================
   // Sub-view routing (Story 27.8: Source → Inspect flow)
@@ -291,7 +253,7 @@ export function PopulationStageScreen() {
     // Inspect sub-view: render PopulationExplorer (gated behind population selection)
     if (activeSubView === "inspect" || activeSubView === "population-explorer") {
       // Story 27.8 AC-9: Empty state when no population is selected
-      if (!effectiveSelectedId) {
+      if (!inspectedId) {
         return (
           <div className="flex h-full flex-col items-center justify-center gap-4 p-12 text-center">
             <p className="text-sm text-slate-500">Select a population to explore</p>
@@ -307,7 +269,8 @@ export function PopulationStageScreen() {
       }
       return (
         <PopulationExplorer
-          populationId={effectiveSelectedId}
+          populationId={inspectedId}
+          population={mergedPopulations.find((population) => population.id === inspectedId)}
           onBack={handleBackToLibrary}
         />
       );

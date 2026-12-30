@@ -42,6 +42,7 @@ if TYPE_CHECKING:
     from reformlab.indicators.types import IndicatorResult
     from reformlab.orchestrator.panel import PanelOutput
     from reformlab.orchestrator.types import PipelineStep, YearState
+    from reformlab.templates.portfolios.portfolio import PolicyPortfolio
     from reformlab.templates.schema import BaselineScenario, PolicyParameters, ReformScenario
 
 
@@ -1449,6 +1450,67 @@ def _load_scenario(
         actual=type(scenario).__name__,
         fix="Provide scenario as ScenarioConfig object, file path, or dictionary",
     )
+
+
+def run_policy_set(
+    portfolio: PolicyPortfolio,
+    adapter: ComputationAdapter,
+    *,
+    start_year: int,
+    end_year: int,
+    seed: int | None = None,
+    population_path: Path | None = None,
+    population_id: str | None = None,
+    population_source: str | None = None,
+    runtime_mode: Literal["live", "replay"] = "live",
+    skip_memory_check: bool = False,
+) -> SimulationResult:
+    """Simulate several policies together, and record all of them in the manifest.
+
+    The default step runs the first policy alone; the step added here then replaces its
+    result by the one of the whole set.
+    """
+    from reformlab.computation.types import serialize_policy
+    from reformlab.orchestrator.portfolio_step import PortfolioComputationStep
+
+    policies: list[dict[str, Any]] = [
+        {
+            "name": config.name,
+            "policy_type": config.policy_type.value if config.policy_type else None,
+            "policy": serialize_policy(config.policy),
+        }
+        for config in portfolio.policies
+    ]
+    first = policies[0]
+    result = run_scenario(
+        RunConfig(
+            scenario=ScenarioConfig(
+                template_name=first["name"] or first["policy_type"] or "portfolio",
+                policy=first["policy"],
+                policy_type=first["policy_type"],
+                start_year=start_year,
+                end_year=end_year,
+                population_path=population_path,
+                seed=seed,
+                population_id=population_id,
+                population_source=population_source,
+            ),
+            seed=seed,
+            runtime_mode=runtime_mode,
+        ),
+        adapter=adapter,
+        steps=(
+            PortfolioComputationStep(
+                adapter=adapter,
+                population=_load_population_data(population_path),
+                portfolio=portfolio,
+                runtime_mode=runtime_mode,
+            ),
+        ),
+        skip_memory_check=skip_memory_check,
+    )
+    recorded = {"name": portfolio.name, "policies": policies}
+    return replace(result, manifest=replace(result.manifest, policy=recorded))
 
 
 def compare_with_current_law(

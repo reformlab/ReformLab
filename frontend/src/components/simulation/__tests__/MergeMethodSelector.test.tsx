@@ -8,7 +8,7 @@ import { mockMergeMethods } from "@/data/mock-data";
 describe("MergeMethodSelector", () => {
   const noop = () => {};
 
-  it("renders all three merge methods (AC-3)", () => {
+  it("renders the merge methods (AC-3)", () => {
     render(
       <MergeMethodSelector
         methods={mockMergeMethods}
@@ -18,7 +18,6 @@ describe("MergeMethodSelector", () => {
     );
 
     expect(screen.getByText("Uniform Distribution")).toBeInTheDocument();
-    expect(screen.getByText("Iterative Proportional Fitting (IPF)")).toBeInTheDocument();
     expect(screen.getByText("Conditional Sampling")).toBeInTheDocument();
   });
 
@@ -56,14 +55,12 @@ describe("MergeMethodSelector", () => {
     render(
       <MergeMethodSelector
         methods={mockMergeMethods}
-        selectedMethodId="ipf"
+        selectedMethodId="conditional"
         onSelectMethod={noop}
       />,
     );
 
-    const ipfButton = screen.getByRole("button", {
-      name: /iterative proportional fitting/i,
-    });
-    expect(ipfButton).toHaveAttribute("aria-pressed", "true");
+    const conditional = screen.getByRole("button", { name: /conditional sampling/i });
+    expect(conditional).toHaveAttribute("aria-pressed", "true");
   });
 });

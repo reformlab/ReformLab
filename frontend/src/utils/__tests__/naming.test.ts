@@ -228,7 +228,7 @@ describe("generatePortfolioSuggestion()", () => {
 // ============================================================================
 
 describe("getPopulationShortName()", () => {
-  it("removes 'France ' prefix and adds 'FR ' prefix", () => {
+  it("shortens 'France ' to 'FR '", () => {
     const population = mockPopulations[0]!;
     const result = getPopulationShortName(population);
     expect(result).toBe("FR Synthetic 2024");
@@ -245,6 +245,13 @@ describe("getPopulationShortName()", () => {
     const result = getPopulationShortName(population);
     expect(result).toBe("EU-SILC France Extract 2022");
   });
+
+  it.each(["French households by standard of living, 2017", "Merge of insee and sdes", "My households"])(
+    "keeps '%s' as it is",
+    (name) => {
+      expect(getPopulationShortName({ ...mockPopulations[0]!, name })).toBe(name);
+    },
+  );
 
   it("keeps year suffix for context", () => {
     const population: Population = {

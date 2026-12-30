@@ -340,7 +340,7 @@ PolicyParameters (base: rate_schedule, exemptions, thresholds, covered_categorie
 └── EnergyPovertyAidParameters (custom template)
 ```
 
-**Portfolio composition:** A `PolicyPortfolio` bundles 2+ policies together. Conflict detection identifies overlapping parameters, and resolution strategies (error, sum, first_wins, last_wins, max) handle them.
+**Portfolio composition:** A `PolicyPortfolio` bundles one or more policies, whose amounts add up. `find_overlaps` names the ones that apply to the same thing in the same years, so that the screen can say so.
 
 **Scenario versioning:** `ScenarioRegistry` provides immutable version tracking. Each save creates a new version — no overwrites.
 

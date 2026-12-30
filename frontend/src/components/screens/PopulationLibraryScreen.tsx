@@ -25,6 +25,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
+import { MergeAssumptions } from "@/components/population/MergeAssumptions";
 import { OriginBadge } from "@/components/population/OriginBadge";
 import { TrustStatusBadge } from "@/components/population/TrustStatusBadge";
 import { SyntheticBadge } from "@/components/population/SyntheticBadge";
@@ -77,6 +78,8 @@ function PopulationCard({
   const isQuickTest = population.id === QUICK_TEST_POPULATION_ID;
   const [inspectOpen, setInspectOpen] = useState(false);
   const totalRows = previewMeta?.totalRows ?? population.households;
+  // The server gives 0 when it cannot read the file
+  const size = totalRows > 0 ? `${totalRows.toLocaleString()} rows` : "Empty or unreadable file";
   const columnNames = previewMeta?.columns ?? [];
   const hasSchemaPreview = columnNames.length > 0;
 
@@ -128,7 +131,7 @@ function PopulationCard({
       {/* Metadata */}
       <div className="flex flex-col gap-0.5">
         <span className="text-xs text-slate-500">
-          {totalRows.toLocaleString()} rows · {population.column_count} cols
+          {size} · {population.column_count} cols
         </span>
         {population.year > 0 && (
           <span className="text-xs text-slate-400">{population.year}</span>
@@ -139,6 +142,7 @@ function PopulationCard({
           </span>
         )}
       </div>
+      <MergeAssumptions population={population} />
 
       <Separator />
 
@@ -216,7 +220,7 @@ function PopulationCard({
           <div className="flex items-center justify-between gap-3">
             <p className="text-xs font-semibold text-slate-700">Dataset snapshot</p>
             <span className="text-xs text-slate-500">
-              {totalRows.toLocaleString()} rows · {population.column_count} columns
+              {size} · {population.column_count} columns
             </span>
           </div>
           {hasSchemaPreview ? (

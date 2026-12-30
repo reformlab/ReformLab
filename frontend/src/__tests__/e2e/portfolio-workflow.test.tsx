@@ -124,10 +124,7 @@ describe("Portfolio Editing Flow", () => {
     vi.mocked(listPortfolios).mockResolvedValue([]);
     vi.mocked(listDataSources).mockResolvedValue({});
     vi.mocked(listMergeMethods).mockResolvedValue([]);
-    vi.mocked(validatePortfolio).mockResolvedValue({
-      conflicts: [],
-      is_compatible: true,
-    });
+    vi.mocked(validatePortfolio).mockResolvedValue({ overlaps: [] });
   });
 
   /**
@@ -252,19 +249,6 @@ describe("Portfolio Editing Flow", () => {
     scenario.portfolioName = null;
     persistScenario(scenario, "engine");
 
-    // Mock validation to fail for missing portfolio
-    vi.mocked(validatePortfolio).mockResolvedValue({
-      conflicts: [
-        {
-          conflict_type: "missing",
-          policy_indices: [],
-          parameter_name: "portfolio-selected",
-          description: "No portfolio selected. Please select or create a portfolio before running.",
-        },
-      ],
-      is_compatible: false,
-    });
-
     const user = userEvent.setup();
     renderApp();
 
@@ -286,46 +270,6 @@ describe("Portfolio Editing Flow", () => {
         expect(runButton).toBeDisabled();
       }
     });
-  });
-
-  /**
-   * Portfolio validation with conflicts shows warning.
-   *
-   * Given: Portfolio has conflicting parameters
-   * When: User saves portfolio
-   * Then: Conflicts displayed, user can still save (with warning)
-   */
-  it("portfolio with conflicts shows validation warning", async () => {
-    vi.mocked(validatePortfolio).mockResolvedValue({
-      conflicts: [
-        {
-          conflict_type: "parameter",
-          policy_indices: [0, 1],
-          parameter_name: "carbon_tax_rate",
-          description: "Conflicting parameters: carbon_tax_rate",
-        },
-      ],
-      is_compatible: false,
-    });
-
-    // Set up scenario
-    const scenario = createDemoScenario();
-    persistScenario(scenario, "policies");
-
-    const user = userEvent.setup();
-    renderApp();
-
-    // Auth
-    await user.type(screen.getByPlaceholderText(/password/i), "secret");
-    await user.click(screen.getByRole("button", { name: /enter/i }));
-
-    await waitFor(() => {
-      expect(window.location.hash).toBe("#policies");
-    });
-
-    // Validation would be called when saving portfolio
-    // Assert: conflict check was called
-    // (Implementation-specific, may need to adjust based on actual UI)
   });
 
   /**

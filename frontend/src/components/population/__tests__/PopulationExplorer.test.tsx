@@ -47,6 +47,17 @@ describe("PopulationExplorer", () => {
     expect(screen.getByText("10.0%")).toBeInTheDocument();
   });
 
+  it("shows how many households the rows stand for, when the file says it", async () => {
+    const households = { ...FUEL, count: 26_800_000 };
+    vi.mocked(getPopulationProfile).mockResolvedValue({
+      id: "ten-households",
+      columns: [{ name: "fuel", profile: FUEL, households }],
+    });
+    render(<PopulationExplorer populationId="ten-households" onBack={vi.fn()} />);
+    expect(await screen.findByText("stand for 26,800,000 households")).toBeInTheDocument();
+    expect(screen.getByText("10 rows")).toBeInTheDocument();
+  });
+
   it("gives the reason, and no figure, when the server cannot answer", async () => {
     const refusal = new ApiError({ error: "x", what: "Not found", why: "No population file exists", fix: "", status_code: 404 });
     vi.mocked(getPopulationPreview).mockRejectedValue(refusal);

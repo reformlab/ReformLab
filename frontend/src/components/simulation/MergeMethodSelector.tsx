@@ -2,13 +2,12 @@
 // Copyright 2026 Lucas Vivier
 /** Merge method selector for the Data Fusion Workbench (Story 17.1, AC-3). */
 
-import { Shuffle, GitMerge, Layers } from "lucide-react";
+import { Shuffle, Layers } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { MockMergeMethod } from "@/data/mock-data";
 
 const METHOD_ICONS: Record<string, React.ElementType> = {
   uniform: Shuffle,
-  ipf: GitMerge,
   conditional: Layers,
 };
 

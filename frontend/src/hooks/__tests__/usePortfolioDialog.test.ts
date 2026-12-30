@@ -10,7 +10,6 @@ import { clonePortfolio, createPortfolio, getPortfolio, updatePortfolio } from "
 import type {
   Category,
   CompositionEntry,
-  PortfolioConflict,
   PortfolioDetailResponse,
 } from "@/api/types";
 import type { Template } from "@/data/mock-data";
@@ -100,10 +99,9 @@ describe("usePortfolioDialog — save mode", () => {
   it("opens save dialog with a generated suggestion", () => {
     const { result } = renderHook(() =>
       usePortfolioDialog("save", {
+        portfolios: [],
         templates: mockTemplates,
         composition: mockComposition,
-        resolutionStrategy: "error",
-        conflicts: [],
         loadedPortfolioRef: mockLoadedRef,
         setActivePortfolioName: mockSetActivePortfolioName,
         updateScenarioPortfolioName: mockUpdateScenarioPortfolioName,
@@ -126,10 +124,9 @@ describe("usePortfolioDialog — save mode", () => {
   it("freezes the suggestion after manual edits", () => {
     const { result } = renderHook(() =>
       usePortfolioDialog("save", {
+        portfolios: [],
         templates: mockTemplates,
         composition: mockComposition,
-        resolutionStrategy: "error",
-        conflicts: [],
         loadedPortfolioRef: mockLoadedRef,
         setActivePortfolioName: mockSetActivePortfolioName,
         updateScenarioPortfolioName: mockUpdateScenarioPortfolioName,
@@ -147,54 +144,14 @@ describe("usePortfolioDialog — save mode", () => {
     expect(result.current.portfolioSaveName).toBe("my-custom-name");
   });
 
-  it("prevents saving conflicting portfolios when strategy is error", async () => {
-    const conflicts: PortfolioConflict[] = [
-      {
-        conflict_type: "rate_overlap",
-        policy_indices: [0, 1],
-        parameter_name: "carbon_rate",
-        description: "Conflict",
-      },
-    ];
-
-    const { result } = renderHook(() =>
-      usePortfolioDialog("save", {
-        templates: mockTemplates,
-        composition: mockComposition,
-        resolutionStrategy: "error",
-        conflicts,
-        loadedPortfolioRef: mockLoadedRef,
-        setActivePortfolioName: mockSetActivePortfolioName,
-        updateScenarioPortfolioName: mockUpdateScenarioPortfolioName,
-        setSelectedPortfolioName: mockSetSelectedPortfolioName,
-        refetchPortfolios: mockRefetchPortfolios,
-      }),
-    );
-
-    act(() => {
-      result.current.handleSaveNameChange("valid-portfolio");
-    });
-
-    await act(async () => {
-      await result.current.handleSave();
-    });
-
-    expect(mockCreatePortfolio).not.toHaveBeenCalled();
-    expect(mockToast.error).toHaveBeenCalledWith(
-      "Resolve conflicts before saving",
-      expect.any(Object),
-    );
-  });
-
   it("saves a new portfolio with canonical policy types", async () => {
     mockCreatePortfolio.mockResolvedValue("v-abc123");
 
     const { result } = renderHook(() =>
       usePortfolioDialog("save", {
+        portfolios: [],
         templates: mockTemplates,
         composition: mockComposition,
-        resolutionStrategy: "sum",
-        conflicts: [],
         loadedPortfolioRef: mockLoadedRef,
         setActivePortfolioName: mockSetActivePortfolioName,
         updateScenarioPortfolioName: mockUpdateScenarioPortfolioName,
@@ -233,10 +190,9 @@ describe("usePortfolioDialog — save mode", () => {
 
     const { result } = renderHook(() =>
       usePortfolioDialog("save", {
+        portfolios: [],
         templates: mockTemplates,
         composition: mockComposition,
-        resolutionStrategy: "sum",
-        conflicts: [],
         loadedPortfolioRef: mockLoadedRef,
         setActivePortfolioName: mockSetActivePortfolioName,
         updateScenarioPortfolioName: mockUpdateScenarioPortfolioName,
@@ -271,10 +227,9 @@ describe("usePortfolioDialog — save mode", () => {
 
     const { result } = renderHook(() =>
       usePortfolioDialog("save", {
+        portfolios: [],
         templates: mockTemplates,
         composition: mockComposition,
-        resolutionStrategy: "sum",
-        conflicts: [],
         loadedPortfolioRef: mockLoadedRef,
         setActivePortfolioName: mockSetActivePortfolioName,
         updateScenarioPortfolioName: mockUpdateScenarioPortfolioName,
@@ -298,7 +253,6 @@ describe("usePortfolioDialog — save mode", () => {
 describe("usePortfolioDialog — load mode", () => {
   const mockLoadedRef = { current: null as string | null };
   const mockSetComposition = vi.fn();
-  const mockSetResolutionStrategy = vi.fn();
   const mockSetActivePortfolioName = vi.fn();
   const mockUpdateScenarioPortfolioName = vi.fn();
   const mockSetSelectedPortfolioName = vi.fn();
@@ -316,11 +270,8 @@ describe("usePortfolioDialog — load mode", () => {
         templates: mockTemplates,
         activeScenarioPortfolioName: null,
         compositionLength: 0,
-        validStrategies: ["error", "sum"],
-        defaultResolutionStrategy: "error",
         loadedPortfolioRef: mockLoadedRef,
         setComposition: mockSetComposition,
-        setResolutionStrategy: mockSetResolutionStrategy,
         setActivePortfolioName: mockSetActivePortfolioName,
         updateScenarioPortfolioName: mockUpdateScenarioPortfolioName,
         setSelectedPortfolioName: mockSetSelectedPortfolioName,
@@ -351,7 +302,6 @@ describe("usePortfolioDialog — load mode", () => {
           parameters: { carbon_rate: 50 },
         },
       ],
-      resolution_strategy: "sum",
       policy_count: 1,
     });
 
@@ -361,11 +311,8 @@ describe("usePortfolioDialog — load mode", () => {
           templates: mockTemplates,
           activeScenarioPortfolioName: activeName,
           compositionLength: 0,
-          validStrategies: ["error", "sum"],
-          defaultResolutionStrategy: "error",
           loadedPortfolioRef: mockLoadedRef,
           setComposition: mockSetComposition,
-          setResolutionStrategy: mockSetResolutionStrategy,
           setActivePortfolioName: mockSetActivePortfolioName,
           updateScenarioPortfolioName: mockUpdateScenarioPortfolioName,
           setSelectedPortfolioName: mockSetSelectedPortfolioName,
@@ -397,11 +344,8 @@ describe("usePortfolioDialog — load mode", () => {
           templates: mockTemplates,
           activeScenarioPortfolioName: activeName,
           compositionLength: 0,
-          validStrategies: ["error", "sum"],
-          defaultResolutionStrategy: "error",
           loadedPortfolioRef: mockLoadedRef,
           setComposition: mockSetComposition,
-          setResolutionStrategy: mockSetResolutionStrategy,
           setActivePortfolioName: mockSetActivePortfolioName,
           updateScenarioPortfolioName: mockUpdateScenarioPortfolioName,
           setSelectedPortfolioName: mockSetSelectedPortfolioName,
@@ -419,6 +363,7 @@ describe("usePortfolioDialog — load mode", () => {
 
     expect(mockToast.warning).not.toHaveBeenCalled();
     expect(mockLoadedRef.current).toBeNull();
+    expect(mockGetPortfolio).toHaveBeenCalledTimes(1); // and does not ask again without end
   });
 
   it("loads a portfolio on explicit request", async () => {
@@ -434,7 +379,6 @@ describe("usePortfolioDialog — load mode", () => {
           parameters: { carbon_rate: 50 },
         },
       ],
-      resolution_strategy: "sum",
       policy_count: 1,
     });
 
@@ -443,11 +387,8 @@ describe("usePortfolioDialog — load mode", () => {
         templates: mockTemplates,
         activeScenarioPortfolioName: null,
         compositionLength: 0,
-        validStrategies: ["error", "sum"],
-        defaultResolutionStrategy: "error",
         loadedPortfolioRef: mockLoadedRef,
         setComposition: mockSetComposition,
-        setResolutionStrategy: mockSetResolutionStrategy,
         setActivePortfolioName: mockSetActivePortfolioName,
         updateScenarioPortfolioName: mockUpdateScenarioPortfolioName,
         setSelectedPortfolioName: mockSetSelectedPortfolioName,
@@ -479,11 +420,8 @@ describe("usePortfolioDialog — load mode", () => {
         templates: mockTemplates,
         activeScenarioPortfolioName: null,
         compositionLength: 0,
-        validStrategies: ["error", "sum"],
-        defaultResolutionStrategy: "error",
         loadedPortfolioRef: mockLoadedRef,
         setComposition: mockSetComposition,
-        setResolutionStrategy: mockSetResolutionStrategy,
         setActivePortfolioName: mockSetActivePortfolioName,
         updateScenarioPortfolioName: mockUpdateScenarioPortfolioName,
         setSelectedPortfolioName: mockSetSelectedPortfolioName,

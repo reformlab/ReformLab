@@ -53,6 +53,7 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 };
 
+const state = vi.hoisted(() => ({ unsavedPolicies: null as unknown }));
 // Mock AppContext
 vi.mock("@/contexts/AppContext", () => ({
   useAppState: () => ({
@@ -64,6 +65,7 @@ vi.mock("@/contexts/AppContext", () => ({
       isBaseline: false,
       baselineRef: null,
       portfolioName: "carbon-50",
+      unsavedPolicies: state.unsavedPolicies,
       populationIds: ["fr-synthetic-2024"],
       engineConfig: {
         startYear: 2025,
@@ -78,6 +80,7 @@ vi.mock("@/contexts/AppContext", () => ({
     },
     updateExecutionCell: vi.fn(),
     refetchResults: vi.fn(() => Promise.resolve()),
+    templates: [],
     updateScenarioField: vi.fn(),
   }),
   AppProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
@@ -85,26 +88,50 @@ vi.mock("@/contexts/AppContext", () => ({
 
 import { runScenario } from "@/api/runs";
 import { SimulationRunnerScreen } from "@/components/screens/SimulationRunnerScreen";
-import { saveCompositionDraft } from "@/hooks/useCompositionDraft";
 
 describe("SimulationRunnerScreen", () => {
-  afterEach(() => { saveCompositionDraft(null); });
+  afterEach(() => { state.unsavedPolicies = null; });
 
-  it("warns when the policies being composed are not the ones that will run", () => {
-    const { unmount } = render(<SimulationRunnerScreen onCancel={vi.fn()} />);
-    expect(screen.queryByText(/are not saved/)).not.toBeInTheDocument();
-    unmount();
+  const entry = {
+    instanceId: "one",
+    templateId: "flat-tax",
+    name: "Flat tax",
+    policy_type: "carbon_tax",
+    parameters: { redistribution: "none" },
+    rateSchedule: { "2026": 100 },
+  };
 
-    const entry = { instanceId: "one", templateId: "flat-tax", name: "Flat tax", parameters: {}, rateSchedule: { "2026": 100 } };
-    saveCompositionDraft({ composition: [entry], resolutionStrategy: "error", instanceCounter: 1, savedPortfolioName: null });
-    const composed = render(<SimulationRunnerScreen onCancel={vi.fn()} />);
-    expect(screen.getByText(/are not saved. This run uses carbon-50/)).toBeInTheDocument();
-    composed.unmount();
-
-    // Every policy of the saved set was removed
-    saveCompositionDraft({ composition: [], resolutionStrategy: "error", instanceCounter: 1, savedPortfolioName: "carbon-50" });
+  it("simulates the policies as composed, without saving them", async () => {
+    state.unsavedPolicies = [entry];
     render(<SimulationRunnerScreen onCancel={vi.fn()} />);
-    expect(screen.getByText(/are not saved. This run uses carbon-50/)).toBeInTheDocument();
+
+    expect(screen.getByText("carbon-50 (modified)")).toBeInTheDocument();
+    expect(screen.getByText(/as step 1 shows them: Flat tax. They are not saved/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /run simulation/i }));
+
+    const request = vi.mocked(runScenario).mock.lastCall![0];
+    expect(request).toMatchObject({ portfolio_name: "carbon-50 (modified)" });
+    expect(request.template_name).toBeUndefined();
+    expect(request.policies).toEqual([
+      expect.objectContaining({
+        name: "Flat tax",
+        policy_type: "carbon_tax",
+        rate_schedule: { "2026": 100 },
+        extra_params: { redistribution: "none" },
+      }),
+    ]);
+  });
+
+  it("simulates the saved policy set when nothing was changed", () => {
+    render(<SimulationRunnerScreen onCancel={vi.fn()} />);
+    expect(screen.getByText("carbon-50")).toBeInTheDocument();
+    expect(screen.queryByText(/not saved/)).not.toBeInTheDocument();
+  });
+
+  it("has nothing to simulate when every policy was removed", () => {
+    state.unsavedPolicies = [];
+    render(<SimulationRunnerScreen onCancel={vi.fn()} />);
+    expect(screen.getByText("no policy selected")).toBeInTheDocument();
   });
 
   describe("pre-run configure view", () => {

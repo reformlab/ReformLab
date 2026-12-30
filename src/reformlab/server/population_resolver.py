@@ -227,10 +227,15 @@ class PopulationResolver:
         for ext in _DATA_EXTENSIONS:
             path = self._uploaded_dir / f"{population_id}{ext}"
             if path.exists():
+                try:
+                    meta = json.loads((self._uploaded_dir / f"{population_id}.meta.json").read_text())
+                except (json.JSONDecodeError, OSError):
+                    meta = {}
                 return ResolvedPopulation(
                     population_id=population_id,
-                    source="uploaded",
+                    source="generated" if meta.get("origin") == "generated" else "uploaded",
                     data_path=path,
+                    metadata={"name": meta.get("original_filename")},
                 )
 
         return None

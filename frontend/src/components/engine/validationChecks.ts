@@ -13,6 +13,7 @@ import { checkMemory } from "@/api/runs";
 import type { WorkspaceScenario } from "@/types/workspace";
 import type { GenerationResult, PortfolioListItem } from "@/api/types";
 import type { Population } from "@/data/mock-data";
+import { scenarioPolicy } from "@/utils/scenarioPolicy";
 
 // ============================================================================
 // Types
@@ -44,13 +45,13 @@ export interface ValidationCheck {
 
 const portfolioSelectedCheck: ValidationCheck = {
   id: "portfolio-selected",
-  label: "Portfolio selected",
+  label: "Policy selected",
   severity: "error",
   fn: (ctx) => {
-    const passed = typeof ctx.scenario?.portfolioName === "string" && ctx.scenario.portfolioName.length > 0;
+    const passed = scenarioPolicy(ctx.scenario).name !== null;
     return {
       passed,
-      message: passed ? "" : "No portfolio selected. Go to Stage 1 to compose a portfolio.",
+      message: passed ? "" : "No policy selected. Go to step 1 to choose one.",
       severity: "error",
     };
   },

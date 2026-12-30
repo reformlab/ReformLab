@@ -59,6 +59,7 @@ if TYPE_CHECKING:
     from reformlab.computation.adapter import ComputationAdapter
     from reformlab.interfaces.api import SimulationResult
     from reformlab.orchestrator.types import PipelineStep
+    from reformlab.templates.portfolios.portfolio import PolicyPortfolio
 
 logger = logging.getLogger(__name__)
 
@@ -917,35 +918,34 @@ def reproduce_from_package(
     from reformlab.interfaces.api import (  # noqa: PLC0415
         ScenarioConfig,
         compare_with_current_law,
+        run_policy_set,
         run_scenario,
     )
     from reformlab.templates.carbon_tax.current_law import current_law_rate  # noqa: PLC0415
 
-    policy, policy_type = package.policy, package.policy.get("policy_type")
-    recorded_set = policy.get("policies")
-    if recorded_set is not None:
-        if len(recorded_set) != 1:
-            raise ReplicationPackageError(
-                f"The package holds a set of {len(recorded_set)} policies; "
-                "only a run of one policy can be reproduced"
-            )
-        policy, policy_type = recorded_set[0]["policy"], recorded_set[0]["policy_type"]
-
-    config = ScenarioConfig(
-        template_name="reproduction",
-        policy=policy,
-        policy_type=policy_type,
-        start_year=start_year,
-        end_year=end_year,
-        seed=seed,
-        population_path=population_path,
-    )
-
     # ── Execute reproduction ──────────────────────────────────────────────────
     try:
-        reproduced = run_scenario(
-            config, adapter, steps=steps, skip_memory_check=True
-        )
+        if "policies" in package.policy:
+            reproduced = run_policy_set(
+                _recorded_policy_set(package.policy),
+                adapter,
+                start_year=start_year,
+                end_year=end_year,
+                seed=seed,
+                population_path=population_path,
+                skip_memory_check=True,
+            )
+        else:
+            config = ScenarioConfig(
+                template_name="reproduction",
+                policy=package.policy,
+                policy_type=package.policy.get("policy_type"),
+                start_year=start_year,
+                end_year=end_year,
+                seed=seed,
+                population_path=population_path,
+            )
+            reproduced = run_scenario(config, adapter, steps=steps, skip_memory_check=True)
         law_rate = current_law_rate(package.manifest.assumptions)
         if law_rate is not None:
             reproduced = compare_with_current_law(
@@ -995,6 +995,23 @@ def reproduce_from_package(
 # ============================================================
 # Internal Helpers (Story 16.2)
 # ============================================================
+
+
+def _recorded_policy_set(recorded: dict[str, Any]) -> PolicyPortfolio:
+    """Rebuild the policy set that ``run_policy_set`` recorded in the manifest."""
+    from reformlab.computation.types import deserialize_policy  # noqa: PLC0415
+    from reformlab.templates.portfolios.portfolio import (  # noqa: PLC0415
+        PolicyConfig,
+        PolicyPortfolio,
+    )
+
+    return PolicyPortfolio(
+        name=recorded["name"],
+        policies=tuple(
+            PolicyConfig(name=item["name"], policy=deserialize_policy(item["policy"], item["policy_type"]))
+            for item in recorded["policies"]
+        ),
+    )
 
 
 def _compare_panel_tables(

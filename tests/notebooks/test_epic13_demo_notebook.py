@@ -30,7 +30,7 @@ def test_epic13_demo_uses_public_api_only() -> None:
     assert "register_policy_type" in source
     assert "register_custom_template" in source
     assert "PolicyPortfolio" in source
-    assert "validate_compatibility" in source
+    assert "find_overlaps" in source
     assert "from openfisca import" not in source
 
 

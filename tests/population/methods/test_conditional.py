@@ -375,7 +375,7 @@ class TestConditionalSamplingMethodMissingStrataColumn:
             strata_columns=("income_bracket",)
         )
         with pytest.raises(
-            MergeValidationError, match="table_a"
+            MergeValidationError, match="The first source has no column income_bracket"
         ):
             method.merge(
                 vehicle_table, energy_vehicle_table, MergeConfig(seed=42)
@@ -391,7 +391,7 @@ class TestConditionalSamplingMethodMissingStrataColumn:
             strata_columns=("income_bracket",)
         )
         with pytest.raises(
-            MergeValidationError, match="table_b"
+            MergeValidationError, match="The second source has no column income_bracket"
         ):
             method.merge(
                 region_income_table, vehicle_table, MergeConfig(seed=42)
@@ -404,9 +404,9 @@ class TestConditionalSamplingMethodMissingStrataColumn:
 
 
 class TestConditionalSamplingMethodEmptyStratum:
-    """Stratum in table_a without donors in table_b raises error."""
+    """Rows of table_a whose stratum is absent from table_b are left out and counted."""
 
-    def test_empty_stratum_raises(self) -> None:
+    def test_rows_without_a_match_are_left_out_and_counted(self) -> None:
         table_a = pa.table(
             {
                 "stratum": pa.array(["a", "b", "c"], type=pa.utf8()),
@@ -421,10 +421,22 @@ class TestConditionalSamplingMethodEmptyStratum:
             }
         )
         method = ConditionalSamplingMethod(strata_columns=("stratum",))
-        with pytest.raises(
-            MergeValidationError, match="Strata without donors"
-        ):
-            method.merge(table_a, table_b, MergeConfig(seed=42))
+        result = method.merge(table_a, table_b, MergeConfig(seed=42))
+
+        assert result.table.column("stratum").to_pylist() == ["a", "b"]
+        assert result.table.column("val_a").to_pylist() == [1, 2]
+        assert result.table.column("val_b").to_pylist()[1] == 20
+        assert result.assumption.details["table_a_rows_left_out"] == 1
+        assert "1 of the 3 rows of the first source are left out" in result.assumption.statement
+
+    def test_nothing_in_common_raises(self) -> None:
+        method = ConditionalSamplingMethod(strata_columns=("stratum",))
+        with pytest.raises(MergeValidationError, match="No value of stratum is present in both sources"):
+            method.merge(
+                pa.table({"stratum": ["a"], "val_a": [1]}),
+                pa.table({"stratum": ["b"], "val_b": [2]}),
+                MergeConfig(seed=42),
+            )
 
 
 # ====================================================================

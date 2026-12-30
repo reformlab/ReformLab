@@ -7,7 +7,7 @@
  * usePortfolioCloneDialog) into a single hook with mode-specific behavior.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { ApiError } from "@/api/client";
@@ -16,7 +16,6 @@ import type {
   Category,
   CompositionEntry,
   EditableParameterGroup,
-  PortfolioConflict,
   PortfolioListItem,
   PortfolioPolicyItem,
 } from "@/api/types";
@@ -69,10 +68,9 @@ function validateClonePortfolioName(name: string, existingNames: Set<string>): s
 }
 
 export interface SaveDialogParams {
+  portfolios: PortfolioListItem[];
   templates: Template[];
   composition: CompositionEntry[];
-  resolutionStrategy: string;
-  conflicts: PortfolioConflict[];
   loadedPortfolioRef: LoadedPortfolioRef;
   setActivePortfolioName: (name: string | null) => void;
   updateScenarioPortfolioName: (name: string | null) => void;
@@ -82,15 +80,12 @@ export interface SaveDialogParams {
   categories?: Category[] | null;
 }
 
-export interface LoadDialogParams<ResolutionStrategy extends string> {
+export interface LoadDialogParams {
   templates: Template[];
   activeScenarioPortfolioName: string | null | undefined;
   compositionLength: number;
-  validStrategies: readonly ResolutionStrategy[];
-  defaultResolutionStrategy: ResolutionStrategy;
   loadedPortfolioRef: LoadedPortfolioRef;
   setComposition: (composition: CompositionEntry[]) => void;
-  setResolutionStrategy: (strategy: ResolutionStrategy) => void;
   setActivePortfolioName: (name: string | null) => void;
   updateScenarioPortfolioName: (name: string | null) => void;
   setSelectedPortfolioName: (name: string | null) => void;
@@ -120,6 +115,10 @@ export interface SaveDialogState {
 export interface LoadDialogState {
   mode: "load";
   loadDialogOpen: boolean;
+  /** A saved set is on its way: its policies are about to replace those on screen. */
+  loading: boolean;
+  /** The set of the scenario, when it could not be read: step 1 has no policy to show, and a run none to simulate. */
+  unreadable: string | null;
   openLoadDialog: () => void;
   closeLoadDialog: () => void;
   handleLoad: (name: string) => Promise<boolean>;
@@ -147,21 +146,21 @@ export function usePortfolioDialog(
   mode: "save",
   params: Omit<SaveDialogParams, "mode">,
 ): SaveDialogState;
-export function usePortfolioDialog<ResolutionStrategy extends string>(
+export function usePortfolioDialog(
   mode: "load",
-  params: Omit<LoadDialogParams<ResolutionStrategy>, "mode">,
+  params: Omit<LoadDialogParams, "mode">,
 ): LoadDialogState;
 export function usePortfolioDialog(
   mode: "clone",
   params: Omit<CloneDialogParams, "mode">,
 ): CloneDialogState;
-export function usePortfolioDialog<ResolutionStrategy extends string>(
+export function usePortfolioDialog(
   mode: PortfolioDialogMode,
-  params: Omit<SaveDialogParams | LoadDialogParams<ResolutionStrategy> | CloneDialogParams, "mode">,
+  params: Omit<SaveDialogParams | LoadDialogParams | CloneDialogParams, "mode">,
 ): PortfolioDialogState {
   const saveParams = mode === "save" ? (params as Omit<SaveDialogParams, "mode">) : null;
   const loadParams = mode === "load"
-    ? (params as Omit<LoadDialogParams<ResolutionStrategy>, "mode">)
+    ? (params as Omit<LoadDialogParams, "mode">)
     : null;
   const cloneParams = mode === "clone" ? (params as Omit<CloneDialogParams, "mode">) : null;
 
@@ -173,6 +172,10 @@ export function usePortfolioDialog<ResolutionStrategy extends string>(
   const [saveDialogNameManuallyEdited, setSaveDialogNameManuallyEdited] = useState(false);
 
   const [loadDialogOpen, setLoadDialogOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [unreadable, setUnreadable] = useState<string | null>(null);
+  // Two sets never have the same card on screen, even when their policies are alike
+  const loadCountRef = useRef(0);
 
   const [cloneDialogName, setCloneDialogName] = useState<string | null>(null);
   const [cloneNewName, setCloneNewName] = useState("");
@@ -186,33 +189,29 @@ export function usePortfolioDialog<ResolutionStrategy extends string>(
 
   useEffect(() => {
     if (!saveParams || !saveDialogOpen || saveDialogNameManuallyEdited) return;
-    const suggestion = generatePortfolioSuggestion(
-      saveParams.templates,
-      saveParams.composition,
-      saveParams.categories,
+    // A set that was loaded is saved again under its name, unless the user gives another
+    setPortfolioSaveName(
+      saveParams.loadedPortfolioRef.current ??
+        generatePortfolioSuggestion(saveParams.templates, saveParams.composition, saveParams.categories),
     );
-    setPortfolioSaveName(suggestion);
   }, [saveDialogNameManuallyEdited, saveDialogOpen, saveParams]);
 
   const openSaveDialog = useCallback(() => {
     if (!saveParams) return;
 
-    const suggestion = generatePortfolioSuggestion(
-      saveParams.templates,
-      saveParams.composition,
-      saveParams.categories,
-    );
-    setPortfolioSaveName(suggestion);
-    setPortfolioSaveDesc("");
+    // The name comes from the effect above; the description is the one of the set that was loaded
+    const loaded = saveParams.portfolios.find((set) => set.name === saveParams.loadedPortfolioRef.current);
+    setPortfolioSaveDesc(loaded?.description ?? "");
     setSaveNameError(null);
     setSaveDialogNameManuallyEdited(false);
     setSaveDialogOpen(true);
   }, [saveParams]);
 
   const closeSaveDialog = useCallback(() => {
+    if (saving) return; // What is being saved must stay what is on screen
     setSaveDialogOpen(false);
     setSaveDialogNameManuallyEdited(false);
-  }, []);
+  }, [saving]);
 
   const handleSaveNameChange = useCallback((name: string) => {
     setSaveDialogNameManuallyEdited(true);
@@ -227,28 +226,19 @@ export function usePortfolioDialog<ResolutionStrategy extends string>(
     setSaveNameError(err);
     if (err) return;
 
-    if (saveParams.resolutionStrategy === "error" && saveParams.conflicts.length > 0) {
-      toast.error("Resolve conflicts before saving", {
-        description: "Change resolution strategy or remove conflicting policies",
-      });
-      return;
-    }
-
     setSaving(true);
     try {
       const isUpdate = portfolioSaveName === saveParams.loadedPortfolioRef.current;
-      const portfolioData = {
-        name: portfolioSaveName,
+      const content = {
         description: portfolioSaveDesc,
         policies: buildPortfolioPolicies(saveParams.composition, saveParams.templates),
-        resolution_strategy: saveParams.resolutionStrategy,
       };
 
       if (isUpdate) {
-        await updatePortfolio(portfolioSaveName, portfolioData);
+        await updatePortfolio(portfolioSaveName, content);
         toast.success(`Policy set '${portfolioSaveName}' updated`);
       } else {
-        await createPortfolio(portfolioData);
+        await createPortfolio({ name: portfolioSaveName, ...content });
         toast.success(`Policy set '${portfolioSaveName}' saved`);
       }
 
@@ -280,8 +270,11 @@ export function usePortfolioDialog<ResolutionStrategy extends string>(
   ): Promise<boolean> => {
     if (!loadParams) return false;
 
+    const load = ++loadCountRef.current;
+    setLoading(true);
     try {
       const detail = await getPortfolio(name);
+      if (load !== loadCountRef.current) return false; // Another set was asked for since
       const entries: CompositionEntry[] = detail.policies.map((policy, index) => {
         // Fallback: when saved portfolio references a policy type that doesn't
         // match any current template, use policy_type as templateId. This allows
@@ -314,7 +307,7 @@ export function usePortfolioDialog<ResolutionStrategy extends string>(
         }
 
         return {
-          instanceId: `${templateId}-ins${index}`,
+          instanceId: `${templateId}-load${load}-ins${index}`,
           templateId,
           name: policy.name,
           parameters: policy.parameters,
@@ -330,14 +323,12 @@ export function usePortfolioDialog<ResolutionStrategy extends string>(
       if (loadParams.setInstanceCounter) {
         loadParams.setInstanceCounter(detail.policies.length);
       }
-      loadParams.setResolutionStrategy(
-        loadParams.validStrategies.includes(detail.resolution_strategy as ResolutionStrategy)
-          ? (detail.resolution_strategy as ResolutionStrategy)
-          : loadParams.defaultResolutionStrategy,
-      );
       loadParams.setActivePortfolioName(name);
+      setUnreadable(null);
       return true;
     } catch (err) {
+      if (load !== loadCountRef.current) return false;
+      if (options?.silent) setUnreadable(name);
       if (!options?.silent) {
         if (err instanceof ApiError) {
           toast.warning(`Could not load policy set '${name}': ${err.why}`);
@@ -346,6 +337,8 @@ export function usePortfolioDialog<ResolutionStrategy extends string>(
         }
       }
       return false;
+    } finally {
+      if (load === loadCountRef.current) setLoading(false);
     }
   }, [loadParams]);
 
@@ -353,6 +346,7 @@ export function usePortfolioDialog<ResolutionStrategy extends string>(
     if (!loadParams?.activeScenarioPortfolioName) return;
     if (loadParams.compositionLength > 0) return;
     if (loadParams.loadedPortfolioRef.current === loadParams.activeScenarioPortfolioName) return;
+    if (unreadable === loadParams.activeScenarioPortfolioName) return; // Asked once: the answer would be the same
 
     loadParams.loadedPortfolioRef.current = loadParams.activeScenarioPortfolioName;
     void loadPortfolioIntoComposition(loadParams.activeScenarioPortfolioName, { silent: true }).then((loaded) => {
@@ -363,7 +357,7 @@ export function usePortfolioDialog<ResolutionStrategy extends string>(
         loadParams.onLoadedSuccessfully?.();
       }
     });
-  }, [loadParams, loadPortfolioIntoComposition]);
+  }, [loadParams, loadPortfolioIntoComposition, unreadable]);
 
   const openLoadDialog = useCallback(() => {
     setLoadDialogOpen(true);
@@ -449,6 +443,8 @@ export function usePortfolioDialog<ResolutionStrategy extends string>(
       return {
         mode: "load",
         loadDialogOpen,
+        loading,
+        unreadable,
         openLoadDialog,
         closeLoadDialog,
         handleLoad,

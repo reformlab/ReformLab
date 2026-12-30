@@ -10,8 +10,10 @@
 export type RuntimeAvailability = "live_ready" | "live_unavailable";
 
 export interface RunRequest {
-  // Exactly one of the two: a saved policy set, or a single template.
+  // Either a policy set or a single template. The set is the saved one of that name, unless its
+  // policies are given.
   portfolio_name?: string;
+  policies?: PortfolioPolicyRequest[];
   template_name?: string;
   policy?: Record<string, unknown>;
   start_year: number;
@@ -311,6 +313,10 @@ export interface GenerationResult {
   step_log: StepLogItem[];
   assumption_chain: AssumptionRecordItem[];
   validation_result: ValidationResultResponse | null;
+  /** The server keeps the population: it is in the library under this ID */
+  population_id: string;
+  /** Columns it lacks to simulate a carbon tax */
+  missing_columns: string[];
 }
 
 // ============================================================================
@@ -346,34 +352,31 @@ export interface CreatePortfolioRequest {
   name: string;
   description?: string;
   policies: PortfolioPolicyRequest[];
-  resolution_strategy?: string;
 }
 
 export interface UpdatePortfolioRequest {
   description?: string;
   policies: PortfolioPolicyRequest[];
-  resolution_strategy?: string;
 }
 
 export interface ClonePortfolioRequest {
   new_name: string;
 }
 
-export interface PortfolioConflict {
-  conflict_type: string;
+/** Two policies that apply to the same thing in the same years: their amounts add up. */
+export interface PolicyOverlap {
   policy_indices: number[];
-  parameter_name: string;
+  years: number[];
+  categories: string[];
   description: string;
 }
 
 export interface ValidatePortfolioRequest {
   policies: PortfolioPolicyRequest[];
-  resolution_strategy?: string;
 }
 
 export interface ValidatePortfolioResponse {
-  conflicts: PortfolioConflict[];
-  is_compatible: boolean;
+  overlaps: PolicyOverlap[];
 }
 
 export interface PortfolioPolicyItem {
@@ -419,7 +422,6 @@ export interface PortfolioDetailResponse {
   description: string;
   version_id: string;
   policies: PortfolioPolicyItem[];
-  resolution_strategy: string;
   policy_count: number;
 }
 
@@ -547,8 +549,13 @@ export type ColumnProfile = ColumnProfileNumeric | ColumnProfileCategorical | Co
 
 export interface PopulationProfileResponse {
   id: string;
-  columns: Array<{ name: string; profile: ColumnProfile }>;
+  /** `profile` counts the rows; `households` the households they stand for, when the file says it. */
+  columns: Array<{ name: string; profile: ColumnProfile; households?: ColumnProfile | null }>;
+  /** Why only the rows are counted, when households cannot be. */
+  why_rows?: string | null;
 }
+
+export type CountOf = "rows" | "households";
 
 export interface PopulationCrosstabResponse {
   col_a: string;
@@ -582,6 +589,8 @@ export interface PopulationLibraryItem extends PopulationItem {
     | "not-for-public-inference";
   column_count: number;
   created_date: string | null;
+  /** What a population merged on screen assumes, one sentence per merge, with the rows left out. */
+  merge_assumptions?: string[];
   // Story 21.4 / AC5: Computed field for easier UI filtering
   is_synthetic?: boolean;
 }

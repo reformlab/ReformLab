@@ -350,9 +350,9 @@ describe("EngineStageScreen — Story 20.5", () => {
       expect(screen.getByRole("button", { name: /run simulation/i })).toBeInTheDocument();
     });
 
-    it("Run button is disabled when portfolioName is null", () => {
+    it("Run button is disabled without any policy", () => {
       renderScreen({
-        activeScenario: makeScenario({ portfolioName: null }),
+        activeScenario: makeScenario({ portfolioName: null, policyType: null }),
       });
       expect(screen.getByRole("button", { name: /run simulation/i })).toBeDisabled();
     });

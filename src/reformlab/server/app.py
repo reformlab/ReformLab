@@ -15,6 +15,8 @@ import logging
 import os
 
 from fastapi import FastAPI
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
 
@@ -125,6 +127,26 @@ def _register_exception_handlers(app: FastAPI) -> None:
         ValidationErrors,
     )
     from reformlab.templates.registry import RegistryError
+
+    @app.exception_handler(RequestValidationError)
+    async def request_validation_handler(
+        request: object, exc: RequestValidationError
+    ) -> JSONResponse:
+        problems = [
+            f"{'.'.join(str(part) for part in error['loc'][1:]) or 'request'}: {error['msg']}"
+            for error in exc.errors()
+        ]
+        return JSONResponse(
+            status_code=422,
+            content={
+                "error": "Request refused",
+                "what": "The server does not accept this request",
+                "why": "; ".join(problems),
+                "fix": "Correct the fields named above",
+                "status_code": 422,
+                "detail": jsonable_encoder(exc.errors(), exclude={"ctx", "input"}),
+            },
+        )
 
     @app.exception_handler(ConfigurationError)
     async def configuration_error_handler(

@@ -38,6 +38,8 @@ from reformlab.server.models import (
     StepLogItem,
     ValidationResultResponse,
 )
+from reformlab.server.routes.populations import save_generated_population
+from reformlab.templates.carbon_tax.compute import missing_columns
 
 logger = logging.getLogger(__name__)
 
@@ -88,11 +90,11 @@ def _problem_detail(what: str, why: str, fix: str) -> dict[str, str]:
 
 
 def _source_error_detail(exc: Exception) -> dict[str, str] | None:
-    """Return what a loader says went wrong, also when a pipeline error wraps it."""
-    from reformlab.population import DataSourceError
+    """Return what a loader or a merge says went wrong, also when a pipeline error wraps it."""
+    from reformlab.population import DataSourceError, MergeError
 
     cause = getattr(exc, "cause", exc)
-    if isinstance(cause, DataSourceError):
+    if isinstance(cause, (DataSourceError, MergeError)):
         return _problem_detail(cause.summary, cause.reason, cause.fix)
     return None
 
@@ -173,6 +175,7 @@ def _get_catalog_for_provider(provider: str) -> dict[str, Any] | None:
 # Merge method static definitions (plain-language descriptions from Dev Notes)
 # ============================================================================
 
+# The API also accepts "ipf", which needs known totals that no screen asks for.
 _MERGE_METHODS: list[MergeMethodInfo] = [
     MergeMethodInfo(
         id="uniform",
@@ -197,37 +200,6 @@ _MERGE_METHODS: list[MergeMethodInfo] = [
                 name="seed",
                 type="int",
                 description="Random seed for deterministic results (default: 42)",
-                required=False,
-            ),
-        ],
-    ),
-    MergeMethodInfo(
-        id="ipf",
-        name="Iterative Proportional Fitting (IPF)",
-        what_it_does=(
-            "Adjusts matching weights so that the final population matches "
-            "known aggregate statistics (marginals) from official sources."
-        ),
-        assumption=(
-            "The population matches known distribution totals — if INSEE says "
-            "10% of households are in decile 1, the result respects that."
-        ),
-        when_appropriate=("You have reliable census or administrative marginals to calibrate against."),
-        tradeoff=(
-            "More accurate aggregates, but requires knowing the target marginals "
-            "upfront; may not converge if constraints are contradictory."
-        ),
-        parameters=[
-            MergeMethodParamSpec(
-                name="seed",
-                type="int",
-                description="Random seed for deterministic results (default: 42)",
-                required=False,
-            ),
-            MergeMethodParamSpec(
-                name="ipf_constraints",
-                type="list[constraint]",
-                description="List of {dimension, targets} marginal constraints to satisfy",
                 required=False,
             ),
         ],
@@ -356,6 +328,15 @@ def _execute_pipeline(request: GeneratePopulationRequest) -> Any:
     if request.merge_method == "uniform":
         method: Any = UniformMergeMethod()
     elif request.merge_method == "ipf":
+        if not request.ipf_constraints:
+            raise HTTPException(
+                status_code=422,
+                detail=_problem_detail(
+                    "This merge needs known totals",
+                    "Iterative Proportional Fitting adjusts the population to totals, and none were given",
+                    "Give ipf_constraints, or choose the uniform or conditional method",
+                ),
+            )
         constraints = tuple(
             IPFConstraint(dimension=c.dimension, targets=c.targets) for c in request.ipf_constraints
         )
@@ -658,6 +639,7 @@ async def generate_population(request: GeneratePopulationRequest) -> GeneratePop
     """
     from reformlab.population import (
         DataSourceError,
+        MergeError,
         PipelineConfigError,
         PipelineError,
     )
@@ -696,6 +678,16 @@ async def generate_population(request: GeneratePopulationRequest) -> GeneratePop
             ),
         )
 
+    if request.merge_method == "conditional" and not all(request.strata_columns or [""]):
+        raise HTTPException(
+            status_code=422,
+            detail=_problem_detail(
+                "No column to match the sources on",
+                "Conditional sampling matches rows that have the same value in a column of both sources",
+                "Enter in Stratification Columns a column that both sources have, such as commune_code",
+            ),
+        )
+
     try:
         result = _execute_pipeline(request)
     except HTTPException:
@@ -709,7 +701,8 @@ async def generate_population(request: GeneratePopulationRequest) -> GeneratePop
     except PipelineError as exc:
         logger.error("Pipeline execution error: %s", exc)
         raise HTTPException(
-            status_code=500,
+            # The sources were read: the choice of merge is what does not suit them
+            status_code=422 if isinstance(getattr(exc, "cause", None), MergeError) else 500,
             detail=_source_error_detail(exc) or _problem_detail(exc.summary, exc.reason, exc.fix),
         ) from exc
     except DataSourceError as exc:
@@ -718,21 +711,6 @@ async def generate_population(request: GeneratePopulationRequest) -> GeneratePop
             status_code=500,
             detail=_problem_detail(exc.summary, exc.reason, exc.fix),
         ) from exc
-
-    # Story 28.2 / AC-7: Add incumbent columns to data-fusion output
-    from reformlab.computation.types import PopulationData
-    from reformlab.discrete_choice import add_incumbent_columns_to_population
-
-    # Wrap result table in PopulationData and add incumbent columns
-    population = PopulationData.from_table(result.table, entity_type="menage")
-    population_with_incumbents = add_incumbent_columns_to_population(population)
-    result_table = population_with_incumbents.primary_table
-
-    logger.debug(
-        "event=incumbent_columns_added rows=%d columns=%d",
-        result_table.num_rows,
-        result_table.num_columns,
-    )
 
     # Serialize step log
     step_log = [
@@ -761,7 +739,7 @@ async def generate_population(request: GeneratePopulationRequest) -> GeneratePop
     ]
 
     # Build population summary from the result table
-    table = result_table  # Story 28.2: Use table with incumbent columns
+    table = result.table
     summary = PopulationSummary(
         record_count=table.num_rows,
         column_count=table.num_columns,
@@ -815,8 +793,16 @@ async def generate_population(request: GeneratePopulationRequest) -> GeneratePop
         except (KeyError, ValueError) as exc:
             logger.warning("event=validation_skipped reason=%s", str(exc))
 
+    population_id = save_generated_population(
+        table,
+        name="Merge of " + " and ".join(f"{src.provider} {src.dataset_id}" for src in request.sources),
+        how={"request": request.model_dump(), "assumptions": [item.description for item in assumption_chain]},
+    )
+
     return GeneratePopulationResponse(
         success=True,
+        population_id=population_id,
+        missing_columns=missing_columns(table.column_names),
         summary=summary,
         step_log=step_log,
         assumption_chain=assumption_chain,

@@ -78,7 +78,7 @@ describe("ValidationGate — Story 20.5", () => {
     it("shows all check labels", () => {
       const onRun = vi.fn();
       render(<ValidationGate context={makeContext()} onRun={onRun} runLoading={false} />);
-      expect(screen.getByText("Portfolio selected")).toBeInTheDocument();
+      expect(screen.getByText("Policy selected")).toBeInTheDocument();
       expect(screen.getByText("Population selected")).toBeInTheDocument();
       expect(screen.getByText("Time horizon valid")).toBeInTheDocument();
       expect(screen.getByText("Memory preflight")).toBeInTheDocument();
@@ -90,10 +90,10 @@ describe("ValidationGate — Story 20.5", () => {
       expect(screen.getByRole("button", { name: /run simulation/i })).not.toBeDisabled();
     });
 
-    it("shows error message when portfolio check fails", () => {
-      const ctx = makeContext({ scenario: { ...makeContext().scenario!, portfolioName: null } });
+    it("shows error message when no policy is chosen", () => {
+      const ctx = makeContext({ scenario: { ...makeContext().scenario!, portfolioName: null, policyType: null } });
       render(<ValidationGate context={ctx} onRun={vi.fn()} runLoading={false} />);
-      expect(screen.getByText(/no portfolio selected/i)).toBeInTheDocument();
+      expect(screen.getByText(/no policy selected/i)).toBeInTheDocument();
     });
 
     it("shows error message when population check fails", () => {
@@ -104,8 +104,8 @@ describe("ValidationGate — Story 20.5", () => {
   });
 
   describe("AC-4: Execution blocked on validation failure", () => {
-    it("Run button is disabled when portfolio check fails (error)", () => {
-      const ctx = makeContext({ scenario: { ...makeContext().scenario!, portfolioName: null } });
+    it("Run button is disabled when no policy is chosen", () => {
+      const ctx = makeContext({ scenario: { ...makeContext().scenario!, portfolioName: null, policyType: null } });
       render(<ValidationGate context={ctx} onRun={vi.fn()} runLoading={false} />);
       expect(screen.getByRole("button", { name: /run simulation/i })).toBeDisabled();
     });

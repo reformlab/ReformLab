@@ -1538,7 +1538,7 @@ Stage 1: POLICIES
 │   │   └─ Year schedule editor (start year, end year, phase-in)
 │   ├─ Reorder with up/down arrow buttons
 │   ├─ Remove individual policies
-│   └─ Conflict detection (inline amber warnings)
+│   └─ Note on policies that add up on the same thing (inline, amber)
 │
 ├─ Policy Set Actions
 │   ├─ Save policy set (name + description) — independent from scenario
@@ -1548,7 +1548,6 @@ Stage 1: POLICIES
 │
 └─ Validation
     ├─ Per-policy: required parameters filled, ranges valid, category assigned
-    ├─ Cross-policy: conflict detection with resolution strategy selector
     ├─ Cross-stage: category columns vs. population columns compatibility
     └─ Green checkmark when policy set is valid and ready
 ```
@@ -1582,7 +1581,8 @@ The **primary parameter** (the rate/amount in the Mechanism group) is always vis
 - **Parameter groups are editable** but start with sensible defaults per type.
 - **Policy sets are saved independently from scenarios.** A policy set can be loaded into any scenario.
 - **Policy parameters live with their policy.** Expanding a policy card reveals grouped parameter editors.
-- **Conflict detection is inline and non-blocking.** Amber warnings with resolution strategy selector.
+- **Policies add up.** An inline amber note names the ones that apply to the same thing in the same years. It blocks nothing.
+- **What step 1 shows is what a run simulates**, saved or not. The unsaved policies belong to the scenario.
 
 #### User Flow
 
@@ -1597,11 +1597,8 @@ flowchart TD
     E --> G[Expand policy → edit parameters by group]
     G --> H{More policies?}
     H -->|Yes| B
-    H -->|No| I[Review composition]
-    I --> J{Conflicts?}
-    J -->|Yes| K[Set resolution strategy]
-    K --> I
-    J -->|No| L[Policy set valid ✓ → proceed to Stage 2]
+    H -->|No| I[Review composition and the policies that add up]
+    I --> L[Policy set valid ✓ → proceed to Stage 2]
 ```
 
 #### Cross-Stage Validation (Policies × Population)
@@ -2020,7 +2017,7 @@ App
 │   │   ├─ PoliciesStageScreen (Stage 1)
 │   │   │   ├─ PolicyBrowser (template catalog + "Add Policy" flow)
 │   │   │   ├─ PolicyCompositionPanel (inline, grouped parameters)
-│   │   │   └─ Conflict validation + cross-stage category warnings
+│   │   │   └─ Policies that add up + cross-stage category warnings
 │   │   ├─ PopulationLibraryScreen (Stage 2)
 │   │   │   ├─ Population list with action buttons
 │   │   │   ├─ DataFusionWorkbench (existing)

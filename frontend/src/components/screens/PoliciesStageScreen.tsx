@@ -10,10 +10,9 @@
  * - PortfolioTemplateBrowser (left column) — unchanged component
  * - PortfolioCompositionPanel (right column) — minimumPolicies=1
  * - Toolbar: save/load/clone/clear + validity indicator
- * - Inline conflict detection with debounce (AC-3)
+ * - Says which policies add up on the same thing
  * - Portfolio ↔ activeScenario integration via updateScenarioField (AC-4, AC-5)
  * - Nav rail completion via activeScenario.portfolioName (AC-5)
- * - Story 27.5: Auto-save composition draft to localStorage
  */
 
 import { useState, useCallback, useEffect, useRef, useMemo } from "react";
@@ -24,14 +23,12 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Select } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
 import { PortfolioTemplateBrowser } from "@/components/simulation/PortfolioTemplateBrowser";
 import { PortfolioCompositionPanel } from "@/components/simulation/PortfolioCompositionPanel";
 // Story 25.3: Import CreateFromScratchDialog for from-scratch flow
 import { CreateFromScratchDialog } from "@/components/simulation/CreateFromScratchDialog";
 import type { CompositionEntry } from "@/api/types";
-import { ConflictList } from "@/components/simulation/ConflictList";
+import type { Template } from "@/data/mock-data";
 import { ApiError } from "@/api/client";
 import {
   deletePortfolio,
@@ -46,11 +43,10 @@ import { mapTemplateParameters } from "@/hooks/useApi";
 import { getPopulationProfile } from "@/api/populations";
 import { useAppState } from "@/contexts/AppContext";
 import { Play } from "lucide-react";
-import type { PortfolioConflict, Category, EditableParameterGroup, TemplateDetailResponse } from "@/api/types";
+import type { PolicyOverlap, Category, EditableParameterGroup, TemplateDetailResponse } from "@/api/types";
+import type { WorkspaceScenario } from "@/types/workspace";
 // Story 27.11: Use unified portfolio dialog hook
 import { buildPortfolioPolicies, usePortfolioDialog } from "@/hooks/usePortfolioDialog";
-// Story 27.5: Import composition draft persistence
-import { saveCompositionDraft, loadCompositionDraft } from "@/hooks/useCompositionDraft";
 // Story 25.6: Import validation functions
 import {
   validateComposition,
@@ -106,31 +102,50 @@ function buildEditableParameterGroups(detail: TemplateDetailResponse): EditableP
 // Constants
 // ============================================================================
 
-const VALID_STRATEGIES = ["error", "sum", "first_wins", "last_wins", "max"] as const;
-type ResolutionStrategy = (typeof VALID_STRATEGIES)[number];
-
-const STRATEGY_LABELS: Record<ResolutionStrategy, string> = {
-  error: "Error on conflict",
-  sum: "Sum conflicting values",
-  first_wins: "First policy wins",
-  last_wins: "Last policy wins",
-  max: "Use maximum value",
-};
+/** Follows the numbers already given, such as the 3 of "carbon-tax-ins3": no two policies share one. */
+function nextInstanceNumber(composition: CompositionEntry[]): number {
+  return Math.max(-1, ...composition.map((entry) => Number(/\d+$/.exec(entry.instanceId)?.[0] ?? -1))) + 1;
+}
 
 // ============================================================================
 // PoliciesStageScreen
 // ============================================================================
 
 export function PoliciesStageScreen() {
+  // Opening another scenario starts again from its own policies
+  return <PolicyComposer key={useAppState().scenarioOpenings} />;
+}
+
+function PolicyComposer() {
   const {
     templates,
     portfolios,
     refetchPortfolios,
     activeScenario,
-    updateScenarioField,
+    updateScenarioField: updateActiveScenario,
     setSelectedPortfolioName,
     loadFullDemo,
   } = useAppState();
+  // An answer of the server that arrives late never changes another scenario, opened meanwhile
+  const scenarioId = activeScenario?.id;
+  const updateScenarioField = useCallback(<K extends keyof WorkspaceScenario>(
+    field: K,
+    value: WorkspaceScenario[K],
+    unless?: (now: WorkspaceScenario) => boolean,
+  ) => {
+    if (unless) updateActiveScenario(field, value, scenarioId, unless);
+    else updateActiveScenario(field, value, scenarioId);
+  }, [scenarioId, updateActiveScenario]);
+  // Nor does it undo what the user changed in this scenario since the click
+  const updateUnlessChanged = <K extends "portfolioName" | "unsavedPolicies">(field: K, value: WorkspaceScenario[K]) => {
+    updateScenarioField(field, value, (now) => now[field] !== activeScenario?.[field]);
+  };
+  // False once the user left step 1: an answer then finds no screen to fill
+  const onScreenRef = useRef(true);
+  useEffect(() => {
+    onScreenRef.current = true;
+    return () => { onScreenRef.current = false; };
+  }, []);
 
   // ============================================================================
   // Local composition state
@@ -138,11 +153,10 @@ export function PoliciesStageScreen() {
 
   // Story 25.2: Duplicate instance support - use monotonic counter instead of selection toggle
   // Use useRef for counter to avoid stale closure bugs with rapid-fire adds
-  const instanceCounterRef = useRef(0);
-  const [composition, setComposition] = useState<CompositionEntry[]>([]);
-  const [resolutionStrategy, setResolutionStrategy] = useState<ResolutionStrategy>("error");
-  const [conflicts, setConflicts] = useState<PortfolioConflict[]>([]);
-  const [validationLoading, setValidationLoading] = useState(false);
+  const unsavedPolicies = activeScenario?.unsavedPolicies ?? null;
+  const [composition, setComposition] = useState<CompositionEntry[]>(unsavedPolicies ?? []);
+  const instanceCounterRef = useRef(nextInstanceNumber(composition));
+  const [overlaps, setOverlaps] = useState<PolicyOverlap[]>([]);
 
   // Story 25.6 / Task 1: Per-policy validation errors state
   const [validationErrors, setValidationErrors] = useState<PolicyValidationError[]>([]);
@@ -174,28 +188,22 @@ export function PoliciesStageScreen() {
   }, [autoExpandInstanceId]);
 
   // Track the portfolio name currently loaded into the composition panel
-  const [activePortfolioName, setActivePortfolioName] = useState<string | null>(null);
+  const modifiedSetName = unsavedPolicies ? (activeScenario?.portfolioName ?? null) : null;
+  const [activePortfolioName, setActivePortfolioName] = useState<string | null>(modifiedSetName);
 
   // Prevent auto-load from triggering after a save (which sets portfolioName, which fires effect)
-  const loadedRef = useRef<string | null>(null);
-  // Auto-save waits for a real user edit, at first and after a programmatic load/save/clear.
-  const suppressDraftAutosaveRef = useRef(true);
-  const markDraftDirty = useCallback(() => {
-    suppressDraftAutosaveRef.current = false;
+  const loadedRef = useRef<string | null>(modifiedSetName);
+  // The scenario keeps the policies as soon as the user edits them, not when they come from a saved set.
+  const editedRef = useRef(false);
+  const markEdited = useCallback(() => {
+    editedRef.current = true;
   }, []);
 
   // ============================================================================
   // Computed validity
-  // AC-6: valid = composition.length >= 1 AND (no conflicts OR strategy !== "error")
-  // Story 25.6 / Task 1: Also check for per-policy validation errors
   // ============================================================================
 
-  const isPortfolioValid = useMemo(() => {
-    const hasPolicies = composition.length >= 1;
-    const hasConflicts = composition.length >= 2 && conflicts.length > 0 && resolutionStrategy === "error";
-    const hasValidationErrors = validationErrors.length > 0;
-    return hasPolicies && !hasConflicts && !hasValidationErrors;
-  }, [composition, conflicts, resolutionStrategy, validationErrors]);
+  const isPortfolioValid = composition.length >= 1 && validationErrors.length === 0;
 
   // Story 25.2: Derive browser highlighting from composition (templateIds in composition)
   const inCompositionTemplateIds = useMemo(
@@ -216,35 +224,31 @@ export function PoliciesStageScreen() {
   // Composition handlers
   // ============================================================================
 
-  // Story 27.4: Add template instance - creates unique instance using monotonic counter
-  // NOW ASYNC: fetches template details to populate editableParameterGroups
+  /** A new policy with the parameters of a template. */
+  const policyFromTemplate = useCallback(async (template: Template): Promise<CompositionEntry> => {
+    const detail = await getTemplate(template.id);
+    const { rate_schedule: rateSchedule, ...parameters } = detail.default_policy;
+    return {
+      instanceId: `${template.id}-ins${instanceCounterRef.current++}`,
+      templateId: template.id,
+      name: template.name,
+      parameters,
+      rateSchedule: (rateSchedule ?? {}) as Record<string, number>,
+      editableParameterGroups: buildEditableParameterGroups(detail),
+    };
+  }, []);
+
   const addTemplateInstance = useCallback(async (templateId: string) => {
     try {
-      markDraftDirty();
-      // Fetch template details with parameter schemas
-      const detail = await getTemplate(templateId);
-      const t = templates.find((tmpl) => tmpl.id === templateId);
-      if (!t) {
+      const template = templates.find((tmpl) => tmpl.id === templateId);
+      if (!template) {
         toast.error(`Template "${templateId}" not found in template library`, {
           description: "Refresh the page and try again.",
         });
         return;
       }
-
-      const editableParameterGroups = buildEditableParameterGroups(detail);
-
-      const { rate_schedule: rateSchedule, ...parameters } = detail.default_policy;
-
-      const id = instanceCounterRef.current++;
-      const newInstance: CompositionEntry = {
-        instanceId: `${templateId}-ins${id}`, // Guaranteed unique via counter
-        templateId,
-        name: t?.name ?? templateId,
-        parameters,
-        rateSchedule: (rateSchedule ?? {}) as Record<string, number>,
-        editableParameterGroups,
-      };
-
+      const newInstance = await policyFromTemplate(template);
+      markEdited();
       setComposition((prev) => [...prev, newInstance]);
     } catch (err) {
       if (err instanceof ApiError) {
@@ -254,7 +258,21 @@ export function PoliciesStageScreen() {
       }
       // Do not add policy on failure
     }
-  }, [markDraftDirty, templates]);
+  }, [markEdited, policyFromTemplate, templates]);
+
+  // The demo runs a template that no one added here: show it, since it is what a run simulates
+  const readyMadeTemplate =
+    activeScenario && !activeScenario.portfolioName && !activeScenario.unsavedPolicies
+      ? templates.find((tmpl) => tmpl.id === activeScenario.policyType)
+      : undefined;
+  const readyMadeShownRef = useRef(false);
+  useEffect(() => {
+    if (!readyMadeTemplate || readyMadeShownRef.current) return;
+    readyMadeShownRef.current = true;
+    policyFromTemplate(readyMadeTemplate)
+      .then((entry) => setComposition((prev) => (prev.length === 0 ? [entry] : prev)))
+      .catch(() => undefined); // Loaded without a click: no message
+  }, [policyFromTemplate, readyMadeTemplate]);
 
   // Story 25.3: Handle blank policy creation from from-scratch flow
   const handleCreateBlankPolicy = useCallback(async (
@@ -262,7 +280,6 @@ export function PoliciesStageScreen() {
     categoryId: string,
   ) => {
     try {
-      markDraftDirty();
       const response = await createBlankPolicy({
         policy_type: policyType,
         category_id: categoryId,
@@ -297,6 +314,7 @@ export function PoliciesStageScreen() {
         editableParameterGroups, // Story 25.4: Initialize editable groups
       };
 
+      markEdited();
       setComposition((prev) => [...prev, newInstance]);
 
       // Set auto-expand instance ID to expand the newly created policy card
@@ -310,7 +328,7 @@ export function PoliciesStageScreen() {
         toast.error("Failed to create policy from scratch", { description: err.message });
       }
     }
-  }, [markDraftDirty]);
+  }, [markEdited]);
 
   // Story 27.4: Backward compatibility - scaffold editableParameterGroups for template policies
   // that were saved before this feature was implemented
@@ -377,40 +395,40 @@ export function PoliciesStageScreen() {
   // Removed: toggleTemplate (replaced by addTemplateInstance for duplicate support)
 
   const handleReorder = useCallback((from: number, to: number) => {
-    markDraftDirty();
+    markEdited();
     setComposition((prev) => {
       const next = [...prev];
       const [item] = next.splice(from, 1);
       if (item) next.splice(to, 0, item);
       return next;
     });
-  }, [markDraftDirty]);
+  }, [markEdited]);
 
   const handleRemove = useCallback((index: number) => {
-    markDraftDirty();
+    markEdited();
     setComposition((prev) => prev.filter((_, i) => i !== index));
-  }, [markDraftDirty]);
+  }, [markEdited]);
 
   const handleParameterChange = useCallback(
     (index: number, paramId: string, value: number) => {
-      markDraftDirty();
+      markEdited();
       setComposition((prev) =>
         prev.map((e, i) =>
           i === index ? { ...e, parameters: { ...e.parameters, [paramId]: value } } : e,
         ),
       );
     },
-    [markDraftDirty],
+    [markEdited],
   );
 
   const handleRateScheduleChange = useCallback(
     (index: number, schedule: Record<string, number>) => {
-      markDraftDirty();
+      markEdited();
       setComposition((prev) =>
         prev.map((e, i) => (i === index ? { ...e, rateSchedule: schedule } : e)),
       );
     },
-    [markDraftDirty],
+    [markEdited],
   );
 
   // ============================================================================
@@ -422,7 +440,7 @@ export function PoliciesStageScreen() {
   }, []);
 
   const handleGroupRename = useCallback((policyIndex: number, groupId: string, newName: string) => {
-    markDraftDirty();
+    markEdited();
     setComposition((prev) =>
       prev.map((entry, i) => {
         if (i !== policyIndex || !entry.editableParameterGroups) return entry;
@@ -454,10 +472,10 @@ export function PoliciesStageScreen() {
         };
       }),
     );
-  }, [markDraftDirty]);
+  }, [markEdited]);
 
   const handleAddGroup = useCallback((policyIndex: number) => {
-    markDraftDirty();
+    markEdited();
     setComposition((prev) =>
       prev.map((entry, i) =>
         i === policyIndex
@@ -476,10 +494,10 @@ export function PoliciesStageScreen() {
           : entry,
       ),
     );
-  }, [markDraftDirty]);
+  }, [markEdited]);
 
   const handleDeleteGroup = useCallback((policyIndex: number, groupId: string) => {
-    markDraftDirty();
+    markEdited();
     setComposition((prev) =>
       prev.map((entry, i) => {
         if (i !== policyIndex || !entry.editableParameterGroups) return entry;
@@ -504,10 +522,10 @@ export function PoliciesStageScreen() {
         };
       }),
     );
-  }, [markDraftDirty]);
+  }, [markEdited]);
 
   const handleMoveParameter = useCallback((policyIndex: number, paramId: string, fromGroupId: string, toGroupId: string) => {
-    markDraftDirty();
+    markEdited();
     setComposition((prev) =>
       prev.map((entry, i) => {
         if (i !== policyIndex || !entry.editableParameterGroups) return entry;
@@ -531,47 +549,31 @@ export function PoliciesStageScreen() {
         return { ...entry, editableParameterGroups: newGroups };
       }),
     );
-  }, [markDraftDirty]);
+  }, [markEdited]);
 
   // ============================================================================
-  // Validation — debounced (AC-3, Task 5.1)
+  // Policies that apply to the same thing: their amounts add up, and the user must know it
   // ============================================================================
-
-  const runValidation = useCallback(async () => {
-    if (composition.length < 2) {
-      setConflicts([]);
-      return;
-    }
-    setValidationLoading(true);
-    try {
-      const result = await validatePortfolio({
-        policies: buildPortfolioPolicies(composition, templates),
-        resolution_strategy: resolutionStrategy,
-      });
-      setConflicts(result.conflicts);
-    } catch {
-      toast.warning("Conflict check failed — conflicts may not be detected");
-      setConflicts([]);
-    } finally {
-      setValidationLoading(false);
-    }
-  }, [composition, templates, resolutionStrategy]);
-
-  const validationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (composition.length < 2) {
-      setConflicts([]);
+      setOverlaps([]);
       return;
     }
-    if (validationTimerRef.current) clearTimeout(validationTimerRef.current);
-    validationTimerRef.current = setTimeout(() => {
-      void runValidation();
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const result = await validatePortfolio({ policies: buildPortfolioPolicies(composition, templates) });
+        if (!cancelled) setOverlaps(result.overlaps);
+      } catch {
+        if (!cancelled) setOverlaps([]);
+      }
     }, 500);
     return () => {
-      if (validationTimerRef.current) clearTimeout(validationTimerRef.current);
+      cancelled = true;
+      clearTimeout(timer);
     };
-  }, [composition, resolutionStrategy, runValidation]);
+  }, [composition, templates]);
 
   // Story 25.1 / Task 3.1: Fetch categories on mount
   useEffect(() => {
@@ -651,47 +653,17 @@ export function PoliciesStageScreen() {
   }, [composition, activeScenario?.populationIds, categories]);
 
   // ============================================================================
-  // Story 27.5: Auto-save composition draft to localStorage
+  // The scenario keeps the unsaved policies, which are the ones a run simulates
   // ============================================================================
 
-  // AC-1: Auto-save on composition changes, at once: a user who leaves right after an edit keeps it.
   useEffect(() => {
-    if (suppressDraftAutosaveRef.current) {
-      return;
-    }
+    if (editedRef.current) updateScenarioField("unsavedPolicies", composition);
+  }, [composition, updateScenarioField]);
 
-    saveCompositionDraft({
-      composition,
-      resolutionStrategy,
-      instanceCounter: instanceCounterRef.current,
-      savedPortfolioName: activePortfolioName,
-      timestamp: Date.now(),
-    });
-  }, [composition, resolutionStrategy, activePortfolioName]);
-
-  // AC-2, AC-6: Restore draft on mount (only if composition is empty)
-  useEffect(() => {
-    // Skip if composition already has content (user already has work)
-    if (composition.length > 0) return;
-
-    const draft = loadCompositionDraft();
-    if (!draft) return;
-
-    // Changes made to the scenario's own policy set are kept, not covered by a reload of that set.
-    // The scenario itself is not known yet when the page has just been opened.
-    const linkedName =
-      !activeScenario || activeScenario.portfolioName === draft.savedPortfolioName ? draft.savedPortfolioName : null;
-    if (draft.composition.length > 0) loadedRef.current = linkedName;
-    setComposition(draft.composition);
-    setResolutionStrategy(
-      VALID_STRATEGIES.includes(draft.resolutionStrategy as ResolutionStrategy)
-        ? (draft.resolutionStrategy as ResolutionStrategy)
-        : "error"
-    );
-    instanceCounterRef.current = draft.instanceCounter;
-    setActivePortfolioName(linkedName);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- Restore draft only once on mount.
-  }, []);
+  const forgetUnsaved = useCallback(() => {
+    editedRef.current = false;
+    updateScenarioField("unsavedPolicies", null);
+  }, [updateScenarioField]);
 
   // ============================================================================
   // Portfolio dialog hooks (Task 6.1 through 6.3)
@@ -710,20 +682,17 @@ export function PoliciesStageScreen() {
     setPortfolioSaveDesc,
     handleSave,
   } = usePortfolioDialog("save", {
+    portfolios,
     templates,
     composition,
-    resolutionStrategy,
-    conflicts,
     loadedPortfolioRef: loadedRef,
     setActivePortfolioName,
-    updateScenarioPortfolioName: (name) => updateScenarioField("portfolioName", name),
+    updateScenarioPortfolioName: (name) => { updateUnlessChanged("portfolioName", name); },
     setSelectedPortfolioName,
     refetchPortfolios,
-    // Story 27.5: Clear draft after successful save (AC-4)
-    onSavedSuccessfully: () => {
-      suppressDraftAutosaveRef.current = true;
-      saveCompositionDraft(null);
-    },
+    // A policy that arrived during the save is not in the set: it stays an unsaved one.
+    // `editedRef` stays as it is: that policy may not be on screen yet.
+    onSavedSuccessfully: () => { updateUnlessChanged("unsavedPolicies", null); },
     // Story 27.9: Pass categories for type-category naming
     categories,
   });
@@ -731,6 +700,8 @@ export function PoliciesStageScreen() {
   // Story 27.11: Unified portfolio dialog hook - load mode
   const {
     loadDialogOpen,
+    loading,
+    unreadable,
     openLoadDialog,
     closeLoadDialog,
     handleLoad,
@@ -738,21 +709,21 @@ export function PoliciesStageScreen() {
     templates,
     activeScenarioPortfolioName: activeScenario?.portfolioName,
     compositionLength: composition.length,
-    validStrategies: VALID_STRATEGIES,
-    defaultResolutionStrategy: "error",
     loadedPortfolioRef: loadedRef,
     setComposition,
-    setResolutionStrategy,
     setActivePortfolioName,
-    updateScenarioPortfolioName: (name) => updateScenarioField("portfolioName", name),
+    updateScenarioPortfolioName: (name) => {
+      if (onScreenRef.current) updateScenarioField("portfolioName", name);
+      else updateUnlessChanged("portfolioName", name);
+    },
     setSelectedPortfolioName,
     setInstanceCounter: (value: number) => {
       instanceCounterRef.current = value;
     },
-    // Story 27.5: Clear draft after successful load (AC-3)
+    // The set takes the place of everything on screen, even of a policy that arrived meanwhile
     onLoadedSuccessfully: () => {
-      suppressDraftAutosaveRef.current = true;
-      saveCompositionDraft(null);
+      if (onScreenRef.current) forgetUnsaved();
+      else updateUnlessChanged("unsavedPolicies", null);
     },
   });
 
@@ -775,33 +746,35 @@ export function PoliciesStageScreen() {
   // Portfolio Clear (Task 6.4)
   // ============================================================================
 
-  // Story 27.5: Clear draft on Clear button (AC-5)
   const handleClear = useCallback(() => {
-    suppressDraftAutosaveRef.current = true;
     setComposition([]);
-    setConflicts([]);
     setActivePortfolioName(null);
     loadedRef.current = null;
     updateScenarioField("portfolioName", null);
     updateScenarioField("policyType", null); // Else a run would use the policy of the demo
     setSelectedPortfolioName(null);
     instanceCounterRef.current = 0; // Reset counter on clear
-    saveCompositionDraft(null); // Clear draft
-  }, [updateScenarioField, setSelectedPortfolioName]);
+    forgetUnsaved();
+  }, [forgetUnsaved, updateScenarioField, setSelectedPortfolioName]);
 
   // ============================================================================
   // Portfolio Delete (Task 6.5)
   // ============================================================================
 
+  const [deleting, setDeleting] = useState(false);
   const handleDeletePortfolio = useCallback(async (name: string) => {
+    setDeleting(true);
     try {
       await deletePortfolio(name);
       void refetchPortfolios();
       toast.success(`Policy set '${name}' deleted`);
-      // If the deleted portfolio is the active one, delink from scenario
+      // Step 1 still shows its policies: from now on they are unsaved ones
       if (activeScenario?.portfolioName === name) {
-        updateScenarioField("portfolioName", null);
-        updateScenarioField("policyType", null);
+        const otherSet = (now: WorkspaceScenario) => now.portfolioName !== name;
+        loadedRef.current = null;
+        updateScenarioField("unsavedPolicies", composition, (now) => otherSet(now) || now.unsavedPolicies !== null);
+        updateScenarioField("policyType", null, otherSet);
+        updateScenarioField("portfolioName", null, otherSet);
         setSelectedPortfolioName(null);
         setActivePortfolioName(null);
       }
@@ -811,15 +784,20 @@ export function PoliciesStageScreen() {
       } else if (err instanceof Error) {
         toast.error("Delete failed", { description: err.message });
       }
+    } finally {
+      setDeleting(false);
     }
-  }, [activeScenario?.portfolioName, refetchPortfolios, updateScenarioField, setSelectedPortfolioName]);
+  }, [activeScenario?.portfolioName, composition, refetchPortfolios, updateScenarioField, setSelectedPortfolioName]);
 
   // ============================================================================
   // Render
   // ============================================================================
 
+  // While a set is read, saved or deleted, a change on screen could miss what a run simulates
+  const busy = loading || saving || deleting;
+
   return (
-    <div className="flex flex-col gap-3 h-full">
+    <fieldset disabled={busy} aria-busy={busy} className="flex min-w-0 flex-col gap-3 h-full">
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white p-3">
         {/* Portfolio name / status */}
@@ -829,7 +807,7 @@ export function PoliciesStageScreen() {
               {activePortfolioName}
             </span>
           ) : (
-            <span className="text-sm text-slate-400 italic">Unsaved policy set</span>
+            <span className="text-sm text-slate-500 italic">{loading ? "Loading the policy set…" : "Unsaved policy set"}</span>
           )}
           {/* Validity indicator (AC-6) */}
           {composition.length >= 1 ? (
@@ -908,39 +886,21 @@ export function PoliciesStageScreen() {
           ) : null}
         </div>
 
-        {/* Resolution strategy */}
-        {composition.length >= 2 ? (
-          <>
-            <Separator orientation="vertical" className="h-6 mx-1" />
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-500 shrink-0">Conflict strategy:</span>
-              <Select
-                value={resolutionStrategy}
-                onChange={(e) => {
-                  markDraftDirty();
-                  setResolutionStrategy(e.target.value as ResolutionStrategy);
-                }}
-                className="text-xs h-8"
-                aria-label="Conflict resolution strategy"
-              >
-                {VALID_STRATEGIES.map((s) => (
-                  <option key={s} value={s}>{STRATEGY_LABELS[s]}</option>
-                ))}
-              </Select>
-            </div>
-          </>
-        ) : null}
       </div>
 
-      {/* Conflict display (AC-3) */}
-      {conflicts.length > 0 || (composition.length >= 2 && validationLoading) ? (
-        <div className="rounded-lg border border-amber-200 bg-amber-50/50 p-3">
-          {validationLoading ? (
-            <p className="text-xs text-slate-500">Checking for conflicts…</p>
-          ) : (
-            <ConflictList conflicts={conflicts} />
-          )}
-        </div>
+      {unreadable && unreadable === activeScenario?.portfolioName && composition.length === 0 ? (
+        <p role="alert" className="rounded-lg border border-red-200 bg-red-50/50 p-3 text-xs text-red-700">
+          The policy set &ldquo;{unreadable}&rdquo; of this scenario cannot be read: it was deleted, or the server does not
+          answer. Load another one or add policies, else a run is refused.
+        </p>
+      ) : null}
+
+      {overlaps.length > 0 ? (
+        <ul className="rounded-lg border border-amber-200 bg-amber-50/50 p-3 text-xs text-amber-800 space-y-0.5">
+          {overlaps.map((overlap) => (
+            <li key={overlap.policy_indices.join("-")}>{overlap.description}</li>
+          ))}
+        </ul>
       ) : null}
 
       {/* Story 25.6 / Task 1: Validation errors display */}
@@ -992,6 +952,7 @@ export function PoliciesStageScreen() {
             templates={templates}
             selectedIds={inCompositionTemplateIds}
             onAddTemplate={addTemplateInstance}
+            disabled={busy}
             categories={categories}
             templateInstanceCounts={templateInstanceCounts}
           />
@@ -1157,11 +1118,6 @@ export function PoliciesStageScreen() {
                 />
               </div>
 
-              {resolutionStrategy === "error" && conflicts.length > 0 ? (
-                <p className="text-xs text-red-600 border border-red-200 bg-red-50 p-2">
-                  Cannot save: conflicts detected with &quot;error&quot; strategy. Change strategy or remove conflicting policies.
-                </p>
-              ) : null}
             </div>
 
             <div className="mt-4 flex justify-end gap-2">
@@ -1179,8 +1135,7 @@ export function PoliciesStageScreen() {
                 disabled={
                   saving ||
                   !!saveNameError ||
-                  !portfolioSaveName.trim() ||
-                  (resolutionStrategy === "error" && conflicts.length > 0)
+                  !portfolioSaveName.trim()
                 }
               >
                 {saving ? "Saving…" : "Save"}
@@ -1383,6 +1338,6 @@ export function PoliciesStageScreen() {
           onClose={() => setFromScratchDialogOpen(false)}
         />
       ) : null}
-    </div>
+    </fieldset>
   );
 }

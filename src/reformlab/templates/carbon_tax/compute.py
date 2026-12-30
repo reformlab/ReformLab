@@ -11,7 +11,7 @@ This module implements the core computation logic for carbon tax scenarios:
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -195,7 +195,7 @@ def rate_of_year(rate_schedule: Mapping[int, float], year: int) -> float:
     has not started yet as the end of the one in force.
 
     Raises:
-        ValueError: If the schedule has no rate for the year.
+        ValueError: If the schedule has no rate for the year, or a negative one.
     """
     if year not in rate_schedule:
         known = ", ".join(str(known_year) for known_year in sorted(rate_schedule))
@@ -203,7 +203,10 @@ def rate_of_year(rate_schedule: Mapping[int, float], year: int) -> float:
             f"the carbon tax has no rate for {year}{f', only for {known}' if known else ''}. "
             f"Give a rate for {year} (0 for no tax), or simulate other years"
         )
-    return float(rate_schedule[year])
+    rate = float(rate_schedule[year])
+    if rate < 0:
+        raise ValueError(f"the carbon tax has a negative rate for {year}: {rate:g}. Give 0 or more")
+    return rate
 
 
 def compute_tax_burden(
@@ -481,6 +484,14 @@ def compute_carbon_tax(
     )
 
 
+def missing_columns(columns: Collection[str]) -> list[str]:
+    """Return the columns a population lacks to simulate a carbon tax on it."""
+    missing = [name for name in ("household_id", "income") if name not in columns]
+    if {EMISSIONS_COLUMN, *_ENERGY_COLUMN_TO_CATEGORY}.isdisjoint(columns):
+        missing.append(EMISSIONS_COLUMN)
+    return missing
+
+
 def simulate_household_carbon_tax(
     population: pa.Table,
     policy: CarbonTaxParameters,
@@ -506,13 +517,10 @@ def simulate_household_carbon_tax(
         ValueError: If the population or the policy cannot give a correct tax.
     """
     columns = set(population.column_names)
-    missing = sorted({"household_id", "income"} - columns)
-    if missing:
-        raise ValueError(f"population is missing column(s) {missing}")
-    if EMISSIONS_COLUMN not in columns and columns.isdisjoint(_ENERGY_COLUMN_TO_CATEGORY):
+    if missing := missing_columns(columns):
         raise ValueError(
-            f"population needs {EMISSIONS_COLUMN!r} (tCO2 per year) or at least "
-            f"one of {list(_ENERGY_COLUMN_TO_CATEGORY)}"
+            f"population is missing column(s) {', '.join(missing)}. {EMISSIONS_COLUMN} is in tCO2 per "
+            f"year; any of {', '.join(_ENERGY_COLUMN_TO_CATEGORY)} can replace it"
         )
     used = columns & {
         "household_id",

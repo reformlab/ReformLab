@@ -13,9 +13,11 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 0 | Travailler et vérifier entièrement dans le cloud | Fait |
 | 1 | Réparer les téléchargements de données publiques | Fait |
 | 2 | Comparer la taxe carbone à la loi actuelle | Fait |
-| 3 | Corriger les limites connues de l'écran | À faire |
+| 3 | Corriger les limites connues de l'écran | Fait |
 | 4 | Brancher les décisions d'investissement | À faire |
 | 5 | Vérifier les images Docker | À faire |
+| 5 bis | Simplifier : moins de code, moins de tests, rien en double | À faire |
+| 6 | Données de chacun, populations synthétiques détaillées et tracées, résultats complets ou agrégés | À faire |
 
 Un lot à la fois, dans cet ordre. Un lot marqué « Fait » l'est quand cette ligne est dans `master`.
 
@@ -27,6 +29,9 @@ Prises le 30 décembre 2026. Elles ne sont plus à redemander.
 2. **Décisions d'investissement** (véhicule, chauffage) : les brancher, de l'écran aux résultats.
 3. **Publication** : l'agent ouvre et fusionne les pull requests quand les tests et le juge sont d'accord. Mettre en ligne reste un geste de Lucas (GitHub, onglet Actions, Deploy, Run workflow).
 4. **Source publique introuvable** : avancer avec une hypothèse signalée comme telle à l'écran et dans le manifeste, avec sa fourchette. Jamais de valeur silencieuse.
+5. **Un code auditable, simple, sans redondance.** Lot de simplification avant le lot 6 : retirer le code que rien n'utilise, les tests qui se répètent et les commentaires d'historique. Les tests sur le vrai serveur et ceux des chiffres publiés restent.
+6. **Un juge allégé** : voir « Le juge ».
+7. **Lot 6** : un agent Fable conçoit la méthode, un autre juge le résultat, Opus écrit le code. L'outil doit pouvoir simuler une population synthétique détaillée, même sans fichier détaillé de l'INSEE ou du SDES.
 
 Plus anciennes :
 
@@ -56,13 +61,15 @@ Un sous-agent qui n'a pas vu le travail se faire. Lui donner le lot tel qu'écri
 - chercher les valeurs sans source, les tests affaiblis ou supprimés, les textes qui promettent plus que ce qui marche ;
 - répondre « accepté » ou « refusé », avec pour chaque défaut le fichier, la ligne et le moyen de le reproduire.
 
+Il ne refuse que pour un chiffre faux, un travail perdu ou une action courante cassée, dans un usage normal. Tout le reste (cas rares, réponses artificiellement lentes, formulations) est une remarque : la corriger si c'est court, sinon la noter ici.
+
 Un juge LLM partage les angles morts de l'auteur. Pour l'économie, l'arbitre final est `tests/acceptance/test_published_figures.py`, pas son avis.
 
 ### Le cloud
 
 - Environnement à choisir au lancement : **ReformLab** (tout internet). « Default » bloque l'INSEE, Eurostat et data.gouv.fr.
 - Machine mesurée le 30 décembre 2026 : 4 cœurs, 16 Go de mémoire, 59 Go de disque libres. `check.sh full` monte à 3,5 Go de mémoire et ne consomme presque pas de disque. La limite est le temps de calcul.
-- `check.sh` prend environ 2 minutes, `check.sh full` environ 5. Un seul agent à la fois le lance : deux en même temps se gênent. Les agents qui lisent ou cherchent peuvent être plusieurs.
+- `check.sh` prend environ 4 minutes, `check.sh full` environ 7. Un seul agent à la fois le lance : deux en même temps se gênent. Les agents qui lisent ou cherchent peuvent être plusieurs.
 - Un seul agent écrit dans le dossier. Pour en faire écrire deux, donner au second son propre worktree, avec ses paquets installés (environ 1,2 Go).
 - Une session par lot : le contexte reste court, et ce fichier fait le lien.
 
@@ -84,22 +91,27 @@ L'effet d'une réforme est compté par rapport à la taxe carbone en vigueur, 44
 - Les hausses de l'accise sur le gaz et le fioul de chauffage depuis 2018 ne sont pas comptées : le guide officiel ne les présente pas comme un prix du carbone (`_sources.md`, Limites).
 - `tests/acceptance/test_published_figures.py` demande l'absence de taxe. Ne changer ni ses montants, ni ses tolérances.
 
-### Lot 3. Limites de l'écran
+### Lot 3. Limites de l'écran (fait)
 
-- Un lien direct vers `#results/comparison` revient à `#results`.
-- Une population fabriquée par fusion de sources ne peut être ni ouverte ni simulée : le serveur ne la garde pas. La garder et l'ouvrir ; la simuler si elle a les colonnes de la taxe carbone, sinon dire lesquelles manquent.
-- Une politique composée mais non enregistrée n'est pas simulée ; l'écran de lancement le dit. La simuler telle qu'affichée.
-- Un paquet de réplication ne reproduit que la simulation d'une seule politique ; pour plusieurs, il refuse. L'étendre à plusieurs.
-- L'explorateur compte des lignes, pas des ménages pondérés, et le dit. Montrer les deux.
-- Une politique enregistrée contient le chemin de la machine qui l'a écrite (`"$schema"` dans `src/reformlab/templates/portfolios/composition.py`). Écrire un chemin relatif, comme `templates/loader.py`.
-- Fusionner les communes de l'INSEE (2021) et les voitures du SDES avec la méthode « conditional » sur `commune_code` échoue avec une erreur 500 et une longue liste de codes. Des communes de 2021 ont disparu de la liste du SDES, sans doute par fusion de communes. Garder les communes présentes des deux côtés, dire combien sont écartées, et répondre par `what`, `why`, `fix`.
-- Deux points de l'epic 30 (`design/epics.md`) à vérifier d'abord, car l'écran a changé depuis : le « 0 rows » d'une population, et le nom proposé pour un nouveau scénario.
+- Un lien direct (`#results/comparison`) ouvre la page demandée, dès la première visite.
+- L'étape 1 montre toujours ce qui sera simulé, enregistré ou non : les politiques non enregistrées appartiennent au scénario (`unsavedPolicies`), donc cloner, rouvrir ou recommencer un scénario ne les mélange pas. Une réponse lente du serveur n'efface pas ce que l'utilisateur a changé depuis son clic (`policies-shown-are-simulated.test.tsx`). L'écran dit si elles ne sont pas enregistrées.
+- Plusieurs politiques s'additionnent. Les cinq réglages « en cas de conflit » n'agissaient sur rien : ils sont retirés, et l'écran nomme les politiques qui portent sur la même chose les mêmes années.
+- Une population fabriquée par fusion est gardée par le serveur, s'ouvre, se supprime, et se simule si elle a `household_id`, `income` et `carbon_emissions`. Sinon l'écran et l'erreur nomment les colonnes absentes. Aucune fusion des sources publiques d'aujourd'hui ne les a toutes.
+- La méthode « conditional » garde ce qui existe des deux côtés et dit combien de lignes sont écartées. Communes de l'INSEE (2021) et voitures du SDES : 34 833 lignes gardées, 96 écartées. La bibliothèque et l'explorateur le redisent à chaque ouverture (`merge_assumptions`).
+- L'explorateur ouvre la population demandée, même si le scénario en utilise une autre.
+- L'explorateur compte en ménages ou en lignes, au choix, quand le fichier a des poids.
+- Un paquet de réplication refait aussi une simulation de plusieurs politiques.
+- Une politique enregistrée ne contient plus le chemin de la machine.
+- **Reste** : le bouton « Upload » de la bibliothèque n'envoie pas le fichier. `PopulationUploadZone` ne lit que le début du fichier dans le navigateur, puis montre une carte que le serveur ne connaît pas. L'API, elle, accepte un fichier (`POST /api/populations/upload`).
+- Une population fusionnée recevait deux colonnes inventées (« garde son équipement » pour tous) et l'année 2025. Les deux sont retirées.
 
-**Fini quand** : chaque ligne est corrigée avec un test, ou gardée ici avec la raison. Le parcours complet est essayé dans un vrai navigateur, avec le vrai serveur.
+Epic 30, points vérifiés : « 0 rows » vient d'un fichier illisible ou vide, et la carte le dit maintenant (30.1). Un nouveau scénario s'appelle « Untitled (population) », puis prend le nom de l'ensemble de politiques dès qu'il est enregistré ou choisi ; il garde « Untitled » tant que rien n'est enregistré, faute de nom à donner (30.2). Le nom de la population n'est plus précédé de « FR » quand il ne commence pas par « France ».
+
+Retiré : la page `live-policy-catalog` de la documentation et son exemple. Ils présentaient comme disponibles des politiques que le serveur refuse.
 
 ### Lot 4. Décisions d'investissement
 
-Le calcul existe dans `src/reformlab/discrete_choice/` et `src/reformlab/calibration/`. Le serveur ne s'en sert que pour lister les technologies et pour ajouter des colonnes aux populations fusionnées (`data_fusion.py`). Les écrans existent mais ne sont pas affichés : `frontend/src/components/engine/{InvestmentDecisions*,TechnologyStep,CalibrationPanel}`, `ui/switch`, `api/technology-sets.ts`.
+Le calcul existe dans `src/reformlab/discrete_choice/` et `src/reformlab/calibration/`. Le serveur ne s'en sert que pour lister les technologies. Les écrans existent mais ne sont pas affichés : `frontend/src/components/engine/{InvestmentDecisions*,TechnologyStep,CalibrationPanel}`, `ui/switch`, `api/technology-sets.ts`.
 
 Trois difficultés, à traiter dans cet ordre :
 

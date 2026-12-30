@@ -6,7 +6,7 @@
  * Tests:
  * - AC-1: Template browser and composition panel render simultaneously
  * - AC-2: Single-policy portfolio — Save button enabled with 1 policy
- * - AC-3: Conflict detection triggers on composition change (debounced)
+ * - AC-3: Policies that add up on the same thing are named
  * - AC-4: Portfolio save updates activeScenario.portfolioName
  * - AC-4: Portfolio load populates composition and updates scenario
  * - AC-4: Clear resets composition and nulls portfolioName
@@ -176,7 +176,7 @@ async function addTemplate(name: RegExp = /Carbon Tax.*Flat Rate/i) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(validatePortfolio).mockResolvedValue({ conflicts: [], is_compatible: true });
+  vi.mocked(validatePortfolio).mockResolvedValue({ overlaps: [] });
   vi.mocked(createPortfolio).mockResolvedValue("v-abc123");
   vi.mocked(getTemplate).mockResolvedValue({
     parameter_groups: ["Tax Rates"],
@@ -201,7 +201,6 @@ beforeEach(() => {
         parameters: {},
       },
     ],
-    resolution_strategy: "error",
     policy_count: 1,
   });
   vi.mocked(deletePortfolio).mockResolvedValue(undefined);
@@ -273,10 +272,10 @@ describe("PoliciesStageScreen — AC-2: Single-policy portfolios", () => {
 });
 
 // ============================================================================
-// AC-3: Conflict detection
+// AC-3: Policies that add up
 // ============================================================================
 
-describe("PoliciesStageScreen — AC-3: Conflict detection", () => {
+describe("PoliciesStageScreen — AC-3: Policies that add up", () => {
   it("does not call validatePortfolio with a single policy", async () => {
     vi.useFakeTimers();
     renderScreen();
@@ -291,7 +290,11 @@ describe("PoliciesStageScreen — AC-3: Conflict detection", () => {
     expect(validatePortfolio).not.toHaveBeenCalled();
   });
 
-  it("calls validatePortfolio after debounce when 2+ policies selected", async () => {
+  it("says so, and lets the user save", async () => {
+    const description = "Policies 1 (Tax) and 2 (Tax) both apply to transport fuel in 2026: their amounts add up.";
+    vi.mocked(validatePortfolio).mockResolvedValue({
+      overlaps: [{ policy_indices: [0, 1], years: [2026], categories: ["transport_fuel"], description }],
+    });
     vi.useFakeTimers();
     renderScreen();
 
@@ -308,6 +311,9 @@ describe("PoliciesStageScreen — AC-3: Conflict detection", () => {
     await waitFor(() => {
       expect(validatePortfolio).toHaveBeenCalledTimes(1);
     }, { timeout: 2000 });
+    expect(await screen.findByText(description)).toBeInTheDocument();
+    expect(screen.getByTestId("validity-indicator-valid")).toBeInTheDocument();
+    expect(screen.getByTitle("Save policy set")).toBeEnabled();
   });
 });
 
@@ -345,7 +351,7 @@ describe("PoliciesStageScreen — AC-4, AC-5: Portfolio-scenario integration", (
 
     await waitFor(() => {
       expect(createPortfolio).toHaveBeenCalledTimes(1);
-      expect(updateScenarioField).toHaveBeenCalledWith("portfolioName", "my-portfolio");
+      expect(updateScenarioField).toHaveBeenCalledWith("portfolioName", "my-portfolio", "test-1", expect.any(Function));
       expect(setSelectedPortfolioName).toHaveBeenCalledWith("my-portfolio");
     });
   });
@@ -404,7 +410,7 @@ describe("PoliciesStageScreen — AC-4, AC-5: Portfolio-scenario integration", (
 
     await waitFor(() => {
       expect(getPortfolio).toHaveBeenCalledWith("saved-portfolio");
-      expect(updateScenarioField).toHaveBeenCalledWith("portfolioName", "saved-portfolio");
+      expect(updateScenarioField).toHaveBeenCalledWith("portfolioName", "saved-portfolio", "test-1");
       expect(setSelectedPortfolioName).toHaveBeenCalledWith("saved-portfolio");
     });
   });
@@ -423,8 +429,8 @@ describe("PoliciesStageScreen — AC-4, AC-5: Portfolio-scenario integration", (
 
     fireEvent.click(screen.getByTitle("Clear composition"));
 
-    expect(updateScenarioField).toHaveBeenCalledWith("portfolioName", null);
-    expect(updateScenarioField).toHaveBeenCalledWith("policyType", null);
+    expect(updateScenarioField).toHaveBeenCalledWith("portfolioName", null, "test-1");
+    expect(updateScenarioField).toHaveBeenCalledWith("policyType", null, "test-1");
     expect(setSelectedPortfolioName).toHaveBeenCalledWith(null);
   });
 
@@ -448,7 +454,7 @@ describe("PoliciesStageScreen — AC-4, AC-5: Portfolio-scenario integration", (
     await waitFor(() => expect(getPortfolio).toHaveBeenCalledWith("missing-portfolio"));
 
     // State must NOT be updated when load fails
-    expect(updateScenarioField).not.toHaveBeenCalledWith("portfolioName", "missing-portfolio");
+    expect(updateScenarioField).not.toHaveBeenCalledWith("portfolioName", "missing-portfolio", "test-1");
     expect(setSelectedPortfolioName).not.toHaveBeenCalledWith("missing-portfolio");
   });
 
@@ -469,8 +475,8 @@ describe("PoliciesStageScreen — AC-4, AC-5: Portfolio-scenario integration", (
 
     await waitFor(() => {
       expect(deletePortfolio).toHaveBeenCalledWith("my-portfolio");
-      expect(updateScenarioField).toHaveBeenCalledWith("portfolioName", null);
-      expect(updateScenarioField).toHaveBeenCalledWith("policyType", null);
+      expect(updateScenarioField).toHaveBeenCalledWith("portfolioName", null, "test-1", expect.any(Function));
+      expect(updateScenarioField).toHaveBeenCalledWith("policyType", null, "test-1", expect.any(Function));
       expect(setSelectedPortfolioName).toHaveBeenCalledWith(null);
     });
   });
@@ -496,34 +502,6 @@ describe("PoliciesStageScreen — AC-6: Validity indicator", () => {
     expect(screen.queryByTestId("validity-indicator-invalid")).not.toBeInTheDocument();
   });
 
-  it("shows amber warning when 2 policies conflict with error strategy", async () => {
-    vi.useFakeTimers();
-    vi.mocked(validatePortfolio).mockResolvedValue({
-      conflicts: [
-        {
-          conflict_type: "rate_overlap",
-          parameter_name: "tax_rate",
-          description: "Conflict",
-          policy_indices: [0, 1],
-        },
-      ],
-      is_compatible: false,
-    });
-
-    renderScreen();
-
-    await addTemplate();
-    await addTemplate(/Carbon Tax.*Progressive/i);
-
-    await act(async () => {
-      vi.advanceTimersByTime(600);
-    });
-    vi.useRealTimers();
-
-    await waitFor(() => {
-      expect(screen.getByTestId("validity-indicator-invalid")).toBeInTheDocument();
-    }, { timeout: 2000 });
-  });
 });
 
 // ============================================================================
@@ -830,7 +808,6 @@ describe("Story 24.4: Portfolio with Surfaced Policies", () => {
             parameters: {},
           },
         ],
-        resolution_strategy: "error",
         policy_count: 1,
       });
 
@@ -866,7 +843,7 @@ describe("Story 24.4: Portfolio with Surfaced Policies", () => {
 
       await waitFor(() => {
         expect(getPortfolio).toHaveBeenCalledWith("vehicle-malus-portfolio");
-        expect(updateScenarioField).toHaveBeenCalledWith("portfolioName", "vehicle-malus-portfolio");
+        expect(updateScenarioField).toHaveBeenCalledWith("portfolioName", "vehicle-malus-portfolio", "test-1");
       });
     });
 
@@ -886,7 +863,6 @@ describe("Story 24.4: Portfolio with Surfaced Policies", () => {
             parameters: {},
           },
         ],
-        resolution_strategy: "error",
         policy_count: 1,
       });
 

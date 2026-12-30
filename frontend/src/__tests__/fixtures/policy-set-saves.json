@@ -1,0 +1,33 @@
+{
+  "create": {
+    "name": "daily-work",
+    "description": "",
+    "policies": [
+      {
+        "name": "Carbon tax",
+        "policy_type": "carbon_tax",
+        "rate_schedule": { "2026": 44.6, "2027": 44.6 },
+        "exemptions": [],
+        "thresholds": [],
+        "covered_categories": ["transport_fuel", "heating_fuel", "natural_gas"],
+        "extra_params": { "redistribution_type": "" },
+        "editable_parameter_groups": []
+      }
+    ]
+  },
+  "update": {
+    "description": "",
+    "policies": [
+      {
+        "name": "Carbon tax",
+        "policy_type": "carbon_tax",
+        "rate_schedule": { "2026": 60, "2027": 60 },
+        "exemptions": [],
+        "thresholds": [],
+        "covered_categories": ["transport_fuel", "heating_fuel", "natural_gas"],
+        "extra_params": { "redistribution_type": "" },
+        "editable_parameter_groups": []
+      }
+    ]
+  }
+}

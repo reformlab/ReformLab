@@ -16,6 +16,12 @@ import { cn } from "@/lib/utils";
 import type { GenerationResult, PortfolioListItem, ResultListItem, PopulationItem } from "@/api/types";
 import type { StageKey, WorkspaceScenario, SubView } from "@/types/workspace";
 import { STAGES, POPULATION_SUB_STEPS } from "@/types/workspace";
+import { scenarioPolicy } from "@/utils/scenarioPolicy";
+
+/** The policies chosen in step 1, saved or not; null for the ready-made policy of the demo. */
+function composedPolicyName(scenario: WorkspaceScenario | null): string | null {
+  return scenario?.portfolioName || scenario?.unsavedPolicies ? scenarioPolicy(scenario).name : null;
+}
 
 // ============================================================================
 // Types
@@ -72,8 +78,7 @@ function getStageStatus(
   let dataSatisfied = false;
   switch (key) {
     case "policies":
-      // AC-5 (Story 20.3): completion requires an active portfolio linked to the scenario
-      dataSatisfied = typeof activeScenario?.portfolioName === "string" && activeScenario.portfolioName.length > 0;
+      dataSatisfied = composedPolicyName(activeScenario) !== null;
       break;
     case "population":
       // AC-5 (Story 20.4): primary signal is activeScenario.populationIds
@@ -152,8 +157,7 @@ function getSummary(
 ): string | null {
   switch (key) {
     case "policies": {
-      // AC-5 (Story 20.3): summary shows the active portfolio name, not aggregate policy count.
-      return activeScenario?.portfolioName ?? null;
+      return composedPolicyName(activeScenario);
     }
     case "population": {
       // Name only what the scenario will run on, not the population proposed by default

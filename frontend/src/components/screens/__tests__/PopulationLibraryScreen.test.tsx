@@ -223,6 +223,13 @@ describe("PopulationLibraryScreen - population card interactions", () => {
     expect(selectedButtons.length).toBe(1);
   });
 
+  it("does not call a file without readable rows a population of 0 rows", () => {
+    const [first] = baseProps().populations;
+    render(<PopulationLibraryScreen {...baseProps({ populations: [{ ...first, households: 0, column_count: 0 }] })} />);
+    expect(screen.getByText(/^Empty or unreadable file/)).toBeInTheDocument();
+    expect(screen.queryByText(/0 rows/)).not.toBeInTheDocument();
+  });
+
   it("shows corrected row counts and columns inside Inspect panel when preview metadata is available", async () => {
     const user = userEvent.setup();
     render(
@@ -254,6 +261,7 @@ describe("PopulationLibraryScreen - population card interactions", () => {
       />,
     );
 
+    expect(screen.queryByText(/Empty or unreadable file/)).not.toBeInTheDocument();
     expect(screen.getByText("100,000 rows · 3 cols")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /inspect/i }));

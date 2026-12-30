@@ -52,7 +52,7 @@ vi.mock("sonner", () => ({
 import { useAppState } from "@/contexts/AppContext";
 import { PopulationStageScreen } from "@/components/screens/PopulationStageScreen";
 import { PopulationExplorer } from "@/components/population/PopulationExplorer";
-import { getPopulationPreview } from "@/api/populations";
+import { deletePopulation, getPopulationPreview } from "@/api/populations";
 import { mockPopulations } from "@/data/mock-data";
 import { mockPopulationPreview } from "@/data/mock-population-explorer";
 import type { WorkspaceScenario } from "@/types/workspace";
@@ -78,6 +78,22 @@ function makeScenario(overrides: Partial<WorkspaceScenario> = {}): WorkspaceScen
     ...overrides,
   };
 }
+
+/** A population made by merging sources, as the server lists it. */
+const MERGED = {
+  id: "merged-1",
+  name: "Merged: insee, sdes",
+  households: 5000,
+  source: "Merged sources",
+  year: 2021,
+  origin: "generated" as const,
+  canonical_origin: "synthetic-public" as const,
+  access_mode: "bundled" as const,
+  trust_status: "exploratory" as const,
+  is_synthetic: true,
+  column_count: 10,
+  created_date: "2026-12-30T00:00:00Z",
+};
 
 function makeDefaultAppState(overrides: Partial<ReturnType<typeof useAppState>> = {}) {
   return {
@@ -133,7 +149,7 @@ function makeDefaultAppState(overrides: Partial<ReturnType<typeof useAppState>> 
     deleteScenario: vi.fn(),
     templatesLoading: false,
     parametersLoading: false,
-    refetchPopulations: vi.fn(),
+    refetchPopulations: vi.fn().mockResolvedValue(undefined),
     refetchTemplates: vi.fn(),
     dataFusionSourcesLoading: false,
     portfolios: [],
@@ -365,35 +381,20 @@ describe("PopulationStageScreen — Story 20.4", () => {
     it("Delete clears selection when deleting the selected population", async () => {
       const updateScenarioField = vi.fn();
       const setSelectedPopulationId = vi.fn();
-      const setDataFusionResult = vi.fn();
+      const refetchPopulations = vi.fn().mockResolvedValue(undefined);
       const user = userEvent.setup();
-
-      // Set up with an uploaded population (so it has a Delete button)
-      // Mock the state by first generating an uploaded population via direct render trick
-      // We test the delete behaviour through the generated population path
       renderScreen({
         updateScenarioField,
         setSelectedPopulationId,
-        setDataFusionResult,
-        activeScenario: makeScenario({ populationIds: ["data-fusion-result"] }),
-        dataFusionResult: {
-          success: true,
-          summary: { record_count: 5000, column_count: 10, columns: [] },
-          step_log: [],
-          assumption_chain: [],
-          validation_result: null,
-        },
+        refetchPopulations,
+        populations: [MERGED],
+        activeScenario: makeScenario({ populationIds: ["merged-1"] }),
       });
 
-      await waitFor(() => {
-        expect(screen.getAllByText("Fused Population").length).toBeGreaterThanOrEqual(1);
-      });
+      await user.click(screen.getByTitle(/delete population/i));
 
-      // Delete the generated population
-      const deleteButton = screen.getByTitle(/delete population/i);
-      await user.click(deleteButton);
-
-      expect(setDataFusionResult).toHaveBeenCalledWith(null);
+      expect(deletePopulation).toHaveBeenCalledWith("merged-1");
+      await waitFor(() => { expect(refetchPopulations).toHaveBeenCalled(); });
       expect(updateScenarioField).toHaveBeenCalledWith("populationIds", []);
       expect(setSelectedPopulationId).toHaveBeenCalledWith("");
     });
@@ -417,15 +418,7 @@ describe("PopulationStageScreen — Story 20.4", () => {
     });
 
     it("shows [Generated] tag for Data Fusion result", () => {
-      renderScreen({
-        dataFusionResult: {
-          success: true,
-          summary: { record_count: 5000, column_count: 10, columns: [] },
-          step_log: [],
-          assumption_chain: [],
-          validation_result: null,
-        },
-      });
+      renderScreen({ populations: [MERGED] });
       expect(screen.getByText("[Generated]")).toBeInTheDocument();
     });
   });
@@ -448,6 +441,27 @@ describe("PopulationStageScreen — Story 20.4", () => {
       expect(screen.getByRole("tab", { name: /table/i })).toBeInTheDocument();
       expect(screen.getByRole("tab", { name: /profile/i })).toBeInTheDocument();
       expect(screen.getByRole("tab", { name: /summary/i })).toBeInTheDocument();
+    });
+
+    it("opens the population just merged, not the one of the scenario, and says how it was made", async () => {
+      const sentence = "96 of the 34,929 rows of the first source are left out.";
+      const populations = [
+        ...makeDefaultAppState().populations,
+        { ...MERGED, merge_assumptions: [sentence] },
+      ];
+      const { unmount } = renderScreen({
+        activeSubView: "inspect",
+        activeScenario: makeScenario({ populationIds: [mockPopulations[0].id] }),
+        selectedPopulationId: MERGED.id,
+        populations,
+      });
+      expect(screen.getByText(sentence)).toBeInTheDocument();
+      await waitFor(() => { expect(getPopulationPreview).toHaveBeenCalledWith(MERGED.id, expect.anything()); });
+      unmount();
+
+      renderScreen({ populations });
+      expect(screen.getAllByText("How this population was made")).toHaveLength(1);
+      expect(screen.getByText(sentence)).toBeInTheDocument();
     });
 
     it("renders empty state when activeSubView is 'inspect' without selected population (AC-9)", () => {

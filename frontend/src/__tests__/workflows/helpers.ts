@@ -112,6 +112,8 @@ export function mockGenerationResult(overrides: Partial<GenerationResult> = {}):
     step_log: [],
     assumption_chain: [],
     validation_result: null,
+    population_id: "merged-1",
+    missing_columns: [],
     ...overrides,
   };
 }

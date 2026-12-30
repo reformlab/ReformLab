@@ -223,14 +223,10 @@ def _scenario_to_dict_for_registry(
 def _portfolio_to_dict_for_registry(portfolio: PolicyPortfolio) -> dict[str, Any]:
     """Convert a portfolio to a dictionary for registry storage.
 
-    Uses portfolio_to_dict() as base but normalizes $schema to a stable
-    relative path for cross-machine version ID determinism, and adds
-    _registry_type marker for type discrimination.
+    Uses portfolio_to_dict() as base and adds the _registry_type marker for type
+    discrimination.
     """
     data = portfolio_to_dict(portfolio)
-    # Normalize $schema to stable relative path (portfolio_to_dict emits
-    # machine-specific absolute path via Path(__file__))
-    data["$schema"] = "portfolio.schema.json"
     # Add registry type marker for standalone version file identification
     data["_registry_type"] = "portfolio"
     return data

@@ -6,7 +6,7 @@
  * Story 22.3 — AC-2 through AC-8:
  * - Portfolio name suggestions that pass validatePortfolioName validation
  * - Scenario name suggestions based on portfolio and population context
- * - Population short names with consistent "FR " prefix convention
+ * - Population short names
  *
  * All functions are pure and deterministic — no side effects.
  */
@@ -528,34 +528,19 @@ function generateLegacySuggestion(
  * Generate a consistent short name for population display in scenario names.
  *
  * Rules:
- * - Remove "France " prefix if present
- * - Add "FR " prefix if not already present (and not "EU ")
+ * - Shorten a leading "France" to "FR"; any other name stays as it is
  * - Keep year suffix for context
  *
  * Examples:
  * - "France Synthetic 2024" → "FR Synthetic 2024"
- * - "France Household Panel 2023" → "FR Household 2023"
+ * - "French households by standard of living, 2017" → no change
  * - "EU Survey 2025" → "EU Survey 2025" (no change)
  *
  * @param population - The population to get a short name for
  * @returns A consistent short name for display
  */
 export function getPopulationShortName(population: Population): string {
-  let name = population.name;
-
-  // Remove "France " prefix (case-insensitive)
-  if (name.toLowerCase().startsWith("france ")) {
-    // Find the actual index of "France " (respecting original case)
-    const franceIndex = name.toLowerCase().indexOf("france ");
-    name = name.slice(franceIndex + 7);
-  }
-
-  // Add "FR " prefix if not already prefixed with FR or EU context.
-  if (!name.startsWith("FR ") && !name.startsWith("EU ") && !name.startsWith("EU-")) {
-    name = `FR ${name}`;
-  }
-
-  return name;
+  return population.name.replace(/^france /i, "FR ");
 }
 
 // ============================================================================
