@@ -23,8 +23,8 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function Check({ check }: { check: RecipeCheck }) {
   const { name, obtained, published, unit, source, tolerance, passed, explanation } = check;
   const gap = published === 0 ? null : obtained / published - 1;
-  // As many decimals as the published figure, so that both can be compared at a glance
-  const decimals = String(published).split(".")[1]?.length ?? 0;
+  // One decimal more than the published figure: rounded alike, 1.88 against 2.1 would hide the gap
+  const decimals = Math.min((String(published).split(".")[1]?.length ?? 0) + 1, 4);
   return (
     <>
       <tr className="border-t border-slate-100 align-top">

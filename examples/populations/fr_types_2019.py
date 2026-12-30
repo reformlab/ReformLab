@@ -65,6 +65,7 @@ CENSUS_ROWS_NEEDED = 100
 SHARED_SOURCES = ("F", "S5", "S6", "S7", "S9", "S10", "S12")
 FUELS = {"petrol": "energy_transport_fuel", "diesel": "energy_transport_diesel"}
 HEATING = ("energy_heating_fuel", "energy_natural_gas")
+_HOMES = ("gas", "oil", "lpg")
 KM_PER_CAR = {fuel: NATIONAL[f"km_per_{fuel}_car"] for fuel in FUELS}
 
 
@@ -116,6 +117,27 @@ def households_by_cars(national_km: Mapping[str, float] = KM_PER_CAR) -> tuple[p
     return lines, step
 
 
+def homes_heated_with(year: int) -> dict[str, float]:
+    """Return the share of the main homes heated with gas, with oil (or bottled gas), or otherwise."""
+    homes = {fuel: NATIONAL[f"homes_{fuel}_{year}"] / NATIONAL[f"homes_all_{year}"] for fuel in _HOMES}
+    gas, oil = homes["gas"], homes["oil"] + homes["lpg"]
+    return {"gas": gas, "oil": oil, "other": 1 - gas - oil}
+
+
+def homes_of_2019(census: pa.Table) -> tuple[pa.Table, Step]:
+    """Count the homes of the census, those of 2021 to 2025, with the heating energies of 2019."""
+    before, after = homes_heated_with(2023), homes_heated_with(2019)
+    factors = {energy: after[energy] / before[energy] for energy in before}
+    count = census["count"].to_numpy() * [factors[energy] for energy in census["heating"].to_pylist()]
+    step = Step(
+        "bring the homes back to 2019",
+        "One factor by heating energy on the homes of the census (C), whose middle year is 2023: the "
+        "share of this energy among the main homes in 2019, over its share in 2023 (D).",
+        {f"factor, {energy}": round(factor, 4) for energy, factor in factors.items()},
+    )
+    return census.set_column(census.column_names.index("count"), "count", pa.array(count)), step
+
+
 def add_heating_and_income(
     households: pa.Table,
     census: pa.Table,
@@ -130,10 +152,11 @@ def add_heating_and_income(
     weights, tenth_factors = even_tenths(
         households[WEIGHT_COLUMN].to_numpy(), households["income_decile"].to_numpy()
     )
+    homes, homes_step = homes_of_2019(census)
     column = households.column_names.index(WEIGHT_COLUMN)
     table, keys_used = split_by_shares(
         households.set_column(column, WEIGHT_COLUMN, pa.array(weights)),
-        census,
+        homes,
         keys,
         at_least=CENSUS_ROWS_NEEDED,
     )
@@ -181,10 +204,11 @@ def add_heating_and_income(
             "One factor per tenth on the weights, because the tenths of the survey are uneven.",
             {f"factor of tenth {tenth}": round(factor, 4) for tenth, factor in tenth_factors.items()},
         ),
+        homes_step,
         Step(
             "split by shares",
             "Each line becomes one line per dwelling (house or flat), heating energy and surface band, "
-            f"with the shares of the census (C) among households with the same {', '.join(keys)}. The last "
+            f"with the shares of these homes among households with the same {', '.join(keys)}. The last "
             f"of these is dropped while fewer than {CENSUS_ROWS_NEEDED} census lines are alike.",
             {
                 "lines": built.num_rows,
@@ -275,7 +299,7 @@ def shared_assumptions(link: str, link_range: str) -> list[Assumption]:
 def shared_warnings() -> list[str]:
     return [
         "The years are mixed: cars and kilometres from May 2018 to April 2019, energy at home in 2019, "
-        "income in 2018, homes from 2021 to 2025. Oil heating fell quickly in between.",
+        "income in 2018, homes from 2021 to 2025 with the heating energies of 2019.",
         "Mainland France only. Motorcycles are not counted.",
         "Tenths 9 and 10 pay 18 to 25 % less here than in a published study (S12): do not conclude on them.",
     ]
@@ -294,6 +318,26 @@ def known_gaps() -> dict[str, str]:
         "Tax paid by tenth 9": rich,
         "Tax paid by tenth 10": rich,
     }
+
+
+def heating_checks(households: pa.Table) -> list[Check]:
+    """Compare the homes heated with each fuel with the published ones of 2019."""
+    weights, heating = households[WEIGHT_COLUMN].to_numpy(), np.array(households["heating"].to_pylist())
+    published = {
+        "gas": NATIONAL["homes_gas_2019"],
+        "oil or bottled gas": NATIONAL["homes_oil_2019"] + NATIONAL["homes_lpg_2019"],
+    }
+    return [
+        Check(
+            f"Homes heated with {name}",
+            round(float(weights[heating == name.split()[0]].sum()) / 1e6, 4),
+            round(homes / 1000, 2),
+            "million homes",
+            "D, sheet parc_residences, 2019",
+            0.10,
+        )
+        for name, homes in published.items()
+    ]
 
 
 def factors_by_tenth(table: pa.Table, other: pa.Table, columns: Sequence[str]) -> dict[str, list[float]]:
@@ -428,12 +472,25 @@ def build() -> tuple[pa.Table, Recipe, list[dict[str, Any]]]:
                 assumption="The same for every household of a tenth, whatever its number of cars. It changes "
                 "the income, not the tax.",
             ),
+            Assumption(
+                "km_by_car",
+                "Every car of a tenth drives as much",
+                "the same for the only car of a household and for each of three",
+                "",
+                "not in the tables of B used here, which give the kilometres by tenth",
+                source="B, table 4.2",
+                assumption="The tax on motor fuels is therefore proportional to the number of cars. "
+                "fr-households-2019 has the kilometres of each car.",
+            ),
             *shared_assumptions(
                 "same shares among households with the same number of cars",
                 "from the same shares for all households to the groups of fr-households-2019",
             ),
         ],
-        checks=carbon_tax_checks(table, table["income_decile"].to_numpy(), known_gaps()),
+        checks=[
+            *carbon_tax_checks(table, table["income_decile"].to_numpy(), known_gaps()),
+            *heating_checks(table),
+        ],
         warnings=shared_warnings(),
     )
     same_km, _ = households_by_cars(dict.fromkeys(FUELS, 1.0))

@@ -185,7 +185,7 @@ def run_scenario(
         ...     year_schedule=YearSchedule(2026, 2027),
         ...     policy=CarbonTaxParameters(rate_schedule={2026: 50.0, 2027: 60.0}),
         ... )
-        >>> population = load_population("data/populations/demo-quickstart-100.csv")
+        >>> population = load_population("data/populations/fr-types-2019/data.parquet")
         >>> result = run_scenario(scenario, population=population, adapter=adapter, seed=42)
     """
     from reformlab.indicators.groups import check_group_by

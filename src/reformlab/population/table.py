@@ -101,6 +101,8 @@ def read_table(path: Path) -> HouseholdTable:
         PopulationError: If the file cannot be read, or breaks the rule of a column.
     """
     is_csv = extension_of(path.name) == ".csv"
+    if is_csv:
+        _check_separator(path)
     try:
         table = _read_csv(path) if is_csv else pq.read_table(path)
     except (pa.ArrowException, OSError, UnicodeDecodeError) as exc:
@@ -132,6 +134,18 @@ class _Lines:
 def in_words(names: Sequence[str]) -> str:
     """Join names: ``a``, ``a and b``, ``a, b and c``."""
     return " and ".join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names)
+
+
+def _check_separator(path: Path) -> None:
+    """Refuse a CSV file with other separators, before a decimal comma makes it unreadable."""
+    with path.open(encoding="utf-8", errors="replace") as file:
+        names = file.readline().strip()
+    if "," not in names and any(mark in names for mark in ";\t|"):
+        raise PopulationError(
+            "The columns are not separated by commas",
+            f"The first line is read as a single name: {names[:80]}",
+            "Save the table with a comma between the columns, and a point for decimals",
+        )
 
 
 def _read_csv(path: Path) -> pa.Table:
@@ -179,12 +193,6 @@ def _checked(table: pa.Table, lines: _Lines) -> HouseholdTable:
 
 
 def _check_names(names: list[str]) -> None:
-    if len(names) == 1 and any(mark in names[0] for mark in ";\t|"):
-        raise PopulationError(
-            "The columns are not separated by commas",
-            f"The first line is read as a single name: {names[0][:80]}",
-            "Save the table with a comma between the columns, and a point for decimals",
-        )
     twice = sorted({name for name in names if names.count(name) > 1})
     if twice:
         raise PopulationError(

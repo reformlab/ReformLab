@@ -12,6 +12,14 @@ price_gas,77.98,EUR per MWh GCV incl. VAT (residential),2019,F line CO061
 residential_gas,132.7058,TWh NCV (mainland France),2019,D sheet Conso_usage
 residential_heating_oil,49.7445,TWh NCV (mainland France),2019,D sheet Conso_usage
 residential_lpg,8.9405,TWh NCV (mainland France),2019,D sheet Conso_usage
+homes_gas_2019,10580.1,thousand main homes (mainland France),2019,D sheet parc_residences
+homes_oil_2019,2985.1,thousand main homes (mainland France),2019,D sheet parc_residences
+homes_lpg_2019,432.0,thousand main homes (mainland France),2019,D sheet parc_residences
+homes_all_2019,29382.9,thousand main homes (mainland France),2019,D sheet parc_residences
+homes_gas_2023,10882.5,thousand main homes (mainland France),2023,D sheet parc_residences
+homes_oil_2023,2250.8,thousand main homes (mainland France),2023,D sheet parc_residences
+homes_lpg_2023,411.7,thousand main homes (mainland France),2023,D sheet parc_residences
+homes_all_2023,30406.1,thousand main homes (mainland France),2023,D sheet parc_residences
 mean_disposable_income,37670,2018 EUR per household (mainland France),2018,S6 fig. 2
 consumption_units_tenth_1,1.557,consumption units per household,2019,A column COEFFUC weighted mean of the tenth
 consumption_units_tenth_2,1.518,consumption units per household,2019,A column COEFFUC weighted mean of the tenth

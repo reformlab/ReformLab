@@ -18,6 +18,13 @@ Composante carbone à 44,6 €/tCO2, consommation inchangée, hors TVA. Toléran
 | Total (S9, année 2019) | 5,2 Md€ | 4,79 Md€ | -7,9 % | 4,76 Md€ | -8,4 % |
 | Moyenne par ménage (S12, enquête de 2011) | 176 € | 164 € | -7,0 % | 163 € | -7,5 % |
 
+Logements par énergie de chauffage, en millions (D, 2019), même tolérance de 10 % :
+
+| | Publié | fr-types-2019 | Écart | fr-households-2019 | Écart |
+| --- | --- | --- | --- | --- | --- |
+| Gaz | 10,58 | 10,18 | -3,8 % | 10,49 | -0,9 % |
+| Fioul, butane ou propane | 3,42 | 3,57 | +4,4 % | 3,56 | +4,1 % |
+
 Par dixième de niveau de vie (euros par ménage) :
 
 | | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
@@ -25,8 +32,8 @@ Par dixième de niveau de vie (euros par ménage) :
 | Publié (S12) | 96 | 123 | 138 | 152 | 168 | 192 | 195 | 206 | 241 | 250 |
 | fr-types-2019 | 105 | 124 | 144 | 158 | 168 | 173 | 190 | 190 | 195 | 188 |
 | Écart | +9 % | +1 % | +4 % | +4 % | 0 % | -10 % | -2 % | -7 % | **-19 %** | **-25 %** |
-| fr-households-2019 | 102 | 123 | 143 | 157 | 165 | 172 | 188 | 188 | 197 | 193 |
-| Écart | +6 % | 0 % | +3 % | +3 % | -2 % | -10 % | -4 % | -8 % | **-18 %** | **-23 %** |
+| fr-households-2019 | 103 | 123 | 143 | 157 | 165 | 172 | 188 | 188 | 197 | 193 |
+| Écart | +7 % | 0 % | +3 % | +3 % | -2 % | -10 % | -4 % | -8 % | **-18 %** | **-23 %** |
 
 - **Logement : non expliqué.** Les logements brûlent ici ce que le pays a brûlé en 2019 (D). S9 date de mars 2019 : son montant est donc une prévision, et son tableau sur le logement n'a pas pu être lu.
 - **Dixièmes 9 et 10 : pas entièrement expliqué.** Aucun fichier public ne donne à la fois le revenu et le chauffage d'un ménage. Deux ménages qui se ressemblent ont donc ici le même logement et le même chauffage, quel que soit leur revenu. Cela cache peut-être une partie de ce que brûlent les plus aisés. S12 décrit l'enquête de 2011, et ses montants par dixième ont été mesurés sur un graphique.
@@ -45,7 +52,7 @@ Une variante à la fois (`sensitivity.json`, écrit par le script). C'est une pl
 | Même total que l'estimation officielle de 2019 (S9) | 5,23 | 179 | 115 | 205 |
 | Même total national, réparti entre dixièmes comme dans S12 | 4,79 | 164 | 89 | 233 |
 | Mêmes parts de logements et de chauffages pour tous les ménages | 4,79 | 164 | 112 | 185 |
-| Même consommation par logement, au lieu de par m² | 4,79 | 164 | 111 | 186 |
+| Même consommation par logement, au lieu de par m² | 4,79 | 164 | 111 | 185 |
 | Réaction des ménages au prix (S10, prix de F) | 4,79 | 164 | 105 | 188 |
 | Une voiture diesel roule autant qu'une essence | 4,77 | 163 | 104 | 187 |
 
@@ -63,7 +70,7 @@ Une variante à la fois (`sensitivity.json`, écrit par le script). C'est une pl
 
 1. **Voitures.** `fr-types-2019` : pour chaque dixième et chaque nombre de voitures (0, 1, 2, 3 ou plus), litres = voitures × kilomètres × litres aux 100 km (B). Le kilométrage publié d'un dixième vaut pour toutes ses voitures ; il est partagé entre essence et diesel avec le rapport national (12 990 km contre 8 201). Les voitures d'énergie inconnue sont réparties comme les autres, les électriques et le GPL ne sont pas comptés. `fr-households-2019` : la même multiplication pour chacune des 18 693 voitures de l'enquête (A). Les litres aux 100 km de 4 373 voitures et les kilomètres de 178 manquent ou sont invraisemblables : elles reçoivent la moyenne des voitures de même énergie.
 2. **Dixièmes égaux.** Un facteur par dixième sur les poids (voir plus bas).
-3. **Logement et chauffage.** Chaque ligne est répartie selon les parts du recensement (C) parmi les ménages semblables : même nombre de voitures pour `fr-types-2019` ; même département, statut d'occupation, nombre de voitures, nombre de personnes et âge pour `fr-households-2019`. Dans ce second cas, il faut au moins 100 lignes du recensement ; sinon le dernier critère est abandonné, ce qui arrive pour 135 ménages sur 13 825.
+3. **Logement et chauffage.** Chaque ligne est répartie selon les parts du recensement (C) parmi les ménages semblables : même nombre de voitures pour `fr-types-2019` ; même département, statut d'occupation, nombre de voitures, nombre de personnes et âge pour `fr-households-2019`. Dans ce second cas, il faut au moins 100 lignes du recensement ; sinon le dernier critère est abandonné, ce qui arrive pour 135 ménages sur 13 825. Ces logements sont ceux de 2021 à 2025. Le fioul reculait vite : 2,99 millions de logements en 2019, 2,25 en 2023 (D). Chaque logement du recensement est donc d'abord multiplié par un facteur, la part de son énergie en 2019 sur sa part en 2023 (D) : 1,33 pour le fioul, le butane et le propane, 1,01 pour le gaz, 0,94 pour le reste.
 4. **Gaz et fioul.** Proportionnels à la surface des logements chauffés avec cette énergie, puis calés sur la consommation nationale du résidentiel en 2019, en climat réel (D).
 5. **Revenu.** Niveau de vie moyen du dixième (S7) × unités de consommation, puis calé sur le revenu disponible moyen de 2018 (S6) : le facteur est de 1,009.
 
@@ -81,7 +88,8 @@ L'outil range les ménages par niveau de vie, et tous ceux d'un dixième ont ici
 
 ## Limites
 
-- **Années mêlées** : voitures et kilomètres de mai 2018 à avril 2019, énergie du logement en 2019, revenus en 2018, logements de 2021 à 2025. Le fioul a reculé entre-temps, de 2,99 millions de logements en 2019 à 2,25 en 2023 (D) : les logements au fioul sont trop peu nombreux ici, et brûlent donc trop chacun.
+- **Années mêlées** : voitures et kilomètres de mai 2018 à avril 2019, énergie du logement en 2019, revenus en 2018. Les logements sont ceux de 2021 à 2025, avec les énergies de chauffage de 2019 : leur surface et leurs occupants ne sont pas corrigés.
+- Dans `fr-types-2019`, chaque voiture d'un dixième roule autant, que le ménage en ait une ou trois : la taxe sur les carburants y est proportionnelle au nombre de voitures.
 - Tous les ménages d'un dixième ont le même niveau de vie. L'outil ne montre donc aucun écart de revenu à l'intérieur d'un dixième.
 - Les dixièmes de S7 sont des dixièmes de personnes, ceux de l'enquête des dixièmes de ménages.
 - Dans `fr-types-2019`, un ménage sans voiture a autant d'unités de consommation qu'un ménage qui en a trois. Cela change son revenu, pas sa taxe.
@@ -97,7 +105,7 @@ L'outil range les ménages par niveau de vie, et tous ceux d'un dixième ont ici
 | A | [SDES, Enquête mobilité des personnes 2018-2019](https://www.statistiques.developpement-durable.gouv.fr/resultats-detailles-de-lenquete-mobilite-des-personnes-de-2019), données individuelles anonymisées, fichier du 16 décembre 2024 | Ménages (`tcm_men_public_V3.csv`) et voitures (`q_voitvul_public_V3.csv`) |
 | B | [SDES, Équipement des ménages en véhicules - EMP 2019](https://www.statistiques.developpement-durable.gouv.fr/resultats-detailles-de-lenquete-mobilite-des-personnes-de-2019), 22 décembre 2021 | Tableaux 1, 2, 4.2 et 4.3 : ménages par nombre de voitures, énergie, kilomètres |
 | C | [INSEE, Logements ordinaires en 2023](https://www.insee.fr/fr/statistiques/9070285), recensement de la population, fichier détail, 15 octobre 2026 | 21,1 millions de lignes de résidences principales, France métropolitaine |
-| D | [SDES (source Ceren), Consommation d'énergie par usage](https://www.statistiques.developpement-durable.gouv.fr/consommation-denergie-par-usage-et-parc-de-logements-par-energie-de-chauffage), 17 juillet 2026 | Résidentiel, 2019, climat réel : gaz 132,7 TWh, fioul 49,7, GPL 8,9 (PCI) |
+| D | [SDES (source Ceren), Consommation d'énergie par usage](https://www.statistiques.developpement-durable.gouv.fr/consommation-denergie-par-usage-et-parc-de-logements-par-energie-de-chauffage), 17 juillet 2026 | Résidentiel, 2019, climat réel : gaz 132,7 TWh, fioul 49,7, GPL 8,9 (PCI). Résidences principales par énergie de chauffage, 2019 et 2023 |
 | E | [SDES, Bilan de la circulation en 2022](https://www.statistiques.developpement-durable.gouv.fr/bilan-de-la-circulation-en-2022), 16 novembre 2023 | Tableau G3.b, 2019 : 6,9 et 6,0 litres aux 100 km, voitures de société comprises |
 | F | [SDES, Bilan énergétique de la France pour 2019](https://www.statistiques.developpement-durable.gouv.fr/bilan-energetique-de-la-france-pour-2019), séries longues, 27 janvier 2021 | Prix de 2019, TTC : lignes N178 (SP95), N175 (gazole), N179 (fioul, 2 à 5 m³) et CO061 (gaz, résidentiel) |
 | S5 | [OFEV, Facteurs d'émission de CO2](https://www.bafu.admin.ch/dam/fr/sd-web/NlGIhzJ8OW0t/Faktenblatt_CO2-Emissionsfaktoren_01-2026_FR.pdf), janvier 2026, tableaux 1 et 2 | Facteurs et pouvoirs calorifiques |
@@ -105,7 +113,7 @@ L'outil range les ménages par niveau de vie, et tous ceux d'un dixième ont ici
 | S7 | [INSEE, Niveau de vie des personnes](https://www.insee.fr/fr/statistiques/5371207?sommaire=5371304), figure 1 | Niveau de vie moyen et limites des dixièmes de personnes, 2018 |
 | S9 | [Callonnec, Gouëdard, Jolivet, Contribution climat-solidarité](https://portail.documentation.developpement-durable.gouv.fr/pub/ITMOUV00253925-fiche-technique-sur-contribution-climat-solidarite.html), mars 2019, partie 2 et tableau 3 | Montants payés en 2019 |
 | S10 | [Douenne, document de travail FAERE 2018.10](http://faere.fr/pub/WorkingPapers/Douenne_FAERE_WP2018.10.pdf), partie 3 | Élasticités-prix de -0,45 (transport) et -0,2 (logement) |
-| S12 | [Malliet, OFCE Policy brief 62](https://www.ofce.sciences-po.fr/pdf/pbrief/2020/OFCEpbrief62.pdf), janvier 2020 | 176 € en moyenne (page 8) ; montants par dixième mesurés sur le graphique 6 |
+| S12 | [Malliet, OFCE Policy brief 62](https://ife.eco/ofce/pdf/pbrief/2020/OFCEpbrief62.pdf), janvier 2020 | 176 € en moyenne (page 8) ; montants par dixième mesurés sur le graphique 6 |
 
 **Relu à la source** pour ces populations : A à F, S5, S6, S7, S9, et les 176 € de S12. **Non relu** : les montants par dixième de S12 et les élasticités de S10, repris de `fr-deciles-2017`.
 

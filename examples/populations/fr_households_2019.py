@@ -33,6 +33,7 @@ from fr_types_2019 import (
     SHARED_SOURCES,
     SURFACES,
     add_heating_and_income,
+    heating_checks,
     known_gaps,
     shared_assumptions,
     shared_variants,
@@ -290,7 +291,10 @@ def recipe_of(
                 "from the same shares for all households to these groups",
             ),
         ],
-        checks=carbon_tax_checks(table, table["income_decile"].to_numpy(), known_gaps()),
+        checks=[
+            *carbon_tax_checks(table, table["income_decile"].to_numpy(), known_gaps()),
+            *heating_checks(table),
+        ],
         warnings=[*shared_warnings(), *warnings],
     )
 

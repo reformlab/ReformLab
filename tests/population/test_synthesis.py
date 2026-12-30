@@ -227,9 +227,16 @@ def _compare_with_published_amounts(folder: Path) -> None:
     gaps = {name: abs(obtained / published - 1) / 0.10 for name, (obtained, published) in national.items()}
     for tenth, (obtained, published) in enumerate(zip(paid, study, strict=True), start=1):
         gaps[f"tenth {tenth}"] = abs(obtained / published - 1) / 0.15
+    # SDES (source Ceren), sheet parc_residences, 2019: gas, then heating oil and bottled gas.
+    heating = np.array(table["heating"].to_pylist())
+    for name, energy, published in (("with gas", "gas", 10.58), ("with oil or bottled gas", "oil", 3.42)):
+        gaps[name] = abs(weights[heating == energy].sum() / 1e6 / published - 1) / 0.10
     assert {name for name, gap in gaps.items() if gap > 1} == OUT_OF_TOLERANCE
 
-    checks = {check["name"].split(maxsplit=3)[-1]: check for check in _read_recipe(folder)["checks"]}
+    checks = {
+        check["name"].split(maxsplit=3 if check["name"].startswith("Tax") else 2)[-1]: check
+        for check in _read_recipe(folder)["checks"]
+    }
     assert len(checks) == len(gaps)
     assert {name for name, check in checks.items() if not check["passed"]} == OUT_OF_TOLERANCE
     assert all(checks[name]["explanation"] for name in OUT_OF_TOLERANCE)

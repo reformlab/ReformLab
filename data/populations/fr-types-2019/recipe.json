@@ -111,7 +111,7 @@
       "title": "Douenne, document de travail FAERE 2018.10, partie 3",
       "url": "http://faere.fr/pub/WorkingPapers/Douenne_FAERE_WP2018.10.pdf",
       "published": "2018",
-      "downloaded": "2026-12-30",
+      "downloaded": "not read again",
       "licence": "not checked",
       "file": null,
       "sha256": null
@@ -119,7 +119,7 @@
     {
       "id": "S12",
       "title": "Malliet, OFCE Policy brief 62, page 8, tableau 1 et graphique 6 (enquête de 2011)",
-      "url": "https://www.ofce.sciences-po.fr/pdf/pbrief/2020/OFCEpbrief62.pdf",
+      "url": "https://ife.eco/ofce/pdf/pbrief/2020/OFCEpbrief62.pdf",
       "published": "2020-01",
       "downloaded": "2026-12-30",
       "licence": "not checked",
@@ -155,8 +155,18 @@
       "seed": null
     },
     {
+      "method": "bring the homes back to 2019",
+      "description": "One factor by heating energy on the homes of the census (C), whose middle year is 2023: the share of this energy among the main homes in 2019, over its share in 2023 (D).",
+      "counts": {
+        "factor, gas": 1.0061,
+        "factor, oil": 1.3281,
+        "factor, other": 0.9443
+      },
+      "seed": null
+    },
+    {
       "method": "split by shares",
-      "description": "Each line becomes one line per dwelling (house or flat), heating energy and surface band, with the shares of the census (C) among households with the same cars. The last of these is dropped while fewer than 100 census lines are alike.",
+      "description": "Each line becomes one line per dwelling (house or flat), heating energy and surface band, with the shares of these homes among households with the same cars. The last of these is dropped while fewer than 100 census lines are alike.",
       "counts": {
         "lines": 1680,
         "lines split with 1 of these 1": 40
@@ -167,8 +177,8 @@
       "method": "scale to a total",
       "description": "Gas and oil are proportional to the surface of the homes heated with them, with one factor each so that the national total of 2019 is the published one (D).",
       "counts": {
-        "m3 of gas per m2": 15.388,
-        "litres of oil per m2": 21.551
+        "m3 of gas per m2": 15.316,
+        "litres of oil per m2": 16.276
       },
       "seed": null
     },
@@ -223,6 +233,15 @@
       "range": "tenths 1 to 10 in the survey of 2011 (S12, table 1): from 1.89 to 1.54",
       "source": "A: mean of each tenth, computed by fr_households_2019.py",
       "assumption": "The same for every household of a tenth, whatever its number of cars. It changes the income, not the tax."
+    },
+    {
+      "name": "km_by_car",
+      "label": "Every car of a tenth drives as much",
+      "value": "the same for the only car of a household and for each of three",
+      "unit": "",
+      "range": "not in the tables of B used here, which give the kilometres by tenth",
+      "source": "B, table 4.2",
+      "assumption": "The tax on motor fuels is therefore proportional to the number of cars. fr-households-2019 has the kilometres of each car."
     },
     {
       "name": "heating_link",
@@ -330,7 +349,7 @@
     },
     {
       "name": "Tax paid by tenth 1",
-      "obtained": 104.7728,
+      "obtained": 104.9959,
       "published": 96.1,
       "unit": "EUR a year",
       "source": "S12, graph 6, 2011",
@@ -340,7 +359,7 @@
     },
     {
       "name": "Tax paid by tenth 2",
-      "obtained": 124.3018,
+      "obtained": 124.4441,
       "published": 123.3,
       "unit": "EUR a year",
       "source": "S12, graph 6, 2011",
@@ -350,7 +369,7 @@
     },
     {
       "name": "Tax paid by tenth 3",
-      "obtained": 143.7111,
+      "obtained": 143.7883,
       "published": 138.4,
       "unit": "EUR a year",
       "source": "S12, graph 6, 2011",
@@ -360,7 +379,7 @@
     },
     {
       "name": "Tax paid by tenth 4",
-      "obtained": 158.123,
+      "obtained": 158.1371,
       "published": 151.8,
       "unit": "EUR a year",
       "source": "S12, graph 6, 2011",
@@ -370,7 +389,7 @@
     },
     {
       "name": "Tax paid by tenth 5",
-      "obtained": 168.4821,
+      "obtained": 168.4667,
       "published": 167.9,
       "unit": "EUR a year",
       "source": "S12, graph 6, 2011",
@@ -380,7 +399,7 @@
     },
     {
       "name": "Tax paid by tenth 6",
-      "obtained": 173.3698,
+      "obtained": 173.3162,
       "published": 191.8,
       "unit": "EUR a year",
       "source": "S12, graph 6, 2011",
@@ -390,7 +409,7 @@
     },
     {
       "name": "Tax paid by tenth 7",
-      "obtained": 190.2828,
+      "obtained": 190.1856,
       "published": 194.8,
       "unit": "EUR a year",
       "source": "S12, graph 6, 2011",
@@ -400,7 +419,7 @@
     },
     {
       "name": "Tax paid by tenth 8",
-      "obtained": 190.1502,
+      "obtained": 190.061,
       "published": 205.5,
       "unit": "EUR a year",
       "source": "S12, graph 6, 2011",
@@ -410,7 +429,7 @@
     },
     {
       "name": "Tax paid by tenth 9",
-      "obtained": 195.2157,
+      "obtained": 195.0958,
       "published": 241.4,
       "unit": "EUR a year",
       "source": "S12, graph 6, 2011",
@@ -420,23 +439,43 @@
     },
     {
       "name": "Tax paid by tenth 10",
-      "obtained": 187.9644,
+      "obtained": 187.8833,
       "published": 250.3,
       "unit": "EUR a year",
       "source": "S12, graph 6, 2011",
       "tolerance": 0.15,
       "explanation": "Not explained in full. Homes and their heating do not depend directly on income here (see the assumption heating_link), which may hide part of what these households burn. S12 describes the survey of 2011, not 2019.",
       "passed": false
+    },
+    {
+      "name": "Homes heated with gas",
+      "obtained": 10.183,
+      "published": 10.58,
+      "unit": "million homes",
+      "source": "D, sheet parc_residences, 2019",
+      "tolerance": 0.1,
+      "explanation": "",
+      "passed": true
+    },
+    {
+      "name": "Homes heated with oil or bottled gas",
+      "obtained": 3.5697,
+      "published": 3.42,
+      "unit": "million homes",
+      "source": "D, sheet parc_residences, 2019",
+      "tolerance": 0.1,
+      "explanation": "",
+      "passed": true
     }
   ],
   "warnings": [
-    "The years are mixed: cars and kilometres from May 2018 to April 2019, energy at home in 2019, income in 2018, homes from 2021 to 2025. Oil heating fell quickly in between.",
+    "The years are mixed: cars and kilometres from May 2018 to April 2019, energy at home in 2019, income in 2018, homes from 2021 to 2025 with the heating energies of 2019.",
     "Mainland France only. Motorcycles are not counted.",
     "Tenths 9 and 10 pay 18 to 25 % less here than in a published study (S12): do not conclude on them."
   ],
   "output": {
     "file": "data.parquet",
-    "sha256": "6ecc56eb66b0f6e843fecf96721d4d90eeb6bf53e19adacdd41f72b6d19ae7d2",
+    "sha256": "6954260f240e2e3f5ffae5f0a329fc86e4b235841daa0785ddf14a80aada83bc",
     "rows": 1680,
     "households": 29253125
   }

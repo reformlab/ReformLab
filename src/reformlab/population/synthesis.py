@@ -30,9 +30,9 @@ import pyarrow.parquet as pq
 
 from reformlab.data.weights import WEIGHT_COLUMN, household_weights
 from reformlab.governance.hashing import hash_file
+from reformlab.population.library import RECIPE_FILE
 
 DATA_FILE = "data.parquet"
-RECIPE_FILE = "recipe.json"
 
 
 @dataclass(frozen=True)

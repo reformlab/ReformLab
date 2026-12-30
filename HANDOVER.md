@@ -170,7 +170,7 @@ But donné par Lucas le 30 décembre 2026 : l'outil ne dépend pas des données 
 - **Une recette par population** (`recipe.json`) : empreinte et date de chaque source, étapes, hypothèses, comparaison avec des chiffres publiés, ratés compris. L'écran la montre et le manifeste en copie les hypothèses et l'empreinte.
 - **Deux populations nouvelles**, faites par des scripts (`examples/populations/`) avec les méthodes de `population/synthesis.py` : `fr-types-2019`, 1 680 types tirés de tableaux publiés, dans le dépôt ; `fr-households-2019`, 485 602 lignes tirées de l'enquête mobilité et du recensement, hors du dépôt. Total payé à 8 % sous l'estimation officielle. **Hors tolérance** : le logement (-10,2 %) et les dixièmes 9 et 10 (-18 à -25 %), non expliqués en entier.
 - **Fourchette** : `sensitivity.json`, écrit par les mêmes scripts. Un facteur s'applique à tous ou par dixième.
-- **Résultats complets ou groupés** : `keep` et `group_by`, à l'écran, en Python et par l'API. Les effets se lisent par dixième ou par une colonne de la population. Preuve : `tests/acceptance/test_groups.py`. Pour 485 602 ménages et 10 ans : 101 Mo si on garde tout, 0,15 Mo par groupes, 7 à 9 secondes dans les deux cas (mesuré avec d'autres programmes en route).
+- **Résultats complets ou groupés** : `keep` et `group_by`, à l'écran, en Python et par l'API. Les effets se lisent par dixième ou par une colonne de la population. Preuve : `tests/acceptance/test_groups.py`. Pour 485 602 ménages et 10 ans : 100 à 120 Mo si on garde tout, moins de 0,2 Mo par groupes, 5 à 9 secondes dans les deux cas. La fourchette de cette simulation prend jusqu'à 35 secondes ; le serveur répond aux autres pendant ce temps.
 - **Dixièmes de niveau de vie** quand la population donne `consumption_units`, de revenu sinon. L'écran dit lesquels.
 - **Retirés** : l'écran de fusion des sources et ses lecteurs (INSEE, Eurostat, ADEME, SDES), les populations inventées, les badges de confiance.
 
@@ -186,6 +186,8 @@ But donné par Lucas le 30 décembre 2026 : l'outil ne dépend pas des données 
 - La loi actuelle est française dans le code.
 - `/api/comparison` et les indicateurs `distributional` et `fiscal` ne sont plus appelés par l'écran : ils servent à l'API.
 - Les seuils des avertissements (3 000 € de revenu médian, 20 000 litres) sont des garde-fous, sans source.
+- Dans un CSV, une ligne vide n'est pas comptée : les numéros de ligne des refus qui suivent sont décalés d'autant.
+- La fourchette va jusqu'à l'estimation officielle, dont une variante reprend le total. Que ce chiffre soit dans la fourchette ne prouve donc rien, et `_sources.md` le dit.
 - `persons.parquet` est réservé au lot 9, et rien ne le lit.
 
 ### Lot 7. Refaire des études à données ouvertes

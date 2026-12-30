@@ -31,6 +31,8 @@ _INSEE_LICENCE = "Licence Ouverte 2.0 (https://www.insee.fr/fr/information/20084
 _SDES_LICENCE = f"Licence Ouverte ({_SDES}/mentions-legales)"
 _UNKNOWN = "not checked"
 _NO_DATE = "not given"
+# Copied for an earlier version, from a page that did not answer when the sources were read again
+_NOT_READ = "not read again"
 
 _SURVEY_PAGE = f"{_SDES}/resultats-detailles-de-lenquete-mobilite-des-personnes-de-2019"
 _READ_ON = "2026-12-30"
@@ -177,7 +179,7 @@ _SOURCES = [
         "Douenne, document de travail FAERE 2018.10, partie 3",
         "http://faere.fr/pub/WorkingPapers/Douenne_FAERE_WP2018.10.pdf",
         "2018",
-        _READ_ON,
+        _NOT_READ,
         _UNKNOWN,
     ),
     Source(
@@ -191,7 +193,7 @@ _SOURCES = [
     Source(
         "S12",
         "Malliet, OFCE Policy brief 62, page 8, tableau 1 et graphique 6 (enquête de 2011)",
-        "https://www.ofce.sciences-po.fr/pdf/pbrief/2020/OFCEpbrief62.pdf",
+        "https://ife.eco/ofce/pdf/pbrief/2020/OFCEpbrief62.pdf",
         "2020-01",
         _READ_ON,
         _UNKNOWN,

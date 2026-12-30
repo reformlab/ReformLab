@@ -97,6 +97,7 @@ def test_a_text_after_many_numbers_does_not_stop_the_reading(tmp_path: Path) -> 
     ("text", "words"),
     [
         (f"{_HEADER}\n".replace(",", ";") + "1;1;2;3\n", "separated by commas"),
+        (f"{_HEADER}\n".replace(",", ";") + "1;1,5;20000,50;2\n", "separated by commas"),
         ("household_id,household_weight,income,income,carbon_emissions\n1,1,1,1,1\n", "same name"),
         (f"{_HEADER}\n", "no household"),
         ("", "cannot be read"),
