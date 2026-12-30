@@ -15,6 +15,7 @@ function alone(svg: SVGSVGElement): Promise<HTMLImageElement> {
     const style = getComputedStyle(element);
     for (const name of DRAWN) to[i].style.setProperty(name, style.getPropertyValue(name));
   });
+  copy.querySelectorAll(".recharts-tooltip-cursor").forEach((cursor) => { cursor.remove(); });
   const { width, height } = svg.getBoundingClientRect();
   copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
   copy.setAttribute("width", String(width));
@@ -65,6 +66,7 @@ export async function pictureOf(body: HTMLElement, { title, note, source }: { ti
     return [left - frame.left + EDGE, above - frame.top + top, width, height] as const;
   };
   for (const element of body.querySelectorAll<HTMLElement>("[data-swatch], [data-ink]")) {
+    if (element.closest(".recharts-tooltip-wrapper")) continue; // what is under the mouse
     const style = getComputedStyle(element);
     const [x, y, width, height] = placeOf(element);
     if (element.dataset.ink === undefined) {

@@ -17,8 +17,8 @@ interface GroupsProps<Row extends { name: string }> {
   /** Every amount that the scale must hold. */
   amounts: number[];
   tick: (value: number) => string;
-  /** The longest text at the end of a bar, in letters. */
-  letters?: number;
+  /** Pixels of the longest text at the end of a bar. */
+  label?: number;
   /** Whether some bars have a range: their figure stands next to them, not on it. */
   ranged?: boolean;
   lying?: boolean;
@@ -33,7 +33,7 @@ interface GroupsProps<Row extends { name: string }> {
 }
 
 export function Groups<Row extends { name: string }>({
-  rows, amounts, tick, letters = 0, ranged = false, beside, thickest, width, tip, children, following = false, withoutZero, ...options
+  rows, amounts, tick, label = 0, ranged = false, beside, thickest, width, tip, children, following = false, withoutZero, ...options
 }: GroupsProps<Row>) {
   const widestOf = (marks: number[]) => Math.max(...marks.map((mark) => tick(mark).length)) * DIGIT;
   let { domain, ticks } = scaleOf(amounts, width < 500 ? 4 : 5, withoutZero);
@@ -43,8 +43,6 @@ export function Groups<Row extends { name: string }>({
   const lying = options.lying === true || (!following && (longest + 6 > slot || slot / beside < 9));
   // Several bars side by side are as wide as their figures, if there is room for them
   const each = Math.floor((slot * 0.86) / beside) - 2;
-  // Figures are a little smaller than the texts of the axes
-  const label = letters * LETTER * 0.9;
   const thickness = lying ? (beside > 1 ? 13 : 18) : Math.min(beside > 1 && each >= label ? Math.max(thickest, label) : thickest, each);
   const names = Math.min(longest + 10, width * 0.4);
   const aside = ranged && !lying && beside === 1 && slot - thickness >= label + 6;

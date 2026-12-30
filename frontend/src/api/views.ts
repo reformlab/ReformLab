@@ -39,9 +39,13 @@ async function getView(runId: string, request: ViewRequest): Promise<ViewRespons
   return apiFetch<ViewResponse>("/api/views", { method: "POST", body: JSON.stringify({ run_id: runId, ...request }) });
 }
 
-/** The same view of several runs. Bands of amounts only compare when they are as wide: all take the widest ones. */
+/**
+ * The same view of several runs. Bands of amounts only compare when they are as wide: all take the widest ones.
+ * A refusal is the `cause` of the error, whose message is the run that it is about.
+ */
 export async function getViews(runIds: string[], request: ViewRequest): Promise<ViewResponse[]> {
-  const ask = (asked: ViewRequest) => Promise.all(runIds.map((id) => getView(id, asked)));
+  const ask = (asked: ViewRequest) => Promise.all(runIds.map((id) =>
+    getView(id, asked).catch((cause: unknown) => { throw new Error(id, { cause }); })));
   const views = await ask(request);
   const steps = views.flatMap(({ metadata }) => metadata.step ?? []);
   return new Set(steps).size > 1 ? ask({ ...request, step: Math.max(...steps) }) : views;

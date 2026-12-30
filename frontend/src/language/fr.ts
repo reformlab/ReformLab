@@ -608,7 +608,7 @@ export const fr: Texts = {
       effect: "Effet en euros",
       winners: "Gagnants et perdants",
       share: "Effet en part du revenu",
-      spread: "Dispersion dans un groupe",
+      spread: "Dispersion",
       distribution: "Répartition des montants",
       points: "Un point par ligne",
       budget: "Budget de l'État",
@@ -678,7 +678,8 @@ export const fr: Texts = {
   },
 
   comparison: {
-    title: "Effet sur le revenu des ménages",
+    title: "Simulations côte à côte",
+    table: "Écart avec la première simulation",
     notPossible: (why) => `Ces simulations ne peuvent pas être comparées. ${why}.`,
     otherStart: (starts) =>
       `Ces simulations n'ont pas le même point de départ : leurs effets ne peuvent pas être comparés. ${starts}. Relancez-les avec le même.`,

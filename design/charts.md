@@ -1,10 +1,10 @@
 # Lot 10 quater : des graphiques clairs
 
-Écrit le 30 décembre 2026.
+Écrit le 30 décembre 2026, avant l'écran ; à jour du code.
 
 **But.** Un responsable d'administration a cinq minutes devant un résultat. Il lit d'abord une phrase et cinq montants, comme aujourd'hui. Ensuite il pose ses questions une à une, sans apprendre à se servir d'un outil de graphiques.
 
-**Ce qui manque aujourd'hui.** Le seul graphique donne une moyenne par dixième. Avec l'exemple de l'accueil, le premier dixième gagne 73 € en moyenne, mais 26 % de ses ménages perdent, et un sur dix perd plus de 94 €. Rien à l'écran ne le montre.
+**Ce qui manquait.** Le seul graphique donnait une moyenne par dixième. Avec l'exemple de l'accueil, le premier dixième gagne 73 € en moyenne, mais 26 % de ses ménages perdent, et un sur dix perd plus de 94 €. Rien à l'écran ne le montrait.
 
 ## Les sept vues
 
@@ -15,12 +15,14 @@ Un choix « Regarder », dans l'ordre où les questions viennent. Le titre du gr
 | Effet en euros | Qui gagne et qui perd, en moyenne ? | Barres autour de zéro, avec la fourchette | `means` |
 | Gagnants et perdants | Combien gagnent, combien perdent ? | Barres empilées sur 100 % | `means` |
 | Effet en part du revenu | L'effet est-il important par rapport au revenu ? | Barres autour de zéro | `means` |
-| Dispersion dans un groupe | Dans un même groupe, l'effet est-il le même pour tous ? | Trait de 80 % des ménages, rectangle de 50 %, médiane | `spread` |
+| Dispersion | Dans un même groupe, l'effet est-il le même pour tous ? | Trait de 80 % des ménages, rectangle de 50 %, médiane | `spread` |
 | Répartition des montants | Combien gagnent ou perdent chaque montant ? | Une barre couchée par tranche de montant | `distribution` |
 | Un point par ligne | À niveau de vie égal, l'effet est-il le même ? | Nuage de points, taille selon le poids | `points` |
-| Budget de l'État | Que reçoit l'État, et que rend-il ? | Barres groupées par année | `budget` |
+| Budget de l'État | Que reçoit l'État, et que gagne-t-il ou perd-il ? | Barres groupées par année | `budget` |
 
 **« Par »** : dixième, année, puis chaque colonne de la population. **« Puis par »** croise avec une seconde dimension : barres groupées, ou rectangles côte à côte. L'année et le croisement sont donc des choix, pas des graphiques de plus. Pour la répartition des montants et le nuage, une colonne donne la couleur.
+
+**Une réforme de l'impôt sur le revenu** : les mêmes vues, qui parlent de foyers fiscaux. Elle ne porte que sur une année : « Par année » n'est alors pas proposé.
 
 **Plusieurs simulations** : les mêmes vues. Sans second groupe, une couleur par simulation sur le même graphique. Avec un second groupe, et pour le nuage, la répartition et l'État, un graphique par simulation, à la même échelle et avec les mêmes tranches. Pour les gagnants et perdants, les barres montrent alors la part de ceux qui perdent, et le tableau donne le reste.
 
@@ -32,6 +34,7 @@ Un choix « Regarder », dans l'ordre où les questions viennent. Le titre du gr
 - Gains en vert foncé, pertes en orange : le vert et le rouge d'avant se confondent pour un daltonien (écart de 4 sur une échelle où il en faut 8). Les couleurs voisines alternent foncé et clair, et la légende suit l'ordre des barres : cela reste lisible en noir et blanc.
 - Le montant est écrit au bout de la barre quand il y a la place. Zéro est toujours visible. Les flèches du clavier parcourent les barres.
 - Le nuage montre au plus 2 000 points. Au-delà, le serveur les prend à intervalles réguliers le long des ménages classés : toujours les mêmes, chacun pour autant de ménages. Le graphique le dit.
+- Tant que la réponse suivante n'est pas là, le graphique garde celle qu'il a, et ne lit qu'elle. Une erreur dans un graphique reste dans ce graphique (`Safe`).
 - Une vue impossible dit pourquoi et quoi faire. Une simulation qui n'a gardé que ses groupes ne donne ni dispersion, ni répartition, ni nuage.
 
 ## Ce que j'ai choisi de ne pas faire

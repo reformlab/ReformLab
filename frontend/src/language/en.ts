@@ -633,7 +633,7 @@ export const en = {
       effect: "Effect in euros",
       winners: "Winners and losers",
       share: "Effect as a share of income",
-      spread: "Spread within a group",
+      spread: "Spread",
       distribution: "Number by amount",
       points: "One point per row",
       budget: "State budget",
@@ -704,7 +704,8 @@ export const en = {
   },
 
   comparison: {
-    title: "Effect on household income",
+    title: "Runs side by side",
+    table: "Difference from the first run",
     notPossible: (why: string) => `These runs cannot be compared. ${why}.`,
     otherStart: (starts: string) =>
       `These runs do not have the same starting point, so their effects cannot be compared: ${starts}. Run them again with the same one.`,
