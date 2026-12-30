@@ -15,8 +15,9 @@ from fastapi.testclient import TestClient
 from mcp import Client, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-import reformlab.server.routes.templates as templates
+import reformlab.server.mcp as server
 from reformlab.server.mcp import MAX_COMBINATIONS, mcp
+from tests.assistant import ask
 
 pytestmark = pytest.mark.usefixtures("api")
 
@@ -26,20 +27,9 @@ _TAX = {"policy": "carbon_tax", "name": "tax", "parameters": _PARAMETERS}
 _STUDY = {"population": "fr-types-2019", "policies": [_TAX], "start_year": 2026}
 
 
-def _call(tool: str, server: Any = mcp, **arguments: Any) -> Any:
-    """Return what the assistant reads: an answer, or the words of a refusal."""
-
-    async def call() -> Any:
-        async with Client(server) as client:
-            answer = await client.call_tool(tool, arguments)
-            return answer.content[0].text if answer.is_error else answer.structured_content
-
-    return anyio.run(call)
-
-
 def test_the_figures_are_those_of_the_screen_and_both_see_the_same_runs(api: TestClient) -> None:
-    row = _call("simulate", **_STUDY)["runs"][0]
-    ours = _call("read_run", run_id=row["run_id"], group_by="heating")
+    row = ask("simulate", **_STUDY)["runs"][0]
+    ours = ask("read_run", run_id=row["run_id"], group_by="heating")
 
     policy = {"name": "tax", "policy_type": "carbon_tax"} | _PARAMETERS | {"rate_schedule": {"2026": 100}}
     request = {"portfolio_name": "On screen", "policies": [policy], "population_id": "fr-types-2019"}
@@ -56,7 +46,7 @@ def test_the_figures_are_those_of_the_screen_and_both_see_the_same_runs(api: Tes
         name: round(value) for name, value in zip(heating["heating"], heating["mean_effect"], strict=True)
     }
 
-    assert {run, row["run_id"]} == {one["run_id"] for one in _call("list_runs")["runs"]}
+    assert {run, row["run_id"]} == {one["run_id"] for one in ask("list_runs")["runs"]}
     assert {run, row["run_id"]} == {one["run_id"] for one in api.get("/api/results").json()}
 
 
@@ -86,10 +76,17 @@ def test_one_call_tries_every_combination_and_reports_what_is_done() -> None:
 def test_a_policy_can_be_left_out_of_some_combinations() -> None:
     law = _TAX | {"name": "law", "parameters": _PARAMETERS | {"rate_schedule": 44.6}}
     vary = {"tax": [True, False], "tax.rate_schedule": [10, 20]}
-    runs = _call("simulate", **_STUDY | {"policies": [law, _TAX], "vary": vary})["runs"]
+    runs = ask("simulate", **_STUDY | {"policies": [law, _TAX], "vary": vary})["runs"]
     tried = [(run["tax"], run.get("tax.rate_schedule")) for run in runs]
     assert tried == [(True, 10), (True, 20), (False, None)]  # without the tax, its rate changes nothing
     assert runs[2]["budget"] == [0, 0, 0]
+
+
+def test_a_sweep_that_lasts_too_long_says_what_it_did_not_try(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(server, "MAX_SECONDS", 0)
+    answer = ask("simulate", **_STUDY, vary={"tax.rate_schedule": [60, 80, 100]})
+    assert [run["tax.rate_schedule"] for run in answer["runs"]] == [60]
+    assert answer["not_tried"] == [{"tax.rate_schedule": 80}, {"tax.rate_schedule": 100}]
 
 
 def test_a_sweep_can_be_stopped_and_keeps_what_is_done() -> None:
@@ -105,17 +102,38 @@ def test_a_sweep_can_be_stopped_and_keeps_what_is_done() -> None:
             await anyio.sleep(0.5)
 
     anyio.run(stop_after_the_first)
-    assert 1 <= len(_call("list_runs", limit=100)["runs"]) < 10
+    assert 1 <= len(ask("list_runs", limit=100)["runs"]) < 10
 
 
-def test_a_policy_that_becomes_ready_appears_without_code_here(monkeypatch: pytest.MonkeyPatch) -> None:
-    before = _call("list_policies_and_populations")
-    monkeypatch.setattr(templates, "LIVE_READY_TYPES", {"carbon_tax", "subsidy"})
-    after = _call("list_policies_and_populations")
+def test_one_value_inside_others_can_be_tried_and_the_others_stay() -> None:
+    by_tenth = {"policy": "carbon-tax-flat-progressive-dividend", "name": "tax"}
+    study = _STUDY | {"policies": [by_tenth], "vary": {"tax.income_weights.decile_10": [0, 3]}}
+    nothing, much = ask("simulate", **study)["runs"]
 
-    assert set(before["policies"]) == {"carbon_tax"}
-    assert set(after["policies"]) == {"carbon_tax", "subsidy"}
-    assert after["policies"]["subsidy"]["about"] and after["policies"]["subsidy"]["examples"]
+    assert nothing["effects"]["1"][0] > much["effects"]["1"][0] > 0
+    assert nothing["effects"]["10"][0] < much["effects"]["10"][0]
+    weights = ask("read_run", run_id=much["run_id"])["policies"][0]["parameters"]["income_weights"]
+    assert (weights["decile_1"], weights["decile_10"]) == (1.5, 3)  # the one of the example, and the new one
+
+
+def test_a_reform_of_the_income_tax_is_listed_as_the_screen_shows_it(api: TestClient) -> None:
+    """The server says what each type of policy is: nothing here is written for one of them."""
+    shipped = api.get("/api/templates").json()["templates"]
+    answer = ask("list_policies_and_populations")
+    assert set(answer["policies"]) == {one["type"] for one in shipped if not one["availability_reason"]}
+
+    cut = next(one for one in shipped if one["id"] == "income-tax-cut-2020")
+    listed = {one["name"]: one for one in answer["policies"]["tax_benefit"]["changes"]}
+    assert listed["first_rate"] == {
+        "name": "first_rate",
+        "label": cut["parameters"][1]["label"]["en"],
+        "unit": cut["parameters"][1]["unit"]["en"],
+        "in_force": 0.14,
+        "lowest": 0,
+        "highest": 1,
+    }
+    assert list(listed) == [one["name"] for one in cut["parameters"]]
+    assert "tax_households" in next(one for one in answer["populations"] if one["id"] == "fr-foyers-2019")
 
 
 def test_a_mistake_is_refused_with_its_reason_before_anything_runs() -> None:
@@ -129,27 +147,27 @@ def test_a_mistake_is_refused_with_its_reason_before_anything_runs() -> None:
         "The table cannot be saved": {"save_table": "../../table"},
     }
     for words, change in refused.items():
-        answer = _call("simulate", **_STUDY | change)
+        answer = ask("simulate", **_STUDY | change)
         assert words in answer
         assert all(part in answer for part in ("what: ", "why: ", "fix: "))
-    assert _call("list_runs")["runs"] == []
+    assert ask("list_runs")["runs"] == []
 
 
 def test_a_combination_that_cannot_be_computed_does_not_stop_the_others() -> None:
     fuels = {"tax.covered_categories": [["coal"], _FUELS]}
-    coal, usual = _call("simulate", **_STUDY, vary=fuels)["runs"]
+    coal, usual = ask("simulate", **_STUDY, vary=fuels)["runs"]
     assert "coal" in coal["refused"]
     assert usual["budget"][0] > 0
 
 
 def test_the_whole_table_goes_to_a_new_file() -> None:
     study = _STUDY | {"end_year": 2027, "vary": {"tax.rate_schedule": [60, 100]}, "save_table": "rates"}
-    path = Path(_call("simulate", **study)["table"])
+    path = Path(ask("simulate", **study)["table"])
     with path.open(encoding="utf-8") as file:
         rows = list(csv.DictReader(file))
     assert len(rows) == 2 * 2 * 11  # rates, years, all households and ten tenths
     assert float(rows[0]["budget_lowest"]) < float(rows[0]["budget"]) < float(rows[0]["budget_highest"])
-    assert "cannot be saved" in _call("simulate", **study)
+    assert "cannot be saved" in ask("simulate", **study)
 
 
 def test_the_command_talks_to_the_program_that_starts_it(tmp_path: Path) -> None:
@@ -158,5 +176,5 @@ def test_the_command_talks_to_the_program_that_starts_it(tmp_path: Path) -> None
     command = StdioServerParameters(
         command=sys.executable, args=["-m", "reformlab.server.mcp"], cwd=root, env={"HOME": str(tmp_path)}
     )
-    assert _call("simulate", stdio_client(command), **_STUDY)["runs"][0]["budget"][0] > 0
+    assert ask("simulate", stdio_client(command), **_STUDY)["runs"][0]["budget"][0] > 0
     assert list((tmp_path / ".reformlab/results").iterdir())
