@@ -5,12 +5,7 @@
 import { apiFetch } from "./client";
 import type {
   EffectsResponse,
-  IndicatorRequest,
-  IndicatorResponse,
-  IndicatorType,
   InvestmentResponse,
-  PortfolioComparisonRequest,
-  PortfolioComparisonResponse,
   SensitivityResponse,
 } from "./types";
 
@@ -35,26 +30,5 @@ export async function getInvestment(runId: string): Promise<InvestmentResponse> 
   return apiFetch<InvestmentResponse>("/api/indicators/investment", {
     method: "POST",
     body: JSON.stringify({ run_id: runId }),
-  });
-}
-
-/** Compute an indicator from a cached simulation result. */
-export async function getIndicators(
-  type: IndicatorType,
-  request: IndicatorRequest,
-): Promise<IndicatorResponse> {
-  return apiFetch<IndicatorResponse>(`/api/indicators/${type}`, {
-    method: "POST",
-    body: JSON.stringify(request),
-  });
-}
-
-/** Compare multiple portfolio simulation runs side-by-side. */
-export async function comparePortfolios(
-  request: PortfolioComparisonRequest,
-): Promise<PortfolioComparisonResponse> {
-  return apiFetch<PortfolioComparisonResponse>("/api/comparison/portfolios", {
-    method: "POST",
-    body: JSON.stringify(request),
   });
 }

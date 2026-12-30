@@ -35,7 +35,7 @@ import {
   usePortfolios,
   useResults,
 } from "@/hooks/useApi";
-import type { Template, MockDataSource, MockMergeMethod } from "@/data/mock-data";
+import type { Template, DataSource, MergeMethod } from "@/types/library";
 import type { GenerationResult, PortfolioListItem, ResultListItem, PopulationLibraryItem } from "@/api/types";
 import type { StageKey, SubView, WorkspaceScenario } from "@/types/workspace";
 import { isValidStage, isValidSubView, LEGACY_POPULATION_SUBVIEW_MAP } from "@/types/workspace";
@@ -113,8 +113,8 @@ interface AppState {
   refetchPopulations: () => Promise<void>;
 
   // Data fusion (Story 17.1)
-  dataFusionSources: Record<string, MockDataSource[]>;
-  dataFusionMethods: MockMergeMethod[];
+  dataFusionSources: Record<string, DataSource[]>;
+  dataFusionMethods: MergeMethod[];
   dataFusionResult: GenerationResult | null;
   setDataFusionResult: (result: GenerationResult | null) => void;
 

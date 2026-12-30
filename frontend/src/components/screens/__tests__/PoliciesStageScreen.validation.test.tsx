@@ -16,13 +16,6 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Mock ResizeObserver for Recharts compatibility
-global.ResizeObserver = vi.fn().mockImplementation(() => ({
-  observe: vi.fn(),
-  unobserve: vi.fn(),
-  disconnect: vi.fn(),
-}));
-
 // ============================================================================
 // Mocks
 // ============================================================================
@@ -57,7 +50,6 @@ vi.mock("@/api/populations", () => ({
   getPopulationCrosstab: vi.fn(),
   uploadPopulation: vi.fn(),
   deletePopulation: vi.fn(),
-  comparePopulations: vi.fn(),
 }));
 
 vi.mock("sonner", () => ({
@@ -83,7 +75,7 @@ import { getTemplate } from "@/api/templates";
 import type { TemplateDetailResponse } from "@/api/types";
 import { getPopulationProfile } from "@/api/populations";
 import { PoliciesStageScreen } from "@/components/screens/PoliciesStageScreen";
-import { mockTemplates } from "@/data/mock-data";
+import { mockTemplates } from "@/__tests__/mock-library";
 import type { WorkspaceScenario } from "@/types/workspace";
 import type { PortfolioListItem } from "@/api/types";
 

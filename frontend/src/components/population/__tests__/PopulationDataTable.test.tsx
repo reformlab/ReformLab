@@ -15,7 +15,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PopulationDataTable } from "@/components/population/PopulationDataTable";
-import { mockPopulationPreview } from "@/data/mock-population-explorer";
+import { mockPopulationPreview } from "@/__tests__/mock-population-explorer";
 
 // ============================================================================
 // Setup

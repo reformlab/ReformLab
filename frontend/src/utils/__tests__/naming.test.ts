@@ -30,8 +30,8 @@ import {
   formatParameterForName,
 } from "@/utils/naming";
 import { validatePortfolioName } from "@/components/simulation/portfolioValidation";
-import type { Template } from "@/data/mock-data";
-import type { Population } from "@/data/mock-data";
+import type { Template } from "@/types/library";
+import type { Population } from "@/types/library";
 import type { CompositionEntry } from "@/api/types";
 import type { Category } from "@/api/types";
 
@@ -637,7 +637,7 @@ describe("generatePortfolioSuggestion() - Story 27.9 type-category naming", () =
 
   describe("Story 27.9: parameter-based enrichment", () => {
     // Mock parameter schemas for testing
-    const mockParameterSchemas: Record<string, import("@/data/mock-data").Parameter[]> = {
+    const mockParameterSchemas: Record<string, import("@/types/library").Parameter[]> = {
       "carbon-tax-flat": [
         { id: "tax_rate", label: "Tax Rate", value: 44, baseline: 44, unit: "€/tonne", group: "Rates", type: "slider" },
         { id: "exemption_threshold", label: "Exemption Threshold", value: 15000, baseline: 10000, unit: "€", group: "Exemptions", type: "number" },
@@ -685,7 +685,7 @@ describe("generatePortfolioSuggestion() - Story 27.9 type-category naming", () =
       const templatesWithLongCategory: Template[] = [
         { ...mockTemplatesWithCategories[0]!, category_id: "long" },
       ];
-      const longSchemas: Record<string, import("@/data/mock-data").Parameter[]> = {
+      const longSchemas: Record<string, import("@/types/library").Parameter[]> = {
         "carbon-tax-flat": [
           { id: "exemption_threshold", label: "Exemption", value: 15000, baseline: 10000, unit: "€", group: "Exemptions", type: "number" },
         ],

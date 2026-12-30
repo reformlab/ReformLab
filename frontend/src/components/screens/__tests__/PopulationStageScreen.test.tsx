@@ -17,7 +17,6 @@
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { setupResizeObserver } from "@/__tests__/workflows/helpers";
 
 // ============================================================================
 // Mocks
@@ -54,8 +53,8 @@ import { useAppState } from "@/contexts/AppContext";
 import { PopulationStageScreen } from "@/components/screens/PopulationStageScreen";
 import { PopulationExplorer } from "@/components/population/PopulationExplorer";
 import { deletePopulation, getPopulationPreview } from "@/api/populations";
-import { mockPopulations } from "@/data/mock-data";
-import { mockPopulationPreview } from "@/data/mock-population-explorer";
+import { mockPopulations } from "@/__tests__/mock-library";
+import { mockPopulationPreview } from "@/__tests__/mock-population-explorer";
 import type { WorkspaceScenario } from "@/types/workspace";
 import type { GenerationResult } from "@/api/types";
 
@@ -159,10 +158,6 @@ function renderScreen(overrides: Partial<ReturnType<typeof useAppState>> = {}) {
 // ============================================================================
 // Setup
 // ============================================================================
-
-beforeAll(() => {
-  setupResizeObserver();
-});
 
 beforeEach(() => {
   vi.clearAllMocks();

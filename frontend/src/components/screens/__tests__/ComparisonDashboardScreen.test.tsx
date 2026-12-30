@@ -13,10 +13,6 @@ import type { ResultListItem } from "@/api/types";
 import { effectsOf, sensitivityOf } from "@/components/comparison/__tests__/run-figures";
 import { ComparisonDashboardScreen } from "@/components/screens/ComparisonDashboardScreen";
 
-beforeAll(() => {
-  globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
-});
-
 type Figures = Parameters<typeof effectsOf>[0];
 
 // Run B doubles run A. Both fall by a tenth with the survey inputs.

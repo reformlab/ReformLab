@@ -81,7 +81,7 @@ vi.mock("sonner", () => ({
 
 import { useAppState } from "@/contexts/AppContext";
 import { PoliciesStageScreen } from "@/components/screens/PoliciesStageScreen";
-import { mockTemplates } from "@/data/mock-data";
+import { mockTemplates } from "@/__tests__/mock-library";
 import type { WorkspaceScenario } from "@/types/workspace";
 import { getTemplate } from "@/api/templates";
 

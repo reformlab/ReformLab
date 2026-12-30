@@ -23,7 +23,7 @@ vi.mock("@/api/data-fusion", () => ({
 import { generatePopulation } from "@/api/data-fusion";
 import { ApiError } from "@/api/client";
 import { DataFusionWorkbench } from "@/components/screens/DataFusionWorkbench";
-import { mockDataSources, mockMergeMethods } from "@/data/mock-data";
+import { mockDataSources, mockMergeMethods } from "@/__tests__/mock-library";
 import { mockGenerationResult } from "./helpers";
 
 // ============================================================================

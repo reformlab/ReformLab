@@ -25,16 +25,6 @@ export const CHART_COLORS = [
 ] as const;
 
 
-/** Extended palette for decision/transition charts (6 colors). */
-export const DECISION_COLORS = [
-  "var(--chart-baseline)",  // slate-500  — keep_current (status quo)
-  "var(--chart-reform-a)",  // blue-500
-  "var(--chart-reform-b)",  // violet-500
-  "var(--chart-reform-c)",  // emerald-500
-  "var(--chart-reform-d)",  // amber-500
-  "var(--chart-negative)",  // red-500
-] as const;
-
 /** Semantic colors for relative/delta mode bar fills. */
 export const RELATIVE_COLORS = {
   positive: "var(--chart-positive)",

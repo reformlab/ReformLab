@@ -12,8 +12,7 @@
 
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { setupResizeObserver } from "@/__tests__/workflows/helpers";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // ============================================================================
 // Mocks
@@ -152,10 +151,6 @@ function renderScreen(overrides: Partial<ReturnType<typeof useAppState>> = {}) {
 // ============================================================================
 // Setup
 // ============================================================================
-
-beforeAll(() => {
-  setupResizeObserver();
-});
 
 beforeEach(() => {
   vi.clearAllMocks();

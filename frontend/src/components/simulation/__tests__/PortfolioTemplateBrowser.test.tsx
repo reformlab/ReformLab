@@ -3,7 +3,7 @@
 import { render, screen, fireEvent } from "@testing-library/react";
 
 import { PortfolioTemplateBrowser } from "@/components/simulation/PortfolioTemplateBrowser";
-import { mockTemplates } from "@/data/mock-data";
+import { mockTemplates } from "@/__tests__/mock-library";
 
 describe("PortfolioTemplateBrowser", () => {
   const noop = () => {};

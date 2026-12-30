@@ -20,7 +20,7 @@ import type {
   PortfolioPolicyItem,
 } from "@/api/types";
 import { validatePortfolioName } from "@/components/simulation/portfolioValidation";
-import type { Template } from "@/data/mock-data";
+import type { Template } from "@/types/library";
 import { generatePortfolioCloneName, generatePortfolioSuggestion } from "@/utils/naming";
 import { normalizePolicyType } from "@/utils/policyTypes";
 

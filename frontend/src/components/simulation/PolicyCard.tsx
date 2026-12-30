@@ -24,7 +24,7 @@ import { YearScheduleEditor } from "@/components/simulation/YearScheduleEditor";
 import { TYPE_COLORS, TYPE_LABELS } from "@/components/simulation/typeConstants";
 import { normalizePolicyType } from "@/utils/policyTypes";
 import { cn } from "@/lib/utils";
-import type { Template, Parameter } from "@/data/mock-data";
+import type { Template, Parameter } from "@/types/library";
 import type { Category, EditableParameterGroup, CompositionEntry } from "@/api/types";
 import type { PolicyValidationError } from "./portfolioValidation";
 import { Input } from "@/components/ui/input";

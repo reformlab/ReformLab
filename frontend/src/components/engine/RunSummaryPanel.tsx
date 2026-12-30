@@ -10,7 +10,7 @@
 
 import type { WorkspaceScenario } from "@/types/workspace";
 import type { PortfolioListItem } from "@/api/types";
-import type { Population } from "@/data/mock-data";
+import type { Population } from "@/types/library";
 import { COMPARISON_POINTS } from "@/components/simulation/effects";
 import { scenarioPolicy } from "@/utils/scenarioPolicy";
 import { Badge } from "@/components/ui/badge";

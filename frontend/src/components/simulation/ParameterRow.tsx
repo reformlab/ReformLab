@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
-import type { Parameter } from "@/data/mock-data";
+import type { Parameter } from "@/types/library";
 
 interface ParameterRowProps {
   parameter: Parameter;

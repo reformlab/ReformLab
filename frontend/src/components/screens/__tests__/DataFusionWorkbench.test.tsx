@@ -3,7 +3,7 @@
 import { render, screen, fireEvent } from "@testing-library/react";
 
 import { DataFusionWorkbench } from "@/components/screens/DataFusionWorkbench";
-import { mockDataSources, mockMergeMethods } from "@/data/mock-data";
+import { mockDataSources, mockMergeMethods } from "@/__tests__/mock-library";
 
 function renderWorkbench() {
   return render(

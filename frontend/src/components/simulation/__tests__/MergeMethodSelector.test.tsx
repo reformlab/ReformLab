@@ -3,7 +3,7 @@
 import { render, screen, fireEvent } from "@testing-library/react";
 
 import { MergeMethodSelector } from "@/components/simulation/MergeMethodSelector";
-import { mockMergeMethods } from "@/data/mock-data";
+import { mockMergeMethods } from "@/__tests__/mock-library";
 
 describe("MergeMethodSelector", () => {
   const noop = () => {};

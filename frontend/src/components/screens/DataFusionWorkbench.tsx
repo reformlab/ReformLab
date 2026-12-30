@@ -25,7 +25,7 @@ import { ApiError } from "@/api/client";
 import { WorkbenchStepper } from "@/components/simulation/WorkbenchStepper";
 import { useDataSourcePreview, useDataSourceProfile } from "@/hooks/useApi";
 import { cannotSimulate } from "@/utils/cannotSimulate";
-import type { MockDataSource, MockMergeMethod } from "@/data/mock-data";
+import type { DataSource, MergeMethod } from "@/types/library";
 import type { GenerationResult } from "@/api/types";
 
 // ============================================================================
@@ -52,8 +52,8 @@ interface SelectedSource {
 // ============================================================================
 
 interface DataFusionWorkbenchProps {
-  sources: Record<string, MockDataSource[]>;
-  methods: MockMergeMethod[];
+  sources: Record<string, DataSource[]>;
+  methods: MergeMethod[];
   initialResult?: GenerationResult | null;
   onPopulationGenerated?: (result: GenerationResult) => void;
 }

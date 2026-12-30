@@ -19,7 +19,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { PolicyCard } from "@/components/simulation/PolicyCard";
-import type { Template, Parameter } from "@/data/mock-data";
+import type { Template, Parameter } from "@/types/library";
 import { normalizePolicyType } from "@/utils/policyTypes";
 // Story 27.11: Import CompositionEntry from api/types (moved from PortfolioCompositionPanel)
 import type { CompositionEntry, Category } from "@/api/types";

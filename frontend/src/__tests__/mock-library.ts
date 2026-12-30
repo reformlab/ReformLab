@@ -1,42 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/** Static mock data for all ReformLab prototype screens. */
+/** Populations, policies and data sources for the tests of the screens. */
 
-export interface Population {
-  id: string;
-  name: string;
-  households: number;
-  source: string;
-  year: number;
-}
+import type { DataSource, MergeMethod, Population, Template } from "@/types/library";
 
-export interface Template {
-  id: string;
-  name: string;
-  type: string;
-  parameterCount: number;
-  description: string;
-  parameterGroups: string[];
-  // Story 24.1 / AC-1: Runtime availability metadata (required fields)
-  runtime_availability: "live_ready" | "live_unavailable";
-  availability_reason: string | null;
-  // Story 25.1 / Task 2.3: Category ID for grouping and filtering
-  category_id?: string;
-}
-
-export interface Parameter {
-  id: string;
-  label: string;
-  value: number;
-  baseline: number;
-  unit: string;
-  group: string;
-  type: "slider" | "number";
-  min?: number;
-  max?: number;
-}
-
-// @deprecated — use WorkspaceScenario (pending 20.3–20.6)
 export const mockPopulations: Population[] = [
   {
     id: "quick-test-population",
@@ -175,31 +142,7 @@ export const mockTemplates: Template[] = [
   },
 ];
 
-// ============================================================================
-// Data fusion mock data — Story 17.1
-// ============================================================================
-
-export interface MockDataSource {
-  id: string;
-  provider: string;
-  name: string;
-  description: string;
-  variable_count: number;
-  record_count: number | null;
-  source_url: string;
-}
-
-export interface MockMergeMethod {
-  id: string;
-  name: string;
-  what_it_does: string;
-  assumption: string;
-  when_appropriate: string;
-  tradeoff: string;
-  parameters: Array<{ name: string; type: string; description: string; required: boolean }>;
-}
-
-export const mockDataSources: Record<string, MockDataSource[]> = {
+export const mockDataSources: Record<string, DataSource[]> = {
   insee: [
     {
       id: "filosofi_2021_commune",
@@ -274,7 +217,7 @@ export const mockDataSources: Record<string, MockDataSource[]> = {
   ],
 };
 
-export const mockMergeMethods: MockMergeMethod[] = [
+export const mockMergeMethods: MergeMethod[] = [
   {
     id: "uniform",
     name: "Uniform Distribution",
@@ -322,106 +265,3 @@ export const mockMergeMethods: MockMergeMethod[] = [
     ],
   },
 ];
-
-// ============================================================================
-// Portfolio mock data — Story 17.2
-// ============================================================================
-
-export interface MockPortfolioPolicy {
-  name: string;
-  template_id: string;
-  policy_type: string;
-  parameters: Record<string, unknown>;
-  rate_schedule: Record<string, number>;
-}
-
-export interface MockPortfolio {
-  name: string;
-  description: string;
-  version: string;
-  policy_count: number;
-  policies: MockPortfolioPolicy[];
-}
-
-export const mockPortfolios: MockPortfolio[] = [
-  {
-    name: "green-transition-2030",
-    description: "Carbon tax with energy efficiency subsidy for low-income households",
-    version: "1.0",
-    policy_count: 2,
-    policies: [
-      {
-        name: "Carbon Tax Trajectory",
-        template_id: "carbon-tax-flat",
-        policy_type: "carbon_tax",
-        parameters: { tax_rate: 50, tax_rate_growth: 10 },
-        rate_schedule: { "2025": 50, "2026": 60, "2027": 70, "2028": 80, "2029": 90, "2030": 100 },
-      },
-      {
-        name: "Energy Efficiency Subsidy",
-        template_id: "subsidy-energy",
-        policy_type: "subsidy",
-        parameters: { means_test_ceiling: 30000 },
-        rate_schedule: { "2025": 5000, "2026": 5000, "2027": 4000 },
-      },
-    ],
-  },
-];
-
-// ============================================================================
-// Comparison mock data — Story 17.4
-// ============================================================================
-
-import type { PortfolioComparisonResponse } from "@/api/types";
-
-/** Mock comparison response for ComparisonDashboardScreen development. */
-export const mockComparisonResponse: PortfolioComparisonResponse = {
-  comparisons: {
-    distributional: {
-      columns: ["field_name", "decile", "year", "metric", "Run A", "Run B", "delta_Run B"],
-      data: {
-        field_name: Array(10).fill("disposable_income") as string[],
-        decile: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
-        year: Array(10).fill(2025) as number[],
-        metric: Array(10).fill("mean") as string[],
-        "Run A": [-120, -180, -240, -310, -400, -520, -680, -890, -1200, -1800],
-        "Run B": [-80, -150, -210, -290, -390, -520, -690, -920, -1260, -1950],
-        "delta_Run B": [40, 30, 30, 20, 10, 0, -10, -30, -60, -150],
-      },
-    },
-    fiscal: {
-      columns: ["field_name", "year", "metric", "Run A", "Run B", "delta_Run B"],
-      data: {
-        field_name: ["tax_revenue", "tax_revenue", "tax_revenue"],
-        year: [2025, 2026, 2027],
-        metric: ["revenue", "revenue", "revenue"],
-        "Run A": [2100000000, 2300000000, 2500000000],
-        "Run B": [1800000000, 2000000000, 2200000000],
-        "delta_Run B": [-300000000, -300000000, -300000000],
-      },
-    },
-  },
-  cross_metrics: [
-    {
-      criterion: "max_fiscal_revenue",
-      best_portfolio: "Run A",
-      value: 6900000000,
-      all_values: { "Run A": 6900000000, "Run B": 6000000000 },
-    },
-    {
-      criterion: "min_fiscal_cost",
-      best_portfolio: "Run B",
-      value: 0,
-      all_values: { "Run A": 0, "Run B": 0 },
-    },
-    {
-      criterion: "max_fiscal_balance",
-      best_portfolio: "Run A",
-      value: 6900000000,
-      all_values: { "Run A": 6900000000, "Run B": 6000000000 },
-    },
-  ],
-  portfolio_labels: ["Run A", "Run B"],
-  metadata: { baseline_label: "Run A", indicator_types: ["distributional", "fiscal"] },
-  warnings: [],
-};

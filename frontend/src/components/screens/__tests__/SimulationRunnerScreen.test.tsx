@@ -46,13 +46,6 @@ vi.mock("@/api/results", () => ({
   deleteResult: vi.fn().mockResolvedValue(undefined),
 }));
 
-// Recharts ResizeObserver polyfill
-globalThis.ResizeObserver ??= class {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-};
-
 const state = vi.hoisted(() => ({ unsavedPolicies: null as unknown }));
 // Mock AppContext
 vi.mock("@/contexts/AppContext", () => ({

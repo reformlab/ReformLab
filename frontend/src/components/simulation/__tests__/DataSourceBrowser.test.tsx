@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 
 import { DataSourceBrowser } from "@/components/simulation/DataSourceBrowser";
-import { mockDataSources } from "@/data/mock-data";
+import { mockDataSources } from "@/__tests__/mock-library";
 
 vi.mock("@/api/data-fusion", () => ({
   getDataSourceDetail: vi.fn().mockResolvedValue({

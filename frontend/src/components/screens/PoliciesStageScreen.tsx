@@ -28,7 +28,7 @@ import { PortfolioCompositionPanel } from "@/components/simulation/PortfolioComp
 // Story 25.3: Import CreateFromScratchDialog for from-scratch flow
 import { CreateFromScratchDialog } from "@/components/simulation/CreateFromScratchDialog";
 import type { CompositionEntry } from "@/api/types";
-import type { Template } from "@/data/mock-data";
+import type { Template } from "@/types/library";
 import { ApiError } from "@/api/client";
 import {
   deletePortfolio,

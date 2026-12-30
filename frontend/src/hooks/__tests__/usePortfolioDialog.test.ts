@@ -12,7 +12,7 @@ import type {
   CompositionEntry,
   PortfolioDetailResponse,
 } from "@/api/types";
-import type { Template } from "@/data/mock-data";
+import type { Template } from "@/types/library";
 import { usePortfolioDialog } from "../usePortfolioDialog";
 
 vi.mock("@/api/portfolios", () => ({

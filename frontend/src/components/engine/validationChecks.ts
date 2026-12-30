@@ -12,7 +12,7 @@
 import { checkMemory } from "@/api/runs";
 import type { WorkspaceScenario } from "@/types/workspace";
 import type { GenerationResult, InvestmentDecisions, PortfolioListItem } from "@/api/types";
-import type { Population } from "@/data/mock-data";
+import type { Population } from "@/types/library";
 import { whyNoInvestment } from "@/utils/investment";
 import { scenarioPolicy } from "@/utils/scenarioPolicy";
 

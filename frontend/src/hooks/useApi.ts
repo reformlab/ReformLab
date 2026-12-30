@@ -29,7 +29,7 @@ import type {
   PortfolioListItem,
   ResultListItem,
 } from "@/api/types";
-import type { Template, Parameter, MockDataSource, MockMergeMethod } from "@/data/mock-data";
+import type { Template, Parameter, DataSource, MergeMethod } from "@/types/library";
 
 // ============================================================================
 // Populations
@@ -148,7 +148,7 @@ function inferGroup(key: string, groups: string[]): string {
 // ============================================================================
 
 export function useDataSources() {
-  const [sources, setSources] = useState<Record<string, MockDataSource[]>>({});
+  const [sources, setSources] = useState<Record<string, DataSource[]>>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
 
@@ -157,7 +157,7 @@ export function useDataSources() {
     setError(null);
     try {
       const data = await listDataSources();
-      setSources(data as unknown as Record<string, MockDataSource[]>);
+      setSources(data as unknown as Record<string, DataSource[]>);
     } catch (err) {
       if (err instanceof AuthError) throw err;
       setError(err instanceof Error ? err : new Error(String(err)));
@@ -174,7 +174,7 @@ export function useDataSources() {
 // ============================================================================
 
 export function useMergeMethods() {
-  const [methods, setMethods] = useState<MockMergeMethod[]>([]);
+  const [methods, setMethods] = useState<MergeMethod[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
 
@@ -183,7 +183,7 @@ export function useMergeMethods() {
     setError(null);
     try {
       const data = await listMergeMethods();
-      setMethods(data as unknown as MockMergeMethod[]);
+      setMethods(data as unknown as MergeMethod[]);
     } catch (err) {
       if (err instanceof AuthError) throw err;
       setError(err instanceof Error ? err : new Error(String(err)));

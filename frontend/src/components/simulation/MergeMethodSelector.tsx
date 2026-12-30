@@ -4,7 +4,7 @@
 
 import { Shuffle, Layers } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { MockMergeMethod } from "@/data/mock-data";
+import type { MergeMethod } from "@/types/library";
 
 const METHOD_ICONS: Record<string, React.ElementType> = {
   uniform: Shuffle,
@@ -12,7 +12,7 @@ const METHOD_ICONS: Record<string, React.ElementType> = {
 };
 
 interface MergeMethodSelectorProps {
-  methods: MockMergeMethod[];
+  methods: MergeMethod[];
   selectedMethodId: string;
   onSelectMethod: (id: string) => void;
 }

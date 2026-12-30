@@ -23,7 +23,7 @@ import {
 // Story 25.3: Import shared type constants
 import { TYPE_COLORS, TYPE_LABELS } from "@/components/simulation/typeConstants";
 import { cn } from "@/lib/utils";
-import type { Template } from "@/data/mock-data";
+import type { Template } from "@/types/library";
 import type { Category } from "@/api/types";
 
 interface PortfolioTemplateBrowserProps {

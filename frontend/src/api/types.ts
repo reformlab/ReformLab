@@ -36,12 +36,6 @@ export interface MemoryCheckRequest {
   population_id?: string | null;
 }
 
-export interface IndicatorRequest {
-  run_id: string;
-  income_field?: string;
-  by_year?: boolean;
-}
-
 // ============================================================================
 // Response types
 // ============================================================================
@@ -64,14 +58,6 @@ export interface MemoryCheckResponse {
   estimated_gb: number;
   available_gb: number;
   message: string;
-}
-
-export interface IndicatorResponse {
-  indicator_type: string;
-  data: Record<string, unknown[]>;
-  metadata: Record<string, unknown>;
-  warnings: string[];
-  excluded_count: number;
 }
 
 /** One entry per year and tenth of income; tenth 0 stands for all households. */
@@ -204,8 +190,6 @@ export interface ErrorResponse {
   fix: string;
   status_code: number;
 }
-
-export type IndicatorType = "distributional" | "geographic" | "welfare" | "fiscal";
 
 // ============================================================================
 // Data fusion types — Story 17.1
@@ -469,39 +453,6 @@ export interface ResultDetailResponse extends ResultListItem {
 }
 
 // ============================================================================
-// Multi-run comparison types — Story 17.4
-// ============================================================================
-
-export interface PortfolioComparisonRequest {
-  run_ids: string[];
-  baseline_run_id?: string | null;
-  indicator_types?: string[];
-  include_welfare?: boolean;
-  include_deltas?: boolean;
-  include_pct_deltas?: boolean;
-}
-
-export interface ComparisonData {
-  columns: string[];
-  data: Record<string, unknown[]>;
-}
-
-export interface CrossMetricItem {
-  criterion: string;
-  best_portfolio: string;
-  value: number;
-  all_values: Record<string, number>;
-}
-
-export interface PortfolioComparisonResponse {
-  comparisons: Record<string, ComparisonData>;
-  cross_metrics: CrossMetricItem[];
-  portfolio_labels: string[];
-  metadata: Record<string, unknown>;
-  warnings: string[];
-}
-
-// ============================================================================
 // Population explorer types — Story 20.4
 // ============================================================================
 
@@ -599,52 +550,7 @@ export interface PopulationLibraryItem extends PopulationItem {
 // Execution matrix types — Story 20.6
 // ============================================================================
 
-export type ExecutionStatus = "NOT_EXECUTED" | "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED";
-
 // ============================================================================
 // Population comparison types — Story 21.4
 // ============================================================================
 
-export interface NumericColumnComparison {
-  column_name: string;
-  observed_mean: number;
-  synthetic_mean: number;
-  relative_diff_pct: number;
-  observed_median: number;
-  synthetic_median: number;
-  observed_std: number;
-  synthetic_std: number;
-  observed_p10: number;
-  synthetic_p10: number;
-  observed_p50: number;
-  synthetic_p50: number;
-  observed_p90: number;
-  synthetic_p90: number;
-}
-
-export interface PopulationComparisonResponse {
-  observed_asset_id: string;
-  synthetic_asset_id: string;
-  row_counts: {
-    observed: number;
-    synthetic: number;
-  };
-  column_counts: {
-    observed: number;
-    synthetic: number;
-  };
-  common_numeric_columns: string[];
-  numeric_comparison: Record<string, NumericColumnComparison>;
-  trust_labels: {
-    observed: {
-      origin: string;
-      access_mode: string;
-      trust_status: string;
-    };
-    synthetic: {
-      origin: string;
-      access_mode: string;
-      trust_status: string;
-    };
-  };
-}

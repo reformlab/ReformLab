@@ -66,7 +66,7 @@ import {
 import { listCategories } from "@/api/categories";
 import { getTemplate } from "@/api/templates";
 import { PoliciesStageScreen } from "@/components/screens/PoliciesStageScreen";
-import { mockTemplates } from "@/data/mock-data";
+import { mockTemplates } from "@/__tests__/mock-library";
 import type { WorkspaceScenario } from "@/types/workspace";
 import type { PortfolioListItem, TemplateDetailResponse } from "@/api/types";
 

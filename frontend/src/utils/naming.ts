@@ -11,11 +11,9 @@
  * All functions are pure and deterministic — no side effects.
  */
 
-import type { Template } from "@/data/mock-data";
-import type { Population } from "@/data/mock-data";
+import type { Parameter, Population, Template } from "@/types/library";
 import type { CompositionEntry } from "@/api/types";
 import type { Category } from "@/api/types";
-import type { Parameter } from "@/data/mock-data";
 
 // ============================================================================
 // Type Constants

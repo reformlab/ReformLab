@@ -4,7 +4,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 
 import { VariableOverlapView } from "@/components/simulation/VariableOverlapView";
-import { mockDataSources } from "@/data/mock-data";
+import { mockDataSources } from "@/__tests__/mock-library";
 
 vi.mock("@/api/data-fusion", () => ({
   getDataSourceDetail: vi.fn().mockResolvedValue({

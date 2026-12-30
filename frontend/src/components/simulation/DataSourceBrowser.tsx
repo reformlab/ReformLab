@@ -10,7 +10,7 @@ import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { getDataSourceDetail } from "@/api/data-fusion";
-import type { MockDataSource } from "@/data/mock-data";
+import type { DataSource } from "@/types/library";
 import type { DataSourceDetail } from "@/api/types";
 
 const PROVIDER_LABELS: Record<string, string> = {
@@ -21,7 +21,7 @@ const PROVIDER_LABELS: Record<string, string> = {
 };
 
 interface DataSourceBrowserProps {
-  sources: Record<string, MockDataSource[]>;
+  sources: Record<string, DataSource[]>;
   selectedIds: Array<{ provider: string; dataset_id: string }>;
   onToggleSource: (provider: string, datasetId: string) => void;
   onPreview?: (provider: string, datasetId: string) => void;

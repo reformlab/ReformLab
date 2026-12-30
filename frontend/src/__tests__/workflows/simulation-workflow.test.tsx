@@ -20,13 +20,6 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Recharts ResizeObserver polyfill
-globalThis.ResizeObserver ??= class {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-};
-
 vi.mock("@/api/runs", () => ({
   runScenario: vi.fn(),
 }));

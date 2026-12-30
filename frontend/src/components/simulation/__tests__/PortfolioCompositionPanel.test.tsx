@@ -4,7 +4,7 @@ import { render, screen, fireEvent, act } from "@testing-library/react";
 
 import { PortfolioCompositionPanel } from "@/components/simulation/PortfolioCompositionPanel";
 import type { CompositionEntry } from "@/api/types";
-import { mockTemplates } from "@/data/mock-data";
+import { mockTemplates } from "@/__tests__/mock-library";
 
 const baseEntry = (id: string): CompositionEntry => ({
   instanceId: "test", templateId: id,
