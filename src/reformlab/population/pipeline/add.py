@@ -193,7 +193,7 @@ class _Fit:
         """Return the value of each household, and the part of each table that is misplaced."""
         targets = [self._target(table) for table in self.tables]
         shares = self._shares(targets)
-        places = even_places(self.kind, [self.columns[name] for name in self.homes.characteristics])
+        places = even_places(self.kind, [self.columns[name] for name in self.homes.sorting])
         link = self.step.link
         if link and (strength := self.homes.number(link.strength)):
             places = linked_places(self.kind, places, self.columns[link.to], strength)

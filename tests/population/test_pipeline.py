@@ -242,6 +242,28 @@ def test_an_amount_given_by_limits_is_spread_between_them(tmp_path: Path) -> Non
     assert shares.max() < 0.05
 
 
+@pytest.mark.parametrize(("strength", "correlation"), [(0, 0), (0.5, 0.71), (1, 1), (-1, -1)])
+def test_amounts_added_in_a_row_go_together_only_as_the_link_says(
+    strength: float, correlation: float, tmp_path: Path
+) -> None:
+    """The same households, sorted in the same way, three times: the places must not be the same."""
+
+    def change(description: dict[str, Any], tables: dict[str, str]) -> None:
+        steps, about = description["steps"], description["sources"][0]["tables"]
+        for name in ("savings", "rent"):
+            tables[f"{name}.csv"] = tables["income.csv"]
+            about.append(f"{name}.csv")
+            steps.append({"add": name, "tables": [f"{name}.csv"], "shape": "logistic"})
+        steps[-1]["link"] = {"to": "savings", "strength": "together"}
+        description["assumptions"].append({"name": "together", "value": strength, **_NUMBER})
+
+    homes = build(read_description(_region(tmp_path, change))).table
+    ranks = [np.argsort(np.argsort(homes[name].to_numpy())) for name in ("savings", "rent", "income")]
+    found = np.corrcoef(ranks)
+    assert found[0, 1] == pytest.approx(correlation, abs=0.02)
+    assert found[0, 2] == pytest.approx(0, abs=0.05)
+
+
 def test_a_rule_limits_an_amount_before_it_is_given(tmp_path: Path) -> None:
     """Nobody under 9,000: the quarter under 15,000 is spread from 9,000, and the table still holds."""
     change = _rule(must={"income": {"min": 9_000}})
@@ -363,7 +385,7 @@ REFUSED = {
     ),
     "a condition that nobody meets": (
         _step(4, when={"heating": "coal"}),
-        ("No household meets its condition", "heating = gas; heating = electricity"),
+        ("No household meets its condition", "heating = electricity; heating = gas"),
     ),
 }
 

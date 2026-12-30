@@ -44,7 +44,7 @@ class Start:
 
     Attributes:
         rows: How many rows the population has.
-        households: Name of the number of real households. For identical households.
+        households: Name of the number of real households. Without it, that of the file.
         file: Parquet file of homes, with their ``weight``. The rows are taken at even distance once the homes
             are ``sorted_by`` these columns, so each group keeps its share.
     """
@@ -56,13 +56,13 @@ class Start:
     sorted_by: tuple[str, ...] = ()
 
     def run(self, homes: Households) -> Step:
-        if (self.households is None) == (self.file is None) or self.rows < 1:
+        if (self.households is None and self.file is None) or self.rows < 1:
             homes.refuse(
                 Text(
-                    "It needs a number of rows, and either 'households' or 'file'",
-                    "Il lui faut un nombre de lignes, et soit « households », soit « file »",
+                    "It needs a number of rows, and 'households', 'file' or both",
+                    "Il lui faut un nombre de lignes, et « households », « file » ou les deux",
                 ),
-                Text("Give one of them", "Donnez l'un des deux"),
+                Text("Give them", "Donnez-les"),
             )
         rows = number(self.rows)
         homes.columns = {IDENTIFIER: np.arange(1, self.rows + 1)}
@@ -74,11 +74,12 @@ class Start:
                 f"Prendre {rows.fr} logements à intervalle régulier dans {self.file}, triés par {by.fr}.",
             )
         else:
-            homes.weight = homes.number(self.households or "") / self.rows
             said = Text(
                 f"Start with {rows.en} households that have nothing yet. The next steps tell them apart.",
                 f"Partir de {rows.fr} ménages qui n'ont encore rien. Les étapes suivantes les distinguent.",
             )
+        if self.households:
+            homes.weight = homes.number(self.households) / self.rows
         said = Text(
             f"{said.en} Nothing is drawn at random. Values and amounts are given by an even sequence over "
             "the households sorted by their other characteristics, so an amount between two limits is never "
@@ -140,7 +141,7 @@ class Match:
         concerned = homes.concerned(self.when)
         mine = {name: values[concerned] for name, values in homes.columns.items()}
         donors = self._donors(homes)
-        donor, alike_by = self._find(mine, donors, [name for name in homes.characteristics])
+        donor, alike_by = self._find(homes, mine, donors)
         for name in self.copy:
             homes.write(name, concerned, donors[name][donor])
         homes.show_together([*self.keys, *self.copy])
@@ -181,9 +182,7 @@ class Match:
             )
         return {name: values[met] for name, values in donors.items()}
 
-    def _find(
-        self, mine: Columns, donors: Columns, others: Sequence[str]
-    ) -> tuple[np.ndarray, dict[int, int]]:
+    def _find(self, homes: Households, mine: Columns, donors: Columns) -> tuple[np.ndarray, dict[int, int]]:
         """Return the donor of each household, and how many households are alike by 0, 1, 2... keys."""
         weights = donors[self.weight].astype(float)
         donor, alike_by = np.full(len(mine[self.keys[0]]), -1), {}
@@ -193,7 +192,7 @@ class Match:
             alike = number_alike(both, len(left) + len(weights))
             group, group_of_donor = alike[: len(left)], alike[len(left) :]
             enough = np.bincount(group_of_donor, minlength=alike.max() + 1) >= (self.at_least if kept else 1)
-            places = even_places(group, [mine[name][left] for name in others])
+            places = even_places(group, [mine[name][left] for name in homes.sorting])
             ready = enough[group]
             donor[left[ready]] = _at(group[ready] + places[ready], group_of_donor, weights)
             alike_by[kept] = int(ready.sum())

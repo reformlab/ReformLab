@@ -11,17 +11,17 @@ Written by `study.py`. Data: `ine_epf_2019.zip`, SHA-256 `19e852490500a2f143c8cb
 | Households misplaced by tenth and heating, strength 0.5, % | 0.0 | 5.6 | +5.6 | 0 if the survey was found again |
 | Households misplaced by tenth and heating, strength 0.6, % | 0.0 | 8.3 | +8.3 | 0 if the survey was found again |
 | Households misplaced by tenth and heating, strength 1.0, % | 0.0 | 13.2 | +13.2 | 0 if the survey was found again |
-| Households misplaced by tenure and heating, % | 0.0 | 3.6 | +3.6 | 0 if the survey was found again |
-| Gas, EUR a year, tenth 1 | 169 | 190 | +21 | survey |
+| Households misplaced by tenure and heating, % | 0.0 | 3.7 | +3.7 | 0 if the survey was found again |
+| Gas, EUR a year, tenth 1 | 169 | 191 | +22 | survey |
 | Gas, EUR a year, tenth 2 | 210 | 204 | -6 | survey |
 | Gas, EUR a year, tenth 3 | 208 | 218 | +10 | survey |
-| Gas, EUR a year, tenth 4 | 256 | 236 | -20 | survey |
+| Gas, EUR a year, tenth 4 | 256 | 236 | -21 | survey |
 | Gas, EUR a year, tenth 5 | 259 | 258 | -1 | survey |
-| Gas, EUR a year, tenth 6 | 264 | 284 | +19 | survey |
-| Gas, EUR a year, tenth 7 | 327 | 308 | -19 | survey |
-| Gas, EUR a year, tenth 8 | 318 | 335 | +16 | survey |
-| Gas, EUR a year, tenth 9 | 343 | 361 | +19 | survey |
-| Gas, EUR a year, tenth 10 | 429 | 389 | -40 | survey |
+| Gas, EUR a year, tenth 6 | 264 | 284 | +20 | survey |
+| Gas, EUR a year, tenth 7 | 327 | 307 | -20 | survey |
+| Gas, EUR a year, tenth 8 | 318 | 334 | +16 | survey |
+| Gas, EUR a year, tenth 9 | 343 | 360 | +18 | survey |
+| Gas, EUR a year, tenth 10 | 429 | 391 | -38 | survey |
 | Motor fuel, EUR a year, persons: 1 | 531 | 740 | +209 | survey |
 | Motor fuel, EUR a year, persons: 2 | 1098 | 1344 | +246 | survey |
 | Motor fuel, EUR a year, persons: 3 | 1627 | 1672 | +45 | survey |

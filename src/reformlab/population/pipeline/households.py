@@ -67,6 +67,16 @@ class Households:
         """Names of the columns that make groups: words and whole numbers, not amounts."""
         return [name for name in self.known if self.columns[name].dtype.kind != "f"]
 
+    @property
+    def sorting(self) -> list[str]:
+        """Columns that sort the households before a new one is given, so that it depends on none of them.
+
+        The last amount given comes first among the amounts: without it, two amounts given one after the other
+        to the same households would be in the same order.
+        """
+        groups = self.characteristics
+        return groups + [name for name in reversed(self.given) if name not in groups]
+
     def column(self, name: str) -> np.ndarray:
         """Return a column, or refuse the step that reads it."""
         self.need([name])
