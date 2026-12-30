@@ -1,7 +1,76 @@
 {
-  "base_year": 2017,
+  "id": "car",
+  "name": {"en": "Car", "fr": "Voiture"},
   "first_year": 2023,
-  "parameters": [
+  "owned": {
+    "column": "car",
+    "count": "cars_2023",
+    "states": {
+      "electric": {
+        "share": {"value": "electric_cars_2023", "of": "cars_2023"},
+        "in_the_data": "electric_cars_2017"
+      },
+      "fuel": {"burns": ["energy_transport_fuel", "energy_transport_diesel"]}
+    }
+  },
+  "ways": [
+    {
+      "id": "new",
+      "name": {"en": "New car", "fr": "Voiture neuve"},
+      "rate": {"value": "new_cars_2022", "of": "cars_2023"},
+      "group": "income_decile",
+      "observed_in": 2022,
+      "options": [
+        {
+          "id": "electric",
+          "name": {"en": "electric", "fr": "électrique"},
+          "share": {"value": "new_electric_cars_2022", "of": "new_cars_2022"},
+          "by_year": {
+            "value": "new_electric_share",
+            "then": {"share": "new_electric_share_2035", "in": 2035}
+          },
+          "uses": {},
+          "sets": {"car": "electric"}
+        },
+        {
+          "id": "fuel",
+          "name": {"en": "petrol or diesel", "fr": "essence ou gazole"},
+          "uses": {
+            "energy_transport_fuel": {"value": "km_per_car", "times": ["petrol_per_100_km", 0.01]},
+            "energy_transport_diesel": {"value": "km_per_car", "times": ["diesel_per_100_km", 0.01]}
+          },
+          "sets": {"car": "fuel"}
+        }
+      ],
+      "sensitivity": "car_sensitivity",
+      "interest": "car_interest_rate",
+      "years": "car_years",
+      "bill_weight": "fuel_cost_weight"
+    },
+    {
+      "id": "used",
+      "name": {"en": "Used car", "fr": "Voiture d'occasion"},
+      "rate": {"value": "used_cars_2022", "of": "cars_2023"},
+      "group": "income_decile",
+      "observed_in": 2022,
+      "options": [
+        {
+          "id": "electric",
+          "name": {"en": "electric", "fr": "électrique"},
+          "share": {"value": "used_electric_cars_2022", "of": "used_cars_2022"},
+          "by_year": {"value": "used_electric_share", "then": {"as_owned": true}},
+          "sets": {"car": "electric"}
+        },
+        {
+          "id": "fuel",
+          "name": {"en": "petrol or diesel", "fr": "essence ou gazole"},
+          "sets": {"car": "fuel"}
+        }
+      ]
+    }
+  ],
+  "shown": {"electric_cars": {"car": ["electric"]}},
+  "values": [
     {
       "name": "cars_2023",
       "role": "owned",
@@ -9,22 +78,8 @@
         "en": "Cars owned by each tenth",
         "fr": "Voitures possédées par chaque dixième"
       },
-      "unit": {
-        "en": "cars, 1 January 2023",
-        "fr": "voitures, au 1er janvier 2023"
-      },
-      "value": [
-        1736710,
-        2112921,
-        2632229,
-        2977993,
-        3317962,
-        3602971,
-        3825203,
-        3956107,
-        4050558,
-        3988988
-      ],
+      "unit": {"en": "cars, 1 January 2023", "fr": "voitures, au 1er janvier 2023"},
+      "value": [1736710, 2112921, 2632229, 2977993, 3317962, 3602971, 3825203, 3956107, 4050558, 3988988],
       "source": {
         "en": "SDES, cars on the road on 1 January 2023 by standard of living, sheet Moto_DNV, https://www.statistiques.developpement-durable.gouv.fr/media/7449/download?inline",
         "fr": "SDES, voitures en circulation au 1er janvier 2023 selon le niveau de vie, feuille Moto_DNV, https://www.statistiques.developpement-durable.gouv.fr/media/7449/download?inline"
@@ -37,22 +92,8 @@
         "en": "Electric cars owned by each tenth",
         "fr": "Voitures électriques possédées par chaque dixième"
       },
-      "unit": {
-        "en": "cars, 1 January 2023",
-        "fr": "voitures, au 1er janvier 2023"
-      },
-      "value": [
-        10618,
-        10101,
-        14906,
-        19497,
-        25917,
-        34288,
-        44983,
-        56495,
-        75280,
-        110791
-      ],
+      "unit": {"en": "cars, 1 January 2023", "fr": "voitures, au 1er janvier 2023"},
+      "value": [10618, 10101, 14906, 19497, 25917, 34288, 44983, 56495, 75280, 110791],
       "source": {
         "en": "SDES, cars on the road on 1 January 2023 by standard of living, sheet Moto_DNV, https://www.statistiques.developpement-durable.gouv.fr/media/7449/download?inline",
         "fr": "SDES, voitures en circulation au 1er janvier 2023 selon le niveau de vie, feuille Moto_DNV, https://www.statistiques.developpement-durable.gouv.fr/media/7449/download?inline"
@@ -65,10 +106,7 @@
         "en": "Electric cars among cars owned by households",
         "fr": "Part des voitures électriques parmi les voitures des ménages"
       },
-      "unit": {
-        "en": "% of cars, 1 January 2017",
-        "fr": "% des voitures, au 1er janvier 2017"
-      },
+      "unit": {"en": "% of cars, 1 January 2017", "fr": "% des voitures, au 1er janvier 2017"},
       "value": 0.104,
       "source": {
         "en": "SDES, cars on the road 2011-2026, sheet Carburant détaillé, private owners, provisional, https://www.statistiques.developpement-durable.gouv.fr/media/9530/download?inline",
@@ -86,22 +124,8 @@
         "en": "New cars bought by each tenth",
         "fr": "Voitures neuves achetées par chaque dixième"
       },
-      "unit": {
-        "en": "cars in 2022",
-        "fr": "voitures en 2022"
-      },
-      "value": [
-        18081,
-        22381,
-        32469,
-        41803,
-        53009,
-        66148,
-        81471,
-        96834,
-        118382,
-        150396
-      ],
+      "unit": {"en": "cars in 2022", "fr": "voitures en 2022"},
+      "value": [18081, 22381, 32469, 41803, 53009, 66148, 81471, 96834, 118382, 150396],
       "source": {
         "en": "SDES, cars bought by households in 2022 by standard of living, https://www.statistiques.developpement-durable.gouv.fr/media/7271/download?inline, sheet Neuf_Moto_DNV",
         "fr": "SDES, voitures achetées par les ménages en 2022 selon le niveau de vie, https://www.statistiques.developpement-durable.gouv.fr/media/7271/download?inline, feuille Neuf_Moto_DNV"
@@ -118,106 +142,11 @@
         "en": "Used cars bought by each tenth",
         "fr": "Voitures d'occasion achetées par chaque dixième"
       },
-      "unit": {
-        "en": "cars in 2022",
-        "fr": "voitures en 2022"
-      },
-      "value": [
-        392978,
-        406133,
-        432601,
-        438073,
-        440354,
-        451561,
-        453326,
-        436494,
-        423225,
-        416104
-      ],
+      "unit": {"en": "cars in 2022", "fr": "voitures en 2022"},
+      "value": [392978, 406133, 432601, 438073, 440354, 451561, 453326, 436494, 423225, 416104],
       "source": {
         "en": "SDES, cars bought by households in 2022 by standard of living, https://www.statistiques.developpement-durable.gouv.fr/media/7271/download?inline, sheet Occ_Moto_DNV",
         "fr": "SDES, voitures achetées par les ménages en 2022 selon le niveau de vie, https://www.statistiques.developpement-durable.gouv.fr/media/7271/download?inline, feuille Occ_Moto_DNV"
-      }
-    },
-    {
-      "name": "gas_homes",
-      "role": "owned",
-      "label": {
-        "en": "Homes heated with gas",
-        "fr": "Logements chauffés au gaz"
-      },
-      "unit": {
-        "en": "% of main homes, by year",
-        "fr": "% des résidences principales, par année"
-      },
-      "value": {
-        "2017": 35.71,
-        "2018": 35.86,
-        "2019": 36.01,
-        "2020": 36.18,
-        "2021": 36.21,
-        "2022": 36.11,
-        "2023": 35.79,
-        "2024": 35.14
-      },
-      "source": {
-        "en": "CEREN and SDES, main homes by heating energy 2016-2024, sheet parc_residences, https://www.statistiques.developpement-durable.gouv.fr/media/6410/download?inline",
-        "fr": "CEREN et SDES, résidences principales par énergie de chauffage de 2016 à 2024, feuille parc_residences, https://www.statistiques.developpement-durable.gouv.fr/media/6410/download?inline"
-      },
-      "assumption": {
-        "en": "The same share and the same pace in every tenth. In 2019, 35 to 43% of the homes of each tenth used gas (CGDD, Document de travail 70, 2025, figure 3-A, read on the chart).",
-        "fr": "La même part et le même rythme dans chaque dixième. En 2019, de 35 à 43 % des logements de chaque dixième utilisaient le gaz (CGDD, Document de travail 70, 2025, figure 3-A, valeurs lues sur le graphique)."
-      }
-    },
-    {
-      "name": "oil_homes",
-      "role": "owned",
-      "label": {
-        "en": "Homes heated with oil or bottled gas",
-        "fr": "Logements chauffés au fioul ou au gaz en bouteille"
-      },
-      "unit": {
-        "en": "% of main homes, by year",
-        "fr": "% des résidences principales, par année"
-      },
-      "value": {
-        "2017": 12.37,
-        "2018": 12.06,
-        "2019": 11.63,
-        "2020": 11.02,
-        "2021": 10.37,
-        "2022": 9.67,
-        "2023": 8.76,
-        "2024": 7.94
-      },
-      "source": {
-        "en": "CEREN and SDES, main homes by heating energy 2016-2024, sheet parc_residences, https://www.statistiques.developpement-durable.gouv.fr/media/6410/download?inline",
-        "fr": "CEREN et SDES, résidences principales par énergie de chauffage de 2016 à 2024, feuille parc_residences, https://www.statistiques.developpement-durable.gouv.fr/media/6410/download?inline"
-      },
-      "assumption": {
-        "en": "The same pace in every tenth.",
-        "fr": "Le même rythme dans chaque dixième."
-      }
-    },
-    {
-      "name": "gas_replaced",
-      "role": "owned",
-      "label": {
-        "en": "Gas heating systems replaced in a year",
-        "fr": "Chauffages au gaz remplacés en un an"
-      },
-      "unit": {
-        "en": "% of homes heated with gas",
-        "fr": "% des logements chauffés au gaz"
-      },
-      "value": 4.07,
-      "source": {
-        "en": "SDES, La rénovation énergétique des maisons individuelles, survey Tremi 2020, table 4, https://www.statistiques.developpement-durable.gouv.fr/media/6281/download?inline: 658,010 systems in 16,169,000 houses, all energies",
-        "fr": "SDES, La rénovation énergétique des maisons individuelles, enquête Tremi 2020, tableau 4, https://www.statistiques.developpement-durable.gouv.fr/media/6281/download?inline : 658 010 chauffages dans 16 169 000 maisons, toutes énergies"
-      },
-      "assumption": {
-        "en": "The rate of houses, for all energies, applies to every home heated with gas.",
-        "fr": "Le rythme des maisons, toutes énergies confondues, s'applique à chaque logement chauffé au gaz."
       }
     },
     {
@@ -227,22 +156,8 @@
         "en": "New electric cars bought by each tenth",
         "fr": "Voitures électriques neuves achetées par chaque dixième"
       },
-      "unit": {
-        "en": "cars in 2022",
-        "fr": "voitures en 2022"
-      },
-      "value": [
-        2818,
-        3158,
-        4850,
-        6430,
-        8435,
-        11197,
-        14818,
-        17936,
-        23356,
-        32490
-      ],
+      "unit": {"en": "cars in 2022", "fr": "voitures en 2022"},
+      "value": [2818, 3158, 4850, 6430, 8435, 11197, 14818, 17936, 23356, 32490],
       "source": {
         "en": "SDES, cars bought by households in 2022 by standard of living, https://www.statistiques.developpement-durable.gouv.fr/media/7271/download?inline, sheet Neuf_Moto_DNV",
         "fr": "SDES, voitures achetées par les ménages en 2022 selon le niveau de vie, https://www.statistiques.developpement-durable.gouv.fr/media/7271/download?inline, feuille Neuf_Moto_DNV"
@@ -255,22 +170,8 @@
         "en": "Used electric cars bought by each tenth",
         "fr": "Voitures électriques d'occasion achetées par chaque dixième"
       },
-      "unit": {
-        "en": "cars in 2022",
-        "fr": "voitures en 2022"
-      },
-      "value": [
-        2353,
-        2230,
-        2840,
-        3348,
-        4214,
-        5290,
-        6534,
-        7695,
-        9374,
-        12535
-      ],
+      "unit": {"en": "cars in 2022", "fr": "voitures en 2022"},
+      "value": [2353, 2230, 2840, 3348, 4214, 5290, 6534, 7695, 9374, 12535],
       "source": {
         "en": "SDES, cars bought by households in 2022 by standard of living, https://www.statistiques.developpement-durable.gouv.fr/media/7271/download?inline, sheet Occ_Moto_DNV",
         "fr": "SDES, voitures achetées par les ménages en 2022 selon le niveau de vie, https://www.statistiques.developpement-durable.gouv.fr/media/7271/download?inline, feuille Occ_Moto_DNV"
@@ -283,16 +184,8 @@
         "en": "Electric cars among new cars bought by households",
         "fr": "Part des voitures électriques parmi les voitures neuves achetées par les ménages"
       },
-      "unit": {
-        "en": "% of purchases, by year",
-        "fr": "% des achats, par année"
-      },
-      "value": {
-        "2022": 18.3,
-        "2023": 22.23,
-        "2024": 22.2,
-        "2025": 20.79
-      },
+      "unit": {"en": "% of purchases, by year", "fr": "% des achats, par année"},
+      "value": {"2022": 18.3, "2023": 22.23, "2024": 22.2, "2025": 20.79},
       "source": {
         "en": "SDES, registrations 2010-2025, https://www.statistiques.developpement-durable.gouv.fr/media/7226/download?inline, sheet type d'utilisateurs",
         "fr": "SDES, immatriculations de 2010 à 2025, https://www.statistiques.developpement-durable.gouv.fr/media/7226/download?inline, feuille type d'utilisateurs"
@@ -309,16 +202,8 @@
         "en": "Electric cars among used cars bought by households",
         "fr": "Part des voitures électriques parmi les voitures d'occasion achetées par les ménages"
       },
-      "unit": {
-        "en": "% of purchases, by year",
-        "fr": "% des achats, par année"
-      },
-      "value": {
-        "2022": 1.21,
-        "2023": 1.48,
-        "2024": 2.21,
-        "2025": 2.85
-      },
+      "unit": {"en": "% of purchases, by year", "fr": "% des achats, par année"},
+      "value": {"2022": 1.21, "2023": 1.48, "2024": 2.21, "2025": 2.85},
       "source": {
         "en": "SDES, cars bought by households in 2022 by standard of living, https://www.statistiques.developpement-durable.gouv.fr/media/7271/download?inline for 2022; SDES, registrations 2010-2025, https://www.statistiques.developpement-durable.gouv.fr/media/7226/download?inline, sheet VP_energie, for the following years",
         "fr": "SDES, voitures achetées par les ménages en 2022 selon le niveau de vie, https://www.statistiques.developpement-durable.gouv.fr/media/7271/download?inline pour 2022 ; SDES, immatriculations de 2010 à 2025, https://www.statistiques.developpement-durable.gouv.fr/media/7226/download?inline, feuille VP_energie, pour les années suivantes"
@@ -329,49 +214,14 @@
       }
     },
     {
-      "name": "gas_kept",
-      "role": "chosen",
-      "label": {
-        "en": "Owners who replace a gas system by another gas system",
-        "fr": "Propriétaires qui remplacent un chauffage au gaz par un autre chauffage au gaz"
-      },
-      "unit": {
-        "en": "% of replacements",
-        "fr": "% des remplacements"
-      },
-      "value": 68.6,
-      "source": {
-        "en": "SDES, survey Trelo 2023, houses, figure 3, https://www.statistiques.developpement-durable.gouv.fr/media/9929/download?inline, 2022 and 2023",
-        "fr": "SDES, enquête Trelo 2023, maisons, figure 3, https://www.statistiques.developpement-durable.gouv.fr/media/9929/download?inline, années 2022 et 2023"
-      },
-      "assumption": {
-        "en": "The share seen in houses applies to every home, in every tenth.",
-        "fr": "La part observée dans les maisons s'applique à chaque logement, dans chaque dixième."
-      }
-    },
-    {
       "name": "car_sensitivity",
       "role": "reaction",
       "label": {
         "en": "How a cost of 1,000 euros changes the choice of a new car",
         "fr": "Effet d'un coût de 1 000 euros sur le choix d'une voiture neuve"
       },
-      "unit": {
-        "en": "change in log-odds",
-        "fr": "variation du logit"
-      },
-      "value": [
-        -0.045,
-        -0.077,
-        -0.079,
-        -0.081,
-        -0.078,
-        -0.063,
-        -0.055,
-        -0.045,
-        -0.034,
-        -0.0152
-      ],
+      "unit": {"en": "change in log-odds", "fr": "variation du logit"},
+      "value": [-0.045, -0.077, -0.079, -0.081, -0.078, -0.063, -0.055, -0.045, -0.034, -0.0152],
       "source": {
         "en": "Institut des politiques publiques, Perspectives budgétaires, June 2026, chapter 4, table A4.1, https://www.ipp.eu/wp-content/uploads/2026/06/chapitre_Bonus_malus_eco.pdf",
         "fr": "Institut des politiques publiques, Perspectives budgétaires, juin 2026, chapitre 4, tableau A4.1, https://www.ipp.eu/wp-content/uploads/2026/06/chapitre_Bonus_malus_eco.pdf"
@@ -388,10 +238,7 @@
         "en": "Weight buyers give to future fuel costs, against the price of the car",
         "fr": "Poids que les acheteurs donnent aux dépenses futures de carburant, par rapport au prix de la voiture"
       },
-      "unit": {
-        "en": "euro per euro",
-        "fr": "euro pour un euro"
-      },
+      "unit": {"en": "euro per euro", "fr": "euro pour un euro"},
       "value": 0.91,
       "source": {
         "en": "Grigolon, Reynaert and Verboven, American Economic Journal: Economic Policy, 2018, online appendix, table B.4 (RC Logit II)",
@@ -405,10 +252,7 @@
         "en": "Interest rate applied to future fuel costs",
         "fr": "Taux d'intérêt appliqué aux dépenses futures de carburant"
       },
-      "unit": {
-        "en": "% a year",
-        "fr": "% par an"
-      },
+      "unit": {"en": "% a year", "fr": "% par an"},
       "value": 6,
       "source": {
         "en": "Grigolon, Reynaert and Verboven, American Economic Journal: Economic Policy, 2018, online appendix, table B.4 (RC Logit II). It goes with the weight above",
@@ -422,80 +266,11 @@
         "en": "Years of fuel costs that count",
         "fr": "Nombre d'années de dépenses de carburant prises en compte"
       },
-      "unit": {
-        "en": "years",
-        "fr": "ans"
-      },
+      "unit": {"en": "years", "fr": "ans"},
       "value": 15,
       "source": {
         "en": "Grigolon, Reynaert and Verboven, American Economic Journal: Economic Policy, 2018, online appendix, table B.4 (RC Logit II). It goes with the weight above",
         "fr": "Grigolon, Reynaert et Verboven, American Economic Journal: Economic Policy, 2018, annexe en ligne, tableau B.4 (RC Logit II). Va de pair avec le poids ci-dessus"
-      }
-    },
-    {
-      "name": "heating_sensitivity",
-      "role": "reaction",
-      "label": {
-        "en": "How a cost of 1,000 euros changes the choice of a heating system",
-        "fr": "Effet d'un coût de 1 000 euros sur le choix d'un chauffage"
-      },
-      "unit": {
-        "en": "change in log-odds",
-        "fr": "variation du logit"
-      },
-      "value": -0.0964,
-      "source": {
-        "en": "CIRED, model Res-IRF 4, https://github.com/CIRED/Res-IRF4, project/input/investment/stated_preferences_heater.csv",
-        "fr": "CIRED, modèle Res-IRF 4, https://github.com/CIRED/Res-IRF4, project/input/investment/stated_preferences_heater.csv"
-      },
-      "assumption": {
-        "en": "It comes from a survey on intentions, not from purchases, and is the same for every tenth.",
-        "fr": "Vient d'une enquête sur des intentions, pas d'achats observés, et vaut pour chaque dixième."
-      }
-    },
-    {
-      "name": "heating_interest_rate",
-      "role": "reaction",
-      "label": {
-        "en": "Interest rate applied to future gas costs",
-        "fr": "Taux d'intérêt appliqué aux dépenses futures de gaz"
-      },
-      "unit": {
-        "en": "% a year",
-        "fr": "% par an"
-      },
-      "value": [
-        19,
-        19,
-        10.3,
-        10.3,
-        5.2,
-        5.2,
-        5.2,
-        5.2,
-        3.2,
-        3.2
-      ],
-      "source": {
-        "en": "CIRED, model Res-IRF 4, https://github.com/CIRED/Res-IRF4, project/input/investment/present_discount_rate.csv",
-        "fr": "CIRED, modèle Res-IRF 4, https://github.com/CIRED/Res-IRF4, project/input/investment/present_discount_rate.csv"
-      }
-    },
-    {
-      "name": "heating_years",
-      "role": "reaction",
-      "label": {
-        "en": "Years a heating system lasts",
-        "fr": "Durée de vie d'un chauffage"
-      },
-      "unit": {
-        "en": "years",
-        "fr": "ans"
-      },
-      "value": 17,
-      "source": {
-        "en": "Ministry in charge of energy, energy savings certificates, sheets BAR-TH-104 and BAR-TH-106",
-        "fr": "Ministère chargé de l'énergie, certificats d'économies d'énergie, fiches BAR-TH-104 et BAR-TH-106"
       }
     },
     {
@@ -505,22 +280,8 @@
         "en": "Distance driven by a car in a year",
         "fr": "Distance parcourue par une voiture en un an"
       },
-      "unit": {
-        "en": "km",
-        "fr": "km"
-      },
-      "value": [
-        9714,
-        10266,
-        11122,
-        11003,
-        11450,
-        10908,
-        11577,
-        11793,
-        11489,
-        11732
-      ],
+      "unit": {"en": "km", "fr": "km"},
+      "value": [9714, 10266, 11122, 11003, 11450, 10908, 11577, 11793, 11489, 11732],
       "source": {
         "en": "SDES and INSEE, mobility survey 2018-2019, table 4.2, https://www.statistiques.developpement-durable.gouv.fr/media/5038/download?inline",
         "fr": "SDES et INSEE, enquête mobilité 2018-2019, tableau 4.2, https://www.statistiques.developpement-durable.gouv.fr/media/5038/download?inline"
@@ -537,10 +298,7 @@
         "en": "Petrol burnt by the average new car that is not electric",
         "fr": "Essence consommée par la voiture neuve moyenne, hors voitures électriques"
       },
-      "unit": {
-        "en": "litres per 100 km",
-        "fr": "litres aux 100 km"
-      },
+      "unit": {"en": "litres per 100 km", "fr": "litres aux 100 km"},
       "value": 5.47,
       "source": {
         "en": "Consumption by engine: SDES, Bilan annuel des transports en 2025, table 7.3-b, year 2022, https://www.statistiques.developpement-durable.gouv.fr/media/9879/download?inline. Engines of the new cars of 2022: SDES, cars bought by households in 2022 by standard of living, https://www.statistiques.developpement-durable.gouv.fr/media/7271/download?inline",
@@ -558,32 +316,9 @@
         "en": "Diesel burnt by the average new car that is not electric",
         "fr": "Gazole consommé par la voiture neuve moyenne, hors voitures électriques"
       },
-      "unit": {
-        "en": "litres per 100 km",
-        "fr": "litres aux 100 km"
-      },
+      "unit": {"en": "litres per 100 km", "fr": "litres aux 100 km"},
       "value": 0.62,
-      "source": {
-        "en": "Same sources as petrol",
-        "fr": "Mêmes sources que pour l'essence"
-      }
-    },
-    {
-      "name": "vat",
-      "role": "tax",
-      "label": {
-        "en": "VAT paid on the carbon tax",
-        "fr": "TVA payée sur la taxe carbone"
-      },
-      "unit": {
-        "en": "%",
-        "fr": "%"
-      },
-      "value": 20,
-      "source": {
-        "en": "SDES, Bilan énergétique de la France pour 2017, figure 1.3.3.1",
-        "fr": "SDES, Bilan énergétique de la France pour 2017, figure 1.3.3.1"
-      }
+      "source": {"en": "Same sources as petrol", "fr": "Mêmes sources que pour l'essence"}
     },
     {
       "name": "new_electric_share_2035",
@@ -592,10 +327,7 @@
         "en": "Electric cars among new cars in 2035, without a change in the carbon tax",
         "fr": "Part des voitures électriques parmi les voitures neuves en 2035, si la taxe carbone ne change pas"
       },
-      "unit": {
-        "en": "% of purchases",
-        "fr": "% des achats"
-      },
+      "unit": {"en": "% of purchases", "fr": "% des achats"},
       "value": 20.79,
       "source": {
         "en": "Last year observed, 2025: SDES, registrations 2010-2025, https://www.statistiques.developpement-durable.gouv.fr/media/7226/download?inline",
@@ -604,48 +336,6 @@
       "assumption": {
         "en": "Buyers go on choosing as in 2025. The highest value is the end of new cars that emit CO2 in 2035, as Regulation (EU) 2023/851 requires; a weaker target was under discussion at the end of 2026.",
         "fr": "Les acheteurs continuent de choisir comme en 2025. La valeur la plus haute est la fin des voitures neuves émettrices de CO2 en 2035, comme l'exige le règlement (UE) 2023/851 ; un objectif moins strict était en discussion à la fin de 2026."
-      }
-    },
-    {
-      "name": "gas_homes_change",
-      "role": "later",
-      "label": {
-        "en": "Change of the share of homes heated with gas, without a change in the carbon tax",
-        "fr": "Évolution de la part des logements chauffés au gaz, si la taxe carbone ne change pas"
-      },
-      "unit": {
-        "en": "% a year after 2024",
-        "fr": "% par an après 2024"
-      },
-      "value": -1.8,
-      "source": {
-        "en": "Last year observed, 2024: CEREN and SDES, main homes by heating energy 2016-2024, sheet parc_residences, https://www.statistiques.developpement-durable.gouv.fr/media/6410/download?inline",
-        "fr": "Dernière année observée, 2024 : CEREN et SDES, résidences principales par énergie de chauffage de 2016 à 2024, feuille parc_residences, https://www.statistiques.developpement-durable.gouv.fr/media/6410/download?inline"
-      },
-      "assumption": {
-        "en": "The change of 2024 goes on.",
-        "fr": "L'évolution de 2024 se poursuit."
-      }
-    },
-    {
-      "name": "oil_homes_change",
-      "role": "later",
-      "label": {
-        "en": "Change of the share of homes heated with oil or bottled gas",
-        "fr": "Évolution de la part des logements chauffés au fioul ou au gaz en bouteille"
-      },
-      "unit": {
-        "en": "% a year after 2024",
-        "fr": "% par an après 2024"
-      },
-      "value": -9.4,
-      "source": {
-        "en": "Last year observed, 2024: CEREN and SDES, main homes by heating energy 2016-2024, sheet parc_residences, https://www.statistiques.developpement-durable.gouv.fr/media/6410/download?inline",
-        "fr": "Dernière année observée, 2024 : CEREN et SDES, résidences principales par énergie de chauffage de 2016 à 2024, feuille parc_residences, https://www.statistiques.developpement-durable.gouv.fr/media/6410/download?inline"
-      },
-      "assumption": {
-        "en": "The change of 2024 goes on, whatever the tax: oil boilers have been barred, with exceptions, since July 2022 (decree 2022-8).",
-        "fr": "L'évolution de 2024 se poursuit, quelle que soit la taxe : les chaudières au fioul sont interdites, sauf exceptions, depuis juillet 2022 (décret n° 2022-8)."
       }
     }
   ],
@@ -660,9 +350,7 @@
         "en": "Malgouyres, Mayer and Nolden, The Trade-Off Between Decarbonization and Reshoring, preliminary draft, October 2026, table C.3.1, https://events.bse.eu/live/files/6489-t-mayerpdf, lower bound at 95%",
         "fr": "Malgouyres, Mayer et Nolden, The Trade-Off Between Decarbonization and Reshoring, version préliminaire, octobre 2026, tableau C.3.1, https://events.bse.eu/live/files/6489-t-mayerpdf, borne basse à 95 %"
       },
-      "set": {
-        "car_sensitivity": -0.0183
-      }
+      "set": {"car_sensitivity": -0.0183}
     },
     {
       "name": "car_buyers_same",
@@ -674,9 +362,7 @@
         "en": "Malgouyres, Mayer and Nolden, The Trade-Off Between Decarbonization and Reshoring, preliminary draft, October 2026, table C.3.1, https://events.bse.eu/live/files/6489-t-mayerpdf",
         "fr": "Malgouyres, Mayer et Nolden, The Trade-Off Between Decarbonization and Reshoring, version préliminaire, octobre 2026, tableau C.3.1, https://events.bse.eu/live/files/6489-t-mayerpdf"
       },
-      "set": {
-        "car_sensitivity": -0.0367
-      }
+      "set": {"car_sensitivity": -0.0367}
     },
     {
       "name": "car_buyers_high",
@@ -688,9 +374,7 @@
         "en": "Malgouyres, Mayer and Nolden, The Trade-Off Between Decarbonization and Reshoring, preliminary draft, October 2026, table C.3.1, https://events.bse.eu/live/files/6489-t-mayerpdf, upper bound at 95%",
         "fr": "Malgouyres, Mayer et Nolden, The Trade-Off Between Decarbonization and Reshoring, version préliminaire, octobre 2026, tableau C.3.1, https://events.bse.eu/live/files/6489-t-mayerpdf, borne haute à 95 %"
       },
-      "set": {
-        "car_sensitivity": -0.0569
-      }
+      "set": {"car_sensitivity": -0.0569}
     },
     {
       "name": "electric_cars_slow",
@@ -702,9 +386,7 @@
         "en": "SDES, registrations 2010-2025, https://www.statistiques.developpement-durable.gouv.fr/media/7226/download?inline",
         "fr": "SDES, immatriculations de 2010 à 2025, https://www.statistiques.developpement-durable.gouv.fr/media/7226/download?inline"
       },
-      "set": {
-        "new_electric_share_2035": 18.3
-      }
+      "set": {"new_electric_share_2035": 18.3}
     },
     {
       "name": "electric_cars_fast",
@@ -716,9 +398,7 @@
         "en": "Regulation (EU) 2023/851, before its revision",
         "fr": "Règlement (UE) 2023/851, avant sa révision"
       },
-      "set": {
-        "new_electric_share_2035": 100
-      }
+      "set": {"new_electric_share_2035": 100}
     },
     {
       "name": "used_electric_cars_more",
@@ -730,100 +410,7 @@
         "en": "SDES, registrations 2010-2025, https://www.statistiques.developpement-durable.gouv.fr/media/7226/download?inline, sheet VP_energie",
         "fr": "SDES, immatriculations de 2010 à 2025, https://www.statistiques.developpement-durable.gouv.fr/media/7226/download?inline, feuille VP_energie"
       },
-      "set": {
-        "used_electric_share": {
-          "2022": 1.21,
-          "2023": 1.7,
-          "2024": 2.55,
-          "2025": 3.29
-        }
-      }
-    },
-    {
-      "name": "gas_homes_slow",
-      "label": {
-        "en": "Homes leave gas and oil at the average pace of 2019 to 2024",
-        "fr": "Les logements abandonnent le gaz et le fioul au rythme moyen de 2019 à 2024"
-      },
-      "source": {
-        "en": "CEREN and SDES, main homes by heating energy 2016-2024, sheet parc_residences, https://www.statistiques.developpement-durable.gouv.fr/media/6410/download?inline",
-        "fr": "CEREN et SDES, résidences principales par énergie de chauffage de 2016 à 2024, feuille parc_residences, https://www.statistiques.developpement-durable.gouv.fr/media/6410/download?inline"
-      },
-      "set": {
-        "gas_homes_change": -0.5,
-        "oil_homes_change": -7.3
-      }
-    },
-    {
-      "name": "gas_homes_fast",
-      "label": {
-        "en": "No gas system is replaced by another gas system",
-        "fr": "Aucun chauffage au gaz n'est remplacé par un autre chauffage au gaz"
-      },
-      "source": {
-        "en": "Upper bound: every gas system replaced in a year (SDES, La rénovation énergétique des maisons individuelles, survey Tremi 2020, table 4, https://www.statistiques.developpement-durable.gouv.fr/media/6281/download?inline) leaves gas",
-        "fr": "Borne haute : chaque chauffage au gaz remplacé dans l'année (SDES, La rénovation énergétique des maisons individuelles, enquête Tremi 2020, tableau 4, https://www.statistiques.developpement-durable.gouv.fr/media/6281/download?inline) abandonne le gaz"
-      },
-      "set": {
-        "gas_homes_change": -4.07,
-        "gas_kept": 0
-      }
-    },
-    {
-      "name": "heating_replaced_more",
-      "label": {
-        "en": "Heating systems are replaced more often",
-        "fr": "Les chauffages sont remplacés plus souvent"
-      },
-      "source": {
-        "en": "SDES, survey Trelo 2023: 27% of 12.7 million works from 2020 to 2023, for about 16.7 million houses, is 5.1% a year",
-        "fr": "SDES, enquête Trelo 2023 : 27 % de 12,7 millions de travaux de 2020 à 2023, pour environ 16,7 millions de maisons, soit 5,1 % par an"
-      },
-      "set": {
-        "gas_replaced": 5.1
-      }
-    },
-    {
-      "name": "heating_kept_more",
-      "label": {
-        "en": "As many owners keep gas in houses as in flats with their own system",
-        "fr": "Les propriétaires gardent le gaz dans les maisons aussi souvent que dans les appartements à chauffage individuel"
-      },
-      "source": {
-        "en": "SDES, survey Trelo 2023, flats, figure 8, https://www.statistiques.developpement-durable.gouv.fr/media/9912/download?inline",
-        "fr": "SDES, enquête Trelo 2023, appartements, figure 8, https://www.statistiques.developpement-durable.gouv.fr/media/9912/download?inline"
-      },
-      "set": {
-        "gas_kept": 89.1
-      }
-    },
-    {
-      "name": "heating_buyers_low",
-      "label": {
-        "en": "Heating buyers react less to costs",
-        "fr": "Les acheteurs de chauffages réagissent moins aux coûts"
-      },
-      "source": {
-        "en": "Achtnicht, Do Environmental Benefits Matter?, ZEW Discussion Paper 10-094, 2010, table 4, West Germany",
-        "fr": "Achtnicht, Do Environmental Benefits Matter?, ZEW Discussion Paper 10-094, 2010, tableau 4, Allemagne de l'Ouest"
-      },
-      "set": {
-        "heating_sensitivity": -0.0401
-      }
-    },
-    {
-      "name": "heating_buyers_high",
-      "label": {
-        "en": "Heating buyers react more to costs",
-        "fr": "Les acheteurs de chauffages réagissent plus aux coûts"
-      },
-      "source": {
-        "en": "Stolyarova, Le Cadre, Osso and Allibe, Stated Preferences for Space Heating Investment, 2015, table 4, https://ecomod.net/system/files/Stolyarova_heating_inv_V3.pdf, flats",
-        "fr": "Stolyarova, Le Cadre, Osso et Allibe, Stated Preferences for Space Heating Investment, 2015, tableau 4, https://ecomod.net/system/files/Stolyarova_heating_inv_V3.pdf, appartements"
-      },
-      "set": {
-        "heating_sensitivity": -0.172
-      }
+      "set": {"used_electric_share": {"2022": 1.21, "2023": 1.7, "2024": 2.55, "2025": 3.29}}
     }
   ],
   "assumptions": [
@@ -842,10 +429,6 @@
     {
       "en": "The effect on income counts the carbon tax only: neither the price of the new car or system, nor the energy it saves or uses.",
       "fr": "L'effet sur le revenu ne compte que la taxe carbone : ni le prix de la voiture ou du chauffage, ni l'énergie économisée ou consommée."
-    },
-    {
-      "en": "Homes that leave gas or oil no longer pay the carbon tax on heating. Their electricity is not taxed.",
-      "fr": "Les logements qui abandonnent le gaz ou le fioul ne paient plus la taxe carbone sur le chauffage. Leur électricité n'est pas taxée."
     }
   ]
 }
