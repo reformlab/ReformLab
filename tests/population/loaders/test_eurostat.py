@@ -148,16 +148,17 @@ class TestEurostatLoaderFetch:
         # Check dimension columns
         countries = table.column("country").to_pylist()
         assert countries[0] == "FR"
-        assert countries[4] == "DE"
+        assert countries[3] == "AT"
 
         quantiles = table.column("quantile").to_pylist()
         assert quantiles[0] == "D1"
-        assert quantiles[3] == "D4"
+        assert quantiles[2] == "D10"
+        assert table.column("indicator").to_pylist()[:2] == ["SHARE", "TC"]
+        assert table.column("currency").to_pylist()[0] == "EUR"
 
         # Check numeric values
         values = table.column("value").to_pylist()
-        assert values[0] == 3.3
-        assert values[1] == 4.8
+        assert values[:3] == [3.4, 22732.0, 24.2]
 
     def test_nrg_d_hhq_csv_parsing(
         self,
@@ -218,8 +219,8 @@ class TestEurostatLoaderFetchMissingValues:
             table = loader._fetch(config)
 
         flags = table.column("obs_flag").to_pylist()
-        assert flags[1] == "b"  # break in time series
-        assert flags[4] == "c"  # confidential
+        assert flags[3] == "b"  # break in time series
+        assert flags[4] == "u"  # low reliability
 
     def test_colon_null_marker(
         self,

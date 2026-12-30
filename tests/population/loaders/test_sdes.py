@@ -83,19 +83,18 @@ class TestSDESLoaderSchema:
         schema = loader.schema()
         assert isinstance(schema, pa.Schema)
         expected_names = [
-            "region_code", "region_name", "vehicle_class", "vehicle_category",
-            "fuel_type", "vehicle_age", "critair_sticker", "fleet_count_2022",
+            "commune_code", "commune_name", "fuel_type", "critair_sticker",
+            "fleet_count_2017", "fleet_count_2026",
         ]
         assert schema.names == expected_names
 
     def test_vehicle_fleet_schema_types(self, source_cache: SourceCache) -> None:
         loader = get_sdes_loader("vehicle_fleet", cache=source_cache)
         schema = loader.schema()
-        assert schema.field("region_code").type == pa.utf8()
-        assert schema.field("region_name").type == pa.utf8()
+        assert schema.field("commune_code").type == pa.utf8()
+        assert schema.field("commune_name").type == pa.utf8()
         assert schema.field("fuel_type").type == pa.utf8()
-        assert schema.field("vehicle_age").type == pa.utf8()
-        assert schema.field("fleet_count_2022").type == pa.float64()
+        assert schema.field("fleet_count_2026").type == pa.float64()
 
     def test_all_datasets_have_schemas(self) -> None:
         for ds_id in SDES_AVAILABLE_DATASETS:
@@ -123,48 +122,48 @@ class TestSDESLoaderFetch:
             table = loader._fetch(config)
 
         assert isinstance(table, pa.Table)
-        assert table.num_rows == 5
+        assert table.num_rows == 16
         assert table.schema.names == loader.schema().names
 
-        # Check region columns
-        regions = table.column("region_code").to_pylist()
-        assert regions[0] == "84"
-        assert regions[3] == "11"
+        # The code keeps its leading zero
+        assert set(table.column("commune_code").to_pylist()) == {"01001"}
+        assert set(table.column("commune_name").to_pylist()) == {"L'Abergement-Cl\xe9menciat"}
 
-        region_names = table.column("region_name").to_pylist()
-        assert region_names[0] == "Auvergne-Rh\xf4ne-Alpes"  # Auvergne-Rhône-Alpes
-        assert region_names[3] == "\xcele-de-France"  # Île-de-France
+        cars = {
+            (row["fuel_type"], row["critair_sticker"]): (row["fleet_count_2017"], row["fleet_count_2026"])
+            for row in table.to_pylist()
+        }
+        assert cars[("Diesel", "Crit'Air 2")] == (117.0, 201.0)
+        assert cars[("Essence", "Crit'Air 1")] == (30.0, 148.0)
+        assert cars[("Electrique", "Crit'Air E")] == (1.0, 18.0)
 
-        # Check fuel types
-        fuels = table.column("fuel_type").to_pylist()
-        assert fuels[0] == "Diesel"
-        assert fuels[1] == "Essence"
-        assert fuels[2] == "Electrique"
-
-        # Check fleet count
-        counts = table.column("fleet_count_2022").to_pylist()
-        assert counts[0] == 450000.0
-        assert counts[2] == 95000.0
+    def test_request_asks_for_the_cars_of_private_individuals_only(self) -> None:
+        """The whole file is more than 230 MB: only the useful rows and columns are asked for."""
+        url = make_sdes_config("vehicle_fleet").url
+        assert "GROUPE=eq:VP" in url
+        assert "STATUT_UTILISATEUR=eq:Particulier" in url
+        assert "columns=COMMUNE_CODE,COMMUNE_NOM,CARBURANT,CRIT_AIR,PARC_2017,PARC_2026" in url
 
     def test_null_fleet_count_handling(
         self,
         source_cache: SourceCache,
-        sdes_vehicle_fleet_csv_bytes: bytes,
     ) -> None:
         """Row with empty fleet count produces null."""
+        csv_bytes = (
+            b"COMMUNE_CODE;COMMUNE_NOM;CARBURANT;CRIT_AIR;PARC_2017;PARC_2026\n"
+            b"01001;Commune;Diesel;;;12\n"
+        )
         loader = get_sdes_loader("vehicle_fleet", cache=source_cache)
         config = make_sdes_config("vehicle_fleet")
 
-        with patch("urllib.request.urlopen", return_value=_mock_urlopen(sdes_vehicle_fleet_csv_bytes)):
+        with patch("urllib.request.urlopen", return_value=_mock_urlopen(csv_bytes)):
             table = loader._fetch(config)
 
-        # Last row (index 4) has empty fleet count and critair
-        counts = table.column("fleet_count_2022")
-        assert counts[4].as_py() is None
+        assert table.column("fleet_count_2017")[0].as_py() is None
+        assert table.column("fleet_count_2026")[0].as_py() == 12.0
 
         # critair_sticker is utf8 — empty values are empty strings, not null
-        critair = table.column("critair_sticker")
-        assert critair[4].as_py() == ""
+        assert table.column("critair_sticker")[0].as_py() == ""
 
 
 # ====================================================================
@@ -181,9 +180,8 @@ class TestSDESLoaderFetchSkipRows:
         csv_with_desc = (
             "Description line 1\r\n"
             "Description line 2\r\n"
-            "REGION_CODE;REGION_LIBELLE;CLASSE_VEHICULE;CATEGORIE_VEHICULE;"
-            "CARBURANT;AGE;CRITAIR;PARC_2022\r\n"
-            "84;Auvergne-Rh\xf4ne-Alpes;VP;M1;Diesel;De 1 \xe0 5 ans;Crit'Air 2;450000\r\n"
+            "COMMUNE_CODE;COMMUNE_NOM;CARBURANT;CRIT_AIR;PARC_2017;PARC_2026\r\n"
+            "01001;L'Abergement-Cl\xe9menciat;Diesel;Crit'Air 2;117;201\r\n"
         ).encode("utf-8")
 
         # Create a custom dataset with skip_rows=2
@@ -211,8 +209,8 @@ class TestSDESLoaderFetchSkipRows:
             table = loader._fetch(config)
 
         assert table.num_rows == 1
-        assert table.column("region_code").to_pylist()[0] == "84"
-        assert table.column("fleet_count_2022").to_pylist()[0] == 450000.0
+        assert table.column("commune_code").to_pylist()[0] == "01001"
+        assert table.column("fleet_count_2026").to_pylist()[0] == 201.0
 
 
 # ====================================================================
@@ -282,14 +280,14 @@ class TestSDESLoaderDownloadIntegration:
             pop1, manifest1 = loader.download(config)
             assert mock_url.called
 
-        assert pop1.primary_table.num_rows == 5
+        assert pop1.primary_table.num_rows == 16
 
         # Second call: cache hit -> no network
         with patch("urllib.request.urlopen") as mock_url2:
             pop2, manifest2 = loader.download(config)
             mock_url2.assert_not_called()
 
-        assert pop2.primary_table.num_rows == 5
+        assert pop2.primary_table.num_rows == 16
         assert pop2.primary_table.schema.equals(pop1.primary_table.schema)
 
 

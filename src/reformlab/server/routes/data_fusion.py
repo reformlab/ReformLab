@@ -87,6 +87,25 @@ def _problem_detail(what: str, why: str, fix: str) -> dict[str, str]:
     return {"what": what, "why": why, "fix": fix}
 
 
+def _source_error_detail(exc: Exception) -> dict[str, str] | None:
+    """Return what a loader says went wrong, also when a pipeline error wraps it."""
+    from reformlab.population import DataSourceError
+
+    cause = getattr(exc, "cause", exc)
+    if isinstance(cause, DataSourceError):
+        return _problem_detail(cause.summary, cause.reason, cause.fix)
+    return None
+
+
+def _describe_assumption(assumption: Any) -> str:
+    """Return what a merge assumes, with the columns it kept from the first source only."""
+    statement: str = assumption.statement
+    dropped = assumption.details.get("dropped_right_columns")
+    if dropped:
+        statement += f" Both sources have {', '.join(dropped)}: the values of the first one are kept."
+    return statement
+
+
 def _build_source_item(provider: str, dataset_id: str, dataset: Any) -> DataSourceItem:
     """Convert a catalog dataset entry to a DataSourceItem response model.
 
@@ -334,8 +353,6 @@ def _execute_pipeline(request: GeneratePopulationRequest) -> Any:
         pipeline.add_source(label, loader=loader, config=config)
 
     # --- Add merge step (chain left-to-right for 2+ sources) ---
-    merge_config = MergeConfig(seed=request.seed)
-
     if request.merge_method == "uniform":
         method: Any = UniformMergeMethod()
     elif request.merge_method == "ipf":
@@ -356,8 +373,16 @@ def _execute_pipeline(request: GeneratePopulationRequest) -> Any:
         )
 
     # Chain merges: source_0 + source_1 → merged_0, merged_0 + source_2 → merged_1, …
+    # A column that several sources have, such as the municipality, is kept from the first one.
     left_label = "source_0"
-    for i in range(1, len(request.sources)):
+    known_columns: set[str] = set()
+    for i, src in enumerate(request.sources):
+        dataset = (_get_catalog_for_provider(src.provider) or {})[src.dataset_id]
+        source_columns = [project_name for _raw, project_name in dataset.columns]
+        shared = tuple(c for c in source_columns if c in known_columns and c not in request.strata_columns)
+        known_columns.update(source_columns)
+        if i == 0:
+            continue
         right_label = f"source_{i}"
         merge_label = f"merged_{i - 1}"
         pipeline.add_merge(
@@ -365,7 +390,7 @@ def _execute_pipeline(request: GeneratePopulationRequest) -> Any:
             left=left_label,
             right=right_label,
             method=method,
-            config=merge_config,
+            config=MergeConfig(seed=request.seed, drop_right_columns=shared),
         )
         left_label = merge_label
 
@@ -522,7 +547,8 @@ async def preview_data_source(
         logger.exception("Failed to load data source %s/%s", provider, dataset_id)
         raise HTTPException(
             status_code=500,
-            detail={
+            detail=_source_error_detail(exc)
+            or {
                 "what": f"Failed to load data source {provider}/{dataset_id}",
                 "why": str(exc),
                 "fix": "Ensure the data has been cached or check network connectivity",
@@ -584,7 +610,8 @@ async def profile_data_source(provider: str, dataset_id: str) -> PopulationProfi
         logger.exception("Failed to load data source %s/%s for profiling", provider, dataset_id)
         raise HTTPException(
             status_code=500,
-            detail={
+            detail=_source_error_detail(exc)
+            or {
                 "what": f"Failed to profile data source {provider}/{dataset_id}",
                 "why": str(exc),
                 "fix": "Ensure the data has been cached or check network connectivity",
@@ -683,17 +710,13 @@ async def generate_population(request: GeneratePopulationRequest) -> GeneratePop
         logger.error("Pipeline execution error: %s", exc)
         raise HTTPException(
             status_code=500,
-            detail=_problem_detail(exc.summary, exc.reason, exc.fix),
+            detail=_source_error_detail(exc) or _problem_detail(exc.summary, exc.reason, exc.fix),
         ) from exc
     except DataSourceError as exc:
         logger.error("Data source error: %s", exc)
         raise HTTPException(
             status_code=500,
-            detail=_problem_detail(
-                str(exc),
-                "The data source could not be loaded (network or cache issue)",
-                "Ensure the data has been cached or check network connectivity",
-            ),
+            detail=_problem_detail(exc.summary, exc.reason, exc.fix),
         ) from exc
 
     # Story 28.2 / AC-7: Add incumbent columns to data-fusion output
@@ -731,8 +754,8 @@ async def generate_population(request: GeneratePopulationRequest) -> GeneratePop
         AssumptionRecordItem(
             step_index=record.step_index,
             step_label=record.step_label,
-            method=getattr(record.assumption, "method", "unknown"),
-            description=getattr(record.assumption, "description", ""),
+            method=record.assumption.method_name,
+            description=_describe_assumption(record.assumption),
         )
         for record in result.assumption_chain.records
     ]

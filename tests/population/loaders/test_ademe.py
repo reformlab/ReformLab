@@ -84,7 +84,7 @@ class TestADEMELoaderSchema:
         assert isinstance(schema, pa.Schema)
         expected_names = [
             "element_id", "name_fr", "attribute_name_fr", "line_type",
-            "unit_fr", "total_co2e", "co2_fossil", "ch4_fossil",
+            "status", "unit_fr", "total_co2e", "co2_fossil", "ch4_fossil",
             "ch4_biogenic", "n2o", "co2_biogenic", "other_ghg",
             "geography", "sub_geography", "contributor",
         ]
@@ -125,27 +125,30 @@ class TestADEMELoaderFetch:
             table = loader._fetch(config)
 
         assert isinstance(table, pa.Table)
-        assert table.num_rows == 4
+        assert table.num_rows == 5
         assert table.schema.names == loader.schema().names
 
         # Check element_id column (int64)
         ids = table.column("element_id").to_pylist()
-        assert ids[0] == 1234
-        assert ids[2] == 9012
+        assert ids[:3] == [25763, 13515, 26621]
 
-        # Check numeric emission values
+        # The file writes its numbers with a comma, exponents included: 2,69 and 3,00E-05
         total = table.column("total_co2e").to_pylist()
-        assert total[0] == 0.227
-        assert total[1] == 3.25
+        assert total == [2.69, 0.243, 0.227, 3e-05, 0.082]
+        assert table.column("other_ghg").to_pylist()[2] == 0.0123
+        assert table.column("n2o").null_count == 2
 
         # Check French text with accents
         names = table.column("name_fr").to_pylist()
-        assert names[0] == "Gaz naturel"
-        assert names[2] == "\xc9lectricit\xe9"  # Électricité
+        assert names[1] == "Gaz naturel"
+        assert names[4] == "Electricit\xe9"  # Electricité
+
+        # Out-of-date factors can be told apart
+        assert table.column("status").to_pylist()[3:] == ["Valide g\xe9n\xe9rique", "Archiv\xe9"]
 
         # Check geography with accents
         geo = table.column("geography").to_pylist()
-        assert "m\xe9tropolitaine" in geo[0]  # métropolitaine
+        assert geo[0] == "France continentale"
 
 
 # ====================================================================
@@ -161,11 +164,12 @@ class TestADEMELoaderFetchEncodingFallback:
         # Build a valid UTF-8 CSV (not Windows-1252)
         utf8_csv = (
             "Identifiant de l'\xe9l\xe9ment;Nom base fran\xe7ais;Nom attribut fran\xe7ais;"
-            "Type Ligne;Unit\xe9 fran\xe7ais;Total poste non d\xe9compos\xe9;CO2f;CH4f;"
-            "CH4b;N2O;CO2b;Autre GES;Localisation g\xe9ographique;"
+            "Type Ligne;Statut de l'\xe9l\xe9ment;Unit\xe9 fran\xe7ais;"
+            "Total poste non d\xe9compos\xe9;CO2f;CH4f;"
+            "CH4b;N2O;CO2b;Autres GES;Localisation g\xe9ographique;"
             "Sous-localisation g\xe9ographique fran\xe7ais;Contributeur\r\n"
-            "1234;Gaz naturel;PCI;\xc9l\xe9ment;kgCO2e/kWh PCI;0.227;0.205;0.004;"
-            "0;0.018;0;0;France m\xe9tropolitaine;;ADEME\r\n"
+            "1234;Gaz naturel;PCI;El\xe9ment;Valide g\xe9n\xe9rique;kgCO2e/kWh PCI;0,227;0,205;0,004;"
+            "0;0,018;0;0;France m\xe9tropolitaine;;ADEME\r\n"
         ).encode("utf-8")
 
         loader = get_ademe_loader("base_carbone", cache=source_cache)
@@ -249,14 +253,14 @@ class TestADEMELoaderDownloadIntegration:
             pop1, manifest1 = loader.download(config)
             assert mock_url.called
 
-        assert pop1.primary_table.num_rows == 4
+        assert pop1.primary_table.num_rows == 5
 
         # Second call: cache hit -> no network
         with patch("urllib.request.urlopen") as mock_url2:
             pop2, manifest2 = loader.download(config)
             mock_url2.assert_not_called()
 
-        assert pop2.primary_table.num_rows == 4
+        assert pop2.primary_table.num_rows == 5
         assert pop2.primary_table.schema.equals(pop1.primary_table.schema)
 
 
@@ -349,5 +353,6 @@ class TestADEMEDataset:
         ds = ADEMEDataset(dataset_id="test", description="test", url="https://example.com")
         assert ds.encoding == "windows-1252"
         assert ds.separator == ";"
+        assert ds.decimal_point == ","
         assert ds.null_markers == ("",)
         assert ds.columns == ()

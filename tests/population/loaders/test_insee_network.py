@@ -10,6 +10,7 @@ Implements Story 11.2 (Implement INSEE data source loader).
 
 from __future__ import annotations
 
+import statistics
 from pathlib import Path
 
 import pytest
@@ -33,6 +34,33 @@ class TestINSEELoaderRealDownload:
 
         # Filosofi commune-level should have thousands of communes
         assert table.num_rows > 30000
-        assert "commune_code" in table.schema.names
-        assert "median_income" in table.schema.names
         assert table.schema.equals(loader.schema())
+
+        # Median standard of living in Paris in 2021: https://www.insee.fr/fr/statistiques/7752770
+        rows = {row["commune_code"]: row for row in table.to_pylist()}
+        assert rows["75056"]["median_income"] == 29_730
+        # The households of the municipalities add up to those of France, about 30 million
+        households = sum(row["nb_fiscal_households"] or 0 for row in rows.values())
+        assert households == pytest.approx(30.3e6, rel=0.02)
+
+    @pytest.mark.parametrize(
+        ("dataset_id", "median", "usual_first_decile"),
+        [
+            # Benefits raise the lowest incomes: the first decile is higher once they are counted.
+            ("filosofi_2021_iris_declared", "median_declared_income", 7_330),
+            ("filosofi_2021_iris_disposable", "median_disposable_income", 11_770),
+        ],
+    )
+    def test_filosofi_iris_real_download(
+        self, tmp_path: Path, dataset_id: str, median: str, usual_first_decile: int
+    ) -> None:
+        loader = get_insee_loader(dataset_id, cache=SourceCache(cache_root=tmp_path / "cache"))
+        pop, _manifest = loader.download(make_insee_config(dataset_id))
+        table = pop.primary_table
+
+        assert table.num_rows > 15_000
+        assert table.schema.equals(loader.schema())
+        known = [row for row in table.to_pylist() if row["decile_1"] is not None]
+        assert len(known) > 10_000
+        assert all(row["decile_1"] < row[median] < row["decile_9"] for row in known)
+        assert statistics.median(row["decile_1"] for row in known) == usual_first_decile

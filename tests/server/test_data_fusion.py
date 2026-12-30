@@ -8,10 +8,18 @@ AC-1 through AC-5 from Story 17.1.
 
 from __future__ import annotations
 
+import io
+import zipfile
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pyarrow as pa
+import pytest
 from fastapi.testclient import TestClient
+
+from reformlab.population.methods.base import MergeAssumption
+
+_FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 
 # ============================================================================
 # AC-1: Data source browsing — GET /api/data-fusion/sources
@@ -202,9 +210,8 @@ def _make_mock_pipeline_result(row_count: int = 100) -> MagicMock:
         {
             "commune_code": ["01001"] * row_count,
             "median_income": [21_000.0] * row_count,
-            "region_code": ["84"] * row_count,
-            "fuel_type": ["diesel"] * row_count,
-            "fleet_count_2022": [100] * row_count,
+            "fuel_type": ["Diesel"] * row_count,
+            "fleet_count_2026": [100] * row_count,
         }
     )
 
@@ -233,10 +240,10 @@ def _make_mock_pipeline_result(row_count: int = 100) -> MagicMock:
     mock_assumption = MagicMock()
     mock_assumption.step_index = 0
     mock_assumption.step_label = "merged"
-    mock_assumption.assumption = MagicMock()
-    mock_assumption.assumption.method = "UniformMergeMethod"
-    mock_assumption.assumption.description = "Uniform random matching with replacement"
-    mock_assumption.assumption.is_default = True
+    # The real class: a mock would accept the name of a field that does not exist.
+    mock_assumption.assumption = MergeAssumption(
+        method_name="uniform", statement="Uniform random matching with replacement", details={}
+    )
 
     mock_chain = MagicMock()
     mock_chain.records = (mock_assumption,)
@@ -419,8 +426,14 @@ class TestGeneratePopulation:
             },
         )
         data = response.json()
-        assert "assumption_chain" in data
-        assert isinstance(data["assumption_chain"], list)
+        assert data["assumption_chain"] == [
+            {
+                "step_index": 0,
+                "step_label": "merged",
+                "method": "uniform",
+                "description": "Uniform random matching with replacement",
+            }
+        ]
 
     @patch("reformlab.server.routes.data_fusion._execute_pipeline")
     def test_same_seed_returns_identical_result(
@@ -496,3 +509,77 @@ class TestGeneratePopulation:
             },
         )
         assert response.status_code == 401
+
+
+# ============================================================================
+# From the published files to the answer: only the download is replaced
+# ============================================================================
+
+
+@pytest.fixture()
+def published_files(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, bytes]:
+    """Serve real lines of the INSEE and SDES files instead of downloading them."""
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w") as zf:
+        zf.write(_FIXTURES / "insee" / "filosofi_2021_commune.csv", "FILO2021_DISP_COM.csv")
+    files = {
+        "insee.fr": archive.getvalue(),
+        "developpement-durable.gouv.fr": (_FIXTURES / "sdes" / "vehicle_fleet.csv").read_bytes(),
+    }
+
+    def urlopen(url: str, **_options: object) -> io.BytesIO:
+        return io.BytesIO(next(content for host, content in files.items() if host in url))
+
+    monkeypatch.setattr("urllib.request.urlopen", urlopen)
+    monkeypatch.setattr("reformlab.population.loaders.cache._DEFAULT_CACHE_ROOT", tmp_path)
+    return files
+
+
+_INSEE_AND_SDES = {
+    "sources": [
+        {"provider": "insee", "dataset_id": "filosofi_2021_commune"},
+        {"provider": "sdes", "dataset_id": "vehicle_fleet"},
+    ],
+    "merge_method": "uniform",
+    "seed": 42,
+}
+
+
+class TestPublishedFiles:
+    """The server reads the published files, and explains it when their format changes."""
+
+    @pytest.mark.usefixtures("published_files")
+    def test_two_sources_that_share_a_column_are_merged(
+        self, client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        response = client.post("/api/data-fusion/generate", headers=auth_headers, json=_INSEE_AND_SDES)
+
+        assert response.status_code == 200, response.json()
+        data = response.json()
+        assert data["summary"]["record_count"] == 3
+        assert data["summary"]["columns"].count("commune_code") == 1
+        assert {"median_income", "fuel_type", "fleet_count_2026"} <= set(data["summary"]["columns"])
+        (assumption,) = data["assumption_chain"]
+        assert assumption["method"] == "uniform"
+        assert "no correlation" in assumption["description"]
+        assert assumption["description"].endswith(
+            "Both sources have commune_code: the values of the first one are kept."
+        )
+
+    def test_a_renamed_column_is_named_on_screen(
+        self, client: TestClient, auth_headers: dict[str, str], published_files: dict[str, bytes]
+    ) -> None:
+        host = "developpement-durable.gouv.fr"
+        published_files[host] = published_files[host].replace(b"CARBURANT", b"ENERGIE")
+
+        for response in (
+            client.get("/api/data-fusion/sources/sdes/vehicle_fleet/preview", headers=auth_headers),
+            client.get("/api/data-fusion/sources/sdes/vehicle_fleet/profile", headers=auth_headers),
+            client.post("/api/data-fusion/generate", headers=auth_headers, json=_INSEE_AND_SDES),
+        ):
+            assert response.status_code == 500
+            detail = response.json()["detail"]
+            assert detail["what"] == "The publisher changed the format of the file"
+            assert detail["why"].startswith("sdes/vehicle_fleet has no column 'CARBURANT'. Its columns are: ")
+            assert "ENERGIE" in detail["why"]
+            assert detail["fix"]

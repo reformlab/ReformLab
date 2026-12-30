@@ -26,11 +26,11 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
 import pyarrow as pa
-import pyarrow.csv as pcsv
 
 from reformlab.computation.ingestion import DataSchema
 from reformlab.data.descriptor import DatasetDescriptor
 from reformlab.population.loaders.base import CachedLoader, SourceConfig
+from reformlab.population.loaders.csv_columns import read_columns
 from reformlab.population.loaders.errors import DataSourceValidationError
 
 if TYPE_CHECKING:
@@ -48,6 +48,7 @@ class INSEEDataset:
 
     The ``columns`` field defines the raw-to-project column rename mapping.
     Each inner tuple is ``(raw_insee_column_name, project_column_name)``.
+    ``file_in_zip`` names the data file among those of the archive.
     """
 
     dataset_id: str
@@ -56,91 +57,66 @@ class INSEEDataset:
     file_format: Literal["csv", "zip"]
     encoding: str = "utf-8"
     separator: str = ";"
-    null_markers: tuple[str, ...] = ("s", "nd", "")
+    decimal_point: str = ","
+    # s: statistical secrecy, so: not applicable, nd and ns: not available, not significant.
+    null_markers: tuple[str, ...] = ("s", "so", "nd", "ns", "")
     columns: tuple[tuple[str, str], ...] = ()
+    file_in_zip: str = ""
 
 
 # ====================================================================
 # Dataset catalog
 # ====================================================================
 
+# The 5th decile is the median: the files give it once, under the name of the median.
+_DECILES = (1, 2, 3, 4, 6, 7, 8, 9)
+
 _FILOSOFI_2021_COMMUNE_COLUMNS: tuple[tuple[str, str], ...] = (
     ("CODGEO", "commune_code"),
-    ("LIBGEO", "commune_name"),
-    ("NBMENFISC21", "nb_fiscal_households"),
-    ("MED21", "median_income"),
-    ("D121", "decile_1"),
-    ("D221", "decile_2"),
-    ("D321", "decile_3"),
-    ("D421", "decile_4"),
-    ("D521", "decile_5"),
-    ("D621", "decile_6"),
-    ("D721", "decile_7"),
-    ("D821", "decile_8"),
-    ("D921", "decile_9"),
+    ("NBMEN21", "nb_fiscal_households"),
+    ("Q221", "median_income"),
+    *((f"D{d}21", f"decile_{d}") for d in _DECILES),
 )
 
 _FILOSOFI_2021_IRIS_DECLARED_COLUMNS: tuple[tuple[str, str], ...] = (
     ("IRIS", "iris_code"),
-    ("LIBIRIS", "iris_name"),
-    ("COM", "commune_code"),
-    ("LIBCOM", "commune_name"),
     ("DEC_MED21", "median_declared_income"),
-    ("DEC_D121", "decile_1"),
-    ("DEC_D221", "decile_2"),
-    ("DEC_D321", "decile_3"),
-    ("DEC_D421", "decile_4"),
-    ("DEC_D521", "decile_5"),
-    ("DEC_D621", "decile_6"),
-    ("DEC_D721", "decile_7"),
-    ("DEC_D821", "decile_8"),
-    ("DEC_D921", "decile_9"),
+    *((f"DEC_D{d}21", f"decile_{d}") for d in _DECILES),
 )
 
 _FILOSOFI_2021_IRIS_DISPOSABLE_COLUMNS: tuple[tuple[str, str], ...] = (
     ("IRIS", "iris_code"),
-    ("LIBIRIS", "iris_name"),
-    ("COM", "commune_code"),
-    ("LIBCOM", "commune_name"),
     ("DISP_MED21", "median_disposable_income"),
-    ("DISP_D121", "decile_1"),
-    ("DISP_D221", "decile_2"),
-    ("DISP_D321", "decile_3"),
-    ("DISP_D421", "decile_4"),
-    ("DISP_D521", "decile_5"),
-    ("DISP_D621", "decile_6"),
-    ("DISP_D721", "decile_7"),
-    ("DISP_D821", "decile_8"),
-    ("DISP_D921", "decile_9"),
+    *((f"DISP_D{d}21", f"decile_{d}") for d in _DECILES),
 )
 
 
 INSEE_CATALOG: dict[str, INSEEDataset] = {
     "filosofi_2021_commune": INSEEDataset(
         dataset_id="filosofi_2021_commune",
-        description="Filosofi 2021 commune-level income data (deciles D1-D9, median, poverty rate)",
-        url="https://www.insee.fr/fr/statistiques/fichier/7758831/indic-struct-distrib-revenu-2021-COMMUNES.zip",
+        description="Standard of living by municipality in 2021 (Filosofi): disposable income per "
+        "consumption unit, median and deciles",
+        url="https://www.insee.fr/fr/statistiques/fichier/7756855/indic-struct-distrib-revenu-2021-COMMUNES_csv.zip",
         file_format="zip",
-        encoding="utf-8",
-        separator=";",
+        file_in_zip="FILO2021_DISP_COM.csv",
         columns=_FILOSOFI_2021_COMMUNE_COLUMNS,
     ),
     "filosofi_2021_iris_declared": INSEEDataset(
         dataset_id="filosofi_2021_iris_declared",
-        description="Filosofi 2021 IRIS-level declared income (quartiles/deciles)",
+        description="Declared income by neighbourhood (IRIS) in 2021 (Filosofi): per consumption unit, "
+        "before benefits and taxes, median and deciles",
         url="https://www.insee.fr/fr/statistiques/fichier/8229323/BASE_TD_FILO_IRIS_2021_DEC_CSV.zip",
         file_format="zip",
-        encoding="utf-8",
-        separator=";",
+        file_in_zip="BASE_TD_FILO_IRIS_2021_DEC.csv",
         columns=_FILOSOFI_2021_IRIS_DECLARED_COLUMNS,
     ),
     "filosofi_2021_iris_disposable": INSEEDataset(
         dataset_id="filosofi_2021_iris_disposable",
-        description="Filosofi 2021 IRIS-level disposable income (quartiles/deciles)",
+        description="Standard of living by neighbourhood (IRIS) in 2021 (Filosofi): disposable income per "
+        "consumption unit, median and deciles",
         url="https://www.insee.fr/fr/statistiques/fichier/8229323/BASE_TD_FILO_IRIS_2021_DISP_CSV.zip",
         file_format="zip",
-        encoding="utf-8",
-        separator=";",
+        file_in_zip="BASE_TD_FILO_IRIS_2021_DISP.csv",
         columns=_FILOSOFI_2021_IRIS_DISPOSABLE_COLUMNS,
     ),
 }
@@ -157,66 +133,25 @@ AVAILABLE_DATASETS = INSEE_AVAILABLE_DATASETS
 # ====================================================================
 
 
-def _commune_schema() -> pa.Schema:
-    return pa.schema([
-        pa.field("commune_code", pa.utf8()),
-        pa.field("commune_name", pa.utf8()),
-        pa.field("nb_fiscal_households", pa.float64()),
-        pa.field("median_income", pa.float64()),
-        pa.field("decile_1", pa.float64()),
-        pa.field("decile_2", pa.float64()),
-        pa.field("decile_3", pa.float64()),
-        pa.field("decile_4", pa.float64()),
-        pa.field("decile_5", pa.float64()),
-        pa.field("decile_6", pa.float64()),
-        pa.field("decile_7", pa.float64()),
-        pa.field("decile_8", pa.float64()),
-        pa.field("decile_9", pa.float64()),
-    ])
-
-
-def _iris_declared_schema() -> pa.Schema:
-    return pa.schema([
-        pa.field("iris_code", pa.utf8()),
-        pa.field("iris_name", pa.utf8()),
-        pa.field("commune_code", pa.utf8()),
-        pa.field("commune_name", pa.utf8()),
-        pa.field("median_declared_income", pa.float64()),
-        pa.field("decile_1", pa.float64()),
-        pa.field("decile_2", pa.float64()),
-        pa.field("decile_3", pa.float64()),
-        pa.field("decile_4", pa.float64()),
-        pa.field("decile_5", pa.float64()),
-        pa.field("decile_6", pa.float64()),
-        pa.field("decile_7", pa.float64()),
-        pa.field("decile_8", pa.float64()),
-        pa.field("decile_9", pa.float64()),
-    ])
-
-
-def _iris_disposable_schema() -> pa.Schema:
-    return pa.schema([
-        pa.field("iris_code", pa.utf8()),
-        pa.field("iris_name", pa.utf8()),
-        pa.field("commune_code", pa.utf8()),
-        pa.field("commune_name", pa.utf8()),
-        pa.field("median_disposable_income", pa.float64()),
-        pa.field("decile_1", pa.float64()),
-        pa.field("decile_2", pa.float64()),
-        pa.field("decile_3", pa.float64()),
-        pa.field("decile_4", pa.float64()),
-        pa.field("decile_5", pa.float64()),
-        pa.field("decile_6", pa.float64()),
-        pa.field("decile_7", pa.float64()),
-        pa.field("decile_8", pa.float64()),
-        pa.field("decile_9", pa.float64()),
-    ])
-
+_DECILE_FIELDS = [pa.field(f"decile_{d}", pa.float64()) for d in _DECILES]
 
 _DATASET_SCHEMAS: dict[str, pa.Schema] = {
-    "filosofi_2021_commune": _commune_schema(),
-    "filosofi_2021_iris_declared": _iris_declared_schema(),
-    "filosofi_2021_iris_disposable": _iris_disposable_schema(),
+    "filosofi_2021_commune": pa.schema([
+        pa.field("commune_code", pa.utf8()),
+        pa.field("nb_fiscal_households", pa.float64()),
+        pa.field("median_income", pa.float64()),
+        *_DECILE_FIELDS,
+    ]),
+    "filosofi_2021_iris_declared": pa.schema([
+        pa.field("iris_code", pa.utf8()),
+        pa.field("median_declared_income", pa.float64()),
+        *_DECILE_FIELDS,
+    ]),
+    "filosofi_2021_iris_disposable": pa.schema([
+        pa.field("iris_code", pa.utf8()),
+        pa.field("median_disposable_income", pa.float64()),
+        *_DECILE_FIELDS,
+    ]),
 }
 
 
@@ -327,25 +262,14 @@ class INSEELoader(CachedLoader):
 
         try:
             with zipfile.ZipFile(io.BytesIO(raw_bytes)) as zf:
-                csv_entries = [
-                    name for name in zf.namelist()
-                    if name.lower().endswith(".csv")
-                ]
-                if len(csv_entries) == 0:
+                if self._dataset.file_in_zip not in zf.namelist():
                     raise DataSourceValidationError(
-                        summary="No CSV file in ZIP archive",
-                        reason=f"ZIP archive for insee/{self._dataset.dataset_id} "
-                        f"contains no .csv files. Archive contents: {zf.namelist()}",
-                        fix="Check the INSEE download URL — the archive format may have changed",
+                        summary="The publisher changed the content of the archive",
+                        reason=f"insee/{self._dataset.dataset_id} has no file "
+                        f"'{self._dataset.file_in_zip}'. It holds: {', '.join(zf.namelist())}",
+                        fix="Update file_in_zip for this dataset in reformlab/population/loaders/insee.py",
                     )
-                if len(csv_entries) > 1:
-                    raise DataSourceValidationError(
-                        summary="Multiple CSV files in ZIP archive",
-                        reason=f"ZIP archive for insee/{self._dataset.dataset_id} "
-                        f"contains {len(csv_entries)} CSV files: {csv_entries}",
-                        fix="Update the loader to select the correct CSV file from the archive",
-                    )
-                return zf.read(csv_entries[0])
+                return zf.read(self._dataset.file_in_zip)
         except zipfile.BadZipFile as exc:
             raise DataSourceValidationError(
                 summary="Invalid ZIP archive",
@@ -355,55 +279,18 @@ class INSEELoader(CachedLoader):
             ) from exc
 
     def _parse_csv(self, csv_bytes: bytes) -> pa.Table:
-        """Parse CSV bytes into a pa.Table with schema enforcement.
-
-        Tries UTF-8 first, falls back to Latin-1 on decode error.
-        """
+        """Parse CSV bytes into a pa.Table. UTF-8 first, then Latin-1."""
         ds = self._dataset
-        raw_names = [col[0] for col in ds.columns]
-        project_names = [col[1] for col in ds.columns]
-        expected_schema = self.schema()
-
-        # Build column_types mapping using RAW column names
-        column_types: dict[str, pa.DataType] = {}
-        for raw_name, proj_name in ds.columns:
-            field = expected_schema.field(proj_name)
-            column_types[raw_name] = field.type
-
-        convert_options = pcsv.ConvertOptions(
-            null_values=list(ds.null_markers),
-            column_types=column_types,
-            include_columns=raw_names,
+        return read_columns(
+            csv_bytes,
+            source=f"insee/{ds.dataset_id}",
+            columns=ds.columns,
+            schema=self.schema(),
+            encodings=(ds.encoding, "latin-1"),
+            separator=ds.separator,
+            null_markers=ds.null_markers,
+            decimal_point=ds.decimal_point,
         )
-        parse_options = pcsv.ParseOptions(delimiter=ds.separator)
-
-        # Try primary encoding, fallback to latin-1 on decode error
-        read_options = pcsv.ReadOptions(encoding=ds.encoding)
-        try:
-            table = pcsv.read_csv(
-                io.BytesIO(csv_bytes),
-                read_options=read_options,
-                parse_options=parse_options,
-                convert_options=convert_options,
-            )
-        except pa.ArrowInvalid:
-            self._logger.debug(
-                "event=encoding_fallback provider=insee dataset_id=%s "
-                "primary=%s fallback=latin-1",
-                ds.dataset_id,
-                ds.encoding,
-            )
-            fallback_options = pcsv.ReadOptions(encoding="latin-1")
-            table = pcsv.read_csv(
-                io.BytesIO(csv_bytes),
-                read_options=fallback_options,
-                parse_options=parse_options,
-                convert_options=convert_options,
-            )
-
-        # Rename columns from raw INSEE names to project names
-        table = table.rename_columns(project_names)
-        return table
 
 
 # ====================================================================

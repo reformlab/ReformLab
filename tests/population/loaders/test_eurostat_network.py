@@ -26,7 +26,7 @@ class TestEurostatNetworkDownload:
     """Real network downloads from Eurostat SDMX API."""
 
     def test_ilc_di01_download(self, source_cache: SourceCache) -> None:
-        """Download ilc_di01 (income distribution, ~75 KB compressed)."""
+        """Download ilc_di01 (income distribution, ~900 KB compressed)."""
         loader = get_eurostat_loader("ilc_di01", cache=source_cache)
         config = make_eurostat_config("ilc_di01")
         pop, manifest = loader.download(config)
@@ -36,9 +36,16 @@ class TestEurostatNetworkDownload:
         assert table.num_rows > 100
         assert table.schema.equals(loader.schema())
 
-        # Verify France data exists
-        countries = table.column("country").to_pylist()
-        assert "FR" in countries
+        # France 2021: Eurostat gives 24.2 % of income to the top tenth, and a median of 22 732 euros
+        france = {
+            (row["quantile"], row["indicator"]): row["value"]
+            for row in table.to_pylist()
+            if (row["country"], row["time_period"], row["currency"]) == ("FR", "2021", "EUR")
+        }
+        tenths = [france[(f"D{i}", "SHARE")] for i in range(1, 11)]
+        assert sum(tenths) == pytest.approx(100, abs=0.6)
+        assert tenths[9] == pytest.approx(24.2, abs=0.5)
+        assert france[("D5", "TC")] == pytest.approx(22_732, rel=0.02)
 
     def test_nrg_d_hhq_download(self, source_cache: SourceCache) -> None:
         """Download nrg_d_hhq (household energy consumption)."""

@@ -17,7 +17,6 @@ available datasets).
 from __future__ import annotations
 
 import http.client
-import io
 import logging
 import urllib.error
 import urllib.request
@@ -25,11 +24,11 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import pyarrow as pa
-import pyarrow.csv as pcsv
 
 from reformlab.computation.ingestion import DataSchema
 from reformlab.data.descriptor import DatasetDescriptor
 from reformlab.population.loaders.base import CachedLoader, SourceConfig
+from reformlab.population.loaders.csv_columns import read_columns
 from reformlab.population.loaders.errors import DataSourceValidationError
 
 if TYPE_CHECKING:
@@ -54,6 +53,7 @@ class ADEMEDataset:
     url: str
     encoding: str = "windows-1252"
     separator: str = ";"
+    decimal_point: str = ","
     null_markers: tuple[str, ...] = ("",)
     columns: tuple[tuple[str, str], ...] = ()
 
@@ -67,6 +67,7 @@ _BASE_CARBONE_COLUMNS: tuple[tuple[str, str], ...] = (
     ("Nom base fran\xe7ais", "name_fr"),
     ("Nom attribut fran\xe7ais", "attribute_name_fr"),
     ("Type Ligne", "line_type"),
+    ("Statut de l'\xe9l\xe9ment", "status"),
     ("Unit\xe9 fran\xe7ais", "unit_fr"),
     ("Total poste non d\xe9compos\xe9", "total_co2e"),
     ("CO2f", "co2_fossil"),
@@ -74,7 +75,7 @@ _BASE_CARBONE_COLUMNS: tuple[tuple[str, str], ...] = (
     ("CH4b", "ch4_biogenic"),
     ("N2O", "n2o"),
     ("CO2b", "co2_biogenic"),
-    ("Autre GES", "other_ghg"),
+    ("Autres GES", "other_ghg"),
     ("Localisation g\xe9ographique", "geography"),
     ("Sous-localisation g\xe9ographique fran\xe7ais", "sub_geography"),
     ("Contributeur", "contributor"),
@@ -83,7 +84,7 @@ _BASE_CARBONE_COLUMNS: tuple[tuple[str, str], ...] = (
 ADEME_CATALOG: dict[str, ADEMEDataset] = {
     "base_carbone": ADEMEDataset(
         dataset_id="base_carbone",
-        description="Base Carbone V23.6 emission factors (CSV from data.gouv.fr)",
+        description="Base Carbone emission factors. Those whose status is 'Archiv\xe9' are out of date",
         url="https://www.data.gouv.fr/api/1/datasets/r/ac6a3044-459c-4520-b85a-7e1740f7cd1f",
         columns=_BASE_CARBONE_COLUMNS,
     ),
@@ -104,6 +105,7 @@ def _base_carbone_schema() -> pa.Schema:
         pa.field("name_fr", pa.utf8()),
         pa.field("attribute_name_fr", pa.utf8()),
         pa.field("line_type", pa.utf8()),
+        pa.field("status", pa.utf8()),
         pa.field("unit_fr", pa.utf8()),
         pa.field("total_co2e", pa.float64()),
         pa.field("co2_fossil", pa.float64()),
@@ -215,66 +217,18 @@ class ADEMELoader(CachedLoader):
         return table
 
     def _parse_csv(self, csv_bytes: bytes) -> pa.Table:
-        """Parse CSV bytes into a pa.Table with schema enforcement.
-
-        Tries Windows-1252 first, falls back to UTF-8 on decode error.
-        """
+        """Parse CSV bytes into a pa.Table. Windows-1252 first, then UTF-8 if the columns are not found."""
         ds = self._dataset
-        raw_names = [col[0] for col in ds.columns]
-        project_names = [col[1] for col in ds.columns]
-        expected_schema = self.schema()
-
-        # Build column_types mapping using RAW column names
-        column_types: dict[str, pa.DataType] = {}
-        for raw_name, proj_name in ds.columns:
-            column_types[raw_name] = expected_schema.field(proj_name).type
-
-        convert_options = pcsv.ConvertOptions(
-            null_values=list(ds.null_markers),
-            column_types=column_types,
-            include_columns=raw_names,
+        return read_columns(
+            csv_bytes,
+            source=f"ademe/{ds.dataset_id}",
+            columns=ds.columns,
+            schema=self.schema(),
+            encodings=(ds.encoding, "utf-8"),
+            separator=ds.separator,
+            null_markers=ds.null_markers,
+            decimal_point=ds.decimal_point,
         )
-        parse_options = pcsv.ParseOptions(delimiter=ds.separator)
-
-        # Try primary encoding (Windows-1252), fallback to UTF-8 on decode error.
-        # ArrowInvalid: byte sequence invalid for the encoding.
-        # ArrowKeyError: decoding succeeded but column names are garbled
-        # (UTF-8 multi-byte chars decoded as Windows-1252 produce different names).
-        read_options = pcsv.ReadOptions(encoding=ds.encoding)
-        try:
-            table = pcsv.read_csv(
-                io.BytesIO(csv_bytes),
-                read_options=read_options,
-                parse_options=parse_options,
-                convert_options=convert_options,
-            )
-        except (pa.ArrowInvalid, pa.lib.ArrowKeyError):
-            self._logger.debug(
-                "event=encoding_fallback provider=ademe dataset_id=%s "
-                "primary=%s fallback=utf-8",
-                ds.dataset_id,
-                ds.encoding,
-            )
-            fallback_options = pcsv.ReadOptions(encoding="utf-8")
-            try:
-                table = pcsv.read_csv(
-                    io.BytesIO(csv_bytes),
-                    read_options=fallback_options,
-                    parse_options=parse_options,
-                    convert_options=convert_options,
-                )
-            except (pa.ArrowInvalid, pa.lib.ArrowKeyError) as exc2:
-                raise DataSourceValidationError(
-                    summary="CSV parsing failed",
-                    reason=f"ademe/{ds.dataset_id} could not be decoded as "
-                    f"{ds.encoding} or utf-8: {exc2}",
-                    fix="Check the ADEME source URL — the file encoding "
-                    "may have changed",
-                ) from exc2
-
-        # Rename columns from raw French names to project names
-        table = table.rename_columns(project_names)
-        return table
 
 
 # ====================================================================

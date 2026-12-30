@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import gzip
 import http.client
-import io
 import logging
 import urllib.error
 import urllib.request
@@ -23,11 +22,11 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import pyarrow as pa
-import pyarrow.csv as pcsv
 
 from reformlab.computation.ingestion import DataSchema
 from reformlab.data.descriptor import DatasetDescriptor
 from reformlab.population.loaders.base import CachedLoader, SourceConfig
+from reformlab.population.loaders.csv_columns import read_columns
 from reformlab.population.loaders.errors import DataSourceValidationError
 
 if TYPE_CHECKING:
@@ -62,9 +61,9 @@ class EurostatDataset:
 
 _ILC_DI01_COLUMNS: tuple[tuple[str, str], ...] = (
     ("freq", "frequency"),
-    ("quantile", "quantile"),
-    ("indic_il", "indicator"),
-    ("currency", "currency"),
+    ("quant_inc", "quantile"),
+    ("statinfo", "indicator"),
+    ("unit", "currency"),
     ("geo", "country"),
     ("TIME_PERIOD", "time_period"),
     ("OBS_VALUE", "value"),
@@ -85,7 +84,7 @@ _NRG_D_HHQ_COLUMNS: tuple[tuple[str, str], ...] = (
 EUROSTAT_CATALOG: dict[str, EurostatDataset] = {
     "ilc_di01": EurostatDataset(
         dataset_id="ilc_di01",
-        description="Income distribution by quantile (EU-SILC deciles D1-D10, shares/EUR)",
+        description="Income distribution by quantile (EU-SILC): share of national income, top cut-off point",
         url="https://ec.europa.eu/eurostat/api/dissemination/sdmx/2.1/data/ilc_di01?format=SDMX-CSV&compressed=true",
         columns=_ILC_DI01_COLUMNS,
     ),
@@ -248,33 +247,15 @@ class EurostatLoader(CachedLoader):
     def _parse_csv(self, csv_bytes: bytes) -> pa.Table:
         """Parse SDMX-CSV bytes into a pa.Table with schema enforcement."""
         ds = self._dataset
-        raw_names = [col[0] for col in ds.columns]
-        project_names = [col[1] for col in ds.columns]
-        expected_schema = self.schema()
-
-        # Build column_types mapping using RAW column names
-        column_types: dict[str, pa.DataType] = {}
-        for raw_name, proj_name in ds.columns:
-            column_types[raw_name] = expected_schema.field(proj_name).type
-
-        convert_options = pcsv.ConvertOptions(
-            null_values=list(ds.null_markers),
-            column_types=column_types,
-            include_columns=raw_names,
+        return read_columns(
+            csv_bytes,
+            source=f"eurostat/{ds.dataset_id}",
+            columns=ds.columns,
+            schema=self.schema(),
+            encodings=(ds.encoding,),
+            separator=ds.separator,
+            null_markers=ds.null_markers,
         )
-        parse_options = pcsv.ParseOptions(delimiter=ds.separator)
-        read_options = pcsv.ReadOptions(encoding=ds.encoding)
-
-        table = pcsv.read_csv(
-            io.BytesIO(csv_bytes),
-            read_options=read_options,
-            parse_options=parse_options,
-            convert_options=convert_options,
-        )
-
-        # Rename columns from raw SDMX names to project names
-        table = table.rename_columns(project_names)
-        return table
 
 
 # ====================================================================
