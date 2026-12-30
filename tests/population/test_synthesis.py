@@ -191,7 +191,8 @@ def test_a_recipe_describes_the_file_next_to_it(population: str) -> None:
         for count in step["counts"]:
             name = count["label"]["en"]
             if name.startswith("SHA-256 of "):
-                assert hash_file(POPULATIONS / population / name.removeprefix("SHA-256 of ")) == count["value"]
+                file = POPULATIONS / population / name.removeprefix("SHA-256 of ")
+                assert hash_file(file) == count["value"]
     assert hash_file(POPULATIONS / population / recipe["output"]["file"]) == recipe["output"]["sha256"]
     page = (POPULATIONS / population / "_sources.md").read_text(encoding="utf-8")
     for source in recipe["sources"]:
