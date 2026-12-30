@@ -77,6 +77,7 @@ export function Bars({ lines, panels, drawing, width }: ChartOf<"bars">) {
       amounts={amounts}
       tick={values[0].tick ?? values[0].text}
       letters={Math.max(0, ...texts.map(({ length }) => length))}
+      ranged={series.some((one) => rows.some((row) => row[`${one.key} range`]))}
       lying={lying}
       following={following}
       beside={stacks.length}

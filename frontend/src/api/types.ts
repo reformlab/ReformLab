@@ -70,6 +70,22 @@ export type StartingPoint = ComparisonPoint | "tax_law";
 /** What sorts households into tenths: income by consumption unit, by part of the income tax, or income alone. */
 export type TenthsBy = "standard_of_living" | "income_per_part" | "income";
 
+/** What the server says of a run next to its figures. */
+export interface AboutRun {
+  population_name: Written | null;
+  population_years: number[];
+  weighted: boolean;
+  unit: Unit;
+  compared_with: StartingPoint;
+  /** EUR per tonne of CO2; null when the run is not compared with current law. */
+  current_law_rate: number | null;
+  /** Whether households buy cars and heating systems during the run. */
+  investment_decisions: boolean;
+  tenths_by: TenthsBy;
+  keep: Keep;
+  group_columns: GroupColumn[];
+}
+
 /** One entry per year and tenth of households; tenth 0 stands for all households. */
 export interface EffectsResponse {
   data: {
@@ -87,31 +103,9 @@ export interface EffectsResponse {
     /** What the State gains compared with the starting point. */
     budget: number[];
   };
-  metadata: {
-    population_name: Written | null;
-    population_years: number[];
-    weighted: boolean;
-    unit: Unit;
-    compared_with: StartingPoint;
+  metadata: AboutRun & {
     /** What the State expected the policy to cost, in EUR, and how far from it this run is. Null when no figure is known. */
     official_cost: { amount: number; gap: number; source: string } | null;
-    /** EUR per tonne of CO2; null when the run is not compared with current law. */
-    current_law_rate: number | null;
-    /** Whether households buy cars and heating systems during the run. */
-    investment_decisions: boolean;
-    tenths_by: TenthsBy;
-    keep: Keep;
-    group_columns: GroupColumn[];
-  };
-}
-
-/** One entry per year and value of a column, which has the name of this column. */
-export interface GroupEffectsResponse {
-  data: Record<string, (string | number | boolean | null)[]> & {
-    year: number[];
-    households: number[];
-    mean_income: number[];
-    mean_effect: number[];
   };
 }
 
