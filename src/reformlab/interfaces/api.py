@@ -12,7 +12,7 @@ import logging
 import os
 import uuid
 import warnings
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, fields, replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -29,7 +29,9 @@ if TYPE_CHECKING:
     from reformlab.governance.manifest import AssumptionEntry
     from reformlab.governance.memory import MemoryEstimate
     from reformlab.interfaces.errors import SimulationError
+    from reformlab.investment import InvestmentRun
     from reformlab.orchestrator.runner import Step, StepError, YearState
+    from reformlab.templates.carbon_tax.current_law import ComparisonPoint
     from reformlab.templates.portfolios.portfolio import PolicyPortfolio
     from reformlab.templates.schema import PolicyParameters, Scenario
 
@@ -398,6 +400,49 @@ def compare_with_current_law(
         panel_output=PanelOutput(panel),
         manifest=replace(result.manifest, assumptions=assumptions),
         groups=None,  # they were made without this income
+    )
+
+
+def run_with_decisions(
+    simulate: Callable[[ComputationAdapter], SimulationResult],
+    investment: InvestmentRun,
+    adapter: ComputationAdapter,
+    *,
+    population_path: Path | None,
+    seed: int | None = None,
+    compare_with: ComparisonPoint = "current_law",
+) -> SimulationResult:
+    """Run policies while households decide what they buy, and say what their reaction changes.
+
+    The policies are simulated twice: with what households then decide, and as if they still decided as under
+    current law. The effect is the sum of the two parts, see ``indicators.effects``.
+
+    Args:
+        simulate: Runs the policies with the adapter that it receives: ``run_policy_set``, for example.
+        investment: The decisions, with the policies, the households and the years of ``simulate``.
+    """
+    from reformlab.orchestrator.panel import PanelOutput
+    from reformlab.templates.carbon_tax.current_law import UNCHANGED_INCOME, comparison_entry
+
+    entry = investment.entry  # a decision that cannot be used stops here, before the run
+    after, before = investment.adapters(adapter)
+    result, unchanged = simulate(after), simulate(before)
+    need = Text("The effect of what households decide", "L'effet de ce que les ménages décident")
+    panel, other = (run.households(need).table for run in (result, unchanged))
+    panel = panel.append_column(UNCHANGED_INCOME, other.column("disposable_income"))
+    assumptions = [*result.manifest.assumptions, entry]
+    if compare_with == "no_carbon_tax":
+        assumptions.append(comparison_entry(compare_with))
+    result = replace(
+        result,
+        panel_output=PanelOutput(panel),
+        manifest=replace(result.manifest, assumptions=assumptions),
+        groups=None,
+    )
+    if compare_with == "no_carbon_tax":
+        return result
+    return compare_with_current_law(
+        result, before, population_path=population_path, seed=seed, rate=investment.law_rate
     )
 
 

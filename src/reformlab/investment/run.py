@@ -5,19 +5,29 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from functools import cached_property
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pyarrow as pa
+import pyarrow.compute as pc
 
 from reformlab.data.emission_factors import KG_CO2_PER_UNIT
 from reformlab.data.weights import household_tenths, household_weights
-from reformlab.investment.decision import Condition, Decision
-from reformlab.investment.model import Model, Path
-from reformlab.investment.reader import DECISIONS_FOLDER, check_columns, read_decision, with_variant
+from reformlab.indicators.groups import DECILE, check_group_by
+from reformlab.investment.decision import Condition, Decision, named, refusal
+from reformlab.investment.model import Model, Path, Policies
+from reformlab.investment.reader import (
+    DECISIONS_FOLDER,
+    check_together,
+    read_decision,
+    with_policy,
+    with_variant,
+)
 from reformlab.investment.situations import TENTH, Situations, alike
+from reformlab.orchestrator.panel import kinds_of_household
+from reformlab.orchestrator.panel import values_of as values_of_column
 from reformlab.templates.carbon_tax.compute import ENERGY_COLUMN_TO_FACTOR
 from reformlab.templates.carbon_tax.current_law import CURRENT_LAW_RATE, CURRENT_LAW_SOURCE, current_law
 from reformlab.templates.carbon_tax.sensitivity import (
@@ -28,7 +38,7 @@ from reformlab.templates.carbon_tax.sensitivity import (
     scale_energy,
 )
 from reformlab.templates.schema import CarbonTaxParameters
-from reformlab.text import Text, in_both
+from reformlab.text import Refusal, Text, in_both
 
 if TYPE_CHECKING:
     from reformlab.computation.adapter import ComputationAdapter
@@ -48,6 +58,28 @@ VAT: dict[str, Any] = {
     "value": 20,
     "source": Text.same("SDES, Bilan énergétique de la France pour 2017, figure 1.3.3.1"),
 }
+
+# What the model leaves out, whatever the decision. The files say what is particular to theirs
+LEFT_OUT = (
+    Text(
+        "Households expect the carbon tax of the year they choose to stay the same.",
+        "Les ménages s'attendent à ce que la taxe carbone de l'année de leur choix ne change plus.",
+    ),
+    Text(
+        "Policies change what is chosen, not when households choose nor how much they use what they have.",
+        "Les politiques changent ce qui est choisi, pas le moment du choix ni l'usage de ce que l'on a.",
+    ),
+    Text(
+        "What is chosen in a year counts from the next 1 January.",
+        "Ce qui est choisi dans l'année compte à partir du 1er janvier suivant.",
+    ),
+    Text(
+        "The effects count the carbon tax only. The price of what is chosen, the aid received and the energy "
+        "that is not taxed change the choice, but are not counted in incomes nor in the public budget.",
+        "Les effets ne comptent que la taxe carbone. Le prix de ce qui est choisi, l'aide reçue et l'énergie "
+        "non taxée changent le choix, mais ne sont comptés ni dans les revenus ni dans le budget public.",
+    ),
+)
 
 # What the energy of each household is multiplied by, for each energy column
 Scale = Mapping[str, np.ndarray]
@@ -75,10 +107,12 @@ class InvestmentAdapter:
 class Outcome:
     """What some decisions give over the years: the model, its two paths, and the kind of each household.
 
-    The model follows one household of each kind: see ``InvestmentRun._outcome``.
+    ``changed`` is what the policies change. The model follows one household of each kind: see
+    ``InvestmentRun._outcome``.
     """
 
     model: Model
+    changed: Policies
     policies: Path
     law: Path
     kind: np.ndarray
@@ -90,31 +124,42 @@ class Outcome:
 
 @dataclass(frozen=True)
 class InvestmentRun:
-    """The decisions of households during one run, under its policies and under today's law."""
+    """The decisions of households during one run, under its policies and under today's law.
+
+    ``policies`` are the carbon taxes. ``changes`` are the other policies: for each decision, the new value of
+    some of its costs or barriers, such as an aid, in all the years simulated.
+    """
 
     decisions: tuple[Decision, ...]
     population: pa.Table
     policies: tuple[CarbonTaxParameters, ...]
     years: range
     law_rate: float = CURRENT_LAW_RATE
+    changes: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        first = max(decision.first_year or self.years[0] for decision in self.decisions)
-        if self.years[0] < first:
-            raise ValueError(
-                Text(
-                    f"Purchases are known from {first} on, and the run starts in {self.years[0]}",
-                    f"Les achats sont connus à partir de {first}, et la simulation commence en "
-                    f"{self.years[0]}",
+        check_together(self.decisions, self.changes, [*self.population.column_names, TENTH])
+        for decision in self.decisions:
+            first, start = decision.first_year or self.years[0], self.years[0]
+            if start < first:
+                raise refusal(
+                    decision.name,
+                    Text(
+                        f"It is known from {first} on, and the run starts in {start}",
+                        f"Elle est connue à partir de {first}, et la simulation commence en {start}",
+                    ),
+                    Text(
+                        f"Start the run in {first} or later", f"Commencez la simulation en {first} ou après"
+                    ),
                 )
-            )
-        check_columns(self.decisions, {*self.population.column_names, TENTH})
         if not set(TENTHS) <= set(self._tenths):
-            raise ValueError(
+            raise Refusal(
+                Text("Households cannot decide", "Les ménages ne peuvent pas décider"),
                 Text(
                     "The population has no household in some tenths",
                     "La population n'a aucun ménage dans certains dixièmes",
-                )
+                ),
+                Text("Choose another population", "Choisissez une autre population"),
             )
 
     @cached_property
@@ -146,16 +191,19 @@ class InvestmentRun:
         Those that the decisions cannot tell apart are followed as one, with the sum of their weights. The
         carbon tax cannot tell them apart either: what it adds to a price depends on the tenth only.
         """
-        columns = columns_read(self.population, decisions)
-        first, kind = alike([columns[name] for name in sorted(columns)])
+        changed = [with_policy(decision, self.changes.get(decision.id, {})) for decision in decisions]
+        columns, after = (columns_read(self.population, some) for some in (decisions, changed))
+        classes = {name: after[name] for decision in changed for name in decision.classes if name in after}
+        first, kind = alike([of[name] for of in (columns, classes) for name in sorted(of)])
         weight = np.bincount(kind, household_weights(self.population))
         model = Model(decisions, {name: column[first] for name, column in columns.items()}, weight)
         added = {
             year: {column: price[first] for column, price in prices.items()}
             for year, prices in self._added_prices.items()
         }
-        law = model.follow(self.years[-1], {})
-        return Outcome(model, model.follow(self.years[-1], added, law), law, kind)
+        policies = Policies(added, changed, {name: of[first] for name, of in classes.items()})
+        law = model.follow(self.years)
+        return Outcome(model, policies, model.follow(self.years, policies, law), law, kind)
 
     @cached_property
     def _variants(self) -> list[tuple[Mapping[str, Any], Outcome]]:
@@ -213,6 +261,45 @@ class InvestmentRun:
                 results[year] += effects
         return results
 
+    def choices(self, by: str = DECILE) -> pa.Table:
+        """Return how likely each option is in each group of households, before the policies and after.
+
+        One row for each year, decision, way, option and group. ``weight`` is how many choose in the year.
+        ``before`` and ``after`` are about the same households, those who have to choose under the law. Among
+        the tenths, group 0 stands for all households.
+
+        Raises:
+            GroupingRefused: If the column ``by`` does not make groups.
+        """
+        labels, group = self._grouped(by)
+        weights, central = household_weights(self.population), self._central
+
+        def in_all(of_each_kind: np.ndarray) -> np.ndarray:
+            total = np.bincount(group, weights * of_each_kind[central.kind], minlength=len(labels))
+            return np.append(total.sum(), total[1:]) if by == DECILE else total
+
+        rows = []
+        for year in self.years:
+            for choice in central.model.choices(year, central.law, central.changed):
+                where = {"year": year, "decision": choice.decision.id, "way": choice.way.id}
+                deciders = in_all(choice.deciders)
+                for option, *taken in zip(choice.way.options, choice.before, choice.after, strict=True):
+                    before, after = (in_all(chance) for chance in taken)
+                    for i in np.flatnonzero(deciders):
+                        chances = {"before": before[i] / deciders[i], "after": after[i] / deciders[i]}
+                        about = {"option": option.id, "group": labels[i]}
+                        rows.append({**where, **about, **chances, "weight": deciders[i]})
+        return pa.Table.from_pylist(rows)
+
+    def _grouped(self, by: str) -> tuple[list[Any], np.ndarray]:
+        """Return the name of each group, and the position of the group of each household."""
+        if by == DECILE:
+            return [0, *TENTHS], self._tenths
+        check_group_by(self.population, [by])
+        column = self.population[kinds_of_household(self.population)[by]]
+        labels = values_of_column(column)
+        return labels, pc.index_in(column, pa.array(labels, column.type)).to_numpy()
+
     def equipment(self) -> dict[str, Any]:
         """Return the share of households that own each thing followed: each year, in all and by tenth."""
         variants = [outcome.policies for _, outcome in self._variants]
@@ -237,6 +324,7 @@ class InvestmentRun:
             for year in self.years
         }
 
+    @cached_property
     def entry(self) -> AssumptionEntry:
         """Return the manifest entry: the decisions with every value used, and what households then own."""
         return {
@@ -244,14 +332,17 @@ class InvestmentRun:
             "value": {
                 "order": [in_both(decision.name) for decision in self.decisions],
                 "decisions": [dict(decision.written) for decision in self.decisions],
+                "changes": {name: dict(values) for name, values in self.changes.items()},
                 "vat": VAT,
                 "current_law_rate": self.law_rate,
                 "current_law_source": CURRENT_LAW_SOURCE,
                 "equipment": self.equipment(),
             },
             "source": Text(
-                f"The files in {DECISIONS_FOLDER}/ of the population; each value has its own source",
-                f"Les fichiers de {DECISIONS_FOLDER}/ de la population ; chaque valeur a sa propre source",
+                f"The files in {DECISIONS_FOLDER}/ of the population, then the decisions given with the run; "
+                "each value has its own source",
+                f"Les fichiers de {DECISIONS_FOLDER}/ de la population, puis les décisions données avec la "
+                "simulation ; chaque valeur a sa propre source",
             ),
             "is_default": False,
         }
@@ -272,11 +363,25 @@ def columns_read(population: pa.Table, decisions: Sequence[Decision]) -> dict[st
         absent = {name: value for name, value in decision.start.items() if name not in households.columns}
         households = households.with_columns({k: np.full(len(households), v) for k, v in absent.items()})
         for name, rules in decision.classes.items():
-            met = np.stack([who.met(households) for _, who in rules])
+            with named(decision):
+                met = np.stack([who.met(households) for _, who in rules])
             classes = np.array([label for label, _ in rules])
             households = households.with_columns({name: classes[met.argmax(axis=0)]})  # the first one met
     chosen_on = {TENTH}.union(*(decision.columns for decision in decisions))
     return {name: column for name, column in households.columns.items() if name in chosen_on}
+
+
+def assumptions_of(decisions: Sequence[Decision]) -> list[Text]:
+    """Return what the decisions leave out, then what the model does."""
+    said = [text for decision in decisions for text in decision.assumptions]
+    for name in (in_both(d.name) for d in decisions if not d.energies & ENERGY_COLUMN_TO_FACTOR.keys()):
+        said.append(
+            Text(
+                f"No carbon tax changes '{name.en}': its options change no fuel that is taxed.",
+                f"Aucune taxe carbone ne change « {name.fr} » : aucune option ne change un carburant taxé.",
+            )
+        )
+    return [*dict.fromkeys(said), *LEFT_OUT]
 
 
 def values_of(decisions: Sequence[Decision]) -> list[tuple[Mapping[str, Any], tuple[float, float] | None]]:
@@ -316,4 +421,5 @@ def recorded_run(
 ) -> InvestmentRun:
     """Rebuild the decisions of a run from its manifest: a run keeps the values it was made with."""
     decisions = tuple(read_decision(written) for written in recorded["decisions"])
-    return InvestmentRun(decisions, population, tuple(policies), years, float(recorded["current_law_rate"]))
+    rate = float(recorded["current_law_rate"])
+    return InvestmentRun(decisions, population, tuple(policies), years, rate, recorded.get("changes", {}))

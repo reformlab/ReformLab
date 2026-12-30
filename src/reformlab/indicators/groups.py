@@ -34,7 +34,7 @@ from reformlab.orchestrator.panel import (
     kinds_of_household,
     why_not_a_kind,
 )
-from reformlab.templates.carbon_tax.current_law import CURRENT_LAW_INCOME
+from reformlab.templates.carbon_tax.current_law import CURRENT_LAW_INCOME, UNCHANGED_INCOME
 from reformlab.text import Text, listed
 
 # The group of households that is computed from their income, instead of read from a column.
@@ -191,6 +191,9 @@ def effects(groups: pa.Table, column: str = DECILE) -> pa.Table:
     else the income without any carbon tax. Tenths are the same in both cases: households
     are sorted before any carbon tax. Tenth 0 stands for all households. A tenth without
     households has no row, and the mean gain of nobody has no value.
+
+    When households decide what they buy, ``mean_effect`` is the sum of ``mean_effect_unchanged``, if they
+    decided as under current law, and ``mean_reaction``, what their new decisions change.
     """
     table = put_together(groups, "year", column)
     if column == DECILE:
@@ -209,6 +212,9 @@ def effects(groups: pa.Table, column: str = DECILE) -> pa.Table:
         "mean_gain": _mean(table, "gains", "winners"),
         "mean_loss": _mean(table, "losses", "losers"),
     }
+    if UNCHANGED_INCOME in table.column_names:
+        figures["mean_effect_unchanged"] = (numbers(table, UNCHANGED_INCOME) - before) / households
+        figures["mean_reaction"] = figures["mean_effect"] - figures["mean_effect_unchanged"]
     answer = table.select(["year", column])
     for name, values in figures.items():
         answer = answer.append_column(name, pa.array(values, from_pandas=True))  # nan: no value

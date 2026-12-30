@@ -28,7 +28,7 @@ import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.csv as pa_csv
 
-from reformlab.investment import Decision, read_decision
+from reformlab.investment import Decision, read_decision, with_variant
 from reformlab.investment.model import Model, Year
 from reformlab.investment.model import Path as Years
 from reformlab.investment.run import columns_read
@@ -95,22 +95,18 @@ def observed(survey: Path) -> dict[str, np.ndarray]:
 
 def decision_of(path: Path, shares: np.ndarray | None = None) -> Decision:
     """Read a decision without its barriers, and with these shares if they are given."""
-    written = {**json.loads(path.read_text(encoding="utf-8")), "barriers": []}
+    given = dict.fromkeys(("landlords", "aid_unknown"), 0.0)
     if shares is not None:
-        given = dict(
-            zip(("heat_pump_chosen", "wood_chosen", "electric_chosen"), shares[1:].tolist(), strict=True)
-        )
-        written["values"] = [
-            {**value, "value": given.get(value["name"], value["value"])} for value in written["values"]
-        ]
-    return read_decision(written)
+        chosen = ("heat_pump_chosen", "wood_chosen", "electric_chosen")
+        given |= dict(zip(chosen, shares[1:].tolist(), strict=True))
+    return with_variant(read_decision(json.loads(path.read_text(encoding="utf-8"))), {"set": given})
 
 
 def predicted(known: Decision, asked: Decision, homes: pa.Table) -> np.ndarray:
     """Return the chance of each option, in %, when ``asked`` meets the constants of ``known``."""
     model = Model((known,), columns_read(homes, [known]), homes["household_weight"].to_numpy())
     rows = Situations.of(columns_read(homes, [asked]), homes["household_weight"].to_numpy())
-    return 100 * model.chances(asked, asked.ways[0], rows, Year(2023, rows, {}, Years()))
+    return 100 * model.chances(asked, asked.ways[0], rows, Year(2023, rows, Years()))
 
 
 def figures(seen: Mapping[str, np.ndarray] = IN_2019) -> list[tuple[str, float, float, int]]:
