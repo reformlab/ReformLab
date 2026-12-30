@@ -5,12 +5,13 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from reformlab.interfaces.errors import RUN_AGAIN, HouseholdsNotKept, SimulationError
-from reformlab.text import Text
+from reformlab.text import Text, listed
 
 if TYPE_CHECKING:
     import pyarrow as pa
@@ -19,6 +20,7 @@ if TYPE_CHECKING:
 
     from reformlab.governance.manifest import RunManifest
     from reformlab.indicators import IndicatorResult
+    from reformlab.indicators.views import View
     from reformlab.orchestrator.panel import PanelOutput
     from reformlab.orchestrator.runner import YearState
 
@@ -56,8 +58,8 @@ class SimulationResult:
         """The most detailed table that the run kept: households, else groups, else none."""
         return self.panel_output if self.panel_output is not None else self.groups
 
-    def by_group(self, column: str = "decile") -> pa.Table:
-        """Return the table of groups that has this column, or the tenths of households.
+    def by_group(self, *columns: str) -> pa.Table:
+        """Return the table of groups that has these columns, besides the tenths of households.
 
         Raises:
             HouseholdsNotKept: If the run kept other groups only.
@@ -65,10 +67,22 @@ class SimulationResult:
         """
         from reformlab.indicators.groups import DECILE, group_columns, group_households
 
-        if self.groups is not None and column in (DECILE, *group_columns(self.groups.schema)):
+        others = [column for column in columns if column != DECILE]
+        if self.groups is not None and set(others) <= set(group_columns(self.groups.schema)):
             return self.groups
-        households = self.households(Text(f"The effect by '{column}'", f"L'effet par « {column} »")).table
-        return group_households(households, () if column == DECILE else (column,))
+        names = listed(others)
+        households = self.households(Text(f"The effect by {names.en}", f"L'effet par {names.fr}")).table
+        return group_households(households, others)
+
+    def view(self, name: str, by: Sequence[str] = (), year: int | None = None) -> View:
+        """Return the table of a chart: ``means``, ``spread``, ``distribution``, ``points`` or ``budget``.
+
+        See ``indicators/views.py``. ``by`` takes ``year``, ``decile`` and the columns of the
+        population that make groups.
+        """
+        from reformlab.indicators.views import view_of
+
+        return view_of(self, name, by, year)
 
     def households(self, need: Text = Text("This", "Ceci")) -> PanelOutput:
         """Return the table of households, or say why ``need`` cannot be done without it."""
