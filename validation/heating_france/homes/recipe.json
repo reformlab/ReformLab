@@ -1,0 +1,21 @@
+{
+  "id": "heating-france-homes",
+  "title": {
+    "en": "Homes of France in 2019, by type",
+    "fr": "Logements de France en 2019, par type"
+  },
+  "description": {
+    "en": "fr-households-2019 as a few hundred types. Homes are told apart by tenth, dwelling, heating and number of persons (5 or more together), houses on gas also by tenure and region: the others have 'any' there. A type seen in fewer than 10 households of the survey is left out, and the others of its tenth stand for it. Department 77 stands for the Paris region, 59 for the rest. Those housed for free are counted with owners.",
+    "fr": "fr-households-2019 en quelques centaines de types. Les logements sont distingués par dixième, type de logement, chauffage et nombre de personnes (5 ou plus ensemble), les maisons au gaz aussi par statut d'occupation et région : les autres y ont « any ». Un type vu dans moins de 10 ménages de l'enquête est écarté, et les autres de son dixième le représentent. Le département 77 représente l'Île-de-France, le 59 le reste de la France. Les ménages logés gratuitement sont comptés avec les propriétaires."
+  },
+  "years": [
+    2019
+  ],
+  "output": {
+    "file": "data.csv",
+    "sha256": "66a06d4feda41963107d119020954cf4f5724620d834b5d8049b4305135d8f92",
+    "rows": 444,
+    "households": 29253104,
+    "unit": "household"
+  }
+}

@@ -144,7 +144,7 @@ export function PopulationRecipe({ population }: { population: PopulationDetail 
             {steps.map((step, i) => (
               <li key={i}>
                 <p className="text-slate-700"><span className="font-medium text-slate-800">{say(step.method)}.</span> {say(step.description)}</p>
-                {step.counts.length > 0 ? <p className="tabular-nums text-slate-600">{figuresText(step.counts)}</p> : null}
+                {step.counts.length > 0 ? <p className="break-words tabular-nums text-slate-600">{figuresText(step.counts)}</p> : null}
                 {step.seed === null ? null : <p className="text-slate-600">{t.recipe.seed(step.seed)}</p>}
               </li>
             ))}

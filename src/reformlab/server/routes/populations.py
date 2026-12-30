@@ -229,6 +229,7 @@ def describe_investment_decisions(
             InvestmentParameter(**{**entry, "role": ROLES[entry["role"]]}, tested_range=tested)
             for entry, tested in values_of(decisions)
         ],
+        words={key: word for decision in decisions for key, word in decision.words.items()},
         assumptions=assumptions_of(decisions),
     )
 

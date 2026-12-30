@@ -25,7 +25,11 @@ const equipment = {
     ...byTenth("policies", [0.5, 30, 0.9, 29]),
     ...byTenth("current_law", [0.5, 30, 0.8, 29.5]),
   },
-  metadata: { current_law_rate: 44.6, assumptions: [text("Neither the price of the new car nor the energy it saves.")] },
+  metadata: {
+    current_law_rate: 44.6,
+    names: { electric_cars: text("Electric cars, among cars owned"), gas_homes: text("Homes heated with gas"), oil_homes: text("Homes heated with oil") },
+    assumptions: [text("Neither the price of the new car nor the energy it saves.")],
+  },
 } as InvestmentResponse;
 
 describe("RunEquipment", () => {

@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+import shutil
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -230,3 +232,32 @@ def test_a_run_without_decisions_has_no_equipment_to_show(api: TestClient) -> No
     other = api.get("/api/populations/made-up-100/investment-decisions").json()
     assert (other["available"], other["parameters"]) == (False, [])
     assert "does not describe" in other["why"]["en"]
+
+
+def test_a_population_with_its_columns_chooses_between_four_heating_systems(
+    api: TestClient, tmp_path: Path
+) -> None:
+    """Houses on gas only, 4.07 % of them a year, with a landlord who does not pay the bill."""
+    repo, population = Path(__file__).resolve().parents[2], tmp_path / "uploaded" / "heating-france-homes"
+    shutil.copytree(repo / "validation" / "heating_france" / "homes", population)
+    shutil.copytree(repo / "examples/populations/fr-households-2019/decisions", population / "decisions")
+
+    shown = api.get("/api/populations/heating-france-homes/investment-decisions").json()
+    assert shown["available"] is True and shown["first_year"] == 2023
+    grouped = {word for p in shown["parameters"] if isinstance(p["value"], dict) for word in p["value"]}
+    assert {word for word in grouped if not word.isdigit()} == set(shown["words"])
+    run_id = _run(api, 100.0, population_id="heating-france-homes", investment_decisions=True)
+    owned = _equipment(api, run_id)
+    names = _indicator(api, "investment", run_id)["metadata"]["names"]
+    assert names["heat_pumps_from_gas"]["fr"] == "Logements passés du gaz à une pompe à chaleur"
+
+    # 4.77 million houses on gas out of 29.25 million homes in 2023: each year 4.07 % of those still on gas
+    # replace their boiler, 18.68 % of them by a heat pump and 8.18 % by something else that is not gas
+    first, second = (owned["heat_pumps_from_gas", year]["current_law"] for year in (2026, 2027))
+    on_gas_in_2026 = 100 * 4.77 / 29.25 * (1 - 0.0407 * 0.2686) ** 3
+    assert second - first == pytest.approx(0.0407 * 0.1868 * on_gas_in_2026, rel=0.002)
+    last = owned["heat_pumps_from_gas", 2035]
+    assert last["policies"] - last["current_law"] == pytest.approx(0.113, abs=0.002)
+    gas = owned["gas_homes", 2035]
+    assert gas["policies"] - gas["current_law"] == pytest.approx(-0.150, abs=0.002)
+    assert _indicator(api, "effects", run_id)["data"]["mean_effect"][-1] < 0

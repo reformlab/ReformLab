@@ -19,6 +19,7 @@ export function mockPopulation(overrides: Partial<PopulationLibraryItem> = {}): 
     years: [2019],
     rows: 100,
     households: 5_000,
+    unit: "household",
     warnings: [],
     checks_passed: 0,
     checks_total: 0,
@@ -41,7 +42,7 @@ export function mockPopulationDetail(overrides: Partial<PopulationDetail> = {}):
       downloaded: "2026-12-30",
       licence: text("Open licence (https://example.org/licence)"),
     }],
-    steps: [{ method: text("scale to a total"), description: text("Gas follows the surface."), seed: null, counts: [{ label: text("rows"), value: 1680 }] }],
+    steps: [{ method: text("scale to a total"), description: text("Gas follows the surface."), seed: null, counts: [{ label: text("rows"), value: 1680 }, { label: text("SHA-256"), value: "9fb8" }] }],
     assumptions: [
       { name: "km", label: text("Diesel cars drive more"), value: 1.58, unit: text("times"), range: text("1 to 1.58"), source: text("S1"), assumption: text("The same in every tenth.") },
       {

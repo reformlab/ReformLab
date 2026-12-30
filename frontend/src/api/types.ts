@@ -104,22 +104,20 @@ export interface GroupEffectsResponse {
   };
 }
 
-export type Equipment = "electric_cars" | "gas_homes" | "oil_homes";
-
-/** Shares in %, one entry per year and equipment. `lowest` and `highest` are for the policies. */
+/** Shares in %, one entry per year and equipment, whose names are in `metadata`. `lowest` and `highest` are for the policies. */
 export interface InvestmentResponse {
   data: {
-    equipment: Equipment[];
+    equipment: string[];
     year: number[];
     policies: number[];
     current_law: number[];
     lowest: number[];
     highest: number[];
   } & Record<`policies_d${number}` | `current_law_d${number}`, number[]>;
-  metadata: { current_law_rate: number; assumptions: Text[] };
+  metadata: { current_law_rate: number; names: Record<string, Text>; assumptions: Text[] };
 }
 
-/** A value behind what households buy: one for all, one per tenth, or one per year. */
+/** A value behind what households buy: one for all, one per tenth, or one per year or group. */
 export interface InvestmentParameter {
   name: string;
   role: Text; // What the value is for
@@ -136,6 +134,7 @@ export interface InvestmentDecisions {
   why: Text | null;
   first_year: number | null;
   parameters: InvestmentParameter[];
+  words: Record<string, Text>; // The groups of households that some values name
   assumptions: Text[];
 }
 
@@ -308,6 +307,9 @@ export interface PopulationCrosstabResponse {
   truncated: boolean;
 }
 
+/** What one line of a population stands for. */
+export type Unit = "household" | "tax_household";
+
 /** A population of the library. One that cannot be used gives its `problem`, and no rows. */
 export interface PopulationLibraryItem {
   id: string;
@@ -316,8 +318,9 @@ export interface PopulationLibraryItem {
   description: Text | null;
   years: number[];
   rows: number | null;
-  /** What the rows stand for: the sum of their weights. */
+  /** How many households or tax households the rows stand for: the sum of their weights. */
   households: number | null;
+  unit: Unit;
   warnings: Written[];
   checks_passed: number;
   checks_total: number;
@@ -338,7 +341,8 @@ export interface RecipeSource {
 /** One figure among several, with the words that say which one. */
 export interface RecipeFigure {
   label: Text;
-  value: number;
+  /** A text is a fingerprint: it is shown as it is. */
+  value: number | string;
 }
 
 export interface RecipeStep {

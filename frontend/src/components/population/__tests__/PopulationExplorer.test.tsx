@@ -26,7 +26,7 @@ beforeEach(() => {
   vi.mocked(getPopulationPreview).mockResolvedValue({
     id: "ten-rows",
     name: "Ten rows",
-    rows: [{ household_id: 1, income: 30_000 }],
+    rows: [{ household_id: 1, income: 624.9998779296875 }],
     columns: [
       { name: "household_id", type: "integer", description: null },
       { name: "income", type: "float", description: text("Disposable income before the policy, EUR per year") },
@@ -45,11 +45,19 @@ describe("PopulationExplorer", () => {
     expect(await screen.findByText("Ten rows")).toBeInTheDocument();
     expect(screen.getByText("10 rows for 26,800,000 households")).toBeInTheDocument();
     expect(screen.getByText("Disposable income before the policy, EUR per year")).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "625" })).toBeInTheDocument();
 
     await userEvent.setup().click(screen.getByRole("tab", { name: /summary/i }));
     expect(await screen.findByText("fuel")).toBeInTheDocument();
     expect(screen.getByText("10.0%")).toBeInTheDocument();
     expect(screen.getByText("26,800,000")).toBeInTheDocument();
+  });
+
+  it("never calls tax households households", async () => {
+    vi.mocked(getPopulation).mockResolvedValue(mockPopulationDetail({ rows: 10, households: 39_000_000, unit: "tax_household" }));
+    render(<PopulationExplorer populationId="ten-rows" firstTab="summary" onBack={vi.fn()} />);
+    expect(await screen.findByText("10 rows for 39,000,000 tax households")).toBeInTheDocument();
+    expect(await screen.findByText("tax households they stand for")).toBeInTheDocument();
   });
 
   it("gives the reason, and no figure, when the server cannot answer", async () => {
@@ -99,7 +107,7 @@ describe("Sources and checks", () => {
     expect(screen.getByText(/fingerprint \(SHA-256\) abc123/)).toBeInTheDocument();
     expect(screen.getByText(/licence: Open licence/)).toHaveTextContent("licence: Open licence (example.org)");
     expect(screen.getByRole("link", { name: "example.org" })).toHaveAttribute("href", "https://example.org/licence");
-    expect(screen.getByText("rows: 1,680")).toBeInTheDocument();
+    expect(screen.getByText("rows: 1,680 · SHA-256: 9fb8")).toBeInTheDocument();
     expect(screen.getByText("The years are mixed.")).toBeInTheDocument();
   });
 
