@@ -8,7 +8,7 @@ import { both, say, t, type Written } from "@/language";
 import type { RunSettings, Scenario } from "@/types/workspace";
 import { whyNoInvestment } from "@/utils/investment";
 import {
-  changesOf, fuelsOf, isTaxReform, listText, missingRates, policiesRequest, policiesText, whyNotOn, wrongValues,
+  changesOf, fuelsOf, hasYearlyValues, isTaxReform, listText, missingRates, policiesRequest, policiesText, whyNotOn, wrongValues,
 } from "@/utils/policies";
 import { missingColumns } from "@/utils/results-kept";
 
@@ -115,14 +115,14 @@ interface Known {
 
 /** What the values changed by a policy lack: the server neither runs nor keeps such a policy. */
 export const whatValuesLack = (policy: Policy, templates: Template[]): string[] =>
-  isTaxReform([policy]) && Object.keys(changesOf(policy)).length === 0
+  !hasYearlyValues(policy, templates) && Object.keys(changesOf(policy)).length === 0
     ? [t.whyNoRun.noChange]
     : wrongValues(policy, templates).map(({ label }) => t.whyNoRun.wrongValue(say(label)));
 
 /** What the policies lack to be simulated. */
 export const whatPoliciesLack = ({ policies, settings }: Scenario, templates: Template[]): string[] =>
   policies.flatMap((policy) => {
-    const years = isTaxReform([policy]) ? [] : missingRates(policy, settings);
+    const years = hasYearlyValues(policy, templates) ? missingRates(policy, settings) : [];
     return [
       ...whatValuesLack(policy, templates),
       ...(years.length > 0 ? [t.whyNoRun.noRate(say(policy.name), listText(years))] : []),

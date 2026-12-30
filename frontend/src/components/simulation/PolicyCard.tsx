@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/** One policy of the scenario: what it does in words, the fuels it taxes and its rate, or what it changes in the law. */
+/** One policy of the scenario: what it does in words, the fuels it taxes, its value for each year and what it changes in the law. */
 
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useAppState } from "@/contexts/AppContext";
 import { say, t } from "@/language";
-import { type Changes, changesOf, type Fuel, FUELS, fuelsOf, isTaxReform, parametersOf, policyText, taxReformWith } from "@/utils/policies";
+import { changesOf, type Fuel, FUELS, fuelsOf, hasYearlyValues, parametersOf, policyText, withChanges } from "@/utils/policies";
 
 interface PolicyCardProps {
   policy: Policy;
@@ -33,9 +33,14 @@ export function PolicyCard({ policy, years, onChange, onRemove }: PolicyCardProp
     onChange({ ...policy, parameters: { ...policy.parameters, covered_categories } });
   };
   const isTax = policy.policy_type === "carbon_tax";
-  const form = (onValues: (changes: Changes) => void) => (
-    <ParametersForm parameters={parametersOf(policy, templates)} changes={changesOf(policy)} onChange={onValues} />
-  );
+  const parameters = parametersOf(policy, templates);
+  const form = parameters.length > 0 ? (
+    <ParametersForm
+      parameters={parameters}
+      changes={changesOf(policy)}
+      onChange={(changes) => { onChange(withChanges(policy, changes, templates)); }}
+    />
+  ) : null;
   return (
     <article aria-label={name} className="space-y-3 rounded-lg border border-slate-200 bg-white p-3">
       <div className="flex items-start justify-between gap-2">
@@ -44,14 +49,10 @@ export function PolicyCard({ policy, years, onChange, onRemove }: PolicyCardProp
           <Trash2 className="h-3.5 w-3.5 text-red-600" />
         </Button>
       </div>
-      {isTaxReform([policy]) ? (
-        <>
-          {policy.parameters.source ? (
-            <p className="text-xs text-slate-600">{t.policies.valuesOfReform}{t.colon}<Source text={String(policy.parameters.source)} /></p>
-          ) : null}
-          {form((changes) => { onChange(taxReformWith(changes, templates)); })}
-        </>
-      ) : (
+      {policy.parameters.source ? (
+        <p className="text-xs text-slate-600">{t.policies.valuesOfReform}{t.colon}<Source text={String(policy.parameters.source)} /></p>
+      ) : null}
+      {hasYearlyValues(policy, templates) ? (
         <>
           <ul className="space-y-1 text-xs text-slate-700">
             {policyText(policy, templates).map((line) => <li key={line}>{line}</li>)}
@@ -75,14 +76,14 @@ export function PolicyCard({ policy, years, onChange, onRemove }: PolicyCardProp
             years={years}
             onChange={(rate_schedule) => { onChange({ ...policy, rate_schedule }); }}
           />
-          {isTax ? null : (
+          {form ? (
             <details open={startsOpen}>
               <summary className="mb-2 cursor-pointer text-xs font-medium text-slate-700">{t.policies.scale}</summary>
-              {form((changes) => { onChange({ ...policy, parameters: { ...policy.parameters, changes } }); })}
+              {form}
             </details>
-          )}
+          ) : null}
         </>
-      )}
+      ) : form}
     </article>
   );
 }
