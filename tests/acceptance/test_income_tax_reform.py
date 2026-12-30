@@ -44,8 +44,8 @@ def test_a_reform_that_cannot_be_computed_is_explained(
     assert answer.status_code == 422, answer.text
     problem = answer.json()
     assert problem["what"]
-    assert why in problem["why"]
-    assert fix in problem["fix"]
+    assert why in problem["why"]["en"]
+    assert fix in problem["fix"]["en"]
 
 
 def test_a_reform_is_not_saved_with_another_policy(api: TestClient) -> None:
@@ -56,8 +56,8 @@ def test_a_reform_is_not_saved_with_another_policy(api: TestClient) -> None:
     answer = api.post("/api/portfolios", json={"name": "both", "policies": policies})
 
     assert answer.status_code == 422, answer.text
-    assert "do not add up" in answer.json()["why"]
-    assert "in one reform" in answer.json()["fix"]
+    assert "do not add up" in answer.json()["why"]["en"]
+    assert "in one reform" in answer.json()["fix"]["en"]
 
 
 def test_a_reform_with_a_typing_error_is_not_saved(api: TestClient) -> None:
@@ -65,7 +65,7 @@ def test_a_reform_with_a_typing_error_is_not_saved(api: TestClient) -> None:
     answer = api.post("/api/portfolios", json={"name": "wrong", "policies": [policy]})
 
     assert answer.status_code == 422, answer.text
-    assert "changees" in answer.json()["what"]
+    assert "changees" in answer.json()["what"]["en"]
 
 
 def test_the_population_says_that_it_counts_tax_households(api: TestClient) -> None:
@@ -74,5 +74,8 @@ def test_the_population_says_that_it_counts_tax_households(api: TestClient) -> N
     assert units["fr-types-2019"] == units["fr-deciles-2017"] == "household"
     columns = api.get("/api/populations/fr-foyers-2019/preview").json()["columns"]
     described = {column["name"]: column["description"] for column in columns}
-    assert described["household_weight"] == "Weight of the row, tax households"
-    assert described["income"] == "Reference tax income, before the tax, EUR per year"
+    assert described["household_weight"] == {
+        "en": "Weight of the row, tax households",
+        "fr": "Poids de la ligne, foyers fiscaux",
+    }
+    assert described["income"]["en"] == "Reference tax income, before the tax, EUR per year"

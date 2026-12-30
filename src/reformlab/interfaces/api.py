@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import logging
 import os
-import re
 import uuid
 import warnings
 from collections.abc import Mapping, Sequence
@@ -22,6 +21,7 @@ from typing import TYPE_CHECKING, Any, Literal
 import yaml
 
 from reformlab.interfaces.result import SimulationResult
+from reformlab.text import Refusal, Text, Written, read_written, said
 
 if TYPE_CHECKING:
     from reformlab.computation.adapter import ComputationAdapter
@@ -74,12 +74,12 @@ class MemoryCheckResult:
     Attributes:
         should_warn: Whether a memory warning should be displayed.
         estimate: MemoryEstimate with usage details.
-        message: Formatted warning message if applicable.
+        message: What the warning says, empty without one.
     """
 
     should_warn: bool
     estimate: MemoryEstimate
-    message: str
+    message: Written
 
 
 def check_memory_requirements(scenario: ScenarioConfig) -> MemoryCheckResult:
@@ -97,7 +97,7 @@ def check_memory_requirements(scenario: ScenarioConfig) -> MemoryCheckResult:
     return MemoryCheckResult(
         should_warn=estimate.exceeds_threshold,
         estimate=estimate,
-        message=str(MemoryWarning(estimate)) if estimate.exceeds_threshold else "",
+        message=MemoryWarning(estimate).text if estimate.exceeds_threshold else "",
     )
 
 
@@ -205,7 +205,7 @@ def run_scenario(
             )
         policy = config.policy
         scenario = ScenarioConfig(
-            template_name=config.name,
+            template_name=str(config.name),
             policy={},
             start_year=config.year_schedule.start_year,
             end_year=config.year_schedule.end_year,
@@ -255,19 +255,19 @@ def run_policy_set(
     """Simulate several policies together, and record all of them in the manifest."""
     from reformlab.indicators.groups import check_group_by
     from reformlab.orchestrator.steps import policy_set_step
-    from reformlab.templates.policy_format import policy_to_dict
+    from reformlab.templates.policy_format import plain, policy_to_dict
 
     policies = [
         {
-            "name": config.name,
+            "name": plain(config.name),
             "policy_type": config.policy.policy_type,
             "policy": policy_to_dict(config.policy),
         }
         for config in portfolio.policies
     ]
     scenario = ScenarioConfig(
-        template_name=portfolio.name,
-        policy={"name": portfolio.name, "policies": policies},
+        template_name=str(portfolio.name),
+        policy={"name": plain(portfolio.name), "policies": policies},
         start_year=start_year,
         end_year=end_year,
         population_path=population_path,
@@ -299,11 +299,18 @@ def keep_groups(
     from reformlab.orchestrator.steps import COMPUTATION_RESULT_KEY
 
     try:
-        groups = group_households(result.households("Grouping").table, group_by)
+        households = result.households(Text("Grouping the results", "Regrouper les résultats"))
+        groups = group_households(households.table, group_by)
     except ValueError as exc:
-        fix = "Keep every household, or run a carbon tax on a population with one row per household"
-        what = "The results cannot be put in groups"
-        raise SimulationError(f"{what} — {exc} — {fix}", cause=exc, fix=fix, status_code=422) from exc
+        raise SimulationError(
+            Text("The results cannot be put in groups", "Les résultats ne peuvent pas être regroupés"),
+            said(exc),
+            Text(
+                "Keep every household, or run a carbon tax on a population with one row per household",
+                "Conservez chaque ménage, ou simulez une taxe carbone sur une population avec une ligne par "
+                "ménage",
+            ),
+        ) from exc
     if keep == "households":
         return replace(result, groups=groups)
     states = {
@@ -345,7 +352,8 @@ def compare_with_current_law(
     keys = ("household_id", "year")
     if result.kept is None or comparison_point(result.manifest.assumptions) == "tax_law":
         return result
-    panel = result.households("The comparison with current law").table
+    need = Text("The comparison with current law", "La comparaison avec la loi actuelle")
+    panel = result.households(need).table
     if not {*keys, "income", "disposable_income"} <= set(panel.column_names):
         return result
 
@@ -367,8 +375,19 @@ def compare_with_current_law(
     law_panel = law.panel_output.table if law.panel_output else None
     if law_panel is None or not all(panel.column(key).equals(law_panel.column(key)) for key in keys):
         raise SimulationError(
-            "Current law could not be computed for the same households",
-            fix="Run the simulation again, or compare with no carbon tax",
+            Text(
+                "The effects cannot be compared with current law",
+                "Les effets ne peuvent pas être comparés à la loi actuelle",
+            ),
+            Text(
+                "It could not be computed for the same households",
+                "Elle n'a pas pu être calculée pour les mêmes ménages",
+            ),
+            Text(
+                "Run the simulation again, or compare with no carbon tax",
+                "Relancez la simulation, ou comparez avec l'absence de taxe carbone",
+            ),
+            status_code=500,
         )
     panel = panel.append_column(CURRENT_LAW_INCOME, law_panel.column("disposable_income"))
     assumptions = [*result.manifest.assumptions, comparison_entry("current_law", rate)]
@@ -386,7 +405,7 @@ def _simulate(
     population: PopulationData,
     steps: tuple[Step, ...],
     *,
-    warnings: list[str],
+    warnings: list[Any],
     initial_state: dict[str, Any] | None = None,
 ) -> SimulationResult:
     """Run the steps for each year, and write the manifest. ``scenario.policy`` is recorded as it is."""
@@ -406,7 +425,7 @@ def _simulate(
     recipe = recipe_of(path, data_hashes["population"]) if path else None
     if path and recipe:
         data_hashes["recipe"] = hash_file(path.parent / RECIPE_FILE)
-        warnings = list(dict.fromkeys([*warnings, *recipe.get("warnings", [])]))
+        warnings = list(dict.fromkeys([*warnings, *map(read_written, recipe.get("warnings", []))]))
 
     try:
         states = run_years(
@@ -419,9 +438,9 @@ def _simulate(
     except StepError as exc:
         raise _failure(exc) from exc
     except NormalizationError as exc:
-        raise SimulationError(exc.what, cause=exc, fix=exc.fix, status_code=422) from exc
+        raise SimulationError(exc.what, exc.why, exc.fix) from exc
 
-    renamed: list[str] = []
+    renamed: list[Text] = []
     if (households := population.tables.get("default")) is not None:
         panel, renamed = describe_households(panel, households)
 
@@ -454,26 +473,27 @@ def _simulate(
 
 def _failure(error: StepError) -> SimulationError:
     """Say what stopped the run, in which year and at which step."""
-    from reformlab.computation.exceptions import ApiMappingError
     from reformlab.interfaces.errors import SimulationError
 
-    context = f"year {error.year}, step '{error.step}'"
-    if error.completed:
-        context += f", completed years: {sorted(error.completed)}"
-    cause = error.__cause__
-    if isinstance(cause, ApiMappingError):  # the user can correct it
-        what, why, fix = (_sanitize_error_text(text) for text in (cause.summary, cause.reason, cause.fix))
-        status_code = 422
+    done = ", ".join(map(str, sorted(error.completed)))
+    where = Text(
+        f"year {error.year}, step '{error.step}'{done and f', completed years: {done}'}",
+        f"année {error.year}, étape « {error.step} »{done and f', années terminées : {done}'}",
+    )
+    cause = error.__cause__ or error
+    if isinstance(cause, Refusal):  # the user can correct it
+        what, why, fix, status_code = cause.what, cause.why, cause.fix, 422
     else:
-        what = "Simulation execution failed"
-        why = _sanitize_error_text(f"{type(cause).__name__}: {cause}")
-        fix = f"Check the engine and the data of year {error.year}"
+        logger.error("event=run_failed %s", where, exc_info=cause)
+        what = Text("The simulation failed", "La simulation a échoué")
+        why = said(cause)
+        fix = Text(
+            f"Check the engine and the data of year {error.year}",
+            f"Vérifiez le moteur de calcul et les données de l'année {error.year}",
+        )
         status_code = 500
     return SimulationError(
-        f"{what} — {why} (failure context: {context}) — {fix}",
-        cause=cause if isinstance(cause, Exception) else error,
-        fix=fix,
-        status_code=status_code,
+        what, Text(f"{why.en} ({where.en})", f"{why.fr} ({where.fr})"), fix, status_code=status_code
     )
 
 
@@ -536,15 +556,14 @@ def _read_scenario(config: ScenarioConfig | Mapping[str, Any] | Path) -> Scenari
     return ScenarioConfig(**values)
 
 
-def _check_before_run(scenario: ScenarioConfig, skip_memory_check: bool) -> list[str]:
+def _check_before_run(scenario: ScenarioConfig, skip_memory_check: bool) -> list[Written]:
     """Refuse years and a file that cannot be used; warn when memory may be too short."""
     from reformlab.interfaces.errors import MemoryWarning, ValidationErrors, ValidationIssue
 
     issues: list[ValidationIssue] = []
 
     def refuse(field_path: str, expected: str, actual: Any, fix: str) -> None:
-        message = f"Configuration error at '{field_path}' — Expected {expected}, got {actual!r} — {fix}"
-        issues.append(ValidationIssue(field_path, expected, actual, fix, message))
+        issues.append(ValidationIssue(field_path, expected, actual, fix))
 
     start, end, path = scenario.start_year, scenario.end_year, scenario.population_path
     if end < start:
@@ -567,20 +586,6 @@ def _check_before_run(scenario: ScenarioConfig, skip_memory_check: bool) -> list
     warnings.warn(MemoryWarning(check.estimate), stacklevel=3)
     logger.warning(check.message)
     return [check.message]
-
-
-_ERROR_PREFIX_RE = re.compile(r"\b[A-Za-z_][A-Za-z0-9_]*Error:\s*")
-
-
-def _sanitize_error_text(value: str) -> str:
-    """Normalize low-level error text for user-facing API messages."""
-    text = " ".join(value.strip().split())
-    if not text:
-        return ""
-    if "traceback" in text.lower():
-        return "An internal error occurred"
-    cleaned = _ERROR_PREFIX_RE.sub("", text)
-    return cleaned.strip(" :-")
 
 
 def resolve_policy(scenario: ScenarioConfig) -> PolicyParameters:

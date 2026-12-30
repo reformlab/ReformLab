@@ -1,9 +1,18 @@
-name: "Carbon tax, higher for high incomes"
-description: >
-  The rate goes from half of the one below for the lowest tenth of incomes to one and a half
-  for the highest. The State keeps what the tax brings in.
-  The 2026 rate is the one in force in France since 2018. Later years are illustrative
-  values, not an official trajectory, nor is the scale by tenth official.
+name:
+  en: "Carbon tax, higher for high incomes"
+  fr: "Taxe carbone, plus forte pour les hauts revenus"
+description:
+  en: >
+    The rate goes from half of the one below for the lowest tenth of incomes to one and a half
+    for the highest. The State keeps what the tax brings in. The 2026 rate is the one in force
+    in France since 2018. Later years are illustrative values, not an official trajectory, nor
+    is the scale by tenth official.
+  fr: >
+    Le taux va de la moitié de celui indiqué ci-dessous pour le premier dixième de revenus à une
+    fois et demie ce taux pour le dernier. L'État conserve ce que la taxe rapporte. Le taux de
+    2026 est celui qui est en vigueur en France depuis 2018. Les années suivantes sont des
+    valeurs d'illustration, pas une trajectoire officielle ; le barème par dixième n'est pas
+    officiel non plus.
 policy_type: carbon_tax
 
 year_schedule:

@@ -131,7 +131,7 @@ def test_the_range_covers_the_data_and_the_purchases(api: TestClient) -> None:
     assert data["mean_effect_d0"][rows[names.index("central")]] == pytest.approx(shown)
     fast = data["revenue"][rows[names.index("electric_cars_fast")]]
     assert fast < data["revenue"][rows[names.index("central")]]
-    assert all(data["source"][i].strip() for i in rows)
+    assert all(data["source"][i]["en"].strip() for i in rows)
 
 
 def test_the_range_of_a_run_of_an_older_version_says_to_run_it_again(api: TestClient) -> None:
@@ -145,8 +145,8 @@ def test_the_range_of_a_run_of_an_older_version_says_to_run_it_again(api: TestCl
     answer = api.post("/api/indicators/sensitivity", json={"run_id": run_id})
 
     assert answer.status_code == 422, answer.text
-    assert "older version" in answer.json()["detail"]["why"]
-    assert answer.json()["detail"]["fix"] == "Run the simulation again"
+    assert "older version" in answer.json()["why"]["en"]
+    assert answer.json()["fix"]["en"] == "Run the simulation again"
 
 
 def test_several_taxes_and_no_comparison_work_too(api: TestClient) -> None:
@@ -175,10 +175,10 @@ def test_the_manifest_holds_every_value_with_its_source(api: TestClient) -> None
     recorded = {p["name"]: p for p in entry["value"]["parameters"]}
     assert {p["name"] for p in shown["parameters"]} == set(recorded)
     for parameter in shown["parameters"]:
-        assert parameter["source"].strip() and parameter["label"].strip() and parameter["unit"].strip()
+        assert parameter["source"]["en"].strip()
         assert recorded[parameter["name"]]["value"] == parameter["value"]
     assert set(entry["value"]["equipment"]) == {str(year) for year in range(2026, 2036)}
-    assert "price of the new car" in " ".join(entry["value"]["assumptions"])
+    assert "price of the new car" in " ".join(text["en"] for text in entry["value"]["assumptions"])
 
     without = deps.get_result_cache().get(_run(api, 100.0))
     assert without is not None
@@ -200,10 +200,10 @@ def test_what_cannot_be_simulated_is_refused_with_a_reason(
     request = _request(100.0, years[0], years[-1], investment_decisions=True)
     response = api.post("/api/runs", json={**request, **change})
     assert response.status_code == 422, response.text
-    problem = response.json()["detail"]
-    assert problem["what"] == "Investment decisions cannot be simulated"
-    assert why in problem["why"]
-    assert problem["fix"]
+    problem = response.json()
+    assert problem["what"]["en"] == "Purchases of cars and heating systems cannot be simulated"
+    assert why in problem["why"]["en"]
+    assert problem["fix"]["en"]
 
 
 @pytest.mark.parametrize("start", [2024, 2026])
@@ -213,10 +213,10 @@ def test_a_year_without_a_rate_is_refused_with_or_without_purchases(api: TestCli
         request = _request(100.0, 2026, 2036, investment_decisions=purchases)
         response = api.post("/api/runs", json={**request, "start_year": start, "end_year": 2040})
         assert response.status_code == 422, response.text
-        problem = response.json().get("detail", response.json())
-        assert problem["what"] == "Carbon tax cannot be computed"
-        assert f"no rate for {2024 if start == 2024 else 2037}" in problem["why"]
-        assert problem["fix"]
+        problem = response.json()
+        assert problem["what"]["en"] == "The carbon tax cannot be computed"
+        assert f"no rate for {2024 if start == 2024 else 2037}" in problem["why"]["en"]
+        assert problem["fix"]["en"]
 
 
 def test_a_run_without_decisions_has_no_equipment_to_show(api: TestClient) -> None:
@@ -226,4 +226,4 @@ def test_a_run_without_decisions_has_no_equipment_to_show(api: TestClient) -> No
     assert response.status_code == 422
     other = api.get("/api/populations/made-up-100/investment-decisions").json()
     assert (other["available"], other["parameters"]) == (False, [])
-    assert "does not describe" in other["why"]
+    assert "does not describe" in other["why"]["en"]

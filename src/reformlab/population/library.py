@@ -14,7 +14,7 @@ import re
 import shutil
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Literal
 
@@ -22,12 +22,16 @@ import pyarrow as pa
 
 from reformlab.data.weights import household_weights, unit_of
 from reformlab.governance.hashing import hash_file
-from reformlab.population.table import EXTENSIONS, PopulationError, in_words, read_table
+from reformlab.population.table import EXTENSIONS, PopulationError, read_table
+from reformlab.text import Text, listed, said
 
 RECIPE_FILE = "recipe.json"
 DATA_FILES = tuple(f"data{extension}" for extension in EXTENSIONS)
 _OUTPUT = ("file", "sha256", "rows", "households")
-_BUILD_AGAIN = "Build this population again, or upload its table on the screen"
+_BUILD_AGAIN = Text(
+    "Build this population again, or upload its table on the screen",
+    "Reconstruisez cette population, ou envoyez son tableau depuis l'écran",
+)
 Origin = Literal["bundled", "uploaded"]
 
 # An id is the name of a folder, and never a path to another one
@@ -72,9 +76,18 @@ class PopulationLibrary:
             if (self._uploaded / population_id).is_dir():
                 return "uploaded"
         raise PopulationError(
-            f"There is no population called '{population_id}'",
-            "This population was deleted, or it was never on this server",
-            "Choose a population of the library, or upload your table",
+            Text(
+                f"There is no population called '{population_id}'",
+                f"Il n'y a pas de population appelée « {population_id} »",
+            ),
+            Text(
+                "This population was deleted, or it was never on this server",
+                "Cette population a été supprimée, ou n'a jamais été sur ce serveur",
+            ),
+            Text(
+                "Choose a population of the library, or upload your table",
+                "Choisissez une population de la liste, ou envoyez votre tableau",
+            ),
             status_code=404,
         )
 
@@ -90,8 +103,11 @@ class PopulationLibrary:
         data = folder / recipe["output"]["file"]
         if data.name not in DATA_FILES or not data.is_file():
             raise PopulationError(
-                f"The households of '{population_id}' are missing",
-                f"Its folder has no file {data.name}",
+                Text(
+                    f"The households of '{population_id}' are missing",
+                    f"Les ménages de « {population_id} » sont absents",
+                ),
+                Text(f"Its folder has no file {data.name}", f"Son dossier n'a pas de fichier {data.name}"),
                 _BUILD_AGAIN,
             )
         return Population(population_id, origin, data, recipe)
@@ -118,7 +134,7 @@ class PopulationLibrary:
             recipe = {
                 "id": population_id,
                 "title": name,
-                "warnings": list(table.warnings),
+                "warnings": [asdict(warning) for warning in table.warnings],
                 "output": output_of(data, table.households),
             }
             text = json.dumps(recipe, indent=2, ensure_ascii=False)
@@ -137,9 +153,14 @@ class PopulationLibrary:
         """
         if self.origin(population_id) == "bundled":
             raise PopulationError(
-                f"'{population_id}' cannot be deleted",
-                "It comes with ReformLab",
-                "Delete only the tables that you uploaded",
+                Text(
+                    f"'{population_id}' cannot be deleted", f"« {population_id} » ne peut pas être supprimée"
+                ),
+                Text("It comes with ReformLab", "Elle est fournie avec ReformLab"),
+                Text(
+                    "Delete only the tables that you uploaded",
+                    "Ne supprimez que les tableaux que vous avez envoyés",
+                ),
                 status_code=403,
             )
         shutil.rmtree(self._folder(population_id, "uploaded"))
@@ -170,17 +191,25 @@ def read_recipe(folder: Path) -> dict[str, Any]:
         absent = [name for name in ("id", "title", "output") if name not in recipe]
         absent = absent or [name for name in _OUTPUT if name not in recipe["output"]]
         if absent:
-            raise ValueError(f"it does not give {in_words(absent)}")
+            names = listed(absent)
+            raise ValueError(Text(f"it does not give {names.en}", f"il ne donne pas {names.fr}"))
     except FileNotFoundError as exc:
         raise PopulationError(
-            f"Nothing describes the population '{folder.name}'",
-            f"Its folder has no {RECIPE_FILE}",
+            Text(
+                f"Nothing describes the population '{folder.name}'",
+                f"Rien ne décrit la population « {folder.name} »",
+            ),
+            Text(f"Its folder has no {RECIPE_FILE}", f"Son dossier n'a pas de fichier {RECIPE_FILE}"),
             _BUILD_AGAIN,
         ) from exc
     except (OSError, ValueError, TypeError) as exc:
+        why = said(exc)
         raise PopulationError(
-            f"The description of the population '{folder.name}' cannot be read",
-            f"{RECIPE_FILE}: {exc}",
+            Text(
+                f"The description of the population '{folder.name}' cannot be read",
+                f"La description de la population « {folder.name} » est illisible",
+            ),
+            Text(f"{RECIPE_FILE}: {why.en}", f"{RECIPE_FILE} : {why.fr}"),
             _BUILD_AGAIN,
         ) from exc
     return recipe
@@ -199,8 +228,14 @@ def recipe_of(data_path: Path, sha256: str) -> dict[str, Any] | None:
         return None
     if recipe["output"]["sha256"] != sha256:
         raise PopulationError(
-            f"The households of '{data_path.parent.name}' are not those that its description gives",
-            f"{data_path.name} changed after {RECIPE_FILE} was written",
+            Text(
+                f"The households of '{data_path.parent.name}' are not those that its description gives",
+                f"Les ménages de « {data_path.parent.name} » ne sont pas ceux que sa description annonce",
+            ),
+            Text(
+                f"{data_path.name} changed after {RECIPE_FILE} was written",
+                f"{data_path.name} a changé après l'écriture de {RECIPE_FILE}",
+            ),
             _BUILD_AGAIN,
         )
     return recipe
