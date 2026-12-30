@@ -15,7 +15,8 @@ from dataclasses import dataclass, field
 from typing import Any, ClassVar
 
 from reformlab.templates.exceptions import TemplateError
-from reformlab.templates.tax_benefit import check_changes
+from reformlab.templates.parameters import Parameter, check_changes
+from reformlab.templates.tax_benefit import TAX_PARAMETERS, WHY_NO_OTHER
 from reformlab.text import Text, Written
 
 _CLASSES: dict[str, type[PolicyParameters]] = {}
@@ -26,6 +27,8 @@ class PolicyParameters:
     """What all policies have in common. Rates are in EUR per tonne of CO2 for a carbon tax."""
 
     policy_type: ClassVar[str] = ""
+    # What a user changes one number at a time. Empty for a type that has another form, such as a carbon tax
+    can_change: ClassVar[tuple[Parameter, ...]] = ()
 
     rate_schedule: dict[int, float]
     exemptions: tuple[dict[str, Any], ...] = ()
@@ -75,12 +78,14 @@ class TaxBenefitParameters(PolicyParameters, policy_type="tax_benefit"):
     ``source`` says where they come from, such as a bill. A choice of the user has none.
     """
 
+    can_change: ClassVar[tuple[Parameter, ...]] = tuple(TAX_PARAMETERS.values())
+
     rate_schedule: dict[int, float] = field(default_factory=dict)  # not used: a reform is of one year
     changes: dict[str, float] = field(default_factory=dict)
     source: str = ""
 
     def __post_init__(self) -> None:
-        check_changes(self.changes)
+        check_changes(self.changes, self.can_change, WHY_NO_OTHER)
 
 
 # The server refuses to simulate the policies below: their amounts have no source yet.
@@ -159,6 +164,14 @@ class YearSchedule:
 
 
 @dataclass(frozen=True)
+class OfficialCost:
+    """What a policy was expected to cost the State, in EUR per year, and who says so."""
+
+    amount: float
+    source: str
+
+
+@dataclass(frozen=True)
 class Scenario:
     """A policy, and the years it is simulated for."""
 
@@ -166,3 +179,4 @@ class Scenario:
     year_schedule: YearSchedule
     policy: PolicyParameters
     description: Written = ""
+    official_cost: OfficialCost | None = None

@@ -16,6 +16,11 @@ import { RunEffects } from "@/components/simulation/RunEffects";
 import type { EffectsResponse, GroupColumn, SensitivityResponse } from "@/api/types";
 
 const [UNCHANGED, DECLARED] = [text("Inputs unchanged"), text("Energy use as declared")];
+/** Only a reform of the income tax shows how many gain and lose. */
+const nobody = (rows: number) => {
+  const [zero, none] = [Array.from({ length: rows }, () => 0), Array.from({ length: rows }, () => null)];
+  return { winners: zero, losers: zero, mean_gain: none, mean_loss: none };
+};
 // Two tenths and two years; the second year doubles the first.
 const effects: EffectsResponse = {
   data: {
@@ -24,6 +29,7 @@ const effects: EffectsResponse = {
     households: [20_000_000, 10_000_000, 10_000_000, 20_000_000, 10_000_000, 10_000_000],
     mean_income: [30_000, 20_000, 40_000, 30_000, 20_000, 40_000],
     mean_effect: [0, 80, -80, 0, 160, -160],
+    ...nobody(6),
     revenue: [5.5e9, 5.5e9, 5.5e9, 11e9, 11e9, 11e9],
     budget: [-2.1e9, -2.1e9, -2.1e9, 3.2e9, 3.2e9, 3.2e9],
   },
@@ -31,6 +37,8 @@ const effects: EffectsResponse = {
     population_name: text("French households, 2017"),
     population_years: [2017],
     weighted: true,
+    unit: "household",
+    official_cost: null,
     compared_with: "current_law",
     current_law_rate: 44.6,
     investment_decisions: false,
@@ -145,6 +153,7 @@ describe("RunEffects", () => {
         households: groups.map((decile) => (decile === 0 ? 100 : 10)),
         mean_income: groups.map(() => 30_000),
         mean_effect: groups.map(() => -80),
+        ...nobody(11),
         revenue: groups.map(() => 8_000),
         budget: groups.map(() => 8_000),
       },
@@ -184,6 +193,14 @@ describe("RunEffects", () => {
     expect(screen.getByText(/no range by group/)).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText("Year shown"), "2027");
     expect(screen.getByRole("cell", { name: "+€360" })).toBeInTheDocument();
+
+    // From one column to another: the page waits for the answer, it does not read the former one
+    vi.mocked(getEffectsByColumn).mockResolvedValue({
+      data: { year: [2027], zone: ["north"], households: [20_000_000], mean_income: [30_000], mean_effect: [-55] },
+    });
+    await userEvent.selectOptions(screen.getByLabelText("By"), "zone");
+    expect(await screen.findByRole("cell", { name: "north" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "-€55" })).toBeInTheDocument();
   });
 
   it("offers no choice of groups when the run has only tenths, and says how they are sorted", async () => {

@@ -124,7 +124,7 @@ class RunRequest(BaseModel):
     @classmethod
     def _validate_rates(cls, value: dict[str, Any]) -> dict[str, Any]:
         rates = value.get("rate_schedule")
-        for year, rate in rates.items() if isinstance(rates, dict) else ():
+        for year, rate in (rates.items() if isinstance(rates, dict) else ()):
             if isinstance(rate, bool) or not isinstance(rate, int | float) or not math.isfinite(rate):
                 raise ValueError(
                     Text(
@@ -218,6 +218,21 @@ class IndicatorResponse(BaseModel):
     warnings: list[str]
 
 
+class ParameterItem(BaseModel):
+    """What a user can change in a policy: see ``templates/parameters.py``."""
+
+    model_config = {"from_attributes": True}
+    name: str
+    group: Text
+    label: Text
+    unit: Text
+    percent: bool
+    in_force: float
+    lowest: float
+    highest: float
+    source: str
+
+
 class TemplateItem(BaseModel):
     id: str
     name: Written
@@ -226,6 +241,9 @@ class TemplateItem(BaseModel):
     runtime_availability: RuntimeAvailability = "live_unavailable"
     availability_reason: Text | None = None
     default_policy: dict[str, Any]
+    parameters: list[ParameterItem]
+    start_year: int
+    end_year: int
 
 
 # ---------------------------------------------------------------------------

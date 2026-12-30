@@ -6,7 +6,7 @@
 ``examples/populations/fr-households-2019/decisions/`` has aid by income class and barriers.
 
 - ``who`` can decide: a condition on the columns of the population. ``rate``: the share of them who do so
-  each year.
+  each year. Without it, all of them.
 - ``options``: the choices. The ``share`` who took each one in a year observed sets how much households like
   it, all that is not a cost. One option may leave its share out: it takes the rest.
 - An option costs its ``price``, less its ``aid``, plus the bills of the energy burnt afterwards (``energy``,
@@ -186,7 +186,8 @@ def check_together(decisions: Sequence[Decision], changed: Collection[str], colu
         why = Text(
             "A policy changes it, but it is not there", "Une politique la change, mais elle est absente"
         )
-        raise refusal(absent, why, _choose(ids))
+        fix = Text("Turn on these decisions, or give this one", "Activez ces décisions, ou donnez celle-ci")
+        raise refusal(absent, why, _choose(ids) if ids else fix)
 
     known, before = set(columns), set(columns)  # before: what is known when classes are made
     states = {decision.owned.column: decision.owned.states for decision in decisions if decision.owned}
@@ -258,7 +259,7 @@ class _Reader:
             _one_of("role", entry["role"], ROLES)
         _once("values", [entry["name"] for entry in data.get("values", ())])
         variants = tuple(self._documented(entry, "label", "source") for entry in data.get("variants", ()))
-        for name in (name for variant in variants for name in variant["set"]):
+        for name in (name for variant in variants for name in {**variant["set"]}):
             _one_of("set", name, self.values)
         owned = self._owned(data["owned"]) if "owned" in data else None
         only_way = {key: data[key] for key in self.WAY if key in data}
@@ -274,7 +275,7 @@ class _Reader:
             barriers=tuple(self._barrier(barrier) for barrier in data.get("barriers", ())),
             classes={},
             start={key: value if isinstance(value, str) else float(value) for key, value in start.items()},
-            first_year=data.get("first_year"),
+            first_year=self._if_given(self._year, data, "first_year"),
             owned=owned,
             shown=self._each(self._shown, data["shown"]) if "shown" in data else _taken(ways),
             values=tuple(self.values.values()),
@@ -303,6 +304,8 @@ class _Reader:
                 f"The options change {energies.en}: give the price of each one and no other",
                 f"Les options changent {energies.fr} : donnez le prix de chacune, et aucun autre",
             )
+        for energy in (energy for energy in decision.energies if isinstance(decision.start.get(energy), str)):
+            raise wrong(f"'{energy}' must start with a number", f"« {energy} » doit commencer par un nombre")
         costs = [getattr(option, cost) for option in decision.options for cost in self.COSTS]
         if not decision.energies and all(cost == ZERO for cost in costs):
             raise wrong(
@@ -319,6 +322,14 @@ class _Reader:
                 f"It must say how a cost changes the choice: either {one} or {other}",
                 f"Elle doit dire comment un coût change le choix : soit {one}, soit {other}",
             )
+        by_the_year = [option for option in data["options"] if option.keys() & {"bill", "energy", "uses"}]
+        if by_the_year and not {"interest", "years"} <= data.keys():
+            raise wrong(
+                "Some options change the bills of each year: say with 'years' and 'interest' how they count "
+                "on the day of the choice",
+                "Des options changent les factures de chaque année : dites avec « years » et « interest » "
+                "comment elles comptent le jour du choix",
+            )
         group = data.get("group", "")
         self.columns.update({group} - {""})
         options = tuple(self._option(option) for option in data["options"])
@@ -328,13 +339,14 @@ class _Reader:
             name=read_written(data["name"]),
             options=options,
             group=group,
-            observed_in=data.get("observed_in"),
+            observed_in=self._if_given(self._year, data, "observed_in"),
             **{key: self._number(data[key]) for key in self.NUMBERS if key in data},
         )
 
     def _option(self, data: Mapping[str, Any]) -> Option:
         self._known(data, self.OPTION)
-        sets, energy = dict(data.get("sets", {})), self._each(self._number, data.get("energy", {}))
+        sets = self._each(self._word, data.get("sets", {}))
+        energy = self._each(self._number, data.get("energy", {}))
         uses = self._each(self._number, data["uses"]) if "uses" in data else None
         self.columns.update(sets, energy, uses or ())
         return Option(
@@ -363,7 +375,7 @@ class _Reader:
                 "Each class has a 'who', except the last one, which takes all others",
                 "Chaque classe a un « who », sauf la dernière, qui prend tous les autres",
             )
-        return tuple((rule["name"], self._condition(rule.get("who", {}))) for rule in rules)
+        return tuple((self._word(rule["name"]), self._condition(rule.get("who", {}))) for rule in rules)
 
     def _shown(self, data: Mapping[str, Any]) -> Shown:
         self._known(data, ("name", "who"))
@@ -406,7 +418,7 @@ class _Reader:
                 value = value[str(data["year"])]
             elif isinstance(value, dict):
                 entry = self.values[data["value"]]
-                by = TENTH if isinstance(entry["value"], list) else entry["by"]
+                by = TENTH if isinstance(entry["value"], list) else self._word(entry["by"])
         self.columns.update({by, column} - {""})
 
         def several(key: str) -> tuple[Number, ...]:
@@ -454,6 +466,16 @@ class _Reader:
                 f"'{name}' must give a share for each year", f"« {name} » doit donner une part par année"
             )
         then = self._known(data["then"], ("change", "share", "in", "as_owned"))
+        last = max(int(year) for year in observed)
+        until = self._if_given(self._year, then, "in")
+        possible = (["change"], ["in", "share"], ["as_owned"])
+        if sorted(then) not in possible or then.get("as_owned", 1) != 1 or (until and until <= last):
+            raise wrong(
+                f"After {last}, '{name}' needs one of: 'change', 'as_owned', or 'share' with a later year "
+                "'in'",
+                f"Après {last}, « {name} » demande l'un de : « change », « as_owned », ou « share » avec une "
+                "année suivante « in »",
+            )
         change, target = (self._if_given(self._number, then, key) for key in ("change", "share"))
         for number in (change, target):
             if number and not isinstance(number.value, float):
@@ -462,7 +484,7 @@ class _Reader:
             {int(year): share for year, share in observed.items()},
             change=change.value if change else None,  # type: ignore[arg-type]
             target=target.value if target else None,  # type: ignore[arg-type]
-            target_year=then.get("in", 0),
+            target_year=until or 0,
             as_owned=then.get("as_owned", False),
         )
 
@@ -472,7 +494,7 @@ class _Reader:
         for column, given in data.items():
             if isinstance(given, Mapping):
                 accepted[column] = self._number(self._known(given, ("at_most",))["at_most"])
-            elif isinstance(given, list):
+            elif isinstance(given, list) and all(isinstance(value, (str, int, float)) for value in given):
                 accepted[column] = tuple(given)
             else:
                 raise wrong(
@@ -485,10 +507,10 @@ class _Reader:
         """Read the texts of a value or of a variant. None goes without a source."""
         if "assumption" in entry:
             texts = (*texts, "assumption")
-        read = {key: in_both(read_written(entry[key], key)) for key in texts}
-        for key in (key for key, text in read.items() if not text.en.strip()):
-            raise wrong(f"'{key}' is empty", f"« {key} » est vide")
-        return {**entry, **read}
+        for key in texts:
+            if not str(entry.get(key, "")).strip():
+                raise wrong(f"'{entry['name']}' has no '{key}'", f"« {entry['name']} » n'a pas de « {key} »")
+        return {**entry, **{key: in_both(read_written(entry[key], key)) for key in texts}}
 
     def _known(self, data: Mapping[str, Any], keys: Collection[str]) -> Mapping[str, Any]:
         """Refuse a word that the format does not have: it would be ignored without a warning."""
@@ -507,6 +529,18 @@ class _Reader:
     @staticmethod
     def _if_given[T](read: Callable[[Any], T], data: Mapping[str, Any], key: str) -> T | None:
         return read(data[key]) if key in data else None
+
+    @staticmethod
+    def _word(data: Any) -> str:
+        if not isinstance(data, str) or not data:
+            raise wrong(f"{data!r} is not a word", f"{data!r} n'est pas un mot")
+        return data
+
+    @staticmethod
+    def _year(data: Any) -> int:
+        if type(data) is not int:
+            raise wrong(f"{data!r} is not a year", f"{data!r} n'est pas une année")
+        return data
 
     @staticmethod
     def _id(data: Mapping[str, Any]) -> str:

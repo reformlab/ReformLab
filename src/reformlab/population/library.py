@@ -108,8 +108,8 @@ class PopulationLibrary:
         if data.name not in DATA_FILES or not data.is_file():
             raise PopulationError(
                 Text(
-                    f"The households of '{population_id}' are missing",
-                    f"Les ménages de « {population_id} » sont absents",
+                    f"The table of '{population_id}' is missing",
+                    f"Le tableau de « {population_id} » est absent",
                 ),
                 Text(f"Its folder has no file {data.name}", f"Son dossier n'a pas de fichier {data.name}"),
                 BUILD_AGAIN,
@@ -233,8 +233,8 @@ def recipe_of(data_path: Path, sha256: str) -> dict[str, Any] | None:
     if recipe["output"]["sha256"] != sha256:
         raise PopulationError(
             Text(
-                f"The households of '{data_path.parent.name}' are not those that its description gives",
-                f"Les ménages de « {data_path.parent.name} » ne sont pas ceux que sa description annonce",
+                f"The table of '{data_path.parent.name}' is not the one that its description gives",
+                f"Le tableau de « {data_path.parent.name} » n'est pas celui que sa description annonce",
             ),
             Text(
                 f"{data_path.name} changed after {RECIPE_FILE} was written",

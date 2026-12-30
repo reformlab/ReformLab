@@ -12,7 +12,7 @@ import logging
 import os
 import uuid
 import warnings
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, fields, replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -29,7 +29,9 @@ if TYPE_CHECKING:
     from reformlab.governance.manifest import AssumptionEntry
     from reformlab.governance.memory import MemoryEstimate
     from reformlab.interfaces.errors import SimulationError
+    from reformlab.investment import InvestmentRun
     from reformlab.orchestrator.runner import Step, StepError, YearState
+    from reformlab.templates.carbon_tax.current_law import ComparisonPoint
     from reformlab.templates.portfolios.portfolio import PolicyPortfolio
     from reformlab.templates.schema import PolicyParameters, Scenario
 
@@ -294,6 +296,7 @@ def keep_groups(
     Raises:
         SimulationError: If the results cannot be grouped.
     """
+    from reformlab.data.weights import ROW_STANDS_FOR, unit_of
     from reformlab.indicators.groups import group_households
     from reformlab.interfaces.errors import SimulationError
     from reformlab.orchestrator.steps import COMPUTATION_RESULT_KEY
@@ -302,13 +305,14 @@ def keep_groups(
         households = result.households(Text("Grouping the results", "Regrouper les résultats"))
         groups = group_households(households.table, group_by)
     except ValueError as exc:
+        columns = result.panel_output.table.column_names if result.panel_output else []
+        one, _ = ROW_STANDS_FOR[unit_of(columns)]
         raise SimulationError(
             Text("The results cannot be put in groups", "Les résultats ne peuvent pas être regroupés"),
             said(exc),
             Text(
-                "Keep every household, or run a carbon tax on a population with one row per household",
-                "Conservez chaque ménage, ou simulez une taxe carbone sur une population avec une ligne par "
-                "ménage",
+                f"Keep every {one.en}, or choose a population that gives incomes",
+                f"Conservez chaque {one.fr}, ou choisissez une population qui donne les revenus",
             ),
         ) from exc
     if keep == "households":
@@ -399,19 +403,47 @@ def compare_with_current_law(
     )
 
 
-def with_unchanged_behaviour(result: SimulationResult, unchanged: SimulationResult) -> SimulationResult:
-    """Add to a run where households decide what they buy the income that they would have without reacting.
+def run_with_decisions(
+    simulate: Callable[[ComputationAdapter], SimulationResult],
+    investment: InvestmentRun,
+    adapter: ComputationAdapter,
+    *,
+    population_path: Path | None,
+    seed: int | None = None,
+    compare_with: ComparisonPoint = "current_law",
+) -> SimulationResult:
+    """Run policies while households decide what they buy, and say what their reaction changes.
 
-    ``unchanged`` is the same run with the adapter of current law: the policies apply, and households decide
-    as without them. The effect of the policies is then the sum of two parts, see ``indicators.effects``.
+    The policies are simulated twice: with what households then decide, and as if they still decided as under
+    current law. The effect is the sum of the two parts, see ``indicators.effects``.
+
+    Args:
+        simulate: Runs the policies with the adapter that it receives: ``run_policy_set``, for example.
+        investment: The decisions, with the policies, the households and the years of ``simulate``.
     """
     from reformlab.orchestrator.panel import PanelOutput
-    from reformlab.templates.carbon_tax.current_law import UNCHANGED_INCOME
+    from reformlab.templates.carbon_tax.current_law import UNCHANGED_INCOME, comparison_entry
 
-    need = Text("The effect at unchanged behaviour", "L'effet à comportement inchangé")
+    entry = investment.entry  # a decision that cannot be used stops here, before the run
+    after, before = investment.adapters(adapter)
+    result, unchanged = simulate(after), simulate(before)
+    need = Text("The effect of what households decide", "L'effet de ce que les ménages décident")
     panel, other = (run.households(need).table for run in (result, unchanged))
     panel = panel.append_column(UNCHANGED_INCOME, other.column("disposable_income"))
-    return replace(result, panel_output=PanelOutput(panel), groups=None)
+    assumptions = [*result.manifest.assumptions, entry]
+    if compare_with == "no_carbon_tax":
+        assumptions.append(comparison_entry(compare_with))
+    result = replace(
+        result,
+        panel_output=PanelOutput(panel),
+        manifest=replace(result.manifest, assumptions=assumptions),
+        groups=None,
+    )
+    if compare_with == "no_carbon_tax":
+        return result
+    return compare_with_current_law(
+        result, before, population_path=population_path, seed=seed, rate=investment.law_rate
+    )
 
 
 def _simulate(

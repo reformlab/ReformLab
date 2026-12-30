@@ -1,6 +1,6 @@
 # Lot 9 : une réforme fiscale hors environnement
 
-Écrit le 30 décembre 2026. Le serveur et la population existent. L'écran reste à faire.
+Écrit le 30 décembre 2026. Le serveur, la population et l'écran existent.
 
 **But.** Montrer que l'outil n'est pas lié au carbone : une réforme de l'impôt sur le revenu, calculée par OpenFisca, comparée à un chiffrage officiel.
 
@@ -45,6 +45,14 @@ La grandeur est l'impôt **recouvré** : moins de 61 € ne sont pas demandés. 
 
 Sources, méthode, hypothèses, écarts et limites de la population : [`_sources.md`](../data/populations/fr-foyers-2019/_sources.md). Comparaison complète : [`result.md`](../validation/income_tax_2020/result.md) et [écarts commentés](../validation/README.md).
 
+## Ce que l'écran montre
+
+- **Deux points de départ** : la baisse de 2020 déjà remplie, ou la loi à changer. La liste des douze valeurs, leurs unités et leurs limites viennent du serveur (`parameters` dans `/api/templates`). `ParametersForm.tsx` ne connaît rien d'autre, et sert à toute politique qui donne une telle liste.
+- **Ce qui serait refusé est dit avant le clic** : la réforme se simule seule, pour 2019, sur des foyers fiscaux.
+- **Une réforme garde son nom et sa source tant qu'elle a exactement les valeurs du texte.** Une valeur changée, et elle devient « Réforme de l'impôt sur le revenu », sans source.
+- **Le chiffrage officiel n'est cité que pour ces valeurs exactes** et la population livrée : « comparé à un chiffrage officiel, écart de 9 % ». Sinon l'écran dit « non vérifié ».
+- **Le niveau de l'impôt n'est pas montré**, puisqu'il est 25 % au-dessus de l'impôt publié. Seuls le sont le coût, les gagnants, les perdants et les gains. L'écart est dit à l'étape 2, sous « Avant de l'utiliser » : il fausse surtout une réforme qui vise les hauts revenus.
+
 ## Le coût, passage par passage
 
 Aucune tolérance n'a bougé.
@@ -66,14 +74,14 @@ Aucune tolérance n'a bougé.
 
 Le retour aux cases de 250 € est venu après avoir vu un dixième hors tolérance avec des cases de 500 €. Il est gardé parce que 250 et 125 € donnaient le même résultat, et 500 € non.
 
-**La nouvelle version d'OpenFisca éloigne du chiffre publié, et elle est gardée.** Elle double l'abattement des couples dont les deux membres ont plus de 65 ans, ce que l'ancienne oubliait. La [brochure pratique 2020 de la DGFiP](https://data.economie.gouv.fr/api/v2/catalog/datasets/ir-declarations-2042-nat/attachments/brochure_revenus_2019_pdf) l'écrit page 328 : « L'abattement est doublé si vous êtes tous les deux âgés de plus de 65 ans ou invalides ». Tout l'écart vient de là. Elle arrondit aussi à l'euro la décote et la contribution sur les hauts revenus : 2 € au plus par foyer.
+**La nouvelle version d'OpenFisca éloigne du chiffre publié, et elle est gardée.** Elle double l'abattement des couples dont les deux membres ont plus de 65 ans, ce que l'ancienne oubliait. La [brochure pratique 2020 de la DGFiP](https://data.economie.gouv.fr/api/v2/catalog/datasets/ir-declarations-2042-nat/attachments/brochure_revenus_2019_pdf) l'écrit page 328 : « L'abattement est doublé si vous êtes tous les deux âgés de plus de 65 ans ou invalides ». Tout l'écart vient de là, par les poids des foyers, calés de nouveau sur les revenus publiés : dans ces deux lois, l'abattement doublé ne change l'impôt d'aucun couple. Elle arrondit aussi à l'euro la décote et la contribution sur les hauts revenus : 2 € au plus par foyer.
 
 ## Ce qui tromperait un lecteur
 
 - **Lire « foyer fiscal » comme « ménage ».**
 - **Lire `income` comme un revenu disponible.** C'est le revenu fiscal de référence.
 - **Croire que l'accord vaut pour toute réforme.** Celle-ci touche le milieu de l'échelle. Pour les familles aisées, tout dépendrait de nos hypothèses.
-- **Croire qu'il y a des perdants.** Les 82 000 affichés viennent des revenus du capital, donnés à tous les foyers d'une tranche. La population le dit dans ses avertissements.
+- **Croire aux perdants de la baisse de 2020, telle qu'elle a été votée.** Les 82 000 affichés viennent des revenus du capital, donnés à tous les foyers d'une tranche. Avec une autre réforme, les perdants peuvent être réels. Exemple, la même baisse avec un premier taux de 12 % au lieu de 11 % : une personne seule qui a de 30 000 à 60 000 € de revenu imposable paie 30 € de plus que sous la loi en vigueur. La population dit les deux dans ses avertissements.
 - **Croire que l'impôt de 2019 est bon.** Le nombre de foyers imposés ne l'est que par deux erreurs qui se compensent, et la moitié de l'écart sur l'impôt vient des revenus au-dessus de 100 000 €.
 - **Prendre la fourchette pour une garantie.** De 5 194 à 5 585 M€, elle ne contient pas le chiffre du Gouvernement.
 - **Prendre le calage pour une preuve.** Seuls les neuf familles, le coût, les gagnants et les gains prouvent quelque chose.

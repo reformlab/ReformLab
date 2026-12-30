@@ -16,7 +16,7 @@ import pyarrow.compute as pc
 from reformlab.data.emission_factors import KG_CO2_PER_UNIT
 from reformlab.data.weights import household_tenths, household_weights
 from reformlab.indicators.groups import DECILE, check_group_by
-from reformlab.investment.decision import Condition, Decision
+from reformlab.investment.decision import Condition, Decision, named, refusal
 from reformlab.investment.model import Model, Path, Policies
 from reformlab.investment.reader import (
     DECISIONS_FOLDER,
@@ -38,7 +38,7 @@ from reformlab.templates.carbon_tax.sensitivity import (
     scale_energy,
 )
 from reformlab.templates.schema import CarbonTaxParameters
-from reformlab.text import Text, in_both
+from reformlab.text import Refusal, Text, in_both
 
 if TYPE_CHECKING:
     from reformlab.computation.adapter import ComputationAdapter
@@ -58,6 +58,28 @@ VAT: dict[str, Any] = {
     "value": 20,
     "source": Text.same("SDES, Bilan énergétique de la France pour 2017, figure 1.3.3.1"),
 }
+
+# What the model leaves out, whatever the decision. The files say what is particular to theirs
+LEFT_OUT = (
+    Text(
+        "Households expect the carbon tax of the year they choose to stay the same.",
+        "Les ménages s'attendent à ce que la taxe carbone de l'année de leur choix ne change plus.",
+    ),
+    Text(
+        "Policies change what is chosen, not when households choose nor how much they use what they have.",
+        "Les politiques changent ce qui est choisi, pas le moment du choix ni l'usage de ce que l'on a.",
+    ),
+    Text(
+        "What is chosen in a year counts from the next 1 January.",
+        "Ce qui est choisi dans l'année compte à partir du 1er janvier suivant.",
+    ),
+    Text(
+        "The effects count the carbon tax only. The price of what is chosen, the aid received and the energy "
+        "that is not taxed change the choice, but are not counted in incomes nor in the public budget.",
+        "Les effets ne comptent que la taxe carbone. Le prix de ce qui est choisi, l'aide reçue et l'énergie "
+        "non taxée changent le choix, mais ne sont comptés ni dans les revenus ni dans le budget public.",
+    ),
+)
 
 # What the energy of each household is multiplied by, for each energy column
 Scale = Mapping[str, np.ndarray]
@@ -117,21 +139,27 @@ class InvestmentRun:
 
     def __post_init__(self) -> None:
         check_together(self.decisions, self.changes, [*self.population.column_names, TENTH])
-        first = max(decision.first_year or self.years[0] for decision in self.decisions)
-        if self.years[0] < first:
-            raise ValueError(
-                Text(
-                    f"Purchases are known from {first} on, and the run starts in {self.years[0]}",
-                    f"Les achats sont connus à partir de {first}, et la simulation commence en "
-                    f"{self.years[0]}",
+        for decision in self.decisions:
+            first, start = decision.first_year or self.years[0], self.years[0]
+            if start < first:
+                raise refusal(
+                    decision.name,
+                    Text(
+                        f"It is known from {first} on, and the run starts in {start}",
+                        f"Elle est connue à partir de {first}, et la simulation commence en {start}",
+                    ),
+                    Text(
+                        f"Start the run in {first} or later", f"Commencez la simulation en {first} ou après"
+                    ),
                 )
-            )
         if not set(TENTHS) <= set(self._tenths):
-            raise ValueError(
+            raise Refusal(
+                Text("Households cannot decide", "Les ménages ne peuvent pas décider"),
                 Text(
                     "The population has no household in some tenths",
                     "La population n'a aucun ménage dans certains dixièmes",
-                )
+                ),
+                Text("Choose another population", "Choisissez une autre population"),
             )
 
     @cached_property
@@ -296,6 +324,7 @@ class InvestmentRun:
             for year in self.years
         }
 
+    @cached_property
     def entry(self) -> AssumptionEntry:
         """Return the manifest entry: the decisions with every value used, and what households then own."""
         return {
@@ -334,7 +363,8 @@ def columns_read(population: pa.Table, decisions: Sequence[Decision]) -> dict[st
         absent = {name: value for name, value in decision.start.items() if name not in households.columns}
         households = households.with_columns({k: np.full(len(households), v) for k, v in absent.items()})
         for name, rules in decision.classes.items():
-            met = np.stack([who.met(households) for _, who in rules])
+            with named(decision):
+                met = np.stack([who.met(households) for _, who in rules])
             classes = np.array([label for label, _ in rules])
             households = households.with_columns({name: classes[met.argmax(axis=0)]})  # the first one met
     chosen_on = {TENTH}.union(*(decision.columns for decision in decisions))
@@ -342,7 +372,7 @@ def columns_read(population: pa.Table, decisions: Sequence[Decision]) -> dict[st
 
 
 def assumptions_of(decisions: Sequence[Decision]) -> list[Text]:
-    """Return what the decisions leave out. What several of them leave out is said once."""
+    """Return what the decisions leave out, then what the model does."""
     said = [text for decision in decisions for text in decision.assumptions]
     for name in (in_both(d.name) for d in decisions if not d.energies & ENERGY_COLUMN_TO_FACTOR.keys()):
         said.append(
@@ -351,7 +381,7 @@ def assumptions_of(decisions: Sequence[Decision]) -> list[Text]:
                 f"Aucune taxe carbone ne change « {name.fr} » : aucune option ne change un carburant taxé.",
             )
         )
-    return list(dict.fromkeys(said))
+    return [*dict.fromkeys(said), *LEFT_OUT]
 
 
 def values_of(decisions: Sequence[Decision]) -> list[tuple[Mapping[str, Any], tuple[float, float] | None]]:

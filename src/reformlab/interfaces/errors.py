@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from reformlab.data.weights import ROW_STANDS_FOR, Unit
 from reformlab.text import Refusal, Text, listed, number
 
 if TYPE_CHECKING:
@@ -68,19 +69,21 @@ RUN_AGAIN = Text("Run the simulation again", "Relancez la simulation")
 
 
 class HouseholdsNotKept(SimulationError):
-    """What is asked needs every household, and the run only kept its results by group."""
+    """What is asked needs every household, or tax household, and the run only kept its results by group."""
 
-    def __init__(self, need: Text, columns: Sequence[str]) -> None:
-        kept = listed([Text("year", "année"), Text("tenth of households", "dixième de ménages"), *columns])
+    def __init__(self, need: Text, columns: Sequence[str], unit: Unit) -> None:
+        one, several = ROW_STANDS_FOR[unit]
+        tenth = Text(f"tenth of {several.en}", f"dixième de {several.fr}")
+        kept = listed([Text("year", "année"), tenth, *columns])
         super().__init__(
-            Text(f"{need.en} needs every household", f"{need.fr} demande le détail de chaque ménage"),
+            Text(f"{need.en} needs every {one.en}", f"{need.fr} demande le détail de chaque {one.fr}"),
             Text(
                 f"This run only kept its results by group: {kept.en}",
                 f"Cette simulation n'a conservé que ses résultats par groupe : {kept.fr}",
             ),
             Text(
-                "Run the simulation again and keep every household",
-                "Relancez la simulation en conservant chaque ménage",
+                f"Run the simulation again and keep every {one.en}",
+                f"Relancez la simulation en conservant chaque {one.fr}",
             ),
             status_code=409,
         )
@@ -90,14 +93,14 @@ class MemoryWarning(UserWarning):
     """A run may need more memory than the computer has. ``text`` says it in both languages."""
 
     def __init__(self, estimate: MemoryEstimate) -> None:
-        households, years = number(estimate.population_size), estimate.projection_years
+        rows, years = number(estimate.population_size), estimate.projection_years
         needed = number(estimate.estimated_gb, ".1f")
         possible = number(min(estimate.available_gb, estimate.threshold_gb), ".1f")
         self.estimate = estimate
         self.text = Text(
-            f"{households.en} households over {years} years need about {needed.en} GB of memory, more than "
+            f"{rows.en} rows over {years} years need about {needed.en} GB of memory, more than "
             f"the {possible.en} GB that a run can take on this computer",
-            f"{households.fr} ménages sur {years} ans demandent environ {needed.fr} Go de mémoire, plus que "
+            f"{rows.fr} lignes sur {years} ans demandent environ {needed.fr} Go de mémoire, plus que "
             f"les {possible.fr} Go qu'une simulation peut occuper sur cette machine",
         )
         # The estimate, not the text: Python rebuilds an exception from these arguments when it
@@ -106,6 +109,6 @@ class MemoryWarning(UserWarning):
 
     def __str__(self) -> str:
         return (
-            f"{self.text}. Take fewer households or fewer years, or go on anyway with skip_memory_check=True "
+            f"{self.text}. Take fewer rows or fewer years, or go on anyway with skip_memory_check=True "
             "or REFORMLAB_SKIP_MEMORY_WARNING=true"
         )

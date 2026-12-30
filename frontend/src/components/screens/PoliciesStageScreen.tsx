@@ -6,17 +6,17 @@ import { useEffect, useRef, useState } from "react";
 import { FolderOpen, Plus, Save } from "lucide-react";
 
 import { findOverlaps, getPortfolio } from "@/api/portfolios";
-import type { Policy, PolicyOverlap } from "@/api/types";
+import type { Policy, PolicyOverlap, Template } from "@/api/types";
 import { NextStep } from "@/components/layout/NextStep";
 import { OpenPolicySet, SavePolicySet } from "@/components/scenario/PolicySets";
 import { PolicyCard } from "@/components/simulation/PolicyCard";
 import { Button } from "@/components/ui/button";
 import { useAppState } from "@/contexts/AppContext";
-import { say, t } from "@/language";
+import { say, t, type Written } from "@/language";
 import { toastError } from "@/utils/errors";
-import { listText, policiesRequest, policyFromTemplate, yearsOf } from "@/utils/policies";
+import { canJoin, isTaxReform, listText, policiesRequest, policyFromTemplate, taxReformWith, yearsOf } from "@/utils/policies";
 import { yearsText } from "@/utils/runs";
-import { changed, whereSaved } from "@/utils/scenario";
+import { changed, whatPoliciesLack, whereSaved } from "@/utils/scenario";
 
 const TYPING_MS = 500;
 
@@ -34,11 +34,27 @@ function useOverlaps(policies: Policy[]): PolicyOverlap[] {
   return overlaps;
 }
 
+/** One line of the list: a policy ready to add. */
+interface Start {
+  name: Written;
+  description: Written;
+  policy: Policy;
+}
+
+/** The policies of one type to add: those of the server, and for the income tax the law itself, to be changed by hand. */
+function startsOf(templates: Template[], policies: Policy[]): Start[] {
+  const starts = templates.map((template): Start => ({ ...template, policy: policyFromTemplate(template, policies) }));
+  if (!isTaxReform(starts.map(({ policy }) => policy))) return starts;
+  const law = taxReformWith({}, templates);
+  return [...starts, { name: law.name, description: t.policies.fromLawText(templates[0].start_year), policy: law }];
+}
+
 export function PoliciesStageScreen() {
   const { templates, scenario, savedScenarios, changeScenario, setScenario, replacePolicies } = useAppState();
   const { policies, settings } = scenario;
   const [dialog, setDialog] = useState<"save" | "open" | null>(null);
   const [opening, setOpening] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
   const overlaps = useOverlaps(policies);
 
   // On a phone, what is added goes far under the list: bring it on screen
@@ -51,6 +67,13 @@ export function PoliciesStageScreen() {
 
   const available = templates.filter((template) => template.runtime_availability === "live_ready");
   const others = templates.filter((template) => template.runtime_availability !== "live_ready");
+  const types = [...new Set(available.map(({ type }) => type))];
+  const kind = picked ?? policies.find(({ policy_type }) => types.includes(policy_type))?.policy_type ?? types[0] ?? "";
+  const ofKind = available.filter(({ type }) => type === kind);
+  const possible = canJoin(kind, policies);
+  const reform = isTaxReform(policies);
+  // The server keeps no reform that changes nothing, or with a value it cannot read
+  const cannotBeSaved = policies.length === 0 || (reform && whatPoliciesLack(scenario, templates).length > 0);
 
   async function openSet(name: string) {
     setOpening(true);
@@ -58,7 +81,7 @@ export function PoliciesStageScreen() {
       const set = await getPortfolio(name);
       // A slow answer does not erase what the user changed since the click
       setScenario((now) => (now.policies === policies
-        ? { ...changed(now, { policies: set.policies }), savedSet: { name, description: say(set.description) }, policiesChanged: false }
+        ? { ...changed(now, { policies: set.policies }, templates), savedSet: { name, description: say(set.description) }, policiesChanged: false }
         : now));
     } catch (error) {
       toastError(error, t.policies.notOpened(name));
@@ -75,7 +98,7 @@ export function PoliciesStageScreen() {
           <Button size="sm" variant="outline" onClick={() => { setDialog("open"); }}>
             <FolderOpen className="h-3.5 w-3.5" /> {t.policies.open}
           </Button>
-          <Button size="sm" variant="outline" disabled={policies.length === 0} onClick={() => { setDialog("save"); }}>
+          <Button size="sm" variant="outline" disabled={cannotBeSaved} onClick={() => { setDialog("save"); }}>
             <Save className="h-3.5 w-3.5" /> {t.policies.save}
           </Button>
         </div>
@@ -84,17 +107,31 @@ export function PoliciesStageScreen() {
       <div className="grid gap-4 lg:grid-cols-2">
         <section aria-label={t.policies.toAdd} className="space-y-2">
           <h2 className="text-sm font-semibold text-slate-700">{t.policies.toAdd}</h2>
-          {available.map((template) => (
-            <article key={template.id} aria-label={say(template.name)} className="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+          {types.length > 1 ? (
+            <div role="group" aria-label={t.policies.kind} className="flex flex-wrap gap-1.5">
+              {types.map((one) => (
+                <Button key={one} size="sm" variant={one === kind ? "default" : "outline"} aria-pressed={one === kind} onClick={() => { setPicked(one); }}>
+                  {t.policies.kinds[one] ?? one}
+                </Button>
+              ))}
+            </div>
+          ) : null}
+          {isTaxReform([{ policy_type: kind }]) ? (
+            <p className="text-xs text-slate-600">{t.policies.aboutTaxReform(ofKind[0].start_year)}</p>
+          ) : null}
+          {possible ? null : <p className="text-xs text-amber-800">{t.policies.alone}</p>}
+          {startsOf(ofKind, policies).map(({ name, description, policy }) => (
+            <article key={say(name)} aria-label={say(name)} className="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
               <div className="min-w-0 flex-1 space-y-1">
-                <h3 className="text-sm font-medium text-slate-900">{say(template.name)}</h3>
-                <p className="text-xs text-slate-600">{say(template.description)}</p>
+                <h3 className="text-sm font-medium text-slate-900">{say(name)}</h3>
+                <p className="text-xs text-slate-600">{say(description)}</p>
               </div>
               <Button
                 size="sm"
                 variant="outline"
-                aria-label={t.policies.addOne(say(template.name))}
-                onClick={() => { changeScenario({ policies: [...policies, policyFromTemplate(template, policies)] }); }}
+                disabled={!possible}
+                aria-label={t.policies.addOne(say(name))}
+                onClick={() => { changeScenario({ policies: [...policies, policy] }); }}
               >
                 <Plus className="h-3.5 w-3.5" /> {t.add}
               </Button>
@@ -123,7 +160,7 @@ export function PoliciesStageScreen() {
             </p>
           ) : (
             <p className="text-xs text-slate-600">
-              {t.policies.ratesFor(yearsText(settings.startYear, settings.endYear))}
+              {reform ? t.policies.valuesFor(settings.startYear) : t.policies.ratesFor(yearsText(settings.startYear, settings.endYear))}
             </p>
           )}
           {overlaps.length > 0 ? (
@@ -133,7 +170,8 @@ export function PoliciesStageScreen() {
           ) : null}
           {policies.map((policy, index) => (
             <PolicyCard
-              key={`${index}-${typeof policy.name === "string" ? policy.name : policy.name.en}`}
+              // The name of a reform follows its values: the form must stay while the user types
+              key={reform ? "reform" : `${index}-${typeof policy.name === "string" ? policy.name : policy.name.en}`}
               policy={policy}
               years={yearsOf(settings)}
               onChange={(next) => { changeScenario({ policies: policies.map((other, i) => (i === index ? next : other)) }); }}

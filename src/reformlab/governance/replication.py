@@ -133,7 +133,7 @@ def _run_again(
         compare_with_current_law,
         run_policy_set,
         run_scenario,
-        with_unchanged_behaviour,
+        run_with_decisions,
     )
     from reformlab.investment import recorded_investment
     from reformlab.templates.carbon_tax.current_law import current_law_rate
@@ -141,10 +141,7 @@ def _run_again(
     manifest, policy = package.manifest, package.manifest.policy
     years = sorted(set(package.panel["year"].to_pylist()))
     seed = manifest.seeds.get("master")
-    law_adapter = adapter
-    if decisions := recorded_investment(manifest.assumptions):
-        purchases = recorded_purchases(decisions, policy, population_path, range(years[0], years[-1] + 1))
-        adapter, law_adapter = purchases.adapters(adapter)
+    law_rate = current_law_rate(manifest.assumptions)
 
     def simulate(adapter: ComputationAdapter) -> SimulationResult:
         if "policies" in policy:
@@ -168,13 +165,21 @@ def _run_again(
         )
         return run_scenario(scenario, adapter, steps=steps, skip_memory_check=True)
 
-    result = simulate(adapter)
-    law_rate = current_law_rate(manifest.assumptions)
-    if law_rate is not None:
-        result = compare_with_current_law(
-            result, law_adapter, population_path=population_path, seed=seed, rate=law_rate
+    if decisions := recorded_investment(manifest.assumptions):
+        return run_with_decisions(
+            simulate,
+            recorded_purchases(decisions, policy, population_path, range(years[0], years[-1] + 1)),
+            adapter,
+            population_path=population_path,
+            seed=seed,
+            compare_with="no_carbon_tax" if law_rate is None else "current_law",
         )
-    return with_unchanged_behaviour(result, simulate(law_adapter)) if decisions else result
+    result = simulate(adapter)
+    if law_rate is None:
+        return result
+    return compare_with_current_law(
+        result, adapter, population_path=population_path, seed=seed, rate=law_rate
+    )
 
 
 def _recorded_policy_set(recorded: dict[str, Any]) -> PolicyPortfolio:

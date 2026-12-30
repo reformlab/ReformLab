@@ -33,6 +33,12 @@ TAX_PARTS = "tax_parts"
 TenthsBy = Literal["standard_of_living", "income_per_part", "income"]
 Unit = Literal["household", "tax_household"]
 
+# What a row stands for: one, several. Tax households are never called households
+ROW_STANDS_FOR: dict[Unit, tuple[Text, Text]] = {
+    "household": (Text("household", "ménage"), Text("households", "ménages")),
+    "tax_household": (Text("tax household", "foyer fiscal"), Text("tax households", "foyers fiscaux")),
+}
+
 # What the income is divided by before sorting, and what this gives
 _DIVIDED_BY: dict[str, TenthsBy] = {TAX_PARTS: "income_per_part", CONSUMPTION_UNITS: "standard_of_living"}
 
@@ -100,8 +106,8 @@ def weighted_deciles(incomes: np.ndarray, weights: np.ndarray) -> np.ndarray:
     if not len(incomes) or weights.sum() <= 0:
         raise ValueError(
             Text(
-                "Tenths cannot be made: no household has a weight above 0",
-                "Les dixièmes ne peuvent pas être formés : aucun ménage n'a un poids supérieur à 0",
+                "Tenths cannot be made: no row has a weight above 0",
+                "Les dixièmes ne peuvent pas être formés : aucune ligne n'a un poids supérieur à 0",
             )
         )
     order = np.argsort(incomes, kind="stable")
@@ -157,10 +163,8 @@ def aggregate_field(table: pa.Table, group_keys: list[str], field: str) -> pa.Ta
     rows = rows.append_column("_value", pc.cast(table.column(field), pa.float64()))
     rows = rows.append_column("_weight", weight)
     # One thread: the order of the rows decides the last digit of a sum
-    grouped = (
-        rows.filter(counted)
-        .group_by(group_keys, use_threads=False)
-        .aggregate([("_value", "list"), ("_weight", "list")])
+    grouped = rows.filter(counted).group_by(group_keys, use_threads=False).aggregate(
+        [("_value", "list"), ("_weight", "list")]
     )
 
     stats: dict[str, list[float | None]] = {

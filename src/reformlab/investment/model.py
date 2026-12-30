@@ -29,7 +29,6 @@ the path under the policies takes from it all that these decisions do not explai
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping, Sequence
-from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 
 import numpy as np
@@ -43,12 +42,12 @@ from reformlab.investment.decision import (
     Option,
     Owned,
     Way,
+    named,
     names_of,
-    refusal,
     wrong,
 )
 from reformlab.investment.situations import Situations, joined
-from reformlab.text import Text, listed, said
+from reformlab.text import Text, listed, number
 
 _FEW = 20  # values of a column that a refusal can list
 # EUR per unit of energy, for each energy column and each household
@@ -136,15 +135,17 @@ class Model:
         self._energies = {column for option in options for column in option.energy}
         self._if_burnt: dict[str, np.ndarray] = {}  # energy of a household that owns what burns it
         self.start = Situations.of(columns, weight)
-        for owned in self.owned:
-            self.start = self._split(owned, self.start)
+        for decision in decisions:
+            if decision.owned:
+                with named(decision):
+                    self.start = self._split(decision.owned, self.start)
         self.constants: dict[tuple[str, str], dict[str, np.ndarray]] = {}
         self.sensitivity: dict[tuple[str, str], Number] = {}
         for decision in decisions:
             rows = self.start.where(decision.who.met(self.start))
+            _check_numbers(decision, rows)
             for way in decision.ways:
-                with _named(decision):
-                    _check_numbers(decision, way, rows)
+                with named(decision):
                     if not _deciders(decision, way, rows).any():
                         raise _nobody_decides(decision, self.start)
                     self.sensitivity[decision.id, way.id] = way.sensitivity or _from_sales(
@@ -161,6 +162,9 @@ class Model:
         """
         first = min(decision.first_year or years[0] for decision in self.decisions)
         path = Path({first: self.start})
+        for decision in policies.decisions if policies else ():
+            rows = policies.applied(self.start) if policies else self.start
+            _check_numbers(decision, rows.where(decision.who.met(rows)))
         for year in range(first, years[-1]):
             situations = path.situations[year]
             decisions, now = self.decisions, Year(year, situations, law or path)
@@ -169,7 +173,7 @@ class Model:
                 situations = policies.applied(situations)
             for decision in decisions:
                 if year >= (decision.first_year or years[0]):
-                    with _named(decision):
+                    with named(decision):
                         situations = self._decide(decision, situations, now)
             for owned in self.owned:
                 situations = _other_changes(owned, situations, year + 1, path, law)
@@ -186,11 +190,11 @@ class Model:
 
         They are the same households: those who have to choose under the law.
         """
-        january = law.situations[year]
-        without = Year(year, january, law)
+        situations = law.situations[year]
+        without = Year(year, situations, law)
         with_them = replace(without, prices=policies.prices[year])
         for decision, changed in zip(self.decisions, policies.decisions, strict=True):
-            rows = january.where(decision.who.met(january))
+            rows = situations.where(decision.who.met(situations))
             for way, changed_way in zip(decision.ways, changed.ways, strict=True):
                 part = rows.chance * way.rate.read(rows) * decision.count.read(rows)
                 before = self.chances(decision, way, rows, without)
@@ -201,6 +205,7 @@ class Model:
                 )
                 count = len(way.options)
                 yield Choice(decision, way, deciders, taken[:count], taken[count:])
+            situations = self._decide(decision, situations, without)
 
     def _split(self, owned: Owned, situations: Situations) -> Situations:
         """Split each average household between the things it may own, and give each part what it burns."""
@@ -208,8 +213,13 @@ class Model:
         shares = with_the_rest([state.share for state in states], situations)
         in_the_data = with_the_rest([state.in_the_data for state in states], situations)
         for column in owned.energies:
-            burners = [i for i, state in enumerate(states) if column in state.burns]
-            self._if_burnt[column] = situations.columns[column] / in_the_data[:, burners].sum(axis=1)
+            burners = in_the_data[:, [i for i, state in enumerate(states) if column in state.burns]]
+            if not burners.sum(axis=1).all():
+                raise wrong(
+                    f"In the data, nobody owns what burns '{column}'",
+                    f"Dans les données, personne ne possède ce qui consomme « {column} »",
+                )
+            self._if_burnt[column] = situations.columns[column] / burners.sum(axis=1)
         parts = [
             self._own({owned.column: thing}, situations).with_chance(shares[:, i])
             for i, thing in enumerate(owned.states)
@@ -284,6 +294,8 @@ class Model:
                 costs[:, i] -= option.aid.read(rows)
             if "bills" not in ignored:
                 costs[:, i] += a_euro_a_year * self._bill(decision, option, rows, added)
+        if not np.isfinite(costs).all():
+            raise wrong("A cost is divided by 0", "Un coût est divisé par 0")
         sensitivity = self.sensitivity[decision.id, way.id].read(rows)
         return np.where(possible, sensitivity[:, None] * costs / 1000, -np.inf)
 
@@ -317,32 +329,22 @@ class Model:
         return constants
 
 
-@contextmanager
-def _named(decision: Decision) -> Iterator[None]:
-    """Say of which decision an error is."""
-    try:
-        yield
-    except ValueError as exc:
-        fix = Text(
-            "Correct it, or choose a population that suits it",
-            "Corrigez-la, ou choisissez une population qui lui convient",
-        )
-        raise refusal(decision.name, said(exc), fix) from exc
-
-
-def _check_numbers(decision: Decision, way: Way, rows: Situations) -> None:
+def _check_numbers(decision: Decision, rows: Situations) -> None:
     """Refuse a number that means nothing: a rate of 150 %, or a dearer option that is more chosen."""
-    read = [(name, getattr(way, name)) for name in LIMITS if getattr(way, name, None)]
-    numbers = [(name, number.read(rows)) for name, number in read]
-    numbers += [("rate", sum(way.rate.read(rows) for way in decision.ways))]
-    numbers += [("share", barrier.share.read(rows)) for barrier in decision.barriers]
-    for name, found in numbers:
-        low, high, must_be = LIMITS[name]
-        if out := names_of(np.unique(found[(found < low) | (found > high)])):
-            raise wrong(
-                f"'{name}' is {out[0]}, and must be {must_be.en}",
-                f"« {name} » vaut {out[0]}, et doit être {must_be.fr}",
-            )
+    parts = [*decision.ways, *decision.options, *decision.barriers]
+    with named(decision):
+        numbers = [("rate", np.sum([way.rate.read(rows) for way in decision.ways], axis=0))]
+        for part, name in ((part, name) for part in parts for name in LIMITS):
+            if isinstance(given := getattr(part, name, None), Number):
+                numbers.append((name, given.read(rows)))
+        for name, found in numbers:
+            low, high, must_be = LIMITS[name]
+            for out in found[~((found >= low) & (found <= high))][:1]:
+                is_ = number(out, "g")
+                raise wrong(
+                    f"'{name}' is {is_.en}, and must be {must_be.en}",
+                    f"« {name} » vaut {is_.fr}, et doit être {must_be.fr}",
+                )
 
 
 def _nobody_decides(decision: Decision, households: Situations) -> ValueError:

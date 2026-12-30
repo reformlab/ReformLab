@@ -15,13 +15,14 @@ import { t } from "@/language";
 import { aboutRun, computedText, distinctTitles, runTitle, underTitle } from "@/utils/runs";
 
 export function ResultsStageScreen() {
-  const { detail, scenario, results, resultsLoading, navigateTo } = useAppState();
+  const { detail, scenario, templates, results, resultsLoading, navigateTo } = useAppState();
   const [comparedIds, setComparedIds] = useState<string[]>([]);
   const shownId = detail ?? scenario.lastRunId;
   const run = results.find(({ run_id }) => run_id === shownId);
 
   const compared = comparedIds.flatMap((id) => results.filter(({ run_id }) => run_id === id));
-  const titles = distinctTitles(compared);
+  const titles = distinctTitles(compared, templates);
+  const computed = run ? underTitle(run, templates) : null;
 
   return (
     <div className="space-y-4">
@@ -29,7 +30,7 @@ export function ResultsStageScreen() {
         <>
           <div>
             <h1 className="text-lg font-semibold text-slate-900">{runTitle(run)}</h1>
-            {underTitle(run) ? <p className="text-sm text-slate-900">{underTitle(run)}</p> : null}
+            {computed ? <p className="text-sm text-slate-900">{computed}</p> : null}
             <p className="text-xs text-slate-600">{aboutRun(run)}</p>
           </div>
           <ExampleNote name={runTitle(run)} />
@@ -53,7 +54,7 @@ export function ResultsStageScreen() {
       )}
 
       <RunsList shownId={run?.run_id ?? null} compared={comparedIds} onCompare={setComparedIds} />
-      {compared.length > 1 ? <RunsCompared runs={compared.map((one, i) => ({ id: one.run_id, label: titles[i], computed: computedText(one) }))} /> : null}
+      {compared.length > 1 ? <RunsCompared runs={compared.map((one, i) => ({ id: one.run_id, label: titles[i], computed: computedText(one, templates) }))} /> : null}
     </div>
   );
 }

@@ -12,6 +12,7 @@ the run kept its households or not.
 ``households``        households that these rows stand for
 ``winners``           households whose income is higher than without the policy
 ``losers``            households whose income is lower
+``gains``, ``losses`` what the winners gain, and what the losers lose, in EUR per year
 others                sum over these households of each amount of the results, in EUR per year
 ====================  ==========================================================================
 """
@@ -42,7 +43,7 @@ MAX_COLUMNS = 3
 
 # The columns that are neither an amount of the results nor a kind of household.
 _IDENTIFIERS = {"household_id", "year", DECILE, WEIGHT_COLUMN}
-_COUNTS = {"rows", "households", "winners", "losers"}
+_COUNTS = {"rows", "households", "winners", "losers", "gains", "losses"}
 # A change of less than one cent a year comes from the rounding of the computer.
 _ONE_CENT = 0.01
 
@@ -81,8 +82,8 @@ def check_group_by(population: pa.Table | None, columns: Sequence[str]) -> None:
                 f"Un regroupement accepte au plus {MAX_COLUMNS} colonnes, chacune une seule fois",
             ),
             Text(
-                f"Give {MAX_COLUMNS} columns or fewer: the tenth of households is always there",
-                f"Donnez {MAX_COLUMNS} colonnes ou moins : le dixième de ménages est toujours là",
+                f"Give {MAX_COLUMNS} columns or fewer: the tenth is always there",
+                f"Donnez {MAX_COLUMNS} colonnes ou moins : le dixième est toujours là",
             ),
         )
     population = pa.table({}) if population is None else population
@@ -93,12 +94,12 @@ def check_group_by(population: pa.Table | None, columns: Sequence[str]) -> None:
                 _not_by([column]),
                 why_not_a_kind(population, column),
                 Text(
-                    f"Choose among {', '.join(possible)}, or give none to group by tenth of households only",
+                    f"Choose among {', '.join(possible)}, or give none to group by tenth only",
                     f"Choisissez parmi {', '.join(possible)}, ou aucune pour regrouper par dixième seulement",
                 )
                 if possible
                 else Text(
-                    "Give no column: the results are then grouped by tenth of households only",
+                    "Give no column: the results are then grouped by tenth only",
                     "Ne donnez aucune colonne : les résultats sont alors regroupés par dixième seulement",
                 ),
             )
@@ -141,12 +142,14 @@ def group_households(panel: pa.Table, columns: Sequence[str] = ()) -> pa.Table:
         weights = household_weights(rows)
         change = numbers(rows, "disposable_income") - numbers(rows, _income_without(rows))
         if not (np.all(np.isfinite(change)) and np.all(np.isfinite(numbers(rows, "income")))):
-            raise ValueError(Text("Some households have no income", "Des ménages n'ont pas de revenu"))
+            raise ValueError(Text("Some rows have no income", "Des lignes n'ont pas de revenu"))
         figures = {
             "rows": np.ones(rows.num_rows, dtype=np.int64),
             "households": weights,
             "winners": np.where(change > _ONE_CENT, weights, 0.0),
             "losers": np.where(change < -_ONE_CENT, weights, 0.0),
+            "gains": np.where(change > _ONE_CENT, change * weights, 0.0),
+            "losses": np.where(change < -_ONE_CENT, -change * weights, 0.0),
         }
         for name in amounts(panel.schema):
             values = numbers(rows, name)
@@ -187,7 +190,7 @@ def effects(groups: pa.Table, column: str = DECILE) -> pa.Table:
     Income without the policy is the income under current law when the run computed it,
     else the income without any carbon tax. Tenths are the same in both cases: households
     are sorted before any carbon tax. Tenth 0 stands for all households. A tenth without
-    households has no row.
+    households has no row, and the mean gain of nobody has no value.
 
     When households decide what they buy, ``mean_effect`` is the sum of ``mean_effect_unchanged``, if they
     decided as under current law, and ``mean_reaction``, what their new decisions change.
@@ -206,14 +209,24 @@ def effects(groups: pa.Table, column: str = DECILE) -> pa.Table:
         "total_effect": total,
         "winners": numbers(table, "winners").round().astype(np.int64),
         "losers": numbers(table, "losers").round().astype(np.int64),
+        "mean_gain": _mean(table, "gains", "winners"),
+        "mean_loss": _mean(table, "losses", "losers"),
     }
     if UNCHANGED_INCOME in table.column_names:
         figures["mean_effect_unchanged"] = (numbers(table, UNCHANGED_INCOME) - before) / households
         figures["mean_reaction"] = figures["mean_effect"] - figures["mean_effect_unchanged"]
     answer = table.select(["year", column])
     for name, values in figures.items():
-        answer = answer.append_column(name, pa.array(values))
+        answer = answer.append_column(name, pa.array(values, from_pandas=True))  # nan: no value
     return answer
+
+
+def _mean(table: pa.Table, amount: str, among: str) -> np.ndarray:
+    """Return the mean amount of those counted in ``among``, or nan where there is nobody."""
+    count = numbers(table, among)
+    mean: np.ndarray = np.full(len(count), np.nan)
+    np.divide(numbers(table, amount), count, out=mean, where=count > 0)
+    return mean
 
 
 def _income_without(table: pa.Table) -> str:

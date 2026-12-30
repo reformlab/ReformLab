@@ -39,12 +39,20 @@ export function formatCurrency(value: number | Unknown): string {
 export const formatRate = (value: number): string => t.euros(formatExact(value));
 
 /** An amount for a whole country: 5.2e9 → "€5.2 bn" or "5,2 Md€". */
-export function formatTotal(value: number): string {
+export function formatTotal(value: number, decimals = 1): string {
   const size = Math.abs(value);
   if (size < 1e6) return formatCurrency(size < 0.5 ? 0 : value);
-  const total = size < 1e9 ? t.euros(formatNumber(size / 1e6), "M") : t.euros(formatNumber(size / 1e9, { decimals: 1 }), "bn");
+  const total = size < 1e9 ? t.euros(formatNumber(size / 1e6), "M") : t.euros(formatNumber(size / 1e9, { decimals }), "bn");
   return `${value < 0 ? "-" : ""}${total}`;
 }
+
+/** 17942540 → "17.9 million" or "17,9 millions", 82394 → "82,000": how many, no more precisely than it is known. */
+export const formatCount = (value: number): string =>
+  (value >= 1e6 ? t.millions(formatNumber(value / 1e6, { decimals: 1 })) : formatNumber(Number(value.toPrecision(2))));
+
+/** 0.4525 → 45.25, and back: a computer would find 45.24999. */
+export const toPercent = (share: number): number => Number((share * 100).toPrecision(12));
+export const fromPercent = (percent: number): number => Number((percent / 100).toPrecision(12));
 
 /** 0.44 → "44%" or "44 %". */
 export function formatPercent(value: number | Unknown, { decimals = 0 }: Decimals = {}): string {

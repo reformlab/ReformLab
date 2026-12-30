@@ -30,6 +30,7 @@ import {
   signedTotal,
   startingPoint,
   whoPays,
+  wordsOf,
 } from "@/components/simulation/effects";
 import { RunEquipment } from "@/components/simulation/RunEquipment";
 import { Source } from "@/components/population/Source";
@@ -37,7 +38,7 @@ import { Select } from "@/components/ui/select";
 import { say, t } from "@/language";
 import { brand } from "@/lib/brand-tokens";
 import { reasonOf } from "@/utils/errors";
-import { formatCurrency, formatNumber, formatPercent, formatTotal } from "@/utils/formatters";
+import { formatCount, formatCurrency, formatNumber, formatPercent, formatTotal } from "@/utils/formatters";
 import { labelOf } from "@/utils/population";
 import { columnLabel } from "@/utils/results-kept";
 
@@ -98,13 +99,20 @@ function rowsOf(
 const nameOf = (value: string | number | boolean | null, labels: Labels) =>
   (value === null || value === "" ? t.notKnown : labelOf(labels, value));
 
-function GroupTooltip({ active, payload, unit }: { active?: boolean; payload?: { payload: GroupRow }[]; unit: string }) {
+interface GroupTooltipProps {
+  active?: boolean;
+  payload?: { payload: GroupRow }[];
+  unit: string;
+  perOne: (amount: string) => string;
+}
+
+function GroupTooltip({ active, payload, unit, perOne }: GroupTooltipProps) {
   const row = payload?.[0]?.payload;
   if (!active || !row) return null;
   return (
     <div className="rounded border border-slate-200 bg-white p-2 text-xs text-slate-700 shadow-sm">
       <p className="font-semibold">{unit}{t.colon}{row.group}</p>
-      <p>{t.effects.perHousehold(signed(row.effect))}</p>
+      <p>{perOne(signed(row.effect))}</p>
       {row.range ? <p>{t.range(signed(row.range[0]), signed(row.range[1]))}</p> : null}
     </div>
   );
@@ -157,6 +165,8 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
   }
 
   const { data, metadata } = effects;
+  const words = wordsOf(metadata);
+  const reform = metadata.compared_with === "tax_law";
   const years = [...new Set(data.year)];
   const year = chosenYear !== null && years.includes(chosenYear) ? chosenYear : years[0];
   const first = data.year.indexOf(year);
@@ -168,30 +178,38 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
   // A small population does not have all ten
   const [lowest, highest] = [Number(tenths[0]?.group), Number(tenths[tenths.length - 1]?.group)];
   const chosen = metadata.group_columns.find(({ name }) => name === column);
-  const unit = chosen ? columnLabel(chosen) : t.effects.tenth;
+  const unit = chosen ? columnLabel(chosen) : words.tenth;
+  // Just after a change of column, the answer is still the one of the former column
+  const values = byColumn?.data[column];
   const shown = chosen
-    ? byColumn ? rowsOf(byColumn.data, year, (i) => nameOf(byColumn.data[column][i], chosen.labels), () => null) : null
+    ? byColumn && values ? rowsOf(byColumn.data, year, (i) => nameOf(values[i], chosen.labels), () => null) : null
     : tenths;
   // About 100 letters fit side by side under the chart
   const tilted = Math.max(0, ...(shown ?? []).map((row) => row.group.length)) * (shown?.length ?? 0) > 100;
   const sorted = t.sorted[metadata.tenths_by];
   const households = data.households[first];
   const revenue = data.revenue[first];
-  const budget = metadata.compared_with === "current_law" && metadata.weighted ? data.budget[first] : null;
-  const figures: KeyFigure[] = [
+  const budget = metadata.compared_with !== "no_carbon_tax" && metadata.weighted ? data.budget[first] : null;
+  const average: KeyFigure[] = everyone
+    ? [{ label: words.everyone, column: "mean_effect_d0", value: everyone.effect, format: signed }]
+    : [];
+  const figures: KeyFigure[] = reform ? [
+    ...(budget === null ? [] : [budget > 0
+      ? { label: t.taxReform.gain, column: "budget" as const, value: budget, format: formatTotal }
+      : { label: t.taxReform.cost, column: "cost" as const, value: -budget, format: formatTotal }]),
+    ...average,
+  ] : [
     ...(revenue === null ? [] : [{
-      label: metadata.weighted ? t.effects.tax : t.effects.taxOfFile,
+      label: metadata.weighted ? words.tax : words.taxOfFile,
       column: "revenue" as const, value: revenue, format: formatTotal,
     }]),
     ...(budget === null ? [] : [{
-      label: t.effects.budget, column: "budget" as const, value: budget, format: signedTotal,
+      label: words.budget, column: "budget" as const, value: budget, format: signedTotal,
     }]),
-    ...(everyone ? [{
-      label: t.effects.everyone, column: "mean_effect_d0" as const, value: everyone.effect, format: signed,
-    }] : []),
+    ...average,
     ...(tenths.length > 1 ? [[sorted.lowest, tenths[0]] as const, [sorted.highest, tenths[tenths.length - 1]] as const] : []).map(
       ([which, row]) => ({
-        label: t.effects.oneTenth(Number(row.group), which),
+        label: words.oneTenth(Number(row.group), which),
         column: `mean_effect_d${Number(row.group)}` as const, value: row.effect, format: signed,
       }),
     ),
@@ -200,13 +218,13 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <h2 className="text-sm font-semibold text-slate-900">{t.effects.title}</h2>
+        <h2 className="text-sm font-semibold text-slate-900">{words.title}</h2>
         <div className="flex min-w-0 items-center gap-2">
           {metadata.group_columns.length > 0 ? (
             <>
-              <label htmlFor={byId} className="text-xs text-slate-500">{t.effects.by}</label>
+              <label htmlFor={byId} className="text-xs text-slate-500">{words.by}</label>
               <Select id={byId} className="w-auto min-w-0 max-w-56" value={column} onChange={(event) => { setColumn(event.target.value); }}>
-                <option value={TENTHS}>{t.effects.tenthOfHouseholds}</option>
+                <option value={TENTHS}>{words.tenthOfHouseholds}</option>
                 {metadata.group_columns.map((option) => (
                   <option key={option.name} value={option.name}>{columnLabel(option)}</option>
                 ))}
@@ -215,7 +233,7 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
           ) : null}
           {years.length > 1 ? (
             <Select
-              aria-label={t.effects.year}
+              aria-label={words.year}
               className="w-24 shrink-0"
               value={String(year)}
               onChange={(event) => { setChosenYear(Number(event.target.value)); }}
@@ -228,27 +246,41 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
 
       {tenths.length > 1 ? (
         <p className="text-base text-slate-900">
-          {whoPays(year, tenths, budget)} {sorted.whoIsWho(lowest, highest)}
+          {whoPays(year, tenths, budget, words)} {sorted.whoIsWho(lowest, highest)}
         </p>
       ) : null}
 
       <p className="text-xs text-slate-700">{startingPoint(metadata, policies)}</p>
 
       {sameSize(tenths.map((row) => row.households)) ? null : (
-        <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">{t.effects.uneven}</p>
+        <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">{words.uneven}</p>
       )}
 
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
         {figures.map(({ label, column: name, value, format }) => (
           <Figure key={name} label={label} value={format(value)} range={rangeText(rangeOf(sensitivity, name, year), format)} />
         ))}
+        {reform ? ([
+          [t.taxReform.winners, data.winners[first], data.mean_gain[first], 1],
+          [t.taxReform.losers, data.losers[first], data.mean_loss[first], -1],
+        ] as const).map(([label, count, mean, sign]) => (
+          <Figure key={label} label={label} value={formatCount(count)} range={mean === null ? null : t.taxReform.onAverage(signed(sign * mean))} />
+        )) : null}
       </div>
+
+      {metadata.official_cost ? (
+        <p className="text-xs text-slate-700">
+          {words.official(formatPercent(Math.abs(metadata.official_cost.gap)), formatTotal(metadata.official_cost.amount, 2))}{" "}
+          <Source text={metadata.official_cost.source} />
+        </p>
+      ) : reform ? <p className="text-xs font-medium text-amber-800">{words.notVerified}</p> : null}
+      {reform ? <p className="text-xs text-slate-700">{t.taxReform.limits}</p> : null}
 
       <div className="rounded-lg border border-slate-200 bg-white p-3">
         <p className="text-xs text-slate-500">
-          {t.effects.chart(
+          {words.chart(
             t.under[metadata.compared_with],
-            chosen ? t.effects.byGroup(unit.toLowerCase()) : t.effects.byTenth(sorted.fromTo(lowest, highest)),
+            chosen ? words.byGroup(unit.toLowerCase()) : words.byTenth(sorted.fromTo(lowest, highest)),
           )}
         </p>
         {shown ? (
@@ -265,7 +297,7 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
                 />
                 <YAxis domain={fromZero(shown.map((row) => row.effect))} tick={AXIS_TICK} tickLine={false} axisLine={false} tickFormatter={signed} width={56} />
                 <ReferenceLine y={0} stroke={AXIS_TICK.fill} />
-                <Tooltip content={<GroupTooltip unit={unit} />} />
+                <Tooltip content={<GroupTooltip unit={unit} perOne={words.perHousehold} />} />
                 <Bar dataKey="effect" maxBarSize={24} radius={[4, 4, 0, 0]} isAnimationActive={false}>
                   {shown.map((row) => (
                     <Cell key={row.group} fill={row.effect < 0 ? RELATIVE_COLORS.negative : RELATIVE_COLORS.positive} />
@@ -276,22 +308,22 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
             </ResponsiveContainer>
           </div>
         ) : columnProblem ? (
-          <p role="alert" className="py-4 text-xs text-red-700">{t.effects.groupsNotShown(reasonOf(columnProblem))}</p>
+          <p role="alert" className="py-4 text-xs text-red-700">{words.groupsNotShown(reasonOf(columnProblem))}</p>
         ) : (
-          <p role="status" className="py-4 text-xs text-slate-500">{t.effects.loadingGroups}</p>
+          <p role="status" className="py-4 text-xs text-slate-500">{words.loadingGroups}</p>
         )}
       </div>
 
       <p className="text-xs text-slate-500">
         {[
-          sensitivity ? t.effects.whatRange : noRange ? t.effects.noRange(reasonOf(noRange)) : t.effects.loadingRange,
-          ...(chosen && sensitivity ? [t.effects.noGroupRange] : []),
-          t.effects.averages(formatNumber(households), chosen !== undefined),
+          sensitivity ? words.whatRange : noRange ? words.noRange(reasonOf(noRange)) : words.loadingRange,
+          ...(chosen && sensitivity ? [words.noGroupRange] : []),
+          words.averages(formatNumber(households), chosen !== undefined),
           sorted.note,
-          t.effects.leftOut,
-          ...(metadata.population_name ? [t.effects.population(say(metadata.population_name))] : []),
+          words.leftOut,
+          ...(metadata.population_name ? [words.population(say(metadata.population_name))] : []),
           ...(metadata.population_years.length > 0
-            ? [t.effects.estimates(metadata.population_years.join(", "), metadata.investment_decisions)]
+            ? [words.estimates(metadata.population_years.join(", "), metadata.investment_decisions)]
             : []),
         ].join(" ")}
       </p>
@@ -299,16 +331,16 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
       {metadata.investment_decisions ? <RunEquipment runId={runId} year={year} /> : null}
 
       <details className="rounded-lg border border-slate-200 bg-white p-3 text-xs">
-        <summary className="cursor-pointer font-medium text-slate-700">{t.effects.figures(chosen !== undefined)}</summary>
+        <summary className="cursor-pointer font-medium text-slate-700">{words.figures(chosen !== undefined)}</summary>
         <table className="mt-2 w-full text-right tabular-nums">
           <thead className="text-slate-500">
             <tr>
               <th className="text-left font-medium">{unit}</th>
-              <th className="font-medium">{t.effects.households}</th>
-              <th className="font-medium">{t.effects.income(t.under[metadata.compared_with])}</th>
-              <th className="font-medium">{t.effects.effect}</th>
-              <th className="font-medium">{t.effects.share}</th>
-              {chosen ? null : <th className="font-medium">{t.effects.range}</th>}
+              <th className="font-medium">{words.households}</th>
+              <th className="font-medium">{words.income(t.under[metadata.compared_with])}</th>
+              <th className="font-medium">{words.effect}</th>
+              <th className="font-medium">{words.share}</th>
+              {chosen ? null : <th className="font-medium">{words.range}</th>}
             </tr>
           </thead>
           <tbody>
@@ -328,13 +360,13 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
 
       {sensitivity ? (
         <details className="rounded-lg border border-slate-200 bg-white p-3 text-xs">
-          <summary className="cursor-pointer font-medium text-slate-700">{t.effects.whereRange}</summary>
+          <summary className="cursor-pointer font-medium text-slate-700">{words.whereRange}</summary>
           <table className="mt-2 w-full text-left">
             <thead className="text-slate-500">
               <tr>
-                <th className="font-medium">{t.effects.inYear(year)}</th>
-                <th className="pl-3 font-medium">{t.effects.lowest}</th>
-                <th className="pl-3 font-medium">{t.effects.highest}</th>
+                <th className="font-medium">{words.inYear(year)}</th>
+                <th className="pl-3 font-medium">{words.lowest}</th>
+                <th className="pl-3 font-medium">{words.highest}</th>
               </tr>
             </thead>
             <tbody>
@@ -354,7 +386,7 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
               })}
             </tbody>
           </table>
-          <p className="mt-3 font-medium text-slate-700">{t.effects.taxByInput}</p>
+          <p className="mt-3 font-medium text-slate-700">{words.taxByInput}</p>
           <ul className="mt-1 space-y-1">
             {sensitivity.data.variant.map((variant, i) => (
               sensitivity.data.year[i] === year ? (
@@ -362,12 +394,12 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
                   <span className="text-slate-700">
                     {say(sensitivity.data.label[i])} <span className="text-slate-500">(<Source text={say(sensitivity.data.source[i])} />)</span>
                   </span>
-                  <span className="shrink-0 tabular-nums">{formatTotal(sensitivity.data.revenue[i])}</span>
+                  <span className="shrink-0 tabular-nums">{formatTotal(reform ? -sensitivity.data.budget[i] : sensitivity.data.revenue[i])}</span>
                 </li>
               ) : null
             ))}
           </ul>
-          <p className="mt-2 text-slate-500">{t.effects.listed}</p>
+          <p className="mt-2 text-slate-500">{words.listed}</p>
         </details>
       ) : null}
     </div>

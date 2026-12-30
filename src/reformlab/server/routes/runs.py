@@ -39,7 +39,6 @@ if TYPE_CHECKING:
     import pyarrow as pa
 
     from reformlab.computation.adapter import ComputationAdapter
-    from reformlab.governance.manifest import AssumptionEntry
     from reformlab.interfaces.api import ScenarioConfig
     from reformlab.interfaces.result import SimulationResult
     from reformlab.investment import InvestmentRun
@@ -70,8 +69,9 @@ async def run_simulation(
     - ``portfolio_name`` alone → load this saved set and simulate all its policies
     - ``template_name`` provided → existing single-policy path
     - A set and a template provided → 422 error
+    - Nothing but investment decisions → the carbon tax in force, and what changes in the decisions
     """
-    from reformlab.interfaces.api import run_policy_set, run_scenario, with_unchanged_behaviour
+    from reformlab.interfaces.api import run_policy_set, run_scenario, run_with_decisions
 
     _validate_run_dispatch(body)
 
@@ -85,23 +85,9 @@ async def run_simulation(
     population_source = population.origin if population else None
     if body.group_by:
         check_group_by(_households(population_path), body.group_by)
-    adapter = law_adapter = get_adapter()
+    adapter = get_adapter()
     template_name = body.template_name or ""
-    decided: AssumptionEntry | None = None  # what the manifest says of the decisions of households
-    if body.with_decisions:
-        investment = _investment_run(body, policies, population_path)
-        try:
-            adapter, law_adapter = investment.adapters(adapter)
-            decided = investment.entry()
-        except ValueError as exc:  # a year without a rate: the same answer as without purchases
-            raise Refusal(
-                CANNOT_BE_COMPUTED,
-                said(exc),
-                Text(
-                    "Correct the policy or the years simulated",
-                    "Corrigez la politique ou les années simulées",
-                ),
-            ) from exc
+    investment = _investment_run(body, policies, population_path) if body.with_decisions else None
 
     run_id = str(uuid.uuid4())
     started_at = datetime.now(timezone.utc).isoformat()
@@ -124,12 +110,17 @@ async def run_simulation(
         )
 
     try:
-        result = _with_comparison(simulate(adapter), body, law_adapter, population_path)
-        if decided:
-            result = with_unchanged_behaviour(result, simulate(law_adapter))
-            assumptions = [*result.manifest.assumptions, decided]
-            result = replace(result, manifest=replace(result.manifest, assumptions=assumptions))
-
+        if investment:
+            result = run_with_decisions(
+                simulate,
+                investment,
+                adapter,
+                population_path=population_path,
+                seed=body.seed,
+                compare_with=body.compare_with,
+            )
+        else:
+            result = _with_comparison(simulate(adapter), body, adapter, population_path)
         result = _with_groups(result, body)
         status = "completed" if result.success else "failed"
         row_count = result.kept.shape[0] if result.kept is not None else 0
@@ -231,58 +222,57 @@ def _scenario_config(
 def _investment_run(
     body: RunRequest, configs: Sequence[PolicyConfig], population_path: Path | None
 ) -> InvestmentRun:
-    """Prepare what households decide during the run, or refuse with the reason."""
+    """Compute what households decide during the run, or refuse with the reason."""
     from reformlab.interfaces.api import load_population
     from reformlab.investment import InvestmentRun, load_decisions, read_decision
     from reformlab.population.library import BEST_DOCUMENTED
     from reformlab.templates.schema import CarbonTaxParameters
 
-    def refused(why: Text, fix: Text) -> Refusal:
-        what = Text(
-            "The investment decisions of households cannot be simulated",
-            "Les décisions d'investissement des ménages ne peuvent pas être simulées",
-        )
-        return Refusal(what, why, fix)
-
+    what = Text(
+        "The investment decisions of households cannot be simulated",
+        "Les décisions d'investissement des ménages ne peuvent pas être simulées",
+    )
     fix = Text(
         f"Choose the population '{BEST_DOCUMENTED.en}', or run without these decisions",
         f"Choisissez la population « {BEST_DOCUMENTED.fr} », ou simulez sans ces décisions",
     )
     if population_path is None:
-        raise refused(Text("No population was chosen", "Aucune population n'a été choisie"), fix)
+        raise Refusal(what, Text("No population was chosen", "Aucune population n'a été choisie"), fix)
     decisions = load_decisions(population_path.parent) if body.investment_decisions else ()
     if body.investment_decisions and not decisions:
         why = Text(
             "This population does not describe cars and heating systems",
             "Cette population ne décrit pas les voitures et les chauffages",
         )
-        raise refused(why, fix)
+        raise Refusal(what, why, fix)
     decisions += tuple(read_decision(written) for written in body.decisions)
     taxes = [config.policy for config in configs if isinstance(config.policy, CarbonTaxParameters)]
     if len(taxes) < len(configs):
-        raise refused(
+        raise Refusal(
+            what,
             Text(
-                "Among the policies, only a carbon tax changes what households decide. To give an aid, change "
+                "Among the policies, only a carbon tax changes what households decide. For an aid, change "
                 "a value of the decision",
-                "Parmi les politiques, seule une taxe carbone change ce que les ménages décident. Pour donner "
-                "une aide, changez une valeur de la décision",
+                "Parmi les politiques, seule une taxe carbone change ce que les ménages décident. Pour une "
+                "aide, changez une valeur de la décision",
             ),
             KEEP_CARBON_TAXES,
         )
+    run = InvestmentRun(
+        decisions,
+        load_population(population_path).tables["default"],
+        tuple(taxes),
+        range(body.start_year, body.end_year + 1),
+        changes=body.decision_changes,
+    )
     try:
-        return InvestmentRun(
-            decisions,
-            load_population(population_path).tables["default"],
-            tuple(taxes),
-            range(body.start_year, body.end_year + 1),
-            changes=body.decision_changes,
-        )
-    except ValueError as exc:
+        run.entry  # noqa: B018 - computed here, it is kept: what is wrong is refused before the run starts
+    except ValueError as exc:  # a year without a rate: the same answer as without these decisions
         fix = Text(
-            "Start the simulation later, or run without these decisions",
-            "Commencez la simulation plus tard, ou simulez sans ces décisions",
+            "Correct the policy or the years simulated", "Corrigez la politique ou les années simulées"
         )
-        raise refused(said(exc), fix) from exc
+        raise Refusal(CANNOT_BE_COMPUTED, said(exc), fix) from exc
+    return run
 
 
 def _with_comparison(

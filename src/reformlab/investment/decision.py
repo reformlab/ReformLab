@@ -7,7 +7,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from math import inf, isfinite
 from typing import Any
@@ -15,7 +16,7 @@ from typing import Any
 import numpy as np
 
 from reformlab.investment.situations import Situations
-from reformlab.text import Refusal, Text, Written, in_both, listed
+from reformlab.text import Refusal, Text, Written, in_both, listed, said
 
 # What each documented value is for. Only ``chosen`` calibrates the logit model: it sets its constants.
 ROLES = {
@@ -44,18 +45,14 @@ ROLES = {
     "later": Text("What comes after the last year observed", "Ce qui suit la dernière année observée"),
 }
 # What the numbers of a choice must be, and how to say it
+_SHARE = (0, 1, Text("between 0 and 1, that is 100 %", "entre 0 et 1, soit 100 %"))
+_POSITIVE = (0, inf, Text("0 or more", "0 ou plus"))
 LIMITS = {
-    "rate": (0, 1, Text("between 0 and 100 %", "entre 0 et 100 %")),
-    "sensitivity": (
-        -inf,
-        0,
-        Text("0 or less: dearer is less chosen", "négatif ou nul : plus cher, moins choisi"),
-    ),
-    "sales_if_10_percent_cheaper": (0, inf, Text("0 or more", "positif ou nul")),
-    "interest": (0, inf, Text("0 or more", "positif ou nul")),
-    "years": (0, inf, Text("0 or more", "positif ou nul")),
-    "bill_weight": (0, inf, Text("0 or more", "positif ou nul")),
-    "share": (0, 1, Text("between 0 and 100 %", "entre 0 et 100 %")),
+    "rate": _SHARE,
+    "share": _SHARE,
+    "sensitivity": (-inf, 0, Text("0 or less", "0 ou moins")),
+    "years": (1, inf, Text("1 or more", "1 ou plus")),
+    **dict.fromkeys(("price", "aid", "sales_if_10_percent_cheaper", "interest", "bill_weight"), _POSITIVE),
 }
 BARRIERS = ("bills", "aid")  # what some households ignore
 CHANGED_BY_A_POLICY = ("cost", "barrier")  # the others say what households own and like, whatever the policy
@@ -103,7 +100,10 @@ class Number:
 
     def _alone(self, situations: Situations) -> np.ndarray:
         if self.value is None:
-            return situations.columns[self.column]
+            found = situations.columns[self.column]
+            if found.dtype.kind == "U":
+                raise wrong(f"'{self.column}' holds words", f"« {self.column} » contient des mots")
+            return found
         if not isinstance(self.value, Mapping):
             return np.full(len(situations), self.value)
         found, group = np.unique(situations.columns[self.by], return_inverse=True)
@@ -173,11 +173,12 @@ class ShareByYear:
     def in_year(self, year: int) -> float:
         """Return the share of a year, when it does not follow what households own."""
         if year <= self.last:
+            if year not in self.observed:
+                raise wrong(f"No share is given for {year}", f"Aucune part n'est donnée pour {year}")
             return self.observed[year]
         if self.change is not None:
             return self.observed[self.last] * (1 + self.change) ** (year - self.last)
-        if self.target is None:
-            raise wrong(f"It says nothing after {self.last}", f"Elle ne dit rien après {self.last}")
+        assert self.target is not None  # ``reader.py`` checks what follows the last year
         done = min(1.0, (year - self.last) / (self.target_year - self.last))
         return self.observed[self.last] + (self.target - self.observed[self.last]) * done
 
@@ -344,3 +345,16 @@ class Decision:
     def count(self) -> Number:
         """How many of the things decided on each household has: cars, for example."""
         return self.owned.count if self.owned else ONE
+
+
+@contextmanager
+def named(decision: Decision) -> Iterator[None]:
+    """Say of which decision an error is."""
+    try:
+        yield
+    except ValueError as exc:
+        fix = Text(
+            "Correct it, or choose a population that suits it",
+            "Corrigez-la, ou choisissez une population qui lui convient",
+        )
+        raise refusal(decision.name, said(exc), fix) from exc
