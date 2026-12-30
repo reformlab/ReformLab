@@ -104,14 +104,19 @@ def test_a_small_move_of_a_threshold_changes_the_right_number_of_households() ->
     """Against a table ten times finer: within 10 rows, for each threshold and each move."""
     table, finer = _columns(_spain()), _columns(_spain(rows=400_000))
 
-    def passing(homes: dict[str, np.ndarray], threshold: float, move: float) -> float:
-        living = homes["living"]
-        return float(((living >= threshold) & (living < threshold + move)).mean())
+    def passing(homes: dict[str, np.ndarray], threshold: float, move: float, amount: str = "living") -> float:
+        amounts = homes[amount]
+        return float(((amounts >= threshold) & (amounts < threshold + move)).mean())
 
-    for threshold in (6_000, 8_000, 9_500, 11_000, 13_700, 17_300, 24_000):
-        for move in (20, 50, 100, 250, 1_000):
-            rows = 40_000 * passing(table, threshold, move), 40_000 * passing(finer, threshold, move)
-            assert abs(rows[0] - rows[1]) <= 10, (threshold, move)
+    # The income is the living standard times the consumption units: no table gives it
+    for amount, thresholds in {
+        "living": (6_000, 8_000, 9_500, 11_000, 13_700, 17_300, 24_000),
+        "income": (8_000, 12_000, 16_000, 20_000, 30_000, 55_000),
+    }.items():
+        for threshold in thresholds:
+            for move in (20, 50, 100, 250, 1_000):
+                rows = [40_000 * passing(homes, threshold, move, amount) for homes in (table, finer)]
+                assert abs(rows[0] - rows[1]) <= 10, (amount, threshold, move)
     # The recipe says from which move the change is right within 10 %
     steps = {step.method.en: step for step in _spain().steps}
     (smallest,) = (
