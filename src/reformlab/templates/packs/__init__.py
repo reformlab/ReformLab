@@ -4,10 +4,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
 
 from reformlab.templates.loader import load_scenario_template
-from reformlab.templates.schema import Scenario
+from reformlab.templates.schema import OfficialCost, Scenario
 
 PACKS_DIR = Path(__file__).parent
 
@@ -31,3 +32,11 @@ def load_template(name: str) -> Scenario:
     if template is None:
         raise FileNotFoundError(f"Template '{name}' not found. Available: {list_templates()}")
     return template
+
+
+def official_cost(policy_type: str, changes: Mapping[str, float]) -> OfficialCost | None:
+    """Return the official cost of a reform when it is one of those shipped, to the last value."""
+    for template in map(load_template, list_templates(policy_type)):
+        if template.official_cost and getattr(template.policy, "changes", None) == changes:
+            return template.official_cost
+    return None

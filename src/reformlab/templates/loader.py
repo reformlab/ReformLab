@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -11,7 +12,7 @@ import yaml
 
 from reformlab.templates.exceptions import PolicyError
 from reformlab.templates.policy_format import plain, policy_from_dict, policy_to_dict
-from reformlab.templates.schema import Scenario, YearSchedule
+from reformlab.templates.schema import OfficialCost, Scenario, YearSchedule
 from reformlab.text import Text, listed, read_written, said
 
 _REQUIRED = ("name", "policy_type", "year_schedule", "policy")
@@ -53,7 +54,8 @@ def load_scenario_template(path: str | Path) -> Scenario:
             Text("Give a text, or one for en and one for fr", "Donnez un texte, ou un pour en et un pour fr"),
             invalid_fields=("name", "description"),
         ) from None
-    return Scenario(name=name, year_schedule=years, policy=policy, description=description)
+    cost = data.get("official_cost")
+    return Scenario(name, years, policy, description, OfficialCost(**cost) if cost else None)
 
 
 def dump_scenario_template(scenario: Scenario, path: str | Path) -> None:
@@ -68,6 +70,8 @@ def dump_scenario_template(scenario: Scenario, path: str | Path) -> None:
         },
         "policy": policy_to_dict(scenario.policy),
     }
+    if scenario.official_cost:
+        data["official_cost"] = asdict(scenario.official_cost)
     Path(path).write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
 
 
