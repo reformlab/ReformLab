@@ -9,6 +9,7 @@ is kept.
 
 from __future__ import annotations
 
+import functools
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -28,30 +29,42 @@ from reformlab.server.dependencies import (
 from reformlab.server.models import IndicatorRequest, IndicatorResponse
 from reformlab.server.routes.indicators import compute_effects, compute_sensitivity, read_investment
 from reformlab.templates.carbon_tax.current_law import COMPARISON_POINT
+from reformlab.templates.carbon_tax.sensitivity import CENTRAL
 from reformlab.text import Refusal, Text
 
 Answer = dict[str, Any]
 DECILE = "decile"
 EVERYONE = "all"
-# Assumptions of a run that say how it is computed. The other ones say what it leaves out
-_HOW_IT_IS_COMPUTED = {
-    "emission_factors",
-    "emission_factors_source",
-    "household_weights",
-    "income_concept",
-    "tenths",
-}
+# Sentences of a run that say how it is computed. The other ones say what it leaves out
+_HOW_IT_IS_COMPUTED = {"emission_factors_source", "household_weights", "income_concept", "tenths"}
 
 
 @dataclass(frozen=True)
 class Reading:
-    """What the server says of a run. ``rows`` has one row for each year and group of households."""
+    """What the server says of a run. ``rows`` has one row for each year and group.
+
+    ``about["unit"]`` is what the population counts, "households" or "tax_households".
+    """
 
     id: str
     about: Answer
     rows: list[Answer]
     variants: list[Answer]  # one row for each year and value of the inputs, none without a range
     limits: list[str]
+
+    def shown(self, row: Answer) -> Answer:
+        """Return the figures of a row, rounded."""
+        income, count = row["mean_income"], row[self.about["unit"]]
+        return {
+            self.about["unit"]: count,
+            "mean_income": _rounded(income),
+            "revenue": _figure(row, "revenue", 1e6),
+            "budget": _figure(row, "budget", 1e6),
+            "mean_effect": _figure(row, "mean_effect"),
+            "effect_pct_of_income": round(100 * row["mean_effect"] / income, 2) if income else None,
+            "winners_pct": round(100 * row["winners"] / count),
+            "losers_pct": round(100 * row["losers"] / count),
+        }
 
 
 def read(run_id: str, group_by: str) -> Reading:
@@ -66,7 +79,7 @@ def read(run_id: str, group_by: str) -> Reading:
         rows += [{"group": str(row.pop(group_by))} | row for row in _rows(asked)]
     variants: list[Answer] = []
     try:
-        variants = _rows(compute_sensitivity(IndicatorRequest(run_id=run_id), cache, store, library))
+        variants = _variants(run_id)
         limits = [
             "The range is the lowest and the highest result when one documented input changes at a time. "
             "It is not a confidence interval."
@@ -74,6 +87,8 @@ def read(run_id: str, group_by: str) -> Reading:
         limits += [] if group_by == DECILE else ["Groups other than tenths have no range."]
     except Refusal as exc:
         limits = [f"The figures have no range. {exc.why}."]
+    unit = f"{effects.metadata['unit']}s"
+    rows = [{"group": row["group"], "year": row["year"], unit: row.pop("households")} | row for row in rows]
     for row in rows if variants else ():
         columns = {"revenue": "revenue", "budget": "budget"}
         if row["group"] == EVERYONE or group_by == DECILE:
@@ -88,10 +103,20 @@ def read(run_id: str, group_by: str) -> Reading:
         "population": metadata.population_id,
         "years": [metadata.start_year, metadata.end_year],
         "policies": metadata.policies,
-        **{key: told[key] for key in ("compared_with", "current_law_rate", "investment_decisions")},
+        "unit": unit,
+        "tenths_by": told["tenths_by"],
+        "compared_with": told["compared_with"],
+        "investment_decisions": told["investment_decisions"],
     }
     limits += _limits(result_of(run_id, cache, store).manifest, recipe_of(metadata.population_id))
     return Reading(run_id, about, rows, variants, limits)
+
+
+@functools.lru_cache(maxsize=100)
+def _variants(run_id: str) -> list[Answer]:
+    """Compute the range of a run once: for an income tax reform, it is longer than the run."""
+    cache, store, library = get_result_cache(), get_result_store(), get_population_library()
+    return _rows(compute_sensitivity(IndicatorRequest(run_id=run_id), cache, store, library))
 
 
 def _limits(manifest: RunManifest, recipe: Answer) -> list[str]:
@@ -99,7 +124,9 @@ def _limits(manifest: RunManifest, recipe: Answer) -> list[str]:
     limits = [
         entry["value"]
         for entry in manifest.assumptions
-        if entry["source"] == "computation" and entry["key"] not in _HOW_IT_IS_COMPUTED
+        if entry["source"] == "computation"
+        and entry["key"] not in _HOW_IT_IS_COMPUTED
+        and isinstance(english(entry["value"]), str)  # a table of values is for ``explain_run`` alone
     ]
     compared = next(entry["value"] for entry in manifest.assumptions if entry["key"] == COMPARISON_POINT)
     parts = [compared, *compared.values()]
@@ -129,23 +156,6 @@ def _rows(response: IndicatorResponse) -> list[Answer]:
     return [dict(zip(response.data, row, strict=True)) for row in zip(*response.data.values(), strict=True)]
 
 
-def shown(row: Answer) -> Answer:
-    """Return the figures of a row, rounded."""
-    income = row["mean_income"]
-    return {
-        "households": row["households"],
-        "mean_income": _rounded(income),
-        "revenue": _figure(row, "revenue", 1e6),
-        "budget": _figure(row, "budget", 1e6),
-        "mean_effect": _figure(row, "mean_effect"),
-        "effect_pct_of_income": round(100 * row["mean_effect"] / row["mean_income"], 2)
-        if row["mean_income"]
-        else None,
-        "winners_pct": round(100 * row["winners"] / row["households"]),
-        "losers_pct": round(100 * row["losers"] / row["households"]),
-    }
-
-
 def _figure(row: Answer, name: str, unit: float = 1) -> Any:
     """Return [result, lowest, highest], or the result alone when it has no range."""
     keys = (name, f"{name}_lowest", f"{name}_highest")
@@ -162,7 +172,8 @@ def causes_of_range(run: Reading) -> Answer:
     rows = [row for row in run.variants if row["year"] == run.about["years"][1]]
     if not rows:
         return {}
-    causes: Answer = {"inputs_changed": [[row["label"], row["source"]] for row in rows]}
+    changed = [[row["label"], row["source"]] for row in rows if row["variant"] != CENTRAL.name]
+    causes: Answer = {"inputs_changed": changed}
     for name, column in {"budget": "budget", "mean_effect": "mean_effect_d0"}.items():
         ordered = sorted(rows, key=lambda row: row[column])
         causes[name] = {"lowest_with": ordered[0]["label"], "highest_with": ordered[-1]["label"]}
