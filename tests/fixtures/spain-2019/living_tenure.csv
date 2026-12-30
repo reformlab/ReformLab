@@ -1,0 +1,31 @@
+"tenure","from","to","share"
+"free of charge",,4389,0.1
+"free of charge",4389,6312,0.1
+"free of charge",6312,8124,0.1
+"free of charge",8124,9760,0.1
+"free of charge",9760,10925,0.1
+"free of charge",10925,13170,0.1
+"free of charge",13170,14892,0.1
+"free of charge",14892,17920,0.1
+"free of charge",17920,21960,0.1
+"free of charge",21960,,0.1
+"owner",,7104,0.1
+"owner",7104,9262,0.1
+"owner",9262,10594,0.1
+"owner",10594,12629,0.1
+"owner",12629,14000,0.1
+"owner",14000,16000,0.1
+"owner",16000,18180,0.1
+"owner",18180,21328,0.1
+"owner",21328,26400,0.1
+"owner",26400,,0.1
+"tenant",,4394,0.1
+"tenant",4394,6207,0.1
+"tenant",6207,7900,0.1
+"tenant",7900,9381,0.1
+"tenant",9381,10800,0.1
+"tenant",10800,13134,0.1
+"tenant",13134,15166,0.1
+"tenant",15166,18104,0.1
+"tenant",18104,23333,0.1
+"tenant",23333,,0.1
