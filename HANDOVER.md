@@ -97,7 +97,7 @@ Lucas demande au moins 12 heures de travail sans lui : « si jamais tu es bloqu�
 
 Un travail bloqué : écrire ici pourquoi, puis passer à un autre de la liste.
 
-Le travail en cours de chaque agent est sauvegardé toutes les 20 minutes dans une branche `claude/wip-…` (accord de Lucas). Elles se fusionnent dans la branche de travail quand leur lot est fini, puis se suppriment. Ne pas en ouvrir de pull request vers `master`.
+Le travail en cours de chaque agent est sauvegardé toutes les 20 minutes dans une branche `claude/wip-…` (accord de Lucas). Elles se fusionnent dans la branche de travail quand leur lot est fini. Le cloud n'a pas le droit de supprimer une branche (refus 403) : celles qui sont fusionnées restent, à supprimer par Lucas sur GitHub. Déjà fusionnées : `claude/wip-openfisca`, `claude/wip-decisions`. Ne pas en ouvrir de pull request vers `master`.
 
 ### Le juge
 
