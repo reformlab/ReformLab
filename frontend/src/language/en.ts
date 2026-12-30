@@ -283,10 +283,10 @@ export const en = {
     inRows: "This column is counted in rows.",
     empty: "This column is empty.",
     same: (value: string) => `The value is the same everywhere: ${value}.`,
-    distribution: "Distribution",
-    histogram: (column: string) => `Histogram for ${column}`,
+    histogram: (column: string) => `Distribution of ${column}`,
     percentiles: "Percentiles",
-    box: "Box: middle half. Line: median. Small marks: 10% are below the first, 10% above the second.",
+    box: "The line covers 80%: 10% are below it and 10% above. The box covers the middle half, and the thick line inside is the median.",
+    column: "Column",
     number: "count",
     min: "min",
     max: "max",
@@ -294,9 +294,8 @@ export const en = {
     median: "median",
     deviation: "std",
     nulls: "nulls",
-    values: "Value counts",
     valuesOf: (column: string) => `Value counts for ${column}`,
-    unique: (count: string) => `${count} unique`,
+    unique: (count: string) => `${count} different values. The chart shows the most frequent, 20 at most.`,
     crossWith: "Cross-tabulate with",
     crossColumn: "Cross-tab column selector",
     selectColumn: "Select column…",
@@ -620,6 +619,100 @@ export const en = {
     record: "Identifier of its record",
     version: "Version of the calculation",
     columns: "Columns",
+  },
+
+  charts: {
+    colours: "What the colours stand for",
+    image: "Image",
+    figures: "Show the figures",
+    hide: "Hide the figures",
+    moreLines: (shown: number) => `The first ${shown} lines. The CSV file has them all.`,
+    noImage: "This browser could not make the image",
+  },
+  views: {
+    look: "Look at",
+    then: "then by",
+    colour: "Colours by",
+    nothing: "nothing else",
+    loading: "Loading the chart…",
+    notShown: "This view cannot be shown",
+    year: "Year",
+    tenth: (households: string) => `Tenth of ${households}`,
+    run: "Run",
+    others: "Other values",
+    one: { household: "household", tax_household: "tax household" } as Record<Unit, string>,
+
+    looks: {
+      effect: "Effect in euros",
+      winners: "Winners and losers",
+      share: "Effect as a share of income",
+      spread: "Spread within a group",
+      distribution: "Number by amount",
+      points: "One point per row",
+      budget: "State budget",
+    },
+    questions: {
+      effect: (byYear: boolean): string => (byYear ? "Does the average effect change over the years?" : "Who gains and who loses, on average?"),
+      winners: (byYear: boolean): string => (byYear ? "Does the number of losers change over the years?" : "How many gain, and how many lose?"),
+      share: (byYear: boolean): string => (byYear ? "Does the effect weigh more on incomes over the years?" : "Is the effect large next to their income?"),
+      spread: () => "Within a group, is the effect the same for all?",
+      distribution: () => "How many gain or lose each amount?",
+      points: (_byYear: boolean, sorted: TenthsBy): string =>
+        `With the same ${{ standard_of_living: "standard of living", income: "income" }[sorted]}, is the effect the same?`,
+      budget: () => "What does the State receive, and what does it give back?",
+    },
+
+    effect: (under: string, one: string) => `Income with the policies minus income ${under}, in euros per ${one} and year.`,
+    share: (under: string) => `What each group gains or loses, in % of its income ${under}.`,
+    winners: (under: string, households: string) => `Share of ${households} whose income falls, stays the same or rises, compared with their income ${under}.`,
+    losers: (under: string, households: string) => `Share of ${households} whose income falls, compared with their income ${under}. The table of figures also gives those who gain.`,
+    spread: (households: string, one: string) =>
+      `Change in income, in euros per ${one} and year. The line covers 80% of the ${households} of the group: 10% are below it and 10% above. ` +
+      "The box covers the middle half, and the thick line inside is the median.",
+    distribution: (households: string) => `Share of ${households}, by what they gain or lose in a year.`,
+    points: (households: string, from: string) =>
+      `Each point is a row of the population, and its area follows the number of ${households} that it stands for. Above zero, income rises; from left to right, ${from}.`,
+    from: { standard_of_living: "the standard of living rises", income: "incomes rise" } as Record<TenthsBy, string>,
+    budget: (under: string, taxed: boolean, weighted: boolean) =>
+      `Totals of each year. The change in the budget is compared with the situation ${under}: above zero, the State gains.` +
+      (taxed ? " As the State already receives a tax there, this change is not the difference between the two other bars." : "") +
+      (weighted ? "" : " The population has no weights: these are the totals of its rows, not of a country."),
+
+    whom: (year: number | null, by: string | null, then: string | null) => {
+      const groups = [by, then].filter(Boolean).join(", then by ");
+      const said = [year === null ? "" : `in ${year}`, groups && `by ${groups}`].filter(Boolean).join(", ");
+      return said && `${said.charAt(0).toUpperCase()}${said.slice(1)}.`;
+    },
+    byTenth: (households: string, fromTo: string) => `tenth of ${households}, ${fromTo}`,
+    merged: (values: number) => `The ${values} values that the fewest have are together, under "Other values".`,
+    someOnly: (column: string, values: string) => `${column}: only ${values} are drawn.`,
+    sampled: (drawn: string, rows: string) => `${drawn} rows of ${rows}, taken at regular steps from the lowest to the highest.`,
+    outside: (share: string) => `The most extreme, ${share} of all, are out of the frame.`,
+    alone: "This population has a single row in each group: it cannot tell how much households of the same group differ.",
+
+    households: (households: string) => `Number of ${households}`,
+    ofAll: (households: string) => `Share of ${households}`,
+    lose: "Income falls",
+    same: "Income stays the same",
+    gain: "Income rises",
+    loses: "Loss",
+    gains: "Gain",
+    lowest: "Lowest",
+    highest: "Highest",
+    below: (share: string) => `${share} are below`,
+    half: "Median",
+    sortedBy: { standard_of_living: "Standard of living, in € per year", income: "Income, in € per year" } as Record<TenthsBy, string>,
+    amount: "Change in income",
+    noChange: "No change",
+    losesMore: (amount: string) => `Loss of more than ${amount}`,
+    gainsMore: (amount: string) => `Gain of ${amount} or more`,
+    losesUpTo: (amount: string) => `Loss of up to ${amount}`,
+    gainsUpTo: (amount: string) => `Gain of up to ${amount}`,
+    losesBetween: (low: string, high: string) => `Loss of ${low} to ${high}`,
+    gainsBetween: (low: string, high: string) => `Gain of ${low} to ${high}`,
+    received: (households: string) => `Paid by ${households}`,
+    givenBack: (households: string) => `Given back to ${households}`,
+    change: "Change in the State budget",
   },
 
   comparison: {

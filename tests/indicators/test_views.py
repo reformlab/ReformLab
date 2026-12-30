@@ -57,6 +57,7 @@ def test_mean_effect_share_of_income_winners_and_losers() -> None:
     assert view.table.to_pylist() == [
         {
             "tenure": "owner",
+            "rows": 3,
             "households": 8,
             "mean_income": 40_000.0,  # (2 x 30,000 + 4 x 40,000 + 2 x 50,000) / 8
             "mean_effect": -100.0,  # -(2 x 300 + 2 x 100) / 8
@@ -67,6 +68,7 @@ def test_mean_effect_share_of_income_winners_and_losers() -> None:
         },
         {
             "tenure": "tenant",
+            "rows": 2,
             "households": 2,
             "mean_income": 15_000.0,
             "mean_effect": 40.0,
@@ -115,6 +117,15 @@ def test_households_by_amount() -> None:
     owners = [row["households"] for row in parts.to_pylist() if row["tenure"] == "owner"]
     assert (sum(owners), owners[0], owners[6]) == (8, 2, 4)
 
+    # In the bands of another run, to compare both
+    assert _RESULT.view("distribution").about["step"] == 50
+    wide = _RESULT.view("distribution", step=200).table.to_pylist()
+    assert [(row["from"], row["to"], row["households"]) for row in wide] == [
+        (None, -200, 2), (-200, 0, 3), (0, 0, 4), (0, None, 1),
+    ]  # fmt: skip
+    with pytest.raises(ValueError, match="Bands of 1 euros would be too many"):
+        _RESULT.view("distribution", step=1)
+
 
 def test_nobody_whose_income_changes() -> None:
     nothing = _result(pa.table(_LINES), [100.0] * 5)
@@ -134,7 +145,7 @@ def test_every_line_is_a_point_when_there_are_few() -> None:
     assert view.table["effect"].to_pylist() == [100, -20, -300, 0, -100]
     assert view.table["sorted_by"].to_pylist() == _LINES["income"]
     assert view.table["households"].to_pylist() == _LINES["household_weight"]
-    assert view.about == {"rows": 5, "outside": 0, "drawn": 5}
+    assert view.about == {"rows": 5, "outside": 0}
 
 
 def _many() -> pa.Table:
@@ -158,6 +169,7 @@ def test_some_of_many_households_stand_for_all_of_them() -> None:
     drawn, weights = view.table, np.asarray(population["household_weight"])
 
     assert 0 < drawn.num_rows <= MOST_POINTS and view.about["rows"] == 20_000
+    assert view.about["drawn"] == drawn.num_rows
     assert view.table.equals(result.view("points", ["children"]).table)
     # Those left out of the frame are counted; the points stand for all the others
     stands_for = np.asarray(drawn["households"])

@@ -1,9 +1,16 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""The tables that the charts of a run draw, asked to the real server."""
+"""The tables that the charts of a run draw, asked to the real server.
+
+The tests of the screen draw the answers recorded in ``frontend/src/__tests__/fixtures/view-answers.json``.
+To record them again: ``REFORMLAB_RECORD=1 uv run pytest`` with this file.
+"""
 
 from __future__ import annotations
 
+import json
+import os
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -18,6 +25,9 @@ b,2,20000,tenant,3
 c,1,30000,owner,4
 d,3,40000,owner,5.3333333333333
 """
+
+
+_RECORDED = Path(__file__).resolve().parents[2] / "frontend/src/__tests__/fixtures/view-answers.json"
 
 
 def _run(api: TestClient, **request: Any) -> str:
@@ -63,7 +73,7 @@ def test_each_view_of_a_run_checked_by_hand(api: TestClient) -> None:
     assert (sum(amounts["households"]), sum(amounts["share"])) == (10, pytest.approx(100))
     points = _view(api, run_id, "points", by=["tenure"])
     assert points["data"]["household_id"] == ["a", "b", "c", "d"]
-    assert (points["metadata"]["rows"], points["metadata"]["drawn"]) == (4, 4)
+    assert points["metadata"]["rows"] == 4 and "drawn" not in points["metadata"]
     state = _view(api, run_id, "budget")["data"]
     assert state["received"] == pytest.approx([3000, 6000]) == state["given_back"]
     assert state["change"] == pytest.approx([0, 0], abs=1e-6)
@@ -75,12 +85,16 @@ def test_a_view_that_cannot_be_drawn_says_why_and_what_to_do(api: TestClient) ->
         _view(api, groups, "means", by=["tenure"])["data"]
         == (_view(api, _run(api), "means", by=["tenure"])["data"])
     )
-    for view in ("spread", "distribution", "points"):
+    for view, name in (
+        ("spread", "La dispersion dans un groupe"),
+        ("distribution", "La répartition des montants"),
+        ("points", "Un point par ligne"),
+    ):
         answer = api.post("/api/views", json={"run_id": groups, "view": view})
         assert answer.status_code == 409
         said = answer.json()
         assert said["why"]["en"].startswith("This run only kept its results by group")
-        assert said["what"]["fr"] == "Ce que chaque ménage gagne ou perd demande le détail de chaque ménage"
+        assert said["what"]["fr"] == f"{name} demande le détail de chaque ménage"
         assert said["fix"]["fr"] == "Relancez la simulation en conservant chaque ménage"
     for request, status in (
         ({"by": ["income"]}, 422),
@@ -90,3 +104,28 @@ def test_a_view_that_cannot_be_drawn_says_why_and_what_to_do(api: TestClient) ->
         answer = api.post("/api/views", json={"run_id": groups, "view": "means"} | request)
         assert answer.status_code == status and set(answer.json()) >= {"what", "why", "fix"}
         assert answer.json()["what"]["fr"] != answer.json()["what"]["en"]
+
+
+def _rounded(answer: Any) -> Any:
+    """The last digits of a figure depend on the machine."""
+    if isinstance(answer, dict):
+        return {name: _rounded(part) for name, part in answer.items()}
+    if isinstance(answer, list):
+        return [_rounded(part) for part in answer]
+    return round(answer, 6) + 0.0 if isinstance(answer, float) else answer
+
+
+def test_the_screen_draws_what_the_server_answers(api: TestClient) -> None:
+    """``run-1`` kept every household, ``run-2`` only its groups."""
+    runs = {"run-1": _run(api), "run-2": _run(api, keep="groups")}
+    recorded = json.loads(_RECORDED.read_text(encoding="utf-8"))
+    answers = []
+    for one in recorded:
+        request = one["request"]
+        answer = api.post("/api/views", json=request | {"run_id": runs[request["run_id"]]})
+        answers.append({"request": request, "status": answer.status_code, "answer": _rounded(answer.json())})
+    if os.environ.get("REFORMLAB_RECORD"):
+        lines = [json.dumps(one, ensure_ascii=False) for one in answers]
+        _RECORDED.write_text("[\n" + ",\n".join(lines) + "\n]\n", encoding="utf-8")
+    else:
+        assert answers == recorded

@@ -13,7 +13,15 @@ import re
 from collections.abc import Iterable, Mapping
 from typing import Annotated, Any, Literal, Self
 
-from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 
 from reformlab.templates.carbon_tax.current_law import ComparisonPoint
 from reformlab.text import Refusal, Text, Written, said
@@ -193,6 +201,8 @@ class ViewRequest(BaseModel):
     view: Literal["means", "spread", "distribution", "points", "budget"]
     by: list[str] = []
     year: int | None = None
+    # Width of the bands of a distribution: that of another run, to compare both
+    step: float | None = Field(default=None, gt=0)
 
 
 # ---------------------------------------------------------------------------
