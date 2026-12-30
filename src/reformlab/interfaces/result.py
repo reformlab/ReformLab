@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -19,6 +20,7 @@ if TYPE_CHECKING:
 
     from reformlab.governance.manifest import RunManifest
     from reformlab.indicators import IndicatorResult
+    from reformlab.indicators.views import View
     from reformlab.orchestrator.panel import PanelOutput
     from reformlab.orchestrator.runner import YearState
 
@@ -71,6 +73,16 @@ class SimulationResult:
         names = listed(others)
         households = self.households(Text(f"The effect by {names.en}", f"L'effet par {names.fr}")).table
         return group_households(households, others)
+
+    def view(self, name: str, by: Sequence[str] = (), year: int | None = None) -> View:
+        """Return the table of a chart: ``means``, ``spread``, ``distribution``, ``points`` or ``budget``.
+
+        See ``indicators/views.py``. ``by`` takes ``year``, ``decile`` and the columns of the
+        population that make groups.
+        """
+        from reformlab.indicators.views import view_of
+
+        return view_of(self, name, by, year)
 
     def households(self, need: Text = Text("This", "Ceci")) -> PanelOutput:
         """Return the table of households, or say why ``need`` cannot be done without it."""

@@ -63,16 +63,11 @@ def compute_effects(
 
     Tenth 0 stands for all households.
     """
-    from reformlab.data.weights import tenths_by, unit_of
-    from reformlab.indicators import budget, effects, group_columns
-    from reformlab.investment import recorded_investment
-    from reformlab.orchestrator.panel import meaning
-    from reformlab.population.table import PopulationError
-    from reformlab.templates.carbon_tax.current_law import comparison_point, current_law_rate
+    from reformlab.indicators import budget, effects
+    from reformlab.server.routes.views import about_run
 
     metadata = metadata_of(body.run_id, store)
     result = result_of(body.run_id, cache, store)
-    assert result.kept is not None
     try:
         groups = result.by_group(*body.group_by)
         rows = effects(groups, *body.group_by).to_pylist()
@@ -85,10 +80,6 @@ def compute_effects(
                 "Choisissez une autre colonne, ou une population qui donne les revenus",
             ),
         ) from exc
-    try:
-        about = library.find(metadata.population_id or "").recipe
-    except PopulationError:  # deleted since the run: the figures still hold
-        about = {}
     fiscal = budget(groups).table.to_pylist()
     revenue = {row["year"]: row["value"] for row in fiscal if row["metric"] == "revenue"}
     # What households gain is what the State loses, and the other way round.
@@ -97,7 +88,6 @@ def compute_effects(
         effect = row.pop("total_effect")
         if row.get("decile") != 0:  # it stands for the others together
             balance[row["year"]] -= effect
-    law_rate = current_law_rate(result.manifest.assumptions)
     return IndicatorResponse(
         indicator_type="effects",
         data={
@@ -106,21 +96,8 @@ def compute_effects(
             "budget": [balance[row["year"]] for row in rows],
         },
         metadata={
-            "population_name": metadata.population_name or metadata.population_id,
-            "population_years": about.get("years") or [],
-            # Without weights, revenue covers the rows of the file, not a country.
-            "weighted": not groups["households"].equals(groups["rows"].cast("double")),
-            "unit": unit_of(groups.column_names),
-            "tenths_by": tenths_by(groups.column_names),
+            **about_run(result, metadata, library),
             "group_by": body.group_by,
-            "group_columns": [
-                {"name": name, "meaning": meaning(name), "labels": about.get("values", {}).get(name, {})}
-                for name in group_columns(result.kept.schema)
-            ],
-            "keep": "groups" if result.panel_output is None else "households",
-            "compared_with": comparison_point(result.manifest.assumptions),
-            "current_law_rate": law_rate,
-            "investment_decisions": recorded_investment(result.manifest.assumptions) is not None,
             "official_cost": _official_cost(metadata, -balance[rows[0]["year"]]),
         },
         warnings=[],

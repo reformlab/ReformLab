@@ -25,11 +25,12 @@ from reformlab.text import Text, number
 # A column of the population with more values than this makes groups that nobody can read.
 MAX_VALUES = 50
 
-# What a run computes or adds up, in the table of households, in the one of groups or in its effects.
+# What a run computes or adds up, in the table of households, in the one of groups or in its views.
 _NAMES_OF_THE_RUN = {
     "year", "decile", "rows", "households", "winners", "losers", "gains", "losses",
     "carbon_tax", "income_tax", "redistribution", "disposable_income", CURRENT_LAW_INCOME,
     "mean_income", "mean_effect", "total_effect", "mean_gain", "mean_loss", "revenue", "budget",
+    "share_of_income", "unchanged", "effect", "sorted_by", "band", "from", "to", "share",
 }  # fmt: skip
 
 # What the usual columns mean. Of another one, the screen can only show the name.
