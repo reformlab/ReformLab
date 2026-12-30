@@ -224,9 +224,11 @@ export interface ResultListItem {
   status: string;
   data_available: boolean;
   keep: Keep;
-  template_name: string | null;  // a run of one template, which only the API can start
   portfolio_name: string | null; // what the screen called the policies
+  /** As they were computed, whatever the name says. */
+  policies: Policy[];
   population_id: string | null;
+  population_name: string | null;
 }
 
 export interface ResultDetailResponse extends ResultListItem {

@@ -2,7 +2,7 @@
 // Copyright 2026 Lucas Vivier
 /** Step 1: choose one or several policies and their rates. A run simulates them as shown here, saved or not. */
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FolderOpen, Plus, Save } from "lucide-react";
 
 import { findOverlaps, getPortfolio } from "@/api/portfolios";
@@ -15,7 +15,7 @@ import { useAppState } from "@/contexts/AppContext";
 import { toastError } from "@/utils/errors";
 import { listText, policiesRequest, policyFromTemplate, yearsOf } from "@/utils/policies";
 import { yearsText } from "@/utils/runs";
-import { changed, savedSetText } from "@/utils/scenario";
+import { changed, whereSaved } from "@/utils/scenario";
 
 const TYPING_MS = 500;
 
@@ -34,11 +34,19 @@ function useOverlaps(policies: Policy[]): PolicyOverlap[] {
 }
 
 export function PoliciesStageScreen() {
-  const { templates, scenario, changeScenario, setScenario, replacePolicies } = useAppState();
+  const { templates, scenario, savedScenarios, changeScenario, setScenario, replacePolicies } = useAppState();
   const { policies, settings } = scenario;
   const [dialog, setDialog] = useState<"save" | "open" | null>(null);
   const [opening, setOpening] = useState(false);
   const overlaps = useOverlaps(policies);
+
+  // On a phone, what is added goes far under the list: bring it on screen
+  const chosen = useRef<HTMLElement>(null);
+  const count = useRef(policies.length);
+  useEffect(() => {
+    if (policies.length > count.current) chosen.current?.lastElementChild?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    count.current = policies.length;
+  }, [policies.length]);
 
   const available = templates.filter((template) => template.runtime_availability === "live_ready");
   const others = templates.filter((template) => template.runtime_availability !== "live_ready");
@@ -99,11 +107,11 @@ export function PoliciesStageScreen() {
           ) : null}
         </section>
 
-        <section aria-label="Policies of this scenario" className="space-y-2">
+        <section ref={chosen} aria-label="Policies of this scenario" className="space-y-2">
           <div className="flex items-baseline justify-between gap-2">
             <h2 className="text-sm font-semibold text-slate-700">Policies of this scenario</h2>
             {policies.length > 0 ? (
-              <span className="truncate text-xs text-slate-600">{savedSetText(scenario) ?? "Not saved"}</span>
+              <span className="truncate text-xs text-slate-600">{whereSaved(scenario, savedScenarios).text}</span>
             ) : null}
           </div>
           {policies.length === 0 ? (

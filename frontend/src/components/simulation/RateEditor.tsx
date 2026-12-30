@@ -40,7 +40,10 @@ export function RateEditor({ rates, years, onChange }: RateEditorProps) {
 
   const common = years.every((year) => rates[year] === rates[years[0]]) ? rates[years[0]] : undefined;
   const readEvery = typedEvery === null ? null : readRate(typedEvery);
-  const every = typedEvery !== null && (typeof readEvery === "string" || readEvery === common) ? typedEvery : String(common ?? "");
+  const noRate = years.every((year) => rates[year] === undefined);
+  const everyUpToDate = typeof readEvery === "number" ? readEvery === common : noRate || typedEvery === "";
+  const every = typedEvery !== null && everyUpToDate ? typedEvery : String(common ?? "");
+  const everyProblem = every && typeof readEvery === "string" && noRate ? readEvery : null;
   const typeEvery = (text: string) => {
     const rate = readRate(text);
     setTyped({});
@@ -48,6 +51,9 @@ export function RateEditor({ rates, years, onChange }: RateEditorProps) {
     // The years that are not simulated follow, in case the user simulates them later
     if (typeof rate === "number") {
       onChange(Object.fromEntries([...Object.keys(rates), ...years].map((year) => [year, rate])));
+    } else if (text !== "") {
+      // The years do not keep what was typed before: a run waits until this can be read
+      onChange(Object.fromEntries(Object.entries(rates).filter(([year]) => !years.includes(Number(year)))));
     }
   };
 
@@ -64,11 +70,11 @@ export function RateEditor({ rates, years, onChange }: RateEditorProps) {
           placeholder="or by year:"
           onChange={(event) => { typeEvery(event.target.value); }}
         />
-        {every && typeof readEvery === "string" ? <span role="alert" className="text-red-600">{readEvery}</span> : null}
+        {everyProblem ? <span role="alert" className="text-red-600">{everyProblem}</span> : null}
       </div>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-2">
         {years.map((year) => {
-          const problem = rates[year] === undefined ? readRate(textOf(year)) : null;
+          const problem = rates[year] === undefined && !everyProblem ? readRate(textOf(year)) : null;
           return (
             <div key={year}>
               <label htmlFor={`${id}-${year}`} className="block text-xs text-slate-500">{year}</label>

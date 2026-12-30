@@ -2,7 +2,7 @@
 // Copyright 2026 Lucas Vivier
 /** The way of a newcomer: from the password to "who pays?", by the example or with one's own policy. */
 
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -89,6 +89,26 @@ describe("step 3", () => {
     expect(button("Run the simulation")).toBeDisabled();
   });
 
+  it("sends every choice it offers", async () => {
+    answer({
+      "GET /api/populations/fr-types-2019/investment-decisions": { available: true, why: null, first_year: 2020, parameters: [], assumptions: [] },
+      "GET /api/runs/group-columns?population_id=fr-types-2019": { rows: 100, columns: [{ name: "dwelling", meaning: "House or flat", values: ["flat", "house"] }] },
+    });
+    await openRun();
+    for (const [label, year] of [["First year", "2027"], ["Last year", "2029"]]) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value: year } });
+    }
+    await userEvent.selectOptions(screen.getByLabelText("Effects compared with"), "No carbon tax at all");
+    await userEvent.click(await screen.findByRole("checkbox", { name: /Let households buy cars/ }));
+    await userEvent.click(screen.getByLabelText("Keep groups only"));
+    await userEvent.click(await screen.findByLabelText("House or flat"));
+    await click("Run the simulation");
+    expect(sentTo("POST /api/runs")).toEqual([{
+      ...exampleRun, portfolio_name: expect.stringMatching(/^Carbon tax in force today/),
+      start_year: 2027, end_year: 2029, compare_with: "no_carbon_tax", investment_decisions: true, keep: "groups", group_by: ["dwelling"],
+    }]);
+  });
+
   it("shows why the server refuses, then nothing once something is changed", async () => {
     answer({ "POST /api/runs": refused("The disk is full", 500) });
     await openRun();
@@ -139,6 +159,17 @@ describe("the page opened again", () => {
     await openApp("#not-a-step");
     expect(button("Start with my own policy")).toBeInTheDocument();
   });
+});
+
+it("asks for the password again when the session has expired", async () => {
+  answer({
+    "GET /api/portfolios": [{ name: "Mine", description: "", policy_count: 1 }],
+    "GET /api/portfolios/Mine": () => Response.json(null, { status: 401 }),
+  });
+  await openApp("#policies");
+  await click("Open saved policies");
+  await click(/^Mine/);
+  expect(await screen.findByLabelText("Password")).toBeInTheDocument();
 });
 
 it("says when the server does not answer", async () => {

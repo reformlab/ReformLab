@@ -10,7 +10,7 @@
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type { PopulationProfileResponse } from "@/api/types";
-import { formatNumber } from "@/utils/formatters";
+import { formatNumber, formatPercent } from "@/utils/formatters";
 
 // ============================================================================
 // Types
@@ -117,7 +117,7 @@ export function PopulationSummaryView({ rows, households, profile }: PopulationS
                       col.null_pct === 0 && "text-slate-400",
                     )}
                   >
-                    {col.null_pct.toFixed(1)}%
+                    {formatPercent(col.null_pct / 100, { decimals: 1 })}
                   </td>
                   <td className="px-3 py-1.5 text-right font-mono text-slate-500">
                     {col.type === "categorical" ? formatNumber(col.cardinality) : "—"}

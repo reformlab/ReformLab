@@ -17,7 +17,7 @@ import {
 } from "recharts";
 
 import { getEffects, getEffectsByColumn, getSensitivity } from "@/api/indicators";
-import type { EffectsResponse, GroupEffectsResponse, SensitivityResponse } from "@/api/types";
+import type { EffectsResponse, GroupEffectsResponse, Policy, SensitivityResponse } from "@/api/types";
 import { AXIS_TICK, fromZero, GRID_PROPS, RELATIVE_COLORS } from "@/components/simulation/chart-theme";
 import {
   COMPARISON_POINTS,
@@ -39,7 +39,7 @@ import { RunEquipment } from "@/components/simulation/RunEquipment";
 import { Select } from "@/components/ui/select";
 import { brand } from "@/lib/brand-tokens";
 import { reasonOf } from "@/utils/errors";
-import { formatCurrency, formatNumber } from "@/utils/formatters";
+import { formatCurrency, formatNumber, formatPercent } from "@/utils/formatters";
 import { columnLabel } from "@/utils/results-kept";
 
 /** The choice of tenths, next to the names of columns. */
@@ -110,7 +110,7 @@ function GroupTooltip({ active, payload, unit }: { active?: boolean; payload?: {
   );
 }
 
-export function RunEffects({ runId }: { runId: string }) {
+export function RunEffects({ runId, policies }: { runId: string; policies: Policy[] }) {
   const [effects, setEffects] = useState<EffectsResponse | null>(null);
   const [sensitivity, setSensitivity] = useState<SensitivityResponse | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -165,6 +165,8 @@ export function RunEffects({ runId }: { runId: string }) {
   );
   const everyone = everyoneAndTenths.find((row) => row.group === "0");
   const tenths = everyoneAndTenths.filter((row) => row.group !== "0");
+  // A small population does not have all ten
+  const [lowest, highest] = [tenths[0]?.group, tenths[tenths.length - 1]?.group];
   const chosen = metadata.group_columns.find(({ name }) => name === column);
   const unit = chosen ? columnLabel(chosen) : "Tenth";
   const shown = chosen
@@ -197,13 +199,13 @@ export function RunEffects({ runId }: { runId: string }) {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h2 className="text-sm font-semibold text-slate-900">Who pays?</h2>
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           {metadata.group_columns.length > 0 ? (
             <>
               <label htmlFor={byId} className="text-xs text-slate-500">By</label>
-              <Select id={byId} className="w-auto max-w-56" value={column} onChange={(event) => { setColumn(event.target.value); }}>
+              <Select id={byId} className="w-auto min-w-0 max-w-56" value={column} onChange={(event) => { setColumn(event.target.value); }}>
                 <option value={TENTHS}>Tenth of households</option>
                 {metadata.group_columns.map((option) => (
                   <option key={option.name} value={option.name}>{columnLabel(option)}</option>
@@ -214,7 +216,7 @@ export function RunEffects({ runId }: { runId: string }) {
           {years.length > 1 ? (
             <Select
               aria-label="Year shown"
-              className="w-24"
+              className="w-24 shrink-0"
               value={String(year)}
               onChange={(event) => { setChosenYear(Number(event.target.value)); }}
             >
@@ -226,12 +228,12 @@ export function RunEffects({ runId }: { runId: string }) {
 
       {tenths.length > 1 ? (
         <p className="text-base text-slate-900">
-          {whoPays(year, tenths, budget)} Tenth 1 has the
-          lowest {sorted.what}, tenth 10 the highest.
+          {whoPays(year, tenths, budget)} Tenth {lowest} has the
+          lowest {sorted.what}, tenth {highest} the highest.
         </p>
       ) : null}
 
-      <p className="text-xs text-slate-700">{startingPoint(metadata)}</p>
+      <p className="text-xs text-slate-700">{startingPoint(metadata, policies)}</p>
 
       {sameSize(tenths.map((row) => row.households)) ? null : (
         <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">{UNEVEN_TENTHS}</p>
@@ -248,7 +250,7 @@ export function RunEffects({ runId }: { runId: string }) {
           Income with this policy minus income under {COMPARISON_POINTS[metadata.compared_with]}, in euros per
           household and year, {chosen
             ? `for each group of households: ${unit.toLowerCase()}`
-            : `from the tenth of households with the lowest ${sorted.what} (1) to the tenth with the highest (10)`}
+            : `from the tenth of households with the lowest ${sorted.what} (${lowest}) to the tenth with the highest (${highest})`}
         </p>
         {shown ? (
           <div className="h-64">
@@ -317,7 +319,7 @@ export function RunEffects({ runId }: { runId: string }) {
                 <td>{formatNumber(row.households)}</td>
                 <td>{formatCurrency(row.income)}</td>
                 <td>{signed(row.effect)}</td>
-                <td>{row.income > 0 ? `${formatNumber((row.effect / row.income) * 100, { decimals: 2 })}%` : "—"}</td>
+                <td>{row.income > 0 ? formatPercent(row.effect / row.income, { decimals: 2 }) : "—"}</td>
                 {chosen ? null : <td>{row.range ? `${signed(row.range[0])} to ${signed(row.range[1])}` : "—"}</td>}
               </tr>
             ))}

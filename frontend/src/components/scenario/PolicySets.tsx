@@ -3,12 +3,12 @@
 /** The sets of policies saved on the server, which everyone who can open this ReformLab shares. */
 
 import { useState, type FormEvent } from "react";
-import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { createPortfolio, deletePortfolio, updatePortfolio } from "@/api/portfolios";
 import { ErrorAlert } from "@/components/simulation/ErrorAlert";
 import { Button } from "@/components/ui/button";
+import { DeleteButton } from "@/components/ui/delete-button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useAppState } from "@/contexts/AppContext";
@@ -57,7 +57,11 @@ export function SavePolicySet({ onClose }: { onClose: () => void }) {
           Description, if useful
           <Input value={description} onChange={(event) => { setDescription(event.target.value); }} />
         </label>
-        <p className="text-slate-600">Everyone who can open this ReformLab sees the policies you save.</p>
+        <p className="text-slate-600">
+          {update
+            ? `This replaces "${savedSet?.name}" for everyone who can open this ReformLab.`
+            : "Everyone who can open this ReformLab sees the policies you save."}
+        </p>
         {problem ? <ErrorAlert {...problem} /> : null}
         <div className="flex justify-end">
           <Button type="submit" size="sm" disabled={saving || !name.trim()}>
@@ -95,9 +99,7 @@ export function OpenPolicySet({ onOpen, onClose }: { onOpen: (name: string) => v
                 {count} {count === 1 ? "policy" : "policies"}{description ? ` · ${description}` : ""}
               </span>
             </button>
-            <Button variant="ghost" size="sm" aria-label={`Delete ${name}`} title="Delete" onClick={() => void remove(name)}>
-              <Trash2 className="h-3.5 w-3.5 text-red-600" />
-            </Button>
+            <DeleteButton shared name={name} onDelete={() => void remove(name)} />
           </li>
         ))}
       </ul>

@@ -2,7 +2,7 @@
 // Copyright 2026 Lucas Vivier
 /** A population of the library, with what is known of it before it is used. */
 
-import { BarChart3, CheckCircle2, FileText, Trash2 } from "lucide-react";
+import { BarChart3, CheckCircle2, FileText } from "lucide-react";
 
 import type { PopulationLibraryItem } from "@/api/types";
 import type { ExplorerTab } from "@/components/population/PopulationExplorer";
@@ -10,6 +10,7 @@ import { PopulationWarnings } from "@/components/population/PopulationWarnings";
 import { ErrorAlert } from "@/components/simulation/ErrorAlert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DeleteButton } from "@/components/ui/delete-button";
 import { sizeOf } from "@/utils/population";
 
 interface PopulationCardProps {
@@ -67,9 +68,7 @@ export function PopulationCard({ population, chosen, onChoose, onOpen, onDelete 
           </>
         )}
         {origin === "uploaded" ? (
-          <Button size="sm" variant="ghost" className="text-red-600" onClick={onDelete}>
-            <Trash2 className="h-3.5 w-3.5" /> Delete
-          </Button>
+          <DeleteButton shared name={name} onDelete={onDelete} />
         ) : null}
       </div>
     </article>

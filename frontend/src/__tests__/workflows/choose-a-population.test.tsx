@@ -34,8 +34,8 @@ it("says of each population its size, its year, its checks and its warnings, and
   }
   const actions = async (name: string) => (await card(name)).getAllByRole("button").map((one) => one.textContent?.trim());
   expect(await actions(SHIPPED.name)).toEqual(["Choose", "Explore", "Sources and checks"]);
-  expect(await actions(UPLOADED.name)).toEqual(["Choose", "Explore", "Delete"]);
-  expect(await actions(BROKEN.name)).toEqual(["Delete"]);
+  expect(await actions(UPLOADED.name)).toEqual(["Choose", "Explore", ""]);
+  expect((await card(BROKEN.name)).getByRole("button")).toHaveAccessibleName("Delete broken.csv");
   expect((await card(BROKEN.name)).getByRole("alert")).toHaveTextContent("The file is cut");
 });
 
@@ -69,12 +69,14 @@ it("uses the table just uploaded", async () => {
 it("forgets a population once it is deleted, not when the server refuses", async () => {
   await userEvent.click((await card(UPLOADED.name)).getByRole("button", { name: "Choose" }));
   answer({ "DELETE /api/populations/mine": refused("The disk is full", 500) });
-  await userEvent.click((await card(UPLOADED.name)).getByRole("button", { name: "Delete" }));
+  await click("Delete mine.csv");
+  await click("Delete");
   expect(await screen.findByText("Refused: The disk is full")).toBeInTheDocument();
   expect(simulated().population_id).toBe("mine");
 
   answer({ "DELETE /api/populations/mine": null, "GET /api/populations": { populations: [SHIPPED] } });
-  await userEvent.click((await card(UPLOADED.name)).getByRole("button", { name: "Delete" }));
+  await click("Delete mine.csv");
+  await click("Delete");
   await waitFor(() => { expect(screen.queryByText(UPLOADED.name)).not.toBeInTheDocument(); });
   expect(simulated().population_id).toBe("");
   expect(button(/^Next/)).toBeDisabled();

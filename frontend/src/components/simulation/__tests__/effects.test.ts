@@ -38,7 +38,11 @@ describe("rangeOfDifference", () => {
 describe("money", () => {
   it("writes no sign before an amount that rounds to zero", () => {
     expect([money(-1e-6), signedMoney(-1e-6), signedMoney(1e-6)]).toEqual(["€0", "€0", "€0"]);
+  });
+
+  it("writes billions and millions with their sign", () => {
     expect([money(-5.5e9), signedMoney(6.8e9)]).toEqual(["-€5.5 bn", "+€6.8 bn"]);
+    expect([money(-197e6), money(197e6), signedMoney(197e6)]).toEqual(["-€197 M", "€197 M", "+€197 M"]);
   });
 });
 

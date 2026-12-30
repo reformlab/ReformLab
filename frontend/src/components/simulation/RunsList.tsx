@@ -2,15 +2,13 @@
 // Copyright 2026 Lucas Vivier
 /** Every run kept on the server: open one, tick several to compare them, or delete one. */
 
-import { Trash2 } from "lucide-react";
-
 import { deleteResult } from "@/api/results";
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DeleteButton } from "@/components/ui/delete-button";
 import { useAppState } from "@/contexts/AppContext";
 import { cn } from "@/lib/utils";
 import { toastError } from "@/utils/errors";
-import { aboutRun, runTitle } from "@/utils/runs";
+import { aboutRun, runTitle, underTitle } from "@/utils/runs";
 
 /** As many as the chart can tell apart. */
 const MAX_COMPARED = 5;
@@ -22,7 +20,7 @@ interface RunsListProps {
 }
 
 export function RunsList({ shownId, compared, onCompare }: RunsListProps) {
-  const { results, refetchResults, templates, populations, setScenario, navigateTo } = useAppState();
+  const { results, refetchResults, setScenario, navigateTo } = useAppState();
   if (results.length === 0) return null;
 
   async function remove(runId: string) {
@@ -46,7 +44,7 @@ export function RunsList({ shownId, compared, onCompare }: RunsListProps) {
       <ul className="mt-2 divide-y divide-slate-100">
         {results.map((run) => {
           const id = run.run_id;
-          const [title, about] = [runTitle(run, templates), aboutRun(run, populations)];
+          const [title, computed, about] = [runTitle(run), underTitle(run), aboutRun(run)];
           const usable = run.status === "completed" && run.data_available;
           return (
             <li key={id} className={cn("flex items-center gap-2 py-1.5", id === shownId && "bg-blue-50")}>
@@ -58,13 +56,12 @@ export function RunsList({ shownId, compared, onCompare }: RunsListProps) {
               />
               <button type="button" className="min-w-0 flex-1 text-left" aria-current={id === shownId} onClick={() => { navigateTo("results", id); }}>
                 <span className="block truncate text-sm text-slate-900">{title}</span>
+                {computed ? <span className="block truncate text-xs text-slate-900">{computed}</span> : null}
                 <span className="block truncate text-xs text-slate-600">
                   {about}{run.status !== "completed" ? " · did not finish" : usable ? "" : " · results no longer on the server"}
                 </span>
               </button>
-              <Button variant="ghost" size="sm" aria-label={`Delete ${title}, ${about}`} title="Delete" onClick={() => void remove(id)}>
-                <Trash2 className="h-3.5 w-3.5 text-red-600" />
-              </Button>
+              <DeleteButton shared name={`${title}, ${about}`} onDelete={() => void remove(id)} />
             </li>
           );
         })}

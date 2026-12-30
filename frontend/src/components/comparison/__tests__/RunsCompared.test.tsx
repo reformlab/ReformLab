@@ -25,7 +25,7 @@ function serve(figures: typeof FIGURES) {
 }
 /** Compare run-a with run-b, unless `ids` says otherwise. */
 const compare = (ids = ["run-a", "run-b"]) => {
-  render(<RunsCompared runs={ids.map((id) => ({ id, label: `Policy ${id.slice(-1).toUpperCase()}` }))} />);
+  render(<RunsCompared runs={ids.map((id) => ({ id, label: `Policy ${id.slice(-1).toUpperCase()}`, computed: "Carbon tax, €80 per tonne" }))} />);
 };
 /** The same runs, with something else about the second one. */
 const withB = (figures: Partial<Figures>) => ({ ...FIGURES, "run-b": { ...FIGURES["run-b"], ...figures } });

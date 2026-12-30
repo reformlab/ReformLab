@@ -4,17 +4,18 @@
 
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PortfolioDetailResponse } from "@/api/types";
-import { mockTemplate } from "../mock-library";
+import { mockPolicy, mockTemplate } from "../mock-library";
 import { answer, button, click, late, openApp, ratesOf, refused, sentTo, simulated } from "../open-app";
+import { loadSavedScenarios } from "@/utils/storage";
 
 const SAVED: PortfolioDetailResponse = {
   name: "Saved set",
   description: "Kept",
   policy_count: 1,
-  policies: [{ name: "Saved tax", policy_type: "carbon_tax", rate_schedule: { 2026: 50, 2027: 50 }, parameters: {} }],
+  policies: [mockPolicy("Saved tax", 50)],
 };
 
 const scenarioPolicies = () => within(screen.getByRole("region", { name: "Policies of this scenario" }));
@@ -55,6 +56,31 @@ describe("the policies of step 1", () => {
     await expectShown("Tax A (2) €55.4", "Tax A (2), €55.4 per tonne");
   });
 
+  it("tax the fuels ticked, at least one, and the screen says which", async () => {
+    await openApp("#policies");
+    await click("Add Tax A");
+    const fuel = (name: string) => scenarioPolicies().getByRole("checkbox", { name });
+    for (const name of ["motor fuels", "heating oil", "natural gas"]) expect(fuel(name)).toBeChecked();
+    await userEvent.click(fuel("heating oil"));
+    await userEvent.click(fuel("natural gas"));
+    expect(simulated().policies[0].covered_categories).toEqual(["transport_fuel"]);
+    expect(button("Step 1: Policy, done")).toHaveTextContent("Tax A, €44.6 to €65 per tonne on motor fuels");
+    await userEvent.click(fuel("motor fuels"));
+    expect(scenarioPolicies().getByRole("alert")).toHaveTextContent("Tick at least one fuel");
+    await click(/^Step 3/);
+    expect(screen.getByText('"Tax A" taxes no fuel: tick one in step 1.')).toBeInTheDocument();
+    expect(button("Run the simulation")).toBeDisabled();
+  });
+
+  it("are brought on screen when they are added", async () => {
+    const shown = vi.fn();
+    Element.prototype.scrollIntoView = function scroll() { shown(this.getAttribute("aria-label")); };
+    await openApp("#policies");
+    await click("Add Tax A");
+    await click("Add Tax B");
+    expect(shown.mock.calls).toEqual([["Tax A"], ["Tax B"]]);
+  });
+
   it("only offer what is computed, and say why the rest is not", async () => {
     await openApp("#policies");
     await screen.findByRole("button", { name: "Add Tax A" });
@@ -87,6 +113,7 @@ describe("the policies of step 1", () => {
     await openSet();
     await click("Open saved policies");
     await click("Delete Saved set");
+    await click("Delete");
     await userEvent.keyboard("{Escape}");
     await expectShown("Saved tax €50", "Saved tax, €50 per tonne");
     expect(scenarioPolicies().getByText("Not saved")).toBeInTheDocument();
@@ -123,6 +150,7 @@ describe("policies saved nowhere", () => {
     await userEvent.keyboard("{Escape}");
     await expectShown("Tax A €44.6", "Tax A, €44.6 to €65 per tonne");
     await replace();
+    expect(button("Keep them")).toHaveFocus();
     await click("Lose them and continue");
     await waitFor(() => { expect(ratesOf(simulated().policies)).toBe(next); });
   });
@@ -137,11 +165,73 @@ describe("policies saved nowhere", () => {
     await expectShown("", "");
 
     await click("Add Tax B");
+    expect(scenarioPolicies().getByText("Not saved")).toBeInTheDocument();
     await scenarios("Save");
+    expect(scenarioPolicies().getByText('Saved with the scenario "Tax B, €44.6 to €65 per tonne"')).toBeInTheDocument();
     await scenarios("New scenario");
     await expectShown("", "");
     await scenarios(/^Tax B/);
     await expectShown("Tax B €44.6", "Tax B, €44.6 to €65 per tonne");
+  });
+});
+
+describe("a scenario", () => {
+  const LABEL = "Name of this scenario";
+  const saveAs = async (name: string) => {
+    await click("Scenarios");
+    fireEvent.change(screen.getByLabelText(LABEL), { target: { value: name } });
+    await click("Save");
+  };
+
+  it("saved with the name proposed never gives this name to another rate or another policy", async () => {
+    await openApp("#policies");
+    await click("Add Tax A");
+    fireEvent.change(screen.getByLabelText("The same every year"), { target: { value: "80" } });
+    await scenarios("Save");
+    expect(simulated().portfolio_name).toBe("Tax A, €80 per tonne");
+    fireEvent.change(screen.getByLabelText("The same every year"), { target: { value: "150" } });
+    expect(simulated().portfolio_name).toBe("Tax A, €150 per tonne");
+    await click("Remove Tax A");
+    await click("Add Tax B");
+    expect(simulated().portfolio_name).toBe("Tax B, €44.6 to €65 per tonne");
+  });
+
+  it("is saved with the choices of step 3, and opened with them", async () => {
+    await openApp("#policies");
+    await click("Add Tax A");
+    await click(/^Step 3/);
+    fireEvent.change(screen.getByLabelText("Last year"), { target: { value: "2028" } });
+    await userEvent.selectOptions(screen.getByLabelText("Effects compared with"), "No carbon tax at all");
+    await saveAs("Mine");
+    await scenarios("New scenario");
+    expect(simulated()).toMatchObject({ end_year: 2030, compare_with: "current_law" });
+    await scenarios(/^Mine/);
+    expect(simulated()).toMatchObject({ portfolio_name: "Mine", end_year: 2028, compare_with: "no_carbon_tax" });
+  });
+
+  it("is deleted alone, after a question", async () => {
+    await openApp("#policies");
+    await click("Add Tax A");
+    await saveAs("First");
+    await saveAs("Second");
+    const saved = () => loadSavedScenarios().map(({ name }) => name);
+    await scenarios("Delete First");
+    await click("Keep");
+    expect(saved()).toEqual(["Second", "First"]);
+    await click("Delete First");
+    await click("Delete");
+    expect(saved()).toEqual(["Second"]);
+  });
+
+  it("is not said to be saved when the browser has no room left", async () => {
+    await openApp("#policies");
+    await click("Add Tax A");
+    const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("full"); });
+    await saveAs("Mine");
+    expect(await screen.findByText("The scenario was not saved: this browser has no room left")).toBeInTheDocument();
+    expect(screen.queryByText(/is saved in this browser$/)).not.toBeInTheDocument();
+    expect(scenarioPolicies().getByText("Not saved")).toBeInTheDocument();
+    full.mockRestore();
   });
 });
 

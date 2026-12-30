@@ -40,7 +40,7 @@ describe("whyNoRun", () => {
   });
 });
 
-it("a scenario that changes forgets its last run, and is no longer the example", () => {
+it("a scenario that changes forgets its last run, and its name unless the user wrote it", () => {
   const run = { ...exampleScenario(), lastRunId: "run-1" };
   expect(changed(run, { populationId: "other" })).toMatchObject({ name: "", lastRunId: null, policiesChanged: false });
   expect(changed({ ...run, name: "Mine" }, { populationId: "other" }).name).toBe("Mine");

@@ -6,7 +6,7 @@ import type { GroupColumnsResponse, InvestmentDecisions, PopulationLibraryItem, 
 import { EXAMPLE, EXAMPLE_NAME } from "@/data/example";
 import type { Scenario } from "@/types/workspace";
 import { whyNoInvestment } from "@/utils/investment";
-import { listText, missingRates, policiesRequest, policiesText } from "@/utils/policies";
+import { fuelsOf, listText, missingRates, policiesRequest, policiesText } from "@/utils/policies";
 import { missingColumns } from "@/utils/results-kept";
 
 const MAX_YEARS = 50;
@@ -34,13 +34,17 @@ export const exampleScenario = (): Scenario => ({ ...newScenario(), ...EXAMPLE }
 
 export type ScenarioChange = Partial<Pick<Scenario, "policies" | "populationId" | "settings">>;
 
-/** The scenario after a change of the user: its last run no longer shows it, and it is no longer the example. */
+/**
+ * The scenario after a change of the user: its last run no longer shows it. A name that the screen made
+ * described what it was, so it goes too. A name that the user wrote stays.
+ */
 export function changed(scenario: Scenario, change: ScenarioChange): Scenario {
   const { policies } = change;
+  const madeHere = [EXAMPLE_NAME, policiesText(scenario.policies, scenario.settings)];
   return {
     ...scenario,
     ...change,
-    name: scenario.name === EXAMPLE_NAME ? "" : scenario.name,
+    name: madeHere.includes(scenario.name) ? "" : scenario.name,
     // Without any policy left, there is nothing to save in the set
     savedSet: policies?.length === 0 ? null : scenario.savedSet,
     policiesChanged: policies ? policies.length > 0 : scenario.policiesChanged,
@@ -60,10 +64,16 @@ export const savedSetText = ({ savedSet, policiesChanged }: Scenario): string | 
 export const scenarioTitle = (scenario: Scenario): string =>
   scenario.name || savedSetText(scenario) || policiesText(scenario.policies, scenario.settings);
 
-/** Whether opening something else would lose policies that are saved nowhere. */
-export function losesPolicies({ policies, policiesChanged }: Scenario, saved: Scenario[]): boolean {
+/** Where the policies are saved: in a set, with a scenario or nowhere. Opening something else then loses them. */
+export function whereSaved(scenario: Scenario, saved: Scenario[]): { text: string | null; nowhere: boolean } {
+  const { policies, policiesChanged } = scenario;
   const same = JSON.stringify(policies);
-  return policiesChanged && !saved.some((other) => JSON.stringify(other.policies) === same);
+  const withScenario = saved.find((other) => JSON.stringify(other.policies) === same);
+  const nowhere = policiesChanged && !withScenario;
+  return {
+    nowhere,
+    text: savedSetText(scenario) ?? (withScenario ? `Saved with the scenario "${withScenario.name}"` : nowhere ? "Not saved" : null),
+  };
 }
 
 export function runRequest(scenario: Scenario): RunRequest {
@@ -97,7 +107,10 @@ export function whyNoRun({ policies, populationId, settings }: Scenario, known: 
     ...(policies.length === 0 ? ["Choose a policy in step 1."] : []),
     ...policies.flatMap((policy) => {
       const years = missingRates(policy, settings);
-      return years.length > 0 ? [`"${policy.name}" has no rate for ${listText(years)}: give one in step 1.`] : [];
+      return [
+        ...(years.length > 0 ? [`"${policy.name}" has no rate for ${listText(years)}: give one in step 1.`] : []),
+        ...(policy.policy_type === "carbon_tax" && fuelsOf([policy]).length === 0 ? [`"${policy.name}" taxes no fuel: tick one in step 1.`] : []),
+      ];
     }),
     ...(populationId === "" ? ["Choose a population in step 2."] : []),
     ...(populationId !== "" && known.populations.length > 0 && !known.populations.some(({ id }) => id === populationId)

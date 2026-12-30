@@ -8,10 +8,11 @@ import { formatExact, formatNumber } from "@/utils/formatters";
 
 export type Years = Pick<RunSettings, "startYear" | "endYear">;
 
-const FUELS: Record<string, string> = {
+/** What a carbon tax can apply to: the names of the server, and those of the screen. */
+export const FUELS: Record<string, string> = {
   transport_fuel: "motor fuels",
   heating_fuel: "heating oil",
-  natural_gas: "gas",
+  natural_gas: "natural gas",
 };
 
 const REVENUE: Record<string, string> = {
@@ -63,8 +64,20 @@ export function rateText(policy: Policy, years: Years): string {
   return `${low === high ? low : `${low} to ${high}`} per tonne`;
 }
 
+/** The fuels that at least one of the policies taxes, or the other ones, as the server names them. */
+export const fuelsOf = (policies: Policy[], taxed = true): string[] =>
+  Object.keys(FUELS).filter((fuel) => taxed === policies.some(({ parameters }) =>
+    (parameters.covered_categories as string[] | undefined)?.includes(fuel) ?? false));
+
+/** "motor fuels and natural gas". */
+export const fuelsText = (fuels: string[]): string => listText(fuels.map((fuel) => FUELS[fuel])) || "no fuel";
+
+/** "Carbon tax, €80 per tonne on motor fuels". Fuels are only named when some are left out. */
 export const policiesText = (policies: Policy[], years: Years): string =>
-  policies.map((policy) => `${policy.name}, ${rateText(policy, years)}`).join(" + ");
+  policies.map((policy) => {
+    const only = policy.policy_type === "carbon_tax" && fuelsOf([policy], false).length > 0;
+    return `${policy.name}, ${rateText(policy, years)}${only ? ` on ${fuelsText(fuelsOf([policy]))}` : ""}`;
+  }).join(" + ");
 
 /** "2026, 2027 and 2028". */
 export const listText = (items: readonly (string | number)[]): string =>
@@ -73,10 +86,9 @@ export const listText = (items: readonly (string | number)[]): string =>
 const byTenth = (values: Record<string, unknown>): string =>
   `from the lowest tenth to the highest: ${TENTHS.map((tenth) => formatExact(Number(values[tenth] ?? 1))).join(" · ")}`;
 
-/** What a carbon tax applies to, how it changes with income, and what becomes of its revenue. */
+/** How a carbon tax changes with fuels and with income, and what becomes of its revenue. */
 export function policyText({ policy_type, parameters }: Policy): string[] {
   if (policy_type !== "carbon_tax") return ["Not simulated yet: a run with this policy is refused."];
-  const covered = (parameters.covered_categories ?? []) as string[];
   const exemptions = (parameters.exemptions ?? []) as { category?: string; rate_reduction?: number }[];
   const thresholds = (parameters.thresholds ?? []) as Record<string, unknown>[];
   const weights = (parameters.income_weights ?? {}) as Record<string, unknown>;
@@ -86,9 +98,6 @@ export function policyText({ policy_type, parameters }: Policy): string[] {
     ?? (redistribution === "" && Object.keys(weights).length > 0 ? weights : null);
 
   return [
-    covered.length > 0
-      ? `Taxes the CO2 of ${listText(covered.map((fuel) => FUELS[fuel] ?? fuel))}.`
-      : "Taxes no fuel.",
     ...exemptions.map(({ category = "", rate_reduction = 0 }) =>
       `The rate is ${formatNumber(rate_reduction * 100)}% lower on ${FUELS[category] ?? category}.`),
     ...(scale ? [`The rate is multiplied, ${byTenth(scale)}.`] : []),

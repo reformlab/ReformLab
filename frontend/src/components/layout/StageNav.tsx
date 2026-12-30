@@ -18,7 +18,9 @@ export function StageNav({ layout }: { layout: "full" | "compact" | "row" }) {
   // What was chosen in each step, or null while something is missing
   const chosen: Record<StageKey, string | null> = {
     policies: policies.length > 0 ? savedSetText(scenario) ?? policiesText(policies, settings) : null,
-    population: populationId ? populations.find(({ id }) => id === populationId)?.name ?? populationId : null,
+    population: populationId
+      ? populations.find(({ id }) => id === populationId)?.name ?? (populations.length > 0 ? "No longer in the library" : "")
+      : null,
     run: lastRunId ? yearsText(settings.startYear, settings.endYear) : null,
     results: lastRunId ? "Ready" : null,
   };

@@ -3,10 +3,11 @@
 /** Everything about scenarios: name and save the one in progress, open another one, start again. */
 
 import { useState, type FormEvent } from "react";
-import { FilePlus, Play, Trash2 } from "lucide-react";
+import { FilePlus, Play } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { DeleteButton } from "@/components/ui/delete-button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useAppState } from "@/contexts/AppContext";
@@ -66,15 +67,7 @@ export function ScenariosDialog({ onClose }: { onClose: () => void }) {
                     {yearsText(saved.settings.startYear, saved.settings.endYear)} · {policiesText(saved.policies, saved.settings)}
                   </span>
                 </button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-label={`Delete ${saved.name}`}
-                  title="Delete"
-                  onClick={() => { saveScenarios(savedScenarios.filter((other) => other !== saved)); }}
-                >
-                  <Trash2 className="h-3.5 w-3.5 text-red-600" />
-                </Button>
+                <DeleteButton name={saved.name} onDelete={() => { saveScenarios(savedScenarios.filter((other) => other !== saved)); }} />
               </li>
             ))}
           </ul>
@@ -102,8 +95,8 @@ export function ReplacePoliciesDialog() {
     <Dialog title="Lose the policies of step 1?" onClose={close}>
       <p className="text-sm text-slate-700">They are not saved: what you are opening takes their place.</p>
       <div className="flex justify-end gap-2">
-        <Button variant="outline" size="sm" onClick={close}>Keep them</Button>
-        <Button size="sm" onClick={() => { close(); replacing(); }}>Lose them and continue</Button>
+        <Button variant="destructive" size="sm" onClick={() => { close(); replacing(); }}>Lose them and continue</Button>
+        <Button autoFocus size="sm" onClick={close}>Keep them</Button>
       </div>
     </Dialog>
   );

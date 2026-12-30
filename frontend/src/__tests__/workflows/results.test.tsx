@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ResultDetailResponse, ResultListItem } from "@/api/types";
 import { effectsOf, sensitivityOf } from "@/components/comparison/__tests__/run-figures";
-import { mockRun, mockTemplate } from "../mock-library";
+import { mockPolicy, mockRun } from "../mock-library";
 import { answer, button, click, openApp, refused, sent } from "../open-app";
 
 const FIGURES = {
@@ -42,7 +42,6 @@ const openDetails = async () => {
 
 beforeEach(() => {
   answer({
-    "GET /api/templates": { templates: [mockTemplate("Carbon tax", { id: "carbon-tax-flat" })] },
     "POST /api/indicators/effects": effectsOf(FIGURES),
     "POST /api/indicators/sensitivity": sensitivityOf(FIGURES),
     "GET /api/results/run-1": DETAIL,
@@ -50,17 +49,17 @@ beforeEach(() => {
 });
 
 describe("the list of runs", () => {
-  it("names each run by its policies, its population, its years and its date, never by its identifier", async () => {
+  it("names each run, and says what it computed, on whom and when, never its identifier", async () => {
     await openResults([
       { run_id: "one" },
-      { run_id: "two", portfolio_name: null, template_name: "carbon-tax-flat", population_id: "gone", start_year: 2026, end_year: 2026 },
-      { run_id: "three", portfolio_name: null, template_name: null, status: "failed" },
+      { run_id: "two", portfolio_name: null, population_id: "uploaded-1", population_name: "deleted.csv", start_year: 2026, end_year: 2026 },
+      { run_id: "three", portfolio_name: null, policies: [], status: "failed" },
       { run_id: "four", data_available: false },
     ]);
     await waitFor(() => { expect(list().getAllByRole("listitem")).toHaveLength(4); });
     const lines = list().getAllByRole("listitem").map((item) => item.textContent);
-    expect(lines[0]).toMatch(/^My taxA hundred made-up households · 2026–2030 · Mar 0\d, 2026/);
-    expect(lines[1]).toMatch(/^Carbon taxgone · 2026 · /);
+    expect(lines[0]).toMatch(/^My taxCarbon tax, €80 per tonneA hundred made-up households · 2026–2030 · Mar 0\d, 2026/);
+    expect(lines[1]).toMatch(/^Carbon tax, €80 per tonnedeleted\.csv · 2026 · /);
     expect(lines[2]).toMatch(/^Run without a name.* · did not finish$/);
     expect(lines[3]).toMatch(/ · results no longer on the server$/);
   });
@@ -75,6 +74,7 @@ describe("the list of runs", () => {
 
     answer({ "DELETE /api/results/two": () => { answer({ "GET /api/results": [mockRun({ run_id: "one" })] }); } });
     await click(/^Delete Other tax/);
+    await click("Delete");
     await waitFor(() => { expect(screen.queryByText("Other tax")).not.toBeInTheDocument(); });
     expect(window.location.hash).toBe("#results");
   });
@@ -87,6 +87,12 @@ describe("the list of runs", () => {
 });
 
 describe("a run", () => {
+  it("says its own rates and fuels under its name, whatever this name says", async () => {
+    await openResults([{ portfolio_name: "Tax at 80", policies: [mockPolicy("Carbon tax", 150, ["transport_fuel"])] }], "#results/run-1");
+    expect(screen.getByRole("heading", { level: 1 }).parentElement).toHaveTextContent("Tax at 80Carbon tax, €150 per tonne on motor fuels");
+    expect(await screen.findByText(/The policies only tax motor fuels: there is no longer any tax on heating oil and natural gas/)).toBeInTheDocument();
+  });
+
   it("shows no figure when it did not finish or when they are gone", async () => {
     const first = await openResults([{ run_id: "one", status: "failed" }], "#results/one");
     expect(await screen.findByText(/did not finish, so it has no results/)).toBeInTheDocument();
@@ -145,24 +151,29 @@ it("compares the runs ticked, the first one as the reference, and exports the fi
     { run_id: "run-b", portfolio_name: "Tax, higher" },
     { run_id: "run-a", timestamp: "2026-03-07T12:00:00Z" },
     { run_id: "run-c", timestamp: "2026-03-06T12:00:00Z" },
+    { run_id: "run-d", policies: [mockPolicy("Carbon tax", 150)] },
   ]);
   const boxes = await screen.findAllByRole("checkbox", { name: /^Compare/ });
   await userEvent.click(boxes[1]);
   await userEvent.click(boxes[0]);
   expect(await screen.findByText("Tax, higher minus My tax")).toBeInTheDocument();
-  // Two runs of the same name are told apart by when they were made
+  expect(screen.getAllByText("Tax, higher", { selector: "th" })[0]).toHaveTextContent("Tax, higherCarbon tax, €80 per tonne");
+  // Runs of the same name are told apart by what they computed, or else by when they were made
   await userEvent.click(boxes[2]);
   expect(await screen.findByText(/^My tax \(Mar 06, 2026.*\) minus My tax \(Mar 07, 2026.*\)$/)).toBeInTheDocument();
   await userEvent.click(boxes[2]);
+  await userEvent.click(boxes[3]);
+  expect(await screen.findByText("My tax: Carbon tax, €150 per tonne minus My tax: Carbon tax, €80 per tonne")).toBeInTheDocument();
+  await userEvent.click(boxes[3]);
 
   await click("Export CSV");
   const lines = written[0].split("\n");
   // The mark at the start tells Excel to read the euro sign as UTF-8
-  expect(lines[0]).toBe("\ufeffrun,run_id,compared_with,year,line,value,low,high");
-  expect(lines[1]).toBe('My tax,run-a,today\'s law (€44.6 per tonne),2026,"Tax paid by households, before VAT",5000000000,4500000000,5000000000');
+  expect(lines[0]).toBe("\ufeffrun,policies,run_id,compared_with,year,line,value,low,high");
+  expect(lines[1]).toBe('My tax,"Carbon tax, €80 per tonne",run-a,today\'s law (€44.6 per tonne),2026,"Tax paid by households, before VAT",5000000000,4500000000,5000000000');
   // A loss stays a number that a spreadsheet can add up
-  expect(lines[4]).toBe("My tax,run-a,today's law (€44.6 per tonne),2026,Tenth 1 (lowest incomes),-100.5,-100.5,-90");
-  expect(lines[14]).toMatch(/^"Tax, higher",run-b,/);
+  expect(lines[4]).toBe('My tax,"Carbon tax, €80 per tonne",run-a,today\'s law (€44.6 per tonne),2026,Tenth 1 (lowest incomes),-100.5,-100.5,-90');
+  expect(lines[14]).toMatch(/^"Tax, higher","Carbon tax, €80 per tonne",run-b,/);
   expect(lines).toHaveLength(1 + 2 * 13);
   expect(sent.map((one) => one.request)).not.toContain("POST /api/runs");
   save.mockRestore();

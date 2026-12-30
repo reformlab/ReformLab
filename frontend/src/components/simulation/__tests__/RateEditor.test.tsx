@@ -56,12 +56,23 @@ describe("RateEditor", () => {
     expect(field(EVERY)).toHaveValue("");
   });
 
-  it("says why the same rate every year cannot be read, and changes nothing", () => {
-    const { onChange } = edit({ 2026: 44.6, 2027: 44.6 });
+  it("gives no rate, so that nothing runs, while the same rate every year cannot be read", () => {
+    const { onChange } = edit({ 2026: 44.6, 2027: 44.6, 2031: 70 });
+    type(EVERY, "1");
     type(EVERY, "1,000");
     expect(screen.getByRole("alert")).toHaveTextContent("Unclear");
+    expect(onChange).toHaveBeenLastCalledWith({ 2031: 1 });
+    expect(screen.queryByText("Value required")).not.toBeInTheDocument();
+    type(EVERY, "1000");
+    expect(onChange).toHaveBeenLastCalledWith({ 2026: 1000, 2027: 1000, 2031: 1000 });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("keeps the rates of each year when the common one is cleared to write them", () => {
+    const { onChange } = edit({ 2026: 44.6, 2027: 44.6 });
+    type(EVERY, "");
     expect(onChange).not.toHaveBeenCalled();
-    expect(field(2026)).toHaveValue("44.6");
+    expect([field(EVERY).value, field(2026).value]).toEqual(["", "44.6"]);
   });
 
   it("shows the rates of another policy as soon as it receives them", () => {

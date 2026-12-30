@@ -1,10 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { formatCurrency, formatExact, formatNumber, formatPercent, formatTimestamp } from "@/utils/formatters";
 
 describe("formatters", () => {
+  it("write the same in every browser, whatever its language", () => {
+    const format = vi.spyOn(Intl, "NumberFormat");
+    const date = vi.spyOn(Intl, "DateTimeFormat");
+    formatNumber(44.6);
+    formatTimestamp("2026-05-13T14:48:07Z");
+    expect([format.mock.calls[0][0], date.mock.calls[0][0]]).toEqual(["en-US", "en-US"]);
+  });
+
   it("write numbers with separators and the decimals asked for", () => {
     expect([formatNumber(1234.56), formatNumber(1234.56, { decimals: 1 }), formatNumber(-1500), formatNumber(0)])
       .toEqual(["1,235", "1,234.6", "-1,500", "0"]);

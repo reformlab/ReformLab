@@ -2,9 +2,9 @@
 // Copyright 2026 Lucas Vivier
 /** How the effects of a run, and their range, are read and written on screen. */
 
-import type { ComparisonPoint, EffectsResponse, SensitivityResponse, TenthsBy } from "@/api/types";
-import { formatCurrency, formatNumber } from "@/utils/formatters";
-import { listText } from "@/utils/policies";
+import type { ComparisonPoint, EffectsResponse, Policy, SensitivityResponse, TenthsBy } from "@/api/types";
+import { formatCurrency, formatExact, formatNumber } from "@/utils/formatters";
+import { FUELS, fuelsOf, fuelsText, listText } from "@/utils/policies";
 
 export type Range = [low: number, high: number];
 export type RangeColumn = "revenue" | "budget" | `mean_effect_d${number}`;
@@ -26,15 +26,20 @@ export const TENTHS_BY: Record<TenthsBy, { what: string; note: string }> = {
   },
 };
 
-/** What the effects of a run start from, and what this leaves out. */
-export function startingPoint({ compared_with, current_law_rate }: EffectsResponse["metadata"]): string {
+/** What the effects start from, what this leaves out, and the fuels that `policies` tax when it is not all of them. */
+export function startingPoint({ compared_with, current_law_rate }: EffectsResponse["metadata"], policies?: Policy[]): string {
+  const untaxed = policies ? fuelsOf(policies, false) : [];
+  const only = policies && untaxed.length > 0 ? ` The policies only tax ${fuelsText(fuelsOf(policies))}` : "";
   if (compared_with === "no_carbon_tax") {
-    return "Compared with no carbon tax at all, not with today's law: French fuel prices already include a carbon tax.";
+    return "Compared with no carbon tax at all, not with today's law: French fuel prices already include a carbon tax." +
+      (only && `${only}.`);
   }
   return (
-    `Compared with today's law, counted as a carbon tax of €${current_law_rate} per tonne on motor fuels, heating oil ` +
-    "and gas, without dividend, in every year simulated. The policies replace this tax, also on the fuels that they " +
-    "leave out. Later rises of the excise on heating fuels are not counted."
+    `Compared with today's law, counted as a carbon tax of €${formatExact(current_law_rate ?? 0)} per tonne on ` +
+    `${fuelsText(Object.keys(FUELS))}, without dividend, in every year simulated. The policies replace this tax` +
+    `${policies ? "" : ", also on the fuels that they leave out"}.` +
+    (only && `${only}: there is no longer any tax on ${fuelsText(untaxed)}.`) +
+    " Later rises of the excise on heating fuels are not counted."
   );
 }
 

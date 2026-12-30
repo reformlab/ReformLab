@@ -2,7 +2,7 @@
 // Copyright 2026 Lucas Vivier
 /** Everything about a run that few people need: its downloads, what it kept and its identifiers. */
 
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Download } from "lucide-react";
 
 import { exportResult, type ExportFormat, getResult } from "@/api/results";
@@ -12,13 +12,21 @@ import { reasonOf, toastError } from "@/utils/errors";
 import { formatNumber, formatTimestamp } from "@/utils/formatters";
 import { NO_HOUSEHOLDS } from "@/utils/results-kept";
 
-const DOWNLOADS: { format: ExportFormat; label: string; what: string }[] = [
+/** Its part 6 does a run again from such a package. */
+const REPLICATION_GUIDE = "https://github.com/reformlab/reformlab/blob/master/notebooks/quickstart.ipynb";
+
+const DOWNLOADS: { format: ExportFormat; label: string; what: ReactNode }[] = [
   { format: "csv", label: "CSV", what: "Every household and year, for a spreadsheet." },
   { format: "parquet", label: "Parquet", what: "The same table, for Python or R." },
   {
     format: "replication",
     label: "Replication package",
-    what: "The same table with the full record of the run (policies, data, assumptions), to check it or do it again with Python.",
+    what: (
+      <>
+        The same table with the record of the run: policies, assumptions, and what recognises the file of the population,
+        which is not inside. <a href={REPLICATION_GUIDE} target="_blank" rel="noopener noreferrer" className="text-blue-700 underline">How to do the run again</a>
+      </>
+    ),
   },
 ];
 
@@ -29,7 +37,7 @@ function linesOf(run: ResultDetailResponse): [label: string, value: string][] {
     ["Cars and heating systems bought", investment === null ? "Not recorded" : investment ? "Simulated" : "Not simulated"],
     ["Started", formatTimestamp(run.started_at, "full")],
     ["Finished", formatTimestamp(run.finished_at, "full")],
-    ["Population", run.population_id ?? "Not recorded"],
+    ["Identifier of the population", run.population_id ?? "Not recorded"],
     ["Identifier of the run", run.run_id],
     ["Identifier of its record", run.manifest_id],
     ["Version of the calculation", run.adapter_version],

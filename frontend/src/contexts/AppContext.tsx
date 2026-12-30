@@ -15,7 +15,7 @@ import type { PopulationLibraryItem, PortfolioListItem, ResultListItem, Template
 import { useList } from "@/hooks/useApi";
 import { isStage, type Scenario, type StageKey } from "@/types/workspace";
 import { describeError, type ErrorState } from "@/utils/errors";
-import { changed, losesPolicies, newScenario, runRequest, sameInputs, type ScenarioChange } from "@/utils/scenario";
+import { changed, newScenario, runRequest, sameInputs, type ScenarioChange, whereSaved } from "@/utils/scenario";
 import {
   loadSavedScenarios, loadScenario, loadStage, storeSavedScenarios, storeScenario, storeStage,
 } from "@/utils/storage";
@@ -130,7 +130,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const [replacing, setReplacing] = useState<(() => void) | null>(null);
   const replacePolicies = useCallback((action: () => void) => {
-    if (losesPolicies(scenario, savedScenarios)) setReplacing(() => action);
+    if (whereSaved(scenario, savedScenarios).nowhere) setReplacing(() => action);
     else action();
   }, [scenario, savedScenarios]);
 

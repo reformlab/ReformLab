@@ -2,7 +2,8 @@
 // Copyright 2026 Lucas Vivier
 /** Populations, policies and runs for the tests of the screens. */
 
-import type { PopulationDetail, PopulationLibraryItem, ResultListItem, Template } from "@/api/types";
+import type { Policy, PopulationDetail, PopulationLibraryItem, ResultListItem, Template } from "@/api/types";
+import { FUELS } from "@/utils/policies";
 
 /** A population of the library, as the server describes it. */
 export function mockPopulation(overrides: Partial<PopulationLibraryItem> = {}): PopulationLibraryItem {
@@ -61,12 +62,20 @@ export function mockTemplate(name: string, overrides: Partial<Template> = {}): T
     availability_reason: null,
     default_policy: {
       rate_schedule: { "2026": 44.6, "2027": 50, "2028": 55, "2029": 60, "2030": 65, "2031": 70 },
-      covered_categories: ["transport_fuel"],
+      covered_categories: ["transport_fuel", "heating_fuel", "natural_gas"],
       redistribution_type: "",
     },
     ...overrides,
   };
 }
+
+/** A carbon tax with the same rate every year, on every fuel unless some are named. */
+export const mockPolicy = (name: string, rate: number, fuels = Object.keys(FUELS)): Policy => ({
+  name,
+  policy_type: "carbon_tax",
+  rate_schedule: { 2026: rate, 2027: rate, 2028: rate, 2029: rate, 2030: rate },
+  parameters: { covered_categories: fuels, redistribution_type: "" },
+});
 
 export function mockRun(overrides: Partial<ResultListItem> = {}): ResultListItem {
   return {
@@ -78,9 +87,10 @@ export function mockRun(overrides: Partial<ResultListItem> = {}): ResultListItem
     status: "completed",
     data_available: true,
     keep: "households",
-    template_name: null,
     portfolio_name: "My tax",
+    policies: [mockPolicy("Carbon tax", 80)],
     population_id: "made-up-100",
+    population_name: "A hundred made-up households",
     ...overrides,
   };
 }

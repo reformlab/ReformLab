@@ -17,7 +17,7 @@ import { Select } from "@/components/ui/select";
 import { useAppState } from "@/contexts/AppContext";
 import { useAboutPopulation } from "@/hooks/useAboutPopulation";
 import type { RunSettings, StageKey } from "@/types/workspace";
-import { policyText, rateText } from "@/utils/policies";
+import { fuelsOf, fuelsText, policyText, rateText } from "@/utils/policies";
 import { sizeOf } from "@/utils/population";
 import { scenarioTitle, whyNoRun } from "@/utils/scenario";
 
@@ -110,7 +110,7 @@ export function RunStageScreen() {
             </h2>
             {policies.map((policy) => (
               <div key={policy.name}>
-                <p className="text-slate-900">{policy.name}: {rateText(policy, settings)}</p>
+                <p className="text-slate-900">{policy.name}: {rateText(policy, settings)} on {fuelsText(fuelsOf([policy]))}</p>
                 <p className="text-xs text-slate-600">{policyText(policy).join(" ")}</p>
               </div>
             ))}

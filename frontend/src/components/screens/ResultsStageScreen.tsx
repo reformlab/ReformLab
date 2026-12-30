@@ -11,38 +11,34 @@ import { RunEffects } from "@/components/simulation/RunEffects";
 import { RunsList } from "@/components/simulation/RunsList";
 import { Button } from "@/components/ui/button";
 import { useAppState } from "@/contexts/AppContext";
-import { formatTimestamp } from "@/utils/formatters";
-import { aboutRun, runTitle } from "@/utils/runs";
+import { aboutRun, computedText, distinctTitles, runTitle, underTitle } from "@/utils/runs";
 
 export function ResultsStageScreen() {
-  const { detail, scenario, results, resultsLoading, templates, populations, navigateTo } = useAppState();
+  const { detail, scenario, results, resultsLoading, navigateTo } = useAppState();
   const [comparedIds, setComparedIds] = useState<string[]>([]);
   const shownId = detail ?? scenario.lastRunId;
   const run = results.find(({ run_id }) => run_id === shownId);
 
   const compared = useMemo(() => {
     const runs = comparedIds.flatMap((id) => results.filter(({ run_id }) => run_id === id));
-    const titles = runs.map((one) => runTitle(one, templates));
-    return runs.map((one, i): ComparedRun => ({
-      id: one.run_id,
-      // Two runs of the same policies only differ by when they were made
-      label: titles.filter((title) => title === titles[i]).length > 1 ? `${titles[i]} (${formatTimestamp(one.timestamp)})` : titles[i],
-    }));
-  }, [comparedIds, results, templates]);
+    const titles = distinctTitles(runs);
+    return runs.map((one, i): ComparedRun => ({ id: one.run_id, label: titles[i], computed: computedText(one) }));
+  }, [comparedIds, results]);
 
   return (
     <div className="space-y-4">
       {run ? (
         <>
           <div>
-            <h1 className="text-lg font-semibold text-slate-900">{runTitle(run, templates)}</h1>
-            <p className="text-xs text-slate-600">{aboutRun(run, populations)}</p>
+            <h1 className="text-lg font-semibold text-slate-900">{runTitle(run)}</h1>
+            {underTitle(run) ? <p className="text-sm text-slate-900">{underTitle(run)}</p> : null}
+            <p className="text-xs text-slate-600">{aboutRun(run)}</p>
           </div>
-          <ExampleNote name={runTitle(run, templates)} />
+          <ExampleNote name={runTitle(run)} />
           {run.status !== "completed" ? (
             <p className="text-sm text-slate-700">This run did not finish, so it has no results.</p>
           ) : run.data_available ? (
-            <RunEffects runId={run.run_id} />
+            <RunEffects runId={run.run_id} policies={run.policies} />
           ) : (
             <p className="text-sm text-slate-700">The results of this run are no longer on the server. Run it again to see them.</p>
           )}
