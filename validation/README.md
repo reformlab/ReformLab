@@ -38,18 +38,18 @@ Not explained:
 
 ## Gaps of the French income tax cut of 2020
 
-ReformLab applies the law exactly: the nine families of the Senate report are found again within one euro. On [tax households](../data/populations/fr-foyers-2019/_sources.md) rebuilt from open data, it gives the right order of magnitude and the right spread of the cut of 2020, with a cost 9 % above the official one. It does not validate the level of the tax (+24 %), nor reforms aimed at high incomes or large families.
+ReformLab applies the law exactly: the nine families of the Senate report are found again within one euro. On [tax households](../data/populations/fr-foyers-2019/_sources.md) rebuilt from open data, it gives the right order of magnitude and the right spread of the cut of 2020, with a cost 9 % above the official one. It does not validate the level of the tax (+25 %), nor reforms aimed at high incomes or large families.
 
 The tolerances were set before any calculation and have not moved. The published tax was never used to make the population.
 
-- **Cost, 9.2 % higher, just within the tolerance of 10 %.** It is within because of two tax reductions, for care homes (-33 million EUR) and overseas (-36), whose split by income and family is an assumption. Without either one the cost is 9.8 or 9.9 % higher, without both 10.5 %: out of the tolerance. Gifts and schools move it by 2 million.
+- **Cost, 9.4 % higher, just within the tolerance of 10 %.** It is within because of two tax reductions, for care homes (-34 million EUR) and overseas (-36), whose split by income and family is an assumption. Without either one the cost is 10.1 % higher, without both 10.8 %: out of the tolerance. Gifts and schools move it by 2 million.
 - **These reductions could only lower the cost.** They were added in one attempt, with the method written beforehand, after we had written that nothing more would be corrected. The reason was a known part of the law that was missing. Being under 10 % therefore confirms nothing.
-- **The estimate of the Government is below our whole range**, 5,183 to 5,573 million EUR.
-- **Income tax of 2019, 24 % higher: out of the tolerance.** Ours is before tax credits, the published one after them. Of the gap of 18.7 billion EUR, 9.0 come from incomes above 100,000 EUR: credits would have to be about 10,000 EUR for each, which nothing proves. Ours also has about 1.0 billion of the contribution on high incomes in it. We do not know if the published one has it.
+- **The estimate of the Government is below our whole range**, 5,194 to 5,585 million EUR.
+- **Income tax of 2019, 25 % higher: out of the tolerance.** Ours is before tax credits, the published one after them. Of the gap of 18.9 billion EUR, 9.1 come from incomes above 100,000 EUR: credits would have to be about 10,000 EUR for each, which nothing proves. Ours also has about 1.0 billion of the contribution on high incomes in it. We do not know if the published one has it.
 - **Number of tax households that pay: right in total, by two errors that offset each other.** Under 15,000 EUR, 1.34 million pay and none in ours. From 30,000 to 50,000 EUR, 5.66 million pay and 7.07 in ours.
-- **The 81,000 tax households that lose are an artefact**, not an effect of the reform. `fr_foyers_2019.py` gives some capital income at the flat tax to every tax household of a bracket of income, when only some have any. Without this income, nobody loses more than 1 EUR, and INSEE finds nobody who loses.
+- **The 82,000 tax households that lose are an artefact**, not an effect of the reform. `fr_foyers_2019.py` gives some capital income at the flat tax to every tax household of a bracket of income, when only some have any. Without this income, nobody loses more than 1 EUR, and INSEE finds nobody who loses.
 - **INSEE counts households of metropolitan France**, not tax households, with incomes brought to 2021. Its cost, 5,390 million EUR, is 7 % above that of the Government: this gap mixes the year and who is counted.
-- **The grid of incomes was made finer after a first result.** With steps of 500 EUR, the gain of tenth 3 was 21 % above the published one, out of the tolerance of 20 %. With 250 or 125 EUR, it is 6 % above: the grid was too coarse. The cost did not move, and the gap on the winners grew from 4.8 to 6.1 %.
+- **The grid of incomes was made finer after a first result.** With steps of 500 EUR, the gain of tenth 3 was 21 % above the published one, out of the tolerance of 20 %. With 250 or 125 EUR, it is 6 % above: the grid was too coarse. The cost did not move, and the gap on the winners grew from 4.8 to 6.1 %. These are the figures of the choice. With OpenFisca-France 177.1.10, now used, the gaps are 19.6 % with 500 EUR, 5.6 % with 250 and 9.1 % with 125.
 
 Not explained:
 

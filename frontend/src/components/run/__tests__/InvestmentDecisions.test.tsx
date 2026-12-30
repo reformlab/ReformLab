@@ -4,6 +4,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
+import { text } from "@/__tests__/mock-library";
 import type { InvestmentDecisions as Description } from "@/api/types";
 import { InvestmentDecisions } from "@/components/run/InvestmentDecisions";
 
@@ -14,19 +15,19 @@ const description: Description = {
   parameters: [
     {
       name: "car_sensitivity",
-      role: "How buyers react to a cost",
-      label: "How a cost of 1,000 euros changes the choice of a new car",
-      unit: "change in log-odds",
+      role: text("How buyers react to a cost"),
+      label: text("How a cost of 1,000 euros changes the choice of a new car"),
+      unit: text("change in log-odds"),
       value: [-0.045, -0.0152],
-      source: "IPP, table A4.1, https://www.ipp.eu/chapter.pdf, June 2026",
-      assumption: "Measured between models of cars.",
+      source: text("IPP, table A4.1, https://www.ipp.eu/chapter.pdf, June 2026"),
+      assumption: text("Measured between models of cars."),
       tested_range: [-0.081, -0.0152],
     },
-    { name: "km_per_car", role: "What the tax adds", label: "Distance driven", unit: "km", value: 11000, source: "SDES", assumption: "A new car is driven as much.", tested_range: null },
-    { name: "vat", role: "What the tax adds", label: "VAT paid on the carbon tax", unit: "%", value: 20, source: "SDES", assumption: null, tested_range: null },
-    { name: "gas_homes", role: "What households own", label: "Homes heated with gas", unit: "%", value: { "2023": 35.79, "2024": 35.14 }, source: "CEREN", assumption: null, tested_range: null },
+    { name: "km_per_car", role: text("What the tax adds"), label: text("Distance driven"), unit: text("km"), value: 11000, source: text("SDES"), assumption: text("A new car is driven as much."), tested_range: null },
+    { name: "vat", role: text("What the tax adds"), label: text("VAT paid on the carbon tax"), unit: text("%"), value: 20, source: text("SDES"), assumption: null, tested_range: null },
+    { name: "gas_homes", role: text("What households own"), label: text("Homes heated with gas"), unit: text("%"), value: { "2023": 35.79, "2024": 35.14 }, source: text("CEREN"), assumption: null, tested_range: null },
   ],
-  assumptions: ["The effect on income counts the carbon tax only."],
+  assumptions: [text("The effect on income counts the carbon tax only.")],
 };
 
 function show(props: Partial<Parameters<typeof InvestmentDecisions>[0]> = {}) {
@@ -57,7 +58,7 @@ describe("InvestmentDecisions", () => {
   it("says why they are not possible, and lets the user turn them off", async () => {
     const onChange = show({
       enabled: true,
-      description: { available: false, why: "This population does not describe cars.", first_year: null, parameters: [], assumptions: [] },
+      description: { available: false, why: text("This population does not describe cars."), first_year: null, parameters: [], assumptions: [] },
     });
     expect(screen.getByRole("alert")).toHaveTextContent("This population does not describe cars.");
     await userEvent.click(choice());

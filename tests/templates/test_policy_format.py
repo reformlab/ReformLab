@@ -113,4 +113,4 @@ def test_a_wrong_value_names_its_field(policy_type: str, data: dict[str, Any], f
         policy_from_dict(data, policy_type)
 
     assert error.value.invalid_fields == (field,)
-    assert error.value.summary and error.value.reason and error.value.fix
+    assert error.value.what.en and error.value.why.en and error.value.fix.en

@@ -56,7 +56,7 @@ def test_a_missing_field_is_named(tmp_path: Path, missing: str) -> None:
     path = tmp_path / "tax.yaml"
     path.write_text("\n".join(line for line in _COMPLETE.splitlines() if not line.startswith(f"{missing}:")))
 
-    with pytest.raises(PolicyError, match=f"'tax.yaml': nothing is given for {missing}") as error:
+    with pytest.raises(PolicyError, match=f"'tax.yaml' — Nothing is given for {missing}") as error:
         load_scenario_template(path)
 
     assert error.value.invalid_fields == (missing,)

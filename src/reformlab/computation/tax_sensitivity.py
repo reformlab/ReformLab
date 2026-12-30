@@ -41,7 +41,7 @@ def tax_reform_sensitivity(
             numbers(of_run, "income_tax") / households,
             _gain(of_run) / households,
             households,
-            numbers(of_run, "decile"),
+            numbers(of_run, "decile").astype(int),
         )
     ]
     for variant in variants:

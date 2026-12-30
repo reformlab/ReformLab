@@ -139,8 +139,8 @@ def figures(data: Path = DATA) -> list[tuple[str, float, float, int, str]]:
         price_response={LITRES: PriceResponse(ELASTICITY, price)},
     )
     same_litres, fewer_litres = household_sensitivity(
-        read, [CarbonTaxParameters(**policy)], YEAR, [less_diesel]
-    )
+        read, [CarbonTaxParameters(**policy)], [YEAR], [less_diesel]
+    )[YEAR]
     after_tax, _ = spending_after(0)
     after_4, aid_4 = spending_after(4)
     after_7, aid_7 = spending_after(7)

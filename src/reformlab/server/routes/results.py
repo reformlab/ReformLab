@@ -22,14 +22,22 @@ from typing import Literal, cast
 
 import pyarrow.csv as pa_csv
 import pyarrow.parquet as pq
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from fastapi.responses import Response
 
 from reformlab.governance.replication import export_replication_package
+from reformlab.interfaces.result import A_FILE
 from reformlab.investment import recorded_investment
-from reformlab.server.dependencies import ResultCache, get_result_cache, get_result_store
+from reformlab.server.dependencies import (
+    ResultCache,
+    get_result_cache,
+    get_result_store,
+    metadata_of,
+    result_of,
+)
 from reformlab.server.models import PortfolioPolicyItem, ResultDetailResponse, ResultListItem
-from reformlab.server.result_store import ResultMetadata, ResultNotFound, ResultStore, ResultStoreError
+from reformlab.server.result_store import ResultMetadata, ResultStore
+from reformlab.templates.current_law import ComparisonPoint
 
 logger = logging.getLogger(__name__)
 
@@ -40,35 +48,6 @@ _FILES = {
     "parquet": ("application/octet-stream", "parquet"),
     "replication": ("application/zip", "zip"),
 }
-
-
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
-
-def _metadata(run_id: str, store: ResultStore) -> ResultMetadata:
-    """Return what is stored about a run, or answer 404 for an unknown one."""
-    try:
-        return store.get_metadata(run_id)
-    except ResultNotFound:
-        raise HTTPException(
-            status_code=404,
-            detail={
-                "what": f"Result not found: {run_id!r}",
-                "why": "No metadata file exists for this run ID",
-                "fix": "Check the run ID or re-run the simulation",
-            },
-        )
-    except ResultStoreError:
-        raise HTTPException(
-            status_code=400,
-            detail={
-                "what": f"Invalid run_id: {run_id!r}",
-                "why": "run_id contains disallowed characters",
-                "fix": "Use a valid run ID obtained from POST /api/runs",
-            },
-        )
 
 
 def _metadata_to_list_item(
@@ -91,6 +70,8 @@ def _metadata_to_list_item(
         portfolio_name=meta.portfolio_name,
         policies=[PortfolioPolicyItem(**policy) for policy in meta.policies],
         population_name=meta.population_name,
+        investment_decisions=meta.investment_decisions,
+        compare_with=cast("ComparisonPoint | None", meta.compare_with),
     )
 
 
@@ -173,7 +154,7 @@ async def get_result(
     columns) is included with data_available=True. Otherwise metadata-only
     with data_available=False.
     """
-    return _metadata_to_detail(_metadata(run_id, store), cache, store)
+    return _metadata_to_detail(metadata_of(run_id, store), cache, store)
 
 
 # ---------------------------------------------------------------------------
@@ -188,7 +169,7 @@ async def delete_result(
     store: ResultStore = Depends(get_result_store),
 ) -> None:
     """Delete a simulation result from the persistent store and cache."""
-    _metadata(run_id, store)
+    metadata_of(run_id, store)
     store.delete_result(run_id)
     cache.delete(run_id)
     logger.info("event=result_deleted run_id=%s", run_id)
@@ -212,18 +193,8 @@ def export_result(
     Returns 404 for an unknown run, 409 for a run without rows, such as one that failed or one
     that only kept its results by group.
     """
-    _metadata(run_id, store)
-    result = cache.get_or_load(run_id, store)
-    if result is None or result.kept is None:
-        raise HTTPException(
-            status_code=409,
-            detail={
-                "what": "Full result data is not available",
-                "why": "This run failed, or its rows are no longer stored",
-                "fix": "Run the simulation again, then export it",
-            },
-        )
-    households = result.households("A file with one row per household").table
+    result = result_of(run_id, cache, store)
+    households = result.households(A_FILE).table
     buffer = io.BytesIO()
     if file_format == "csv":
         pa_csv.write_csv(households, buffer)

@@ -3,11 +3,11 @@ name:
   fr: "Chèque énergie"
 description:
   en: >
-    An amount sent each year to homes with a low income: from 48 to 277 EUR under the scale in force since
+    An amount sent each year to households with a low income: from 48 to 277 EUR under the scale in force since
     2025. The number of each year multiplies the amounts: 1 is the law in force, 2 doubles every voucher, 0
     removes them. The ceilings of income and the amounts can also be changed.
   fr: >
-    Un montant envoyé chaque année aux logements dont le revenu est faible : de 48 à 277 € selon le barème en
+    Un montant envoyé chaque année aux ménages à faible revenu : de 48 à 277 € selon le barème en
     vigueur depuis 2025. Le nombre de chaque année multiplie les montants : 1 est la loi en vigueur, 2 double
     chaque chèque, 0 les supprime. Les plafonds de revenu et les montants peuvent aussi être changés.
 policy_type: energy_voucher

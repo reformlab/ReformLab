@@ -142,8 +142,8 @@ def test_the_checks_that_fail_are_known_with_their_value() -> None:
     failed = {check["name"]["en"]: check for check in checks if not check["passed"]}
 
     assert {name: (check["obtained"], check["published"]) for name, check in failed.items()} == {
-        "Households of tenth 2 with an energy voucher in 2021": (73.4, 59.9),
-        "Households of tenth 3 with an energy voucher in 2021": (6.8, 19.6),
+        "Households of tenth 2 entitled to the energy voucher in 2021": (73.4, 59.9),
+        "Households of tenth 3 entitled to the energy voucher in 2021": (6.8, 19.6),
         "Losers in tenth 1 with a carbon tax of 100 EUR/tCO2 and every voucher doubled": (28.6, 24.6),
     }
     assert len(checks) == 8

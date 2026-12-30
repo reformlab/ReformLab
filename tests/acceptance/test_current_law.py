@@ -87,8 +87,8 @@ def test_the_answer_and_the_manifest_say_what_the_reform_is_compared_with(api: T
     law = _stated(by_default)
     assert law["is_default"] is True
     assert (law["value"]["point"], law["value"]["rate_eur_per_tonne"]) == ("current_law", 44.6)
-    assert "Guide 2026" in law["source"]
-    assert "heating gas" in law["value"]["assumption"]
+    assert "Guide 2026" in law["source"]["en"]
+    assert "heating gas" in law["value"]["assumption"]["en"]
     assert (_stated(chosen)["value"], _stated(chosen)["is_default"]) == ({"point": "no_carbon_tax"}, False)
 
     for run_id, point, rate in ((by_default, "current_law", 44.6), (chosen, "no_carbon_tax", None)):
@@ -118,13 +118,13 @@ def test_a_year_without_a_rate_is_refused_and_not_read_as_the_end_of_the_tax(api
     shipped = api.post("/api/runs", json={**request, "start_year": 2025})
     assert shipped.status_code == 422, shipped.text
     problem = shipped.json()
-    assert "no rate for 2025, only for 2026, 2027" in problem["why"]
-    assert "Give a rate for 2025 (0 for no tax), or simulate other years" in problem["why"]
-    assert problem["what"] and problem["fix"]
+    assert "no rate for 2025, only for 2026, 2027" in problem["why"]["en"]
+    assert "Give a rate for 2025 (0 for no tax), or simulate other years" in problem["why"]["en"]
+    assert problem["what"]["en"] and problem["fix"]["en"]
 
     ended = {"rate_schedule": {"2026": 100.0}}
     after = api.post("/api/runs", json={**request, "start_year": 2026, "policy": ended})
-    assert "no rate for 2027, only for 2026" in after.json()["why"]
+    assert "no rate for 2027, only for 2026" in after.json()["why"]["en"]
 
     for rate in (None, "", "a lot"):
         unreadable = {"rate_schedule": {"2026": 100.0, "2027": rate}}

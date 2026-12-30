@@ -23,6 +23,10 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 8 bis | L'écran en français et en anglais, avec un bouton | En cours |
 | 9 | Une réforme fiscale hors environnement, pour valider la plateforme | En cours |
 | 10 | Chèque énergie, seul ou avec une taxe carbone | À faire |
+| 10 bis | Un seul cadre de décision : options, barrières, préférences | Étude en cours |
+| 10 ter | Fabriquer des ménages synthétiques à partir de tableaux agrégés | Étude en cours |
+| 10 quater | Plusieurs graphiques clairs pour un même résultat | À faire |
+| 10 quinquies | Serveur MCP, pour essayer beaucoup de combinaisons | À faire |
 | 11 | Aide à l'achat d'une voiture | À faire |
 | 11 bis | Malus automobile | À faire, selon les données |
 | 12 | Aide à la rénovation (MaPrimeRénov') | À faire |
@@ -47,6 +51,12 @@ Prises le 30 décembre 2026. Elles ne sont plus à redemander.
 8. **Politique sans chiffrage officiel à comparer** : l'ouvrir quand même, marquée « non vérifiée » à l'écran et dans le manifeste.
 9. **Langue de l'écran** : français et anglais, avec un bouton.
 10. **`fr-households-2019`** : ne pas la publier. Le script suffit.
+11. **Ce que l'utilisateur attend** (30 décembre 2026, « je te laisse juge ») : un seul cadre de décision qui s'applique à tout (choix du modèle, barrières, préférences) et facile à prendre en main ; un serveur MCP pour essayer beaucoup de combinaisons ; des données synthétiques sur beaucoup de dimensions ; des graphiques très clairs, avec plusieurs vues.
+12. **Précisions de Lucas** (30 décembre 2026) :
+    - **Décisions** : un modèle très générique. L'utilisateur définit n'importe quelle option d'investissement, une ou plusieurs, et des choix conditionnels. Le modèle est probabiliste, de type logit : une politique change des probabilités, pas des réponses.
+    - **Données synthétiques** : le plus important est que les chaînes de fabrication marchent. À partir de tableaux agrégés et de quelques données, reconstituer des ménages un par un, cohérents.
+    - **Limites des données** : l'outil donne des ordres de grandeur, et c'est assumé. Dire les limites une fois, à un endroit, avec une fourchette à côté du résultat. Ne pas les répéter partout. Chercher d'abord ce que les données publiques permettent déjà, et partir de la littérature.
+    - **Graphiques** : nuages de points, barres groupées et empilées, distributions, tout ce qui aide à analyser.
 
 Plus anciennes :
 
@@ -66,6 +76,28 @@ L'agent décide seul de tout ce qui est réversible et le note ici. Il ne s'arr�
 5. Faire juger par un agent neuf (règles ci-dessous). Corriger, rejuger. Après trois refus : laisser la branche poussée sans la fusionner, noter ici ce qui bloque par une pull request séparée, et passer au lot suivant.
 6. Ouvrir la pull request, avec le verdict du juge dans sa description et le tableau des lots à jour dans ses fichiers. `gh pr` est refusé dans le cloud : passer par `gh api repos/reformlab/ReformLab/pulls`.
 7. Avant de fusionner : `check`, `frontend` et `images` verts sur GitHub, verdict « accepté », et aucun `push` parmi les déclencheurs de `deploy.yml` et `docs.yml` sur la branche. Sinon, fusionner mettrait en ligne. `tests/test_ci_quality_gates.py` le contrôle pour tous les workflows.
+
+### Travail en autonomie du 30 au 31 décembre 2026
+
+Lucas demande au moins 12 heures de travail sans lui : « si jamais tu es bloqué sur une étape, continue sur une autre ». Ce qui peut avancer en même temps, et ce que chaque travail attend :
+
+| Travail | Attend |
+| --- | --- |
+| 8 bis, écran en deux langues | Rien |
+| 9, écran de l'impôt sur le revenu | 8 bis |
+| OpenFisca version de décembre 2026 (177.1.10) | Fait. Ses montants 2026 sont à comparer aux textes officiels avant le lot 14 |
+| 10, chèque énergie : calcul | Rien. Son écran attend 8 bis |
+| 10 bis, modèle de décision : étude, puis code | Rien. Son écran attend 10 quater |
+| 10 ter, ménages synthétiques : étude, puis code | 10, qui change les mêmes scripts |
+| 10 quater, graphiques | 8 bis |
+| 10 quinquies, serveur MCP | Rien |
+| 11 et 12, voiture et rénovation | 10 et 10 bis |
+| 13, personnes et familles | 9, 10 et 10 ter |
+| 14, prestations familiales | 13 et OpenFisca |
+
+Un travail bloqué : écrire ici pourquoi, puis passer à un autre de la liste.
+
+Le travail en cours de chaque agent est sauvegardé toutes les 20 minutes dans une branche `claude/wip-…` (accord de Lucas). Elles se fusionnent dans la branche de travail quand leur lot est fini. Le cloud n'a pas le droit de supprimer une branche (refus 403) : celles qui sont fusionnées restent, à supprimer par Lucas sur GitHub. Déjà fusionnées : `claude/wip-openfisca`, `claude/wip-decisions`. Ne pas en ouvrir de pull request vers `master`.
 
 ### Le juge
 
@@ -230,10 +262,10 @@ L'enquête espagnole (170 Mo) se télécharge : son test ne tourne que dans `che
 
 Demande de Lucas : montrer que la plateforme n'est pas liée au carbone. **Le calcul est fait et accepté par un juge ; l'écran reste à écrire, après le lot 8 bis.** Méthode : `design/lot-9.md`.
 
-- **La réforme** : baisse de l'impôt sur le revenu de 2020, calculée par OpenFisca sur `fr-foyers-2019` (153 706 types de foyers fiscaux faits de données ouvertes).
+- **La réforme** : baisse de l'impôt sur le revenu de 2020, calculée par OpenFisca sur `fr-foyers-2019` (153 761 types de foyers fiscaux faits de données ouvertes).
 - **La loi est exacte** : les neuf familles du rapport du Sénat sont retrouvées à un euro près.
-- **Le chiffrage est approché** : coût de 5 502 M€ pour 5 040 publiés (+9,2 %, tolérance 10 %), gagnants +6,1 %, gain moyen +1,5 %. Écrire « comparé à un chiffrage officiel, écart de 9 % », jamais « validé ».
-- **Ne pas conclure** sur le niveau de l'impôt (+24 %), les hauts revenus ni les familles nombreuses. Les quelques foyers perdants sont un artefact de la population.
+- **Le chiffrage est approché** : coût de 5 513 M€ pour 5 040 publiés (+9,4 %, tolérance 10 %), gagnants +6,3 %, gain moyen +1,5 %. Écrire « comparé à un chiffrage officiel, écart de 9 % », jamais « validé ».
+- **Ne pas conclure** sur le niveau de l'impôt (+25 %), les hauts revenus ni les familles nombreuses. Les quelques foyers perdants sont un artefact de la population.
 
 **Fini quand** : la réforme se choisit et se lit à l'écran, dans les deux langues, avec ses écarts.
 
@@ -248,9 +280,53 @@ Demande de Lucas du 30 décembre 2026 : « Il faut l'ensemble des politiques pub
 
 **Fini quand**, pour chaque politique : elle se lance de l'écran, un test sans mock compare le résultat à un chiffre officiel, ou elle est marquée « non vérifiée ».
 
-### Plus tard, une fois l'outil en ligne
+### Lot 10 bis. Un seul cadre de décision
 
-Un serveur MCP au-dessus de l'API, pour brancher un assistant sur l'outil (demande de Lucas, 30 décembre 2026) : lister les populations, lancer une taxe, lire les effets et leur fourchette, comparer. Prévoir d'abord un accès par utilisateur.
+**Aujourd'hui** : deux choix seulement (voiture électrique ou non, garder le gaz ou non), à deux options, pour dix ménages moyens. Les barrières ne sont pas séparées des préférences : tout est dans une constante calée sur les parts observées. Ni isolation, ni type de pompe à chaleur, ni locataire, ni crédit.
+
+**Le cadre** : une décision est un ensemble d'options, chacune avec une probabilité pour chaque ménage (logit). L'utilisateur définit les options, une ou plusieurs décisions, et des choix conditionnels (« si le ménage rénove, quels travaux ? »). Toute décision se décrit par les mêmes questions. Une politique change un coût, une condition ou une barrière, donc les probabilités.
+
+1. Qui peut choisir ? (propriétaire, plafond de revenu)
+2. Quand ? (panne, renouvellement, départ d'une aide)
+3. Entre quelles options ?
+4. Combien coûte chacune ? (prix, aide, énergie, taxe)
+5. Qu'est-ce qui l'arrête ? (crédit, copropriété, recharge, aide mal connue)
+6. Que préfère-t-il, et à quel point le coût compte-t-il ?
+
+**Étude faite** (`design/decisions.md`, prototype dans `design/decisions/`). Une décision est un fichier JSON : une liste d'options, qui, quand, combien, et `only_if` pour toutes les conditions. Des panneaux solaires ont été ajoutés sans ligne de modèle. Les deux choix actuels redonnent leurs chiffres à 1e-15 près. Deux contrôles sur trois échouent, et restent des échecs visibles.
+
+Code, une demande par étape :
+
+1. Les deux choix actuels passent par le nouveau moteur, à 1e-9 près, et l'ancien code disparaît.
+2. Le chauffage des maisons à quatre options (gaz, pompe à chaleur, bois, électrique), avec le frein du bailleur. L'effet publié de la taxe change alors : c'est dit dans la demande.
+3. Une décision écrite par l'utilisateur, par fichier puis à l'écran, et les probabilités avant et après par groupe.
+4. Le toit et les murs (lot 12), la voiture selon le logement (lot 11).
+
+Choix faits en l'absence de Lucas, à revoir s'il le souhaite : 19 % des ménages ne connaissent pas l'aide par défaut, avec 54 % à l'autre bout de la fourchette (deux questions de la même enquête) ; l'étape 2 est séparée de l'étape 1.
+
+Les lots 11 et 12 s'écrivent dans ce cadre.
+
+**Fini quand** : les deux choix actuels passent par ce cadre avec les mêmes résultats, un utilisateur ajoute sa propre décision, à plusieurs options et avec une condition, sans écrire de code, le résultat donne les probabilités avant et après la politique, chaque barrière a une source ou une fourchette, et l'écran la montre avec un réglage simple.
+
+### Lot 10 ter. Fabriquer des ménages synthétiques
+
+**Aujourd'hui** : un script par population, long (370 à 670 lignes), avec trois opérations communes (`population/synthesis.py`). Personne d'autre ne peut en faire une facilement.
+
+**Le but** : décrire une population (d'où partent les ménages, quels tableaux agrégés les complètent, quels totaux respecter), et obtenir des ménages un par un, cohérents, avec leur recette. Étude d'abord, dans `design/synthetic.md`.
+
+**Fini quand** : une nouvelle population se fait avec une description et des tableaux, sans nouveau code de méthode ; les tableaux donnés sont retrouvés, les règles de cohérence sont vérifiées ménage par ménage, et la recette dit ce qui est observé, estimé ou supposé ; un contrôle lance régulièrement les chaînes et signale une source qui a changé.
+
+### Lot 10 quater. Des graphiques clairs
+
+**Aujourd'hui** : un seul graphique par résultat, l'effet moyen par groupe.
+
+**Fini quand** : un même résultat se lit de plusieurs façons : effet moyen en euros ou en part du revenu, gagnants et perdants, dispersion dans un groupe, évolution par année, recettes et dépenses de l'État, deux dimensions croisées. Formes : barres groupées et empilées, nuage de points (un point par ménage ou par type, taille selon le poids), distributions et déciles. Chaque vue répond à une question écrite en titre, dans les deux langues, et se télécharge en image et en CSV.
+
+### Lot 10 quinquies. Serveur MCP
+
+Brancher un assistant sur l'outil : lister les populations et les politiques, lancer une ou plusieurs combinaisons, lire les effets, leur fourchette et leurs limites, comparer. Il utilise l'API Python sur la machine de l'utilisateur : il n'attend pas la mise en ligne. L'accès à distance, lui, demande d'abord un accès par utilisateur.
+
+**Fini quand** : un assistant qui ne connaît pas l'outil trouve seul, parmi une vingtaine de combinaisons, celle qui répond à une question, et cite les limites.
 
 ## Avant la première mise en ligne, avec Lucas
 

@@ -93,7 +93,7 @@ def test_a_set_that_does_not_exist(
     response = api.request(method, f"/api/portfolios{path}", json=body)
 
     assert response.status_code == 404
-    assert response.json()["what"] == "Policy set 'absent' not found"
+    assert response.json()["what"]["en"] == "Policy set 'absent' not found"
 
 
 def test_a_name_already_taken(api: TestClient) -> None:
@@ -102,7 +102,7 @@ def test_a_name_already_taken(api: TestClient) -> None:
     response = api.post("/api/portfolios", json=_BODY)
 
     assert response.status_code == 409
-    assert "'my-set 2'" in response.json()["detail"]["fix"]
+    assert "'my-set 2'" in response.json()["fix"]["en"]
 
 
 @pytest.mark.parametrize("name", ["a", "validate", "Taxe à 100 €/t, 2030?", "a" * 60])
@@ -116,7 +116,7 @@ def test_an_invalid_name(api: TestClient, name: str) -> None:
     response = api.post("/api/portfolios", json={**_BODY, "name": name})
 
     assert response.status_code == 422
-    assert "60 characters at most" in response.json()["fix"]
+    assert "60 characters at most" in response.json()["fix"]["en"]
 
 
 @pytest.mark.parametrize(
@@ -137,8 +137,8 @@ def test_policies_that_cannot_be_read(api: TestClient, policies: list[dict[str, 
         api.post("/api/portfolios/validate", json={"policies": policies}),
     ):
         assert response.status_code == 422
-        assert why in response.json()["why"]
-        assert response.json()["what"] and response.json()["fix"]
+        assert why in response.json()["why"]["en"]
+        assert response.json()["what"]["en"] and response.json()["fix"]["en"]
 
 
 def test_the_scale_written_by_the_user_is_saved(api: TestClient) -> None:
@@ -158,7 +158,7 @@ def test_two_taxes_on_the_same_thing_are_pointed_out(api: TestClient) -> None:
     (overlap,) = api.post("/api/portfolios/validate", json={"policies": [_TAX, _TAX]}).json()["overlaps"]
 
     assert (overlap["policy_indices"], overlap["categories"]) == ([0, 1], ["transport_fuel"])
-    assert "their amounts add up" in overlap["description"]
+    assert "their amounts add up" in overlap["description"]["en"]
 
 
 def test_a_damaged_set_does_not_hide_the_others(api: TestClient, tmp_path: Path) -> None:

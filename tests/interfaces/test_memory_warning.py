@@ -16,6 +16,7 @@ from reformlab.computation.mock_adapter import MockAdapter
 from reformlab.governance.memory import estimate_memory_usage
 from reformlab.interfaces.api import ScenarioConfig, check_memory_requirements, run_scenario
 from reformlab.interfaces.errors import MemoryWarning
+from reformlab.text import Text
 
 _GB = 1024**3
 
@@ -62,12 +63,12 @@ def test_a_small_population_does_not_warn(small: ScenarioConfig) -> None:
 def test_a_large_one_warns_and_says_what_to_do(large: ScenarioConfig) -> None:
     result = check_memory_requirements(large)
     assert result.should_warn
-    for words in (
-        "Memory warning", "600,000 households", "11 years", "2.0GB available",
-        "reduce projection horizon", "skip_memory_check=True", "REFORMLAB_SKIP_MEMORY_WARNING",
-    ):  # fmt: skip
-        assert words in result.message
-    assert _memory_warnings(large) == [result.message]
+    assert isinstance(result.message, Text)
+    assert result.message.en.startswith("600,000 households over 11 years need about ")
+    assert "more than the 2.0 GB" in result.message.en and "plus que les 2,0 Go" in result.message.fr
+    (warning,) = _memory_warnings(large)
+    assert warning.startswith(result.message.en)
+    assert "skip_memory_check=True" in warning and "REFORMLAB_SKIP_MEMORY_WARNING" in warning
 
 
 def test_the_same_run_fits_on_a_usual_computer(
@@ -80,7 +81,7 @@ def test_the_same_run_fits_on_a_usual_computer(
 @pytest.mark.filterwarnings("ignore::reformlab.interfaces.errors.MemoryWarning")
 def test_the_warning_is_in_the_manifest(large: ScenarioConfig) -> None:
     manifest = run_scenario(large, adapter=MockAdapter()).manifest
-    assert any("Memory warning — Population of 600,000 households" in w for w in manifest.warnings)
+    assert any("600,000 households" in w["en"] for w in manifest.warnings)
 
 
 def test_it_can_be_turned_off_for_a_run(large: ScenarioConfig) -> None:

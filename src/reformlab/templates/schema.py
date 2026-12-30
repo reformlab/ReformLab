@@ -17,7 +17,7 @@ from typing import Any, ClassVar
 from reformlab.templates.energy_voucher import AMOUNTS, CEILINGS, check_scale
 from reformlab.templates.exceptions import TemplateError
 from reformlab.templates.tax_benefit import check_changes
-from reformlab.text import Written
+from reformlab.text import Text, Written
 
 _CLASSES: dict[str, type[PolicyParameters]] = {}
 
@@ -47,7 +47,12 @@ class PolicyParameters:
 def parameters_class(policy_type: str) -> type[PolicyParameters]:
     """Return the class that holds the parameters of a type of policy."""
     if policy_type not in _CLASSES:
-        raise TemplateError(f"No parameters are known for the policy type {policy_type!r}.")
+        raise TemplateError(
+            Text(
+                f"No parameters are known for the policy type '{policy_type}'",
+                f"Aucun paramètre n'est connu pour une politique de type « {policy_type} »",
+            )
+        )
     return _CLASSES[policy_type]
 
 

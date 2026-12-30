@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from reformlab.templates.energy_voucher import LAW_SOURCE, LAW_YEARS
 from reformlab.templates.schema import CarbonTaxParameters, EnergyVoucherParameters, PolicyParameters
+from reformlab.text import Text
 
 if TYPE_CHECKING:
     from reformlab.governance.manifest import AssumptionEntry
@@ -21,10 +22,8 @@ if TYPE_CHECKING:
 ComparisonPoint = Literal["current_law", "no_carbon_tax"]
 
 CURRENT_LAW_RATE = 44.6  # EUR per tonne of CO2
-CURRENT_LAW_SOURCE = (
-    "Ministère de la Transition écologique, Guide 2026 sur la fiscalité des énergies, "
-    "pages 8, 9, 17, 18 and 26"
-)
+_GUIDE = "Ministère de la Transition écologique, Guide 2026 sur la fiscalité des énergies"
+CURRENT_LAW_SOURCE = Text(f"{_GUIDE}, pages 8, 9, 17, 18 and 26", f"{_GUIDE}, pages 8, 9, 17, 18 et 26")
 _CATEGORIES = ("transport_fuel", "heating_fuel", "natural_gas")
 
 # Column that holds, in the result of a reform, the income of the same household under current law.
@@ -62,33 +61,37 @@ def comparison_entry(laws: Sequence[PolicyParameters] = ()) -> AssumptionEntry:
         return {
             "key": COMPARISON_POINT,
             "value": {"point": "no_carbon_tax"},
-            "source": "choice of the user",
+            "source": Text("choice of the user", "choix de l'utilisateur"),
             "is_default": False,
         }
     value: dict[str, Any] = {"point": "current_law"}
-    sources = []
+    sources: list[Text] = []
     for law in laws:
         if isinstance(law, CarbonTaxParameters):
             value |= {
                 "rate_eur_per_tonne": next(iter(law.rate_schedule.values())),
                 "covered_categories": list(_CATEGORIES),
                 "redistribution": "none",
-                "assumption": (
+                "assumption": Text(
                     "The rate of 2018, kept since for most products, applies to every simulated year. "
                     "Not counted: the excise on heating gas went from 8.45 EUR/MWh in 2018 to 16.66 in "
                     "August 2026, and that on heating oil from 15.62 in 2024 to 16.66. The guide does "
-                    "not present these rises as a price of carbon."
+                    "not present these rises as a price of carbon.",
+                    "Le taux de 2018, gardé depuis pour la plupart des produits, s'applique à chaque année "
+                    "simulée. Ce qui n'est pas compté : l'accise sur le gaz de chauffage est passée de 8,45 "
+                    "€/MWh en 2018 à 16,66 en août 2026, et celle sur le fioul domestique de 15,62 en 2024 à "
+                    "16,66. Le guide ne présente pas ces hausses comme un prix du carbone.",
                 ),
             }
             sources.append(CURRENT_LAW_SOURCE)
         elif isinstance(law, EnergyVoucherParameters):
             scale = {"ceilings": list(law.ceilings), "amounts": [list(line) for line in law.amounts]}
             value["energy_voucher"] = {"scale": scale, "assumption": LAW_YEARS}
-            sources.append(law.source)
+            sources.append(Text.same(law.source))
     return {
         "key": COMPARISON_POINT,
         "value": value,
-        "source": "; ".join(sources),
+        "source": Text("; ".join(one.en for one in sources), " ; ".join(one.fr for one in sources)),
         "is_default": True,
     }
 

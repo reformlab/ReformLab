@@ -13,14 +13,14 @@ from reformlab.templates.exceptions import PolicyError
 from reformlab.templates.policy_format import plain, policy_from_dict, policy_to_dict
 from reformlab.templates.portfolios.portfolio import PolicyPortfolio
 from reformlab.templates.schema import PolicyConfig
-from reformlab.text import read_written
+from reformlab.text import Text, in_both, listed, read_written
 
 
 def portfolio_to_dict(portfolio: PolicyPortfolio) -> dict[str, Any]:
     """Return a policy set as plain data."""
     return {
-        "name": portfolio.name,
-        "description": portfolio.description,
+        "name": plain(portfolio.name),
+        "description": plain(portfolio.description),
         "policies": [
             {
                 "name": plain(config.name),
@@ -36,8 +36,8 @@ def portfolio_from_dict(data: Mapping[str, Any]) -> PolicyPortfolio:
     """Build a policy set from what ``portfolio_to_dict`` returned."""
     try:
         return PolicyPortfolio(
-            name=data["name"],
-            description=data.get("description", ""),
+            name=read_written(data["name"]),
+            description=read_written(data.get("description", "")),
             policies=tuple(
                 PolicyConfig(
                     name=read_written(item.get("name", "")),
@@ -48,14 +48,24 @@ def portfolio_from_dict(data: Mapping[str, Any]) -> PolicyPortfolio:
         )
     except (AttributeError, KeyError, TypeError) as exc:
         raise PolicyError(
-            summary="This is not a policy set",
-            reason=f"its name, its policies or their type are missing ({exc!r})",
-            fix="Give a name, and for each policy a policy_type and a policy",
+            Text("This is not a policy set", "Ce n'est pas un ensemble de politiques"),
+            Text(
+                f"Its name, its policies or their type are missing ({exc!r})",
+                f"Son nom, ses politiques ou leur type manquent ({exc!r})",
+            ),
+            Text(
+                "Give a name, and for each policy a policy_type and a policy",
+                "Donnez un nom, et pour chaque politique un policy_type et une policy",
+            ),
         ) from None
 
 
 # As the screen calls them
-_WORDS = {"transport_fuel": "motor fuels", "heating_fuel": "heating oil"}
+_WORDS = {
+    "transport_fuel": Text("motor fuels", "les carburants"),
+    "heating_fuel": Text("heating oil", "le fioul domestique"),
+    "natural_gas": Text("natural gas", "le gaz naturel"),
+}
 
 
 @dataclass(frozen=True)
@@ -72,7 +82,7 @@ class Overlap:
     policy_indices: tuple[int, int]
     years: tuple[int, ...]
     categories: tuple[str, ...]
-    description: str
+    description: Text
 
 
 def find_overlaps(portfolio: PolicyPortfolio) -> tuple[Overlap, ...]:
@@ -89,17 +99,21 @@ def find_overlaps(portfolio: PolicyPortfolio) -> tuple[Overlap, ...]:
         same_type = first.policy.policy_type == second.policy.policy_type and not all(covered)
         if not years or not (categories or same_type):
             continue
-        names = " and ".join(f"{index + 1} ({config.name})" for index, config in ((i, first), (j, second)))
-        subject = ", ".join(_WORDS.get(category, category.replace("_", " ")) for category in categories)
-        in_a_row = len(years) > 1 and years[-1] - years[0] == len(years) - 1
-        period = f"{years[0]} to {years[-1]}" if in_a_row else ", ".join(map(str, years))
-        what = f"both apply to {subject}" if subject else "are of the same type"
+        one, other = in_both(first.name), in_both(second.name)
+        subject = listed([_WORDS.get(category, category.replace("_", " ")) for category in categories])
         overlaps.append(
             Overlap(
                 policy_indices=(i, j),
                 years=years,
                 categories=categories,
-                description=f"Policies {names} {what} in {period}: their amounts add up.",
+                description=Text(
+                    f"Policies {i + 1} ({one.en}) and {j + 1} ({other.en}) "
+                    f"{f'both apply to {subject.en}' if categories else 'are of the same type'} "
+                    "in the same years: their amounts add up.",
+                    f"Les politiques {i + 1} ({one.fr}) et {j + 1} ({other.fr}) "
+                    f"{f'portent toutes deux sur {subject.fr}' if categories else 'sont du même type'}, "
+                    "les mêmes années : leurs montants s'additionnent.",
+                ),
             )
         )
     return tuple(overlaps)

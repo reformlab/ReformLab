@@ -120,7 +120,7 @@ def test_the_record_says_the_law_and_what_is_not_counted(api: TestClient, table:
     law = recorded["comparison_point"]
     assert law["value"]["rate_eur_per_tonne"] == 44.6
     assert law["value"]["energy_voucher"]["scale"]["ceilings"] == [5700, 6800, 7850, 11000]
-    assert "service-public.gouv.fr/particuliers/vosdroits/F33667" in law["source"]
+    assert "service-public.gouv.fr/particuliers/vosdroits/F33667" in law["source"]["fr"]
     assert "Every household entitled" in str(recorded["energy_voucher.take_up"]["value"])
 
 

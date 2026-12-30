@@ -16,6 +16,7 @@ from reformlab.computation.types import PopulationData
 from reformlab.data.weights import TAX_PARTS, numbers
 from reformlab.templates.current_law import COMPARISON_POINT
 from reformlab.templates.tax_benefit import INCOME_YEAR, TAX_PARAMETERS
+from reformlab.text import Text, number
 
 _SITUATIONS = {"single": "celibataire", "couple": "marie", "widowed": "veuf"}
 _BOXES = ("L", "P", "S", "T", "W")
@@ -90,13 +91,32 @@ def check_income_and_parts(households: pa.Table, computed: pa.Table) -> None:
         wrong = np.flatnonzero(~np.isclose(given, right, rtol=1e-6, atol=margin))
         if len(wrong):
             first = int(wrong[0])
+            who, many = households["household_id"][first].as_py(), len(wrong) > 1
+            says, gives = number(given[first], ",.2f"), number(right[first], ",.2f")
+            concerned = number(len(wrong))
             raise ApiMappingError(
-                summary=f"{name} does not agree with the rest of the declaration",
-                reason=f"Tax household {households['household_id'][first].as_py()} says {given[first]:,.2f}, "
-                f"and its family, wages, pensions and capital income give {right[first]:,.2f} with the law "
-                f"of {INCOME_YEAR}. This concerns {len(wrong):,} tax household{'s' * (len(wrong) > 1)}",
-                fix=f"Correct {name}, or the other columns. income is the reference tax income (revenu "
-                "fiscal de référence), after the allowances on wages and pensions",
+                Text(
+                    f"{name} does not agree with the rest of the declaration",
+                    f"{name} ne correspond pas au reste de la déclaration",
+                ),
+                Text(
+                    f"Tax household {who} says {says.en}, and its family, wages, pensions and capital income "
+                    f"give {gives.en} with the law of {INCOME_YEAR}. This concerns {concerned.en} tax "
+                    f"household{'s' if many else ''}",
+                    f"Le foyer fiscal {who} indique {says.fr}, alors que sa famille, ses salaires, ses "
+                    f"pensions et ses revenus du capital donnent {gives.fr} avec la loi de {INCOME_YEAR}. "
+                    + (
+                        f"{concerned.fr} foyers fiscaux sont dans ce cas"
+                        if many
+                        else "C'est le seul foyer fiscal dans ce cas"
+                    ),
+                ),
+                Text(
+                    f"Correct {name}, or the other columns. income is the reference tax income (revenu "
+                    "fiscal de référence), after the allowances on wages and pensions",
+                    f"Corrigez {name}, ou les autres colonnes. income est le revenu fiscal de référence, "
+                    "après les abattements sur les salaires et les pensions",
+                ),
             )
 
 
@@ -127,19 +147,36 @@ def assumptions(changes: Mapping[str, float]) -> dict[str, Any]:
     return {
         COMPARISON_POINT: {
             "point": "tax_law",
-            "law": f"French income tax on the incomes of {INCOME_YEAR}, on the same tax households",
+            "law": Text(
+                f"French income tax on the incomes of {INCOME_YEAR}, on the same tax households",
+                f"Impôt sur le revenu de {INCOME_YEAR}, pour les mêmes foyers fiscaux",
+            ),
             "changes": [
                 {key: value for key, value in asdict(TAX_PARAMETERS[name]).items() if key in _SHOWN}
                 | {"new_value": value}
                 for name, value in changes.items()
             ],
         },
-        "tax_reform.unit": "Results are in tax households, the persons on one tax declaration, not in "
-        "households: two partners who are not married count twice, a student on the declaration of "
-        "their parents does not count.",
-        "tax_reform.income": "income is the reference tax income (revenu fiscal de référence). "
-        "disposable_income is this income minus the income tax: benefits, social contributions and "
-        "tax credits are not in it. income_tax has in it the flat tax of 12.8 % on capital income, and the "
-        "contribution on high incomes.",
-        "tax_reform.behaviour": "Nobody works, declares or gives more or less because of the reform.",
+        "tax_reform.unit": Text(
+            "Results are in tax households, the persons on one tax declaration, not in households: two "
+            "partners who are not married count twice, a student on the declaration of their parents does "
+            "not count.",
+            "Les résultats sont en foyers fiscaux, c'est-à-dire les personnes d'une même déclaration de "
+            "revenus, et non en ménages : deux partenaires ni mariés ni pacsés comptent pour deux, un "
+            "étudiant rattaché à ses parents ne compte pas.",
+        ),
+        "tax_reform.income": Text(
+            "income is the reference tax income (revenu fiscal de référence). disposable_income is this "
+            "income minus the income tax: benefits, social contributions and tax credits are not in it. "
+            "income_tax has in it the flat tax of 12.8 % on capital income, and the contribution on high "
+            "incomes.",
+            "income est le revenu fiscal de référence. disposable_income est ce revenu moins l'impôt sur le "
+            "revenu : les prestations, les cotisations sociales et les crédits d'impôt n'y sont pas. "
+            "income_tax comprend le prélèvement forfaitaire de 12,8 % sur les revenus du capital et la "
+            "contribution exceptionnelle sur les hauts revenus.",
+        ),
+        "tax_reform.behaviour": Text(
+            "Nobody works, declares or gives more or less because of the reform.",
+            "Personne ne travaille, ne déclare ni ne donne plus ou moins à cause de la réforme.",
+        ),
     }

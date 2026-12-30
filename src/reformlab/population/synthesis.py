@@ -20,7 +20,7 @@ from __future__ import annotations
 import json
 import math
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -38,7 +38,10 @@ DATA_FILE = "data.parquet"
 
 @dataclass(frozen=True)
 class Source:
-    """A public file or page. ``sha256`` is None when the figures were copied by hand."""
+    """A public file or page. ``sha256`` is None when the figures were copied by hand.
+
+    ``title`` is a plain string when it is the title of the publication, in its own language.
+    """
 
     id: str
     title: Written
@@ -62,9 +65,9 @@ class Figure:
 class Step:
     """One operation. ``counts`` says what it did; ``seed`` is None when nothing is random."""
 
-    method: Written
-    description: Written
-    counts: Mapping[str, Any] | Sequence[Figure]
+    method: Text
+    description: Text
+    counts: Sequence[Figure] = ()
     seed: int | None = None
 
 
@@ -72,20 +75,23 @@ class Step:
 class Assumption:
     """A choice that changes the results, with the range of the other plausible choices.
 
-    ``source`` says where the value was read, ``assumption`` why it had to be supposed.
+    ``value`` is a number, a list of numbers, a ``Text`` or a list of ``Figure``. ``source`` says
+    where it was read, ``assumption`` why it had to be supposed.
     """
 
     name: str
-    label: Written
+    label: Text
     value: Any
-    unit: Written
-    range: Written
-    source: Written = ""
-    assumption: Written = ""
+    unit: Text | None
+    range: Text
+    source: Text | None = None
+    assumption: Text | None = None
 
     def __post_init__(self) -> None:
-        if not self.range or not (self.source or self.assumption):
-            raise ValueError(f"assumption {self.name!r} needs a range, and a source or a reason")
+        if not self.range.en:
+            raise ValueError(f"assumption {self.name!r} needs a range")
+        if not (self.source or self.assumption):
+            raise ValueError(f"assumption {self.name!r} needs a source or a reason")
 
 
 @dataclass(frozen=True)
@@ -95,13 +101,13 @@ class Check:
     ``policy`` is the type of the only policy that it says something about: its results show the check.
     """
 
-    name: Written
+    name: Text
     obtained: float
     published: float
-    unit: Written
-    source: Written
+    unit: Text
+    source: Text
     tolerance: float
-    explanation: Written = ""
+    explanation: Text | None = None
     policy: str = ""
 
     def __post_init__(self) -> None:
@@ -115,17 +121,22 @@ class Check:
 
 @dataclass(frozen=True)
 class Recipe:
-    """All there is to know about a population."""
+    """All there is to know about a population.
+
+    ``values`` gives the words for the values of a column of the table, by column then by value. A
+    value without words, such as a number, is shown as it is.
+    """
 
     id: str
-    title: Written
-    description: Written
+    title: Text
+    description: Text
     years: Sequence[int]
     sources: Sequence[Source]
     steps: Sequence[Step]
     assumptions: Sequence[Assumption]
     checks: Sequence[Check]
-    warnings: Sequence[Written] = ()
+    warnings: Sequence[Text] = ()
+    values: Mapping[str, Mapping[str, Text]] = field(default_factory=dict)
 
 
 def split_by_shares(

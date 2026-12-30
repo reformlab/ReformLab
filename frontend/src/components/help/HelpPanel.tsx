@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/** Help on the step open, beside it. */
+/** Help on the step open, beside it. What the screen already says is not repeated there. */
 
-import { helpFor } from "@/components/help/help-content";
 import { useAppState } from "@/contexts/AppContext";
+import { t } from "@/language";
 
 export function HelpPanel() {
   const { stage, detail } = useAppState();
-  const { summary, tips, words } = helpFor(stage, detail);
+  const { summary, tips, words } = t.help[stage === null ? "welcome" : stage === "population" && detail ? "onePopulation" : stage];
   return (
     <div className="space-y-3 text-xs text-slate-700">
       <p>{summary}</p>
       <ul className="list-disc space-y-1 pl-4">{tips.map((tip) => <li key={tip}>{tip}</li>)}</ul>
-      {words ? (
+      {words.length > 0 ? (
         <dl className="space-y-1.5 border-t border-slate-200 pt-3">
           {words.map(({ word, meaning }) => (
             <div key={word}>

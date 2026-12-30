@@ -6,8 +6,9 @@ import type { ReactNode } from "react";
 
 import type { PopulationDetail, RecipeAssumption, RecipeCheck, RecipeSource } from "@/api/types";
 import { Badge } from "@/components/ui/badge";
-import { formatExact, formatNumber, formatPercent } from "@/utils/formatters";
-import { valueText } from "@/utils/population";
+import { say, t } from "@/language";
+import { formatDate, formatExact, formatNumber, formatPercent } from "@/utils/formatters";
+import { figuresText, valueText } from "@/utils/population";
 import { PopulationWarnings } from "./PopulationWarnings";
 import { Source } from "./Source";
 
@@ -28,20 +29,20 @@ function Check({ check }: { check: RecipeCheck }) {
   return (
     <>
       <tr className="border-t border-slate-100 align-top">
-        <td className="py-2 pr-4 text-slate-800">{name}</td>
+        <td className="py-2 pr-4 text-slate-800">{say(name)}</td>
         <td className="whitespace-nowrap py-2 pr-4 text-right tabular-nums">{formatNumber(obtained, { decimals })}</td>
         <td className="whitespace-nowrap py-2 pr-4 text-right tabular-nums">{formatExact(published)}</td>
-        <td className="whitespace-nowrap py-2 pr-4">{unit}</td>
+        <td className="whitespace-nowrap py-2 pr-4">{say(unit)}</td>
         <td className="whitespace-nowrap py-2 pr-4 text-right tabular-nums">
           {gap === null ? "" : `${gap > 0 ? "+" : ""}${formatPercent(gap, { decimals: 1 })}`}
         </td>
         <td className="whitespace-nowrap py-2 pr-4 text-right tabular-nums">
           {tolerance === null ? "" : `±${formatPercent(tolerance)}`}
         </td>
-        <td className="py-2 pr-4"><Badge variant={passed ? "success" : "destructive"}>{passed ? "Passes" : "Fails"}</Badge></td>
-        <td className="py-2"><Source text={source} /></td>
+        <td className="py-2 pr-4"><Badge variant={passed ? "success" : "destructive"}>{passed ? t.recipe.passes : t.recipe.fails}</Badge></td>
+        <td className="py-2"><Source text={say(source)} /></td>
       </tr>
-      {explanation ? <tr><td colSpan={8} className="max-w-xl pb-2 text-slate-600">{explanation}</td></tr> : null}
+      {explanation ? <tr><td colSpan={8} className="max-w-xl pb-2 text-slate-600">{say(explanation)}</td></tr> : null}
     </>
   );
 }
@@ -49,14 +50,14 @@ function Check({ check }: { check: RecipeCheck }) {
 function Assumption({ assumption: { label, value, unit, range, source, assumption } }: { assumption: RecipeAssumption }) {
   return (
     <li className="space-y-0.5 border-t border-slate-100 py-2">
-      <p className="font-medium text-slate-800">{label}</p>
+      <p className="font-medium text-slate-800">{say(label)}</p>
       <p className="tabular-nums text-slate-900">
-        {valueText(value)} {unit ? <span className="text-slate-600">({unit})</span> : null}
+        {valueText(value)} {unit ? <span className="text-slate-600">({say(unit)})</span> : null}
       </p>
-      <p className="text-slate-700">{range ? `Other plausible values: ${valueText(range)}` : "No range is given for this value."}</p>
-      {assumption ? <p className="text-slate-700">{assumption}</p> : null}
+      <p className="text-slate-700">{t.recipe.otherValues(say(range))}</p>
+      {assumption ? <p className="text-slate-700">{say(assumption)}</p> : null}
       <p className="text-slate-600">
-        {source ? <>Source: <Source text={source} /></> : "No public source gives this value."}
+        {source ? <>{t.source}{t.colon}<Source text={say(source)} /></> : t.recipe.noSource}
       </p>
     </li>
   );
@@ -64,21 +65,21 @@ function Assumption({ assumption: { label, value, unit, range, source, assumptio
 
 function SourceItem({ source: { id, title, url, file, sha256, published, downloaded, licence } }: { source: RecipeSource }) {
   const facts = [
-    published && `Published: ${published}`,
-    downloaded && `read: ${downloaded}`,
-    licence && `licence: ${licence}`,
+    published && t.recipe.publishedOn(formatDate(say(published))),
+    downloaded && t.recipe.readOn(formatDate(say(downloaded))),
+    licence && t.recipe.licence(say(licence)),
   ].filter(Boolean).join(", ");
   return (
     <li className="space-y-0.5 border-t border-slate-100 py-2">
       <p>
         <span className="font-medium text-slate-800">{id}</span>{" "}
-        <a href={url} target="_blank" rel="noreferrer" className="text-blue-700 underline">{title}</a>
+        <a href={url} target="_blank" rel="noreferrer" className="text-blue-700 underline">{say(title)}</a>
       </p>
       {facts ? <p className="text-slate-600"><Source text={facts} /></p> : null}
       {file ? (
         <p className="break-all text-slate-600">
-          <a href={file} target="_blank" rel="noreferrer" className="text-blue-700 underline">Exact file used</a>
-          {sha256 ? `, fingerprint (SHA-256) ${sha256}` : null}
+          <a href={file} target="_blank" rel="noreferrer" className="text-blue-700 underline">{t.recipe.exactFile}</a>
+          {sha256 ? t.recipe.fingerprint(sha256) : null}
         </p>
       ) : null}
     </li>
@@ -91,7 +92,7 @@ export function PopulationRecipe({ population }: { population: PopulationDetail 
     return (
       <div className="space-y-4 p-6 text-xs">
         <p className="text-sm text-slate-700">
-          This is a file that you sent. ReformLab checked its format. It does not know where its figures come from.
+          {t.recipe.uploaded}
         </p>
         <PopulationWarnings warnings={warnings} />
       </div>
@@ -100,59 +101,59 @@ export function PopulationRecipe({ population }: { population: PopulationDetail 
   const failed = checks.filter((check) => !check.passed).length;
   return (
     <div className="space-y-6 p-6 text-xs">
-      <p className="max-w-3xl text-sm text-slate-700">{description}</p>
+      <p className="max-w-3xl text-sm text-slate-700">{description ? say(description) : null}</p>
       <PopulationWarnings warnings={warnings} />
 
-      <Section title="Checks against published figures">
-        {checks.length === 0 ? <p>This population has not been compared with a published figure.</p> : (
+      <Section title={t.recipe.checks}>
+        {checks.length === 0 ? <p>{t.recipe.noChecks}</p> : (
           <>
             <p className="text-slate-700">
-              {checks.length - failed} of {checks.length} pass.
-              {failed > 0 ? " Do not rely on this population for the figures that fail." : null}
+              {t.recipe.pass(checks.length - failed, checks.length)}
+              {failed > 0 ? ` ${t.recipe.doNotRely}` : null}
             </p>
             <div className="overflow-x-auto">
               <table className="w-full text-slate-700">
                 <thead>
                   <tr className="text-left text-slate-600">
-                    <th className="pb-1 pr-4 font-medium">Figure</th>
-                    <th className="pb-1 pr-4 text-right font-medium">This population</th>
-                    <th className="pb-1 pr-4 text-right font-medium">Published</th>
-                    <th className="pb-1 pr-4 font-medium">Unit</th>
-                    <th className="pb-1 pr-4 text-right font-medium">Gap</th>
-                    <th className="pb-1 pr-4 text-right font-medium">Accepted</th>
-                    <th className="pb-1 pr-4 font-medium">Result</th>
-                    <th className="pb-1 font-medium">Source</th>
+                    <th className="pb-1 pr-4 font-medium">{t.recipe.figure}</th>
+                    <th className="pb-1 pr-4 text-right font-medium">{t.recipe.obtained}</th>
+                    <th className="pb-1 pr-4 text-right font-medium">{t.recipe.published}</th>
+                    <th className="pb-1 pr-4 font-medium">{t.recipe.unit}</th>
+                    <th className="pb-1 pr-4 text-right font-medium">{t.recipe.gap}</th>
+                    <th className="pb-1 pr-4 text-right font-medium">{t.recipe.accepted}</th>
+                    <th className="pb-1 pr-4 font-medium">{t.recipe.result}</th>
+                    <th className="pb-1 font-medium">{t.source}</th>
                   </tr>
                 </thead>
-                <tbody>{checks.map((check) => <Check key={check.name} check={check} />)}</tbody>
+                <tbody>{checks.map((check) => <Check key={check.name.en} check={check} />)}</tbody>
               </table>
             </div>
           </>
         )}
       </Section>
 
-      <Section title="Assumptions">
-        {assumptions.length === 0 ? <p>No assumption is recorded for this population.</p> : (
+      <Section title={t.recipe.assumptions}>
+        {assumptions.length === 0 ? <p>{t.recipe.noAssumptions}</p> : (
           <ul>{assumptions.map((assumption) => <Assumption key={assumption.name} assumption={assumption} />)}</ul>
         )}
       </Section>
 
-      <Section title="How it was made">
-        {steps.length === 0 ? <p>The steps are not recorded for this population.</p> : (
+      <Section title={t.recipe.steps}>
+        {steps.length === 0 ? <p>{t.recipe.noSteps}</p> : (
           <ol className="list-decimal space-y-2 pl-4">
             {steps.map((step, i) => (
               <li key={i}>
-                <p className="text-slate-700"><span className="font-medium text-slate-800">{step.method}.</span> {step.description}</p>
-                {step.counts && Object.keys(step.counts).length > 0 ? <p className="tabular-nums text-slate-600">{valueText(step.counts)}</p> : null}
-                {step.seed === null ? null : <p className="text-slate-600">Random draw started from {step.seed}, so it always gives the same result.</p>}
+                <p className="text-slate-700"><span className="font-medium text-slate-800">{say(step.method)}.</span> {say(step.description)}</p>
+                {step.counts.length > 0 ? <p className="break-words tabular-nums text-slate-600">{figuresText(step.counts)}</p> : null}
+                {step.seed === null ? null : <p className="text-slate-600">{t.recipe.seed(step.seed)}</p>}
               </li>
             ))}
           </ol>
         )}
       </Section>
 
-      <Section title="Sources">
-        {sources.length === 0 ? <p>No source is recorded for this population.</p> : (
+      <Section title={t.recipe.sources}>
+        {sources.length === 0 ? <p>{t.recipe.noSources}</p> : (
           <ul>{sources.map((source) => <SourceItem key={source.id} source={source} />)}</ul>
         )}
       </Section>

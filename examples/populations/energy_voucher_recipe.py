@@ -17,7 +17,7 @@ from typing import Any
 import numpy as np
 import pyarrow as pa
 from census_2020_tax_households import HOMES_FILE
-from french_figures import INSEE_LICENCE, POPULATIONS, national_figures, write_variants
+from french_figures import INSEE_LICENCE, POPULATIONS, in_french, national_figures, write_variants
 from tax_income_of_homes import FOLDER as TYPES
 from tax_income_of_homes import Choices, spread
 
@@ -184,7 +184,7 @@ ASSUMPTIONS = [
             "Revenu fiscal de référence rapporté au revenu déclaré",
         ),
         0.9,
-        "",
+        None,
         Text(
             "0.85 to 0.95: variants voucher_taxed_85 and voucher_taxed_95",
             "0,85 à 0,95 : variantes voucher_taxed_85 et voucher_taxed_95",
@@ -208,7 +208,7 @@ ASSUMPTIONS = [
             "la personne de référence du recensement ; la part est celle des personnes qui travaillent, sont "
             "au chômage ou à la retraite",
         ),
-        "",
+        None,
         Text(
             "half to all of the income of homes with several tax households: variants voucher_half_of_income "
             "and voucher_all_income",
@@ -232,7 +232,7 @@ ASSUMPTIONS = [
         "tax_income_year",
         Text("Year of the tax incomes", "Année des revenus fiscaux"),
         2023,
-        "",
+        None,
         Text(
             "not tested. If ceilings do not change while incomes grow, fewer households are entitled each "
             "year",
@@ -258,7 +258,7 @@ ASSUMPTIONS = [
             "Rang d'un ménage selon le revenu déclaré, puis selon le revenu disponible",
         ),
         Text("the same in each kind of home", "le même dans chaque type de logement"),
-        "",
+        None,
         Text(
             "correlation of 0.9 to 1: variant voucher_other_ranks",
             "corrélation de 0,9 à 1 : variante voucher_other_ranks",
@@ -274,7 +274,7 @@ ASSUMPTIONS = [
         "voucher_received",
         Text("Households that receive the voucher", "Ménages qui reçoivent le chèque"),
         Text("all those entitled to it", "tous ceux qui y ont droit"),
-        "",
+        None,
         Text(
             f"not tested. In {SENT['year']}, 4.2 million were sent in France, for 632 million EUR",
             f"non testé. En {SENT['year']}, 4,2 millions ont été envoyés en France, pour 632 millions "
@@ -456,30 +456,29 @@ def checks_with_published_figures(households: pa.Table) -> list[Check]:
             ),
             thousands,
             mainland,
-            "",
+            None,
         ),
         "spending": (
             Text("Cost of the energy voucher in 2021", "Coût du chèque énergie en 2021"),
             Text("million EUR", "millions d'euros"),
             mainland,
-            "",
+            None,
         ),
         "mean": (
             Text("Mean energy voucher in 2021", "Chèque énergie moyen en 2021"),
             euros,
-            "L, page 280",
-            "",
+            Text.same("L, page 280"),
+            None,
         ),
         **{
             f"tenth_{tenth}": (
                 Text(
-                    f"Households of tenth {tenth} with an energy voucher in 2021",
-                    f"Ménages du {tenth}{'er' if tenth == 1 else 'e'} dixième ayant un chèque énergie en "
-                    "2021",
+                    f"Households of tenth {tenth} entitled to the energy voucher in 2021",
+                    f"Ménages du {in_french(tenth)} ayant droit au chèque énergie en 2021",
                 ),
                 share,
                 model,
-                "" if tenth == 1 else ranks(tenth),
+                None if tenth == 1 else ranks(tenth),
             )
             for tenth in (1, 2, 3)
         },

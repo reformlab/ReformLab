@@ -48,7 +48,7 @@ def test_columns_with_few_values_are_kept_and_named_apart_from_the_amounts() -> 
         "household_id", "year", "income", "household_weight", "consumption_units",
         "tenure", "floor", "fifty", "population_revenue",
     ]  # fmt: skip
-    assert len(renamed) == 1 and "'population_revenue'" in renamed[0]
+    assert len(renamed) == 1 and "'population_revenue'" in renamed[0].en
     assert panel["income"].to_pylist() == [1.0] * 200
     assert panel["tenure"].to_pylist() == ["owner", "tenant"] * 100
     assert values_of(_POPULATION["floor"]) == [1.0, 2.0, 3.0, None]

@@ -23,6 +23,7 @@ import pyarrow as pa
 import pyarrow.compute as pc
 
 from reformlab.data.weights import WEIGHT_COLUMN, numbers, unit_of
+from reformlab.templates.exceptions import PolicyError
 from reformlab.text import Refusal, Text, listed, number
 
 if TYPE_CHECKING:
@@ -75,13 +76,13 @@ def check_scale(
     """Refuse a scale that does not have the form of the law, or a number out of its bounds.
 
     Raises:
-        Refusal: With what is wrong, and the form or the bounds.
+        PolicyError: With what is wrong, and the form or the bounds.
     """
     what = Text(
         "The scale of the energy voucher cannot be used", "Le barème du chèque énergie est inutilisable"
     )
     if len(ceilings) != 4 or [len(line) for line in amounts] != [4, 4, 4]:
-        raise Refusal(
+        raise PolicyError(
             what,
             Text(
                 "It needs 4 ceilings of income, and 3 lines of 4 amounts: one line per size of the tax "
@@ -96,7 +97,7 @@ def check_scale(
         )
     if not all(low < high for low, high in zip((0.0, *ceilings), ceilings, strict=False)):
         given = listed([number(ceiling, ",g") for ceiling in ceilings])
-        raise Refusal(
+        raise PolicyError(
             what,
             Text(
                 f"The ceilings are {given.en}: each one must be above the one before, and the first above 0",
@@ -117,7 +118,7 @@ def check_scale(
         for value in values:
             if not 0 <= value <= highest:  # also refuses what is not a number
                 wrong, most = number(value, ",g"), number(highest, ",g")
-                raise Refusal(
+                raise PolicyError(
                     what,
                     Text(
                         f"{wrong.en} is out of bounds for {words[name].en}",
@@ -156,7 +157,7 @@ def simulate_energy_voucher(
             ),
             Text(
                 "Choose fr-types-2019, or a table of households with the columns tax_income and tax_units",
-                "Choisissez fr-types-2019, ou une table de ménages avec les colonnes tax_income et tax_units",
+                "Choisissez fr-types-2019, ou un tableau de ménages avec les colonnes tax_income et tax_units",
             ),
         )
     if year not in policy.rate_schedule:

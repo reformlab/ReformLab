@@ -3,7 +3,8 @@
 /** What a run keeps, in words, with the space it takes. */
 
 import type { GroupColumn, GroupColumnsResponse } from "@/api/types";
-import { formatNumber } from "@/utils/formatters";
+import { say, t } from "@/language";
+import { formatFileSize } from "@/utils/formatters";
 
 /** The server refuses more. */
 export const MAX_COLUMNS = 3;
@@ -14,7 +15,7 @@ const PER_HOUSEHOLD = [20, 50] as const;
 const PER_GROUP = 200;
 
 /** The meaning of a column, or its name when nothing else is known. */
-export const columnLabel = ({ name, meaning }: GroupColumn): string => meaning || name;
+export const columnLabel = ({ name, meaning }: GroupColumn): string => (meaning ? say(meaning) : name);
 
 /** Columns chosen for another population, which this one does not have. */
 export function missingColumns(chosen: string[], about: GroupColumnsResponse): string[] {
@@ -27,22 +28,12 @@ export function groupsPerYear(chosen: string[], about: GroupColumnsResponse): nu
   return Math.min(about.rows, values.reduce((product, n) => product * n, 10));
 }
 
-function fileSize(bytes: number): string {
-  if (bytes < 1e6) return "less than 1 MB";
-  const [amount, unit] = bytes < 1e9 ? [bytes / 1e6, "MB"] : [bytes / 1e9, "GB"];
-  return `${formatNumber(Number(amount.toPrecision(2)), { decimals: amount < 10 ? 1 : 0 })} ${unit}`;
-}
-
 export function householdsSize(rows: number, years: number): string {
-  const [low, high] = PER_HOUSEHOLD.map((bytes) => fileSize(rows * years * bytes));
-  return low === high ? `${low} on disk` : `about ${low} to ${high} on disk`;
+  const [low, high] = PER_HOUSEHOLD.map((bytes) => formatFileSize(rows * years * bytes));
+  return t.kept.onDisk(low === high ? low : t.kept.about(low, high));
 }
 
 export function groupsSize(groups: number, years: number): string {
-  const size = fileSize(groups * years * PER_GROUP);
-  return `${size.startsWith("less") ? size : `less than ${size}`} on disk`;
+  const bytes = groups * years * PER_GROUP;
+  return t.kept.onDisk(bytes < 1e6 ? formatFileSize(bytes) : t.kept.lessThan(formatFileSize(bytes)));
 }
-
-/** Why the households of a run cannot be exported. */
-export const NO_HOUSEHOLDS =
-  "This run only kept its results by group. To export the households, run it again and keep every household.";

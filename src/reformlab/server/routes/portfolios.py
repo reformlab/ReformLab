@@ -7,7 +7,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterable
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 
 from reformlab.server.dependencies import get_policy_sets
 from reformlab.server.models import (
@@ -25,14 +25,16 @@ from reformlab.templates.exceptions import PolicyError
 from reformlab.templates.policy_format import policy_from_dict, policy_to_dict
 from reformlab.templates.portfolios import PolicyPortfolio, find_overlaps
 from reformlab.templates.schema import PolicyConfig
-from reformlab.text import Refusal
+from reformlab.text import Refusal, Text, Written
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()  # {name:path}: a name can have a slash, as in "100 EUR/t"
 
 
-def build_policy_set(name: str, description: str, policies: list[PortfolioPolicyRequest]) -> PolicyPortfolio:
+def build_policy_set(
+    name: Written, description: Written, policies: list[PortfolioPolicyRequest]
+) -> PolicyPortfolio:
     """Build the policy set described by the browser."""
     configs = []
     for index, request in enumerate(policies):
@@ -98,7 +100,7 @@ async def list_portfolios() -> list[PortfolioListItem]:
     for name in store.names():
         try:
             policy_set = store.get(name)
-        except (PolicyError, Refusal) as exc:
+        except PolicyError as exc:
             logger.warning("event=policy_set_unreadable name=%s error=%s", name, exc)
             continue
         items.append(
@@ -123,13 +125,17 @@ async def create_portfolio(body: CreatePortfolioRequest) -> dict[str, str]:
     """Save a new policy set."""
     store = get_policy_sets()
     if not store.is_free(body.name):
-        raise HTTPException(
+        raise Refusal(
+            Text(f"The name '{body.name}' is taken", f"Le nom « {body.name} » est déjà pris"),
+            Text(
+                "Other policies are saved under this name",
+                "D'autres politiques sont enregistrées sous ce nom",
+            ),
+            Text(
+                f"Choose another name, for example '{body.name} 2'",
+                f"Choisissez un autre nom, par exemple « {body.name} 2 »",
+            ),
             status_code=409,
-            detail={
-                "what": f"The name '{body.name}' is taken",
-                "why": "Another policy set is saved under this name",
-                "fix": f"Choose a different name, e.g. '{body.name} 2'",
-            },
         )
     version_id = store.save(build_policy_set(body.name, body.description, body.policies), body.name)
     logger.info("event=policy_set_created name=%s version_id=%s", body.name, version_id)

@@ -2,12 +2,13 @@
 // Copyright 2026 Lucas Vivier
 /** Step 1 always shows the policies that a run would simulate, and they are never lost without a question. */
 
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PortfolioDetailResponse } from "@/api/types";
-import { mockPolicy, mockTemplate } from "../mock-library";
+import { say } from "@/language";
+import { mockPolicy, mockTemplate, text } from "../mock-library";
 import { answer, button, click, late, openApp, ratesOf, refused, sentTo, simulated } from "../open-app";
 import { loadSavedScenarios } from "@/utils/storage";
 
@@ -25,17 +26,20 @@ const shown = () => scenarioPolicies().queryAllByRole("article").map((card) =>
 const expectShown = async (policies: string, name: string) => {
   await waitFor(() => { expect(shown()).toBe(policies); });
   expect(ratesOf(simulated().policies)).toBe(policies);
-  expect(simulated().portfolio_name).toBe(name);
+  expect(say(simulated().portfolio_name)).toBe(name);
 };
 const openSet = async (name = /^Saved set/) => { await click("Open saved policies"); await click(name); };
-const scenarios = async (action: string | RegExp) => { await click("Scenarios"); await click(action); };
+const scenarios = async (action: string | RegExp) => {
+  // In a browser a click gives the focus, which the window gives back when it closes. In jsdom the panels prevent it.
+  act(() => { button("Scenarios").focus(); });
+  await click("Scenarios");
+  await click(action);
+};
 const dialog = () => within(screen.getByRole("dialog"));
 
 beforeEach(() => {
   answer({
-    "GET /api/templates": { templates: [mockTemplate("Tax A"), mockTemplate("Tax B"), mockTemplate("Aid", {
-      type: "vehicle_malus", runtime_availability: "live_unavailable", availability_reason: "Only carbon taxes are computed",
-    })] },
+    "GET /api/templates": { templates: [mockTemplate("Tax A"), mockTemplate("Tax B"), mockTemplate("Aid", { type: "energy_voucher" })] },
     "GET /api/portfolios": [SAVED],
     "GET /api/portfolios/Saved%20set": SAVED,
     "PUT /api/portfolios/Saved%20set": SAVED,
@@ -82,15 +86,27 @@ describe("the policies of step 1", () => {
     expect(shown.mock.calls).toEqual([["Tax A"], ["Tax B"]]);
   });
 
-  it("only offer what is computed, and say why the rest is not", async () => {
+  it("only offer those that the screen can change, and name the others", async () => {
     await openApp("#policies");
     await screen.findByRole("button", { name: "Add Tax A" });
     expect(screen.queryByRole("button", { name: "Add Aid" })).not.toBeInTheDocument();
-    expect(screen.getByText("Not in this list: vehicle malus. Only carbon taxes are computed.")).toBeInTheDocument();
+    expect(screen.getByText("Not on this screen yet, simulated from Python and the server: Aid.")).toBeInTheDocument();
+  });
+
+  it("say no rate of a policy that the screen cannot change", async () => {
+    const aid = { ...mockPolicy("Aid", 2), policy_type: "energy_voucher", parameters: {} };
+    answer({ "GET /api/portfolios/Saved%20set": { ...SAVED, policies: [aid] } });
+    await openApp("#policies");
+    await openSet();
+    const card = within(await scenarioPolicies().findByRole("article", { name: "Aid" }));
+    expect(card.getByText(/^This screen cannot change this policy yet/)).toBeInTheDocument();
+    expect(card.queryByLabelText("2026")).not.toBeInTheDocument();
+    await click(/^Step 3/);
+    expect(screen.queryByText(/per tonne/)).not.toBeInTheDocument();
   });
 
   it("say when they add up, and only ask for it when there are several", async () => {
-    answer({ "POST /api/portfolios/validate": { overlaps: [{ policy_indices: [0, 1], description: "Both tax gas." }] } });
+    answer({ "POST /api/portfolios/validate": { overlaps: [{ policy_indices: [0, 1], description: text("Both tax gas.") }] } });
     await openApp("#policies");
     await click("Add Tax A");
     await click("Add Tax B");
@@ -189,12 +205,12 @@ describe("a scenario", () => {
     await click("Add Tax A");
     fireEvent.change(screen.getByLabelText("The same every year"), { target: { value: "80" } });
     await scenarios("Save");
-    expect(simulated().portfolio_name).toBe("Tax A, €80 per tonne");
+    expect(say(simulated().portfolio_name)).toBe("Tax A, €80 per tonne");
     fireEvent.change(screen.getByLabelText("The same every year"), { target: { value: "150" } });
-    expect(simulated().portfolio_name).toBe("Tax A, €150 per tonne");
+    expect(say(simulated().portfolio_name)).toBe("Tax A, €150 per tonne");
     await click("Remove Tax A");
     await click("Add Tax B");
-    expect(simulated().portfolio_name).toBe("Tax B, €44.6 to €65 per tonne");
+    expect(say(simulated().portfolio_name)).toBe("Tax B, €44.6 to €65 per tonne");
   });
 
   it("is saved with the choices of step 3, and opened with them", async () => {
@@ -217,11 +233,16 @@ describe("a scenario", () => {
     await saveAs("Second");
     const saved = () => loadSavedScenarios().map(({ name }) => name);
     await scenarios("Delete First");
+    expect(button("Keep")).toHaveFocus();
     await click("Keep");
+    expect(button("Delete First")).toHaveFocus();
     expect(saved()).toEqual(["Second", "First"]);
     await click("Delete First");
     await click("Delete");
     expect(saved()).toEqual(["Second"]);
+    expect(screen.getByRole("dialog")).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    expect(button("Scenarios")).toHaveFocus();
   });
 
   it("is not said to be saved when the browser has no room left", async () => {
@@ -244,7 +265,7 @@ describe("a slow answer", () => {
     await openSet();
     await scenarios("Try the example");
     await set.come();
-    expect(simulated().portfolio_name).toMatch(/^Example/);
+    expect(say(simulated().portfolio_name)).toMatch(/^Example/);
   });
 
   it("does not mark as saved what the user changed since", async () => {

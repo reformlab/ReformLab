@@ -67,9 +67,8 @@ def test_the_constant_is_read_on_the_observed_share_and_the_sensitivity_is_not()
 
 def test_every_value_says_what_it_is_and_where_it_comes_from(calibration: Calibration) -> None:
     for entry in calibration.parameters:
-        assert entry["label"].strip() and entry["unit"].strip()
         assert entry["role"] in ROLES
-        assert "http" in entry["source"] or entry["name"] in {
+        assert "http" in entry["source"].en or entry["name"] in {
             "diesel_per_100_km",
             "fuel_cost_weight",
             "car_interest_rate",

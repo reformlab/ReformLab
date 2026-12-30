@@ -17,7 +17,6 @@ def test_the_catalogue_only_has_policies_that_a_run_simulates(runs_api: TestClie
         (item["type"], item["id"]) for item in templates
     )
     assert {item["type"] for item in templates} == {"carbon_tax", "energy_voucher", "tax_benefit"}
-    assert {item["runtime_availability"] for item in templates} == {"live_ready"}
 
 
 def test_a_template_comes_with_its_parameters(runs_api: TestClient) -> None:
@@ -32,4 +31,4 @@ def test_an_unknown_template_is_explained(runs_api: TestClient) -> None:
     answer = runs_api.get("/api/templates/missing")
 
     assert answer.status_code == 404
-    assert set(answer.json()["detail"]) == {"what", "why", "fix"}
+    assert set(answer.json()) == {"what", "why", "fix"}

@@ -13,10 +13,10 @@ vi.mock("@/api/populations", () => ({
   getPopulationCrosstab: vi.fn(),
 }));
 
-import { mockPopulationDetail } from "@/__tests__/mock-library";
+import { mockPopulationDetail, text } from "@/__tests__/mock-library";
 import { ApiError } from "@/api/client";
 import { getPopulation, getPopulationPreview, getPopulationProfile } from "@/api/populations";
-import { toBars } from "@/components/population/crosstab";
+import { OTHER, toBars } from "@/components/population/crosstab";
 import { PopulationExplorer } from "@/components/population/PopulationExplorer";
 
 const FUEL = { type: "categorical" as const, count: 10, nulls: 1, null_pct: 10, cardinality: 2, value_counts: [] };
@@ -26,10 +26,10 @@ beforeEach(() => {
   vi.mocked(getPopulationPreview).mockResolvedValue({
     id: "ten-rows",
     name: "Ten rows",
-    rows: [{ household_id: 1, income: 30_000 }],
+    rows: [{ household_id: 1, income: 624.9998779296875 }],
     columns: [
-      { name: "household_id", type: "integer", description: "" },
-      { name: "income", type: "float", description: "Disposable income before the policy, EUR per year" },
+      { name: "household_id", type: "integer", description: null },
+      { name: "income", type: "float", description: text("Disposable income before the policy, EUR per year") },
     ],
     total_rows: 10,
   });
@@ -45,6 +45,7 @@ describe("PopulationExplorer", () => {
     expect(await screen.findByText("Ten rows")).toBeInTheDocument();
     expect(screen.getByText("10 rows for 26,800,000 households")).toBeInTheDocument();
     expect(screen.getByText("Disposable income before the policy, EUR per year")).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "625" })).toBeInTheDocument();
 
     await userEvent.setup().click(screen.getByRole("tab", { name: /summary/i }));
     expect(await screen.findByText("fuel")).toBeInTheDocument();
@@ -52,8 +53,15 @@ describe("PopulationExplorer", () => {
     expect(screen.getByText("26,800,000")).toBeInTheDocument();
   });
 
+  it("never calls tax households households", async () => {
+    vi.mocked(getPopulation).mockResolvedValue(mockPopulationDetail({ rows: 10, households: 39_000_000, unit: "tax_household" }));
+    render(<PopulationExplorer populationId="ten-rows" firstTab="summary" onBack={vi.fn()} />);
+    expect(await screen.findByText("10 rows for 39,000,000 tax households")).toBeInTheDocument();
+    expect(await screen.findByText("tax households they stand for")).toBeInTheDocument();
+  });
+
   it("gives the reason, and no figure, when the server cannot answer", async () => {
-    const refusal = new ApiError({ error: "x", what: "Not found", why: "No population file exists", fix: "", status_code: 404 });
+    const refusal = new ApiError({ what: "Not found", why: "No population file exists", fix: "" });
     vi.mocked(getPopulation).mockRejectedValue(refusal);
     vi.mocked(getPopulationPreview).mockRejectedValue(refusal);
     render(<PopulationExplorer populationId="lost" onBack={vi.fn()} />);
@@ -88,8 +96,8 @@ describe("Sources and checks", () => {
     await openRecipe();
     const item = (label: string) => screen.getByText(label).closest("li")!;
     expect(item("Diesel cars drive more")).toHaveTextContent("1.58 (times)Other plausible values: 1 to 1.58The same in every tenth.Source: S1");
-    expect(item("Fuel by car")).toHaveTextContent("petrol: 6.7 · diesel: 6.34 (litres)Other plausible values: 6 · 6.9No public source gives this value.");
-    expect(item("Prices")).toHaveTextContent("the same No range is given for this value.Source: S1");
+    expect(item("Fuel by car")).toHaveTextContent("petrol: 6.7 · diesel: 6.34 (litres)Other plausible values: 6 to 6.9No public source gives this value.");
+    expect(item("Prices")).toHaveTextContent("the same Other plausible values: higher pricesSource: S1");
   });
 
   it("links to each source and to the exact file, and lists the steps and the warnings", async () => {
@@ -99,13 +107,13 @@ describe("Sources and checks", () => {
     expect(screen.getByText(/fingerprint \(SHA-256\) abc123/)).toBeInTheDocument();
     expect(screen.getByText(/licence: Open licence/)).toHaveTextContent("licence: Open licence (example.org)");
     expect(screen.getByRole("link", { name: "example.org" })).toHaveAttribute("href", "https://example.org/licence");
-    expect(screen.getByText("rows: 1,680")).toBeInTheDocument();
+    expect(screen.getByText("rows: 1,680 · SHA-256: 9fb8")).toBeInTheDocument();
     expect(screen.getByText("The years are mixed.")).toBeInTheDocument();
   });
 
   it("says that nothing is known of the figures of an uploaded file", async () => {
     vi.mocked(getPopulation).mockResolvedValue(
-      mockPopulationDetail({ origin: "uploaded", warnings: ["There is no diesel."], sources: [], steps: [], assumptions: [], checks: [] }),
+      mockPopulationDetail({ origin: "uploaded", warnings: [text("There is no diesel.")], sources: [], steps: [], assumptions: [], checks: [] }),
     );
     render(<PopulationExplorer populationId="ten-rows" firstTab="recipe" onBack={vi.fn()} />);
     expect(await screen.findByText(/It does not know where its figures come from/)).toBeInTheDocument();
@@ -133,11 +141,11 @@ describe("toBars", () => {
 
   it("names the largest groups first and adds the others together", () => {
     const { bars, groups } = toBars(crossing, 1);
-    expect(groups).toEqual(["gas", "All other values"]);
+    expect(groups).toEqual(["gas", OTHER]);
     expect(bars).toEqual([
-      { value: "North", "n:gas": 5, "n:All other values": 1 },
+      { value: "North", "n:gas": 5, [`n:${OTHER}`]: 1 },
       { value: "South", "n:gas": 2 },
-      { value: "(missing)", "n:All other values": 3 },
+      { value: "(missing)", [`n:${OTHER}`]: 3 },
     ]);
   });
 });

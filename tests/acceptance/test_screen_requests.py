@@ -204,11 +204,11 @@ def test_two_taxes_add_up_and_compare_with_one(api: TestClient) -> None:
 def test_mistakes_are_explained(api: TestClient) -> None:
     unknown = _launch(api, template_name="carbon-tax")
     assert unknown.status_code == 404
-    assert "carbon-tax" in unknown.json()["detail"]["why"]
+    assert "carbon-tax" in unknown.json()["why"]["en"]
 
     deleted = _launch(api, portfolio_name="my-taxes")
     assert deleted.status_code == 404
-    assert deleted.json()["what"] == "Policy set 'my-taxes' not found"
+    assert deleted.json()["what"]["en"] == "Policy set 'my-taxes' not found"
     assert "/api/" not in deleted.text
 
     no_policy = _launch(api)
@@ -283,7 +283,7 @@ def test_a_policy_set_of_a_forgotten_type_does_not_hide_the_others(api: TestClie
     assert [entry["name"] for entry in api.get("/api/portfolios").json()] == ["kept"]
     lost = api.get("/api/portfolios/lost")
     assert lost.status_code == 422
-    assert "forgotten_type" in lost.json()["why"]
+    assert "forgotten_type" in lost.json()["why"]["en"]
 
 
 def test_a_run_is_reproduced_from_its_package(api: TestClient, tmp_path: Path) -> None:
@@ -320,7 +320,10 @@ def test_a_run_says_what_it_computed_whatever_its_name(api: TestClient) -> None:
 
     (run,) = api.get("/api/results").json()
     assert (run["run_id"], run["portfolio_name"]) == (_run_id(asked), "At 100")
-    assert run["population_name"] == "French households in 1,680 types, 2019"
+    assert run["population_name"] == {
+        "en": "French households in 1,680 types, 2019",
+        "fr": "Ménages français en 1\u00a0680 types, 2019",
+    }
     (computed,) = run["policies"]
     assert (computed["name"], computed["rate_schedule"]) == ("policy 0", {"2026": 80})
     assert computed["parameters"]["covered_categories"] == ["transport_fuel"]
@@ -345,32 +348,32 @@ def test_a_composed_policy_set_is_simulated_without_being_saved(api: TestClient)
     assert saved == pytest.approx([2 * value for value in alone])
     answer = api.post("/api/portfolios/validate", json=_composed([tax, tax]))
     (overlap,) = answer.json()["overlaps"]
-    assert overlap["description"].endswith("their amounts add up.")
+    assert overlap["description"]["en"].endswith("their amounts add up.")
 
     empty = _launch(api, **_composed([]))
     assert empty.status_code == 422
-    assert empty.json()["fix"] == "Add at least one policy"
+    assert empty.json()["fix"]["en"] == "Add at least one policy"
 
 
 def test_a_setting_that_a_run_would_ignore_is_refused(api: TestClient) -> None:
     tax = _add_template(api, "carbon-tax-flat-no-redistribution")
     response = _launch(api, resolution_strategy="max", **_composed([tax, tax]))
     assert response.status_code == 422
-    assert response.json()["why"] == "resolution_strategy: Extra inputs are not permitted"
-    assert response.json()["what"] and response.json()["fix"]
+    assert response.json()["why"]["en"] == "resolution_strategy: Extra inputs are not permitted"
+    assert response.json()["what"]["en"] and response.json()["fix"]["en"]
 
     composed = _composed([tax])
     composed["policies"][0]["rate_schedul"] = {"2026": 500}
     saved = api.post("/api/portfolios", json={"name": "typo", **composed})
     assert saved.status_code == 422
-    assert "rate_schedul: Extra inputs are not permitted" in saved.json()["why"]
+    assert "rate_schedul: Extra inputs are not permitted" in saved.json()["why"]["en"]
 
 
 def test_a_negative_tax_is_refused(api: TestClient) -> None:
     tax = _add_template(api, "carbon-tax-flat-no-redistribution")
     response = _launch(api, **_composed([tax | {"rates": {"2026": 10.0, "2027": -50.0}}]))
     assert response.status_code == 422
-    assert "the carbon tax has a negative rate for 2027: -50. Give 0 or more" in response.json()["why"]
+    assert "The carbon tax has a negative rate for 2027: -50. Give 0 or more" in response.json()["why"]["en"]
 
 
 def test_the_policy_of_a_set_that_cannot_be_simulated_is_named(api: TestClient) -> None:
@@ -379,5 +382,5 @@ def test_the_policy_of_a_set_that_cannot_be_simulated_is_named(api: TestClient) 
     for number, entries in enumerate(([late, lasting], [lasting, late])):
         response = _launch(api, portfolio_name="Unsaved policy set", **_composed(entries))
         assert response.status_code == 422, response.text
-        why = response.json()["why"]
-        assert f"policy {number}: the carbon tax has no rate for 2026, only for 2027" in why
+        why = response.json()["why"]["en"]
+        assert f"policy {number}: The carbon tax has no rate for 2026, only for 2027" in why

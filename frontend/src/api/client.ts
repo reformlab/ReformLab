@@ -2,7 +2,8 @@
 // Copyright 2026 Lucas Vivier
 /** Typed fetch wrapper with error handling and auth token injection. */
 
-import type { ErrorResponse } from "./types";
+import { both, say, t } from "@/language";
+import type { Problem } from "./types";
 
 const AUTH_TOKEN_KEY = "reformlab-auth-token";
 
@@ -28,20 +29,11 @@ export function setAuthToken(token: string | null): void {
   }
 }
 
-/** Error thrown when the API returns a structured error response. */
+/** A refusal in the words of the server. Without `what`, it could not say anything. */
 export class ApiError extends Error {
-  readonly what: string;
-  readonly why: string;
-  readonly fix: string;
-  readonly statusCode: number;
-
-  constructor(response: ErrorResponse) {
-    super(`${response.what} — ${response.why}`);
+  constructor(readonly problem: Omit<Problem, "what"> & Partial<Problem>) {
+    super(say(problem.why));
     this.name = "ApiError";
-    this.what = response.what;
-    this.why = response.why;
-    this.fix = response.fix;
-    this.statusCode = response.status_code;
   }
 }
 
@@ -53,7 +45,21 @@ export class AuthError extends Error {
   }
 }
 
-/** Send a request with the token of the session, and turn a refusal into an error. */
+/** What to say when the server says nothing. */
+const silent = (why: () => string) => new ApiError({ why: both(why), fix: both(() => t.errors.tryAgain) });
+
+/** Send a request, and turn a refusal into an error. */
+export async function request(path: string, options: RequestInit): Promise<Response> {
+  const response = await fetch(path, options).catch(() => { throw silent(() => t.errors.noAnswer); });
+  if (response.ok) return response;
+  const problem = (await response.json().catch(() => null)) as Partial<Problem> | null;
+  if (problem?.what) throw new ApiError(problem as Problem);
+  // Without a reason, unlike a wrong password: the session has expired
+  if (response.status === 401) throw new AuthError();
+  throw silent(() => t.errors.answered(response.status));
+}
+
+/** The same with the token of the session. */
 async function send(path: string, options: RequestInit): Promise<Response> {
   const token = getAuthToken();
   const headers = new Headers(options.headers);
@@ -63,21 +69,15 @@ async function send(path: string, options: RequestInit): Promise<Response> {
     headers.set("Content-Type", "application/json");
   }
 
-  const response = await fetch(path, { ...options, headers });
-  if (response.status === 401) {
-    setAuthToken(null);
-    _onAuthInvalid?.();
-    throw new AuthError();
+  try {
+    return await request(path, { ...options, headers });
+  } catch (error) {
+    if (error instanceof AuthError) {
+      setAuthToken(null);
+      _onAuthInvalid?.();
+    }
+    throw error;
   }
-  if (response.ok) return response;
-
-  const body = (await response.json().catch(() => null)) as (Partial<ErrorResponse> & { detail?: unknown }) | null;
-  // Our own handlers answer what, why and fix; FastAPI puts them under "detail"
-  const problem = body?.what ? body : body?.detail as Partial<ErrorResponse> | undefined;
-  if (problem && typeof problem === "object" && "what" in problem) {
-    throw new ApiError({ ...problem, status_code: response.status } as ErrorResponse);
-  }
-  throw new Error(`The server answered ${response.status} ${response.statusText}`);
 }
 
 /** Paths are relative, such as "/api/results": Vite and the server handle the rest. */

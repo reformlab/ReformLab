@@ -12,8 +12,9 @@ import { OpenPolicySet, SavePolicySet } from "@/components/scenario/PolicySets";
 import { PolicyCard } from "@/components/simulation/PolicyCard";
 import { Button } from "@/components/ui/button";
 import { useAppState } from "@/contexts/AppContext";
+import { say, t } from "@/language";
 import { toastError } from "@/utils/errors";
-import { listText, policiesRequest, policyFromTemplate, yearsOf } from "@/utils/policies";
+import { hasForm, listText, policiesRequest, policyFromTemplate, yearsOf } from "@/utils/policies";
 import { yearsText } from "@/utils/runs";
 import { changed, whereSaved } from "@/utils/scenario";
 
@@ -48,8 +49,8 @@ export function PoliciesStageScreen() {
     count.current = policies.length;
   }, [policies.length]);
 
-  const available = templates.filter((template) => template.runtime_availability === "live_ready");
-  const others = templates.filter((template) => template.runtime_availability !== "live_ready");
+  const available = templates.filter(({ type }) => hasForm(type));
+  const others = templates.filter(({ type }) => !hasForm(type));
 
   async function openSet(name: string) {
     setOpening(true);
@@ -57,10 +58,10 @@ export function PoliciesStageScreen() {
       const set = await getPortfolio(name);
       // A slow answer does not erase what the user changed since the click
       setScenario((now) => (now.policies === policies
-        ? { ...changed(now, { policies: set.policies }), savedSet: { name, description: set.description }, policiesChanged: false }
+        ? { ...changed(now, { policies: set.policies }), savedSet: { name, description: say(set.description) }, policiesChanged: false }
         : now));
     } catch (error) {
-      toastError(error, `"${name}" was not opened`);
+      toastError(error, t.policies.notOpened(name));
     } finally {
       setOpening(false);
     }
@@ -69,68 +70,65 @@ export function PoliciesStageScreen() {
   return (
     <fieldset disabled={opening} aria-busy={opening} className="min-w-0 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-lg font-semibold text-slate-900">Choose a policy</h1>
-        <div className="flex gap-2">
+        <h1 className="text-lg font-semibold text-slate-900">{t.policies.title}</h1>
+        <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="outline" onClick={() => { setDialog("open"); }}>
-            <FolderOpen className="h-3.5 w-3.5" /> Open saved policies
+            <FolderOpen className="h-3.5 w-3.5" /> {t.policies.open}
           </Button>
           <Button size="sm" variant="outline" disabled={policies.length === 0} onClick={() => { setDialog("save"); }}>
-            <Save className="h-3.5 w-3.5" /> Save these policies
+            <Save className="h-3.5 w-3.5" /> {t.policies.save}
           </Button>
         </div>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <section aria-label="Policies to add" className="space-y-2">
-          <h2 className="text-sm font-semibold text-slate-700">Policies to add</h2>
+        <section aria-label={t.policies.toAdd} className="space-y-2">
+          <h2 className="text-sm font-semibold text-slate-700">{t.policies.toAdd}</h2>
           {available.map((template) => (
-            <article key={template.id} aria-label={template.name} className="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+            <article key={template.id} aria-label={say(template.name)} className="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
               <div className="min-w-0 flex-1 space-y-1">
-                <h3 className="text-sm font-medium text-slate-900">{template.name}</h3>
-                <p className="text-xs text-slate-600">{template.description}</p>
+                <h3 className="text-sm font-medium text-slate-900">{say(template.name)}</h3>
+                <p className="text-xs text-slate-600">{say(template.description)}</p>
               </div>
               <Button
                 size="sm"
                 variant="outline"
-                aria-label={`Add ${template.name}`}
+                aria-label={t.policies.addOne(say(template.name))}
                 onClick={() => { changeScenario({ policies: [...policies, policyFromTemplate(template, policies)] }); }}
               >
-                <Plus className="h-3.5 w-3.5" /> Add
+                <Plus className="h-3.5 w-3.5" /> {t.add}
               </Button>
             </article>
           ))}
           {others.length > 0 ? (
-            <p className="text-xs text-slate-600">
-              Not in this list: {listText([...new Set(others.map(({ type }) => type.replaceAll("_", " ")))])}.{" "}
-              {[...new Set(others.map((template) => template.availability_reason))].join(" ")}.
-            </p>
+            <p className="text-xs text-slate-600">{t.policies.notInList(listText(others.map(({ name }) => say(name))))}</p>
           ) : null}
         </section>
 
-        <section ref={chosen} aria-label="Policies of this scenario" className="space-y-2">
+        <section ref={chosen} aria-label={t.policies.ofScenario} className="space-y-2">
           <div className="flex items-baseline justify-between gap-2">
-            <h2 className="text-sm font-semibold text-slate-700">Policies of this scenario</h2>
+            <h2 className="text-sm font-semibold text-slate-700">{t.policies.ofScenario}</h2>
             {policies.length > 0 ? (
               <span className="truncate text-xs text-slate-600">{whereSaved(scenario, savedScenarios).text}</span>
             ) : null}
           </div>
           {policies.length === 0 ? (
             <p className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-600">
-              Add a policy from the list: you can then change its rate.
+              {t.policies.none}
             </p>
           ) : (
             <p className="text-xs text-slate-600">
-              Rates for {yearsText(settings.startYear, settings.endYear)}, the years to simulate: you can change them in step 3.
+              {t.policies.ratesFor(yearsText(settings.startYear, settings.endYear))}
             </p>
           )}
           {overlaps.length > 0 ? (
             <ul className="space-y-0.5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-              {overlaps.map((overlap) => <li key={overlap.policy_indices.join("-")}>{overlap.description}</li>)}
+              {overlaps.map((overlap) => <li key={overlap.policy_indices.join("-")}>{say(overlap.description)}</li>)}
             </ul>
           ) : null}
           {policies.map((policy, index) => (
             <PolicyCard
-              key={`${index}-${policy.name}`}
+              key={`${index}-${typeof policy.name === "string" ? policy.name : policy.name.en}`}
               policy={policy}
               years={yearsOf(settings)}
               onChange={(next) => { changeScenario({ policies: policies.map((other, i) => (i === index ? next : other)) }); }}
@@ -140,7 +138,7 @@ export function PoliciesStageScreen() {
         </section>
       </div>
 
-      <NextStep to="population" missing={policies.length === 0 ? "Add a policy first." : null} />
+      <NextStep to="population" missing={policies.length === 0 ? t.policies.addFirst : null} />
 
       {dialog === "save" ? <SavePolicySet onClose={() => { setDialog(null); }} /> : null}
       {dialog === "open" ? (

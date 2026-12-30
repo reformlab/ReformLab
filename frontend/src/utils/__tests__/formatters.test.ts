@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { formatCurrency, formatExact, formatNumber, formatPercent, formatTimestamp } from "@/utils/formatters";
+import { setLanguage } from "@/language";
+import {
+  formatCurrency, formatDate, formatExact, formatFileSize, formatNumber, formatPercent, formatRate, formatTimestamp, formatTotal, formatTyped,
+} from "@/utils/formatters";
 
 describe("formatters", () => {
+  beforeEach(() => { setLanguage("en"); });
+
   it("write the same in every browser, whatever its language", () => {
     const format = vi.spyOn(Intl, "NumberFormat");
     const date = vi.spyOn(Intl, "DateTimeFormat");
@@ -31,6 +36,20 @@ describe("formatters", () => {
     expect(formatTimestamp("2026-05-13T14:48:07Z")).toMatch(/^May 13, 2026, \d\d:48 [AP]M$/);
     expect(formatTimestamp("2026-05-13T14:48:07Z", "full")).toMatch(/:48:07 [AP]M$/);
     expect(formatTimestamp("not a date")).toBe("not a date");
+  });
+
+  it("follow the language of the screen", () => {
+    const written = () => [
+      formatNumber(1234.56, { decimals: 1 }), formatRate(44.6), formatTyped(44.6), formatCurrency(-1234), formatTotal(5.2e9), formatTotal(-197e6),
+      formatPercent(0.444, { decimals: 1 }), formatFileSize(1.2e9), formatDate("2026-05-01"), formatDate("2026-05"), formatDate("not given"),
+    ].map((text) => text.replaceAll("\u202f", "'").replaceAll("\u00a0", "~"));
+    expect(written()).toEqual([
+      "1,234.6", "€44.6", "44.6", "-€1,234", "€5.2 bn", "-€197 M", "44.4%", "1.2 GB", "May 1, 2026", "May 2026", "not given",
+    ]);
+    setLanguage("fr");
+    expect(written()).toEqual([
+      "1'234,6", "44,6~€", "44,6", "-1'234~€", "5,2~Md€", "-197~M€", "44,4~%", "1,2~Go", "1 mai 2026", "mai 2026", "not given",
+    ]);
   });
 
   it("write what is unknown as a dash", () => {

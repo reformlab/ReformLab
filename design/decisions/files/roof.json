@@ -1,0 +1,19 @@
+{
+ "name": "Isoler le toit",
+ "start": {"roof": "to do"},
+ "who": {"dwelling": ["house"], "tenure": ["owner"], "roof": ["to do"]},
+ "rate": 1,
+ "options": [
+  {"name": "Ne rien faire"},
+  {"name": "Isoler le toit", "price": 3765, "share": 0.06,
+   "energy": {"gas": {"times": 0.9284}, "electricity": {"times": 0.9284}, "wood": {"times": 0.9284}}, "sets": {"roof": "done"}}
+ ],
+ "sensitivity": -0.0964, "interest": 0.05, "years": 30,
+ "sources": {
+  "price": "SDES, Trelo 2023, maisons, figure 6 : médiane 2022-2023, 3 765 €.",
+  "share": "SDES, Tremi 2020, microdonnées : 6,0 % des maisons ont fini une isolation du toit en 2019 (gestes 11, 13, 14, 15).",
+  "energy": "Insee-SDES, document de travail 2025-16, version de septembre 2026 : -7,16 % de gaz mesurés après isolation des combles ou du toit (intervalle 5,3 à 9,0). Même baisse supposée pour les autres énergies.",
+  "start": "Hypothèse : aucun toit isolé au départ, la population ne le dit pas.",
+  "sensitivity": "Celle du chauffage, Res-IRF 4.", "interest": "Hypothèse.", "years": "Res-IRF 4."
+ }
+}

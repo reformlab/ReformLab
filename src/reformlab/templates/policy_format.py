@@ -16,7 +16,7 @@ from reformlab.templates.schema import (
     parameters_class,
 )
 from reformlab.templates.tax_benefit import TAX_PARAMETERS
-from reformlab.text import Text
+from reformlab.text import Text, said
 
 # In files, what is done with the revenue can be a block: ``redistribution: {type: lump_sum}``.
 _REDISTRIBUTION_FIELDS = {"type": "redistribution_type", "income_weights": "income_weights"}
@@ -55,7 +55,8 @@ def policy_from_dict(
     try:
         cls = parameters_class(policy_type) if policy_type else PolicyParameters
     except TemplateError as exc:
-        raise _wrong(f"{where}_type", str(exc), "Use one of the types of the catalogue") from None
+        fix = Text("Use one of the types of the catalogue", "Prenez un des types du catalogue")
+        raise _wrong(f"{where}_type", said(exc), fix) from None
 
     data = _mapping(data, where)
     if "redistribution" in data and cls is CarbonTaxParameters:
@@ -77,10 +78,20 @@ def policy_from_dict(
     try:
         policy = cls(**{"rate_schedule": {}, **values})
     except (TemplateError, TypeError, ValueError) as exc:
-        raise _wrong(where, str(exc), "Correct this parameter") from None
+        raise _wrong(where, said(exc), Text("Correct this parameter", "Corrigez ce paramètre")) from None
     if isinstance(policy, TaxBenefitParameters) and not policy.changes:
-        fix = f"Give a new value to one or more of these: {', '.join(TAX_PARAMETERS)}"
-        raise _wrong(f"{where}.changes", "it is empty: this reform would change nothing", fix)
+        choices = ", ".join(TAX_PARAMETERS)
+        raise _wrong(
+            f"{where}.changes",
+            Text(
+                "It is empty: this reform would change nothing",
+                "Il n'y a aucun changement : cette réforme n'aurait pas d'effet",
+            ),
+            Text(
+                f"Give a new value to one or more of these: {choices}",
+                f"Donnez une nouvelle valeur à un ou plusieurs de ces paramètres : {choices}",
+            ),
+        )
     return policy
 
 
@@ -88,7 +99,9 @@ def _check_names(given: Iterable[str], known: Collection[str], where: str) -> No
     for name in given:
         if name not in known:
             raise _wrong(
-                f"{where}.{name}", "there is no parameter with this name", f"Use one of: {', '.join(known)}"
+                f"{where}.{name}",
+                Text("There is no parameter with this name", "Il n'y a pas de paramètre de ce nom"),
+                Text(f"Use one of: {', '.join(known)}", f"Prenez un de ceux-ci : {', '.join(known)}"),
             )
 
 
@@ -100,7 +113,8 @@ def _read(value: Any, kind: Any, where: str) -> Any:
         return {_read(key, key_kind, where): _read(item, item_kind, where) for key, item in items}
     if get_origin(kind) is tuple:
         if not isinstance(value, (list, tuple)):
-            raise _wrong(where, f"it must be a list, not {value!r}", "Give a list")
+            why = Text(f"It must be a list, not {value!r}", f"Il faut une liste, pas {value!r}")
+            raise _wrong(where, why, Text("Give a list", "Donnez une liste"))
         return tuple(_read(item, get_args(kind)[0], where) for item in value)
     if kind not in (int, float, str):
         return value
@@ -109,15 +123,28 @@ def _read(value: Any, kind: Any, where: str) -> Any:
             raise TypeError
         return kind(value)
     except (TypeError, ValueError):
-        expected = {int: "a whole number", float: "a number"}.get(kind, "text")
-        raise _wrong(where, f"{value!r} is not {expected}", f"Give {expected}") from None
+        expected = _EXPECTED[kind]
+        why = Text(f"{value!r} is not {expected.en}", f"{value!r} n'est pas {expected.fr}")
+        raise _wrong(where, why, Text(f"Give {expected.en}", f"Donnez {expected.fr}")) from None
+
+
+_EXPECTED = {
+    int: Text("a whole number", "un nombre entier"),
+    float: Text("a number", "un nombre"),
+    str: Text("a text", "un texte"),
+}
 
 
 def _mapping(value: Any, where: str) -> Mapping[str, Any]:
     if not isinstance(value, Mapping):
-        raise _wrong(where, f"it must give a value for each name, not {value!r}", "Give names and values")
+        why = Text(
+            f"It must give a value for each name, not {value!r}",
+            f"Il faut une valeur pour chaque nom, pas {value!r}",
+        )
+        raise _wrong(where, why, Text("Give names and values", "Donnez des noms et des valeurs"))
     return value
 
 
-def _wrong(where: str, reason: str, fix: str) -> PolicyError:
-    return PolicyError(summary=f"Cannot read '{where}'", reason=reason, fix=fix, invalid_fields=(where,))
+def _wrong(where: str, why: Text, fix: Text) -> PolicyError:
+    what = Text(f"Cannot read '{where}'", f"« {where} » est illisible")
+    return PolicyError(what, why, fix, invalid_fields=(where,))

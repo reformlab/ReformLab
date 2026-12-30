@@ -43,7 +43,7 @@ def test_other_columns_are_kept() -> None:
 
 
 def test_two_columns_cannot_have_the_same_name() -> None:
-    with pytest.raises(NormalizationError, match="several output columns would be named income"):
+    with pytest.raises(NormalizationError, match="Several of its columns would be named income"):
         normalize_computation_result(_result("income", "salaire_net"))
 
 
@@ -51,7 +51,7 @@ def test_a_result_that_no_indicator_can_read_is_refused() -> None:
     with pytest.raises(NormalizationError) as error:
         normalize_computation_result(_result("household_id", "agec"))
 
-    assert error.value.why == (
-        "the result has none of the columns carbon_tax, disposable_income, income, only household_id, agec"
+    assert error.value.why.en == (
+        "It has none of the columns carbon_tax, disposable_income, income, only household_id, agec"
     )
-    assert error.value.fix
+    assert error.value.fix.en

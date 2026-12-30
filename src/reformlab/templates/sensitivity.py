@@ -25,7 +25,7 @@ from reformlab.templates.carbon_tax.compute import ENERGY_COLUMN_TO_FACTOR, tax_
 from reformlab.templates.energy_voucher import ENTITLED
 from reformlab.templates.household_policies import FORMULAS
 from reformlab.templates.schema import CarbonTaxParameters, EnergyVoucherParameters, PolicyParameters
-from reformlab.text import Written, read_written
+from reformlab.text import Text, read_text, said
 
 SENSITIVITY_FILE = "sensitivity.json"
 
@@ -63,8 +63,8 @@ class Variant:
     """
 
     name: str
-    label: Written
-    source: Written
+    label: Text
+    source: Text
     scale: Mapping[str, float | Sequence[float]] = field(default_factory=dict)
     price_response: Mapping[str, PriceResponse] = field(default_factory=dict)
     observed_rate: float = 0.0
@@ -88,7 +88,11 @@ class VariantResult:
     entitled_households: float | None = None  # to the energy voucher, None without one
 
 
-CENTRAL = Variant("central", "Inputs of the population, unchanged", "population file")
+CENTRAL = Variant(
+    "central",
+    Text("Inputs of the population, unchanged", "Données de la population, sans changement"),
+    Text("population file", "fichier de la population"),
+)
 
 
 def load_variants(path: Path) -> tuple[Variant, ...]:
@@ -96,13 +100,13 @@ def load_variants(path: Path) -> tuple[Variant, ...]:
 
     Raises:
         ValueError: If the file cannot be read, or if a variant has no source, no effect,
-            or an unknown column.
+            or an unknown column. These files come with ReformLab: the message is in English only.
     """
     try:
         entries = json.loads(path.read_text(encoding="utf-8"))
         return tuple(_read_variants(entries))
     except (TypeError, AttributeError, json.JSONDecodeError) as exc:
-        raise ValueError(f"{path.name} is not a list of variants: {exc}") from exc
+        raise ValueError(f"{path.name} is not a list of variants: {said(exc)}") from exc
 
 
 def _read_variants(entries: list[dict[str, Any]]) -> Iterator[Variant]:
@@ -110,13 +114,11 @@ def _read_variants(entries: list[dict[str, Any]]) -> Iterator[Variant]:
         responses = {
             column: PriceResponse(**response) for column, response in entry.pop("price_response", {}).items()
         }
-        label, source = (read_written(entry.pop(name, None), name) for name in ("label", "source"))
-        variant = Variant(**entry, label=label, source=source, price_response=responses)
+        label, source = (read_text(entry.pop(name, None), name) for name in ("label", "source"))
+        variant = Variant(label=label, source=source, price_response=responses, **entry)
         unknown = ({*variant.scale} | {*responses}) - set(ENERGY_COLUMN_TO_FACTOR)
         if unknown:
             raise ValueError(f"variant {variant.name!r} has unknown column(s) {sorted(unknown)}")
-        if not str(variant.source).strip():
-            raise ValueError(f"variant {variant.name!r} has no source")
         if not variant.scale and not responses and not variant.data:
             raise ValueError(f"variant {variant.name!r} changes nothing")
         for column, factor in variant.scale.items():
@@ -219,14 +221,14 @@ def concerning(variants: Sequence[Variant], policies: Sequence[PolicyParameters]
 def household_sensitivity(
     population: pa.Table,
     policies: Sequence[PolicyParameters],
-    year: int,
+    years: Sequence[int],
     variants: Sequence[Variant],
     *,
     reference: Sequence[PolicyParameters] = (),
     equipment: tuple[Mapping[str, np.ndarray], Mapping[str, np.ndarray]] = ({}, {}),
     made_again: Mapping[str, pa.Table] | None = None,
-) -> list[VariantResult]:
-    """Simulate one year of the policies with the central inputs, then each variant.
+) -> dict[int, list[VariantResult]]:
+    """Simulate each year of the policies with the central inputs, then each variant.
 
     Several policies add up, as in a run of a policy set. The effect is the difference with
     the policies of ``reference``, computed with the same variant; by default, none.
@@ -234,19 +236,25 @@ def household_sensitivity(
     is how cars and heating systems bought over the years change what is taxed. ``made_again``
     holds the populations that the variants name in ``data``.
     """
-    results = []
+    results: dict[int, list[VariantResult]] = {year: [] for year in years}
     for variant in (CENTRAL, *variants):
         table = (made_again or {})[variant.data] if variant.data else population
-        deciles = household_tenths(table)
-        with_policies, with_reference = (scale_energy(table, factors) for factors in equipment)
-        tax, effect, entitled = _simulate(
-            _apply(with_policies, variant, policies, year, deciles), policies, year
-        )
-        _, effect_of_reference, _ = _simulate(
-            _apply(with_reference, variant, reference, year, deciles), reference, year
-        )
-        weights = household_weights(table)
-        results.append(outcome(variant, tax, effect - effect_of_reference, weights, deciles, entitled))
+        deciles, weights = household_tenths(table), household_weights(table)
+        sides = []
+        for given, factors in zip((policies, reference), equipment, strict=True):
+            equipped = scale_energy(table, factors)
+            # A year only chooses the rates: two years with the same ones have the same results
+            years_of: dict[tuple[float | None, ...], list[int]] = {}
+            for year in years:
+                years_of.setdefault(tuple(one.rate_schedule.get(year) for one in given), []).append(year)
+            side = {}
+            for first, *others in years_of.values():
+                side[first] = _simulate(_apply(equipped, variant, given, first, deciles), given, first)
+                side.update(dict.fromkeys(others, side[first]))
+            sides.append(side)
+        for year in years:
+            (tax, effect, entitled), (_, before, _) = (side[year] for side in sides)
+            results[year].append(outcome(variant, tax, effect - before, weights, deciles, entitled))
     return results
 
 

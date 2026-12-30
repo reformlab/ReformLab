@@ -9,7 +9,7 @@
 | Voitures neuves par CO2 **et** masse (malus) | **Toujours rien.** Le site de l'EEA est en panne, sans copie officielle trouvée. Le malus attend |
 | Loyers | **Trouvé** : privé par commune, social par commune, loyers observés dans 59 agglomérations, bénéficiaires et montants d'aides par zone |
 | MaPrimeRénov' 2024 | **Trouvé** : barème complet. **23 à 30 %** des gestes de 2024 existent encore en 2026 |
-| RSA, prime d'activité, familles, logement en 2026 | **Trouvé, et déjà dans OpenFisca-France 177.1.10** ; nous utilisons 175.0.18, qui s'arrête en 2025 |
+| RSA, prime d'activité, familles, logement en 2026 | **Trouvé, et déjà dans OpenFisca-France 177.1.10**, la version du projet |
 | Droit de réutiliser l'INSEE | **Oui**, Licence Ouverte 2.0. Une réserve sur la copie de data.gouv.fr |
 
 ## 1. Voitures neuves par CO2 et masse

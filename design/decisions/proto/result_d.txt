@@ -1,0 +1,13 @@
+who can choose, millions 13.82 ; sensitivity per 1,000 EUR -0.0473 ; constants [0.0, -5.82548, -4.25305]
+chance in a year, %: today [99.244  0.233  0.523] with the aid [99.182  0.244  0.574]
+installations a year: today [32205.0, 72288.0] with the aid [33744.0, 79383.0] ; aid paid, M EUR 193 ; share paid to people who would buy anyway 92 %
+small homes can take 6 kWc: 0.0 ; 6 kWc in large homes 0.896 %
+# nobody knows the share: between 0.1 % and 1 % for each
+  low     share 0.20 %, added by the aid 2251 installations, +8.1 %
+  middle  share 0.63 %, added by the aid 7110 installations, +8.1 %
+  high    share 2.00 %, added by the aid 22389 installations, +8.1 %
+# by hand
+  home 23 30 to 39 m2      today engine [0.99765775 0.00234225 0.        ] hand [0.99765775 0.00234225 0.        ] gap 0.0e+00
+  home 23 30 to 39 m2      aid   engine [0.99754454 0.00245546 0.        ] hand [0.99754454 0.00245546 0.        ] gap 0.0e+00
+  home 21 100 to 119 m2    today engine [0.98872151 0.00232127 0.00895722] hand [0.98872151 0.00232127 0.00895722] gap 0.0e+00
+  home 21 100 to 119 m2    aid   engine [0.98773232 0.0024313  0.00983637] hand [0.98773232 0.0024313  0.00983637] gap 0.0e+00
