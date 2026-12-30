@@ -55,6 +55,8 @@ interface GroupRow {
   range: Range | null;
   /** Distances from the bar to the ends of the range, as Recharts expects them. */
   whiskers: Range;
+  /** The place of the line in the answer. */
+  at: number;
 }
 
 /** One of the figures at the top. */
@@ -94,6 +96,7 @@ function rowsOf(
       effect,
       range,
       whiskers: range ? [effect - range[0], range[1] - effect] as Range : [0, 0] as Range,
+      at: i,
     }];
   });
 }
@@ -184,13 +187,19 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
   const [lowest, highest] = [Number(tenths[0]?.group), Number(tenths[tenths.length - 1]?.group)];
   const chosen = metadata.group_columns.find(({ name }) => name === column);
   const unit = chosen ? columnLabel(chosen) : words.tenth;
+  // Just after a change of column, the answer is still the one of the former column
+  const values = byColumn?.data[column];
   const shown = chosen
-    ? byColumn ? rowsOf(byColumn.data, year, (i) => nameOf(byColumn.data[column][i], chosen.labels), () => null) : null
+    ? byColumn && values ? rowsOf(byColumn.data, year, (i) => nameOf(values[i], chosen.labels), () => null) : null
     : tenths;
   // About 100 letters fit side by side under the chart
   const tilted = Math.max(0, ...(shown ?? []).map((row) => row.group.length)) * (shown?.length ?? 0) > 100;
   const sorted = t.sorted[metadata.tenths_by];
   const households = data.households[first];
+  // An average hides those who gain a voucher and those who lose
+  const shares = voucher && !chosen
+    ? [{ label: t.voucher.haveRight, counts: data.entitled ?? [] }, { label: t.voucher.lose, counts: data.losers }]
+    : [];
   const [revenue, spending, entitled] = [data.revenue[first], data.spending[first], data.entitled?.[first] ?? null];
   const rangeAt = (name: RangeColumn | null) => (name === null ? null : rangeOf(sensitivity, name, year));
   const budget = metadata.compared_with !== "none" && metadata.weighted ? data.budget[first] : null;
@@ -365,6 +374,7 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
               <th className="font-medium">{words.effect}</th>
               <th className="font-medium">{words.share}</th>
               {chosen ? null : <th className="font-medium">{words.range}</th>}
+              {shares.map(({ label }) => <th key={label} className="pl-3 font-medium">{label}</th>)}
             </tr>
           </thead>
           <tbody>
@@ -376,6 +386,7 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
                 <td>{signed(row.effect)}</td>
                 <td>{row.income > 0 ? formatPercent(row.effect / row.income, { decimals: 2 }) : "—"}</td>
                 {chosen ? null : <td>{row.range ? t.to(signed(row.range[0]), signed(row.range[1])) : "—"}</td>}
+                {shares.map(({ label, counts }) => <td key={label}>{formatPercent(counts[row.at] / row.households)}</td>)}
               </tr>
             ))}
           </tbody>

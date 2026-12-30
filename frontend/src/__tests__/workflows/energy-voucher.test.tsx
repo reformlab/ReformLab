@@ -1,22 +1,46 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * An energy voucher, on answers of the real server for vouchers twice as high as today: `voucher-answers`, recorded by
- * tests/acceptance/test_screen_answers.py.
+ * An energy voucher, from the choice of its values to its results, on answers of the real server. The run sent here,
+ * with vouchers twice as high as today, is replayed on that server by tests/acceptance/test_screen_answers.py, which
+ * records `voucher-answers`.
  */
 
-import { screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it } from "vitest";
 
+import { mockPolicy } from "../mock-library";
 import serverAnswers from "../fixtures/server-answers.json";
 import voucherAnswers from "../fixtures/voucher-answers.json";
-import { answer, openApp } from "../open-app";
+import voucherRun from "../fixtures/voucher-run.json";
+import { answer, button, click, openApp, sentTo, simulated } from "../open-app";
 
-beforeEach(() => { answer(serverAnswers); });
+const VOUCHER = "Energy voucher (chèque énergie)";
+const type = (label: string, text: string) => { fireEvent.change(screen.getByLabelText(label), { target: { value: text } }); };
+const chosen = () => within(screen.getByRole("region", { name: "Policies of this scenario" }));
+const changes = () => simulated().policies[0].extra_params?.changes;
+const points = () => within(screen.getByLabelText("Effects compared with")).getAllByRole("option").map((option) => option.textContent);
+const add = async () => {
+  await openApp("#policies");
+  await click("Energy voucher");
+  await click(`Add ${VOUCHER}`);
+};
 
-it("the results say who is entitled, what it costs, what the State really sent and what is known to be wrong", async () => {
-  answer(voucherAnswers);
-  await openApp("#results/run-1");
+beforeEach(() => { answer({ ...serverAnswers, "GET /api/results": [] }); });
+
+it("a user doubles the voucher and reads who is entitled, what it costs, and what is known to be wrong", async () => {
+  await add();
+  type("The same every year", "2");
+  await click(/^Step 2/);
+  await userEvent.click(within(screen.getByRole("article", { name: /1,680 types/ })).getByRole("button", { name: "Choose" }));
+  await click(/^Step 3/);
+  type("Last year", "2026");
+  expect(points()).toEqual(["Today's law: the energy voucher of 2025", "No energy voucher at all"]);
+  expect(screen.getByText(`${VOUCHER}: amounts × 2`)).toBeInTheDocument();
+  answer({ ...voucherAnswers, "POST /api/runs": voucherAnswers["GET /api/results/run-1"] });
+  await click("Run the simulation");
+  expect(sentTo("POST /api/runs")).toEqual([voucherRun]);
 
   expect(await screen.findByText(/^from 4\.3 million\s+to 5\.5 million$/)).toBeInTheDocument();
   const said = screen.getByRole("main");
@@ -28,6 +52,57 @@ it("the results say who is entitled, what it costs, what the State really sent a
   expect(said).toHaveTextContent("Not verified: ReformLab has no official costing to compare this result with.");
   expect(said).toHaveTextContent("The State sent 4.2 million vouchers in 2025, for 632 million EUR");
   expect(said).toHaveTextContent("Households of tenth 2 entitled to the energy voucher in 2021: 73.4 here, 59.9 published");
+  // Who is entitled and who loses, that an average hides
+  await userEvent.click(screen.getByText("Figures by tenth"));
+  const shares = within(screen.getAllByRole("table")[0]).getAllByRole("row").slice(0, 4).map((row) =>
+    within(row).getAllByRole(row.querySelector("th") ? "columnheader" : "cell").slice(-2).map((cell) => cell.textContent));
+  expect(shares).toEqual([["Entitled to the voucher", "Lose income"], ["99%", "0%"], ["61%", "0%"], ["11%", "0%"]]);
   // The words of a carbon tax: this run has none
   expect(said.textContent?.match(/VAT|€0 per tonne|Tax paid/gi)).toBeNull();
+});
+
+it("a ceiling is changed by hand, is told in words, and one click puts back the law", async () => {
+  await add();
+  type("4th ceiling", "12 000");
+  type("1 person, under the 1st ceiling", "200,5");
+  expect(changes()).toEqual({ ceiling_4: 12_000, amount_1_1: 200.5 });
+  expect(chosen().getByText(/^4th ceiling: 12,000 instead of 11,000\sEUR per year and consumption unit$/)).toBeInTheDocument();
+  expect(button("Step 1: Policy, done")).toHaveTextContent(`${VOUCHER}, amounts × 1 · with other values than the law`);
+  await click("Put back the value in force: 1 person, under the 1st ceiling");
+  await click("Put back the value in force: 4th ceiling");
+  expect(changes()).toEqual({});
+});
+
+it.each([["abc"], ["-1"], ["200000"]])("a ceiling of %s is neither saved nor simulated", async (text) => {
+  await add();
+  expect(button("Save these policies")).toBeEnabled();
+  type("4th ceiling", text);
+  expect(button("Save these policies")).toBeDisabled();
+  await click(/^Step 3/);
+  expect(screen.getByText('"4th ceiling": correct this value in step 1.')).toBeInTheDocument();
+  expect(button("Run the simulation")).toBeDisabled();
+});
+
+it("a voucher is simulated with a carbon tax, and both are compared with the law that they replace", async () => {
+  await add();
+  expect(button(`Add ${VOUCHER}`)).toBeDisabled();
+  expect(screen.getByText(/^This scenario already has this policy/)).toBeInTheDocument();
+  await click("Carbon tax");
+  await click("Add Carbon tax, paid back equally");
+  await click(/^Step 3/);
+  expect(points()).toEqual([
+    "Today's law: the carbon tax already in fuel prices and the energy voucher of 2025", "No carbon tax and no energy voucher at all",
+  ]);
+  expect(simulated().policies.map(({ policy_type }) => policy_type)).toEqual(["energy_voucher", "carbon_tax"]);
+});
+
+it("the values changed in a saved voucher are shown when it is opened", async () => {
+  const saved = { ...mockPolicy(VOUCHER, 1), policy_type: "energy_voucher", parameters: { changes: { ceiling_4: 12_000 } } };
+  const set = { name: "Mine", description: "", policy_count: 1, policies: [saved] };
+  answer({ "GET /api/portfolios": [set], "GET /api/portfolios/Mine": set });
+  await openApp("#policies");
+  await click("Open saved policies");
+  await click(/^Mine/);
+  expect(await screen.findByLabelText("4th ceiling")).toHaveValue("12000");
+  expect(screen.getByRole("group", { name: "Ceilings of income" })).toBeVisible();
 });

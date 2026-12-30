@@ -296,6 +296,7 @@ def keep_groups(
     Raises:
         SimulationError: If the results cannot be grouped.
     """
+    from reformlab.data.weights import ROW_STANDS_FOR, unit_of
     from reformlab.indicators.groups import group_households
     from reformlab.interfaces.errors import SimulationError
     from reformlab.orchestrator.steps import COMPUTATION_RESULT_KEY
@@ -304,13 +305,14 @@ def keep_groups(
         households = result.households(Text("Grouping the results", "Regrouper les résultats"))
         groups = group_households(households.table, group_by)
     except ValueError as exc:
+        columns = result.panel_output.table.column_names if result.panel_output else []
+        one, _ = ROW_STANDS_FOR[unit_of(columns)]
         raise SimulationError(
             Text("The results cannot be put in groups", "Les résultats ne peuvent pas être regroupés"),
             said(exc),
             Text(
-                "Keep every household, or run a carbon tax on a population with one row per household",
-                "Conservez chaque ménage, ou simulez une taxe carbone sur une population avec une ligne par "
-                "ménage",
+                f"Keep every {one.en}, or choose a population that gives incomes",
+                f"Conservez chaque {one.fr}, ou choisissez une population qui donne les revenus",
             ),
         ) from exc
     if keep == "households":

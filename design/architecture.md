@@ -110,6 +110,7 @@ Each household is split between its possible situations (`situations.py`): nobod
 4. The columns it needs from a population, in `population/table.py`.
 5. An example in `templates/packs/`: the catalogue of the screen shows it.
 6. What a user can change: `can_change`, a list of `Parameter` (`templates/parameters.py`), and `changes`, the new values by name, in the class. The form on screen needs no more code: `/api/templates` gives the list and `ParametersForm.tsx` draws it.
+7. On screen, only words: the kind of policy (`t.policies.kinds`), and what its effects are compared with (`kindsOf` in `utils/policies.ts`, `t.run.compareWith`, `t.points`, `t.under`). Without them, the screen speaks of a carbon tax.
 
 ```python
 @dataclass(frozen=True)

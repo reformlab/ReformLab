@@ -18,7 +18,7 @@ import { useAppState } from "@/contexts/AppContext";
 import { say, t } from "@/language";
 import { useAboutPopulation } from "@/hooks/useAboutPopulation";
 import type { RunSettings, StageKey } from "@/types/workspace";
-import { fuelsOf, fuelsText, hasForm, isTaxReform, policyText, rateText } from "@/utils/policies";
+import { fuelsOf, fuelsText, hasYearlyValues, isTaxReform, kindsOf, policyText, rateText } from "@/utils/policies";
 import { sizeOf } from "@/utils/population";
 import { scenarioTitle, whyNoRun } from "@/utils/scenario";
 
@@ -43,6 +43,8 @@ export function RunStageScreen() {
   const population = populations.find(({ id }) => id === populationId);
   const problems = whyNoRun(scenario, { populations, investment, groupColumns, templates });
   const reform = isTaxReform(policies);
+  const { tax, voucher } = kindsOf(policies.map(({ policy_type }) => policy_type));
+  const pointsText = t.run.compareWith[!voucher ? "tax" : tax ? "both" : "voucher"];
 
   return (
     <div className="space-y-4">
@@ -80,7 +82,7 @@ export function RunStageScreen() {
                 value={settings.compareWith}
                 onChange={(event) => { change({ compareWith: event.target.value as ComparisonPoint }); }}
               >
-                {POINTS.map((point) => <option key={point} value={point}>{t.run.compareWith[point]}</option>)}
+                {POINTS.map((point) => <option key={point} value={point}>{pointsText[point]}</option>)}
               </Select>
             )}
           </section>
@@ -119,9 +121,9 @@ export function RunStageScreen() {
             {policies.map((policy) => (
               <div key={say(policy.name)}>
                 <p className="text-slate-900">
-                  {reform || !hasForm(policy.policy_type)
-                    ? say(policy.name)
-                    : t.run.policyLine(say(policy.name), rateText(policy, settings), fuelsText(fuelsOf([policy])))}
+                  {!hasYearlyValues(policy, templates) ? say(policy.name) : t.run.policyLine(
+                    say(policy.name), rateText(policy, settings), policy.policy_type === "carbon_tax" ? fuelsText(fuelsOf([policy])) : null,
+                  )}
                 </p>
                 <ul className="space-y-0.5 text-xs text-slate-600">
                   {policyText(policy, templates).map((line) => <li key={line}>{line}</li>)}

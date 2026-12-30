@@ -30,6 +30,7 @@ from french_figures import INSEE_LICENCE, POPULATIONS, write_variants
 from openfisca_france import CountryTaxBenefitSystem
 from tax_income_of_homes import share_below
 
+from reformlab.computation.tax_households import REFERENCE_INCOME, TAX_HOUSEHOLD
 from reformlab.computation.types import PopulationData
 from reformlab.data.weights import WEIGHT_COLUMN
 from reformlab.governance.hashing import hash_file
@@ -526,7 +527,7 @@ ASSUMPTIONS = [
     Assumption(
         "flat_tax_income",
         Text(
-            "Capital income at the flat tax of 12.8 %",
+            "Capital income at the flat tax of 12.8%",
             "Revenus du capital au prélèvement forfaitaire de 12,8 %",
         ),
         round(FLAT_TAX_INCOME / 1e9, 1),
@@ -562,7 +563,7 @@ ASSUMPTIONS = [
         Text("not tested", "non testées"),
         assumption=Text(
             "Income from self-employment, rents or unemployment is counted with the wages, with the same "
-            "allowance of 10 %.",
+            "allowance of 10%.",
             "Les revenus des indépendants, les loyers et les allocations de chômage sont comptés avec les "
             "salaires, avec le même abattement de 10 %.",
         ),
@@ -575,8 +576,8 @@ ASSUMPTIONS = [
         Text("0 (variant no_reductions) to these shares", "de 0 (variante no_reductions) à ces parts"),
         source=Text("G, table 4", "G, tableau 4"),
         assumption=Text(
-            "Each gives the mean gift of the bracket. All gifts reduce the tax by 66 %, while a sixth of the "
-            "amounts has 75 %. The number of donors is 14 % above that of G, pages 4 and 8.",
+            "Each gives the mean gift of the bracket. All gifts reduce the tax by 66%, while a sixth of the "
+            "amounts has 75%. The number of donors is 14% above that of G, pages 4 and 8.",
             "Chacun donne le montant moyen de sa tranche. Tous les dons ouvrent droit à une réduction de "
             "66 %, alors qu'un sixième des montants a droit à 75 %. Le nombre de donateurs dépasse de 14 % "
             "celui de G, pages 4 et 8.",
@@ -624,7 +625,7 @@ ASSUMPTIONS = [
     Assumption(
         "overseas",
         Text(
-            "Tax households overseas, whose tax is 30 or 40 % lower",
+            "Tax households overseas, whose tax is 30 or 40% lower",
             "Foyers fiscaux d'outre-mer, dont l'impôt est réduit de 30 ou 40 %",
         ),
         [int(OVERSEAS[f"reduction_{rate}"].sum()) for rate in (30, 40)],
@@ -647,60 +648,60 @@ ASSUMPTIONS = [
         Text("none", "aucune"),
         None,
         Text(
-            "not tested. With them, the cost of a tax cut would be lower",
-            "non testées. Avec ces réductions, une baisse d'impôt coûterait moins cher",
+            "not tested. With them, a reform would change the tax by less",
+            "non testées. Avec ces réductions, une réforme changerait moins l'impôt",
         ),
         assumption=Text(
             "No open source gives them by income. Nobody has two reductions among gifts, care home and "
-            "overseas. Tax credits are paid even to those who owe no tax: they do not change what a "
-            "reform gives.",
+            "overseas. Tax credits are paid even to those who owe no tax: they do not change the "
+            "effect of a reform.",
             "Aucune source ouverte ne les donne par revenu. Personne ne cumule deux réductions parmi les "
             "dons, l'établissement pour personnes dépendantes et l'outre-mer. Les crédits d'impôt sont "
-            "versés même à ceux qui ne paient pas d'impôt : ils ne changent pas le gain que donne une "
-            "réforme.",
+            "versés même à ceux qui ne paient pas d'impôt : ils ne changent pas l'effet d'une réforme.",
         ),
     ),
 ]
 
-WARNINGS = [
-    Text(
-        "One row is a type of tax household, the persons on one declaration, not a household: two "
-        "partners without marriage or PACS count twice, an adult child on the declaration of their "
-        "parents does not count.",
-        "Une ligne est un type de foyer fiscal, c'est-à-dire les personnes d'une même déclaration de "
-        "revenus, et non un ménage : deux partenaires ni mariés ni pacsés comptent pour deux, un enfant "
-        "majeur rattaché à ses parents ne compte pas.",
-    ),
-    Text(
-        "The column income holds the reference tax income. Benefits and tax credits are not counted.",
-        "La colonne income contient le revenu fiscal de référence. Les prestations et les crédits d'impôt "
-        "ne sont pas comptés.",
-    ),
-    Text(
-        "How income depends on the family is estimated, not observed: do not conclude on a reform that aims "
-        "at families with high incomes.",
-        "Le lien entre le revenu et la famille est estimé, pas observé : ne tirez pas de conclusion sur une "
-        "réforme qui vise les familles aux revenus élevés.",
-    ),
-    Text(
-        "The tax computed, 95.8 billion EUR, is 25 % above the published one, 76.9 billion, which is counted "
-        "after tax credits. Half of the gap comes from incomes above 100,000 EUR, and no source explains it: "
-        "do not conclude on a reform that aims at them.",
-        "L'impôt calculé, 95,8 milliards d'euros, dépasse de 25 % l'impôt publié, 76,9 milliards, qui est "
-        "compté après les crédits d'impôt. La moitié de l'écart vient des revenus de plus de 100 000 €, et "
-        "aucune source ne l'explique : ne tirez pas de conclusion sur une réforme qui les vise.",
-    ),
-    Text(
-        "With the cut of 2020, 0.2 % of the tax households lose a little: do not conclude on them, this "
-        "comes from an assumption. All have some capital income at the flat tax here, while the "
-        "declarations (D) count 9.3 million tax households with interest and 8.9 million with dividends, "
-        "out of 39.3 million. Without this income, nobody loses more than 1 EUR.",
-        "Avec la baisse de 2020, 0,2 % des foyers fiscaux perdent un peu : n'en tirez pas de conclusion, "
-        "cela vient d'une hypothèse. Tous ont ici des revenus du capital au prélèvement forfaitaire, "
-        "alors que les déclarations (D) comptent 9,3 millions de foyers fiscaux avec des intérêts et 8,9 "
-        "millions avec des dividendes, sur 39,3 millions. Sans ces revenus, personne ne perd plus de 1 €.",
-    ),
-]
+
+def warnings_of(checks: list[Check]) -> list[Text]:
+    """Say what the population cannot tell. It is shown for every reform, not only for the cut of 2020."""
+    tax = next(check for check in checks if check.name.en == "Income tax")
+    ours, published = number(tax.obtained, ".1f"), number(tax.published, ".1f")
+    above = number(100 * (tax.obtained / tax.published - 1), ".0f")
+    return [
+        TAX_HOUSEHOLD,
+        REFERENCE_INCOME,
+        Text(
+            "How income depends on the family is estimated, not observed: do not conclude on a reform that "
+            "aims at families with high incomes.",
+            "Le lien entre le revenu et la famille est estimé, pas observé : ne tirez pas de conclusion sur "
+            "une réforme qui vise les familles aux revenus élevés.",
+        ),
+        Text(
+            f"The tax computed, {ours.en} billion EUR, is {above.en}% above the published one, "
+            f"{published.en} billion, which is counted after tax credits. Half of the gap comes from incomes "
+            "above 100,000 EUR, and no source explains it: do not conclude on a reform that aims at them.",
+            f"L'impôt calculé, {ours.fr} milliards d'euros, dépasse de {above.fr} % l'impôt publié, "
+            f"{published.fr} milliards, qui est compté après les crédits d'impôt. La moitié de l'écart vient "
+            "des revenus de plus de 100 000 €, et aucune source ne l'explique : ne tirez pas de conclusion "
+            "sur une réforme qui les vise.",
+        ),
+        Text(
+            "With the cut of 2020 as it was voted, 0.2% of the tax households lose a little: they are not "
+            "real, they come from an assumption. All have some capital income at the flat tax here, while "
+            "the declarations (D) count 9.3 million tax households with interest and 8.9 million with "
+            "dividends, out of 39.3 million. Without this income, nobody loses more than 1 EUR. With "
+            "another reform, losers can be real: a first rate of 12% in this cut, instead of 11%, is enough.",
+            "Avec la baisse de 2020 telle qu'elle a été votée, 0,2 % des foyers fiscaux perdent un peu : ces "
+            "perdants ne sont pas réels, ils viennent d'une hypothèse. Tous les foyers fiscaux ont ici des "
+            "revenus du capital au prélèvement forfaitaire, alors que les déclarations (D) comptent "
+            "9,3 millions de foyers fiscaux avec des intérêts et 8,9 millions avec des dividendes, sur "
+            "39,3 millions. Sans ces revenus, personne ne perd plus de 1 €. Avec une autre réforme, les "
+            "perdants peuvent être réels : il suffit d'un premier taux de 12 % dans cette baisse, au lieu "
+            "de 11 %.",
+        ),
+    ]
+
 
 _UNITS = {
     "million tax households": Text("million tax households", "millions de foyers fiscaux"),
@@ -735,7 +736,7 @@ def checks_of(table: pa.Table) -> list[Check]:
             Text(
                 "With wages or pensions alone, the law asks for nothing at these incomes: the publication "
                 "does not say who pays. This error and the next one offset each other: the total is only "
-                "1.3 % lower.",
+                "1.3% lower.",
                 "Avec des salaires ou des pensions seulement, aucun impôt n'est dû à ces niveaux de "
                 "revenu : la publication ne dit pas qui paie. Cette erreur et la suivante se compensent : "
                 "le total n'est inférieur que de 1,3 %.",
@@ -768,8 +769,8 @@ def checks_of(table: pa.Table) -> list[Check]:
             Text("Cost of the tax cut of 2020", "Coût de la baisse d'impôt de 2020"),
             Text(
                 "Two tax reductions keep the gap within the tolerance: care homes and overseas. Yet their "
-                "split by income and family is an assumption. The gap would be 10.1 % without either one, "
-                "and 10.8 % without both.",
+                "split by income and family is an assumption. The gap would be 10.1% without either one, "
+                "and 10.8% without both.",
                 "Deux réductions d'impôt maintiennent l'écart dans la tolérance : l'accueil en "
                 "établissement pour personnes dépendantes et l'outre-mer. Or leur répartition par revenu "
                 "et par famille est une hypothèse. L'écart serait de 10,1 % sans l'une ou l'autre, et de "
@@ -777,11 +778,17 @@ def checks_of(table: pa.Table) -> list[Check]:
             ),
         ),
         "winners": (
-            Text("Tax households that gain from it", "Foyers fiscaux gagnants avec cette baisse"),
+            Text(
+                "Tax households that gain from the cut of 2020",
+                "Foyers fiscaux gagnants avec la baisse de 2020",
+            ),
             None,
         ),
         "mean_gain": (
-            Text("Mean gain of these tax households", "Gain moyen de ces foyers fiscaux"),
+            Text(
+                "Mean gain of those who gain from the cut of 2020",
+                "Gain moyen des gagnants de la baisse de 2020",
+            ),
             None,
         ),
     }
@@ -803,6 +810,7 @@ def checks_of(table: pa.Table) -> list[Check]:
 def recipe_of(table: pa.Table, folder: Path) -> Recipe:
     """Say how the population was made. The files of the range are already in the folder."""
     types, counted = types_by_income(Choices())
+    checks = checks_of(table)
     return Recipe(
         id=ID,
         title=Text("French tax households, 2019", "Foyers fiscaux français, 2019"),
@@ -893,8 +901,8 @@ def recipe_of(table: pa.Table, folder: Path) -> Recipe:
             ),
         ],
         assumptions=ASSUMPTIONS,
-        checks=checks_of(table),
-        warnings=WARNINGS,
+        checks=checks,
+        warnings=warnings_of(checks),
         values=VALUES,
     )
 

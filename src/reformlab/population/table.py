@@ -156,7 +156,7 @@ TAX_HOUSEHOLD_COLUMNS = (
     Column("flat_tax_income", Text("Capital income at the flat tax",
                                    "Revenus du capital au prélèvement forfaitaire unique"),
            _EUROS, _ZERO_OR_MORE, required=True),
-    Column("gifts", Text("Gifts that reduce the tax by 66 % (box 7UF)",
+    Column("gifts", Text("Gifts that reduce the tax by 66% (box 7UF)",
                          "Dons qui donnent droit à une réduction d'impôt de 66 % (case 7UF)"),
            _EUROS, _ZERO_OR_MORE),
     Column("care_home", Text("Cost of a care home (box 7CD)",
