@@ -104,6 +104,17 @@ describe("RunEffects", () => {
     expect(screen.getByText("+€3.2 bn", { selector: "p" })).toBeInTheDocument();
   });
 
+  it("says what the aid costs the State, and how much of it changes no choice", async () => {
+    const all = (value: number) => effects.data.year.map(() => value);
+    const aid = { aid_cost: all(107e6), aid_cost_lowest: all(104e6), aid_cost_highest: all(111e6), aid_windfall: all(102e6) };
+    vi.mocked(getEffects).mockResolvedValue({ ...effects, data: { ...effects.data, ...aid } });
+    render(<RunEffects runId="run-1" policies={[]} />);
+    expect(await screen.findByText(
+      "Aid that the State pays for what households choose: +€107 M in 2026, from +€104 M to +€111 M. " +
+      "Of this, +€102 M is for households that would choose the same without this policy.",
+    )).toBeInTheDocument();
+  });
+
   it("says when it starts from no carbon tax", async () => {
     const metadata = { ...effects.metadata, compared_with: "no_carbon_tax" as const, current_law_rate: null };
     vi.mocked(getEffects).mockResolvedValue({ ...effects, metadata });

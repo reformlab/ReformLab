@@ -8,7 +8,8 @@
   give the heat pumps of each income?
 
 Observed in 2019: SDES, survey Tremi 2020, public file, tabulated by ``observed``. In 2022-2023: SDES, survey
-Trelo 2023, figure 3. The decision of each period holds its prices and aid, with their sources.
+Trelo 2023, figure 3. The decision of each period holds its prices and aid, with their sources. The one of
+2019 only holds what differs: homes, classes of income and reactions are those of 2022-2023.
 The tolerances, 4 points over time and 3 points by income, were set before any calculation.
 
     uv run python examples/populations/fr_households_2019.py FOLDER
@@ -22,6 +23,7 @@ import json
 import sys
 from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pyarrow as pa
@@ -93,13 +95,23 @@ def observed(survey: Path) -> dict[str, np.ndarray]:
     return found
 
 
-def decision_of(path: Path, shares: np.ndarray | None = None) -> Decision:
+def written() -> tuple[dict[str, Any], dict[str, Any]]:
+    """Return the decision of 2019, then the one of 2022-2023."""
+    then, now = (
+        json.loads(path.read_text(encoding="utf-8")) for path in (HERE / "heating_2019.json", IN_2023)
+    )
+    same = then.pop("values_of_2022_2023")
+    then["values"] += [value for value in now["values"] if value["name"] in same]
+    return {name: now[name] for name in ("who", "classes", "words")} | then, now
+
+
+def decision_of(data: Mapping[str, Any], shares: np.ndarray | None = None) -> Decision:
     """Read a decision without its barriers, and with these shares if they are given."""
     given = dict.fromkeys(("landlords", "aid_unknown"), 0.0)
     if shares is not None:
         chosen = ("heat_pump_chosen", "wood_chosen", "electric_chosen")
         given |= dict(zip(chosen, shares[1:].tolist(), strict=True))
-    return with_variant(read_decision(json.loads(path.read_text(encoding="utf-8"))), {"set": given})
+    return with_variant(read_decision(data), {"set": given})
 
 
 def predicted(known: Decision, asked: Decision, homes: pa.Table) -> np.ndarray:
@@ -116,15 +128,16 @@ def figures(seen: Mapping[str, np.ndarray] = IN_2019) -> list[tuple[str, float, 
     homes = homes.filter(pc.and_(pc.equal(homes["dwelling"], "house"), pc.equal(homes["heating"], "gas")))
     weight = homes["household_weight"].to_numpy()
 
-    in_2019 = decision_of(HERE / "heating_2019.json", seen["all"])
-    later = np.average(predicted(in_2019, decision_of(IN_2023), homes), axis=0, weights=weight)
+    then, now = written()
+    later = predicted(decision_of(then, seen["all"]), decision_of(now), homes)
+    later = np.average(later, axis=0, weights=weight)
     result = [
         (f"2022-2023, {option}, % of choices", 100 * share, ours, 1)
         for option, share, ours in zip(OPTIONS, IN_2022_2023 / IN_2022_2023.sum(), later, strict=True)
     ]
 
     owners = homes.filter(pc.equal(homes["tenure"], "owner"))
-    decision = decision_of(HERE / "heating_2019.json", seen["owners"])
+    decision = decision_of(then, seen["owners"])
     pumps, income = predicted(decision, decision, owners)[:, 1], owners["income"].to_numpy()
     for name, (low, high) in INCOMES.items():
         these = (income >= low) & (income < high)

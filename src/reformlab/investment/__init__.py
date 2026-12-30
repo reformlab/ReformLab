@@ -8,7 +8,13 @@ likely each option is, and what households own after some years; ``situations.py
 """
 
 from reformlab.investment.decision import ROLES, Decision
-from reformlab.investment.reader import load_decisions, read_decision, with_variant
+from reformlab.investment.reader import (
+    list_examples,
+    load_decisions,
+    load_example,
+    read_decision,
+    with_variant,
+)
 from reformlab.investment.run import (
     InvestmentRun,
     assumptions_of,
@@ -22,7 +28,9 @@ __all__ = [
     "Decision",
     "InvestmentRun",
     "assumptions_of",
+    "list_examples",
     "load_decisions",
+    "load_example",
     "read_decision",
     "recorded_investment",
     "recorded_run",

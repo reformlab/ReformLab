@@ -268,6 +268,17 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
         )) : null}
       </div>
 
+      {data.aid_cost?.[first] ? (
+        <p className="text-xs text-slate-700">
+          {words.aid(
+            year,
+            signedTotal(data.aid_cost[first]),
+            t.range(signedTotal(data.aid_cost_lowest?.[first] ?? 0), signedTotal(data.aid_cost_highest?.[first] ?? 0)),
+            signedTotal(data.aid_windfall?.[first] ?? 0),
+          )}
+        </p>
+      ) : null}
+
       {metadata.official_cost ? (
         <p className="text-xs text-slate-700">
           {words.official(formatPercent(Math.abs(metadata.official_cost.gap)), formatTotal(metadata.official_cost.amount, 2))}{" "}

@@ -28,7 +28,7 @@ the path under the policies takes from it all that these decisions do not explai
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
 import numpy as np
@@ -47,7 +47,8 @@ from reformlab.investment.decision import (
     wrong,
 )
 from reformlab.investment.situations import Situations, joined
-from reformlab.text import Text, listed, number
+from reformlab.population.table import columns_by_name
+from reformlab.text import Text, in_both, listed, number
 
 _FEW = 20  # values of a column that a refusal can list
 # EUR per unit of energy, for each energy column and each household
@@ -58,11 +59,13 @@ Prices = Mapping[str, np.ndarray]
 class Path:
     """What households have on 1 January of each year, and what the country did besides these decisions.
 
-    ``other_changes``: at the end of a year, the number of owners of a thing is multiplied by this factor. The
-    key is the year that starts then, the column and the thing.
+    ``aid``: what those who choose in a year receive in all, in EUR. ``other_changes``: at the end of a year,
+    the number of owners of a thing is multiplied by this factor. The key is the year that starts then, the
+    column and the thing.
     """
 
     situations: dict[int, Situations] = field(default_factory=dict)
+    aid: dict[int, float] = field(default_factory=dict)
     other_changes: dict[tuple[int, str, str], float] = field(default_factory=dict)
 
 
@@ -87,12 +90,16 @@ class Policies:
 
 @dataclass(frozen=True)
 class Year:
-    """What the choices of a year depend on, besides the household that makes them."""
+    """What the choices of a year depend on, besides the household that makes them, and the aid they give.
 
-    year: int
+    ``year`` is None for the first choices, those observed.
+    """
+
+    year: int | None
     january: Situations
     law: Path
     prices: Prices = field(default_factory=dict)
+    aid: list[float] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -103,6 +110,7 @@ class Choice:
         deciders: How likely it is to choose this year. For cars: how many it replaces.
         before: How likely it is to choose this year and to take each option, without the policies.
         after: The same with the policies.
+        windfall: What the policies add to the aid of those who take the same option without them, in EUR.
     """
 
     decision: Decision
@@ -110,20 +118,30 @@ class Choice:
     deciders: np.ndarray
     before: Sequence[np.ndarray]
     after: Sequence[np.ndarray]
+    windfall: np.ndarray
 
 
 class Model:
     """The decisions of the households of a population, with the constants read on what they chose."""
 
     def __init__(
-        self, decisions: Sequence[Decision], columns: Mapping[str, np.ndarray], weight: np.ndarray
+        self,
+        decisions: Sequence[Decision],
+        columns: Mapping[str, np.ndarray],
+        weight: np.ndarray,
+        energies: Collection[str] = (),
     ) -> None:
         """Split average households between what they own, then read the constants of each choice.
+
+        A decision can be for those who took another one before it: its constants are read on the households
+        that decide once each decision before it has been taken as observed.
 
         Args:
             decisions: The decisions as they are without the policies.
             columns: The columns that they read, except those of what average households own.
             weight: Number of households that each row stands for.
+            energies: Energy columns of the population. The others only count what changes: they can be
+                below 0.
 
         Raises:
             ValueError: If nobody decides, if shares do not add up, or if no constants give them.
@@ -134,6 +152,7 @@ class Model:
         self._things = sorted({column for option in options for column in option.sets})
         self._energies = {column for option in options for column in option.energy}
         self._if_burnt: dict[str, np.ndarray] = {}  # energy of a household that owns what burns it
+        self._measured = set(energies)
         self.start = Situations.of(columns, weight)
         for decision in decisions:
             if decision.owned:
@@ -141,17 +160,21 @@ class Model:
                     self.start = self._split(decision.owned, self.start)
         self.constants: dict[tuple[str, str], dict[str, np.ndarray]] = {}
         self.sensitivity: dict[tuple[str, str], Number] = {}
+        self._first: dict[str, Situations] = {}  # those who decide, the first time
+        households = self.start
         for decision in decisions:
-            rows = self.start.where(decision.who.met(self.start))
+            rows = self._first[decision.id] = households.where(decision.who.met(households))
             _check_numbers(decision, rows)
             for way in decision.ways:
                 with named(decision):
                     if not _deciders(decision, way, rows).any():
-                        raise _nobody_decides(decision, self.start)
+                        raise _nobody_decides(decision, households)
                     self.sensitivity[decision.id, way.id] = way.sensitivity or _from_sales(
                         decision, way, rows
                     )
                     self.constants[decision.id, way.id] = self._calibrated(decision, way, rows)
+            with named(decision):
+                households = self._decide(decision, households, Year(None, self.start, Path()))
 
     def follow(self, years: range, policies: Policies | None = None, law: Path | None = None) -> Path:
         """Follow households from the first year known to the last one simulated.
@@ -162,10 +185,11 @@ class Model:
         """
         first = min(decision.first_year or years[0] for decision in self.decisions)
         path = Path({first: self.start})
-        for decision in policies.decisions if policies else ():
-            rows = policies.applied(self.start) if policies else self.start
-            _check_numbers(decision, rows.where(decision.who.met(rows)))
-        for year in range(first, years[-1]):
+        if policies:
+            for decision in policies.decisions:
+                rows = policies.applied(self._first[decision.id])
+                _check_numbers(decision, rows.where(decision.who.met(rows)))
+        for year in range(first, years[-1] + 1):
             situations = path.situations[year]
             decisions, now = self.decisions, Year(year, situations, law or path)
             if policies and year in years:
@@ -177,7 +201,7 @@ class Model:
                         situations = self._decide(decision, situations, now)
             for owned in self.owned:
                 situations = _other_changes(owned, situations, year + 1, path, law)
-            path.situations[year + 1] = situations
+            path.situations[year + 1], path.aid[year] = situations, sum(now.aid)
         return path
 
     def energy(self, situations: Situations) -> dict[str, np.ndarray]:
@@ -197,14 +221,17 @@ class Model:
             rows = situations.where(decision.who.met(situations))
             for way, changed_way in zip(decision.ways, changed.ways, strict=True):
                 part = rows.chance * way.rate.read(rows) * decision.count.read(rows)
+                then = policies.applied(rows)
                 before = self.chances(decision, way, rows, without)
-                after = self.chances(changed, changed_way, policies.applied(rows), with_them)
-                deciders, *taken = (
-                    np.bincount(rows.household, part * chance, minlength=len(self.start.weight))
-                    for chance in (np.ones(len(rows)), *before.T, *after.T)
+                after = self.chances(changed, changed_way, then, with_them)
+                options = zip(way.options, changed_way.options, strict=True)
+                more_aid = np.stack([new.aid.read(then) - old.aid.read(rows) for old, new in options], axis=1)
+                windfall, deciders, *taken = (
+                    np.bincount(rows.household, part * of_a_row, minlength=len(self.start.weight))
+                    for of_a_row in ((before * more_aid).sum(axis=1), np.ones(len(rows)), *before.T, *after.T)
                 )
                 count = len(way.options)
-                yield Choice(decision, way, deciders, taken[:count], taken[count:])
+                yield Choice(decision, way, deciders, taken[:count], taken[count:], windfall)
             situations = self._decide(decision, situations, without)
 
     def _split(self, owned: Owned, situations: Situations) -> Situations:
@@ -255,8 +282,27 @@ class Model:
             as_before -= rate
             for option, chance in zip(way.options, chances.T, strict=True):
                 parts.append(self._after(option, rows).with_chance(rate * chance))
+                self._check_energy(option, parts[-1])
+                now.aid.append(float(_deciders(decision, way, rows) * chance @ option.aid.read(rows)))
         parts.append(rows.with_chance(as_before))
         return joined(parts).merged(self._things)
+
+    def _check_energy(self, option: Option, taken: Situations) -> None:
+        """Refuse an option after which households would burn less than nothing: their tax would be a gift."""
+        for column in sorted(option.energy.keys() & self._measured):
+            for burnt in taken.columns[column][taken.columns[column] < -1e-9][:1]:
+                known, left, name = (
+                    columns_by_name([]).get(column),
+                    number(burnt, ",.0f"),
+                    in_both(option.name),
+                )
+                unit = known.unit if known and known.unit else Text("a year", "par an")
+                raise wrong(
+                    f"With '{name.en}', a household would burn {left.en} {unit.en} of '{column}': save less, "
+                    "or a part of what it burns, with 'times'",
+                    f"Avec « {name.fr} », un ménage consommerait {left.fr} {unit.fr} de « {column} » : "
+                    "économisez moins, ou une part de sa consommation, avec « times »",
+                )
 
     def chances(self, decision: Decision, way: Way, rows: Situations, now: Year) -> np.ndarray:
         """Return the chance of each option (columns) for each row, when it decides in this year."""
@@ -291,7 +337,7 @@ class Model:
         for i, option in enumerate(way.options):
             costs[:, i] = option.price.read(rows)
             if "aid" not in ignored:
-                costs[:, i] -= option.aid.read(rows)
+                costs[:, i] -= way.aid_weight.read(rows) * option.aid.read(rows)
             if "bills" not in ignored:
                 costs[:, i] += a_euro_a_year * self._bill(decision, option, rows, added)
         if not np.isfinite(costs).all():
@@ -344,6 +390,15 @@ def _check_numbers(decision: Decision, rows: Situations) -> None:
                 raise wrong(
                     f"'{name}' is {is_.en}, and must be {must_be.en}",
                     f"« {name} » vaut {is_.fr}, et doit être {must_be.fr}",
+                )
+        for option in decision.options:
+            able = rows.where(option.only_if.met(rows))
+            aid, price = option.aid.read(able), option.price.read(able)
+            for i in np.flatnonzero((aid > price) & (price > 0))[:1]:
+                given, paid, name_ = number(aid[i], ",.0f"), number(price[i], ",.0f"), in_both(option.name)
+                raise wrong(
+                    f"The aid for '{name_.en}' is {given.en} EUR, more than its price, {paid.en} EUR",
+                    f"L'aide pour « {name_.fr} » est de {given.fr} euros, plus que son prix, {paid.fr} euros",
                 )
 
 
@@ -408,14 +463,14 @@ def _groups(way: Way, rows: Situations) -> np.ndarray:
 
 def _moved(decision: Decision, way: Way, now: Year) -> np.ndarray:
     """Return how far each option has moved in the whole country since the year of the constants, in logs."""
-    if way.observed_in is None:
+    if way.observed_in is None or now.year is None:
         return np.zeros(len(way.options))
-    today = [_in_the_country(decision, option, now) for option in way.options]
+    today = [_in_the_country(decision, option, now.year, now) for option in way.options]
     then = [option.by_year.in_year(way.observed_in) if option.by_year else None for option in way.options]
     return np.asarray(_log(today) - _log(then))
 
 
-def _in_the_country(decision: Decision, option: Option, now: Year) -> float | None:
+def _in_the_country(decision: Decision, option: Option, year: int, now: Year) -> float | None:
     """Return the share of an option in the whole country in a year, None if it is not followed.
 
     An option that comes from what households own, such as a used electric car, follows how many own it.
@@ -423,8 +478,8 @@ def _in_the_country(decision: Decision, option: Option, now: Year) -> float | No
     series = option.by_year
     if series is None:
         return None
-    if now.year <= series.last or not series.as_owned:
-        return series.in_year(now.year)
+    if year <= series.last or not series.as_owned:
+        return series.in_year(year)
     owners, count = Condition({column: (thing,) for column, thing in option.sets.items()}), decision.count
     known = now.law.situations[series.last]
     ratio = series.observed[series.last] / known.share(owners.met(known), count.read(known))

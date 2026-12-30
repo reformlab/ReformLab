@@ -470,6 +470,9 @@ export const fr: Texts = {
     tax: "Taxe payée par les ménages, hors TVA",
     taxOfFile: "Taxe payée par les ménages du fichier, hors TVA",
     budget: "Variation du budget de l'État, hors TVA",
+    aid: (year, cost, range, windfall) =>
+      `Aides que l'État verse pour ce que les ménages choisissent : ${cost} en ${year}, ${range}. ` +
+      `Sur ce montant, ${windfall} vont à des ménages qui feraient le même choix sans cette politique.`,
     everyone: "Ensemble des ménages, en moyenne",
     oneTenth: (number, which) => `${ordinal(number)} dixième${which === null ? "" : ` (${which})`}`,
 

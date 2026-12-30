@@ -491,6 +491,9 @@ export const en = {
     tax: "Tax paid by households, before VAT",
     taxOfFile: "Tax paid by the households of the file, before VAT",
     budget: "Change in the State budget, before VAT",
+    aid: (year: number, cost: string, range: string, windfall: string) =>
+      `Aid that the State pays for what households choose: ${cost} in ${year}, ${range}. ` +
+      `Of this, ${windfall} is for households that would choose the same without this policy.`,
     everyone: "All households, on average",
     oneTenth: (number: number, which: string | null) => `Tenth ${number}${which === null ? "" : ` (${which})`}`,
 

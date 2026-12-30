@@ -86,6 +86,12 @@ export interface EffectsResponse {
     revenue: (number | null)[];
     /** What the State gains compared with the starting point. */
     budget: number[];
+    /** When households decide, what the policies add to the aid that the State pays them, in EUR, and the part of
+     * it for those who would choose the same without the policies. `budget` counts it. */
+    aid_cost?: number[];
+    aid_cost_lowest?: number[];
+    aid_cost_highest?: number[];
+    aid_windfall?: number[];
   };
   metadata: {
     population_name: Written | null;
@@ -133,7 +139,8 @@ export interface InvestmentResponse {
     current_law_rate: number;
     names: Record<string, Text>;
     barriers: InvestmentParameter[]; // What some households leave out when they choose
-    by_group: Text[]; // What to know before reading the results by tenth
+    checks: Text[]; // What to know before reading the results: what was predicted, and what was observed
+    by_group: Text[]; // The same for the results by tenth
     assumptions: Text[];
   };
 }

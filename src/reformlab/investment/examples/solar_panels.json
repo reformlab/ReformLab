@@ -8,9 +8,6 @@
     "dwelling": [
       "house"
     ],
-    "tenure": [
-      "owner"
-    ],
     "panels": [
       "none"
     ]
@@ -85,42 +82,42 @@
       "name": "small_share",
       "role": "chosen",
       "label": {
-        "en": "Owners who install 3 kWp or less in a year",
-        "fr": "Propriétaires qui installent 3 kWc ou moins dans l'année"
+        "en": "Houses where people install 3 kWp or less in a year",
+        "fr": "Maisons où l'on installe 3 kWc ou moins dans l'année"
       },
       "unit": {
-        "en": "% of houses of owners",
-        "fr": "% des maisons de propriétaires occupants"
+        "en": "% of houses",
+        "fr": "% des maisons"
       },
-      "value": 0.233,
+      "value": 0.192,
       "source": {
-        "en": "SDES, solar dashboard, third quarter of 2026, https://www.statistiques.developpement-durable.gouv.fr/media/9909/download?inline: 32,473 installations of 3 kW or less connected from October 2025 to September 2026, over 13.96 million houses of owners (INSEE, census of 2023)",
-        "fr": "SDES, tableau de bord du solaire, troisième trimestre 2026, https://www.statistiques.developpement-durable.gouv.fr/media/9909/download?inline : 32 473 installations de 3 kW ou moins raccordées d'octobre 2025 à septembre 2026, sur 13,96 millions de maisons de propriétaires occupants (Insee, recensement de 2023)"
+        "en": "SDES, solar dashboard, third quarter of 2026, https://www.statistiques.developpement-durable.gouv.fr/media/9909/download?inline: 32,473 installations of 3 kW or less connected from October 2025 to September 2026, over 16.88 million houses that are main homes (INSEE, census of 2023)",
+        "fr": "SDES, tableau de bord du solaire, troisième trimestre 2026, https://www.statistiques.developpement-durable.gouv.fr/media/9909/download?inline : 32 473 installations de 3 kW ou moins raccordées d'octobre 2025 à septembre 2026, sur 16,88 millions de maisons qui sont des résidences principales (Insee, recensement de 2023)"
       },
       "assumption": {
-        "en": "All of them are on houses that their owners live in.",
-        "fr": "Toutes sont chez des propriétaires occupants de maison."
+        "en": "All of them are on main homes. Tenants install as many as owners.",
+        "fr": "Toutes sont sur des résidences principales. Les locataires en installent autant que les propriétaires."
       }
     },
     {
       "name": "large_share",
       "role": "chosen",
       "label": {
-        "en": "Owners who install 3 to 9 kWp in a year",
-        "fr": "Propriétaires qui installent 3 à 9 kWc dans l'année"
+        "en": "Houses where people install 3 to 9 kWp in a year",
+        "fr": "Maisons où l'on installe 3 à 9 kWc dans l'année"
       },
       "unit": {
-        "en": "% of houses of owners",
-        "fr": "% des maisons de propriétaires occupants"
+        "en": "% of houses",
+        "fr": "% des maisons"
       },
-      "value": 0.523,
+      "value": 0.433,
       "source": {
-        "en": "SDES, solar dashboard, third quarter of 2026, https://www.statistiques.developpement-durable.gouv.fr/media/9909/download?inline: 73,060 installations of 3 to 9 kW connected from October 2025 to September 2026, over 13.96 million houses of owners (INSEE, census of 2023)",
-        "fr": "SDES, tableau de bord du solaire, troisième trimestre 2026, https://www.statistiques.developpement-durable.gouv.fr/media/9909/download?inline : 73 060 installations de 3 à 9 kW raccordées d'octobre 2025 à septembre 2026, sur 13,96 millions de maisons de propriétaires occupants (Insee, recensement de 2023)"
+        "en": "SDES, solar dashboard, third quarter of 2026, https://www.statistiques.developpement-durable.gouv.fr/media/9909/download?inline: 73,060 installations of 3 to 9 kW connected from October 2025 to September 2026, over 16.88 million houses that are main homes (INSEE, census of 2023)",
+        "fr": "SDES, tableau de bord du solaire, troisième trimestre 2026, https://www.statistiques.developpement-durable.gouv.fr/media/9909/download?inline : 73 060 installations de 3 à 9 kW raccordées d'octobre 2025 à septembre 2026, sur 16,88 millions de maisons qui sont des résidences principales (Insee, recensement de 2023)"
       },
       "assumption": {
-        "en": "All of them are on houses that their owners live in.",
-        "fr": "Toutes sont chez des propriétaires occupants de maison."
+        "en": "All of them are on main homes. Tenants install as many as owners.",
+        "fr": "Toutes sont sur des résidences principales. Les locataires en installent autant que les propriétaires."
       }
     },
     {
@@ -390,8 +387,8 @@
   ],
   "assumptions": [
     {
-      "en": "Every owner of a house chooses again each year, until panels are installed. Nobody has any before the first year.",
-      "fr": "Chaque propriétaire de maison choisit de nouveau chaque année, jusqu'à la pose de panneaux. Personne n'en a avant la première année."
+      "en": "Every household in a house chooses again each year, until panels are installed. Nobody has any before the first year.",
+      "fr": "Chaque ménage qui vit en maison choisit de nouveau chaque année, jusqu'à la pose de panneaux. Personne n'en a avant la première année."
     },
     {
       "en": "The large installation is only for homes of 100 m² or more: an assumption, without a source.",

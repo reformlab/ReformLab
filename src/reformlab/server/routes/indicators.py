@@ -47,17 +47,10 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-_NO_EQUIPMENT = Text(
-    "No investment decisions in this run", "Pas de décision d'investissement dans cette simulation"
-)
-_OLDER_VERSION = Text(
-    "An older version saved this run, and described the decisions of households in another way",
-    "Une version précédente a enregistré cette simulation, et décrivait autrement les décisions des ménages",
-)
 
 
 _NOTHING_DECIDED = Refusal(
-    _NO_EQUIPMENT,
+    Text("No investment decisions in this run", "Pas de décision d'investissement dans cette simulation"),
     Text(
         "Households decided nothing: it was run without their investment decisions",
         "Les ménages n'ont rien décidé : elle a été lancée sans leurs décisions d'investissement",
@@ -115,12 +108,20 @@ def compute_effects(
         if row.get("decile") != 0:  # it stands for the others together
             balance[row["year"]] -= effect
     law_rate = current_law_rate(result.manifest.assumptions)
+    decided = recorded_investment(result.manifest.assumptions)
+    aid = {}
+    if decided:  # what the policies add to the aid of the State is not in the results of households
+        for name in ("cost", "cost_lowest", "cost_highest", "windfall"):
+            aid[f"aid_{name}"] = [decided["aid"][str(row["year"])][name] for row in rows]
+        for year in balance:
+            balance[year] -= decided["aid"][str(year)]["cost"]
     return IndicatorResponse(
         indicator_type="effects",
         data={
             **{key: [row[key] for row in rows] for key in rows[0]},
             "revenue": [revenue.get(row["year"]) for row in rows],
             "budget": [balance[row["year"]] for row in rows],
+            **aid,
         },
         metadata={
             "population_name": metadata.population_name or metadata.population_id,
@@ -137,7 +138,7 @@ def compute_effects(
             "keep": "groups" if result.panel_output is None else "households",
             "compared_with": comparison_point(result.manifest.assumptions),
             "current_law_rate": law_rate,
-            "investment_decisions": recorded_investment(result.manifest.assumptions) is not None,
+            "investment_decisions": decided is not None,
             "official_cost": _official_cost(metadata, -balance[rows[0]["year"]]),
         },
         warnings=[],
@@ -174,8 +175,6 @@ def read_investment(
     recorded = recorded_investment(result.manifest.assumptions)
     if recorded is None:
         raise _NOTHING_DECIDED
-    if "decisions" not in recorded:
-        raise Refusal(_NO_EQUIPMENT, _OLDER_VERSION, RUN_AGAIN)
     rows: list[dict[str, Any]] = []
     for year, equipment in recorded["equipment"].items():
         for name, shares in equipment.items():
@@ -192,6 +191,7 @@ def read_investment(
             "current_law_rate": recorded["current_law_rate"],
             "names": {key: share.name for decision in decisions for key, share in decision.shown.items()},
             "barriers": parameters_of(decisions, "barrier"),
+            "checks": [decision.check for decision in decisions if decision.check],
             "by_group": [decision.by_group for decision in decisions if decision.by_group],
             "assumptions": assumptions_of(decisions),
             "reading": "lowest and highest: one documented value changed at a time",
@@ -254,8 +254,6 @@ def read_choices(
     recorded = recorded_investment(result.manifest.assumptions)
     if recorded is None:
         raise _NOTHING_DECIDED
-    if "changes" not in recorded:
-        raise Refusal(_NO_EQUIPMENT, _OLDER_VERSION, RUN_AGAIN)
 
     def unavailable(why: Text, fix: Text = RUN_AGAIN) -> Refusal:
         return Refusal(Text("No choices for this run", "Pas de choix pour cette simulation"), why, fix)
@@ -274,6 +272,7 @@ def read_choices(
                     "name": decision.name,
                     "ways": {way.id: way.name for way in decision.ways},
                     "options": {option.id: option.name for option in decision.options},
+                    "check": decision.check,
                     "by_group": decision.by_group,
                 }
                 for decision in run.decisions
@@ -318,15 +317,13 @@ def compute_sensitivity(
     from reformlab.templates.schema import CarbonTaxParameters, PolicyConfig, TaxBenefitParameters
 
     metadata = metadata_of(body.run_id, store)
+    result = result_of(body.run_id, cache, store)
     if kept := store.load_range(body.run_id):
         return IndicatorResponse.model_validate_json(kept)
-    result = cache.get_or_load(body.run_id, store)
 
     def unavailable(why: Text, fix: Text = RUN_AGAIN) -> Refusal:
         return Refusal(Text("No range for this run", "Pas de fourchette pour cette simulation"), why, fix)
 
-    if result is None or metadata.status != "completed":
-        raise unavailable(Text("This run failed", "Cette simulation a échoué"))
     recorded_policy = result.manifest.policy
     entries: list[dict[str, Any]] = [{"policy_type": metadata.policy_type, "policy": recorded_policy}]
     if metadata.run_kind == "portfolio":
@@ -364,8 +361,6 @@ def compute_sensitivity(
     law_rate = current_law_rate(result.manifest.assumptions)
     reference = [] if law_rate is None else [current_law(years, law_rate)]
     recorded_decisions = recorded_investment(result.manifest.assumptions)
-    if recorded_decisions and "decisions" not in recorded_decisions:
-        raise unavailable(_OLDER_VERSION)
     try:
         population = load_population(data_path).tables["default"]
         variants = load_variants(variants_path)
