@@ -52,14 +52,19 @@ class Reading:
     variants: list[Answer]  # one row for each year and value of the inputs, none without a range
     limits: list[str]
 
-    def shown(self, row: Answer) -> Answer:
-        """Return the figures of a row, rounded."""
-        income, count = row["mean_income"], row[self.about["unit"]]
+    def shown(self, year: int) -> tuple[Answer, dict[str, Answer]]:
+        """Return the rounded figures of a year: those of the whole country, then those of each group."""
+        rows = {row["group"]: row for row in self.rows if row["year"] == year}
+        figures = {group: self._figures(row) for group, row in rows.items()}
+        money = {name: _figure(rows[EVERYONE], name, 1e6) for name in ("revenue", "budget")}
+        return figures.pop(EVERYONE) | money, figures
+
+    def _figures(self, row: Answer) -> Answer:
+        unit = self.about["unit"]
+        income, count = row["mean_income"], row[unit]
         return {
-            self.about["unit"]: count,
+            unit: count,
             "mean_income": _rounded(income),
-            "revenue": _figure(row, "revenue", 1e6),
-            "budget": _figure(row, "budget", 1e6),
             "mean_effect": _figure(row, "mean_effect"),
             "effect_pct_of_income": round(100 * row["mean_effect"] / income, 2) if income else None,
             "winners_pct": round(100 * row["winners"] / count),

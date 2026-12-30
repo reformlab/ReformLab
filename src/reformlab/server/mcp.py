@@ -18,7 +18,7 @@ import itertools
 import math
 import re
 import sys
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -47,7 +47,6 @@ from reformlab.server.models import (
 )
 from reformlab.server.reading import (
     DECILE,
-    EVERYONE,
     Answer,
     Reading,
     causes_of_range,
@@ -62,14 +61,13 @@ from reformlab.server.routes.runs import group_columns, memory_check, simulate_a
 from reformlab.server.routes.templates import list_templates
 from reformlab.templates.carbon_tax.current_law import ComparisonPoint, comparison_entry
 from reformlab.templates.carbon_tax.sensitivity import SENSITIVITY_FILE
-from reformlab.templates.exceptions import TemplateError
 from reformlab.templates.packs import find_template
 from reformlab.templates.policy_format import policy_to_dict
 from reformlab.templates.schema import parameters_class
 from reformlab.text import Refusal, Text
 
 MAX_COMBINATIONS = 60
-MAX_SECONDS = 300  # then no other combination starts. A tax reform and its range take 10 s, a carbon tax less
+MAX_SECONDS = 300  # then no other combination starts. An income tax reform and its range take about 35 s
 MAX_ROWS_KEPT = 500_000  # population x years x combinations: above it, runs keep groups, not each row
 _ONE_BY_ONE = anyio.CapacityLimiter(1)  # even when the assistant asks for several at once
 
@@ -100,8 +98,8 @@ class Policy(BaseModel):
     name: str = Field("", pattern="^[^.]*$", description="Short name, used in `vary`. `policy` by default")
     parameters: dict[str, Any] = Field(
         {},
-        description="Values by name, the others stay as in the example. `changes.first_rate` is one "
-        "value inside `changes`, `amounts.1.2` one in lists, from 0. `rate_schedule` can be one number",
+        description="Values by name. The others stay as in the example, or as in the law for a reform. "
+        "`changes.first_rate` is one value inside `changes`. `rate_schedule` can be one number for all years",
     )
 
 
@@ -250,7 +248,9 @@ async def simulate(
         )
         for tried, kept in combinations
     ]
-    await _check_memory(asked[0][1])
+    size = await memory_check(MemoryCheckRequest.model_validate(asked[0][1], from_attributes=True))
+    if size.should_warn:
+        raise _refusal("There is not enough memory", str(size.message), "Simulate fewer years")
     path = _table_path(save_table) if save_table else None
     runs: list[Answer] = []
     table: list[Answer] = []
@@ -267,15 +267,17 @@ async def simulate(
                 raise
             runs.append(tried | {"refused": _words(exc)})
         else:
-            results = {row["group"]: run.shown(row) for row in run.rows if row["year"] == last}
-            everyone = results.pop(EVERYONE)
-            groups = [group for group in results if group_by != DECILE or int(group) in tenths]
+            everyone, groups = run.shown(last)
             row = {key: everyone[key] for key in ("budget", "mean_effect", "winners_pct", "losers_pct")}
-            row["effects"] = {group: results[group]["mean_effect"] for group in groups}
+            row["effects"] = {
+                name: group["mean_effect"]
+                for name, group in groups.items()
+                if group_by != DECILE or int(name) in tenths
+            }
             if investment_decisions:
                 row["equipment"] = equipment(run.id, last)
-            if official := run.about.get("official_cost"):
-                row["official_cost"] = official
+            if "official_cost" in run.about:
+                row["official_cost"] = run.about["official_cost"]
             runs.append(tried | {"run_id": run.id} | row)
             table += [tried | {"run_id": run.id} | row for row in run.rows]
             limits |= dict.fromkeys(run.limits)
@@ -303,24 +305,15 @@ async def read_run(
     of homes. A figure is [result, lowest, highest].
     """
     run = await anyio.to_thread.run_sync(read, run_id, group_by, limiter=_ONE_BY_ONE)
-    totals = {row["year"]: run.shown(row) for row in run.rows if row["group"] == EVERYONE}
-    year = max(totals) if year is None else year
-    if year not in totals:
-        why = f"It has {', '.join(map(str, totals))}"
-        raise _refusal(f"This run has no year {year}", why, "Choose one of them, or simulate other years")
-    of_country = ("revenue", "budget")
+    first, last = run.about["years"]
+    year = last if year is None else year
+    if not first <= year <= last:
+        fix = "Choose one of them, or simulate other years"
+        raise _refusal(f"This run has no year {year}", f"Its years are {first} to {last}", fix)
     return {
         **run.about,
-        f"all_{run.about['unit']}": totals,
-        "groups": {
-            "year": year,
-            "by": group_by,
-            "results": {
-                row["group"]: {key: value for key, value in run.shown(row).items() if key not in of_country}
-                for row in run.rows
-                if row["year"] == year and row["group"] != EVERYONE
-            },
-        },
+        f"all_{run.about['unit']}": {one: run.shown(one)[0] for one in range(first, last + 1)},
+        "groups": {"year": year, "by": group_by, "results": run.shown(year)[1]},
         **({"equipment": equipment(run_id, year)} if run.about["investment_decisions"] else {}),
         "limits": run.limits,
     }
@@ -388,20 +381,16 @@ def _combinations(policies: list[Policy], vary: dict[str, list[Any]]) -> list[tu
         )
     combinations: list[tuple[Answer, list[Policy]]] = []
     for choice in itertools.product(*vary.values()):
-        changed: dict[str, Answer] = {name: {} for name in names}
-        for key, value in zip(vary, choice, strict=True):
-            name, _, parameter = key.partition(".")
-            changed[name][parameter] = value
+        tried = dict(zip(vary, choice, strict=True))
+        out = [name for name in names if tried.get(name) is False]
         # Without a policy, its parameters change nothing: they are not tried
-        changed = {name: {"": False} if new.get("") is False else new for name, new in changed.items()}
-        tried = {
-            f"{name}.{key}".rstrip("."): value for name, new in changed.items() for key, value in new.items()
-        }
-        kept = [
-            policy.model_copy(update={"parameters": policy.parameters | {k: v for k, v in new.items() if k}})
-            for policy, new in zip(policies, changed.values(), strict=True)
-            if new.get("", True)
-        ]
+        tried = {key: value for key, value in tried.items() if key in out or key.partition(".")[0] not in out}
+        kept = []
+        for name, policy in zip(names, policies, strict=True):
+            if name not in out:
+                start = f"{name}."
+                new = {key.removeprefix(start): tried[key] for key in tried if key.startswith(start)}
+                kept.append(policy.model_copy(update={"parameters": policy.parameters | new}))
         if (tried, kept) not in combinations:
             combinations.append((tried, kept))
     return combinations
@@ -409,12 +398,17 @@ def _combinations(policies: list[Policy], vary: dict[str, list[Any]]) -> list[tu
 
 def _policy(policy: Policy, years: range) -> PortfolioPolicyRequest:
     """Read a policy as the server and Python do, and write it as the screen sends it."""
-    given = {key: value for key, value in policy.parameters.items() if "." not in key}
+    given = dict(policy.parameters)
     rate = given.get("rate_schedule")
     if isinstance(rate, int | float) and not isinstance(rate, bool):
         given["rate_schedule"] = dict.fromkeys(years, rate)
-    if inside := {key: value for key, value in policy.parameters.items() if "." in key}:
-        given = _with_values_inside(given, inside, policy.policy)
+    template = find_template(policy.policy)
+    example = policy_to_dict(template.policy) if template else {}
+    for key in [key for key in given if "." in key]:  # one value inside others, which stay
+        inside, _, name = key.partition(".")
+        others = given.get(inside, example.get(inside, {}))
+        if isinstance(others, Mapping):
+            given[inside] = {**others, name: given.pop(key)}
     scenario = ScenarioConfig(
         template_name=policy.policy,
         policy=given,
@@ -427,44 +421,6 @@ def _policy(policy: Policy, years: range) -> PortfolioPolicyRequest:
     usual = {name: values.pop(name) for name in PortfolioPolicyRequest.model_fields if name in values}
     name = policy.name or policy.policy
     return PortfolioPolicyRequest(name=name, policy_type=read.policy_type, **usual, extra_params=values)
-
-
-def _with_values_inside(given: Answer, inside: Answer, policy: str) -> Answer:
-    """Change values such as ``changes.first_rate``. Those beside them stay as given, or as in the example."""
-    template = find_template(policy)
-    try:
-        usual = policy_to_dict(template.policy if template else parameters_class(policy)({}))
-    except TemplateError:
-        return given | inside  # this type does not exist: the next step says so
-    for key, value in inside.items():
-        first, *path = key.split(".")
-        try:
-            given[first] = _changed(given.get(first, usual.get(first)), path, value)
-        except (TypeError, ValueError, LookupError):
-            fix = "Name a value as in `changes.first_rate`, or `amounts.1.2` in lists, from 0"
-            raise _refusal(f"There is no value called '{key}'", f"`{first}` has no such part", fix) from None
-    return given
-
-
-def _changed(values: Any, path: list[str], new: Any) -> Any:
-    """Return a copy of a dictionary, or of a list, with one value changed at the end of the path."""
-    if not path:
-        return new
-    first, *rest = path
-    if isinstance(values, list):
-        rank = range(len(values))[int(first)]
-        return [_changed(value, rest, new) if i == rank else value for i, value in enumerate(values)]
-    return {**values, first: _changed(values.get(first), rest, new)}
-
-
-async def _check_memory(request: RunRequest) -> None:
-    size = await memory_check(
-        MemoryCheckRequest(
-            population_id=request.population_id, start_year=request.start_year, end_year=request.end_year
-        )
-    )
-    if size.should_warn:
-        raise _refusal("There is not enough memory", str(size.message), "Simulate fewer years")
 
 
 def _table_path(name: str) -> Path:
