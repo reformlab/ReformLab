@@ -15,9 +15,6 @@ export const FUELS: readonly Fuel[] = ["transport_fuel", "heating_fuel", "natura
 
 const TENTHS = Array.from({ length: 10 }, (_, i) => `decile_${i + 1}`);
 
-/** The voucher is not here: the screen does not have the fields to change it yet. */
-export const hasForm = (type: string): boolean => ["carbon_tax", TAX_REFORM].includes(type);
-
 /** A new policy with the values of a template, and a name that no other policy of the scenario has. */
 export function policyFromTemplate({ name, type, default_policy }: Template, others: Policy[]): Policy {
   const { rate_schedule, ...parameters } = default_policy;
@@ -49,9 +46,12 @@ export function pointOf(compared: StartingPoint, types: string[]): keyof typeof 
   return !voucher ? "no_tax" : tax ? "no_tax_nor_voucher" : "no_voucher";
 }
 
-/** Whether a policy of this type can join these ones. */
-export const canJoin = (policy_type: string, policies: Policy[]): boolean =>
-  policies.length === 0 || !isTaxReform([...policies, { policy_type }]);
+/** Why a policy of this type cannot join these ones, or null: the server refuses such a set. */
+export function whyNotWith(policy_type: string, policies: Policy[]): string | null {
+  if (policies.length === 0) return null;
+  if (isTaxReform([...policies, { policy_type }])) return t.policies.alone;
+  return policy_type === "energy_voucher" && policies.some((policy) => policy.policy_type === policy_type) ? t.policies.oneVoucher : null;
+}
 
 /** What the rows of a population must stand for with these policies. */
 export const unitFor = (policies: Policy[]): Unit => (isTaxReform(policies) ? "tax_household" : "household");
@@ -81,6 +81,13 @@ export function taxReformWith(changes: Changes, templates: Template[]): Policy {
     ? policyFromTemplate(known, [])
     : { name: both(() => t.policies.fromLaw), policy_type: TAX_REFORM, rate_schedule: {}, parameters: { changes } };
 }
+
+/** The values of a policy that a run cannot use: those that cannot be read, or out of their bounds. */
+export const wrongValues = (policy: Policy, templates: Template[]): Parameter[] =>
+  parametersOf(policy, templates).filter((parameter) => {
+    const value = changesOf(policy)[parameter.name];
+    return value === null || (value !== undefined && isOutOfBounds(parameter, value));
+  });
 
 export const isOutOfBounds = ({ lowest, highest }: Parameter, value: number): boolean => value < lowest || value > highest;
 
@@ -124,12 +131,14 @@ export const yearsOf = ({ startYear, endYear }: Years): number[] =>
 export const missingRates = (policy: Policy, years: Years): number[] =>
   yearsOf(years).filter((year) => policy.rate_schedule[year] === undefined);
 
-/** "€44.6 per tonne", or "€44.6 to €65 per tonne" when the rate changes over the years simulated. */
+/** "€44.6 per tonne" or "amounts × 2", and "€44.6 to €65 per tonne" when this changes over the years simulated. */
 export function rateText(policy: Policy, years: Years): string {
   const rates = yearsOf(years).flatMap((year) => policy.rate_schedule[year] ?? []);
   if (rates.length === 0) return t.policies.noRate;
-  const [low, high] = [Math.min(...rates), Math.max(...rates)].map(formatRate);
-  return t.policies.perTonne(low === high ? low : t.to(low, high));
+  const { voucher } = kindsOf([policy.policy_type]);
+  const [low, high] = [Math.min(...rates), Math.max(...rates)].map((rate) => (voucher ? formatExact(rate) : formatRate(rate)));
+  const text = low === high ? low : t.to(low, high);
+  return voucher ? t.policies.times(text) : t.policies.perTonne(text);
 }
 
 /** The fuels that at least one of the policies taxes, or the other ones, as the server names them. */
@@ -141,15 +150,19 @@ export const fuelsOf = (policies: Policy[], taxed = true): Fuel[] =>
 export const fuelsText = (fuels: readonly Fuel[]): string => listText(fuels.map((fuel) => t.theFuels[fuel])) || t.noFuel;
 
 /**
- * "Carbon tax, €80 per tonne on motor fuels". Fuels are only named when some are left out. A reform of the income tax
- * is the values it changes when `templates` say what they are, or else its name.
+ * "Carbon tax, €80 per tonne on motor fuels" or "Energy voucher, amounts × 2". Fuels are only named when some are left
+ * out. The values changed in the law are named when `templates` say what they are.
  */
 export const policiesText = (policies: Policy[], years: Years, templates: Template[] = []): string =>
   policies.map((policy) => {
-    if (isTaxReform([policy])) return changesText(policy, parametersOf(policy, templates)).join(" · ") || say(policy.name);
-    if (!hasForm(policy.policy_type)) return say(policy.name);
-    const only = fuelsOf([policy], false).length > 0;
-    return t.policies.withRate(say(policy.name), rateText(policy, years), only ? fuelsText(fuelsOf([policy])) : null);
+    const values = changesText(policy, parametersOf(policy, templates));
+    if (isTaxReform([policy])) return values.join(" · ") || say(policy.name);
+    const only = policy.policy_type === "carbon_tax" && fuelsOf([policy], false).length > 0;
+    const unnamed = values.length === 0 && Object.keys(changesOf(policy)).length > 0;
+    return [
+      t.policies.withRate(say(policy.name), rateText(policy, years), only ? fuelsText(fuelsOf([policy])) : null),
+      ...(unnamed ? [t.policies.scaleChanged] : values),
+    ].join(" · ");
   }).join(" + ");
 
 /** "2026, 2027 and 2028". */
@@ -165,11 +178,10 @@ function revenueText(redistribution: string, shares: Record<string, unknown>): s
   return redistribution === "progressive_dividend" ? t.policies.paidBackByTenth(byTenth(shares)) : t.policies.unknownUse(redistribution);
 }
 
-/** How a carbon tax changes with fuels and with income, and what becomes of its revenue; or what a reform changes. */
+/** How a carbon tax changes with fuels and with income, and what becomes of its revenue; or what another policy changes in the law. */
 export function policyText(policy: Policy, templates: Template[] = []): string[] {
   const { policy_type, parameters } = policy;
-  if (isTaxReform([policy])) return changesText(policy, parametersOf(policy, templates));
-  if (!hasForm(policy_type)) return [t.policies.noForm];
+  if (policy_type !== "carbon_tax") return changesText(policy, parametersOf(policy, templates));
   const exemptions = (parameters.exemptions ?? []) as { category?: string; rate_reduction?: number }[];
   const thresholds = (parameters.thresholds ?? []) as Record<string, unknown>[];
   const weights = (parameters.income_weights ?? {}) as Record<string, unknown>;

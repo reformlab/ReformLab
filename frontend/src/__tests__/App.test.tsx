@@ -83,12 +83,12 @@ describe("step 3", () => {
     }
   });
 
-  it("says which tax has no rate for which years", async () => {
+  it("says which tax has no value for which years", async () => {
     await openRun();
     await userEvent.clear(screen.getByLabelText("Last year"));
     await userEvent.type(screen.getByLabelText("Last year"), "2032");
-    expect(screen.getByRole("alert")).toHaveTextContent('"Carbon tax in force today" has no rate for 2031 and 2032: give one in step 1.');
-    expect(screen.getByRole("alert")).toHaveTextContent('"Extra carbon tax, paid back equally" has no rate for 2031 and 2032');
+    expect(screen.getByRole("alert")).toHaveTextContent('"Carbon tax in force today" has no value for 2031 and 2032: give one in step 1.');
+    expect(screen.getByRole("alert")).toHaveTextContent('"Extra carbon tax, paid back equally" has no value for 2031 and 2032');
     expect(button("Run the simulation")).toBeDisabled();
   });
 

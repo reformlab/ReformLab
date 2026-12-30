@@ -1,6 +1,6 @@
 # Lots 10 et suivants : toutes les politiques publiques, l'environnement d'abord
 
-Étude du 30 décembre 2026. **Le lot 10 est écrit, côté serveur** : la section 5.8 dit ce qui a été fait et ce qui diffère de l'étude. Son écran ne l'est pas. Les autres lots sont à faire. [`lot-10/`](lot-10/) garde les essais que le produit n'a pas encore remplacés, le journal (ordre des choix, des tolérances et des résultats), les [données trouvées pour les lots suivants](lot-10/data.md) et la liste des fichiers ouverts.
+Étude du 30 décembre 2026. **Le lot 10 est écrit, écran compris** : la section 5.8 dit ce qui a été fait et ce qui diffère de l'étude. Les autres lots sont à faire. [`lot-10/`](lot-10/) garde les essais que le produit n'a pas encore remplacés, le journal (ordre des choix, des tolérances et des résultats), les [données trouvées pour les lots suivants](lot-10/data.md) et la liste des fichiers ouverts.
 
 **En dix lignes**
 
@@ -302,6 +302,8 @@ Les tests qui citent les cinq types supprimés sont à revoir : au plus 11 fichi
 
 Quand les quatre plafonds bougent ensemble, de -2 000 à +9 000 €, l'erreur sur un changement de 50, 100 ou 250 € ne dépasse pas 20 000 ménages et 1,3 M€, dans la table et ses cinq variantes ; sur le niveau, 0,5 %. En dessous de 50 €, elle peut atteindre près de la moitié de l'effet : la recette dit que le résultat ne veut rien dire. Un test le refait pour les six tables.
 
+Dans `fr-households-2019`, reconstruite le même jour, la loi n'a pas bougé non plus (4 974 000 ménages, 759,8 M€). L'erreur y est plus grande, parce que chaque ligne n'a qu'un revenu, tiré au sort : 47 000 ménages et 2,76 M€ pour le dernier plafond +100, contre 53 500 et 3,09 M€. Pour 50 à 250 €, elle ne dépasse pas 35 000 ménages et 4 M€, dans les six tables. Sa recette le dit.
+
 Le même défaut a été cherché ailleurs. Les cinq variantes de la fourchette l'avaient : corrigées. Les tailles de foyer n'ont que trois valeurs, et l'utilisateur ne peut pas changer leurs bornes. L'impôt sur le revenu change de façon continue autour d'un seuil : un pas de 250 € n'y crée pas de saut (raisonnement, pas un nouveau calcul). Sur son propre tableau, l'utilisateur a les revenus qu'il donne : un tableau de peu de lignes a le même défaut, que l'outil ne peut pas corriger.
 
 **La taille de la table a été choisie sur la précision quand on change les plafonds, avant toute nouvelle comparaison avec un chiffre officiel.** L'étude coupait les revenus tous les 500 €, et aux plafonds de la loi : juste pour la loi, faux dès que l'utilisateur les change. Écart au calcul tous les 25 €, avec chaque ménage au milieu de sa tranche, quand les quatre plafonds bougent ensemble de -2 000 à +9 000 € :
@@ -344,7 +346,8 @@ L'État gagne 5,18 Md€ de plus qu'avec la loi : 5,95 de taxe, moins 0,76 de ch
 
 - Les revenus au-dessus de 20 000 € par unité sont ensemble. Un plafond plus haut est donc refusé sur ces populations, avec la raison, et accepté sur le tableau d'un utilisateur.
 - Dans `fr-households-2019`, le revenu fiscal est tiré parmi les logements du même dixième, nombre de personnes, statut d'occupation et âge. L'étude ne regardait que le dixième et les personnes.
-- Deux chèques dans un même ensemble : refus.
+- Deux chèques dans un même ensemble : refus, et l'écran n'en propose pas de second.
+- L'écran laisse choisir une population sans revenu fiscal, comme `fr-deciles-2017` : le refus vient au lancement, avec la population à prendre.
 - Les plafonds et les montants valent pour toutes les années : seul le multiplicateur change d'une année à l'autre. Des plafonds par année demanderaient une autre forme de paramètre, à l'écran comme dans l'impôt sur le revenu.
 - Par voiture, logement ou chauffage, la réponse du serveur prévient de ne pas conclure sur ceux qui ont droit au chèque.
 
@@ -352,7 +355,7 @@ L'État gagne 5,18 Md€ de plus qu'avec la loi : 5,95 de taxe, moins 0,76 de ch
 
 | Lot | Contenu | Fini quand | Dépend de | Risque |
 |---|---|---|---|---|
-| **10** | Chèque énergie, loi en vigueur de chaque politique, ménage des types | Voir 5.7 | Lots 8 bis et 9 fusionnés | **Faible.** Serveur écrit (5.8), écran à faire |
+| **10** | Chèque énergie, loi en vigueur de chaque politique, ménage des types | Voir 5.7 | Lots 8 bis et 9 fusionnés | **Faible.** Écrit (5.8) |
 | **11** | `car_purchase` : aide à l'achat, revenu par part, montant saisi par l'utilisateur | Sans le bonus de 2022 : -18,9 % à 5 points près ; barème réel de 2022 : bonus moyen à 15 % de 5 375 €. Ne pas comparer les totaux : le SDES compte 125 000 électriques neuves, l'IPP 93 400 | 10. `investment.json` pour `fr-types-2019` (retire `fr-deciles-2017`) | **Moyen.** Sensibilités du simple au triple |
 | **11 bis** | Malus réel, CO2 et masse | Recette des ménages 2022 à 25 % de 101 M€ | Base européenne ouverte | **Fort.** Sans elle, **ne pas le faire** et l'écrire |
 | **12** | `renovation_aid`, à dossiers constants | Barème de 2024 : aide par dixième à 10 % du SDES, total à 10 % de 784,7 M€ | 10. Barème de 2024, à retrouver | **Moyen.** Règle instable |
