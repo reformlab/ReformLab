@@ -18,7 +18,7 @@ from reformlab.computation.exceptions import ApiMappingError
 from reformlab.computation.types import PopulationData
 from reformlab.data.weights import WEIGHT_COLUMN, household_weights, unit_of, weighted_quantile
 from reformlab.orchestrator.panel import meaning
-from reformlab.population.library import RECIPE_FILE, Population, PopulationLibrary
+from reformlab.population.library import BUILD_AGAIN, RECIPE_FILE, Population, PopulationLibrary
 from reformlab.population.table import COLUMNS, PopulationError, columns_by_name, extension_of, read_table
 from reformlab.server.dependencies import get_adapter, get_population_library
 from reformlab.server.models import (
@@ -36,6 +36,7 @@ from reformlab.server.models import (
     PopulationProfileResponse,
     Problem,
     TableColumn,
+    why_wrong,
 )
 from reformlab.templates.schema import PolicyConfig, TaxBenefitParameters
 from reformlab.templates.tax_benefit import INCOME_YEAR
@@ -96,7 +97,7 @@ def upload_population(
                         Text(f"The limit is {limit} MB", f"La limite est de {limit} Mo"),
                         Text(
                             "Save the table as Parquet, which is smaller, or keep fewer columns",
-                            "Enregistrez la table en Parquet, plus léger, ou gardez moins de colonnes",
+                            "Enregistrez le tableau en Parquet, plus léger, ou gardez moins de colonnes",
                         ),
                         status_code=413,
                     )
@@ -251,20 +252,14 @@ def _detail(population: Population) -> PopulationDetailResponse:
             }
         )
     except (ValidationError, AttributeError, TypeError) as exc:
-        reason = said(exc)
-        if isinstance(exc, ValidationError):
-            errors = (f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in exc.errors())
-            reason = Text.same("; ".join(errors))
+        reason = why_wrong(exc.errors()) if isinstance(exc, ValidationError) else said(exc)
         raise PopulationError(
             Text(
                 f"The description of the population '{population.id}' cannot be read",
                 f"La description de la population « {population.id} » ne peut pas être lue",
             ),
             Text(f"{RECIPE_FILE}: {reason.en}", f"{RECIPE_FILE} : {reason.fr}"),
-            Text(
-                "Build this population again, or upload its table on the screen",
-                "Construisez de nouveau cette population, ou importez sa table à l'écran",
-            ),
+            BUILD_AGAIN,
         ) from exc
 
 

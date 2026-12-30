@@ -64,6 +64,9 @@ class GroupingRefused(Refusal):
     """The results cannot be grouped as asked. Raised before the run starts."""
 
 
+RUN_AGAIN = Text("Run the simulation again", "Relancez la simulation")
+
+
 class HouseholdsNotKept(SimulationError):
     """What is asked needs every household, and the run only kept its results by group."""
 
