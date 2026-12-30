@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from reformlab.data.weights import ROW_STANDS_FOR, Unit
-from reformlab.text import Refusal, Text, listed, number
+from reformlab.text import Refusal, Text, Written, in_both, listed, number
 
 if TYPE_CHECKING:
     from reformlab.governance.memory import MemoryEstimate
@@ -71,10 +71,12 @@ RUN_AGAIN = Text("Run the simulation again", "Relancez la simulation")
 class HouseholdsNotKept(SimulationError):
     """What is asked needs every household, or tax household, and the run only kept its results by group."""
 
-    def __init__(self, need: Text, columns: Sequence[str], unit: Unit) -> None:
+    def __init__(self, need: Text, columns: Sequence[Written], unit: Unit) -> None:
         one, several = ROW_STANDS_FOR[unit]
-        tenth = Text(f"tenth of {several.en}", f"dixième de {several.fr}")
-        kept = listed([Text("year", "année"), tenth, *columns])
+        names = [Text("year", "année"), Text(f"tenth of {several.en}", f"dixième de {several.fr}")]
+        for name in map(in_both, columns):
+            names.append(Text(name.en[:1].lower() + name.en[1:], name.fr[:1].lower() + name.fr[1:]))
+        kept = listed(names)
         super().__init__(
             Text(f"{need.en} needs every {one.en}", f"{need.fr} demande le détail de chaque {one.fr}"),
             Text(
