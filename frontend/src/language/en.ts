@@ -362,7 +362,7 @@ export const en = {
     comparedWith: "Effects compared with",
     compareWith: {
       current_law: "Today's law: the carbon tax already in fuel prices",
-      no_carbon_tax: "No carbon tax at all",
+      none: "No carbon tax at all",
     } as Record<ComparisonPoint, string>,
     comparedWithLaw: (year: number) => `The law applied to the incomes of ${year}, without the reform`,
     keptOnServer: "Results kept on the server",
@@ -435,7 +435,7 @@ export const en = {
     noName: "Run without a name",
     noPopulation: "Population not recorded",
     purchases: "with purchases of cars and heating systems",
-    noTax: "compared with no carbon tax",
+    comparedWith: (point: string) => `compared with ${point}`,
     onlyGroups: "only groups kept",
     notFinished: "did not finish",
     gone: "results no longer on the server",
@@ -452,10 +452,14 @@ export const en = {
   },
 
   /** What the effects start from, as a thing then in a sentence, and how tenths are sorted. */
-  points: { current_law: "today's law", no_carbon_tax: "no carbon tax", tax_law: "the law before the reform" } as Record<StartingPoint, string>,
+  points: {
+    current_law: "today's law", no_tax: "no carbon tax", no_voucher: "no energy voucher",
+    no_tax_nor_voucher: "no carbon tax and no energy voucher", tax_law: "the law before the reform",
+  } as Record<Exclude<StartingPoint, "none"> | "no_tax" | "no_voucher" | "no_tax_nor_voucher", string>,
   under: {
-    current_law: "under today's law", no_carbon_tax: "without a carbon tax", tax_law: "before the reform",
-  } as Record<StartingPoint, string>,
+    current_law: "under today's law", no_tax: "without a carbon tax", no_voucher: "without an energy voucher",
+    no_tax_nor_voucher: "without a carbon tax or an energy voucher", tax_law: "before the reform",
+  } as Record<Exclude<StartingPoint, "none"> | "no_tax" | "no_voucher" | "no_tax_nor_voucher", string>,
   sorted: {
     standard_of_living: {
       lowest: "lowest standard of living",
@@ -550,6 +554,32 @@ export const en = {
     listed: "The sources are listed in step 2, under Sources and checks.",
     official: (gap: string, amount: string) => `Compared with an official costing, gap of ${gap}: ${amount}. Source:`,
     notVerified: "Not verified: ReformLab has no official costing to compare this result with.",
+  },
+
+  /** What the results of an energy voucher say. */
+  voucher: {
+    /** Instead of the same ones of `effects`, then only when there is no carbon tax with it. */
+    effects: {
+      allGain: (statePays: boolean) => `every tenth of households gains income${statePays ? ": the State pays" : ""}`,
+    },
+    alone: {
+      title: "Who gains, who loses?",
+      budget: "Change in the State budget",
+      leftOut: "Taxes and the other benefits do not change.",
+      taxByInput: "Households entitled to the voucher with each input",
+      estimates: (years: string) =>
+        `The population describes ${years}, whatever the year simulated: the range does not cover what changed since.`,
+    },
+    todayStart: "Compared with today's law, counted as the energy voucher of 2025 in every year simulated. The policy replaces it.",
+    noneStart: "Compared with no energy voucher at all, not with today's law, which has one.",
+    neitherStart: "Compared with no carbon tax and no energy voucher at all, not with today's law, which has both.",
+    alsoToday: "Today's law also has the energy voucher of 2025.",
+    bothReplaced: "The policies replace this tax and this voucher.",
+    eachReplaces: "Each run replaces the tax, the voucher or both, depending on its policies. A tax also replaces the one of today on the fuels that it leaves out.",
+    cost: "Cost of the vouchers",
+    entitled: "Households entitled to the voucher",
+    knownErrors: "Known errors on the energy voucher, explained in step 2 under Sources and checks:",
+    knownError: (name: string, ours: string, published: string, unit: string) => `${name}: ${ours} here, ${published} published (${unit})`,
   },
 
   /** What the results of a reform of the income tax say. */

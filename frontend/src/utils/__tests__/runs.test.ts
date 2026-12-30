@@ -13,7 +13,7 @@ it.each<[string, Partial<ResultListItem>, string[]]>([
   ["the population", { population_name: "mine.csv" }, ["My tax (A hundred made-up households)", "My tax (mine.csv)"]],
   ["the years", { end_year: 2026 }, ["My tax (2026–2030)", "My tax (2026)"]],
   ["the purchases", { investment_decisions: true }, ["My tax", "My tax (with purchases of cars and heating systems)"]],
-  ["the starting point", { compare_with: "no_carbon_tax" }, ["My tax", "My tax (compared with no carbon tax)"]],
+  ["the starting point", { compare_with: "none" }, ["My tax", "My tax (compared with no carbon tax)"]],
   ["the minute", { timestamp: "2026-03-08T08:26:10" }, ["My tax (Mar 08, 2026, 08:25 AM)", "My tax (Mar 08, 2026, 08:26 AM)"]],
   ["the second", { timestamp: "2026-03-08T08:25:11" }, ["My tax (Mar 08, 2026, 08:25:10 AM)", "My tax (Mar 08, 2026, 08:25:11 AM)"]],
 ])("two runs of the same name are told apart by %s when it is what differs", (_what, other, titles) => {
@@ -21,7 +21,7 @@ it.each<[string, Partial<ResultListItem>, string[]]>([
 });
 
 it("the line of a run says the choices of step 3 that are not the usual ones", () => {
-  expect(aboutRun(mockRun({ timestamp: AT, keep: "groups", investment_decisions: true, compare_with: "no_carbon_tax" }))).toBe(
+  expect(aboutRun(mockRun({ timestamp: AT, keep: "groups", investment_decisions: true, compare_with: "none" }))).toBe(
     "A hundred made-up households · 2026–2030 · with purchases of cars and heating systems · compared with no carbon tax · " +
       "Mar 08, 2026, 08:25 AM · only groups kept",
   );
