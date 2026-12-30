@@ -180,8 +180,8 @@ async def simulate(
     ctx: Context[Any, Any],
     population: Annotated[str, Field(description="Id of a population")],
     policies: Annotated[list[Policy], Field(description="Simulated together: their amounts add up")],
-    first_year: int,
-    last_year: Annotated[int | None, Field(description="By default, the first year only")] = None,
+    start_year: int,
+    end_year: Annotated[int | None, Field(description="By default, the first year only")] = None,
     vary: Annotated[
         dict[str, Annotated[list[Any], Field(min_length=1)]],
         Field(
@@ -213,8 +213,8 @@ async def simulate(
     better than the other whatever the input.
     """
     found = get_population_library().find(population)
-    last = first_year if last_year is None else last_year
-    years = range(first_year, last + 1)
+    last = start_year if end_year is None else end_year
+    years = range(start_year, last + 1)
     rows = int(found.recipe["output"]["rows"]) * len(years)
     asked = [
         (
@@ -223,7 +223,7 @@ async def simulate(
                 portfolio_name=", ".join([title, *(f"{key} = {value}" for key, value in tried.items())]),
                 policies=[_policy(policy, years) for policy in kept],
                 population_id=population,
-                start_year=first_year,
+                start_year=start_year,
                 end_year=last,
                 compare_with=compare_with,
                 investment_decisions=investment_decisions,
