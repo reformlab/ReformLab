@@ -3,6 +3,7 @@
 /** What the screen calls a run. Everything is read in the run: the scenario or the library may have changed since. */
 
 import type { ResultListItem } from "@/api/types";
+import { say, t } from "@/language";
 import { formatTimestamp } from "@/utils/formatters";
 import { policiesText } from "@/utils/policies";
 
@@ -10,7 +11,8 @@ import { policiesText } from "@/utils/policies";
 export const computedText = (run: ResultListItem): string =>
   policiesText(run.policies, { startYear: run.start_year, endYear: run.end_year });
 
-export const runTitle = (run: ResultListItem): string => run.portfolio_name || computedText(run) || "Run without a name";
+export const runTitle = (run: ResultListItem): string =>
+  say(run.portfolio_name ?? "") || computedText(run) || t.runs.noName;
 
 /** What a run computed, when its title does not already say it. */
 export const underTitle = (run: ResultListItem): string | null => {
@@ -20,21 +22,43 @@ export const underTitle = (run: ResultListItem): string | null => {
 
 export const yearsText = (first: number, last: number): string => (first === last ? String(first) : `${first}–${last}`);
 
-/** The population, the years simulated and when the run was made. */
+const populationText = (run: ResultListItem): string =>
+  say(run.population_name ?? run.population_id ?? t.runs.noPopulation);
+
+/** The choices of step 3 that are not the usual ones. */
+const choicesOf = (run: ResultListItem): string[] => [
+  ...(run.investment_decisions ? [t.runs.purchases] : []),
+  ...(run.compare_with === "no_carbon_tax" ? [t.runs.noTax] : []),
+];
+
+/** The population, the years simulated, the choices of step 3 and when the run was made. */
 export function aboutRun(run: ResultListItem): string {
   return [
-    run.population_name ?? run.population_id ?? "Population not recorded",
+    populationText(run),
     yearsText(run.start_year, run.end_year),
+    ...choicesOf(run),
     formatTimestamp(run.timestamp),
-    ...(run.keep === "groups" ? ["only groups kept"] : []),
+    ...(run.keep === "groups" ? [t.runs.onlyGroups] : []),
   ].join(" · ");
 }
 
-/** A title for each run that no other one has: with what it computed, or else with when it was made. */
+/** What can tell apart runs of the same name, from the most telling to the surest. */
+const DETAILS: ((run: ResultListItem) => string)[] = [
+  populationText,
+  (run) => yearsText(run.start_year, run.end_year),
+  (run) => choicesOf(run).join(", "),
+  (run) => formatTimestamp(run.timestamp),
+  (run) => formatTimestamp(run.timestamp, "full"),
+];
+
+/** A title for each run that no other one has: with what it computed, or else with the first detail that differs. */
 export function distinctTitles(runs: ResultListItem[]): string[] {
-  const forms = [runTitle, (run: ResultListItem) => [runTitle(run), underTitle(run)].filter(Boolean).join(": ")];
-  return runs.map((run) => {
-    const alone = forms.find((form) => runs.filter((other) => form(other) === form(run)).length === 1);
-    return alone ? alone(run) : `${runTitle(run)} (${formatTimestamp(run.timestamp)})`;
-  });
+  const forms = [
+    runTitle,
+    (run: ResultListItem) => [runTitle(run), underTitle(run)].filter(Boolean).join(t.colon),
+    ...DETAILS.map((detail) => (run: ResultListItem) => `${runTitle(run)}${detail(run) && ` (${detail(run)})`}`),
+  ];
+  const alone = (form: (run: ResultListItem) => string, run: ResultListItem) =>
+    runs.filter((other) => form(other) === form(run)).length === 1;
+  return runs.map((run) => (forms.find((form) => alone(form, run)) ?? forms[forms.length - 1])(run));
 }

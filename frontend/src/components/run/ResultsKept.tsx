@@ -3,7 +3,9 @@
 /** Choose what a run saves: every household, or only its results by group. */
 
 import type { GroupColumnsResponse, Keep } from "@/api/types";
+import { t } from "@/language";
 import { formatNumber } from "@/utils/formatters";
+import { labelOf } from "@/utils/population";
 import {
   columnLabel,
   groupsPerYear,
@@ -25,13 +27,15 @@ interface ResultsKeptProps {
 
 const SHOWN_VALUES = 6;
 
-function valuesText(values: GroupColumnsResponse["columns"][number]["values"]): string {
-  const shown = values.slice(0, SHOWN_VALUES).map((value) => (value === null || value === "" ? "empty" : String(value)));
-  return values.length > SHOWN_VALUES ? `${shown.join(", ")}… (${values.length} values)` : shown.join(", ");
+function valuesText({ values, labels }: GroupColumnsResponse["columns"][number]): string {
+  const shown = values.slice(0, SHOWN_VALUES)
+    .map((value) => (value === null || value === "" ? t.kept.empty : labelOf(labels, value)))
+    .join(", ");
+  return values.length > SHOWN_VALUES ? t.kept.values(shown, values.length) : shown;
 }
 
 export function ResultsKept({ about, hasPopulation, years, keep, groupBy, onChange }: ResultsKeptProps) {
-  const rows = (count: number) => `${formatNumber(count)} ${count === 1 ? "row" : "rows"} per year`;
+  const rows = (count: number) => t.kept.rows(formatNumber(count), count === 1);
   const missing = about ? missingColumns(groupBy, about) : [];
   const toggle = (name: string, chosen: boolean) => {
     onChange(keep, chosen ? [...groupBy, name] : groupBy.filter((other) => other !== name));
@@ -39,23 +43,23 @@ export function ResultsKept({ about, hasPopulation, years, keep, groupBy, onChan
   const choices: { value: Keep; label: string; text: string; size: string | null }[] = [
     {
       value: "households",
-      label: "Keep every household",
-      text: "You can export the households, and choose later the column that groups the results.",
+      label: t.kept.all,
+      text: t.kept.allText,
       size: about && years > 0 ? `${rows(about.rows)}, ${householdsSize(about.rows, years)}` : null,
     },
     {
       value: "groups",
-      label: "Keep groups only",
-      text: "Totals by year and tenth of households, and by the columns you choose. The effects, the budget and the range are the same. No export of the households, and no other column later.",
+      label: t.kept.groups,
+      text: t.kept.groupsText,
       size: about && years > 0
-        ? `At most ${rows(groupsPerYear(groupBy, about))}, ${groupsSize(groupsPerYear(groupBy, about), years)}`
+        ? `${t.kept.atMost(rows(groupsPerYear(groupBy, about)))}, ${groupsSize(groupsPerYear(groupBy, about), years)}`
         : null,
     },
   ];
 
   return (
     <fieldset className="space-y-3">
-      <legend className="text-sm font-semibold text-slate-700">Results kept</legend>
+      <legend className="text-sm font-semibold text-slate-700">{t.kept.title}</legend>
       {choices.map(({ value, label, text, size }) => (
         <div key={value} className="flex items-start gap-3">
           <input
@@ -78,12 +82,10 @@ export function ResultsKept({ about, hasPopulation, years, keep, groupBy, onChan
 
       {keep === "groups" ? (
         <fieldset className="space-y-2 rounded-lg border border-slate-200 bg-white p-3">
-          <legend className="px-1 text-xs font-medium text-slate-700">Group by tenth, and by up to {MAX_COLUMNS} columns</legend>
-          {!hasPopulation ? <p className="text-xs text-slate-500">Choose a population first.</p> : null}
+          <legend className="px-1 text-xs font-medium text-slate-700">{t.kept.groupBy(MAX_COLUMNS)}</legend>
+          {!hasPopulation ? <p className="text-xs text-slate-500">{t.firstAPopulation}</p> : null}
           {hasPopulation && about?.columns.length === 0 ? (
-            <p className="text-xs text-slate-500">
-              This population has no column to group by. The results are kept by tenth of households.
-            </p>
+            <p className="text-xs text-slate-500">{t.kept.noColumn}</p>
           ) : null}
           {missing.map((name) => (
             <div key={name} className="flex items-start gap-3">
@@ -95,7 +97,7 @@ export function ResultsKept({ about, hasPopulation, years, keep, groupBy, onChan
                 onChange={() => { toggle(name, false); }}
               />
               <label htmlFor={`group-by-${name}`} role="alert" className="text-xs text-red-600">
-                This population has no column {name} to group by: untick it.
+                {t.kept.columnGone(name)}
               </label>
             </div>
           ))}
@@ -115,7 +117,7 @@ export function ResultsKept({ about, hasPopulation, years, keep, groupBy, onChan
                 <div className="min-w-0 text-xs">
                   <label htmlFor={`group-by-${column.name}`} className="text-slate-700">{columnLabel(column)}</label>
                   <p id={`group-by-${column.name}-values`} className="break-words text-slate-500">
-                    {column.meaning ? `${column.name}: ` : ""}{valuesText(column.values)}
+                    {column.meaning ? `${column.name}${t.colon}` : ""}{valuesText(column)}
                   </p>
                 </div>
               </div>

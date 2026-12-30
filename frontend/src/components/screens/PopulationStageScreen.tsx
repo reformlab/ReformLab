@@ -12,6 +12,7 @@ import { PopulationExplorer, type ExplorerTab } from "@/components/population/Po
 import { PopulationUploadZone } from "@/components/population/PopulationUploadZone";
 import { Button } from "@/components/ui/button";
 import { useAppState } from "@/contexts/AppContext";
+import { t } from "@/language";
 import { toastError } from "@/utils/errors";
 
 export function PopulationStageScreen() {
@@ -25,7 +26,7 @@ export function PopulationStageScreen() {
       if (scenario.populationId === id) changeScenario({ populationId: "" });
       void refetchPopulations();
     } catch (error) {
-      toastError(error, "The population was not deleted");
+      toastError(error, t.populations.notDeleted);
     }
   }
 
@@ -36,18 +37,18 @@ export function PopulationStageScreen() {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-lg font-semibold text-slate-900">Choose the households</h1>
+        <h1 className="text-lg font-semibold text-slate-900">{t.populations.title}</h1>
         <Button size="sm" variant="outline" onClick={() => { setUploadOpen(true); }}>
-          <Upload className="h-3.5 w-3.5" /> Upload your own table
+          <Upload className="h-3.5 w-3.5" /> {t.populations.upload}
         </Button>
       </div>
 
       {populations.length === 0 ? (
         <p role="status" className="py-16 text-center text-sm text-slate-600">
-          {populationsLoading ? "Loading populations…" : "No population is available: upload your own table."}
+          {populationsLoading ? t.populations.loading : t.populations.none}
         </p>
       ) : null}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <div tabIndex={-1} className="grid gap-3 outline-none sm:grid-cols-2 xl:grid-cols-3">
         {populations.map((population) => (
           <PopulationCard
             key={population.id}
@@ -63,7 +64,7 @@ export function PopulationStageScreen() {
         ))}
       </div>
 
-      <NextStep to="run" missing={scenario.populationId === "" ? "Choose a population first." : null} />
+      <NextStep to="run" missing={scenario.populationId === "" ? t.firstAPopulation : null} />
 
       {uploadOpen ? (
         <PopulationUploadZone

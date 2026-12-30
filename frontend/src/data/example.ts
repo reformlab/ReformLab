@@ -8,15 +8,9 @@
  */
 
 import type { Policy } from "@/api/types";
+import { both, t, type Written } from "@/language";
 
-export const EXAMPLE_NAME = "Example: a higher carbon tax, paid back equally";
-
-export const EXAMPLE_NOTE =
-  "This is an example, not a proposal. It keeps today's carbon tax of €44.60 per tonne of CO2, adds €55.40 to reach " +
-  "€100, and pays the extra back to every household in equal parts. A household that uses little fuel gets back more " +
-  "than it pays; one that uses a lot pays more than it gets back.";
-
-function carbonTax(name: string, rate: number, redistribution_type: string): Policy {
+function carbonTax(name: Written, rate: number, redistribution_type: string): Policy {
   return {
     name,
     policy_type: "carbon_tax",
@@ -25,11 +19,11 @@ function carbonTax(name: string, rate: number, redistribution_type: string): Pol
   };
 }
 
-export const EXAMPLE = {
-  name: EXAMPLE_NAME,
+export const example = () => ({
+  name: both(() => t.example.name),
   policies: [
-    carbonTax("Carbon tax in force today", 44.6, ""),
-    carbonTax("Extra carbon tax, paid back equally", 55.4, "lump_sum"),
+    carbonTax(both(() => t.example.today), 44.6, ""),
+    carbonTax(both(() => t.example.extra), 55.4, "lump_sum"),
   ],
   populationId: "fr-types-2019",
-};
+});

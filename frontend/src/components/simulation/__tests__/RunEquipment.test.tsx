@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/api/indicators", () => ({ getInvestment: vi.fn() }));
 
+import { text } from "@/__tests__/mock-library";
 import { ApiError } from "@/api/client";
 import { getInvestment } from "@/api/indicators";
 import type { InvestmentResponse } from "@/api/types";
@@ -24,7 +25,7 @@ const equipment = {
     ...byTenth("policies", [0.5, 30, 0.9, 29]),
     ...byTenth("current_law", [0.5, 30, 0.8, 29.5]),
   },
-  metadata: { current_law_rate: 44.6, assumptions: ["Neither the price of the new car nor the energy it saves."] },
+  metadata: { current_law_rate: 44.6, assumptions: [text("Neither the price of the new car nor the energy it saves.")] },
 } as InvestmentResponse;
 
 describe("RunEquipment", () => {
@@ -47,7 +48,7 @@ describe("RunEquipment", () => {
   });
 
   it("says why there is nothing to show", async () => {
-    vi.mocked(getInvestment).mockRejectedValue(new ApiError({ error: "", what: "w", why: "It was run without them", fix: "f", status_code: 422 }));
+    vi.mocked(getInvestment).mockRejectedValue(new ApiError({ what: "w", why: "It was run without them", fix: "f" }));
     render(<RunEquipment runId="run-1" year={2030} />);
     expect(await screen.findByText(/It was run without them/)).toBeInTheDocument();
   });

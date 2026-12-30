@@ -9,12 +9,12 @@ import { beforeEach, describe, expect, it } from "vitest";
 import App from "@/App";
 import { effectsOf } from "@/components/comparison/__tests__/run-figures";
 import { AppProvider } from "@/contexts/AppContext";
-import { EXAMPLE_NAME, EXAMPLE_NOTE } from "@/data/example";
+import { t } from "@/language";
 import exampleRun from "./fixtures/example-run.json";
-import { mockPopulation, mockRun, mockTemplate } from "./mock-library";
+import { mockPopulation, mockRun, mockTemplate, text } from "./mock-library";
 import { answer, button, click, late, openApp, refused, sent, sentTo } from "./open-app";
 
-const RUN = mockRun({ portfolio_name: EXAMPLE_NAME, population_id: "fr-types-2019" });
+const RUN = mockRun({ portfolio_name: exampleRun.portfolio_name, population_id: "fr-types-2019" });
 const steps = () => within(screen.getByRole("navigation", { name: "Steps" }));
 const go = (address: string) => act(async () => {
   window.location.hash = address;
@@ -40,14 +40,14 @@ it("a newcomer logs in, reads what the tool does, runs the example and reads who
   expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/who pays for a carbon tax among French households/);
 
   await click("Try the example");
-  expect(screen.getByRole("note")).toHaveTextContent(EXAMPLE_NOTE);
+  expect(screen.getByRole("note")).toHaveTextContent(t.example.note);
   await click("Run the simulation");
 
   // tests/acceptance/test_screen_requests.py sends the same file to the real server
   expect(sentTo("POST /api/runs")).toEqual([exampleRun]);
   expect(await screen.findByText(/tenth 10 loses income and tenth 1 gains some/)).toBeInTheDocument();
-  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(EXAMPLE_NAME);
-  expect(screen.getByRole("note")).toHaveTextContent(EXAMPLE_NOTE);
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(t.example.name);
+  expect(screen.getByRole("note")).toHaveTextContent(t.example.note);
   expect(steps().getAllByRole("button", { name: /, done$/ })).toHaveLength(4);
 });
 
@@ -65,7 +65,10 @@ it("a newcomer chooses a policy, then a population, then runs, and each step is 
   await click("Run the simulation");
   expect(await screen.findByText("Who pays?")).toBeInTheDocument();
   expect(sentTo("POST /api/runs")).toEqual([
-    expect.objectContaining({ portfolio_name: "Carbon tax, €44.6 to €65 per tonne", population_id: "fr-types-2019" }),
+    expect.objectContaining({
+      portfolio_name: { en: "Carbon tax, €44.6 to €65 per tonne", fr: "Carbon tax [fr], de 44,6 € à 65 € par tonne" },
+      population_id: "fr-types-2019",
+    }),
   ]);
 });
 
@@ -92,7 +95,7 @@ describe("step 3", () => {
   it("sends every choice it offers", async () => {
     answer({
       "GET /api/populations/fr-types-2019/investment-decisions": { available: true, why: null, first_year: 2020, parameters: [], assumptions: [] },
-      "GET /api/runs/group-columns?population_id=fr-types-2019": { rows: 100, columns: [{ name: "dwelling", meaning: "House or flat", values: ["flat", "house"] }] },
+      "GET /api/runs/group-columns?population_id=fr-types-2019": { rows: 100, columns: [{ name: "dwelling", meaning: text("House or flat"), values: ["flat", "house"], labels: {} }] },
     });
     await openRun();
     for (const [label, year] of [["First year", "2027"], ["Last year", "2029"]]) {
@@ -104,7 +107,8 @@ describe("step 3", () => {
     await userEvent.click(await screen.findByLabelText("House or flat"));
     await click("Run the simulation");
     expect(sentTo("POST /api/runs")).toEqual([{
-      ...exampleRun, portfolio_name: expect.stringMatching(/^Carbon tax in force today/),
+      ...exampleRun,
+      portfolio_name: { en: expect.stringMatching(/^Carbon tax in force today/), fr: expect.stringMatching(/^Taxe carbone en vigueur/) },
       start_year: 2027, end_year: 2029, compare_with: "no_carbon_tax", investment_decisions: true, keep: "groups", group_by: ["dwelling"],
     }]);
   });
@@ -119,7 +123,7 @@ describe("step 3", () => {
   });
 
   it("does not run what needs more memory than the server has", async () => {
-    answer({ "POST /api/runs/memory-check": { should_warn: true, message: "It needs 12 GB, and 8 are free" } });
+    answer({ "POST /api/runs/memory-check": { should_warn: true, message: text("It needs 12 GB, and 8 are free") } });
     await openRun();
     await click("Run the simulation");
     expect(await screen.findByRole("alert")).toHaveTextContent("It needs 12 GB, and 8 are free");
@@ -145,7 +149,7 @@ describe("the page opened again", () => {
     first.unmount();
     await openApp();
     await waitFor(() => { expect(window.location.hash).toBe("#run"); });
-    expect(button("Scenarios")).toHaveTextContent(EXAMPLE_NAME);
+    expect(button("Scenarios")).toHaveTextContent(t.example.name);
   });
 
   it.each(["#policies", "#population", "#run", "#results"])("follows a link to %s, even at the first visit", async (address) => {

@@ -5,6 +5,7 @@
 import type { InvestmentDecisions as Description, InvestmentParameter } from "@/api/types";
 import { Source } from "@/components/population/Source";
 import { Badge } from "@/components/ui/badge";
+import { say, t } from "@/language";
 import { formatExact } from "@/utils/formatters";
 import { whyNoInvestment } from "@/utils/investment";
 
@@ -19,8 +20,8 @@ interface InvestmentDecisionsProps {
 
 function valueText({ value }: InvestmentParameter): string {
   if (typeof value === "number") return formatExact(value);
-  if (Array.isArray(value)) return `by tenth: ${value.map(formatExact).join(" · ")}`;
-  return Object.entries(value).map(([year, share]) => `${year}: ${formatExact(share)}`).join(" · ");
+  if (Array.isArray(value)) return t.investment.byTenth(value.map(formatExact).join(" · "));
+  return Object.entries(value).map(([year, share]) => `${year}${t.colon}${formatExact(share)}`).join(" · ");
 }
 
 function Parameter({ parameter }: { parameter: InvestmentParameter }) {
@@ -28,26 +29,26 @@ function Parameter({ parameter }: { parameter: InvestmentParameter }) {
   return (
     <li className="space-y-0.5 border-t border-slate-100 py-2">
       <p className="font-medium text-slate-700">
-        {label} {assumption ? <Badge variant="warning" className="text-xs">assumption</Badge> : null}
+        {say(label)} {assumption ? <Badge variant="warning" className="text-xs">{t.investment.assumption}</Badge> : null}
       </p>
-      <p className="tabular-nums text-slate-900">{valueText(parameter)} <span className="text-slate-500">({unit})</span></p>
-      {tested ? <p className="tabular-nums text-slate-700">Range tested: from {formatExact(tested[0])} to {formatExact(tested[1])}</p> : null}
-      {assumption && !tested ? <p className="text-slate-700">No range tested for this value.</p> : null}
-      {assumption ? <p className="text-slate-700">{assumption}</p> : null}
-      <p className="text-slate-500">Source: <Source text={source} /></p>
+      <p className="tabular-nums text-slate-900">{valueText(parameter)} <span className="text-slate-500">({say(unit)})</span></p>
+      {tested ? <p className="tabular-nums text-slate-700">{t.investment.tested(formatExact(tested[0]), formatExact(tested[1]))}</p> : null}
+      {assumption && !tested ? <p className="text-slate-700">{t.investment.notTested}</p> : null}
+      {assumption ? <p className="text-slate-700">{say(assumption)}</p> : null}
+      <p className="text-slate-500">{t.source}{t.colon}<Source text={say(source)} /></p>
     </li>
   );
 }
 
 export function InvestmentDecisions({ description, hasPopulation, startYear, enabled, onChange }: InvestmentDecisionsProps) {
   const why = !hasPopulation
-    ? "Choose a population first."
+    ? t.firstAPopulation
     : description ? whyNoInvestment(description, startYear) : null;
   const possible = description !== null && why === null;
 
   return (
     <section className="space-y-3">
-      <h3 className="text-sm font-semibold text-slate-700">Investment decisions</h3>
+      <h3 className="text-sm font-semibold text-slate-700">{t.investment.title}</h3>
       <div className="flex items-center gap-3">
         <input
           type="checkbox"
@@ -58,29 +59,27 @@ export function InvestmentDecisions({ description, hasPopulation, startYear, ena
           onChange={(e) => { onChange(e.target.checked); }}
         />
         <label htmlFor="investment-decisions" className="text-sm text-slate-700">
-          Let households buy cars and heating systems over the years
+          {t.investment.choice}
         </label>
       </div>
       {why ? <p role={enabled ? "alert" : undefined} className={`text-xs ${enabled ? "text-red-600" : "text-slate-500"}`}>{why}</p> : null}
       <p className="text-xs text-slate-500">
-        {enabled && possible
-          ? "The energy taxed falls as electric cars and other heating systems spread. A carbon tax above or below today's changes what households choose at each purchase."
-          : "Without them, households keep the car and the heating system of the population, whatever the year."}
+        {enabled && possible ? t.investment.on : t.investment.off}
       </p>
       {possible && description ? (
         <details className="rounded-lg border border-slate-200 bg-white p-3 text-xs">
           <summary className="cursor-pointer font-medium text-slate-700">
-            Values used and their sources ({description.parameters.length})
+            {t.investment.values(description.parameters.length)}
           </summary>
           <ul className="mt-2 list-disc space-y-1 pl-4 text-slate-700">
-            {description.assumptions.map((assumption) => <li key={assumption}>{assumption}</li>)}
+            {description.assumptions.map((assumption) => <li key={assumption.en}>{say(assumption)}</li>)}
           </ul>
-          {[...new Set(description.parameters.map((parameter) => parameter.role))].map((role) => (
+          {[...new Set(description.parameters.map((parameter) => say(parameter.role)))].map((role) => (
             <section key={role} className="mt-3">
               <h4 className="font-semibold text-slate-700">{role}</h4>
               <ul>
                 {description.parameters
-                  .filter((parameter) => parameter.role === role)
+                  .filter((parameter) => say(parameter.role) === role)
                   .map((parameter) => <Parameter key={parameter.name} parameter={parameter} />)}
               </ul>
             </section>

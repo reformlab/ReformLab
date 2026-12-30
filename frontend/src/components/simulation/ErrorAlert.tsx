@@ -3,10 +3,11 @@
 /** Shared structured error display for {what, why, fix} tuples. */
 
 import { AlertCircle } from "lucide-react";
+import type { Problem } from "@/api/types";
+import { say } from "@/language";
 import { cn } from "@/lib/utils";
-import type { ErrorState } from "@/utils/errors";
 
-export function ErrorAlert({ what, why, fix, className }: ErrorState & { className?: string }) {
+export function ErrorAlert({ what, why, fix, className }: Problem & { className?: string }) {
   return (
     <div
       role="alert"
@@ -17,9 +18,9 @@ export function ErrorAlert({ what, why, fix, className }: ErrorState & { classNa
     >
       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
       <div className="space-y-0.5 text-xs">
-        <p className="font-semibold text-red-800">{what}</p>
-        <p className="text-red-700">{why}</p>
-        <p className="text-red-600">{fix}</p>
+        <p className="font-semibold text-red-800">{say(what)}</p>
+        <p className="text-red-700">{say(why)}</p>
+        <p className="text-red-600">{say(fix)}</p>
       </div>
     </div>
   );
