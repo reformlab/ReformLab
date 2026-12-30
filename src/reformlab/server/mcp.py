@@ -30,7 +30,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from reformlab.interfaces.api import ScenarioConfig, resolve_policy
-from reformlab.investment import CALIBRATION_FILE
+from reformlab.investment import load_decisions, read_decision, values_of
 from reformlab.investment.run import INVESTMENT_DECISIONS
 from reformlab.server.dependencies import (
     get_population_library,
@@ -178,7 +178,7 @@ async def _population(item: PopulationLibraryItem) -> Answer:
             for column in (await group_columns(item.id)).columns
         },
         "has_range": (folder / SENSITIVITY_FILE).exists(),
-        "investment_decisions": (folder / CALIBRATION_FILE).exists(),
+        "investment_decisions": [decision.name for decision in load_decisions(folder)],
     }
 
 
@@ -329,8 +329,12 @@ async def explain_run(run_id: str) -> Answer:
     manifest = result_of(run_id, get_result_cache(), get_result_store()).manifest
     recipe = recipe_of(run.about["population"])
     assumptions = {entry["key"].removeprefix("population."): entry["value"] for entry in manifest.assumptions}
-    if bought := assumptions.get(INVESTMENT_DECISIONS):  # read_run and `range` give the rest
-        assumptions[INVESTMENT_DECISIONS] = {key: bought[key] for key in ("assumptions", "parameters")}
+    if bought := assumptions.get(INVESTMENT_DECISIONS):  # the values: read_run gives the shares
+        shown = ("label", "value", "unit", "source")
+        assumptions[INVESTMENT_DECISIONS] = [
+            {key: entry[key] for key in shown} | {"range": tested}
+            for entry, tested in values_of([read_decision(written) for written in bought["decisions"]])
+        ]
     return {
         **run.about,
         "range": causes_of_range(run),

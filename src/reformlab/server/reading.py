@@ -17,7 +17,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from reformlab.governance.manifest import RunManifest
-from reformlab.investment import recorded_investment
+from reformlab.investment import assumptions_of, read_decision, recorded_investment
 from reformlab.population.table import PopulationError
 from reformlab.server.dependencies import (
     get_population_library,
@@ -151,7 +151,7 @@ def _limits(manifest: RunManifest, recipe: Answer) -> list[str]:
             "The range of the shares of cars and homes is not that of the effect of the policies: the same "
             "inputs also change these shares with the law in force."
         )
-        limits += bought["assumptions"]
+        limits += assumptions_of([read_decision(written) for written in bought["decisions"]])
     limits += manifest.warnings
     for check in recipe.get("checks", []):
         if not check["passed"]:
