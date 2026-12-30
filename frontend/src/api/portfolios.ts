@@ -1,75 +1,44 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/** Portfolio CRUD API functions. */
+/** The policy sets saved on the server. */
 
 import { apiFetch } from "./client";
 import type {
-  ClonePortfolioRequest,
-  CreatePortfolioRequest,
+  PolicyOverlap,
+  PortfolioContent,
   PortfolioDetailResponse,
   PortfolioListItem,
-  UpdatePortfolioRequest,
-  ValidatePortfolioRequest,
-  ValidatePortfolioResponse,
+  PortfolioPolicyRequest,
 } from "./types";
 
-/** List all saved portfolios. */
+const pathOf = (name: string) => `/api/portfolios/${encodeURIComponent(name)}`;
+
 export async function listPortfolios(): Promise<PortfolioListItem[]> {
   return apiFetch<PortfolioListItem[]>("/api/portfolios");
 }
 
-/** Get portfolio detail including all policies. */
 export async function getPortfolio(name: string): Promise<PortfolioDetailResponse> {
-  return apiFetch<PortfolioDetailResponse>(`/api/portfolios/${encodeURIComponent(name)}`);
+  return apiFetch<PortfolioDetailResponse>(pathOf(name));
 }
 
-/** Create a new portfolio. Returns version_id. */
-export async function createPortfolio(request: CreatePortfolioRequest): Promise<string> {
-  const result = await apiFetch<{ version_id: string }>("/api/portfolios", {
-    method: "POST",
-    body: JSON.stringify(request),
-  });
-  return result.version_id;
+/** Save under a new name: the server refuses a name already taken. */
+export async function createPortfolio(name: string, content: PortfolioContent): Promise<void> {
+  await apiFetch("/api/portfolios", { method: "POST", body: JSON.stringify({ name, ...content }) });
 }
 
-/** Update an existing portfolio. */
-export async function updatePortfolio(
-  name: string,
-  request: UpdatePortfolioRequest,
-): Promise<PortfolioDetailResponse> {
-  return apiFetch<PortfolioDetailResponse>(`/api/portfolios/${encodeURIComponent(name)}`, {
-    method: "PUT",
-    body: JSON.stringify(request),
-  });
+export async function updatePortfolio(name: string, content: PortfolioContent): Promise<void> {
+  await apiFetch(pathOf(name), { method: "PUT", body: JSON.stringify(content) });
 }
 
-/** Delete a portfolio by name. */
 export async function deletePortfolio(name: string): Promise<void> {
-  await apiFetch<void>(`/api/portfolios/${encodeURIComponent(name)}`, {
-    method: "DELETE",
-  });
-}
-
-/** Clone a portfolio with a new name. */
-export async function clonePortfolio(
-  name: string,
-  request: ClonePortfolioRequest,
-): Promise<PortfolioDetailResponse> {
-  return apiFetch<PortfolioDetailResponse>(
-    `/api/portfolios/${encodeURIComponent(name)}/clone`,
-    {
-      method: "POST",
-      body: JSON.stringify(request),
-    },
-  );
+  await apiFetch<void>(pathOf(name), { method: "DELETE" });
 }
 
 /** Say which of these policies add up on the same thing. Saves nothing. */
-export async function validatePortfolio(
-  request: ValidatePortfolioRequest,
-): Promise<ValidatePortfolioResponse> {
-  return apiFetch<ValidatePortfolioResponse>("/api/portfolios/validate", {
+export async function findOverlaps(policies: PortfolioPolicyRequest[]): Promise<PolicyOverlap[]> {
+  const { overlaps } = await apiFetch<{ overlaps: PolicyOverlap[] }>("/api/portfolios/validate", {
     method: "POST",
-    body: JSON.stringify(request),
+    body: JSON.stringify({ policies }),
   });
+  return overlaps;
 }

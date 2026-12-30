@@ -1,0 +1,54 @@
+{
+  "portfolio_name": "Example: a higher carbon tax, paid back equally",
+  "policies": [
+    {
+      "name": "Carbon tax in force today",
+      "policy_type": "carbon_tax",
+      "rate_schedule": {
+        "2026": 44.6,
+        "2027": 44.6,
+        "2028": 44.6,
+        "2029": 44.6,
+        "2030": 44.6
+      },
+      "exemptions": [],
+      "thresholds": [],
+      "covered_categories": [
+        "transport_fuel",
+        "heating_fuel",
+        "natural_gas"
+      ],
+      "extra_params": {
+        "redistribution_type": ""
+      }
+    },
+    {
+      "name": "Extra carbon tax, paid back equally",
+      "policy_type": "carbon_tax",
+      "rate_schedule": {
+        "2026": 55.4,
+        "2027": 55.4,
+        "2028": 55.4,
+        "2029": 55.4,
+        "2030": 55.4
+      },
+      "exemptions": [],
+      "thresholds": [],
+      "covered_categories": [
+        "transport_fuel",
+        "heating_fuel",
+        "natural_gas"
+      ],
+      "extra_params": {
+        "redistribution_type": "lump_sum"
+      }
+    }
+  ],
+  "start_year": 2026,
+  "end_year": 2030,
+  "population_id": "fr-types-2019",
+  "compare_with": "current_law",
+  "investment_decisions": false,
+  "keep": "households",
+  "group_by": []
+}

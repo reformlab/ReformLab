@@ -72,17 +72,6 @@ def test_going_back_to_an_earlier_content_makes_it_the_latest(store: PolicySetSt
     assert store.get("tax") == _tax(50.0)
 
 
-def test_what_only_the_screen_uses(store: PolicySetStore) -> None:
-    store.save(_tax(50.0), "tax", {"policies": [{"name": "Carbon tax"}]})
-    assert store.screen("tax") == {"policies": [{"name": "Carbon tax"}]}
-
-    (store.path / "tax" / "metadata.json").write_text("not json")
-    assert store.screen("tax") == {}
-
-    store.save(_tax(60.0), "tax")
-    assert not (store.path / "tax" / "metadata.json").exists()
-
-
 def test_a_deleted_set_is_gone(store: PolicySetStore) -> None:
     store.save(_tax(50.0), "tax")
     assert not store.is_free("tax")
@@ -95,8 +84,17 @@ def test_a_deleted_set_is_gone(store: PolicySetStore) -> None:
             read("tax")
 
 
-@pytest.mark.parametrize("name", ["", " ", ".", "..", "../tax", "a/b", "a\\b", " tax", "/etc"])
-def test_a_name_cannot_lead_out_of_the_store(store: PolicySetStore, name: str) -> None:
+@pytest.mark.parametrize("name", ["../tax", "/etc", "100 €/t", "100 %", "50%2F"])
+def test_a_name_with_a_slash_stays_in_the_store(store: PolicySetStore, name: str) -> None:
+    store.save(_tax(100.0), name)
+
+    assert store.names() == [name]
+    assert store.get(name) == _tax(100.0)
+    assert [path.parent.parent for path in store.path.rglob("metadata.yaml")] == [store.path]
+
+
+@pytest.mark.parametrize("name", ["", " ", ".", "..", "a\\b", " tax", "a" * 61])
+def test_a_name_that_no_folder_can_have_is_refused(store: PolicySetStore, name: str) -> None:
     for use in (store.get, store.is_free, store.delete, lambda name: store.save(_tax(1.0), name)):
         with pytest.raises(PolicyError, match="cannot be the name"):
             use(name)

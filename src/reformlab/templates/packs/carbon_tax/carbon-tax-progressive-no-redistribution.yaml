@@ -1,12 +1,9 @@
-name: "Carbon Tax - Progressive Rate, No Redistribution"
+name: "Carbon tax, higher for high incomes"
 description: >
-  Carbon tax with rates that increase for higher-income households, implementing
-  the ability-to-pay principle. All tax revenue is retained by government.
-  Note: Progressive rates require income-based rate lookup during computation,
-  which is handled by the computation module using decile-specific rate multipliers.
-  The base rate_schedule is multiplied by household-specific factors.
+  The rate goes from half of the one below for the lowest tenth of incomes to one and a half
+  for the highest. The State keeps what the tax brings in.
   The 2026 rate is the one in force in France since 2018. Later years are illustrative
-  values, not an official trajectory, nor is the scale by income official.
+  values, not an official trajectory, nor is the scale by tenth official.
 policy_type: carbon_tax
 
 year_schedule:

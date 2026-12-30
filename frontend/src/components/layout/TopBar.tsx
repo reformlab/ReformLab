@@ -1,121 +1,60 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/**
- * TopBar — 48px application top bar showing brand, scenario controls, and utility icons.
- *
- * Brand block with logo + "ReformLab" wordmark.
- * Docs and GitHub links open in new tab with security attributes.
- * Scenario controls in center-left container with visual separation.
- * Narrow screens hide secondary utilities; brand block always visible.
- * Wordmark uses Inter semibold (600) with slate-700 (#334155).
- *
- * TopBar shows current stage.
- * Scenario name opens ScenarioEntryDialog; Save button persists scenario.
- */
+/** The brand, which leads to the first page, the scenario in progress and the links to the outside. */
 
 import { useState } from "react";
-import { BookOpen, Github, Save, Settings } from "lucide-react";
+import { BookOpen, ChevronDown, Github } from "lucide-react";
 
+import { ReplacePoliciesDialog, ScenariosDialog } from "@/components/scenario/ScenariosDialog";
 import { useAppState } from "@/contexts/AppContext";
-import { STAGES } from "@/types/workspace";
-import { Separator } from "@/components/ui/separator";
-import { ScenarioEntryDialog } from "@/components/scenario/ScenarioEntryDialog";
+import { scenarioTitle } from "@/utils/scenario";
+
+const LINKS = [
+  { href: "https://docs.reform-lab.eu", label: "Documentation", Icon: BookOpen },
+  { href: "https://github.com/reformlab/reformlab", label: "Source code on GitHub", Icon: Github },
+];
 
 export function TopBar() {
-  const { activeStage, activeScenario, saveCurrentScenario, apiConnected } = useAppState();
-
-  const currentStageLabel = STAGES.find((s) => s.key === activeStage)?.label ?? activeStage;
-
-  const [scenarioDialogOpen, setScenarioDialogOpen] = useState(false);
+  const { scenario, serverReachable } = useAppState();
+  const [scenariosOpen, setScenariosOpen] = useState(false);
 
   return (
-    <div className="flex h-12 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4">
-      {/* Brand block (logo + wordmark) · Scenario controls · Stage label */}
-      <div className="flex items-center gap-x-4">
-        {/* Brand block: logo + wordmark */}
-        <div className="flex items-center gap-2">
-          <img src="/logo.svg" alt="ReformLab" className="h-6 w-auto" />
-          <span className="text-sm font-semibold text-slate-700">ReformLab</span>
-        </div>
+    <header className="flex h-12 shrink-0 items-center gap-4 border-b border-slate-200 bg-white px-4">
+      <a href="#" aria-label="ReformLab, first page" className="flex shrink-0 items-center gap-2">
+        <img src="/logo.svg" alt="" className="h-6 w-auto" />
+        <span className="text-sm font-semibold text-slate-700">ReformLab</span>
+      </a>
+      <button
+        type="button"
+        aria-label="Scenarios"
+        className="flex min-w-0 items-center gap-1 rounded border border-slate-200 px-2 py-1 text-sm text-slate-700 hover:bg-slate-50"
+        onClick={() => { setScenariosOpen(true); }}
+      >
+        <span className="truncate">{scenarioTitle(scenario) || "New scenario"}</span>
+        <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+      </button>
 
-        {/* Scenario controls: name (clickable) + Save button */}
-        <div className="flex items-center gap-2">
-          {/* Scenario name (clickable) */}
-          <button
-            type="button"
-            className="text-sm text-slate-500 truncate max-w-48 hover:text-slate-700 transition-colors"
-            aria-label="Switch scenario"
-            title={activeScenario?.name ?? "No scenario"}
-            onClick={() => setScenarioDialogOpen(true)}
+      <div className="ml-auto flex shrink-0 items-center gap-3">
+        {serverReachable ? null : (
+          <p role="alert" className="text-xs font-medium text-amber-700">The server does not answer: nothing can be run or saved.</p>
+        )}
+        {LINKS.map(({ href, label, Icon }) => (
+          <a
+            key={href}
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={label}
+            title={label}
+            className="hidden text-slate-500 hover:text-slate-700 md:block"
           >
-            {activeScenario?.name ?? "No scenario"}
-          </button>
-
-          {/* Save scenario button */}
-          <button
-            type="button"
-            className="text-slate-500 hover:text-slate-700 transition-colors disabled:opacity-40 disabled:pointer-events-none"
-            aria-label="Save scenario"
-            disabled={!activeScenario}
-            onClick={saveCurrentScenario}
-          >
-            <Save className="h-4 w-4" />
-          </button>
-        </div>
-
-        <Separator orientation="vertical" className="h-5 mx-1" />
-
-        {/* Stage label */}
-        <span className="text-lg font-semibold text-slate-900">{currentStageLabel}</span>
+            <Icon className="h-4 w-4" />
+          </a>
+        ))}
       </div>
 
-      {/* Utility icons: docs, GitHub, API status, Settings */}
-      <div className="flex items-center gap-3">
-        {/* Documentation link */}
-        <a
-          href="https://reform-lab.eu"
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="Open documentation at reform-lab.eu"
-          title="Open documentation at reform-lab.eu"
-          className="hidden md:flex items-center text-slate-500 hover:text-slate-700 transition-colors"
-        >
-          <BookOpen className="h-4 w-4" />
-        </a>
-
-        {/* GitHub link */}
-        <a
-          href="https://github.com/reformlab/reformlab"
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="View source code on GitHub"
-          title="View source code on GitHub"
-          className="hidden md:flex items-center text-slate-500 hover:text-slate-700 transition-colors"
-        >
-          <Github className="h-4 w-4" />
-        </a>
-
-        {/* API status indicator */}
-        <div
-          role="status"
-          aria-live="polite"
-          className="flex items-center gap-1.5"
-          title={apiConnected ? "Backend API is reachable" : "Cannot reach backend API"}
-        >
-          <div className={`h-2 w-2 rounded-full ${apiConnected ? "bg-emerald-500" : "bg-amber-500 animate-pulse"}`} />
-          <span className={`hidden md:inline text-xs ${apiConnected ? "text-slate-400" : "text-amber-600 font-medium"}`}>
-            {apiConnected ? "API" : "Disconnected"}
-          </span>
-        </div>
-
-        {/* Settings icon (display-only, decorative - hidden from screen readers) */}
-        <div className="hidden md:flex items-center text-slate-500" aria-hidden="true">
-          <Settings className="h-4 w-4" />
-        </div>
-      </div>
-
-      {/* Scenario entry dialog */}
-      <ScenarioEntryDialog open={scenarioDialogOpen} onOpenChange={setScenarioDialogOpen} />
-    </div>
+      {scenariosOpen ? <ScenariosDialog onClose={() => { setScenariosOpen(false); }} /> : null}
+      <ReplacePoliciesDialog />
+    </header>
   );
 }

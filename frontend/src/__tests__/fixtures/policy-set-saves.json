@@ -1,6 +1,6 @@
 {
   "create": {
-    "name": "daily-work",
+    "name": "Daily work",
     "description": "",
     "policies": [
       {
@@ -10,8 +10,7 @@
         "exemptions": [],
         "thresholds": [],
         "covered_categories": ["transport_fuel", "heating_fuel", "natural_gas"],
-        "extra_params": { "redistribution_type": "" },
-        "editable_parameter_groups": []
+        "extra_params": { "redistribution_type": "" }
       }
     ]
   },
@@ -25,8 +24,7 @@
         "exemptions": [],
         "thresholds": [],
         "covered_categories": ["transport_fuel", "heating_fuel", "natural_gas"],
-        "extra_params": { "redistribution_type": "" },
-        "editable_parameter_groups": []
+        "extra_params": { "redistribution_type": "" }
       }
     ]
   }

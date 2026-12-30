@@ -53,6 +53,10 @@ def portfolio_from_dict(data: Mapping[str, Any]) -> PolicyPortfolio:
         ) from None
 
 
+# As the screen calls them
+_WORDS = {"transport_fuel": "motor fuels", "heating_fuel": "heating oil"}
+
+
 @dataclass(frozen=True)
 class Overlap:
     """Two policies of a set that apply to the same thing in the same years: their amounts add up.
@@ -85,7 +89,7 @@ def find_overlaps(portfolio: PolicyPortfolio) -> tuple[Overlap, ...]:
         if not years or not (categories or same_type):
             continue
         names = " and ".join(f"{index + 1} ({config.name})" for index, config in ((i, first), (j, second)))
-        subject = ", ".join(category.replace("_", " ") for category in categories)
+        subject = ", ".join(_WORDS.get(category, category.replace("_", " ")) for category in categories)
         in_a_row = len(years) > 1 and years[-1] - years[0] == len(years) - 1
         period = f"{years[0]} to {years[-1]}" if in_a_row else ", ".join(map(str, years))
         what = f"both apply to {subject}" if subject else "are of the same type"

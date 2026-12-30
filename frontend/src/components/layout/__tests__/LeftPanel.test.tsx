@@ -6,27 +6,27 @@ import userEvent from "@testing-library/user-event";
 import { LeftPanel } from "@/components/layout/LeftPanel";
 
 describe("LeftPanel", () => {
-  it("renders children when expanded", () => {
+  it("shows its title and its content when open", () => {
     render(
       <LeftPanel collapsed={false} onToggle={vi.fn()}>
         <p>Scenario list</p>
       </LeftPanel>,
     );
 
-    expect(screen.getByText("ReformLab")).toBeInTheDocument();
+    expect(screen.getByText("Steps")).toBeInTheDocument();
     expect(screen.getByText("Scenario list")).toBeInTheDocument();
   });
 
-  it("shows expand button and rotated label when collapsed", () => {
+  it("keeps its content when folded: the numbers of the steps", () => {
     render(
       <LeftPanel collapsed={true} onToggle={vi.fn()}>
-        <p>Hidden content</p>
+        <p>Folded content</p>
       </LeftPanel>,
     );
 
     expect(screen.getByRole("button", { name: /Expand left panel/i })).toBeInTheDocument();
-    expect(screen.getByText("RL")).toBeInTheDocument();
-    expect(screen.queryByText("Hidden content")).not.toBeInTheDocument();
+    expect(screen.getByText("Folded content")).toBeInTheDocument();
+    expect(screen.queryByText("Steps")).not.toBeInTheDocument();
   });
 
   it("calls onToggle when collapse button is clicked", async () => {

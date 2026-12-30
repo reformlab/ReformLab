@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SensitivityResponse } from "@/api/types";
 import { fromZero } from "@/components/simulation/chart-theme";
-import { money, rangeOfDifference, signedMoney } from "@/components/simulation/effects";
+import { money, rangeOfDifference, signedMoney, whoPays } from "@/components/simulation/effects";
 
 const run = (revenue: Record<string, number>, population = "p"): SensitivityResponse => ({
   data: {
@@ -38,7 +38,11 @@ describe("rangeOfDifference", () => {
 describe("money", () => {
   it("writes no sign before an amount that rounds to zero", () => {
     expect([money(-1e-6), signedMoney(-1e-6), signedMoney(1e-6)]).toEqual(["€0", "€0", "€0"]);
+  });
+
+  it("writes billions and millions with their sign", () => {
     expect([money(-5.5e9), signedMoney(6.8e9)]).toEqual(["-€5.5 bn", "+€6.8 bn"]);
+    expect([money(-197e6), money(197e6), signedMoney(197e6)]).toEqual(["-€197 M", "€197 M", "+€197 M"]);
   });
 });
 
@@ -47,5 +51,26 @@ describe("fromZero", () => {
     expect(fromZero([-110, -230])).toEqual(["auto", 0]);
     expect(fromZero([110, 230])).toEqual([0, "auto"]);
     expect(fromZero([-110, 230])).toEqual([0, "auto"]);
+  });
+});
+
+describe("whoPays", () => {
+  const tenths = (effects: number[], ranges: Record<number, [number, number]> = {}) =>
+    effects.map((effect, i) => ({ group: String(i + 1), effect, range: ranges[i + 1] ?? null }));
+
+  it.each<[string, number[], number | null, string]>([
+    ["some gain and some lose", [73, 49, 25, 7, -6, -12, -33, -33, -39, -30], 0, "tenths 5 to 10 lose income and tenths 1 to 4 gain some"],
+    ["one tenth is apart", [-5, 9, -5, 0, 0, 0, 0, 0, 0, -1], 0, "tenths 1, 3 and 10 lose income and tenth 2 gains some"],
+    ["everyone gains at the expense of the State", [80, 70], -5e9, "every tenth of households gains income: the State pays, as it gives up or pays back what today's tax brings in"],
+    ["everyone gains and the budget is not known", [80, 70], null, "every tenth of households gains income"],
+    ["everyone loses to the State", [-80, -70], 5e9, "every tenth of households loses income: the State receives it"],
+    ["nothing changes", [0.2, -0.4], 0, "no tenth of households gains or loses income"],
+  ])("says who when %s", (_what, effects, budget, answer) => {
+    expect(whoPays(2026, tenths(effects), budget)).toBe(`On average in 2026, ${answer}.`);
+  });
+
+  it("says which tenths can change side", () => {
+    expect(whoPays(2026, tenths([50, -6], { 1: [40, 60], 2: [-7, 9] }), 0))
+      .toBe("On average in 2026, tenth 2 loses income and tenth 1 gains some. But tenth 2 can gain or lose, depending on the inputs tested.");
   });
 });

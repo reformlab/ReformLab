@@ -88,7 +88,7 @@ describe("PopulationUploadZone", () => {
   it("closes with Escape and with the cross", async () => {
     const { user, onClose } = open();
     await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: "Close upload" }));
+    await user.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => { expect(onClose).toHaveBeenCalledTimes(2); });
   });
 });

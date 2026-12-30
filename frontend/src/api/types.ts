@@ -6,26 +6,18 @@
 // Request types
 // ============================================================================
 
-// Runtime availability literal type
-export type RuntimeAvailability = "live_ready" | "live_unavailable";
-
+/** A run of these policies. `portfolio_name` is what the results call them. */
 export interface RunRequest {
-  // Either a policy set or a single template. The set is the saved one of that name, unless its
-  // policies are given.
-  portfolio_name?: string;
-  policies?: PortfolioPolicyRequest[];
-  template_name?: string;
-  policy?: Record<string, unknown>;
+  portfolio_name: string;
+  policies: PortfolioPolicyRequest[];
   start_year: number;
   end_year: number;
-  population_id?: string | null;
-  seed?: number | null;
-  baseline_id?: string | null;
-  compare_with?: ComparisonPoint;
-  investment_decisions?: boolean;
-  keep?: Keep;
+  population_id: string;
+  compare_with: ComparisonPoint;
+  investment_decisions: boolean;
+  keep: Keep;
   /** Columns of the population, three at most, that group the results besides the tenth. */
-  group_by?: string[];
+  group_by: string[];
 }
 
 /** What a run saves: every household, or only its results by group. */
@@ -34,13 +26,7 @@ export type Keep = "households" | "groups";
 /** What the effects of a run are compared with: the carbon tax in force, or none. */
 export type ComparisonPoint = "current_law" | "no_carbon_tax";
 
-export interface MemoryCheckRequest {
-  template_name: string;
-  policy?: Record<string, unknown>;
-  start_year: number;
-  end_year: number;
-  population_id?: string | null;
-}
+export type MemoryCheckRequest = Pick<RunRequest, "start_year" | "end_year" | "population_id">;
 
 // ============================================================================
 // Response types
@@ -52,11 +38,6 @@ export interface LoginResponse {
 
 export interface RunResponse {
   run_id: string;
-  success: boolean;
-  scenario_id: string;
-  years: number[];
-  row_count: number;
-  manifest_id: string;
 }
 
 /** A column that can group results. `meaning` is empty when only its name is known. */
@@ -74,8 +55,6 @@ export interface GroupColumnsResponse {
 
 export interface MemoryCheckResponse {
   should_warn: boolean;
-  estimated_gb: number;
-  available_gb: number;
   message: string;
 }
 
@@ -167,47 +146,16 @@ export interface SensitivityResponse {
   metadata: { population_id: string | null };
 }
 
-export interface TemplateListItem {
+/** A policy shipped with the server, with its parameters. */
+export interface Template {
   id: string;
   name: string;
   type: string;
-  parameter_count: number;
   description: string;
-  parameter_groups: string[];
-  // Runtime availability metadata
-  runtime_availability: RuntimeAvailability;
+  runtime_availability: "live_ready" | "live_unavailable";
+  /** Why a run cannot simulate it. */
   availability_reason: string | null;
-  // Category ID for grouping and filtering
-  category_id?: string;
-}
-
-// Category type for API responses
-export interface Category {
-  id: string;
-  label: string;
-  columns: string[];
-  compatible_types: string[];
-  formula_explanation: string;
-  description: string;
-}
-
-export interface TemplateDetailResponse extends TemplateListItem {
-  default_policy: Record<string, unknown>;
-}
-
-// Blank policy creation types for from-scratch flow
-export interface CreateBlankPolicyRequest {
-  policy_type: "tax" | "subsidy" | "transfer"; // lowercase
-  category_id: string;
-}
-
-export interface BlankPolicyResponse {
-  name: string; // Auto-generated: "{Type} — {Category}"
-  policy_type: "tax" | "subsidy" | "transfer";
-  category_id: string;
-  parameters: Record<string, unknown>; // Placeholder parameters with defaults
-  parameter_groups: string[]; // Default groups based on type
-  rate_schedule: Record<string, number>; // Empty year-indexed schedule
+  default_policy: { rate_schedule: Record<string, number> } & Record<string, unknown>;
 }
 
 export interface ErrorResponse {
@@ -216,16 +164,6 @@ export interface ErrorResponse {
   why: string;
   fix: string;
   status_code: number;
-}
-
-// ============================================================================
-// Editable parameter groups
-// ============================================================================
-
-export interface EditableParameterGroup {
-  id: string;
-  name: string;
-  parameterIds: string[];
 }
 
 // ============================================================================
@@ -240,95 +178,37 @@ export interface PortfolioPolicyRequest {
   thresholds: Record<string, unknown>[];
   covered_categories: string[];
   extra_params: Record<string, unknown>;
-  // Optional fields for from-scratch policies
-  category_id?: string;
-  parameter_groups?: string[];
-  // Editable parameter groups
-  editable_parameter_groups?: EditableParameterGroup[];
 }
 
-export interface CreatePortfolioRequest {
-  name: string;
-  description?: string;
+/** What a saved set holds, besides its name. */
+export interface PortfolioContent {
+  description: string;
   policies: PortfolioPolicyRequest[];
 }
 
-export interface UpdatePortfolioRequest {
-  description?: string;
-  policies: PortfolioPolicyRequest[];
-}
-
-export interface ClonePortfolioRequest {
-  new_name: string;
-}
-
-/** Two policies that apply to the same thing in the same years: their amounts add up. */
+/** Policies that apply to the same thing in the same years, in words: their amounts add up. */
 export interface PolicyOverlap {
   policy_indices: number[];
-  years: number[];
-  categories: string[];
   description: string;
 }
 
-export interface ValidatePortfolioRequest {
-  policies: PortfolioPolicyRequest[];
-}
-
-export interface ValidatePortfolioResponse {
-  overlaps: PolicyOverlap[];
-}
-
-export interface PortfolioPolicyItem {
+/** A policy, as a saved set gives it and as the scenario keeps it. */
+export interface Policy {
   name: string;
   policy_type: string;
+  /** EUR per tonne of CO2, by year. */
   rate_schedule: Record<string, number>;
   parameters: Record<string, unknown>;
-  // Optional category_id for from-scratch policies
-  category_id?: string;
-  // Optional parameter_groups for from-scratch policies
-  parameter_groups?: string[];
-  // Editable parameter groups
-  editable_parameter_groups?: EditableParameterGroup[];
-}
-
-/**
- * Composition entry extends portfolio policy with UI-only fields.
- *
- * This is the UI composition layer over PortfolioPolicyItem. It includes
- * additional fields needed for the portfolio composition panel, such as
- * instanceId for duplicate policy support and templateId for template
- * association.
- *
- * Moved from PortfolioCompositionPanel to api/types for
- * type system unification and to resolve circular import risks.
- */
-export interface CompositionEntry
-  extends Omit<PortfolioPolicyItem, "policy_type" | "rate_schedule"> {
-  /** Set for saved and from-scratch policies; otherwise read from the template. */
-  policy_type?: string;
-  /** Unique instance ID for duplicate policy support */
-  instanceId: string;
-  /** Template ID for template-instantiated policies (empty for from-scratch) */
-  templateId: string;
-  /** Year-indexed rate schedule; keys are year strings for JSON wire format. */
-  rateSchedule: Record<string, number>;
-  /** Editable parameter groups */
-  editableParameterGroups?: EditableParameterGroup[];
-}
-
-export interface PortfolioDetailResponse {
-  name: string;
-  description: string;
-  version_id: string;
-  policies: PortfolioPolicyItem[];
-  policy_count: number;
 }
 
 export interface PortfolioListItem {
   name: string;
   description: string;
-  version_id: string;
   policy_count: number;
+}
+
+export interface PortfolioDetailResponse extends PortfolioListItem {
+  policies: Policy[];
 }
 
 // ============================================================================
@@ -338,23 +218,23 @@ export interface PortfolioListItem {
 export interface ResultListItem {
   run_id: string;
   timestamp: string;
-  run_kind: string;              // "scenario" | "portfolio"
   start_year: number;
   end_year: number;
   row_count: number;
   status: string;
   data_available: boolean;
   keep: Keep;
-  template_name: string | null;  // scenario runs only
-  policy_type: string | null;    // scenario runs only
-  portfolio_name: string | null; // portfolio runs only
+  portfolio_name: string | null; // what the screen called the policies
+  /** As they were computed, whatever the name says. */
+  policies: Policy[];
+  population_id: string | null;
+  population_name: string | null;
 }
 
 export interface ResultDetailResponse extends ResultListItem {
-  population_id: string | null;
-  seed: number | null;
+  /** Whether households bought cars and heating systems; null for a run that did not record it. */
+  investment_decisions: boolean | null;
   manifest_id: string;
-  scenario_id: string;
   adapter_version: string;
   started_at: string;
   finished_at: string;

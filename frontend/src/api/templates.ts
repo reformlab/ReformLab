@@ -1,43 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/** Template listing API functions. */
+/** The policies shipped with the server. */
 
 import { apiFetch } from "./client";
-import type {
-  BlankPolicyResponse,
-  CreateBlankPolicyRequest,
-  TemplateDetailResponse,
-  TemplateListItem,
-} from "./types";
+import type { Template } from "./types";
 
-/** List available policy templates. */
-export async function listTemplates(): Promise<TemplateListItem[]> {
-  const result = await apiFetch<{ templates: TemplateListItem[] }>(
-    "/api/templates",
-  );
-  return result.templates;
-}
-
-/** Get a template with full parameter details and defaults. */
-export async function getTemplate(
-  name: string,
-): Promise<TemplateDetailResponse> {
-  return apiFetch<TemplateDetailResponse>(
-    `/api/templates/${encodeURIComponent(name)}`,
-  );
-}
-
-/** Create a blank policy from scratch. */
-export async function createBlankPolicy(
-  request: CreateBlankPolicyRequest,
-): Promise<BlankPolicyResponse> {
-  // Normalize policy_type to lowercase for API call
-  const normalizedRequest: CreateBlankPolicyRequest = {
-    policy_type: request.policy_type.toLowerCase() as "tax" | "subsidy" | "transfer",
-    category_id: request.category_id,
-  };
-  return apiFetch<BlankPolicyResponse>("/api/templates/from-scratch", {
-    method: "POST",
-    body: JSON.stringify(normalizedRequest),
-  });
+export async function listTemplates(): Promise<Template[]> {
+  return (await apiFetch<{ templates: Template[] }>("/api/templates")).templates;
 }

@@ -227,6 +227,8 @@ def test_a_good_table_is_simulated(api: TestClient, tmp_path: Path, name: str) -
 
     assert api.delete(f"/api/populations/{sent['id']}").status_code == 204
     assert _run(api, sent["id"]).status_code == 404
+    (kept,) = api.get("/api/results").json()  # the run made before keeps the name of its table
+    assert kept["population_name"] == name
 
 
 def test_emissions_can_replace_energy(api: TestClient) -> None:

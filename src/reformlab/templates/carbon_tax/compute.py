@@ -83,8 +83,8 @@ def tax_by_row(
     if _has_only_total_emissions(population):
         if policy.exemptions or not {*_COLUMN_TO_CATEGORY.values()} <= {*policy.covered_categories}:
             raise ValueError(
-                "exemptions and partial coverage need emissions by fuel, but this "
-                f"population only has total {EMISSIONS_COLUMN!r}"
+                "a tax with an exemption, or on some fuels only, needs the energy used by fuel, "
+                f"and this population only has total emissions ({EMISSIONS_COLUMN})"
             )
         tax = numbers(population, EMISSIONS_COLUMN) * rate
     else:

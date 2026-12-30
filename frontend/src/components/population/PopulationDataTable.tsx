@@ -24,6 +24,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { ColumnInfo } from "@/api/types";
+import { formatNumber } from "@/utils/formatters";
 
 // ============================================================================
 // Types
@@ -212,10 +213,10 @@ export function PopulationDataTable({ rows, columns, totalRows }: PopulationData
       {/* Pagination footer */}
       <div className="flex shrink-0 items-center justify-between border-t border-slate-200 bg-white px-4 py-2">
         <span className="text-xs text-slate-500">
-          Showing {fromRow.toLocaleString()}–{toRow.toLocaleString()} of{" "}
-          {filteredCount.toLocaleString()}
+          Showing {formatNumber(fromRow)}–{formatNumber(toRow)} of{" "}
+          {formatNumber(filteredCount)}
           {filteredCount !== totalRows && (
-            <> (filtered from {totalRows.toLocaleString()} total)</>
+            <> (filtered from {formatNumber(totalRows)} total)</>
           )}
         </span>
         <div className="flex items-center gap-2">

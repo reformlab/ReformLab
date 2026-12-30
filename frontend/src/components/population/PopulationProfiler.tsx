@@ -22,7 +22,7 @@ import { Separator } from "@/components/ui/separator";
 import type { ColumnProfile, CountOf, PopulationProfileResponse, PopulationCrosstabResponse } from "@/api/types";
 import { CHART_COLORS } from "@/components/simulation/chart-theme";
 import type { Dataset } from "@/hooks/useApi";
-import { formatNumber } from "@/utils/formatters";
+import { formatNumber, formatPercent } from "@/utils/formatters";
 import { OTHER, toBars } from "./crosstab";
 import { DatasetView } from "./DatasetView";
 
@@ -159,7 +159,7 @@ function NumericProfile({ name, profile }: { name: string; profile: Extract<Colu
         <StatCard label="median" value={Math.round(profile.median)} />
         <StatCard label="p90" value={Math.round(profile.percentiles.p90)} />
         <StatCard label="std" value={Math.round(profile.std)} />
-        <StatCard label="nulls" value={`${profile.null_pct.toFixed(1)}%`} />
+        <StatCard label="nulls" value={formatPercent(profile.null_pct / 100, { decimals: 1 })} />
       </div>
     </div>
   );
@@ -215,7 +215,7 @@ function CategoricalProfile({
 
       <div className="grid grid-cols-2 gap-1.5">
         <StatCard label="count" value={profile.count} />
-        <StatCard label="nulls" value={`${profile.null_pct.toFixed(1)}%`} />
+        <StatCard label="nulls" value={formatPercent(profile.null_pct / 100, { decimals: 1 })} />
       </div>
 
       {/* Cross-tab selector */}

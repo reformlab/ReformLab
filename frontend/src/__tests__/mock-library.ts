@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/** Populations and policies for the tests of the screens. */
+/** Populations, policies and runs for the tests of the screens. */
 
-import type { PopulationDetail, PopulationLibraryItem } from "@/api/types";
-import type { Template } from "@/types/library";
+import type { Policy, PopulationDetail, PopulationLibraryItem, ResultListItem, Template } from "@/api/types";
+import { FUELS } from "@/utils/policies";
 
 /** A population of the library, as the server describes it. */
 export function mockPopulation(overrides: Partial<PopulationLibraryItem> = {}): PopulationLibraryItem {
@@ -51,109 +51,46 @@ export function mockPopulationDetail(overrides: Partial<PopulationDetail> = {}):
   };
 }
 
-export const mockTemplates: Template[] = [
-  {
-    id: "carbon-tax-flat",
-    name: "Carbon Tax \u2014 Flat Rate",
+/** A carbon tax that the server simulates. */
+export function mockTemplate(name: string, overrides: Partial<Template> = {}): Template {
+  return {
+    id: name.toLowerCase().replaceAll(" ", "-"),
+    name,
     type: "carbon_tax",
-    parameterCount: 8,
-    description: "Flat carbon tax rate applied uniformly across all households",
-    parameterGroups: ["Tax Rates", "Thresholds"],
-    // Runtime availability metadata
+    description: `About ${name}.`,
     runtime_availability: "live_ready",
     availability_reason: null,
-  },
-  {
-    id: "carbon-tax-progressive",
-    name: "Carbon Tax \u2014 Progressive",
-    type: "carbon_tax",
-    parameterCount: 12,
-    description: "Progressive rate by income decile with exemptions",
-    parameterGroups: ["Tax Rates", "Thresholds"],
-    runtime_availability: "live_ready",
-    availability_reason: null,
-  },
-  {
-    id: "carbon-tax-flat-lump-sum-dividend",
-    name: "Carbon Tax \u2014 With Dividend",
-    type: "carbon_tax",
-    parameterCount: 10,
-    description: "Flat tax with equal per-capita dividend redistribution",
-    parameterGroups: ["Tax Rates", "Thresholds", "Redistribution"],
-    runtime_availability: "live_ready",
-    availability_reason: null,
-  },
-  {
-    id: "subsidy-energy",
-    name: "Energy Efficiency Subsidy",
-    type: "subsidy",
-    parameterCount: 6,
-    description: "Means-tested energy efficiency subsidy for low-income households",
-    parameterGroups: ["Redistribution", "Thresholds"],
-    runtime_availability: "live_ready",
-    availability_reason: null,
-  },
-  {
-    id: "feebate-vehicle",
-    name: "Vehicle Feebate",
-    type: "feebate",
-    parameterCount: 9,
-    description: "Fee on high-emission, rebate on low-emission vehicles",
-    parameterGroups: ["Redistribution", "Thresholds"],
-    runtime_availability: "live_ready",
-    availability_reason: null,
-  },
-  // Non-regression — rebate template for TYPE_LABELS/TYPE_COLORS coverage
-  {
-    id: "rebate-energy",
-    name: "Energy Rebate",
-    type: "rebate",
-    parameterCount: 6,
-    description: "Direct rebate for energy-efficient purchases and renovations",
-    parameterGroups: ["Redistribution", "Thresholds"],
-    runtime_availability: "live_ready",
-    availability_reason: null,
-  },
-  // Surfaced pack templates - Vehicle Malus
-  {
-    id: "vehicle-malus-flat-rate",
-    name: "Vehicle Malus \u2014 Flat Rate",
-    type: "vehicle_malus",
-    parameterCount: 4,
-    description: "Flat-rate malus for vehicles exceeding CO2 emissions threshold",
-    parameterGroups: ["emission_threshold", "malus_rate_per_gkm", "rate_schedule", "threshold_schedule"],
-    runtime_availability: "live_ready",
-    availability_reason: null,
-  },
-  {
-    id: "vehicle-malus-french-2026",
-    name: "Vehicle Malus \u2014 French 2026 System",
-    type: "vehicle_malus",
-    parameterCount: 5,
-    description: "Tiered malus system following French 2026 emission bands",
-    parameterGroups: ["emission_bands", "malus_schedule", "exemption_categories"],
-    runtime_availability: "live_ready",
-    availability_reason: null,
-  },
-  // Surfaced pack templates - Energy Poverty Aid
-  {
-    id: "energy-poverty-cheque-energie",
-    name: "Energy Poverty Aid \u2014 Cheque \u00c9nergie",
-    type: "energy_poverty_aid",
-    parameterCount: 4,
-    description: "Flat energy voucher for eligible households based on income ceiling",
-    parameterGroups: ["income_ceiling", "rate_schedule", "eligible_categories"],
-    runtime_availability: "live_ready",
-    availability_reason: null,
-  },
-  {
-    id: "energy-poverty-generous",
-    name: "Energy Poverty Aid \u2014 Generous",
-    type: "energy_poverty_aid",
-    parameterCount: 5,
-    description: "Enhanced aid with higher income ceiling and household size multiplier",
-    parameterGroups: ["income_ceiling", "rate_schedule", "eligible_categories", "household_size_multiplier"],
-    runtime_availability: "live_ready",
-    availability_reason: null,
-  },
-];
+    default_policy: {
+      rate_schedule: { "2026": 44.6, "2027": 50, "2028": 55, "2029": 60, "2030": 65, "2031": 70 },
+      covered_categories: ["transport_fuel", "heating_fuel", "natural_gas"],
+      redistribution_type: "",
+    },
+    ...overrides,
+  };
+}
+
+/** A carbon tax with the same rate every year, on every fuel unless some are named. */
+export const mockPolicy = (name: string, rate: number, fuels = Object.keys(FUELS)): Policy => ({
+  name,
+  policy_type: "carbon_tax",
+  rate_schedule: { 2026: rate, 2027: rate, 2028: rate, 2029: rate, 2030: rate },
+  parameters: { covered_categories: fuels, redistribution_type: "" },
+});
+
+export function mockRun(overrides: Partial<ResultListItem> = {}): ResultListItem {
+  return {
+    run_id: "run-1",
+    timestamp: "2026-03-08T00:00:00Z",
+    start_year: 2026,
+    end_year: 2030,
+    row_count: 1000,
+    status: "completed",
+    data_available: true,
+    keep: "households",
+    portfolio_name: "My tax",
+    policies: [mockPolicy("Carbon tax", 80)],
+    population_id: "made-up-100",
+    population_name: "A hundred made-up households",
+    ...overrides,
+  };
+}

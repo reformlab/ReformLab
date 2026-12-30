@@ -90,7 +90,7 @@ One row per household and per year, or only sums by group: year, tenth of househ
 
 ```text
 ~/.reformlab/results/<run_id>/
-├── metadata.json     # status, years, number of rows
+├── metadata.json     # status, policies, years, number of rows
 ├── groups.parquet    # sums by year, tenth of households and columns chosen
 ├── panel.parquet     # one row per household and year, unless only groups are kept
 └── manifest.json     # policies, data, versions, assumptions
@@ -108,7 +108,7 @@ What the results say, always weighted by the number of households:
 |---|---|
 | Effects | Change in income by tenth of households or by another group, compared with the law in force, and change in the State budget |
 | Sensitivity | How far the effects move when a documented input changes |
-| Investment | Electric cars, and homes heated with gas and oil, by year |
+| Investment | Electric cars, and homes heated with gas and oil, by year and by tenth of households |
 | Distributional | Mean, median and sum of each amount by tenth, or by any column of the results |
 | Fiscal | Revenue, cost and balance of the State each year |
 | Welfare | How many households gain and lose between two runs |

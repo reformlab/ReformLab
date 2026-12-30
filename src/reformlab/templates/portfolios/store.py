@@ -6,13 +6,11 @@ Each set has a folder::
 
     {name}/metadata.yaml               its versions, and which one is the latest
     {name}/versions/{version_id}.yaml  a version: never modified, its name is a hash of its content
-    {name}/metadata.json               what only the screen uses, such as groups of parameters
 """
 
 from __future__ import annotations
 
 import hashlib
-import json
 import logging
 import os
 import shutil
@@ -20,6 +18,7 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote
 
 import yaml
 
@@ -32,6 +31,7 @@ logger = logging.getLogger(__name__)
 
 # Older versions of ReformLab also saved single scenarios in this folder.
 _KIND = {"_registry_type": "portfolio"}
+_LONGEST_NAME = 60  # a name of a folder has 255 bytes at most, and a letter up to 4
 
 
 class PolicySetStore:
@@ -45,14 +45,14 @@ class PolicySetStore:
     def names(self) -> list[str]:
         """Return the names of the saved sets, in alphabetical order."""
         folders = self.path.iterdir() if self.path.exists() else ()
-        return sorted(folder.name for folder in folders if _is_set(folder))
+        return sorted(unquote(folder.name) for folder in folders if _is_set(folder))
 
     def is_free(self, name: str) -> bool:
         """Tell whether a new set can take this name."""
         return not self._folder(name).exists()
 
-    def save(self, policy_set: PolicyPortfolio, name: str, screen: dict[str, Any] | None = None) -> str:
-        """Save a set, with what only the screen uses. Return its version, the same for the same set."""
+    def save(self, policy_set: PolicyPortfolio, name: str) -> str:
+        """Save a set. Return its version, the same for the same set."""
         folder = self._folder(name)
         if folder.exists() and not _is_set(folder):
             raise PolicyError(
@@ -78,11 +78,6 @@ class PolicySetStore:
                 {"version_id": version_id, "timestamp": now, "parent_version": metadata.get("latest_version")}
             )
             _write(index, yaml.safe_dump({**metadata, "latest_version": version_id}, sort_keys=False))
-
-        if screen:
-            _write(folder / "metadata.json", json.dumps(screen, indent=2))
-        else:
-            (folder / "metadata.json").unlink(missing_ok=True)
         return version_id
 
     def get(self, name: str) -> PolicyPortfolio:
@@ -108,17 +103,6 @@ class PolicySetStore:
             )
         return str(read_yaml(folder / "metadata.yaml").get("latest_version"))
 
-    def screen(self, name: str) -> dict[str, Any]:
-        """Return what only the screen uses, empty when there is nothing or it cannot be read."""
-        try:
-            data = json.loads((self._folder(name) / "metadata.json").read_text(encoding="utf-8"))
-        except FileNotFoundError:
-            return {}
-        except (OSError, ValueError) as exc:
-            logger.warning("event=policy_set_screen_unreadable name=%s error=%s", name, exc)
-            return {}
-        return data if isinstance(data, dict) else {}
-
     def delete(self, name: str) -> None:
         """Delete a set and all its versions."""
         self.latest_version(name)  # raises when there is no such set
@@ -126,13 +110,14 @@ class PolicySetStore:
 
     def _folder(self, name: str) -> Path:
         """Return the folder of a set, which can only be directly in the store."""
-        if not name.strip(" .") or name != name.strip() or "/" in name or "\\" in name or "\0" in name:
+        wrong = set(name) & {"\\", "\0"}
+        if wrong or not name.strip(" .") or name != name.strip() or len(name) > _LONGEST_NAME:
             raise PolicyError(
                 summary=f"'{name}' cannot be the name of a policy set",
-                reason="it is empty, or has a slash, a backslash or spaces around it",
-                fix="Use letters, digits and hyphens",
+                reason="it is empty or too long, or has a backslash or spaces around it",
+                fix=f"Use letters, digits and spaces, {_LONGEST_NAME} characters at most",
             )
-        return self.path / name
+        return self.path / name.replace("%", "%25").replace("/", "%2F")  # "100 EUR/t" is one folder
 
 
 def _is_set(folder: Path) -> bool:

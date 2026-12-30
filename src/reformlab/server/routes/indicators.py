@@ -124,7 +124,7 @@ def compute_effects(
             "budget": [balance[row["year"]] for row in rows],
         },
         metadata={
-            "population_name": about.get("title") or metadata.population_id,
+            "population_name": metadata.population_name or metadata.population_id,
             "population_years": about.get("years") or [],
             # Without weights, revenue covers the rows of the file, not a country.
             "weighted": not groups["households"].equals(groups["rows"].cast("double")),

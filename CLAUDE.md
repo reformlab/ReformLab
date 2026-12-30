@@ -73,5 +73,6 @@ cd frontend && npm ci && npm run typecheck && npm run lint && npm test && npm ru
 ## Frontend traps
 
 - `npx tsc --noEmit` checks nothing here: use `npm run typecheck`.
+- To test a screen, `openApp()` of `src/__tests__/open-app.tsx` opens the whole application in front of a server played by the test: no need to imitate its context.
 - vitest can fail with every test green: a `vi.mock("@/api/...")` lacks a function that the screen now calls.
 - Tests that use `localStorage` clear it in `beforeEach`, never in `afterEach`: the screen still mounted can write to it again, and the next test then fails when the machine is busy.

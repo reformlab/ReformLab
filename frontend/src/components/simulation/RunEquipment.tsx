@@ -2,11 +2,11 @@
 // Copyright 2026 Lucas Vivier
 /** Cars and heating systems of households in a run with investment decisions. */
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 
 import { getInvestment } from "@/api/indicators";
 import type { Equipment, InvestmentResponse } from "@/api/types";
-import { reasonOf } from "@/components/simulation/effects";
+import { reasonOf } from "@/utils/errors";
 import { formatNumber } from "@/utils/formatters";
 
 const EQUIPMENT: Record<Equipment, string> = {
@@ -38,7 +38,6 @@ export function RunEquipment({ runId, year }: { runId: string; year: number }) {
   const { data, metadata } = equipment;
   const rows = data.year.map((value, i) => ({ year: value, name: data.equipment[i], i }));
   const shown = rows.filter((row) => row.year === year);
-  const cars = shown.find((row) => row.name === "electric_cars");
 
   return (
     <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 text-xs">
@@ -89,29 +88,35 @@ export function RunEquipment({ runId, year }: { runId: string; year: number }) {
           </tbody>
         </table>
       </details>
-      {cars ? (
-        <details>
-          <summary className="cursor-pointer font-medium text-slate-700">Electric cars by tenth of income</summary>
-          <table className="mt-2 w-full text-right tabular-nums">
-            <thead className="text-slate-500">
-              <tr>
-                <th className="text-left font-medium">Tenth</th>
-                <th className="font-medium">Today&apos;s law</th>
-                <th className="font-medium">This policy</th>
-              </tr>
-            </thead>
-            <tbody>
-              {TENTHS.map((tenth) => (
-                <tr key={tenth} className="border-t border-slate-100">
-                  <td className="text-left">{tenth}</td>
-                  <td>{percent(data[`current_law_d${tenth}`][cars.i])}</td>
-                  <td>{percent(data[`policies_d${tenth}`][cars.i])}</td>
-                </tr>
+      <details>
+        <summary className="cursor-pointer font-medium text-slate-700">By tenth of income</summary>
+        <table className="mt-2 w-full text-right tabular-nums">
+          <thead className="text-slate-500">
+            <tr>
+              <th rowSpan={2} className="text-left align-bottom font-medium">Tenth</th>
+              {shown.map(({ name }) => <th key={name} colSpan={2} className="font-medium">{EQUIPMENT[name]}</th>)}
+            </tr>
+            <tr>
+              {shown.map(({ name }) => (
+                <Fragment key={name}><th className="font-medium">Today&apos;s law</th><th className="font-medium">This policy</th></Fragment>
               ))}
-            </tbody>
-          </table>
-        </details>
-      ) : null}
+            </tr>
+          </thead>
+          <tbody>
+            {TENTHS.map((tenth) => (
+              <tr key={tenth} className="border-t border-slate-100">
+                <td className="text-left">{tenth}</td>
+                {shown.map(({ name, i }) => (
+                  <Fragment key={name}>
+                    <td>{percent(data[`current_law_d${tenth}`][i])}</td>
+                    <td>{percent(data[`policies_d${tenth}`][i])}</td>
+                  </Fragment>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
       <details>
         <summary className="cursor-pointer font-medium text-slate-700">What this leaves out</summary>
         <ul className="mt-2 list-disc space-y-1 pl-4 text-slate-700">

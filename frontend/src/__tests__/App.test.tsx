@@ -1,201 +1,187 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/** The whole application, from the password to a run, with the answers of the server given by address. */
+/** The way of a newcomer: from the password to "who pays?", by the example or with one's own policy. */
 
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import App from "@/App";
-import type { ResultListItem, RunResponse } from "@/api/types";
+import { effectsOf } from "@/components/comparison/__tests__/run-figures";
 import { AppProvider } from "@/contexts/AppContext";
-import { createDemoScenario } from "@/data/demo-scenario";
-import { HAS_LAUNCHED_KEY, SCENARIO_STORAGE_KEY, STAGE_STORAGE_KEY } from "@/hooks/useScenarioPersistence";
-import type { WorkspaceScenario } from "@/types/workspace";
+import { EXAMPLE_NAME, EXAMPLE_NOTE } from "@/data/example";
+import exampleRun from "./fixtures/example-run.json";
+import { mockPopulation, mockRun, mockTemplate } from "./mock-library";
+import { answer, button, click, late, openApp, refused, sent, sentTo } from "./open-app";
 
-import { mockPopulation } from "./mock-library";
-import { mockResultListItem } from "./workflows/helpers";
-
-const POPULATION = mockPopulation({ id: "fr-deciles-2017", name: "French households" });
-const RUN: RunResponse = {
-  run_id: "run-1",
-  success: true,
-  scenario_id: "demo",
-  years: [2026],
-  row_count: 10,
-  manifest_id: "manifest-1",
-};
-
-let results: ResultListItem[] = [];
-let sent: Record<string, unknown>[] = [];
-
-/** What the server answers. An address that is not here gets a 404, as an old server would give. */
-const answers: Record<string, () => unknown> = {
-  "/api/auth/login": () => ({ token: "token" }),
-  "/api/populations": () => ({ populations: [POPULATION] }),
-  "/api/templates": () => ({ templates: [] }),
-  "/api/categories": () => [],
-  "/api/portfolios": () => [],
-  "/api/results": () => results,
-  "/api/runs": () => RUN,
-};
-
-/** Open the page as a user who comes back to a scenario, or for the first time without one. */
-async function open(address = "", saved?: { stage: string; scenario?: Partial<WorkspaceScenario> }) {
-  if (saved) {
-    localStorage.setItem(HAS_LAUNCHED_KEY, "true");
-    localStorage.setItem(STAGE_STORAGE_KEY, saved.stage);
-    localStorage.setItem(SCENARIO_STORAGE_KEY, JSON.stringify({ ...createDemoScenario(), ...saved.scenario }));
-  }
+const RUN = mockRun({ portfolio_name: EXAMPLE_NAME, population_id: "fr-types-2019" });
+const steps = () => within(screen.getByRole("navigation", { name: "Steps" }));
+const go = (address: string) => act(async () => {
   window.location.hash = address;
-  render(<AppProvider><App /></AppProvider>);
-  await userEvent.type(screen.getByPlaceholderText(/password/i), "secret");
-  await userEvent.click(screen.getByRole("button", { name: /enter/i }));
-  await screen.findByAltText("ReformLab");
-}
-
-const go = (address: string) =>
-  act(async () => {
-    window.location.hash = address;
-    window.dispatchEvent(new HashChangeEvent("hashchange"));
-  });
-const scenario = () => JSON.parse(localStorage.getItem(SCENARIO_STORAGE_KEY)!) as WorkspaceScenario;
-const runButton = () => screen.findByRole("button", { name: /run simulation/i });
+  window.dispatchEvent(new HashChangeEvent("hashchange"));
+});
 
 beforeEach(() => {
-  sessionStorage.clear();
-  localStorage.clear();
-  window.innerWidth = 1600;
-  results = [];
-  sent = [];
-  vi.stubGlobal("fetch", vi.fn((address: string, options?: RequestInit) => {
-    if (address === "/api/runs") sent.push(JSON.parse(options!.body as string) as Record<string, unknown>);
-    const answer = answers[address];
-    return Promise.resolve(answer ? Response.json(answer()) : Response.json({ detail: "None" }, { status: 404 }));
-  }));
+  answer({
+    "POST /api/auth/login": { token: "token" },
+    "GET /api/populations": { populations: [mockPopulation({ id: "fr-types-2019", name: "French households" })] },
+    "GET /api/templates": { templates: [mockTemplate("Carbon tax")] },
+    "POST /api/runs": () => { answer({ "GET /api/results": [RUN] }); return { run_id: RUN.run_id }; },
+    "POST /api/indicators/effects": effectsOf({
+      effects: { central: [73, -30], survey: [92, -86] }, revenue: { central: 10e9, survey: 11e9 },
+    }),
+  });
 });
-afterEach(() => { vi.unstubAllGlobals(); });
 
-describe("the addresses of the screens", () => {
-  const SCREENS: [string, RegExp][] = [
-    ["#policies", /policy templates/i],
-    ["#population", /population library/i],
-    ["#population/inspect", /back to library/i],
-    ["#engine", /scenario configuration/i],
-    ["#results", /results\/overview/i],
-    ["#results/runner", /results\/runner/i],
-    ["#results/comparison", /results\/comparison/i],
-    ["#not-a-screen", /policy templates/i],
-    ["#results/not-a-screen", /results\/overview/i],
-  ];
+it("a newcomer logs in, reads what the tool does, runs the example and reads who pays", async () => {
+  render(<AppProvider><App /></AppProvider>);
+  await userEvent.type(screen.getByLabelText("Password"), "secret");
+  await click(/enter/i);
+  expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/who pays for a carbon tax among French households/);
 
-  it("each open their screen, even one that does not exist", async () => {
-    await open();
-    for (const [address, text] of SCREENS) {
+  await click("Try the example");
+  expect(screen.getByRole("note")).toHaveTextContent(EXAMPLE_NOTE);
+  await click("Run the simulation");
+
+  // tests/acceptance/test_screen_requests.py sends the same file to the real server
+  expect(sentTo("POST /api/runs")).toEqual([exampleRun]);
+  expect(await screen.findByText(/tenth 10 loses income and tenth 1 gains some/)).toBeInTheDocument();
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(EXAMPLE_NAME);
+  expect(screen.getByRole("note")).toHaveTextContent(EXAMPLE_NOTE);
+  expect(steps().getAllByRole("button", { name: /, done$/ })).toHaveLength(4);
+});
+
+it("a newcomer chooses a policy, then a population, then runs, and each step is ticked", async () => {
+  await openApp();
+  await click("Start with my own policy");
+  expect(button(/^Next/)).toBeDisabled();
+  await click("Add Carbon tax");
+  expect(button("Step 1: Policy, done")).toHaveTextContent("Carbon tax, €44.6 to €65 per tonne");
+  await click("Next: Population");
+  expect(button(/^Next/)).toBeDisabled();
+  await click("Choose");
+  await click("Next: Run");
+  expect(button("Step 3: Run")).toBeInTheDocument();
+  await click("Run the simulation");
+  expect(await screen.findByText("Who pays?")).toBeInTheDocument();
+  expect(sentTo("POST /api/runs")).toEqual([
+    expect.objectContaining({ portfolio_name: "Carbon tax, €44.6 to €65 per tonne", population_id: "fr-types-2019" }),
+  ]);
+});
+
+describe("step 3", () => {
+  const openRun = async () => { await openApp(); await click("Try the example"); };
+
+  it("has the only button that runs", async () => {
+    await openRun();
+    for (const [address, buttons] of [["#policies", 0], ["#population", 0], ["#run", 1], ["#results", 0]] as const) {
       await go(address);
-      await waitFor(() => { expect(document.body).toHaveTextContent(text); });
+      expect(screen.queryAllByRole("button", { name: /^Run the simulation/ })).toHaveLength(buttons);
     }
   });
 
-  it.each([undefined, { stage: "results" }])("are followed when the page is opened with one", async (saved) => {
-    await open("#results/comparison", saved);
-
-    expect(await screen.findByRole("button", { name: /^compare \d/i })).toBeInTheDocument();
-    expect(window.location.hash).toBe("#results/comparison");
+  it("says which tax has no rate for which years", async () => {
+    await openRun();
+    await userEvent.clear(screen.getByLabelText("Last year"));
+    await userEvent.type(screen.getByLabelText("Last year"), "2032");
+    expect(screen.getByRole("alert")).toHaveTextContent('"Carbon tax in force today" has no rate for 2031 and 2032: give one in step 1.');
+    expect(screen.getByRole("alert")).toHaveTextContent('"Extra carbon tax, paid back equally" has no rate for 2031 and 2032');
+    expect(button("Run the simulation")).toBeDisabled();
   });
 
-  it("are the four steps of the navigation, each with its screens", async () => {
-    await open();
-    const steps = within(screen.getByRole("navigation", { name: /workflow navigation/i }));
-    for (const step of ["Policy", "Scenario", "Run / Results / Compare"]) {
-      expect(steps.getAllByText(step).length).toBeGreaterThan(0);
+  it("sends every choice it offers", async () => {
+    answer({
+      "GET /api/populations/fr-types-2019/investment-decisions": { available: true, why: null, first_year: 2020, parameters: [], assumptions: [] },
+      "GET /api/runs/group-columns?population_id=fr-types-2019": { rows: 100, columns: [{ name: "dwelling", meaning: "House or flat", values: ["flat", "house"] }] },
+    });
+    await openRun();
+    for (const [label, year] of [["First year", "2027"], ["Last year", "2029"]]) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value: year } });
     }
+    await userEvent.selectOptions(screen.getByLabelText("Effects compared with"), "No carbon tax at all");
+    await userEvent.click(await screen.findByRole("checkbox", { name: /Let households buy cars/ }));
+    await userEvent.click(screen.getByLabelText("Keep groups only"));
+    await userEvent.click(await screen.findByLabelText("House or flat"));
+    await click("Run the simulation");
+    expect(sentTo("POST /api/runs")).toEqual([{
+      ...exampleRun, portfolio_name: expect.stringMatching(/^Carbon tax in force today/),
+      start_year: 2027, end_year: 2029, compare_with: "no_carbon_tax", investment_decisions: true, keep: "groups", group_by: ["dwelling"],
+    }]);
+  });
 
-    await userEvent.click(steps.getByRole("button", { name: /^population$/i }));
-    await userEvent.click(await screen.findByTestId("substep-population-inspect"));
+  it("shows why the server refuses, then nothing once something is changed", async () => {
+    answer({ "POST /api/runs": refused("The disk is full", 500) });
+    await openRun();
+    await click("Run the simulation");
+    expect(await screen.findByRole("alert")).toHaveTextContent("The disk is full");
+    await userEvent.selectOptions(screen.getByLabelText("Effects compared with"), "No carbon tax at all");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 
-    expect(window.location.hash).toBe("#population/inspect");
+  it("does not run what needs more memory than the server has", async () => {
+    answer({ "POST /api/runs/memory-check": { should_warn: true, message: "It needs 12 GB, and 8 are free" } });
+    await openRun();
+    await click("Run the simulation");
+    expect(await screen.findByRole("alert")).toHaveTextContent("It needs 12 GB, and 8 are free");
+    expect(sentTo("POST /api/runs")).toEqual([]);
+  });
+
+  it("does not take away someone who went to another step during the run", async () => {
+    const run = late({ run_id: "run-1" });
+    answer({ "POST /api/runs": run.answer });
+    await openRun();
+    await click("Run the simulation");
+    await go("#policies");
+    await run.come();
+    expect(window.location.hash).toBe("#policies");
+    await waitFor(() => { expect(button("Step 4: Results, done")).toBeInTheDocument(); });
   });
 });
 
-describe("a scenario", () => {
-  it("is the demo at the first visit, ready once its population is chosen", async () => {
-    await open();
-
-    await waitFor(() => { expect(window.location.hash).toBe("#results/runner"); });
-    expect(scenario().name).toBe(createDemoScenario().name);
-    expect(await runButton()).toBeDisabled();
-    expect(screen.getByText("no population selected")).toBeInTheDocument();
-
-    await userEvent.click(await screen.findByRole("button", { name: /try the demo/i }));
-    await userEvent.click(await runButton());
-
-    const { startYear, endYear, seed } = createDemoScenario().engineConfig;
-    expect(sent).toEqual([
-      expect.objectContaining({
-        template_name: "carbon-tax-flat-lump-sum-dividend",
-        population_id: "fr-deciles-2017",
-        start_year: startYear,
-        end_year: endYear,
-        seed,
-      }),
-    ]);
-    await waitFor(() => { expect(scenario().lastRunId).toBe("run-1"); });
+describe("the page opened again", () => {
+  it("is at the same step, with the same scenario", async () => {
+    const first = await openApp();
+    await click("Try the example");
+    first.unmount();
+    await openApp();
+    await waitFor(() => { expect(window.location.hash).toBe("#run"); });
+    expect(button("Scenarios")).toHaveTextContent(EXAMPLE_NAME);
   });
 
-  it("is found again at the next visit, at the same step", async () => {
-    await open("", { stage: "engine", scenario: { name: "Mine", populationIds: [POPULATION.id], stageTouched: { population: true } } });
-
-    await waitFor(() => { expect(window.location.hash).toBe("#engine"); });
-    expect(scenario()).toMatchObject({ name: "Mine", populationIds: [POPULATION.id] });
-    expect(screen.getByTestId("step-indicator-population")).toHaveClass("bg-emerald-500");
+  it.each(["#policies", "#population", "#run", "#results"])("follows a link to %s, even at the first visit", async (address) => {
+    await openApp(address);
+    expect(steps().getByRole("button", { current: "step" })).toBeInTheDocument();
+    expect(window.location.hash).toBe(address);
   });
 
-  it("is the demo again when what was saved cannot be read", async () => {
-    localStorage.setItem(HAS_LAUNCHED_KEY, "true");
-    localStorage.setItem(SCENARIO_STORAGE_KEY, "invalid{");
-    await open();
-
-    await waitFor(() => { expect(scenario().name).toBe(createDemoScenario().name); });
-  });
-
-  it("runs with the policy set and the population of the scenario", async () => {
-    await open("", { stage: "engine", scenario: { portfolioName: "my-taxes", populationIds: [POPULATION.id] } });
-
-    await userEvent.click(await runButton());
-    await waitFor(() => { expect(window.location.hash).toBe("#results/runner"); });
-    await userEvent.click(await runButton());
-
-    expect(sent).toEqual([
-      expect.objectContaining({ portfolio_name: "my-taxes", population_id: POPULATION.id }),
-    ]);
-  });
-
-  it("cannot be run without a population", async () => {
-    await open("", { stage: "engine", scenario: { portfolioName: "my-taxes", populationIds: [] } });
-    expect(await runButton()).toBeDisabled();
-  });
-
-  it("can be replaced by the demo from the top bar", async () => {
-    await open("", { stage: "engine", scenario: { name: "Mine" } });
-    await userEvent.click(screen.getByRole("button", { name: /switch scenario/i }));
-    await userEvent.click(await screen.findByText("Demo Scenario"));
-
-    await waitFor(() => { expect(window.location.hash).toBe("#results/runner"); });
-    expect(scenario().name).toBe(createDemoScenario().name);
+  it("is the first page when the link or what the browser kept cannot be read", async () => {
+    localStorage.setItem("reformlab-scenario", "invalid{");
+    await openApp("#not-a-step");
+    expect(button("Start with my own policy")).toBeInTheDocument();
   });
 });
 
-it("offers the runs of the server for comparison", async () => {
-  results = [mockResultListItem({ run_id: "run-9", portfolio_name: "my-taxes" })];
-  await open("#results/comparison");
-  expect(await screen.findAllByText(/my-taxes/)).not.toHaveLength(0);
+it("asks for the password again when the session has expired", async () => {
+  answer({
+    "GET /api/portfolios": [{ name: "Mine", description: "", policy_count: 1 }],
+    "GET /api/portfolios/Mine": () => Response.json(null, { status: 401 }),
+  });
+  await openApp("#policies");
+  await click("Open saved policies");
+  await click(/^Mine/);
+  expect(await screen.findByLabelText("Password")).toBeInTheDocument();
 });
 
-it("has one layout for phones and one for computers", async () => {
+it("says when the server does not answer", async () => {
+  answer({ "GET /api/health": () => Response.json(null, { status: 502 }) });
+  await openApp();
+  expect(await screen.findByRole("alert")).toHaveTextContent("The server does not answer");
+  expect(sent).toEqual([]);
+});
+
+it("shows the steps in a row, without side panels, on a phone", async () => {
   window.innerWidth = 375;
-  await open();
-
-  expect(document.querySelector("[data-panel-group-direction='horizontal']")).toBeNull();
-  expect(screen.getAllByText("ReformLab").length).toBeGreaterThan(0);
+  await openApp("#policies");
+  expect(steps().getAllByRole("button")).toHaveLength(4);
+  expect(screen.queryByRole("button", { name: /panel/ })).not.toBeInTheDocument();
 });

@@ -12,3 +12,6 @@ global.ResizeObserver = class ResizeObserver {
   unobserve() {}
   disconnect() {}
 };
+
+// jsdom does not scroll
+Element.prototype.scrollIntoView = () => undefined;

@@ -2,6 +2,7 @@
 // Copyright 2026 Lucas Vivier
 /** Result persistence API functions. */
 
+import { saveFile } from "@/utils/save-file";
 import { apiFetch, apiFetchBlob } from "./client";
 import type { ResultDetailResponse, ResultListItem } from "./types";
 
@@ -20,12 +21,10 @@ export async function deleteResult(runId: string): Promise<void> {
   await apiFetch<void>(`/api/results/${runId}`, { method: "DELETE" });
 }
 
-/** Download every row of a run, one per household and year. */
-export async function exportResult(runId: string, format: "csv" | "parquet"): Promise<void> {
+/** Every row of a run, one per household and year; or this with the record of the run, to do it again. */
+export type ExportFormat = "csv" | "parquet" | "replication";
+
+export async function exportResult(runId: string, format: ExportFormat): Promise<void> {
   const { blob, filename } = await apiFetchBlob(`/api/results/${runId}/export/${format}`);
-  const anchor = document.createElement("a");
-  anchor.href = URL.createObjectURL(blob);
-  anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(anchor.href);
+  saveFile(blob, filename);
 }

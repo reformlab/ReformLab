@@ -7,11 +7,13 @@ import { Steps } from '@astrojs/starlight/components';
 
 ReformLab runs on a laptop with Python 3.13. Install it as the [README](https://github.com/reformlab/reformlab#quick-start) says.
 
+The first page offers an example, with everything already chosen: a carbon tax raised to €100 per tonne, with the extra revenue paid back in equal parts. It is an illustration, not a proposal. To study your own policy, follow these four steps.
+
 <Steps>
 
 1. **Choose a policy**
 
-   Start from a carbon tax of the library, or from an empty one. Set the rate of each year, the energies covered, and what is done with the revenue.
+   Add one carbon tax of the list, or several, then set the rate of each year and the fuels taxed. Each one says what becomes of the revenue. The taxes you choose replace the one in force today: to raise it, choose the new total rate.
 
    See all [policy types in the domain model](/domain-model/#policy).
 
@@ -21,13 +23,13 @@ ReformLab runs on a laptop with Python 3.13. Install it as the [README](https://
 
    Learn more about [populations in the domain model](/domain-model/#population).
 
-3. **Choose the years**
+3. **Run**
 
-   Set the first and the last year, and turn on investment decisions if households may change their car or heating system.
+   Set the first and the last year, and what the effects are compared with: the carbon tax in force in France, or none. Turn on investment decisions if households may change their car or heating system.
 
-4. **Run, and read the results**
+4. **Read the results**
 
-   The change in income by tenth of households is compared with the carbon tax in force in France. Compare several runs side by side, or export every row to CSV or Parquet.
+   A sentence says which tenths of households pay and which gain, then a chart shows by how much and how far each figure can move. Tick several runs to compare them. The details of a run give its downloads: every row in CSV or Parquet, or a replication package that lets someone else check it.
 
    See how [results](/domain-model/#results) and [indicators](/domain-model/#indicators) work in the domain model.
 

@@ -29,11 +29,11 @@ REFORMLAB_PASSWORD=local uv run uvicorn reformlab.server.app:create_app --factor
 cd frontend && npm ci && npm run dev
 ```
 
-On first launch, "Try the demo" loads a carbon tax with an equal dividend on French households built from public INSEE and SDES statistics (`data/populations/fr-deciles-2017`).
+The first page offers two ways in: an example, a higher carbon tax paid back in equal parts to French households built from public INSEE and SDES statistics (`data/populations/fr-types-2019`), or your own policy.
 
 ## What works today
 
-Only carbon taxes are simulated, alone or several together, with or without a dividend, on French households. Results show the revenue, the change in household income by tenth of households, and how far they move when a documented input changes. Subsidies, rebates, feebates, vehicle malus and energy aid can be described but not run: the app says so.
+Only carbon taxes are simulated, alone or several together, with or without a dividend, on French households. Results show the revenue, the change in household income by tenth of households, and how far they move when a documented input changes. Nothing else is simulated: no subsidy, rebate, feebate, vehicle malus or energy aid.
 
 Households can also buy electric cars and leave gas and oil over the years, a little faster with a higher tax. This option is off by default, and each of its values has its source or its range.
 
@@ -41,7 +41,7 @@ You can also use [your own table of households](docs/src/content/docs/your-own-t
 
 ## Use it
 
-- **On screen**, in four steps: policies, population, years, results.
+- **On screen**, in four steps: policy, population, run, results.
 - **From Python**: [`notebooks/quickstart.ipynb`](notebooks/quickstart.ipynb) goes from a policy to a result that someone else can check.
 - **Over HTTP**: the screen calls a FastAPI server that other programs can call too. See [the API reference](docs/src/content/docs/api-reference.mdx).
 

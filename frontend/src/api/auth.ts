@@ -3,7 +3,6 @@
 /** Authentication API functions. */
 
 import type { LoginResponse } from "./types";
-import { getAuthToken } from "./client";
 
 /** Login with shared password. Does not use apiFetch to avoid auth loop. */
 export async function login(password: string): Promise<LoginResponse> {
@@ -26,18 +25,4 @@ export async function login(password: string): Promise<LoginResponse> {
   }
 
   return (await response.json()) as LoginResponse;
-}
-
-/** Revoke the current session token on the server. Best-effort (fire-and-forget). */
-export async function logout(): Promise<void> {
-  const token = getAuthToken();
-  if (!token) return;
-  try {
-    await fetch("/api/auth/logout", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
-    });
-  } catch {
-    // Best-effort — token cleared client-side regardless
-  }
 }

@@ -18,7 +18,6 @@ import { Download } from "lucide-react";
 
 import { getEffects, getSensitivity } from "@/api/indicators";
 import type { EffectsResponse, SensitivityResponse } from "@/api/types";
-import { escapeCsvField } from "@/components/comparison/comparison-helpers";
 import { AXIS_TICK, CHART_COLORS, fromZero, GRID_PROPS, TOOLTIP_STYLE } from "@/components/simulation/chart-theme";
 import {
   COMPARISON_POINTS,
@@ -27,7 +26,6 @@ import {
   rangeOf,
   rangeOfDifference,
   rangeText,
-  reasonOf,
   sameSize,
   signed,
   signedMoney,
@@ -37,10 +35,15 @@ import {
 } from "@/components/simulation/effects";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
+import { reasonOf } from "@/utils/errors";
+import { escapeCsvField, saveFile } from "@/utils/save-file";
 
 export interface ComparedRun {
   id: string;
+  /** Different for each run. */
   label: string;
+  /** Its policies, with their rates and their fuels: the label can be a name that says something else. */
+  computed: string;
 }
 
 interface LoadedRun extends ComparedRun {
@@ -105,21 +108,16 @@ function startOf({ effects: { metadata } }: LoadedRun): string {
 }
 
 function exportCsv(runs: LoadedRun[], years: number[]) {
-  const lines = [["run", "run_id", "compared_with", "year", "line", "value", "low", "high"].join(",")];
+  const lines = [["run", "policies", "run_id", "compared_with", "year", "line", "value", "low", "high"].join(",")];
   for (const run of runs) {
     for (const year of years) {
       for (const { label, column } of linesFor(runs)) {
         const range = rangeOf(run.sensitivity, column, year);
-        lines.push([run.label, run.id, startOf(run), year, label, valueOf(run, column, year), range?.[0], range?.[1]].map(escapeCsvField).join(","));
+        lines.push([run.label, run.computed, run.id, startOf(run), year, label, valueOf(run, column, year), range?.[0], range?.[1]].map(escapeCsvField).join(","));
       }
     }
   }
-  const url = URL.createObjectURL(new Blob(["\ufeff", lines.join("\n")], { type: "text/csv" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "comparison.csv";
-  link.click();
-  URL.revokeObjectURL(url);
+  saveFile(new Blob(["\ufeff", lines.join("\n")], { type: "text/csv" }), "comparison.csv");
 }
 
 export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
@@ -227,6 +225,7 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
               formatter={(value) => signed(Number(value))}
             />
             <Legend
+              itemSorter={null}
               wrapperStyle={{ fontSize: 12 }}
               formatter={(label: string) => <span className="text-slate-700">{label}</span>}
             />
@@ -242,7 +241,12 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
           <thead className="align-bottom text-slate-500">
             <tr>
               <th className="text-left font-medium">{year}</th>
-              {loaded.map((run) => <th key={run.id} className="pl-3 font-medium">{run.label}</th>)}
+              {loaded.map((run) => (
+                <th key={run.id} className="pl-3 font-medium">
+                  {run.label}
+                  {run.label.includes(run.computed) ? null : <span className="block font-normal">{run.computed}</span>}
+                </th>
+              ))}
               {others.map((run) => (
                 <th key={run.id} className="pl-3 font-medium">{run.label} minus {reference.label}</th>
               ))}

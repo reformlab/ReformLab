@@ -20,7 +20,7 @@ flowchart LR
     Manifest --> Store
 ```
 
-1. The screen sends the policies, the population and the years to `POST /api/runs`.
+1. The screen sends the policies, the population, the years and the options to `POST /api/runs`.
 2. `interfaces/api.py` reads the policy, loads the households and starts the loop. `run_scenario` simulates one policy, `run_policy_set` several together. A notebook calls the same functions.
 3. For each year, `run_years` calls the steps in order. A step is a function `(year, state) -> state`. The first one computes the policies with the engine; the state of a year is the start of the next one.
 4. The engine returns a table: income, tax, redistribution and disposable income of each household.
@@ -28,6 +28,23 @@ flowchart LR
 6. The tables of all years become one panel. It also carries what the population says of each household: its weight, its consumption units and every column with 50 different values or fewer. The manifest records the policies, the SHA-256 of the data, the versions and each assumption with its source.
 7. `keep_groups` adds up the households by year, tenth and the columns chosen. A run asked with `keep="groups"` then leaves its households out.
 8. The server saves the groups, the panel if it is kept, and the manifest in one folder per run. Effects and budget are read from the groups. A median, another column or an export reads the panel.
+
+## The screen
+
+React, in `frontend/src`. Everything the user chooses is one object, the `Scenario` of `types/workspace.ts`: policies, population, years and options. The browser keeps it, and only the button of step 3 sends it.
+
+| Folder | What it does | Start reading at |
+|---|---|---|
+| `utils/` | The rules without a screen: how a scenario changes, what prevents a run, how policies and runs are called | `scenario.ts`, `policies.ts`, `runs.ts` |
+| `contexts/` | What the steps share: the scenario, the step open, the lists of the server, the run | `AppContext.tsx` |
+| `components/screens/` | The first page and one file per step | `RunStageScreen.tsx` |
+| `components/simulation/` | Editor of the rates, effects, range and details of a run | `RunEffects.tsx`, `effects.ts` |
+| `api/` | One function per route of the server | `client.ts`, `types.ts` |
+
+- **The place is in the address**: `#population/fr-types-2019` is a step and what is open in it. The welcome page has none.
+- **What is shown is what runs.** Policies travel with the run, whether they are saved or not. Before something replaces policies saved nowhere, the screen asks.
+- **A run says what it computed.** Its policies and the name of its population are saved with it: titles, comparisons and exports read them there, never in the scenario on screen or in a name.
+- **An answer that comes late changes nothing** if the user changed the scenario since.
 
 ## Packages
 
@@ -110,4 +127,4 @@ class ParkingLevyParameters(PolicyParameters, policy_type="parking_levy"):
 
 1. Read `what`, `why` and `fix` in the answer of the server: they name the column, the year or the value refused.
 2. If the message is "An internal error occurred", the log of the server has the trace.
-3. A run saved is in `~/.reformlab/results/<run_id>/`: `metadata.json` has its status, `manifest.json` its inputs, `groups.parquet` its results by group, `panel.parquet` its rows if the run kept them.
+3. A run saved is in `~/.reformlab/results/<run_id>/`: `metadata.json` has its status, its policies and the name of its population, `manifest.json` its inputs, `groups.parquet` its results by group, `panel.parquet` its rows if the run kept them.
