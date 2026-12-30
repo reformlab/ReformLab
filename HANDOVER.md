@@ -55,6 +55,7 @@ Prises le 30 décembre 2026. Elles ne sont plus à redemander.
 12. **Précisions de Lucas** (30 décembre 2026) :
     - **Décisions** : un modèle très générique. L'utilisateur définit n'importe quelle option d'investissement, une ou plusieurs, et des choix conditionnels. Le modèle est probabiliste, de type logit : une politique change des probabilités, pas des réponses.
     - **Données synthétiques** : le plus important est que les chaînes de fabrication marchent. À partir de tableaux agrégés et de quelques données, reconstituer des ménages un par un, cohérents.
+    - **Limites des données** : l'outil donne des ordres de grandeur, et c'est assumé. Dire les limites une fois, à un endroit, avec une fourchette à côté du résultat. Ne pas les répéter partout. Chercher d'abord ce que les données publiques permettent déjà, et partir de la littérature.
     - **Graphiques** : nuages de points, barres groupées et empilées, distributions, tout ce qui aide à analyser.
 
 Plus anciennes :
