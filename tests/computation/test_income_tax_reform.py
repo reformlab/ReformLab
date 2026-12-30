@@ -90,7 +90,7 @@ def test_the_source_of_a_template_is_that_of_its_own_values() -> None:
         assert isinstance(policy, TaxBenefitParameters)
         return policy.source
 
-    assert source({}).startswith("Finance law for 2020")
+    assert source({}).startswith("Loi de finances pour 2020")
     assert source({"changes": {"first_rate": 0.10}}) == ""
     assert source({"changes": {"first_rate": 0.10}, "source": "a bill"}) == "a bill"
 
@@ -238,7 +238,7 @@ def test_an_income_that_does_not_follow_from_the_declaration_is_refused_at_uploa
         pa_csv.write_csv(tax_households(**{column: cells}), table)
         answer = api.post("/api/populations/upload", files={"file": ("mine.csv", table.getvalue())})
         assert answer.status_code == 422, answer.text
-        assert f"give {right} with the law of 2019" in answer.json()["why"]
+        assert f"give {right} with the law of 2019" in answer.json()["why"]["en"]
 
 
 @pytest.mark.integration

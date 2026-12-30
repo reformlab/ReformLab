@@ -55,11 +55,19 @@ _MEANINGS = {
         "Personne seule, couple marié ou pacsé, ou personne veuve",
     ),
     "children": Text("Number of children under 18", "Nombre d'enfants de moins de 18 ans"),
+    "shared_children": Text(
+        "Number of children under 18 in shared custody",
+        "Nombre d'enfants de moins de 18 ans en résidence alternée",
+    ),
     "adult_children": Text(
         "Number of adult children on the tax declaration",
         "Nombre d'enfants majeurs sur la déclaration de revenus",
     ),
     "over_65": Text("Number of declarants aged over 65", "Nombre de déclarants de plus de 65 ans"),
+    "half_part_box": Text(
+        "Box of the tax declaration that gives a half part",
+        "Case de la déclaration de revenus qui donne une demi-part",
+    ),
     "overseas_reduction": Text(
         "Lives overseas: 30 or 40 % off the tax", "Réside outre-mer : 30 ou 40 % d'impôt en moins"
     ),
