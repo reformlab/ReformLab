@@ -11,7 +11,7 @@ from reformlab.templates.exceptions import PolicyError
 from reformlab.text import Text, number
 
 # The unit of a rate. A person reads and types it in %.
-SHARE = Text("share, 0.11 for 11 %", "part, 0,11 pour 11 %")
+SHARE = Text("share, 0.11 for 11%", "part, 0,11 pour 11 %")
 
 
 @dataclass(frozen=True)

@@ -66,7 +66,7 @@ def test_what_a_population_cannot_show_is_refused(
     ("changes", "message"),
     [
         ({"rsa": 600}, "'rsa' cannot be changed.*who receives benefits.*first_rate"),
-        ({"first_rate": 11}, "11 is out of bounds.*0.11 for 11 %.*from 0 to 1"),
+        ({"first_rate": 11}, "11 is out of bounds.*0.11 for 11%.*from 0 to 1"),
         ({"second_threshold": 9000}, "from 20000 to 50000"),
         ({"first_rate": float("nan")}, "nan is out of bounds"),
     ],
