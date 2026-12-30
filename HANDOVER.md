@@ -13,7 +13,7 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 0 | Travailler et vérifier entièrement dans le cloud | Fait |
 | 1 | Réparer les téléchargements de données publiques | Fait |
 | 2 | Comparer la taxe carbone à la loi actuelle | Fait |
-| 3 | Corriger les limites connues de l'écran | À faire |
+| 3 | Corriger les limites connues de l'écran | Fait |
 | 4 | Brancher les décisions d'investissement | À faire |
 | 5 | Vérifier les images Docker | À faire |
 
@@ -84,22 +84,24 @@ L'effet d'une réforme est compté par rapport à la taxe carbone en vigueur, 44
 - Les hausses de l'accise sur le gaz et le fioul de chauffage depuis 2018 ne sont pas comptées : le guide officiel ne les présente pas comme un prix du carbone (`_sources.md`, Limites).
 - `tests/acceptance/test_published_figures.py` demande l'absence de taxe. Ne changer ni ses montants, ni ses tolérances.
 
-### Lot 3. Limites de l'écran
+### Lot 3. Limites de l'écran (fait)
 
-- Un lien direct vers `#results/comparison` revient à `#results`.
-- Une population fabriquée par fusion de sources ne peut être ni ouverte ni simulée : le serveur ne la garde pas. La garder et l'ouvrir ; la simuler si elle a les colonnes de la taxe carbone, sinon dire lesquelles manquent.
-- Une politique composée mais non enregistrée n'est pas simulée ; l'écran de lancement le dit. La simuler telle qu'affichée.
-- Un paquet de réplication ne reproduit que la simulation d'une seule politique ; pour plusieurs, il refuse. L'étendre à plusieurs.
-- L'explorateur compte des lignes, pas des ménages pondérés, et le dit. Montrer les deux.
-- Une politique enregistrée contient le chemin de la machine qui l'a écrite (`"$schema"` dans `src/reformlab/templates/portfolios/composition.py`). Écrire un chemin relatif, comme `templates/loader.py`.
-- Fusionner les communes de l'INSEE (2021) et les voitures du SDES avec la méthode « conditional » sur `commune_code` échoue avec une erreur 500 et une longue liste de codes. Des communes de 2021 ont disparu de la liste du SDES, sans doute par fusion de communes. Garder les communes présentes des deux côtés, dire combien sont écartées, et répondre par `what`, `why`, `fix`.
-- Deux points de l'epic 30 (`design/epics.md`) à vérifier d'abord, car l'écran a changé depuis : le « 0 rows » d'une population, et le nom proposé pour un nouveau scénario.
+- Un lien direct (`#results/comparison`) ouvre la page demandée, dès la première visite.
+- Une politique composée est simulée telle qu'affichée, enregistrée ou non (`policies` dans la demande de lancement). L'écran dit si elle n'est pas enregistrée.
+- Une population fabriquée par fusion est gardée par le serveur, s'ouvre, se supprime, et se simule si elle a `household_id`, `income` et `carbon_emissions`. Sinon l'écran et l'erreur nomment les colonnes absentes. Aucune fusion des sources publiques d'aujourd'hui ne les a toutes.
+- La méthode « conditional » garde ce qui existe des deux côtés et dit combien de lignes sont écartées. Communes de l'INSEE (2021) et voitures du SDES : 34 833 lignes gardées.
+- L'explorateur compte en ménages ou en lignes, au choix, quand le fichier a des poids.
+- Un paquet de réplication refait aussi une simulation de plusieurs politiques.
+- Une politique enregistrée ne contient plus le chemin de la machine.
+- Une population fusionnée recevait deux colonnes inventées (« garde son équipement » pour tous) et l'année 2025. Les deux sont retirées.
 
-**Fini quand** : chaque ligne est corrigée avec un test, ou gardée ici avec la raison. Le parcours complet est essayé dans un vrai navigateur, avec le vrai serveur.
+Epic 30, points vérifiés : « 0 rows » vient d'un fichier illisible ou vide, et la carte le dit maintenant (30.1). Un nouveau scénario s'appelle « Untitled (population) », puis prend le nom de l'ensemble de politiques dès qu'il est enregistré ou choisi ; il garde « Untitled » tant que rien n'est enregistré, faute de nom à donner (30.2). Le nom de la population n'est plus précédé de « FR » quand il ne commence pas par « France ».
+
+Retiré : la page `live-policy-catalog` de la documentation et son exemple. Ils présentaient comme disponibles des politiques que le serveur refuse.
 
 ### Lot 4. Décisions d'investissement
 
-Le calcul existe dans `src/reformlab/discrete_choice/` et `src/reformlab/calibration/`. Le serveur ne s'en sert que pour lister les technologies et pour ajouter des colonnes aux populations fusionnées (`data_fusion.py`). Les écrans existent mais ne sont pas affichés : `frontend/src/components/engine/{InvestmentDecisions*,TechnologyStep,CalibrationPanel}`, `ui/switch`, `api/technology-sets.ts`.
+Le calcul existe dans `src/reformlab/discrete_choice/` et `src/reformlab/calibration/`. Le serveur ne s'en sert que pour lister les technologies. Les écrans existent mais ne sont pas affichés : `frontend/src/components/engine/{InvestmentDecisions*,TechnologyStep,CalibrationPanel}`, `ui/switch`, `api/technology-sets.ts`.
 
 Trois difficultés, à traiter dans cet ordre :
 

@@ -18,7 +18,6 @@ import pyarrow.parquet as pq
 import pytest
 from fastapi.testclient import TestClient
 
-from reformlab.governance.errors import ReplicationPackageError
 from reformlab.governance.replication import (
     export_replication_package,
     import_replication_package,
@@ -56,8 +55,8 @@ def _add_template(api: TestClient, template_id: str) -> dict[str, Any]:
     return {"type": detail["type"], "rates": rates, "parameters": parameters}
 
 
-def _save(api: TestClient, name: str, entries: list[dict[str, Any]]) -> None:
-    """Save a policy set: usePortfolioDialog.buildPortfolioPolicies."""
+def _composed(entries: list[dict[str, Any]]) -> dict[str, Any]:
+    """The policies as the screen sends them: usePortfolioDialog.buildPortfolioPolicies."""
     policies = [
         {
             "name": f"policy {i}",
@@ -68,16 +67,12 @@ def _save(api: TestClient, name: str, entries: list[dict[str, Any]]) -> None:
         }
         for i, entry in enumerate(entries)
     ]
-    response = api.post(
-        "/api/portfolios",
-        json=_as_javascript(
-            {
-                "name": name,
-                "policies": policies,
-                "resolution_strategy": "error" if len(entries) == 1 else "sum",
-            }
-        ),
-    )
+    strategy = "error" if len(entries) == 1 else "sum"
+    return dict(_as_javascript({"policies": policies, "resolution_strategy": strategy}))
+
+
+def _save(api: TestClient, name: str, entries: list[dict[str, Any]]) -> None:
+    response = api.post("/api/portfolios", json={"name": name, **_composed(entries)})
     assert response.status_code == 201, response.text
 
 
@@ -90,7 +85,7 @@ def _load(api: TestClient, name: str) -> list[dict[str, Any]]:
     ]
 
 
-def _launch(api: TestClient, population: str | None = _POPULATION, **policy: str) -> Any:
+def _launch(api: TestClient, population: str | None = _POPULATION, **policy: Any) -> Any:
     """Click on Run: SimulationRunnerScreen.handleStartRun."""
     body = {"start_year": 2026, "end_year": 2027, "seed": 42, "population_id": population}
     return api.post("/api/runs", json={**body, **policy})
@@ -309,8 +304,37 @@ def test_a_run_is_reproduced_from_its_package(api: TestClient, tmp_path: Path) -
         result = deps.get_result_store().load_from_disk(_run_id(_launch(api, **policy)))
         assert result is not None
         packages[name] = import_replication_package(export_replication_package(result, tmp_path).package_path)
-    for name in ("template", "one"):
-        again = reproduce_from_package(packages[name], deps.get_adapter(), population_path=population)
+    for name, package in packages.items():
+        again = reproduce_from_package(package, deps.get_adapter(), population_path=population)
         assert again.passed, (name, again.discrepancies)
-    with pytest.raises(ReplicationPackageError, match="set of 2 policies"):
-        reproduce_from_package(packages["two"], deps.get_adapter(), population_path=population)
+        assert again.reproduced_result is not None
+        assert again.reproduced_result.manifest.policy == package.manifest.policy
+
+
+def test_a_composed_policy_set_is_simulated_without_being_saved(api: TestClient) -> None:
+    template = "carbon-tax-flat-lump-sum-dividend"
+    tax = _add_template(api, template)
+    _save(api, "saved", [tax, tax])
+
+    run_id = _run_id(_launch(api, portfolio_name="saved (modified)", **_composed([tax])))
+
+    assert api.get(f"/api/results/{run_id}").json()["portfolio_name"] == "saved (modified)"
+    assert [entry["name"] for entry in api.get("/api/portfolios").json()] == ["saved"]
+    alone = _revenue(api, _run_id(_launch(api, template_name=template)))
+    assert _revenue(api, run_id) == pytest.approx(alone)
+    saved = _revenue(api, _run_id(_launch(api, portfolio_name="saved")))
+    assert saved == pytest.approx([2 * value for value in alone])
+
+    empty = _launch(api, **_composed([]))
+    assert empty.status_code == 400
+    assert empty.json()["detail"]["fix"] == "Add at least 1 policy to the portfolio"
+
+
+def test_the_policy_of_a_set_that_cannot_be_simulated_is_named(api: TestClient) -> None:
+    lasting = _add_template(api, "carbon-tax-flat-no-redistribution")
+    late = lasting | {"rates": {"2027": 10.0}}
+    for number, entries in enumerate(([late, lasting], [lasting, late])):
+        response = _launch(api, portfolio_name="Unsaved policy set", **_composed(entries))
+        assert response.status_code == 422, response.text
+        why = response.json()["why"]
+        assert f"policy {number}: the carbon tax has no rate for 2026, only for 2027" in why

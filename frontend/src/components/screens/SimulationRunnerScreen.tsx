@@ -23,7 +23,8 @@ import { runScenario } from "@/api/runs";
 import { listResults, exportResultCsv, exportResultParquet } from "@/api/results";
 import type { ResultDetailResponse, ResultListItem } from "@/api/types";
 import { useAppState } from "@/contexts/AppContext";
-import { loadCompositionDraft } from "@/hooks/useCompositionDraft";
+import { buildPortfolioPolicies } from "@/hooks/usePortfolioDialog";
+import { scenarioPolicy } from "@/utils/scenarioPolicy";
 
 // ============================================================================
 // Types
@@ -44,6 +45,7 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
     activeScenario,
     loadFullDemo,
     refetchResults,
+    templates,
     updateExecutionCell,
     updateScenarioField,
   } = useAppState();
@@ -100,6 +102,16 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
     }
 
     const { portfolioName, policyType } = activeScenario;
+    const { name, unsaved } = scenarioPolicy(activeScenario);
+    const policy = unsaved
+      ? {
+          portfolio_name: name ?? undefined,
+          policies: buildPortfolioPolicies(unsaved.composition, templates),
+          resolution_strategy: unsaved.resolutionStrategy,
+        }
+      : portfolioName
+        ? { portfolio_name: portfolioName }
+        : { template_name: policyType ?? undefined };
     // Use the first population ID for now (multi-population support in future stories)
     const populationId = currentPopulationId ?? activeScenario.populationIds[0] ?? null;
 
@@ -132,7 +144,7 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
 
     try {
       const result = await runScenario({
-        ...(portfolioName ? { portfolio_name: portfolioName } : { template_name: policyType ?? undefined }),
+        ...policy,
         start_year: activeScenario.engineConfig.startYear,
         end_year: activeScenario.engineConfig.endYear,
         population_id: populationId,
@@ -192,6 +204,7 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
     }
   }, [
     activeScenario,
+    templates,
     currentPopulationId,
     updateExecutionCell,
     updateScenarioField,
@@ -243,9 +256,7 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
   // -------------------------------------------------------------------------
 
   if (subView === "configure") {
-    const policyName = activeScenario?.portfolioName || activeScenario?.policyType;
-    const draft = loadCompositionDraft();
-    const hasUnsavedPolicies = draft !== null && (draft.composition.length > 0 || draft.savedPortfolioName !== null);
+    const { name: policyName, unsaved } = scenarioPolicy(activeScenario);
     return (
       <section className="space-y-3" aria-label="Simulation runner configuration">
         <div className="rounded-lg border border-slate-200 bg-white p-3">
@@ -285,10 +296,11 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
               </span>
             </div>
 
-            {policyName && hasUnsavedPolicies ? (
-              <p className="text-xs text-amber-800">
-                The changes made in step 1 are not saved. This run uses {policyName} as it was saved: save the
-                changes first to simulate them.
+            {policyName && unsaved ? (
+              <p className="text-xs text-slate-600">
+                This run simulates the policies as step 1 shows them:{" "}
+                {unsaved.composition.map((entry) => entry.name).join(", ")}. They are not saved: save them in step 1
+                to use them again later.
               </p>
             ) : null}
 

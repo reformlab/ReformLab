@@ -11,8 +11,8 @@
 import type { WorkspaceScenario } from "@/types/workspace";
 import type { PortfolioListItem } from "@/api/types";
 import type { Population } from "@/data/mock-data";
-import type { GenerationResult } from "@/api/types";
 import { COMPARISON_POINTS } from "@/components/simulation/effects";
+import { scenarioPolicy } from "@/utils/scenarioPolicy";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 
@@ -24,14 +24,13 @@ interface RunSummaryPanelProps {
   scenario: WorkspaceScenario | null;
   populations: Population[];
   portfolios: PortfolioListItem[];
-  dataFusionResult: GenerationResult | null;
 }
 
 // ============================================================================
 // Component
 // ============================================================================
 
-export function RunSummaryPanel({ scenario, populations, portfolios, dataFusionResult }: RunSummaryPanelProps) {
+export function RunSummaryPanel({ scenario, populations, portfolios }: RunSummaryPanelProps) {
   if (!scenario) {
     return (
       <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-500">
@@ -40,7 +39,7 @@ export function RunSummaryPanel({ scenario, populations, portfolios, dataFusionR
     );
   }
 
-  const { engineConfig, populationIds, portfolioName, isBaseline, baselineRef, name, status } = scenario;
+  const { engineConfig, populationIds, isBaseline, baselineRef, name, status } = scenario;
   const { startYear, endYear, seed } = engineConfig;
 
   // Status badge variant
@@ -53,15 +52,11 @@ export function RunSummaryPanel({ scenario, populations, portfolios, dataFusionR
   };
 
   // Portfolio info
-  const portfolio = portfolioName ? portfolios.find((p) => p.name === portfolioName) : null;
+  const { name: policyName, unsaved } = scenarioPolicy(scenario);
+  const policyCount = unsaved?.composition.length ?? portfolios.find((p) => p.name === policyName)?.policy_count;
 
   // Population names
-  const allPopulations: { id: string; name: string; households: number }[] = [
-    ...populations.map((p) => ({ id: p.id, name: p.name, households: p.households })),
-    ...(dataFusionResult ? [{ id: "data-fusion-result", name: "Fused Population", households: dataFusionResult.summary.record_count }] : []),
-  ];
-
-  const selectedPops = populationIds.map((id) => allPopulations.find((p) => p.id === id)).filter(Boolean);
+  const selectedPops = populationIds.map((id) => populations.find((p) => p.id === id)).filter(Boolean);
 
   // Time horizon
   const horizonYears = endYear - startYear + 1;
@@ -86,10 +81,10 @@ export function RunSummaryPanel({ scenario, populations, portfolios, dataFusionR
       {/* Policy Set */}
       <div className="flex justify-between">
         <span className="text-slate-500">Policy Set</span>
-        {portfolioName ? (
+        {policyName ? (
           <span className="text-slate-700">
-            {portfolioName}
-            {portfolio ? ` (${portfolio.policy_count} policies)` : ""}
+            {policyName}
+            {policyCount ? ` (${policyCount} ${policyCount === 1 ? "policy" : "policies"})` : ""}
           </span>
         ) : (
           <span className="text-red-500">— no policy set</span>

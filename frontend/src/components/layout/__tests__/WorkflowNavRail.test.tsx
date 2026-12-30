@@ -75,7 +75,7 @@ describe("WorkflowNavRail - completion state", () => {
   });
 
   it("shows checkmark for Population stage when dataFusionResult exists", () => {
-    const result = { success: true, summary: { record_count: 1000, column_count: 10, columns: [] }, step_log: [], assumption_chain: [], validation_result: null };
+    const result = { success: true, summary: { record_count: 1000, column_count: 10, columns: [] }, step_log: [], assumption_chain: [], validation_result: null, population_id: "merged-1", missing_columns: [] };
     render(<WorkflowNavRail {...baseProps({ dataFusionResult: result })} />);
     expect(screen.queryByText("2")).not.toBeInTheDocument();
   });
@@ -397,7 +397,7 @@ describe("WorkflowNavRail - Population sub-steps (Story 27.8)", () => {
   });
 
   it("Inspect sub-step is enabled when dataFusionResult exists", () => {
-    const result = { success: true, summary: { record_count: 1000, column_count: 10, columns: [] }, step_log: [], assumption_chain: [], validation_result: null };
+    const result = { success: true, summary: { record_count: 1000, column_count: 10, columns: [] }, step_log: [], assumption_chain: [], validation_result: null, population_id: "merged-1", missing_columns: [] };
     render(<WorkflowNavRail {...baseProps({ activeStage: "population", dataFusionResult: result })} />);
     const inspectButton = screen.getByTestId("substep-population-inspect");
     expect(inspectButton).not.toHaveAttribute("aria-disabled", "true");

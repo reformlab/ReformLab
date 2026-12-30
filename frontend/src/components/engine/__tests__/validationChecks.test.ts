@@ -75,16 +75,21 @@ describe("portfolioSelectedCheck", () => {
     expect(result).toEqual({ passed: true, message: "", severity: "error" });
   });
 
-  it("fails when portfolioName is null", () => {
-    const ctx = makeContext({ scenario: makeScenario({ portfolioName: null }) });
+  it("passes with a template and no policy set, like the demo", () => {
+    const ctx = makeContext({ scenario: makeScenario({ portfolioName: null, policyType: "carbon-tax" }) });
+    expect((portfolioSelectedCheck.fn(ctx) as ValidationCheckResult).passed).toBe(true);
+  });
+
+  it("fails without any policy", () => {
+    const ctx = makeContext({ scenario: makeScenario({ portfolioName: null, policyType: null }) });
     const result = portfolioSelectedCheck.fn(ctx) as ValidationCheckResult;
     expect(result.passed).toBe(false);
     expect(result.severity).toBe("error");
-    expect(result.message).toMatch(/portfolio/i);
+    expect(result.message).toMatch(/no policy selected/i);
   });
 
   it("fails when portfolioName is empty string", () => {
-    const ctx = makeContext({ scenario: makeScenario({ portfolioName: "" }) });
+    const ctx = makeContext({ scenario: makeScenario({ portfolioName: "", policyType: null }) });
     const result = portfolioSelectedCheck.fn(ctx) as ValidationCheckResult;
     expect(result.passed).toBe(false);
   });

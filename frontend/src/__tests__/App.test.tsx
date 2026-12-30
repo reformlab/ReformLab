@@ -133,6 +133,20 @@ describe("App", () => {
     });
   });
 
+  it.each(["first launch", "later launch"])("opens the screen of a direct link on %s", async (launch) => {
+    if (launch === "later launch") {
+      localStorage.setItem("reformlab-has-launched", "true");
+      localStorage.setItem("reformlab-active-stage", "results");
+    }
+    vi.mocked(login).mockResolvedValueOnce({ token: "test-token" });
+    window.location.hash = "#results/comparison";
+    renderApp();
+    await userEvent.type(screen.getByPlaceholderText(/password/i), "secret");
+    await userEvent.click(screen.getByRole("button", { name: /enter/i }));
+    expect(await screen.findByRole("button", { name: /^compare \d/i })).toBeInTheDocument();
+    expect(window.location.hash).toBe("#results/comparison");
+  });
+
   it("first launch navigates to results/runner with demo scenario (AC-1, Story 20.2)", async () => {
     // Empty localStorage = first launch (cleared in beforeEach)
     vi.mocked(login).mockResolvedValueOnce({ token: "test-token" });

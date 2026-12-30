@@ -27,11 +27,13 @@ from reformlab.server.models import (
     RunRequest,
     RunResponse,
 )
+from reformlab.server.routes.portfolios import _build_portfolio
 
 if TYPE_CHECKING:
     from reformlab.computation.adapter import ComputationAdapter
     from reformlab.interfaces.api import SimulationResult
     from reformlab.server.result_store import ResultStore
+    from reformlab.templates.portfolios.portfolio import PolicyPortfolio
     from reformlab.templates.registry import ScenarioRegistry
 
 logger = logging.getLogger(__name__)
@@ -52,15 +54,17 @@ async def run_simulation(
     Auto-saves run metadata to persistent store on both success and failure.
 
     Dispatch logic:
-    - ``portfolio_name`` provided → load portfolio from registry, execute
-      all policies via PortfolioComputationStep
+    - ``policies`` provided → simulate this set, saved or not; ``portfolio_name``
+      is then only its name
+    - ``portfolio_name`` alone → load this saved set and simulate all its policies
     - ``template_name`` provided → existing single-policy path
-    - Both provided → 422 error
+    - A set and a template provided → 422 error
     """
     _validate_run_dispatch(body)
 
-    if body.portfolio_name and body.runtime_mode == "live":
-        _ensure_portfolio_live_ready(body.portfolio_name, registry)
+    policy_set = _requested_policy_set(body, registry)
+    if policy_set and body.runtime_mode == "live":
+        _ensure_live_ready(policy_set)
 
     adapter = _select_adapter(body)
     population_path, population_source = _resolve_population(body.population_id)
@@ -75,14 +79,21 @@ async def run_simulation(
     portfolio_resolution_strategy: str | None = None
 
     try:
-        if body.portfolio_name:
-            result, portfolio_policy_count, portfolio_resolution_strategy = _run_portfolio(
-                body=body,
-                adapter=adapter,
-                registry=registry,
+        if policy_set:
+            from reformlab.interfaces.api import run_policy_set
+
+            portfolio_policy_count = policy_set.policy_count
+            portfolio_resolution_strategy = policy_set.resolution_strategy
+            result = run_policy_set(
+                policy_set,
+                adapter,
+                start_year=body.start_year,
+                end_year=body.end_year,
+                seed=body.seed,
                 population_path=population_path,
-                population_id=body.population_id,  # Story 23.3 / AC-2
-                population_source=population_source,  # Story 23.3 / AC-2
+                population_id=body.population_id,
+                population_source=population_source,
+                runtime_mode=body.runtime_mode,
             )
         else:
             result = _run_single_scenario(
@@ -133,16 +144,17 @@ async def run_simulation(
 
 def _validate_run_dispatch(body: RunRequest) -> None:
     """Validate request fields that depend on route-level dispatch semantics."""
-    if body.portfolio_name and body.template_name:
+    has_set = bool(body.portfolio_name) or body.policies is not None
+    if has_set and body.template_name:
         raise HTTPException(
             status_code=422,
             detail={
                 "what": "Ambiguous run request",
-                "why": "Both portfolio_name and template_name provided",
-                "fix": "Specify portfolio_name or template_name, not both",
+                "why": "Both a policy set (portfolio_name or policies) and template_name provided",
+                "fix": "Specify a policy set or template_name, not both",
             },
         )
-    if not body.portfolio_name and not body.policy and _policy_type(body.template_name or "") is None:
+    if not has_set and not body.policy and _policy_type(body.template_name or "") is None:
         raise HTTPException(
             status_code=404,
             detail={
@@ -408,78 +420,20 @@ def _build_run_response(
     )
 
 
-def _ensure_portfolio_live_ready(
-    portfolio_name: str,
-    registry: ScenarioRegistry,
-) -> None:
-    """Reject live portfolio runs containing replay-only policy types."""
-    from reformlab.server.routes.templates import LIVE_READY_TYPES
-    from reformlab.templates.portfolios.portfolio import PolicyPortfolio
-    from reformlab.templates.registry import RegistryError, ScenarioNotFoundError
-
-    try:
-        entry = registry.get(portfolio_name)
-    except (KeyError, ScenarioNotFoundError, RegistryError):
-        return
-
-    if not isinstance(entry, PolicyPortfolio):
-        return
-
-    unavailable: list[str] = []
-    for index, policy_cfg in enumerate(entry.policies):
-        if policy_cfg.policy_type is None:
-            policy_name = policy_cfg.name or f"policy_{index}"
-            unavailable.append(
-                f"policy[{index}] '{policy_name}' (missing policy_type)"
-            )
-            continue
-
-        policy_type = policy_cfg.policy_type.value
-        if policy_type not in LIVE_READY_TYPES:
-            policy_name = policy_cfg.name or policy_type
-            unavailable.append(f"policy[{index}] '{policy_name}' ({policy_type})")
-
-    if unavailable:
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "what": "This policy set cannot be simulated",
-                "why": f"'{portfolio_name}' has policies without a simulation: {', '.join(unavailable)}",
-                "fix": (
-                    "Remove them from the set. Policy types that can be simulated: "
-                    f"{', '.join(sorted(LIVE_READY_TYPES))}"
-                ),
-            },
-        )
-
-
-def _run_portfolio(
-    body: RunRequest,
-    adapter: ComputationAdapter,
-    registry: ScenarioRegistry,
-    population_path: Path | None,
-    population_id: str | None,  # Story 23.3 / AC-2
-    population_source: str | None,  # Story 23.3 / AC-2
-) -> tuple[SimulationResult, int, str]:
-    """Load a portfolio from the registry and execute via PortfolioComputationStep.
-
-    The portfolio step is appended after the default ComputationStep (which runs
-    the first policy as a baseline). The portfolio step then overwrites
-    COMPUTATION_RESULT_KEY with the merged multi-policy result.
-
-    Returns (SimulationResult, policy_count, resolution_strategy).
-    """
-    from reformlab.interfaces.api import (
-        RunConfig,
-        ScenarioConfig,
-        _load_population_data,
-        run_scenario,
-    )
-    from reformlab.orchestrator.portfolio_step import PortfolioComputationStep
+def _requested_policy_set(body: RunRequest, registry: ScenarioRegistry) -> PolicyPortfolio | None:
+    """Return the policies composed on screen, or else the saved set the request names."""
     from reformlab.templates.portfolios.portfolio import PolicyPortfolio
     from reformlab.templates.registry import ScenarioNotFoundError
 
-    assert body.portfolio_name is not None  # guaranteed by caller
+    if body.policies is not None:
+        return _build_portfolio(
+            name=body.portfolio_name or "Unsaved policy set",
+            description="",
+            resolution_strategy=body.resolution_strategy,
+            policies=body.policies,
+        )
+    if not body.portfolio_name:
+        return None
 
     try:
         entry = registry.get(body.portfolio_name)
@@ -492,7 +446,6 @@ def _run_portfolio(
                 "fix": "Check portfolio name or create the portfolio first via POST /api/portfolios",
             },
         )
-
     if not isinstance(entry, PolicyPortfolio):
         raise HTTPException(
             status_code=422,
@@ -502,65 +455,31 @@ def _run_portfolio(
                 "fix": "Use template_name for single-policy scenarios",
             },
         )
+    return entry
 
-    population = _load_population_data(population_path)
 
-    portfolio_step = PortfolioComputationStep(
-        adapter=adapter,
-        population=population,
-        portfolio=entry,
-        runtime_mode=body.runtime_mode,
-    )
+def _ensure_live_ready(portfolio: PolicyPortfolio) -> None:
+    """Reject live runs of a set that contains replay-only policy types."""
+    from reformlab.server.routes.templates import LIVE_READY_TYPES
 
-    # Use the first policy's type as the template_name for the scenario config.
-    # The default ComputationStep runs this single policy, then the portfolio
-    # step overwrites results with the full multi-policy merge.
-    first_policy = entry.policies[0]
-    pt = first_policy.policy_type
-    template_name = pt.value if pt is not None else "portfolio"
+    unavailable: list[str] = []
+    for index, policy_cfg in enumerate(portfolio.policies):
+        policy_type = policy_cfg.policy_type.value if policy_cfg.policy_type else "missing policy_type"
+        if policy_type not in LIVE_READY_TYPES:
+            unavailable.append(f"policy[{index}] '{policy_cfg.name or policy_type}' ({policy_type})")
 
-    from reformlab.computation.types import serialize_policy
-
-    first_policy_dict = serialize_policy(first_policy.policy)
-
-    # Story 23.3 / AC-2: Pass population_id and population_source
-    scenario_config = ScenarioConfig(
-        template_name=template_name,
-        policy=first_policy_dict,
-        start_year=body.start_year,
-        end_year=body.end_year,
-        population_path=population_path,
-        seed=body.seed,
-        population_id=population_id,  # Story 23.3 / AC-2
-        population_source=population_source,  # Story 23.3 / AC-2
-        policy_type=pt.value if pt is not None else None,
-    )
-    run_config = RunConfig(scenario=scenario_config, seed=body.seed, runtime_mode=body.runtime_mode)
-
-    sim_result = run_scenario(
-        run_config,
-        adapter=adapter,
-        steps=(portfolio_step,),
-    )
-    # run_scenario only knows the first policy: record the whole set.
-    policies = [
-        {
-            "name": config.name,
-            "policy_type": config.policy_type.value if config.policy_type else None,
-            "policy": serialize_policy(config.policy),
-        }
-        for config in entry.policies
-    ]
-    manifest = replace(
-        sim_result.manifest,
-        policy={
-            "name": entry.name,
-            "resolution_strategy": entry.resolution_strategy,
-            "policies": policies,
-        },
-    )
-    sim_result = replace(sim_result, manifest=manifest)
-    return sim_result, entry.policy_count, entry.resolution_strategy
+    if unavailable:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "what": "This policy set cannot be simulated",
+                "why": f"'{portfolio.name}' has policies without a simulation: {', '.join(unavailable)}",
+                "fix": (
+                    "Remove them from the set. Policy types that can be simulated: "
+                    f"{', '.join(sorted(LIVE_READY_TYPES))}"
+                ),
+            },
+        )
 
 
 @router.post("/memory-check", response_model=MemoryCheckResponse)

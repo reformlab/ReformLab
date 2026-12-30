@@ -665,9 +665,10 @@ export function PoliciesStageScreen() {
       resolutionStrategy,
       instanceCounter: instanceCounterRef.current,
       savedPortfolioName: activePortfolioName,
+      scenarioId: activeScenario?.id,
       timestamp: Date.now(),
     });
-  }, [composition, resolutionStrategy, activePortfolioName]);
+  }, [composition, resolutionStrategy, activePortfolioName, activeScenario?.id]);
 
   // AC-2, AC-6: Restore draft on mount (only if composition is empty)
   useEffect(() => {

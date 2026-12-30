@@ -108,7 +108,8 @@ class ConditionalSamplingMethod:
         Parameters
         ----------
         table_a:
-            Left table. All rows are preserved in the output.
+            Left table. Rows whose stratum is absent from table B are left
+            out of the output, and counted in the assumption record.
         table_b:
             Right table. Rows are sampled within strata.
         config:
@@ -123,9 +124,8 @@ class ConditionalSamplingMethod:
         ------
         MergeValidationError
             If either table is empty, strata columns are missing,
-            columns overlap after drops, a stratum in table A has
-            no donors in table B, or drop_right_columns references
-            nonexistent columns.
+            columns overlap after drops, the tables have no stratum in
+            common, or drop_right_columns references nonexistent columns.
         """
         _logger.info(
             "event=merge_start method=conditional rows_a=%d rows_b=%d seed=%d strata=%s",
@@ -263,30 +263,24 @@ class ConditionalSamplingMethod:
             len(strata_a),
         )
 
-        # Validate coverage: every table_a stratum must have donors in table_b
-        empty_strata = [
-            key for key in strata_a if key not in strata_b
-        ]
-        if empty_strata:
-            formatted = [
-                "|".join(str(x) for x in key) for key in empty_strata
-            ]
-            _logger.warning(
-                "event=merge_error method=conditional error=empty_strata strata=%s",
-                formatted,
-            )
+        # Rows of table_a whose group is absent from table_b are set aside, and counted
+        kept = [k for k, key in enumerate(a_keys) if key in strata_b]
+        set_aside = n - len(kept)
+        columns = ", ".join(self._strata_columns)
+        if not kept:
+            _logger.warning("event=merge_error method=conditional error=no_common_strata")
             raise MergeValidationError(
-                summary="Strata without donors in table_b",
-                reason=(
-                    f"The following strata in table_a have no matching "
-                    f"rows in table_b: {formatted}"
-                ),
-                fix=(
-                    "Ensure table_b has at least one row for every "
-                    "stratum present in table_a, or use coarser "
-                    "stratification variables"
-                ),
+                summary="The two sources have nothing in common",
+                reason=f"No value of {columns} is present in both sources",
+                fix="Match on another column, or choose sources that describe the same places or groups",
             )
+        if set_aside:
+            _logger.warning(
+                "event=merge_rows_set_aside method=conditional rows=%d of=%d", set_aside, n
+            )
+            table_a = table_a.take(pa.array(kept))
+            a_keys = [a_keys[k] for k in kept]
+            strata_a = {key: rows for key, rows in strata_a.items() if key in strata_b}
 
         # Random matching within strata (a_keys already computed above)
         rng = random.Random(config.seed)
@@ -339,9 +333,16 @@ class ConditionalSamplingMethod:
                 f"within each stratum, the unique variables from each "
                 f"source are independent (conditional independence "
                 f"given the stratification variables)."
+                + (
+                    f" {set_aside:,} of the {n:,} rows of the first source are left out: "
+                    f"the second source has no row with the same {columns}."
+                    if set_aside
+                    else ""
+                )
             ),
             details={
                 "table_a_rows": n,
+                "table_a_rows_left_out": set_aside,
                 "table_b_rows": m,
                 "seed": config.seed,
                 "strata_columns": list(self._strata_columns),

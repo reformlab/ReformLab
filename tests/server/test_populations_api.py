@@ -10,7 +10,10 @@ AC-3: All New Endpoints Return Typed Responses Matching Frontend Model Contracts
 from __future__ import annotations
 
 import json
+import math
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pyarrow as pa
 import pytest
@@ -446,6 +449,86 @@ class TestPopulationCrosstabEndpoint:
         assert "what" in data["detail"]
         assert "Column" in data["detail"]["what"]
         assert "not found" in data["detail"]["what"]
+
+
+class TestWeightedPopulation:
+    """Four rows that stand for 12 000 households: both counts are given, and checked by hand."""
+
+    @pytest.fixture()
+    def get(
+        self,
+        client: TestClient,
+        auth_headers: dict[str, str],
+        populations_dir: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> Callable[[str], Any]:
+        (populations_dir / "weighted.csv").write_text(
+            "region,owner,income,household_weight\n"
+            "North,true,10,1000\n"
+            "North,false,20,3000\n"
+            "South,true,30,6000\n"
+            "East,true,,2000\n"
+        )
+        monkeypatch.setenv("REFORMLAB_DATA_DIR", str(populations_dir.parent))
+
+        def get(address: str) -> Any:
+            response = client.get(f"/api/populations/weighted/{address}", headers=auth_headers)
+            assert response.status_code == 200, response.text
+            return response.json()
+
+        return get
+
+    def test_the_profile_counts_rows_and_households(self, get: Callable[[str], Any]) -> None:
+        columns = {column["name"]: column for column in get("profile")["columns"]}
+
+        assert (columns["income"]["profile"]["count"], columns["income"]["profile"]["mean"]) == (4, 20.0)
+        income = columns["income"]["households"]
+        assert (income["count"], income["nulls"]) == (12_000, 2_000)
+        assert income["null_pct"] == pytest.approx(100 / 6)
+        assert income["mean"] == pytest.approx((10 * 1000 + 20 * 3000 + 30 * 6000) / 10_000)
+        assert income["std"] == pytest.approx(math.sqrt(45))
+        # 4 000 of the 10 000 households with an income have 20 or less, so half of them have 30 or less
+        assert income["median"] == 30
+        assert sum(bucket["count"] for bucket in income["histogram_buckets"]) == 10_000
+
+        owner = columns["owner"]["households"]
+        assert (owner["true_count"], owner["false_count"]) == (9_000, 3_000)
+        assert columns["region"]["profile"]["value_counts"][0] == {"value": "North", "count": 2}
+        assert columns["region"]["households"]["value_counts"] == [
+            {"value": "South", "count": 6_000},
+            {"value": "North", "count": 4_000},
+            {"value": "East", "count": 2_000},
+        ]
+        assert columns["household_weight"]["households"] is None
+
+    def test_the_crosstab_counts_rows_or_households(self, get: Callable[[str], Any]) -> None:
+        def counts(address: str) -> dict[tuple[str, bool], int]:
+            return {(row["region"], row["owner"]): row["region_count"] for row in get(address)["data"]}
+
+        assert set(counts("crosstab?col_a=region&col_b=owner").values()) == {1}
+        assert counts("crosstab?col_a=region&col_b=owner&count=households") == {
+            ("South", True): 6_000,
+            ("North", False): 3_000,
+            ("East", True): 2_000,
+            ("North", True): 1_000,
+        }
+
+    def test_unusable_weights_are_not_used(
+        self,
+        get: Callable[[str], Any],
+        client: TestClient,
+        auth_headers: dict[str, str],
+        populations_dir: Path,
+    ) -> None:
+        file = populations_dir / "weighted.csv"
+        file.write_text(file.read_text().replace("6000", "-6000"))
+        assert all(column["households"] is None for column in get("profile")["columns"])
+        refused = client.get(
+            "/api/populations/weighted/crosstab?col_a=region&col_b=owner&count=households",
+            headers=auth_headers,
+        )
+        assert refused.status_code == 400
+        assert refused.json()["detail"]["what"] == "The households of this population cannot be counted"
 
 
 # =============================================================================

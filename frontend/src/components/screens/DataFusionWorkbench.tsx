@@ -24,6 +24,7 @@ import { generatePopulation } from "@/api/data-fusion";
 import { ApiError } from "@/api/client";
 import { WorkbenchStepper } from "@/components/simulation/WorkbenchStepper";
 import { useDataSourcePreview, useDataSourceProfile } from "@/hooks/useApi";
+import { cannotSimulate } from "@/utils/cannotSimulate";
 import type { MockDataSource, MockMergeMethod } from "@/data/mock-data";
 import type { GenerationResult } from "@/api/types";
 
@@ -142,7 +143,10 @@ export function DataFusionWorkbench({
       setResult(generated);
       onPopulationGenerated?.(generated);
       setActiveStep("preview");
-      toast.success("Population generated successfully");
+      const missing = generated.missing_columns;
+      toast.success("Population generated and kept in the library", {
+        description: missing.length > 0 ? cannotSimulate(missing) : undefined,
+      });
     } catch (err) {
       if (err instanceof ApiError) {
         setGenErrorDetail({ what: err.what, why: err.why, fix: err.fix });

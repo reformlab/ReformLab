@@ -50,10 +50,12 @@ Execute a simulation synchronously. Blocks until complete (<10s for 100k househo
 | `policy` | `dict` | `{}` | Policy parameter overrides |
 | `start_year` | `int` | `2026` | First simulation year. A carbon tax needs a rate for every simulated year, 0 for no tax |
 | `end_year` | `int` | `2031` | Last simulation year |
-| `population_id` | `string?` | `null` | ID of a population file in `data/populations/` |
+| `population_id` | `string?` | `null` | ID of a population: shipped, uploaded or merged |
 | `seed` | `int?` | `null` | Random seed for deterministic results |
 | `baseline_id` | `string?` | `null` | Run ID of baseline (for reform runs) |
-| `portfolio_name` | `string?` | `null` | Set automatically for portfolio-originated runs |
+| `portfolio_name` | `string?` | `null` | Saved set of policies to simulate. With `policies`, only their name |
+| `policies` | `list[PortfolioPolicyRequest]?` | `null` | Policies simulated together as they are given, saved or not |
+| `resolution_strategy` | `string` | `"error"` | What to do when two of the `policies` touch the same thing |
 | `policy_type` | `string?` | `null` | For metadata recording |
 | `compare_with` | `current_law` or `no_carbon_tax` | `current_law` | Starting point of the effects on households, recorded in the manifest |
 
@@ -473,6 +475,8 @@ Execute the population generation pipeline.
 | `step_log` | `list[StepLogItem]` | Per-step execution log with timing |
 | `assumption_chain` | `list[AssumptionRecordItem]` | Documented assumptions from each step |
 | `validation_result` | `ValidationResultResponse?` | Marginal constraint validation (IPF only) |
+| `population_id` | `string` | The server keeps the population under this ID |
+| `missing_columns` | `list[str]` | Columns it lacks to simulate a carbon tax |
 
 **Errors:** `422` fewer than 2 sources, unknown provider/dataset/method.
 
@@ -534,7 +538,7 @@ These endpoints duplicate the result export functionality. Prefer `GET /api/resu
 
 ### `GET /api/populations`
 
-List available population datasets from the `data/populations/` directory.
+List the populations: those of `data/populations/`, the uploaded ones and the ones merged from public sources. `households` is the number of rows; `year` is 0 when the file does not say.
 
 **Response (200):**
 

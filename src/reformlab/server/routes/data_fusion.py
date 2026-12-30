@@ -38,6 +38,8 @@ from reformlab.server.models import (
     StepLogItem,
     ValidationResultResponse,
 )
+from reformlab.server.routes.populations import save_generated_population
+from reformlab.templates.carbon_tax.compute import missing_columns
 
 logger = logging.getLogger(__name__)
 
@@ -88,11 +90,11 @@ def _problem_detail(what: str, why: str, fix: str) -> dict[str, str]:
 
 
 def _source_error_detail(exc: Exception) -> dict[str, str] | None:
-    """Return what a loader says went wrong, also when a pipeline error wraps it."""
-    from reformlab.population import DataSourceError
+    """Return what a loader or a merge says went wrong, also when a pipeline error wraps it."""
+    from reformlab.population import DataSourceError, MergeError
 
     cause = getattr(exc, "cause", exc)
-    if isinstance(cause, DataSourceError):
+    if isinstance(cause, (DataSourceError, MergeError)):
         return _problem_detail(cause.summary, cause.reason, cause.fix)
     return None
 
@@ -658,6 +660,7 @@ async def generate_population(request: GeneratePopulationRequest) -> GeneratePop
     """
     from reformlab.population import (
         DataSourceError,
+        MergeError,
         PipelineConfigError,
         PipelineError,
     )
@@ -709,7 +712,8 @@ async def generate_population(request: GeneratePopulationRequest) -> GeneratePop
     except PipelineError as exc:
         logger.error("Pipeline execution error: %s", exc)
         raise HTTPException(
-            status_code=500,
+            # The sources were read: the choice of merge is what does not suit them
+            status_code=422 if isinstance(getattr(exc, "cause", None), MergeError) else 500,
             detail=_source_error_detail(exc) or _problem_detail(exc.summary, exc.reason, exc.fix),
         ) from exc
     except DataSourceError as exc:
@@ -718,21 +722,6 @@ async def generate_population(request: GeneratePopulationRequest) -> GeneratePop
             status_code=500,
             detail=_problem_detail(exc.summary, exc.reason, exc.fix),
         ) from exc
-
-    # Story 28.2 / AC-7: Add incumbent columns to data-fusion output
-    from reformlab.computation.types import PopulationData
-    from reformlab.discrete_choice import add_incumbent_columns_to_population
-
-    # Wrap result table in PopulationData and add incumbent columns
-    population = PopulationData.from_table(result.table, entity_type="menage")
-    population_with_incumbents = add_incumbent_columns_to_population(population)
-    result_table = population_with_incumbents.primary_table
-
-    logger.debug(
-        "event=incumbent_columns_added rows=%d columns=%d",
-        result_table.num_rows,
-        result_table.num_columns,
-    )
 
     # Serialize step log
     step_log = [
@@ -761,7 +750,7 @@ async def generate_population(request: GeneratePopulationRequest) -> GeneratePop
     ]
 
     # Build population summary from the result table
-    table = result_table  # Story 28.2: Use table with incumbent columns
+    table = result.table
     summary = PopulationSummary(
         record_count=table.num_rows,
         column_count=table.num_columns,
@@ -815,8 +804,16 @@ async def generate_population(request: GeneratePopulationRequest) -> GeneratePop
         except (KeyError, ValueError) as exc:
             logger.warning("event=validation_skipped reason=%s", str(exc))
 
+    population_id = save_generated_population(
+        table,
+        name="Merge of " + " and ".join(f"{src.provider} {src.dataset_id}" for src in request.sources),
+        how={"request": request.model_dump(), "assumptions": [item.description for item in assumption_chain]},
+    )
+
     return GeneratePopulationResponse(
         success=True,
+        population_id=population_id,
+        missing_columns=missing_columns(table.column_names),
         summary=summary,
         step_log=step_log,
         assumption_chain=assumption_chain,

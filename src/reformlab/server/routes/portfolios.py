@@ -298,7 +298,7 @@ def _build_policy_config(req: PortfolioPolicyRequest) -> Any:
 
 
 def _build_portfolio(name: str, description: str, resolution_strategy: str,
-                     policies: list[PortfolioPolicyRequest]) -> Any:
+                     policies: list[PortfolioPolicyRequest]) -> PolicyPortfolio:
     """Build a PolicyPortfolio from request data.
 
     Raises HTTPException on validation errors.

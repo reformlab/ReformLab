@@ -62,7 +62,6 @@ def portfolio_to_dict(portfolio: PolicyPortfolio) -> dict[str, Any]:
     Returns:
         Dictionary with canonical structure for YAML serialization
     """
-    schema_path = Path(__file__).parent.parent / "schema" / "portfolio.schema.json"
     policies_data = []
     for config in portfolio.policies:
         assert config.policy_type is not None  # guaranteed by __post_init__
@@ -74,7 +73,7 @@ def portfolio_to_dict(portfolio: PolicyPortfolio) -> dict[str, Any]:
         policies_data.append(policy_dict)
 
     return {
-        "$schema": str(schema_path),
+        "$schema": "portfolio.schema.json",  # Its $id: no path of the machine that wrote it
         "name": portfolio.name,
         "version": portfolio.version,
         "description": portfolio.description,

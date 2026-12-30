@@ -23,6 +23,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from reformlab.population.methods.base import MergeAssumption
+from reformlab.server.routes.populations import save_generated_population
 
 _FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 
@@ -550,6 +551,18 @@ _INSEE_AND_SDES = {
 }
 
 
+_CARBON_TAX = {
+    "template_name": "carbon_tax",
+    "policy_type": "carbon_tax",
+    "policy": {
+        "rate_schedule": {"2025": 100.0},
+        "covered_categories": ["transport_fuel", "heating_fuel", "natural_gas"],
+    },
+    "start_year": 2025,
+    "end_year": 2025,
+}
+
+
 class TestPublishedFiles:
     """The server reads the published files, and explains it when their format changes."""
 
@@ -572,6 +585,77 @@ class TestPublishedFiles:
         )
 
     @pytest.mark.usefixtures("published_files")
+    def test_a_merged_population_is_kept_opened_and_deleted(
+        self, client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        response = client.post("/api/data-fusion/generate", headers=auth_headers, json=_INSEE_AND_SDES)
+        merged = response.json()
+
+        population_id = merged["population_id"]
+        assert merged["missing_columns"] == ["household_id", "income", "carbon_emissions"]
+        listed = client.get("/api/populations", headers=auth_headers).json()["populations"]
+        (item,) = [population for population in listed if population["id"] == population_id]
+        assert item["name"] == "Merge of insee filosofi_2021_commune and sdes vehicle_fleet"
+        assert (item["origin"], item["households"]) == ("generated", 3)
+        assert item["year"] == 0  # the sources date from different years: none is made up
+        assert not [name for name in merged["summary"]["columns"] if name.startswith("incumbent_")]
+        for view in ("preview", "profile"):
+            opened = client.get(f"/api/populations/{population_id}/{view}", headers=auth_headers)
+            assert opened.status_code == 200, opened.json()
+
+        request = _CARBON_TAX | {"population_id": population_id}
+        run = client.post("/api/runs", headers=auth_headers, json=request)
+        assert run.status_code == 422
+        assert run.json()["what"] == "Carbon tax cannot be computed"
+        assert "household_id, income, carbon_emissions" in run.json()["why"]
+        assert run.json()["fix"]
+
+        assert client.delete(f"/api/populations/{population_id}", headers=auth_headers).status_code == 204
+        gone = client.get(f"/api/populations/{population_id}/preview", headers=auth_headers)
+        assert gone.status_code == 404
+
+    def test_a_merged_population_with_the_columns_of_the_tax_is_simulated(
+        self, client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        table = pa.table(
+            {"household_id": [1, 2], "income": [20000.0, 40000.0], "carbon_emissions": [2.0, 5.0]}
+        )
+        population_id = save_generated_population(table, "Two households", {})
+
+        request = _CARBON_TAX | {"population_id": population_id}
+        run = client.post("/api/runs", headers=auth_headers, json=request)
+
+        assert run.status_code == 200, run.json()
+        assert run.json()["population_source"] == "generated"
+        assert run.json()["row_count"] == 2
+
+    @pytest.mark.usefixtures("published_files")
+    def test_municipalities_absent_from_one_source_are_left_out_and_counted(
+        self, client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        matched = _INSEE_AND_SDES | {"merge_method": "conditional", "strata_columns": ["commune_code"]}
+
+        response = client.post("/api/data-fusion/generate", headers=auth_headers, json=matched)
+
+        assert response.status_code == 200, response.json()
+        data = response.json()
+        assert data["summary"]["record_count"] == 1
+        (assumption,) = data["assumption_chain"]
+        assert "2 of the 3 rows of the first source are left out" in assumption["description"]
+
+    @pytest.mark.usefixtures("published_files")
+    def test_a_merge_on_a_column_that_is_not_shared_is_explained(
+        self, client: TestClient, auth_headers: dict[str, str]
+    ) -> None:
+        by_fuel = _INSEE_AND_SDES | {"merge_method": "conditional", "strata_columns": ["fuel_type"]}
+
+        response = client.post("/api/data-fusion/generate", headers=auth_headers, json=by_fuel)
+
+        assert response.status_code == 422
+        detail = response.json()["detail"]
+        assert "fuel_type" in detail["why"]
+        assert detail["fix"]
+
     def test_a_renamed_column_is_named_on_screen(
         self, client: TestClient, auth_headers: dict[str, str], monkeypatch: pytest.MonkeyPatch
     ) -> None:

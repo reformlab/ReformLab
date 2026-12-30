@@ -20,6 +20,8 @@ import { formatNumber } from "@/utils/formatters";
 
 export interface PopulationSummaryViewProps {
   rows: number;
+  /** How many households the rows stand for, when the file says it. */
+  households?: number;
   profile: PopulationProfileResponse;
 }
 
@@ -27,7 +29,7 @@ export interface PopulationSummaryViewProps {
 // Main component
 // ============================================================================
 
-export function PopulationSummaryView({ rows, profile }: PopulationSummaryViewProps) {
+export function PopulationSummaryView({ rows, households, profile }: PopulationSummaryViewProps) {
   const count = (type: string) => profile.columns.filter((column) => column.profile.type === type).length;
   const numericCount = count("numeric");
   const categoricalCount = count("categorical");
@@ -47,6 +49,12 @@ export function PopulationSummaryView({ rows, profile }: PopulationSummaryViewPr
             </p>
             <p className="text-xs text-slate-500">rows</p>
           </div>
+          {households !== undefined && (
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-center">
+              <p className="text-2xl font-bold text-slate-900">{formatNumber(households)}</p>
+              <p className="text-xs text-slate-500">households they stand for</p>
+            </div>
+          )}
           <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-center">
             <p className="text-2xl font-bold text-slate-900">{profile.columns.length}</p>
             <p className="text-xs text-slate-500">columns</p>

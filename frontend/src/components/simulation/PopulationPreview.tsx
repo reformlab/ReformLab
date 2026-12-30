@@ -5,6 +5,7 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import type { GenerationResult } from "@/api/types";
+import { cannotSimulate } from "@/utils/cannotSimulate";
 
 interface PopulationPreviewProps {
   result: GenerationResult;
@@ -32,6 +33,9 @@ export function PopulationPreview({ result }: PopulationPreviewProps) {
 
         <TabsContent value="summary">
           <div className="mt-3 space-y-3">
+            {result.missing_columns.length > 0 && (
+              <p className="text-xs text-amber-800">{cannotSimulate(result.missing_columns)}</p>
+            )}
             <div className="grid gap-2 xl:grid-cols-3">
               <div className="border border-slate-200 p-2">
                 <p className="text-xs text-slate-500">Records</p>

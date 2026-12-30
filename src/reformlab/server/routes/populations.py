@@ -12,8 +12,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
+import numpy as np
 import pyarrow as pa
 import pyarrow.compute as pc
+import pyarrow.parquet as pq
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 
 # Story 21.2 / AC7: Import canonical evidence literal types from reformlab.data
@@ -24,6 +26,7 @@ from reformlab.data import (  # type: ignore[attr-defined]
     compare_populations,
 )
 from reformlab.data.descriptor import DataAssetDescriptor
+from reformlab.data.weights import WEIGHT_COLUMN, household_weights, weighted_quantile
 from reformlab.server.dependencies import get_result_store
 from reformlab.server.models import (
     ColumnProfile,
@@ -118,9 +121,10 @@ def _get_population_origin(
 
     uploaded_dir = _get_uploaded_dir()
 
-    # Check if in uploaded directory
+    # Uploaded populations share their directory with the ones merged on screen
     if file_path.parent == uploaded_dir:
-        return "uploaded"
+        meta = _read_uploaded_metadata(population_id) or {}
+        return "generated" if meta.get("origin") == "generated" else "uploaded"
 
     # Check for manifest file (generated population)
     data_dir = _get_data_dir()
@@ -321,7 +325,7 @@ def _scan_populations_with_origin() -> list[PopulationLibraryItem]:
 
             parts = pop_id.split("-")
             source = parts[0] if parts else "unknown"
-            year = next((int(p) for p in parts if len(p) == 4 and p.isdigit()), 2025)
+            year = next((int(p) for p in parts if len(p) == 4 and p.isdigit()), 0)
 
             # Determine canonical evidence from descriptor or use defaults
             if descriptor and all(k in descriptor for k in ("origin", "access_mode", "trust_status")):
@@ -384,7 +388,7 @@ def _scan_populations_with_origin() -> list[PopulationLibraryItem]:
             # Derive source and year from filename (legacy parsing)
             parts = pop_id.split("-")
             source = parts[0] if parts else "unknown"
-            year = next((int(p) for p in parts if len(p) == 4 and p.isdigit()), 2025)
+            year = next((int(p) for p in parts if len(p) == 4 and p.isdigit()), 0)
 
             # Story 21.4 / Task 2.6: Check for descriptor.json in population folder first
             descriptor = _read_descriptor_from_folder(pop_id, data_dir)
@@ -448,15 +452,16 @@ def _scan_populations_with_origin() -> list[PopulationLibraryItem]:
                 meta,
                 "uploaded",
             )
+            origin = "generated" if meta.get("origin") == "generated" else "uploaded"
 
             items.append(
                 PopulationLibraryItem(
                     id=pop_id,
                     name=meta.get("original_filename", pop_id),
                     households=households,
-                    source="uploaded",
-                    year=2025,
-                    origin="uploaded",  # Legacy field preserved for UI compatibility
+                    source=origin,
+                    year=0,
+                    origin=origin,  # Legacy field preserved for UI compatibility
                     canonical_origin=canonical_origin,  # Story 21.2 / AC1
                     access_mode=access_mode,
                     trust_status=trust_status,
@@ -925,6 +930,62 @@ def _compute_boolean_profile(table: pa.Table, column_name: str) -> ColumnProfile
     )
 
 
+def _count_households(profile: ColumnProfile, column: pa.ChunkedArray, weights: np.ndarray) -> ColumnProfile:
+    """Return the same profile with each row counted as the households it stands for."""
+    present = column.is_valid().to_numpy() & (weights > 0)
+    held, total = weights[present], float(weights.sum())
+    missing = total - float(held.sum())
+    figures: dict[str, Any] = {
+        "count": round(total),
+        "nulls": round(missing),
+        "null_pct": missing / total * 100 if total else 0,
+    }
+    if isinstance(profile, ColumnProfileBoolean):
+        true = float(weights[column.fill_null(False).to_numpy() & present].sum())
+        figures |= {"true_count": round(true), "false_count": round(float(held.sum()) - true)}
+    elif isinstance(profile, ColumnProfileCategorical):
+        sums = pa.table({"value": column, "weight": weights}).filter(pa.array(present)).group_by("value")
+        by_value = sums.aggregate([("weight", "sum")]).to_pylist()
+        counts = sorted(by_value, key=lambda entry: entry["weight_sum"], reverse=True)
+        figures["cardinality"] = len(counts)
+        figures["value_counts"] = [
+            {"value": str(entry["value"]), "count": round(entry["weight_sum"])}
+            for entry in counts[:CATEGORICAL_TOP_VALUES]
+        ]
+    elif len(held):
+        values = pc.cast(column, pa.float64()).to_numpy()[present]
+        mean = float(np.average(values, weights=held))
+        figures |= {
+            "min": float(values.min()),
+            "max": float(values.max()),
+            "mean": mean,
+            "median": weighted_quantile(values, held, 0.5),
+            "std": float(np.sqrt(np.average((values - mean) ** 2, weights=held))),
+            "percentiles": {
+                name: weighted_quantile(values, held, int(name[1:]) / 100) for name in profile.percentiles
+            },
+            "histogram_buckets": [],
+        }
+        if values.max() > values.min():
+            bars, edges = np.histogram(values, bins=HISTOGRAM_BINS, weights=held)
+            figures["histogram_buckets"] = [
+                {"bin_start": float(edges[i]), "bin_end": float(edges[i + 1]), "count": round(float(bar))}
+                for i, bar in enumerate(bars)
+            ]
+    return profile.model_copy(update=figures)
+
+
+def _household_weights(table: pa.Table) -> np.ndarray | None:
+    """Return the households each row stands for, or None when the file does not say."""
+    if WEIGHT_COLUMN not in table.column_names:
+        return None
+    try:
+        return household_weights(table)
+    except (ValueError, pa.ArrowInvalid) as exc:
+        logger.warning("event=household_weight_unusable reason=%s", exc)
+        return None
+
+
 @router.get("/{population_id}/profile", response_model=PopulationProfileResponse)
 async def profile_population(population_id: str) -> PopulationProfileResponse:
     """Get per-column profile statistics — AC-1, #3."""
@@ -942,6 +1003,7 @@ async def profile_population(population_id: str) -> PopulationProfileResponse:
 
     try:
         table = _load_population_table(file_path)
+        weights = _household_weights(table)
         columns = []
 
         for col_name in table.column_names:
@@ -961,6 +1023,11 @@ async def profile_population(population_id: str) -> PopulationProfileResponse:
                 ColumnProfileEntry(
                     name=col_name,
                     profile=profile,
+                    households=(
+                        _count_households(profile, column, weights)
+                        if weights is not None and col_name != WEIGHT_COLUMN
+                        else None
+                    ),
                 )
             )
 
@@ -993,8 +1060,9 @@ async def crosstab_population(
     population_id: str,
     col_a: str,
     col_b: str,
+    count: Literal["rows", "households"] = "rows",
 ) -> PopulationCrosstabResponse:
-    """Get cross-tabulation of two columns — AC-1, #3."""
+    """Count the rows, or the households they stand for, by pair of values of two columns."""
     file_path = _find_population_file(population_id)
 
     if file_path is None:
@@ -1032,10 +1100,28 @@ async def crosstab_population(
             )
 
         # Compute cross-tabulation using groupby
-        try:
-            grouped = table.group_by([col_a, col_b]).aggregate(
-                [(col_a, "count", pc.CountOptions(mode="all"))]  # Rows without a value count too
+        weights = _household_weights(table) if count == "households" else None
+        if count == "households" and weights is None:
+            raise HTTPException(
+                status_code=400,
+                detail={
+                    "what": "The households of this population cannot be counted",
+                    "why": f"It has no column {WEIGHT_COLUMN} with the households each row stands for",
+                    "fix": "Count the rows of the file, or add this column",
+                },
             )
+        try:
+            if weights is None:
+                grouped = table.group_by([col_a, col_b]).aggregate(
+                    [(col_a, "count", pc.CountOptions(mode="all"))]  # Rows without a value count too
+                )
+            else:
+                pairs = pa.table({"a": table.column(col_a), "b": table.column(col_b), "weight": weights})
+                sums = pairs.group_by(["a", "b"]).aggregate([("weight", "sum")])
+                households = pc.cast(pc.round(sums.column("weight_sum")), pa.int64())
+                grouped = pa.table(
+                    [sums.column("a"), sums.column("b"), households], names=[col_a, col_b, f"{col_a}_count"]
+                )
 
             # Sort by count descending
             sorted_table = grouped.sort_by([(col_a + "_count", "descending")])
@@ -1207,6 +1293,26 @@ async def upload_population(
         )
 
 
+def save_generated_population(table: pa.Table, name: str, how: dict[str, Any]) -> str:
+    """Keep a population merged on screen, with how it was made. Return its ID."""
+    population_id = f"merged-{uuid.uuid4()}"
+    canonical_origin, access_mode, trust_status = _map_to_canonical_evidence("generated")
+    meta = {
+        "id": population_id,
+        "origin": "generated",
+        "canonical_origin": canonical_origin,
+        "access_mode": access_mode,
+        "trust_status": trust_status,
+        "created_date": datetime.now(timezone.utc).isoformat(),
+        "original_filename": name,
+        "how": how,
+    }
+    uploaded_dir = _get_uploaded_dir()
+    pq.write_table(table, uploaded_dir / f"{population_id}.parquet")
+    (uploaded_dir / f"{population_id}.meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    return population_id
+
+
 # =============================================================================
 # Delete endpoint — Task 20.7.6
 # =============================================================================
@@ -1250,18 +1356,10 @@ async def delete_population(
 
     uploaded_dir = _get_uploaded_dir()
 
-    if origin == "uploaded":
-        meta_file = uploaded_dir / f"{population_id}.meta.json"
-        try:
-            meta_file.unlink()
-        except Exception:
-            pass
-    elif origin == "generated":
-        data_dir = _get_data_dir()
-        manifest_file = data_dir / f"{population_id}.manifest.json"
-        try:
-            manifest_file.unlink()
-        except Exception:
-            pass
+    for sidecar in (
+        uploaded_dir / f"{population_id}.meta.json",
+        _get_data_dir() / f"{population_id}.manifest.json",
+    ):
+        sidecar.unlink(missing_ok=True)
 
     return None

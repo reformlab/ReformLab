@@ -95,7 +95,24 @@ describe("PopulationProfiler — Story 20.4", () => {
     const selector = screen.getByRole("combobox", { name: /cross-tab column selector/i });
     expect(within(selector).queryByRole("option", { name: "income" })).not.toBeInTheDocument();
     await user.selectOptions(selector, "housing_type");
-    expect(onCrosstabRequest).toHaveBeenCalledWith("region", "housing_type");
+    expect(onCrosstabRequest).toHaveBeenCalledWith("region", "housing_type", "rows");
+  });
+
+  it("counts the households, or the rows on request", async () => {
+    const onCrosstabRequest = vi.fn();
+    const user = userEvent.setup();
+    const columns = defaultProps.profile.columns.map((column) =>
+      column.name === "region" ? { ...column, households: { ...column.profile, count: 26_000_000 } } : column,
+    );
+    render(<PopulationProfiler profile={{ id: "weighted", columns }} onCrosstabRequest={onCrosstabRequest} />);
+    await user.click(screen.getByRole("button", { name: /region/i }));
+    expect(screen.getByText("26,000,000")).toBeInTheDocument();
+    await user.selectOptions(screen.getByRole("combobox", { name: /cross-tab/i }), "housing_type");
+    expect(onCrosstabRequest).toHaveBeenLastCalledWith("region", "housing_type", "households");
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "Count" }), "rows");
+    expect(screen.queryByText("26,000,000")).not.toBeInTheDocument();
+    expect(onCrosstabRequest).toHaveBeenLastCalledWith("region", "housing_type", "rows");
   });
 
   it("shows the crossing of two columns", async () => {
@@ -114,16 +131,6 @@ describe("PopulationProfiler — Story 20.4", () => {
     );
     await user.click(screen.getByRole("button", { name: /region/i }));
     expect(screen.getByLabelText("Cross-tab: region × housing_type")).toBeInTheDocument();
-  });
-
-  it("says that the weights are not used, when the table has some", () => {
-    const [income] = mockPopulationProfile.columns;
-    const { rerender } = render(<PopulationProfiler {...defaultProps} />);
-    expect(screen.queryByText(/do not use household_weight/)).not.toBeInTheDocument();
-
-    const profile = { id: "weighted", columns: [income, { ...income, name: "household_weight" }] };
-    rerender(<PopulationProfiler {...defaultProps} profile={profile} />);
-    expect(screen.getByText(/do not use household_weight/)).toBeInTheDocument();
   });
 
   it("renders column type badges (num/cat) in sidebar", () => {

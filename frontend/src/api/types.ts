@@ -10,8 +10,11 @@
 export type RuntimeAvailability = "live_ready" | "live_unavailable";
 
 export interface RunRequest {
-  // Exactly one of the two: a saved policy set, or a single template.
+  // Either a policy set or a single template. The set is the saved one of that name, unless its
+  // policies are given.
   portfolio_name?: string;
+  policies?: PortfolioPolicyRequest[];
+  resolution_strategy?: string;
   template_name?: string;
   policy?: Record<string, unknown>;
   start_year: number;
@@ -311,6 +314,10 @@ export interface GenerationResult {
   step_log: StepLogItem[];
   assumption_chain: AssumptionRecordItem[];
   validation_result: ValidationResultResponse | null;
+  /** The server keeps the population: it is in the library under this ID */
+  population_id: string;
+  /** Columns it lacks to simulate a carbon tax */
+  missing_columns: string[];
 }
 
 // ============================================================================
@@ -547,8 +554,11 @@ export type ColumnProfile = ColumnProfileNumeric | ColumnProfileCategorical | Co
 
 export interface PopulationProfileResponse {
   id: string;
-  columns: Array<{ name: string; profile: ColumnProfile }>;
+  /** `profile` counts the rows; `households` the households they stand for, when the file says it. */
+  columns: Array<{ name: string; profile: ColumnProfile; households?: ColumnProfile | null }>;
 }
+
+export type CountOf = "rows" | "households";
 
 export interface PopulationCrosstabResponse {
   col_a: string;

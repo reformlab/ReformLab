@@ -42,11 +42,6 @@ export function EngineStageScreen() {
   // Population list — hook must be before early return
   // ============================================================================
 
-  const allPopulations = useMemo(() => [
-    ...populations.map((p) => ({ id: p.id, name: p.name, households: p.households })),
-    ...(dataFusionResult ? [{ id: "data-fusion-result", name: "Fused Population", households: dataFusionResult.summary.record_count }] : []),
-  ], [populations, dataFusionResult]);
-
   // ============================================================================
   // Validation context — hook must be before early return
   // ============================================================================
@@ -215,7 +210,7 @@ export function EngineStageScreen() {
                   onChange={(e) => handlePopulationChange(e.target.value)}
                 >
                   <option value="">— Select population —</option>
-                  {allPopulations.map((p) => (
+                  {populations.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name} ({p.households.toLocaleString()} rows)
                     </option>
@@ -293,7 +288,6 @@ export function EngineStageScreen() {
             scenario={activeScenario}
             populations={populations}
             portfolios={portfolios}
-            dataFusionResult={dataFusionResult}
           />
           <ValidationGate
             context={validationContext}

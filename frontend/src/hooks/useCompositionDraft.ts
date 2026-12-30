@@ -43,6 +43,8 @@ export interface CompositionDraft {
   instanceCounter: number;
   /** Name of the portfolio this draft was based on (if any) */
   savedPortfolioName: string | null;
+  /** The scenario these policies were composed for: a run of another scenario does not use them */
+  scenarioId?: string | null;
   /** ISO timestamp of when the draft was last saved (auto-generated if omitted) */
   timestamp?: number;
 }

@@ -355,6 +355,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!isAuthenticated) return;
     if (initializedRef.current) return;
     initializedRef.current = true;
+    // A link to a screen, such as #results/comparison, wins over the screen open last time.
+    const linkedStage = isValidStage(window.location.hash.slice(1).split("/")[0]);
 
     if (isFirstLaunch()) {
       // First launch: load demo scenario
@@ -363,7 +365,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setSelectedTemplateId(DEMO_TEMPLATE_ID);
       setSelectedPopulationId(DEMO_POPULATION_ID);
       markLaunched();
-      navigateTo("results", "runner");
+      if (!linkedStage) navigateTo("results", "runner");
     } else {
       // Returning user: restore saved scenario
       const saved = loadScenario();
@@ -382,6 +384,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setSelectedPopulationId(DEMO_POPULATION_ID);
       }
       const savedStage = loadStage();
+      if (linkedStage) return;
       if (savedStage) navigateTo(savedStage);
       else navigateTo("results", "runner");
     }

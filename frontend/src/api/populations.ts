@@ -4,6 +4,7 @@
 
 import { apiFetch } from "./client";
 import type {
+  CountOf,
   PopulationLibraryItem,
   PopulationPreviewResponse,
   PopulationProfileResponse,
@@ -47,8 +48,9 @@ export async function getPopulationCrosstab(
   id: string,
   colA: string,
   colB: string,
+  count: CountOf = "rows",
 ): Promise<PopulationCrosstabResponse> {
-  const query = new URLSearchParams({ col_a: colA, col_b: colB });
+  const query = new URLSearchParams({ col_a: colA, col_b: colB, count });
   return apiFetch<PopulationCrosstabResponse>(`/api/populations/${id}/crosstab?${query.toString()}`);
 }
 

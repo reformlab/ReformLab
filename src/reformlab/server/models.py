@@ -59,6 +59,9 @@ class RunRequest(BaseModel):
     seed: int | None = None
     baseline_id: str | None = None
     portfolio_name: str | None = None  # set for portfolio runs
+    # The policies as composed on screen, saved or not. portfolio_name is then only their name.
+    policies: list[PortfolioPolicyRequest] | None = None
+    resolution_strategy: str = "error"
     policy_type: str | None = None  # for metadata recording
     exogenous_series: list[str] | None = None  # Story 21.6 / AC2: exogenous series names for scenario
     # Story 23.1 / AC-1, AC-2: Runtime mode with live default
@@ -281,7 +284,7 @@ class PopulationItem(BaseModel):
     name: str
     households: int
     source: str
-    year: int
+    year: int  # 0 when the file does not say
 
 
 class ErrorResponse(BaseModel):
@@ -436,6 +439,10 @@ class GeneratePopulationResponse(BaseModel):
     step_log: list[StepLogItem]
     assumption_chain: list[AssumptionRecordItem]
     validation_result: ValidationResultResponse | None = None
+    # The server keeps the population: this ID opens it and runs it like any other
+    population_id: str
+    # Columns it lacks to simulate a carbon tax
+    missing_columns: list[str]
 
 
 # ---------------------------------------------------------------------------
@@ -710,7 +717,7 @@ class PopulationLibraryItem(BaseModel):
     name: str
     households: int
     source: str
-    year: int
+    year: int  # 0 when the file does not say
     # Legacy field preserved for UI compatibility (edit/delete button logic)
     origin: Literal["built-in", "generated", "uploaded"]
     # Story 21.2 / AC1, AC7: New canonical fields for evidence governance
@@ -789,7 +796,9 @@ class ColumnProfileEntry(BaseModel):
     """Single column profile entry."""
 
     name: str
-    profile: ColumnProfile
+    profile: ColumnProfile  # counts the rows of the file
+    # Same figures with each row counted as the households it stands for, when it has a weight
+    households: ColumnProfile | None = None
 
 
 class PopulationProfileResponse(BaseModel):

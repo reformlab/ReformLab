@@ -22,6 +22,7 @@ import { listResults as apiListResults, deleteResult as apiDeleteResult } from "
 import { AuthError } from "@/api/client";
 import { reasonOf } from "@/components/simulation/effects";
 import type {
+  CountOf,
   PopulationLibraryItem,
   TemplateListItem,
   TemplateDetailResponse,
@@ -338,8 +339,16 @@ export function usePopulationProfile(id: string | null) {
   return useDataset(getPopulationProfile, id);
 }
 
-export function usePopulationCrosstab(id: string | null, colA: string | null, colB: string | null) {
-  return useDataset(getPopulationCrosstab, id, colA, colB);
+const loadCrosstab = (id: string, colA: string, colB: string, count: string) =>
+  getPopulationCrosstab(id, colA, colB, count as CountOf);
+
+export function usePopulationCrosstab(
+  id: string | null,
+  colA: string | null,
+  colB: string | null,
+  count: CountOf = "rows",
+) {
+  return useDataset(loadCrosstab, id, colA, colB, count);
 }
 
 const loadDataSourcePreview = (provider: string, datasetId: string) => getDataSourcePreview(provider, datasetId);

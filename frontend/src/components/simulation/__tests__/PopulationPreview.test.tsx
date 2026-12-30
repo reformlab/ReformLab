@@ -34,9 +34,18 @@ const mockResult: GenerationResult = {
     },
   ],
   validation_result: null,
+  population_id: "merged-1",
+  missing_columns: [],
 };
 
 describe("PopulationPreview", () => {
+  it("says which columns are missing to simulate a carbon tax", () => {
+    const { rerender } = render(<PopulationPreview result={mockResult} />);
+    expect(screen.queryByText(/cannot be simulated/)).not.toBeInTheDocument();
+    rerender(<PopulationPreview result={{ ...mockResult, missing_columns: ["household_id", "income"] }} />);
+    expect(screen.getByText(/cannot be simulated on it: it has no household_id, income\./)).toBeInTheDocument();
+  });
+
   it("displays record count in summary (AC-5)", () => {
     render(<PopulationPreview result={mockResult} />);
     expect(screen.getByText("5,000")).toBeInTheDocument();

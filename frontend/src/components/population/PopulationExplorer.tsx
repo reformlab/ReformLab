@@ -19,7 +19,7 @@ import { PopulationDataTable } from "./PopulationDataTable";
 import { PopulationProfiler } from "./PopulationProfiler";
 import { PopulationSummaryView } from "./PopulationSummaryView";
 import { usePopulationCrosstab, usePopulationPreview, usePopulationProfile, type Dataset } from "@/hooks/useApi";
-import type { PopulationPreviewResponse, PopulationProfileResponse } from "@/api/types";
+import type { CountOf, PopulationPreviewResponse, PopulationProfileResponse } from "@/api/types";
 
 // ============================================================================
 // Types
@@ -47,13 +47,16 @@ export function PopulationExplorer({
   externalData,
   backLabel = "Back to Library",
 }: PopulationExplorerProps) {
-  const [crossed, setCrossed] = useState<{ id: string | null; colA: string; colB: string } | null>(null);
+  const [crossed, setCrossed] = useState<{ id: string | null; colA: string; colB: string; count: CountOf } | null>(
+    null,
+  );
   const ownPreview = usePopulationPreview(externalData ? null : populationId);
   const ownProfile = usePopulationProfile(externalData ? null : populationId);
   const preview = externalData?.preview ?? ownPreview;
   const profile = externalData?.profile ?? ownProfile;
   const pair = crossed?.id === populationId ? crossed : null;
-  const crosstab = usePopulationCrosstab(populationId, pair?.colA ?? null, pair?.colB ?? null);
+  const crosstab = usePopulationCrosstab(populationId, pair?.colA ?? null, pair?.colB ?? null, pair?.count);
+  const households = profile.data?.columns.find((column) => column.households)?.households?.count;
 
   // Empty state — no population selected
   if (!populationId) {
@@ -90,6 +93,11 @@ export function PopulationExplorer({
             <Badge variant="secondary" className="text-xs">
               {preview.data.total_rows.toLocaleString()} rows
             </Badge>
+            {households !== undefined && (
+              <Badge variant="secondary" className="text-xs">
+                stand for {households.toLocaleString()} households
+              </Badge>
+            )}
             <Badge variant="outline" className="text-xs">
               {preview.data.columns.length} cols
             </Badge>
@@ -121,7 +129,9 @@ export function PopulationExplorer({
                 profile={data}
                 crosstab={crosstab}
                 onCrosstabRequest={
-                  externalData ? undefined : (colA, colB) => { setCrossed({ id: populationId, colA, colB }); }
+                  externalData
+                    ? undefined
+                    : (colA, colB, count) => { setCrossed({ id: populationId, colA, colB, count }); }
                 }
               />
             )}
@@ -130,7 +140,13 @@ export function PopulationExplorer({
 
         <TabsContent value="summary" className="flex-1 overflow-y-auto m-0">
           <DatasetView dataset={profile}>
-            {(data) => <PopulationSummaryView rows={data.columns[0]?.profile.count ?? 0} profile={data} />}
+            {(data) => (
+              <PopulationSummaryView
+                rows={data.columns[0]?.profile.count ?? 0}
+                households={households}
+                profile={data}
+              />
+            )}
           </DatasetView>
         </TabsContent>
       </Tabs>

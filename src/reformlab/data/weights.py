@@ -34,16 +34,21 @@ def household_weights(table: pa.Table) -> np.ndarray:
 
 def weighted_median(values: np.ndarray, weights: np.ndarray) -> float | None:
     """Return the weighted median, or None when nothing has a positive weight."""
+    return weighted_quantile(values, weights, 0.5)
+
+
+def weighted_quantile(values: np.ndarray, weights: np.ndarray, share: float) -> float | None:
+    """Return the value that a share of the households is below, or None without households."""
     kept = weights > 0
     values, weights = values[kept], weights[kept]
     if not len(values):
         return None
     order = np.argsort(values, kind="stable")
     values, cumulative = values[order], np.cumsum(weights[order])
-    half = cumulative[-1] / 2
+    position = cumulative[-1] * share
     # Same as the usual median: the mean of both middle values when it falls between two rows.
-    low = int(np.searchsorted(cumulative, half * (1 - 1e-12), side="left"))
-    high = int(np.searchsorted(cumulative, half * (1 + 1e-12), side="right"))
+    low = int(np.searchsorted(cumulative, position * (1 - 1e-12), side="left"))
+    high = int(np.searchsorted(cumulative, position * (1 + 1e-12), side="right"))
     return float((values[low] + values[min(high, len(values) - 1)]) / 2)
 
 

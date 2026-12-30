@@ -343,11 +343,11 @@ describe("Population Selection Flow", () => {
    * Data fusion result population can be selected and run.
    *
    * Given: User generated population via data fusion
-   * When: User selects data-fusion-result population
+   * When: User selects this population
    * Then: Population is available for simulation
    */
   it("data fusion result population can be selected and run", async () => {
-    const dataFusionPopulationId = "data-fusion-result";
+    const dataFusionPopulationId = "merged-1";
     const mockRunId = "test-run-fusion-001";
 
     // Mock data fusion generation
@@ -361,6 +361,8 @@ describe("Population Selection Flow", () => {
       step_log: [],
       assumption_chain: [],
       validation_result: null,
+      population_id: "merged-1",
+      missing_columns: [],
     });
 
     // Set up scenario with data fusion population

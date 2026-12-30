@@ -79,12 +79,17 @@ population_id: str | None
 seed: int | None
 baseline_id: str | None
 portfolio_name: str | None
+policies: list[PortfolioPolicyRequest] | None
+resolution_strategy: str = "error"
 policy_type: str | None
 compare_with: "current_law" | "no_carbon_tax" = "current_law"
 ```
 
 `compare_with` sets the starting point of the effects on households: the carbon tax in force in France, or no
 carbon tax at all. The manifest records it.
+
+`policies` simulates several policies together without saving them first. `portfolio_name` alone simulates a
+saved set; with `policies`, it only names them.
 
 A carbon tax needs a rate for every simulated year, 0 for no tax: a year without one is refused.
 
@@ -431,7 +436,12 @@ summary: PopulationSummary          # {record_count, column_count, columns}
 step_log: list[StepLogItem]
 assumption_chain: list[AssumptionRecordItem]
 validation_result: ValidationResultResponse | None
+population_id: str
+missing_columns: list[str]
 ```
+
+The server keeps the population: `population_id` opens it and simulates it like any other. `missing_columns`
+lists what it lacks for a carbon tax; when the list is not empty, a run is refused with the same names.
 
 </details>
 
@@ -441,7 +451,12 @@ validation_result: ValidationResultResponse | None
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `GET` | `/api/populations/` | List available pre-built populations |
+| `GET` | `/api/populations` | List the populations: shipped, uploaded, and merged from public sources |
+| `GET` | `/api/populations/{id}/preview` | Rows of the table |
+| `GET` | `/api/populations/{id}/profile` | Distribution of each column, counted in rows and, when the table has a weight, in households |
+| `GET` | `/api/populations/{id}/crosstab` | Two columns crossed; `count=rows` or `count=households` |
+| `POST` | `/api/populations/upload` | Add a CSV or Parquet file |
+| `DELETE` | `/api/populations/{id}` | Delete an uploaded or merged population |
 
 <details>
 <summary>Response model</summary>
@@ -451,9 +466,9 @@ validation_result: ValidationResultResponse | None
 ```python
 id: str
 name: str
-households: int
+households: int   # number of rows
 source: str
-year: int
+year: int         # 0 when the file does not say
 ```
 
 </details>

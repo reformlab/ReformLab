@@ -405,8 +405,8 @@ policies:
         file_path = temp_portfolio_dir / "test-schema.yaml"
         dump_portfolio(portfolio, file_path)
         content = file_path.read_text()
-        assert "$schema" in content
-        assert "portfolio.schema.json" in content
+        # The name alone: a path would tell where the file was written.
+        assert content.startswith("$schema: portfolio.schema.json\n")
 
 
 class TestPortfolioPolicyTypes:
