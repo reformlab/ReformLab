@@ -74,22 +74,26 @@ class SimulationResult:
         households = self.households(Text(f"The effect by {names.en}", f"L'effet par {names.fr}")).table
         return group_households(households, others)
 
-    def view(self, name: str, by: Sequence[str] = (), year: int | None = None) -> View:
+    def view(
+        self, name: str, by: Sequence[str] = (), year: int | None = None, step: float | None = None
+    ) -> View:
         """Return the table of a chart: ``means``, ``spread``, ``distribution``, ``points`` or ``budget``.
 
         See ``indicators/views.py``. ``by`` takes ``year``, ``decile`` and the columns of the
-        population that make groups.
+        population that make groups. ``step`` is the width of the bands of ``distribution``, in EUR.
         """
         from reformlab.indicators.views import view_of
 
-        return view_of(self, name, by, year)
+        return view_of(self, name, by, year, step)
 
     def households(self, need: Text = Text("This", "Ceci")) -> PanelOutput:
         """Return the table of households, or say why ``need`` cannot be done without it."""
         from reformlab.indicators.groups import group_columns
+        from reformlab.orchestrator.panel import meaning
 
         if self.panel_output is None and self.groups is not None:
-            raise HouseholdsNotKept(need, group_columns(self.groups.schema))
+            columns = group_columns(self.groups.schema)
+            raise HouseholdsNotKept(need, [meaning(column) or column for column in columns])
         if self.panel_output is None:
             raise SimulationError(
                 Text("This run has no results", "Cette simulation n'a pas de résultats"),

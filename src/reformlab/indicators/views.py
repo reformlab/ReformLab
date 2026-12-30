@@ -19,6 +19,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -56,6 +57,7 @@ _MOST_COLOURS = 5
 _MOST_COLOURS_OF_POINTS = 4
 _QUANTILES = {"p10": 0.10, "p25": 0.25, "p50": 0.50, "p75": 0.75, "p90": 0.90}
 _ABOUT_AS_MANY_BANDS = 12
+_MOST_BANDS = 60
 
 
 @dataclass(frozen=True)
@@ -66,12 +68,19 @@ class View:
     about: Mapping[str, Any] = field(default_factory=dict)
 
 
-def view_of(result: SimulationResult, name: str, by: Sequence[str] = (), year: int | None = None) -> View:
+def view_of(
+    result: SimulationResult,
+    name: str,
+    by: Sequence[str] = (),
+    year: int | None = None,
+    step: float | None = None,
+) -> View:
     """Return a view of a run by at most two groups, for one year: the first one if none is given.
 
     By ``year``, or for the ``budget``, it has every year. The second group of ``means`` and
     ``spread``, and the only one of ``distribution`` and ``points``, gives the colours: the values
-    that few households have are put together.
+    that few households have are put together. ``step`` is the width of the bands of
+    ``distribution``: two runs can only be compared with the same one. Default: a round one.
 
     Raises:
         GroupingRefused: If the view cannot be read by these groups.
@@ -79,6 +88,8 @@ def view_of(result: SimulationResult, name: str, by: Sequence[str] = (), year: i
         ValueError: If the results have no income, or none for this year.
     """
     draw, most_groups, needs_households = _VIEWS[name]
+    if name == "distribution":
+        draw = partial(_distribution, step=step)
     by = tuple(by) or ((YEAR,) if name in ("means", "spread") else ())
     _check_groups(result, name, by, most_groups)
     if YEAR in by or name == "budget":
@@ -183,12 +194,12 @@ def _spread(households: pa.Table, by: Sequence[str]) -> View:
     return View(_table(keys, figures), about | {"rows": rows_read})
 
 
-def _distribution(households: pa.Table, by: Sequence[str]) -> View:
+def _distribution(households: pa.Table, by: Sequence[str], step: float | None = None) -> View:
     """Count households by band of amounts. Those whose income does not change have their own band."""
     households, about = _with_few_colours(households, by)
     effect, weights = numbers(households, "effect"), numbers(households, "households")
     unchanged = np.abs(effect) <= _ONE_CENT
-    edges = _edges(effect[~unchanged], weights[~unchanged])
+    edges = _edges(effect[~unchanged], weights[~unchanged], step)
     # The bands from the greatest loss to the greatest gain; the first and the last have no limit
     bands: list[tuple[float | None, float | None]] = [
         (low, high)
@@ -217,18 +228,30 @@ def _distribution(households: pa.Table, by: Sequence[str]) -> View:
     first, last = int(np.argmax(used)), len(used) - 1 - int(np.argmax(used[::-1]))
     kept = pa.array([first <= band <= last for band, _ in lines])
     groups = keys.take([group for _, group in lines]) if by else keys
-    return View(_table(groups, figures).filter(kept), about | {"rows": households.num_rows})
+    about |= {"rows": households.num_rows, "step": edges[1] - edges[0] if len(edges) > 1 else None}
+    return View(_table(groups, figures).filter(kept), about)
 
 
-def _edges(effect: np.ndarray, weights: np.ndarray) -> list[float]:
-    """Return round amounts, zero among them, that cut nearly all the households in about 12 bands."""
+def _edges(effect: np.ndarray, weights: np.ndarray, step: float | None) -> list[float]:
+    """Return round amounts, zero among them, that cut nearly all the households.
+
+    They are ``step`` apart. Default: what makes about 12 bands.
+    """
     if not len(effect):
         return []
     low, high = _below(effect, weights, 0.01, 0.99)
     low, high = min(low, 0.0), max(high, 0.0)
-    rough = max(high - low, 1.0) / _ABOUT_AS_MANY_BANDS
-    size = 10.0 ** math.floor(math.log10(rough))
-    step = next(size * times for times in (1, 2, 5, 10) if size * times >= rough)
+    if step is None:
+        rough = max(high - low, 1.0) / _ABOUT_AS_MANY_BANDS
+        size = 10.0 ** math.floor(math.log10(rough))
+        step = next(size * times for times in (1, 2, 5, 10) if size * times >= rough)
+    elif high - low > _MOST_BANDS * step:
+        raise ValueError(
+            Text(
+                f"Bands of {step:g} euros would be too many: {_MOST_BANDS} at most",
+                f"Des tranches de {step:g} euros seraient trop nombreuses : {_MOST_BANDS} au plus",
+            )
+        )
     first, last = math.ceil(low / step - 1e-9), math.floor(high / step + 1e-9)
     return [step * i for i in range(min(first, 0), max(last, 0) + 1)]
 

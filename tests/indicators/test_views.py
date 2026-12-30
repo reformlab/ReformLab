@@ -117,6 +117,15 @@ def test_households_by_amount() -> None:
     owners = [row["households"] for row in parts.to_pylist() if row["tenure"] == "owner"]
     assert (sum(owners), owners[0], owners[6]) == (8, 2, 4)
 
+    # In the bands of another run, to compare both
+    assert _RESULT.view("distribution").about["step"] == 50
+    wide = _RESULT.view("distribution", step=200).table.to_pylist()
+    assert [(row["from"], row["to"], row["households"]) for row in wide] == [
+        (None, -200, 2), (-200, 0, 3), (0, 0, 4), (0, None, 1),
+    ]  # fmt: skip
+    with pytest.raises(ValueError, match="Bands of 1 euros would be too many"):
+        _RESULT.view("distribution", step=1)
+
 
 def test_nobody_whose_income_changes() -> None:
     nothing = _result(pa.table(_LINES), [100.0] * 5)

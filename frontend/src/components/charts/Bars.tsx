@@ -7,7 +7,7 @@ import { Bar, Cell, ErrorBar, LabelList } from "recharts";
 import { t } from "@/language";
 import { brand } from "@/lib/brand-tokens";
 import { Groups, Tip } from "./Groups";
-import { type ChartOf, groupsOf, type Layout, marksOf, PALE, usePlace } from "./layout";
+import { type ChartOf, groupsOf, type Layout, marksOf, shadeOf, usePlace } from "./layout";
 import { type Color, type Column, COLORS, type Line } from "./table";
 
 /** One bar of each group, or a piece of one. */
@@ -25,11 +25,14 @@ interface Series {
 type Row = { name: string } & Record<string, number | string | null | [number, number]>;
 
 const LABEL = { fontSize: 11, className: "tabular-nums" } as const;
-const wide = (text: string) => text.length * 6.2;
+const wide = (text: string) => text.length * 6.6 + 3;
 
 export function Bars({ lines, panels, drawing, width }: ChartOf<"bars">) {
   const { by, values, parts, stacked, tones, lying, following } = drawing;
-  const series = values.flatMap((measure, i) => marksOf(parts).map((part): Series => {
+  const both = values.flatMap((measure, i) => marksOf(parts).map((part) => ({ measure, part, i })));
+  // Bars side by side: those of an option stand together. Bars on each other: those of a measure do
+  const inOrder = stacked ? both : marksOf(parts).flatMap(({ name }) => both.filter(({ part }) => part.name === name));
+  const series = inOrder.map(({ measure, part, i }): Series => {
     const key = `${measure.key}:${part.name}`;
     const number = (group: Line[], column: string) => (part.of(group)?.[column] ?? null) as number | null;
     return {
@@ -45,7 +48,7 @@ export function Bars({ lines, panels, drawing, width }: ChartOf<"bars">) {
         return low == null || high == null ? null : [low, high];
       },
     };
-  }));
+  });
   const stacks = [...new Set(series.map(({ stack }) => stack))];
   const totalOf = (group: Line[], stack: string) =>
     series.filter((one) => one.stack === stack).reduce((sum, one) => sum + (one.amount(group) ?? 0), 0);
@@ -102,15 +105,14 @@ export function Bars({ lines, panels, drawing, width }: ChartOf<"bars">) {
           <Bar
             key={one.key}
             dataKey={one.key}
-            fill={one.color.fill}
-            fillOpacity={one.pale ? PALE : 1}
+            fill={shadeOf(one.color, one.pale)}
             barSize={layout.thickness}
             isAnimationActive={false}
             {...(stacked ? { stackId: one.stack, stroke: "white" } : { radius: layout.lying ? [0, round, round, 0] : [round, round, 0, 0] })}
           >
             {tones ? rows.map((row) => <Cell key={row.name} fill={row.tone as string} />) : null}
             {rows.some((row) => row[`${one.key} range`]) ? <ErrorBar dataKey={`${one.key} range`} width={5} strokeWidth={1.5} stroke={brand.slate800} isAnimationActive={false} /> : null}
-            {pieces ? <LabelList content={<Inside at={(i) => one.text(rows[i][one.key] as number)} ink={one.pale ? "#0f172a" : one.color.ink} />} /> : null}
+            {pieces ? <LabelList content={<Inside at={(i) => (rows[i][one.key] === rows[i][`${one.stack} total`] && written ? "" : one.text(rows[i][one.key] as number))} ink={one.pale ? "#0f172a" : one.color.ink} />} /> : null}
             {!stacked || (last && written) ? (
               <LabelList
                 content={<AtTheEnd layout={layout} at={(i) => {
@@ -149,7 +151,10 @@ function AtTheEnd({ x = 0, y = 0, width = 0, height = 0, index = 0, layout, at }
   const end = place(label.end);
   const middle = x + width / 2;
   if (layout.aside && label.end !== label.amount) {
-    return <text x={middle + layout.thickness / 2 + 4} y={place(label.amount)} dy="0.35em" fill={brand.slate800} {...LABEL}>{label.text}</text>;
+    // Not on the line of zero
+    const [zero, level] = [place(0), place(label.amount)];
+    const clear = label.amount < 0 ? Math.max(level, zero + 8) : Math.min(level, zero - 8);
+    return <text x={middle + layout.thickness / 2 + 4} y={clear} dy="0.35em" fill={brand.slate800} {...LABEL}>{label.text}</text>;
   }
   return layout.lying
     ? <text x={end + side * 5} y={y + height / 2} dy="0.35em" textAnchor={side < 0 ? "end" : "start"} fill={brand.slate800} {...LABEL}>{label.text}</text>

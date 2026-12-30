@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 import { BarChart, CartesianGrid, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts";
 
 import { brand } from "@/lib/brand-tokens";
-import { AXIS, AXIS_TEXT, HEIGHT, type Layout, LETTER, padding, PALE, TIP_PLACE } from "./layout";
+import { AXIS, AXIS_TEXT, DIGIT, HEIGHT, type Layout, LETTER, padding, shadeOf, TIP_PLACE } from "./layout";
 import { type Color, scaleOf, wrap } from "./table";
 
 interface GroupsProps<Row extends { name: string }> {
@@ -33,8 +33,9 @@ interface GroupsProps<Row extends { name: string }> {
 export function Groups<Row extends { name: string }>({
   rows, amounts, tick, letters = 0, beside, thickest, width, tip, children, following = false, withoutZero, ...options
 }: GroupsProps<Row>) {
-  const { domain, ticks } = scaleOf(amounts, width < 500 ? 4 : 5, withoutZero);
-  const widest = Math.max(...ticks.map((amount) => tick(amount).length)) * LETTER;
+  const widestOf = (marks: number[]) => Math.max(...marks.map((mark) => tick(mark).length)) * DIGIT;
+  let { domain, ticks } = scaleOf(amounts, width < 500 ? 4 : 5, withoutZero);
+  const widest = widestOf(ticks);
   const longest = Math.max(0, ...rows.map(({ name }) => name.length)) * LETTER;
   const slot = (width - widest - 24) / Math.max(1, rows.length);
   const lying = options.lying === true || (!following && (longest + 6 > slot || slot / beside < 9));
@@ -43,6 +44,8 @@ export function Groups<Row extends { name: string }>({
   const label = letters * LETTER;
   const thickness = lying ? (beside > 1 ? 13 : 18) : Math.min(beside > 1 && each >= label ? Math.max(thickest, label) : thickest, each);
   const names = Math.min(longest + 10, width * 0.4);
+  // Amounts written from left to right need room for each
+  if (lying) ({ domain, ticks } = scaleOf(amounts, Math.min(5, Math.max(1, Math.floor((width - names - 100) / (widest + 12)))), withoutZero));
 
   const amount = {
     ...AXIS, type: "number" as const, domain, ticks,
@@ -110,5 +113,5 @@ export function Tip({ title, lines }: { title: string; lines: { name: string; te
 }
 
 export const Swatch = ({ color, pale }: { color: Color; pale?: boolean }) => (
-  <span data-swatch className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm" style={{ backgroundColor: color.fill, opacity: pale ? PALE : 1 }} />
+  <span data-swatch className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm" style={{ backgroundColor: shadeOf(color, pale) }} />
 );

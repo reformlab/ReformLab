@@ -5,10 +5,11 @@
 import { usePlotArea, useXAxisDomain, useYAxisDomain } from "recharts";
 
 import { brand } from "@/lib/brand-tokens";
-import { type Column, type Drawing, type DrawingOf, type Line, type Part, type Parts, valuesOf } from "./table";
+import { type Color, type Column, type Drawing, type DrawingOf, type Line, type Part, type Parts, valuesOf } from "./table";
 
-/** Pixels of a letter of the axes, on average. */
+/** Pixels of a letter of the axes, on average, and of a letter of an amount: digits are wide. */
 export const LETTER = 6.4;
+export const DIGIT = 7.4;
 export const HEIGHT = 260;
 export const AXIS_TEXT = { fontSize: 12, fill: brand.slate500 };
 export const AXIS = { tick: AXIS_TEXT, tickLine: false, axisLine: false } as const;
@@ -45,8 +46,8 @@ export interface Layout {
   aside: boolean;
 }
 
-/** How visible a pale bar is. */
-export const PALE = 0.45;
+/** The colour of a bar, or a pale one that hides what is behind it as well. */
+export const shadeOf = (color: Color, pale?: boolean) => (pale ? `color-mix(in srgb, ${color.fill} 45%, white)` : color.fill);
 
 /** Room for the texts at the end of the bars, on the sides where there are bars. */
 const PAD = { lying: 52, upright: 16 };

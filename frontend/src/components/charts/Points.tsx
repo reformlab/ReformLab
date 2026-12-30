@@ -24,10 +24,10 @@ export function Points({ lines, panels, drawing, width }: ChartOf<"points">) {
   const [first, last] = across.domain;
 
   return (
-    <ScatterChart width={width} height={360} margin={{ top: 8, right: 24, bottom: 20, left: 0 }}>
+    <ScatterChart width={width} height={360} margin={{ top: 24, right: 24, bottom: 20, left: 0 }}>
       <CartesianGrid stroke={brand.slate200} syncWithTicks />
       <XAxis {...AXIS} {...across} type="number" interval={0} padding={{ right: 8 }} dataKey={x.key} tickFormatter={(tick: number) => x.text(tick)} label={{ value: x.name, position: "insideBottom", offset: -14, ...AXIS_TEXT }} />
-      <YAxis {...AXIS} {...up} type="number" interval={0} padding={{ top: 8, bottom: 8 }} dataKey={y.key} tickFormatter={(tick: number) => y.text(tick)} width={64} />
+      <YAxis {...AXIS} {...up} type="number" interval={0} padding={{ top: 8, bottom: 8 }} dataKey={y.key} tickFormatter={(tick: number) => y.text(tick)} width={64} label={{ value: y.name, position: "top", offset: 12, dx: -28, style: { textAnchor: "start" }, ...AXIS_TEXT }} />
       {size ? <ZAxis type="number" dataKey={size.key} domain={[0, largest]} range={[14, 260]} /> : <ZAxis range={[50, 50]} />}
       <ReferenceLine y={0} stroke={brand.slate500} />
       {equal ? <ReferenceLine segment={[{ x: first, y: first }, { x: last, y: last }]} stroke={brand.slate500} strokeDasharray="4 3" /> : null}

@@ -4,7 +4,7 @@
 
 import { useEffect, useId, useState } from "react";
 
-import { getView } from "@/api/views";
+import { getViews } from "@/api/views";
 import { Chart } from "@/components/charts/Chart";
 import { ErrorAlert } from "@/components/simulation/ErrorAlert";
 import {
@@ -43,7 +43,7 @@ export function RunViews({ runs, year, rangeOf = () => null, source }: RunViewsP
     setProblem(null);
     setWaiting(true);
     const [ids, request] = JSON.parse(asked) as [string[], ReturnType<typeof requestOf>];
-    Promise.all(ids.map((id) => getView(id, request)))
+    getViews(ids, request)
       .then((views) => {
         if (current) setShown({ choice, answers: views.map((view, i) => ({ id: ids[i], label: runs[i].label, view })) });
       })

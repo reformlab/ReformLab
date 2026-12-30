@@ -116,15 +116,16 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
     { key: "unchanged", name: words.same, text: share, color: SAME },
     { key: "winners", name: words.gain, text: share, color: GAIN },
   ];
-  const signs = (of: (line: Line) => number | null) => (parts ? {} : {
-    tones: { of: (line: Line) => ((of(line) ?? 0) < 0 ? LOSS : of(line) === 0 ? SAME : GAIN), legend: [{ name: words.loses, color: LOSS }, { name: words.gains, color: GAIN }] },
+  // An amount written as zero is neither a gain nor a loss
+  const signs = (of: (line: Line) => number | null, smallest = 0) => (parts ? {} : {
+    tones: { of: (line: Line) => (Math.abs(of(line) ?? 0) <= smallest ? SAME : of(line)! < 0 ? LOSS : GAIN), legend: [{ name: words.loses, color: LOSS }, { name: words.gains, color: GAIN }] },
   });
   const across = by === undefined ? undefined : columnOf(by, metadata);
 
   const drawn: Record<Look, () => Pick<ChartProps, "drawing" | "more"> & { note: string }> = {
     effect: () => ({
       note: words.effect(under, words.one[metadata.unit]),
-      drawing: { form: "bars", by: across!, values: [{ ...effect, ...range("effect", effect.text) }], parts, ...signs((line) => line.mean_effect as number) },
+      drawing: { form: "bars", by: across!, values: [{ ...effect, ...range("effect", effect.text) }], parts, ...signs((line) => line.mean_effect as number, 0.5) },
       more: [households, income],
     }),
     winners: () => (parts
@@ -132,7 +133,7 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
       : { note: words.winners(under, unit), drawing: { form: "bars", by: across!, values: [losers, unchanged, winners].filter(({ key }) => lines.some((line) => (line[key] as number) > 0.05)), stacked: "values" }, more: [households] }),
     share: () => ({
       note: words.share(under),
-      drawing: { form: "bars", by: across!, values: [ofIncome], parts, ...signs((line) => line.share_of_income as number | null) },
+      drawing: { form: "bars", by: across!, values: [ofIncome], parts, ...signs((line) => line.share_of_income as number | null, 0.005) },
       more: [households, income, effect],
     }),
     spread: () => ({

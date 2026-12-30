@@ -11,6 +11,8 @@ export interface ViewRequest {
   view: "means" | "spread" | "distribution" | "points" | "budget";
   by: string[];
   year: number;
+  /** Width in euros of the bands of a distribution. Default: the server chooses a round one. */
+  step?: number;
 }
 
 export interface ViewResponse {
@@ -27,12 +29,21 @@ export interface ViewResponse {
     drawn?: number;
     /** Share in % of the households that are out of the frame. */
     outside?: number;
+    step?: number | null;
   };
 }
 
 /** What the server calls the values without a colour of their own. */
 export const OTHER_VALUES = "other values";
 
-export async function getView(runId: string, request: ViewRequest): Promise<ViewResponse> {
+async function getView(runId: string, request: ViewRequest): Promise<ViewResponse> {
   return apiFetch<ViewResponse>("/api/views", { method: "POST", body: JSON.stringify({ run_id: runId, ...request }) });
+}
+
+/** The same view of several runs. Bands of amounts only compare when they are as wide: all take the widest ones. */
+export async function getViews(runIds: string[], request: ViewRequest): Promise<ViewResponse[]> {
+  const ask = (asked: ViewRequest) => Promise.all(runIds.map((id) => getView(id, asked)));
+  const views = await ask(request);
+  const steps = views.flatMap(({ metadata }) => metadata.step ?? []);
+  return new Set(steps).size > 1 ? ask({ ...request, step: Math.max(...steps) }) : views;
 }
