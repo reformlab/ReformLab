@@ -484,20 +484,6 @@ Execute the population generation pipeline.
 
 ---
 
-## Exports (Legacy)
-
-These endpoints duplicate the result export functionality. Prefer `GET /api/results/{run_id}/export/csv` instead.
-
-### `POST /api/exports/csv`
-
-**Request:** `{"run_id": "..."}` — **Response:** CSV download.
-
-### `POST /api/exports/parquet`
-
-**Request:** `{"run_id": "..."}` — **Response:** Parquet download.
-
----
-
 ## Populations
 
 ### `GET /api/populations`

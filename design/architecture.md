@@ -469,8 +469,7 @@ Year 2026: state₁ → [ComputationStep] → [DiscreteChoiceStep] → [VintageS
 | `/api/populations` | `GET /`, `GET /{id}/preview`, `GET /{id}/profile`, `GET /{id}/crosstab`, `POST /upload`, `GET /compare`, `DELETE /{id}` |
 | `/api/data-fusion` | `GET /sources`, `GET /sources/{provider}/{dataset_id}`, `GET /merge-methods`, `POST /generate` |
 | `/api/exogenous` | `GET /series`, plus two related lookup endpoints for exogenous time-series data |
-| `/api/results` | `GET /` list saved results |
-| `/api/exports` | `POST /` CSV export |
+| `/api/results` | `GET /` list saved results, `GET /{run_id}/export/{csv or parquet}` every row of a run |
 | `/api/validation` | `POST /preflight` cross-stage validation checks before run |
 
 **Canonical analysis objects:** `Portfolio` stores reusable policy bundles. `Scenario` stores the versioned combination of portfolio, selected population(s), simulation configuration, mappings, and metadata. `Run` executes one scenario version, potentially as a scenario-by-population matrix when multiple populations are selected.

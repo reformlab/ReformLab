@@ -289,57 +289,9 @@ class TestDeleteResult:
 # ---------------------------------------------------------------------------
 
 
-class TestExportCsv:
-    """Export CSV endpoint: 200 when cached, 409 when evicted, 404 when unknown."""
-
-    def test_csv_export_unknown_run_returns_404(
-        self,
-        client_with_store: TestClient,
-        auth_headers: dict[str, str],
-    ) -> None:
-        response = client_with_store.get("/api/results/unknown/export/csv", headers=auth_headers)
-        assert response.status_code == 404
-
-    def test_csv_export_evicted_result_returns_409(
-        self,
-        client_with_store: TestClient,
-        auth_headers: dict[str, str],
-        tmp_store: ResultStore,
-    ) -> None:
-        # Save metadata but don't put result in cache
-        tmp_store.save_metadata("evicted", _make_metadata("evicted"))
-        response = client_with_store.get("/api/results/evicted/export/csv", headers=auth_headers)
-        assert response.status_code == 409
-        detail = response.json()["detail"]
-        assert "what" in detail
-        assert "fix" in detail
-
-
 # ---------------------------------------------------------------------------
 # GET /api/results/{run_id}/export/parquet
 # ---------------------------------------------------------------------------
-
-
-class TestExportParquet:
-    """Export Parquet endpoint: 200 when cached, 409 when evicted, 404 when unknown."""
-
-    def test_parquet_export_unknown_run_returns_404(
-        self,
-        client_with_store: TestClient,
-        auth_headers: dict[str, str],
-    ) -> None:
-        response = client_with_store.get("/api/results/unknown/export/parquet", headers=auth_headers)
-        assert response.status_code == 404
-
-    def test_parquet_export_evicted_result_returns_409(
-        self,
-        client_with_store: TestClient,
-        auth_headers: dict[str, str],
-        tmp_store: ResultStore,
-    ) -> None:
-        tmp_store.save_metadata("evicted", _make_metadata("evicted"))
-        response = client_with_store.get("/api/results/evicted/export/parquet", headers=auth_headers)
-        assert response.status_code == 409
 
 
 # ---------------------------------------------------------------------------

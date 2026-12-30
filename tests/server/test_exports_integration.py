@@ -1,14 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""Integration tests for export endpoints — Story 17.6.
-
-Covers AC-1 (success + error paths), AC-2 (what/why/fix error format),
-AC-3 (store/cache two-step lookup) for:
-  - POST /api/exports/csv
-  - POST /api/exports/parquet
-  - GET  /api/results/{run_id}/export/csv
-  - GET  /api/results/{run_id}/export/parquet
-"""
+"""The rows of a result, sent as a CSV or Parquet file."""
 
 from __future__ import annotations
 
@@ -17,6 +9,7 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 import pyarrow as pa
+import pyarrow.csv as pa_csv
 import pyarrow.parquet as pq
 import pytest
 from fastapi.testclient import TestClient
@@ -83,17 +76,12 @@ def _make_metadata(run_id: str) -> ResultMetadata:
     )
 
 
-def _seed(
-    store: ResultStore,
-    cache: ResultCache,
-    run_id: str,
-    panel: PanelOutput | None = None,
-    in_cache: bool = True,
-) -> None:
-    """Add metadata to store and optionally a result to cache."""
+def _seed(store: ResultStore, cache: ResultCache, run_id: str) -> PanelOutput:
+    """Store a run and return its rows."""
+    panel = _make_panel()
     store.save_metadata(run_id, _make_metadata(run_id))
-    if in_cache:
-        cache.store(run_id, _make_sim_result(panel))
+    cache.store(run_id, _make_sim_result(panel))
+    return panel
 
 
 # ---------------------------------------------------------------------------
@@ -136,295 +124,37 @@ def auth_headers(client_with_deps: TestClient) -> dict[str, str]:
 
 
 # ---------------------------------------------------------------------------
-# POST /api/exports/csv
+# GET /api/results/{run_id}/export/{csv or parquet}
 # ---------------------------------------------------------------------------
 
 
-class TestExportCsvSuccess:
-    """POST /api/exports/csv — success path with content validation."""
+@pytest.mark.parametrize("file_format", ["csv", "parquet"])
+def test_the_file_holds_every_row_of_the_run(
+    client_with_deps: TestClient,
+    auth_headers: dict[str, str],
+    tmp_store: ResultStore,
+    empty_cache: ResultCache,
+    file_format: str,
+) -> None:
+    panel = _seed(tmp_store, empty_cache, "a-long-run-id")
+    response = client_with_deps.get(f"/api/results/a-long-run-id/export/{file_format}", headers=auth_headers)
 
-    def test_returns_200_with_csv_content_type(
-        self,
-        client_with_deps: TestClient,
-        auth_headers: dict[str, str],
-        tmp_store: ResultStore,
-        empty_cache: ResultCache,
-    ) -> None:
-        _seed(tmp_store, empty_cache, "export-csv-01")
-        response = client_with_deps.post(
-            "/api/exports/csv",
-            headers=auth_headers,
-            json={"run_id": "export-csv-01"},
-        )
-        assert response.status_code == 200
-        assert "text/csv" in response.headers.get("content-type", "")
-
-    def test_response_has_content_disposition_header(
-        self,
-        client_with_deps: TestClient,
-        auth_headers: dict[str, str],
-        tmp_store: ResultStore,
-        empty_cache: ResultCache,
-    ) -> None:
-        _seed(tmp_store, empty_cache, "export-csv-02")
-        response = client_with_deps.post(
-            "/api/exports/csv",
-            headers=auth_headers,
-            json={"run_id": "export-csv-02"},
-        )
-        assert response.status_code == 200
-        disposition = response.headers.get("content-disposition", "")
-        assert "attachment" in disposition
-        assert ".csv" in disposition
-
-    def test_csv_body_is_parseable_with_correct_columns(
-        self,
-        client_with_deps: TestClient,
-        auth_headers: dict[str, str],
-        tmp_store: ResultStore,
-        empty_cache: ResultCache,
-    ) -> None:
-        _seed(tmp_store, empty_cache, "export-csv-03")
-        response = client_with_deps.post(
-            "/api/exports/csv",
-            headers=auth_headers,
-            json={"run_id": "export-csv-03"},
-        )
-        assert response.status_code == 200
-        # Parse CSV body — first line is headers
-        lines = response.content.decode("utf-8").splitlines()
-        assert len(lines) >= 2  # header + at least one data row
-        headers_line = lines[0]
-        assert "household_id" in headers_line
-        assert "income" in headers_line
+    assert response.status_code == 200
+    assert f'filename="reformlab-a-long-r.{file_format}"' in response.headers["content-disposition"]
+    read = pq.read_table if file_format == "parquet" else pa_csv.read_csv
+    assert read(io.BytesIO(response.content)).to_pydict() == panel.table.to_pydict()
 
 
-# ---------------------------------------------------------------------------
-# POST /api/exports/parquet
-# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("file_format", ["csv", "parquet"])
+def test_a_run_without_rows_is_refused_with_a_reason(
+    client_with_deps: TestClient, auth_headers: dict[str, str], tmp_store: ResultStore, file_format: str
+) -> None:
+    tmp_store.save_metadata("no-rows", _make_metadata("no-rows"))
+    for run_id, status in (("unknown", 404), ("no-rows", 409)):
+        response = client_with_deps.get(f"/api/results/{run_id}/export/{file_format}", headers=auth_headers)
+        assert response.status_code == status
+        assert {"what", "why", "fix"} <= response.json()["detail"].keys()
 
 
-class TestExportParquetSuccess:
-    """POST /api/exports/parquet — success path with content validation."""
-
-    def test_returns_200_with_octet_stream_content_type(
-        self,
-        client_with_deps: TestClient,
-        auth_headers: dict[str, str],
-        tmp_store: ResultStore,
-        empty_cache: ResultCache,
-    ) -> None:
-        _seed(tmp_store, empty_cache, "export-pq-01")
-        response = client_with_deps.post(
-            "/api/exports/parquet",
-            headers=auth_headers,
-            json={"run_id": "export-pq-01"},
-        )
-        assert response.status_code == 200
-        assert "application/octet-stream" in response.headers.get("content-type", "")
-
-    def test_response_has_content_disposition_header(
-        self,
-        client_with_deps: TestClient,
-        auth_headers: dict[str, str],
-        tmp_store: ResultStore,
-        empty_cache: ResultCache,
-    ) -> None:
-        _seed(tmp_store, empty_cache, "export-pq-02")
-        response = client_with_deps.post(
-            "/api/exports/parquet",
-            headers=auth_headers,
-            json={"run_id": "export-pq-02"},
-        )
-        assert response.status_code == 200
-        disposition = response.headers.get("content-disposition", "")
-        assert "attachment" in disposition
-        assert ".parquet" in disposition
-
-    def test_parquet_body_is_readable_by_pyarrow(
-        self,
-        client_with_deps: TestClient,
-        auth_headers: dict[str, str],
-        tmp_store: ResultStore,
-        empty_cache: ResultCache,
-    ) -> None:
-        _seed(tmp_store, empty_cache, "export-pq-03")
-        response = client_with_deps.post(
-            "/api/exports/parquet",
-            headers=auth_headers,
-            json={"run_id": "export-pq-03"},
-        )
-        assert response.status_code == 200
-        table = pq.read_table(io.BytesIO(response.content))
-        assert "household_id" in table.schema.names
-        assert "income" in table.schema.names
-        assert table.num_rows == 50
-
-
-# ---------------------------------------------------------------------------
-# POST /api/exports/* — error paths
-# ---------------------------------------------------------------------------
-
-
-class TestExportErrors:
-    """POST /api/exports/* — 404 (unknown) and 409 (evicted) error paths."""
-
-    def test_path_like_run_id_is_rejected_at_request_boundary(
-        self,
-        client_with_deps: TestClient,
-        auth_headers: dict[str, str],
-    ) -> None:
-        response = client_with_deps.post(
-            "/api/exports/csv",
-            headers=auth_headers,
-            json={"run_id": "../outside"},
-        )
-        assert response.status_code == 422
-
-    def test_unknown_run_id_csv_returns_404_with_structured_error(
-        self,
-        client_with_deps: TestClient,
-        auth_headers: dict[str, str],
-    ) -> None:
-        response = client_with_deps.post(
-            "/api/exports/csv",
-            headers=auth_headers,
-            json={"run_id": "no-such-run"},
-        )
-        assert response.status_code == 404
-        detail = response.json()["detail"]
-        assert set(detail.keys()) >= {"what", "why", "fix"}
-
-    def test_unknown_run_id_parquet_returns_404_with_structured_error(
-        self,
-        client_with_deps: TestClient,
-        auth_headers: dict[str, str],
-    ) -> None:
-        response = client_with_deps.post(
-            "/api/exports/parquet",
-            headers=auth_headers,
-            json={"run_id": "no-such-run"},
-        )
-        assert response.status_code == 404
-        detail = response.json()["detail"]
-        assert set(detail.keys()) >= {"what", "why", "fix"}
-
-    def test_evicted_run_csv_returns_409_with_structured_error(
-        self,
-        client_with_deps: TestClient,
-        auth_headers: dict[str, str],
-        tmp_store: ResultStore,
-        empty_cache: ResultCache,
-    ) -> None:
-        # Metadata in store, but not in cache
-        tmp_store.save_metadata("evicted-csv", _make_metadata("evicted-csv"))
-        response = client_with_deps.post(
-            "/api/exports/csv",
-            headers=auth_headers,
-            json={"run_id": "evicted-csv"},
-        )
-        assert response.status_code == 409
-        detail = response.json()["detail"]
-        assert set(detail.keys()) >= {"what", "why", "fix"}
-
-    def test_evicted_run_parquet_returns_409_with_structured_error(
-        self,
-        client_with_deps: TestClient,
-        auth_headers: dict[str, str],
-        tmp_store: ResultStore,
-        empty_cache: ResultCache,
-    ) -> None:
-        tmp_store.save_metadata("evicted-pq", _make_metadata("evicted-pq"))
-        response = client_with_deps.post(
-            "/api/exports/parquet",
-            headers=auth_headers,
-            json={"run_id": "evicted-pq"},
-        )
-        assert response.status_code == 409
-        detail = response.json()["detail"]
-        assert set(detail.keys()) >= {"what", "why", "fix"}
-
-
-# ---------------------------------------------------------------------------
-# GET /api/results/{run_id}/export/csv
-# ---------------------------------------------------------------------------
-
-
-class TestResultExportCsv:
-    """GET /api/results/{run_id}/export/csv — success path."""
-
-    def test_success_returns_200_with_csv_content(
-        self,
-        client_with_deps: TestClient,
-        auth_headers: dict[str, str],
-        tmp_store: ResultStore,
-        empty_cache: ResultCache,
-    ) -> None:
-        _seed(tmp_store, empty_cache, "res-csv-01")
-        response = client_with_deps.get(
-            "/api/results/res-csv-01/export/csv",
-            headers=auth_headers,
-        )
-        assert response.status_code == 200
-        assert "text/csv" in response.headers.get("content-type", "")
-        lines = response.content.decode("utf-8").splitlines()
-        assert len(lines) >= 2
-
-
-# ---------------------------------------------------------------------------
-# GET /api/results/{run_id}/export/parquet
-# ---------------------------------------------------------------------------
-
-
-class TestResultExportParquet:
-    """GET /api/results/{run_id}/export/parquet — success path."""
-
-    def test_success_returns_200_with_parquet_content(
-        self,
-        client_with_deps: TestClient,
-        auth_headers: dict[str, str],
-        tmp_store: ResultStore,
-        empty_cache: ResultCache,
-    ) -> None:
-        _seed(tmp_store, empty_cache, "res-pq-01")
-        response = client_with_deps.get(
-            "/api/results/res-pq-01/export/parquet",
-            headers=auth_headers,
-        )
-        assert response.status_code == 200
-        table = pq.read_table(io.BytesIO(response.content))
-        assert table.num_rows == 50
-
-
-# ---------------------------------------------------------------------------
-# GET /api/results/{run_id}/export/* — error paths
-# ---------------------------------------------------------------------------
-
-
-class TestResultExportErrors:
-    """GET /api/results/{run_id}/export/* — 404 and 409 error paths."""
-
-    def test_unknown_run_returns_404(
-        self,
-        client_with_deps: TestClient,
-        auth_headers: dict[str, str],
-    ) -> None:
-        response = client_with_deps.get(
-            "/api/results/unknown-res/export/csv",
-            headers=auth_headers,
-        )
-        assert response.status_code == 404
-
-    def test_evicted_run_returns_409(
-        self,
-        client_with_deps: TestClient,
-        auth_headers: dict[str, str],
-        tmp_store: ResultStore,
-        empty_cache: ResultCache,
-    ) -> None:
-        tmp_store.save_metadata("evicted-res", _make_metadata("evicted-res"))
-        response = client_with_deps.get(
-            "/api/results/evicted-res/export/csv",
-            headers=auth_headers,
-        )
-        assert response.status_code == 409
+def test_another_format_is_refused(client_with_deps: TestClient, auth_headers: dict[str, str]) -> None:
+    assert client_with_deps.get("/api/results/any/export/xlsx", headers=auth_headers).status_code == 422

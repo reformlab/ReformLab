@@ -35,8 +35,7 @@ vi.mock("@/api/results", () => ({
   listResults: vi.fn(),
   getResult: vi.fn(),
   deleteResult: vi.fn(),
-  exportResultCsv: vi.fn(),
-  exportResultParquet: vi.fn(),
+  exportResult: vi.fn(),
 }));
 
 // Mock AppContext
@@ -67,7 +66,7 @@ vi.mock("@/contexts/AppContext", () => ({
 }));
 
 import { runScenario } from "@/api/runs";
-import { deleteResult, exportResultCsv, exportResultParquet, getResult, listResults } from "@/api/results";
+import { deleteResult, exportResult, getResult, listResults } from "@/api/results";
 import { SimulationRunnerScreen } from "@/components/screens/SimulationRunnerScreen";
 import { mockResultDetailResponse, mockResultListItem, mockRunResponse, setupExportMocks } from "./helpers";
 
@@ -206,8 +205,7 @@ describe("Simulation Runner workflow", () => {
       const runId = "run-export-001";
       vi.mocked(listResults).mockResolvedValue([mockResultListItem({ run_id: runId })]);
       vi.mocked(getResult).mockResolvedValue(mockResultDetailResponse({ run_id: runId }));
-      vi.mocked(exportResultCsv).mockResolvedValueOnce(undefined);
-      vi.mocked(exportResultParquet).mockResolvedValueOnce(undefined);
+      vi.mocked(exportResult).mockResolvedValue(undefined);
 
       const user = userEvent.setup();
       render(<SimulationRunnerScreen {...DEFAULT_PROPS} />);
@@ -237,13 +235,13 @@ describe("Simulation Runner workflow", () => {
       // Click Export CSV
       await user.click(screen.getByRole("button", { name: /export as csv/i }));
       await waitFor(() => {
-        expect(exportResultCsv).toHaveBeenCalledWith(runId);
+        expect(exportResult).toHaveBeenCalledWith(runId, "csv");
       });
 
       // Click Export Parquet
       await user.click(screen.getByRole("button", { name: /export as parquet/i }));
       await waitFor(() => {
-        expect(exportResultParquet).toHaveBeenCalledWith(runId);
+        expect(exportResult).toHaveBeenCalledWith(runId, "parquet");
       });
     });
   });

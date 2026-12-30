@@ -260,24 +260,22 @@ def main() -> int:
 
     # 6) Exports
     _, _, csv_headers = _request(
-        method="POST",
+        method="GET",
         base_url=base_url,
-        path="/api/exports/csv",
+        path=f"/api/results/{baseline_run_id}/export/csv",
         timeout=timeout,
         token=token,
-        body={"run_id": baseline_run_id},
     )
     if "attachment" not in csv_headers.get("content-disposition", "").lower():
         raise SmokeTestError("CSV export succeeded but did not return attachment headers")
     print("[smoke] csv export ok")
 
     _, _, parquet_headers = _request(
-        method="POST",
+        method="GET",
         base_url=base_url,
-        path="/api/exports/parquet",
+        path=f"/api/results/{baseline_run_id}/export/parquet",
         timeout=timeout,
         token=token,
-        body={"run_id": baseline_run_id},
     )
     if "attachment" not in parquet_headers.get("content-disposition", "").lower():
         raise SmokeTestError("Parquet export succeeded but did not return attachment headers")

@@ -477,26 +477,4 @@ year: int         # 0 when the file does not say
 
 ---
 
-### Exports — `/api/exports`
-
-| Method | Path | Description |
-|--------|------|-------------|
-| `POST` | `/api/exports/csv` | Export a result panel as CSV |
-| `POST` | `/api/exports/parquet` | Export a result panel as Parquet |
-
-<details>
-<summary>Request and response models</summary>
-
-**ExportRequest**
-
-```python
-run_id: str
-```
-
-Returns a file download response (`Content-Disposition: attachment`).
-
-</details>
-
----
-
 For the full interactive API documentation with live request testing, run the backend in development mode (`REFORMLAB_ENV=dev`) and visit `http://localhost:8000/api/docs`.

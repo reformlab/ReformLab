@@ -138,7 +138,7 @@ Décidé par Lucas le 30 décembre 2026 : un code qu'un auditeur lit en entier, 
   - À ne pas reprendre : la sensibilité au coût calée sur des parts observées (elles ne la disent pas), le double mode de paramètres, les coûts et valeurs sans source.
 - **Code que rien n’utilise** : ce que seuls les `__init__` importent encore. L’historique git le garde. Fait : `templates/{feebate,rebate,subsidy}/`, qui additionnaient les lignes sans leur poids.
 - **Tests** : un test par règle. Retirer ceux qui répètent un autre, qui vérifient un appel simulé plutôt qu'un résultat, ou qui portent sur du code retiré. Ne jamais retirer le seul test d'une règle.
-- **Redondances repérées** : l'export d'un résultat existe deux fois (`/api/exports/…` et `/api/results/{id}/export/…`).
+- **Redondances** : l'export d'un résultat était écrit quatre fois, il l'est une seule fois (`/api/results/{id}/export/{csv ou parquet}`).
 - **Commentaires d'historique** (« Story 25.3 », « AC-4 ») : environ 1 600 dans le code. Garder ce qui explique pourquoi, retirer le reste.
 
 **Fini quand** : il n'y a plus qu'un logit ; chaque module de `src/reformlab` sert au serveur, à l'API Python ou à un guide ; les tests d'acceptation passent sans avoir changé ; la couverture demandée par GitHub tient ; le nombre de lignes avant et après est écrit ici.

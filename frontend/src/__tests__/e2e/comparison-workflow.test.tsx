@@ -48,8 +48,7 @@ vi.mock("@/api/results", () => ({
   listResults: vi.fn(),
   getResult: vi.fn(),
   deleteResult: vi.fn(),
-  exportResultCsv: vi.fn(),
-  exportResultParquet: vi.fn(),
+  exportResult: vi.fn(),
 }));
 vi.mock("@/api/portfolios", () => ({
   listPortfolios: vi.fn(),
@@ -71,13 +70,12 @@ vi.mock("@/api/indicators", () => ({
   getIndicators: vi.fn(),
   comparePortfolios: vi.fn(),
 }));
-vi.mock("@/api/exports", () => ({ exportCsv: vi.fn(), exportParquet: vi.fn() }));
 
 // Imports after vi.mock
 import { login } from "@/api/auth";
 import { listPopulations } from "@/api/populations";
 import { listTemplates, getTemplate } from "@/api/templates";
-import { listResults, getResult, exportResultCsv } from "@/api/results";
+import { listResults, getResult } from "@/api/results";
 import { listPortfolios } from "@/api/portfolios";
 import { listDataSources, listMergeMethods } from "@/api/data-fusion";
 import App from "@/App";
@@ -259,8 +257,6 @@ describe("Comparison Workflow", () => {
   it.skip("export includes scenario lineage", async () => {
     // const runId = "run-with-lineage-001"; // TODO: Uncomment when Story 20.6 complete
 
-    // Mock export response (exportResultCsv returns void — triggers file download)
-    vi.mocked(exportResultCsv).mockResolvedValue(undefined);
 
     // TODO: When Story 20.6 complete:
     // 1. From comparison view, export results

@@ -124,19 +124,9 @@ Content-Type: application/json
 }
 
 ### Export baseline run to CSV
-POST {{baseUrl}}/api/exports/csv
+GET {{baseUrl}}/api/results/{{runBaseline.response.body.$.run_id}}/export/csv
 Authorization: Bearer {{login.response.body.$.token}}
-Content-Type: application/json
-
-{
-  "run_id": "{{runBaseline.response.body.$.run_id}}"
-}
 
 ### Export baseline run to Parquet
-POST {{baseUrl}}/api/exports/parquet
+GET {{baseUrl}}/api/results/{{runBaseline.response.body.$.run_id}}/export/parquet
 Authorization: Bearer {{login.response.body.$.token}}
-Content-Type: application/json
-
-{
-  "run_id": "{{runBaseline.response.body.$.run_id}}"
-}

@@ -44,10 +44,6 @@ export interface IndicatorRequest {
   by_year?: boolean;
 }
 
-export interface ExportRequest {
-  run_id: string;
-}
-
 export interface CreateScenarioRequest {
   name: string;
   policy_type: string;

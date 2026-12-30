@@ -330,30 +330,6 @@ class TestScenarioRoutes:
         assert response.status_code == 422
 
 
-class TestExportRoutes:
-    """AC-5: Export endpoints."""
-
-    def test_export_csv_not_found(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        response = client.post(
-            "/api/exports/csv",
-            headers=auth_headers,
-            json={"run_id": "nonexistent-run-id"},
-        )
-        assert response.status_code == 404
-
-    def test_export_parquet_not_found(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        response = client.post(
-            "/api/exports/parquet",
-            headers=auth_headers,
-            json={"run_id": "nonexistent-run-id"},
-        )
-        assert response.status_code == 404
-
-
 class TestIndicatorRoutes:
     """AC-3, AC-4: Indicator and comparison endpoints."""
 

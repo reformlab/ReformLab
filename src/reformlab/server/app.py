@@ -26,7 +26,6 @@ from reformlab.server.auth import router as auth_router
 from reformlab.server.routes.categories import router as categories_router
 from reformlab.server.routes.data_fusion import router as data_fusion_router
 from reformlab.server.routes.exogenous import router as exogenous_router
-from reformlab.server.routes.exports import router as exports_router
 from reformlab.server.routes.indicators import comparison_router
 from reformlab.server.routes.indicators import router as indicators_router
 from reformlab.server.routes.populations import router as populations_router
@@ -94,7 +93,6 @@ def create_app() -> FastAPI:
     app.include_router(runs_router, prefix="/api/runs")
     app.include_router(indicators_router, prefix="/api/indicators")
     app.include_router(comparison_router, prefix="/api/comparison")
-    app.include_router(exports_router, prefix="/api/exports")
     app.include_router(templates_router, prefix="/api/templates")
     app.include_router(populations_router, prefix="/api/populations")
     app.include_router(data_fusion_router, prefix="/api/data-fusion", tags=["data-fusion"])

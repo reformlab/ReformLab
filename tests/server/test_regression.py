@@ -1287,10 +1287,8 @@ class TestExportWorkflowsOnLiveOutputs:
         run_id = run_response.json()["run_id"]
 
         # Export as Parquet
-        export_response = client_with_store.post(
-            "/api/exports/parquet",
-            headers=auth_headers,
-            json={"run_id": run_id},
+        export_response = client_with_store.get(
+            f"/api/results/{run_id}/export/parquet", headers=auth_headers
         )
         assert export_response.status_code == 200
         # Verify content type
@@ -1318,11 +1316,7 @@ class TestExportWorkflowsOnLiveOutputs:
         run_id = run_response.json()["run_id"]
 
         # Export as CSV
-        export_response = client_with_store.post(
-            "/api/exports/csv",
-            headers=auth_headers,
-            json={"run_id": run_id},
-        )
+        export_response = client_with_store.get(f"/api/results/{run_id}/export/csv", headers=auth_headers)
         assert export_response.status_code == 200
         # Verify content type
         assert "text/csv" in export_response.headers.get("content-type", "")
@@ -1356,10 +1350,8 @@ class TestExportWorkflowsOnLiveOutputs:
         tmp_store.save_metadata("no-panel-export-id", metadata)
 
         # Try to export as CSV
-        export_response = client_with_store.post(
-            "/api/exports/csv",
-            headers=auth_headers,
-            json={"run_id": "no-panel-export-id"},
+        export_response = client_with_store.get(
+            "/api/results/no-panel-export-id/export/csv", headers=auth_headers
         )
         assert export_response.status_code == 409
         detail = export_response.json()["detail"]
@@ -1515,11 +1507,7 @@ class TestFullWorkflowRegression:
         assert indicator_response.status_code == 200
 
         # Step 3: Export results
-        export_response = client_with_store.post(
-            "/api/exports/csv",
-            headers=auth_headers,
-            json={"run_id": run_id},
-        )
+        export_response = client_with_store.get(f"/api/results/{run_id}/export/csv", headers=auth_headers)
         assert export_response.status_code == 200
 
         # Step 4: Verify result metadata
@@ -1599,17 +1587,13 @@ class TestFullWorkflowRegression:
         assert comparison_response.status_code == 200
 
         # Step 4: Export both results
-        baseline_export = client_with_store.post(
-            "/api/exports/parquet",
-            headers=auth_headers,
-            json={"run_id": baseline_id},
+        baseline_export = client_with_store.get(
+            f"/api/results/{baseline_id}/export/parquet", headers=auth_headers
         )
         assert baseline_export.status_code == 200
 
-        reform_export = client_with_store.post(
-            "/api/exports/parquet",
-            headers=auth_headers,
-            json={"run_id": reform_id},
+        reform_export = client_with_store.get(
+            f"/api/results/{reform_id}/export/parquet", headers=auth_headers
         )
         assert reform_export.status_code == 200
 
@@ -1715,17 +1699,9 @@ class TestFullWorkflowRegression:
         assert indicators_b.status_code == 200
 
         # Step 5: Export results
-        export_a = client_with_store.post(
-            "/api/exports/csv",
-            headers=auth_headers,
-            json={"run_id": run_id_a},
-        )
+        export_a = client_with_store.get(f"/api/results/{run_id_a}/export/csv", headers=auth_headers)
         assert export_a.status_code == 200
 
-        export_b = client_with_store.post(
-            "/api/exports/csv",
-            headers=auth_headers,
-            json={"run_id": run_id_b},
-        )
+        export_b = client_with_store.get(f"/api/results/{run_id_b}/export/csv", headers=auth_headers)
         assert export_b.status_code == 200
 

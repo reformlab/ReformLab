@@ -29,12 +29,11 @@ vi.mock("@/api/populations", () => ({
 }));
 vi.mock("@/api/templates", () => ({ listTemplates: vi.fn(), getTemplate: vi.fn() }));
 vi.mock("@/api/scenarios", () => ({ listScenarios: vi.fn(), getScenario: vi.fn(), createScenario: vi.fn(), cloneScenario: vi.fn(), deleteScenario: vi.fn() }));
-vi.mock("@/api/results", () => ({ listResults: vi.fn(), getResult: vi.fn(), deleteResult: vi.fn(), exportResultCsv: vi.fn(), exportResultParquet: vi.fn() }));
+vi.mock("@/api/results", () => ({ listResults: vi.fn(), getResult: vi.fn(), deleteResult: vi.fn(), exportResult: vi.fn() }));
 vi.mock("@/api/portfolios", () => ({ listPortfolios: vi.fn(), createPortfolio: vi.fn(), deletePortfolio: vi.fn(), validatePortfolio: vi.fn() }));
 vi.mock("@/api/data-fusion", () => ({ listDataSources: vi.fn(), listMergeMethods: vi.fn(), generatePopulation: vi.fn(), getDataSourcePreview: vi.fn(), getDataSourceProfile: vi.fn() }));
 vi.mock("@/api/runs", () => ({ runScenario: vi.fn() }));
 vi.mock("@/api/indicators", () => ({ getIndicators: vi.fn(), comparePortfolios: vi.fn() }));
-vi.mock("@/api/exports", () => ({ exportCsv: vi.fn(), exportParquet: vi.fn() }));
 
 import { login } from "@/api/auth";
 import { listPopulations } from "@/api/populations";

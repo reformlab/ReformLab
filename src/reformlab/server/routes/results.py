@@ -10,8 +10,7 @@ Endpoint table:
     GET    /api/results                       — list all saved results (metadata)
     GET    /api/results/{run_id}              — get result detail
     DELETE /api/results/{run_id}              — delete from store and cache
-    GET    /api/results/{run_id}/export/csv   — download panel data as CSV
-    GET    /api/results/{run_id}/export/parquet — download panel data as Parquet
+    GET    /api/results/{run_id}/export/{csv or parquet} — download every row
 
 References: Story 17.3, Story 17.7, AC-2, AC-3, AC-4
 """
@@ -22,6 +21,8 @@ import io
 import logging
 from typing import Any, Literal, cast
 
+import pyarrow.csv as pa_csv
+import pyarrow.parquet as pq
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 
@@ -37,6 +38,30 @@ router = APIRouter()
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+
+def _metadata(run_id: str, store: ResultStore) -> ResultMetadata:
+    """Return what is stored about a run, or answer 404 for an unknown one."""
+    try:
+        return store.get_metadata(run_id)
+    except ResultNotFound:
+        raise HTTPException(
+            status_code=404,
+            detail={
+                "what": f"Result not found: {run_id!r}",
+                "why": "No metadata file exists for this run ID",
+                "fix": "Check the run ID or re-run the simulation",
+            },
+        )
+    except ResultStoreError:
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "what": f"Invalid run_id: {run_id!r}",
+                "why": "run_id contains disallowed characters",
+                "fix": "Use a valid run ID obtained from POST /api/runs",
+            },
+        )
 
 
 def _metadata_to_list_item(
@@ -170,27 +195,7 @@ async def get_result(
     columns) is included with data_available=True. Otherwise metadata-only
     with data_available=False.
     """
-    try:
-        meta = store.get_metadata(run_id)
-    except ResultNotFound:
-        raise HTTPException(
-            status_code=404,
-            detail={
-                "what": f"Result not found: {run_id!r}",
-                "why": "No metadata file exists for this run ID",
-                "fix": "Check the run ID or re-run the simulation",
-            },
-        )
-    except ResultStoreError:
-        raise HTTPException(
-            status_code=400,
-            detail={
-                "what": f"Invalid run_id: {run_id!r}",
-                "why": "run_id contains disallowed characters",
-                "fix": "Use a valid run ID obtained from POST /api/runs",
-            },
-        )
-    return _metadata_to_detail(meta, cache, store)
+    return _metadata_to_detail(_metadata(run_id, store), cache, store)
 
 
 # ---------------------------------------------------------------------------
@@ -205,147 +210,46 @@ async def delete_result(
     store: ResultStore = Depends(get_result_store),
 ) -> None:
     """Delete a simulation result from the persistent store and cache."""
-    try:
-        store.delete_result(run_id)
-    except ResultNotFound:
-        raise HTTPException(
-            status_code=404,
-            detail={
-                "what": f"Result not found: {run_id!r}",
-                "why": "No metadata file exists for this run ID",
-                "fix": "Check the run ID",
-            },
-        )
-    except ResultStoreError:
-        raise HTTPException(
-            status_code=400,
-            detail={
-                "what": f"Invalid run_id: {run_id!r}",
-                "why": "run_id contains disallowed characters",
-                "fix": "Use a valid run ID obtained from POST /api/runs",
-            },
-        )
+    _metadata(run_id, store)
+    store.delete_result(run_id)
     cache.delete(run_id)
     logger.info("event=result_deleted run_id=%s", run_id)
 
 
 # ---------------------------------------------------------------------------
-# GET /api/results/{run_id}/export/csv
+# GET /api/results/{run_id}/export/{csv or parquet}
 # ---------------------------------------------------------------------------
 
 
-@router.get("/{run_id}/export/csv")
-async def export_csv(
+@router.get("/{run_id}/export/{file_format}")
+async def export_result(
     run_id: str,
+    file_format: Literal["csv", "parquet"],
     cache: ResultCache = Depends(get_result_cache),
     store: ResultStore = Depends(get_result_store),
 ) -> Response:
-    """Send the panel data table as a CSV download.
+    """Send every row of a result, one per household and year, as a file.
 
-    Returns 404 if run_id not found in persistent store.
-    Returns 409 if result has no panel data (failed run or pre-17.7 run).
+    Returns 404 for an unknown run, 409 for a run without rows, such as one that failed.
     """
-    # Verify run exists in persistent store
-    try:
-        store.get_metadata(run_id)
-    except ResultNotFound:
-        raise HTTPException(
-            status_code=404,
-            detail={
-                "what": f"Result not found: {run_id!r}",
-                "why": "No metadata file exists for this run ID",
-                "fix": "Check the run ID or re-run the simulation",
-            },
-        )
-    except ResultStoreError:
-        raise HTTPException(
-            status_code=400,
-            detail={
-                "what": f"Invalid run_id: {run_id!r}",
-                "why": "run_id contains disallowed characters",
-                "fix": "Use a valid run ID obtained from POST /api/runs",
-            },
-        )
-
-    sim_result = cache.get_or_load(run_id, store)
-    if sim_result is None or sim_result.panel_output is None:
+    _metadata(run_id, store)
+    result = cache.get_or_load(run_id, store)
+    if result is None or result.panel_output is None:
         raise HTTPException(
             status_code=409,
             detail={
                 "what": "Full result data is not available",
-                "why": "The simulation result has been evicted from the in-memory cache",
-                "fix": "Re-run the simulation to access full data for export",
+                "why": "This run failed, or its rows are no longer stored",
+                "fix": "Run the simulation again, then export it",
             },
         )
-
-    import pyarrow.csv as pa_csv
-
-    buf = io.BytesIO()
-    pa_csv.write_csv(sim_result.panel_output.table, buf)
-
-    return Response(
-        buf.getvalue(),
-        media_type="text/csv",
-        headers={"Content-Disposition": f'attachment; filename="{run_id}.csv"'},
-    )
-
-
-# ---------------------------------------------------------------------------
-# GET /api/results/{run_id}/export/parquet
-# ---------------------------------------------------------------------------
-
-
-@router.get("/{run_id}/export/parquet")
-async def export_parquet(
-    run_id: str,
-    cache: ResultCache = Depends(get_result_cache),
-    store: ResultStore = Depends(get_result_store),
-) -> Response:
-    """Send the panel data table as a Parquet download.
-
-    Returns 404 if run_id not found in persistent store.
-    Returns 409 if result has no panel data (failed run or pre-17.7 run).
-    """
-    # Verify run exists in persistent store
-    try:
-        store.get_metadata(run_id)
-    except ResultNotFound:
-        raise HTTPException(
-            status_code=404,
-            detail={
-                "what": f"Result not found: {run_id!r}",
-                "why": "No metadata file exists for this run ID",
-                "fix": "Check the run ID or re-run the simulation",
-            },
-        )
-    except ResultStoreError:
-        raise HTTPException(
-            status_code=400,
-            detail={
-                "what": f"Invalid run_id: {run_id!r}",
-                "why": "run_id contains disallowed characters",
-                "fix": "Use a valid run ID obtained from POST /api/runs",
-            },
-        )
-
-    sim_result = cache.get_or_load(run_id, store)
-    if sim_result is None or sim_result.panel_output is None:
-        raise HTTPException(
-            status_code=409,
-            detail={
-                "what": "Full result data is not available",
-                "why": "The simulation result has been evicted from the in-memory cache",
-                "fix": "Re-run the simulation to access full data for export",
-            },
-        )
-
-    import pyarrow.parquet as pq
-
-    buf = io.BytesIO()
-    pq.write_table(sim_result.panel_output.table, buf)
-
-    return Response(
-        buf.getvalue(),
-        media_type="application/octet-stream",
-        headers={"Content-Disposition": f'attachment; filename="{run_id}.parquet"'},
+    buffer = io.BytesIO()
+    if file_format == "csv":
+        pa_csv.write_csv(result.panel_output.table, buffer)
+    else:
+        pq.write_table(result.panel_output.table, buffer)
+    return Response(  # in one piece: sent line by line, 100,000 households take over a minute
+        buffer.getvalue(),
+        media_type="text/csv" if file_format == "csv" else "application/octet-stream",
+        headers={"Content-Disposition": f'attachment; filename="reformlab-{run_id[:8]}.{file_format}"'},
     )

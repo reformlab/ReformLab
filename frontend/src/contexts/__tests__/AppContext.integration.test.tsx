@@ -46,8 +46,7 @@ vi.mock("@/api/results", () => ({
   listResults: vi.fn(),
   getResult: vi.fn(),
   deleteResult: vi.fn(),
-  exportResultCsv: vi.fn(),
-  exportResultParquet: vi.fn(),
+  exportResult: vi.fn(),
 }));
 vi.mock("@/api/portfolios", () => ({
   listPortfolios: vi.fn(),
@@ -69,7 +68,6 @@ vi.mock("@/api/indicators", () => ({
   getIndicators: vi.fn(),
   comparePortfolios: vi.fn(),
 }));
-vi.mock("@/api/exports", () => ({ exportCsv: vi.fn(), exportParquet: vi.fn() }));
 
 // Mock useScenarioPersistence to avoid localStorage
 vi.mock("@/hooks/useScenarioPersistence", () => ({

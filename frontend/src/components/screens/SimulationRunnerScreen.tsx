@@ -20,7 +20,8 @@ import { RunProgressBar } from "@/components/simulation/RunProgressBar";
 import { ResultDetailView } from "@/components/simulation/ResultDetailView";
 import { ResultsListPanel } from "@/components/simulation/ResultsListPanel";
 import { runScenario } from "@/api/runs";
-import { listResults, exportResultCsv, exportResultParquet } from "@/api/results";
+import { listResults } from "@/api/results";
+import { downloadResult } from "@/utils/download-result";
 import type { ResultDetailResponse, ResultListItem } from "@/api/types";
 import { useAppState } from "@/contexts/AppContext";
 import { buildPortfolioPolicies } from "@/hooks/usePortfolioDialog";
@@ -416,8 +417,8 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
         {selectedDetail !== null ? (
           <ResultDetailView
             detail={selectedDetail}
-            onExportCsv={() => void exportResultCsv(selectedDetail.run_id)}
-            onExportParquet={() => void exportResultParquet(selectedDetail.run_id)}
+            onExportCsv={() => void downloadResult(selectedDetail.run_id, "csv")}
+            onExportParquet={() => void downloadResult(selectedDetail.run_id, "parquet")}
           />
         ) : null}
       </section>
@@ -467,8 +468,8 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
       {lastRunDetail !== null || selectedDetail !== null ? (
         <ResultDetailView
           detail={(selectedDetail ?? lastRunDetail)!}
-          onExportCsv={() => { const d = selectedDetail ?? lastRunDetail; if (d) void exportResultCsv(d.run_id); }}
-          onExportParquet={() => { const d = selectedDetail ?? lastRunDetail; if (d) void exportResultParquet(d.run_id); }}
+          onExportCsv={() => void downloadResult((selectedDetail ?? lastRunDetail)?.run_id, "csv")}
+          onExportParquet={() => void downloadResult((selectedDetail ?? lastRunDetail)?.run_id, "parquet")}
         />
       ) : null}
 

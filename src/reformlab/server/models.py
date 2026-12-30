@@ -123,17 +123,6 @@ class ComparisonRequest(BaseModel):
     threshold: float = 0.0
 
 
-class ExportRequest(BaseModel):
-    run_id: str
-
-    @field_validator("run_id")
-    @classmethod
-    def _validate_run_id(cls, value: str) -> str:
-        validated = _validate_safe_identifier(value, "run_id")
-        assert validated is not None
-        return validated
-
-
 class CreateScenarioRequest(BaseModel):
     name: str
     policy_type: str | None = None  # carbon_tax | subsidy | rebate | feebate
