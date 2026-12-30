@@ -6,7 +6,7 @@
 // Request types
 // ============================================================================
 
-// Story 24.1 / AC-1: Runtime availability literal type
+// Runtime availability literal type
 export type RuntimeAvailability = "live_ready" | "live_unavailable";
 
 export interface RunRequest {
@@ -21,8 +21,6 @@ export interface RunRequest {
   population_id?: string | null;
   seed?: number | null;
   baseline_id?: string | null;
-  // Story 23.1 / AC-3: Optional runtime mode (defaults to "live" on backend)
-  runtime_mode?: "live" | "replay";
   compare_with?: ComparisonPoint;
   investment_decisions?: boolean;
 }
@@ -36,30 +34,6 @@ export interface MemoryCheckRequest {
   start_year: number;
   end_year: number;
   population_id?: string | null;
-}
-
-export interface IndicatorRequest {
-  run_id: string;
-  income_field?: string;
-  by_year?: boolean;
-}
-
-export interface ExportRequest {
-  run_id: string;
-}
-
-export interface CreateScenarioRequest {
-  name: string;
-  policy_type: string;
-  policy: Record<string, unknown>;
-  start_year: number;
-  end_year: number;
-  description?: string;
-  baseline_ref?: string | null;
-}
-
-export interface CloneRequest {
-  new_name: string;
 }
 
 // ============================================================================
@@ -77,8 +51,6 @@ export interface RunResponse {
   years: number[];
   row_count: number;
   manifest_id: string;
-  // Story 23.1 / AC-4: Runtime mode of the executed run
-  runtime_mode?: "live" | "replay";
 }
 
 export interface MemoryCheckResponse {
@@ -86,14 +58,6 @@ export interface MemoryCheckResponse {
   estimated_gb: number;
   available_gb: number;
   message: string;
-}
-
-export interface IndicatorResponse {
-  indicator_type: string;
-  data: Record<string, unknown[]>;
-  metadata: Record<string, unknown>;
-  warnings: string[];
-  excluded_count: number;
 }
 
 /** One entry per year and tenth of income; tenth 0 stands for all households. */
@@ -138,6 +102,7 @@ export interface InvestmentResponse {
 /** A value behind what households buy: one for all, one per tenth, or one per year. */
 export interface InvestmentParameter {
   name: string;
+  role: string; // What the value is for, in words
   label: string;
   unit: string;
   value: number | number[] | Record<string, number>;
@@ -167,16 +132,6 @@ export interface SensitivityResponse {
   metadata: { population_id: string | null };
 }
 
-export interface ScenarioResponse {
-  name: string;
-  policy_type: string;
-  description: string;
-  version: string;
-  policy: Record<string, unknown>;
-  year_schedule: Record<string, number>;
-  baseline_ref?: string | null;
-}
-
 export interface TemplateListItem {
   id: string;
   name: string;
@@ -184,15 +139,14 @@ export interface TemplateListItem {
   parameter_count: number;
   description: string;
   parameter_groups: string[];
-  is_custom: boolean;
-  // Story 24.1 / AC-1: Runtime availability metadata
+  // Runtime availability metadata
   runtime_availability: RuntimeAvailability;
   availability_reason: string | null;
-  // Story 25.1 / Task 2.2: Category ID for grouping and filtering
+  // Category ID for grouping and filtering
   category_id?: string;
 }
 
-// Story 25.1 / Task 2.1: Category type for API responses
+// Category type for API responses
 export interface Category {
   id: string;
   label: string;
@@ -206,7 +160,7 @@ export interface TemplateDetailResponse extends TemplateListItem {
   default_policy: Record<string, unknown>;
 }
 
-// Story 25.3: Blank policy creation types for from-scratch flow
+// Blank policy creation types for from-scratch flow
 export interface CreateBlankPolicyRequest {
   policy_type: "tax" | "subsidy" | "transfer"; // lowercase
   category_id: string;
@@ -237,10 +191,8 @@ export interface ErrorResponse {
   status_code: number;
 }
 
-export type IndicatorType = "distributional" | "geographic" | "welfare" | "fiscal";
-
 // ============================================================================
-// Data fusion types — Story 17.1
+// Data fusion types
 // ============================================================================
 
 export interface DataSourceItem {
@@ -251,7 +203,7 @@ export interface DataSourceItem {
   variable_count: number;
   record_count: number | null;
   source_url: string;
-  // Story 21.2 / AC5, AC6: Evidence classification fields for data fusion sources
+  // Evidence classification fields for data fusion sources
   origin: "open-official" | "synthetic-public";
   access_mode: "bundled" | "fetched";
   trust_status:
@@ -357,7 +309,7 @@ export interface GenerationResult {
 }
 
 // ============================================================================
-// Editable parameter groups — Story 25.4
+// Editable parameter groups
 // ============================================================================
 
 export interface EditableParameterGroup {
@@ -367,21 +319,21 @@ export interface EditableParameterGroup {
 }
 
 // ============================================================================
-// Portfolio types — Story 17.2
+// Portfolio types
 // ============================================================================
 
 export interface PortfolioPolicyRequest {
   name: string;
   policy_type: string;
   rate_schedule: Record<string, number>;
-  exemptions: string[];
-  thresholds: number[];
+  exemptions: Record<string, unknown>[];
+  thresholds: Record<string, unknown>[];
   covered_categories: string[];
   extra_params: Record<string, unknown>;
-  // Story 25.3: Optional fields for from-scratch policies
+  // Optional fields for from-scratch policies
   category_id?: string;
   parameter_groups?: string[];
-  // Story 25.4: Editable parameter groups
+  // Editable parameter groups
   editable_parameter_groups?: EditableParameterGroup[];
 }
 
@@ -421,11 +373,11 @@ export interface PortfolioPolicyItem {
   policy_type: string;
   rate_schedule: Record<string, number>;
   parameters: Record<string, unknown>;
-  // Story 25.3: Optional category_id for from-scratch policies
+  // Optional category_id for from-scratch policies
   category_id?: string;
-  // Story 25.3: Optional parameter_groups for from-scratch policies
+  // Optional parameter_groups for from-scratch policies
   parameter_groups?: string[];
-  // Story 25.4: Editable parameter groups
+  // Editable parameter groups
   editable_parameter_groups?: EditableParameterGroup[];
 }
 
@@ -437,20 +389,20 @@ export interface PortfolioPolicyItem {
  * instanceId for duplicate policy support and templateId for template
  * association.
  *
- * Story 27.11: Moved from PortfolioCompositionPanel to api/types for
+ * Moved from PortfolioCompositionPanel to api/types for
  * type system unification and to resolve circular import risks.
  */
 export interface CompositionEntry
   extends Omit<PortfolioPolicyItem, "policy_type" | "rate_schedule"> {
   /** Set for saved and from-scratch policies; otherwise read from the template. */
   policy_type?: string;
-  /** Unique instance ID for duplicate policy support (Story 25.2) */
+  /** Unique instance ID for duplicate policy support */
   instanceId: string;
   /** Template ID for template-instantiated policies (empty for from-scratch) */
   templateId: string;
   /** Year-indexed rate schedule; keys are year strings for JSON wire format. */
   rateSchedule: Record<string, number>;
-  /** Editable parameter groups (Story 25.4) */
+  /** Editable parameter groups */
   editableParameterGroups?: EditableParameterGroup[];
 }
 
@@ -470,7 +422,7 @@ export interface PortfolioListItem {
 }
 
 // ============================================================================
-// Result types — Story 17.3
+// Result types
 // ============================================================================
 
 export interface ResultListItem {
@@ -495,51 +447,12 @@ export interface ResultDetailResponse extends ResultListItem {
   adapter_version: string;
   started_at: string;
   finished_at: string;
-  indicators: Record<string, unknown> | null;
   columns: string[] | null;
   column_count: number | null;
-  // Story 21.6 / AC6: Exogenous series fields for comparison dimension
-  exogenous_series_hash?: string | null;
-  exogenous_series_names?: string[] | null;
-  // Story 23.1 / AC-4: Runtime mode from manifest
-  runtime_mode?: "live" | "replay";
 }
 
 // ============================================================================
-// Multi-run comparison types — Story 17.4
-// ============================================================================
-
-export interface PortfolioComparisonRequest {
-  run_ids: string[];
-  baseline_run_id?: string | null;
-  indicator_types?: string[];
-  include_welfare?: boolean;
-  include_deltas?: boolean;
-  include_pct_deltas?: boolean;
-}
-
-export interface ComparisonData {
-  columns: string[];
-  data: Record<string, unknown[]>;
-}
-
-export interface CrossMetricItem {
-  criterion: string;
-  best_portfolio: string;
-  value: number;
-  all_values: Record<string, number>;
-}
-
-export interface PortfolioComparisonResponse {
-  comparisons: Record<string, ComparisonData>;
-  cross_metrics: CrossMetricItem[];
-  portfolio_labels: string[];
-  metadata: Record<string, unknown>;
-  warnings: string[];
-}
-
-// ============================================================================
-// Population explorer types — Story 20.4
+// Population explorer types
 // ============================================================================
 
 export interface PopulationPreviewResponse {
@@ -615,7 +528,7 @@ export interface PopulationUploadResponse {
 export interface PopulationLibraryItem extends PopulationItem {
   // Legacy field preserved for UI behavior (edit/delete button visibility)
   origin: "built-in" | "generated" | "uploaded";
-  // Story 21.2 / AC1, AC2: New canonical fields for evidence governance
+  // New canonical fields for evidence governance
   canonical_origin: "open-official" | "synthetic-public";
   access_mode: "bundled" | "fetched";
   trust_status:
@@ -628,70 +541,15 @@ export interface PopulationLibraryItem extends PopulationItem {
   created_date: string | null;
   /** What a population merged on screen assumes, one sentence per merge, with the rows left out. */
   merge_assumptions?: string[];
-  // Story 21.4 / AC5: Computed field for easier UI filtering
+  // Computed field for easier UI filtering
   is_synthetic?: boolean;
 }
 
 // ============================================================================
-// Execution matrix types — Story 20.6
+// Execution matrix types
 // ============================================================================
 
-export type ExecutionStatus = "NOT_EXECUTED" | "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED";
-
-export interface ExecutionMatrixCell {
-  scenarioId: string;
-  populationId: string;
-  status: ExecutionStatus;
-  runId?: string;
-  error?: string;
-  startedAt?: string;
-  finishedAt?: string;
-}
-
 // ============================================================================
-// Population comparison types — Story 21.4
+// Population comparison types
 // ============================================================================
 
-export interface NumericColumnComparison {
-  column_name: string;
-  observed_mean: number;
-  synthetic_mean: number;
-  relative_diff_pct: number;
-  observed_median: number;
-  synthetic_median: number;
-  observed_std: number;
-  synthetic_std: number;
-  observed_p10: number;
-  synthetic_p10: number;
-  observed_p50: number;
-  synthetic_p50: number;
-  observed_p90: number;
-  synthetic_p90: number;
-}
-
-export interface PopulationComparisonResponse {
-  observed_asset_id: string;
-  synthetic_asset_id: string;
-  row_counts: {
-    observed: number;
-    synthetic: number;
-  };
-  column_counts: {
-    observed: number;
-    synthetic: number;
-  };
-  common_numeric_columns: string[];
-  numeric_comparison: Record<string, NumericColumnComparison>;
-  trust_labels: {
-    observed: {
-      origin: string;
-      access_mode: string;
-      trust_status: string;
-    };
-    synthetic: {
-      origin: string;
-      access_mode: string;
-      trust_status: string;
-    };
-  };
-}

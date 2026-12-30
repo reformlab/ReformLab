@@ -49,28 +49,28 @@ const failingValidation: ValidationResultResponse = {
 };
 
 describe("PopulationValidationPanel", () => {
-  it("shows 'All passed' when all constraints pass (AC-5)", () => {
+  it("shows 'All passed' when all constraints pass", () => {
     render(<PopulationValidationPanel validation={passingValidation} />);
     expect(screen.getByText("All passed")).toBeInTheDocument();
   });
 
-  it("shows failed count when some constraints fail (AC-5)", () => {
+  it("shows failed count when some constraints fail", () => {
     render(<PopulationValidationPanel validation={failingValidation} />);
     expect(screen.getByText("1 failed")).toBeInTheDocument();
   });
 
-  it("renders per-marginal pass/fail badges (AC-5)", () => {
+  it("renders per-marginal pass/fail badges", () => {
     render(<PopulationValidationPanel validation={passingValidation} />);
     expect(screen.getAllByText("Pass").length).toBe(2);
   });
 
-  it("renders per-marginal dimension names (AC-5)", () => {
+  it("renders per-marginal dimension names", () => {
     render(<PopulationValidationPanel validation={passingValidation} />);
     expect(screen.getByText("income_decile")).toBeInTheDocument();
     expect(screen.getByText("fuel_type")).toBeInTheDocument();
   });
 
-  it("shows deviation values for each marginal (AC-5)", () => {
+  it("shows deviation values for each marginal", () => {
     render(<PopulationValidationPanel validation={passingValidation} />);
     // Max deviation 0.01 → 1.00%
     expect(screen.getByText(/1\.00%/)).toBeInTheDocument();

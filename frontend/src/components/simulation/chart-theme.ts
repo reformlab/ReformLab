@@ -2,7 +2,7 @@
 // Copyright 2026 Lucas Vivier
 /** Shared chart color palette and styling constants.
  *
- * Story 18.8: Chart polish and color palette refinement.
+ * Chart polish and color palette refinement.
  *
  * Centralizes all Recharts styling to ensure visual consistency across
  * charts.
@@ -24,16 +24,6 @@ export const CHART_COLORS = [
   "var(--chart-reform-c)", // index 4 (emerald-500)
 ] as const;
 
-
-/** Extended palette for decision/transition charts (6 colors). */
-export const DECISION_COLORS = [
-  "var(--chart-baseline)",  // slate-500  — keep_current (status quo)
-  "var(--chart-reform-a)",  // blue-500
-  "var(--chart-reform-b)",  // violet-500
-  "var(--chart-reform-c)",  // emerald-500
-  "var(--chart-reform-d)",  // amber-500
-  "var(--chart-negative)",  // red-500
-] as const;
 
 /** Semantic colors for relative/delta mode bar fills. */
 export const RELATIVE_COLORS = {

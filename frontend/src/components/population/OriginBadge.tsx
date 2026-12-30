@@ -3,8 +3,8 @@
 /**
  * OriginBadge — displays population origin with color-coded badge.
  *
- * Story 20.4: Display origin (built-in, generated, uploaded) in population library.
- * Story 21.4: Extracted to shared component for reuse across population screens.
+ * Display origin (built-in, generated, uploaded) in population library.
+ * Extracted to shared component for reuse across population screens.
  */
 
 import { Badge } from "@/components/ui/badge";

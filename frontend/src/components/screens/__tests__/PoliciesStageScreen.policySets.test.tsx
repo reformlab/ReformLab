@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * Tests for policy set independence and scenario reference contract — Story 25.5.
+ * Tests for policy set independence and scenario reference contract.
  *
- * AC-1: Policy sets persisted independently from scenarios
- * AC-4: Loading policy set populates composition panel correctly
- * AC-5: Scenarios reference policy sets by name (string identifier)
- * AC-6: localStorage migration for legacy portfolio state
+ * Policy sets persisted independently from scenarios
+ * Loading policy set populates composition panel correctly
+ * Scenarios reference policy sets by name (string identifier)
+ * localStorage migration for legacy portfolio state
  */
 
 import { render, screen, fireEvent, act } from "@testing-library/react";
@@ -48,7 +48,6 @@ vi.mock("@/api/templates", () => ({
     parameter_count: 2,
     description: "Flat rate carbon tax",
     parameter_groups: ["Tax Rates", "Thresholds"],
-    is_custom: false,
     runtime_availability: "live_ready" as const,
     availability_reason: null,
     category_id: "carbon",
@@ -82,7 +81,7 @@ vi.mock("sonner", () => ({
 
 import { useAppState } from "@/contexts/AppContext";
 import { PoliciesStageScreen } from "@/components/screens/PoliciesStageScreen";
-import { mockTemplates } from "@/data/mock-data";
+import { mockTemplates } from "@/__tests__/mock-library";
 import type { WorkspaceScenario } from "@/types/workspace";
 import { getTemplate } from "@/api/templates";
 
@@ -137,8 +136,8 @@ beforeEach(() => {
 // Tests
 // ============================================================================
 
-describe("PoliciesStageScreen — policy set independence (Story 25.5)", () => {
-  describe("AC-1: Policy sets persisted independently", () => {
+describe("PoliciesStageScreen — policy set independence", () => {
+  describe("Policy sets persisted independently", () => {
     it("should show unsaved policy set message when no portfolio is loaded", () => {
       vi.mocked(useAppState).mockReturnValue(makeDefaultAppState());
 
@@ -159,7 +158,7 @@ describe("PoliciesStageScreen — policy set independence (Story 25.5)", () => {
     });
   });
 
-  describe("AC-4: Clone action creates independent copy", () => {
+  describe("Clone action creates independent copy", () => {
     it("should not show Clone button when no policy set is loaded", () => {
       vi.mocked(useAppState).mockReturnValue(makeDefaultAppState());
 
@@ -269,11 +268,11 @@ describe("PoliciesStageScreen — policy set independence (Story 25.5)", () => {
 });
 
 // ============================================================================
-// Story 27.4: Template policy editableParameterGroups persistence
+// Template policy editableParameterGroups persistence
 // ============================================================================
 
-describe("Story 27.4: Template policy editableParameterGroups persistence", () => {
-  describe("AC-4: editableParameterGroups structure for template policies", () => {
+describe("Template policy editableParameterGroups persistence", () => {
+  describe("editableParameterGroups structure for template policies", () => {
     it("should scaffold editableParameterGroups with correct structure for template policies", async () => {
       // This test verifies the data structure supports the scaffolding logic
       // The actual integration flow (template browser click → getTemplate call → scaffold)

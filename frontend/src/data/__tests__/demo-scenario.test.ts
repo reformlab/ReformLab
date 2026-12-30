@@ -2,7 +2,6 @@
 // Copyright 2026 Lucas Vivier
 /**
  * Unit tests for the demo scenario factory.
- * Story 20.2 — Task 1.4, Task 7.1.
  */
 
 import { describe, expect, it } from "vitest";
@@ -32,7 +31,7 @@ describe("createDemoScenario", () => {
     expect(engineConfig.startYear).toBeLessThan(engineConfig.endYear);
   });
 
-  it("populationIds is EMPTY (Story 27.6: not pre-filled)", () => {
+  it("populationIds is EMPTY", () => {
     const scenario = createDemoScenario();
     expect(scenario.populationIds).toEqual([]);
   });
@@ -81,10 +80,10 @@ describe("createDemoScenario", () => {
 });
 
 // ============================================================================
-// Story 27.6: Demo scenario changes — not started state
+// Demo scenario changes — not started state
 // ============================================================================
 
-describe("createDemoScenario - Story 27.6 changes", () => {
+describe("createDemoScenario: changes", () => {
   it("populationIds is EMPTY array (not pre-filled)", () => {
     const scenario = createDemoScenario();
     expect(scenario.populationIds).toEqual([]);

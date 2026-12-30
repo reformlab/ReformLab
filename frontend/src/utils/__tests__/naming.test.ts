@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * Unit tests for naming.ts utilities — Story 22.3.
+ * Unit tests for naming.ts utilities.
  *
  * Tests:
  * - slugify() with various edge cases
@@ -30,8 +30,8 @@ import {
   formatParameterForName,
 } from "@/utils/naming";
 import { validatePortfolioName } from "@/components/simulation/portfolioValidation";
-import type { Template } from "@/data/mock-data";
-import type { Population } from "@/data/mock-data";
+import type { Template } from "@/types/library";
+import type { Population } from "@/types/library";
 import type { CompositionEntry } from "@/api/types";
 import type { Category } from "@/api/types";
 
@@ -40,10 +40,10 @@ import type { Category } from "@/api/types";
 // ============================================================================
 
 const mockTemplates: Template[] = [
-  { id: "carbon-tax-flat", name: "Carbon Tax — Flat Rate", type: "carbon-tax", parameterCount: 8, description: "Flat carbon tax", parameterGroups: ["Rates"], is_custom: false, runtime_availability: "live_ready", availability_reason: null },
-  { id: "carbon-tax-progressive", name: "Carbon Tax — Progressive", type: "carbon-tax", parameterCount: 12, description: "Progressive carbon tax", parameterGroups: ["Rates"], is_custom: false, runtime_availability: "live_ready", availability_reason: null },
-  { id: "subsidy-energy", name: "Energy Efficiency Subsidy", type: "subsidy", parameterCount: 6, description: "Energy subsidy", parameterGroups: ["Redistribution"], is_custom: false, runtime_availability: "live_ready", availability_reason: null },
-  { id: "feebate-vehicle", name: "Vehicle Feebate", type: "feebate", parameterCount: 9, description: "Vehicle feebate", parameterGroups: ["Redistribution"], is_custom: false, runtime_availability: "live_ready", availability_reason: null },
+  { id: "carbon-tax-flat", name: "Carbon Tax — Flat Rate", type: "carbon-tax", parameterCount: 8, description: "Flat carbon tax", parameterGroups: ["Rates"], runtime_availability: "live_ready", availability_reason: null },
+  { id: "carbon-tax-progressive", name: "Carbon Tax — Progressive", type: "carbon-tax", parameterCount: 12, description: "Progressive carbon tax", parameterGroups: ["Rates"], runtime_availability: "live_ready", availability_reason: null },
+  { id: "subsidy-energy", name: "Energy Efficiency Subsidy", type: "subsidy", parameterCount: 6, description: "Energy subsidy", parameterGroups: ["Redistribution"], runtime_availability: "live_ready", availability_reason: null },
+  { id: "feebate-vehicle", name: "Vehicle Feebate", type: "feebate", parameterCount: 9, description: "Vehicle feebate", parameterGroups: ["Redistribution"], runtime_availability: "live_ready", availability_reason: null },
 ];
 
 const mockPopulations: Population[] = [
@@ -52,7 +52,7 @@ const mockPopulations: Population[] = [
   { id: "eu-silc-2022", name: "EU-SILC France Extract 2022", households: 50_000, source: "Eurostat", year: 2022 },
 ];
 
-// Story 27.9: Mock categories for type-category naming
+// Mock categories for type-category naming
 const mockCategories: Category[] = [
   { id: "carbon-emissions", label: "Carbon Emissions", columns: [], compatible_types: ["tax"], formula_explanation: "", description: "" },
   { id: "vehicle-emissions", label: "Vehicle Emissions", columns: [], compatible_types: ["tax", "subsidy"], formula_explanation: "", description: "" },
@@ -60,12 +60,12 @@ const mockCategories: Category[] = [
   { id: "income", label: "Income", columns: [], compatible_types: ["tax", "transfer"], formula_explanation: "", description: "" },
 ];
 
-// Story 27.9: Templates with category_id for testing
+// Templates with category_id for testing
 const mockTemplatesWithCategories: Template[] = [
-  { id: "carbon-tax-flat", name: "Carbon Tax — Flat Rate", type: "carbon-tax", parameterCount: 8, description: "Flat carbon tax", parameterGroups: ["Rates"], is_custom: false, runtime_availability: "live_ready", availability_reason: null, category_id: "carbon-emissions" },
-  { id: "carbon-tax-progressive", name: "Carbon Tax — Progressive", type: "carbon-tax", parameterCount: 12, description: "Progressive carbon tax", parameterGroups: ["Rates"], is_custom: false, runtime_availability: "live_ready", availability_reason: null, category_id: "carbon-emissions" },
-  { id: "subsidy-energy", name: "Energy Efficiency Subsidy", type: "subsidy", parameterCount: 6, description: "Energy subsidy", parameterGroups: ["Redistribution"], is_custom: false, runtime_availability: "live_ready", availability_reason: null, category_id: "energy-consumption" },
-  { id: "feebate-vehicle", name: "Vehicle Feebate", type: "feebate", parameterCount: 9, description: "Vehicle feebate", parameterGroups: ["Redistribution"], is_custom: false, runtime_availability: "live_ready", availability_reason: null, category_id: "vehicle-emissions" },
+  { id: "carbon-tax-flat", name: "Carbon Tax — Flat Rate", type: "carbon-tax", parameterCount: 8, description: "Flat carbon tax", parameterGroups: ["Rates"], runtime_availability: "live_ready", availability_reason: null, category_id: "carbon-emissions" },
+  { id: "carbon-tax-progressive", name: "Carbon Tax — Progressive", type: "carbon-tax", parameterCount: 12, description: "Progressive carbon tax", parameterGroups: ["Rates"], runtime_availability: "live_ready", availability_reason: null, category_id: "carbon-emissions" },
+  { id: "subsidy-energy", name: "Energy Efficiency Subsidy", type: "subsidy", parameterCount: 6, description: "Energy subsidy", parameterGroups: ["Redistribution"], runtime_availability: "live_ready", availability_reason: null, category_id: "energy-consumption" },
+  { id: "feebate-vehicle", name: "Vehicle Feebate", type: "feebate", parameterCount: 9, description: "Vehicle feebate", parameterGroups: ["Redistribution"], runtime_availability: "live_ready", availability_reason: null, category_id: "vehicle-emissions" },
 ];
 
 const makeComposition = (templateIds: string[]): CompositionEntry[] =>
@@ -79,7 +79,7 @@ const makeComposition = (templateIds: string[]): CompositionEntry[] =>
     };
   });
 
-// Story 27.9: Helper to create composition with from-scratch policy
+// Helper to create composition with from-scratch policy
 const makeFromScratchComposition = (policyType: string, categoryId: string): CompositionEntry[] => [
   {
     instanceId: "test", templateId: "",
@@ -391,7 +391,7 @@ describe("generatePortfolioCloneName()", () => {
 });
 
 // ============================================================================
-// Story 27.9: extractTypeAndCategory() tests
+// extractTypeAndCategory() tests
 // ============================================================================
 
 describe("extractTypeAndCategory()", () => {
@@ -435,7 +435,7 @@ describe("extractTypeAndCategory()", () => {
       rateSchedule: {},
     };
     const templatesWithUnknown: Template[] = [
-      { id: "unknown-template", name: "Unknown", type: "unknown-type", parameterCount: 0, description: "", parameterGroups: [], is_custom: false, runtime_availability: "live_ready", availability_reason: null },
+      { id: "unknown-template", name: "Unknown", type: "unknown-type", parameterCount: 0, description: "", parameterGroups: [], runtime_availability: "live_ready", availability_reason: null },
     ];
     const result = extractTypeAndCategory(entry, templatesWithUnknown, mockCategories);
     expect(result.policyType).toBe("policy");
@@ -470,7 +470,7 @@ describe("extractTypeAndCategory()", () => {
 });
 
 // ============================================================================
-// Story 27.9: getDominantCategory() tests
+// getDominantCategory() tests
 // ============================================================================
 
 describe("getDominantCategory()", () => {
@@ -510,10 +510,10 @@ describe("getDominantCategory()", () => {
 });
 
 // ============================================================================
-// Story 27.9: generatePortfolioSuggestion() with type-category tests
+// generatePortfolioSuggestion() with type-category tests
 // ============================================================================
 
-describe("generatePortfolioSuggestion() - Story 27.9 type-category naming", () => {
+describe("generatePortfolioSuggestion(): type-category naming", () => {
   describe("single policy naming", () => {
     it("uses 'type-category' pattern for single template policy", () => {
       const composition = makeComposition(["carbon-tax-flat"]);
@@ -540,7 +540,7 @@ describe("generatePortfolioSuggestion() - Story 27.9 type-category naming", () =
         },
       ];
       const result = generatePortfolioSuggestion([], composition, mockCategories);
-      // AC-2: Should reuse the slugified name, not extract type-category again
+      // Should reuse the slugified name, not extract type-category again
       expect(result).toBe("tax-carbon-emissions");
     });
 
@@ -635,9 +635,9 @@ describe("generatePortfolioSuggestion() - Story 27.9 type-category naming", () =
     });
   });
 
-  describe("Story 27.9: parameter-based enrichment", () => {
+  describe("parameter-based enrichment", () => {
     // Mock parameter schemas for testing
-    const mockParameterSchemas: Record<string, import("@/data/mock-data").Parameter[]> = {
+    const mockParameterSchemas: Record<string, import("@/types/library").Parameter[]> = {
       "carbon-tax-flat": [
         { id: "tax_rate", label: "Tax Rate", value: 44, baseline: 44, unit: "€/tonne", group: "Rates", type: "slider" },
         { id: "exemption_threshold", label: "Exemption Threshold", value: 15000, baseline: 10000, unit: "€", group: "Exemptions", type: "number" },
@@ -685,7 +685,7 @@ describe("generatePortfolioSuggestion() - Story 27.9 type-category naming", () =
       const templatesWithLongCategory: Template[] = [
         { ...mockTemplatesWithCategories[0]!, category_id: "long" },
       ];
-      const longSchemas: Record<string, import("@/data/mock-data").Parameter[]> = {
+      const longSchemas: Record<string, import("@/types/library").Parameter[]> = {
         "carbon-tax-flat": [
           { id: "exemption_threshold", label: "Exemption", value: 15000, baseline: 10000, unit: "€", group: "Exemptions", type: "number" },
         ],

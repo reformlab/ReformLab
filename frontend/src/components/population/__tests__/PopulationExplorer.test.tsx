@@ -4,7 +4,7 @@
 
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/api/populations", () => ({
   getInvestmentDecisions: vi.fn().mockResolvedValue({ available: false, why: null, first_year: null, parameters: [], assumptions: [] }),
@@ -13,15 +13,12 @@ vi.mock("@/api/populations", () => ({
   getPopulationCrosstab: vi.fn(),
 }));
 
-import { setupResizeObserver } from "@/__tests__/workflows/helpers";
 import { ApiError } from "@/api/client";
 import { getPopulationPreview, getPopulationProfile } from "@/api/populations";
 import { toBars } from "@/components/population/crosstab";
 import { PopulationExplorer } from "@/components/population/PopulationExplorer";
 
 const FUEL = { type: "categorical" as const, count: 10, nulls: 1, null_pct: 10, cardinality: 2, value_counts: [] };
-
-beforeAll(() => { setupResizeObserver(); });
 
 beforeEach(() => {
   vi.mocked(getPopulationPreview).mockResolvedValue({

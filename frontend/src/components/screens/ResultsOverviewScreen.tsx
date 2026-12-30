@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/** Results overview screen — Story 18.4, AC-1 through AC-5.
+/** Results overview screen.
  *
  * Extracted from inline App.tsx results JSX (lines 360-381) into a dedicated
  * screen component following the ComparisonDashboardScreen pattern.
@@ -8,8 +8,8 @@
  * Layout:
  *   - Metadata header: run_id (12+ chars with copy), policy label, year range badge, status badge, action buttons
  *   - Tabbed content: Overview | Data & Export | Detail
- * Story 27.12, AC-4: Shows ≥12 chars of run-id with copy-to-clipboard button.
- * Story 27.12, AC-8: Detail tab shows skeleton immediately on first open.
+ * Shows ≥12 chars of run-id with copy-to-clipboard button.
+ * Detail tab shows skeleton immediately on first open.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -28,7 +28,7 @@ import { policyLabel } from "@/utils/run-labels";
 import { toast } from "sonner";
 
 // ============================================================================
-// RunIdDisplay sub-component with copy button (Story 27.12, AC-4)
+// RunIdDisplay sub-component with copy button
 // ============================================================================
 
 interface RunIdDisplayProps {
@@ -173,7 +173,7 @@ export function ResultsOverviewScreen({
       {/* Header — metadata left, actions right */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white p-3">
         <div className="flex min-w-0 items-center gap-3 whitespace-nowrap">
-          {/* Run ID with copy button (Story 27.12, AC-4) */}
+          {/* Run ID with copy button */}
           <RunIdDisplay runId={run.run_id} />
           <span className="truncate text-sm font-semibold text-slate-900">{policyLabel(run)}</span>
           <Badge variant="secondary" className="text-xs">

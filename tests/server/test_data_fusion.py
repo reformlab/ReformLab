@@ -3,7 +3,6 @@
 """Tests for the data fusion API routes.
 
 Validates all four data fusion endpoints against acceptance criteria
-AC-1 through AC-5 from Story 17.1.
 """
 
 from __future__ import annotations
@@ -28,12 +27,12 @@ from reformlab.server.routes.populations import save_generated_population
 _FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 
 # ============================================================================
-# AC-1: Data source browsing — GET /api/data-fusion/sources
+# Data source browsing — GET /api/data-fusion/sources
 # ============================================================================
 
 
 class TestListSources:
-    """AC-1: All available data sources listed with metadata grouped by provider."""
+    """All available data sources listed with metadata grouped by provider."""
 
     def test_returns_200(self, client: TestClient, auth_headers: dict[str, str]) -> None:
         response = client.get("/api/data-fusion/sources", headers=auth_headers)
@@ -80,7 +79,7 @@ class TestListSources:
 
 
 # ============================================================================
-# AC-1/AC-2: Dataset detail — GET /api/data-fusion/sources/{provider}/{dataset_id}
+# Dataset detail — GET /api/data-fusion/sources/{provider}/{dataset_id}
 # ============================================================================
 
 
@@ -132,12 +131,12 @@ class TestGetSourceDetail:
 
 
 # ============================================================================
-# AC-3: Merge method explanation — GET /api/data-fusion/merge-methods
+# Merge method explanation — GET /api/data-fusion/merge-methods
 # ============================================================================
 
 
 class TestListMergeMethods:
-    """AC-3: Merge methods with plain-language descriptions."""
+    """Merge methods with plain-language descriptions."""
 
     def test_returns_200(self, client: TestClient, auth_headers: dict[str, str]) -> None:
         response = client.get("/api/data-fusion/merge-methods", headers=auth_headers)
@@ -196,7 +195,7 @@ class TestListMergeMethods:
 
 
 # ============================================================================
-# AC-4/AC-5: Population generation — POST /api/data-fusion/generate
+# Population generation — POST /api/data-fusion/generate
 # ============================================================================
 
 
@@ -255,7 +254,7 @@ def _make_mock_pipeline_result(row_count: int = 100) -> MagicMock:
 
 
 class TestGeneratePopulation:
-    """AC-4/AC-5: Population generation feedback and preview."""
+    """Population generation feedback and preview."""
 
     def test_returns_400_with_fewer_than_two_sources(
         self, client: TestClient, auth_headers: dict[str, str]
@@ -439,7 +438,7 @@ class TestGeneratePopulation:
         client: TestClient,
         auth_headers: dict[str, str],
     ) -> None:
-        """AC-6: Determinism — same seed and config → identical results."""
+        """Determinism — same seed and config → identical results."""
         mock_execute.return_value = _make_mock_pipeline_result(100)
 
         payload = {
@@ -462,7 +461,7 @@ class TestGeneratePopulation:
         client: TestClient,
         auth_headers: dict[str, str],
     ) -> None:
-        """AC-4: On failure, structured error message returned."""
+        """On failure, structured error message returned."""
         from reformlab.population import PipelineExecutionError
 
         mock_execute.side_effect = PipelineExecutionError(

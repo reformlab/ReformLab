@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * Unit tests for PopulationProfiler — Story 20.4.
+ * Unit tests for PopulationProfiler.
  *
  * Tests:
  * - Column list renders all columns from profile data
@@ -12,19 +12,14 @@
 
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { setupResizeObserver } from "@/__tests__/workflows/helpers";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PopulationProfiler } from "@/components/population/PopulationProfiler";
-import { mockPopulationProfile } from "@/data/mock-population-explorer";
+import { mockPopulationProfile } from "@/__tests__/mock-population-explorer";
 
 // ============================================================================
 // Setup
 // ============================================================================
-
-beforeAll(() => {
-  setupResizeObserver();
-});
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -34,7 +29,7 @@ beforeEach(() => {
 // Tests
 // ============================================================================
 
-describe("PopulationProfiler — Story 20.4", () => {
+describe("PopulationProfiler", () => {
   const defaultProps = {
     profile: mockPopulationProfile,
     onCrosstabRequest: vi.fn(),

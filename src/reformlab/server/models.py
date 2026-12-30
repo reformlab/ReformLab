@@ -12,17 +12,17 @@ import math
 import re
 from typing import Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, computed_field, field_validator, model_validator
 
-# Story 21.2 / AC7: Import canonical evidence literal types from reformlab.data
-from reformlab.data import (  # type: ignore[attr-defined]
+# Import canonical evidence literal types from reformlab.data
+from reformlab.data import (
     DataAssetAccessMode,
     DataAssetOrigin,
     DataAssetTrustStatus,
 )
 from reformlab.templates.carbon_tax.current_law import ComparisonPoint
 
-# Story 24.1 / AC-1: Runtime availability literal type
+# Runtime availability literal type
 RuntimeAvailability = Literal["live_ready", "live_unavailable"]
 
 _SAFE_IDENTIFIER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
@@ -64,12 +64,9 @@ class RunRequest(BaseModel):
     # The policies as composed on screen, saved or not. portfolio_name is then only their name.
     policies: list[PortfolioPolicyRequest] | None = None
     policy_type: str | None = None  # for metadata recording
-    exogenous_series: list[str] | None = None  # Story 21.6 / AC2: exogenous series names for scenario
-    # Story 23.1 / AC-1, AC-2: Runtime mode with live default
-    runtime_mode: Literal["live", "replay"] = "live"
     # Households buy cars and heating systems over the years, and the policies change what they buy
     investment_decisions: bool = False
-    # What the effects are compared with. Replayed outputs have no comparison.
+    # What the effects are compared with.
     compare_with: ComparisonPoint = "current_law"
 
     @field_validator("population_id")
@@ -112,40 +109,9 @@ class MemoryCheckRequest(BaseModel):
 
 class IndicatorRequest(BaseModel):
     run_id: str
+    group_by: str = "decile"  # or a column of the results
     income_field: str = "income"
     by_year: bool = False
-
-
-class ComparisonRequest(BaseModel):
-    baseline_run_id: str
-    reform_run_id: str
-    welfare_field: str = "disposable_income"
-    threshold: float = 0.0
-
-
-class ExportRequest(BaseModel):
-    run_id: str
-
-    @field_validator("run_id")
-    @classmethod
-    def _validate_run_id(cls, value: str) -> str:
-        validated = _validate_safe_identifier(value, "run_id")
-        assert validated is not None
-        return validated
-
-
-class CreateScenarioRequest(BaseModel):
-    name: str
-    policy_type: str | None = None  # carbon_tax | subsidy | rebate | feebate
-    policy: dict[str, Any]
-    start_year: int
-    end_year: int
-    description: str = ""
-    baseline_ref: str | None = None
-
-
-class CloneRequest(BaseModel):
-    new_name: str
 
 
 # ---------------------------------------------------------------------------
@@ -164,11 +130,6 @@ class RunResponse(BaseModel):
     years: list[int]
     row_count: int
     manifest_id: str
-    # Story 21.8 / AC7: Trust warnings for exploratory data usage
-    trust_warnings: list[str] = []
-    # Story 23.1 / AC-4: Runtime mode of the executed run
-    runtime_mode: Literal["live", "replay"] = "live"
-    # Story 23.2 / AC-5: Population source classification from resolver
     population_source: Literal["bundled", "uploaded", "generated"] | None = None
 
 
@@ -184,17 +145,6 @@ class IndicatorResponse(BaseModel):
     data: dict[str, list[Any]]
     metadata: dict[str, Any]
     warnings: list[str]
-    excluded_count: int
-
-
-class ScenarioResponse(BaseModel):
-    name: str
-    policy_type: str
-    description: str
-    version: str
-    policy: dict[str, Any]
-    year_schedule: dict[str, int]
-    baseline_ref: str | None = None
 
 
 class TemplateListItem(BaseModel):
@@ -204,20 +154,13 @@ class TemplateListItem(BaseModel):
     parameter_count: int
     description: str
     parameter_groups: list[str]
-    is_custom: bool = False
-    # Story 24.1 / AC-1: Runtime availability metadata
     runtime_availability: RuntimeAvailability = "live_unavailable"
     availability_reason: str | None = None
-    # Story 25.1 / Task 1.5: Category ID for grouping and filtering
     category_id: str | None = None
 
 
 class CategoryItem(BaseModel):
-    """Policy category metadata — Story 25.1, AC-1.
-
-    Categories define the data columns a policy operates on, compatible policy
-    types, formula explanations, and descriptions for user understanding.
-    """
+    """What a policy can apply to: columns of the population, and types of policy that can use them."""
 
     id: str  # e.g., "carbon_emissions", "income"
     label: str  # Human-readable name, e.g., "Carbon Emissions"
@@ -231,46 +174,15 @@ class TemplateDetailResponse(TemplateListItem):
     default_policy: dict[str, Any]
 
 
-class CustomTemplateParameterSpec(BaseModel):
-    """Specification for a single parameter of a custom template."""
-
-    name: str
-    type: str = "float"  # float | int | str
-    default: float | int | str | None = None
-    unit: str = ""
-    min: float | None = None
-    max: float | None = None
-
-
-class CreateCustomTemplateRequest(BaseModel):
-    """Request body for POST /api/templates/custom."""
-
-    name: str
-    description: str = ""
-    parameters: list[CustomTemplateParameterSpec]
-
-
-class CustomTemplateResponse(BaseModel):
-    """Response for custom template creation."""
-
-    name: str
-    description: str
-    parameter_count: int
-    is_custom: bool = True
-    # Story 24.1 / AC-1: Runtime availability metadata for custom templates
-    runtime_availability: RuntimeAvailability = "live_unavailable"
-    availability_reason: str | None = None
-
-
 class CreateBlankPolicyRequest(BaseModel):
-    """Request body for POST /api/templates/from-scratch — Story 25.3."""
+    """Request body for POST /api/templates/from-scratch."""
 
     policy_type: str  # "tax" | "subsidy" | "transfer" (lowercase)
     category_id: str  # e.g., "carbon_emissions", "income"
 
 
 class BlankPolicyResponse(BaseModel):
-    """Response for blank policy creation — Story 25.3."""
+    """An empty policy."""
 
     name: str  # Auto-generated: "{Type} — {Category}"
     policy_type: str  # "tax" | "subsidy" | "transfer"
@@ -280,24 +192,8 @@ class BlankPolicyResponse(BaseModel):
     rate_schedule: dict[str, float]  # Empty year-indexed schedule
 
 
-class PopulationItem(BaseModel):
-    id: str
-    name: str
-    households: int
-    source: str
-    year: int  # 0 when the file does not say
-
-
-class ErrorResponse(BaseModel):
-    error: str
-    what: str
-    why: str
-    fix: str
-    status_code: int
-
-
 # ---------------------------------------------------------------------------
-# Data fusion models — Story 17.1
+# Data fusion models
 # ---------------------------------------------------------------------------
 
 
@@ -336,7 +232,7 @@ class ColumnInfo(BaseModel):
 class DataSourceItem(BaseModel):
     """Metadata for a single data source dataset.
 
-    Story 21.2 / AC5: Includes evidence classification fields for data fusion sources.
+    Includes evidence classification fields for data fusion sources.
     """
 
     id: str
@@ -346,8 +242,8 @@ class DataSourceItem(BaseModel):
     variable_count: int
     record_count: int | None = None
     source_url: str
-    # Story 21.2 / AC5, AC7: Evidence classification fields using canonical Literal types
-    # Story 21.2 code review fix: Removed defaults for Literal types - must be explicit
+    # Evidence classification fields using canonical Literal types
+    # Removed defaults for Literal types - must be explicit
     origin: DataAssetOrigin  # All current providers are open-official
     access_mode: DataAssetAccessMode  # All current providers are fetched
     trust_status: DataAssetTrustStatus  # Official sources are production-safe
@@ -447,15 +343,15 @@ class GeneratePopulationResponse(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Portfolio models — Story 17.2
+# Portfolio models
 # ---------------------------------------------------------------------------
 
 
 class PortfolioPolicyRequest(BaseModel):
     """A single policy entry in a portfolio create/update request.
 
-    Story 25.3: Added optional policy_type, category_id, and parameter_groups for from-scratch policies.
-    Story 25.4: Added optional editable_parameter_groups for editable parameter groups.
+    Added optional policy_type, category_id, and parameter_groups for from-scratch policies.
+    Added optional editable_parameter_groups for editable parameter groups.
     """
 
     model_config = {"from_attributes": True, "extra": "forbid"}
@@ -466,10 +362,10 @@ class PortfolioPolicyRequest(BaseModel):
     thresholds: list[dict[str, Any]] = []
     covered_categories: list[str] = []
     extra_params: dict[str, Any] = {}
-    # Story 25.3: Optional fields for from-scratch policies
+    # Optional fields for from-scratch policies
     category_id: str | None = None  # Category ID for from-scratch policies
     parameter_groups: list[str] = []  # Parameter groups for from-scratch policies
-    # Story 25.4: Editable parameter groups (optional for backward compatibility)
+    # Editable parameter groups (optional for backward compatibility)
     # Each group: {"id": str, "name": str, "parameter_ids": list[str]}
     editable_parameter_groups: list[dict[str, Any]] | None = None
 
@@ -513,8 +409,8 @@ class ValidatePortfolioResponse(BaseModel):
 
 
 class PortfolioPolicyItem(BaseModel):
-    """Story 25.3: Added optional category_id and parameter_groups for from-sscratch policies.
-    Story 25.4: Added optional editable_parameter_groups for editable parameter groups.
+    """Added optional category_id and parameter_groups for from-sscratch policies.
+    Added optional editable_parameter_groups for editable parameter groups.
     """
 
     model_config = {"from_attributes": True}
@@ -522,9 +418,9 @@ class PortfolioPolicyItem(BaseModel):
     policy_type: str
     rate_schedule: dict[str, float]
     parameters: dict[str, Any]
-    category_id: str | None = None  # Story 25.3: Category ID for from-scratch policies
-    parameter_groups: list[str] = []  # Story 25.3: Parameter groups for from-scratch policies
-    # Story 25.4: Editable parameter groups (optional for backward compatibility)
+    category_id: str | None = None  # Category ID for from-scratch policies
+    parameter_groups: list[str] = []  # Parameter groups for from-scratch policies
+    # Editable parameter groups (optional for backward compatibility)
     # Each group: {"id": str, "name": str, "parameter_ids": list[str]}
     editable_parameter_groups: list[dict[str, Any]] | None = None
 
@@ -547,7 +443,7 @@ class PortfolioListItem(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Result models — Story 17.3
+# Result models
 # ---------------------------------------------------------------------------
 
 
@@ -562,7 +458,7 @@ class ResultListItem(BaseModel):
     end_year: int
     row_count: int
     status: str
-    data_available: bool  # True if SimulationResult is in cache
+    data_available: bool  # the table of the run can be read
     template_name: str | None = None  # scenario runs only
     policy_type: str | None = None  # scenario runs only
     portfolio_name: str | None = None  # portfolio runs only
@@ -590,62 +486,31 @@ class ResultDetailResponse(BaseModel):
     template_name: str | None = None
     policy_type: str | None = None
     portfolio_name: str | None = None
-    # Story 21.6 / AC6: Exogenous series fields for comparison dimension
-    exogenous_series_hash: str | None = None
-    exogenous_series_names: list[str] | None = None
-    # Story 21.8 / AC4: Evidence assets from manifest (populated from RunManifest)
-    evidence_assets: list[dict[str, Any]] | None = None
-    # Story 23.1 / AC-4: Runtime mode from manifest
-    runtime_mode: Literal["live", "replay"] = "live"
-    # Story 23.2 / AC-5: Population source classification from resolver
     population_source: Literal["bundled", "uploaded", "generated"] | None = None
-    # Populated only when data_available is True:
-    indicators: dict[str, Any] | None = None
+    # Only when data_available is true:
     columns: list[str] | None = None
     column_count: int | None = None
 
 
 # ---------------------------------------------------------------------------
-# Portfolio comparison models — Story 17.4
+# Portfolio comparison models
 # ---------------------------------------------------------------------------
 
 
-class PortfolioComparisonRequest(BaseModel):
-    """Request for multi-run portfolio comparison."""
+class ComparisonRequest(BaseModel):
+    """Two to five runs to compare, by tenth of income or by a column of the results."""
 
-    run_ids: list[str]  # 2-5 run IDs; duplicates rejected
-    baseline_run_id: str | None = None  # defaults to first run_id
-    indicator_types: list[str] = Field(
-        default_factory=lambda: ["distributional", "fiscal"]
-    )
-    include_welfare: bool = True
-    include_deltas: bool = True
-    include_pct_deltas: bool = True
+    run_ids: list[str]
+    baseline_run_id: str | None = None  # the first run when left out
+    group_by: str = "decile"
 
 
-class ComparisonData(BaseModel):
-    """Comparison result for a single indicator type."""
+class ComparisonResponse(BaseModel):
+    """Indicators of several runs, with one column of values per run."""
 
-    columns: list[str]
-    data: dict[str, list[Any]]
-
-
-class CrossMetricItem(BaseModel):
-    """Single cross-comparison metric ranking portfolios."""
-
-    criterion: str
-    best_portfolio: str
-    value: float
-    all_values: dict[str, float]
-
-
-class PortfolioComparisonResponse(BaseModel):
-    """Response for multi-run portfolio comparison."""
-
-    comparisons: dict[str, ComparisonData]  # keyed by indicator type
-    cross_metrics: list[CrossMetricItem]
-    portfolio_labels: list[str]
-    metadata: dict[str, Any]
+    labels: list[str]
+    baseline: str
+    comparisons: dict[str, dict[str, list[Any]]]  # distributional, fiscal and welfare
     warnings: list[str]
 
 
@@ -658,6 +523,7 @@ class InvestmentParameter(BaseModel):
     """A value behind what households buy, and where it comes from."""
 
     name: str
+    role: str  # what the value is for, in words
     label: str
     unit: str
     value: float | list[float] | dict[str, float]  # for all, by tenth, or by year
@@ -677,21 +543,21 @@ class InvestmentDecisionsResponse(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Population explorer models — Story 20.7
+# Population explorer models
 # ---------------------------------------------------------------------------
 
 
 class PopulationLibraryItem(BaseModel):
     """Extended population item with dual-field evidence classification.
 
-    Story 21.2 / AC1: Preserves legacy origin for UI behavior compatibility
-    while adding canonical evidence governance from Story 21.1.
+    Preserves legacy origin for UI behavior compatibility
+    while adding canonical evidence governance.
 
     Dual-field design:
     - Legacy origin field: Preserved for edit/delete button visibility and backward compatibility
     - Canonical fields: Added for evidence governance (canonical_origin, access_mode, trust_status)
 
-    Story 21.4 / AC5: Added is_synthetic boolean field for easier UI filtering.
+    Added is_synthetic boolean field for easier UI filtering.
     """
 
     id: str
@@ -701,7 +567,7 @@ class PopulationLibraryItem(BaseModel):
     year: int  # 0 when the file does not say
     # Legacy field preserved for UI compatibility (edit/delete button logic)
     origin: Literal["built-in", "generated", "uploaded"]
-    # Story 21.2 / AC1, AC7: New canonical fields for evidence governance
+    # New canonical fields for evidence governance
     canonical_origin: DataAssetOrigin  # "open-official" | "synthetic-public"
     access_mode: DataAssetAccessMode  # "bundled" | "fetched"
     trust_status: DataAssetTrustStatus  # "production-safe" | "exploratory" | ...
@@ -712,7 +578,7 @@ class PopulationLibraryItem(BaseModel):
 
     @computed_field
     def is_synthetic(self) -> bool:
-        """Story 21.4 / AC5: Computed field - True if canonical_origin is synthetic-public."""
+        """Computed field - True if canonical_origin is synthetic-public."""
         return bool(self.canonical_origin == "synthetic-public")
 
 
@@ -815,15 +681,12 @@ class PopulationUploadResponse(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Population comparison models — Story 21.4
+# Population comparison models
 # ---------------------------------------------------------------------------
 
 
 class NumericColumnComparison(BaseModel):
-    """Comparison of a single numeric column between observed and synthetic populations.
-
-    Story 21.4 / AC3, AC8.
-    """
+    """Comparison of a single numeric column between observed and synthetic populations."""
 
     column_name: str
     observed_mean: float
@@ -842,10 +705,7 @@ class NumericColumnComparison(BaseModel):
 
 
 class PopulationComparisonResponse(BaseModel):
-    """Response for GET /api/populations/compare.
-
-    Story 21.4 / AC4, AC8.
-    """
+    """Response for GET /api/populations/compare."""
 
     observed_asset_id: str
     synthetic_asset_id: str
@@ -856,147 +716,3 @@ class PopulationComparisonResponse(BaseModel):
     trust_labels: dict[str, dict[str, str]]  # Per-asset governance fields
 
 
-# ---------------------------------------------------------------------------
-# Validation/preflight models — Story 20.7
-# ---------------------------------------------------------------------------
-
-
-class PreflightRequest(BaseModel):
-    """Request for pre-execution validation."""
-
-    scenario: dict[str, Any]  # WorkspaceScenario serialized as dict
-    population_id: str | None = None
-    template_name: str | None = None
-    # Story 23.5 / AC-1, AC-4: Runtime mode for validation
-    runtime_mode: Literal["live", "replay"] = "live"
-
-
-class ValidationCheckResult(BaseModel):
-    """Result of a single validation check."""
-
-    id: str
-    label: str
-    passed: bool
-    severity: Literal["error", "warning"]
-    message: str
-
-
-class PreflightResponse(BaseModel):
-    """Response for pre-execution validation."""
-
-    passed: bool
-    checks: list[ValidationCheckResult]
-    warnings: list[str]
-
-
-# ---------------------------------------------------------------------------
-# Exogenous asset models — Story 21.6
-# ---------------------------------------------------------------------------
-
-
-class ExogenousAssetRequest(BaseModel):
-    """Request body for creating an exogenous time series asset.
-
-    Story 21.6 / AC8.
-    """
-
-    name: str
-    description: str
-    origin: Literal["open-official", "open-third-party", "proprietary"]
-    access_mode: Literal["bundled", "fetched", "uploaded"]
-    trust_status: Literal["production-safe", "exploratory", "deprecated"]
-    source_url: str = ""
-    license: str = ""
-    version: str = ""
-    geographic_coverage: list[str] = []
-    years: list[int] = []
-    intended_use: str = ""
-    redistribution_allowed: bool = True
-    redistribution_notes: str = ""
-    update_cadence: str = ""
-    quality_notes: str = ""
-    references: list[str] = []
-    # Exogenous-specific fields
-    unit: str
-    values: dict[str, float]  # Year (string key) → value mapping
-    frequency: str = "annual"
-    source: str = ""
-    vintage: str = ""
-    interpolation_method: Literal["linear", "step", "none"] = "linear"
-    aggregation_method: str = "mean"
-    revision_policy: str = ""
-
-
-class ExogenousAssetResponse(BaseModel):
-    """Response for exogenous asset listing and retrieval.
-
-    Story 21.6 / AC8.
-    """
-
-    # Descriptor fields
-    asset_id: str
-    name: str
-    description: str
-    data_class: Literal["exogenous"]
-    origin: Literal["open-official", "open-third-party", "proprietary"]
-    access_mode: Literal["bundled", "fetched", "uploaded"]
-    trust_status: Literal["production-safe", "exploratory", "deprecated"]
-    source_url: str
-    license: str
-    version: str
-    geographic_coverage: list[str]
-    years: list[int]
-    intended_use: str
-    redistribution_allowed: bool
-    redistribution_notes: str
-    update_cadence: str
-    quality_notes: str
-    references: list[str]
-    # Exogenous-specific fields
-    unit: str
-    values: dict[int, float]  # Year → value mapping
-    frequency: str
-    source: str
-    vintage: str
-    interpolation_method: str
-    aggregation_method: str
-    revision_policy: str
-
-
-# ---------------------------------------------------------------------------
-# Technology set models — Story 28.1
-# ---------------------------------------------------------------------------
-
-
-class TechnologyAlternativeModel(BaseModel):
-    """Alternative in a technology set.
-
-    Story 28.1, AC-3: Pydantic model for TechnologyAlternative serialization.
-    """
-
-    id: str
-    name: str
-    attributes: dict[str, Any] = {}
-
-
-class DomainTechnologySetResponse(BaseModel):
-    """Per-domain technology set response.
-
-    Story 28.1, AC-3: Pydantic model for DomainTechnologySet API response.
-    """
-
-    domain: str  # "heating" | "vehicle"
-    enabled: bool
-    alternatives: list[TechnologyAlternativeModel]
-    referenceAlternativeId: str | None = None
-    costColumn: str | None = None
-
-
-class TechnologySetResponse(BaseModel):
-    """Full technology set response with version and all domains.
-
-    Story 28.1, AC-3: Pydantic model for TechnologySet API response.
-    """
-
-    version: str  # e.g., "fr-default-2026-04-26"
-    domains: dict[str, DomainTechnologySetResponse]

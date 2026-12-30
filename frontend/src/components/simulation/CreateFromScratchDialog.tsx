@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * CreateFromScratchDialog — Story 25.3.
+ * CreateFromScratchDialog.
  *
  * Three-step wizard for creating policies from scratch:
  * Step 1: Select policy type (Tax / Subsidy / Transfer)
@@ -126,7 +126,7 @@ export function CreateFromScratchDialog({
 
   const canCreate = canProceedToStep3;
 
-  // AC-8: Categories not loaded
+  // Categories not loaded
   if (categories === null || categories.length === 0) {
     return (
       <div
@@ -265,7 +265,7 @@ export function CreateFromScratchDialog({
                 policy:
               </p>
 
-              {/* AC-2: Empty state when no compatible categories */}
+              {/* Empty state when no compatible categories */}
               {compatibleCategories.length === 0 ? (
                 <div className="border border-amber-200 bg-amber-50 p-4">
                   <p className="text-sm text-amber-900">

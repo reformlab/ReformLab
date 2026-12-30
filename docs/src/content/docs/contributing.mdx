@@ -3,80 +3,11 @@ title: Contributing
 description: How to contribute to ReformLab.
 ---
 
-ReformLab welcomes contributions — from policy scenario templates to new computation adapters, indicators, and documentation improvements. Here is how the project is structured and how to get started.
+Set up and submit your work as described in [CONTRIBUTING.md](https://github.com/reformlab/reformlab/blob/master/CONTRIBUTING.md).
 
-```mermaid
-flowchart LR
-    Found["Foundation\nData · Adapter · Governance"]
-    Dom["Domain\nTemplates · Indicators"]
-    Orch["Orchestration\nMulti-year Pipeline"]
-    API["API\nPython · REST"]
-    UI["Interfaces\nGUI · Notebooks"]
+To find your way in the code, read [the architecture page](https://github.com/reformlab/reformlab/blob/master/design/architecture.md). It follows one run from the screen to the results, and says how to add a policy, a population, a step or an indicator.
 
-    Found --> Dom --> Orch --> API --> UI
-```
+Two rules matter more than the others:
 
----
-
-## Dev Setup
-
-```bash
-git clone https://github.com/reformlab/ReformLab.git
-cd ReformLab
-uv sync --all-extras
-cd frontend && npm install
-```
-
-For full setup details and the code of conduct, see [CONTRIBUTING.md](https://github.com/reformlab/reformlab/blob/master/CONTRIBUTING.md).
-
----
-
-## Quality Checks
-
-All checks must pass before submitting a pull request.
-
-```bash
-# Backend
-uv run ruff check src/ tests/
-uv run mypy src/
-uv run pytest
-
-# Frontend
-cd frontend
-npm run typecheck
-npm run lint
-npm test
-```
-
----
-
-## What to Contribute
-
-| Area | Where to look |
-|------|--------------|
-| Policy templates | `src/reformlab/templates/packs/` — add a new YAML pack + `compute.py` |
-| Computation adapters | `src/reformlab/computation/` — implement the `ComputationAdapter` protocol |
-| Indicators | `src/reformlab/indicators/` — implement a new indicator type |
-| Data source loaders | `src/reformlab/population/loaders/` — implement `DataSourceLoader` |
-| REST API routes | `src/reformlab/server/routes/` — add a FastAPI router |
-| Frontend screens | `frontend/src/components/screens/` — add a React screen |
-| Documentation | `docs/src/content/docs/` — edit or add MDX pages |
-
----
-
-## Adding a Data Source Loader
-
-Loaders feed institutional data into the [Population](/domain-model/#population) pipeline. Create a new module in `src/reformlab/population/loaders/` following this recipe:
-
-1. **Catalog** — frozen dataclass with URL, column mapping, encoding, separator
-2. **Schema** — PyArrow schema defining output types after column renaming
-3. **Loader class** — extend `CachedLoader`, override `schema()` and `_fetch()`
-4. **Factories** — `get_*_loader()` and `make_*_config()` for discoverability
-5. **Exports** — register in `src/reformlab/population/__init__.py`
-6. **Tests** — add tests in `tests/population/loaders/` and run `uv run pytest`
-
-`CachedLoader` handles caching, offline mode, and stale-cache fallback — your `_fetch()` only handles download and parsing. See `loaders/insee.py` for a complete reference implementation.
-
----
-
-For the full contribution workflow, review checklist, and branch naming conventions, see [CONTRIBUTING.md on GitHub](https://github.com/reformlab/reformlab/blob/master/CONTRIBUTING.md).
+- **Every amount has a public source.** Without one, it is an assumption: the screen and the manifest show it with its range.
+- **A feature is done when a test without a mock proves it**, on its values and not only on the absence of an error.

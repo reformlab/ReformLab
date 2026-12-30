@@ -3,16 +3,13 @@
 /** Cross-stage validation check registry for the Scenario preflight gate.
  *
  * Each ValidationCheck has an id, label, severity, and fn.
- * EPIC-21 Story 21.5 appends trust-status checks to VALIDATION_CHECKS
  * without modifying this file or ValidationGate.
- *
- * Story 20.5 — AC-3, AC-5.
  */
 
 import { checkMemory } from "@/api/runs";
 import type { WorkspaceScenario } from "@/types/workspace";
 import type { GenerationResult, InvestmentDecisions, PortfolioListItem } from "@/api/types";
-import type { Population } from "@/data/mock-data";
+import type { Population } from "@/types/library";
 import { whyNoInvestment } from "@/utils/investment";
 import { scenarioPolicy } from "@/utils/scenarioPolicy";
 
@@ -134,7 +131,7 @@ const memoryPreflightCheck: ValidationCheck<Promise<ValidationCheckResult>> = {
 };
 
 // ============================================================================
-// Registry (extensible — EPIC-21 appends at import-time)
+// Registry 
 // ============================================================================
 
 export const VALIDATION_CHECKS: ValidationCheck[] = [

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""Tests for descriptor.json support in pipeline — Story 21.4.
+"""Tests for descriptor.json support in pipeline.
 
 Tests cover:
 - load_population_folder with descriptor.json
@@ -22,10 +22,10 @@ from reformlab.data import load_population_folder
 
 
 class TestLoadPopulationFolderWithDescriptor:
-    """Test load_population_folder with descriptor.json — Story 21.4 / AC2."""
+    """Test load_population_folder with descriptor.json."""
 
     def test_loads_with_descriptor_json(self, tmp_path: Path) -> None:
-        """Successfully loads population with descriptor.json — AC2."""
+        """Successfully loads population with descriptor.json."""
         # Create schema.json
         schema = DataSchema(
             schema=pa.schema([
@@ -69,7 +69,7 @@ class TestLoadPopulationFolderWithDescriptor:
         assert manifest.source.version == "1.0.0"
 
     def test_fallback_to_source_json_when_descriptor_missing(self, tmp_path: Path) -> None:
-        """Falls back to source.json when descriptor.json is missing — AC2."""
+        """Falls back to source.json when descriptor.json is missing."""
         # Create schema.json
         schema = DataSchema(
             schema=pa.schema([
@@ -107,7 +107,7 @@ class TestLoadPopulationFolderWithDescriptor:
         assert manifest.source.name == "test-legacy"
 
     def test_malformed_descriptor_json_raises_error(self, tmp_path: Path) -> None:
-        """Malformed descriptor.json raises IngestionError — AC2."""
+        """Malformed descriptor.json raises IngestionError."""
         # Create schema.json
         schema = DataSchema(
             schema=pa.schema([pa.field("household_id", pa.int64())]),
@@ -130,7 +130,7 @@ class TestLoadPopulationFolderWithDescriptor:
             load_population_folder(tmp_path)
 
     def test_invalid_descriptor_json_raises_error(self, tmp_path: Path) -> None:
-        """Invalid descriptor.json (missing required fields) raises IngestionError — AC2."""
+        """Invalid descriptor.json (missing required fields) raises IngestionError."""
         # Create schema.json
         schema = DataSchema(
             schema=pa.schema([pa.field("household_id", pa.int64())]),
@@ -157,7 +157,7 @@ class TestLoadPopulationFolderWithDescriptor:
             load_population_folder(tmp_path)
 
     def test_no_descriptor_or_source_json_raises_error(self, tmp_path: Path) -> None:
-        """Missing both descriptor.json and source.json raises IngestionError — AC2."""
+        """Missing both descriptor.json and source.json raises IngestionError."""
         # Create schema.json only
         schema = DataSchema(
             schema=pa.schema([pa.field("household_id", pa.int64())]),
@@ -176,7 +176,7 @@ class TestLoadPopulationFolderWithDescriptor:
             load_population_folder(tmp_path)
 
     def test_descriptor_json_takes_precedence_over_source_json(self, tmp_path: Path) -> None:
-        """descriptor.json takes precedence when both files exist — AC2."""
+        """descriptor.json takes precedence when both files exist."""
         # Create schema.json
         schema = DataSchema(
             schema=pa.schema([pa.field("household_id", pa.int64())]),

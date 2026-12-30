@@ -1,5 +1,3 @@
-version: "1.0"
-
 name: "Vehicle Malus - Flat Rate"
 description: "Simple flat-rate vehicle malus with fixed threshold and constant rate over 11 years. Useful as a baseline comparison against progressive designs."
 policy_type: vehicle_malus

@@ -3,7 +3,7 @@
 /**
  * PopulationStageScreen — stateful coordinator for Stage 2 (Population).
  *
- * Story 27.8: Restructured from three peer tabs (Library/Build/Explorer)
+ * Restructured from three peer tabs (Library/Build/Explorer)
  * to two-step flow (Source → Inspect).
  *
  * Reads activeSubView from AppContext and renders:
@@ -11,9 +11,6 @@
  *   - "inspect" or "population-explorer": PopulationExplorer (gated behind selection)
  *
  * Also manages local state: Quick Preview overlay, uploaded populations.
- *
- * Story 20.4 — AC-1 through AC-6.
- * Story 27.8 — AC-1 through AC-9.
  */
 
 import { useMemo, useState, useEffect, useRef } from "react";
@@ -38,7 +35,7 @@ import { deletePopulation, getPopulationPreview } from "@/api/populations";
 
 /** Map API populations to PopulationLibraryItem.
 
-Story 21.2 / AC2: Preserves all evidence fields from API response.
+Preserves all evidence fields from API response.
 The API returns PopulationLibraryItem with dual-field design (legacy + canonical).
 */
 function toLibraryItem(p: PopulationLibraryItem): PopulationLibraryItem {
@@ -58,7 +55,7 @@ let _uploadedPopulationsCache: PopulationLibraryItem[] = [];
 // Types
 // ============================================================================
 
-// Story 27.8: No props needed — all state comes from AppContext
+// No props needed — all state comes from AppContext
 
 // ============================================================================
 // Main component
@@ -163,7 +160,7 @@ export function PopulationStageScreen() {
   }
 
   function handleExplore(id: string) {
-    // Story 27.8: Select the population and navigate to Inspect
+    // Select the population and navigate to Inspect
     setSelectedPopulationId(id);
     navigateTo("population", "inspect");
   }
@@ -198,7 +195,7 @@ export function PopulationStageScreen() {
       return next;
     });
 
-    // Fire API call (Story 20.7 endpoint) and warn on failure
+    // Fire API call and warn on failure
     void deletePopulation(id)
       .then(refetchPopulations)
       .catch(() => {
@@ -219,19 +216,19 @@ export function PopulationStageScreen() {
   }
 
   function handleOpenFullView(id: string) {
-    // Story 27.8: Select the population and navigate to Inspect
+    // Select the population and navigate to Inspect
     setPreviewPopulationId(null);
     setSelectedPopulationId(id);
     navigateTo("population", "inspect");
   }
 
   function handleBackToLibrary() {
-    // Story 27.8: Navigate back to Source
+    // Navigate back to Source
     navigateTo("population", "source");
   }
 
   function handleDataFusionGenerated(result: GenerationResult) {
-    // Story 27.8: Set the generated population as selected and navigate to Inspect
+    // Set the generated population as selected and navigate to Inspect
     setDataFusionResult(result);
     void refetchPopulations();
     setSelectedPopulationId(result.population_id);
@@ -246,13 +243,13 @@ export function PopulationStageScreen() {
     selectedPopulationId || (activeScenario?.populationIds?.[0] ?? "");
 
   // ============================================================================
-  // Sub-view routing (Story 27.8: Source → Inspect flow)
+  // Sub-view routing
   // ============================================================================
 
   const content = (() => {
     // Inspect sub-view: render PopulationExplorer (gated behind population selection)
     if (activeSubView === "inspect" || activeSubView === "population-explorer") {
-      // Story 27.8 AC-9: Empty state when no population is selected
+      // Empty state when no population is selected
       if (!inspectedId) {
         return (
           <div className="flex h-full flex-col items-center justify-center gap-4 p-12 text-center">

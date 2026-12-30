@@ -1,6 +1,3 @@
-$schema: "../../../schema/scenario-template.schema.json"
-version: "1.0"
-
 name: "Carbon Tax - Progressive Rate, No Redistribution"
 description: >
   Carbon tax with rates that increase for higher-income households, implementing

@@ -130,7 +130,7 @@ export const HELP_CONTENT: Record<string, HelpEntry> = {
     ],
   },
 
-  // Stage-level keys (Story 20.1, updated Story 20.3)
+  // Stage-level keys
   "policies": {
     title: "Policy",
     summary: "Browse policy templates and compose a portfolio inline — no multi-step wizard. A single policy is a valid portfolio.",
@@ -195,7 +195,7 @@ export const HELP_CONTENT: Record<string, HelpEntry> = {
     ],
   },
 
-  // Stage 4 sub-view keys (Story 20.1)
+  // Stage 4 sub-view keys
   "results/runner": {
     title: "Simulation Runner",
     summary: "Configure and execute a full multi-year simulation run with explicit controls.",

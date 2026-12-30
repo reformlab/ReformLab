@@ -34,32 +34,6 @@ Authorization: Bearer {{login.response.body.$.token}}
 GET {{baseUrl}}/api/populations
 Authorization: Bearer {{login.response.body.$.token}}
 
-### List scenarios
-GET {{baseUrl}}/api/scenarios
-Authorization: Bearer {{login.response.body.$.token}}
-
-### Create a scenario (optional)
-# @name createScenario
-@scenarioName = rest-client-scenario-{{$timestamp}}
-POST {{baseUrl}}/api/scenarios
-Authorization: Bearer {{login.response.body.$.token}}
-Content-Type: application/json
-
-{
-  "name": "{{scenarioName}}",
-  "policy_type": "carbon_tax",
-  "policy": {
-    "rate_schedule": {
-      "2026": 44.6,
-      "2027": 55.0,
-      "2028": 65.0
-    }
-  },
-  "start_year": 2026,
-  "end_year": 2028,
-  "description": "Created from VS Code REST Client"
-}
-
 ### Run baseline simulation
 # @name runBaseline
 POST {{baseUrl}}/api/runs
@@ -111,32 +85,20 @@ Content-Type: application/json
   "by_year": true
 }
 
-### Welfare comparison between baseline and reform runs
+### Compare the reform run with the baseline run
 POST {{baseUrl}}/api/comparison
 Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
-  "baseline_run_id": "{{runBaseline.response.body.$.run_id}}",
-  "reform_run_id": "{{runReform.response.body.$.run_id}}",
-  "welfare_field": "disposable_income",
-  "threshold": 0
+  "run_ids": ["{{runBaseline.response.body.$.run_id}}", "{{runReform.response.body.$.run_id}}"],
+  "baseline_run_id": "{{runBaseline.response.body.$.run_id}}"
 }
 
 ### Export baseline run to CSV
-POST {{baseUrl}}/api/exports/csv
+GET {{baseUrl}}/api/results/{{runBaseline.response.body.$.run_id}}/export/csv
 Authorization: Bearer {{login.response.body.$.token}}
-Content-Type: application/json
-
-{
-  "run_id": "{{runBaseline.response.body.$.run_id}}"
-}
 
 ### Export baseline run to Parquet
-POST {{baseUrl}}/api/exports/parquet
+GET {{baseUrl}}/api/results/{{runBaseline.response.body.$.run_id}}/export/parquet
 Authorization: Bearer {{login.response.body.$.token}}
-Content-Type: application/json
-
-{
-  "run_id": "{{runBaseline.response.body.$.run_id}}"
-}

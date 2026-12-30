@@ -4,7 +4,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 
 import { VariableOverlapView } from "@/components/simulation/VariableOverlapView";
-import { mockDataSources } from "@/data/mock-data";
+import { mockDataSources } from "@/__tests__/mock-library";
 
 vi.mock("@/api/data-fusion", () => ({
   getDataSourceDetail: vi.fn().mockResolvedValue({
@@ -22,7 +22,7 @@ vi.mock("@/api/data-fusion", () => ({
 }));
 
 describe("VariableOverlapView", () => {
-  it("renders nothing when fewer than 2 sources selected (AC-2)", () => {
+  it("renders nothing when fewer than 2 sources selected", () => {
     const { container } = render(
       <VariableOverlapView
         sources={mockDataSources}
@@ -32,7 +32,7 @@ describe("VariableOverlapView", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("renders when 2 or more sources are selected (AC-2)", async () => {
+  it("renders when 2 or more sources are selected", async () => {
     render(
       <VariableOverlapView
         sources={mockDataSources}
@@ -49,7 +49,7 @@ describe("VariableOverlapView", () => {
     });
   });
 
-  it("shows both dataset names when 2 sources are selected (AC-2)", async () => {
+  it("shows both dataset names when 2 sources are selected", async () => {
     render(
       <VariableOverlapView
         sources={mockDataSources}
@@ -67,7 +67,7 @@ describe("VariableOverlapView", () => {
     });
   });
 
-  it("shows informational message about merge method selection (AC-2)", async () => {
+  it("shows informational message about merge method selection", async () => {
     render(
       <VariableOverlapView
         sources={mockDataSources}
@@ -84,7 +84,7 @@ describe("VariableOverlapView", () => {
     });
   });
 
-  it("shows overlapping columns when sources share variables (AC-2)", async () => {
+  it("shows overlapping columns when sources share variables", async () => {
     const { getDataSourceDetail } = await import("@/api/data-fusion");
     const mockFn = vi.mocked(getDataSourceDetail);
     mockFn.mockImplementation(async (_provider, datasetId) => ({

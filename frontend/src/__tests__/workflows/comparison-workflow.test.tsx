@@ -11,10 +11,9 @@ vi.mock("@/api/indicators", () => ({ getEffects: vi.fn(), getSensitivity: vi.fn(
 import { getEffects, getSensitivity } from "@/api/indicators";
 import { effectsOf, sensitivityOf } from "@/components/comparison/__tests__/run-figures";
 import { ComparisonDashboardScreen } from "@/components/screens/ComparisonDashboardScreen";
-import { mockResultListItem, setupExportMocks, setupResizeObserver } from "./helpers";
+import { mockResultListItem, setupExportMocks } from "./helpers";
 
 beforeAll(() => {
-  setupResizeObserver();
   setupExportMocks();
   vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
 });

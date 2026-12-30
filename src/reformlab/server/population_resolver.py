@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""Unified population resolver for the ReformLab server — Story 23.2.
+"""Unified population resolver for the ReformLab server.
 
 Resolves population identifiers to executable datasets across three sources:
   1. Bundled populations (``data/populations/``)

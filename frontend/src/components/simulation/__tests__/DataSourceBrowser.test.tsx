@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 
 import { DataSourceBrowser } from "@/components/simulation/DataSourceBrowser";
-import { mockDataSources } from "@/data/mock-data";
+import { mockDataSources } from "@/__tests__/mock-library";
 
 vi.mock("@/api/data-fusion", () => ({
   getDataSourceDetail: vi.fn().mockResolvedValue({
@@ -33,7 +33,7 @@ vi.mock("@/api/data-fusion", () => ({
 describe("DataSourceBrowser", () => {
   const noop = () => {};
 
-  it("renders datasets grouped by provider (AC-1)", () => {
+  it("renders datasets grouped by provider", () => {
     render(
       <DataSourceBrowser sources={mockDataSources} selectedIds={[]} onToggleSource={noop} />,
     );
@@ -44,7 +44,7 @@ describe("DataSourceBrowser", () => {
     expect(screen.getByText("SDES")).toBeInTheDocument();
   });
 
-  it("shows dataset name and description for each dataset (AC-1)", () => {
+  it("shows dataset name and description for each dataset", () => {
     render(
       <DataSourceBrowser sources={mockDataSources} selectedIds={[]} onToggleSource={noop} />,
     );
@@ -53,7 +53,7 @@ describe("DataSourceBrowser", () => {
     expect(screen.getByText(/Vehicle Fleet/)).toBeInTheDocument();
   });
 
-  it("shows variable count badge for datasets (AC-1)", () => {
+  it("shows variable count badge for datasets", () => {
     render(
       <DataSourceBrowser sources={mockDataSources} selectedIds={[]} onToggleSource={noop} />,
     );
@@ -61,7 +61,7 @@ describe("DataSourceBrowser", () => {
     expect(screen.getAllByText(/\d+ variables/).length).toBeGreaterThan(0);
   });
 
-  it("shows selected state when a dataset is in selectedIds (AC-2)", () => {
+  it("shows selected state when a dataset is in selectedIds", () => {
     render(
       <DataSourceBrowser
         sources={mockDataSources}
@@ -74,7 +74,7 @@ describe("DataSourceBrowser", () => {
     expect(selectedButton).toBeInTheDocument();
   });
 
-  it("calls onToggleSource with provider and dataset_id when clicked (AC-2)", () => {
+  it("calls onToggleSource with provider and dataset_id when clicked", () => {
     const onToggle = vi.fn();
     render(
       <DataSourceBrowser sources={mockDataSources} selectedIds={[]} onToggleSource={onToggle} />,

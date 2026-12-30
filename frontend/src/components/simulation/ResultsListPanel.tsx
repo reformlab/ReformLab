@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/** Persistent results listing panel — Story 17.3, AC-3.
+/** Persistent results listing panel.
  *
  * Displays all past simulation runs in reverse chronological order.
  * Clicking a run selects it; the delete button removes it from storage.
- * Story 27.12, AC-4: Shows ≥12 chars of run-id with copy-to-clipboard button.
+ * Shows ≥12 chars of run-id with copy-to-clipboard button.
  */
 
 import { Copy, Trash2, Check } from "lucide-react";
@@ -19,7 +19,7 @@ import { policyLabel } from "@/utils/run-labels";
 import { toast } from "sonner";
 
 // ============================================================================
-// RunIdDisplay sub-component with copy button (Story 27.12, AC-4)
+// RunIdDisplay sub-component with copy button
 // ============================================================================
 
 interface RunIdDisplayProps {
@@ -132,7 +132,7 @@ export function ResultsListPanel({
                 aria-pressed={isSelected}
                 aria-label={`Select run ${item.run_id.slice(0, 12)}`}
               >
-                {/* Run ID with copy button (Story 27.12, AC-4) */}
+                {/* Run ID with copy button */}
                 <RunIdDisplay runId={item.run_id} />
 
                 {/* Policy label */}
@@ -157,9 +157,9 @@ export function ResultsListPanel({
                   {item.status}
                 </Badge>
 
-                {/* Cache indicator */}
+                {/* The table of the run can no longer be read */}
                 {!item.data_available && item.status === "completed" ? (
-                  <span className="text-xs text-slate-400 shrink-0">(evicted)</span>
+                  <span className="text-xs text-slate-400 shrink-0">(data missing)</span>
                 ) : null}
               </button>
 

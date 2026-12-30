@@ -4,6 +4,7 @@
   "parameters": [
     {
       "name": "cars_2023",
+      "role": "owned",
       "label": "Cars owned by each tenth",
       "unit": "cars, 1 January 2023",
       "value": [
@@ -22,6 +23,7 @@
     },
     {
       "name": "electric_cars_2023",
+      "role": "owned",
       "label": "Electric cars owned by each tenth",
       "unit": "cars, 1 January 2023",
       "value": [
@@ -40,6 +42,7 @@
     },
     {
       "name": "electric_cars_2017",
+      "role": "owned",
       "label": "Electric cars among cars owned by households",
       "unit": "% of cars, 1 January 2017",
       "value": 0.104,
@@ -48,6 +51,7 @@
     },
     {
       "name": "new_cars_2022",
+      "role": "owned",
       "label": "New cars bought by each tenth",
       "unit": "cars in 2022",
       "value": [
@@ -66,25 +70,8 @@
       "assumption": "Each tenth goes on buying as many cars a year as in 2022, the only year published by tenth."
     },
     {
-      "name": "new_electric_cars_2022",
-      "label": "New electric cars bought by each tenth",
-      "unit": "cars in 2022",
-      "value": [
-        2818,
-        3158,
-        4850,
-        6430,
-        8435,
-        11197,
-        14818,
-        17936,
-        23356,
-        32490
-      ],
-      "source": "SDES, cars bought by households in 2022 by standard of living, https://www.statistiques.developpement-durable.gouv.fr/media/7271/download?inline, sheet Neuf_Moto_DNV"
-    },
-    {
       "name": "used_cars_2022",
+      "role": "owned",
       "label": "Used cars bought by each tenth",
       "unit": "cars in 2022",
       "value": [
@@ -102,7 +89,72 @@
       "source": "SDES, cars bought by households in 2022 by standard of living, https://www.statistiques.developpement-durable.gouv.fr/media/7271/download?inline, sheet Occ_Moto_DNV"
     },
     {
+      "name": "gas_homes",
+      "role": "owned",
+      "label": "Homes heated with gas",
+      "unit": "% of main homes, by year",
+      "value": {
+        "2017": 35.71,
+        "2018": 35.86,
+        "2019": 36.01,
+        "2020": 36.18,
+        "2021": 36.21,
+        "2022": 36.11,
+        "2023": 35.79,
+        "2024": 35.14
+      },
+      "source": "CEREN and SDES, main homes by heating energy 2016-2024, sheet parc_residences, https://www.statistiques.developpement-durable.gouv.fr/media/6410/download?inline",
+      "assumption": "The same share and the same pace in every tenth. In 2019, 35 to 43 % of the homes of each tenth used gas (CGDD, Document de travail 70, 2025, figure 3-A, read on the chart)."
+    },
+    {
+      "name": "oil_homes",
+      "role": "owned",
+      "label": "Homes heated with oil or bottled gas",
+      "unit": "% of main homes, by year",
+      "value": {
+        "2017": 12.37,
+        "2018": 12.06,
+        "2019": 11.63,
+        "2020": 11.02,
+        "2021": 10.37,
+        "2022": 9.67,
+        "2023": 8.76,
+        "2024": 7.94
+      },
+      "source": "CEREN and SDES, main homes by heating energy 2016-2024, sheet parc_residences, https://www.statistiques.developpement-durable.gouv.fr/media/6410/download?inline",
+      "assumption": "The same pace in every tenth."
+    },
+    {
+      "name": "gas_replaced",
+      "role": "owned",
+      "label": "Gas heating systems replaced in a year",
+      "unit": "% of homes heated with gas",
+      "value": 4.07,
+      "source": "SDES, La rénovation énergétique des maisons individuelles, survey Tremi 2020, table 4, https://www.statistiques.developpement-durable.gouv.fr/media/6281/download?inline: 658,010 systems in 16,169,000 houses, all energies",
+      "assumption": "The rate of houses, for all energies, applies to every home heated with gas."
+    },
+    {
+      "name": "new_electric_cars_2022",
+      "role": "chosen",
+      "label": "New electric cars bought by each tenth",
+      "unit": "cars in 2022",
+      "value": [
+        2818,
+        3158,
+        4850,
+        6430,
+        8435,
+        11197,
+        14818,
+        17936,
+        23356,
+        32490
+      ],
+      "source": "SDES, cars bought by households in 2022 by standard of living, https://www.statistiques.developpement-durable.gouv.fr/media/7271/download?inline, sheet Neuf_Moto_DNV"
+    },
+    {
       "name": "used_electric_cars_2022",
+      "role": "chosen",
       "label": "Used electric cars bought by each tenth",
       "unit": "cars in 2022",
       "value": [
@@ -121,6 +173,7 @@
     },
     {
       "name": "new_electric_share",
+      "role": "chosen",
       "label": "Electric cars among new cars bought by households",
       "unit": "% of purchases, by year",
       "value": {
@@ -133,15 +186,8 @@
       "assumption": "The gap between tenths stays as in 2022."
     },
     {
-      "name": "new_electric_share_2035",
-      "label": "Electric cars among new cars in 2035, without a change in the carbon tax",
-      "unit": "% of purchases",
-      "value": 20.79,
-      "source": "Last year observed, 2025: SDES, registrations 2010-2025, https://www.statistiques.developpement-durable.gouv.fr/media/7226/download?inline",
-      "assumption": "Buyers go on choosing as in 2025. The highest value is the end of new cars that emit CO2 in 2035, as Regulation (EU) 2023/851 requires; a weaker target was under discussion at the end of 2026."
-    },
-    {
       "name": "used_electric_share",
+      "role": "chosen",
       "label": "Electric cars among used cars bought by households",
       "unit": "% of purchases, by year",
       "value": {
@@ -154,41 +200,17 @@
       "assumption": "2022 is published. For 2023 to 2025 only all buyers together are published: households are taken to buy the same part of them as in 2022. After 2025, the share follows the share of electric cars on the road."
     },
     {
-      "name": "km_per_car",
-      "label": "Distance driven by a car in a year",
-      "unit": "km",
-      "value": [
-        9714,
-        10266,
-        11122,
-        11003,
-        11450,
-        10908,
-        11577,
-        11793,
-        11489,
-        11732
-      ],
-      "source": "SDES and INSEE, mobility survey 2018-2019, table 4.2, https://www.statistiques.developpement-durable.gouv.fr/media/5038/download?inline",
-      "assumption": "A new car is driven as much as the average car of the tenth."
-    },
-    {
-      "name": "petrol_per_100_km",
-      "label": "Petrol burnt by the average new car that is not electric",
-      "unit": "litres per 100 km",
-      "value": 5.47,
-      "source": "Consumption by engine: SDES, Bilan annuel des transports en 2025, table 7.3-b, year 2022, https://www.statistiques.developpement-durable.gouv.fr/media/9879/download?inline. Engines of the new cars of 2022: SDES, cars bought by households in 2022 by standard of living, https://www.statistiques.developpement-durable.gouv.fr/media/7271/download?inline",
-      "assumption": "The mix of petrol, diesel and hybrid cars bought in 2022. Gas cars are left out."
-    },
-    {
-      "name": "diesel_per_100_km",
-      "label": "Diesel burnt by the average new car that is not electric",
-      "unit": "litres per 100 km",
-      "value": 0.62,
-      "source": "Same sources as petrol"
+      "name": "gas_kept",
+      "role": "chosen",
+      "label": "Owners who replace a gas system by another gas system",
+      "unit": "% of replacements",
+      "value": 68.6,
+      "source": "SDES, survey Trelo 2023, houses, figure 3, https://www.statistiques.developpement-durable.gouv.fr/media/9929/download?inline, 2022 and 2023",
+      "assumption": "The share seen in houses applies to every home, in every tenth."
     },
     {
       "name": "car_sensitivity",
+      "role": "reaction",
       "label": "How a cost of 1,000 euros changes the choice of a new car",
       "unit": "change in log-odds",
       "value": [
@@ -208,6 +230,7 @@
     },
     {
       "name": "fuel_cost_weight",
+      "role": "reaction",
       "label": "Weight buyers give to future fuel costs, against the price of the car",
       "unit": "euro per euro",
       "value": 0.91,
@@ -215,6 +238,7 @@
     },
     {
       "name": "car_interest_rate",
+      "role": "reaction",
       "label": "Interest rate applied to future fuel costs",
       "unit": "% a year",
       "value": 6,
@@ -222,79 +246,15 @@
     },
     {
       "name": "car_years",
+      "role": "reaction",
       "label": "Years of fuel costs that count",
       "unit": "years",
       "value": 15,
       "source": "Grigolon, Reynaert and Verboven, American Economic Journal: Economic Policy, 2018, online appendix, table B.4 (RC Logit II). It goes with the weight above"
     },
     {
-      "name": "gas_homes",
-      "label": "Homes heated with gas",
-      "unit": "% of main homes, by year",
-      "value": {
-        "2017": 35.71,
-        "2018": 35.86,
-        "2019": 36.01,
-        "2020": 36.18,
-        "2021": 36.21,
-        "2022": 36.11,
-        "2023": 35.79,
-        "2024": 35.14
-      },
-      "source": "CEREN and SDES, main homes by heating energy 2016-2024, sheet parc_residences, https://www.statistiques.developpement-durable.gouv.fr/media/6410/download?inline",
-      "assumption": "The same share and the same pace in every tenth. In 2019, 35 to 43 % of the homes of each tenth used gas (CGDD, Document de travail 70, 2025, figure 3-A, read on the chart)."
-    },
-    {
-      "name": "oil_homes",
-      "label": "Homes heated with oil or bottled gas",
-      "unit": "% of main homes, by year",
-      "value": {
-        "2017": 12.37,
-        "2018": 12.06,
-        "2019": 11.63,
-        "2020": 11.02,
-        "2021": 10.37,
-        "2022": 9.67,
-        "2023": 8.76,
-        "2024": 7.94
-      },
-      "source": "CEREN and SDES, main homes by heating energy 2016-2024, sheet parc_residences, https://www.statistiques.developpement-durable.gouv.fr/media/6410/download?inline",
-      "assumption": "The same pace in every tenth."
-    },
-    {
-      "name": "gas_homes_change",
-      "label": "Change of the share of homes heated with gas, without a change in the carbon tax",
-      "unit": "% a year after 2024",
-      "value": -1.8,
-      "source": "Last year observed, 2024: CEREN and SDES, main homes by heating energy 2016-2024, sheet parc_residences, https://www.statistiques.developpement-durable.gouv.fr/media/6410/download?inline",
-      "assumption": "The change of 2024 goes on."
-    },
-    {
-      "name": "oil_homes_change",
-      "label": "Change of the share of homes heated with oil or bottled gas",
-      "unit": "% a year after 2024",
-      "value": -9.4,
-      "source": "Last year observed, 2024: CEREN and SDES, main homes by heating energy 2016-2024, sheet parc_residences, https://www.statistiques.developpement-durable.gouv.fr/media/6410/download?inline",
-      "assumption": "The change of 2024 goes on, whatever the tax: oil boilers have been barred, with exceptions, since July 2022 (decree 2022-8)."
-    },
-    {
-      "name": "gas_replaced",
-      "label": "Gas heating systems replaced in a year",
-      "unit": "% of homes heated with gas",
-      "value": 4.07,
-      "source": "SDES, La rénovation énergétique des maisons individuelles, survey Tremi 2020, table 4, https://www.statistiques.developpement-durable.gouv.fr/media/6281/download?inline: 658,010 systems in 16,169,000 houses, all energies",
-      "assumption": "The rate of houses, for all energies, applies to every home heated with gas."
-    },
-    {
-      "name": "gas_kept",
-      "label": "Owners who replace a gas system by another gas system",
-      "unit": "% of replacements",
-      "value": 68.6,
-      "source": "SDES, survey Trelo 2023, houses, figure 3, https://www.statistiques.developpement-durable.gouv.fr/media/9929/download?inline, 2022 and 2023",
-      "assumption": "The share seen in houses applies to every home, in every tenth."
-    },
-    {
       "name": "heating_sensitivity",
+      "role": "reaction",
       "label": "How a cost of 1,000 euros changes the choice of a heating system",
       "unit": "change in log-odds",
       "value": -0.0964,
@@ -303,6 +263,7 @@
     },
     {
       "name": "heating_interest_rate",
+      "role": "reaction",
       "label": "Interest rate applied to future gas costs",
       "unit": "% a year",
       "value": [
@@ -321,17 +282,83 @@
     },
     {
       "name": "heating_years",
+      "role": "reaction",
       "label": "Years a heating system lasts",
       "unit": "years",
       "value": 17,
       "source": "Ministry in charge of energy, energy savings certificates, sheets BAR-TH-104 and BAR-TH-106"
     },
     {
+      "name": "km_per_car",
+      "role": "tax",
+      "label": "Distance driven by a car in a year",
+      "unit": "km",
+      "value": [
+        9714,
+        10266,
+        11122,
+        11003,
+        11450,
+        10908,
+        11577,
+        11793,
+        11489,
+        11732
+      ],
+      "source": "SDES and INSEE, mobility survey 2018-2019, table 4.2, https://www.statistiques.developpement-durable.gouv.fr/media/5038/download?inline",
+      "assumption": "A new car is driven as much as the average car of the tenth."
+    },
+    {
+      "name": "petrol_per_100_km",
+      "role": "tax",
+      "label": "Petrol burnt by the average new car that is not electric",
+      "unit": "litres per 100 km",
+      "value": 5.47,
+      "source": "Consumption by engine: SDES, Bilan annuel des transports en 2025, table 7.3-b, year 2022, https://www.statistiques.developpement-durable.gouv.fr/media/9879/download?inline. Engines of the new cars of 2022: SDES, cars bought by households in 2022 by standard of living, https://www.statistiques.developpement-durable.gouv.fr/media/7271/download?inline",
+      "assumption": "The mix of petrol, diesel and hybrid cars bought in 2022. Gas cars are left out."
+    },
+    {
+      "name": "diesel_per_100_km",
+      "role": "tax",
+      "label": "Diesel burnt by the average new car that is not electric",
+      "unit": "litres per 100 km",
+      "value": 0.62,
+      "source": "Same sources as petrol"
+    },
+    {
       "name": "vat",
+      "role": "tax",
       "label": "VAT paid on the carbon tax",
       "unit": "%",
       "value": 20,
       "source": "SDES, Bilan énergétique de la France pour 2017, figure 1.3.3.1"
+    },
+    {
+      "name": "new_electric_share_2035",
+      "role": "later",
+      "label": "Electric cars among new cars in 2035, without a change in the carbon tax",
+      "unit": "% of purchases",
+      "value": 20.79,
+      "source": "Last year observed, 2025: SDES, registrations 2010-2025, https://www.statistiques.developpement-durable.gouv.fr/media/7226/download?inline",
+      "assumption": "Buyers go on choosing as in 2025. The highest value is the end of new cars that emit CO2 in 2035, as Regulation (EU) 2023/851 requires; a weaker target was under discussion at the end of 2026."
+    },
+    {
+      "name": "gas_homes_change",
+      "role": "later",
+      "label": "Change of the share of homes heated with gas, without a change in the carbon tax",
+      "unit": "% a year after 2024",
+      "value": -1.8,
+      "source": "Last year observed, 2024: CEREN and SDES, main homes by heating energy 2016-2024, sheet parc_residences, https://www.statistiques.developpement-durable.gouv.fr/media/6410/download?inline",
+      "assumption": "The change of 2024 goes on."
+    },
+    {
+      "name": "oil_homes_change",
+      "role": "later",
+      "label": "Change of the share of homes heated with oil or bottled gas",
+      "unit": "% a year after 2024",
+      "value": -9.4,
+      "source": "Last year observed, 2024: CEREN and SDES, main homes by heating energy 2016-2024, sheet parc_residences, https://www.statistiques.developpement-durable.gouv.fr/media/6410/download?inline",
+      "assumption": "The change of 2024 goes on, whatever the tax: oil boilers have been barred, with exceptions, since July 2022 (decree 2022-8)."
     }
   ],
   "variants": [

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/** Variable overlap display for the Data Fusion Workbench (Story 17.1, AC-2). */
+/** Variable overlap display for the Data Fusion Workbench. */
 
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getDataSourceDetail } from "@/api/data-fusion";
-import type { MockDataSource } from "@/data/mock-data";
+import type { DataSource } from "@/types/library";
 
 interface SelectedSource {
   provider: string;
@@ -14,15 +14,15 @@ interface SelectedSource {
 }
 
 interface VariableOverlapViewProps {
-  sources: Record<string, MockDataSource[]>;
+  sources: Record<string, DataSource[]>;
   selectedSources: SelectedSource[];
 }
 
 function getDataset(
-  sources: Record<string, MockDataSource[]>,
+  sources: Record<string, DataSource[]>,
   provider: string,
   datasetId: string,
-): MockDataSource | undefined {
+): DataSource | undefined {
   return sources[provider]?.find((ds) => ds.id === datasetId);
 }
 
@@ -65,7 +65,7 @@ export function VariableOverlapView({ sources, selectedSources }: VariableOverla
 
   const datasets = selectedSources
     .map((s) => getDataset(sources, s.provider, s.dataset_id))
-    .filter((ds): ds is MockDataSource => ds !== undefined);
+    .filter((ds): ds is DataSource => ds !== undefined);
 
   if (datasets.length < 2) return null;
 

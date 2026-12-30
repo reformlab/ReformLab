@@ -11,8 +11,6 @@
  *   reformlab-active-stage     → StageKey
  *   reformlab-saved-scenarios  → JSON<WorkspaceScenario[]>
  *   reformlab-has-launched     → "true" | absent
- *
- * Story 20.2 — AC-2, AC-5.
  */
 
 import type { StageKey, WorkspaceScenario } from "@/types/workspace";
@@ -26,7 +24,7 @@ export const SCENARIO_STORAGE_KEY = "reformlab-active-scenario";
 export const STAGE_STORAGE_KEY = "reformlab-active-stage";
 export const SAVED_SCENARIOS_KEY = "reformlab-saved-scenarios";
 export const HAS_LAUNCHED_KEY = "reformlab-has-launched";
-// Story 22.3: Track scenario IDs with manually edited names
+// Track scenario IDs with manually edited names
 export const MANUALLY_EDITED_NAMES_KEY = "reformlab-manually-edited-names";
 
 const MAX_SAVED_SCENARIOS = 20;
@@ -117,7 +115,7 @@ export function saveScenarioToList(scenario: WorkspaceScenario): void {
 }
 
 // ============================================================================
-// Story 22.3: Manually edited scenario names tracking
+// Manually edited scenario names tracking
 // ============================================================================
 
 /** Load the set of manually edited scenario IDs from localStorage. */

@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * Tests for WorkflowNavRail component (Story 20.1, AC-1).
+ * Tests for WorkflowNavRail component.
  *
  * Validates the four canonical stages:
  *   Policy → Population → Scenario → Run / Results / Compare
  *
- * AC-1: nav rail with stage indicators and connecting lines
- * AC-2: completion indicators (checkmark=emerald, active=blue, pending=slate)
- * AC-3: stage summary lines in muted text
- * AC-4: clickable navigation always available
- * AC-6: collapsed state shows icons only
+ * Nav rail with stage indicators and connecting lines
+ * Completion indicators (checkmark=emerald, active=blue, pending=slate)
+ * Stage summary lines in muted text
+ * Clickable navigation always available
+ * Collapsed state shows icons only
  */
 
 import { render, screen } from "@testing-library/react";
@@ -39,7 +39,7 @@ function baseProps(overrides: Partial<WorkflowNavRailProps> = {}): WorkflowNavRa
 }
 
 // ============================================================================
-// AC-1: Navigation rail renders all four canonical workflow stages
+// Navigation rail renders all four canonical workflow stages
 // ============================================================================
 
 describe("WorkflowNavRail - stage rendering", () => {
@@ -53,7 +53,7 @@ describe("WorkflowNavRail - stage rendering", () => {
 });
 
 // ============================================================================
-// AC-2: Completion indicators
+// Completion indicators
 // ============================================================================
 
 describe("WorkflowNavRail - completion state", () => {
@@ -80,13 +80,13 @@ describe("WorkflowNavRail - completion state", () => {
     expect(screen.queryByText("2")).not.toBeInTheDocument();
   });
 
-  it("shows checkmark for Policies stage when activeScenario.portfolioName is set (Story 20.3)", () => {
+  it("shows checkmark for Policies stage when activeScenario.portfolioName is set", () => {
     const activeScenario = {
       id: "s1", name: "S", version: "1.0", status: "ready", isBaseline: false,
       baselineRef: null, portfolioName: "p1", populationIds: [],
       engineConfig: { startYear: 2025, endYear: 2030, seed: null},
       policyType: null, lastRunId: null,
-      stageTouched: { policies: true }, // Story 27.6: stage must be touched for completion
+      stageTouched: { policies: true }, // Stage must be touched for completion
     };
     render(<WorkflowNavRail {...baseProps({ activeScenario })} />);
     // Policies (stage 1) is complete → no "1" text
@@ -94,7 +94,7 @@ describe("WorkflowNavRail - completion state", () => {
     expect(screen.getByText("2")).toBeInTheDocument(); // Population still pending
   });
 
-  it("does NOT show checkmark for Policies stage when portfolios exist but portfolioName is null (Story 20.3)", () => {
+  it("does NOT show checkmark for Policies stage when portfolios exist but portfolioName is null", () => {
     const portfolios = [{ name: "p1", description: "", version_id: "v1", policy_count: 2 }];
     render(<WorkflowNavRail {...baseProps({ portfolios })} />);
     // portfolioName is null → policies stage still incomplete
@@ -107,7 +107,7 @@ describe("WorkflowNavRail - completion state", () => {
       baselineRef: null, portfolioName: null, populationIds: [],
       engineConfig: { startYear: 2025, endYear: 2030, seed: null},
       policyType: null, lastRunId: null,
-      stageTouched: { results: true }, // Story 27.6: stage must be touched for completion
+      stageTouched: { results: true }, // Stage must be touched for completion
     };
     const results = [{ run_id: "r1", timestamp: "2026-01-01T00:00:00Z", run_kind: "scenario" as const, start_year: 2025, end_year: 2030, row_count: 1000, status: "completed" as const, data_available: true, template_name: "carbon_tax", policy_type: "carbon_tax", portfolio_name: null }];
     render(<WorkflowNavRail {...baseProps({ activeScenario, results })} />);
@@ -123,7 +123,7 @@ describe("WorkflowNavRail - completion state", () => {
 });
 
 // ============================================================================
-// AC-3: Stage summary lines
+// Stage summary lines
 // ============================================================================
 
 describe("WorkflowNavRail - summary lines", () => {
@@ -132,13 +132,13 @@ describe("WorkflowNavRail - summary lines", () => {
     expect(screen.getByTestId("summary-population")).toBeInTheDocument();
   });
 
-  it("shows active portfolio name as summary when activeScenario.portfolioName is set (Story 20.3)", () => {
+  it("shows active portfolio name as summary when activeScenario.portfolioName is set", () => {
     const activeScenario = {
       id: "s1", name: "S", version: "1.0", status: "ready", isBaseline: false,
       baselineRef: null, portfolioName: "carbon-transition", populationIds: [],
       engineConfig: { startYear: 2025, endYear: 2030, seed: null},
       policyType: null, lastRunId: null,
-      stageTouched: { policies: true }, // Story 27.6: stage must be touched for completion
+      stageTouched: { policies: true }, // Stage must be touched for completion
     };
     render(<WorkflowNavRail {...baseProps({ activeScenario })} />);
     const summary = screen.getByTestId("summary-policies");
@@ -165,7 +165,7 @@ describe("WorkflowNavRail - summary lines", () => {
 });
 
 // ============================================================================
-// AC-4: Clickable navigation
+// Clickable navigation
 // ============================================================================
 
 describe("WorkflowNavRail - navigation", () => {
@@ -199,7 +199,7 @@ describe("WorkflowNavRail - navigation", () => {
 });
 
 // ============================================================================
-// AC-6: Collapsed state
+// Collapsed state
 // ============================================================================
 
 describe("WorkflowNavRail - collapsed state", () => {
@@ -228,10 +228,10 @@ describe("WorkflowNavRail - collapsed state", () => {
 });
 
 // ============================================================================
-// Story 27.6: "Not started" state — distinct from incomplete
+// "Not started" state — distinct from incomplete
 // ============================================================================
 
-describe("WorkflowNavRail - Not started state (Story 27.6)", () => {
+describe("WorkflowNavRail - Not started state", () => {
   it("shows 'not started' visual state for untouched stages on first launch", () => {
     // First launch: empty scenario with no stageTouched markers
     const freshScenario = {
@@ -306,10 +306,10 @@ describe("WorkflowNavRail - Not started state (Story 27.6)", () => {
 });
 
 // ============================================================================
-// Story 22.4 → Story 27.8: Population sub-steps (restructured to Source → Inspect)
+// Population sub-steps (restructured to Source → Inspect)
 // ============================================================================
 
-describe("WorkflowNavRail - Population sub-steps (Story 27.8)", () => {
+describe("WorkflowNavRail - Population sub-steps", () => {
   it("does NOT show sub-steps when Population stage is NOT active", () => {
     render(<WorkflowNavRail {...baseProps({ activeStage: "policies" })} />);
     expect(screen.queryByTestId("substep-population-source")).not.toBeInTheDocument();

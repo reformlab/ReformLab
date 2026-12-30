@@ -3,7 +3,6 @@
 /**
  * Centralized formatting utilities for numbers, currency, percentages, dates, and timestamps.
  *
- * Story 27.10, AC-1 through AC-7.
  * All numeric, currency, date, timestamp, and status values display consistently.
  */
 

@@ -13,7 +13,7 @@ function YearScheduleEditor({ schedule, onChange, unit }: Parameters<typeof Edit
 }
 
 describe("YearScheduleEditor", () => {
-  it("renders existing schedule rows (AC-4)", () => {
+  it("renders existing schedule rows", () => {
     render(
       <YearScheduleEditor
         schedule={{ 2025: 50, 2026: 60 }}
@@ -27,12 +27,12 @@ describe("YearScheduleEditor", () => {
     expect(screen.getByDisplayValue("60")).toBeInTheDocument();
   });
 
-  it("shows Add Year button (AC-4)", () => {
+  it("shows Add Year button", () => {
     render(<YearScheduleEditor schedule={{}} onChange={() => {}} />);
     expect(screen.getByText(/Add Year/i)).toBeInTheDocument();
   });
 
-  it("adds a new year row when Add Year clicked (AC-4)", () => {
+  it("adds a new year row when Add Year clicked", () => {
     render(<YearScheduleEditor schedule={{ 2025: 50 }} onChange={() => {}} />);
 
     const before = screen.getAllByRole("textbox").length;
@@ -41,7 +41,7 @@ describe("YearScheduleEditor", () => {
     expect(after).toBeGreaterThan(before);
   });
 
-  it("removes a year row when remove button clicked (AC-4)", () => {
+  it("removes a year row when remove button clicked", () => {
     render(
       <YearScheduleEditor
         schedule={{ 2025: 50, 2026: 60 }}
@@ -55,7 +55,7 @@ describe("YearScheduleEditor", () => {
     expect(screen.getAllByTitle("Remove row").length).toBe(1);
   });
 
-  it("shows inline error for duplicate year (AC-4)", () => {
+  it("shows inline error for duplicate year", () => {
     render(
       <YearScheduleEditor
         schedule={{ 2025: 50, 2026: 60 }}
@@ -69,7 +69,7 @@ describe("YearScheduleEditor", () => {
     expect(screen.getAllByText(/Duplicate year/i).length).toBeGreaterThan(0);
   });
 
-  it("shows inline error for non-numeric value (AC-4)", () => {
+  it("shows inline error for non-numeric value", () => {
     render(
       <YearScheduleEditor
         schedule={{ 2025: 50 }}
@@ -82,7 +82,7 @@ describe("YearScheduleEditor", () => {
     expect(screen.getByText(/Must be a number/i)).toBeInTheDocument();
   });
 
-  it("calls onChange with updated schedule when valid values entered (AC-4)", () => {
+  it("calls onChange with updated schedule when valid values entered", () => {
     const onChange = vi.fn();
     render(
       <YearScheduleEditor
@@ -96,7 +96,7 @@ describe("YearScheduleEditor", () => {
     expect(onChange).toHaveBeenCalledWith({ 2025: 75 });
   });
 
-  it("shows unit in column header when provided (AC-4)", () => {
+  it("shows unit in column header when provided", () => {
     render(
       <YearScheduleEditor
         schedule={{ 2025: 50 }}

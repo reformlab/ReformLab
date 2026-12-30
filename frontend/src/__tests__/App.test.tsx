@@ -1,255 +1,214 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/**
- * App tests — Story 20.1, AC-1, AC-2, AC-4.
- * Story 27.12, AC-1: Sub-view breadcrumb in Stage 5.
- *
- * Verifies:
- * - Auth prompt renders before login
- * - Post-auth workspace renders 4-stage navigation (AC-1)
- * - Gradient header removed (AC-1 brand compliance)
- * - Hash routing defaults and invalid hash handling (AC-4)
- * - Stage 5 breadcrumb shows correct sub-view name (AC-1)
- */
-import { render, screen, waitFor } from "@testing-library/react";
+/** The whole application, from the password to a run, with the answers of the server given by address. */
+
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "@/App";
+import type { PopulationLibraryItem, ResultListItem, RunResponse } from "@/api/types";
 import { AppProvider } from "@/contexts/AppContext";
+import { createDemoScenario } from "@/data/demo-scenario";
+import { HAS_LAUNCHED_KEY, SCENARIO_STORAGE_KEY, STAGE_STORAGE_KEY } from "@/hooks/useScenarioPersistence";
+import type { WorkspaceScenario } from "@/types/workspace";
 
-vi.mock("@/api/auth", () => ({ login: vi.fn() }));
-vi.mock("@/api/populations", () => ({
-  getInvestmentDecisions: vi.fn().mockResolvedValue({ available: false, why: null, first_year: null, parameters: [], assumptions: [] }),
-  listPopulations: vi.fn(),
-  getPopulationPreview: vi.fn(),
-  getPopulationProfile: vi.fn(),
-  getPopulationCrosstab: vi.fn(),
-  uploadPopulation: vi.fn(),
-  deletePopulation: vi.fn().mockResolvedValue(undefined),
-}));
-vi.mock("@/api/templates", () => ({ listTemplates: vi.fn(), getTemplate: vi.fn() }));
-vi.mock("@/api/scenarios", () => ({ listScenarios: vi.fn(), getScenario: vi.fn(), createScenario: vi.fn(), cloneScenario: vi.fn(), deleteScenario: vi.fn() }));
-vi.mock("@/api/results", () => ({ listResults: vi.fn(), getResult: vi.fn(), deleteResult: vi.fn(), exportResultCsv: vi.fn(), exportResultParquet: vi.fn() }));
-vi.mock("@/api/portfolios", () => ({ listPortfolios: vi.fn(), createPortfolio: vi.fn(), deletePortfolio: vi.fn(), validatePortfolio: vi.fn() }));
-vi.mock("@/api/data-fusion", () => ({ listDataSources: vi.fn(), listMergeMethods: vi.fn(), generatePopulation: vi.fn(), getDataSourcePreview: vi.fn(), getDataSourceProfile: vi.fn() }));
-vi.mock("@/api/runs", () => ({ runScenario: vi.fn() }));
-vi.mock("@/api/indicators", () => ({ getIndicators: vi.fn(), comparePortfolios: vi.fn() }));
-vi.mock("@/api/exports", () => ({ exportCsv: vi.fn(), exportParquet: vi.fn() }));
+import { mockResultListItem } from "./workflows/helpers";
 
-import { login } from "@/api/auth";
-import { listPopulations } from "@/api/populations";
-import { listTemplates, getTemplate } from "@/api/templates";
-import { listResults } from "@/api/results";
-import { listPortfolios } from "@/api/portfolios";
-import { listDataSources, listMergeMethods } from "@/api/data-fusion";
+const POPULATION: PopulationLibraryItem = {
+  id: "fr-deciles-2017",
+  name: "French households",
+  households: 10,
+  source: "INSEE",
+  year: 2017,
+  origin: "built-in",
+  canonical_origin: "synthetic-public",
+  access_mode: "bundled",
+  trust_status: "exploratory",
+  column_count: 5,
+  created_date: null,
+};
+const RUN: RunResponse = {
+  run_id: "run-1",
+  success: true,
+  scenario_id: "demo",
+  years: [2026],
+  row_count: 10,
+  manifest_id: "manifest-1",
+};
 
-function renderApp() {
-  return render(
-    <AppProvider>
-      <App />
-    </AppProvider>,
-  );
+let results: ResultListItem[] = [];
+let sent: Record<string, unknown>[] = [];
+
+/** What the server answers. An address that is not here gets a 404, as an old server would give. */
+const answers: Record<string, () => unknown> = {
+  "/api/auth/login": () => ({ token: "token" }),
+  "/api/populations": () => ({ populations: [POPULATION] }),
+  "/api/templates": () => ({ templates: [] }),
+  "/api/categories": () => [],
+  "/api/portfolios": () => [],
+  "/api/results": () => results,
+  "/api/data-fusion/sources": () => ({ sources: {} }),
+  "/api/data-fusion/merge-methods": () => ({ methods: [] }),
+  "/api/runs": () => RUN,
+};
+
+/** Open the page as a user who comes back to a scenario, or for the first time without one. */
+async function open(address = "", saved?: { stage: string; scenario?: Partial<WorkspaceScenario> }) {
+  if (saved) {
+    localStorage.setItem(HAS_LAUNCHED_KEY, "true");
+    localStorage.setItem(STAGE_STORAGE_KEY, saved.stage);
+    localStorage.setItem(SCENARIO_STORAGE_KEY, JSON.stringify({ ...createDemoScenario(), ...saved.scenario }));
+  }
+  window.location.hash = address;
+  render(<AppProvider><App /></AppProvider>);
+  await userEvent.type(screen.getByPlaceholderText(/password/i), "secret");
+  await userEvent.click(screen.getByRole("button", { name: /enter/i }));
+  await screen.findByAltText("ReformLab");
 }
 
-describe("App", () => {
-  beforeEach(() => {
-    Object.defineProperty(window, "innerWidth", {
-      writable: true,
-      configurable: true,
-      value: 1600,
-    });
-    sessionStorage.clear();
-    localStorage.clear();
-    window.location.hash = "";
-    vi.clearAllMocks();
-    vi.mocked(listPopulations).mockResolvedValue([]);
-    vi.mocked(listTemplates).mockResolvedValue([]);
-    vi.mocked(getTemplate).mockRejectedValue(new Error("not found"));
-    vi.mocked(listResults).mockResolvedValue([]);
-    vi.mocked(listPortfolios).mockResolvedValue([]);
-    vi.mocked(listDataSources).mockResolvedValue({});
-    vi.mocked(listMergeMethods).mockResolvedValue([]);
+const go = (address: string) =>
+  act(async () => {
+    window.location.hash = address;
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
   });
+const scenario = () => JSON.parse(localStorage.getItem(SCENARIO_STORAGE_KEY)!) as WorkspaceScenario;
+const runButton = () => screen.findByRole("button", { name: /run simulation/i });
 
-  it("shows password prompt when not authenticated", () => {
-    renderApp();
-    expect(screen.getByPlaceholderText(/password/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /enter/i })).toBeInTheDocument();
-  });
+beforeEach(() => {
+  sessionStorage.clear();
+  localStorage.clear();
+  window.innerWidth = 1600;
+  results = [];
+  sent = [];
+  vi.stubGlobal("fetch", vi.fn((address: string, options?: RequestInit) => {
+    if (address === "/api/runs") sent.push(JSON.parse(options!.body as string) as Record<string, unknown>);
+    const answer = answers[address];
+    return Promise.resolve(answer ? Response.json(answer()) : Response.json({ detail: "None" }, { status: 404 }));
+  }));
+});
+afterEach(() => { vi.unstubAllGlobals(); });
 
-  it("renders ReformLab heading on the login page", () => {
-    renderApp();
-    expect(screen.getByRole("heading", { name: /reformlab/i })).toBeInTheDocument();
-  });
+describe("the addresses of the screens", () => {
+  const SCREENS: [string, RegExp][] = [
+    ["#policies", /policy templates/i],
+    ["#population", /population library/i],
+    ["#population/data-fusion", /data fusion workbench/i],
+    ["#engine", /scenario configuration/i],
+    ["#results", /results\/overview/i],
+    ["#results/runner", /results\/runner/i],
+    ["#results/comparison", /results\/comparison/i],
+    ["#not-a-screen", /policy templates/i],
+    ["#results/not-a-screen", /results\/overview/i],
+  ];
 
-  it("renders 4-stage navigation after login (AC-1)", async () => {
-    vi.mocked(login).mockResolvedValueOnce({ token: "test-token" });
-    const user = userEvent.setup();
-    renderApp();
-
-    await user.type(screen.getByPlaceholderText(/password/i), "secret");
-    await user.click(screen.getByRole("button", { name: /enter/i }));
-
-    await waitFor(() => {
-      expect(screen.getByRole("navigation", { name: /workflow navigation/i })).toBeInTheDocument();
-    });
-
-    // Stage labels appear in both TopBar and WorkflowNavRail — verify at least one exists
-    expect(screen.getAllByText("Policy").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("Population").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("Scenario").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("Run / Results / Compare").length).toBeGreaterThanOrEqual(1);
-  });
-
-  it("does not render gradient header after login (AC-1 brand compliance)", async () => {
-    vi.mocked(login).mockResolvedValueOnce({ token: "test-token" });
-    const user = userEvent.setup();
-    const { container } = renderApp();
-
-    await user.type(screen.getByPlaceholderText(/password/i), "secret");
-    await user.click(screen.getByRole("button", { name: /enter/i }));
-
-    await waitFor(() => {
-      expect(screen.getAllByText("Policy").length).toBeGreaterThanOrEqual(1);
-    });
-
-    // Gradient header should not exist
-    const gradientEl = container.querySelector(".bg-gradient-to-r");
-    expect(gradientEl).toBeNull();
-  });
-
-  it("defaults to policies stage on empty hash (AC-4)", async () => {
-    vi.mocked(login).mockResolvedValueOnce({ token: "test-token" });
-    const user = userEvent.setup();
-    window.location.hash = "";
-    renderApp();
-
-    await user.type(screen.getByPlaceholderText(/password/i), "secret");
-    await user.click(screen.getByRole("button", { name: /enter/i }));
-
-    await waitFor(() => {
-      // Default stage is "policies" — TopBar and nav rail show stage label
-      expect(screen.getAllByText("Policy").length).toBeGreaterThanOrEqual(1);
-    });
-  });
-
-  it.each(["first launch", "later launch"])("opens the screen of a direct link on %s", async (launch) => {
-    if (launch === "later launch") {
-      localStorage.setItem("reformlab-has-launched", "true");
-      localStorage.setItem("reformlab-active-stage", "results");
+  it("each open their screen, even one that does not exist", async () => {
+    await open();
+    for (const [address, text] of SCREENS) {
+      await go(address);
+      await waitFor(() => { expect(document.body).toHaveTextContent(text); });
     }
-    vi.mocked(login).mockResolvedValueOnce({ token: "test-token" });
-    window.location.hash = "#results/comparison";
-    renderApp();
-    await userEvent.type(screen.getByPlaceholderText(/password/i), "secret");
-    await userEvent.click(screen.getByRole("button", { name: /enter/i }));
+  });
+
+  it.each([undefined, { stage: "results" }])("are followed when the page is opened with one", async (saved) => {
+    await open("#results/comparison", saved);
+
     expect(await screen.findByRole("button", { name: /^compare \d/i })).toBeInTheDocument();
     expect(window.location.hash).toBe("#results/comparison");
   });
 
-  it("first launch navigates to results/runner with demo scenario (AC-1, Story 20.2)", async () => {
-    // Empty localStorage = first launch (cleared in beforeEach)
-    vi.mocked(login).mockResolvedValueOnce({ token: "test-token" });
-    const user = userEvent.setup();
-    renderApp();
+  it("are the four steps of the navigation, each with its screens", async () => {
+    await open();
+    const steps = within(screen.getByRole("navigation", { name: /workflow navigation/i }));
+    for (const step of ["Policy", "Scenario", "Run / Results / Compare"]) {
+      expect(steps.getAllByText(step).length).toBeGreaterThan(0);
+    }
 
-    await user.type(screen.getByPlaceholderText(/password/i), "secret");
-    await user.click(screen.getByRole("button", { name: /enter/i }));
+    await userEvent.click(steps.getByRole("button", { name: /^population$/i }));
+    await userEvent.click(await screen.findByTestId("substep-population-inspect"));
 
-    await waitFor(() => {
-      expect(window.location.hash).toBe("#results/runner");
-    });
+    expect(window.location.hash).toBe("#population/inspect");
+  });
+});
 
-    // SimulationRunnerScreen renders with Run Simulation button
-    expect(screen.getByRole("button", { name: /run simulation/i })).toBeInTheDocument();
+describe("a scenario", () => {
+  it("is the demo at the first visit, ready once its population is chosen", async () => {
+    await open();
+
+    await waitFor(() => { expect(window.location.hash).toBe("#results/runner"); });
+    expect(scenario().name).toBe(createDemoScenario().name);
+    expect(await runButton()).toBeDisabled();
+    expect(screen.getByText("no population selected")).toBeInTheDocument();
+
+    await userEvent.click(await screen.findByRole("button", { name: /try the demo/i }));
+    await userEvent.click(await runButton());
+
+    const { startYear, endYear, seed } = createDemoScenario().engineConfig;
+    expect(sent).toEqual([
+      expect.objectContaining({
+        template_name: "carbon-tax-flat-lump-sum-dividend",
+        population_id: "fr-deciles-2017",
+        start_year: startYear,
+        end_year: endYear,
+        seed,
+      }),
+    ]);
+    await waitFor(() => { expect(scenario().lastRunId).toBe("run-1"); });
   });
 
-  it("hash routing: changing window.location.hash triggers correct stage render (AC-2)", async () => {
-    vi.mocked(login).mockResolvedValueOnce({ token: "test-token" });
-    const user = userEvent.setup();
-    renderApp();
+  it("is found again at the next visit, at the same step", async () => {
+    await open("", { stage: "engine", scenario: { name: "Mine", populationIds: [POPULATION.id], stageTouched: { population: true } } });
 
-    await user.type(screen.getByPlaceholderText(/password/i), "secret");
-    await user.click(screen.getByRole("button", { name: /enter/i }));
-
-    await waitFor(() => {
-      expect(screen.getAllByText("Policy").length).toBeGreaterThanOrEqual(1);
-    });
-
-    // Navigate to population stage via hash — Story 20.4: library is default entry point
-    window.location.hash = "#population";
-    window.dispatchEvent(new HashChangeEvent("hashchange"));
-
-    await waitFor(() => {
-      expect(screen.getAllByText("Population Library").length).toBeGreaterThanOrEqual(1);
-    });
+    await waitFor(() => { expect(window.location.hash).toBe("#engine"); });
+    expect(scenario()).toMatchObject({ name: "Mine", populationIds: [POPULATION.id] });
+    expect(screen.getByTestId("step-indicator-population")).toHaveClass("bg-emerald-500");
   });
 
-  describe("Story 27.12, AC-1: Sub-view breadcrumb", () => {
-    it("shows breadcrumb with sub-view name when in Stage 5 results sub-views", async () => {
-      vi.mocked(login).mockResolvedValueOnce({ token: "test-token" });
-      const user = userEvent.setup();
-      renderApp();
+  it("is the demo again when what was saved cannot be read", async () => {
+    localStorage.setItem(HAS_LAUNCHED_KEY, "true");
+    localStorage.setItem(SCENARIO_STORAGE_KEY, "invalid{");
+    await open();
 
-      await user.type(screen.getByPlaceholderText(/password/i), "secret");
-      await user.click(screen.getByRole("button", { name: /enter/i }));
-
-      await waitFor(() => {
-        expect(screen.getAllByText("Policy").length).toBeGreaterThanOrEqual(1);
-      });
-
-      // Navigate to comparison sub-view
-      window.location.hash = "#results/comparison";
-      window.dispatchEvent(new HashChangeEvent("hashchange"));
-
-      await waitFor(() => {
-        // Breadcrumb shows "Results > Comparison"
-        expect(screen.getByText("Results").parentElement).toHaveTextContent("Results/Comparison");
-      });
-    });
-
-    it("shows 'Results > Overview' breadcrumb when on results overview", async () => {
-      vi.mocked(login).mockResolvedValueOnce({ token: "test-token" });
-      const user = userEvent.setup();
-      renderApp();
-
-      await user.type(screen.getByPlaceholderText(/password/i), "secret");
-      await user.click(screen.getByRole("button", { name: /enter/i }));
-
-      await waitFor(() => {
-        expect(screen.getAllByText("Policy").length).toBeGreaterThanOrEqual(1);
-      });
-
-      // Navigate to results overview (default)
-      window.location.hash = "#results";
-      window.dispatchEvent(new HashChangeEvent("hashchange"));
-
-      await waitFor(() => {
-        // Breadcrumb shows "Results > Overview"
-        expect(screen.getByText("Results").parentElement).toHaveTextContent("Results/Overview");
-      });
-    });
-
-    it("shows 'Results > Runner' breadcrumb when on simulation runner", async () => {
-      vi.mocked(login).mockResolvedValueOnce({ token: "test-token" });
-      const user = userEvent.setup();
-      renderApp();
-
-      await user.type(screen.getByPlaceholderText(/password/i), "secret");
-      await user.click(screen.getByRole("button", { name: /enter/i }));
-
-      await waitFor(() => {
-        expect(screen.getAllByText("Policy").length).toBeGreaterThanOrEqual(1);
-      });
-
-      // Navigate to runner sub-view
-      window.location.hash = "#results/runner";
-      window.dispatchEvent(new HashChangeEvent("hashchange"));
-
-      await waitFor(() => {
-        // Breadcrumb shows "Results > Runner"
-        expect(screen.getByText("Results").parentElement).toHaveTextContent("Results/Runner");
-      });
-    });
+    await waitFor(() => { expect(scenario().name).toBe(createDemoScenario().name); });
   });
+
+  it("runs with the policy set and the population of the scenario", async () => {
+    await open("", { stage: "engine", scenario: { portfolioName: "my-taxes", populationIds: [POPULATION.id] } });
+
+    await userEvent.click(await runButton());
+    await waitFor(() => { expect(window.location.hash).toBe("#results/runner"); });
+    await userEvent.click(await runButton());
+
+    expect(sent).toEqual([
+      expect.objectContaining({ portfolio_name: "my-taxes", population_id: POPULATION.id }),
+    ]);
+  });
+
+  it("cannot be run without a population", async () => {
+    await open("", { stage: "engine", scenario: { portfolioName: "my-taxes", populationIds: [] } });
+    expect(await runButton()).toBeDisabled();
+  });
+
+  it("can be replaced by the demo from the top bar", async () => {
+    await open("", { stage: "engine", scenario: { name: "Mine" } });
+    await userEvent.click(screen.getByRole("button", { name: /switch scenario/i }));
+    await userEvent.click(await screen.findByText("Demo Scenario"));
+
+    await waitFor(() => { expect(window.location.hash).toBe("#results/runner"); });
+    expect(scenario().name).toBe(createDemoScenario().name);
+  });
+});
+
+it("offers the runs of the server for comparison", async () => {
+  results = [mockResultListItem({ run_id: "run-9", portfolio_name: "my-taxes" })];
+  await open("#results/comparison");
+  expect(await screen.findAllByText(/my-taxes/)).not.toHaveLength(0);
+});
+
+it("has one layout for phones and one for computers", async () => {
+  window.innerWidth = 375;
+  await open();
+
+  expect(document.querySelector("[data-panel-group-direction='horizontal']")).toBeNull();
+  expect(screen.getAllByText("ReformLab").length).toBeGreaterThan(0);
 });

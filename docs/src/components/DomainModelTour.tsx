@@ -9,7 +9,7 @@ const tourSteps: DriveStep[] = [
     popover: {
       title: 'Population',
       description:
-        'A dataset of representative households — income, housing, vehicles, energy use, and demographics. This is one of two inputs to the simulation pipeline.',
+        'One row per household: its income, the energy it burns, and how many real households it stands for. It is one of the two inputs of a simulation.',
       side: 'right',
     },
   },
@@ -18,7 +18,7 @@ const tourSteps: DriveStep[] = [
     popover: {
       title: 'Policy',
       description:
-        'The reform being evaluated — tax rates, exemptions, thresholds, and redistribution rules. Policies are composed into portfolios for comparison.',
+        'What is evaluated: rates by year, energies covered, what is done with the revenue. Several policies can add up.',
       side: 'right',
     },
   },
@@ -27,7 +27,7 @@ const tourSteps: DriveStep[] = [
     popover: {
       title: 'Orchestrator',
       description:
-        'The core of ReformLab. It runs your simulation year by year, feeding households through computation, behavioral response, and state transition steps.',
+        'It runs the simulation year by year. Each year starts from what the previous one left.',
     },
   },
   {
@@ -35,7 +35,7 @@ const tourSteps: DriveStep[] = [
     popover: {
       title: 'Engine',
       description:
-        'The computation backend that calculates household-level taxes and benefits. Default: OpenFisca France. Swappable via the adapter protocol.',
+        'It computes the amounts of each household for one year. OpenFisca France by default, and another engine can replace it.',
     },
   },
   {
@@ -43,7 +43,7 @@ const tourSteps: DriveStep[] = [
     popover: {
       title: 'Results',
       description:
-        'Raw simulation output — a household-by-year panel dataset with every computed variable. Stored as Parquet, cached in memory.',
+        'One row per household and per year, with a manifest of everything they depend on.',
     },
   },
   {
@@ -51,7 +51,7 @@ const tourSteps: DriveStep[] = [
     popover: {
       title: 'Indicators',
       description:
-        'Analytics computed from results — distributional, fiscal, geographic, and welfare metrics. The final output users interact with.',
+        'What the results say: change in income by tenth of households, budget of the State, and range when an input changes.',
       side: 'left',
     },
   },

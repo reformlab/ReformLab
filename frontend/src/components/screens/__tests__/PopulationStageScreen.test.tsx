@@ -1,23 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * Unit tests for PopulationStageScreen — Story 20.4.
+ * Unit tests for PopulationStageScreen.
  *
  * Tests:
- * - AC-1: Default view renders PopulationLibraryScreen with population cards
- * - AC-2: Quick Preview opens on Preview button click and shows rows
- * - AC-2: Quick Preview closes on backdrop click and Escape
- * - AC-3: Data Explorer opens on Explore button click with three tabs
- * - AC-4: Upload overlay opens and shows drag-and-drop zone
- * - AC-5: Select button updates activeScenario.populationIds and selectedPopulationId
- * - AC-5: Delete clears selection when deleting selected population
- * - AC-6: Population cards show correct origin tags
+ * - Default view renders PopulationLibraryScreen with population cards
+ * - Quick Preview opens on Preview button click and shows rows
+ * - Quick Preview closes on backdrop click and Escape
+ * - Data Explorer opens on Explore button click with three tabs
+ * - Upload overlay opens and shows drag-and-drop zone
+ * - Select button updates activeScenario.populationIds and selectedPopulationId
+ * - Delete clears selection when deleting selected population
+ * - Population cards show correct origin tags
  */
 
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { setupResizeObserver } from "@/__tests__/workflows/helpers";
 
 // ============================================================================
 // Mocks
@@ -54,8 +53,8 @@ import { useAppState } from "@/contexts/AppContext";
 import { PopulationStageScreen } from "@/components/screens/PopulationStageScreen";
 import { PopulationExplorer } from "@/components/population/PopulationExplorer";
 import { deletePopulation, getPopulationPreview } from "@/api/populations";
-import { mockPopulations } from "@/data/mock-data";
-import { mockPopulationPreview } from "@/data/mock-population-explorer";
+import { mockPopulations } from "@/__tests__/mock-library";
+import { mockPopulationPreview } from "@/__tests__/mock-population-explorer";
 import type { WorkspaceScenario } from "@/types/workspace";
 import type { GenerationResult } from "@/api/types";
 
@@ -138,31 +137,12 @@ function makeDefaultAppState(overrides: Partial<ReturnType<typeof useAppState>> 
     createNewScenario: vi.fn(),
     cloneCurrentScenario: vi.fn(),
     templates: [],
-    parameters: [],
-    parameterValues: {},
-    setParameterValue: vi.fn(),
-    scenarios: [],
-    selectedTemplateId: "",
-    selectTemplate: vi.fn(),
-    selectedScenarioId: "",
-    setSelectedScenarioId: vi.fn(),
-    cloneScenario: vi.fn(),
-    deleteScenario: vi.fn(),
-    templatesLoading: false,
-    parametersLoading: false,
     refetchPopulations: vi.fn().mockResolvedValue(undefined),
-    refetchTemplates: vi.fn(),
-    dataFusionSourcesLoading: false,
     portfolios: [],
-    portfoliosLoading: false,
     refetchPortfolios: vi.fn(),
     results: [],
-    resultsLoading: false,
     refetchResults: vi.fn(),
-    selectedPortfolioName: null,
     setSelectedPortfolioName: vi.fn(),
-    selectedComparisonRunIds: [],
-    setSelectedComparisonRunIds: vi.fn(),
     apiConnected: false,
     ...overrides,
   };
@@ -179,10 +159,6 @@ function renderScreen(overrides: Partial<ReturnType<typeof useAppState>> = {}) {
 // Setup
 // ============================================================================
 
-beforeAll(() => {
-  setupResizeObserver();
-});
-
 beforeEach(() => {
   vi.clearAllMocks();
 });
@@ -191,8 +167,8 @@ beforeEach(() => {
 // Tests
 // ============================================================================
 
-describe("PopulationStageScreen — Story 20.4", () => {
-  describe("AC-1: Population Library as default entry point", () => {
+describe("PopulationStageScreen", () => {
+  describe("Population Library as default entry point", () => {
     it("renders Population Library heading with population cards by default", () => {
       renderScreen();
       expect(screen.getByText("Population Library")).toBeInTheDocument();
@@ -223,7 +199,7 @@ describe("PopulationStageScreen — Story 20.4", () => {
     });
   });
 
-  describe("AC-2: Quick Preview slide-over", () => {
+  describe("Quick Preview slide-over", () => {
     it("opens Quick Preview on Preview button click", async () => {
       const user = userEvent.setup();
       renderScreen();
@@ -290,14 +266,14 @@ describe("PopulationStageScreen — Story 20.4", () => {
     });
   });
 
-  describe("AC-3: Full Data Explorer opens with three tabs", () => {
+  describe("Full Data Explorer opens with three tabs", () => {
     it("opens PopulationExplorer on Explore button click", async () => {
       const navigateTo = vi.fn();
       const user = userEvent.setup();
       renderScreen({ navigateTo });
       const exploreButtons = screen.getAllByTitle(/full data explorer/i);
       await user.click(exploreButtons[0]);
-      // Story 27.8: Explore button now navigates to "inspect" instead of "population-explorer"
+      // Explore button now navigates to "inspect" instead of "population-explorer"
       expect(navigateTo).toHaveBeenCalledWith("population", "inspect");
     });
 
@@ -309,7 +285,7 @@ describe("PopulationStageScreen — Story 20.4", () => {
     });
   });
 
-  describe("AC-3: PopulationExplorer standalone — three tabs (AC-3)", () => {
+  describe("PopulationExplorer standalone — three tabs", () => {
     it("renders Table, Profile, and Summary tabs when a populationId is provided", () => {
       render(<PopulationExplorer populationId="fr-synthetic-2024" onBack={vi.fn()} />);
       expect(screen.getByRole("tab", { name: /table/i })).toBeInTheDocument();
@@ -318,7 +294,7 @@ describe("PopulationStageScreen — Story 20.4", () => {
     });
   });
 
-  describe("AC-4: Upload flow overlay", () => {
+  describe("Upload flow overlay", () => {
     it("opens Upload overlay on Upload button click", async () => {
       const user = userEvent.setup();
       renderScreen();
@@ -351,7 +327,7 @@ describe("PopulationStageScreen — Story 20.4", () => {
     });
   });
 
-  describe("AC-5: Scenario integration", () => {
+  describe("Scenario integration", () => {
     it("Select button calls updateScenarioField and setSelectedPopulationId", async () => {
       const updateScenarioField = vi.fn();
       const setSelectedPopulationId = vi.fn();
@@ -410,7 +386,7 @@ describe("PopulationStageScreen — Story 20.4", () => {
     });
   });
 
-  describe("AC-6: Evidence placeholder tags", () => {
+  describe("Evidence placeholder tags", () => {
     it("shows [Built-in] tag for pre-loaded populations", () => {
       renderScreen();
       const builtInTags = screen.getAllByText("[Built-in]");
@@ -425,10 +401,10 @@ describe("PopulationStageScreen — Story 20.4", () => {
   });
 
   // ============================================================================
-  // Story 27.8: New two-step flow (Source → Inspect)
+  // New two-step flow (Source → Inspect)
   // ============================================================================
 
-  describe("Story 27.8: Source → Inspect flow", () => {
+  describe("Source → Inspect flow", () => {
     it("renders PopulationLibraryScreen when activeSubView is 'source'", () => {
       renderScreen({ activeSubView: "source" });
       expect(screen.getByText("Population Library")).toBeInTheDocument();
@@ -465,7 +441,7 @@ describe("PopulationStageScreen — Story 20.4", () => {
       expect(screen.getByText(sentence)).toBeInTheDocument();
     });
 
-    it("renders empty state when activeSubView is 'inspect' without selected population (AC-9)", () => {
+    it("renders empty state when activeSubView is 'inspect' without selected population", () => {
       renderScreen({ activeSubView: "inspect", selectedPopulationId: "" });
       expect(screen.getByText(/select a population to explore/i)).toBeInTheDocument();
       expect(screen.getByRole("button", { name: /back to library/i })).toBeInTheDocument();
@@ -484,7 +460,7 @@ describe("PopulationStageScreen — Story 20.4", () => {
       expect(screen.getByText("Data Fusion Workbench")).toBeInTheDocument();
     });
 
-    // AC-4 is tested via DataFusionWorkbench integration - handleDataFusionGenerated
+    // Tested via DataFusionWorkbench integration - handleDataFusionGenerated
     // sets selectedPopulationId and navigates to 'inspect' when generation completes
     it("Build New button navigates to 'data-fusion' sub-view", () => {
       const navigateTo = vi.fn();
@@ -496,10 +472,10 @@ describe("PopulationStageScreen — Story 20.4", () => {
   });
 
   // ============================================================================
-  // Story 27.8: URL hash migration tests (AppContext integration)
+  // URL hash migration tests (AppContext integration)
   // ============================================================================
 
-  describe("Story 27.8: URL hash migration (via AppContext)", () => {
+  describe("URL hash migration (via AppContext)", () => {
     it("activeSubView 'inspect' renders PopulationExplorer when population selected", () => {
       renderScreen({
         activeSubView: "inspect",

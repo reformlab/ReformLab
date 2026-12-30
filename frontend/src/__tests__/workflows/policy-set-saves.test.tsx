@@ -21,7 +21,6 @@ const TEMPLATE = {
   parameter_count: 0,
   description: "",
   parameter_groups: [],
-  is_custom: false,
   runtime_availability: "live_ready",
   availability_reason: null,
   default_policy: { rate_schedule, covered_categories, exemptions, thresholds, ...extra_params },

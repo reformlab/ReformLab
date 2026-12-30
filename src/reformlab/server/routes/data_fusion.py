@@ -1,17 +1,17 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""Data fusion API routes for Story 17.1 — Data Fusion Workbench GUI.
+"""Data fusion API routes of the data fusion screen.
 
 Provides endpoints for browsing available data sources, querying merge method
 descriptions, and executing the population generation pipeline.
 
-All endpoints wrap the Epic 11 population generation library without importing
+All endpoints wrap the population generation library without importing
 OpenFisca — computation stays inside the population module.
 
 References:
-    Story 17.1 — AC-1 (data source browsing), AC-2 (variable overlap),
-    AC-3 (merge method explanation), AC-4 (generation feedback),
-    AC-5 (population preview and validation).
+    data source browsing, variable overlap,
+    merge method explanation, generation feedback,
+    population preview and validation.
 """
 
 from __future__ import annotations
@@ -52,37 +52,6 @@ router = APIRouter()
 _VALID_PROVIDERS = frozenset({"insee", "eurostat", "ademe", "sdes"})
 _VALID_MERGE_METHODS = frozenset({"uniform", "ipf", "conditional"})
 
-# ============================================================================
-# Provider evidence mapping (Story 21.2 / AC6)
-# ============================================================================
-# All current providers are open-official/fetched/production-safe with structural data class
-_PROVIDER_EVIDENCE: dict[str, dict[str, str]] = {
-    "insee": {
-        "origin": "open-official",
-        "access_mode": "fetched",
-        "trust_status": "production-safe",
-        "data_class": "structural",
-    },
-    "eurostat": {
-        "origin": "open-official",
-        "access_mode": "fetched",
-        "trust_status": "production-safe",
-        "data_class": "structural",
-    },
-    "ademe": {
-        "origin": "open-official",
-        "access_mode": "fetched",
-        "trust_status": "production-safe",
-        "data_class": "structural",
-    },
-    "sdes": {
-        "origin": "open-official",
-        "access_mode": "fetched",
-        "trust_status": "production-safe",
-        "data_class": "structural",
-    },
-}
-
 
 def _problem_detail(what: str, why: str, fix: str) -> dict[str, str]:
     """Build the standard API error detail payload."""
@@ -111,22 +80,9 @@ def _describe_assumption(assumption: Any) -> str:
 def _build_source_item(provider: str, dataset_id: str, dataset: Any) -> DataSourceItem:
     """Convert a catalog dataset entry to a DataSourceItem response model.
 
-    Story 21.2 / AC6: Populates evidence metadata from provider catalog.
+    Populates evidence metadata from provider catalog.
     """
     col_count = len(dataset.columns) if hasattr(dataset, "columns") else 0
-
-    # Story 21.2 code review fix: Fail-fast for unknown providers instead of silent INSEE fallback
-    if provider not in _PROVIDER_EVIDENCE:
-        raise HTTPException(
-            status_code=422,
-            detail=_problem_detail(
-                "Unknown provider evidence mapping",
-                f"Provider {provider!r} has no evidence classification mapping",
-                f"Use one of: {sorted(_VALID_PROVIDERS)}",
-            ),
-        )
-
-    evidence = _PROVIDER_EVIDENCE[provider]
     return DataSourceItem(
         id=dataset_id,
         provider=provider,
@@ -135,11 +91,9 @@ def _build_source_item(provider: str, dataset_id: str, dataset: Any) -> DataSour
         variable_count=col_count,
         record_count=None,
         source_url=dataset.url,
-        # Story 21.2 / AC6: Evidence fields from provider mapping
-        origin=evidence["origin"],
-        access_mode=evidence["access_mode"],
-        trust_status=evidence["trust_status"],
-        data_class="structural",  # All fusion sources are structural in current phase
+        origin="open-official",
+        access_mode="fetched",
+        trust_status="production-safe",
     )
 
 
@@ -387,7 +341,7 @@ def _execute_pipeline(request: GeneratePopulationRequest) -> Any:
 async def list_sources() -> dict[str, dict[str, list[DataSourceItem]]]:
     """List all available data sources grouped by provider.
 
-    AC-1: Returns datasets from INSEE, Eurostat, ADEME, and SDES with
+    Returns datasets from INSEE, Eurostat, ADEME, and SDES with
     metadata (name, description, variable count, source URL).
     """
     from reformlab.population import (
@@ -426,7 +380,7 @@ async def list_sources() -> dict[str, dict[str, list[DataSourceItem]]]:
 async def get_source_detail(provider: str, dataset_id: str) -> DataSourceDetail:
     """Return dataset detail including column schema.
 
-    AC-1/AC-2: Column names, types, and descriptions for a specific dataset.
+    Column names, types, and descriptions for a specific dataset.
     """
     if provider not in _VALID_PROVIDERS:
         raise HTTPException(
@@ -621,7 +575,7 @@ async def profile_data_source(provider: str, dataset_id: str) -> PopulationProfi
 async def list_merge_methods() -> dict[str, list[MergeMethodInfo]]:
     """Return available merge methods with plain-language descriptions.
 
-    AC-3: Each method includes assumption statements, trade-off descriptions,
+    Each method includes assumption statements, trade-off descriptions,
     and configurable parameter specifications.
     """
     return {"methods": _MERGE_METHODS}
@@ -631,11 +585,11 @@ async def list_merge_methods() -> dict[str, list[MergeMethodInfo]]:
 async def generate_population(request: GeneratePopulationRequest) -> GeneratePopulationResponse:
     """Execute the population generation pipeline and return results.
 
-    AC-4/AC-5: Runs synchronously. Returns step log, assumption chain,
+    Runs synchronously. Returns step log, assumption chain,
     population summary, and validation results on success; structured
     error (what/why/fix) on failure.
 
-    AC-6: Same seed + configuration → bit-for-bit identical results.
+    Same seed + configuration → bit-for-bit identical results.
     """
     from reformlab.population import (
         DataSourceError,

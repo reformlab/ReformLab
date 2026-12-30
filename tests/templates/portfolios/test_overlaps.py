@@ -4,13 +4,12 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
-from reformlab.templates.portfolios import PolicyConfig, PolicyPortfolio, find_overlaps, load_portfolio
+from reformlab.templates.portfolios import PolicyPortfolio, find_overlaps
 from reformlab.templates.schema import (
     CarbonTaxParameters,
+    PolicyConfig,
     PolicyParameters,
     RebateParameters,
     SubsidyParameters,
@@ -80,20 +79,3 @@ def test_two_policies_of_the_same_type_add_up_even_when_they_do_not_say_what_the
     (overlap,) = find_overlaps(_set(*twice))
 
     assert "are of the same type in 2026" in overlap.description
-
-
-def test_a_file_with_two_taxes_opens(tmp_path: Path) -> None:
-    path = tmp_path / "set.yaml"
-    path.write_text(
-        """
-name: "Two taxes"
-version: "1.0"
-policies:
-  - policy_type: carbon_tax
-    policy: {rate_schedule: {2026: 50}, covered_categories: [transport_fuel]}
-  - policy_type: carbon_tax
-    policy: {rate_schedule: {2026: 60}, covered_categories: [transport_fuel]}
-"""
-    )
-
-    assert len(find_overlaps(load_portfolio(path))) == 1

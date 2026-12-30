@@ -3,8 +3,8 @@
 /**
  * Tests for PopulationLibraryScreen component.
  *
- * Story 20.4 — AC-1, AC-5, AC-6: Population library with grid of population cards.
- * Story 22.4 — AC-6, AC-8: Quick Test Population special treatment.
+ * Population library with grid of population cards.
+ * Quick Test Population special treatment.
  */
 
 import { render, screen } from "@testing-library/react";
@@ -62,7 +62,7 @@ function baseProps(overrides: Partial<PopulationLibraryScreenProps> = {}): Popul
 }
 
 // ============================================================================
-// Story 20.4: Basic rendering
+// Basic rendering
 // ============================================================================
 
 describe("PopulationLibraryScreen - basic rendering", () => {
@@ -89,10 +89,10 @@ describe("PopulationLibraryScreen - basic rendering", () => {
 });
 
 // ============================================================================
-// Story 22.4: Quick Test Population special treatment
+// Quick Test Population special treatment
 // ============================================================================
 
-describe("PopulationLibraryScreen - Quick Test Population (Story 22.4)", () => {
+describe("PopulationLibraryScreen - Quick Test Population", () => {
   it("renders Quick Test Population with demo-only trust status badge", () => {
     render(<PopulationLibraryScreen {...baseProps()} />);
     const demoOnlyBadges = screen.getAllByText("Demo Only");
@@ -185,7 +185,7 @@ describe("PopulationLibraryScreen - Quick Test Population (Story 22.4)", () => {
 });
 
 // ============================================================================
-// Story 20.4: Population card interactions
+// Population card interactions
 // ============================================================================
 
 describe("PopulationLibraryScreen - population card interactions", () => {

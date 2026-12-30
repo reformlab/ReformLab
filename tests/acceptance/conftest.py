@@ -21,7 +21,6 @@ def api(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[TestClient]
     """Authenticated client on a fresh server that uses its default adapter."""
     from reformlab.server.app import create_app
     from reformlab.server.result_store import ResultStore
-    from reformlab.templates.registry import ScenarioRegistry
 
     monkeypatch.setenv("REFORMLAB_PASSWORD", _PASSWORD)
     monkeypatch.setenv("REFORMLAB_DATA_DIR", str(_REPO_ROOT / "data"))
@@ -32,7 +31,7 @@ def api(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[TestClient]
     monkeypatch.setattr(deps, "_adapter", None)
     monkeypatch.setattr(deps, "_population_resolver", None)
     monkeypatch.setattr(deps, "_result_store", ResultStore(base_dir=tmp_path / "results"))
-    monkeypatch.setattr(deps, "_registry", ScenarioRegistry(tmp_path / "registry"))
+    monkeypatch.setenv("REFORMLAB_REGISTRY_PATH", str(tmp_path / "registry"))
 
     client = TestClient(create_app(), raise_server_exceptions=False)
     login = client.post("/api/auth/login", json={"password": _PASSWORD})

@@ -11,6 +11,7 @@ from __future__ import annotations
 import io
 import json
 import re
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -25,7 +26,7 @@ from reformlab.governance.replication import (
     reproduce_from_package,
 )
 from reformlab.server import dependencies as deps
-from reformlab.templates.schema import unregister_policy_type
+from reformlab.templates import schema
 
 _ROOT = Path(__file__).resolve().parents[2]
 _POPULATION = "fr-deciles-2017"
@@ -189,43 +190,22 @@ def test_two_taxes_add_up_and_compare_with_one(api: TestClient) -> None:
     assert central == pytest.approx(_revenue(api, both))
     assert min(data["revenue"]) < min(central) and max(data["revenue"]) > max(central)
 
-    # Welfare compares the income left after every policy, so adding the tax on gas costs its revenue.
-    welfare = api.post("/api/comparison", json={"baseline_run_id": one, "reform_run_id": both})
-    assert welfare.status_code == 200, welfare.text
-    data = welfare.json()["data"]
-    pairs = zip(data["metric"], data["value"], strict=True)
-    change = sum(value for metric, value in pairs if metric == "net_change")
-    assert change == pytest.approx(-totals[1])
-
-    side_by_side = api.post(
-        "/api/comparison/portfolios",
-        json={"run_ids": [one, both], "indicator_types": ["fiscal", "distributional"]},
-    )
+    side_by_side = api.post("/api/comparison", json={"run_ids": [one, both]})
     assert side_by_side.status_code == 200, side_by_side.text
-    assert side_by_side.json()["portfolio_labels"] == ["fuel", "fuel-and-gas"]
+    assert side_by_side.json()["labels"] == ["fuel", "fuel-and-gas"]
+    tables = side_by_side.json()["comparisons"]
+    years = [row for row, metric in enumerate(tables["fiscal"]["metric"]) if metric == "revenue"]
+    for column, run in (("fuel", one), ("delta_fuel-and-gas", other)):
+        assert [tables["fiscal"][column][row] for row in years] == pytest.approx(_revenue(api, run))
+    # Welfare compares the income left after every policy, so adding the tax on gas costs its revenue.
+    pairs = zip(tables["welfare"]["metric"], tables["welfare"]["fuel-and-gas"], strict=True)
+    assert sum(value for metric, value in pairs if metric == "net_change") == pytest.approx(-totals[1])
 
 
-def test_the_check_before_a_run_agrees_with_the_run(api: TestClient) -> None:
+def test_only_the_carbon_tax_can_be_run_from_a_policy_set(api: TestClient) -> None:
     cases = {"carbon-tax-flat-no-redistribution": True, "subsidy-energy-retrofit": False}
     for template, expected in cases.items():
         _save(api, template, [_add_template(api, template)])
-        response = api.post(
-            "/api/validation/preflight",
-            json={
-                "scenario": {
-                    "portfolioName": template,
-                    "populationIds": [_POPULATION],
-                    "engineConfig": {
-                        "startYear": 2026,
-                        "endYear": 2027,
-                        "investmentDecisionsEnabled": False,
-                    },
-                },
-                "population_id": _POPULATION,
-            },
-        )
-        assert response.status_code == 200, response.text
-        assert response.json()["passed"] is expected, response.text
         assert (_launch(api, portfolio_name=template).status_code == 200) is expected
 
 
@@ -236,7 +216,7 @@ def test_mistakes_are_explained(api: TestClient) -> None:
 
     deleted = _launch(api, portfolio_name="my-taxes")
     assert deleted.status_code == 404
-    assert deleted.json()["detail"]["what"] == "Policy set 'my-taxes' not found"
+    assert deleted.json()["what"] == "Policy set 'my-taxes' not found"
     assert "/api/" not in deleted.text
 
     no_policy = _launch(api)
@@ -277,6 +257,14 @@ def test_the_explorer_describes_each_column(api: TestClient) -> None:
     assert sum(entry["count"] for entry in heating["value_counts"]) == 100_000
 
 
+def test_a_run_names_the_columns_missing_from_a_table(api: TestClient) -> None:
+    file = b"household_id,emissions\n1,2.5\n2,3.5\n"
+    uploaded = api.post("/api/populations/upload", files={"file": ("mine.csv", file)}).json()
+    refused = _launch(api, uploaded["id"], template_name="carbon-tax-flat-no-redistribution")
+    assert refused.status_code == 422
+    assert "missing column(s) income, carbon_emissions" in refused.json()["why"]
+
+
 def test_rows_without_a_value_are_counted_too(api: TestClient) -> None:
     households = pa.table(
         {
@@ -297,16 +285,21 @@ def test_rows_without_a_value_are_counted_too(api: TestClient) -> None:
 
 
 def test_a_policy_set_of_a_forgotten_type_does_not_hide_the_others(api: TestClient) -> None:
-    """The types created through the API are lost when the server restarts."""
-    custom = {"name": "forgotten_type", "parameters": [{"name": "amount"}]}
-    assert api.post("/api/templates/custom", json=custom).status_code == 201
+    """A type that a Python program added is unknown to the next server."""
+
+    @dataclass(frozen=True)
+    class Amount(schema.PolicyParameters, policy_type="forgotten_type"):
+        amount: float = 1.0
+
     try:
         _save(api, "lost", [{"type": "forgotten_type", "rates": {"2026": 1}, "parameters": {"amount": 2.0}}])
         _save(api, "kept", [_add_template(api, "carbon-tax-flat-no-redistribution")])
     finally:
-        unregister_policy_type("forgotten_type")
+        del schema._CLASSES["forgotten_type"]
     assert [entry["name"] for entry in api.get("/api/portfolios").json()] == ["kept"]
-    assert api.get("/api/portfolios/lost").status_code == 404
+    lost = api.get("/api/portfolios/lost")
+    assert lost.status_code == 422
+    assert "forgotten_type" in lost.json()["why"]
 
 
 def test_a_run_is_reproduced_from_its_package(api: TestClient, tmp_path: Path) -> None:
@@ -325,12 +318,12 @@ def test_a_run_is_reproduced_from_its_package(api: TestClient, tmp_path: Path) -
     }.items():
         result = deps.get_result_store().load_from_disk(_run_id(_launch(api, **policy)))
         assert result is not None
-        packages[name] = import_replication_package(export_replication_package(result, tmp_path).package_path)
+        packages[name] = import_replication_package(export_replication_package(result, tmp_path))
     for name, package in packages.items():
         again = reproduce_from_package(package, deps.get_adapter(), population_path=population)
-        assert again.passed, (name, again.discrepancies)
-        assert again.reproduced_result is not None
-        assert again.reproduced_result.manifest.policy == package.manifest.policy
+        assert again.passed, (name, again.differences)
+        assert again.result is not None
+        assert again.result.manifest.policy == package.manifest.policy
 
 
 def test_a_composed_policy_set_is_simulated_without_being_saved(api: TestClient) -> None:
@@ -351,8 +344,8 @@ def test_a_composed_policy_set_is_simulated_without_being_saved(api: TestClient)
     assert overlap["description"].endswith("their amounts add up.")
 
     empty = _launch(api, **_composed([]))
-    assert empty.status_code == 400
-    assert empty.json()["detail"]["fix"] == "Add at least 1 policy to the portfolio"
+    assert empty.status_code == 422
+    assert empty.json()["fix"] == "Add at least one policy"
 
 
 def test_a_setting_that_a_run_would_ignore_is_refused(api: TestClient) -> None:

@@ -12,7 +12,7 @@ import type {
   CompositionEntry,
   PortfolioDetailResponse,
 } from "@/api/types";
-import type { Template } from "@/data/mock-data";
+import type { Template } from "@/types/library";
 import { usePortfolioDialog } from "../usePortfolioDialog";
 
 vi.mock("@/api/portfolios", () => ({
@@ -44,7 +44,6 @@ const mockTemplates: Template[] = [
     description: "Carbon tax",
     parameterCount: 2,
     parameterGroups: ["Mechanism"],
-    is_custom: false,
     runtime_availability: "live_ready",
     availability_reason: null,
   },
@@ -55,7 +54,6 @@ const mockTemplates: Template[] = [
     description: "Subsidy",
     parameterCount: 1,
     parameterGroups: ["Mechanism"],
-    is_custom: false,
     runtime_availability: "live_ready",
     availability_reason: null,
   },

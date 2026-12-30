@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/** Tests for SimulationRunnerScreen — Story 20.6, AC-2. */
+/** Tests for SimulationRunnerScreen. */
 
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -39,19 +39,11 @@ vi.mock("@/api/results", () => ({
     adapter_version: "1.0.0",
     started_at: "2026-03-07T22:00:00Z",
     finished_at: "2026-03-07T22:00:01Z",
-    indicators: null,
     columns: null,
     column_count: null,
   }),
   deleteResult: vi.fn().mockResolvedValue(undefined),
 }));
-
-// Recharts ResizeObserver polyfill
-globalThis.ResizeObserver ??= class {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-};
 
 const state = vi.hoisted(() => ({ unsavedPolicies: null as unknown }));
 // Mock AppContext
@@ -75,7 +67,6 @@ vi.mock("@/contexts/AppContext", () => ({
       policyType: "carbon_tax",
       lastRunId: null,
     },
-    updateExecutionCell: vi.fn(),
     refetchResults: vi.fn(() => Promise.resolve()),
     templates: [],
     updateScenarioField: vi.fn(),

@@ -7,8 +7,6 @@
  * Scenario → Run / Results / Compare) with completion indicators, summary lines,
  * and connecting lines between steps.
  * Supports a collapsed variant that shows only step indicator icons.
- *
- * Story 20.1 — AC-1, refactored from Story 18.1.
  */
 
 import { Check, Circle } from "lucide-react";
@@ -37,11 +35,11 @@ export interface WorkflowNavRailProps {
   results: ResultListItem[];
   activeScenario: WorkspaceScenario | null;
   populations: PopulationItem[];
-  activeSubView: SubView | null; // Story 27.8 - for active sub-step indication
+  activeSubView: SubView | null; // For active sub-step indication
 }
 
 // ============================================================================
-// Completion logic (Story 27.6: four-state model with stageTouched)
+// Completion logic
 // ============================================================================
 
 type StageStatus = "not-started" | "active" | "complete" | "incomplete";
@@ -49,7 +47,7 @@ type StageStatus = "not-started" | "active" | "complete" | "incomplete";
 /**
  * Get the completion status for a stage.
  *
- * Story 27.6: A stage is "complete" (green) only when:
+ * A stage is "complete" (green) only when:
  * - It has data satisfied AND
  * - The user has explicitly touched it (stageTouched[key] === true)
  *
@@ -81,8 +79,8 @@ function getStageStatus(
       dataSatisfied = composedPolicyName(activeScenario) !== null;
       break;
     case "population":
-      // AC-5 (Story 20.4): primary signal is activeScenario.populationIds
-      // Story 27.6: For new scenarios (with stageTouched), only use durable state,
+      // Primary signal is activeScenario.populationIds
+      // For new scenarios (with stageTouched), only use durable state,
       // not transient UI selector. For legacy scenarios, keep selector fallback.
       if (hasStageTouched) {
         // New path: only durable scenario state
@@ -207,7 +205,7 @@ function StepIndicator({ stageKey, index, status }: StepIndicatorProps) {
         status === "active" && "bg-blue-500 text-white",
         // Incomplete: gray border, white background
         status === "incomplete" && "border-2 border-slate-300 bg-white text-slate-500",
-        // Not started (Story 27.6): dashed border, no fill, smaller dot
+        // Not started: dashed border, no fill, smaller dot
         status === "not-started" && "border border-dashed border-slate-200 bg-transparent text-slate-400",
       )}
     >
@@ -217,7 +215,7 @@ function StepIndicator({ stageKey, index, status }: StepIndicatorProps) {
 }
 
 // ============================================================================
-// SubStepIndicator sub-component — Story 22.4
+// SubStepIndicator sub-component
 // ============================================================================
 
 interface SubStepIndicatorProps {
@@ -226,7 +224,7 @@ interface SubStepIndicatorProps {
   disabled: boolean;
   onClick: () => void;
   testId: string;
-  disabledTooltip?: string; // Story 22.4: Tooltip text for disabled state
+  disabledTooltip?: string; // Tooltip text for disabled state
 }
 
 function SubStepIndicator({ label, active, disabled, onClick, testId, disabledTooltip }: SubStepIndicatorProps) {
@@ -290,7 +288,7 @@ export function WorkflowNavRail({
           : getSummary(stage.key, selectedPopulationId, dataFusionResult, portfolios, results, activeScenario, populations);
         const isLast = index === STAGES.length - 1;
 
-        // Story 27.8: Population sub-steps (Source, Inspect)
+        // Population sub-steps (Source, Inspect)
         const showPopulationSubSteps = !collapsed && stage.key === "population" && active;
 
         return (
@@ -335,7 +333,7 @@ export function WorkflowNavRail({
                       {summary}
                     </span>
                   )}
-                  {/* Story 27.8: Population sub-steps rendered under main stage label */}
+                  {/* Population sub-steps rendered under main stage label */}
                   {showPopulationSubSteps && (
                     <div className="mt-2 flex flex-col gap-1 pl-6">
                       {POPULATION_SUB_STEPS.map((subStep) => {
@@ -376,7 +374,7 @@ export function WorkflowNavRail({
               )}
             </div>
 
-            {/* Story 22.4: Connecting line after Population stage with sub-steps */}
+            {/* Connecting line after Population stage with sub-steps */}
             {showPopulationSubSteps && !isLast && (
               <div className="ml-[3.5rem] mt-1 w-0.5 flex-1 border-l-2 border-slate-200" style={{ minHeight: "1rem" }} />
             )}

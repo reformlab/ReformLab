@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * Unit tests for PopulationDataTable — Story 20.4.
+ * Unit tests for PopulationDataTable.
  *
  * Tests:
  * - Renders rows and column headers from mock data
@@ -15,7 +15,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PopulationDataTable } from "@/components/population/PopulationDataTable";
-import { mockPopulationPreview } from "@/data/mock-population-explorer";
+import { mockPopulationPreview } from "@/__tests__/mock-population-explorer";
 
 // ============================================================================
 // Setup
@@ -29,7 +29,7 @@ beforeEach(() => {
 // Tests
 // ============================================================================
 
-describe("PopulationDataTable — Story 20.4", () => {
+describe("PopulationDataTable", () => {
   const defaultProps = {
     rows: mockPopulationPreview.rows,
     columns: mockPopulationPreview.columns,

@@ -4,7 +4,6 @@
  * PopulationDataTable — TanStack Table-based paginated, sortable, filterable table.
  *
  * Table View tab within the Full Data Explorer.
- * Story 20.4 — AC-3(a).
  */
 
 import { useMemo, useState } from "react";

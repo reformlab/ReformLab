@@ -17,10 +17,10 @@ from fastapi import HTTPException
 
 if TYPE_CHECKING:
     from reformlab.computation.adapter import ComputationAdapter
-    from reformlab.interfaces.api import SimulationResult
+    from reformlab.interfaces.result import SimulationResult
     from reformlab.server.population_resolver import PopulationResolver
     from reformlab.server.result_store import ResultStore
-    from reformlab.templates.registry import ScenarioRegistry
+    from reformlab.templates.portfolios import PolicySetStore
 
 logger = logging.getLogger(__name__)
 
@@ -79,7 +79,6 @@ class ResultCache:
 _result_cache = ResultCache(max_size=10)
 _adapter: ComputationAdapter | None = None
 _result_store: ResultStore | None = None
-_registry: ScenarioRegistry | None = None
 _population_resolver: PopulationResolver | None = None
 
 
@@ -98,14 +97,11 @@ def get_result_store() -> ResultStore:
     return _result_store
 
 
-def get_registry() -> ScenarioRegistry:
-    """Return the global scenario registry (lazy-initialized)."""
-    global _registry  # noqa: PLW0603
-    if _registry is None:
-        from reformlab.templates.registry import ScenarioRegistry
+def get_policy_sets() -> PolicySetStore:
+    """Return the store of the policy sets saved by the user."""
+    from reformlab.templates.portfolios import PolicySetStore
 
-        _registry = ScenarioRegistry()
-    return _registry
+    return PolicySetStore()
 
 
 def get_population_resolver() -> PopulationResolver:
@@ -139,87 +135,23 @@ def get_adapter() -> ComputationAdapter:
 
 
 def _create_adapter() -> ComputationAdapter:
-    """Create the default computation adapter based on REFORMLAB_RUNTIME_MODE.
-
-    Story 23.4: Defaults to live OpenFiscaApiAdapter, supports replay mode
-    via REFORMLAB_RUNTIME_MODE env var.
+    """Create OpenFisca with the French law.
 
     Raises:
-        HTTPException: 503 when the adapter cannot be created. A mock would answer
-            with made-up figures that look like results.
+        HTTPException: 503 when it cannot start. A mock would answer with made-up figures that
+            look like results.
     """
-    runtime_mode = os.environ.get("REFORMLAB_RUNTIME_MODE", "live").strip().lower()
-    if runtime_mode not in ("live", "replay"):
-        logger.warning("Invalid REFORMLAB_RUNTIME_MODE=%s, defaulting to 'live'", runtime_mode)
-        runtime_mode = "live"
+    from reformlab.interfaces.api import create_adapter
 
-    from reformlab.computation.exceptions import CompatibilityError
-
-    create = _create_replay_adapter if runtime_mode == "replay" else _create_live_adapter
     try:
-        adapter = create()
-    except (ImportError, CompatibilityError, OSError, RuntimeError, ValueError, KeyError) as exc:
-        logger.exception("event=adapter_unavailable mode=%s", runtime_mode)
+        return create_adapter()
+    except Exception as exc:
+        logger.exception("event=adapter_unavailable")
         raise HTTPException(
             status_code=503,
             detail={
                 "what": "No computation engine",
-                "why": f"The {runtime_mode} engine cannot start: {exc}",
-                "fix": "Install OpenFisca on the server: uv sync --extra server --extra openfisca"
-                if runtime_mode == "live"
-                else "Provide the precomputed files, or remove REFORMLAB_RUNTIME_MODE",
+                "why": f"OpenFisca cannot start: {exc}",
+                "fix": "Install OpenFisca on the server: uv sync --extra server --extra openfisca",
             },
         ) from exc
-    logger.info("Using %s adapter", runtime_mode)
-    return adapter
-
-
-def _create_live_adapter() -> ComputationAdapter:
-    """Create the live OpenFiscaApiAdapter for default web execution.
-
-    Story 23.4: Live adapter uses OpenFiscaApiAdapter with default
-    output variables matching the normalizer's mapping.
-    """
-    from reformlab.computation.openfisca_api_adapter import OpenFiscaApiAdapter
-    from reformlab.computation.result_normalizer import _DEFAULT_LIVE_OUTPUT_VARIABLES
-
-    return OpenFiscaApiAdapter(
-        country_package="openfisca_france",
-        output_variables=_DEFAULT_LIVE_OUTPUT_VARIABLES,
-    )
-
-
-def _create_replay_adapter() -> ComputationAdapter:
-    """Create the precomputed OpenFiscaAdapter for explicit replay mode.
-
-    Story 23.4: Replay adapter reads precomputed CSV/Parquet files.
-    Raises FileNotFoundError eagerly when data_dir is missing or empty.
-    """
-    from reformlab.computation.openfisca_adapter import OpenFiscaAdapter
-
-    data_dir = _resolve_adapter_data_dir()
-    if not data_dir.is_dir():
-        raise FileNotFoundError(f"Replay data directory does not exist: {data_dir}")
-    if not any(data_dir.glob("*.csv")) and not any(data_dir.glob("*.parquet")):
-        raise FileNotFoundError(f"No precomputed data files (CSV/Parquet) in {data_dir}")
-    return OpenFiscaAdapter(data_dir)
-
-
-def _resolve_adapter_data_dir() -> Path:
-    """Resolve the server-side OpenFisca data directory.
-
-    Precedence:
-    1. ``REFORMLAB_OPENFISCA_DATA_DIR`` when explicitly provided.
-    2. ``<REFORMLAB_DATA_DIR>/openfisca`` when that subdirectory exists.
-    3. ``REFORMLAB_DATA_DIR`` (or ``data`` by default) for backward compatibility.
-    """
-    explicit_dir = os.environ.get("REFORMLAB_OPENFISCA_DATA_DIR")
-    if explicit_dir:
-        return Path(explicit_dir)
-
-    base_dir = Path(os.environ.get("REFORMLAB_DATA_DIR", "data"))
-    nested_dir = base_dir / "openfisca"
-    if nested_dir.is_dir():
-        return nested_dir
-
-    return base_dir

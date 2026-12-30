@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * Policy type normalization utilities (Story 27.11, Task 1).
+ * Policy type normalization utilities.
  *
  * Handles three formats in the codebase:
  * - Kebab-case (Template.type): "carbon-tax" → "carbon_tax"

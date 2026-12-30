@@ -3,7 +3,7 @@
 /**
  * SyntheticBadge — indicates whether a population is synthetic or observed.
  *
- * Story 21.4: Visual indicator for synthetic vs observed populations.
+ * Visual indicator for synthetic vs observed populations.
  * Used in comparison view to help users understand which populations they're comparing.
  */
 

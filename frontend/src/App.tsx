@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 
 import { LeftPanel } from "@/components/layout/LeftPanel";
 import { MainContent } from "@/components/layout/MainContent";
@@ -20,8 +19,7 @@ import { MobileStageSwitcher } from "@/components/layout/MobileStageSwitcher";
 import { Toaster } from "@/components/ui/sonner";
 import { ContextualHelpPanel } from "@/components/help/ContextualHelpPanel";
 import { useAppState } from "@/contexts/AppContext";
-import { ApiError } from "@/api/client";
-import { exportCsv, exportParquet } from "@/api/exports";
+import { downloadResult } from "@/utils/download-result";
 
 const LEFT_COLLAPSE_STORAGE_KEY = "reformlab-left-panel-collapsed";
 const RIGHT_COLLAPSE_STORAGE_KEY = "reformlab-right-panel-collapsed";
@@ -48,11 +46,11 @@ function Workspace() {
   const [rightCollapsed, setRightCollapsed] = useState(false);
   const [isNarrow, setIsNarrow] = useState(false);
 
-  // Layout effects — Story 22.7: Mobile breakpoint at 1024px (lg), matching WorkspaceLayout CSS
+  // Layout effects: Mobile breakpoint at 1024px (lg), matching WorkspaceLayout CSS
   useEffect(() => {
     const onResize = () => {
       const width = window.innerWidth;
-      // Story 22.7: Align isNarrow with lg breakpoint (1024px) to match WorkspaceLayout's lg:hidden/lg:flex
+      // Align isNarrow with lg breakpoint (1024px) to match WorkspaceLayout's lg:hidden/lg:flex
       setIsNarrow(width < 1024);
       if (width < 1024) {
         setLeftCollapsed(true);
@@ -94,42 +92,7 @@ function Workspace() {
   // The run shown in the results: the last one of the active scenario
   const lastRun = results.find((r) => r.run_id === activeScenario?.lastRunId) ?? null;
 
-  // Export handlers
-  const handleExportCsv = async () => {
-    if (!lastRun) {
-      toast.error("No results to export", { description: "Run a simulation first" });
-      return;
-    }
-    try {
-      await exportCsv(lastRun.run_id);
-      toast.success("CSV exported");
-    } catch (err) {
-      if (err instanceof ApiError) {
-        toast.error(`${err.what} — ${err.why}`, { description: err.fix });
-      } else {
-        toast.error("Export failed");
-      }
-    }
-  };
-
-  const handleExportParquet = async () => {
-    if (!lastRun) {
-      toast.error("No results to export", { description: "Run a simulation first" });
-      return;
-    }
-    try {
-      await exportParquet(lastRun.run_id);
-      toast.success("Parquet exported");
-    } catch (err) {
-      if (err instanceof ApiError) {
-        toast.error(`${err.what} — ${err.why}`, { description: err.fix });
-      } else {
-        toast.error("Export failed");
-      }
-    }
-  };
-
-  // Stage 5 sub-view breadcrumb label (Story 27.12, AC-1)
+  // Stage 5 sub-view breadcrumb label
   const subViewLabel = activeSubView
     ? activeSubView.charAt(0).toUpperCase() + activeSubView.slice(1)
     : "Overview";
@@ -154,8 +117,8 @@ function Workspace() {
         run={lastRun}
         onCompare={() => { navigateTo("results", "comparison"); }}
         onRunAgain={() => { navigateTo("results", "runner"); }}
-        onExportCsv={handleExportCsv}
-        onExportParquet={handleExportParquet}
+        onExportCsv={() => void downloadResult(lastRun?.run_id, "csv")}
+        onExportParquet={() => void downloadResult(lastRun?.run_id, "parquet")}
       />
     );
   })();
@@ -168,7 +131,7 @@ function Workspace() {
       {activeStage === "engine" ? <EngineStageScreen /> : null}
       {activeStage === "results" ? (
         <>
-          {/* Story 27.12, AC-1: Sub-view breadcrumb */}
+          {/* Sub-view breadcrumb */}
           <div className="mb-3 flex items-center gap-1 text-sm text-slate-500">
             <span>Results</span>
             <span className="text-slate-400">/</span>

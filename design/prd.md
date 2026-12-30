@@ -606,6 +606,8 @@ ReformLab is delivered as a **web application** (React 19 SPA + FastAPI backend)
 
 ### Live OpenFisca Output Coverage (delivered in Epic 29; backfilled 2026-05-24)
 
+Removed in December 2026: these variables had invented amounts. They come back with a public source for each one.
+
 - FR65: The live OpenFisca path resolves French-named custom variables (`montant_subvention`, `eligible_subvention`, `malus_ecologique`, `aide_energie`) so that the canonical output schema (`subsidy_amount`, `subsidy_eligible`, `vehicle_malus`, `energy_poverty_aid`) is populated by live runs without replay fallbacks. Custom variables ship in a registered TaxBenefitSystem extension whose version is captured in the run manifest. (Implemented by EPIC-29.1, EPIC-29.3.)
 - FR66: Test fixtures and `_DEFAULT_LIVE_OUTPUT_VARIABLES` reference only resolvable French variable names; the generic placeholders (`irpp`, `revenu_net`, `revenu_brut`, `taxe_carbone`) used during the 2026-04-26 hotfix window are removed. (Implemented by EPIC-29.2, EPIC-29.4.)
 

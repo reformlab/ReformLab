@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * Tests for ContextualHelpPanel (Story 20.1 update).
+ * Tests for ContextualHelpPanel.
  *
  * Now takes activeStage: StageKey and activeSubView: SubView | null
  * instead of viewMode: string and activeStep?: string.
@@ -16,7 +16,7 @@ describe("ContextualHelpPanel", () => {
     expect(screen.getByText("Policy")).toBeInTheDocument();
   });
 
-  it("renders Population Library title for population stage (Story 20.4)", () => {
+  it("renders Population Library title for population stage", () => {
     render(<ContextualHelpPanel activeStage="population" activeSubView={null} />);
     expect(screen.getByText("Population Library")).toBeInTheDocument();
   });
@@ -62,20 +62,20 @@ describe("ContextualHelpPanel", () => {
     expect(screen.getByText("Key Concepts")).toBeInTheDocument();
   });
 
-  it("Key Concepts section is collapsed by default (AC-3)", () => {
+  it("Key Concepts section is collapsed by default", () => {
     render(<ContextualHelpPanel activeStage="policies" activeSubView={null} />);
     const trigger = screen.getByText("Key Concepts").closest("button");
     expect(trigger).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("Key Concepts section expands when trigger is clicked (AC-3)", () => {
+  it("Key Concepts section expands when trigger is clicked", () => {
     render(<ContextualHelpPanel activeStage="policies" activeSubView={null} />);
     const trigger = screen.getByText("Key Concepts");
     fireEvent.click(trigger);
     expect(trigger.closest("button")).toHaveAttribute("aria-expanded", "true");
   });
 
-  it("resets Key Concepts to collapsed when navigating to a new stage (AC-3)", () => {
+  it("resets Key Concepts to collapsed when navigating to a new stage", () => {
     const { rerender } = render(<ContextualHelpPanel activeStage="policies" activeSubView={null} />);
     fireEvent.click(screen.getByText("Key Concepts"));
     expect(screen.getByText("Key Concepts").closest("button")).toHaveAttribute("aria-expanded", "true");
@@ -83,7 +83,7 @@ describe("ContextualHelpPanel", () => {
     expect(screen.getByText("Key Concepts").closest("button")).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("updates content automatically when stage changes (AC-1)", () => {
+  it("updates content automatically when stage changes", () => {
     const { rerender } = render(<ContextualHelpPanel activeStage="policies" activeSubView={null} />);
     expect(screen.getByText("Policy")).toBeInTheDocument();
     rerender(<ContextualHelpPanel activeStage="results" activeSubView={null} />);

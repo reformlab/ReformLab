@@ -1,6 +1,3 @@
-$schema: "../../schema/scenario-template.schema.json"
-version: "1.0"
-
 name: "Feebate - Vehicle Emissions"
 description: "Vehicle emissions-based feebate with pivot at average emissions. Households with high-emission vehicles pay fees; households with low-emission vehicles receive rebates. Symmetric rates create revenue-neutral design at population average."
 policy_type: feebate

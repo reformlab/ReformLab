@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * Portfolio Template Browser (Story 17.2, AC-1, AC-2).
+ * Portfolio Template Browser.
  *
  * Multi-select card grid of available policy templates. Follows the
  * DataSourceBrowser.tsx multi-select pattern with aria-pressed toggle buttons.
  *
- * Story 25.1: Groups templates by category, adds category filter chips,
+ * Groups templates by category, adds category filter chips,
  * and displays category badges with help popover.
  */
 
@@ -20,22 +20,22 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-// Story 25.3: Import shared type constants
+// Import shared type constants
 import { TYPE_COLORS, TYPE_LABELS } from "@/components/simulation/typeConstants";
 import { cn } from "@/lib/utils";
-import type { Template } from "@/data/mock-data";
+import type { Template } from "@/types/library";
 import type { Category } from "@/api/types";
 
 interface PortfolioTemplateBrowserProps {
   templates: Template[];
   selectedIds: string[];
-  // Story 25.2: Changed from toggle to add-instance action
+  // Changed from toggle to add-instance action
   onAddTemplate?: (templateId: string) => void;
   // Deprecated PortfolioDesignerScreen still uses toggle semantics.
   onToggleTemplate?: (templateId: string) => void;
-  // Story 25.1 / Task 3.1: Categories prop for grouping and filtering
+  // Categories prop for grouping and filtering
   categories?: Category[] | null;
-  // Story 25.2: Count of instances per template in composition
+  // Count of instances per template in composition
   templateInstanceCounts?: Record<string, number>;
   disabled?: boolean;
 }
@@ -77,7 +77,7 @@ function TemplateCard({ template, inComposition, instanceCount, templateCategory
             <p className="text-sm font-medium text-slate-900 truncate">
               {template.name}
             </p>
-            {/* Story 24.1 / AC-1, #2: Runtime availability indicator */}
+            {/* Runtime availability indicator */}
             {template.runtime_availability && (
               <Badge
                 variant="outline"
@@ -98,7 +98,7 @@ function TemplateCard({ template, inComposition, instanceCount, templateCategory
                 )}
               </Badge>
             )}
-            {/* Story 25.2: Count badge when template is in composition */}
+            {/* Count badge when template is in composition */}
             {inComposition && (
               <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
                 Added {instanceCount}×
@@ -108,7 +108,7 @@ function TemplateCard({ template, inComposition, instanceCount, templateCategory
           <p className="mt-0.5 text-xs text-slate-600 line-clamp-2">
             {template.description}
           </p>
-          {/* Story 24.1 / AC-2: Display availability reason for unavailable templates */}
+          {/* Display availability reason for unavailable templates */}
           {template.runtime_availability === "live_unavailable" && template.availability_reason && (
             <div className="mt-1.5 p-1.5 bg-amber-50 rounded border border-amber-200">
               <p className="text-xs text-amber-800">
@@ -117,13 +117,13 @@ function TemplateCard({ template, inComposition, instanceCount, templateCategory
             </div>
           )}
           <div className="mt-1.5 flex flex-wrap gap-1 items-center">
-            {/* Story 25.1 / Task 3.5: Category badge (neutral color) */}
+            {/* Category badge (neutral color) */}
             {templateCategory && (
               <span className="inline-flex items-center px-1.5 py-0.5 text-xs font-medium bg-slate-100 text-slate-800">
                 {templateCategory.label}
               </span>
             )}
-            {/* Story 25.1 / AC-4: Help icon with formula explanation popover */}
+            {/* Help icon with formula explanation popover */}
             {templateCategory && (
               <Popover>
                 <PopoverTrigger asChild>
@@ -174,7 +174,7 @@ function TemplateCard({ template, inComposition, instanceCount, templateCategory
             ))}
           </div>
         </div>
-        {/* Story 25.2: Add button indicator */}
+        {/* Add button indicator */}
         <div className="mt-0.5 text-slate-400 hover:text-blue-500">
           <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -195,10 +195,10 @@ export function PortfolioTemplateBrowser({
   disabled = false,
 }: PortfolioTemplateBrowserProps) {
   const [query, setQuery] = useState("");
-  // Story 25.1 / Task 3.3: Category filter state
+  // Category filter state
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
 
-  // Story 25.1 / AC-6: Determine if we should show grouped or flat layout
+  // Determine if we should show grouped or flat layout
   // undefined = not provided (flat list, no warning — pre-categories behavior)
   // null = still loading (flat list, no warning yet)
   // [] = API failed (flat list + warning)
@@ -207,7 +207,7 @@ export function PortfolioTemplateBrowser({
   const shouldShowGrouped = categoriesLoaded && categories!.length > 0;
   const categoriesFailed = categoriesLoaded && categories!.length === 0;
 
-  // Story 25.1 / AC-8: Filter by both category and query (AND logic)
+  // Filter by both category and query (AND logic)
   const filtered = useMemo(() => {
     let result = templates;
 
@@ -242,13 +242,13 @@ export function PortfolioTemplateBrowser({
 
   // Build display groups from filtered results
   const displayGroups = useMemo(() => {
-    // Story 25.1 / AC-6: If categories failed, return empty groups for flat display
+    // If categories failed, return empty groups for flat display
     if (!shouldShowGrouped) {
       return {};
     }
     const groups: Record<string, Template[]> = {};
     for (const t of filtered) {
-      // AC-5: Templates without category or with unknown category go to "Other"
+      // Templates without category or with unknown category go to "Other"
       const key = (t.category_id && categoryMap.has(t.category_id)) ? t.category_id : "other";
       if (!groups[key]) groups[key] = [];
       groups[key].push(t);
@@ -256,7 +256,7 @@ export function PortfolioTemplateBrowser({
     return groups;
   }, [filtered, shouldShowGrouped, categoryMap]);
 
-  // Story 25.1 / Task 3.5: Sort "Other" group last, named categories in API-defined order
+  // Sort "Other" group last, named categories in API-defined order
   const sortedGroupKeys = useMemo(() => {
     const keys = Object.keys(displayGroups);
     const categoryOrder = (categories ?? []).map((c) => c.id);
@@ -287,14 +287,14 @@ export function PortfolioTemplateBrowser({
         />
       </div>
 
-      {/* Story 25.1 / AC-6: Non-blocking warning if categories failed to load */}
+      {/* Non-blocking warning if categories failed to load */}
       {categoriesFailed && templates.length > 0 ? (
         <div className="p-2 bg-amber-50 border border-amber-200 rounded text-xs text-amber-800">
           Categories could not be loaded. Templates are shown ungrouped.
         </div>
       ) : null}
 
-      {/* Story 25.1 / Task 3.3: Category filter chips */}
+      {/* Category filter chips */}
       {shouldShowGrouped ? (
         <div className="flex flex-wrap gap-1.5">
           <Button
@@ -319,7 +319,7 @@ export function PortfolioTemplateBrowser({
         </div>
       ) : null}
 
-      {/* Story 25.1 / AC-6: Flat list when categories failed or still loading */}
+      {/* Flat list when categories failed or still loading */}
       {!shouldShowGrouped ? (
         <div className="grid grid-cols-1 gap-2 xl:grid-cols-2">
           {filtered.map((template) => {

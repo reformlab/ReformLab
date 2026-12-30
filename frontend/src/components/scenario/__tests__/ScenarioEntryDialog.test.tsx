@@ -2,7 +2,6 @@
 // Copyright 2026 Lucas Vivier
 /**
  * Unit tests for ScenarioEntryDialog component.
- * Story 20.2 — Task 4, Task 7.5.
  */
 
 import { render, screen, waitFor } from "@testing-library/react";
@@ -60,38 +59,19 @@ function makeDefaultAppState(overrides: Partial<ReturnType<typeof useAppState>> 
     saveCurrentScenario: vi.fn(),
     populations: [],
     templates: [],
-    parameters: [],
-    parameterValues: {},
-    setParameterValue: vi.fn(),
-    scenarios: [],
     selectedPopulationId: "",
     setSelectedPopulationId: vi.fn(),
-    selectedTemplateId: "",
-    selectTemplate: vi.fn(),
-    selectedScenarioId: "",
-    setSelectedScenarioId: vi.fn(),
-    cloneScenario: vi.fn(),
-    deleteScenario: vi.fn(),
     populationsLoading: false,
-    templatesLoading: false,
-    parametersLoading: false,
     refetchPopulations: vi.fn(),
-    refetchTemplates: vi.fn(),
     dataFusionSources: {},
     dataFusionMethods: [],
     dataFusionResult: null,
     setDataFusionResult: vi.fn(),
-    dataFusionSourcesLoading: false,
     portfolios: [],
-    portfoliosLoading: false,
     refetchPortfolios: vi.fn(),
     results: [],
-    resultsLoading: false,
     refetchResults: vi.fn(),
-    selectedPortfolioName: null,
     setSelectedPortfolioName: vi.fn(),
-    selectedComparisonRunIds: [],
-    setSelectedComparisonRunIds: vi.fn(),
     apiConnected: false,
     ...overrides,
   };

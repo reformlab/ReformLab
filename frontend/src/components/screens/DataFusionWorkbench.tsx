@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * Data Fusion Workbench screen (Story 17.1, AC-1 through AC-6).
+ * Data Fusion Workbench screen.
  *
  * Orchestrates a step-flow: Source Selection → Variable Review →
  * Method Selection → Generation → Population Preview.
@@ -25,7 +25,7 @@ import { ApiError } from "@/api/client";
 import { WorkbenchStepper } from "@/components/simulation/WorkbenchStepper";
 import { useDataSourcePreview, useDataSourceProfile } from "@/hooks/useApi";
 import { cannotSimulate } from "@/utils/cannotSimulate";
-import type { MockDataSource, MockMergeMethod } from "@/data/mock-data";
+import type { DataSource, MergeMethod } from "@/types/library";
 import type { GenerationResult } from "@/api/types";
 
 // ============================================================================
@@ -52,8 +52,8 @@ interface SelectedSource {
 // ============================================================================
 
 interface DataFusionWorkbenchProps {
-  sources: Record<string, MockDataSource[]>;
-  methods: MockMergeMethod[];
+  sources: Record<string, DataSource[]>;
+  methods: MergeMethod[];
   initialResult?: GenerationResult | null;
   onPopulationGenerated?: (result: GenerationResult) => void;
 }
@@ -67,10 +67,10 @@ export function DataFusionWorkbench({
   // Step state
   const [activeStep, setActiveStep] = useState<WorkbenchStep>("sources");
 
-  // Source selection state (AC-1, AC-2)
+  // Source selection state
   const [selectedSources, setSelectedSources] = useState<SelectedSource[]>([]);
 
-  // Method + parameters state (AC-3)
+  // Method + parameters state
   const [selectedMethodId, setSelectedMethodId] = useState("uniform");
   const [seed, setSeed] = useState(42);
   const [strataColumns, setStrataColumns] = useState("");
@@ -93,7 +93,7 @@ export function DataFusionWorkbench({
     explorerSource?.datasetId ?? null,
   );
 
-  // Generation state (AC-4)
+  // Generation state
   const [generating, setGenerating] = useState(false);
   const [result, setResult] = useState<GenerationResult | null>(initialResult);
   const [genError, setGenError] = useState<string | null>(null);
@@ -114,7 +114,7 @@ export function DataFusionWorkbench({
     });
   }, []);
 
-  // Generation handler (AC-4, AC-6)
+  // Generation handler
   const handleGenerate = useCallback(async () => {
     if (selectedSources.length < 2) {
       toast.error("Select at least 2 data sources before generating");

@@ -1,63 +1,22 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
+"""Errors of the computation engines."""
+
 from __future__ import annotations
 
 
-class CompatibilityError(Exception):
-    """Raised when an unsupported computation backend version is detected.
+class EngineNotInstalledError(Exception):
+    """A package of OpenFisca is missing."""
 
-    Attributes:
-        expected: Version or range expected by the adapter.
-        actual: Version actually installed.
-        details: Additional context (e.g. link to compatibility matrix).
-    """
-
-    def __init__(
-        self,
-        expected: str,
-        actual: str,
-        details: str = "",
-    ) -> None:
-        self.expected = expected
-        self.actual = actual
-        self.details = details
-        message = (
-            f"Incompatible version: expected {expected}, got {actual}."
-            f"{' ' + details if details else ''}"
-        )
-        super().__init__(message)
+    def __init__(self, package: str) -> None:
+        super().__init__(f"{package} is not installed. Install it with: uv sync --extra openfisca")
 
 
 class ApiMappingError(Exception):
-    """Raised when entity or variable names cannot be resolved against OpenFisca.
+    """The engine cannot compute this policy on this population; the user can correct it."""
 
-    Follows the project structured error pattern: [summary] - [reason] - [fix].
-
-    Attributes:
-        summary: Short description of the error.
-        reason: Explanation of what went wrong.
-        fix: Actionable guidance to resolve the issue.
-        invalid_names: Names that could not be resolved.
-        valid_names: Names that are accepted.
-        suggestions: Close-match suggestions for each invalid name.
-    """
-
-    def __init__(
-        self,
-        *,
-        summary: str,
-        reason: str,
-        fix: str,
-        invalid_names: tuple[str, ...] = (),
-        valid_names: tuple[str, ...] = (),
-        suggestions: dict[str, list[str]] | None = None,
-    ) -> None:
+    def __init__(self, *, summary: str, reason: str, fix: str) -> None:
         self.summary = summary
         self.reason = reason
         self.fix = fix
-        self.invalid_names = invalid_names
-        self.valid_names = valid_names
-        self.suggestions = suggestions or {}
-
-        message = f"{summary} - {reason} - {fix}"
-        super().__init__(message)
+        super().__init__(f"{summary} - {reason} - {fix}")

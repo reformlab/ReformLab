@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""Static checks for CI quality-gate configuration (Story 7-3)."""
+"""The checks that GitHub runs before a merge, and what may start a deployment."""
 
 from __future__ import annotations
 
@@ -54,14 +54,12 @@ def _load_pyproject() -> dict[str, object]:
 
 
 def test_ci_workflow_has_required_quality_gate_commands() -> None:
-    """CI check job enforces lint, type, tests with coverage, and notebooks."""
+    """CI check job enforces lint, types and tests with coverage."""
     commands = _check_job_run_commands()
 
     assert "uv run ruff check src tests" in commands
     assert "uv run mypy src" in commands
     assert "uv run pytest -n auto --cov=src/reformlab --cov-report=term-missing tests/" in commands
-    assert "uv run python demos/guides/01_data_foundation.py" in commands
-    assert "uv run python demos/guides/07_custom_templates.py" in commands
 
 
 def test_ci_workflow_checks_the_frontend() -> None:

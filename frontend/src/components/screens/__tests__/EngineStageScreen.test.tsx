@@ -1,19 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * Unit tests for EngineStageScreen — Story 20.5.
+ * Unit tests for EngineStageScreen.
  *
  * Tests:
- * - AC-1: Engine configuration form (time horizon, population, seed)
- * - AC-2: Scenario save and clone toolbar actions
- * - AC-3: Cross-stage validation gate displayed in right panel
- * - AC-4: Run button state depends on validation
+ * - Engine configuration form (time horizon, population, seed)
+ * - Scenario save and clone toolbar actions
+ * - Cross-stage validation gate displayed in right panel
+ * - Run button state depends on validation
  */
 
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { setupResizeObserver } from "@/__tests__/workflows/helpers";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // ============================================================================
 // Mocks
@@ -127,35 +126,16 @@ function makeDefaultAppState(overrides: Partial<ReturnType<typeof useAppState>> 
     loadSavedScenario: vi.fn(),
     resetToDemo: vi.fn(),
     templates: [],
-    parameters: [],
-    parameterValues: {},
-    setParameterValue: vi.fn(),
-    scenarios: [],
     selectedPopulationId: "",
-    selectedTemplateId: "",
-    selectTemplate: vi.fn(),
-    selectedScenarioId: "",
-    setSelectedScenarioId: vi.fn(),
-    cloneScenario: vi.fn(),
-    deleteScenario: vi.fn(),
     populationsLoading: false,
-    templatesLoading: false,
-    parametersLoading: false,
     refetchPopulations: vi.fn(),
-    refetchTemplates: vi.fn(),
     dataFusionSources: {},
     dataFusionMethods: [],
     setDataFusionResult: vi.fn(),
-    dataFusionSourcesLoading: false,
-    portfoliosLoading: false,
     refetchPortfolios: vi.fn(),
     results: [],
-    resultsLoading: false,
     refetchResults: vi.fn(),
-    selectedPortfolioName: null,
     setSelectedPortfolioName: vi.fn(),
-    selectedComparisonRunIds: [],
-    setSelectedComparisonRunIds: vi.fn(),
     apiConnected: false,
     ...overrides,
   };
@@ -172,10 +152,6 @@ function renderScreen(overrides: Partial<ReturnType<typeof useAppState>> = {}) {
 // Setup
 // ============================================================================
 
-beforeAll(() => {
-  setupResizeObserver();
-});
-
 beforeEach(() => {
   vi.clearAllMocks();
 });
@@ -184,8 +160,8 @@ beforeEach(() => {
 // Tests
 // ============================================================================
 
-describe("EngineStageScreen — Story 20.5", () => {
-  describe("AC-1: Engine configuration form", () => {
+describe("EngineStageScreen", () => {
+  describe("Engine configuration form", () => {
     it("renders 'Engine Configuration' heading", () => {
       renderScreen();
       expect(screen.getByRole("heading", { name: /scenario configuration/i })).toBeInTheDocument();
@@ -311,7 +287,7 @@ describe("EngineStageScreen — Story 20.5", () => {
     });
   });
 
-  describe("AC-2: Scenario save and clone", () => {
+  describe("Scenario save and clone", () => {
     it("Save Scenario button calls saveCurrentScenario", async () => {
       const user = userEvent.setup();
       renderScreen();
@@ -343,7 +319,7 @@ describe("EngineStageScreen — Story 20.5", () => {
     });
   });
 
-  describe("AC-3: Cross-stage validation gate", () => {
+  describe("Cross-stage validation gate", () => {
     it("renders ValidationGate (checklist) in right panel", () => {
       renderScreen();
       // Validation section heading

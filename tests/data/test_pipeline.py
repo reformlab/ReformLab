@@ -212,44 +212,6 @@ class TestDatasetRegistry:
         ):
             registry.register(manifest)
 
-    def test_find_by_source(
-        self, tmp_path: Path
-    ) -> None:
-        """Given manifests from same source, when finding
-        by source, then returns all matching."""
-        registry = DatasetRegistry()
-        m1 = self._make_manifest(
-            tmp_path,
-            name="insee",
-            version="v1",
-            content_hash="hash111111111",
-        )
-        m2 = self._make_manifest(
-            tmp_path,
-            name="insee",
-            version="v2",
-            content_hash="hash222222222",
-        )
-        m3 = self._make_manifest(
-            tmp_path,
-            name="ademe",
-            version="v1",
-            content_hash="hash333333333",
-        )
-        registry.register(m1)
-        registry.register(m2)
-        registry.register(m3)
-        result = registry.find_by_source("insee")
-        assert len(result) == 2
-        assert m1 in result
-        assert m2 in result
-
-    def test_find_by_source_no_match(self) -> None:
-        """Given empty registry, when finding by source,
-        then returns empty tuple."""
-        registry = DatasetRegistry()
-        assert registry.find_by_source("unknown") == ()
-
     def test_to_dict_serializable(
         self, tmp_path: Path
     ) -> None:

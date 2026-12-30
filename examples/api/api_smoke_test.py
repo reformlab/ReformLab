@@ -7,7 +7,7 @@ Flow:
 4) Baseline + reform runs
 5) Indicator + comparison
 6) CSV + Parquet export
-7) Evidence model verification (Story 21.8 / AC4)
+7) Evidence model verification
 """
 
 from __future__ import annotations
@@ -16,7 +16,6 @@ import copy
 import json
 import os
 import sys
-import time
 import urllib.error
 import urllib.request
 from typing import Any
@@ -26,10 +25,6 @@ POPULATION_ID = "fr-deciles-2017"
 
 class SmokeTestError(RuntimeError):
     """Raised when a smoke test step fails."""
-
-
-def _now_ms() -> int:
-    return int(time.time() * 1000)
 
 
 def _join_url(base_url: str, path: str) -> str:
@@ -149,43 +144,21 @@ def main() -> int:
         raise SmokeTestError("Invalid templates payload shape")
 
     if not templates:
-        scenario_name = f"rest-smoke-{_now_ms()}"
-        create_body = {
-            "name": scenario_name,
-            "policy_type": "carbon_tax",
-            "policy": {"rate_schedule": {"2026": 44.6, "2027": 55.0, "2028": 65.0}},
-            "start_year": 2026,
-            "end_year": 2028,
-            "description": "Auto-created by API smoke test",
-        }
-        _request(
-            method="POST",
-            base_url=base_url,
-            path="/api/scenarios",
-            timeout=timeout,
-            token=token,
-            body=create_body,
-            expected_statuses=(201,),
-        )
-        template_id = scenario_name
-        default_policy = create_body["policy"]
-        print(f"[smoke] no templates found; created scenario '{scenario_name}'")
-    else:
-        first = templates[0]
-        template_id = first.get("id")
-        if not isinstance(template_id, str) or not template_id:
-            raise SmokeTestError("First template has no usable 'id'")
-        _, detail_data, _ = _request(
-            method="GET",
-            base_url=base_url,
-            path=f"/api/templates/{template_id}",
-            timeout=timeout,
-            token=token,
-        )
-        default_policy = detail_data.get("default_policy", {})
-        if not isinstance(default_policy, dict):
-            raise SmokeTestError("Template detail has invalid default_policy")
-        print(f"[smoke] using template '{template_id}'")
+        raise SmokeTestError("The server lists no template")
+    template_id = templates[0].get("id")
+    if not isinstance(template_id, str) or not template_id:
+        raise SmokeTestError("First template has no usable 'id'")
+    _, detail_data, _ = _request(
+        method="GET",
+        base_url=base_url,
+        path=f"/api/templates/{template_id}",
+        timeout=timeout,
+        token=token,
+    )
+    default_policy = detail_data.get("default_policy", {})
+    if not isinstance(default_policy, dict):
+        raise SmokeTestError("Template detail has invalid default_policy")
+    print(f"[smoke] using template '{template_id}'")
 
     baseline_policy = copy.deepcopy(default_policy)
     reform_policy = _bump_rate_schedule(baseline_policy, increment=10.0)
@@ -249,41 +222,34 @@ def main() -> int:
         path="/api/comparison",
         timeout=timeout,
         token=token,
-        body={
-            "baseline_run_id": baseline_run_id,
-            "reform_run_id": reform_run_id,
-            "welfare_field": "disposable_income",
-            "threshold": 0,
-        },
+        body={"run_ids": [baseline_run_id, reform_run_id], "baseline_run_id": baseline_run_id},
     )
-    print("[smoke] welfare comparison ok")
+    print("[smoke] comparison ok")
 
     # 6) Exports
     _, _, csv_headers = _request(
-        method="POST",
+        method="GET",
         base_url=base_url,
-        path="/api/exports/csv",
+        path=f"/api/results/{baseline_run_id}/export/csv",
         timeout=timeout,
         token=token,
-        body={"run_id": baseline_run_id},
     )
     if "attachment" not in csv_headers.get("content-disposition", "").lower():
         raise SmokeTestError("CSV export succeeded but did not return attachment headers")
     print("[smoke] csv export ok")
 
     _, _, parquet_headers = _request(
-        method="POST",
+        method="GET",
         base_url=base_url,
-        path="/api/exports/parquet",
+        path=f"/api/results/{baseline_run_id}/export/parquet",
         timeout=timeout,
         token=token,
-        body={"run_id": baseline_run_id},
     )
     if "attachment" not in parquet_headers.get("content-disposition", "").lower():
         raise SmokeTestError("Parquet export succeeded but did not return attachment headers")
     print("[smoke] parquet export ok")
 
-    # 7) Evidence model verification (Story 21.8 / AC4)
+    # 7) Evidence model verification
     # Test population listing includes evidence fields
     _, populations_data, _ = _request(
         method="GET",
@@ -295,7 +261,7 @@ def main() -> int:
     populations = populations_data.get("populations", [])
     if not isinstance(populations, list):
         raise SmokeTestError("Invalid populations payload shape")
-    # Check that ALL populations include evidence fields (Story 21.8 / AC4)
+    # Check that ALL populations include evidence fields
     for i, pop in enumerate(populations):
         if not isinstance(pop, dict):
             raise SmokeTestError(f"Population entry {i} must be an object")
@@ -306,25 +272,6 @@ def main() -> int:
                     f"Population {i} missing evidence field '{evidence_field}'"
                 )
     print(f"[smoke] population listing evidence fields ok ({len(populations)} checked)")
-
-    # Test result endpoint includes evidence metadata
-    _, result_detail_data, _ = _request(
-        method="GET",
-        base_url=base_url,
-        path=f"/api/results/{baseline_run_id}",
-        timeout=timeout,
-        token=token,
-    )
-    # Null when the manifest of the run lists none
-    if not isinstance(result_detail_data["evidence_assets"], list | None):
-        raise SmokeTestError("evidence_assets must be a list or null")
-    print("[smoke] result evidence metadata ok")
-
-    # Note: AC4 preflight trust-status validation checks and 403 trust-status
-    # violation tests are deferred - these require dedicated engine validation
-    # endpoints that are not yet implemented. The smoke test verifies evidence
-    # fields are present in API responses; full trust-status rule enforcement
-    # testing is in tests/regression/test_evidence_model.py.
 
     print("[smoke] all checks passed")
     return 0

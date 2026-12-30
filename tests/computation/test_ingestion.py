@@ -1,12 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""Story 1.2 ingestion tests for CSV/Parquet loading and validation."""
+"""Ingestion tests for CSV/Parquet loading and validation."""
 
 from __future__ import annotations
 
 import gzip
 from pathlib import Path
-from unittest.mock import patch
 
 import pyarrow as pa
 import pyarrow.csv as pcsv
@@ -14,16 +13,12 @@ import pyarrow.parquet as pq
 import pytest
 
 from reformlab.computation.ingestion import (
-    DEFAULT_OPENFISCA_OUTPUT_SCHEMA,
     DataSchema,
     IngestionError,
     ingest,
     ingest_csv,
     ingest_parquet,
 )
-from reformlab.computation.openfisca_adapter import OpenFiscaAdapter
-from reformlab.computation.types import PolicyConfig, PopulationData
-from reformlab.templates.schema import CarbonTaxParameters
 
 
 @pytest.fixture()
@@ -50,16 +45,6 @@ def ingestion_table() -> pa.Table:
             "carbon_tax": pa.array([134.0, 200.0, 267.0], type=pa.float64()),
         }
     )
-
-
-@pytest.fixture()
-def sample_population_for_adapter() -> PopulationData:
-    return PopulationData(tables={"default": pa.table({"x": pa.array([1])})})
-
-
-@pytest.fixture()
-def sample_policy_for_adapter() -> PolicyConfig:
-    return PolicyConfig(policy=CarbonTaxParameters(rate_schedule={2025: 44.6}), name="baseline")
 
 
 class TestIngestionRoundTrips:
@@ -316,46 +301,3 @@ class TestIngestionValidation:
             ingest(bad_gz, ingestion_schema)
 
         assert "not valid gzip" in str(exc_info.value).lower()
-
-
-class TestAdapterIntegration:
-    def test_adapter_compute_uses_ingestion_layer(
-        self,
-        tmp_path: Path,
-        sample_population_for_adapter: PopulationData,
-        sample_policy_for_adapter: PolicyConfig,
-    ) -> None:
-        """Given OpenFiscaAdapter.compute(),
-        then period file loading is delegated to ingestion module.
-        """
-        output = pa.table(
-            {
-                "person_id": pa.array([1, 2, 3], type=pa.int64()),
-                "income_tax": pa.array([3000.0, 6750.0, 12000.0], type=pa.float64()),
-                "carbon_tax": pa.array([134.0, 200.0, 267.0], type=pa.float64()),
-            }
-        )
-        csv_path = tmp_path / "2025.csv"
-        pcsv.write_csv(output, csv_path)
-
-        with (
-            patch(
-                "reformlab.computation.openfisca_adapter._detect_openfisca_version",
-                return_value="44.2.2",
-            ),
-            patch(
-                "reformlab.computation.openfisca_adapter.ingest",
-                wraps=ingest,
-            ) as ingest_spy,
-        ):
-            adapter = OpenFiscaAdapter(data_dir=tmp_path)
-            result = adapter.compute(
-                sample_population_for_adapter,
-                sample_policy_for_adapter,
-                period=2025,
-            )
-
-        ingest_spy.assert_called_once()
-        assert result.output_fields.equals(output)
-        assert result.metadata["row_count"] == 3
-        assert DEFAULT_OPENFISCA_OUTPUT_SCHEMA.required_columns

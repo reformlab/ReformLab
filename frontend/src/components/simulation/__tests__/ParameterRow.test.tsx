@@ -4,7 +4,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { ParameterRow } from "@/components/simulation/ParameterRow";
-import type { Parameter } from "@/data/mock-data";
+import type { Parameter } from "@/types/library";
 
 const sliderParam: Parameter = {
   id: "tax_rate",
@@ -39,15 +39,6 @@ const numberParam: Parameter = {
   group: "Tax Rates",
   type: "number",
 };
-
-// Radix Slider uses ResizeObserver internally
-beforeAll(() => {
-  globalThis.ResizeObserver ??= class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  };
-});
 
 describe("ParameterRow", () => {
   it("renders parameter label and baseline value", () => {
@@ -113,8 +104,8 @@ describe("ParameterRow", () => {
     expect(screen.getByText("-10%")).toBeInTheDocument();
   });
 
-  // Story 22.2: Denser parameter typography
-  describe("Story 22.2: Typography density", () => {
+  // Denser parameter typography
+  describe("Typography density", () => {
     it("parameter label uses text-xs (denser than text-sm)", () => {
       const { container } = render(<ParameterRow parameter={sliderParam} value={44} onChange={vi.fn()} />);
 

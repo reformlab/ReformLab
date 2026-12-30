@@ -1,5 +1,3 @@
-version: "1.0"
-
 name: "Energy Poverty Aid - Cheque Energie"
 description: "Simplified French cheque energie model. Income ceiling 11,000 EUR RFR/UC, 8% energy share threshold (TEE_3D), 150 EUR base aid with linear scaling by income ratio and energy burden severity."
 policy_type: energy_poverty_aid

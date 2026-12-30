@@ -1,25 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * Tests for category functionality in PoliciesStageScreen — Story 25.1.
+ * Tests for category functionality in PoliciesStageScreen.
  *
  * Tests cover:
- * - Category fetching and error handling (AC-1, AC-6)
- * - Template grouping by category (AC-2, AC-5)
- * - Category filter chip behavior (AC-3, AC-8)
- * - Category badge and help popover display (AC-4, AC-7)
+ * - Category fetching and error handling
+ * - Template grouping by category
+ * - Category filter chip behavior
+ * - Category badge and help popover display
  */
 
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
-// Mock ResizeObserver for Recharts compatibility
-global.ResizeObserver = vi.fn().mockImplementation(() => ({
-  observe: vi.fn(),
-  unobserve: vi.fn(),
-  disconnect: vi.fn(),
-}));
 
 // ============================================================================
 // Mocks
@@ -104,7 +97,6 @@ const mockTemplates = [
     parameterCount: 8,
     description: "Flat carbon tax",
     parameterGroups: ["Tax Rates", "Thresholds"],
-    is_custom: false,
     runtime_availability: "live_ready",
     availability_reason: null,
     category_id: "carbon_emissions",
@@ -116,7 +108,6 @@ const mockTemplates = [
     parameterCount: 4,
     description: "Vehicle emissions malus",
     parameterGroups: ["emission_threshold", "malus_rate"],
-    is_custom: true,
     runtime_availability: "live_ready",
     availability_reason: null,
     category_id: "vehicle_emissions",
@@ -128,7 +119,6 @@ const mockTemplates = [
     parameterCount: 3,
     description: "Energy assistance for low-income households",
     parameterGroups: ["income_ceiling", "rate"],
-    is_custom: true,
     runtime_availability: "live_ready",
     availability_reason: null,
     category_id: "income",
@@ -140,7 +130,6 @@ const mockTemplates = [
     parameterCount: 2,
     description: "A rebate without category metadata",
     parameterGroups: ["rebate_rate"],
-    is_custom: true,
     runtime_availability: "live_ready",
     availability_reason: null,
     category_id: undefined, // No category - goes to "Other" group
@@ -159,16 +148,16 @@ function mockUseAppState() {
 }
 
 // ============================================================================
-// Story 25.1 / AC-1, AC-6: Category fetching and error handling
+// Category fetching and error handling
 // ============================================================================
 
-describe("Story 25.1 - Category fetching", () => {
+describe("Category fetching", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(useAppState).mockReturnValue(mockUseAppState());
   });
 
-  it("AC-1: fetches categories on mount and displays them", async () => {
+  it("fetches categories on mount and displays them", async () => {
     vi.mocked(listCategories).mockResolvedValue(mockCategories);
 
     render(<PoliciesStageScreen />);
@@ -191,7 +180,7 @@ describe("Story 25.1 - Category fetching", () => {
     expect(incomeFilter).toBeInTheDocument();
   });
 
-  it("AC-6: shows ungrouped flat list with warning when categories API fails", async () => {
+  it("shows ungrouped flat list with warning when categories API fails", async () => {
     vi.mocked(listCategories).mockRejectedValue(new Error("API error"));
 
     render(<PoliciesStageScreen />);
@@ -213,7 +202,7 @@ describe("Story 25.1 - Category fetching", () => {
     expect(vehicleElements.length).toBeGreaterThanOrEqual(1);
   });
 
-  it("AC-6: handles empty categories array gracefully", async () => {
+  it("handles empty categories array gracefully", async () => {
     vi.mocked(listCategories).mockResolvedValue([]);
 
     render(<PoliciesStageScreen />);
@@ -230,17 +219,17 @@ describe("Story 25.1 - Category fetching", () => {
 });
 
 // ============================================================================
-// Story 25.1 / AC-2, AC-5: Template grouping by category
+// Template grouping by category
 // ============================================================================
 
-describe("Story 25.1 - Template grouping by category", () => {
+describe("Template grouping by category", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(useAppState).mockReturnValue(mockUseAppState());
     vi.mocked(listCategories).mockResolvedValue(mockCategories);
   });
 
-  it("AC-2: groups templates by category with category headers", async () => {
+  it("groups templates by category with category headers", async () => {
     render(<PoliciesStageScreen />);
 
     await waitFor(() => {
@@ -272,7 +261,7 @@ describe("Story 25.1 - Template grouping by category", () => {
     expect(incomeHeaders.length).toBeGreaterThan(0);
   });
 
-  it("AC-5: templates without matching category appear in 'Other' group", async () => {
+  it("templates without matching category appear in 'Other' group", async () => {
     render(<PoliciesStageScreen />);
 
     await waitFor(() => {
@@ -290,17 +279,17 @@ describe("Story 25.1 - Template grouping by category", () => {
 });
 
 // ============================================================================
-// Story 25.1 / AC-3, AC-8: Category filter behavior (AND logic)
+// Category filter behavior (AND logic)
 // ============================================================================
 
-describe("Story 25.1 - Category filter chips", () => {
+describe("Category filter chips", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(useAppState).mockReturnValue(mockUseAppState());
     vi.mocked(listCategories).mockResolvedValue(mockCategories);
   });
 
-  it("AC-3: clicking category chip filters templates to that category", async () => {
+  it("clicking category chip filters templates to that category", async () => {
     const user = userEvent.setup();
     render(<PoliciesStageScreen />);
 
@@ -319,7 +308,7 @@ describe("Story 25.1 - Category filter chips", () => {
     expect(screen.queryByText("Energy Poverty Aid")).not.toBeInTheDocument();
   });
 
-  it("AC-8: combines category filter with search query (AND logic)", async () => {
+  it("combines category filter with search query (AND logic)", async () => {
     const user = userEvent.setup();
     render(<PoliciesStageScreen />);
 
@@ -341,7 +330,7 @@ describe("Story 25.1 - Category filter chips", () => {
     expect(screen.queryByText("Vehicle Malus")).not.toBeInTheDocument();
   });
 
-  it("AC-3: 'All Categories' chip resets category filter", async () => {
+  it("'All Categories' chip resets category filter", async () => {
     const user = userEvent.setup();
     render(<PoliciesStageScreen />);
 
@@ -388,17 +377,17 @@ describe("Story 25.1 - Category filter chips", () => {
 });
 
 // ============================================================================
-// Story 25.1 / AC-4, AC-7: Category badge and help popover
+// Category badge and help popover
 // ============================================================================
 
-describe("Story 25.1 - Category badge and help popover", () => {
+describe("Category badge and help popover", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(useAppState).mockReturnValue(mockUseAppState());
     vi.mocked(listCategories).mockResolvedValue(mockCategories);
   });
 
-  it("AC-4: shows category badge with neutral color for templates with categories", async () => {
+  it("shows category badge with neutral color for templates with categories", async () => {
     render(<PoliciesStageScreen />);
 
     await waitFor(() => {
@@ -414,7 +403,7 @@ describe("Story 25.1 - Category badge and help popover", () => {
     expect(carbonBadges[0]).toBeInTheDocument();
   });
 
-  it("AC-4: help icon is hidden for templates without category", async () => {
+  it("help icon is hidden for templates without category", async () => {
     render(<PoliciesStageScreen />);
 
     await waitFor(() => {
@@ -430,7 +419,7 @@ describe("Story 25.1 - Category badge and help popover", () => {
     expect(helpButtons.length).toBe(0);
   });
 
-  it("AC-4: clicking help icon shows popover with formula explanation", async () => {
+  it("clicking help icon shows popover with formula explanation", async () => {
     const user = userEvent.setup();
     render(<PoliciesStageScreen />);
 
@@ -454,7 +443,7 @@ describe("Story 25.1 - Category badge and help popover", () => {
     expect(screen.getByText("emissions_co2 × tax_rate")).toBeInTheDocument();
   });
 
-  it("AC-7: popover closes on Escape key press", async () => {
+  it("popover closes on Escape key press", async () => {
     const user = userEvent.setup();
     render(<PoliciesStageScreen />);
 
@@ -473,13 +462,13 @@ describe("Story 25.1 - Category badge and help popover", () => {
     // Press Escape
     await user.keyboard("{Escape}");
 
-    // AC-7: Verify popover is closed after Escape
+    // Verify popover is closed after Escape
     await waitFor(() => {
       expect(screen.queryByText("emissions_co2 × tax_rate")).not.toBeInTheDocument();
     });
   });
 
-  // Story 27.2 / AC-5: Verify popover has opaque background class
+  // Verify popover has opaque background class
   it("popover has opaque background class", async () => {
     const user = userEvent.setup();
     render(<PoliciesStageScreen />);
@@ -500,17 +489,17 @@ describe("Story 25.1 - Category badge and help popover", () => {
 });
 
 // ============================================================================
-// Story 25.1: Regression tests for existing functionality
+// Regression tests for existing functionality
 // ============================================================================
 
-describe("Story 25.1 - Regression tests", () => {
+describe("Regression tests", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(useAppState).mockReturnValue(mockUseAppState());
     vi.mocked(listCategories).mockResolvedValue(mockCategories);
   });
 
-  it("templates can be added as multiple instances (Story 25.2)", async () => {
+  it("templates can be added as multiple instances", async () => {
     vi.mocked(getTemplate).mockResolvedValue({
       parameter_groups: [],
       default_policy: {},

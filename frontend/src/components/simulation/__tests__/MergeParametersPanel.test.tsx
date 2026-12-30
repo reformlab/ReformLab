@@ -7,7 +7,7 @@ import { MergeParametersPanel } from "@/components/simulation/MergeParametersPan
 describe("MergeParametersPanel", () => {
   const noop = () => {};
 
-  it("renders seed parameter for all methods (AC-3)", () => {
+  it("renders seed parameter for all methods", () => {
     render(
       <MergeParametersPanel
         methodId="uniform"
@@ -22,7 +22,7 @@ describe("MergeParametersPanel", () => {
     expect(screen.getByDisplayValue("42")).toBeInTheDocument();
   });
 
-  it("shows strata columns input for conditional method (AC-3)", () => {
+  it("shows strata columns input for conditional method", () => {
     render(
       <MergeParametersPanel
         methodId="conditional"
@@ -36,7 +36,7 @@ describe("MergeParametersPanel", () => {
     expect(screen.getByLabelText(/stratification columns/i)).toBeInTheDocument();
   });
 
-  it("does not show strata columns input for uniform method (AC-3)", () => {
+  it("does not show strata columns input for uniform method", () => {
     render(
       <MergeParametersPanel
         methodId="uniform"
@@ -50,7 +50,7 @@ describe("MergeParametersPanel", () => {
     expect(screen.queryByLabelText(/stratification columns/i)).not.toBeInTheDocument();
   });
 
-  it("calls onSeedChange when seed input changes (AC-6)", () => {
+  it("calls onSeedChange when seed input changes", () => {
     const onSeedChange = vi.fn();
     render(
       <MergeParametersPanel

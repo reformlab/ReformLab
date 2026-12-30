@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * Unit tests for TopBar — Story 22.1.
+ * Unit tests for TopBar.
  *
  * Tests:
- * - AC-1: Top bar displays logo icon plus visible "ReformLab" wordmark text
- * - AC-2: Docs and GitHub links open correct URLs in new tab with security attributes
- * - AC-3: Scenario controls render in center-left container with visual separation
- * - AC-4: Narrow screens hide secondary utilities while brand block remains visible
- * - AC-5: Wordmark uses Inter semibold with slate-700 color
+ * - Top bar displays logo icon plus visible "ReformLab" wordmark text
+ * - Docs and GitHub links open correct URLs in new tab with security attributes
+ * - Scenario controls render in center-left container with visual separation
+ * - Narrow screens hide secondary utilities while brand block remains visible
+ * - Wordmark uses Inter semibold with slate-700 color
  */
 
 import { render, screen } from "@testing-library/react";
@@ -72,40 +72,19 @@ function makeDefaultAppState(overrides: Partial<ReturnType<typeof useAppState>> 
     cloneCurrentScenario: vi.fn(),
     populations: [],
     templates: [],
-    parameters: [],
-    parameterValues: {},
-    setParameterValue: vi.fn(),
-    scenarios: [],
     selectedPopulationId: "",
     setSelectedPopulationId: vi.fn(),
-    selectedTemplateId: "",
-    selectTemplate: vi.fn(),
-    selectedScenarioId: "",
-    setSelectedScenarioId: vi.fn(),
-    cloneScenario: vi.fn(),
-    deleteScenario: vi.fn(),
     populationsLoading: false,
-    templatesLoading: false,
-    parametersLoading: false,
     refetchPopulations: vi.fn(),
-    refetchTemplates: vi.fn(),
     dataFusionSources: {},
     dataFusionMethods: [],
     dataFusionResult: null,
     setDataFusionResult: vi.fn(),
-    dataFusionSourcesLoading: false,
     portfolios: [],
-    portfoliosLoading: false,
     refetchPortfolios: vi.fn(),
     results: [],
-    resultsLoading: false,
     refetchResults: vi.fn(),
-    selectedPortfolioName: null,
     setSelectedPortfolioName: vi.fn(),
-    selectedComparisonRunIds: [],
-    setSelectedComparisonRunIds: vi.fn(),
-    executionMatrix: {},
-    updateExecutionCell: vi.fn(),
     apiConnected: true,
     ...overrides,
   };
@@ -119,10 +98,10 @@ function renderTopBar(overrides: Partial<ReturnType<typeof useAppState>> = {}) {
 }
 
 // ============================================================================
-// AC-1: Brand block with logo + wordmark
+// Brand block with logo + wordmark
 // ============================================================================
 
-describe("AC-1: Brand block with logo + wordmark", () => {
+describe("Brand block with logo + wordmark", () => {
   it("renders logo icon", () => {
     renderTopBar();
     const logo = screen.getByRole("img", { name: "ReformLab" });
@@ -153,10 +132,10 @@ describe("AC-1: Brand block with logo + wordmark", () => {
 });
 
 // ============================================================================
-// AC-2: External links (docs and GitHub)
+// External links (docs and GitHub)
 // ============================================================================
 
-describe("AC-2: External links (docs and GitHub)", () => {
+describe("External links (docs and GitHub)", () => {
   it("renders docs link with correct href", () => {
     renderTopBar();
     const docsLink = screen.getByRole("link", { name: /documentation/i });
@@ -209,10 +188,10 @@ describe("AC-2: External links (docs and GitHub)", () => {
 });
 
 // ============================================================================
-// AC-3: Scenario controls in center-left container
+// Scenario controls in center-left container
 // ============================================================================
 
-describe("AC-3: Scenario controls in center-left container", () => {
+describe("Scenario controls in center-left container", () => {
   it("renders scenario name button", () => {
     renderTopBar({ activeScenario: makeScenario({ name: "My Test Scenario" }) });
     const scenarioButton = screen.getByRole("button", { name: /Switch scenario/i });
@@ -249,10 +228,10 @@ describe("AC-3: Scenario controls in center-left container", () => {
 });
 
 // ============================================================================
-// AC-4: Responsive behavior for narrow screens
+// Responsive behavior for narrow screens
 // ============================================================================
 
-describe("AC-4: Responsive behavior for narrow screens", () => {
+describe("Responsive behavior for narrow screens", () => {
   it("brand block remains visible at all widths", () => {
     renderTopBar();
     const logo = screen.getByRole("img", { name: "ReformLab" });
@@ -300,10 +279,10 @@ describe("AC-4: Responsive behavior for narrow screens", () => {
 });
 
 // ============================================================================
-// AC-5: Wordmark styling
+// Wordmark styling
 // ============================================================================
 
-describe("AC-5: Wordmark styling", () => {
+describe("Wordmark styling", () => {
   it("wordmark uses text-sm (14px) font size", () => {
     renderTopBar();
     const wordmark = screen.getByText("ReformLab");

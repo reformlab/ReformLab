@@ -1,6 +1,3 @@
-$schema: "../../schema/scenario-template.schema.json"
-version: "1.0"
-
 name: "Subsidy - Home Energy Retrofit"
 description: "Targeted subsidy for home energy efficiency improvements (insulation, heating systems, windows). Eligibility based on income caps and housing characteristics. Subsidy amount declines over time as adoption increases."
 policy_type: subsidy

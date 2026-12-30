@@ -40,7 +40,6 @@ const template = (id: string, name: string): TemplateDetailResponse => ({
   parameter_count: 0,
   description: "",
   parameter_groups: [],
-  is_custom: false,
   runtime_availability: "live_ready",
   availability_reason: null,
   default_policy: { rate_schedule: { "2026": 100 } },

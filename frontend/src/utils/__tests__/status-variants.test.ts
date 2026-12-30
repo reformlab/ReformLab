@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * Unit tests for status-variants.ts — Story 27.10, AC-8.
+ * Unit tests for status-variants.ts.
  */
 
 import { describe, it, expect } from "vitest";

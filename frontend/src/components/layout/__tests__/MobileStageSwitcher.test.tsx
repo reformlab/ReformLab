@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * MobileStageSwitcher tests — Story 22.7, Task 3
+ * MobileStageSwitcher tests
  *
- * AC-2: Stage navigation reachable from every screen at phone width
+ * Stage navigation reachable from every screen at phone width
  */
 
 import { describe, it, expect, beforeEach, vi } from "vitest";
@@ -12,7 +12,7 @@ import userEvent from "@testing-library/user-event";
 
 import { MobileStageSwitcher } from "@/components/layout/MobileStageSwitcher";
 
-describe("MobileStageSwitcher — Story 22.7", () => {
+describe("MobileStageSwitcher", () => {
   const mockNavigateTo = vi.fn();
 
   beforeEach(() => {

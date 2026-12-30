@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/** Tests for ResultDetailView — Story 17.3, AC-4. */
+/** Tests for ResultDetailView. */
 
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -27,7 +27,6 @@ const mockDetail = (overrides: Partial<ResultDetailResponse> = {}): ResultDetail
   adapter_version: "1.0.0",
   started_at: "2026-03-07T22:15:00Z",
   finished_at: "2026-03-07T22:15:30Z",
-  indicators: { row_count: 600000, columns: ["income", "tax"] },
   columns: ["income", "tax", "dividend"],
   column_count: 3,
   ...overrides,

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""Categories API routes — Story 25.1."""
+"""What a policy can apply to."""
 
 from __future__ import annotations
 
@@ -10,9 +10,7 @@ from reformlab.server.models import CategoryItem
 
 router = APIRouter()
 
-# Story 25.1 / Task 1.2: Category definitions constant
-# From UX spec Revision 4.1
-_CATEGORY_DEFINITIONS: list[CategoryItem] = [
+CATEGORIES = [
     CategoryItem(
         id="carbon_emissions",
         label="Carbon Emissions",
@@ -56,8 +54,7 @@ _CATEGORY_DEFINITIONS: list[CategoryItem] = [
 ]
 
 
-# Story 25.1 / AC-1, Task 1.3: GET /api/categories endpoint
 @router.get("", response_model=list[CategoryItem])
 async def list_categories() -> list[CategoryItem]:
-    """List all policy categories with metadata."""
-    return _CATEGORY_DEFINITIONS
+    """List the categories."""
+    return CATEGORIES

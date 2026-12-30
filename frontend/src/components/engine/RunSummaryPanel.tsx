@@ -4,13 +4,11 @@
  *
  * Compact read-only summary of what will be computed: scenario name, portfolio,
  * population(s), time horizon, investment decisions, seed, and estimated runs.
- *
- * Story 20.5 — AC-3.
  */
 
 import type { WorkspaceScenario } from "@/types/workspace";
 import type { PortfolioListItem } from "@/api/types";
-import type { Population } from "@/data/mock-data";
+import type { Population } from "@/types/library";
 import { COMPARISON_POINTS } from "@/components/simulation/effects";
 import { scenarioPolicy } from "@/utils/scenarioPolicy";
 import { Badge } from "@/components/ui/badge";

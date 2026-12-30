@@ -3,11 +3,11 @@
 /**
  * portfolioValidation — shared portfolio name validation utilities.
  *
- * Extracted from PortfolioDesignerScreen (Story 20.3, Task 5.2).
+ * Extracted from PortfolioDesignerScreen.
  * Used by PoliciesStageScreen save/clone dialogs.
  *
- * Story 25.6: Added per-policy validation with field-level error messages.
- * Story 27.11: Import CompositionEntry from api/types (moved from PortfolioCompositionPanel).
+ * Added per-policy validation with field-level error messages.
+ * Import CompositionEntry from api/types (moved from PortfolioCompositionPanel).
  */
 
 import type { CompositionEntry } from "@/api/types";
@@ -28,13 +28,13 @@ export function validatePortfolioName(name: string): string | null {
 }
 
 // ============================================================================
-// Story 25.6: Per-policy validation
+// Per-policy validation
 // ============================================================================
 
 /**
  * Validation error for a single policy in the composition.
  *
- * Story 25.6 / Task 1: Field-level error messages for policy validation.
+ * Field-level error messages for policy validation.
  */
 export interface PolicyValidationError {
   /** Index of the policy in the composition array. Set by validateComposition(); omitted when validating a single entry. */
@@ -50,7 +50,7 @@ export interface PolicyValidationError {
 /**
  * Validates a single composition entry for field-level errors.
  *
- * Story 25.6 / Task 1: Checks for:
+ * Checks for:
  * - Missing policy_type (for from-scratch policies only)
  * - Missing category_id (for from-scratch policies only)
  * - Empty parameters object (no parameters set at all)
@@ -119,7 +119,7 @@ export function validateCompositionEntry(
 /**
  * Validates all composition entries and returns validation errors.
  *
- * Story 25.6 / Task 1: Run validation on all policies in the composition.
+ * Run validation on all policies in the composition.
  *
  * @param composition - Array of composition entries to validate
  * @returns Array of PolicyValidationError objects (empty if all valid)

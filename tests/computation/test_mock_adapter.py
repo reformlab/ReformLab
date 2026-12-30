@@ -8,12 +8,12 @@ import pyarrow as pa
 
 from reformlab.computation.adapter import ComputationAdapter
 from reformlab.computation.mock_adapter import MockAdapter
-from reformlab.computation.types import PolicyConfig, PopulationData
-from reformlab.templates.schema import PolicyParameters
+from reformlab.computation.types import PopulationData
+from reformlab.templates.schema import PolicyConfig, PolicyParameters
 
 
 class TestMockAdapter:
-    """AC-2: Given a mock adapter implementing ComputationAdapter, when the
+    """Given a mock adapter implementing ComputationAdapter, when the
     orchestrator calls compute(), then it receives valid ComputationResult
     objects without requiring OpenFisca installed."""
 

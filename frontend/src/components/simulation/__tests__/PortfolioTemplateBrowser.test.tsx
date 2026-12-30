@@ -3,12 +3,12 @@
 import { render, screen, fireEvent } from "@testing-library/react";
 
 import { PortfolioTemplateBrowser } from "@/components/simulation/PortfolioTemplateBrowser";
-import { mockTemplates } from "@/data/mock-data";
+import { mockTemplates } from "@/__tests__/mock-library";
 
 describe("PortfolioTemplateBrowser", () => {
   const noop = () => {};
 
-  it("renders templates grouped by type (AC-1)", () => {
+  it("renders templates grouped by type", () => {
     render(
       <PortfolioTemplateBrowser
         templates={mockTemplates}
@@ -22,7 +22,7 @@ describe("PortfolioTemplateBrowser", () => {
     expect(screen.getAllByRole("button").length).toBeGreaterThan(0);
   });
 
-  it("shows template name and description (AC-1)", () => {
+  it("shows template name and description", () => {
     render(
       <PortfolioTemplateBrowser
         templates={mockTemplates}
@@ -36,7 +36,7 @@ describe("PortfolioTemplateBrowser", () => {
     expect(screen.getByText(/Flat carbon tax rate/)).toBeInTheDocument();
   });
 
-  it("shows parameter count badge (AC-1)", () => {
+  it("shows parameter count badge", () => {
     render(
       <PortfolioTemplateBrowser
         templates={mockTemplates}
@@ -49,7 +49,7 @@ describe("PortfolioTemplateBrowser", () => {
     expect(screen.getAllByText(/\d+ params/).length).toBeGreaterThan(0);
   });
 
-  it("shows type badge (AC-1)", () => {
+  it("shows type badge", () => {
     render(
       <PortfolioTemplateBrowser
         templates={mockTemplates}
@@ -62,7 +62,7 @@ describe("PortfolioTemplateBrowser", () => {
     expect(screen.getAllByText("Carbon Tax").length).toBeGreaterThan(0);
   });
 
-  // Story 25.2: Removed selected state test - no longer uses toggle selection
+  // Removed selected state test - no longer uses toggle selection
 
   it("calls onAddTemplate with template id when clicked", () => {
     const onAdd = vi.fn();
@@ -100,14 +100,14 @@ describe("PortfolioTemplateBrowser", () => {
 });
 
 // ============================================================================
-// Story 24.4: Surfaced Policy Packs
+// Surfaced Policy Packs
 // ============================================================================
 
-describe("Story 24.4: Surfaced Policy Packs", () => {
+describe("Surfaced Policy Packs", () => {
   const noop = () => {};
 
   describe("Policy Type Labels", () => {
-    it("should display 'Vehicle Malus' label for vehicle_malus type (AC-1)", () => {
+    it("should display 'Vehicle Malus' label for vehicle_malus type", () => {
       const vehicleMalusTemplate = {
         id: "vehicle-malus-flat",
         name: "Vehicle Malus — Flat Rate",
@@ -115,7 +115,6 @@ describe("Story 24.4: Surfaced Policy Packs", () => {
         parameterCount: 4,
         description: "Flat-rate malus for vehicles exceeding CO2 emissions threshold",
         parameterGroups: ["emission_threshold", "malus_rate_per_gkm"],
-        is_custom: true,
         runtime_availability: "live_ready" as const,
         availability_reason: null,
       };
@@ -135,7 +134,7 @@ describe("Story 24.4: Surfaced Policy Packs", () => {
       expect(typeBadge).toHaveTextContent("Vehicle Malus");
     });
 
-    it("should display 'Energy Poverty Aid' label for energy_poverty_aid type (AC-1)", () => {
+    it("should display 'Energy Poverty Aid' label for energy_poverty_aid type", () => {
       const energyAidTemplate = {
         id: "energy-aid-flat",
         name: "Energy Poverty Aid — Cheque Énergie",
@@ -143,7 +142,6 @@ describe("Story 24.4: Surfaced Policy Packs", () => {
         parameterCount: 4,
         description: "Flat energy voucher for eligible households based on income ceiling",
         parameterGroups: ["income_ceiling", "rate_schedule"],
-        is_custom: true,
         runtime_availability: "live_ready" as const,
         availability_reason: null,
       };
@@ -171,7 +169,6 @@ describe("Story 24.4: Surfaced Policy Packs", () => {
         parameterCount: 8,
         description: "Template with underscore format type",
         parameterGroups: ["Tax Rates"],
-        is_custom: false,
         runtime_availability: "live_ready" as const,
         availability_reason: null,
       };
@@ -190,7 +187,7 @@ describe("Story 24.4: Surfaced Policy Packs", () => {
   });
 
   describe("Type Colors", () => {
-    it("should display rose color (bg-rose-100 text-rose-800) for vehicle_malus type (AC-1)", () => {
+    it("should display rose color (bg-rose-100 text-rose-800) for vehicle_malus type", () => {
       const vehicleMalusTemplate = {
         id: "vehicle-malus-flat",
         name: "Vehicle Malus — Flat Rate",
@@ -198,7 +195,6 @@ describe("Story 24.4: Surfaced Policy Packs", () => {
         parameterCount: 4,
         description: "Flat-rate malus for vehicles exceeding CO2 emissions threshold",
         parameterGroups: ["emission_threshold", "malus_rate_per_gkm"],
-        is_custom: true,
         runtime_availability: "live_ready" as const,
         availability_reason: null,
       };
@@ -216,7 +212,7 @@ describe("Story 24.4: Surfaced Policy Packs", () => {
       expect(badge).toBeInTheDocument();
     });
 
-    it("should display cyan color (bg-cyan-100 text-cyan-800) for energy_poverty_aid type (AC-1)", () => {
+    it("should display cyan color (bg-cyan-100 text-cyan-800) for energy_poverty_aid type", () => {
       const energyAidTemplate = {
         id: "energy-aid-flat",
         name: "Energy Poverty Aid — Cheque Énergie",
@@ -224,7 +220,6 @@ describe("Story 24.4: Surfaced Policy Packs", () => {
         parameterCount: 4,
         description: "Flat energy voucher for eligible households based on income ceiling",
         parameterGroups: ["income_ceiling", "rate_schedule"],
-        is_custom: true,
         runtime_availability: "live_ready" as const,
         availability_reason: null,
       };
@@ -244,7 +239,7 @@ describe("Story 24.4: Surfaced Policy Packs", () => {
   });
 
   describe("Runtime Availability Badges", () => {
-    it("should show 'Ready' badge for live_ready surfaced packs (AC-2)", () => {
+    it("should show 'Ready' badge for live_ready surfaced packs", () => {
       const vehicleMalusTemplate = {
         id: "vehicle-malus-flat",
         name: "Vehicle Malus — Flat Rate",
@@ -252,7 +247,6 @@ describe("Story 24.4: Surfaced Policy Packs", () => {
         parameterCount: 4,
         description: "Flat-rate malus for vehicles exceeding CO2 emissions threshold",
         parameterGroups: ["emission_threshold", "malus_rate_per_gkm"],
-        is_custom: true,
         runtime_availability: "live_ready" as const,
         availability_reason: null,
       };
@@ -269,7 +263,7 @@ describe("Story 24.4: Surfaced Policy Packs", () => {
       expect(screen.getByText("Ready")).toBeInTheDocument();
     });
 
-    it("should show green styling for 'Ready' badge (bg-green-50 text-green-700 border-green-200) (AC-2)", () => {
+    it("should show green styling for 'Ready' badge (bg-green-50 text-green-700 border-green-200)", () => {
       const vehicleMalusTemplate = {
         id: "vehicle-malus-flat",
         name: "Vehicle Malus — Flat Rate",
@@ -277,7 +271,6 @@ describe("Story 24.4: Surfaced Policy Packs", () => {
         parameterCount: 4,
         description: "Flat-rate malus for vehicles exceeding CO2 emissions threshold",
         parameterGroups: ["emission_threshold", "malus_rate_per_gkm"],
-        is_custom: true,
         runtime_availability: "live_ready" as const,
         availability_reason: null,
       };
@@ -295,7 +288,7 @@ describe("Story 24.4: Surfaced Policy Packs", () => {
       expect(readyBadge).toBeInTheDocument();
     });
 
-    it("should not show availability_reason for live_ready packs (AC-2)", () => {
+    it("should not show availability_reason for live_ready packs", () => {
       const vehicleMalusTemplate = {
         id: "vehicle-malus-flat",
         name: "Vehicle Malus — Flat Rate",
@@ -303,7 +296,6 @@ describe("Story 24.4: Surfaced Policy Packs", () => {
         parameterCount: 4,
         description: "Flat-rate malus for vehicles exceeding CO2 emissions threshold",
         parameterGroups: ["emission_threshold", "malus_rate_per_gkm"],
-        is_custom: true,
         runtime_availability: "live_ready" as const,
         availability_reason: null,
       };
@@ -336,7 +328,7 @@ describe("Story 24.4: Surfaced Policy Packs", () => {
   });
 
   describe("No Runtime Selector", () => {
-    it("should not display any runtime or engine selector (AC-3)", () => {
+    it("should not display any runtime or engine selector", () => {
       const surfacedTemplates = [
         {
           id: "vehicle-malus-flat",
@@ -345,7 +337,6 @@ describe("Story 24.4: Surfaced Policy Packs", () => {
           parameterCount: 4,
           description: "Flat-rate malus for vehicles exceeding CO2 emissions threshold",
           parameterGroups: ["emission_threshold", "malus_rate_per_gkm"],
-          is_custom: true,
           runtime_availability: "live_ready" as const,
           availability_reason: null,
         },
@@ -356,7 +347,6 @@ describe("Story 24.4: Surfaced Policy Packs", () => {
           parameterCount: 4,
           description: "Flat energy voucher for eligible households",
           parameterGroups: ["income_ceiling", "rate_schedule"],
-          is_custom: true,
           runtime_availability: "live_ready" as const,
           availability_reason: null,
         },
@@ -374,7 +364,7 @@ describe("Story 24.4: Surfaced Policy Packs", () => {
       // Should not have any runtime/engine selector controls
       expect(screen.queryByText(/runtime/i)).not.toBeInTheDocument();
       expect(screen.queryByText(/engine/i)).not.toBeInTheDocument();
-      expect(screen.queryByText(/live|replay/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/live/i)).not.toBeInTheDocument();
     });
   });
 });

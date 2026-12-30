@@ -3,10 +3,8 @@
 /**
  * Pre-seeded demo scenario for ReformLab first-launch onboarding.
  *
- * The demo uses the "Carbon Tax + Dividend" template (FR34 quickstart) —
+ * The demo uses the "Carbon Tax + Dividend" template —
  * the flagship example that produces a visually compelling distributional chart.
- *
- * Story 20.2 — AC-1, AC-4.
  */
 
 import type { WorkspaceScenario } from "@/types/workspace";
@@ -28,7 +26,7 @@ export const DEMO_POPULATION_ID = "fr-deciles-2017";
 // ============================================================================
 
 /** Create a fresh demo WorkspaceScenario with deterministic seed 42.
- * Story 27.6: populationIds and stageTouched are empty.
+ * populationIds and stageTouched are empty.
  */
 export function createDemoScenario(): WorkspaceScenario {
   return {
@@ -39,7 +37,7 @@ export function createDemoScenario(): WorkspaceScenario {
     isBaseline: false,
     baselineRef: null,
     portfolioName: null,
-    populationIds: [],  // Story 27.6: Empty (not pre-filled)
+    populationIds: [],  // Empty (not pre-filled)
     engineConfig: {
       startYear: 2026,
       endYear: 2030,
@@ -47,11 +45,11 @@ export function createDemoScenario(): WorkspaceScenario {
     },
     policyType: DEMO_TEMPLATE_ID,
     lastRunId: null,
-    stageTouched: {},  // Story 27.6: No stages pre-touched
+    stageTouched: {},  // No stages pre-touched
   };
 }
 
-/** Create the pre-filled demo state for "Try the demo" affordance (Story 27.6).
+/** Create the pre-filled demo state for "Try the demo" affordance.
  * The population is selected already.
  *
  * It does not fabricate a saved policy set or a completed run history.

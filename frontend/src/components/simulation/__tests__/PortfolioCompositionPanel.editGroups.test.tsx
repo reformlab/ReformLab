@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * Tests for Story 25.4: Editable parameter groups within policy cards.
+ * Editable parameter groups within policy cards.
  */
 
 import { render, screen, fireEvent } from "@testing-library/react";
@@ -9,7 +9,7 @@ import { vi } from "vitest";
 
 import { PortfolioCompositionPanel } from "@/components/simulation/PortfolioCompositionPanel";
 import type { CompositionEntry } from "@/api/types";
-import { mockTemplates } from "@/data/mock-data";
+import { mockTemplates } from "@/__tests__/mock-library";
 
 const mockCategories = [
   {
@@ -30,8 +30,8 @@ const baseEntry = (id: string): CompositionEntry => ({
   instanceId: `${id}-ins0`,
 });
 
-describe("Story 25.4: Editable Parameter Groups", () => {
-  describe("Edit groups mode toggle (AC-1)", () => {
+describe("Editable Parameter Groups", () => {
+  describe("Edit groups mode toggle", () => {
     it("should show 'Edit groups' button in card header", () => {
       const entry = baseEntry("carbon-tax-flat");
       entry.editableParameterGroups = [
@@ -149,7 +149,7 @@ describe("Story 25.4: Editable Parameter Groups", () => {
     });
   });
 
-  describe("Group rename (AC-2)", () => {
+  describe("Group rename", () => {
     it("should show editable input for group name in edit mode", () => {
       const onGroupRename = vi.fn();
       const entry = baseEntry("carbon-tax-flat");
@@ -240,7 +240,7 @@ describe("Story 25.4: Editable Parameter Groups", () => {
     });
   });
 
-  describe("Add new group (AC-3)", () => {
+  describe("Add new group", () => {
     it("should show '+ Add group' button in edit mode", () => {
       const onAddGroup = vi.fn();
       const entry = baseEntry("carbon-tax-flat");
@@ -302,7 +302,7 @@ describe("Story 25.4: Editable Parameter Groups", () => {
     });
   });
 
-  describe("Delete group (AC-4, AC-5)", () => {
+  describe("Delete group", () => {
     it("should show delete button for each group in edit mode", () => {
       const onDeleteGroup = vi.fn();
       const entry = baseEntry("carbon-tax-flat");
@@ -421,7 +421,7 @@ describe("Story 25.4: Editable Parameter Groups", () => {
     });
   });
 
-  describe("Parameter move between groups (AC-6)", () => {
+  describe("Parameter move between groups", () => {
     it("should show move dropdown for parameters in edit mode", () => {
       const onMoveParameter = vi.fn();
       const entry = baseEntry("carbon-tax-flat");
@@ -455,7 +455,7 @@ describe("Story 25.4: Editable Parameter Groups", () => {
     });
   });
 
-  describe("Edit groups mode persists across collapse/expand (AC-7)", () => {
+  describe("Edit groups mode persists across collapse/expand", () => {
     it("should maintain edit mode state when collapsing and expanding", () => {
       const entry = baseEntry("carbon-tax-flat");
       entry.editableParameterGroups = [

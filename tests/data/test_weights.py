@@ -8,12 +8,8 @@ from pathlib import Path
 
 import numpy as np
 import pyarrow as pa
-import pyarrow.compute as pc
 import pytest
-import yaml
 
-from reformlab.computation.types import ComputationResult
-from reformlab.data.emission_factors import household_fuel_emission_index
 from reformlab.data.weights import (
     WEIGHT_COLUMN,
     aggregate_field,
@@ -21,34 +17,15 @@ from reformlab.data.weights import (
     weighted_deciles,
     weighted_median,
 )
-from reformlab.governance.benchmarking import run_benchmark_suite
-from reformlab.indicators import (
-    DistributionalConfig,
-    FiscalConfig,
-    GeographicConfig,
-    IndicatorResult,
-    WelfareConfig,
-    compute_distributional_indicators,
-    compute_fiscal_indicators,
-    compute_geographic_indicators,
-    compute_welfare_indicators,
-)
-from reformlab.orchestrator.panel import PanelOutput
-from reformlab.orchestrator.portfolio_step import (
-    PortfolioComputationStepError,
-    _merge_policy_results,
-)
-from reformlab.templates.carbon_tax import (
-    aggregate_by_decile,
-    compute_carbon_tax,
-    simulate_household_carbon_tax,
-)
-from reformlab.templates.portfolios.portfolio import PolicyConfig, PolicyPortfolio
-from reformlab.templates.registry import ScenarioRegistry
+from reformlab.indicators import budget, statistics_by_group, winners_and_losers
+from reformlab.orchestrator.steps import add_up
+from reformlab.templates.carbon_tax import simulate_household_carbon_tax
+from reformlab.templates.portfolios.portfolio import PolicyPortfolio
+from reformlab.templates.portfolios.store import PolicySetStore
 from reformlab.templates.schema import (
     CarbonTaxParameters,
+    PolicyConfig,
     PolicyParameters,
-    PolicyType,
     RebateParameters,
 )
 
@@ -74,7 +51,7 @@ def _population(repeat: bool) -> pa.Table:
     )
 
 
-def _panel(repeat: bool, rate: float, redistribution: str) -> PanelOutput:
+def _panel(repeat: bool, rate: float, redistribution: str) -> pa.Table:
     population = _population(repeat)
     policy = CarbonTaxParameters(
         rate_schedule={2026: rate},
@@ -84,133 +61,30 @@ def _panel(repeat: bool, rate: float, redistribution: str) -> PanelOutput:
     )
     households, _ = simulate_household_carbon_tax(population, policy, 2026)
     households = households.append_column("region_code", population.column("region_code"))
-    return PanelOutput(
-        table=households.append_column("year", pa.array([2026] * households.num_rows)), metadata={}
-    )
-
-
-def _without_weights(panel: PanelOutput) -> PanelOutput:
-    return PanelOutput(table=panel.table.drop_columns([WEIGHT_COLUMN]), metadata={})
-
-
-def _values(result: IndicatorResult, without: tuple[str, ...] = ()) -> dict[tuple[object, ...], object]:
-    table = result.to_table()
-    keys = [c for c in table.column_names if c != "value"]
-    return {
-        tuple(row[k] for k in keys): row["value"]
-        for row in table.to_pylist()
-        if row["metric"] not in without
-    }
+    return households.append_column("year", pa.array([2026] * households.num_rows))
 
 
 @pytest.mark.parametrize("redistribution", ["", "lump_sum", "progressive_dividend"])
 def test_weights_and_repeated_rows_agree(redistribution: str) -> None:
-    """The repeated panel has no weight column, so it goes through the unweighted code.
-
-    Deciles are the exception: the two definitions differ on a few rows, so that
-    comparison keeps a weight of one per repeated row.
-    """
+    """The panel with repeated rows has no weight at all."""
     weighted, repeated = (_panel(r, 100.0, redistribution) for r in (False, True))
     before, before_repeated = (_panel(r, 0.0, "") for r in (False, True))
-    fiscal = FiscalConfig(revenue_fields=["carbon_tax"], cost_fields=["redistribution"])
-    by_region = WelfareConfig(group_by_decile=False, group_by_region=True, threshold=40.0)
-    # Arrow approximates the unweighted median, so it cannot be compared exactly.
-    median = ("median",)
+    repeated, before_repeated = (p.drop_columns([WEIGHT_COLUMN]) for p in (repeated, before_repeated))
 
-    pairs = [
+    for one, other in (
+        (budget(weighted), budget(repeated)),
+        (statistics_by_group(weighted), statistics_by_group(repeated)),
+        (statistics_by_group(weighted, "region_code"), statistics_by_group(repeated, "region_code")),
         (
-            _values(compute_fiscal_indicators(weighted, fiscal)),
-            _values(compute_fiscal_indicators(_without_weights(repeated), fiscal)),
+            winners_and_losers(before, weighted, "region_code", threshold=40.0),
+            winners_and_losers(before_repeated, repeated, "region_code", threshold=40.0),
         ),
-        (
-            _values(compute_geographic_indicators(weighted, GeographicConfig()), median),
-            _values(
-                compute_geographic_indicators(_without_weights(repeated), GeographicConfig()), median
-            ),
-        ),
-        (
-            _values(compute_welfare_indicators(before, weighted, by_region)),
-            _values(
-                compute_welfare_indicators(
-                    _without_weights(before_repeated), _without_weights(repeated), by_region
-                )
-            ),
-        ),
-        (
-            _values(compute_distributional_indicators(weighted, DistributionalConfig())),
-            _values(compute_distributional_indicators(repeated, DistributionalConfig())),
-        ),
-    ]
-    for one, other in pairs:
-        assert one.keys() == other.keys()
-        for key, value in one.items():
-            assert value == pytest.approx(other[key], rel=1e-9, abs=1e-6), key
-
-
-def test_neutral_households_are_counted_as_households() -> None:
-    before, after = _panel(False, 0.0, ""), _panel(False, 100.0, "")
-    values = _values(
-        compute_welfare_indicators(
-            before,
-            after,
-            WelfareConfig(group_by_decile=False, group_by_region=True, threshold=300.0),
-        )
-    )
-    by_metric = {
-        metric: sum(v for k, v in values.items() if metric in k)
-        for metric in ("winner_count", "loser_count", "neutral_count")
-    }
-    tax = after.table.column("carbon_tax").to_numpy()
-    assert by_metric["neutral_count"] == _COPIES[tax <= 300.0].sum() > 0
-    assert sum(by_metric.values()) == _COPIES.sum()
-
-
-def test_unknown_changes_are_left_out_of_the_welfare_counts() -> None:
-    def panel(incomes: list[float | None]) -> PanelOutput:
-        return PanelOutput(
-            table=pa.table(
-                {
-                    "household_id": [1, 2, 3],
-                    "year": [2026] * 3,
-                    "region_code": ["11"] * 3,
-                    "disposable_income": pa.array(incomes, type=pa.float64()),
-                }
-            ),
-            metadata={},
-        )
-
-    result = compute_welfare_indicators(
-        panel([100.0, 100.0, 100.0]),
-        panel([101.0, float("nan"), 98.0]),
-        WelfareConfig(group_by_decile=False, group_by_region=True),
-    )
-    values = {key[-1]: value for key, value in _values(result).items()}
-    counts = [values[m] for m in ("winner_count", "loser_count", "neutral_count")]
-    assert counts == [1, 1, 0]
-
-
-def test_template_deciles_cover_the_whole_population() -> None:
-    policy = CarbonTaxParameters(
-        rate_schedule={2026: 100.0},
-        covered_categories=("transport_fuel", "heating_fuel", "natural_gas"),
-        redistribution_type="lump_sum",
-    )
-    result = compute_carbon_tax(_population(False), policy, household_fuel_emission_index(2026), 2026)
-    deciles = aggregate_by_decile(result)
-    assert sum(deciles.household_count) == _COPIES.sum()
-    assert sum(deciles.total_tax_burden) == pytest.approx(result.total_revenue)
-    assert sum(deciles.total_net_impact) == pytest.approx(0.0, abs=1e-6)
-    for mean, total, count in zip(
-        deciles.mean_tax_burden, deciles.total_tax_burden, deciles.household_count, strict=True
     ):
-        assert mean == pytest.approx(total / count)
-
-
-@pytest.mark.parametrize("covered", [(), ("natural_gas",)])
-def test_total_emissions_cannot_be_taxed_by_fuel(covered: tuple[str, ...]) -> None:
-    policy = CarbonTaxParameters(rate_schedule={2026: 100.0}, covered_categories=covered)
-    with pytest.raises(ValueError, match="emissions by fuel"):
-        compute_carbon_tax(_population(False), policy, household_fuel_emission_index(2026), 2026)
+        assert one.table.drop_columns(["value"]).equals(other.table.drop_columns(["value"]))
+        assert one.table["value"].to_pylist() == pytest.approx(
+            other.table["value"].to_pylist(), rel=1e-9, abs=1e-6
+        )
+        assert WEIGHT_COLUMN not in one.table["field_name"].to_pylist()
 
 
 @pytest.mark.parametrize(
@@ -232,11 +106,6 @@ def test_a_row_that_stands_for_nobody_is_ignored() -> None:
     assert (row["x_max"], row["x_min"], row["x_mean"], row["x_count"]) == (5.0, 5.0, 5.0, 2)
 
 
-def test_weight_is_not_reported_as_a_result() -> None:
-    result = compute_distributional_indicators(_panel(False, 50.0, ""), DistributionalConfig())
-    assert WEIGHT_COLUMN not in {indicator.field_name for indicator in result.indicators}
-
-
 def test_equal_weights_give_equal_tenths_and_equal_incomes_stay_together() -> None:
     assert weighted_deciles(np.arange(10.0), np.full(10, 2_947_840.0)).tolist() == list(range(1, 11))
     tied = weighted_deciles(np.array([1.0, 1.0, 1.0, 5.0]), np.ones(4))
@@ -250,54 +119,17 @@ def test_an_unusable_weight_is_refused(bad: float | None) -> None:
         household_weights(table)
 
 
-def test_fiscal_benchmark_covers_the_whole_population(tmp_path: Path) -> None:
-    panel = _panel(False, 100.0, "")
-    revenue = float(panel.table.column("carbon_tax").to_numpy() @ _COPIES)
-    reference = tmp_path / "references.yaml"
-    reference.write_text(
-        yaml.safe_dump(
-            {"fiscal_aggregates": {"revenue": {"value": revenue, "tolerance": 1e-9, "source": "test"}}}
-        ),
-        encoding="utf-8",
-    )
-    results = run_benchmark_suite(panel, reference).results
-    assert [(r.metric_name, r.passed) for r in results if r.metric_name == "revenue"] == [("revenue", True)]
-
-
-def test_two_policies_keep_one_weight_and_one_income() -> None:
-    policy = CarbonTaxParameters(
-        rate_schedule={2026: 50.0},
-        covered_categories=("transport_fuel", "heating_fuel", "natural_gas"),
-    )
+def test_two_taxes_on_the_same_households_add_up() -> None:
+    taxed = ("transport_fuel", "heating_fuel", "natural_gas")
+    policy = CarbonTaxParameters({2026: 50.0}, covered_categories=taxed)
     population = _population(False)
     households, _ = simulate_household_carbon_tax(population, policy, 2026)
-    result = ComputationResult(output_fields=households, adapter_version="test", period=2026)
-    portfolio = PolicyPortfolio(
-        name="two-taxes",
-        policies=tuple(
-            PolicyConfig(policy_type=PolicyType.CARBON_TAX, policy=policy, name=name) for name in "ab"
-        ),
-    )
-    merged = _merge_policy_results([result, result], portfolio)
-    names = merged.column_names
-    assert [n for n in names if n.endswith((WEIGHT_COLUMN, "income")) and "disposable" not in n] == [
-        "income",
-        WEIGHT_COLUMN,
-    ]
-    assert {"carbon_tax_0_carbon_tax", "carbon_tax_1_carbon_tax"} <= set(names)
-    assert merged.column(WEIGHT_COLUMN).to_pylist() == population.column(WEIGHT_COLUMN).to_pylist()
-    left = np.asarray(merged.column("disposable_income"))
-    paid = 2 * np.asarray(households.column("carbon_tax"))
-    assert left == pytest.approx(np.asarray(population.column("income")) - paid)
 
-    richer = households.set_column(
-        households.schema.get_field_index("income"),
-        "income",
-        pc.add(households.column("income"), 1.0),
-    )
-    other = ComputationResult(output_fields=richer, adapter_version="test", period=2026)
-    with pytest.raises(PortfolioComputationStepError, match="another 'income'"):
-        _merge_policy_results([result, other], portfolio)
+    together = add_up([households, households], ["carbon_tax", "carbon_tax"])
+
+    assert together[WEIGHT_COLUMN].to_pylist() == population[WEIGHT_COLUMN].to_pylist()
+    paid = 2 * np.asarray(households["carbon_tax"])
+    assert np.asarray(together["disposable_income"]) == pytest.approx(np.asarray(population["income"]) - paid)
 
 
 @pytest.mark.parametrize(
@@ -314,6 +146,6 @@ def test_two_policies_keep_one_weight_and_one_income() -> None:
 )
 def test_a_saved_policy_is_read_back_unchanged(tmp_path: Path, policy: PolicyParameters) -> None:
     portfolio = PolicyPortfolio(name="one", policies=(PolicyConfig(policy=policy, name="a"),))
-    registry = ScenarioRegistry(tmp_path)
-    registry.save(portfolio, "one")
-    assert registry.get("one") == portfolio
+    store = PolicySetStore(tmp_path)
+    store.save(portfolio, "one")
+    assert store.get("one") == portfolio

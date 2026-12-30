@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * Mobile layout tests for stage screens — Story 22.7, Task 10
+ * Mobile layout tests for stage screens
  *
- * AC-4: Split layouts stack vertically on mobile
+ * Split layouts stack vertically on mobile
  */
 
 import { describe, it, expect, beforeEach, vi } from "vitest";
@@ -24,12 +24,12 @@ vi.mock("@/api/populations", () => ({
   deletePopulation: vi.fn().mockResolvedValue(undefined),
 }));
 
-describe("Mobile Layout Tests — Story 22.7", () => {
+describe("Mobile Layout Tests", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  describe("AC-4: Population library uses single-column grid on mobile", () => {
+  describe("Population library uses single-column grid on mobile", () => {
     it("should render population cards with mobile-first grid classes", () => {
       const mockPopulations: PopulationLibraryItem[] = [
         {
@@ -76,13 +76,13 @@ describe("Mobile Layout Tests — Story 22.7", () => {
         />
       );
 
-      // Story 22.7: Population cards should exist
+      // Population cards should exist
       expect(screen.getAllByText("Test Population 1").length).toBeGreaterThan(0);
       expect(screen.getAllByText("Test Population 2").length).toBeGreaterThan(0);
     });
   });
 
-  describe("AC-4: Stage-specific responsive behavior", () => {
+  describe("Stage-specific responsive behavior", () => {
     it("should use mobile-first grid classes on population library", () => {
       const mockPopulations: PopulationLibraryItem[] = [
         {
@@ -115,7 +115,7 @@ describe("Mobile Layout Tests — Story 22.7", () => {
         />,
       );
 
-      // Story 22.7: Verify mobile-first grid breakpoint classes
+      // Verify mobile-first grid breakpoint classes
       const grid = container.querySelector(".grid");
       expect(grid).toBeTruthy();
       expect(grid!.className).toContain("grid-cols-1");

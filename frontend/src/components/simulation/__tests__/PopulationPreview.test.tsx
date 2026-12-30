@@ -46,17 +46,17 @@ describe("PopulationPreview", () => {
     expect(screen.getByText(/cannot be simulated on it: it has no household_id, income\./)).toBeInTheDocument();
   });
 
-  it("displays record count in summary (AC-5)", () => {
+  it("displays record count in summary", () => {
     render(<PopulationPreview result={mockResult} />);
     expect(screen.getByText("5,000")).toBeInTheDocument();
   });
 
-  it("displays column count in summary (AC-5)", () => {
+  it("displays column count in summary", () => {
     render(<PopulationPreview result={mockResult} />);
     expect(screen.getAllByText("4")[0]).toBeInTheDocument();
   });
 
-  it("shows column list as badges on Columns tab (AC-5)", async () => {
+  it("shows column list as badges on Columns tab", async () => {
     const user = userEvent.setup();
     render(<PopulationPreview result={mockResult} />);
     await user.click(screen.getByRole("tab", { name: /columns/i }));
@@ -64,14 +64,14 @@ describe("PopulationPreview", () => {
     expect(screen.getByText("median_income")).toBeInTheDocument();
   });
 
-  it("has tabs for Summary, Columns, Assumptions (AC-5)", () => {
+  it("has tabs for Summary, Columns, Assumptions", () => {
     render(<PopulationPreview result={mockResult} />);
     expect(screen.getByRole("tab", { name: /summary/i })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /columns/i })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /assumptions/i })).toBeInTheDocument();
   });
 
-  it("shows pipeline step log in summary tab (AC-5)", () => {
+  it("shows pipeline step log in summary tab", () => {
     render(<PopulationPreview result={mockResult} />);
     expect(screen.getByText("source_0")).toBeInTheDocument();
     expect(screen.getByText("5,000 rows · 12.5ms")).toBeInTheDocument();

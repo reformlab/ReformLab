@@ -5,8 +5,6 @@
  *
  * Shows row/column counts, type breakdown, and completeness table.
  * Summary View tab within the Full Data Explorer.
- *
- * Story 20.4 — AC-3(c).
  */
 
 import { Badge } from "@/components/ui/badge";

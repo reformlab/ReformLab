@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * PolicyCard — Extracted policy card component (Story 27.4).
+ * PolicyCard — Extracted policy card component.
  *
  * This is the unified policy card component used by both template-instantiated
  * and from-scratch policies. The renderer contains no branches based on policy
  * source identity — only data-driven rendering based on the entry properties.
  *
- * Story 27.3: Show actual parameter values inline in collapsed cards.
- * Story 27.4: Unified card component for all policy sources.
+ * Show actual parameter values inline in collapsed cards.
+ * Unified card component for all policy sources.
  */
 
 import { useState, useCallback } from "react";
@@ -24,13 +24,13 @@ import { YearScheduleEditor } from "@/components/simulation/YearScheduleEditor";
 import { TYPE_COLORS, TYPE_LABELS } from "@/components/simulation/typeConstants";
 import { normalizePolicyType } from "@/utils/policyTypes";
 import { cn } from "@/lib/utils";
-import type { Template, Parameter } from "@/data/mock-data";
+import type { Template, Parameter } from "@/types/library";
 import type { Category, EditableParameterGroup, CompositionEntry } from "@/api/types";
 import type { PolicyValidationError } from "./portfolioValidation";
 import { Input } from "@/components/ui/input";
 
 // ============================================================================
-// Story 27.3: Parameter summary helper functions
+// Parameter summary helper functions
 // ============================================================================
 
 /**
@@ -206,10 +206,10 @@ export function PolicyCard({
   onParameterChange,
   onRateScheduleChange,
 }: PolicyCardProps) {
-  // Story 27.3: Local state for highlighted group (parent does not control this)
+  // Local state for highlighted group (parent does not control this)
   const [highlightedGroupId, setHighlightedGroupId] = useState<string | null>(null);
 
-  // Story 27.3: Handler for group chip click (click-to-preview affordance)
+  // Handler for group chip click (click-to-preview affordance)
   const handleGroupChipClick = useCallback(
     (groupId: string) => {
       // Expand the card
@@ -231,7 +231,7 @@ export function PolicyCard({
     [index, entry.instanceId, onToggleExpand]
   );
 
-  // Story 27.3: Keyboard handler for accessibility
+  // Keyboard handler for accessibility
   const handleGroupChipKeyDown = useCallback(
     (e: React.KeyboardEvent, groupId: string) => {
       if (e.key === "Enter" || e.key === " ") {
@@ -242,14 +242,14 @@ export function PolicyCard({
     [handleGroupChipClick]
   );
 
-  // Story 25.2: Look up category by template.category_id or entry.category_id
+  // Look up category by template.category_id or entry.category_id
   const category = entry.category_id && categories
     ? categories.find((c) => c.id === entry.category_id)
     : template?.category_id && categories
       ? categories.find((c) => c.id === template.category_id)
       : null;
 
-  // Story 25.3: Determine policy type
+  // Determine policy type
   const policyType = entry.policy_type ?? template?.type;
   const parameterGroups = entry.parameter_groups ?? [];
 
@@ -271,14 +271,14 @@ export function PolicyCard({
         {/* Template info */}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            {/* Story 25.6: Error badge */}
+            {/* Error badge */}
             {validationError && (
               <Badge variant="destructive" className="text-xs shrink-0 flex items-center gap-1">
                 <AlertCircle className="h-3 w-3" />
                 Error
               </Badge>
             )}
-            {/* Story 25.4: Editing badge */}
+            {/* Editing badge */}
             {editGroupsIndex === index && (
               <Badge variant="info" className="text-xs shrink-0">
                 Editing
@@ -287,7 +287,7 @@ export function PolicyCard({
             <p className="text-sm font-medium text-slate-900 truncate">
               {entry.name || template?.name || entry.templateId}
             </p>
-            {/* Story 25.3: Type badge */}
+            {/* Type badge */}
             {policyType ? (
               <span
                 className={cn(
@@ -298,16 +298,16 @@ export function PolicyCard({
                 {TYPE_LABELS[policyType] ?? policyType}
               </span>
             ) : null}
-            {/* Story 27.4: Parameter count badge - now unified for both sources */}
+            {/* Parameter count badge - now unified for both sources */}
             {entry.editableParameterGroups && (
               <Badge variant="default" className="text-xs shrink-0">
                 {entry.editableParameterGroups.reduce((sum, g) => sum + g.parameterIds.length, 0)} params
               </Badge>
             )}
-            {/* Story 27.3: Collapsed card parameter summaries */}
+            {/* Collapsed card parameter summaries */}
             {!isExpanded && (entry.editableParameterGroups || parameterGroups.length > 0 || Object.keys(entry.rateSchedule).length > 0) && (
               <div className="flex flex-wrap gap-1.5 mt-1">
-                {/* editableParameterGroups (Story 25.4) */}
+                {/* editableParameterGroups */}
                 {entry.editableParameterGroups && entry.editableParameterGroups.length > 0
                   ? entry.editableParameterGroups.map((group) => {
                       const summary = summarizeParameterGroup(group, entry, schemas);
@@ -359,7 +359,7 @@ export function PolicyCard({
                         </button>
                       );
                     })}
-                {/* Story 27.3: Rate schedule summary */}
+                {/* Rate schedule summary */}
                 {Object.keys(entry.rateSchedule).length > 0 && (
                   <span className="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded bg-slate-50 text-slate-600">
                     Schedule: {summarizeRateSchedule(entry, schemas)}
@@ -372,7 +372,7 @@ export function PolicyCard({
                 <span className="inline-flex items-center px-1.5 py-0.5 text-xs font-medium bg-slate-100 text-slate-800">
                   {category.label}
                 </span>
-                {/* Story 25.2: Formula help popover */}
+                {/* Formula help popover */}
                 <Popover>
                   <PopoverTrigger asChild>
                     <button
@@ -410,7 +410,7 @@ export function PolicyCard({
 
         {/* Action buttons */}
         <div className="flex items-center gap-1 shrink-0">
-          {/* Story 27.4: Edit groups button - now shown whenever editableParameterGroups exists */}
+          {/* Edit groups button - now shown whenever editableParameterGroups exists */}
           {onToggleEditGroups && entry.editableParameterGroups && entry.editableParameterGroups.length > 0 && (
             <button
               type="button"
@@ -516,13 +516,13 @@ export function PolicyCard({
             />
           </div>
 
-          {/* Story 25.3/25.4: Parameter groups display */}
+          {/* Parameter groups display */}
           {(parameterGroups.length > 0 || (entry.editableParameterGroups && entry.editableParameterGroups.length > 0)) && (
             <div>
               <p className="text-xs font-semibold text-slate-700 mb-2">
                 Parameter Groups
               </p>
-              {/* Story 25.4: Editable groups */}
+              {/* Editable groups */}
               {entry.editableParameterGroups && entry.editableParameterGroups.length > 0 ? (
                 <div className="space-y-2">
                   {entry.editableParameterGroups.map((group) => {
@@ -539,7 +539,7 @@ export function PolicyCard({
                         )}
                       >
                         <div className="flex items-center gap-2 mb-1">
-                          {/* Story 25.4: Edit mode - rename input */}
+                          {/* Edit mode - rename input */}
                           {editGroupsIndex === index && onGroupRename ? (
                             <Input
                               value={group.name}
@@ -553,7 +553,7 @@ export function PolicyCard({
                           <Badge variant="outline" className="text-xs shrink-0">
                             {group.parameterIds.length} {group.parameterIds.length === 1 ? "param" : "params"}
                           </Badge>
-                          {/* Story 25.4: Delete button */}
+                          {/* Delete button */}
                           {editGroupsIndex === index && onDeleteGroup && (
                             <button
                               type="button"
@@ -576,7 +576,7 @@ export function PolicyCard({
                             </button>
                           )}
                         </div>
-                        {/* Story 25.4: Show parameters in group */}
+                        {/* Show parameters in group */}
                         {group.parameterIds.length > 0 ? (
                           <div className="text-xs text-slate-600 space-y-0.5">
                             {group.parameterIds.map((paramId) => {
@@ -589,7 +589,7 @@ export function PolicyCard({
                                   <span className="font-mono">
                                     {value === null ? "—" : param ? formatParameterValue(value, param.unit) : String(value)}
                                   </span>
-                                  {/* Story 25.4: Move dropdown */}
+                                  {/* Move dropdown */}
                                   {editGroupsIndex === index && onMoveParameter && (
                                     <select
                                       className="text-xs h-6 border border-slate-200 rounded px-1"
@@ -613,7 +613,7 @@ export function PolicyCard({
                       </div>
                     );
                   })}
-                    {/* Story 25.4: Add group button */}
+                    {/* Add group button */}
                   {editGroupsIndex === index && onAddGroup && (
                     <button
                       type="button"
@@ -626,8 +626,8 @@ export function PolicyCard({
                   )}
                 </div>
               ) : (
-                /* Story 25.3: Static groups (legacy) */
-                /* Story 27.3: Dynamic parameter values instead of hardcoded placeholders */
+                /* Static groups (legacy) */
+                /* Dynamic parameter values instead of hardcoded placeholders */
                 <div className="space-y-2">
                   {parameterGroups.map((group) => {
                     // Map group name to parameters via schemas
@@ -651,7 +651,7 @@ export function PolicyCard({
                             {groupParams.length} {groupParams.length === 1 ? "param" : "params"}
                           </Badge>
                         </div>
-                        {/* Show actual parameter values (Story 27.3) */}
+                        {/* Show actual parameter values */}
                         {groupParams.length > 0 ? (
                           <div className="text-xs text-slate-600 space-y-0.5">
                             {groupParams.map((param) => {

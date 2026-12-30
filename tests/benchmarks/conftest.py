@@ -3,7 +3,7 @@
 """Pytest fixtures for benchmark tests.
 
 Provides deterministic 100k household population for benchmarking.
-Delegates to ``reformlab.data.synthetic`` for generation (Story 8.2).
+Delegates to ``reformlab.data.synthetic`` for generation.
 """
 
 from __future__ import annotations

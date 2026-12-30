@@ -6,7 +6,7 @@ description: Core concepts and objects in the ReformLab domain model.
 import DomainModelDiagram from '../../components/DomainModelDiagram';
 import DomainModelTour from '../../components/DomainModelTour';
 
-ReformLab is built around six core objects that work together to produce distributional impact analysis. Click any object to learn more, or take a guided tour.
+Six objects lead from a policy to its effects. Click any of them, or take the guided tour.
 
 <DomainModelTour client:load />
 
@@ -16,21 +16,12 @@ ReformLab is built around six core objects that work together to produce distrib
 
 ## Population
 
-A population is a dataset of representative households — their income, housing type, vehicle ownership, energy consumption, and demographic characteristics. ReformLab works with synthetic populations built from public data sources (INSEE, Eurostat, ADEME, SDES). You can use a ready-made sample or generate a custom population by fusing multiple data sources through the data fusion workbench. Each household in the population is a unit that flows through the entire simulation pipeline.
+A table with one row per household: its income, the energy it burns, and `household_weight`, the number of real households it stands for. ReformLab ships French households built from public statistics, with the source of each figure. You can also upload your own table.
 
 <details>
-<summary>How it works in code</summary>
+<summary>In the code</summary>
 
-Populations are stored as PyArrow Tables keyed by entity type (`individu`, `menage`). The `PopulationPipeline` composes data source loaders and statistical merge methods into a reproducible generation workflow.
-
-```python
-@dataclass(frozen=True)
-class PopulationData:
-    tables: dict[str, pa.Table]              # entity_type -> households
-    metadata: dict[str, Any] = field(default_factory=dict)
-```
-
-Data sources implement the `DataSourceLoader` protocol; merge strategies implement `MergeMethod`. Four institutional loaders ship built-in (INSEE, Eurostat, SDES, ADEME) — see the [contributing guide](/contributing/#adding-a-data-source-loader) to add your own.
+`PopulationData` holds PyArrow tables. `load_population(path)` reads a CSV or Parquet file. A folder of `data/populations/` adds the description of the columns, the sources and the uncertain inputs.
 
 </details>
 
@@ -38,27 +29,21 @@ Data sources implement the `DataSourceLoader` protocol; merge strategies impleme
 
 ## Policy
 
-A policy defines the reform being evaluated — tax rates, exemptions, thresholds, and redistribution rules. ReformLab provides templates for common instruments: carbon tax, energy subsidy, rebate, feebate, vehicle malus, and energy poverty aid. You configure a template by adjusting its parameters, or combine multiple policies into a portfolio to simulate package deals. The amounts of several policies add up, and the screen names the ones that apply to the same thing.
+What is evaluated: rates by year, energies covered, what is done with the revenue. Only carbon taxes are simulated today, alone or several together. Subsidies, rebates, feebates, vehicle malus and energy aid can be described, and the app refuses to run them, because their amounts have no source yet.
 
 <details>
-<summary>How it works in code</summary>
+<summary>In the code</summary>
 
-Policies are built from a `PolicyParameters` base with typed subclasses for each instrument. A `PolicyPortfolio` bundles one or more policies, whose amounts add up.
+One class per type, with its name:
 
 ```python
 @dataclass(frozen=True)
-class PolicyParameters:
-    rate_schedule: dict[int, float]             # year → EUR/tonne
-    exemptions: tuple[dict[str, Any], ...] = ()
-    thresholds: tuple[dict[str, Any], ...] = ()
-    covered_categories: tuple[str, ...] = ()
-
-# Specializations:
-# CarbonTaxParameters, SubsidyParameters, RebateParameters,
-# FeebateParameters, VehicleMalusParameters, EnergyPovertyAidParameters
+class CarbonTaxParameters(PolicyParameters, policy_type="carbon_tax"):
+    redistribution_type: str = ""
+    income_weights: dict[str, float] = field(default_factory=dict)
 ```
 
-Scenarios are version-tracked: each save creates a new immutable version via `ScenarioRegistry`.
+A `Scenario` is a policy and its years. A `PolicyPortfolio` is several policies whose amounts add up; the app names those that apply to the same thing.
 
 </details>
 
@@ -66,25 +51,12 @@ Scenarios are version-tracked: each save creates a new immutable version via `Sc
 
 ## Orchestrator
 
-The orchestrator is ReformLab's coordination layer — it runs your simulation year by year over the projection horizon. For each year, it feeds the current household state through a pipeline of steps: compute taxes, model behavioral responses (e.g., vehicle switching), age asset cohorts, and carry state forward to the next year. The result is a complete multi-year trajectory showing how households evolve under the policy.
+It runs the simulation year by year. Each year starts from what the previous one left. When investment decisions are on, households buy cars and heating systems from one year to the next.
 
 <details>
-<summary>How it works in code</summary>
+<summary>In the code</summary>
 
-The `Orchestrator` runs a pipeline of `OrchestratorStep` instances for each year. Steps are pluggable — any class with `name` and `execute(year, state)` satisfies the protocol.
-
-```python
-# Simplified pipeline for one year:
-# state₀ → ComputationStep → DiscreteChoiceStep → VintageStep → CarryForward → state₁
-
-@runtime_checkable
-class OrchestratorStep(Protocol):
-    @property
-    def name(self) -> str: ...
-    def execute(self, year: int, state: YearState) -> YearState: ...
-```
-
-Built-in steps: `ComputationStep`, `DiscreteChoiceStep`, `VintageTransitionStep`, `CarryForwardStep`, `PortfolioComputationStep`.
+`run_years` calls a list of steps, each a function `(year, state) -> state`. The first step computes the policies. You can add yours with `run_scenario(steps=...)`.
 
 </details>
 
@@ -92,23 +64,18 @@ Built-in steps: `ComputationStep`, `DiscreteChoiceStep`, `VintageTransitionStep`
 
 ## Engine
 
-The engine is the computation backend that calculates household-level taxes and benefits for a given policy and year. ReformLab uses OpenFisca France by default, but it is designed to work with other tax-benefit calculators without changing how you run scenarios. You do not interact with the engine directly; the orchestrator calls it automatically for each simulation year.
+It computes the amounts of each household for one year. OpenFisca France computes taxes and benefits of persons and families. A short formula computes the carbon tax of a household: energy burnt × CO₂ per unit × rate.
 
 <details>
-<summary>How it works in code</summary>
+<summary>In the code</summary>
 
-The engine is accessed through the `ComputationAdapter` protocol — a two-method contract. The orchestrator only sees this protocol, never OpenFisca directly.
+An engine is any object with these two methods, so another one can replace OpenFisca:
 
 ```python
-@runtime_checkable
 class ComputationAdapter(Protocol):
-    def compute(
-        self, population: PopulationData, policy: PolicyConfig, period: int
-    ) -> ComputationResult: ...
+    def compute(self, population: PopulationData, policy: PolicyConfig, period: int) -> ComputationResult: ...
     def version(self) -> str: ...
 ```
-
-`OpenFiscaApiAdapter` is the production implementation. `MockAdapter` provides a test double for orchestrator tests without requiring a live OpenFisca instance.
 
 </details>
 
@@ -116,21 +83,17 @@ class ComputationAdapter(Protocol):
 
 ## Results
 
-Results are the raw output of a simulation — a household-by-year panel dataset capturing every computed variable for every household across every year of the projection. Results are stored on disk as Parquet files and cached in memory for fast access. Each result is tied to a run manifest that records every parameter, seed, and input hash needed to reproduce it exactly.
+One row per household and per year. Each result comes with a manifest: the policies, the hash of the data, the versions, and every assumption with its source. A replication package lets someone else run it again and compare.
 
 <details>
-<summary>How it works in code</summary>
-
-The main output type is `PanelOutput` — a PyArrow Table with one row per household-year combination. Results are persisted in two tiers: an in-memory LRU cache (`ResultCache`) and a filesystem store (`ResultStore`).
+<summary>In the code</summary>
 
 ```text
-~/.reformlab/results/{run_id}/
-├── metadata.json     # Status, row count, manifest ID
-├── panel.parquet     # Household-by-year panel (PyArrow)
-└── manifest.json     # Full run manifest (seeds, hashes, assumptions)
+~/.reformlab/results/<run_id>/
+├── metadata.json     # status, years, number of rows
+├── panel.parquet     # one row per household and year
+└── manifest.json     # policies, data, versions, assumptions
 ```
-
-`get_or_load(run_id, store)` checks the cache first, then falls back to disk. Results survive server restarts.
 
 </details>
 
@@ -138,30 +101,13 @@ The main output type is `PanelOutput` — a PyArrow Table with one row per house
 
 ## Indicators
 
-Indicators are the analytics computed from simulation results — they transform raw panel data into meaningful policy metrics. ReformLab computes distributional indicators (per-decile averages, medians, Gini coefficients), fiscal indicators (government revenue, cost, balance), geographic breakdowns, and winner/loser analysis. You can compare indicators across multiple reform scenarios side by side to see which policy performs best on each metric.
+What the results say, always weighted by the number of households:
 
-<details>
-<summary>How it works in code</summary>
-
-Indicators are computed from `PanelOutput` and return `IndicatorResult` — a container holding a sequence of typed indicator objects, metadata, and warnings. Seven indicator types are available:
-
-| Type | What It Computes |
-|------|-----------------|
-| Distributional | Per-decile metrics (count, mean, median, sum) |
-| Geographic | Per-region aggregations |
-| Welfare | Winner/loser analysis |
-| Fiscal | Revenue, cost, balance, cumulative effects |
-| Custom | User-defined formulas over panel columns |
-| Comparison | Baseline vs. reform deltas |
-| Portfolio | Cross-portfolio ranking on multiple criteria |
-
-</details>
-
----
-
-## See it in action
-
-The domain model comes alive in the demo application, where you can walk through each concept hands-on — from selecting a population to comparing indicator dashboards.
-
-{/* TODO: update href when app.reformlab.fr is live */}
-[Try the demo →](#) or go back to the [getting started guide](/getting-started/) to see the 4-step workflow.
+| Indicator | What it says |
+|---|---|
+| Effects | Change in income by tenth of households, compared with the law in force, and change in the State budget |
+| Sensitivity | How far the effects move when a documented input changes |
+| Investment | Electric cars, and homes heated with gas and oil, by year |
+| Distributional | Mean, median and sum of each amount by tenth, or by any column of the results |
+| Fiscal | Revenue, cost and balance of the State each year |
+| Welfare | How many households gain and lose between two runs |

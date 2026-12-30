@@ -71,36 +71,32 @@ def weighted_deciles(incomes: np.ndarray, weights: np.ndarray) -> np.ndarray:
 
 
 def aggregate_field(table: pa.Table, group_keys: list[str], field: str) -> pa.Table:
-    """Aggregate one numeric field by group, with household weights when there are some.
+    """Aggregate one numeric field by group, each row counting for its households.
 
-    Returns the group keys and ``{field}_count``, ``_sum``, ``_mean``,
-    ``_approximate_median``, ``_min`` and ``_max``. With weights, the count is a
-    number of households, not of rows.
+    Returns the group keys and ``{field}_count``, ``_sum``, ``_mean``, ``_median``,
+    ``_min`` and ``_max``. The count is a number of households.
     """
-    if WEIGHT_COLUMN not in table.column_names:
-        functions = ("count", "sum", "mean", "approximate_median", "min", "max")
-        return table.group_by(group_keys).aggregate([(field, name) for name in functions])
-
     weight = pa.array(household_weights(table))
     counted = pc.and_(pc.is_valid(table.column(field)), pc.greater(weight, 0.0))
     rows = table.select(group_keys)
     rows = rows.append_column("_value", pc.cast(table.column(field), pa.float64()))
     rows = rows.append_column("_weight", weight)
-    grouped = rows.filter(counted).group_by(group_keys).aggregate(
+    # One thread: the order of the rows decides the last digit of a sum
+    grouped = rows.filter(counted).group_by(group_keys, use_threads=False).aggregate(
         [("_value", "list"), ("_weight", "list")]
     )
 
     stats: dict[str, list[float | None]] = {
-        name: [] for name in ("count", "sum", "mean", "approximate_median", "min", "max")
+        name: [] for name in ("count", "sum", "mean", "median", "min", "max")
     }
     for i in range(grouped.num_rows):
-        values = np.asarray(grouped.column("_value_list")[i].as_py(), dtype=float)
-        weights = np.asarray(grouped.column("_weight_list")[i].as_py(), dtype=float)
+        values = grouped.column("_value_list")[i].values.to_numpy()
+        weights = grouped.column("_weight_list")[i].values.to_numpy()
         households, total = float(weights.sum()), float(values @ weights)
         stats["count"].append(households)
         stats["sum"].append(total)
         stats["mean"].append(total / households)
-        stats["approximate_median"].append(weighted_median(values, weights))
+        stats["median"].append(weighted_median(values, weights))
         stats["min"].append(float(values.min()))
         stats["max"].append(float(values.max()))
 

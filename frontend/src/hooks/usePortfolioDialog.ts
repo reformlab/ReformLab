@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * Unified portfolio dialog hook (Story 27.11, Task 4).
+ * Unified portfolio dialog hook.
  *
  * Consolidates three separate hooks (usePortfolioSaveDialog, usePortfolioLoadDialog,
  * usePortfolioCloneDialog) into a single hook with mode-specific behavior.
@@ -20,7 +20,7 @@ import type {
   PortfolioPolicyItem,
 } from "@/api/types";
 import { validatePortfolioName } from "@/components/simulation/portfolioValidation";
-import type { Template } from "@/data/mock-data";
+import type { Template } from "@/types/library";
 import { generatePortfolioCloneName, generatePortfolioSuggestion } from "@/utils/naming";
 import { normalizePolicyType } from "@/utils/policyTypes";
 
@@ -49,8 +49,8 @@ export function buildPortfolioPolicies(composition: CompositionEntry[], template
       name: entry.name,
       policy_type: normalizePolicyType(policyType),
       rate_schedule: entry.rateSchedule,
-      exemptions: (exemptions ?? []) as string[],
-      thresholds: (thresholds ?? []) as number[],
+      exemptions: (exemptions ?? []) as Record<string, unknown>[],
+      thresholds: (thresholds ?? []) as Record<string, unknown>[],
       covered_categories: (covered_categories ?? []) as string[],
       extra_params: extraParams,
       category_id: entry.category_id,

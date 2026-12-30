@@ -2,7 +2,7 @@
 # Copyright 2026 Lucas Vivier
 """Tests for synthetic population generation.
 
-Story 8.2 — Task 1: Validates that the reusable synthetic population generator
+Validates that the reusable synthetic population generator
 produces deterministic, bit-identical output matching the original
 tests/benchmarks/conftest.py fixture.
 """
@@ -29,14 +29,14 @@ EXPECTED_COLUMNS = [
     "energy_transport_fuel",
     "energy_heating_fuel",
     "energy_natural_gas",
-    # Story 28.2 / AC-6: Quick Test Population includes incumbent columns
+    # Quick Test Population includes incumbent columns
     "incumbent_heating",
     "incumbent_vehicle",
 ]
 
 
 class TestGenerateSyntheticPopulation:
-    """AC-1: Deterministic synthetic population generation."""
+    """Deterministic synthetic population generation."""
 
     def test_default_size_and_seed(self) -> None:
         """Default invocation produces 100k-row table with expected columns."""
@@ -54,7 +54,7 @@ class TestGenerateSyntheticPopulation:
         assert table.schema.field("energy_transport_fuel").type == pa.float64()
         assert table.schema.field("energy_heating_fuel").type == pa.float64()
         assert table.schema.field("energy_natural_gas").type == pa.float64()
-        # Story 28.2 / AC-6: Incumbent columns are dictionary-encoded
+        # Incumbent columns are dictionary-encoded
         assert table.schema.field("incumbent_heating").type == pa.dictionary(pa.int32(), pa.utf8())
         assert table.schema.field("incumbent_vehicle").type == pa.dictionary(pa.int32(), pa.utf8())
 
@@ -139,7 +139,7 @@ class TestGenerateSyntheticPopulation:
 
 
 class TestSaveSyntheticPopulation:
-    """AC-1: Persistent Parquet output with DatasetManifest provenance."""
+    """Persistent Parquet output with DatasetManifest provenance."""
 
     def test_save_creates_parquet(self, tmp_path: Path) -> None:
         """Saves Parquet file and returns manifest with SHA-256 hash."""

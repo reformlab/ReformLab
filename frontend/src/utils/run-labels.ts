@@ -3,7 +3,6 @@
 /**
  * Run label helpers for policy/template/portfolio names.
  *
- * Story 27.10, AC-12.
  * Consolidates duplicate policyLabel helpers from ResultsListPanel and ResultDetailView.
  */
 

@@ -6,8 +6,6 @@
  * render (useMemo). The async memory preflight check runs only when the user
  * clicks "Run Simulation". Execution is blocked when any "error"-severity
  * check fails.
- *
- * Story 20.5 — AC-3, AC-4, AC-5.
  */
 
 import { useMemo, useState } from "react";

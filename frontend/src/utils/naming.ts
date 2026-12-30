@@ -3,7 +3,6 @@
 /**
  * naming.ts — Deterministic naming utilities for portfolios and scenarios.
  *
- * Story 22.3 — AC-2 through AC-8:
  * - Portfolio name suggestions that pass validatePortfolioName validation
  * - Scenario name suggestions based on portfolio and population context
  * - Population short names
@@ -11,23 +10,21 @@
  * All functions are pure and deterministic — no side effects.
  */
 
-import type { Template } from "@/data/mock-data";
-import type { Population } from "@/data/mock-data";
+import type { Parameter, Population, Template } from "@/types/library";
 import type { CompositionEntry } from "@/api/types";
 import type { Category } from "@/api/types";
-import type { Parameter } from "@/data/mock-data";
 
 // ============================================================================
 // Type Constants
 // ============================================================================
 
 /**
- * Story 27.9: Semantic policy types.
+ * Semantic policy types.
  */
 const SEMANTIC_TYPES = ["tax", "subsidy", "transfer"] as const;
 
 /**
- * Story 27.9: Policy type slug mapping.
+ * Policy type slug mapping.
  * Maps template.type hyphenated forms to semantic types.
  * Extracts first part before hyphen for unmapped types.
  */
@@ -135,7 +132,7 @@ function truncateSlug(slug: string): string {
 }
 
 // ============================================================================
-// Story 27.9: Type-Category Helper Functions
+// Type-Category Helper Functions
 // ============================================================================
 
 /**
@@ -149,8 +146,6 @@ interface TypeAndCategory {
 
 /**
  * Extract policy type and category from a composition entry.
- *
- * Story 27.9 / Task 1.2
  *
  * For from-scratch policies: uses entry.policy_type and entry.category_id
  * For template policies: uses template.type and template.category_id
@@ -204,8 +199,6 @@ export function extractTypeAndCategory(
 /**
  * Generate slug from policy type and category label.
  *
- * Story 27.9 / Task 1.3
- *
  * @param policyType - Semantic policy type (tax, subsidy, transfer, policy)
  * @param categoryLabel - Human-readable category label
  * @returns Slugified "{type}-{category}" string
@@ -217,8 +210,6 @@ export function slugifyTypeAndCategory(policyType: string, categoryLabel: string
 
 /**
  * Find the dominant (most common) category in a composition.
- *
- * Story 27.9 / Task 1.4
  *
  * Returns the category with the most policies. On tie, returns the first
  * policy's category.
@@ -277,7 +268,7 @@ export function getDominantCategory(
 }
 
 /**
- * Story 27.9: Parameter enrichment result type.
+ * Parameter enrichment result type.
  */
 interface ParameterValue {
   paramId: string;
@@ -287,7 +278,7 @@ interface ParameterValue {
 }
 
 /**
- * Story 27.9 / Task 2.1: Extract primary parameter value for name enrichment.
+ * Extract primary parameter value for name enrichment.
  *
  * Priority order for "headline" parameter:
  * 1. Parameters containing "rate" (e.g., tax_rate, subsidy_rate)
@@ -342,7 +333,7 @@ export function extractPrimaryParameterValue(
 }
 
 /**
- * Story 27.9 / Task 2.2: Format parameter value for inclusion in slug.
+ * Format parameter value for inclusion in slug.
  *
  * Formatting rules:
  * - Unit "%" → Math.round(value * 100) + "pct" (e.g., 0.2 → "20pct")
@@ -380,8 +371,8 @@ export function formatParameterForName(value: number, unit: string): string {
 /**
  * Generate a deterministic portfolio name suggestion from the current composition.
  *
- * Story 27.9 / Task 1: Enhanced type-category naming algorithm.
- * Story 27.9 / Task 2: Parameter-based enrichment for single policies.
+ * Enhanced type-category naming algorithm.
+ * Parameter-based enrichment for single policies.
  *
  * New naming algorithm (when categories provided):
  * - 0 policies: "untitled-portfolio"
@@ -401,8 +392,8 @@ export function formatParameterForName(value: number, unit: string): string {
  *
  * @param templates - All available templates (for looking up names by templateId)
  * @param composition - Current portfolio composition
- * @param categories - Optional categories for type-category naming (Story 27.9)
- * @param parameterSchemas - Optional parameter schemas for enrichment (Story 27.9)
+ * @param categories - Optional categories for type-category naming
+ * @param parameterSchemas - Optional parameter schemas for enrichment
  * @returns A validation-compatible portfolio name suggestion
  */
 export function generatePortfolioSuggestion(
@@ -416,7 +407,7 @@ export function generatePortfolioSuggestion(
     return "untitled-portfolio";
   }
 
-  // Story 27.9: If categories not provided, fall back to legacy behavior
+  // If categories not provided, fall back to legacy behavior
   if (!categories || categories.length === 0) {
     return generateLegacySuggestion(templates, composition);
   }
@@ -426,7 +417,7 @@ export function generatePortfolioSuggestion(
     const entry = composition[0]!;
     const { policyType, categoryLabel } = extractTypeAndCategory(entry, templates, categories);
 
-    // AC-2: From-scratch pattern detection - avoid double-naming
+    // From-scratch pattern detection - avoid double-naming
     // Regex matches "Tax — Category", "Subsidy — Category", "Transfer — Category"
     if (entry.templateId === "" && /^(Tax|Subsidy|Transfer) — /.test(entry.name)) {
       return slugify(entry.name);
@@ -435,7 +426,7 @@ export function generatePortfolioSuggestion(
     // For from-scratch policies, if entry has category_id, use category label
     if (entry.templateId === "" && entry.category_id) {
       const baseName = truncateSlug(slugifyTypeAndCategory(policyType, categoryLabel));
-      // AC-5: Parameter enrichment should also apply to from-scratch policies
+      // Parameter enrichment should also apply to from-scratch policies
       const paramValue = extractPrimaryParameterValue(entry, parameterSchemas ?? null);
       if (paramValue && (baseName.length + paramValue.formatted.length + 1) <= 48) {
         return truncateSlug(`${baseName}-${paramValue.formatted}`);
@@ -451,7 +442,7 @@ export function generatePortfolioSuggestion(
         return slugify(entry.name);
       }
 
-      // Story 27.9 / Task 2: Parameter-based enrichment
+      // Parameter-based enrichment
       const baseName = truncateSlug(slugifyTypeAndCategory(policyType, categoryLabel));
 
       // Only add parameter if total length would be ≤ 48 chars
@@ -490,7 +481,7 @@ export function generatePortfolioSuggestion(
 }
 
 /**
- * Legacy naming algorithm (pre-Story 27.9).
+ * Legacy naming algorithm (pre).
  * Used when categories not provided.
  */
 function generateLegacySuggestion(

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/** Simulation Runner Screen — Story 20.6, AC-2.
+/** Simulation Runner Screen.
  *
  * Refactored to use WorkspaceScenario from AppContext instead of legacy props.
  *
@@ -20,7 +20,8 @@ import { RunProgressBar } from "@/components/simulation/RunProgressBar";
 import { ResultDetailView } from "@/components/simulation/ResultDetailView";
 import { ResultsListPanel } from "@/components/simulation/ResultsListPanel";
 import { runScenario } from "@/api/runs";
-import { listResults, exportResultCsv, exportResultParquet } from "@/api/results";
+import { listResults } from "@/api/results";
+import { downloadResult } from "@/utils/download-result";
 import type { ResultDetailResponse, ResultListItem } from "@/api/types";
 import { useAppState } from "@/contexts/AppContext";
 import { buildPortfolioPolicies } from "@/hooks/usePortfolioDialog";
@@ -46,7 +47,6 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
     loadFullDemo,
     refetchResults,
     templates,
-    updateExecutionCell,
     updateScenarioField,
   } = useAppState();
 
@@ -124,12 +124,6 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
     const tickMs = estimatedMs / totalYears;
     let currentYear = activeScenario.engineConfig.startYear;
 
-    // Update matrix cell to RUNNING
-    updateExecutionCell(activeScenario.id, populationId, {
-      status: "RUNNING",
-      startedAt: new Date().toISOString(),
-    });
-
     timerRef.current = setInterval(() => {
       currentYear++;
       if (currentYear <= activeScenario.engineConfig.endYear) {
@@ -157,13 +151,6 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
       setCurrentStep("Complete");
       setLastRunId(result.run_id);
 
-      // Update matrix cell to COMPLETED
-      updateExecutionCell(activeScenario.id, populationId, {
-        status: "COMPLETED",
-        runId: result.run_id,
-        finishedAt: new Date().toISOString(),
-      });
-
       // Update activeScenario.lastRunId
       if (activeScenario) {
         updateScenarioField("lastRunId", result.run_id);
@@ -188,12 +175,6 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
     } catch (err: unknown) {
       clearTimer();
 
-      // Update matrix cell to FAILED
-      updateExecutionCell(activeScenario.id, populationId, {
-        status: "FAILED",
-        error: err instanceof Error ? err.message : String(err),
-      });
-
       if (err && typeof err === "object" && "what" in err) {
         const apiErr = err as { what: string; why: string; fix: string };
         setError({ what: apiErr.what, why: apiErr.why, fix: apiErr.fix });
@@ -206,7 +187,6 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
     activeScenario,
     templates,
     currentPopulationId,
-    updateExecutionCell,
     updateScenarioField,
     clearTimer,
     fetchResults,
@@ -416,8 +396,8 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
         {selectedDetail !== null ? (
           <ResultDetailView
             detail={selectedDetail}
-            onExportCsv={() => void exportResultCsv(selectedDetail.run_id)}
-            onExportParquet={() => void exportResultParquet(selectedDetail.run_id)}
+            onExportCsv={() => void downloadResult(selectedDetail.run_id, "csv")}
+            onExportParquet={() => void downloadResult(selectedDetail.run_id, "parquet")}
           />
         ) : null}
       </section>
@@ -467,8 +447,8 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
       {lastRunDetail !== null || selectedDetail !== null ? (
         <ResultDetailView
           detail={(selectedDetail ?? lastRunDetail)!}
-          onExportCsv={() => { const d = selectedDetail ?? lastRunDetail; if (d) void exportResultCsv(d.run_id); }}
-          onExportParquet={() => { const d = selectedDetail ?? lastRunDetail; if (d) void exportResultParquet(d.run_id); }}
+          onExportCsv={() => void downloadResult((selectedDetail ?? lastRunDetail)?.run_id, "csv")}
+          onExportParquet={() => void downloadResult((selectedDetail ?? lastRunDetail)?.run_id, "parquet")}
         />
       ) : null}
 

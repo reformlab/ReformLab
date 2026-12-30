@@ -27,7 +27,7 @@ export async function getTemplate(
   );
 }
 
-/** Create a blank policy from scratch — Story 25.3. */
+/** Create a blank policy from scratch. */
 export async function createBlankPolicy(
   request: CreateBlankPolicyRequest,
 ): Promise<BlankPolicyResponse> {

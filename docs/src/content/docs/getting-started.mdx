@@ -5,42 +5,34 @@ description: Run your first ReformLab simulation in four steps.
 
 import { Steps } from '@astrojs/starlight/components';
 
-ReformLab runs locally on a standard laptop (16 GB RAM) with Python 3.13+. Install the optional `[openfisca]` extra to use OpenFisca France as the default computation backend.
+ReformLab runs on a laptop with Python 3.13. Install it as the [README](https://github.com/reformlab/reformlab#quick-start) says.
 
 <Steps>
 
-1. **Prepare a population**
+1. **Choose a policy**
 
-   Load a synthetic household dataset representing French households — income, housing, vehicles, and energy consumption. ReformLab ships with ready-made sample populations so you can start immediately.
-
-   Learn more about [populations in the domain model](/domain-model/#population).
-
-2. **Choose a policy scenario**
-
-   Pick a policy template — carbon tax, energy subsidy, vehicle feebate, or build your own. Configure rates, exemptions, and redistribution rules using sliders and dropdowns.
+   Start from a carbon tax of the library, or from an empty one. Set the rate of each year, the energies covered, and what is done with the revenue.
 
    See all [policy types in the domain model](/domain-model/#policy).
 
-3. **Configure the computation engine**
+2. **Choose a population**
 
-   ReformLab connects to OpenFisca to compute household-level taxes and benefits. The default configuration works out of the box — no setup required for standard scenarios.
+   ReformLab ships French households built from public statistics. You can also upload your own table.
 
-   Learn more about the [computation engine in the domain model](/domain-model/#engine).
+   Learn more about [populations in the domain model](/domain-model/#population).
 
-4. **Run the simulation and explore results**
+3. **Choose the years**
 
-   Hit "Run" and get year-by-year distributional indicators in seconds. Compare reform scenarios side by side, export to CSV, or drill into individual household impacts.
+   Set the first and the last year, and turn on investment decisions if households may change their car or heating system.
+
+4. **Run, and read the results**
+
+   The change in income by tenth of households is compared with the carbon tax in force in France. Compare several runs side by side, or export every row to CSV or Parquet.
 
    See how [results](/domain-model/#results) and [indicators](/domain-model/#indicators) work in the domain model.
-
-   {/* TODO: update href when app.reformlab.fr is live */}
-   [Try the demo →](#)
 
 </Steps>
 
 ## What happens under the hood
 
-The [Orchestrator](/domain-model/#orchestrator) runs your scenario year by year, feeding each year's household data through OpenFisca and collecting [results](/domain-model/#results) into a panel dataset. From there, [indicators](/domain-model/#indicators) — Gini coefficients, revenue projections, winner/loser counts — are computed automatically.
-
-{/* TODO: update href when app.reformlab.fr is live */}
-Ready to see it in action? [Try the demo →](#) or explore the [domain model](/domain-model/) for a deeper understanding.
+The [orchestrator](/domain-model/#orchestrator) runs the simulation year by year with the [engine](/domain-model/#engine). The [results](/domain-model/#results) have one row per household and year, and the [indicators](/domain-model/#indicators) are computed from them.

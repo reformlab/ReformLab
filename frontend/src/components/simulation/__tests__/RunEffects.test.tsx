@@ -14,10 +14,6 @@ import { getEffects, getSensitivity } from "@/api/indicators";
 import { RunEffects } from "@/components/simulation/RunEffects";
 import type { EffectsResponse, SensitivityResponse } from "@/api/types";
 
-beforeAll(() => {
-  globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
-});
-
 // Two tenths and two years; the second year doubles the first.
 const effects: EffectsResponse = {
   data: {

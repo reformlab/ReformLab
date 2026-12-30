@@ -25,17 +25,13 @@ from reformlab.server.auth import AuthMiddleware
 from reformlab.server.auth import router as auth_router
 from reformlab.server.routes.categories import router as categories_router
 from reformlab.server.routes.data_fusion import router as data_fusion_router
-from reformlab.server.routes.exogenous import router as exogenous_router
-from reformlab.server.routes.exports import router as exports_router
 from reformlab.server.routes.indicators import comparison_router
 from reformlab.server.routes.indicators import router as indicators_router
 from reformlab.server.routes.populations import router as populations_router
 from reformlab.server.routes.portfolios import router as portfolios_router
 from reformlab.server.routes.results import router as results_router
 from reformlab.server.routes.runs import router as runs_router
-from reformlab.server.routes.scenarios import router as scenarios_router
 from reformlab.server.routes.templates import router as templates_router
-from reformlab.server.routes.validation import router as validation_router
 
 logger = logging.getLogger(__name__)
 
@@ -90,18 +86,14 @@ def create_app() -> FastAPI:
     # Register route groups
     app.include_router(auth_router, prefix="/api/auth")
     app.include_router(categories_router, prefix="/api/categories")
-    app.include_router(scenarios_router, prefix="/api/scenarios")
     app.include_router(runs_router, prefix="/api/runs")
     app.include_router(indicators_router, prefix="/api/indicators")
     app.include_router(comparison_router, prefix="/api/comparison")
-    app.include_router(exports_router, prefix="/api/exports")
     app.include_router(templates_router, prefix="/api/templates")
     app.include_router(populations_router, prefix="/api/populations")
     app.include_router(data_fusion_router, prefix="/api/data-fusion", tags=["data-fusion"])
-    app.include_router(exogenous_router, prefix="/api/exogenous", tags=["exogenous"])
     app.include_router(portfolios_router, prefix="/api/portfolios", tags=["portfolios"])
     app.include_router(results_router, prefix="/api/results", tags=["results"])
-    app.include_router(validation_router, prefix="/api/validation", tags=["validation"])
 
     # Register exception handlers
     _register_exception_handlers(app)
@@ -118,7 +110,7 @@ def _register_exception_handlers(app: FastAPI) -> None:
         SimulationError,
         ValidationErrors,
     )
-    from reformlab.templates.registry import RegistryError
+    from reformlab.templates.exceptions import PolicyError, PolicySetNotFoundError
 
     @app.exception_handler(RequestValidationError)
     async def request_validation_handler(
@@ -209,17 +201,17 @@ def _register_exception_handlers(app: FastAPI) -> None:
             },
         )
 
-    @app.exception_handler(RegistryError)
-    async def registry_error_handler(
-        request: object, exc: RegistryError
-    ) -> JSONResponse:
+    @app.exception_handler(PolicyError)
+    async def policy_error_handler(request: object, exc: PolicyError) -> JSONResponse:
+        missing = isinstance(exc, PolicySetNotFoundError)
+        status_code = 404 if missing else 422
         return JSONResponse(
-            status_code=404,
+            status_code=status_code,
             content={
-                "error": "Not found",
+                "error": "Not found" if missing else "Policy refused",
                 "what": exc.summary,
                 "why": exc.reason,
                 "fix": exc.fix,
-                "status_code": 404,
+                "status_code": status_code,
             },
         )

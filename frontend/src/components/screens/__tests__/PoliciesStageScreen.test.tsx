@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * Unit tests for PoliciesStageScreen — Story 20.3.
+ * Unit tests for PoliciesStageScreen.
  *
  * Tests:
- * - AC-1: Template browser and composition panel render simultaneously
- * - AC-2: Single-policy portfolio — Save button enabled with 1 policy
- * - AC-3: Policies that add up on the same thing are named
- * - AC-4: Portfolio save updates activeScenario.portfolioName
- * - AC-4: Portfolio load populates composition and updates scenario
- * - AC-4: Clear resets composition and nulls portfolioName
- * - AC-5: Nav rail completion tied to activeScenario.portfolioName
- * - AC-6: Validity indicator shows green/amber appropriately
+ * - Template browser and composition panel render simultaneously
+ * - Single-policy portfolio — Save button enabled with 1 policy
+ * - Policies that add up on the same thing are named
+ * - Portfolio save updates activeScenario.portfolioName
+ * - Portfolio load populates composition and updates scenario
+ * - Clear resets composition and nulls portfolioName
+ * - Nav rail completion tied to activeScenario.portfolioName
+ * - Validity indicator shows green/amber appropriately
  */
 
 import { render, screen, fireEvent, waitFor, act, within } from "@testing-library/react";
@@ -38,7 +38,7 @@ vi.mock("@/api/templates", () => ({
   createBlankPolicy: vi.fn(),
 }));
 
-// Story 25.2: Mock categories API
+// Mock categories API
 vi.mock("@/api/categories", () => ({
   listCategories: vi.fn(),
 }));
@@ -66,7 +66,7 @@ import {
 import { listCategories } from "@/api/categories";
 import { getTemplate } from "@/api/templates";
 import { PoliciesStageScreen } from "@/components/screens/PoliciesStageScreen";
-import { mockTemplates } from "@/data/mock-data";
+import { mockTemplates } from "@/__tests__/mock-library";
 import type { WorkspaceScenario } from "@/types/workspace";
 import type { PortfolioListItem, TemplateDetailResponse } from "@/api/types";
 
@@ -118,35 +118,17 @@ function makeDefaultAppState(overrides: Partial<ReturnType<typeof useAppState>> 
     createNewScenario: vi.fn(),
     cloneCurrentScenario: vi.fn(),
     populations: [],
-    parameters: [],
-    parameterValues: {},
-    setParameterValue: vi.fn(),
-    scenarios: [],
     selectedPopulationId: "",
     setSelectedPopulationId: vi.fn(),
-    selectedTemplateId: "",
-    selectTemplate: vi.fn(),
-    selectedScenarioId: "",
-    setSelectedScenarioId: vi.fn(),
-    cloneScenario: vi.fn(),
-    deleteScenario: vi.fn(),
     populationsLoading: false,
-    templatesLoading: false,
-    parametersLoading: false,
     refetchPopulations: vi.fn(),
-    refetchTemplates: vi.fn(),
     dataFusionSources: {},
     dataFusionMethods: [],
     dataFusionResult: null,
     setDataFusionResult: vi.fn(),
-    dataFusionSourcesLoading: false,
-    portfoliosLoading: false,
     results: [],
-    resultsLoading: false,
     refetchResults: vi.fn(),
     selectedPortfolioName: null,
-    selectedComparisonRunIds: [],
-    setSelectedComparisonRunIds: vi.fn(),
     apiConnected: false,
     ...overrides,
   };
@@ -204,7 +186,7 @@ beforeEach(() => {
     policy_count: 1,
   });
   vi.mocked(deletePortfolio).mockResolvedValue(undefined);
-  // Story 25.2: Mock categories API to return empty array
+  // Mock categories API to return empty array
   vi.mocked(listCategories).mockResolvedValue([]);
 });
 
@@ -214,14 +196,14 @@ afterEach(() => {
 });
 
 // ============================================================================
-// AC-1: Inline layout
+// Inline layout
 // ============================================================================
 
 // The draft of the composition must not pass from one test to the next. Cleared before each test, not
 // after: an answer of the server that comes late makes the screen save it once more until it is unmounted.
 beforeEach(() => { localStorage.clear(); });
 
-describe("PoliciesStageScreen — AC-1: Inline layout", () => {
+describe("PoliciesStageScreen: Inline layout", () => {
   it("renders template browser section heading", () => {
     renderScreen();
     expect(screen.getByRole("heading", { name: /policy templates/i })).toBeInTheDocument();
@@ -250,10 +232,10 @@ describe("PoliciesStageScreen — AC-1: Inline layout", () => {
 });
 
 // ============================================================================
-// AC-2: Single-policy portfolio
+// Single-policy portfolio
 // ============================================================================
 
-describe("PoliciesStageScreen — AC-2: Single-policy portfolios", () => {
+describe("PoliciesStageScreen: Single-policy portfolios", () => {
   it("Save button is disabled when composition is empty", () => {
     renderScreen();
     const saveBtn = screen.getByTitle("Add at least 1 policy template");
@@ -272,10 +254,10 @@ describe("PoliciesStageScreen — AC-2: Single-policy portfolios", () => {
 });
 
 // ============================================================================
-// AC-3: Policies that add up
+// Policies that add up
 // ============================================================================
 
-describe("PoliciesStageScreen — AC-3: Policies that add up", () => {
+describe("PoliciesStageScreen: Policies that add up", () => {
   it("does not call validatePortfolio with a single policy", async () => {
     vi.useFakeTimers();
     renderScreen();
@@ -318,10 +300,10 @@ describe("PoliciesStageScreen — AC-3: Policies that add up", () => {
 });
 
 // ============================================================================
-// AC-4 & AC-5: Portfolio operations and scenario integration
+// Portfolio operations and scenario integration
 // ============================================================================
 
-describe("PoliciesStageScreen — AC-4, AC-5: Portfolio-scenario integration", () => {
+describe("PoliciesStageScreen: Portfolio-scenario integration", () => {
   it("Save dialog opens when Save button is clicked with a policy added", async () => {
     renderScreen();
 
@@ -331,7 +313,7 @@ describe("PoliciesStageScreen — AC-4, AC-5: Portfolio-scenario integration", (
     expect(screen.getByRole("dialog", { name: /save policy set/i })).toBeInTheDocument();
   });
 
-  it("portfolio save calls createPortfolio and updates portfolioName (AC-4, AC-5)", async () => {
+  it("portfolio save calls createPortfolio and updates portfolioName", async () => {
     const updateScenarioField = vi.fn();
     const setSelectedPortfolioName = vi.fn();
 
@@ -356,7 +338,7 @@ describe("PoliciesStageScreen — AC-4, AC-5: Portfolio-scenario integration", (
     });
   });
 
-  it("portfolio save does NOT call saveCurrentScenario (AC-4 — portfolio ≠ scenario)", async () => {
+  it("portfolio save does NOT call saveCurrentScenario: a portfolio is not a scenario", async () => {
     const saveCurrentScenario = vi.fn();
     const cloneCurrentScenario = vi.fn();
 
@@ -390,7 +372,7 @@ describe("PoliciesStageScreen — AC-4, AC-5: Portfolio-scenario integration", (
     expect(screen.getAllByText("saved-portfolio").length).toBeGreaterThan(0);
   });
 
-  it("portfolio load calls getPortfolio and updates activeScenario.portfolioName (AC-5)", async () => {
+  it("portfolio load calls getPortfolio and updates activeScenario.portfolioName", async () => {
     const updateScenarioField = vi.fn();
     const setSelectedPortfolioName = vi.fn();
 
@@ -415,7 +397,7 @@ describe("PoliciesStageScreen — AC-4, AC-5: Portfolio-scenario integration", (
     });
   });
 
-  it("Clear button resets composition and nulls portfolioName (AC-4, AC-5)", async () => {
+  it("Clear button resets composition and nulls portfolioName", async () => {
     const updateScenarioField = vi.fn();
     const setSelectedPortfolioName = vi.fn();
 
@@ -458,7 +440,7 @@ describe("PoliciesStageScreen — AC-4, AC-5: Portfolio-scenario integration", (
     expect(setSelectedPortfolioName).not.toHaveBeenCalledWith("missing-portfolio");
   });
 
-  it("deleting active portfolio delinks it from scenario (AC-5)", async () => {
+  it("deleting active portfolio delinks it from scenario", async () => {
     const updateScenarioField = vi.fn();
     const setSelectedPortfolioName = vi.fn();
 
@@ -483,10 +465,10 @@ describe("PoliciesStageScreen — AC-4, AC-5: Portfolio-scenario integration", (
 });
 
 // ============================================================================
-// AC-6: Validity indicator
+// Validity indicator
 // ============================================================================
 
-describe("PoliciesStageScreen — AC-6: Validity indicator", () => {
+describe("PoliciesStageScreen: Validity indicator", () => {
   it("shows no validity indicator when composition is empty", () => {
     renderScreen();
     expect(screen.queryByTestId("validity-indicator-valid")).not.toBeInTheDocument();
@@ -533,11 +515,11 @@ describe("PoliciesStageScreen — auto-load on mount", () => {
 });
 
 // ============================================================================
-// Story 22.2: Layout rebalance and denser typography
+// Layout rebalance and denser typography
 // ============================================================================
 
-describe("PoliciesStageScreen — Story 22.2: Layout rebalance and typography", () => {
-  describe("AC-1: Desktop 50/50 layout split", () => {
+describe("PoliciesStageScreen: Layout rebalance and typography", () => {
+  describe("Desktop 50/50 layout split", () => {
     it("uses equal 50/50 grid split at desktop breakpoint (lg:grid-cols-2)", () => {
       renderScreen();
       // The main layout container should have lg:grid-cols-2 for equal split
@@ -556,7 +538,7 @@ describe("PoliciesStageScreen — Story 22.2: Layout rebalance and typography", 
     });
   });
 
-  describe("AC-2: Denser parameter typography", () => {
+  describe("Denser parameter typography", () => {
     it("parameter labels use text-xs (denser than text-sm)", async () => {
       // This requires checking the ParameterRow component directly
       // We'll verify by adding a policy and checking the rendered parameter row
@@ -606,7 +588,7 @@ describe("PoliciesStageScreen — Story 22.2: Layout rebalance and typography", 
     });
   });
 
-  describe("AC-3: Multi-policy layout compatibility", () => {
+  describe("Multi-policy layout compatibility", () => {
     it("composition panel accommodates 3+ policies without horizontal overflow", async () => {
       const { container } = renderScreen();
 
@@ -650,7 +632,7 @@ describe("PoliciesStageScreen — Story 22.2: Layout rebalance and typography", 
     });
   });
 
-  describe("AC-4: Responsive stacking for narrow breakpoints", () => {
+  describe("Responsive stacking for narrow breakpoints", () => {
     it("main grid has grid-cols-1 base class for mobile stacking", () => {
       renderScreen();
       const mainGrid = screen.getByRole("heading", { name: /policy templates/i })
@@ -673,11 +655,11 @@ describe("PoliciesStageScreen — Story 22.2: Layout rebalance and typography", 
 });
 
 // ============================================================================
-// Story 24.4: Portfolio with Surfaced Policies
+// Portfolio with Surfaced Policies
 // ============================================================================
 
-describe("Story 24.4: Portfolio with Surfaced Policies", () => {
-  describe("Portfolio save with surfaced policies (AC-4, AC-7)", () => {
+describe("Portfolio with Surfaced Policies", () => {
+  describe("Portfolio save with surfaced policies", () => {
     it("should save portfolio containing vehicle_malus policy with correct policy_type", async () => {
       const updateScenarioField = vi.fn();
       const setSelectedPortfolioName = vi.fn();
@@ -692,7 +674,6 @@ describe("Story 24.4: Portfolio with Surfaced Policies", () => {
           parameterCount: 4,
           description: "Flat-rate malus for vehicles",
           parameterGroups: ["emission_threshold", "malus_rate_per_gkm"],
-          is_custom: true,
           runtime_availability: "live_ready" as const,
           availability_reason: null,
         },
@@ -749,7 +730,6 @@ describe("Story 24.4: Portfolio with Surfaced Policies", () => {
           parameterCount: 4,
           description: "Flat energy voucher",
           parameterGroups: ["income_ceiling", "rate_schedule"],
-          is_custom: true,
           runtime_availability: "live_ready" as const,
           availability_reason: null,
         },
@@ -791,7 +771,7 @@ describe("Story 24.4: Portfolio with Surfaced Policies", () => {
     });
   });
 
-  describe("Portfolio load with surfaced policies (AC-4, AC-7)", () => {
+  describe("Portfolio load with surfaced policies", () => {
     it("should load portfolio containing vehicle_malus policy and display correctly", async () => {
       const updateScenarioField = vi.fn();
       const setSelectedPortfolioName = vi.fn();
@@ -820,7 +800,6 @@ describe("Story 24.4: Portfolio with Surfaced Policies", () => {
           parameterCount: 4,
           description: "Flat-rate malus for vehicles",
           parameterGroups: ["emission_threshold", "malus_rate_per_gkm"],
-          is_custom: true,
           runtime_availability: "live_ready" as const,
           availability_reason: null,
         },
@@ -875,7 +854,6 @@ describe("Story 24.4: Portfolio with Surfaced Policies", () => {
           parameterCount: 4,
           description: "Flat energy voucher",
           parameterGroups: ["income_ceiling", "rate_schedule"],
-          is_custom: true,
           runtime_availability: "live_ready" as const,
           availability_reason: null,
         },
@@ -902,7 +880,7 @@ describe("Story 24.4: Portfolio with Surfaced Policies", () => {
     });
   });
 
-  describe("Composition panel displays surfaced policies correctly (AC-7)", () => {
+  describe("Composition panel displays surfaced policies correctly", () => {
     it("should show correct type label 'Vehicle Malus' for vehicle_malus policy in composition", async () => {
       const templatesWithSurfaced = [
         ...mockTemplates,
@@ -913,7 +891,6 @@ describe("Story 24.4: Portfolio with Surfaced Policies", () => {
           parameterCount: 4,
           description: "Flat-rate malus for vehicles",
           parameterGroups: ["emission_threshold", "malus_rate_per_gkm"],
-          is_custom: true,
           runtime_availability: "live_ready" as const,
           availability_reason: null,
         },
@@ -941,7 +918,6 @@ describe("Story 24.4: Portfolio with Surfaced Policies", () => {
           parameterCount: 4,
           description: "Flat energy voucher",
           parameterGroups: ["income_ceiling", "rate_schedule"],
-          is_custom: true,
           runtime_availability: "live_ready" as const,
           availability_reason: null,
         },
@@ -962,11 +938,11 @@ describe("Story 24.4: Portfolio with Surfaced Policies", () => {
 });
 
 // ============================================================================
-// Story 25.2: Redesign Policies stage — types, categories, duplicate instances
+// Redesign Policies stage — types, categories, duplicate instances
 // ============================================================================
 
-describe("Story 25.2: Redesign Policies stage", () => {
-  describe("Task 1: Verify 50/50 layout implementation (AC-1, AC-2)", () => {
+describe("Redesign Policies stage", () => {
+  describe("Verify 50/50 layout implementation", () => {
     it("should use lg:grid-cols-2 for 50/50 desktop split", () => {
       renderScreen();
       const mainGrid = screen.getByRole("heading", { name: /policy templates/i })
@@ -993,7 +969,7 @@ describe("Story 25.2: Redesign Policies stage", () => {
     });
   });
 
-  describe("Task 4: Update Policies stage terminology (AC-7)", () => {
+  describe("Update Policies stage terminology", () => {
     it("should show 'Policies' stage heading", () => {
       renderScreen();
       expect(screen.getByRole("heading", { name: /policy templates/i })).toBeInTheDocument();
@@ -1020,7 +996,7 @@ describe("Story 25.2: Redesign Policies stage", () => {
     });
   });
 
-  describe("Task 3: Implement duplicate policy instances (AC-5, AC-6)", () => {
+  describe("Implement duplicate policy instances", () => {
     it("should allow adding the same template twice with unique instance IDs", async () => {
       const { container } = renderScreen();
 
@@ -1028,12 +1004,12 @@ describe("Story 25.2: Redesign Policies stage", () => {
       await addTemplate();
       await addTemplate();
 
-      // Should have 2 entries in composition (AC-6)
+      // Should have 2 entries in composition
       const policyCards = container.querySelectorAll('section[aria-label="Policy Set Composition"] > div');
       expect(policyCards.length).toBe(2);
     });
 
-    it("should keep instances independently editable (AC-5)", async () => {
+    it("should keep instances independently editable", async () => {
       const { container } = renderScreen();
 
       // Add same template twice
@@ -1066,7 +1042,7 @@ describe("Story 25.2: Redesign Policies stage", () => {
     });
   });
 
-  describe("Task 2: Add category badges to composition panel (AC-4)", () => {
+  describe("Add category badges to composition panel", () => {
     it("should display category badge in composition panel cards", async () => {
       vi.mocked(listCategories).mockResolvedValue([
         {
@@ -1087,7 +1063,6 @@ describe("Story 25.2: Redesign Policies stage", () => {
           parameterCount: 4,
           description: "Carbon tax with category",
           parameterGroups: ["Tax Rates"],
-          is_custom: false,
           runtime_availability: "live_ready" as const,
           availability_reason: null,
           category_id: "carbon",
@@ -1118,7 +1093,6 @@ describe("Story 25.2: Redesign Policies stage", () => {
           parameterCount: 4,
           description: "Carbon tax without category",
           parameterGroups: ["Tax Rates"],
-          is_custom: false,
           runtime_availability: "live_ready" as const,
           availability_reason: null,
         },
@@ -1137,7 +1111,7 @@ describe("Story 25.2: Redesign Policies stage", () => {
     });
   });
 
-  describe("AC-8: Composite template adds as single policy entry", () => {
+  describe("Composite template adds as single policy entry", () => {
     it("should add feebate template as single policy entry (deferred expansion to 25.3)", async () => {
       const { container } = renderScreen();
 
@@ -1154,7 +1128,7 @@ describe("Story 25.2: Redesign Policies stage", () => {
 });
 
 // ============================================================================
-// Story 25.6 / Task 5: Responsive layout tests
+// Responsive layout tests
 // ============================================================================
 
 describe("PoliciesStageScreen — Responsive layout", () => {
@@ -1165,7 +1139,7 @@ describe("PoliciesStageScreen — Responsive layout", () => {
     window.innerWidth = DEFAULT_WIDTH;
   });
 
-  describe("AC-5: Responsive layout behavior", () => {
+  describe("Responsive layout behavior", () => {
     it("should render 50/50 layout on desktop (1024px)", () => {
       window.innerWidth = 1024;
       const { container } = renderScreen();

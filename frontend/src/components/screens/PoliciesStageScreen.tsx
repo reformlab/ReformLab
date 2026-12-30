@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * PoliciesStageScreen — Stage 1: Policy (Story 20.3, AC-1 through AC-6).
+ * PoliciesStageScreen — Stage 1: Policy.
  *
  * Inline composition layout: template browser and portfolio composition panel side-by-side
  * on a single page (no multi-step wizard). Replaces the PortfolioDesignerScreen 3-step flow.
@@ -11,8 +11,8 @@
  * - PortfolioCompositionPanel (right column) — minimumPolicies=1
  * - Toolbar: save/load/clone/clear + validity indicator
  * - Says which policies add up on the same thing
- * - Portfolio ↔ activeScenario integration via updateScenarioField (AC-4, AC-5)
- * - Nav rail completion via activeScenario.portfolioName (AC-5)
+ * - Portfolio ↔ activeScenario integration via updateScenarioField
+ * - Nav rail completion via activeScenario.portfolioName
  */
 
 import { useState, useCallback, useEffect, useRef, useMemo } from "react";
@@ -25,29 +25,29 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { PortfolioTemplateBrowser } from "@/components/simulation/PortfolioTemplateBrowser";
 import { PortfolioCompositionPanel } from "@/components/simulation/PortfolioCompositionPanel";
-// Story 25.3: Import CreateFromScratchDialog for from-scratch flow
+// Import CreateFromScratchDialog for from-scratch flow
 import { CreateFromScratchDialog } from "@/components/simulation/CreateFromScratchDialog";
 import type { CompositionEntry } from "@/api/types";
-import type { Template } from "@/data/mock-data";
+import type { Template } from "@/types/library";
 import { ApiError } from "@/api/client";
 import {
   deletePortfolio,
   validatePortfolio,
 } from "@/api/portfolios";
-// Story 25.1 / Task 3.1: Import listCategories
+// Import listCategories
 import { listCategories } from "@/api/categories";
-// Story 25.3: Import createBlankPolicy for from-scratch flow
+// Import createBlankPolicy for from-scratch flow
 import { createBlankPolicy, getTemplate } from "@/api/templates";
 import { mapTemplateParameters } from "@/hooks/useApi";
-// Story 25.6: Import getPopulationProfile for population column warnings
+// Import getPopulationProfile for population column warnings
 import { getPopulationProfile } from "@/api/populations";
 import { useAppState } from "@/contexts/AppContext";
 import { Play } from "lucide-react";
 import type { PolicyOverlap, Category, EditableParameterGroup, TemplateDetailResponse } from "@/api/types";
 import type { WorkspaceScenario } from "@/types/workspace";
-// Story 27.11: Use unified portfolio dialog hook
+// Use unified portfolio dialog hook
 import { buildPortfolioPolicies, usePortfolioDialog } from "@/hooks/usePortfolioDialog";
-// Story 25.6: Import validation functions
+// Import validation functions
 import {
   validateComposition,
   type PolicyValidationError,
@@ -55,7 +55,7 @@ import {
 import { cn } from "@/lib/utils";
 
 // ============================================================================
-// Story 27.4: Helper to build editableParameterGroups from template details
+// Helper to build editableParameterGroups from template details
 // ============================================================================
 
 /**
@@ -151,33 +151,33 @@ function PolicyComposer() {
   // Local composition state
   // ============================================================================
 
-  // Story 25.2: Duplicate instance support - use monotonic counter instead of selection toggle
+  // Duplicate instance support - use monotonic counter instead of selection toggle
   // Use useRef for counter to avoid stale closure bugs with rapid-fire adds
   const unsavedPolicies = activeScenario?.unsavedPolicies ?? null;
   const [composition, setComposition] = useState<CompositionEntry[]>(unsavedPolicies ?? []);
   const instanceCounterRef = useRef(nextInstanceNumber(composition));
   const [overlaps, setOverlaps] = useState<PolicyOverlap[]>([]);
 
-  // Story 25.6 / Task 1: Per-policy validation errors state
+  // Per-policy validation errors state
   const [validationErrors, setValidationErrors] = useState<PolicyValidationError[]>([]);
 
-  // Story 25.1 / Task 3.1: Categories state (null = loading, [] = failed/empty)
+  // Categories state (null = loading, [] = failed/empty)
   const [categories, setCategories] = useState<Category[] | null>(null);
 
-  // Story 25.6 / Task 3: Population column warnings state
+  // Population column warnings state
   const [populationColumnWarnings, setPopulationColumnWarnings] = useState<string[]>([]);
 
-  // Story 25.3: Choice dialog state for "+ Add Policy" button
+  // Choice dialog state for "+ Add Policy" button
   const [choiceDialogOpen, setChoiceDialogOpen] = useState(false);
 
-  // Story 25.3: From-scratch dialog state
+  // From-scratch dialog state
   const [fromScratchDialogOpen, setFromScratchDialogOpen] = useState(false);
   const [autoExpandInstanceId, setAutoExpandInstanceId] = useState<string | null>(null);
 
-  // Story 25.4: Edit groups mode state
+  // Edit groups mode state
   const [editGroupsIndex, setEditGroupsIndex] = useState<number | null>(null);
 
-  // Story 25.3: Reset autoExpandInstanceId after expansion (prevents re-expanding on reorder)
+  // Reset autoExpandInstanceId after expansion (prevents re-expanding on reorder)
   useEffect(() => {
     if (autoExpandInstanceId !== null) {
       const timeoutId = setTimeout(() => {
@@ -205,13 +205,13 @@ function PolicyComposer() {
 
   const isPortfolioValid = composition.length >= 1 && validationErrors.length === 0;
 
-  // Story 25.2: Derive browser highlighting from composition (templateIds in composition)
+  // Derive browser highlighting from composition (templateIds in composition)
   const inCompositionTemplateIds = useMemo(
     () => composition.map((c) => c.templateId),
     [composition],
   );
 
-  // Story 25.2: Count instances per template for browser badges
+  // Count instances per template for browser badges
   const templateInstanceCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const entry of composition) {
@@ -274,7 +274,7 @@ function PolicyComposer() {
       .catch(() => undefined); // Loaded without a click: no message
   }, [policyFromTemplate, readyMadeTemplate]);
 
-  // Story 25.3: Handle blank policy creation from from-scratch flow
+  // Handle blank policy creation from from-scratch flow
   const handleCreateBlankPolicy = useCallback(async (
     policyType: "tax" | "subsidy" | "transfer",
     categoryId: string,
@@ -285,7 +285,7 @@ function PolicyComposer() {
         category_id: categoryId,
       });
 
-      // Story 25.4: Default parameter-to-group assignments for from-scratch policies
+      // Default parameter-to-group assignments for from-scratch policies
       const DEFAULT_PARAM_ASSIGNMENTS: Record<string, string[]> = {
         "Mechanism": ["rate", "unit"],
         "Eligibility": ["threshold", "ceiling", "income_cap"],
@@ -311,7 +311,7 @@ function PolicyComposer() {
         policy_type: response.policy_type,
         category_id: response.category_id,
         parameter_groups: response.parameter_groups,
-        editableParameterGroups, // Story 25.4: Initialize editable groups
+        editableParameterGroups, // Initialize editable groups
       };
 
       markEdited();
@@ -330,7 +330,7 @@ function PolicyComposer() {
     }
   }, [markEdited]);
 
-  // Story 27.4: Backward compatibility - scaffold editableParameterGroups for template policies
+  // Backward compatibility - scaffold editableParameterGroups for template policies
   // that were saved before this feature was implemented
   useEffect(() => {
     let cancelled = false;
@@ -432,7 +432,7 @@ function PolicyComposer() {
   );
 
   // ============================================================================
-  // Story 25.4: Edit groups mode handlers
+  // Edit groups mode handlers
   // ============================================================================
 
   const handleToggleEditGroups = useCallback((index: number) => {
@@ -445,7 +445,7 @@ function PolicyComposer() {
       prev.map((entry, i) => {
         if (i !== policyIndex || !entry.editableParameterGroups) return entry;
 
-        // Story 25.4 AC-2: Validate group name
+        // Validate group name
         const trimmedName = newName.trim();
 
         // Check for empty name
@@ -484,7 +484,7 @@ function PolicyComposer() {
               editableParameterGroups: [
                 ...(entry.editableParameterGroups ?? []),
                 {
-                  // Story 25.5: Use deterministic counter instead of Math.random()
+                  // Use deterministic counter instead of Math.random()
                   id: `group-${instanceCounterRef.current++}`,
                   name: "New Group",
                   parameterIds: [],
@@ -502,7 +502,7 @@ function PolicyComposer() {
       prev.map((entry, i) => {
         if (i !== policyIndex || !entry.editableParameterGroups) return entry;
 
-        // Story 25.4 AC-5: Cannot delete the last group
+        // Cannot delete the last group
         if (entry.editableParameterGroups.length <= 1) {
           toast.error("Cannot delete the last group");
           return entry;
@@ -510,7 +510,7 @@ function PolicyComposer() {
 
         const targetGroup = entry.editableParameterGroups.find((g) => g.id === groupId);
 
-        // Story 25.4 AC-5: Cannot delete non-empty group
+        // Cannot delete non-empty group
         if (targetGroup && targetGroup.parameterIds.length > 0) {
           toast.error("Remove all parameters before deleting this group");
           return entry;
@@ -575,27 +575,27 @@ function PolicyComposer() {
     };
   }, [composition, templates]);
 
-  // Story 25.1 / Task 3.1: Fetch categories on mount
+  // Fetch categories on mount
   useEffect(() => {
     const fetchCategories = async () => {
       try {
         const cats = await listCategories();
         setCategories(cats);
       } catch {
-        // Story 25.1 / AC-6: Non-blocking warning - templates still shown ungrouped
+        // Non-blocking warning - templates still shown ungrouped
         setCategories([]); // Empty categories array causes ungrouped display
       }
     };
     void fetchCategories();
   }, []);
 
-  // Story 25.6 / Task 1: Recalculate validation errors when composition changes
+  // Recalculate validation errors when composition changes
   useEffect(() => {
     const errors = validateComposition(composition);
     setValidationErrors(errors);
   }, [composition]);
 
-  // Story 25.6 / Task 3: Check population column compatibility
+  // Check population column compatibility
   useEffect(() => {
     let cancelled = false;
 
@@ -637,7 +637,7 @@ function PolicyComposer() {
             }
           }
         } else {
-          // Silent failure: profile fetch is non-critical (Story 25.6)
+          // Silent failure: profile fetch is non-critical
           // Missing columns will be tracked in warnings state
         }
       });
@@ -666,10 +666,10 @@ function PolicyComposer() {
   }, [updateScenarioField]);
 
   // ============================================================================
-  // Portfolio dialog hooks (Task 6.1 through 6.3)
+  // Portfolio dialog hooks
   // ============================================================================
 
-  // Story 27.11: Unified portfolio dialog hook - save mode
+  // Unified portfolio dialog hook - save mode
   const {
     saveDialogOpen,
     portfolioSaveName,
@@ -693,11 +693,11 @@ function PolicyComposer() {
     // A policy that arrived during the save is not in the set: it stays an unsaved one.
     // `editedRef` stays as it is: that policy may not be on screen yet.
     onSavedSuccessfully: () => { updateUnlessChanged("unsavedPolicies", null); },
-    // Story 27.9: Pass categories for type-category naming
+    // Pass categories for type-category naming
     categories,
   });
 
-  // Story 27.11: Unified portfolio dialog hook - load mode
+  // Unified portfolio dialog hook - load mode
   const {
     loadDialogOpen,
     loading,
@@ -727,7 +727,7 @@ function PolicyComposer() {
     },
   });
 
-  // Story 27.11: Unified portfolio dialog hook - clone mode
+  // Unified portfolio dialog hook - clone mode
   const {
     cloneDialogName,
     cloneNewName,
@@ -743,7 +743,7 @@ function PolicyComposer() {
   });
 
   // ============================================================================
-  // Portfolio Clear (Task 6.4)
+  // Portfolio Clear
   // ============================================================================
 
   const handleClear = useCallback(() => {
@@ -758,7 +758,7 @@ function PolicyComposer() {
   }, [forgetUnsaved, updateScenarioField, setSelectedPortfolioName]);
 
   // ============================================================================
-  // Portfolio Delete (Task 6.5)
+  // Portfolio Delete
   // ============================================================================
 
   const [deleting, setDeleting] = useState(false);
@@ -809,7 +809,7 @@ function PolicyComposer() {
           ) : (
             <span className="text-sm text-slate-500 italic">{loading ? "Loading the policy set…" : "Unsaved policy set"}</span>
           )}
-          {/* Validity indicator (AC-6) */}
+          {/* Validity indicator */}
           {composition.length >= 1 ? (
             isPortfolioValid ? (
               <CheckCircle2
@@ -832,7 +832,7 @@ function PolicyComposer() {
 
         {/* Action buttons */}
         <div className="flex items-center gap-1.5 flex-wrap">
-          {/* Story 25.3: "+ Add Policy" button with choice dialog */}
+          {/* "+ Add Policy" button with choice dialog */}
           <Button
             size="sm"
             onClick={() => setChoiceDialogOpen(true)}
@@ -903,7 +903,7 @@ function PolicyComposer() {
         </ul>
       ) : null}
 
-      {/* Story 25.6 / Task 1: Validation errors display */}
+      {/* Validation errors display */}
       {validationErrors.length > 0 ? (
         <div className="rounded-lg border border-red-200 bg-red-50/50 p-3">
           <p className="text-xs font-semibold text-red-700 mb-1">
@@ -921,8 +921,8 @@ function PolicyComposer() {
         </div>
       ) : null}
 
-      {/* Story 25.6 / Task 3: Population column compatibility warning (non-blocking)
-       * Story 27.14 AC-5: Multi-paragraph warning structure is intentional:
+      {/* Population column compatibility warning (non-blocking)
+       * Multi-paragraph warning structure is intentional:
        * heading improves scannability; separate <p> elements group problem statement
        * from action item for screen-reader navigation; collapsing to a single <p>
        * would reduce readability and break the action item grouping. */}
@@ -942,12 +942,12 @@ function PolicyComposer() {
           </div>
       ) : null}
 
-      {/* Main two-column layout (AC-1) - Story 22.2: 50/50 equal split */}
+      {/* Main two-column layout, in two equal parts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 flex-1 min-h-0">
         {/* Left: Template browser */}
         <div className="rounded-lg border border-slate-200 bg-white p-3 overflow-y-auto min-w-0 min-h-0">
           <h2 className="text-sm font-semibold text-slate-900 mb-2">Policy Templates</h2>
-          {/* Story 25.2: Use add-instance instead of toggle selection; pass highlighting state */}
+          {/* Use add-instance instead of toggle selection; pass highlighting state */}
           <PortfolioTemplateBrowser
             templates={templates}
             selectedIds={inCompositionTemplateIds}
@@ -966,7 +966,7 @@ function PolicyComposer() {
               <p className="text-sm text-slate-500 mb-3">
                 Add at least 1 policy template to compose a policy set.
               </p>
-              {/* Story 27.6: "Try the demo" affordance on empty Policies stage */}
+              {/* "Try the demo" affordance on empty Policies stage */}
               <Button
                 type="button"
                 variant="outline"
@@ -1061,7 +1061,7 @@ function PolicyComposer() {
         </div>
       ) : null}
 
-      {/* Save dialog (AC-4, Task 6.1) */}
+      {/* Save dialog */}
       {saveDialogOpen ? (
         <div
           role="dialog"
@@ -1145,7 +1145,7 @@ function PolicyComposer() {
         </div>
       ) : null}
 
-      {/* Load dialog (Task 6.2) */}
+      {/* Load dialog */}
       {loadDialogOpen ? (
         <div
           role="dialog"
@@ -1198,7 +1198,7 @@ function PolicyComposer() {
         </div>
       ) : null}
 
-      {/* Clone dialog (Task 6.3) */}
+      {/* Clone dialog */}
       {cloneDialogName !== null ? (
         <div
           role="dialog"
@@ -1261,7 +1261,7 @@ function PolicyComposer() {
         </div>
       ) : null}
 
-      {/* Story 25.3: Choice dialog for "+ Add Policy" button */}
+      {/* Choice dialog for "+ Add Policy" button */}
       {choiceDialogOpen ? (
         <div
           role="dialog"
@@ -1330,7 +1330,7 @@ function PolicyComposer() {
         </div>
       ) : null}
 
-      {/* Story 25.3: Create from scratch dialog */}
+      {/* Create from scratch dialog */}
       {fromScratchDialogOpen ? (
         <CreateFromScratchDialog
           categories={categories}

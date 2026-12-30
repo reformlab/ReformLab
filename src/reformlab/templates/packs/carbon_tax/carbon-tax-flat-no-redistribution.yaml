@@ -1,6 +1,3 @@
-$schema: "../../../schema/scenario-template.schema.json"
-version: "1.0"
-
 name: "Carbon Tax - Flat Rate, No Redistribution"
 description: >
   Uniform carbon tax with a single rate per tonne CO2 applied to all covered

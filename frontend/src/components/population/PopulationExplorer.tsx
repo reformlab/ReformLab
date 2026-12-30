@@ -5,8 +5,6 @@
  *
  * Renders when activeSubView === "population-explorer". Shows a tab-based explorer
  * for deep investigation of a population dataset.
- *
- * Story 20.4 — AC-3.
  */
 
 import { useState } from "react";

@@ -1,6 +1,3 @@
-$schema: "../../../schema/scenario-template.schema.json"
-version: "1.0"
-
 name: "Carbon Tax - Flat Rate with Progressive Dividend"
 description: >
   Uniform carbon tax with income-weighted dividend redistribution. Tax revenue

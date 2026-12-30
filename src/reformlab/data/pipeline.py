@@ -118,12 +118,6 @@ class DatasetRegistry:
         """Return all registered manifests."""
         return tuple(self._entries.values())
 
-    def find_by_source(self, source_name: str) -> tuple[DatasetManifest, ...]:
-        """Return all manifests whose source name matches *source_name*."""
-        return tuple(
-            m for m in self._entries.values() if m.source.name == source_name
-        )
-
     def to_dict(self) -> dict[str, Any]:
         """Serialize registry to a JSON-compatible dict for manifest inclusion."""
         return {
@@ -266,7 +260,7 @@ def load_population_folder(
         # OR legacy:
         └── source.json       # DataSourceMetadata as JSON (fallback)
 
-    Story 21.4 / AC2: If ``descriptor.json`` exists, it is used for
+    If ``descriptor.json`` exists, it is used for
     governance metadata. Otherwise, falls back to legacy ``source.json``.
     If ``schema.json`` is missing, raises ``IngestionError``.
     If no data file is found, raises ``IngestionError``.
@@ -303,7 +297,7 @@ def load_population_folder(
             fix="Add a schema.json file describing the data columns",
         )
 
-    # Story 21.4 / AC2: Check for descriptor.json first, fallback to source.json
+    # Check for descriptor.json first, fallback to source.json
     descriptor_path = folder / "descriptor.json"
     source_path = folder / "source.json"
 

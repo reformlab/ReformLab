@@ -10,7 +10,7 @@ import {
   getPopulationProfile,
   getPopulationCrosstab,
 } from "@/api/populations";
-import { listTemplates, getTemplate } from "@/api/templates";
+import { listTemplates } from "@/api/templates";
 import {
   listDataSources,
   listMergeMethods,
@@ -29,7 +29,7 @@ import type {
   PortfolioListItem,
   ResultListItem,
 } from "@/api/types";
-import type { Template, Parameter, MockDataSource, MockMergeMethod } from "@/data/mock-data";
+import type { Template, Parameter, DataSource, MergeMethod } from "@/types/library";
 
 // ============================================================================
 // Populations
@@ -91,50 +91,15 @@ function mapTemplate(item: TemplateListItem): Template {
     parameterCount: item.parameter_count,
     description: item.description,
     parameterGroups: item.parameter_groups,
-    is_custom: item.is_custom,
-    // Story 24.1 / AC-1: Include runtime availability metadata in mapping
+    // Include runtime availability metadata in mapping
     runtime_availability: item.runtime_availability,
     availability_reason: item.availability_reason,
-    // Story 25.1 / Task 2.4: Pass category_id through mapping
+    // Pass category_id through mapping
     category_id: item.category_id,
   };
 }
 
-// ============================================================================
-// Template details (parameters)
-// ============================================================================
-
-export function useTemplateDetails(templateId: string) {
-  const [parameters, setParameters] = useState<Parameter[]>([]);
-  const [defaultValues, setDefaultValues] = useState<Record<string, number>>({});
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
-
-  const fetch = useCallback(async () => {
-    if (!templateId) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const detail = await getTemplate(templateId);
-      const mapped = mapTemplateParameters(detail);
-      if (mapped.length > 0) {
-        setParameters(mapped);
-        setDefaultValues(
-          Object.fromEntries(mapped.map((p) => [p.id, p.value])),
-        );
-      }
-    } catch (err) {
-      if (err instanceof AuthError) throw err;
-      setError(err instanceof Error ? err : new Error(String(err)));
-    } finally {
-      setLoading(false);
-    }
-  }, [templateId]);
-
-  return { parameters, defaultValues, loading, error, refetch: fetch };
-}
-
-/** Map template detail response to Parameter[] with group field — exported for template policy scaffolding (Story 27.4). */
+/** Map template detail response to Parameter[] with group field — exported for template policy scaffolding. */
 export function mapTemplateParameters(detail: TemplateDetailResponse): Parameter[] {
   const params: Parameter[] = [];
   const defaults = detail.default_policy;
@@ -183,7 +148,7 @@ function inferGroup(key: string, groups: string[]): string {
 // ============================================================================
 
 export function useDataSources() {
-  const [sources, setSources] = useState<Record<string, MockDataSource[]>>({});
+  const [sources, setSources] = useState<Record<string, DataSource[]>>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
 
@@ -192,7 +157,7 @@ export function useDataSources() {
     setError(null);
     try {
       const data = await listDataSources();
-      setSources(data as unknown as Record<string, MockDataSource[]>);
+      setSources(data as unknown as Record<string, DataSource[]>);
     } catch (err) {
       if (err instanceof AuthError) throw err;
       setError(err instanceof Error ? err : new Error(String(err)));
@@ -209,7 +174,7 @@ export function useDataSources() {
 // ============================================================================
 
 export function useMergeMethods() {
-  const [methods, setMethods] = useState<MockMergeMethod[]>([]);
+  const [methods, setMethods] = useState<MergeMethod[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
 
@@ -218,7 +183,7 @@ export function useMergeMethods() {
     setError(null);
     try {
       const data = await listMergeMethods();
-      setMethods(data as unknown as MockMergeMethod[]);
+      setMethods(data as unknown as MergeMethod[]);
     } catch (err) {
       if (err instanceof AuthError) throw err;
       setError(err instanceof Error ? err : new Error(String(err)));
@@ -231,7 +196,7 @@ export function useMergeMethods() {
 }
 
 // ============================================================================
-// Portfolios (Story 17.2)
+// Portfolios
 // ============================================================================
 
 export function usePortfolios() {
@@ -257,7 +222,7 @@ export function usePortfolios() {
 }
 
 // ============================================================================
-// Results — Story 17.3
+// Results
 // ============================================================================
 
 export function useResults() {

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /** Run selector sub-component for ComparisonDashboardScreen.
- * Extracted from ComparisonDashboardScreen.tsx lines 135-239 — Story 18.5, AC-2.
- * Story 27.12, AC-4: Shows ≥12 chars of run-id with copy-to-clipboard button.
+ * Extracted from ComparisonDashboardScreen.tsx lines 135-239.
+ * Shows ≥12 chars of run-id with copy-to-clipboard button.
  */
 
 import { Copy, Check } from "lucide-react";
@@ -18,7 +18,7 @@ import { toast } from "sonner";
 import { formatNumber } from "@/utils/formatters";
 
 // ============================================================================
-// RunIdDisplay sub-component with copy button (Story 27.12, AC-4)
+// RunIdDisplay sub-component with copy button
 // ============================================================================
 
 interface RunIdDisplayProps {
@@ -107,8 +107,8 @@ export function RunSelector({
         <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
           {completed.map((item) => {
             const isSelected = selectedIds.includes(item.run_id);
-            const isEvicted = !item.data_available;
-            const isDisabled = isEvicted || (!isSelected && selectedIds.length >= MAX_RUNS);
+            const isMissing = !item.data_available;
+            const isDisabled = isMissing || (!isSelected && selectedIds.length >= MAX_RUNS);
             const isReference = isSelected && selectedIds[0] === item.run_id;
 
             return (
@@ -120,7 +120,7 @@ export function RunSelector({
                   aria-label={`Select run ${item.run_id.slice(0, 12)}`}
                   className="h-3.5 w-3.5"
                 />
-                {/* Run ID with copy button (Story 27.12, AC-4) */}
+                {/* Run ID with copy button */}
                 <RunIdDisplay runId={item.run_id} />
                 <span
                   className={`min-w-0 flex-1 truncate text-xs font-medium ${isDisabled ? "text-slate-400" : "text-slate-800"}`}
@@ -138,8 +138,8 @@ export function RunSelector({
                 <Badge variant={statusVariant(item.status)} className="shrink-0 text-xs">
                   {item.status}
                 </Badge>
-                {isEvicted ? (
-                  <span className="shrink-0 text-xs text-slate-400">(evicted)</span>
+                {isMissing ? (
+                  <span className="shrink-0 text-xs text-slate-400">(data missing)</span>
                 ) : null}
                 {isReference ? (
                   <Badge variant="default" className="shrink-0 text-xs">
