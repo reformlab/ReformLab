@@ -16,16 +16,12 @@ dependencies = [
 [project.optional-dependencies]
 openfisca = [
     "openfisca-core>=44.0.0,<45",
-    "openfisca-france>=175.0.0",
+    "openfisca-france>=177.1.10",
 ]
 server = [
     "fastapi>=0.133.0",
     "uvicorn[standard]>=0.41.0",
     "python-multipart>=0.0.9",
-]
-mcp = [
-    "mcp>=2.4,<3",
-    "reformlab[openfisca,server]",
 ]
 dev = [
     "pytest>=8.3.3",
@@ -34,9 +30,6 @@ dev = [
     "ruff>=0.15.0",
     "mypy>=1.19.0",
 ]
-
-[project.scripts]
-reformlab-mcp = "reformlab.server.mcp:main"
 
 [build-system]
 requires = ["hatchling"]

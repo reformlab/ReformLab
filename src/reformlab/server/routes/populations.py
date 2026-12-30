@@ -14,11 +14,13 @@ import pyarrow.compute as pc
 from fastapi import APIRouter, Depends, File, Query, UploadFile
 from pydantic import ValidationError
 
-from reformlab.data.weights import WEIGHT_COLUMN, household_weights, weighted_quantile
+from reformlab.computation.exceptions import ApiMappingError
+from reformlab.computation.types import PopulationData
+from reformlab.data.weights import WEIGHT_COLUMN, household_weights, unit_of, weighted_quantile
 from reformlab.orchestrator.panel import meaning
 from reformlab.population.library import RECIPE_FILE, Population, PopulationLibrary
-from reformlab.population.table import COLUMN_BY_NAME, COLUMNS, PopulationError, extension_of, read_table
-from reformlab.server.dependencies import get_population_library
+from reformlab.population.table import COLUMNS, PopulationError, columns_by_name, extension_of, read_table
+from reformlab.server.dependencies import get_adapter, get_population_library
 from reformlab.server.models import (
     ColumnProfile,
     ColumnProfileCategorical,
@@ -35,6 +37,8 @@ from reformlab.server.models import (
     Problem,
     TableColumn,
 )
+from reformlab.templates.schema import PolicyConfig, TaxBenefitParameters
+from reformlab.templates.tax_benefit import INCOME_YEAR
 from reformlab.text import Text, said
 
 CROSSTAB_MAX_COMBINATIONS = 1000
@@ -97,7 +101,17 @@ def upload_population(
                         status_code=413,
                     )
                 copy.write(chunk)
-        return _detail(library.add(path, name))
+        return _detail(library.add(path, name, check=_check_tax_households))
+
+
+def _check_tax_households(households: pa.Table) -> None:
+    """Compute the tax in force once: a declaration that does not hold together is refused now."""
+    if unit_of(households.column_names) == "tax_household":
+        law_in_force = PolicyConfig(TaxBenefitParameters(), "law in force")
+        try:
+            get_adapter().compute(PopulationData.from_table(households), law_in_force, INCOME_YEAR)
+        except ApiMappingError as exc:
+            raise PopulationError(exc.what, exc.why, exc.fix) from exc
 
 
 @router.get("/{population_id}", response_model=PopulationDetailResponse)
@@ -131,13 +145,16 @@ def preview_population(
     if sort_by:
         _check_columns(table, sort_by)
         table = table.sort_by([(sort_by, "ascending" if order == "asc" else "descending")])
+    names = table.column_names
     return PopulationPreviewResponse(
         id=population_id,
         name=population.recipe["title"],
         rows=table.slice(offset, limit).to_pylist(),
         columns=[
-            PopulationPreviewColumnInfo(name=name, type=_type_name(column.type), description=_about(name))
-            for name, column in zip(table.column_names, table.columns, strict=True)
+            PopulationPreviewColumnInfo(
+                name=name, type=_type_name(column.type), description=_about(name, names)
+            )
+            for name, column in zip(names, table.columns, strict=True)
         ],
         total_rows=table.num_rows,
     )
@@ -232,6 +249,7 @@ def _detail(population: Population) -> PopulationDetailResponse:
                 "origin": population.origin,
                 "rows": recipe["output"]["rows"],
                 "households": recipe["output"]["households"],
+                "unit": recipe["output"].get("unit", "household"),
                 "checks_passed": sum(1 for check in checks if check.get("passed")),
                 "checks_total": len(checks),
             }
@@ -270,9 +288,9 @@ def _check_columns(table: pa.Table, *names: str) -> None:
             )
 
 
-def _about(name: str) -> Text | None:
-    """Say what a column is, with its unit for one that the simulation reads."""
-    column = COLUMN_BY_NAME.get(name)
+def _about(name: str, names: list[str]) -> Text | None:
+    """Say what a column of a table with these names is, with its unit for one that the simulation reads."""
+    column = columns_by_name(names).get(name)
     if column is None:
         return meaning(name)
     label, unit = column.label, column.unit

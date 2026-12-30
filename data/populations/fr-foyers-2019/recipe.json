@@ -1,0 +1,755 @@
+{
+  "id": "fr-foyers-2019",
+  "title": {
+    "en": "French tax households, 2019",
+    "fr": "Foyers fiscaux français, 2019"
+  },
+  "description": {
+    "en": "The tax households of France, overseas included, by situation, children and income. Made for reforms of the income tax: each row says what is declared, and OpenFisca computes the tax. Built from tables published by INSEE and DGFiP and from the census, without any tax file.",
+    "fr": "Les foyers fiscaux de France, outre-mer compris, selon leur situation, leurs enfants et leur revenu. Faite pour les réformes de l'impôt sur le revenu : chaque ligne dit ce qui est déclaré, et OpenFisca calcule l'impôt. Construite à partir de tableaux publiés par l'INSEE et la DGFiP et du recensement, sans aucun fichier fiscal."
+  },
+  "years": [
+    2019
+  ],
+  "sources": [
+    {
+      "id": "C",
+      "title": "INSEE, recensement de la population 2020, individus localisés au canton-ou-ville",
+      "url": "https://www.insee.fr/fr/statistiques/7706119",
+      "published": "2023-10-24",
+      "downloaded": "2026-12-30",
+      "licence": "Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)",
+      "file": "https://static.data.gouv.fr/resources/recensement-de-la-population-fichiers-detail-individus-localises-au-canton-ou-ville-2020-1/20231023-122841/fd-indcvi-2020.parquet",
+      "sha256": "f6f79f42b3d27b5e2fd94addafd5473354f6260c80e3829780737769a6fddc38"
+    },
+    {
+      "id": "I",
+      "title": "DGFiP, l'impôt sur le revenu par collectivité territoriale (Ircom), revenus de 2019",
+      "url": "https://www.data.gouv.fr/datasets/limpot-sur-le-revenu-par-collectivite-territoriale-ircom",
+      "published": "2021-12-27",
+      "downloaded": "2026-12-30",
+      "licence": "Licence Ouverte",
+      "file": "https://static.data.gouv.fr/resources/l-impot-sur-le-revenu-par-collectivite-territoriale/20211227-172005/ircom-2020-revenus-2019.zip",
+      "sha256": "8e6276aeb4ff59e92c68183d719003e7578ca0f8c0ac83f5b2b32452d9a998df"
+    },
+    {
+      "id": "D",
+      "title": "DGFiP, l'impôt sur le revenu, les déclarations nationales : cases de la 2042, revenus de 2019",
+      "url": "https://www.data.gouv.fr/datasets/limpot-sur-le-revenu-les-declarations-nationales",
+      "published": {
+        "en": "not given",
+        "fr": "date non donnée"
+      },
+      "downloaded": "2026-12-30",
+      "licence": {
+        "en": "not given for this file. The portal data.economie.gouv.fr writes at the foot of its pages: « Sauf indication contraire, tout le contenu de ce site est disponible sous Licence Ouverte 2.0 »",
+        "fr": "non donnée pour ce fichier. Le portail data.economie.gouv.fr écrit au bas de ses pages : « Sauf indication contraire, tout le contenu de ce site est disponible sous Licence Ouverte 2.0 »"
+      },
+      "file": "https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/ir-declarations-2042-nat/exports/csv?use_labels=true",
+      "sha256": "e984973355e0a27ede6d9f9a2b6880ebb3ca552bfb72ed589d761a47cf697e82"
+    },
+    {
+      "id": "F",
+      "title": "INSEE, Filosofi 2019, déciles du revenu déclaré par unité de consommation, France métropolitaine",
+      "url": "https://www.insee.fr/fr/statistiques/6036907",
+      "published": {
+        "en": "not given",
+        "fr": "date non donnée"
+      },
+      "downloaded": "2026-12-30",
+      "licence": "Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)",
+      "file": "https://www.insee.fr/fr/statistiques/fichier/6036907/indic-struct-distrib-revenu-2019-SUPRA_csv.zip",
+      "sha256": "8d22206f90f9d624e9402940d51fdfa2a6bbbe771b151fc276fe623219dca052"
+    },
+    {
+      "id": "G",
+      "title": "Recherches & Solidarités, La générosité des Français, tableau 4, page 8 (chiffres de la DGFiP)",
+      "url": "https://www.carenews.com/sites/default/files/2021-01/La-generosite-17-11-2020.pdf",
+      "published": "2020-11-17",
+      "downloaded": "2026-12-30",
+      "licence": {
+        "en": "not given: six percentages and six means are copied",
+        "fr": "non donnée : six pourcentages et six moyennes sont recopiés"
+      },
+      "file": null,
+      "sha256": "040d5b9aea86457beea71aaf2bf013eeb54cd0e677bf31b7ff87b1ef0f1b91c6"
+    },
+    {
+      "id": "O",
+      "title": {
+        "en": "OpenFisca-France 177.1.10: allowances and tax reductions of the law for the incomes of 2019",
+        "fr": "OpenFisca-France 177.1.10 : abattements et réductions d'impôt de la loi pour les revenus de 2019"
+      },
+      "url": "https://github.com/openfisca/openfisca-france",
+      "published": {
+        "en": "not given",
+        "fr": "date non donnée"
+      },
+      "downloaded": "2026-12-30",
+      "licence": "AGPL-3.0",
+      "file": null,
+      "sha256": null
+    },
+    {
+      "id": "S",
+      "title": {
+        "en": "Sénat, rapport général n° 140 (2019-2020), tome II, article 2. Only to compare the results",
+        "fr": "Sénat, rapport général n° 140 (2019-2020), tome II, article 2. Sert seulement à comparer les résultats"
+      },
+      "url": "https://www.senat.fr/rap/l19-140-21-1/l19-140-21-1_mono.html",
+      "published": "2019-11-21",
+      "downloaded": "2026-12-30",
+      "licence": {
+        "en": "not given: the figures are quoted",
+        "fr": "non donnée : les chiffres sont cités"
+      },
+      "file": null,
+      "sha256": null
+    }
+  ],
+  "steps": [
+    {
+      "method": {
+        "en": "Read the published figures",
+        "fr": "Lecture des chiffres publiés"
+      },
+      "description": {
+        "en": "The census (C) is reduced once by census_2020_tax_households.py. The figures of I, D, F and G are copied in small files next to the population, so nothing is downloaded.",
+        "fr": "Le recensement (C) est résumé une fois par census_2020_tax_households.py. Les chiffres de I, D, F et G sont recopiés dans de petits fichiers à côté de la population : rien n'est téléchargé."
+      },
+      "counts": [
+        {
+          "label": {
+            "en": "SHA-256 of census_2020.csv",
+            "fr": "SHA-256 de census_2020.csv"
+          },
+          "value": "78b6288e1087ff510c317f0ad3035465bdc508e4406d9f8b5acb9204aee313b7"
+        },
+        {
+          "label": {
+            "en": "SHA-256 of published_by_income.csv",
+            "fr": "SHA-256 de published_by_income.csv"
+          },
+          "value": "e35788e992d60bf40660b3cb82cb91fe13bc11cc5dac618bbb526107c0081299"
+        },
+        {
+          "label": {
+            "en": "SHA-256 of published_declarations.csv",
+            "fr": "SHA-256 de published_declarations.csv"
+          },
+          "value": "be9e8a4f903af96dcefe2e9a614dd5196a7d5d6e054ea6fd76eb9c5f7a31babb"
+        },
+        {
+          "label": {
+            "en": "SHA-256 of published_deciles.csv",
+            "fr": "SHA-256 de published_deciles.csv"
+          },
+          "value": "2681b8ec1e026a86bd098752f6e06f58dc0a05600ba7d425c70d10809cc98cca"
+        },
+        {
+          "label": {
+            "en": "SHA-256 of published_gifts.csv",
+            "fr": "SHA-256 de published_gifts.csv"
+          },
+          "value": "4cc0db749f71c7a92489536ab9435b4ca5583dc7691515dd26a66ae3b7a66f6a"
+        },
+        {
+          "label": {
+            "en": "SHA-256 of published_overseas.csv",
+            "fr": "SHA-256 de published_overseas.csv"
+          },
+          "value": "ce46f63ed96cff0af1950cbbe08407542694016e6b47294f35216cc010a0a70b"
+        }
+      ],
+      "seed": null
+    },
+    {
+      "method": {
+        "en": "Spread each type over incomes",
+        "fr": "Répartition de chaque type selon le revenu"
+      },
+      "description": {
+        "en": "The deciles of F give the share of each type in cells of 250 EUR up to 50,000, 2,500 up to 100,000, then the brackets of I. Types that the income tax does not tell apart are put together, and those with fewer than 5,000 tax households are left to the others.",
+        "fr": "Les déciles de F donnent la part de chaque type par pas de 250 € jusqu'à 50 000 €, de 2 500 € jusqu'à 100 000 €, puis dans les tranches de I. Les types que l'impôt sur le revenu ne distingue pas sont réunis, et ceux de moins de 5 000 foyers fiscaux sont laissés aux autres."
+      },
+      "counts": [
+        {
+          "label": {
+            "en": "types",
+            "fr": "types"
+          },
+          "value": 107
+        },
+        {
+          "label": {
+            "en": "tax households",
+            "fr": "foyers fiscaux"
+          },
+          "value": 37713778
+        }
+      ],
+      "seed": null
+    },
+    {
+      "method": {
+        "en": "Give wages or pensions",
+        "fr": "Attribution de salaires ou de pensions"
+      },
+      "description": {
+        "en": "The amount that gives the income of the row after the allowances of the law (O). OpenFisca then computes the reference tax income and the parts.",
+        "fr": "Le montant qui donne le revenu de la ligne après les abattements de la loi (O). OpenFisca calcule ensuite le revenu fiscal de référence et les parts."
+      },
+      "counts": [],
+      "seed": null
+    },
+    {
+      "method": {
+        "en": "Calibrate",
+        "fr": "Calage sur les totaux publiés"
+      },
+      "description": {
+        "en": "The weights closest to the first ones that give at once: tax households and income by bracket, those with wages or pensions (I); couples, widowed persons, children, adult children, half parts and shared custody (D).",
+        "fr": "Les poids les plus proches des premiers qui donnent à la fois : les foyers fiscaux et le revenu par tranche, ceux qui ont des salaires ou des pensions (I) ; les couples, les personnes veuves, les enfants, les enfants majeurs, les demi-parts et les résidences alternées (D)."
+      },
+      "counts": [
+        {
+          "label": {
+            "en": "tax households",
+            "fr": "foyers fiscaux"
+          },
+          "value": 39331689
+        }
+      ],
+      "seed": null
+    },
+    {
+      "method": {
+        "en": "Split by tax reduction",
+        "fr": "Répartition selon la réduction d'impôt"
+      },
+      "description": {
+        "en": "Each row becomes one row without reduction, one with a gift, one with a care home and two overseas, with the published shares. The totals of the step before do not move.",
+        "fr": "Chaque ligne devient une ligne sans réduction, une avec un don, une avec un établissement pour personnes dépendantes et deux outre-mer, selon les parts publiées. Les totaux de l'étape précédente ne bougent pas."
+      },
+      "counts": [
+        {
+          "label": {
+            "en": "lines",
+            "fr": "lignes"
+          },
+          "value": 153761
+        }
+      ],
+      "seed": null
+    },
+    {
+      "method": {
+        "en": "Make the population again for the range",
+        "fr": "Nouvelles constructions pour la fourchette"
+      },
+      "description": {
+        "en": "The same steps with another assumption: sensitivity.json says which one.",
+        "fr": "Les mêmes étapes avec une autre hypothèse : sensitivity.json dit laquelle."
+      },
+      "counts": [
+        {
+          "label": {
+            "en": "SHA-256 of same_incomes.parquet",
+            "fr": "SHA-256 de same_incomes.parquet"
+          },
+          "value": "d4d7938147f93f3ad058f7bce0c8abf920db9deb270db433e13869e75a24836a"
+        },
+        {
+          "label": {
+            "en": "SHA-256 of no_flat_tax_income.parquet",
+            "fr": "SHA-256 de no_flat_tax_income.parquet"
+          },
+          "value": "b20fb55ae91c37cda86b42dd2d1eed1cc3767c7d2240944c9e3945dadef250c0"
+        },
+        {
+          "label": {
+            "en": "SHA-256 of twice_flat_tax_income.parquet",
+            "fr": "SHA-256 de twice_flat_tax_income.parquet"
+          },
+          "value": "a4f86664f53c7741a44f37646733193bb42a4367444a66169237a2dadffe31c5"
+        },
+        {
+          "label": {
+            "en": "SHA-256 of no_reductions.parquet",
+            "fr": "SHA-256 de no_reductions.parquet"
+          },
+          "value": "9fb88ac46dde9935c41ae16b3fa0958aec62f7ba928ad775dc97f09c05c78b76"
+        }
+      ],
+      "seed": null
+    }
+  ],
+  "assumptions": [
+    {
+      "name": "incomes_by_home",
+      "label": {
+        "en": "How incomes are spread within a type of tax household",
+        "fr": "Répartition des revenus entre foyers fiscaux d'un même type"
+      },
+      "value": {
+        "en": "nine deciles by type of home",
+        "fr": "neuf déciles par type de ménage"
+      },
+      "unit": {
+        "en": "EUR a year by consumption unit",
+        "fr": "€ par an et par unité de consommation"
+      },
+      "range": {
+        "en": "to the same nine deciles for every home: variant same_incomes",
+        "fr": "jusqu'aux mêmes neuf déciles pour tous les ménages : variante same_incomes"
+      },
+      "source": {
+        "en": "F",
+        "fr": "F"
+      },
+      "assumption": {
+        "en": "The deciles are those of homes, not of tax households. Those who live with their parents have the incomes of a man alone, those in an institution those of a home aged 75 or more. Above 100,000 EUR, every type is spread as I spreads all tax households.",
+        "fr": "Ces déciles sont ceux des ménages, pas des foyers fiscaux. Ceux qui vivent chez leurs parents ont les revenus d'un homme seul, ceux qui vivent en établissement ceux d'un ménage de 75 ans ou plus. Au-dessus de 100 000 €, chaque type est réparti comme l'ensemble des foyers fiscaux dans I."
+      }
+    },
+    {
+      "name": "no_income",
+      "label": {
+        "en": "Tax households without work or pension, with their parents or in an institution",
+        "fr": "Foyers fiscaux sans emploi ni pension, chez leurs parents ou en établissement"
+      },
+      "value": {
+        "en": "under 10,000, evenly",
+        "fr": "moins de 10 000, à parts égales"
+      },
+      "unit": {
+        "en": "EUR a year",
+        "fr": "€ par an"
+      },
+      "range": {
+        "en": "0 to 10,000; the number in this bracket is then the published one",
+        "fr": "de 0 à 10 000 ; leur nombre dans cette tranche est ensuite celui qui est publié"
+      },
+      "source": null,
+      "assumption": {
+        "en": "No open source gives their income.",
+        "fr": "Aucune source ouverte ne donne leur revenu."
+      }
+    },
+    {
+      "name": "who_declares_with_whom",
+      "label": {
+        "en": "Adult children who may be on the declaration of their parents",
+        "fr": "Enfants majeurs qui peuvent être rattachés à la déclaration de leurs parents"
+      },
+      "value": {
+        "en": "all of them, then calibrated on the published number",
+        "fr": "tous, puis ajustement au nombre publié"
+      },
+      "unit": null,
+      "range": {
+        "en": "1.88 million published (D); not tested otherwise",
+        "fr": "1,88 million selon D ; rien d'autre n'a été testé"
+      },
+      "source": {
+        "en": "C for who lives with whom, D for the number",
+        "fr": "C pour savoir qui vit avec qui, D pour le nombre"
+      },
+      "assumption": {
+        "en": "The census does not say who declares with whom. Two partners without marriage or PACS are two tax households, and the children go with the first.",
+        "fr": "Le recensement ne dit pas qui déclare avec qui. Deux partenaires ni mariés ni pacsés forment deux foyers fiscaux, et les enfants vont avec le premier."
+      }
+    },
+    {
+      "name": "half_parts",
+      "label": {
+        "en": "Boxes L, P, S, T and W, and children in shared custody",
+        "fr": "Cases L, P, S, T et W, et enfants en résidence alternée"
+      },
+      "value": {
+        "en": "as often at all incomes",
+        "fr": "aussi souvent à tous les revenus"
+      },
+      "unit": null,
+      "range": {
+        "en": "not tested: no open source gives them by income",
+        "fr": "non testé : aucune source ouverte ne les donne par revenu"
+      },
+      "source": {
+        "en": "D for their number",
+        "fr": "D pour leur nombre"
+      },
+      "assumption": {
+        "en": "Only those who may tick a box have it: one parent for T, a person alone for L, a declarant aged over 75 for S and W, anyone for P.",
+        "fr": "Seuls ceux qui peuvent cocher une case l'ont : un parent isolé pour T, une personne seule pour L, un déclarant de plus de 75 ans pour S et W, tout le monde pour P."
+      }
+    },
+    {
+      "name": "flat_tax_income",
+      "label": {
+        "en": "Capital income at the flat tax of 12.8 %",
+        "fr": "Revenus du capital au prélèvement forfaitaire de 12,8 %"
+      },
+      "value": 46.7,
+      "unit": {
+        "en": "billion EUR",
+        "fr": "milliards d'euros"
+      },
+      "range": {
+        "en": "0 to 2 times: variants no_flat_tax_income and twice_flat_tax_income",
+        "fr": "de 0 à 2 fois ce montant : variantes no_flat_tax_income et twice_flat_tax_income"
+      },
+      "source": {
+        "en": "D, boxes 2DC, 2FU, 2TS, 2TR, 2TT, 2TQ, 2GO, 3VG and 3UA",
+        "fr": "D, cases 2DC, 2FU, 2TS, 2TR, 2TT, 2TQ, 2GO, 3VG et 3UA"
+      },
+      "assumption": {
+        "en": "Each bracket has it in proportion to what is neither wage nor pension in I. Those who choose the scale instead are not told apart.",
+        "fr": "Chaque tranche en reçoit en proportion de ce qui n'est ni salaire ni pension dans I. Ceux qui choisissent le barème ne sont pas distingués."
+      }
+    },
+    {
+      "name": "one_income",
+      "label": {
+        "en": "A tax household has wages or pensions, not both",
+        "fr": "Un foyer fiscal a des salaires ou des pensions, pas les deux"
+      },
+      "value": {
+        "en": "pensions if a declarant is retired, and nobody works or one is over 65",
+        "fr": "des pensions si un déclarant est retraité, et que personne ne travaille ou que l'un a plus de 65 ans"
+      },
+      "unit": null,
+      "range": {
+        "en": "not tested",
+        "fr": "non testé"
+      },
+      "source": null,
+      "assumption": {
+        "en": "Income from self-employment, rents or unemployment is counted with the wages, with the same allowance of 10 %.",
+        "fr": "Les revenus d'indépendant, les loyers et le chômage sont comptés avec les salaires, avec le même abattement de 10 %."
+      }
+    },
+    {
+      "name": "gifts",
+      "label": {
+        "en": "Tax households that pay the tax and give",
+        "fr": "Foyers fiscaux imposés qui font un don"
+      },
+      "value": [
+        5.4,
+        10.8,
+        15.7,
+        20.6,
+        30.1,
+        42.1
+      ],
+      "unit": {
+        "en": "% by bracket of taxable income",
+        "fr": "% par tranche de revenu imposable"
+      },
+      "range": {
+        "en": "0 (variant no_reductions) to these shares",
+        "fr": "de 0 (variante no_reductions) à ces parts"
+      },
+      "source": {
+        "en": "G, table 4",
+        "fr": "G, tableau 4"
+      },
+      "assumption": {
+        "en": "Each gives the mean gift of the bracket. All gifts reduce the tax by 66 %, while a sixth of the amounts has 75 %. The number of donors is 14 % above that of G, pages 4 and 8.",
+        "fr": "Chacun donne le montant moyen de sa tranche. Tous les dons donnent droit à une réduction de 66 %, alors qu'un sixième des montants a droit à 75 %. Le nombre de donateurs dépasse de 14 % celui de G, pages 4 et 8."
+      }
+    },
+    {
+      "name": "care_home",
+      "label": {
+        "en": "Tax households that pay a care home",
+        "fr": "Foyers fiscaux qui paient un établissement pour personnes dépendantes"
+      },
+      "value": 422328.0,
+      "unit": {
+        "en": "tax households",
+        "fr": "foyers fiscaux"
+      },
+      "range": {
+        "en": "0 (variant no_reductions) to this number",
+        "fr": "de 0 (variante no_reductions) à ce nombre"
+      },
+      "source": {
+        "en": "D, box 7CD",
+        "fr": "D, case 7CD"
+      },
+      "assumption": {
+        "en": "As often at all incomes among the retired with a declarant aged 75 or more. Each pays the most that counts, 10,000 EUR: the mean cost of D is 18,600 EUR.",
+        "fr": "Aussi souvent à tous les revenus, parmi les retraités dont un déclarant a 75 ans ou plus. Chacun paie le maximum pris en compte, 10 000 € : la dépense moyenne dans D est de 18 600 €."
+      }
+    },
+    {
+      "name": "schools",
+      "label": {
+        "en": "Tax reduction for children at school",
+        "fr": "Réduction d'impôt pour enfants scolarisés"
+      },
+      "value": {
+        "en": "the mean by child under 18, and by adult child",
+        "fr": "la moyenne par enfant de moins de 18 ans, et par enfant majeur"
+      },
+      "unit": null,
+      "range": {
+        "en": "0 (variant no_reductions) to this mean",
+        "fr": "de 0 (variante no_reductions) à cette moyenne"
+      },
+      "source": {
+        "en": "D, boxes 7EA, 7EC and 7EF, and O for 61, 153 and 183 EUR",
+        "fr": "D, cases 7EA, 7EC et 7EF, et O pour 61, 153 et 183 €"
+      },
+      "assumption": {
+        "en": "The same for every child, whatever their age.",
+        "fr": "La même pour chaque enfant, quel que soit son âge."
+      }
+    },
+    {
+      "name": "overseas",
+      "label": {
+        "en": "Tax households overseas, whose tax is 30 or 40 % lower",
+        "fr": "Foyers fiscaux d'outre-mer, dont l'impôt est réduit de 30 ou 40 %"
+      },
+      "value": [
+        1016680,
+        174155
+      ],
+      "unit": {
+        "en": "tax households",
+        "fr": "foyers fiscaux"
+      },
+      "range": {
+        "en": "0 (variant no_reductions) to these numbers",
+        "fr": "de 0 (variante no_reductions) à ces nombres"
+      },
+      "source": {
+        "en": "I, file of the communes",
+        "fr": "I, fichier des communes"
+      },
+      "assumption": {
+        "en": "The same families as in the whole country in each bracket of income.",
+        "fr": "Les mêmes familles que dans l'ensemble du pays, dans chaque tranche de revenu."
+      }
+    },
+    {
+      "name": "left_out",
+      "label": {
+        "en": "Other tax reductions: homes to let, shares of small firms, support after a divorce",
+        "fr": "Autres réductions d'impôt : logements mis en location, parts de petites entreprises, prestations après un divorce"
+      },
+      "value": {
+        "en": "none",
+        "fr": "aucune"
+      },
+      "unit": null,
+      "range": {
+        "en": "not tested. With them, the cost of a tax cut would be lower",
+        "fr": "non testé. Avec elles, une baisse d'impôt coûterait moins cher"
+      },
+      "source": null,
+      "assumption": {
+        "en": "No open source gives them by income. Nobody has two reductions among gifts, care home and overseas. Tax credits are paid back even without tax: they do not change what a reform gives.",
+        "fr": "Aucune source ouverte ne les donne par revenu. Personne n'a deux réductions parmi les dons, l'établissement pour personnes dépendantes et l'outre-mer. Les crédits d'impôt sont versés même sans impôt : ils ne changent pas ce qu'une réforme apporte."
+      }
+    }
+  ],
+  "checks": [
+    {
+      "name": {
+        "en": "With a tax to pay, income under 15,000 EUR",
+        "fr": "Foyers fiscaux imposés, revenu de moins de 15 000 €"
+      },
+      "obtained": 0.0,
+      "published": 1.336764,
+      "unit": {
+        "en": "million tax households",
+        "fr": "millions de foyers fiscaux"
+      },
+      "source": {
+        "en": "I",
+        "fr": "I"
+      },
+      "tolerance": 0.1,
+      "explanation": {
+        "en": "With wages or pensions alone, the law asks for nothing at these incomes: the publication does not say who pays. This error and the next one offset each other: the total is only 1.3 % lower.",
+        "fr": "Avec des salaires ou des pensions seulement, la loi ne demande rien à ces niveaux de revenu : la publication ne dit pas qui paie. Cette erreur et la suivante se compensent : le total n'est inférieur que de 1,3 %."
+      },
+      "passed": false
+    },
+    {
+      "name": {
+        "en": "With a tax to pay, income from 30,000 to 50,000 EUR",
+        "fr": "Foyers fiscaux imposés, revenu de 30 000 à 50 000 €"
+      },
+      "obtained": 7.066,
+      "published": 5.657287,
+      "unit": {
+        "en": "million tax households",
+        "fr": "millions de foyers fiscaux"
+      },
+      "source": {
+        "en": "I",
+        "fr": "I"
+      },
+      "tolerance": 0.1,
+      "explanation": {
+        "en": "Everybody pays. Ours is before tax credits, and the published number after them.",
+        "fr": "Ici tout le monde paie. Notre nombre est calculé avant les crédits d'impôt, celui qui est publié après."
+      },
+      "passed": false
+    },
+    {
+      "name": {
+        "en": "Income tax",
+        "fr": "Impôt sur le revenu"
+      },
+      "obtained": 95.812,
+      "published": 76.929319,
+      "unit": {
+        "en": "billion EUR",
+        "fr": "milliards d'euros"
+      },
+      "source": {
+        "en": "I",
+        "fr": "I"
+      },
+      "tolerance": 0.1,
+      "explanation": {
+        "en": "Not the same amount: ours is before tax credits, and the published one after them. Half of the gap, 9.1 of 18.9 billion EUR, comes from incomes above 100,000 EUR: it would take credits of about 10,000 EUR for each of them, which nothing proves.",
+        "fr": "Ce n'est pas le même montant : le nôtre est calculé avant les crédits d'impôt, celui qui est publié après. La moitié de l'écart, 9,1 milliards d'euros sur 18,9, vient des revenus de plus de 100 000 € : il faudrait environ 10 000 € de crédits à chacun d'eux, ce que rien ne prouve."
+      },
+      "passed": false
+    },
+    {
+      "name": {
+        "en": "Cost of the tax cut of 2020",
+        "fr": "Coût de la baisse d'impôt de 2020"
+      },
+      "obtained": 5513.217,
+      "published": 5040.0,
+      "unit": {
+        "en": "million EUR",
+        "fr": "millions d'euros"
+      },
+      "source": {
+        "en": "S",
+        "fr": "S"
+      },
+      "tolerance": 0.1,
+      "explanation": {
+        "en": "Within the tolerance only with both tax reductions, for care homes and for homes overseas, whose split by income and family is an assumption: 10.1 % above without one, 10.8 % without both.",
+        "fr": "L'écart n'est toléré que grâce à deux réductions d'impôt, pour les établissements de personnes dépendantes et pour l'outre-mer, dont la répartition par revenu et par famille est une hypothèse : 10,1 % de plus sans l'une, 10,8 % sans les deux."
+      },
+      "passed": true
+    },
+    {
+      "name": {
+        "en": "Tax households that gain from it",
+        "fr": "Foyers fiscaux qui y gagnent"
+      },
+      "obtained": 17.942,
+      "published": 16.877,
+      "unit": {
+        "en": "million tax households",
+        "fr": "millions de foyers fiscaux"
+      },
+      "source": {
+        "en": "S",
+        "fr": "S"
+      },
+      "tolerance": 0.1,
+      "explanation": null,
+      "passed": true
+    },
+    {
+      "name": {
+        "en": "Mean gain of these tax households",
+        "fr": "Gain moyen de ces foyers fiscaux"
+      },
+      "obtained": 307.478,
+      "published": 303.0,
+      "unit": {
+        "en": "EUR a year",
+        "fr": "€ par an"
+      },
+      "source": {
+        "en": "S",
+        "fr": "S"
+      },
+      "tolerance": 0.1,
+      "explanation": null,
+      "passed": true
+    }
+  ],
+  "warnings": [
+    {
+      "en": "One row is a type of tax household, the persons on one declaration, not a household: two partners without marriage or PACS count twice, a student on the declaration of their parents does not count.",
+      "fr": "Une ligne est un type de foyer fiscal, c'est-à-dire les personnes d'une même déclaration, et non un ménage : deux partenaires ni mariés ni pacsés comptent pour deux, un étudiant rattaché à ses parents ne compte pas."
+    },
+    {
+      "en": "income is the reference tax income. There are no benefits, and no tax credits.",
+      "fr": "income est le revenu fiscal de référence. Il n'y a ni prestations ni crédits d'impôt."
+    },
+    {
+      "en": "How income depends on the family is estimated, not observed: do not conclude on a reform that aims at families with high incomes.",
+      "fr": "Le lien entre le revenu et la famille est estimé, pas observé : ne tirez pas de conclusion sur une réforme qui vise les familles aux revenus élevés."
+    },
+    {
+      "en": "The losers that a tax cut shows are not real: 0.2 % of the tax households with the cut of 2020. They come from an assumption. Everybody has some capital income at the flat tax here, while the declarations (D) count 9.3 million tax households with interest and 8.9 with dividends, out of 39.3. Without this income, nobody loses more than 1 EUR.",
+      "fr": "Les perdants que montre une baisse d'impôt n'existent pas : 0,2 % des foyers fiscaux avec la baisse de 2020. Ils viennent d'une hypothèse. Tout le monde a ici des revenus du capital au prélèvement forfaitaire, alors que les déclarations (D) comptent 9,3 millions de foyers fiscaux avec des intérêts et 8,9 millions avec des dividendes, sur 39,3 millions. Sans ces revenus, personne ne perd plus de 1 €."
+    }
+  ],
+  "values": {
+    "situation": {
+      "single": {
+        "en": "single person",
+        "fr": "personne seule"
+      },
+      "couple": {
+        "en": "couple, married or with a PACS",
+        "fr": "couple marié ou pacsé"
+      },
+      "widowed": {
+        "en": "widowed person",
+        "fr": "personne veuve"
+      }
+    },
+    "half_part_box": {
+      "none": {
+        "en": "no box",
+        "fr": "aucune case"
+      },
+      "L": {
+        "en": "box L",
+        "fr": "case L"
+      },
+      "P": {
+        "en": "box P",
+        "fr": "case P"
+      },
+      "S": {
+        "en": "box S",
+        "fr": "case S"
+      },
+      "T": {
+        "en": "box T",
+        "fr": "case T"
+      },
+      "W": {
+        "en": "box W",
+        "fr": "case W"
+      }
+    }
+  },
+  "output": {
+    "file": "data.parquet",
+    "sha256": "49c45bc1c903e44cfe16c6b541292a884ba5dcd8c6dd103d5bb19763fb39bb6a",
+    "rows": 153761,
+    "households": 39323574,
+    "unit": "tax_household"
+  }
+}

@@ -27,7 +27,7 @@ export function StageNav({ layout }: { layout: "full" | "compact" | "row" }) {
   };
 
   return (
-    <nav aria-label={t.steps.title} className={cn("flex", layout === "row" ? "justify-between overflow-x-auto border-b border-slate-200 px-1.5 py-2 sm:justify-start" : "flex-col gap-1")}>
+    <nav aria-label={t.steps.title} className={cn("flex", layout === "row" ? "justify-between border-b border-slate-200 px-1.5 py-1 sm:justify-start" : "flex-col gap-1")}>
       {STAGES.map((key, index) => {
         const label = t.steps.names[key];
         const done = chosen[key] !== null && !toFix[key];
@@ -39,7 +39,7 @@ export function StageNav({ layout }: { layout: "full" | "compact" | "row" }) {
             aria-current={key === active ? "step" : undefined}
             title={layout === "compact" ? label : undefined}
             onClick={() => { navigateTo(key); }}
-            className={cn("flex items-start rounded-md text-left hover:bg-slate-100", layout === "row" ? "gap-1 px-1.5 py-1 sm:gap-2 sm:px-2" : "gap-2 p-2", key === active && "bg-blue-50 hover:bg-blue-50")}
+            className={cn("flex rounded-md hover:bg-slate-100", layout === "row" ? "flex-col items-center px-1.5 py-1 sm:flex-row sm:gap-2 sm:px-2" : "items-start gap-2 p-2 text-left", key === active && "bg-blue-50 hover:bg-blue-50")}
           >
             <span
               className={cn(

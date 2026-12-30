@@ -7,6 +7,9 @@ A type of policy is a class with its name::
     @dataclass(frozen=True)
     class ParkingLevyParameters(PolicyParameters, policy_type="parking_levy"):
         levy: float = 50.0
+
+What a class says of itself is also what the MCP server tells an assistant: give the unit, the bounds and
+the possible values of each parameter there.
 """
 
 from __future__ import annotations
@@ -15,6 +18,7 @@ from dataclasses import dataclass, field
 from typing import Any, ClassVar
 
 from reformlab.templates.exceptions import TemplateError
+from reformlab.templates.tax_benefit import check_changes
 from reformlab.text import Text, Written
 
 _CLASSES: dict[str, type[PolicyParameters]] = {}
@@ -56,15 +60,40 @@ def parameters_class(policy_type: str) -> type[PolicyParameters]:
 
 @dataclass(frozen=True)
 class CarbonTaxParameters(PolicyParameters, policy_type="carbon_tax"):
-    """A tax on the emissions of the energies named in ``covered_categories``.
+    """A tax on the CO2 of the energies that households burn. It replaces the one in force.
 
-    ``redistribution_type`` says what is done with the revenue: nothing (""), the same amount for
-    each household ("lump_sum"), or an amount by tenth of households ("progressive_dividend") with the
-    weights of ``income_weights``, such as ``{"decile_1": 1.5}``.
+    ``rate_schedule``: the rate of each year, in EUR per tonne of CO2, 0 or more.
+    ``covered_categories``: the energies taxed, among "transport_fuel" (petrol and diesel),
+    "heating_fuel" (heating oil) and "natural_gas".
+    ``redistribution_type``: what is done with all the revenue of this tax. "" keeps it, "lump_sum" gives
+    the same amount to each household, "progressive_dividend" gives more to some tenths of households.
+    ``income_weights``: for "progressive_dividend", the weight of each tenth, 1 for one left out, such as
+    {"decile_1": 1.5, "decile_10": 0}. It has no unit.
+    ``exemptions``: such as [{"category": "heating_fuel", "rate_reduction": 1}], where 1 is no tax at all.
+    ``thresholds``: multiplies the rate of some tenths, such as [{"name": "progressive_rate_multipliers",
+    "decile_1": 0.5}].
+
+    Several taxes add up. To pay back only the rise of today's tax, simulate two: the one in force, which
+    keeps its revenue, and the rise alone, which pays it back.
     """
 
     redistribution_type: str = ""
     income_weights: dict[str, float] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class TaxBenefitParameters(PolicyParameters, policy_type="tax_benefit"):
+    """A reform of the income tax: the new values, by name of ``tax_benefit.TAX_PARAMETERS``.
+
+    ``source`` says where they come from, such as a bill. A choice of the user has none.
+    """
+
+    rate_schedule: dict[int, float] = field(default_factory=dict)  # not used: a reform is of one year
+    changes: dict[str, float] = field(default_factory=dict)
+    source: str = ""
+
+    def __post_init__(self) -> None:
+        check_changes(self.changes)
 
 
 # The server refuses to simulate the policies below: their amounts have no source yet.

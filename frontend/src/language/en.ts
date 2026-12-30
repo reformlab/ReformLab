@@ -5,7 +5,7 @@
  * A sentence with values is a function, so that each language keeps its own order of words.
  */
 
-import type { ComparisonPoint, Equipment, TenthsBy } from "@/api/types";
+import type { ComparisonPoint, Equipment, TenthsBy, Unit } from "@/api/types";
 import type { StageKey } from "@/types/workspace";
 import type { Fuel } from "@/utils/policies";
 
@@ -34,9 +34,8 @@ export const en = {
   or: "; or ",
   colon: ": ",
   to: (low: string, high: string) => `${low} to ${high}`,
-  /** One of the ten groups of households in a sentence, then several in a row. */
-  ordinal: (tenth: number) => String(tenth),
-  series: (first: string, last: string) => `${first} to ${last}`,
+  /** Numbers in a row. */
+  series: (first: number, last: number) => `${first} to ${last}`,
   /** Written on two lines, it breaks between the two ends. */
   range: (low: string, high: string, between = " ") => `from ${low}${between}to ${high}`,
 
@@ -133,6 +132,7 @@ export const en = {
   fuels: { transport_fuel: "motor fuels", heating_fuel: "heating oil", natural_gas: "natural gas" } as Record<Fuel, string>,
   theFuels: { transport_fuel: "motor fuels", heating_fuel: "heating oil", natural_gas: "natural gas" } as Record<Fuel, string>,
   noFuel: "no fuel",
+  units: { household: "households", tax_household: "tax households" } as Record<Unit, string>,
 
   policies: {
     title: "Choose a policy",
@@ -204,7 +204,7 @@ export const en = {
     uploaded: "Uploaded",
     builtIn: "Built-in",
     checks: (passed: number, total: number) => `${passed} of ${total} checks pass`,
-    size: (rows: string, one: boolean, households: string) => `${rows} ${one ? "row" : "rows"} for ${households} households`,
+    size: (rows: string, one: boolean, count: string, units: string) => `${rows} ${one ? "row" : "rows"} for ${count} ${units}`,
     noUse: "cannot be used",
     choose: "Choose",
     chosen: "Chosen",
@@ -254,7 +254,7 @@ export const en = {
     kinds: { numeric: "numeric", categorical: "categorical" },
     shortKinds: { numeric: "num", categorical: "cat" },
     count: "Count",
-    households: "Households (household_weight)",
+    households: "What the rows stand for (household_weight)",
     rows: "Rows of the file",
     inRows: "This column is counted in rows.",
     empty: "This column is empty.",
@@ -286,7 +286,7 @@ export const en = {
   summary: {
     overview: "Dataset Overview",
     rows: "rows",
-    households: "households they stand for",
+    standFor: (units: string) => `${units} they stand for`,
     columns: "columns",
     types: "Column Types",
     numeric: (count: number) => `${count} numeric`,

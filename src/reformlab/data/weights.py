@@ -9,6 +9,9 @@ statistic uses it.
 
 Tenths sort households by standard of living, as published studies do: their income
 divided by their consumption units. Without a ``consumption_units`` column, by income.
+
+A row can also be a tax household, the persons on one tax declaration: two partners who are not
+married are two of them. The column ``tax_parts`` says so, and tenths then sort by income per part.
 """
 
 from __future__ import annotations
@@ -25,7 +28,13 @@ from reformlab.text import Text
 WEIGHT_COLUMN = "household_weight"
 CONSUMPTION_UNITS = "consumption_units"
 
-TenthsBy = Literal["standard_of_living", "income"]
+TAX_PARTS = "tax_parts"
+
+TenthsBy = Literal["standard_of_living", "income_per_part", "income"]
+Unit = Literal["household", "tax_household"]
+
+# What the income is divided by before sorting, and what this gives
+_DIVIDED_BY: dict[str, TenthsBy] = {TAX_PARTS: "income_per_part", CONSUMPTION_UNITS: "standard_of_living"}
 
 
 def numbers(table: pa.Table, name: str) -> np.ndarray:
@@ -104,27 +113,32 @@ def weighted_deciles(incomes: np.ndarray, weights: np.ndarray) -> np.ndarray:
     return np.asarray(1 + np.searchsorted(boundaries, incomes, side="left"), dtype=np.int64)
 
 
+def unit_of(columns: Collection[str]) -> Unit:
+    """Say what a row of a table with these columns is. Nothing else in ReformLab decides it."""
+    return "tax_household" if TAX_PARTS in columns else "household"
+
+
 def tenths_by(columns: Collection[str]) -> TenthsBy:
     """Say what sorts the households of a table with these columns, from the first tenth to the last."""
-    return "standard_of_living" if CONSUMPTION_UNITS in columns else "income"
+    return next((order for name, order in _DIVIDED_BY.items() if name in columns), "income")
 
 
 def household_tenths(table: pa.Table, income: str = "income") -> np.ndarray:
     """Return the tenth (1-10) of each household, 1 for the lowest standard of living.
 
     Raises:
-        ValueError: If the consumption units are there and are not above 0 in every row.
+        ValueError: If the consumption units, or the parts, are not above 0 in every row.
     """
     if not table.num_rows:
         return np.array([], dtype=np.int64)
     incomes = numbers(table, income)
-    if tenths_by(table.column_names) == "standard_of_living":
-        units = numbers(table, CONSUMPTION_UNITS)
+    if divider := next((name for name in _DIVIDED_BY if name in table.column_names), None):
+        units = numbers(table, divider)
         if not np.all(np.isfinite(units)) or units.min() <= 0:
             raise ValueError(
                 Text(
-                    f"{CONSUMPTION_UNITS} must be a number above 0 in every row",
-                    f"{CONSUMPTION_UNITS} doit être un nombre supérieur à 0 à chaque ligne",
+                    f"{divider} must be a number above 0 in every row",
+                    f"{divider} doit être un nombre supérieur à 0 à chaque ligne",
                 )
             )
         incomes = incomes / units

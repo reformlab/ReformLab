@@ -54,9 +54,9 @@ export function RunsList({ shownId, compared, onCompare }: RunsListProps) {
                 onChange={() => { onCompare(compared.includes(id) ? compared.filter((other) => other !== id) : [...compared, id]); }}
               />
               <button type="button" className="min-w-0 flex-1 text-left" aria-current={id === shownId} onClick={() => { navigateTo("results", id); }}>
-                <span className="block truncate text-sm text-slate-900">{title}</span>
-                {computed ? <span className="block truncate text-xs text-slate-900">{computed}</span> : null}
-                <span className="block truncate text-xs text-slate-600">
+                <span className="block sm:truncate text-sm text-slate-900">{title}</span>
+                {computed ? <span className="block sm:truncate text-xs text-slate-900">{computed}</span> : null}
+                <span className="block sm:truncate text-xs text-slate-600">
                   {about}{run.status !== "completed" ? ` · ${t.runs.notFinished}` : usable ? "" : ` · ${t.runs.gone}`}
                 </span>
               </button>

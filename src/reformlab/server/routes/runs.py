@@ -57,10 +57,12 @@ async def run_simulation(
     cache: ResultCache = Depends(get_result_cache),
     store: ResultStore = Depends(get_result_store),
 ) -> RunResponse:
-    """Execute a simulation synchronously and return the result.
+    """Execute a simulation synchronously and return the result."""
+    return simulate_and_save(body, cache, store)
 
-    MVP: Blocks until simulation completes (<10s for 100k households).
-    Auto-saves run metadata to persistent store on both success and failure.
+
+def simulate_and_save(body: RunRequest, cache: ResultCache, store: ResultStore) -> RunResponse:
+    """Run a simulation, and save it with its record, even when it fails. The MCP server calls it too.
 
     Dispatch logic:
     - ``policies`` provided → simulate this set, saved or not; ``portfolio_name``
@@ -305,9 +307,10 @@ def _with_comparison(
 ) -> SimulationResult:
     """Say what the effects are compared with, and compute it when it is current law."""
     from reformlab.interfaces.api import compare_with_current_law
-    from reformlab.templates.carbon_tax.current_law import comparison_entry
+    from reformlab.templates.carbon_tax.current_law import comparison_entry, comparison_point
 
-    if body.compare_with == "current_law":
+    # A reform of the income tax comes with its comparison: the law of the year, whatever the choice
+    if body.compare_with == "current_law" or comparison_point(result.manifest.assumptions) == "tax_law":
         return compare_with_current_law(result, adapter, population_path=population_path, seed=body.seed)
     assumptions = [*result.manifest.assumptions, comparison_entry("no_carbon_tax")]
     return replace(result, manifest=replace(result.manifest, assumptions=assumptions))

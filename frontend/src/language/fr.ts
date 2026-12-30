@@ -7,8 +7,8 @@
 
 import type { Tenths, Texts } from "./en";
 
-const ordinal = (tenth: number) => (tenth === 1 ? "1er" : `${tenth}e`);
-const inTenths = ({ text, many }: Tenths) => (many ? `dans les ${text} dixièmes` : `dans le ${text} dixième`);
+const ordinal = (tenth: number | string) => (String(tenth) === "1" ? "1er" : `${tenth}e`);
+const inTenths = ({ text, many }: Tenths) => (many ? `dans les dixièmes ${text}` : `dans le ${ordinal(text)} dixième`);
 
 export const fr: Texts = {
   locale: "fr-FR",
@@ -20,7 +20,6 @@ export const fr: Texts = {
   or: " ; ou ",
   colon: " : ",
   to: (low, high) => `de ${low} à ${high}`,
-  ordinal,
   series: (first, last) => `${first} à ${last}`,
   range: (low, high, between = " ") => `de ${low}${between}à ${high}`,
 
@@ -116,6 +115,7 @@ export const fr: Texts = {
   fuels: { transport_fuel: "carburants", heating_fuel: "fioul domestique", natural_gas: "gaz naturel" },
   theFuels: { transport_fuel: "les carburants", heating_fuel: "le fioul domestique", natural_gas: "le gaz naturel" },
   noFuel: "aucune énergie",
+  units: { household: "ménages", tax_household: "foyers fiscaux" },
 
   policies: {
     title: "Choisir une politique",
@@ -187,7 +187,7 @@ export const fr: Texts = {
     uploaded: "Envoyée",
     builtIn: "Fournie",
     checks: (passed, total) => `${passed} vérifications réussies sur ${total}`,
-    size: (rows, one, households) => `${rows} ${one ? "ligne" : "lignes"} pour ${households} ménages`,
+    size: (rows, one, count, units) => `${rows} ${one ? "ligne" : "lignes"} pour ${count} ${units}`,
     noUse: "inutilisable",
     choose: "Choisir",
     chosen: "Choisie",
@@ -237,7 +237,7 @@ export const fr: Texts = {
     kinds: { numeric: "nombres", categorical: "catégories" },
     shortKinds: { numeric: "nb", categorical: "cat" },
     count: "Compter",
-    households: "Les ménages (household_weight)",
+    households: "Ce que les lignes représentent (household_weight)",
     rows: "Les lignes du fichier",
     inRows: "Cette colonne est comptée en lignes.",
     empty: "Cette colonne est vide.",
@@ -269,7 +269,7 @@ export const fr: Texts = {
   summary: {
     overview: "Vue d'ensemble",
     rows: "lignes",
-    households: "ménages représentés",
+    standFor: (units) => `${units} représentés`,
     columns: "colonnes",
     types: "Types de colonnes",
     numeric: (count) => `${count} de nombres`,
@@ -451,7 +451,7 @@ export const fr: Texts = {
 
     noTaxStart: "Effets mesurés par rapport à l'absence de toute taxe carbone, et non à la loi actuelle : en France, les prix de l'énergie comprennent déjà une taxe carbone.",
     todayStart: (rate, fuels) =>
-      `Effets mesurés par rapport à la loi actuelle, comptée comme une taxe carbone de ${rate} par tonne sur ${fuels}, dont rien n'est rendu aux ménages, chaque année simulée.`,
+      `Effets mesurés par rapport à la loi actuelle, comptée pour chaque année simulée comme une taxe carbone de ${rate} par tonne sur ${fuels}, dont rien n'est rendu aux ménages.`,
     replaced: "Les politiques remplacent cette taxe.",
     replacedEverywhere: "Les politiques remplacent cette taxe, y compris sur les énergies qu'elles ne taxent pas.",
     onlyTax: (fuels) => `Les politiques ne taxent que ${fuels}.`,

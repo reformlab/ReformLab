@@ -307,6 +307,7 @@ class TestComparison:
             ({"run_ids": ["one", "two"], "baseline_run_id": "three"}, "baseline_run_id"),
             ({"run_ids": ["one", "two"], "group_by": "size"}, "cannot be compared"),
             ({"run_ids": ["one", "column"]}, "cannot be compared"),
+            ({"run_ids": ["one", "tax households"]}, "do not count the same thing"),
         ],
     )
     def test_comparisons_that_are_refused(
@@ -315,6 +316,9 @@ class TestComparison:
         for name in ("one", "two"):
             _save(store, name)
         _save(store, "column", template_name="decile")
+        _save(store, "tax households")
+        declarations = _panel().table.append_column("tax_parts", pa.array([1.0, 2.0, 1.5]))
+        store.save_panel("tax households", PanelOutput(declarations))
 
         answer = runs_api.post("/api/comparison", json=request_)
 

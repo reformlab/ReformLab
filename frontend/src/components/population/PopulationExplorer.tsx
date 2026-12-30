@@ -83,6 +83,7 @@ export function PopulationExplorer({ populationId, firstTab = "table", onBack }:
               <PopulationSummaryView
                 rows={data.columns[0]?.profile.count ?? 0}
                 households={population.data?.households ?? null}
+                unit={population.data?.unit ?? "household"}
                 profile={data}
               />
             )}

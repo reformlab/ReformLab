@@ -1,0 +1,260 @@
+[
+ {
+  "name": "used car",
+  "group": "tenth",
+  "rate": {
+   "by": "tenth",
+   "values": {
+    "1": 0.2286578429666903,
+    "2": 0.19427181493776727,
+    "3": 0.16640036003323383,
+    "4": 0.14919776989908692,
+    "5": 0.13487299817179604,
+    "6": 0.1276741866924073,
+    "7": 0.12108933011230505,
+    "8": 0.1131026491258846,
+    "9": 0.1076312453969507,
+    "10": 0.1084001633932442
+   }
+  },
+  "options": [
+   {
+    "name": "electric",
+    "share": {
+     "by": "tenth",
+     "values": {
+      "1": 0.0059876125381064585,
+      "2": 0.005490812123122229,
+      "3": 0.00656494090397387,
+      "4": 0.007642561856129001,
+      "5": 0.00956957357035476,
+      "6": 0.01171491780733943,
+      "7": 0.014413468453166154,
+      "8": 0.017629108303894213,
+      "9": 0.022148975131431273,
+      "10": 0.030124680368369447
+     }
+    },
+    "share_by_year": {
+     "base": 2022,
+     "values": {
+      "2022": 0.0121,
+      "2023": 0.0148,
+      "2024": 0.022099999999999998,
+      "2025": 0.0285
+     },
+     "then_follows": {
+      "car": "electric"
+     },
+     "times": 1.2446909119975296
+    },
+    "energy": {
+     "energy_transport_fuel": {
+      "is": 0
+     },
+     "energy_transport_diesel": {
+      "is": 0
+     }
+    },
+    "sets": {
+     "car": "electric"
+    }
+   },
+   {
+    "name": "petrol or diesel",
+    "energy": {
+     "energy_transport_fuel": {
+      "is": {
+       "by": "tenth",
+       "values": {
+        "1": 531.3557999999999,
+        "2": 561.5501999999999,
+        "3": 608.3734,
+        "4": 601.8641,
+        "5": 626.3149999999999,
+        "6": 596.6676,
+        "7": 633.2619,
+        "8": 645.0771,
+        "9": 628.4483,
+        "10": 641.7403999999999
+       }
+      }
+     },
+     "energy_transport_diesel": {
+      "is": {
+       "by": "tenth",
+       "values": {
+        "1": 60.2268,
+        "2": 63.6492,
+        "3": 68.9564,
+        "4": 68.2186,
+        "5": 70.99,
+        "6": 67.6296,
+        "7": 71.7774,
+        "8": 73.1166,
+        "9": 71.2318,
+        "10": 72.7384
+       }
+      }
+     }
+    },
+    "sets": {
+     "car": "other"
+    }
+   }
+  ],
+  "sensitivity": 0,
+  "bill_weight": 0.91,
+  "interest": 0.06,
+  "years": 15.0,
+  "sources": {
+   "rate": "SDES, cars bought by households in 2022 by standard of living, https://www.statistiques.developpement-durable.gouv.fr/media/7271/download?inline, sheet Occ_Moto_DNV",
+   "share": "SDES, cars bought by households in 2022 by standard of living, https://www.statistiques.developpement-durable.gouv.fr/media/7271/download?inline, sheet Occ_Moto_DNV",
+   "share_by_year": "SDES, cars bought by households in 2022 by standard of living, https://www.statistiques.developpement-durable.gouv.fr/media/7271/download?inline for 2022; SDES, registrations 2010-2025, https://www.statistiques.developpement-durable.gouv.fr/media/7226/download?inline, sheet VP_energie, for the following years Assumption: 2022 is published. For 2023 to 2025 only all buyers together are published: households are taken to buy the same part of them as in 2022. After 2025, the share follows the share of electric cars on the road."
+  }
+ },
+ {
+  "name": "new car",
+  "group": "tenth",
+  "rate": {
+   "by": "tenth",
+   "values": {
+    "1": 0.010411064599155875,
+    "2": 0.010592445245231601,
+    "3": 0.012335172965574044,
+    "4": 0.014037306333493732,
+    "5": 0.015976373448520508,
+    "6": 0.018359292927975272,
+    "7": 0.02129847749256706,
+    "8": 0.02447709326365541,
+    "9": 0.029226096750126773,
+    "10": 0.03770279579682867
+   }
+  },
+  "options": [
+   {
+    "name": "electric",
+    "share": {
+     "by": "tenth",
+     "values": {
+      "1": 0.15585421160334054,
+      "2": 0.14110182744292032,
+      "3": 0.14937324832917553,
+      "4": 0.1538167117192546,
+      "5": 0.159123922352808,
+      "6": 0.16927193565943036,
+      "7": 0.18188066919517373,
+      "8": 0.1852241981122333,
+      "9": 0.19729350745890423,
+      "10": 0.21602968164046915
+     }
+    },
+    "share_by_year": {
+     "base": 2022,
+     "values": {
+      "2022": 0.183,
+      "2023": 0.2223,
+      "2024": 0.222,
+      "2025": 0.2079,
+      "2026": 0.2079,
+      "2027": 0.2079,
+      "2028": 0.2079,
+      "2029": 0.2079,
+      "2030": 0.2079,
+      "2031": 0.2079,
+      "2032": 0.2079,
+      "2033": 0.2079,
+      "2034": 0.2079,
+      "2035": 0.2079,
+      "2036": 0.2079,
+      "2037": 0.2079,
+      "2038": 0.2079,
+      "2039": 0.2079,
+      "2040": 0.2079
+     }
+    },
+    "energy": {
+     "energy_transport_fuel": {
+      "is": 0
+     },
+     "energy_transport_diesel": {
+      "is": 0
+     }
+    },
+    "sets": {
+     "car": "electric"
+    }
+   },
+   {
+    "name": "petrol or diesel",
+    "energy": {
+     "energy_transport_fuel": {
+      "is": {
+       "by": "tenth",
+       "values": {
+        "1": 531.3557999999999,
+        "2": 561.5501999999999,
+        "3": 608.3734,
+        "4": 601.8641,
+        "5": 626.3149999999999,
+        "6": 596.6676,
+        "7": 633.2619,
+        "8": 645.0771,
+        "9": 628.4483,
+        "10": 641.7403999999999
+       }
+      }
+     },
+     "energy_transport_diesel": {
+      "is": {
+       "by": "tenth",
+       "values": {
+        "1": 60.2268,
+        "2": 63.6492,
+        "3": 68.9564,
+        "4": 68.2186,
+        "5": 70.99,
+        "6": 67.6296,
+        "7": 71.7774,
+        "8": 73.1166,
+        "9": 71.2318,
+        "10": 72.7384
+       }
+      }
+     }
+    },
+    "sets": {
+     "car": "other"
+    }
+   }
+  ],
+  "sensitivity": {
+   "by": "tenth",
+   "values": {
+    "1": -0.045,
+    "2": -0.077,
+    "3": -0.079,
+    "4": -0.081,
+    "5": -0.078,
+    "6": -0.063,
+    "7": -0.055,
+    "8": -0.045,
+    "9": -0.034,
+    "10": -0.0152
+   }
+  },
+  "bill_weight": 0.91,
+  "interest": 0.06,
+  "years": 15.0,
+  "sources": {
+   "rate": "SDES, cars bought by households in 2022 by standard of living, https://www.statistiques.developpement-durable.gouv.fr/media/7271/download?inline, sheet Neuf_Moto_DNV Assumption: Each tenth goes on buying as many cars a year as in 2022, the only year published by tenth.",
+   "share": "SDES, cars bought by households in 2022 by standard of living, https://www.statistiques.developpement-durable.gouv.fr/media/7271/download?inline, sheet Neuf_Moto_DNV",
+   "share_by_year": "SDES, registrations 2010-2025, https://www.statistiques.developpement-durable.gouv.fr/media/7226/download?inline, sheet type d'utilisateurs Assumption: The gap between tenths stays as in 2022.",
+   "sensitivity": "Institut des politiques publiques, Perspectives budgétaires, June 2026, chapter 4, table A4.1, https://www.ipp.eu/wp-content/uploads/2026/06/chapitre_Bonus_malus_eco.pdf Assumption: Measured between models of cars, used here between electric and other cars. No published estimate for France is peer reviewed. The last tenth is the average of its three groups.",
+   "bill_weight": "Grigolon, Reynaert and Verboven, American Economic Journal: Economic Policy, 2018, online appendix, table B.4 (RC Logit II)",
+   "interest": "Grigolon, Reynaert and Verboven, American Economic Journal: Economic Policy, 2018, online appendix, table B.4 (RC Logit II). It goes with the weight above",
+   "years": "Grigolon, Reynaert and Verboven, American Economic Journal: Economic Policy, 2018, online appendix, table B.4 (RC Logit II). It goes with the weight above",
+   "energy": "Consumption by engine: SDES, Bilan annuel des transports en 2025, table 7.3-b, year 2022, https://www.statistiques.developpement-durable.gouv.fr/media/9879/download?inline. Engines of the new cars of 2022: SDES, cars bought by households in 2022 by standard of living, https://www.statistiques.developpement-durable.gouv.fr/media/7271/download?inline Assumption: The mix of petrol, diesel and hybrid cars bought in 2022. Gas cars are left out."
+  }
+ }
+]

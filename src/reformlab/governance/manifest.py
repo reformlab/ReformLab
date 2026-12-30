@@ -29,7 +29,7 @@ class RunManifest:
     manifest_id: str
     created_at: str  # ISO 8601, UTC
     engine_version: str  # ReformLab
-    adapter_version: str  # OpenFisca-Core, or the engine given instead
+    adapter_version: str  # OpenFisca and the law of the country, or the engine given instead
     policy: dict[str, Any] = field(default_factory=dict)
     assumptions: list[AssumptionEntry] = field(default_factory=list)
     warnings: list[Any] = field(default_factory=list)  # texts, as ``{"en": ..., "fr": ...}`` once created

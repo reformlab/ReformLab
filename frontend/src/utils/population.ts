@@ -6,10 +6,10 @@ import type { Labels, PopulationLibraryItem, RecipeAssumption, RecipeFigure } fr
 import { say, t } from "@/language";
 import { formatExact, formatNumber, formatTyped } from "@/utils/formatters";
 
-/** How many rows, and how many households they stand for. */
-export function sizeOf({ rows, households }: Pick<PopulationLibraryItem, "rows" | "households">): string {
+/** How many rows, and how many households or tax households they stand for. */
+export function sizeOf({ rows, households, unit }: Pick<PopulationLibraryItem, "rows" | "households" | "unit">): string {
   if (rows === null || households === null) return t.populations.noUse;
-  return t.populations.size(formatNumber(rows), rows === 1, formatNumber(households));
+  return t.populations.size(formatNumber(rows), rows === 1, formatNumber(households), t.units[unit]);
 }
 
 export const figuresText = (figures: RecipeFigure[]): string =>

@@ -1,0 +1,6 @@
+cheque.py exit 0 1.67 GB 13 s 
+types.py exit 0 1.68 GB 52 s 
+census_homes.py exit 0 3.87 GB 50 s 
+variants.py exit 0 2.66 GB 105 s 
+rule_2025.py exit 0 1.7 GB 59 s 
+together.py exit 0 1.68 GB 11 s 

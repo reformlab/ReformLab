@@ -2,10 +2,12 @@
 # Copyright 2026 Lucas Vivier
 """The computation engine: carbon taxes on households, taxes and benefits with OpenFisca.
 
-Two kinds of population:
+Three kinds of population:
 
 - **one row per household**, under the name ``default``: a carbon tax is computed by
-  ``templates/carbon_tax/compute.py``, without OpenFisca. This is what the screen uses.
+  ``templates/carbon_tax/compute.py``, without OpenFisca.
+- **one row per tax household**, under the same name and with ``tax_parts``: OpenFisca computes
+  the income tax twice, with the law in force and with the changes of a reform.
 - **persons**, in a table named after the persons of OpenFisca (``individu``): OpenFisca
   computes current law. The columns ``famille_id`` and ``famille_role``, and the same for
   ``foyer_fiscal`` and ``menage``, say who belongs together; without any of them, each
@@ -19,14 +21,27 @@ from __future__ import annotations
 
 import difflib
 import importlib.metadata
+from collections.abc import Collection, Mapping
 from typing import Any
 
+import numpy as np
 import pyarrow as pa
+import pyarrow.compute as pc
 
 from reformlab.computation.exceptions import ApiMappingError, EngineNotInstalledError
+from reformlab.computation.tax_households import (
+    as_openfisca_reads_it,
+    assumptions,
+    check_income_and_parts,
+    with_changes,
+)
 from reformlab.computation.types import ComputationResult, PopulationData
-from reformlab.templates.schema import PolicyConfig
-from reformlab.text import Text, in_both, listed, said
+from reformlab.data.weights import TAX_PARTS, unit_of
+from reformlab.population.table import check_table
+from reformlab.templates.carbon_tax.current_law import CURRENT_LAW_INCOME
+from reformlab.templates.schema import PolicyConfig, TaxBenefitParameters
+from reformlab.templates.tax_benefit import INCOME_YEAR
+from reformlab.text import Text, Written, in_both, listed, said
 
 # OpenFisca adds up these periods to give the amount of a year.
 _SHORTER_THAN_A_YEAR = ("month", "week", "weekday", "day")
@@ -50,11 +65,11 @@ class OpenFiscaApiAdapter:
             )
         self._country_package = country_package
         self._output_variables = output_variables
-        self._version = _installed_version("openfisca-core")
+        self._version = _installed_versions("openfisca-core", country_package.replace("_", "-"))
         self._loaded_system: Any = None
 
     def version(self) -> str:
-        """Return the version of OpenFisca-Core."""
+        """Return the versions of OpenFisca and of the package that holds the law of the country."""
         return self._version
 
     def compute(self, population: PopulationData, policy: PolicyConfig, period: int) -> ComputationResult:
@@ -76,6 +91,8 @@ class OpenFiscaApiAdapter:
                 Text("Give a year such as 2026", "Donnez une année comme 2026"),
             )
         households = population.tables.get("default")
+        if households is not None and isinstance(policy.policy, TaxBenefitParameters):
+            return self._tax_reform(households, policy.name, policy.policy, period)
         if households is not None:
             return self._carbon_tax(households, policy, period)
         return self._current_law(population, policy, period)
@@ -85,6 +102,24 @@ class OpenFiscaApiAdapter:
         from reformlab.templates.schema import CarbonTaxParameters
 
         name = in_both(policy.name)
+        if unit_of(households.column_names) == "tax_household":
+            raise ApiMappingError(
+                Text(
+                    "This population cannot pay a carbon tax",
+                    "Cette population ne peut pas payer de taxe carbone",
+                ),
+                Text(
+                    f"'{name.en}' is a tax on energy, and these tax households only say what they earn, "
+                    "not the fuels they burn",
+                    f"« {name.fr} » est une taxe sur l'énergie, et ces foyers fiscaux ne disent que leurs "
+                    "revenus, pas les énergies qu'ils consomment",
+                ),
+                Text(
+                    "Choose a population of households, such as fr-types-2019, or a reform of the income tax",
+                    "Choisissez une population de ménages, comme fr-types-2019, ou une réforme de l'impôt "
+                    "sur le revenu",
+                ),
+            )
         if not isinstance(policy.policy, CarbonTaxParameters):
             raise ApiMappingError(
                 Text(f"'{name.en}' cannot be simulated", f"« {name.fr} » ne peut pas être simulée"),
@@ -117,6 +152,84 @@ class OpenFiscaApiAdapter:
             },
         )
 
+    def _tax_reform(
+        self, households: pa.Table, name: Written, reform: TaxBenefitParameters, year: int
+    ) -> ComputationResult:
+        """Compute the income tax with the law in force, then with the changes, on the same incomes."""
+        if unit_of(households.column_names) != "tax_household":
+            raise ApiMappingError(
+                Text(
+                    "This population cannot show a reform of the income tax",
+                    "Cette population ne permet pas de simuler une réforme de l'impôt sur le revenu",
+                ),
+                Text(
+                    f"'{in_both(name).en}' changes what each tax declaration pays, and the rows of this "
+                    "population are households: nothing says who declares with whom, nor their wages and "
+                    "pensions",
+                    f"« {in_both(name).fr} » change ce que paie chaque déclaration de revenus, et les lignes "
+                    "de cette population sont des ménages : rien ne dit qui déclare avec qui, ni les "
+                    "salaires et les pensions",
+                ),
+                Text(
+                    "Choose a population of tax households, such as fr-foyers-2019, or a carbon tax",
+                    "Choisissez une population de foyers fiscaux, comme fr-foyers-2019, ou une taxe carbone",
+                ),
+            )
+        if year != INCOME_YEAR:
+            raise ApiMappingError(
+                Text(
+                    f"The income tax of {year} is not simulated",
+                    f"L'impôt sur le revenu de {year} n'est pas simulé",
+                ),
+                Text(
+                    f"The incomes and the law are those of {INCOME_YEAR}, and nothing says how they change "
+                    "in other years",
+                    f"Les revenus et la loi sont ceux de {INCOME_YEAR}, et rien ne dit comment ils changent "
+                    "les autres années",
+                ),
+                Text(
+                    f"Simulate {INCOME_YEAR} alone: it is the first year and the last one",
+                    f"Ne simulez que {INCOME_YEAR} : c'est la première année et la dernière",
+                ),
+            )
+        households = check_table(households).households  # a table in memory was not read from a file
+        today = self.income_tax(households)
+        check_income_and_parts(households, today)
+        income, tax = today["income"], self.income_tax(households, reform.changes)["income_tax"]
+        return ComputationResult(
+            output_fields=pa.table(
+                {
+                    "household_id": households["household_id"],
+                    "income": income,
+                    TAX_PARTS: today[TAX_PARTS],
+                    "income_tax": tax,
+                    "disposable_income": pc.subtract(income, tax),
+                    CURRENT_LAW_INCOME: pc.subtract(income, today["income_tax"]),
+                }
+            ),
+            adapter_version=self._version,
+            period=year,
+            metadata={"source": "api", "policy_name": str(name), "assumptions": assumptions(reform.changes)},
+        )
+
+    def income_tax(self, households: pa.Table, changes: Mapping[str, float] | None = None) -> pa.Table:
+        """Return the reference tax income, the parts and the tax of each tax household.
+
+        With the law of ``INCOME_YEAR``, or with other values of some of its parameters.
+        """
+        law = self._system()
+        if changes:
+            law = with_changes(law, changes, INCOME_YEAR)
+        due = "impot_revenu_restant_a_payer"  # nothing is asked for when the tax is under 61 EUR
+        persons = as_openfisca_reads_it(households, INCOME_YEAR)
+        # The contribution on high incomes can be smoothed over three years, if the tax household asks for
+        # it. Nobody does here, but OpenFisca would compute the two years before: 20 times longer, 7 GB
+        not_used = [("rfr", INCOME_YEAR - 1), ("rfr", INCOME_YEAR - 2)]
+        result = _calculate(law, persons, ("rfr", "nbptr", due), INCOME_YEAR, not_used)["foyers_fiscaux"]
+        # OpenFisca counts what people receive: a tax is negative, and minus zero is zero
+        tax = pc.add(pc.negate(result[due]), 0.0)
+        return pa.table({"income": result["rfr"], TAX_PARTS: result["nbptr"], "income_tax": tax})
+
     def _current_law(self, population: PopulationData, policy: PolicyConfig, year: int) -> ComputationResult:
         from reformlab.templates.schema import PolicyParameters
 
@@ -136,20 +249,8 @@ class OpenFiscaApiAdapter:
                 ),
             )
         system = self._system()
-        variables = self._variables(system)
-        situation = _situation(population, system, str(year))
-
-        from openfisca_core.simulation_builder import SimulationBuilder
-
-        simulation = SimulationBuilder().build_from_entities(system, situation)
-        columns: dict[str, dict[str, pa.Array]] = {}
-        for variable_name, variable in variables.items():
-            summed = str(variable.definition_period) in _SHORTER_THAN_A_YEAR
-            calculate = simulation.calculate_add if summed else simulation.calculate
-            columns.setdefault(variable.entity.plural, {})[variable_name] = pa.array(
-                calculate(variable_name, str(year))
-            )
-        tables = {entity: pa.table(arrays) for entity, arrays in columns.items()}
+        self._check_outputs(system)
+        tables = _calculate(system, population, self._output_variables, year)
         persons = system.person_entity.plural
         return ComputationResult(
             output_fields=tables.get(persons, next(iter(tables.values()))),
@@ -173,8 +274,8 @@ class OpenFiscaApiAdapter:
             self._loaded_system = package.CountryTaxBenefitSystem()
         return self._loaded_system
 
-    def _variables(self, system: Any) -> dict[str, Any]:
-        """Return the output variables, refusing the names that OpenFisca does not have."""
+    def _check_outputs(self, system: Any) -> None:
+        """Refuse the names of output variables that OpenFisca does not have."""
         unknown = [name for name in self._output_variables if name not in system.variables]
         if unknown:
             close = {name: difflib.get_close_matches(name, system.variables) for name in unknown}
@@ -197,45 +298,47 @@ class OpenFiscaApiAdapter:
                     ),
                 ),
             )
-        return {name: system.variables[name] for name in self._output_variables}
 
 
-def _installed_version(package: str) -> str:
+def _installed_versions(core: str, country: str) -> str:
     try:
-        return importlib.metadata.version(package)
+        core_version = importlib.metadata.version(core)
     except importlib.metadata.PackageNotFoundError as exc:
-        raise EngineNotInstalledError(package) from exc
+        raise EngineNotInstalledError(core) from exc
+    try:
+        return f"{core} {core_version}, {country} {importlib.metadata.version(country)}"
+    except importlib.metadata.PackageNotFoundError:  # the first computation that needs it will say so
+        return f"{core} {core_version}"
 
 
-def _situation(population: PopulationData, system: Any, year: str) -> dict[str, Any]:
-    """Describe the population as OpenFisca reads it: entities by plural name, then by identifier."""
-    entities = {name: entity for entity in system.entities for name in (entity.key, entity.plural)}
-    if unknown := sorted(set(population.tables) - set(entities)):
-        known = ", ".join(entity.key for entity in system.entities)
-        raise ApiMappingError(
-            Text("Unknown tables in the population", "Tables inconnues dans la population"),
-            Text(
-                f"OpenFisca has no entity called {', '.join(unknown)}",
-                f"OpenFisca n'a pas d'entité appelée {', '.join(unknown)}",
-            ),
-            Text(f"Name each table among {known}", f"Nommez chaque table parmi {known}"),
-        )
-    tables = {entities[name].key: table for name, table in population.tables.items()}
-    person = system.person_entity
-    persons = tables.pop(person.key, None)
-    if persons is None:
-        raise ApiMappingError(
-            Text("No table of persons", "Il n'y a pas de table des personnes"),
-            Text(
-                f"OpenFisca needs persons, and the population only has {', '.join(tables)}",
-                f"OpenFisca a besoin de personnes, et la population n'a que {', '.join(tables)}",
-            ),
-            Text(
-                f"Add a table named {person.key}, with one row per person",
-                f"Ajoutez une table nommée {person.key}, avec une ligne par personne",
-            ),
-        )
+def _calculate(
+    system: Any,
+    population: PopulationData,
+    names: tuple[str, ...],
+    year: int,
+    not_used: Collection[tuple[str, int]] = (),
+) -> dict[str, pa.Table]:
+    """Return these variables of OpenFisca for a year, one table per kind of entity.
 
+    ``not_used`` gives variables and years that do not count in the result: they are zero, not computed.
+    """
+    simulation = _simulation(population, system, str(year))
+    for name, of_year in not_used:
+        simulation.set_input(name, str(of_year), np.zeros(simulation.populations["foyer_fiscal"].count))
+    columns: dict[str, dict[str, pa.Array]] = {}
+    for name in names:
+        variable = system.variables[name]
+        summed = str(variable.definition_period) in _SHORTER_THAN_A_YEAR
+        calculate = simulation.calculate_add if summed else simulation.calculate
+        columns.setdefault(variable.entity.plural, {})[name] = pa.array(calculate(name, str(year)))
+    return {entity: pa.table(arrays) for entity, arrays in columns.items()}
+
+
+def _simulation(population: PopulationData, system: Any, year: str) -> Any:
+    """Give the population to OpenFisca, one column at a time."""
+    from openfisca_core.simulation_builder import SimulationBuilder
+
+    persons, tables = _tables(population, system)
     membership = _membership_columns(persons, system.group_entities)
     if tables and not membership:
         columns = listed([f"{key}_{end}" for key in tables for end in ("id", "role")])
@@ -250,15 +353,57 @@ def _situation(population: PopulationData, system: Any, year: str) -> dict[str, 
                 f"Ajoutez à la table des personnes les colonnes {columns.fr}",
             ),
         )
-    names = [f"{person.key}_{row}" for row in range(persons.num_rows)]
-    own = persons.drop_columns([column for pair in membership.values() for column in pair])
-    situation = {person.plural: dict(zip(names, _values(own, year), strict=True))}
-    for group in system.group_entities if membership else ():
-        groups = _groups(persons, names, group, *membership[group.key])
+    builder = SimulationBuilder()
+    builder.create_entities(system)
+    builder.declare_person_entity(system.person_entity.key, range(persons.num_rows))
+    inputs = [persons.drop_columns([column for pair in membership.values() for column in pair])]
+    for group in system.group_entities:
+        if membership:
+            identifiers, roles = _places(persons, group, *membership[group.key])
+        else:  # each person lives alone, in the first role
+            identifiers = np.arange(persons.num_rows)
+            roles = np.full(persons.num_rows, group.flattened_roles[0].key)
+        known = np.unique(identifiers)
+        builder.join_with_persons(builder.declare_entity(group.key, known), identifiers, roles)
         if group.key in tables:
-            _add_group_values(groups, tables[group.key], group, year)
-        situation[group.plural] = {f"{group.key}_{identifier}": groups[identifier] for identifier in groups}
-    return situation
+            inputs.append(_in_order(tables[group.key], group, known))
+    simulation = builder.build(system)
+    for table in inputs:
+        for name in table.column_names:
+            values = np.asarray(table[name])
+            kinds = getattr(system.get_variable(name), "possible_values", None)
+            simulation.set_input(name, year, kinds.encode(values.astype(str)) if kinds else values)
+    return simulation
+
+
+def _tables(population: PopulationData, system: Any) -> tuple[pa.Table, dict[str, pa.Table]]:
+    """Return the table of the persons, and those of the groups by the name of their entity."""
+    entities = {name: entity for entity in system.entities for name in (entity.key, entity.plural)}
+    if unknown := sorted(set(population.tables) - set(entities)):
+        known = ", ".join(entity.key for entity in system.entities)
+        raise ApiMappingError(
+            Text("Unknown tables in the population", "Tables inconnues dans la population"),
+            Text(
+                f"OpenFisca has no entity called {', '.join(unknown)}",
+                f"OpenFisca n'a pas d'entité appelée {', '.join(unknown)}",
+            ),
+            Text(f"Name each table among {known}", f"Nommez chaque table parmi {known}"),
+        )
+    tables = {entities[name].key: table for name, table in population.tables.items()}
+    person = system.person_entity.key
+    if person not in tables:
+        raise ApiMappingError(
+            Text("No table of persons", "Il n'y a pas de table des personnes"),
+            Text(
+                f"OpenFisca needs persons, and the population only has {', '.join(tables)}",
+                f"OpenFisca a besoin de personnes, et la population n'a que {', '.join(tables)}",
+            ),
+            Text(
+                f"Add a table named {person}, with one row per person",
+                f"Ajoutez une table nommée {person}, avec une ligne par personne",
+            ),
+        )
+    return tables.pop(person), tables
 
 
 def _membership_columns(persons: pa.Table, groups: list[Any]) -> dict[str, tuple[str, str]]:
@@ -286,38 +431,65 @@ def _membership_columns(persons: pa.Table, groups: list[Any]) -> dict[str, tuple
     return wanted
 
 
-def _groups(
-    persons: pa.Table, names: list[str], group: Any, id_column: str, role_column: str
-) -> dict[Any, dict[str, Any]]:
-    """Return the persons of each group by role, groups in the order of their identifiers."""
-    roles = sorted(role.plural or role.key for role in group.roles)
-    found: dict[Any, dict[str, Any]] = {}
-    identifiers, given = persons[id_column].to_pylist(), persons[role_column].to_pylist()
-    for row, (name, identifier, role) in enumerate(zip(names, identifiers, given, strict=True)):
-        if identifier is None or role not in roles:
+def _places(persons: pa.Table, group: Any, id_column: str, role_column: str) -> tuple[np.ndarray, np.ndarray]:
+    """Return the group of each person, and its exact role: the first declarant, the second..."""
+    names = {role.plural or role.key: role for role in group.roles}
+    given = np.asarray(persons[role_column].to_numpy(), dtype=object)
+    empty = pc.is_null(persons[id_column], nan_is_null=True).to_numpy()
+    if (wrong := empty | ~np.isin(given.astype(str), list(names))).any():
+        row = int(np.argmax(wrong))
+        identifier = persons[id_column][row].as_py()
+        raise ApiMappingError(
+            Text(
+                f"Person without a place in a {group.key}", f"Une personne n'a pas de place dans {group.key}"
+            ),
+            Text(
+                f"Row {row} has {id_column}={identifier!r} and {role_column}={given[row]!r}",
+                f"La ligne {row} a {id_column}={identifier!r} et {role_column}={given[row]!r}",
+            ),
+            Text(
+                f"Fill both columns in every row; the roles are {', '.join(sorted(names))}",
+                f"Remplissez les deux colonnes à chaque ligne ; les rôles sont {', '.join(sorted(names))}",
+            ),
+        )
+    identifiers = persons[id_column].to_numpy()
+    exact = np.empty(len(given), dtype=object)
+    for name, role in names.items():
+        rows = np.flatnonzero(given == name)
+        keys = [part.key for part in role.subroles or [role]]
+        rank = _rank(identifiers[rows]) if role.subroles or role.max else np.zeros(len(rows), dtype=int)
+        if (most := len(keys)) <= rank.max(initial=0):
             raise ApiMappingError(
+                Text(f"Too many persons in a {group.key}", f"Trop de personnes dans {group.key}"),
                 Text(
-                    f"Person without a place in a {group.key}",
-                    f"Une personne n'a pas de place dans {group.key}",
+                    f"{id_column}={(full := identifiers[rows][rank >= most][0])!r} has more than {most} "
+                    f"{name}",
+                    f"{id_column}={full!r} a plus de {most} {name}",
                 ),
                 Text(
-                    f"Row {row} has {id_column}={identifier!r} and {role_column}={role!r}",
-                    f"La ligne {row} a {id_column}={identifier!r} et {role_column}={role!r}",
-                ),
-                Text(
-                    f"Fill both columns in every row; the roles are {', '.join(roles)}",
-                    f"Remplissez les deux colonnes à chaque ligne ; les rôles sont {', '.join(roles)}",
+                    "Give the others another role, or their own group",
+                    "Donnez aux autres un autre rôle, ou un groupe à eux",
                 ),
             )
-        found.setdefault(identifier, {}).setdefault(role, []).append(name)
-    return {identifier: found[identifier] for identifier in sorted(found)}
+        exact[rows] = np.array(keys)[rank]
+    return identifiers, exact.astype(str)
 
 
-def _add_group_values(groups: dict[Any, dict[str, Any]], table: pa.Table, group: Any, year: str) -> None:
-    """Add to each group its own variables, matched by identifier."""
+def _rank(identifiers: np.ndarray) -> np.ndarray:
+    """Number the rows that share an identifier: 0, 1, 2..."""
+    order = np.argsort(identifiers, kind="stable")
+    _, first, count = np.unique(identifiers[order], return_index=True, return_counts=True)
+    rank = np.empty(len(order), dtype=int)
+    rank[order] = np.arange(len(order)) - np.repeat(first, count)
+    return rank
+
+
+def _in_order(table: pa.Table, group: Any, known: np.ndarray) -> pa.Table:
+    """Return the variables of the groups, in the order of their identifiers."""
     id_column = f"{group.key}_id"
-    identifiers = table[id_column].to_pylist() if id_column in table.column_names else []
-    if len(identifiers) != len(groups) or set(identifiers) != set(groups):
+    given = table[id_column].to_numpy() if id_column in table.column_names else np.array([])
+    order = np.argsort(given, kind="stable")
+    if len(given) != len(known) or (given[order] != known).any():
         raise ApiMappingError(
             Text(
                 f"The table {group.key} does not match the persons",
@@ -332,12 +504,4 @@ def _add_group_values(groups: dict[Any, dict[str, Any]], table: pa.Table, group:
                 f"Donnez une ligne à chaque {group.key}, avec son {id_column}",
             ),
         )
-    for identifier, values in zip(identifiers, _values(table.drop_columns([id_column]), year), strict=True):
-        groups[identifier].update(values)
-
-
-def _values(table: pa.Table, year: str) -> list[dict[str, dict[str, Any]]]:
-    """Return the variables of each row, for this year."""
-    if not table.num_columns:
-        return [{} for _ in range(table.num_rows)]
-    return [{name: {year: value} for name, value in row.items()} for row in table.to_pylist()]
+    return table.drop_columns([id_column]).take(pa.array(order))

@@ -13,7 +13,7 @@ from reformlab.text import Text
 if TYPE_CHECKING:
     from reformlab.governance.manifest import AssumptionEntry
 
-ComparisonPoint = Literal["current_law", "no_carbon_tax"]
+ComparisonPoint = Literal["current_law", "no_carbon_tax"]  # what the user chooses for a carbon tax
 
 CURRENT_LAW_RATE = 44.6  # EUR per tonne of CO2
 _GUIDE = "Ministère de la Transition écologique, Guide 2026 sur la fiscalité des énergies"
@@ -61,6 +61,12 @@ def comparison_entry(point: ComparisonPoint, rate: float = CURRENT_LAW_RATE) -> 
         "source": CURRENT_LAW_SOURCE,
         "is_default": True,
     }
+
+
+def comparison_point(assumptions: Sequence[AssumptionEntry]) -> str:
+    """Read back from a manifest what the effects are compared with. Without an entry: no carbon tax."""
+    found = [entry["value"]["point"] for entry in assumptions if entry["key"] == COMPARISON_POINT]
+    return str(found[0]) if found else "no_carbon_tax"
 
 
 def current_law_rate(assumptions: Sequence[AssumptionEntry]) -> float | None:

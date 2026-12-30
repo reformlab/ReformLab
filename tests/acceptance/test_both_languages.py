@@ -9,12 +9,19 @@ a common word of one language found in the other.
 
 from __future__ import annotations
 
+import io
+import json
 import re
 from collections.abc import Iterator
+from dataclasses import asdict
 from typing import Any
 
+import pyarrow.csv as pa_csv
 import pytest
 from fastapi.testclient import TestClient
+
+from reformlab.computation.tax_households import assumptions
+from tests.tax_households import tax_households
 
 _ENGLISH = {
     "the",
@@ -84,10 +91,13 @@ def _check(content: Any) -> int:
         ("/api/populations/columns", 20),
         ("/api/populations/fr-deciles-2017", 90),
         ("/api/populations/fr-types-2019", 100),
+        ("/api/populations/fr-foyers-2019", 80),
+        ("/api/populations/fr-foyers-2019/preview", 15),
         ("/api/populations/made-up-100/investment-decisions", 1),
         ("/api/populations/fr-deciles-2017/investment-decisions", 70),
         ("/api/populations/fr-types-2019/preview", 10),
         ("/api/runs/group-columns?population_id=fr-types-2019", 15),
+        ("/api/runs/group-columns?population_id=fr-foyers-2019", 15),
     ],
 )
 def test_what_describes_policies_and_populations(api: TestClient, address: str, at_least: int) -> None:
@@ -111,6 +121,25 @@ def test_what_a_run_says(api: TestClient) -> None:
         assert _check(answer) >= at_least, kind
     same = {"policies": [_TAX, _TAX]}
     assert _check(api.post("/api/portfolios/validate", json=same).json()) == 1
+
+
+def test_what_the_manifest_says_of_a_reform_of_the_income_tax() -> None:
+    said = json.loads(json.dumps(assumptions({"first_rate": 0.11}), default=asdict))
+    assert _check(said) == 6
+
+
+_CUT = {"policy_type": "tax_benefit", "policy": {"changes": {"first_rate": 0.11}}, "start_year": 2019,
+        "end_year": 2019, "population_id": "fr-foyers-2019"}  # fmt: skip
+
+
+def _changes(**changes: float) -> dict[str, Any]:
+    return {**_CUT, "policy": {"changes": changes}}
+
+
+def _declarations(**columns: list[Any]) -> str:
+    table = io.BytesIO()
+    pa_csv.write_csv(tax_households(**columns), table)
+    return table.getvalue().decode()
 
 
 _NOT_A_TABLE = "household_id,household_weight,income\n1,1,20000\n"
@@ -142,6 +171,32 @@ _REFUSED: dict[str, tuple[str, dict[str, Any]]] = {
     ),
     "another file": ("/api/populations/upload", {"mine.xlsx": "x"}),
     "a wrong password": ("/api/auth/login", {"password": "wrong"}),
+    "a reform of the income tax for households": ("/api/runs", {**_CUT, "population_id": "fr-types-2019"}),
+    "a carbon tax for tax households": ("/api/runs", {**_RUN, "population_id": "fr-foyers-2019"}),
+    "a reform of another year": ("/api/runs", {**_CUT, "start_year": 2026, "end_year": 2026}),
+    "a reform of a benefit": ("/api/runs", _changes(rsa=600)),
+    "a rate above 1": ("/api/runs", _changes(first_rate=11)),
+    "a reform without a change": ("/api/runs", _changes()),
+    "a reform with a typing error": ("/api/runs", {**_CUT, "policy": {"rates": {}}}),
+    "two reforms": (
+        "/api/portfolios",
+        {
+            "name": "two",
+            "policies": [{"name": "cut", "policy_type": "tax_benefit", "extra_params": _CUT["policy"]}] * 2,
+        },
+    ),
+    "declarations without parts": (
+        "/api/populations/upload",
+        {"mine.csv": _NOT_A_TABLE.replace("income", "income,wages").replace("0000", "0000,1")},
+    ),
+    "an unknown situation": (
+        "/api/populations/upload",
+        {"mine.csv": _declarations(situation=["divorced"] * len(tax_households()))},
+    ),
+    "too many declarants": (
+        "/api/populations/upload",
+        {"mine.csv": _declarations(over_65=[3] * len(tax_households()))},
+    ),
 }
 
 

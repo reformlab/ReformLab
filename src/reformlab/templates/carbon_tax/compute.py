@@ -157,7 +157,17 @@ def simulate_household_carbon_tax(
         )
     if not policy.covered_categories:
         raise ValueError(
-            Text("The carbon tax applies to no fuel", "La taxe carbone ne s'applique à aucun combustible")
+            Text("The carbon tax applies to no fuel", "La taxe carbone ne s'applique à aucune énergie")
+        )
+    fuels = list(dict.fromkeys(_COLUMN_TO_CATEGORY.values()))
+    named = [*policy.covered_categories, *(str(one.get("category")) for one in policy.exemptions)]
+    if unknown := [name for name in named if name not in fuels]:
+        wrong, right = listed(unknown), listed(fuels)
+        raise ValueError(  # it would be left out without a word
+            Text(
+                f"The carbon tax names a fuel that does not exist: {wrong.en}. Use {right.en}",
+                f"La taxe carbone nomme un combustible qui n'existe pas : {wrong.fr}. Utilisez {right.fr}",
+            )
         )
 
     weights = household_weights(population)
@@ -251,6 +261,10 @@ def _assumptions(population: pa.Table, weights: np.ndarray) -> dict[str, Any]:
             "Le revenu est le revenu disponible avant la taxe carbone",
         ),
         "behavioural_response": Text("None within the year", "Aucune dans l'année"),
+        "not_counted": Text(
+            "VAT on the carbon tax, and the tax paid by firms and administrations",
+            "La TVA sur la taxe carbone, et la taxe payée par les entreprises et les administrations",
+        ),
         "household_weights": (
             Text(f"{WEIGHT_COLUMN}: {households.en} households", f"{WEIGHT_COLUMN} : {households.fr} ménages")
             if WEIGHT_COLUMN in columns

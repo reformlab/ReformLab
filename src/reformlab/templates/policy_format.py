@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import asdict, fields
 from typing import Any, get_args, get_origin, get_type_hints
 
@@ -13,8 +13,10 @@ from reformlab.templates.schema import (
     CarbonTaxParameters,
     PolicyParameters,
     RebateParameters,
+    TaxBenefitParameters,
     parameters_class,
 )
+from reformlab.templates.tax_benefit import TAX_PARAMETERS
 from reformlab.text import Text, said
 
 # In files, what is done with the revenue can be a block: ``redistribution: {type: lump_sum}``.
@@ -46,9 +48,13 @@ def policy_from_dict(
     """Build the parameters of a policy from plain data. A parameter left out keeps its default.
 
     Args:
-        data: Parameters by name. A name that this type of policy does not have is ignored.
+        data: Parameters by name.
         policy_type: Such as "carbon_tax". None builds only what all policies have in common.
         where: Where ``data`` comes from, to name the wrong field in errors.
+
+    Raises:
+        PolicyError: If a value cannot be read, or if this type of policy has no such parameter: a
+            typing error would otherwise be computed without what the user asked for.
     """
     try:
         cls = parameters_class(policy_type) if policy_type else PolicyParameters
@@ -60,18 +66,62 @@ def policy_from_dict(
     if "redistribution" in data and cls in _REDISTRIBUTION_FIELDS:
         block = _mapping(data["redistribution"], f"{where}.redistribution")
         names = _REDISTRIBUTION_FIELDS[cls]
-        data = {**data, **{names[key]: value for key, value in block.items() if key in names}}
+        _check_names(block, names, f"{where}.redistribution")
+        data = {key: value for key, value in data.items() if key != "redistribution"}
+        data |= {names[key]: value for key, value in block.items()}
 
     kinds = get_type_hints(cls)
+    if policy_type:
+<<<<<<< HEAD
+        names_known = [field.name for field in fields(cls)]
+        # The manifest of a run writes the type among the parameters
+        _check_names([name for name in data if name != "policy_type"], names_known, where)
+=======
+        # The manifest of a run writes the type among the parameters
+        given = [name for name in data if name != "policy_type"]
+        _check_names(given, [field.name for field in fields(cls)], where)
+>>>>>>> ac41ab1 (A parameter or a fuel that does not exist is refused, and a run can be made without the web server)
     values = {
         field.name: _read(data[field.name], kinds[field.name], f"{where}.{field.name}")
         for field in fields(cls)
         if field.name in data
     }
     try:
-        return cls(**{"rate_schedule": {}, **values})
+        policy = cls(**{"rate_schedule": {}, **values})
     except (TemplateError, TypeError, ValueError) as exc:
         raise _wrong(where, said(exc), Text("Correct this parameter", "Corrigez ce paramètre")) from None
+    if isinstance(policy, TaxBenefitParameters) and not policy.changes:
+        choices = ", ".join(TAX_PARAMETERS)
+        raise _wrong(
+            f"{where}.changes",
+            Text(
+                "It is empty: this reform would change nothing",
+                "Il n'y a aucun changement : cette réforme n'aurait pas d'effet",
+            ),
+            Text(
+                f"Give a new value to one or more of these: {choices}",
+                f"Donnez une nouvelle valeur à un ou plusieurs de ces paramètres : {choices}",
+            ),
+        )
+    return policy
+
+
+def _check_names(given: Iterable[str], known: Collection[str], where: str) -> None:
+    for name in given:
+        if name not in known:
+            raise _wrong(
+                f"{where}.{name}",
+                Text("There is no parameter with this name", "Il n'y a pas de paramètre de ce nom"),
+                Text(f"Use one of: {', '.join(known)}", f"Prenez un de ceux-ci : {', '.join(known)}"),
+            )
+
+
+def _check_names(given: Iterable[str], known: Collection[str], where: str) -> None:
+    for name in given:
+        if name not in known:
+            why = Text("There is no parameter with this name", "Il n'y a pas de paramètre de ce nom")
+            names = ", ".join(known)
+            raise _wrong(f"{where}.{name}", why, Text(f"Use one of: {names}", f"Prenez l'un de : {names}"))
 
 
 def _read(value: Any, kind: Any, where: str) -> Any:
@@ -88,6 +138,8 @@ def _read(value: Any, kind: Any, where: str) -> Any:
     if kind not in (int, float, str):
         return value
     try:
+        if isinstance(value, bool):  # Python would read true as 1, so as a rate of 100 %
+            raise TypeError
         return kind(value)
     except (TypeError, ValueError):
         expected = _EXPECTED[kind]

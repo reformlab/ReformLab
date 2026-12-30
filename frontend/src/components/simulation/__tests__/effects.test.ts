@@ -6,6 +6,7 @@ import { text } from "@/__tests__/mock-library";
 import type { SensitivityResponse } from "@/api/types";
 import { fromZero } from "@/components/simulation/chart-theme";
 import { rangeOfDifference, signedTotal, whoPays } from "@/components/simulation/effects";
+import { setLanguage } from "@/language";
 import { formatTotal } from "@/utils/formatters";
 
 const run = (revenue: Record<string, number>, population = "p"): SensitivityResponse => ({
@@ -69,6 +70,15 @@ describe("whoPays", () => {
     ["nothing changes", [0.2, -0.4], 0, "no tenth of households gains or loses income"],
   ])("says who when %s", (_what, effects, budget, answer) => {
     expect(whoPays(2026, tenths(effects), budget)).toBe(`On average in 2026, ${answer}.`);
+  });
+
+  it("says it in French as one would, without calling a change of each tenth a fall from one to the other", () => {
+    setLanguage("fr");
+    expect(whoPays(2026, tenths([5, 9, 5, 0, 0, -1], { 1: [-1, 9] }), 0)).toBe(
+      "En moyenne en 2026, le revenu baisse dans le 6e dixième et augmente dans les dixièmes 1 à 3. " +
+        "Mais il peut baisser ou augmenter dans le 1er dixième, selon les hypothèses testées.",
+    );
+    setLanguage("en");
   });
 
   it("says which tenths can change side", () => {
