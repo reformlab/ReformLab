@@ -30,7 +30,7 @@ from reformlab.server.models import (
     RunRequest,
     RunResponse,
 )
-from reformlab.server.routes.portfolios import build_policy_set
+from reformlab.server.routes.portfolios import build_policy_set, policy_items
 
 if TYPE_CHECKING:
     import pyarrow as pa
@@ -39,9 +39,10 @@ if TYPE_CHECKING:
     from reformlab.interfaces.api import ScenarioConfig
     from reformlab.interfaces.result import SimulationResult
     from reformlab.investment import InvestmentRun
-    from reformlab.population.library import Origin
+    from reformlab.population.library import Origin, Population
     from reformlab.server.result_store import ResultStore
     from reformlab.templates.portfolios.portfolio import PolicyPortfolio
+    from reformlab.templates.schema import PolicyConfig
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +73,9 @@ async def run_simulation(
     if policy_set:
         _ensure_live_ready(policy_set)
 
-    population_path, population_source = _resolve_population(body.population_id)
+    population = get_population_library().find(body.population_id) if body.population_id else None
+    population_path = population.data_path if population else None
+    population_source = population.origin if population else None
     if body.group_by:
         check_group_by(_households(population_path), body.group_by)
     adapter = get_adapter()
@@ -97,13 +100,12 @@ async def run_simulation(
     result: SimulationResult | None = None
     status = "failed"
     row_count = 0
-    portfolio_policy_count: int | None = None
+    policies = policy_set.policies if policy_set else ()
 
     try:
         if policy_set:
             from reformlab.interfaces.api import run_policy_set
 
-            portfolio_policy_count = policy_set.policy_count
             result = run_policy_set(
                 policy_set,
                 adapter,
@@ -115,6 +117,7 @@ async def run_simulation(
                 population_source=population_source,
             )
         else:
+            policies = (_single_policy(body),)
             result = _run_single_scenario(
                 body=body,
                 adapter=adapter,
@@ -142,8 +145,8 @@ async def run_simulation(
             result=result,
             status=status,
             row_count=row_count,
-            population_source=population_source,
-            portfolio_policy_count=portfolio_policy_count,
+            policies=policies,
+            population=population,
         )
 
     if result is None:
@@ -181,19 +184,21 @@ def _validate_run_dispatch(body: RunRequest) -> None:
         )
 
 
-def _resolve_population(population_id: str | None) -> tuple[Path | None, Origin | None]:
-    """Return the file of a population, and where it comes from."""
-    if not population_id:
-        return None, None
-    population = get_population_library().find(population_id)
-    return population.data_path, population.origin
-
-
 def _households(population_path: Path | None) -> pa.Table | None:
     """Return the table of households of a population."""
     from reformlab.interfaces.api import load_population
 
     return load_population(population_path).tables["default"] if population_path else None
+
+
+def _single_policy(body: RunRequest) -> PolicyConfig:
+    """Return the policy of a run that has no set: a template, or the parameters given."""
+    from reformlab.interfaces.api import resolve_policy
+    from reformlab.templates.packs import find_template
+    from reformlab.templates.schema import PolicyConfig
+
+    template = find_template(body.template_name or "")
+    return PolicyConfig(resolve_policy(_scenario_config(body, None)), template.name if template else "")
 
 
 def _run_single_scenario(
@@ -233,7 +238,7 @@ def _investment_run(
     body: RunRequest, policy_set: PolicyPortfolio | None, population_path: Path | None
 ) -> InvestmentRun:
     """Prepare what households buy during the run, or refuse with the reason."""
-    from reformlab.interfaces.api import load_population, resolve_policy
+    from reformlab.interfaces.api import load_population
     from reformlab.investment import CALIBRATION_FILE, InvestmentRun, load_calibration
     from reformlab.templates.schema import CarbonTaxParameters
 
@@ -249,7 +254,7 @@ def _investment_run(
         raise refused(f"Population '{body.population_id}' does not describe cars and heating systems", fix)
     policies = [config.policy for config in policy_set.policies] if policy_set else []
     if policy_set is None:
-        policies = [resolve_policy(_scenario_config(body, population_path))]
+        policies = [_single_policy(body).policy]
     taxes = [policy for policy in policies if isinstance(policy, CarbonTaxParameters)]
     if len(taxes) < len(policies):
         raise refused("Only a carbon tax changes what households buy here", "Keep only carbon taxes")
@@ -316,8 +321,8 @@ def _persist_run_outputs(
     result: SimulationResult | None,
     status: str,
     row_count: int,
-    population_source: Origin | None,
-    portfolio_policy_count: int | None,
+    policies: tuple[PolicyConfig, ...],
+    population: Population | None,
 ) -> None:
     """Persist run metadata and available artifacts without masking execution errors."""
     from reformlab.server.result_store import ResultMetadata
@@ -344,8 +349,9 @@ def _persist_run_outputs(
                 started_at=started_at,
                 finished_at=finished_at,
                 status=status,
-                portfolio_policy_count=portfolio_policy_count,
-                population_source=population_source,
+                policies=[item.model_dump() for item in policy_items(policies)],
+                population_name=population.recipe["title"] if population else None,
+                population_source=population.origin if population else None,
                 keep=body.keep,
             ),
         )
@@ -423,7 +429,7 @@ async def group_columns(population_id: str) -> GroupColumnsResponse:
     """List the columns of a population that can group the results of a run."""
     from reformlab.orchestrator.panel import kinds_of_household, meaning, values_of
 
-    population = _households(_resolve_population(population_id)[0])
+    population = _households(get_population_library().find(population_id).data_path)
     assert population is not None
     columns = [
         GroupColumn(name=shown, meaning=meaning(name), values=values_of(population[name]))
@@ -443,7 +449,7 @@ async def memory_check(body: MemoryCheckRequest) -> MemoryCheckResponse:
     population_path = None
     if body.population_id:
         try:
-            population_path, _ = _resolve_population(body.population_id)
+            population_path = get_population_library().find(body.population_id).data_path
         except PopulationError:
             pass  # The run itself will say why; the estimate then takes the default size
 

@@ -37,7 +37,6 @@ RUN = ResultMetadata(
     status="completed",
     template_name="carbon_tax",
     policy_type="carbon_tax",
-    portfolio_policy_count=2,
 )
 MANIFEST = RunManifest(
     "manifest-1", RUN.started_at, "0.1.0", "1.0.0", policy={"rate_schedule": {"2025": 44.0}}

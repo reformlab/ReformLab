@@ -327,6 +327,25 @@ def test_a_run_is_reproduced_from_its_package(api: TestClient, tmp_path: Path) -
         assert again.result.manifest.policy == package.manifest.policy
 
 
+def test_a_run_says_what_it_computed_whatever_its_name(api: TestClient) -> None:
+    tax = _add_template(api, "carbon-tax-flat-lump-sum-dividend")
+    tax["rates"] = {"2026": 80}
+    tax["parameters"]["covered_categories"] = ["transport_fuel"]
+
+    asked = _launch(api, "fr-types-2019", end_year=2026, portfolio_name="At 100", **_composed([tax]))
+
+    (run,) = api.get("/api/results").json()
+    assert (run["run_id"], run["portfolio_name"]) == (_run_id(asked), "At 100")
+    assert run["population_name"] == "French households in 1,680 types, 2019"
+    (computed,) = run["policies"]
+    assert (computed["name"], computed["rate_schedule"]) == ("policy 0", {"2026": 80})
+    assert computed["parameters"]["covered_categories"] == ["transport_fuel"]
+    # 80 EUR on petrol and diesel only, all paid back: the first tenth also gains from the end of today's tax
+    effects = api.post("/api/indicators/effects", json={"run_id": run["run_id"]}).json()["data"]
+    assert effects["revenue"][0] == pytest.approx(5.206e9, rel=1e-3)
+    assert effects["mean_effect"][1] == pytest.approx(197, abs=1)
+
+
 def test_a_composed_policy_set_is_simulated_without_being_saved(api: TestClient) -> None:
     template = "carbon-tax-flat-lump-sum-dividend"
     tax = _add_template(api, template)

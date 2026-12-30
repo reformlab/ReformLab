@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterable
 
 from fastapi import APIRouter, HTTPException
 
@@ -49,12 +50,10 @@ def build_policy_set(name: str, description: str, policies: list[PortfolioPolicy
     return PolicyPortfolio(name=name, description=description, policies=tuple(configs))
 
 
-def _detail(name: str) -> PortfolioDetailResponse:
-    """Describe a saved policy set, for the browser."""
-    store = get_policy_sets()
-    policy_set = store.get(name)
+def policy_items(policies: Iterable[PolicyConfig]) -> list[PortfolioPolicyItem]:
+    """Describe policies for the browser."""
     items = []
-    for config in policy_set.policies:
+    for config in policies:
         parameters = policy_to_dict(config.policy)
         rate_schedule = parameters.pop("rate_schedule")
         items.append(
@@ -65,11 +64,18 @@ def _detail(name: str) -> PortfolioDetailResponse:
                 parameters={key: value for key, value in parameters.items() if value not in ([], {})},
             )
         )
+    return items
+
+
+def _detail(name: str) -> PortfolioDetailResponse:
+    """Describe a saved policy set, for the browser."""
+    store = get_policy_sets()
+    policy_set = store.get(name)
     return PortfolioDetailResponse(
         name=name,
         description=policy_set.description,
         version_id=store.latest_version(name),
-        policies=items,
+        policies=policy_items(policy_set.policies),
         policy_count=policy_set.policy_count,
     )
 

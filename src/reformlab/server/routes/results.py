@@ -28,7 +28,7 @@ from fastapi.responses import Response
 from reformlab.governance.replication import export_replication_package
 from reformlab.investment import recorded_investment
 from reformlab.server.dependencies import ResultCache, get_result_cache, get_result_store
-from reformlab.server.models import ResultDetailResponse, ResultListItem
+from reformlab.server.models import PortfolioPolicyItem, ResultDetailResponse, ResultListItem
 from reformlab.server.result_store import ResultMetadata, ResultNotFound, ResultStore, ResultStoreError
 
 logger = logging.getLogger(__name__)
@@ -89,6 +89,8 @@ def _metadata_to_list_item(
         template_name=meta.template_name,
         policy_type=meta.policy_type,
         portfolio_name=meta.portfolio_name,
+        policies=[PortfolioPolicyItem(**policy) for policy in meta.policies],
+        population_name=meta.population_name,
     )
 
 

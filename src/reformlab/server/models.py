@@ -265,6 +265,8 @@ class ResultListItem(BaseModel):
     template_name: str | None = None  # scenario runs only
     policy_type: str | None = None  # scenario runs only
     portfolio_name: str | None = None  # portfolio runs only
+    policies: list[PortfolioPolicyItem]  # as they were computed, whatever the name says
+    population_name: str | None
 
 
 class ResultDetailResponse(BaseModel):

@@ -37,7 +37,7 @@ def test_names_what_two_taxes_share() -> None:
     assert overlap.years == (2027, 2028)
     assert overlap.categories == ("transport_fuel",)
     assert overlap.description == (
-        "Policies 1 (policy 0) and 2 (policy 1) both apply to transport fuel in 2027 to 2028: "
+        "Policies 1 (policy 0) and 2 (policy 1) both apply to motor fuels in 2027 to 2028: "
         "their amounts add up."
     )
 

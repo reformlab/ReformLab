@@ -18,7 +18,7 @@ import logging
 import os
 import shutil
 from collections.abc import Callable
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -64,7 +64,9 @@ class ResultMetadata:
     template_name: str | None = None
     policy_type: str | None = None
     portfolio_name: str | None = None
-    portfolio_policy_count: int | None = None
+    # What was computed, and on whom: a name can say something else, and a population can be deleted
+    policies: list[dict[str, Any]] = field(default_factory=list)
+    population_name: str | None = None
     population_source: str | None = None  # "bundled" or "uploaded"
     keep: str = "households"  # or "groups"
 
@@ -222,5 +224,5 @@ class ResultStore:
 
 def _read_metadata(path: Path) -> ResultMetadata:
     data = json.loads(path.read_text(encoding="utf-8"))
-    known = {field.name for field in fields(ResultMetadata)}  # older runs have more
+    known = {one.name for one in fields(ResultMetadata)}  # older runs have more
     return ResultMetadata(**{name: value for name, value in data.items() if name in known})
