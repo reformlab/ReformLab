@@ -24,6 +24,7 @@ from reformlab.investment import (
     recorded_investment,
     recorded_run,
     values_of,
+    with_variant,
 )
 from reformlab.investment.model import calibrate, shares
 from reformlab.templates.carbon_tax.current_law import current_law
@@ -79,7 +80,7 @@ def _replaced_as_before(heating: Decision) -> Decision:
         {**variant, "set": {**variant["set"], "gas_replaced": at_the_start(variant["set"])}}
         for variant in heating.variants
     ]
-    changed = heating.with_variant({"set": {"gas_replaced": at_the_start({})}})
+    changed = with_variant(heating, {"set": {"gas_replaced": at_the_start({})}})
     return read_decision({**changed.written, "variants": variants})
 
 
@@ -152,7 +153,7 @@ def test_the_choices_of_2023_foretell_the_electric_cars_of_2026(
         "new_electric_share_2035": 22.23,
     }
     car, heating = decisions
-    run = _run((car.with_variant({"set": known}), heating), population, 44.6, range(2026, 2027))
+    run = _run((with_variant(car, {"set": known}), heating), population, 44.6, range(2026, 2027))
     assert run.equipment()["2026"]["electric_cars"]["policies"] == pytest.approx(0.0287, abs=0.001)
 
 

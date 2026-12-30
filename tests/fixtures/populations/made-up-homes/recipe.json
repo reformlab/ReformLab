@@ -1,0 +1,17 @@
+{
+  "id": "made-up-homes",
+  "title": {
+    "en": "30 made-up homes",
+    "fr": "30 logements inventés"
+  },
+  "description": {
+    "en": "Invented by hand for the tests of the investment decisions, three for each tenth of income. Nothing in it comes from real households.",
+    "fr": "Inventés à la main pour les tests des décisions d'investissement, trois par dixième de revenu. Rien n'y vient de vrais ménages."
+  },
+  "output": {
+    "file": "data.csv",
+    "sha256": "8d76f81130bad9edd7f660f72afdf95952bf23661cd27ec838eea59681807033",
+    "rows": 30,
+    "households": 3000
+  }
+}

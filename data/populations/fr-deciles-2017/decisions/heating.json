@@ -38,7 +38,19 @@
   "sensitivity": "heating_sensitivity",
   "interest": "heating_interest_rate",
   "years": "heating_years",
-  "shown": {"gas_homes": {"heating": ["gas"]}, "oil_homes": {"heating": ["oil"]}},
+  "shown": {
+    "gas_homes": {
+      "name": {"en": "Homes heated with gas", "fr": "Logements chauffés au gaz"},
+      "who": {"heating": ["gas"]}
+    },
+    "oil_homes": {
+      "name": {
+        "en": "Homes heated with oil or bottled gas",
+        "fr": "Logements chauffés au fioul ou au gaz en bouteille"
+      },
+      "who": {"heating": ["oil"]}
+    }
+  },
   "values": [
     {
       "name": "gas_homes",

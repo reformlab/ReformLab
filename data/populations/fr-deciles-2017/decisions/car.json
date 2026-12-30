@@ -69,7 +69,15 @@
       ]
     }
   ],
-  "shown": {"electric_cars": {"car": ["electric"]}},
+  "shown": {
+    "electric_cars": {
+      "name": {
+        "en": "Electric cars, among cars owned",
+        "fr": "Voitures électriques, parmi les voitures des ménages"
+      },
+      "who": {"car": ["electric"]}
+    }
+  },
   "values": [
     {
       "name": "cars_2023",
