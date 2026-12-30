@@ -15,7 +15,7 @@ function edit(start: Rates, years = [2026, 2027]) {
   function Parent() {
     const [rates, setRates] = useState(start);
     replace = setRates;
-    return <RateEditor rates={rates} years={years} onChange={(next) => { setRates(next); onChange(next); }} />;
+    return <RateEditor label="Rate" rates={rates} years={years} onChange={(next) => { setRates(next); onChange(next); }} />;
   }
   const { rerender } = render(<Parent />);
   return { onChange, open: (rates: Rates) => { replace(rates); rerender(<Parent />); } };

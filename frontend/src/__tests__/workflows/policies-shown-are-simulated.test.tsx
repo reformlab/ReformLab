@@ -39,7 +39,7 @@ const dialog = () => within(screen.getByRole("dialog"));
 
 beforeEach(() => {
   answer({
-    "GET /api/templates": { templates: [mockTemplate("Tax A"), mockTemplate("Tax B"), mockTemplate("Aid", { type: "energy_voucher" })] },
+    "GET /api/templates": { templates: [mockTemplate("Tax A"), mockTemplate("Tax B")] },
     "GET /api/portfolios": [SAVED],
     "GET /api/portfolios/Saved%20set": SAVED,
     "PUT /api/portfolios/Saved%20set": SAVED,
@@ -84,25 +84,6 @@ describe("the policies of step 1", () => {
     await click("Add Tax A");
     await click("Add Tax B");
     expect(shown.mock.calls).toEqual([["Tax A"], ["Tax B"]]);
-  });
-
-  it("only offer those that the screen can change, and name the others", async () => {
-    await openApp("#policies");
-    await screen.findByRole("button", { name: "Add Tax A" });
-    expect(screen.queryByRole("button", { name: "Add Aid" })).not.toBeInTheDocument();
-    expect(screen.getByText("Not on this screen yet, simulated from Python and the server: Aid.")).toBeInTheDocument();
-  });
-
-  it("say no rate of a policy that the screen cannot change", async () => {
-    const aid = { ...mockPolicy("Aid", 2), policy_type: "energy_voucher", parameters: {} };
-    answer({ "GET /api/portfolios/Saved%20set": { ...SAVED, policies: [aid] } });
-    await openApp("#policies");
-    await openSet();
-    const card = within(await scenarioPolicies().findByRole("article", { name: "Aid" }));
-    expect(card.getByText(/^This screen cannot change this policy yet/)).toBeInTheDocument();
-    expect(card.queryByLabelText("2026")).not.toBeInTheDocument();
-    await click(/^Step 3/);
-    expect(screen.queryByText(/per tonne/)).not.toBeInTheDocument();
   });
 
   it("say when they add up, and only ask for it when there are several", async () => {
