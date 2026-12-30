@@ -9,11 +9,16 @@ import type { InvestmentResponse } from "@/api/types";
 import { Parameter } from "@/components/run/InvestmentDecisions";
 import { say, t } from "@/language";
 import { reasonOf } from "@/utils/errors";
-import { formatPercent, formatRate } from "@/utils/formatters";
+import { formatNumber, formatPercent, formatRate } from "@/utils/formatters";
 
 const TENTHS = Array.from({ length: 10 }, (_, i) => i + 1);
 /** The server gives these shares in %. */
 const percent = (value: number) => formatPercent(value / 100, { decimals: 2 });
+/** A difference between two shares: 0.317 → "+0.32". */
+const points = (value: number) => {
+  const shown = Number(value.toFixed(2)) || 0; // never -0
+  return `${shown > 0 ? "+" : ""}${formatNumber(shown, { decimals: 2 })}`;
+};
 
 export function RunEquipment({ runId, year }: { runId: string; year: number }) {
   const [equipment, setEquipment] = useState<InvestmentResponse | null>(null);
@@ -48,6 +53,8 @@ export function RunEquipment({ runId, year }: { runId: string; year: number }) {
             <th className="font-medium">{t.equipment.today}</th>
             <th className="font-medium">{t.equipment.policy}</th>
             <th className="font-medium">{t.effects.range}</th>
+            <th className="font-medium">{t.equipment.effect}</th>
+            <th className="font-medium">{t.effects.range}</th>
           </tr>
         </thead>
         <tbody>
@@ -57,6 +64,8 @@ export function RunEquipment({ runId, year }: { runId: string; year: number }) {
               <td>{percent(data.current_law[i])}</td>
               <td>{percent(data.policies[i])}</td>
               <td>{t.to(percent(data.lowest[i]), percent(data.highest[i]))}</td>
+              <td>{points(data.policies[i] - data.current_law[i])}</td>
+              <td>{t.to(points(data.effect_lowest[i]), points(data.effect_highest[i]))}</td>
             </tr>
           ))}
         </tbody>

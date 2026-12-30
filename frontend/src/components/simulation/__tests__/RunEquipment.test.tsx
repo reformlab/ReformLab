@@ -22,6 +22,8 @@ const equipment = {
     current_law: [2.81, 33.89, 5.03, 31.51],
     lowest: [2.8, 32.34, 5.04, 27.39],
     highest: [2.82, 34.79, 6.83, 33.9],
+    effect_lowest: [0, 0, 0.02, -0.4],
+    effect_highest: [0, 0, 0.08, 0],
     ...byTenth("policies", [0.5, 30, 0.9, 29]),
     ...byTenth("current_law", [0.5, 30, 0.8, 29.5]),
   },
@@ -43,7 +45,7 @@ describe("RunEquipment", () => {
   it("compares the policy with today's law for the chosen year, with a range", async () => {
     render(<RunEquipment runId="run-1" year={2030} />);
     const row = within((await screen.findByText("Electric cars, among cars owned", { selector: "td" })).closest("tr")!);
-    expect(row.getAllByRole("cell").slice(1).map((cell) => cell.textContent)).toEqual(["5.03%", "5.09%", "5.04% to 6.83%"]);
+    expect(row.getAllByRole("cell").slice(1).map((cell) => cell.textContent)).toEqual(["5.03%", "5.09%", "5.04% to 6.83%", "+0.06", "+0.02 to +0.08"]);
     expect(screen.getByText(/carbon tax of €44.6 per tonne/)).toBeInTheDocument();
     expect(screen.getByText("Neither the price of the new car nor the energy it saves.")).toBeInTheDocument();
   });

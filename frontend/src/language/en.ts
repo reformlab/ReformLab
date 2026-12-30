@@ -579,9 +579,10 @@ export const en = {
     share: "Share",
     today: "Today's law",
     policy: "This policy",
+    effect: "Effect, in points",
     text: (rate: string) =>
       `Today's law is a carbon tax of ${rate} per tonne. What is bought in a year counts from the next 1 January. ` +
-      "The range is the one of the policy, when one documented value changes at a time.",
+      "In each range, one documented value changes at a time. A value that moves both shares alike leaves the effect as it is.",
     everyYear: "Every year",
     year: "Year",
     byTenth: "By tenth of income",

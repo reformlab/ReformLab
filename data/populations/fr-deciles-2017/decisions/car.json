@@ -439,6 +439,10 @@
   ],
   "assumptions": [
     {
+      "en": "Without a change in the carbon tax, households go on buying 20.8% of electric cars among new cars, as in 2025. This level is not a forecast.",
+      "fr": "Sans changement de la taxe carbone, les ménages continuent d'acheter 20,8 % de voitures électriques parmi les voitures neuves, comme en 2025. Ce niveau n'est pas une prévision."
+    },
+    {
       "en": "The tax changes the new cars that are bought, not the used ones.",
       "fr": "La taxe change les voitures neuves achetées, pas celles d'occasion."
     }

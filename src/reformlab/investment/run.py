@@ -301,28 +301,39 @@ class InvestmentRun:
         return labels, pc.index_in(column, pa.array(labels, column.type)).to_numpy()
 
     def equipment(self) -> dict[str, Any]:
-        """Return the share of households that own each thing followed: each year, in all and by tenth."""
-        variants = [outcome.policies for _, outcome in self._variants]
+        """Return the share of households that own each thing followed: each year, in all and by tenth.
+
+        ``lowest`` and ``highest`` are about the share with the policies. ``effect_lowest`` and
+        ``effect_highest`` are about its difference with the share under the law: a documented value that
+        moves both shares alike does not make the effect uncertain.
+        """
+        outcomes = [self._central, *(outcome for _, outcome in self._variants)]
         policies, law = self._central.policies, self._central.law
         followed = {
             name: _share(decision, shown.who)
             for decision in self.decisions
             for name, shown in decision.shown.items()
         }
-        return {
-            str(year): {
-                name: {
-                    "policies": owned(policies.situations[year]),
+        equipment: dict[str, Any] = {}
+        for year in self.years:
+            equipment[str(year)] = {}
+            for name, owned in followed.items():
+                shares = [owned(outcome.policies.situations[year]) for outcome in outcomes]
+                effects = [
+                    share - owned(outcome.law.situations[year])
+                    for share, outcome in zip(shares, outcomes, strict=True)
+                ]
+                equipment[str(year)][name] = {
+                    "policies": shares[0],
                     "current_law": owned(law.situations[year]),
-                    "lowest": min(owned(path.situations[year]) for path in (policies, *variants)),
-                    "highest": max(owned(path.situations[year]) for path in (policies, *variants)),
+                    "lowest": min(shares),
+                    "highest": max(shares),
+                    "effect_lowest": min(effects),
+                    "effect_highest": max(effects),
                     "policies_by_tenth": _by_tenth(owned, policies.situations[year]),
                     "current_law_by_tenth": _by_tenth(owned, law.situations[year]),
                 }
-                for name, owned in followed.items()
-            }
-            for year in self.years
-        }
+        return equipment
 
     @cached_property
     def entry(self) -> AssumptionEntry:
