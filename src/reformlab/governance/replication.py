@@ -59,6 +59,7 @@ if TYPE_CHECKING:
     from reformlab.computation.adapter import ComputationAdapter
     from reformlab.interfaces.api import SimulationResult
     from reformlab.orchestrator.types import PipelineStep
+    from reformlab.templates.carbon_tax.investment import InvestmentRun
     from reformlab.templates.portfolios.portfolio import PolicyPortfolio
 
 logger = logging.getLogger(__name__)
@@ -922,9 +923,15 @@ def reproduce_from_package(
         run_scenario,
     )
     from reformlab.templates.carbon_tax.current_law import current_law_rate  # noqa: PLC0415
+    from reformlab.templates.carbon_tax.investment import recorded_investment  # noqa: PLC0415
 
     # ── Execute reproduction ──────────────────────────────────────────────────
     try:
+        law_adapter = adapter
+        if decisions := recorded_investment(package.manifest.assumptions):
+            adapter, law_adapter = _recorded_purchases(
+                decisions, package.policy, population_path, range(start_year, end_year + 1)
+            ).adapters(adapter)
         if "policies" in package.policy:
             reproduced = run_policy_set(
                 _recorded_policy_set(package.policy),
@@ -949,7 +956,7 @@ def reproduce_from_package(
         law_rate = current_law_rate(package.manifest.assumptions)
         if law_rate is not None:
             reproduced = compare_with_current_law(
-                reproduced, adapter, population_path=population_path, seed=seed, rate=law_rate
+                reproduced, law_adapter, population_path=population_path, seed=seed, rate=law_rate
             )
     except Exception as exc:
         logger.info(
@@ -1012,6 +1019,23 @@ def _recorded_policy_set(recorded: dict[str, Any]) -> PolicyPortfolio:
             for item in recorded["policies"]
         ),
     )
+
+
+def _recorded_purchases(
+    decisions: dict[str, Any], policy: dict[str, Any], population_path: Path | None, years: range
+) -> InvestmentRun:
+    """Rebuild what households bought during the run, from the values in its manifest."""
+    from reformlab.computation.types import deserialize_policy  # noqa: PLC0415
+    from reformlab.interfaces.api import load_population  # noqa: PLC0415
+    from reformlab.templates.carbon_tax.investment import recorded_run  # noqa: PLC0415
+    from reformlab.templates.schema import CarbonTaxParameters  # noqa: PLC0415
+
+    if population_path is None:
+        raise ValueError("this run has investment decisions: give the population file it used")
+    entries = policy.get("policies") or [{"policy": policy, "policy_type": policy.get("policy_type")}]
+    policies = [deserialize_policy(entry["policy"], entry["policy_type"]) for entry in entries]
+    taxes = [tax for tax in policies if isinstance(tax, CarbonTaxParameters)]
+    return recorded_run(decisions, load_population(population_path).tables["default"], taxes, years)
 
 
 def _compare_panel_tables(

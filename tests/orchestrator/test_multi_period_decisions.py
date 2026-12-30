@@ -889,40 +889,36 @@ class TestManifestBackwardCompatibility:
 
 
 # ============================================================================
-# Task 10: Nightly full-population variant (AC-9)
+# The large population
 # ============================================================================
 
 
 @pytest.mark.nightly
-class TestNightlyFullPopulation:
-    """Nightly tests with 100k-household full population (Story 28.5 / AC-9).
+def test_each_of_100k_households_starts_a_year_with_what_it_had_chosen(
+    config_5_year_with_technology_set: OrchestratorConfig,
+) -> None:
+    """Household by household, on the 100,000 rows of fr-synthetic-2024."""
+    import pyarrow.compute as pc
+    import pyarrow.parquet as pq
 
-    AC-9: Same invariants hold for 100k population (not run on every PR).
-    """
+    file = Path(__file__).parents[2] / "data" / "populations" / "fr-synthetic-2024" / "data.parquet"
+    table = pq.read_table(file)
+    assert table.num_rows == 100_000
+    spending = pc.add(table.column("energy_heating_fuel"), table.column("energy_natural_gas"))
+    population = PopulationData(tables={"menage": table.append_column("heating_cost", spending)})
 
-    # Story 28.5 / Task 10.1-10.5: Nightly variant with 100k population
-    def test_multi_period_chaining_100k_households(self):
-        """Multi-period chaining invariant holds for 100k households.
+    result, _ = _run_multi_year_scenario(
+        population, config_5_year_with_technology_set, DEFAULT_TECHNOLOGY_SET
+    )
 
-        Story 28.5 / AC-9: Nightly test variant validates that the same
-        invariants (chaining, reproducibility, transition counts) hold
-        for the full 100k-household fr-synthetic-2024 population.
-
-        Note: Marked with @pytest.mark.nightly to exclude from default CI runs.
-
-        DEFERRED: Requires 100k population fixture. This test will be implemented
-        once the full fr-synthetic-2024 population is available in the test fixtures.
-        The 1k-household tests (above) validate the same invariants on a smaller scale.
-        """
-        pytest.skip("Nightly test deferred - requires 100k population fixture (Story 28.5 AC-9)")
-
-
-# ============================================================================
-# Quality gate markers for pytest configuration
-# ============================================================================
-
-# Note: pytest_configure hooks only work in conftest.py files or plugin modules.
-# The nightly marker is already registered in pyproject.toml:
-#   [tool.pytest.ini_options.markers]
-#   nightly = "marks tests as nightly (100k+ population, slow, excluded from default CI runs)"
-# No additional configuration needed here.
+    held = table.column("incumbent_heating").cast(pa.string()).to_pylist()
+    for year, state in result.yearly_states.items():
+        (moves,) = (t for t in state.data[TRANSITION_LOG_KEY] if t.domain_name == "heating")
+        chosen = state.data["discrete_choice_result"].chosen.to_pylist()
+        expected = [old if new == "keep_current" else new for old, new in zip(held, chosen, strict=True)]
+        assert moves.from_alternative_ids.to_pylist() == held, year
+        assert moves.to_alternative_ids.to_pylist() == expected, year
+        after = state.data["population_data"].tables["menage"]
+        assert after.column("household_id").equals(table.column("household_id")), year
+        held = after.column("incumbent_heating").cast(pa.string()).to_pylist()
+        assert held == expected, year

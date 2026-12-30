@@ -38,24 +38,11 @@ export function ValidationGate({ context, onRun, runLoading }: ValidationGatePro
   const [memoryCheckResult, setMemoryCheckResult] = useState<ValidationCheckResult | null>(null);
   const [memoryLoading, setMemoryLoading] = useState(false);
 
-  // Sync checks (all except memoryPreflightCheck) — re-evaluated on every context change
-  const syncChecks = useMemo(
-    () => VALIDATION_CHECKS.filter((c) => c.id !== "memory-preflight"),
-    [],
-  );
-
-  const syncResults = useMemo(
-    () => syncChecks.map((check) => {
-      const result = check.fn(context);
-      // fn is sync for all non-memory checks — cast away Promise
-      return result as ValidationCheckResult;
-    }),
-    [syncChecks, context],
-  );
+  const syncResults = useMemo(() => VALIDATION_CHECKS.map((check) => check.fn(context)), [context]);
 
   // Combined results for display (include memory result if available)
   const allResults = useMemo(() => {
-    const results: Array<{ id: string; label: string; result: ValidationCheckResult }> = syncChecks.map(
+    const results: Array<{ id: string; label: string; result: ValidationCheckResult }> = VALIDATION_CHECKS.map(
       (check, i) => ({ id: check.id, label: check.label, result: syncResults[i]! }),
     );
     // Append memory check row
@@ -65,15 +52,15 @@ export function ValidationGate({ context, onRun, runLoading }: ValidationGatePro
       result: memoryCheckResult ?? { passed: true, message: "", severity: "error" },
     });
     return results;
-  }, [syncChecks, syncResults, memoryCheckResult]);
+  }, [syncResults, memoryCheckResult]);
 
-  const syncHasErrors = syncResults.some((r, i) => syncChecks[i]!.severity === "error" && !r.passed);
+  const syncHasErrors = syncResults.some((r, i) => VALIDATION_CHECKS[i]!.severity === "error" && !r.passed);
 
   const handleRun = async () => {
     if (syncHasErrors) return;
     setMemoryLoading(true);
     try {
-      const result = await memoryPreflightCheck.fn(context) as ValidationCheckResult;
+      const result = await memoryPreflightCheck.fn(context);
       setMemoryCheckResult(result);
       if (result.severity === "error" && !result.passed) {
         return; // Block run
@@ -88,7 +75,7 @@ export function ValidationGate({ context, onRun, runLoading }: ValidationGatePro
   const isDisabled = syncHasErrors || runLoading || memoryLoading || memoryFailed;
 
   const failingCheckLabels = [
-    ...syncChecks
+    ...VALIDATION_CHECKS
       .filter((c, i) => c.severity === "error" && !syncResults[i]!.passed)
       .map((c) => c.label),
     ...(memoryCheckResult && !memoryCheckResult.passed && memoryCheckResult.severity === "error"

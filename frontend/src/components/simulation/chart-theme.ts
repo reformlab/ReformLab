@@ -5,7 +5,7 @@
  * Story 18.8: Chart polish and color palette refinement.
  *
  * Centralizes all Recharts styling to ensure visual consistency across
- * RunEffects, TransitionChart and YearDetailPanel.
+ * charts.
  */
 
 import { brand } from "@/lib/brand-tokens";
@@ -64,3 +64,10 @@ export const TOOLTIP_STYLE = {
   border: `1px solid ${brand.slate200}`,
   borderRadius: 6,
 } as const;
+
+/**
+ * Domain of an axis with bars. A bar is read by its length, so the axis must hold zero;
+ * recharts forgets it when every value is negative.
+ */
+export const fromZero = (values: number[]): ["auto", 0] | [0, "auto"] =>
+  values.every((value) => value <= 0) ? ["auto", 0] : [0, "auto"];

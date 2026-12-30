@@ -11,8 +11,9 @@
 
 import { checkMemory } from "@/api/runs";
 import type { WorkspaceScenario } from "@/types/workspace";
-import type { GenerationResult, PortfolioListItem } from "@/api/types";
+import type { GenerationResult, InvestmentDecisions, PortfolioListItem } from "@/api/types";
 import type { Population } from "@/data/mock-data";
+import { whyNoInvestment } from "@/utils/investment";
 import { scenarioPolicy } from "@/utils/scenarioPolicy";
 
 // ============================================================================
@@ -30,13 +31,16 @@ export interface ValidationContext {
   populations: Population[];
   dataFusionResult: GenerationResult | null;
   portfolios: PortfolioListItem[];
+  /** What the population says of its cars and heating systems, once known. */
+  investment: InvestmentDecisions | null;
 }
 
-export interface ValidationCheck {
+/** `Answer` is a promise for a check that asks the server: it only runs on a click. */
+export interface ValidationCheck<Answer = ValidationCheckResult> {
   id: string;
   label: string;
   severity: "error" | "warning";
-  fn: (ctx: ValidationContext) => ValidationCheckResult | Promise<ValidationCheckResult>;
+  fn: (ctx: ValidationContext) => Answer;
 }
 
 // ============================================================================
@@ -91,84 +95,19 @@ const timeHorizonValidCheck: ValidationCheck = {
   },
 };
 
-const investmentDecisionsCalibratedCheck: ValidationCheck = {
-  id: "investment-decisions-calibrated",
-  label: "Investment decisions calibrated",
-  severity: "warning",
-  fn: (ctx) => {
-    const enabled = ctx.scenario?.engineConfig.investmentDecisionsEnabled ?? false;
-    if (!enabled) {
-      return { passed: true, message: "", severity: "warning" };
-    }
-    // Enabled but calibration status is "not_configured" (stub — always not configured in Story 20.5)
-    return {
-      passed: false,
-      message: "Investment decisions are enabled but calibration is not configured. Results will use uncalibrated taste parameters.",
-      severity: "warning",
-    };
-  },
-};
-
-// Story 22.6: Logit model required when investment decisions enabled
-const logitModelRequiredCheck: ValidationCheck = {
-  id: "logit-model-required",
-  label: "Logit model selected",
+const investmentDecisionsCheck: ValidationCheck = {
+  id: "investment-decisions",
+  label: "Investment decisions possible",
   severity: "error",
-  fn: (ctx) => {
-    const enabled = ctx.scenario?.engineConfig.investmentDecisionsEnabled ?? false;
-    if (!enabled) {
-      return { passed: true, message: "", severity: "error" };
-    }
-    const model = ctx.scenario?.engineConfig.logitModel;
-    const allowedModels = ["multinomial_logit", "nested_logit", "mixed_logit"] as const;
-    const hasValidModel = model != null && allowedModels.includes(model);
-    if (!hasValidModel) {
-      return {
-        passed: false,
-        message: "Investment decisions require a logit model to be selected.",
-        severity: "error",
-      };
-    }
-    return { passed: true, message: "", severity: "error" };
+  fn: ({ scenario, investment }) => {
+    const config = scenario?.engineConfig;
+    // Not known yet: the server refuses the run with a reason if it cannot simulate it
+    const why = config?.investmentDecisions && investment ? whyNoInvestment(investment, config.startYear) : null;
+    return { passed: why === null, message: why ?? "", severity: "error" };
   },
 };
 
-// Story 22.6: Taste parameters required when investment decisions enabled
-const tasteParametersRequiredCheck: ValidationCheck = {
-  id: "taste-parameters-required",
-  label: "Taste parameters configured",
-  severity: "error",
-  fn: (ctx) => {
-    const enabled = ctx.scenario?.engineConfig.investmentDecisionsEnabled ?? false;
-    if (!enabled) {
-      return { passed: true, message: "", severity: "error" };
-    }
-    const params = ctx.scenario?.engineConfig.tasteParameters;
-    if (!params) {
-      return {
-        passed: false,
-        message: "Investment decisions require taste parameters to be configured.",
-        severity: "error",
-      };
-    }
-    // Check all required fields exist and are within valid bounds
-    const { priceSensitivity, rangeAnxiety, envPreference } = params;
-    const hasPriceSensitivity = Number.isFinite(priceSensitivity) && priceSensitivity >= -5 && priceSensitivity <= 0;
-    const hasRangeAnxiety = Number.isFinite(rangeAnxiety) && rangeAnxiety >= -3 && rangeAnxiety <= 0;
-    const hasEnvPreference = Number.isFinite(envPreference) && envPreference >= 0 && envPreference <= 3;
-
-    if (!hasPriceSensitivity || !hasRangeAnxiety || !hasEnvPreference) {
-      return {
-        passed: false,
-        message: "Investment decisions require taste parameters to be configured.",
-        severity: "error",
-      };
-    }
-    return { passed: true, message: "", severity: "error" };
-  },
-};
-
-const memoryPreflightCheck: ValidationCheck = {
+const memoryPreflightCheck: ValidationCheck<Promise<ValidationCheckResult>> = {
   id: "memory-preflight",
   label: "Memory preflight",
   severity: "error",
@@ -202,7 +141,7 @@ export const VALIDATION_CHECKS: ValidationCheck[] = [
   portfolioSelectedCheck,
   populationSelectedCheck,
   timeHorizonValidCheck,
-  memoryPreflightCheck,
+  investmentDecisionsCheck,
 ];
 
 // Export individual checks for unit testing
@@ -210,8 +149,6 @@ export {
   portfolioSelectedCheck,
   populationSelectedCheck,
   timeHorizonValidCheck,
-  logitModelRequiredCheck,  // Story 22.6
-  tasteParametersRequiredCheck,  // Story 22.6
-  investmentDecisionsCalibratedCheck,
+  investmentDecisionsCheck,
   memoryPreflightCheck,
 };

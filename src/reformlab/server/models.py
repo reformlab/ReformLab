@@ -67,8 +67,8 @@ class RunRequest(BaseModel):
     exogenous_series: list[str] | None = None  # Story 21.6 / AC2: exogenous series names for scenario
     # Story 23.1 / AC-1, AC-2: Runtime mode with live default
     runtime_mode: Literal["live", "replay"] = "live"
-    # Story 28.1 / AC-6: Technology set for investment decisions
-    technology_set: dict[str, Any] | None = None
+    # Households buy cars and heating systems over the years, and the policies change what they buy
+    investment_decisions: bool = False
     # What the effects are compared with. Replayed outputs have no comparison.
     compare_with: ComparisonPoint = "current_law"
 
@@ -650,47 +650,30 @@ class PortfolioComparisonResponse(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Decision viewer models — Story 17.5
+# Investment decisions
 # ---------------------------------------------------------------------------
 
 
-class DecisionSummaryRequest(BaseModel):
-    """Request for decision outcome summary."""
+class InvestmentParameter(BaseModel):
+    """A value behind what households buy, and where it comes from."""
 
-    run_id: str
-    domain_name: str | None = None  # None = all domains
-    group_by: str | None = None  # "decile" or None
-    group_value: str | None = None  # e.g., "3" for D3; None = all
-    year: int | None = None  # If set, include mean probabilities in response
-
-
-class YearlyOutcome(BaseModel):
-    """Decision outcomes for a single year."""
-
-    year: int
-    total_households: int
-    counts: dict[str, int]  # alternative_id → count
-    percentages: dict[str, float]  # alternative_id → percentage (0–100)
-    mean_probabilities: dict[str, float] | None = None  # only when year detail requested
+    name: str
+    label: str
+    unit: str
+    value: float | list[float] | dict[str, float]  # for all, by tenth, or by year
+    source: str
+    assumption: str | None = None  # what the source does not measure
+    tested_range: tuple[float, float] | None = None
 
 
-class DomainSummary(BaseModel):
-    """Summary of decision outcomes for a single domain across years."""
+class InvestmentDecisionsResponse(BaseModel):
+    """What a population says about the cars and heating systems of its households."""
 
-    domain_name: str
-    alternative_ids: list[str]
-    alternative_labels: dict[str, str]
-    yearly_outcomes: list[YearlyOutcome]
-    eligibility: dict[str, int] | None = None  # keys: n_total, n_eligible, n_ineligible
-
-
-class DecisionSummaryResponse(BaseModel):
-    """Response for decision outcome summary."""
-
-    run_id: str
-    domains: list[DomainSummary]
-    metadata: dict[str, Any]
-    warnings: list[str]
+    available: bool
+    why: str | None = None
+    first_year: int | None = None
+    parameters: list[InvestmentParameter] = []
+    assumptions: list[str] = []
 
 
 # ---------------------------------------------------------------------------

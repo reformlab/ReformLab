@@ -10,7 +10,7 @@ import {
   portfolioSelectedCheck,
   populationSelectedCheck,
   timeHorizonValidCheck,
-  investmentDecisionsCalibratedCheck,
+  investmentDecisionsCheck,
   memoryPreflightCheck,
   type ValidationContext,
   type ValidationCheckResult,
@@ -36,6 +36,7 @@ function makeContext(overrides: Partial<ValidationContext> = {}): ValidationCont
     populations: [],
     dataFusionResult: null,
     portfolios: [],
+    investment: null,
     ...overrides,
   };
 }
@@ -54,9 +55,6 @@ function makeScenario(overrides: Record<string, unknown> = {}) {
       startYear: 2025,
       endYear: 2030,
       seed: null,
-      investmentDecisionsEnabled: false,
-      logitModel: null,
-      discountRate: 0.03,
     },
     policyType: "carbon-tax",
     lastRunId: null,
@@ -132,61 +130,69 @@ describe("populationSelectedCheck", () => {
 
 describe("timeHorizonValidCheck", () => {
   it("passes for valid range (startYear < endYear, ≤50 years)", () => {
-    const ctx = makeContext({ scenario: makeScenario({ engineConfig: { startYear: 2025, endYear: 2030, seed: null, investmentDecisionsEnabled: false, logitModel: null, discountRate: 0.03 } }) });
+    const ctx = makeContext({ scenario: makeScenario({ engineConfig: { startYear: 2025, endYear: 2030, seed: null} }) });
     const result = timeHorizonValidCheck.fn(ctx) as ValidationCheckResult;
     expect(result.passed).toBe(true);
   });
 
   it("fails when startYear >= endYear", () => {
-    const ctx = makeContext({ scenario: makeScenario({ engineConfig: { startYear: 2030, endYear: 2025, seed: null, investmentDecisionsEnabled: false, logitModel: null, discountRate: 0.03 } }) });
+    const ctx = makeContext({ scenario: makeScenario({ engineConfig: { startYear: 2030, endYear: 2025, seed: null} }) });
     const result = timeHorizonValidCheck.fn(ctx) as ValidationCheckResult;
     expect(result.passed).toBe(false);
     expect(result.message).toMatch(/end year/i);
   });
 
   it("fails when startYear === endYear", () => {
-    const ctx = makeContext({ scenario: makeScenario({ engineConfig: { startYear: 2025, endYear: 2025, seed: null, investmentDecisionsEnabled: false, logitModel: null, discountRate: 0.03 } }) });
+    const ctx = makeContext({ scenario: makeScenario({ engineConfig: { startYear: 2025, endYear: 2025, seed: null} }) });
     const result = timeHorizonValidCheck.fn(ctx) as ValidationCheckResult;
     expect(result.passed).toBe(false);
   });
 
   it("fails when range exceeds 50 years", () => {
-    const ctx = makeContext({ scenario: makeScenario({ engineConfig: { startYear: 2025, endYear: 2080, seed: null, investmentDecisionsEnabled: false, logitModel: null, discountRate: 0.03 } }) });
+    const ctx = makeContext({ scenario: makeScenario({ engineConfig: { startYear: 2025, endYear: 2080, seed: null} }) });
     const result = timeHorizonValidCheck.fn(ctx) as ValidationCheckResult;
     expect(result.passed).toBe(false);
     expect(result.message).toMatch(/50/);
   });
 
   it("passes for exactly 50 years", () => {
-    const ctx = makeContext({ scenario: makeScenario({ engineConfig: { startYear: 2025, endYear: 2075, seed: null, investmentDecisionsEnabled: false, logitModel: null, discountRate: 0.03 } }) });
+    const ctx = makeContext({ scenario: makeScenario({ engineConfig: { startYear: 2025, endYear: 2075, seed: null} }) });
     const result = timeHorizonValidCheck.fn(ctx) as ValidationCheckResult;
     expect(result.passed).toBe(true);
   });
 });
 
 // ============================================================================
-// investmentDecisionsCalibratedCheck
+// investmentDecisionsCheck
 // ============================================================================
 
-describe("investmentDecisionsCalibratedCheck", () => {
-  it("passes (no warning) when investment decisions are disabled", () => {
-    const ctx = makeContext({ scenario: makeScenario({ engineConfig: { startYear: 2025, endYear: 2030, seed: null, investmentDecisionsEnabled: false, logitModel: null, discountRate: 0.03 } }) });
-    const result = investmentDecisionsCalibratedCheck.fn(ctx) as ValidationCheckResult;
-    expect(result.passed).toBe(true);
+describe("investmentDecisionsCheck", () => {
+  const described = { available: true, why: null, first_year: 2023, parameters: [], assumptions: [] };
+  const check = (startYear: number, investment: ValidationContext["investment"], investmentDecisions = true) =>
+    investmentDecisionsCheck.fn(makeContext({
+      investment,
+      scenario: makeScenario({ engineConfig: { startYear, endYear: 2030, seed: null, investmentDecisions } }),
+    }));
+
+  it("asks nothing when investment decisions are off", () => {
+    expect(check(2022, described, false)).toMatchObject({ passed: true });
+    expect(investmentDecisionsCheck.fn(makeContext({ investment: described }))).toMatchObject({ passed: true });
   });
 
-  it("is a warning (not error) when investment decisions are enabled", () => {
-    const ctx = makeContext({ scenario: makeScenario({ engineConfig: { startYear: 2025, endYear: 2030, seed: null, investmentDecisionsEnabled: true, logitModel: "multinomial_logit", discountRate: 0.03 } }) });
-    const result = investmentDecisionsCalibratedCheck.fn(ctx) as ValidationCheckResult;
-    expect(result.passed).toBe(false);
-    expect(result.severity).toBe("warning");
-    expect(result.message).toMatch(/calibration/i);
+  it("passes from the first year on, and blocks the years before", () => {
+    expect(check(2023, described)).toMatchObject({ passed: true });
+    expect(check(2022, described)).toMatchObject({
+      passed: false, severity: "error", message: expect.stringContaining("2023"),
+    });
   });
 
-  it("passes when scenario is null (investment decisions cannot be enabled)", () => {
-    const ctx = makeContext();
-    const result = investmentDecisionsCalibratedCheck.fn(ctx) as ValidationCheckResult;
-    expect(result.passed).toBe(true);
+  it("blocks a population that does not describe equipment, with the reason of the server", () => {
+    const investment = { ...described, available: false, why: "No cars here.", first_year: null };
+    expect(check(2026, investment)).toMatchObject({ passed: false, message: "No cars here." });
+  });
+
+  it("does not block when the server does not answer", () => {
+    expect(check(2026, null)).toMatchObject({ passed: true });
   });
 });
 

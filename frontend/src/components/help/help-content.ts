@@ -129,19 +129,6 @@ export const HELP_CONTENT: Record<string, HelpEntry> = {
       { term: "Tenth", definition: "Households are sorted by income and split into ten groups. The groups have the same size unless many households have the same income." },
     ],
   },
-  "decisions": {
-    title: "Behavioral Decisions",
-    summary: "Explore how households respond to policy changes through discrete choice modeling.",
-    tips: [
-      "The transition chart shows year-by-year changes in household vehicle fleet or heating systems",
-      "Filter by income decile to see how behavioral responses vary across the population",
-      "Click a year on the chart to see detailed transition probabilities for that period",
-    ],
-    concepts: [
-      { term: "Discrete Choice Model", definition: "A model of household decision-making that assigns probabilities to technology adoption choices based on costs and preferences." },
-      { term: "Transition Probabilities", definition: "The likelihood that a household switches from one technology to another in a given year." },
-    ],
-  },
 
   // Stage-level keys (Story 20.1, updated Story 20.3)
   "policies": {
@@ -196,7 +183,7 @@ export const HELP_CONTENT: Record<string, HelpEntry> = {
     summary: "Assemble your scenario: bind portfolio and population, configure time horizon and seed. Cross-stage validation must pass before running.",
     tips: [
       "Set the first and the last year simulated. Max 50 years.",
-      "Households keep their car and heating system: buying new ones is not simulated yet.",
+      "Turn on investment decisions to let households buy cars and heating systems over the years. The values used and their sources are listed below the box.",
       "The right panel shows a live validation checklist — all red checks must be resolved before Run is enabled.",
       "Save Scenario persists the full configuration (portfolio + population + scenario settings) to your saved list.",
       "Clone Scenario creates a copy with '(copy)' appended — useful for sensitivity analysis variants.",
@@ -238,19 +225,6 @@ export const HELP_CONTENT: Record<string, HelpEntry> = {
     ],
     concepts: [
       { term: "Tenth", definition: "Households are sorted by income and split into ten groups. The groups have the same size unless many households have the same income." },
-    ],
-  },
-  "results/decisions": {
-    title: "Behavioral Decisions",
-    summary: "Explore how households respond to policy changes through discrete choice modeling.",
-    tips: [
-      "The transition chart shows year-by-year changes in household vehicle fleet or heating systems",
-      "Filter by income decile to see how behavioral responses vary across the population",
-      "Click a year on the chart to see detailed transition probabilities for that period",
-    ],
-    concepts: [
-      { term: "Discrete Choice Model", definition: "A model of household decision-making that assigns probabilities to technology adoption choices based on costs and preferences." },
-      { term: "Transition Probabilities", definition: "The likelihood that a household switches from one technology to another in a given year." },
     ],
   },
 };

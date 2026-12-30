@@ -4,14 +4,13 @@
 
 from __future__ import annotations
 
-import io
 import logging
 import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response
 
 from reformlab.server.dependencies import ResultCache, get_result_cache, get_result_store
 from reformlab.server.models import ExportRequest
@@ -28,12 +27,8 @@ router = APIRouter()
 _MAX_EXPORT_BYTES = 500 * 1024 * 1024  # 500 MB safety limit
 
 
-def _file_response(path: Path, media_type: str, filename: str) -> StreamingResponse:
-    """Read file into memory and return as a download response.
-
-    Reads eagerly so the temp directory can be cleaned up before the
-    response is streamed to the client.  Rejects files over 500 MB.
-    """
+def _file_response(path: Path, media_type: str, filename: str) -> Response:
+    """Send the file in one piece, read before its temporary folder is removed."""
     size = path.stat().st_size
     limit_mb = _MAX_EXPORT_BYTES // 1024 // 1024
     if size > _MAX_EXPORT_BYTES:
@@ -45,9 +40,8 @@ def _file_response(path: Path, media_type: str, filename: str) -> StreamingRespo
                 "fix": "Filter the dataset or use a smaller population",
             },
         )
-    data = path.read_bytes()
-    return StreamingResponse(
-        io.BytesIO(data),
+    return Response(
+        path.read_bytes(),
         media_type=media_type,
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
@@ -101,7 +95,7 @@ async def export_csv(
     body: ExportRequest,
     cache: ResultCache = Depends(get_result_cache),
     store: ResultStore = Depends(get_result_store),
-) -> StreamingResponse:
+) -> Response:
     """Export a cached simulation result as CSV."""
     result = _lookup_run(body.run_id, cache, store)
 
@@ -116,7 +110,7 @@ async def export_parquet(
     body: ExportRequest,
     cache: ResultCache = Depends(get_result_cache),
     store: ResultStore = Depends(get_result_store),
-) -> StreamingResponse:
+) -> Response:
     """Export a cached simulation result as Parquet."""
     result = _lookup_run(body.run_id, cache, store)
 

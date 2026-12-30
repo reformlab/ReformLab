@@ -18,7 +18,7 @@ import {
 
 import { getEffects, getSensitivity } from "@/api/indicators";
 import type { EffectsResponse, SensitivityResponse } from "@/api/types";
-import { AXIS_TICK, GRID_PROPS, RELATIVE_COLORS } from "@/components/simulation/chart-theme";
+import { AXIS_TICK, fromZero, GRID_PROPS, RELATIVE_COLORS } from "@/components/simulation/chart-theme";
 import {
   COMPARISON_POINTS,
   money,
@@ -32,6 +32,7 @@ import {
   startingPoint,
   UNEVEN_TENTHS,
 } from "@/components/simulation/effects";
+import { RunEquipment } from "@/components/simulation/RunEquipment";
 import { Select } from "@/components/ui/select";
 import { brand } from "@/lib/brand-tokens";
 import { formatCurrency, formatNumber } from "@/utils/formatters";
@@ -179,7 +180,7 @@ export function RunEffects({ runId }: { runId: string }) {
             <BarChart data={tenths} margin={{ top: 12, bottom: 0 }}>
               <CartesianGrid {...GRID_PROPS} vertical={false} />
               <XAxis dataKey="tenth" tick={AXIS_TICK} tickLine={false} axisLine={false} />
-              <YAxis tick={AXIS_TICK} tickLine={false} axisLine={false} tickFormatter={signed} width={56} />
+              <YAxis domain={fromZero(tenths.map((row) => row.effect))} tick={AXIS_TICK} tickLine={false} axisLine={false} tickFormatter={signed} width={56} />
               <ReferenceLine y={0} stroke={AXIS_TICK.fill} />
               <Tooltip content={<TenthTooltip />} />
               <Bar dataKey="effect" maxBarSize={24} radius={[4, 4, 0, 0]} isAnimationActive={false}>
@@ -201,9 +202,11 @@ export function RunEffects({ runId }: { runId: string }) {
         {" "}VAT on the tax is not counted, nor the tax paid by firms and administrations.
         {metadata.population_name ? ` Population: ${metadata.population_name}.` : ""}
         {metadata.population_years.length > 0
-          ? ` Incomes and energy use are estimates for ${metadata.population_years.join(", ")}, whatever the year simulated: the range does not cover what changed since.`
+          ? ` ${metadata.investment_decisions ? "Incomes, distances driven and needs for heating" : "Incomes and energy use"} are estimates for ${metadata.population_years.join(", ")}, whatever the year simulated: the range does not cover what changed since.`
           : ""}
       </p>
+
+      {metadata.investment_decisions ? <RunEquipment runId={runId} year={year} /> : null}
 
       <details className="rounded-lg border border-slate-200 bg-white p-3 text-xs">
         <summary className="cursor-pointer font-medium text-slate-700">Figures by tenth</summary>

@@ -84,10 +84,13 @@ export function rangeOfDifference(
   year: number,
 ): Range | null {
   if (!run || !reference || run.metadata.population_id !== reference.metadata.population_id) return null;
+  const after = byVariant(run, column, year);
   const before = byVariant(reference, column, year);
-  const differences = [...byVariant(run, column, year)].flatMap(([variant, value]) => {
-    const other = before.get(variant);
-    return other === undefined ? [] : [value - other];
+  // An input that only one of the runs uses, such as what car buyers react to, leaves the other as it is
+  const differences = [...new Set([...after.keys(), ...before.keys()])].flatMap((variant) => {
+    const value = after.get(variant) ?? after.get("central");
+    const other = before.get(variant) ?? before.get("central");
+    return value === undefined || other === undefined ? [] : [value - other];
   });
   return ends(differences);
 }

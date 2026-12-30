@@ -19,6 +19,7 @@ import { AppProvider } from "@/contexts/AppContext";
 
 vi.mock("@/api/auth", () => ({ login: vi.fn() }));
 vi.mock("@/api/populations", () => ({
+  getInvestmentDecisions: vi.fn().mockResolvedValue({ available: false, why: null, first_year: null, parameters: [], assumptions: [] }),
   listPopulations: vi.fn(),
   getPopulationPreview: vi.fn(),
   getPopulationProfile: vi.fn(),
@@ -33,7 +34,6 @@ vi.mock("@/api/portfolios", () => ({ listPortfolios: vi.fn(), createPortfolio: v
 vi.mock("@/api/data-fusion", () => ({ listDataSources: vi.fn(), listMergeMethods: vi.fn(), generatePopulation: vi.fn(), getDataSourcePreview: vi.fn(), getDataSourceProfile: vi.fn() }));
 vi.mock("@/api/runs", () => ({ runScenario: vi.fn() }));
 vi.mock("@/api/indicators", () => ({ getIndicators: vi.fn(), comparePortfolios: vi.fn() }));
-vi.mock("@/api/decisions", () => ({ getDecisionSummary: vi.fn() }));
 vi.mock("@/api/exports", () => ({ exportCsv: vi.fn(), exportParquet: vi.fn() }));
 
 import { login } from "@/api/auth";

@@ -715,11 +715,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
         startYear: 2026,  // first year of the shipped carbon taxes: a year without a rate is refused
         endYear: 2031,
         seed: null,
-        investmentDecisionsEnabled: null,  // Story 27.6: null = not started (not false)
-        logitModel: null,
-        discountRate: 0.03,
-        tasteParameters: null,  // Story 22.6
-        calibrationState: "not_configured",  // Story 22.6
       },
       policyType: templateId ?? null,
       lastRunId: null,

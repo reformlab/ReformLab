@@ -1,0 +1,214 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright 2026 Lucas Vivier
+"""Households buy cars and heating systems over the years, and a carbon tax changes what they buy."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+import reformlab.server.dependencies as deps
+
+_POPULATION = "fr-deciles-2017"
+_FLAT = "carbon-tax-flat-no-redistribution"
+
+# Electric cars among cars owned by households on 1 January, in %. SDES, cars on the road
+# 2011-2026, private owners: https://www.statistiques.developpement-durable.gouv.fr/media/9530
+_PUBLISHED_ELECTRIC_CARS = {2023: 1.200, 2024: 1.742, 2025: 2.271, 2026: 2.758}
+# Main homes heated with gas, then with oil or bottled gas, in %. CEREN and SDES:
+# https://www.statistiques.developpement-durable.gouv.fr/media/6410
+_PUBLISHED_HOMES = {2023: (35.79, 8.76), 2024: (35.14, 7.94)}
+
+
+def _request(rate: float, start: int, end: int, **more: Any) -> dict[str, Any]:
+    return {
+        "template_name": _FLAT,
+        "policy": {"rate_schedule": {str(year): rate for year in range(start, end + 1)}},
+        "start_year": start,
+        "end_year": end,
+        "population_id": _POPULATION,
+        **more,
+    }
+
+
+def _run(api: TestClient, rate: float, start: int = 2026, end: int = 2035, **more: Any) -> str:
+    response = api.post("/api/runs", json=_request(rate, start, end, **more))
+    assert response.status_code == 200, response.text
+    return str(response.json()["run_id"])
+
+
+def _indicator(api: TestClient, kind: str, run_id: str) -> dict[str, Any]:
+    response = api.post(f"/api/indicators/{kind}", json={"run_id": run_id})
+    assert response.status_code == 200, response.text
+    body: dict[str, Any] = response.json()
+    return body
+
+
+def _equipment(api: TestClient, run_id: str) -> dict[tuple[str, int], dict[str, Any]]:
+    data = _indicator(api, "investment", run_id)["data"]
+    rows = [dict(zip(data, values, strict=True)) for values in zip(*data.values(), strict=True)]
+    return {(row["equipment"], row["year"]): row for row in rows}
+
+
+def test_the_equipment_of_past_years_is_the_published_one(api: TestClient) -> None:
+    """The tax in force since 2018, simulated from 2023: electric cars, homes on gas and on oil."""
+    owned = _equipment(api, _run(api, 44.6, 2023, 2026, investment_decisions=True))
+
+    for year, published in _PUBLISHED_ELECTRIC_CARS.items():
+        # The tenths leave out owners whose standard of living is unknown: 1.25 % and not 1.20 in 2023
+        assert owned["electric_cars", year]["policies"] == pytest.approx(published, abs=0.06), year
+    for year, (gas, oil) in _PUBLISHED_HOMES.items():
+        assert owned["gas_homes", year]["policies"] == pytest.approx(gas, abs=0.01)
+        assert owned["oil_homes", year]["policies"] == pytest.approx(oil, abs=0.01)
+
+
+def test_a_higher_tax_leads_to_more_electric_cars_and_fewer_homes_on_gas(api: TestClient) -> None:
+    owned = _equipment(api, _run(api, 100.0, investment_decisions=True))
+
+    first, last = owned["electric_cars", 2026], owned["electric_cars", 2035]
+    assert first["policies"] == first["current_law"]  # bought in 2026, on the road in 2027
+    assert last["current_law"] < last["policies"] < last["current_law"] + 0.5
+    assert last["lowest"] < last["policies"] < last["highest"]
+    assert last["policies_d10"] > 2 * last["policies_d1"]
+    gas = owned["gas_homes", 2035]
+    assert gas["current_law"] - 1 < gas["policies"] < gas["current_law"]
+    assert gas["lowest"] < gas["policies"] < gas["highest"]
+    # Oil boilers are barred: the tax has nothing left to change
+    assert owned["oil_homes", 2035]["policies"] == owned["oil_homes", 2035]["current_law"]
+
+
+def test_the_tax_in_force_changes_no_purchase_and_no_income(api: TestClient) -> None:
+    run_id = _run(api, 44.6, investment_decisions=True)
+    for row in _equipment(api, run_id).values():
+        assert row["policies"] == pytest.approx(row["current_law"])
+    effects = _indicator(api, "effects", run_id)["data"]
+    assert effects["mean_effect"] == pytest.approx([0.0] * len(effects["year"]), abs=1e-6)
+
+
+def test_revenue_follows_what_still_burns_fuel(api: TestClient) -> None:
+    """By hand for 2030: the energy of 2017, times the part of the equipment that still burns it."""
+    without = _indicator(api, "effects", _run(api, 100.0))["data"]
+    run_id = _run(api, 100.0, investment_decisions=True)
+    with_purchases = _indicator(api, "effects", run_id)["data"]
+    owned = _equipment(api, run_id)
+
+    households = 2_947_840
+    litres_and_m3 = {  # first and last tenths: petrol, diesel, oil, gas
+        1: (197.785, 410.779, 126.593, 271.453),
+        10: (437.226, 908.073, 223.706, 723.65),
+    }
+    for tenth, (petrol, diesel, oil, gas) in litres_and_m3.items():
+        column = f"policies_d{tenth}"
+        cars = (100 - owned["electric_cars", 2030][column]) / (100 - 0.104)
+        tonnes = (petrol * 2.32 + diesel * 2.62) / 1000 * cars
+        tonnes += oil * 2.65 / 1000 * owned["oil_homes", 2030][column] / 12.37
+        tonnes += gas * 2.086 / 1000 * owned["gas_homes", 2030][column] / 35.71
+        paid = 100 * tonnes
+        result = deps.get_result_cache().get(run_id)
+        assert result is not None and result.panel_output is not None
+        table = result.panel_output.table.to_pylist()
+        row = next(r for r in table if r["year"] == 2030 and int(r["household_id"]) == tenth)
+        assert row["carbon_tax"] == pytest.approx(paid, rel=1e-4)
+        assert row["household_weight"] == households
+
+    in_2030 = without["year"].index(2030)
+    assert 0.8 < with_purchases["revenue"][in_2030] / without["revenue"][in_2030] < 0.9
+    # The law in force is taxed on less energy too, so a reform weighs less on incomes
+    assert without["mean_effect"][in_2030] < with_purchases["mean_effect"][in_2030] < 0
+
+
+def test_the_range_covers_the_data_and_the_purchases(api: TestClient) -> None:
+    run_id = _run(api, 100.0, investment_decisions=True)
+    data = _indicator(api, "sensitivity", run_id)["data"]
+    rows = [i for i, year in enumerate(data["year"]) if year == 2035]
+    names = [data["variant"][i] for i in rows]
+    assert {"central", "survey_consumption", "electric_cars_fast", "gas_homes_fast"} <= {*names}
+    assert len(names) == len(set(names))
+    effects = _indicator(api, "effects", run_id)["data"]
+    shown = effects["mean_effect"][effects["year"].index(2035)]
+    assert data["mean_effect_d0"][rows[names.index("central")]] == pytest.approx(shown)
+    fast = data["revenue"][rows[names.index("electric_cars_fast")]]
+    assert fast < data["revenue"][rows[names.index("central")]]
+    assert all(data["source"][i].strip() for i in rows)
+
+
+def test_several_taxes_and_no_comparison_work_too(api: TestClient) -> None:
+    """Two taxes of 50 EUR/t lead to the same purchases as one of 100."""
+    years = {str(year): 50.0 for year in range(2026, 2031)}
+    fuels = ["transport_fuel", "heating_fuel", "natural_gas"]
+    tax = {"policy_type": "carbon_tax", "rate_schedule": years, "covered_categories": fuels}
+    policies = [{"name": "one", **tax}, {"name": "two", **tax}]
+    request = _request(100.0, 2026, 2030, investment_decisions=True, compare_with="no_carbon_tax")
+    del request["template_name"], request["policy"]
+    response = api.post("/api/runs", json={**request, "policies": policies})
+    assert response.status_code == 200, response.text
+    two = _equipment(api, response.json()["run_id"])
+    one = _equipment(api, _run(api, 100.0, 2026, 2030, investment_decisions=True))
+    assert two["electric_cars", 2030]["policies"] == pytest.approx(one["electric_cars", 2030]["policies"])
+
+
+def test_the_manifest_holds_every_value_with_its_source(api: TestClient) -> None:
+    run_id = _run(api, 100.0, investment_decisions=True)
+    result = deps.get_result_cache().get(run_id)
+    assert result is not None
+    (entry,) = [e for e in result.manifest.assumptions if e["key"] == "investment_decisions"]
+    shown = api.get(f"/api/populations/{_POPULATION}/investment-decisions").json()
+
+    assert shown["available"] is True
+    recorded = {p["name"]: p for p in entry["value"]["parameters"]}
+    assert {p["name"] for p in shown["parameters"]} == set(recorded)
+    for parameter in shown["parameters"]:
+        assert parameter["source"].strip() and parameter["label"].strip() and parameter["unit"].strip()
+        assert recorded[parameter["name"]]["value"] == parameter["value"]
+    assert set(entry["value"]["equipment"]) == {str(year) for year in range(2026, 2036)}
+    assert "price of the new car" in " ".join(entry["value"]["assumptions"])
+
+    without = deps.get_result_cache().get(_run(api, 100.0))
+    assert without is not None
+    assert "investment_decisions" not in [e["key"] for e in without.manifest.assumptions]
+
+
+@pytest.mark.parametrize(
+    ("change", "why"),
+    [
+        ({"start_year": 2020, "end_year": 2024}, "2023"),
+        ({"population_id": "demo-quickstart-100"}, "does not describe"),
+        ({"population_id": None}, "population"),
+    ],
+)
+def test_what_cannot_be_simulated_is_refused_with_a_reason(
+    api: TestClient, change: dict[str, Any], why: str
+) -> None:
+    years = range(change.get("start_year", 2026), change.get("end_year", 2027) + 1)
+    request = _request(100.0, years[0], years[-1], investment_decisions=True)
+    response = api.post("/api/runs", json={**request, **change})
+    assert response.status_code == 422, response.text
+    problem = response.json()["detail"]
+    assert problem["what"] == "Investment decisions cannot be simulated"
+    assert why in problem["why"]
+    assert problem["fix"]
+
+
+@pytest.mark.parametrize("start", [2024, 2026])
+def test_a_year_without_a_rate_is_refused_with_or_without_purchases(api: TestClient, start: int) -> None:
+    """The templates have rates from 2026 to 2036 only: a longer run used to crash with purchases."""
+    for purchases in (False, True):
+        request = _request(100.0, 2026, 2036, investment_decisions=purchases)
+        response = api.post("/api/runs", json={**request, "start_year": start, "end_year": 2040})
+        assert response.status_code == 422, response.text
+        problem = response.json().get("detail", response.json())
+        assert problem["what"] == "Carbon tax cannot be computed"
+        assert f"no rate for {2024 if start == 2024 else 2037}" in problem["why"]
+        assert problem["fix"]
+
+
+def test_a_run_without_decisions_has_no_equipment_to_show(api: TestClient) -> None:
+    run_id = _run(api, 100.0, 2026, 2027)
+    assert _indicator(api, "effects", run_id)["metadata"]["investment_decisions"] is False
+    response = api.post("/api/indicators/investment", json={"run_id": run_id})
+    assert response.status_code == 422
+    other = api.get("/api/populations/demo-quickstart-100/investment-decisions").json()
+    assert (other["available"], other["parameters"]) == (False, [])
+    assert "does not describe" in other["why"]

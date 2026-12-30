@@ -24,6 +24,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/api/auth", () => ({ login: vi.fn() }));
 vi.mock("@/api/populations", () => ({
+  getInvestmentDecisions: vi.fn().mockResolvedValue({ available: false, why: null, first_year: null, parameters: [], assumptions: [] }),
   listPopulations: vi.fn(),
   getPopulationPreview: vi.fn(),
   getPopulationProfile: vi.fn(),
@@ -69,7 +70,6 @@ vi.mock("@/api/indicators", () => ({
   getIndicators: vi.fn(),
   comparePortfolios: vi.fn(),
 }));
-vi.mock("@/api/decisions", () => ({ getDecisionSummary: vi.fn() }));
 vi.mock("@/api/exports", () => ({ exportCsv: vi.fn(), exportParquet: vi.fn() }));
 
 // -----------------------------------------------------------------------
@@ -440,21 +440,6 @@ describe("Analyst Journey — cross-screen navigation", () => {
       const { createScenario, cloneScenario } = await import("@/api/scenarios");
       expect(createScenario).not.toHaveBeenCalled();
       expect(cloneScenario).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("Task 9.6 — AC-5: existing stage-4 screens preserved", () => {
-    it("renders empty-state for #results/decisions when no run result exists (AC-5)", async () => {
-      const user = userEvent.setup();
-      renderApp();
-      await authenticate(user);
-
-      window.location.hash = "#results/decisions";
-      window.dispatchEvent(new HashChangeEvent("hashchange"));
-
-      await waitFor(() => {
-        expect(screen.getByText(/no simulation run available/i)).toBeInTheDocument();
-      });
     });
   });
 

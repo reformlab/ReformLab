@@ -40,9 +40,6 @@ function makeContext(overrides: Partial<ValidationContext> = {}): ValidationCont
         startYear: 2025,
         endYear: 2030,
         seed: null,
-        investmentDecisionsEnabled: false,
-        logitModel: null,
-        discountRate: 0.03,
       },
       policyType: "carbon-tax",
       lastRunId: null,
@@ -50,6 +47,7 @@ function makeContext(overrides: Partial<ValidationContext> = {}): ValidationCont
     populations: [{ id: "fr-synthetic-2024", name: "FR 2024", households: 100000, source: "INSEE", year: 2024 }],
     dataFusionResult: null,
     portfolios: [{ name: "My Portfolio", description: "", version_id: "v1", policy_count: 1 }],
+    investment: null,
     ...overrides,
   };
 }
@@ -88,6 +86,22 @@ describe("ValidationGate — Story 20.5", () => {
       const onRun = vi.fn();
       render(<ValidationGate context={makeContext()} onRun={onRun} runLoading={false} />);
       expect(screen.getByRole("button", { name: /run simulation/i })).not.toBeDisabled();
+    });
+
+    it("blocks a run with investment decisions that the population cannot simulate, and says why", () => {
+      const context = makeContext({
+        investment: { available: false, why: "No cars here.", first_year: null, parameters: [], assumptions: [] },
+      });
+      const { scenario } = context;
+      const withDecisions = {
+        ...context,
+        scenario: { ...scenario!, engineConfig: { ...scenario!.engineConfig, investmentDecisions: true } },
+      };
+      const { rerender } = render(<ValidationGate context={context} onRun={vi.fn()} runLoading={false} />);
+      expect(screen.getByRole("button", { name: /run simulation/i })).toBeEnabled();
+      rerender(<ValidationGate context={withDecisions} onRun={vi.fn()} runLoading={false} />);
+      expect(screen.getByRole("button", { name: /run simulation/i })).toBeDisabled();
+      expect(screen.getByText("No cars here.")).toBeInTheDocument();
     });
 
     it("shows error message when no policy is chosen", () => {

@@ -15,6 +15,7 @@ import type { PopulationLibraryItem } from "@/api/types";
 // Mock all API dependencies
 vi.mock("@/api/auth", () => ({ login: vi.fn() }));
 vi.mock("@/api/populations", () => ({
+  getInvestmentDecisions: vi.fn().mockResolvedValue({ available: false, why: null, first_year: null, parameters: [], assumptions: [] }),
   listPopulations: vi.fn(),
   getPopulationPreview: vi.fn(),
   getPopulationProfile: vi.fn(),

@@ -15,6 +15,8 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { useAppState } from "@/contexts/AppContext";
+import { useInvestmentDecisions } from "@/hooks/useInvestmentDecisions";
+import { InvestmentDecisions } from "@/components/engine/InvestmentDecisions";
 import { RunSummaryPanel } from "@/components/engine/RunSummaryPanel";
 import { ValidationGate } from "@/components/engine/ValidationGate";
 import type { ComparisonPoint } from "@/api/types";
@@ -46,12 +48,15 @@ export function EngineStageScreen() {
   // Validation context — hook must be before early return
   // ============================================================================
 
+  const investment = useInvestmentDecisions(activeScenario?.populationIds[0] ?? "");
+
   const validationContext = useMemo(() => ({
     scenario: activeScenario,
     populations,
     dataFusionResult,
     portfolios,
-  }), [activeScenario, populations, dataFusionResult, portfolios]);
+    investment,
+  }), [activeScenario, populations, dataFusionResult, portfolios, investment]);
 
   // ============================================================================
   // Null state
@@ -243,6 +248,16 @@ export function EngineStageScreen() {
 
           <Separator />
 
+          <InvestmentDecisions
+            description={investment}
+            hasPopulation={primaryId !== ""}
+            startYear={startYear}
+            enabled={engineConfig.investmentDecisions ?? false}
+            onChange={(investmentDecisions) => { updateEngineConfig({ ...engineConfig, investmentDecisions }); }}
+          />
+
+          <Separator />
+
           {/* Random Seed */}
           <section className="space-y-3">
             <h3 className="text-sm font-semibold text-slate-700">Random Seed</h3>
@@ -274,11 +289,6 @@ export function EngineStageScreen() {
             </div>
           </section>
 
-          <Separator />
-
-          <p className="text-xs text-slate-500">
-            Households keep their car and heating system: buying new ones is not simulated yet.
-          </p>
         </div>
 
         {/* Right: summary + validation */}

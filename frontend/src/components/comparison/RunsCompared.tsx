@@ -19,7 +19,7 @@ import { Download } from "lucide-react";
 import { getEffects, getSensitivity } from "@/api/indicators";
 import type { EffectsResponse, SensitivityResponse } from "@/api/types";
 import { escapeCsvField } from "@/components/comparison/comparison-helpers";
-import { AXIS_TICK, CHART_COLORS, GRID_PROPS, TOOLTIP_STYLE } from "@/components/simulation/chart-theme";
+import { AXIS_TICK, CHART_COLORS, fromZero, GRID_PROPS, TOOLTIP_STYLE } from "@/components/simulation/chart-theme";
 import {
   COMPARISON_POINTS,
   money,
@@ -151,10 +151,12 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
   const year = chosenYear !== null && years.includes(chosenYear) ? chosenYear : years[0];
   const [reference, ...others] = loaded;
   const populations = new Set(loaded.map((run) => run.effects.metadata.population_name));
+  const purchases = new Set(loaded.map((run) => run.effects.metadata.investment_decisions));
   const bars = TENTHS.map((tenth) => ({
     tenth,
     ...Object.fromEntries(loaded.map((run) => [run.id, valueOf(run, `mean_effect_d${tenth}`, year)])),
   }));
+  const effects = loaded.flatMap((run) => TENTHS.map((tenth) => valueOf(run, `mean_effect_d${tenth}`, year) ?? 0));
 
   return (
     <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-3">
@@ -181,6 +183,12 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
           These runs use different populations: their differences do not come from the policies alone.
         </p>
       ) : null}
+      {purchases.size > 1 ? (
+        <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
+          Households buy cars and heating systems in {loaded.filter((run) => run.effects.metadata.investment_decisions).map((run) => run.label).join(", ")} only:
+          the differences do not come from the policies alone.
+        </p>
+      ) : null}
 
       {loaded.every((run) => sameSize(tenthsOf(run, year))) ? null : (
         <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">{UNEVEN_TENTHS}</p>
@@ -196,7 +204,7 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
           <BarChart data={bars} margin={{ top: 4, bottom: 0 }} barGap={2}>
             <CartesianGrid {...GRID_PROPS} vertical={false} />
             <XAxis dataKey="tenth" tick={AXIS_TICK} tickLine={false} axisLine={false} />
-            <YAxis tick={AXIS_TICK} tickLine={false} axisLine={false} tickFormatter={signed} width={56} />
+            <YAxis domain={fromZero(effects)} tick={AXIS_TICK} tickLine={false} axisLine={false} tickFormatter={signed} width={56} />
             <ReferenceLine y={0} stroke={AXIS_TICK.fill} />
             <Tooltip
               contentStyle={TOOLTIP_STYLE}

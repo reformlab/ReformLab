@@ -16,7 +16,7 @@
  */
 
 import type { StageKey, WorkspaceScenario } from "@/types/workspace";
-import { isValidStage, DEFAULT_TASTE_PARAMETERS, DEFAULT_TECHNOLOGY_SET } from "@/types/workspace";
+import { isValidStage } from "@/types/workspace";
 
 // ============================================================================
 // localStorage key constants (exported for test access)
@@ -47,50 +47,8 @@ export function loadScenario(): WorkspaceScenario | null {
   try {
     const raw = localStorage.getItem(SCENARIO_STORAGE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as WorkspaceScenario;
-
-    // Story 22.6: Migration logic for legacy scenarios (immutable - returns new object)
-    const needsTasteMigration = parsed.engineConfig?.tasteParameters === undefined;
-    const needsCalibrationMigration = parsed.engineConfig?.calibrationState === undefined;
-
-    // Story 27.6: Migration for stageTouched field
-    const needsStageTouchedMigration = parsed.stageTouched === undefined;
-    const needsInvestmentDecisionsMigration = parsed.engineConfig?.investmentDecisionsEnabled === false;
-
-    // Story 28.1 / AC-7: Migration for technologySet field
-    const needsTechnologySetMigration = parsed.engineConfig?.technologySet === undefined;
-
-    if (!needsTasteMigration && !needsCalibrationMigration && !needsStageTouchedMigration && !needsInvestmentDecisionsMigration && !needsTechnologySetMigration) {
-      return parsed;
-    }
-
-    // Build migrated engine config
-    const migratedEngineConfig = {
-      ...parsed.engineConfig,
-      tasteParameters: parsed.engineConfig?.tasteParameters ?? DEFAULT_TASTE_PARAMETERS,
-      calibrationState: parsed.engineConfig?.calibrationState ?? "not_configured",
-      // Story 28.1 / AC-7: Legacy scenarios with investmentDecisionsEnabled=true but no technologySet get DEFAULT_TECHNOLOGY_SET
-      ...(needsTechnologySetMigration && parsed.engineConfig?.investmentDecisionsEnabled === true
-        ? { technologySet: DEFAULT_TECHNOLOGY_SET }
-        : {}),
-    };
-
-    // Build migrated stageTouched
-    let migratedStageTouched = parsed.stageTouched ?? {};
-    if (needsInvestmentDecisionsMigration) {
-      // Legacy false → explicitly skipped, mark stage as touched
-      migratedStageTouched = {
-        ...migratedStageTouched,
-        engine: true, // engine stage touched (investment decisions explicitly skipped)
-      };
-    }
-
-    // Return new object with migrated fields (don't mutate parsed)
-    return {
-      ...parsed,
-      engineConfig: migratedEngineConfig,
-      stageTouched: migratedStageTouched,
-    };
+    const parsed = JSON.parse(raw) as WorkspaceScenario | null;
+    return parsed && { ...parsed, stageTouched: parsed.stageTouched ?? {} };
   } catch {
     return null;
   }
@@ -131,47 +89,7 @@ export function getSavedScenarios(): WorkspaceScenario[] {
     const raw = localStorage.getItem(SAVED_SCENARIOS_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as WorkspaceScenario[];
-
-    // Story 22.6 + Story 27.6 + Story 28.1: Migration logic for legacy scenarios (immutable - returns new objects)
-    return parsed.map((scenario) => {
-      const needsTasteMigration = scenario.engineConfig?.tasteParameters === undefined;
-      const needsCalibrationMigration = scenario.engineConfig?.calibrationState === undefined;
-      const needsStageTouchedMigration = scenario.stageTouched === undefined;
-      const needsInvestmentDecisionsMigration = scenario.engineConfig?.investmentDecisionsEnabled === false;
-      const needsTechnologySetMigration = scenario.engineConfig?.technologySet === undefined;
-
-      if (!needsTasteMigration && !needsCalibrationMigration && !needsStageTouchedMigration && !needsInvestmentDecisionsMigration && !needsTechnologySetMigration) {
-        return scenario;
-      }
-
-      // Build migrated engine config
-      const migratedEngineConfig = {
-        ...scenario.engineConfig,
-        tasteParameters: scenario.engineConfig?.tasteParameters ?? DEFAULT_TASTE_PARAMETERS,
-        calibrationState: scenario.engineConfig?.calibrationState ?? "not_configured",
-        // Story 28.1 / AC-7: Legacy scenarios with investmentDecisionsEnabled=true but no technologySet get DEFAULT_TECHNOLOGY_SET
-        ...(needsTechnologySetMigration && scenario.engineConfig?.investmentDecisionsEnabled === true
-          ? { technologySet: DEFAULT_TECHNOLOGY_SET }
-          : {}),
-      };
-
-      // Build migrated stageTouched
-      let migratedStageTouched = scenario.stageTouched ?? {};
-      if (needsInvestmentDecisionsMigration) {
-        // Legacy false → explicitly skipped, mark stage as touched
-        migratedStageTouched = {
-          ...migratedStageTouched,
-          engine: true, // engine stage touched (investment decisions explicitly skipped)
-        };
-      }
-
-      // Return new object with migrated fields (don't mutate parsed)
-      return {
-        ...scenario,
-        engineConfig: migratedEngineConfig,
-        stageTouched: migratedStageTouched,
-      };
-    });
+    return parsed.map((scenario) => ({ ...scenario, stageTouched: scenario.stageTouched ?? {} }));
   } catch {
     return [];
   }

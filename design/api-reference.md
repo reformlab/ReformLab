@@ -57,6 +57,7 @@ Execute a simulation synchronously. Blocks until complete (<10s for 100k househo
 | `policies` | `list[PortfolioPolicyRequest]?` | `null` | Policies simulated together as they are given, saved or not |
 | `policy_type` | `string?` | `null` | For metadata recording |
 | `compare_with` | `current_law` or `no_carbon_tax` | `current_law` | Starting point of the effects on households, recorded in the manifest |
+| `investment_decisions` | `bool` | `false` | Households buy cars and heating systems over the years. Needs a population that describes them, see `GET /api/populations/{id}/investment-decisions` |
 
 **Response (200) — `RunResponse`:**
 
@@ -125,6 +126,12 @@ Compute an indicator from a cached simulation result.
 | `excluded_count` | `int` | Rows excluded due to missing data |
 
 **Errors:** `422` invalid type or welfare without comparison; `404` unknown run_id; `409` panel data evicted.
+
+### `POST /api/indicators/investment`
+
+What households own each year in a run with `investment_decisions`: `electric_cars` (% of cars), `gas_homes` and `oil_homes` (% of main homes). Same request and response as above. `data` has one row per equipment and year, with the share under the policies, under the law in force, the ends of the range (`lowest`, `highest`), and the share of each tenth (`policies_d1` to `policies_d10`).
+
+**Errors:** `404` unknown run_id; `422` the run was made without investment decisions.
 
 ---
 
@@ -477,44 +484,6 @@ Execute the population generation pipeline.
 
 ---
 
-## Decisions
-
-### `POST /api/decisions/summary`
-
-Aggregate decision outcomes from a simulation that included discrete choice domains.
-
-**Request (`DecisionSummaryRequest`):**
-
-| Field | Type | Default | Description |
-|-------|------|---------|-------------|
-| `run_id` | `string` | — | Simulation run with decision data |
-| `domain_name` | `string?` | `null` | Filter to one domain (`vehicle`, `heating`), or null for all |
-| `group_by` | `string?` | `null` | Only `"decile"` is supported |
-| `group_value` | `string?` | `null` | Decile number `"1"`–`"10"` |
-| `year` | `int?` | `null` | If set, include mean probabilities for that year |
-
-**Response (200) — `DecisionSummaryResponse`:**
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `run_id` | `string` | Echo of input |
-| `domains` | `list[DomainSummary]` | Per-domain summaries |
-| `metadata` | `dict` | `{start_year, end_year}` |
-| `warnings` | `list[str]` | Non-fatal warnings |
-
-**`DomainSummary`:**
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `domain_name` | `string` | `"vehicle"` or `"heating"` |
-| `alternative_ids` | `list[str]` | e.g. `["keep_current", "buy_ev", ...]` |
-| `alternative_labels` | `dict[str, str]` | Human-readable labels |
-| `yearly_outcomes` | `list[YearlyOutcome]` | Per-year counts, percentages, and optional mean probabilities |
-
-**Errors:** `404` unknown run; `409` evicted data; `422` no decision data, invalid group_by, or unknown domain.
-
----
-
 ## Exports (Legacy)
 
 These endpoints duplicate the result export functionality. Prefer `GET /api/results/{run_id}/export/csv` instead.
@@ -556,3 +525,15 @@ List the populations: those of `data/populations/`, the uploaded ones and the on
 ## OpenAPI
 
 The full OpenAPI specification is available at `GET /api/openapi.json` and the interactive Swagger UI at `GET /api/docs`.
+
+### `GET /api/populations/{population_id}/investment-decisions`
+
+Whether a run can simulate the cars and heating systems that households buy, and every value it would use.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `available` | `bool` | The population has an `investment.json` |
+| `why` | `string?` | The reason when it is not available |
+| `first_year` | `int?` | First year a run can start |
+| `parameters` | `list` | `name`, `label`, `value`, `unit`, `source`, `assumption` (or null) and `tested_range` (or null) |
+| `assumptions` | `list[str]` | What the model leaves out |

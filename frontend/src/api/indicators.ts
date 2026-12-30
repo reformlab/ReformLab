@@ -8,6 +8,7 @@ import type {
   IndicatorRequest,
   IndicatorResponse,
   IndicatorType,
+  InvestmentResponse,
   PortfolioComparisonRequest,
   PortfolioComparisonResponse,
   SensitivityResponse,
@@ -24,6 +25,14 @@ export async function getEffects(runId: string): Promise<EffectsResponse> {
 /** The same policy with each documented alternative to the inputs of the population. */
 export async function getSensitivity(runId: string): Promise<SensitivityResponse> {
   return apiFetch<SensitivityResponse>("/api/indicators/sensitivity", {
+    method: "POST",
+    body: JSON.stringify({ run_id: runId }),
+  });
+}
+
+/** Cars and heating systems of households, each year of a run with investment decisions. */
+export async function getInvestment(runId: string): Promise<InvestmentResponse> {
+  return apiFetch<InvestmentResponse>("/api/indicators/investment", {
     method: "POST",
     body: JSON.stringify({ run_id: runId }),
   });

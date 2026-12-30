@@ -10,7 +10,6 @@ import { WorkspaceLayout } from "@/components/layout/WorkspaceLayout";
 import { TopBar } from "@/components/layout/TopBar";
 import { PasswordPrompt } from "@/components/auth/PasswordPrompt";
 import { SimulationRunnerScreen } from "@/components/screens/SimulationRunnerScreen";
-import { BehavioralDecisionViewerScreen } from "@/components/screens/BehavioralDecisionViewerScreen";
 import { ComparisonDashboardScreen } from "@/components/screens/ComparisonDashboardScreen";
 import { ResultsOverviewScreen } from "@/components/screens/ResultsOverviewScreen";
 import { PoliciesStageScreen } from "@/components/screens/PoliciesStageScreen";
@@ -146,21 +145,6 @@ function Workspace() {
           results={results}
           onBack={() => { navigateTo("results"); }}
           activeScenarioId={activeScenario?.id ?? null}
-        />
-      );
-    }
-    if (activeSubView === "decisions") {
-      if (!lastRun) {
-        return (
-          <div className="flex flex-col items-center justify-center gap-3 p-12 text-center">
-            <p className="text-sm text-slate-500">No simulation run available. Run a simulation first to view behavioral decisions.</p>
-          </div>
-        );
-      }
-      return (
-        <BehavioralDecisionViewerScreen
-          runId={lastRun.run_id}
-          onBack={() => { navigateTo("results"); }}
         />
       );
     }

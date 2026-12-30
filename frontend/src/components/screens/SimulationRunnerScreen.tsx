@@ -149,6 +149,7 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
         population_id: populationId,
         seed: activeScenario.engineConfig.seed ?? undefined,
         compare_with: activeScenario.engineConfig.compareWith ?? "current_law",
+        investment_decisions: activeScenario.engineConfig.investmentDecisions ?? false,
       });
 
       clearTimer();
@@ -292,6 +293,11 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
               <span className="text-slate-500">Compared with</span>
               <span className="font-medium text-slate-800">
                 {COMPARISON_POINTS[activeScenario.engineConfig.compareWith ?? "current_law"]}
+              </span>
+
+              <span className="text-slate-500">Investment decisions</span>
+              <span className="font-medium text-slate-800">
+                {activeScenario.engineConfig.investmentDecisions ? "Simulated" : "Not simulated"}
               </span>
             </div>
 
