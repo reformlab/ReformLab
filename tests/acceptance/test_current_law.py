@@ -67,7 +67,7 @@ def test_the_tax_in_force_changes_nothing(api: TestClient) -> None:
 def test_a_reform_has_the_effect_of_the_rate_it_adds(api: TestClient) -> None:
     """100 EUR/t compared with the law is 55.4 EUR/t compared with nothing, tenth by tenth."""
     reform = _effects(api, _run(api, 100.0))
-    added = _effects(api, _run(api, 55.4, compare_with="no_carbon_tax"))
+    added = _effects(api, _run(api, 55.4, compare_with="none"))
     assert reform["mean_effect"] == pytest.approx(added["mean_effect"])
     assert reform["mean_effect"][1] < -100
     assert reform["budget"] == pytest.approx(added["revenue"])
@@ -76,22 +76,22 @@ def test_a_reform_has_the_effect_of_the_rate_it_adds(api: TestClient) -> None:
 def test_paying_the_whole_tax_back_costs_the_state_the_tax_in_force(api: TestClient) -> None:
     """Households no longer bear 44.6 EUR/t, and the State loses what it brought in."""
     dividend = _effects(api, _run(api, 100.0, _DIVIDEND))
-    in_force = _effects(api, _run(api, 44.6, compare_with="no_carbon_tax"))
+    in_force = _effects(api, _run(api, 44.6, compare_with="none"))
     assert dividend["budget"][0] == pytest.approx(-in_force["revenue"][0])
     assert dividend["mean_effect"][0] == pytest.approx(in_force["revenue"][0] / _HOUSEHOLDS)
 
 
 def test_the_answer_and_the_manifest_say_what_the_reform_is_compared_with(api: TestClient) -> None:
-    by_default, chosen = _run(api, 100.0), _run(api, 100.0, compare_with="no_carbon_tax")
+    by_default, chosen = _run(api, 100.0), _run(api, 100.0, compare_with="none")
 
     law = _stated(by_default)
     assert law["is_default"] is True
     assert (law["value"]["point"], law["value"]["rate_eur_per_tonne"]) == ("current_law", 44.6)
     assert "Guide 2026" in law["source"]["en"]
     assert "heating gas" in law["value"]["assumption"]["en"]
-    assert (_stated(chosen)["value"], _stated(chosen)["is_default"]) == ({"point": "no_carbon_tax"}, False)
+    assert (_stated(chosen)["value"], _stated(chosen)["is_default"]) == ({"point": "none"}, False)
 
-    for run_id, point, rate in ((by_default, "current_law", 44.6), (chosen, "no_carbon_tax", None)):
+    for run_id, point, rate in ((by_default, "current_law", 44.6), (chosen, "none", None)):
         about = _indicator(api, "effects", run_id)["metadata"]
         assert (about["compared_with"], about["current_law_rate"]) == (point, rate)
         assert _indicator(api, "sensitivity", run_id)["metadata"]["compared_with"] == point
@@ -180,6 +180,6 @@ def test_a_policy_set_is_compared_with_the_law_too(api: TestClient) -> None:
     effects = _effects(api, response.json()["run_id"])
     homes = {"rate_schedule": {str(year): 55.4 for year in _YEARS}}
     homes_only = {**homes, "covered_categories": ["heating_fuel", "natural_gas"]}
-    added = _effects(api, _run(api, 55.4, policy=homes_only, compare_with="no_carbon_tax"))
+    added = _effects(api, _run(api, 55.4, policy=homes_only, compare_with="none"))
     assert effects["mean_effect"] == pytest.approx(added["mean_effect"])
     assert effects["budget"] == pytest.approx(added["revenue"])

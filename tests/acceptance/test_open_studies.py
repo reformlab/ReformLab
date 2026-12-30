@@ -61,7 +61,7 @@ def test_the_energy_voucher_of_2021_has_the_documented_gaps(api: TestClient) -> 
             "population_id": uploaded.json()["id"],
             "start_year": 2021,
             "end_year": 2021,
-            "compare_with": "no_carbon_tax",
+            "compare_with": "none",
         },
     )
     assert run.status_code == 200, run.text

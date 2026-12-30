@@ -170,7 +170,7 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
   const words = wordsOf(metadata);
   const reform = metadata.compared_with === "tax_law";
   const { tax, voucher } = kindsOf(metadata.policy_types);
-  const sent = metadata.energy_voucher?.sent;
+  const takeUp = metadata.energy_voucher?.take_up;
   const point = pointOf(metadata.compared_with, metadata.policy_types);
   const years = [...new Set(data.year)];
   const year = chosenYear !== null && years.includes(chosenYear) ? chosenYear : years[0];
@@ -193,7 +193,7 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
   const households = data.households[first];
   const [revenue, spending, entitled] = [data.revenue[first], data.spending[first], data.entitled?.[first] ?? null];
   const rangeAt = (name: RangeColumn | null) => (name === null ? null : rangeOf(sensitivity, name, year));
-  const budget = metadata.compared_with !== "no_carbon_tax" && metadata.weighted ? data.budget[first] : null;
+  const budget = metadata.compared_with !== "none" && metadata.weighted ? data.budget[first] : null;
   const average: KeyFigure[] = everyone
     ? [{ label: words.everyone, column: "mean_effect_d0", value: everyone.effect, format: signed }]
     : [];
@@ -282,11 +282,8 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
           <Source text={metadata.official_cost.source} />
         </p>
       ) : reform || voucher ? <p className="text-xs font-medium text-amber-800">{words.notVerified}</p> : null}
-      {sent ? (
-        <p className="text-xs text-slate-700">
-          {t.voucher.sent(sent.year, formatCount(sent.vouchers), formatTotal(sent.spending), say(sent.scope))}{" "}
-          <Source text={sent.source} />
-        </p>
+      {takeUp ? (
+        <p className="text-xs text-slate-700">{say(takeUp.text)} (<Source text={takeUp.source} />)</p>
       ) : null}
       {metadata.energy_voucher && metadata.energy_voucher.failed_checks.length > 0 ? (
         <div className="text-xs text-amber-800">
@@ -336,6 +333,9 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
         ) : (
           <p role="status" className="py-4 text-xs text-slate-500">{words.loadingGroups}</p>
         )}
+        {chosen && byColumn?.warnings.map(say).map((warning) => (
+          <p key={warning} className="mt-2 text-xs font-medium text-amber-800">{warning}</p>
+        ))}
       </div>
 
       <p className="text-xs text-slate-500">

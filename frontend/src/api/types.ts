@@ -26,7 +26,7 @@ export interface RunRequest {
 export type Keep = "households" | "groups";
 
 /** What the effects of a run are compared with: the carbon tax in force, or none. */
-export type ComparisonPoint = "current_law" | "no_carbon_tax";
+export type ComparisonPoint = "current_law" | "none";
 
 export type MemoryCheckRequest = Pick<RunRequest, "start_year" | "end_year" | "population_id">;
 
@@ -99,9 +99,9 @@ export interface EffectsResponse {
     /** Empty for an old run that did not record its policies. */
     policy_types: string[];
     compared_with: StartingPoint;
-    /** What is known of the energy voucher in real life, and what this population is known to get wrong. */
+    /** Who gets the vouchers here and in real life, and what this population is known to get wrong. */
     energy_voucher: {
-      sent: { year: number; vouchers: number; spending: number; scope: Text; source: string };
+      take_up: { text: Text; source: string };
       failed_checks: RecipeCheck[];
     } | null;
     /** What the State expected the policy to cost, in EUR, and how far from it this run is. Null when no figure is known. */
@@ -124,6 +124,8 @@ export interface GroupEffectsResponse {
     mean_income: number[];
     mean_effect: number[];
   };
+  /** What these groups cannot say. */
+  warnings: Written[];
 }
 
 export type Equipment = "electric_cars" | "gas_homes" | "oil_homes";

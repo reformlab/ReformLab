@@ -28,7 +28,7 @@ const populationText = (run: ResultListItem): string =>
 /** The choices of step 3 that are not the usual ones. */
 const choicesOf = (run: ResultListItem): string[] => [
   ...(run.investment_decisions ? [t.runs.purchases] : []),
-  ...(run.compare_with === "no_carbon_tax"
+  ...(run.compare_with === "none"
     ? [t.runs.comparedWith(t.points[pointOf(run.compare_with, run.policies.map(({ policy_type }) => policy_type))])]
     : []),
 ];

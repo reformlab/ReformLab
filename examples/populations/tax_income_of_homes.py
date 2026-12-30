@@ -52,14 +52,15 @@ class Choices(NamedTuple):
 
 
 CEILINGS_2021 = (5600.0, 6700.0, 7700.0, 10800.0)
+HIGHEST_CEILING = 20_000  # EUR by tax unit: a table cannot say who a higher one would help
 
 
 def limits_every(step: int) -> np.ndarray:
     """Return the limits of the tax incomes by tax unit that a table tells apart.
 
-    The ceilings of the law are among them. The homes above 20,000 EUR are together: no ceiling can be higher.
+    The ceilings of the law are among them. The homes above ``HIGHEST_CEILING`` are together.
     """
-    return np.unique(np.r_[np.arange(0, 20_001, step), CEILINGS_2021, CEILINGS])
+    return np.unique(np.r_[np.arange(0, HIGHEST_CEILING + 1, step), CEILINGS_2021, CEILINGS])
 
 
 def incomes_between(limits: np.ndarray) -> np.ndarray:
@@ -67,8 +68,8 @@ def incomes_between(limits: np.ndarray) -> np.ndarray:
     return np.r_[(limits[1:] + limits[:-1]) / 2, 25_000]
 
 
-# When a user moves the four ceilings, 250 EUR gives the vouchers and the spending within 1.4 % of what
-# 25 EUR gives, 500 EUR within 3.3 %: see design/lot-10.md
+# The households of a cell are then spread between its limits: when a ceiling moves, the change is that of
+# cells of 10 EUR, to within 20,000 households and 1.3 million EUR. See design/lot-10.md
 STEP = 250
 LIMITS = limits_every(STEP)
 RARE = 1e-4  # a smaller share of the homes of a tenth is left to the others

@@ -362,7 +362,7 @@ export const en = {
     comparedWith: "Effects compared with",
     compareWith: {
       current_law: "Today's law: the carbon tax already in fuel prices",
-      no_carbon_tax: "No carbon tax at all",
+      none: "No carbon tax at all",
     } as Record<ComparisonPoint, string>,
     comparedWithLaw: (year: number) => `The law applied to the incomes of ${year}, without the reform`,
     keptOnServer: "Results kept on the server",
@@ -453,13 +453,13 @@ export const en = {
 
   /** What the effects start from, as a thing then in a sentence, and how tenths are sorted. */
   points: {
-    current_law: "today's law", no_carbon_tax: "no carbon tax", no_voucher: "no energy voucher",
+    current_law: "today's law", no_tax: "no carbon tax", no_voucher: "no energy voucher",
     no_tax_nor_voucher: "no carbon tax and no energy voucher", tax_law: "the law before the reform",
-  } as Record<StartingPoint | "no_voucher" | "no_tax_nor_voucher", string>,
+  } as Record<Exclude<StartingPoint, "none"> | "no_tax" | "no_voucher" | "no_tax_nor_voucher", string>,
   under: {
-    current_law: "under today's law", no_carbon_tax: "without a carbon tax", no_voucher: "without an energy voucher",
+    current_law: "under today's law", no_tax: "without a carbon tax", no_voucher: "without an energy voucher",
     no_tax_nor_voucher: "without a carbon tax or an energy voucher", tax_law: "before the reform",
-  } as Record<StartingPoint | "no_voucher" | "no_tax_nor_voucher", string>,
+  } as Record<Exclude<StartingPoint, "none"> | "no_tax" | "no_voucher" | "no_tax_nor_voucher", string>,
   sorted: {
     standard_of_living: {
       lowest: "lowest standard of living",
@@ -578,8 +578,6 @@ export const en = {
     eachReplaces: "Each run replaces the tax, the voucher or both, depending on its policies. A tax also replaces the one of today on the fuels that it leaves out.",
     cost: "Cost of the vouchers",
     entitled: "Households entitled to the voucher",
-    sent: (year: number, count: string, cost: string, where: string) =>
-      `Here, every household entitled to the voucher gets it. In ${year}, the State sent ${count}, for ${cost} (${where}). Source:`,
     knownErrors: "Known errors on the energy voucher, explained in step 2 under Sources and checks:",
     knownError: (name: string, ours: string, published: string, unit: string) => `${name}: ${ours} here, ${published} published (${unit})`,
   },

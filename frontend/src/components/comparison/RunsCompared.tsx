@@ -314,9 +314,10 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
 }
 
 function Cell({ value, format, range }: { value: number | null; format: (value: number) => string; range: string | null }) {
+  if (value === null) return <td className="py-1 pl-3">—</td>;
   return (
     <td className="whitespace-nowrap py-1 pl-3">
-      {value === null ? "—" : format(value)}
+      {format(value)}
       {range ? <span className="block text-slate-500">{range}</span> : null}
     </td>
   );

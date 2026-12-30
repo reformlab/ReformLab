@@ -61,7 +61,7 @@ describe("RunsCompared", () => {
   });
 
   it("does not compare runs that do not start from the same point", async () => {
-    serve(withB({ comparedWith: "no_carbon_tax" }));
+    serve(withB({ comparedWith: "none" }));
     compare();
     expect(
       await screen.findByText(
@@ -85,6 +85,22 @@ describe("RunsCompared", () => {
       "€1,000from €900 to €1,000", "€2,000from €1,800 to €2,000", "€1,000from €900 to €1,000",
     ]);
     expect(screen.queryByText("Change in the State budget, before VAT")).not.toBeInTheDocument();
+  });
+
+  it("compares an energy voucher with a carbon tax when both are measured from today's law", async () => {
+    serve(withB({ policyTypes: ["energy_voucher"] }));
+    const { unmount } = compare();
+    expect(await screen.findByText(/^Compared with today's law/)).toHaveTextContent(
+      "Today's law also has the energy voucher of 2025. Each run replaces the tax, the voucher or both, depending on its policies.",
+    );
+    expect(await line("Households entitled to the voucher")).toEqual(["—", "20", "—"]);
+    // No range where there is no figure
+    expect(await line("Tax paid by households, before VAT")).toEqual(["€5.0 bnfrom €4.5 bn to €5.0 bn", "—", "—"]);
+    unmount();
+
+    serve(withB({ policyTypes: ["energy_voucher"], comparedWith: "none" }));
+    compare();
+    expect(await screen.findByText(/Policy B is compared with no energy voucher/)).toBeInTheDocument();
   });
 
   it("gives no State budget for a file without weights", async () => {

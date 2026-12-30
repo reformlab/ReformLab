@@ -31,7 +31,7 @@ from reformlab.server.models import (
     IndicatorRequest,
     IndicatorResponse,
 )
-from reformlab.templates.energy_voucher import SENT
+from reformlab.templates.energy_voucher import POPULATION, TAKE_UP, TAKE_UP_SOURCE
 from reformlab.text import Refusal, Text, said
 
 if TYPE_CHECKING:
@@ -133,7 +133,7 @@ def compute_effects(
             "official_cost": _official_cost(metadata, -balance[rows[0]["year"]]),
             "energy_voucher": _about_vouchers(about) if "entitled" in rows[0] else None,
         },
-        warnings=[],
+        warnings=_not_by(about, body.group_by) if "entitled" in rows[0] else [],
     )
 
 
@@ -154,9 +154,26 @@ def _official_cost(metadata: ResultMetadata, cost: float) -> dict[str, Any] | No
 
 
 def _about_vouchers(recipe: dict[str, Any]) -> dict[str, Any]:
-    """Return what must be read next to the vouchers of a run: those sent, and what is known to be wrong."""
+    """Return what must be read next to the vouchers of a run: who gets one, and what is known to be wrong."""
     checks = [check for check in recipe.get("checks", []) if check.get("policy") == "energy_voucher"]
-    return {"sent": SENT, "failed_checks": [check for check in checks if not check["passed"]]}
+    return {
+        "take_up": {"text": TAKE_UP, "source": TAKE_UP_SOURCE},
+        "failed_checks": [check for check in checks if not check["passed"]],
+    }
+
+
+def _not_by(recipe: dict[str, Any], column: str | None) -> list[Text]:
+    """Warn when the groups of a column say nothing about who is entitled to a voucher."""
+    if column not in recipe.get("energy_voucher", {}).get("not_by", []):
+        return []
+    return [
+        Text(
+            "Energy voucher: do not conclude on who is entitled to it in these groups. In a tenth, this "
+            "population gives them all the same tax incomes.",
+            "Chèque énergie : ne concluez pas sur ceux qui y ont droit dans ces groupes. Dans un dixième, "
+            "cette population leur donne à tous les mêmes revenus fiscaux.",
+        )
+    ]
 
 
 @router.post("/investment", response_model=IndicatorResponse)
@@ -259,14 +276,16 @@ def compute_sensitivity(
         ) from exc
     variants_path = data_path.parent / SENSITIVITY_FILE
     if not variants_path.exists():
+        voucher = any(policy.policy_type == "energy_voucher" for policy in policies)
+        advised = POPULATION if voucher else BEST_DOCUMENTED
         raise unavailable(
             Text(
                 "This population documents no alternative inputs",
                 "Cette population ne documente aucune autre valeur possible de ses données",
             ),
             Text(
-                f"Simulate on a population that documents some, such as '{BEST_DOCUMENTED.en}'",
-                f"Simulez sur une population qui en documente, comme « {BEST_DOCUMENTED.fr} »",
+                f"Simulate on a population that documents some, such as '{advised.en}'",
+                f"Simulez sur une population qui en documente, comme « {advised.fr} »",
             ),
         )
 
@@ -316,7 +335,10 @@ def compute_sensitivity(
                         "This population gives no other value for what decides who is entitled to a voucher",
                         "Cette population ne donne pas d'autre valeur pour ce qui décide du droit au chèque",
                     ),
-                    Text("Choose fr-types-2019", "Choisissez fr-types-2019"),
+                    Text(
+                        f"Choose the population '{POPULATION.en}'",
+                        f"Choisissez la population « {POPULATION.fr} »",
+                    ),
                 )
             made_again = {
                 name: load_population(data_path.parent / name).tables["default"]

@@ -344,7 +344,7 @@ export const fr: Texts = {
     comparedWith: "Effets mesurés par rapport à",
     compareWith: {
       current_law: "La loi actuelle : la taxe carbone déjà comprise dans les prix",
-      no_carbon_tax: "L'absence de toute taxe carbone",
+      none: "L'absence de toute taxe carbone",
     },
     comparedWithLaw: (year) => `La loi appliquée aux revenus de ${year}, sans la réforme`,
     keptOnServer: "Résultats conservés sur le serveur",
@@ -434,11 +434,11 @@ export const fr: Texts = {
   },
 
   points: {
-    current_law: "la loi actuelle", no_carbon_tax: "l'absence de taxe carbone", no_voucher: "l'absence de chèque énergie",
+    current_law: "la loi actuelle", no_tax: "l'absence de taxe carbone", no_voucher: "l'absence de chèque énergie",
     no_tax_nor_voucher: "l'absence de taxe carbone et de chèque énergie", tax_law: "la loi avant la réforme",
   },
   under: {
-    current_law: "avec la loi actuelle", no_carbon_tax: "sans taxe carbone", no_voucher: "sans chèque énergie",
+    current_law: "avec la loi actuelle", no_tax: "sans taxe carbone", no_voucher: "sans chèque énergie",
     no_tax_nor_voucher: "sans taxe carbone ni chèque énergie", tax_law: "avant la réforme",
   },
   sorted: {
@@ -555,8 +555,6 @@ export const fr: Texts = {
     eachReplaces: "Chaque simulation remplace la taxe, le chèque ou les deux, selon ses politiques. Une taxe remplace aussi l'actuelle sur les énergies qu'elle ne taxe pas.",
     cost: "Coût des chèques",
     entitled: "Ménages qui ont droit au chèque",
-    sent: (year, count, cost, where) =>
-      `Ici, tous les ménages qui ont droit au chèque le reçoivent. En ${year}, l'État en a envoyé ${count}, pour ${cost} (${where}). Source :`,
     knownErrors: "Erreurs connues sur le chèque énergie, expliquées à l'étape 2, sous « Sources et vérifications » :",
     knownError: (name, ours, published, unit) => `${name} : ${ours} ici, ${published} publié (${unit})`,
   },

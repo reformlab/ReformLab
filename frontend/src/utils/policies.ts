@@ -44,9 +44,9 @@ export const kindsOf = (types: string[]): { tax: boolean; voucher: boolean } => 
 
 /** What the effects of these policies start from: without them, the words depend on what they are. */
 export function pointOf(compared: StartingPoint, types: string[]): keyof typeof t.points {
+  if (compared !== "none") return compared;
   const { tax, voucher } = kindsOf(types);
-  if (compared !== "no_carbon_tax" || !voucher) return compared;
-  return tax ? "no_tax_nor_voucher" : "no_voucher";
+  return !voucher ? "no_tax" : tax ? "no_tax_nor_voucher" : "no_voucher";
 }
 
 /** Whether a policy of this type can join these ones. */

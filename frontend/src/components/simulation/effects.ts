@@ -31,10 +31,10 @@ export function startingPoint(
   if (compared_with === "tax_law") return t.taxReform.start;
   const known = policies.length > 0;
   const { tax, voucher } = kindsOf(policy_types);
-  if (!tax) return compared_with === "no_carbon_tax" ? t.voucher.noneStart : t.voucher.todayStart;
+  if (!tax) return compared_with === "none" ? t.voucher.noneStart : t.voucher.todayStart;
   const [taxed, untaxed] = [fuelsText(fuelsOf(policies)), known ? fuelsOf(policies, false) : []];
   const some = untaxed.length > 0;
-  return (compared_with === "no_carbon_tax"
+  return (compared_with === "none"
     ? [voucher ? t.voucher.neitherStart : t.effects.noTaxStart, ...(some ? [t.effects.onlyTax(taxed)] : [])]
     : [
       t.effects.todayStart(formatRate(current_law_rate ?? 0), fuelsText(FUELS)),
