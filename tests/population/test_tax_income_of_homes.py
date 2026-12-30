@@ -13,6 +13,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 from census_2020_tax_households import homes, read_persons
+from energy_voucher_recipe import VARIANTS
 from tax_income_of_homes import (
     CEILINGS_2021,
     LIMITS,
@@ -93,24 +94,43 @@ def test_the_homes_with_a_voucher_are_those_of_the_study() -> None:
     assert with_voucher(Choices(same_rank=0.9), CEILINGS) == pytest.approx([5048, 754.0], abs=0.5)
 
 
-def test_moving_the_ceilings_gives_the_result_of_a_finer_table() -> None:
-    """What chose the size of the table: 1.4 % at worst, when the four ceilings move together."""
-    table = pq.read_table(FOLDER / "data.parquet")
-    weights, units = (table[name].to_numpy() for name in ("household_weight", "tax_units"))
-    size, income = np.searchsorted(UNITS, units), table["tax_income"].to_numpy() / units
-    fine = limits_every(25)
-    exact = homes_by_tax_income(limits=fine)[0]
-    # The tenths of the census are not quite even, those of the table are
-    exact *= weights.sum() / 10 / exact.sum(axis=(1, 2), keepdims=True)
+_TABLES = {"data.parquet": Choices(), **{f"{name}.parquet": choice for name, (choice, _) in VARIANTS.items()}}
 
-    gaps = []
-    for shift in range(-2000, 9001, 250):
-        ceilings = np.array(CEILINGS) + shift
-        voucher = np.c_[AMOUNTS, np.zeros(3)][size, np.digitize(income, ceilings)]
-        ours = np.array([weights @ (voucher > 0), weights @ voucher])
-        gaps.append(ours / _totals(exact, fine, ceilings) - 1)
-    assert np.abs(gaps).max() < 0.02
-    assert np.abs(gaps[8]).max() < 0.001  # the ceilings of the law
+
+@pytest.mark.parametrize("file", _TABLES)
+def test_a_small_move_of_the_ceilings_gives_the_change_of_a_finer_table(file: str) -> None:
+    """The results show a change, not a level: both are compared with cells of 10 EUR, in every table."""
+    assert sorted(_variants()) == sorted(_TABLES)[1:]
+    table = pq.read_table(FOLDER / file)
+    fine = limits_every(10)
+    homes = homes_by_tax_income(_TABLES[file], limits=fine)[0]
+    # The tenths of the census are not quite even, those of the table are
+    homes *= table["household_weight"].to_numpy().sum() / 10 / homes.sum(axis=(1, 2), keepdims=True)
+
+    def both(ceilings: np.ndarray) -> np.ndarray:
+        return np.array([entitled_and_spending(table, ceilings), _totals(homes, fine, ceilings)])
+
+    law = np.array(CEILINGS)
+    in_force = both(law)
+    for moved in (law + [0, 0, 0, 50], law + [0, 0, 0, 100], law - [0, 0, 0, 100], 1.01 * law, 1.1 * law):
+        ours, exact = both(moved) - in_force
+        assert ours == pytest.approx(exact, rel=0.05), moved
+
+    # The four ceilings together, by steps of 50 EUR: what the warning of the recipe says
+    levels = np.array([both(law + shift) for shift in range(-2000, 9001, 50)])
+    assert np.abs(levels[:, 0] / levels[:, 1] - 1).max() < 0.005
+    for steps in (1, 2, 5):  # 50, 100 and 250 EUR
+        changes = levels[steps:] - levels[:-steps]
+        households, spending = np.abs(changes[:, 0] - changes[:, 1]).max(axis=0)
+        assert households < 20_000 and spending < 1.3e6
+
+
+def entitled_and_spending(table: pa.Table, ceilings: np.ndarray) -> np.ndarray:
+    """Return the households entitled to a voucher with these ceilings, and what it costs."""
+    weights, units = (table[name].to_numpy() for name in ("household_weight", "tax_units"))
+    band = np.digitize(table["tax_income"].to_numpy() / units, ceilings)
+    voucher = np.c_[AMOUNTS, np.zeros(3)][np.searchsorted(UNITS, units), band]
+    return np.array([weights @ (voucher > 0), weights @ voucher])
 
 
 def test_splitting_a_type_changes_neither_its_households_nor_what_they_burn() -> None:
@@ -146,7 +166,7 @@ def test_the_checks_that_fail_are_known_with_their_value() -> None:
         "Households of tenth 3 entitled to the energy voucher in 2021": (6.8, 19.6),
         "Losers in tenth 1 with a carbon tax of 100 EUR/tCO2 and every voucher doubled": (28.6, 24.6),
     }
-    assert len(checks) == 8
+    assert len(checks) == 9
     for check in failed.values():
         assert check["explanation"]["en"].startswith("Known error, not corrected")
         assert check["explanation"]["fr"].startswith("Erreur connue, non corrigée")

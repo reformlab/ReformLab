@@ -13,6 +13,8 @@ import pytest
 from reformlab.governance.hashing import hash_file
 from reformlab.population.library import BEST_DOCUMENTED, PopulationLibrary, recipe_of
 from reformlab.population.table import PopulationError
+from reformlab.templates.energy_voucher import POPULATION
+from reformlab.text import Text
 from tests.populations import HOUSEHOLDS, make_population
 
 
@@ -43,10 +45,13 @@ def test_shipped_and_uploaded_populations_are_found(library: PopulationLibrary, 
     assert library.find("mine").origin == "uploaded"
 
 
-def test_the_population_that_refusals_advise_has_this_name() -> None:
-    shipped = Path(__file__).resolve().parents[2] / "data" / "populations" / "fr-deciles-2017"
+@pytest.mark.parametrize(
+    ("name", "advised"), [("fr-deciles-2017", BEST_DOCUMENTED), ("fr-types-2019", POPULATION)]
+)
+def test_the_populations_that_refusals_advise_have_this_name(name: str, advised: Text) -> None:
+    shipped = Path(__file__).resolve().parents[2] / "data" / "populations" / name
     title = json.loads((shipped / "recipe.json").read_text(encoding="utf-8"))["title"]
-    assert title == asdict(BEST_DOCUMENTED)
+    assert title == asdict(advised)
 
 
 def test_another_table_in_the_folder_changes_nothing(library: PopulationLibrary, tmp_path: Path) -> None:

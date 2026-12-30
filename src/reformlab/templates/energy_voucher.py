@@ -9,8 +9,8 @@ For each row, with ``r`` the reference tax income divided by the tax consumption
 Both are those of the tax household that holds the electricity contract: the rule since 2025. The
 voucher is computed here and not by OpenFisca, whose scale and rule are those of 2021.
 
-Every household entitled to the voucher gets it here. In real life, some never do: the answers of the
-server give the number of vouchers sent next to ours.
+Every household entitled to the voucher gets it here. In real life, some never do: ``TAKE_UP`` gives the
+number of vouchers sent, next to ours in the answers of the server.
 """
 
 from __future__ import annotations
@@ -50,20 +50,23 @@ LAW_YEARS = Text(
     "Le barème de 2025, inchangé quand il a été lu en décembre 2026, s'applique à chaque année simulée. Ce "
     "que décideront les prochaines lois de finances n'est pas connu.",
 )
-# What households received: not the same thing as the households entitled to the voucher
-SENT = {
-    "year": 2025,
-    "vouchers": 4_200_000,
-    "spending": 632_000_000,
-    "scope": Text("France, overseas included", "France, outre-mer compris"),
-    "source": "Sénat, rapport général n° 156 (2026-2027), tome III, annexe 11, volume 1, "
-    "https://www.senat.fr/rap/l26-156-311-1/l26-156-311-1_mono.html",
-}
-_TAKE_UP = Text(
-    "Every household entitled to the voucher gets it. In real life some do not: since 2025, part of them "
-    "must ask for it.",
-    "Chaque ménage qui a droit au chèque le reçoit. En réalité, certains ne le reçoivent pas : depuis 2025, "
-    "une partie d'entre eux doit le demander.",
+# What households received is not what they are entitled to. Without overseas: 4.2 million, less 35.3 % of
+# 769,000 households, the share with a voucher there in 2021 (DREES, Minima sociaux 2022, p. 281; census)
+TAKE_UP = Text(
+    "Every household entitled to the voucher gets it here. In real life some do not: since 2025, part of "
+    "them must ask for it. The State sent 4.2 million vouchers in 2025, for 632 million EUR: about 3.9 "
+    "million without overseas, by our calculation. In 2026, it sent 4.5 million before any request, for 682 "
+    "million EUR.",
+    "Ici, chaque ménage qui a droit au chèque le reçoit. En réalité, certains ne le reçoivent pas : depuis "
+    "2025, une partie d'entre eux doit le demander. L'État a envoyé 4,2 millions de chèques en 2025, pour "
+    "632 millions d'euros : environ 3,9 millions sans l'outre-mer, selon notre calcul. En 2026, il en a "
+    "envoyé 4,5 millions avant toute demande, pour 682 millions d'euros.",
+)
+# The name of fr-types-2019, advised by the refusals
+POPULATION = Text("French households in 1,680 types, 2019", "Ménages français en 1\u00a0680 types, 2019")
+TAKE_UP_SOURCE = (
+    "Sénat, rapport général n° 156 (2026-2027), tome III, annexe 11, volume 1, "
+    "https://www.senat.fr/rap/l26-156-311-1/l26-156-311-1_mono.html"
 )
 
 _CEILINGS = Text("Ceilings of income", "Plafonds de revenu")
@@ -83,13 +86,12 @@ _BANDS = (
     ),
 )
 
-# What a user can change. The bounds catch a typing mistake, except that of the ceilings: the shipped
-# populations put together the households above it, so a higher ceiling would give a wrong number.
+# What a user can change. Some populations also have a ceiling of their own: see ``check_population``
 VOUCHER_PARAMETERS = (
     *(
         Parameter(
             f"ceiling_{rank}", _CEILINGS, Text(f"{name.en} ceiling", f"{name.fr} plafond"), _PER_UNIT,
-            ceiling, 0, 20_000, LAW_SOURCE,
+            ceiling, 0, 100_000, LAW_SOURCE,
         )
         for rank, (name, ceiling) in enumerate(zip(_RANKS, CEILINGS, strict=True), start=1)
     ),
@@ -152,6 +154,33 @@ def check_scale(multipliers: Mapping[int, float], changes: Mapping[str, float]) 
             )
 
 
+def check_population(changes: Mapping[str, float], recipe: Mapping[str, Any]) -> None:
+    """Refuse a ceiling that a population cannot answer: it puts together the incomes above another one.
+
+    Raises:
+        Refusal: With the highest ceiling of the population.
+    """
+    most = recipe.get("energy_voucher", {}).get("highest_ceiling")
+    given = max(value for name, value in scale(changes).items() if name.startswith("ceiling"))
+    if most is None or given <= most:
+        return
+    ceiling, limit = number(given, ",.12g"), number(most, ",.12g")
+    raise Refusal(
+        Text(
+            f"This population cannot say who a ceiling of {ceiling.en} EUR would help",
+            f"Cette population ne permet pas de savoir qui un plafond de {ceiling.fr} € aiderait",
+        ),
+        Text(
+            f"It puts together all tax incomes above {limit.en} EUR by consumption unit",
+            f"Tous les revenus fiscaux de plus de {limit.fr} € par unité de consommation y sont ensemble",
+        ),
+        Text(
+            f"Give ceilings up to {limit.en}, or simulate on your own table",
+            f"Donnez des plafonds de {limit.fr} au plus, ou simulez sur votre propre tableau",
+        ),
+    )
+
+
 def simulate_energy_voucher(
     population: pa.Table, policy: EnergyVoucherParameters, year: int
 ) -> tuple[pa.Table, dict[str, Any]]:
@@ -180,9 +209,10 @@ def simulate_energy_voucher(
                 "habitants",
             ),
             Text(
-                "Choose fr-types-2019, or a table of households with the columns tax_income and tax_units",
-                "Choisissez fr-types-2019, ou un tableau de ménages avec les colonnes tax_income et "
-                "tax_units",
+                f"Choose the population '{POPULATION.en}', or your own table of households with the columns "
+                "tax_income and tax_units",
+                f"Choisissez la population « {POPULATION.fr} », ou votre propre tableau de ménages avec les "
+                "colonnes tax_income et tax_units",
             ),
         )
     if year not in policy.rate_schedule:
@@ -234,4 +264,4 @@ def simulate_energy_voucher(
     )
     if WEIGHT_COLUMN in columns:
         households = households.append_column(WEIGHT_COLUMN, population[WEIGHT_COLUMN])
-    return households, {"energy_voucher.take_up": _TAKE_UP}
+    return households, {"energy_voucher.take_up": TAKE_UP}

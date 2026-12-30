@@ -111,7 +111,7 @@ def test_the_same_run_kept_both_ways_has_the_same_figures(api: TestClient, popul
 
 def test_one_group_checked_by_hand(api: TestClient, population: str) -> None:
     """The tenants with no car are lines a, d and j: 390 households that emit 1, 1.5 and 1 tCO2."""
-    run_id = _run(api, population, keep="groups", group_by=["tenure", "cars"], compare_with="no_carbon_tax")
+    run_id = _run(api, population, keep="groups", group_by=["tenure", "cars"], compare_with="none")
     table = pq.read_table(_folder(run_id) / "groups.parquet")
     chosen = (pc.field("year") == 2026) & (pc.field("tenure") == "tenant") & (pc.field("cars") == 0)
     rows = table.filter(chosen).drop_columns(["tenure"]).to_pydict()
@@ -154,10 +154,10 @@ def test_the_comparison_with_the_law_counts_what_changes(api: TestClient, popula
 
 def test_tenths_follow_the_standard_of_living(api: TestClient, population: str) -> None:
     """Household g has 30,000 EUR for five persons: less by unit than b, c or d."""
-    by_unit = _run(api, population, compare_with="no_carbon_tax")
+    by_unit = _run(api, population, compare_with="none")
     cells = [line.split(",") for line in _HOUSEHOLDS.splitlines()]
     without_units = "\n".join(",".join(line[:6] + line[7:]) for line in cells)
-    by_income = _run(api, _upload(api, without_units), compare_with="no_carbon_tax")
+    by_income = _run(api, _upload(api, without_units), compare_with="none")
 
     answers = [_ask(api, "effects", run_id) for run_id in (by_unit, by_income)]
     assert [answer["metadata"]["tenths_by"] for answer in answers] == ["standard_of_living", "income"]
@@ -242,7 +242,7 @@ def test_the_columns_to_choose_from_are_described(api: TestClient, population: s
 
 
 def test_a_column_of_the_population_never_replaces_an_amount(api: TestClient, population: str) -> None:
-    run_id = _run(api, population, compare_with="no_carbon_tax", group_by=["population_carbon_tax"])
+    run_id = _run(api, population, compare_with="none", group_by=["population_carbon_tax"])
     panel = pq.read_table(_folder(run_id) / "panel.parquet").filter(pc.field("year") == 2026)
     assert panel["carbon_tax"].to_pylist()[:3] == pytest.approx([100.0, 200.0, 250.0])
     assert set(panel["population_carbon_tax"].to_pylist()) == {7, 8}

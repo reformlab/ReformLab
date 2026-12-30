@@ -224,6 +224,7 @@ def run_scenario(
     if policy.policy_type:
         recorded["policy_type"] = policy.policy_type
     population = population or _load_population_data(scenario.population_path)
+    _check_population([policy], population)
     check_group_by(population.tables.get("default"), group_by)
     adapter = adapter or create_adapter()
     computation = policy_step(adapter, population, PolicyConfig(policy=policy, name=scenario.template_name))
@@ -277,6 +278,7 @@ def run_policy_set(
     )
     memory_warnings = _check_before_run(scenario, skip_memory_check)
     population = _load_population_data(population_path)
+    _check_population([config.policy for config in portfolio.policies], population)
     check_group_by(population.tables.get("default"), group_by)
     computation = policy_set_step(adapter, population, portfolio)
     found = [*memory_warnings, *population.metadata.get("warnings", [])]
@@ -675,6 +677,20 @@ def load_population(path: Path | str) -> PopulationData:
         tables={"default": table.households},
         metadata={"source": str(path), "warnings": list(table.warnings)},
     )
+
+
+def _check_population(policies: Sequence[PolicyParameters], population: PopulationData) -> None:
+    """Refuse what the recipe of the population says that it cannot answer about these policies."""
+    from reformlab.population.library import DATA_FILES, RECIPE_FILE, read_recipe
+    from reformlab.templates.energy_voucher import check_population
+    from reformlab.templates.schema import EnergyVoucherParameters
+
+    data = Path(str(population.metadata.get("source", "")))
+    vouchers = [policy for policy in policies if isinstance(policy, EnergyVoucherParameters)]
+    if vouchers and data.name in DATA_FILES and (data.parent / RECIPE_FILE).is_file():
+        recipe = read_recipe(data.parent)
+        for voucher in vouchers:
+            check_population(voucher.changes, recipe)
 
 
 def _load_population_data(path: Path | None) -> PopulationData:

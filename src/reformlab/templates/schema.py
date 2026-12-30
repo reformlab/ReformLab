@@ -11,12 +11,13 @@ A type of policy is a class with its name::
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any, ClassVar
 
 from reformlab.templates.energy_voucher import VOUCHER_PARAMETERS, check_scale
 from reformlab.templates.energy_voucher import WHY_NO_OTHER as ONLY_THE_SCALE
-from reformlab.templates.exceptions import TemplateError
+from reformlab.templates.exceptions import PolicyError, TemplateError
 from reformlab.templates.parameters import Parameter, check_changes
 from reformlab.templates.tax_benefit import TAX_PARAMETERS, WHY_NO_OTHER
 from reformlab.text import Text, Written
@@ -58,6 +59,18 @@ def parameters_class(policy_type: str) -> type[PolicyParameters]:
             )
         )
     return _CLASSES[policy_type]
+
+
+def _refuse_unread(policy: PolicyParameters, names: Iterable[str], what: Text, instead: Text) -> None:
+    """Refuse the fields that this type of policy does not read: they would be left out without a word."""
+    for name in names:
+        if getattr(policy, name):
+            raise PolicyError(
+                Text(f"{what.en} has no {name}", f"{what.fr} n'a pas de {name}"),
+                Text("It would be left out of the calculation", "Le calcul n'en tiendrait pas compte"),
+                instead,
+                invalid_fields=(f"policy.{name}",),
+            )
 
 
 @dataclass(frozen=True)
@@ -103,6 +116,12 @@ class EnergyVoucherParameters(PolicyParameters, policy_type="energy_voucher"):
     changes: dict[str, float] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
+        _refuse_unread(
+            self,
+            ("covered_categories", "exemptions", "thresholds"),
+            Text("An energy voucher", "Un chèque énergie"),
+            Text("Give rate_schedule and changes only", "Donnez seulement rate_schedule et changes"),
+        )
         check_changes(self.changes, self.can_change, ONLY_THE_SCALE)
         check_scale(self.rate_schedule, self.changes)
 

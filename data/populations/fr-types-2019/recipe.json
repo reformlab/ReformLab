@@ -556,8 +556,8 @@
         "fr": "Répartition de chaque type par revenu fiscal"
       },
       "description": {
-        "en": "Each type is split like the homes of its tenth: by size of the tax household and by tax income, every 250 EUR by tax unit. The number of households of a type does not change, nor what they burn. A share under 0.01 % of a tenth is left to the others.",
-        "fr": "Chaque type est réparti comme les logements de son dixième : par taille du foyer fiscal et par revenu fiscal, tous les 250 € par unité. Le nombre de ménages d'un type ne change pas, ni ce qu'ils consomment. Une part inférieure à 0,01 % d'un dixième est laissée aux autres."
+        "en": "Each type is split like the homes of its tenth: by size of the tax household and by tax income, in cells of 250 EUR by tax unit. The number of households of a type does not change, nor what they burn. A share under 0.01 % of a tenth is left to the others. The lines of a cell are then spread evenly between its two limits, and lines alike are put far apart: their order follows the multiples of the golden ratio.",
+        "fr": "Chaque type est réparti comme les logements de son dixième : par taille du foyer fiscal et par revenu fiscal, en tranches de 250 € par unité. Le nombre de ménages d'un type ne change pas, ni ce qu'ils consomment. Une part inférieure à 0,01 % d'un dixième est laissée aux autres. Les lignes d'une même tranche sont ensuite réparties régulièrement entre ses deux bornes, et des lignes semblables sont éloignées : leur ordre suit les multiples du nombre d'or."
       },
       "counts": [
         {
@@ -585,35 +585,35 @@
             "en": "SHA-256 of voucher_half_of_income.parquet",
             "fr": "SHA-256 de voucher_half_of_income.parquet"
           },
-          "value": "4cac0b0a8c03482637091bf42d83f9888b4fe3c5b2071c8bf227518168691e23"
+          "value": "9d473161a5c1488c59288f0078ddb539ca3eec543d3365ad90bc6a80fe71ae1b"
         },
         {
           "label": {
             "en": "SHA-256 of voucher_all_income.parquet",
             "fr": "SHA-256 de voucher_all_income.parquet"
           },
-          "value": "0d5ecb45ba3c91acfd4ef45dfe0c79f7403abf35611d1a8d74dc2f1bc48bb9b2"
+          "value": "325fe6dd7e556694dc1b7d3b51fe37a24e1a814cc74a4ea904f64eecf8d7b997"
         },
         {
           "label": {
             "en": "SHA-256 of voucher_taxed_85.parquet",
             "fr": "SHA-256 de voucher_taxed_85.parquet"
           },
-          "value": "4853ade4f3d2d0077432d0ad83010c8f51912550668b0c71e5f02a89213b2e8d"
+          "value": "ad0f530b1f50759a34aacedba3cc053b8ec70e2ff41584427253fc9eed922d6e"
         },
         {
           "label": {
             "en": "SHA-256 of voucher_taxed_95.parquet",
             "fr": "SHA-256 de voucher_taxed_95.parquet"
           },
-          "value": "4ec3b12331d1ea8992b1b7c0f3dc70b8f364e838a4990ce6ad000aad3bf34b5b"
+          "value": "e51272c0d8c425bb32dfedb07bf21fcb062afc17a0e88032d2a1182dd7999560"
         },
         {
           "label": {
             "en": "SHA-256 of voucher_other_ranks.parquet",
             "fr": "SHA-256 de voucher_other_ranks.parquet"
           },
-          "value": "e93aa0dcd10eebbba49202074250e9c679aa8ce62ba4244b27477f83971b82fd"
+          "value": "5cfa77d4d6ea9a233468bfcc42015d2c94b41693f69b482f1a136e6b75250988"
         }
       ],
       "seed": null
@@ -1020,16 +1020,16 @@
       },
       "unit": null,
       "range": {
-        "en": "not tested. In 2025, 4.2 million were sent in France, for 632 million EUR",
-        "fr": "non testé. En 2025, 4,2 millions ont été envoyés en France, pour 632 millions d'euros"
+        "en": "not tested. In mainland France, about 3.9 million were sent in 2025: 4.2 million less those sent overseas, by our calculation",
+        "fr": "non testé. En métropole, environ 3,9 millions ont été envoyés en 2025 : 4,2 millions moins ceux envoyés outre-mer, selon notre calcul"
       },
       "source": {
-        "en": "N for the number sent",
-        "fr": "N pour le nombre envoyé"
+        "en": "N for the number sent, L for the share of the households with a voucher overseas, G for their number",
+        "fr": "N pour le nombre envoyé, L pour la part des ménages ayant le chèque outre-mer, G pour leur nombre"
       },
       "assumption": {
-        "en": "Since 2025, a part of the households must ask for it. Our number of households entitled is higher than the number sent: how much comes from those who do not ask, and how much from our error, is not known.",
-        "fr": "Depuis 2025, une partie des ménages doit le demander. Notre nombre de ménages ayant droit au chèque dépasse le nombre envoyé : on ne sait pas séparer ceux qui ne demandent rien de notre erreur."
+        "en": "Since 2025, a part of the households must ask for it. N says that 1.3 million households entitled to it did not get it in 2025. It counts them from the 5.5 million vouchers sent before, under the former rule: see the check on this number.",
+        "fr": "Depuis 2025, une partie des ménages doit le demander. N dit que 1,3 million de ménages qui y avaient droit ne l'ont pas eu en 2025. Ce nombre part des 5,5 millions de chèques envoyés avant, avec l'ancienne règle : voir le contrôle sur ce nombre."
       }
     }
   ],
@@ -1365,8 +1365,8 @@
         "fr": "milliers de ménages"
       },
       "source": {
-        "en": "L, page 280, less the vouchers sent overseas: our calculation",
-        "fr": "L, page 280, moins les chèques envoyés outre-mer : notre calcul"
+        "en": "DREES (L), page 280, less the vouchers sent overseas: our calculation",
+        "fr": "DREES (L), page 280, moins les chèques envoyés outre-mer : notre calcul"
       },
       "tolerance": 0.1,
       "explanation": null,
@@ -1385,8 +1385,8 @@
         "fr": "millions d'euros"
       },
       "source": {
-        "en": "L, page 280, less the vouchers sent overseas: our calculation",
-        "fr": "L, page 280, moins les chèques envoyés outre-mer : notre calcul"
+        "en": "DREES (L), page 280, less the vouchers sent overseas: our calculation",
+        "fr": "DREES (L), page 280, moins les chèques envoyés outre-mer : notre calcul"
       },
       "tolerance": 0.1,
       "explanation": null,
@@ -1405,8 +1405,8 @@
         "fr": "€ par an"
       },
       "source": {
-        "en": "L, page 280",
-        "fr": "L, page 280"
+        "en": "DREES (L), page 280",
+        "fr": "DREES (L), page 280"
       },
       "tolerance": 0.05,
       "explanation": null,
@@ -1425,8 +1425,8 @@
         "fr": "% des ménages"
       },
       "source": {
-        "en": "M, table 12: a model of the ministry, for the voucher of 2019",
-        "fr": "M, tableau 12 : un modèle du ministère, pour le chèque de 2019"
+        "en": "Cour des comptes (M), table 12: a model of the ministry, for the voucher of 2019",
+        "fr": "Cour des comptes (M), tableau 12 : un modèle du ministère, pour le chèque de 2019"
       },
       "tolerance": 0.15,
       "explanation": null,
@@ -1445,8 +1445,8 @@
         "fr": "% des ménages"
       },
       "source": {
-        "en": "M, table 12: a model of the ministry, for the voucher of 2019",
-        "fr": "M, tableau 12 : un modèle du ministère, pour le chèque de 2019"
+        "en": "Cour des comptes (M), table 12: a model of the ministry, for the voucher of 2019",
+        "fr": "Cour des comptes (M), tableau 12 : un modèle du ministère, pour le chèque de 2019"
       },
       "tolerance": 0.15,
       "explanation": {
@@ -1468,8 +1468,8 @@
         "fr": "% des ménages"
       },
       "source": {
-        "en": "M, table 12: a model of the ministry, for the voucher of 2019",
-        "fr": "M, tableau 12 : un modèle du ministère, pour le chèque de 2019"
+        "en": "Cour des comptes (M), table 12: a model of the ministry, for the voucher of 2019",
+        "fr": "Cour des comptes (M), tableau 12 : un modèle du ministère, pour le chèque de 2019"
       },
       "tolerance": 0.15,
       "explanation": {
@@ -1491,10 +1491,30 @@
         "fr": "€ par an"
       },
       "source": {
-        "en": "P, vouchers sent",
-        "fr": "P, chèques envoyés"
+        "en": "Sénat (P), vouchers sent",
+        "fr": "Sénat (P), chèques envoyés"
       },
       "tolerance": 0.05,
+      "explanation": null,
+      "policy": "energy_voucher",
+      "passed": true
+    },
+    {
+      "name": {
+        "en": "Households entitled to the energy voucher in 2025",
+        "fr": "Ménages ayant droit au chèque énergie en 2025"
+      },
+      "obtained": 5115.4,
+      "published": 5228.5,
+      "unit": {
+        "en": "thousand households",
+        "fr": "milliers de ménages"
+      },
+      "source": {
+        "en": "Sénat (N), about 5.5 million, less overseas: our calculation. It is the number of vouchers sent before 2025, under the former rule",
+        "fr": "Sénat (N), environ 5,5 millions, moins l'outre-mer : notre calcul. C'est le nombre de chèques envoyés avant 2025, avec l'ancienne règle"
+      },
+      "tolerance": 0.1,
       "explanation": null,
       "policy": "energy_voucher",
       "passed": true
@@ -1539,6 +1559,10 @@
     {
       "en": "Energy voucher: in a tenth, all types of households have the same tax incomes. Do not conclude on who is entitled to it by car, home or heating.",
       "fr": "Chèque énergie : dans un dixième, tous les types de ménages ont les mêmes revenus fiscaux. Ne concluez pas sur ceux qui y ont droit selon la voiture, le logement ou le chauffage."
+    },
+    {
+      "en": "Energy voucher: a ceiling moved by less than 50 EUR by tax unit means nothing here. Compared with a calculation every 10 EUR, a change of the ceilings is right to within 20,000 households and 1.3 million EUR. This is on top of the range.",
+      "fr": "Chèque énergie : déplacer un plafond de moins de 50 € par unité ne veut rien dire ici. Par rapport à un calcul tous les 10 €, l'effet d'un changement de plafonds est juste à 20 000 ménages et 1,3 million d'euros près. Cette erreur s'ajoute à la fourchette."
     }
   ],
   "values": {
@@ -1597,9 +1621,18 @@
       }
     }
   },
+  "energy_voucher": {
+    "highest_ceiling": 20000,
+    "not_by": [
+      "cars",
+      "dwelling",
+      "heating",
+      "surface_band"
+    ]
+  },
   "output": {
     "file": "data.parquet",
-    "sha256": "e27fbfce591502bec271a3bd7541a47ff0e4ce8675620b4a538b7d2e90fff911",
+    "sha256": "0a53386f924e70ddc8f256a26b8e5c3b0e676d05eda57d74cc99912741555b50",
     "rows": 168284,
     "households": 29253125,
     "unit": "household"

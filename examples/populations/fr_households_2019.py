@@ -30,7 +30,7 @@ import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.csv as pa_csv
 import pyarrow.parquet as pq
-from energy_voucher_recipe import POLICY, entitled, with_the_voucher
+from energy_voucher_recipe import POLICY, entitled, in_a_cell, with_the_voucher
 from fr_types_2019 import FOLDER as TYPES
 from fr_types_2019 import (
     FUEL_NAMES,
@@ -405,13 +405,15 @@ def about_the_voucher(table: pa.Table) -> tuple[Step, list[Check], list[Text]]:
     """Say how each line got a tax income, and what the result is worth."""
     step = Step(
         Text("Draw a tax income for each line", "Tirage d'un revenu fiscal pour chaque ligne"),
-        Text(
-            "Each line gets the tax income and the size of the tax household of one home of the census, "
-            "drawn among those of the same tenth, number of persons (up to 5), tenure and age of the "
-            "reference person.",
-            "Chaque ligne reçoit le revenu fiscal et la taille du foyer fiscal d'un logement du "
-            "recensement, tiré parmi ceux du même dixième, nombre de personnes (jusqu'à 5), statut "
-            "d'occupation et âge de la personne de référence.",
+        in_a_cell(
+            Text(
+                "Each line gets the cell of tax income and the size of the tax household of one home of the "
+                "census, drawn among those of the same tenth, number of persons (up to 5), tenure and age of "
+                "the reference person.",
+                "Chaque ligne reçoit la tranche de revenu fiscal et la taille du foyer fiscal d'un logement "
+                "du recensement, tiré parmi ceux du même dixième, nombre de personnes (jusqu'à 5), statut "
+                "d'occupation et âge de la personne de référence.",
+            )
         ),
         [Figure(Text("lines", "lignes"), table.num_rows)],
         seed=SEED,
