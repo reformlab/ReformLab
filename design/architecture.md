@@ -41,7 +41,7 @@ flowchart LR
 | `indicators/` | Results by group of households and the effects read from them, statistics, budget, winners and losers | `groups.py`, `tables.py` |
 | `governance/` | Manifest, hashes, replication package, memory check | `manifest.py`, `replication.py` |
 | `data/` | Weights of households, emission factors | `weights.py`, `emission_factors.py` |
-| `population/` | Columns and units of a table, what is refused, the folder of each population | `table.py`, `library.py` |
+| `population/` | Columns and units of a table, what is refused, the folder of each population, methods to build one | `table.py`, `library.py`, `synthesis.py` |
 | `interfaces/` | Python API | `api.py`, `result.py` |
 | `server/` | HTTP routes over the Python API, saved runs, uploaded populations | `app.py`, `routes/` |
 | `visualization/` | Charts and tables for notebooks | `plotting.py` |
@@ -88,7 +88,7 @@ class ParkingLevyParameters(PolicyParameters, policy_type="parking_levy"):
     levy: float = 50.0
 ```
 
-**A population.** A folder in `data/populations/` with `data.csv` or `data.parquet`, and `recipe.json`: title, years, sources, steps, assumptions, comparison with published figures. The screen shows the recipe, and the manifest of a run copies its assumptions and its SHA-256. `population/table.py` is the only list of columns, units and refusals, for shipped and uploaded tables alike. `sensitivity.json` gives the range of its uncertain inputs, `investment.json` allows investment decisions. `fr-deciles-2017` is the example to follow, with `_sources.md`. If `recipe.json` gives the SHA-256 of the data, a table changed since is refused: build the recipe again.
+**A population.** A folder in `data/populations/` with `data.csv` or `data.parquet`, and `recipe.json`: title, years, sources, steps, assumptions, comparison with published figures. The screen shows the recipe, and the manifest of a run copies its assumptions and its SHA-256. `population/table.py` is the only list of columns, units and refusals, for shipped and uploaded tables alike. `sensitivity.json` gives other values of its uncertain inputs, as one factor or one per tenth: this is the range on screen. `investment.json` allows investment decisions. A script in `examples/populations/` writes these files, with the methods of `population/synthesis.py` (split by shares, scale to a total) and `population/download.py`: `fr_types_2019.py` is the example to follow, with the `_sources.md` of its population. If `recipe.json` gives the SHA-256 of the data, a table changed since is refused: build the recipe again.
 
 **A step of the yearly loop.** A function `(year, state) -> state`, given to `run_scenario(steps=...)`. It runs after the computation.
 

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
 from collections import OrderedDict
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -26,22 +27,25 @@ logger = logging.getLogger(__name__)
 
 
 class ResultCache:
-    """In-memory LRU cache for SimulationResult objects."""
+    """In-memory LRU cache for SimulationResult objects. Several requests read it at the same time."""
 
     def __init__(self, max_size: int = 10) -> None:
         self._cache: OrderedDict[str, SimulationResult] = OrderedDict()
         self._max_size = max_size
+        self._lock = threading.Lock()
 
     def store(self, run_id: str, result: SimulationResult) -> None:
-        if run_id not in self._cache and len(self._cache) >= self._max_size:
-            self._cache.popitem(last=False)  # Evict oldest
-        self._cache[run_id] = result
+        with self._lock:
+            if run_id not in self._cache and len(self._cache) >= self._max_size:
+                self._cache.popitem(last=False)  # Evict oldest
+            self._cache[run_id] = result
 
     def get(self, run_id: str) -> SimulationResult | None:
-        result = self._cache.get(run_id)
-        if result is not None:
-            self._cache.move_to_end(run_id)  # Mark as recently used
-        return result
+        with self._lock:
+            result = self._cache.get(run_id)
+            if result is not None:
+                self._cache.move_to_end(run_id)  # Mark as recently used
+            return result
 
     def has_results(self, run_id: str) -> bool:
         result = self.get(run_id)
@@ -49,7 +53,8 @@ class ResultCache:
 
     def delete(self, run_id: str) -> None:
         """Remove a result from the cache if present."""
-        self._cache.pop(run_id, None)
+        with self._lock:
+            self._cache.pop(run_id, None)
 
     def get_or_load(
         self, run_id: str, store: ResultStore

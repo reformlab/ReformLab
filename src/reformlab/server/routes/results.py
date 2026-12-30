@@ -186,7 +186,7 @@ async def delete_result(
 
 
 @router.get("/{run_id}/export/{file_format}")
-async def export_result(
+def export_result(
     run_id: str,
     file_format: Literal["csv", "parquet"],
     cache: ResultCache = Depends(get_result_cache),

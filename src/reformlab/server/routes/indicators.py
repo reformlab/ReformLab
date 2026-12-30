@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""Indicator computation routes."""
+"""Indicator computation routes.
+
+They are plain functions, not ``async``: the server then runs them beside the other requests, and a
+range that takes ten seconds blocks nobody.
+"""
 
 from __future__ import annotations
 
@@ -70,7 +74,7 @@ def _result_or_409(run_id: str, cache: ResultCache, store: ResultStore) -> Simul
 
 
 @router.post("/effects", response_model=IndicatorResponse)
-async def compute_effects(
+def compute_effects(
     body: IndicatorRequest,
     cache: ResultCache = Depends(get_result_cache),
     store: ResultStore = Depends(get_result_store),
@@ -139,7 +143,7 @@ async def compute_effects(
 
 
 @router.post("/investment", response_model=IndicatorResponse)
-async def read_investment(
+def read_investment(
     body: IndicatorRequest,
     cache: ResultCache = Depends(get_result_cache),
     store: ResultStore = Depends(get_result_store),
@@ -177,7 +181,7 @@ async def read_investment(
 
 
 @router.post("/sensitivity", response_model=IndicatorResponse)
-async def compute_sensitivity(
+def compute_sensitivity(
     body: IndicatorRequest,
     cache: ResultCache = Depends(get_result_cache),
     store: ResultStore = Depends(get_result_store),
@@ -292,7 +296,7 @@ async def compute_sensitivity(
 
 
 @router.post("/{indicator_type}", response_model=IndicatorResponse)
-async def compute_indicator(
+def compute_indicator(
     indicator_type: str,
     body: IndicatorRequest,
     cache: ResultCache = Depends(get_result_cache),
@@ -345,7 +349,7 @@ def _labels(runs: list[ResultMetadata]) -> list[str]:
 
 
 @comparison_router.post("", response_model=ComparisonResponse)
-async def compare_runs(
+def compare_runs(
     body: ComparisonRequest,
     cache: ResultCache = Depends(get_result_cache),
     store: ResultStore = Depends(get_result_store),
