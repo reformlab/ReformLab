@@ -224,7 +224,6 @@ sequenceDiagram
     loop For each year
         O->>A: adapter.compute(population, policy, year)
         A-->>O: ComputationResult
-        O->>O: CarryForwardStep
     end
 
     O-->>I: OrchestratorResult (yearly_states)
@@ -344,8 +343,8 @@ PolicyParameters (base: rate_schedule, exemptions, thresholds, covered_categorie
 **How it works:** The `Orchestrator` takes a `YearState` and runs it through a pipeline of steps for each year. Each step transforms the state and passes it to the next.
 
 ```text
-Year 2025: state₀ → [ComputationStep] → [CarryForward] → state₁
-Year 2026: state₁ → [ComputationStep] → [CarryForward] → state₂
+Year 2025: state₀ → [step] → [step] → state₁
+Year 2026: state₁ → [step] → [step] → state₂
 ...
 ```
 
@@ -354,10 +353,9 @@ Year 2026: state₁ → [ComputationStep] → [CarryForward] → state₂
 | Step | Purpose |
 | ---- | ------- |
 | `ComputationStep` | Invokes the adapter to compute taxes/benefits |
-| `CarryForwardStep` | Deterministic state carry-over between years |
 | `PortfolioComputationStep` | Runs multiple policies in sequence |
 
-**Extensibility:** Any class with a `name` property and an `execute(year, state)` method satisfies the `OrchestratorStep` protocol. You can also use bare functions via `adapt_callable()`.
+**Extensibility:** Any class with a `name` property and an `execute(year, state)` method satisfies the `OrchestratorStep` protocol. A plain function `f(year, state)` works too. Steps run in the order given.
 
 ### 5.6 Population (`population/`)
 
@@ -431,9 +429,7 @@ Year 2026: state₁ → [ComputationStep] → [CarryForward] → state₂
 | `/api/portfolios` | `GET /`, `POST /`, `PUT /{name}`, `DELETE /{name}`, `POST /{name}/clone`, `POST /validate` |
 | `/api/populations` | `GET /`, `GET /{id}/preview`, `GET /{id}/profile`, `GET /{id}/crosstab`, `POST /upload`, `GET /compare`, `DELETE /{id}` |
 | `/api/data-fusion` | `GET /sources`, `GET /sources/{provider}/{dataset_id}`, `GET /merge-methods`, `POST /generate` |
-| `/api/exogenous` | `GET /series`, plus two related lookup endpoints for exogenous time-series data |
 | `/api/results` | `GET /` list saved results, `GET /{run_id}/export/{csv or parquet}` every row of a run |
-| `/api/validation` | `POST /preflight` cross-stage validation checks before run |
 
 **Canonical analysis objects:** `Portfolio` stores reusable policy bundles. `Scenario` stores the versioned combination of portfolio, selected population(s), simulation configuration, mappings, and metadata. `Run` executes one scenario version, potentially as a scenario-by-population matrix when multiple populations are selected.
 

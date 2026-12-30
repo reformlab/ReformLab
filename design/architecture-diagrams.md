@@ -189,14 +189,6 @@ classDiagram
         }
     }
 
-    namespace steps {
-        class CarryForwardStep {
-            -rules : dict
-            +execute(state, year) OrchestratorState
-            +name() str
-        }
-    }
-
     namespace indicators {
         class Indicator {
             <<Protocol>>
@@ -245,7 +237,6 @@ classDiagram
     }
 
     OpenFiscaAdapter ..|> ComputationAdapter
-    CarryForwardStep ..|> OrchestratorStep
     DistributionalIndicator ..|> Indicator
     WelfareIndicator ..|> Indicator
     FiscalIndicator ..|> Indicator
@@ -278,7 +269,6 @@ sequenceDiagram
     participant PIPE as StepPipeline
     participant ADAPT as ComputationAdapter
     participant TMPL as ScenarioTemplate
-    participant CFW as CarryForwardStep
     participant GOV as RunManifest
     participant LIN as RunLineage
     participant IND as Indicators
@@ -300,10 +290,6 @@ sequenceDiagram
         TMPL -->> ORCH: environmental adjustments
 
         ORCH ->> PIPE: execute_all(state, t)
-
-        PIPE ->> CFW: execute(state, t)
-        Note right of CFW: Income updates,<br/>demographic changes
-        CFW -->> PIPE: updated population state
 
         PIPE -->> ORCH: OrchestratorState(t)
 

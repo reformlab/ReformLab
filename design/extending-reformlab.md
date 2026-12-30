@@ -97,14 +97,6 @@ class CarbonAccountingStep:
     def name(self) -> str:
         return "carbon_accounting"
 
-    @property
-    def depends_on(self) -> tuple[str, ...]:
-        return ("computation",)  # runs after the computation step
-
-    @property
-    def description(self) -> str:
-        return "Calculate household carbon footprints"
-
     def execute(self, year: int, state: YearState) -> YearState:
         # Access population and results from state
         table = state.population.tables["default"]
@@ -118,18 +110,7 @@ class CarbonAccountingStep:
         )
 ```
 
-**Option B — Function-based step using the `@step()` decorator:**
-
-```python
-from reformlab.orchestrator import step, YearState
-
-@step(name="carbon_accounting", depends_on=("computation",))
-def carbon_accounting(year: int, state: YearState) -> YearState:
-    # ... same logic ...
-    return state
-```
-
-**Option C — Bare callable (simplest, no dependencies):**
+**Option B — A plain function:**
 
 ```python
 def my_logger(year: int, state: YearState) -> YearState:
@@ -137,23 +118,11 @@ def my_logger(year: int, state: YearState) -> YearState:
     return state  # pass-through
 ```
 
-**Where to register:** Add steps to a `StepRegistry`, which handles topological sorting based on `depends_on` declarations:
-
-```python
-from reformlab.orchestrator.step import StepRegistry
-
-registry = StepRegistry()
-registry.register(CarbonAccountingStep())
-pipeline = registry.build_pipeline()  # topologically sorted
-```
-
-The orchestrator detects circular dependencies and raises an error at build time.
+**Where to register:** Pass the steps to `run_scenario(steps=...)`. They run in the order given, after the computation.
 
 **Built-in steps:**
 - `computation_step` — Runs the ComputationAdapter
-- `carry_forward_step` — Carries state between years
 - `portfolio_step` — Handles portfolio policy combination
-- `VintageTransitionStep` — Ages capital stock
 
 ---
 
@@ -348,7 +317,7 @@ def compute_energy_poverty(
 | Extension | Protocol / Pattern | Location | Registration |
 |-----------|-------------------|----------|--------------|
 | Computation backend | `ComputationAdapter` | `computation/adapter.py` | `dependencies.py` or `run_scenario(adapter=)` |
-| Orchestrator step | `OrchestratorStep` or `@step()` | `orchestrator/step.py` | `StepRegistry.register()` |
+| Orchestrator step | `OrchestratorStep` or a function | `orchestrator/step.py` | `run_scenario(steps=...)` |
 | Policy type | `register_policy_type()` | `templates/schema.py` | Module-level call |
 | Data source | `DataSourceLoader` / `CachedLoader` | `population/loaders/base.py` | `population/__init__.py` |
 | Merge method | `MergeMethod` | `population/methods/base.py` | Pipeline configuration |

@@ -496,8 +496,6 @@ export interface ResultDetailResponse extends ResultListItem {
   columns: string[] | null;
   column_count: number | null;
   // Story 21.6 / AC6: Exogenous series fields for comparison dimension
-  exogenous_series_hash?: string | null;
-  exogenous_series_names?: string[] | null;
   // Story 23.1 / AC-4: Runtime mode from manifest
   runtime_mode?: "live" | "replay";
 }

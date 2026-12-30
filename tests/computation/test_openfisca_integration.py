@@ -21,10 +21,8 @@ import pytest
 
 openfisca_france = pytest.importorskip("openfisca_france")
 
-from reformlab.computation.ingestion import DataSchema
 from reformlab.computation.mapping import apply_output_mapping, load_mapping
 from reformlab.computation.openfisca_api_adapter import OpenFiscaApiAdapter
-from reformlab.computation.quality import validate_output
 from reformlab.computation.types import ComputationResult, PolicyConfig, PopulationData
 from reformlab.templates.schema import PolicyParameters
 
@@ -413,31 +411,6 @@ class TestVariableMappingRoundTrip:
 # ---------------------------------------------------------------------------
 # AC-6: Output quality validation (Task 7)
 # ---------------------------------------------------------------------------
-
-
-@pytest.mark.integration
-class TestOutputQualityValidation:
-    """AC-6: Output passes quality validation with appropriate schema."""
-
-    def test_validate_output_passes_with_adapter_result(
-        self,
-        adapter: OpenFiscaApiAdapter,
-        single_person_population: PopulationData,
-        empty_policy: PolicyConfig
-    ) -> None:
-        """AC-6: Real adapter.compute() output passes validate_output."""
-        result = adapter.compute(single_person_population, empty_policy, 2024)
-
-        schema = DataSchema(
-            schema=pa.schema([
-                pa.field("impot_revenu_restant_a_payer", pa.float32()),
-            ]),
-            required_columns=("impot_revenu_restant_a_payer",),
-        )
-
-        qr = validate_output(result, schema)
-        assert qr.passed is True
-        assert len(qr.errors) == 0
 
 
 # ---------------------------------------------------------------------------

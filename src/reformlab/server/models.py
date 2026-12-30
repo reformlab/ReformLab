@@ -64,7 +64,6 @@ class RunRequest(BaseModel):
     # The policies as composed on screen, saved or not. portfolio_name is then only their name.
     policies: list[PortfolioPolicyRequest] | None = None
     policy_type: str | None = None  # for metadata recording
-    exogenous_series: list[str] | None = None  # Story 21.6 / AC2: exogenous series names for scenario
     # Story 23.1 / AC-1, AC-2: Runtime mode with live default
     runtime_mode: Literal["live", "replay"] = "live"
     # Households buy cars and heating systems over the years, and the policies change what they buy
@@ -154,7 +153,6 @@ class RunResponse(BaseModel):
     row_count: int
     manifest_id: str
     # Story 21.8 / AC7: Trust warnings for exploratory data usage
-    trust_warnings: list[str] = []
     # Story 23.1 / AC-4: Runtime mode of the executed run
     runtime_mode: Literal["live", "replay"] = "live"
     # Story 23.2 / AC-5: Population source classification from resolver
@@ -218,37 +216,6 @@ class CategoryItem(BaseModel):
 
 class TemplateDetailResponse(TemplateListItem):
     default_policy: dict[str, Any]
-
-
-class CustomTemplateParameterSpec(BaseModel):
-    """Specification for a single parameter of a custom template."""
-
-    name: str
-    type: str = "float"  # float | int | str
-    default: float | int | str | None = None
-    unit: str = ""
-    min: float | None = None
-    max: float | None = None
-
-
-class CreateCustomTemplateRequest(BaseModel):
-    """Request body for POST /api/templates/custom."""
-
-    name: str
-    description: str = ""
-    parameters: list[CustomTemplateParameterSpec]
-
-
-class CustomTemplateResponse(BaseModel):
-    """Response for custom template creation."""
-
-    name: str
-    description: str
-    parameter_count: int
-    is_custom: bool = True
-    # Story 24.1 / AC-1: Runtime availability metadata for custom templates
-    runtime_availability: RuntimeAvailability = "live_unavailable"
-    availability_reason: str | None = None
 
 
 class CreateBlankPolicyRequest(BaseModel):
@@ -579,11 +546,6 @@ class ResultDetailResponse(BaseModel):
     template_name: str | None = None
     policy_type: str | None = None
     portfolio_name: str | None = None
-    # Story 21.6 / AC6: Exogenous series fields for comparison dimension
-    exogenous_series_hash: str | None = None
-    exogenous_series_names: list[str] | None = None
-    # Story 21.8 / AC4: Evidence assets from manifest (populated from RunManifest)
-    evidence_assets: list[dict[str, Any]] | None = None
     # Story 23.1 / AC-4: Runtime mode from manifest
     runtime_mode: Literal["live", "replay"] = "live"
     # Story 23.2 / AC-5: Population source classification from resolver
@@ -846,126 +808,5 @@ class PopulationComparisonResponse(BaseModel):
     trust_labels: dict[str, dict[str, str]]  # Per-asset governance fields
 
 
-# ---------------------------------------------------------------------------
-# Validation/preflight models — Story 20.7
-# ---------------------------------------------------------------------------
-
-
-class PreflightRequest(BaseModel):
-    """Request for pre-execution validation."""
-
-    scenario: dict[str, Any]  # WorkspaceScenario serialized as dict
-    population_id: str | None = None
-    template_name: str | None = None
-    # Story 23.5 / AC-1, AC-4: Runtime mode for validation
-    runtime_mode: Literal["live", "replay"] = "live"
-
-
-class ValidationCheckResult(BaseModel):
-    """Result of a single validation check."""
-
-    id: str
-    label: str
-    passed: bool
-    severity: Literal["error", "warning"]
-    message: str
-
-
-class PreflightResponse(BaseModel):
-    """Response for pre-execution validation."""
-
-    passed: bool
-    checks: list[ValidationCheckResult]
-    warnings: list[str]
-
-
-# ---------------------------------------------------------------------------
-# Exogenous asset models — Story 21.6
-# ---------------------------------------------------------------------------
-
-
-class ExogenousAssetRequest(BaseModel):
-    """Request body for creating an exogenous time series asset.
-
-    Story 21.6 / AC8.
-    """
-
-    name: str
-    description: str
-    origin: Literal["open-official", "open-third-party", "proprietary"]
-    access_mode: Literal["bundled", "fetched", "uploaded"]
-    trust_status: Literal["production-safe", "exploratory", "deprecated"]
-    source_url: str = ""
-    license: str = ""
-    version: str = ""
-    geographic_coverage: list[str] = []
-    years: list[int] = []
-    intended_use: str = ""
-    redistribution_allowed: bool = True
-    redistribution_notes: str = ""
-    update_cadence: str = ""
-    quality_notes: str = ""
-    references: list[str] = []
-    # Exogenous-specific fields
-    unit: str
-    values: dict[str, float]  # Year (string key) → value mapping
-    frequency: str = "annual"
-    source: str = ""
-    vintage: str = ""
-    interpolation_method: Literal["linear", "step", "none"] = "linear"
-    aggregation_method: str = "mean"
-    revision_policy: str = ""
-
-
-class ExogenousAssetResponse(BaseModel):
-    """Response for exogenous asset listing and retrieval.
-
-    Story 21.6 / AC8.
-    """
-
-    # Descriptor fields
-    asset_id: str
-    name: str
-    description: str
-    data_class: Literal["exogenous"]
-    origin: Literal["open-official", "open-third-party", "proprietary"]
-    access_mode: Literal["bundled", "fetched", "uploaded"]
-    trust_status: Literal["production-safe", "exploratory", "deprecated"]
-    source_url: str
-    license: str
-    version: str
-    geographic_coverage: list[str]
-    years: list[int]
-    intended_use: str
-    redistribution_allowed: bool
-    redistribution_notes: str
-    update_cadence: str
-    quality_notes: str
-    references: list[str]
-    # Exogenous-specific fields
-    unit: str
-    values: dict[int, float]  # Year → value mapping
-    frequency: str
-    source: str
-    vintage: str
-    interpolation_method: str
-    aggregation_method: str
-    revision_policy: str
-
-
-# ---------------------------------------------------------------------------
-# Technology set models — Story 28.1
-# ---------------------------------------------------------------------------
-
-
-class TechnologyAlternativeModel(BaseModel):
-    """Alternative in a technology set.
-
-    Story 28.1, AC-3: Pydantic model for TechnologyAlternative serialization.
-    """
-
-    id: str
-    name: str
-    attributes: dict[str, Any] = {}
 
 

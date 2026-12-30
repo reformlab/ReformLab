@@ -70,8 +70,6 @@ class ComputationStep:
         "_population",
         "_policy",
         "_name",
-        "_depends_on",
-        "_description",
     )
 
     def __init__(
@@ -80,8 +78,6 @@ class ComputationStep:
         population: "PopulationData",
         policy: "PolicyConfig",
         name: str = "computation",
-        depends_on: tuple[str, ...] = (),
-        description: str | None = None,
     ) -> None:
         """Initialize the computation step.
 
@@ -90,32 +86,16 @@ class ComputationStep:
             population: PopulationData to pass to adapter.
             policy: PolicyConfig with scenario parameters.
             name: Step name for registry (default: "computation").
-            depends_on: Names of steps this step depends on (default: empty).
-            description: Optional description for the step.
         """
         self._adapter = adapter
         self._population = population
         self._policy = policy
         self._name = name
-        self._depends_on = depends_on
-        self._description = (
-            description or "Computation step for tax-benefit adapter invocation"
-        )
 
     @property
     def name(self) -> str:
         """Unique identifier for this step."""
         return self._name
-
-    @property
-    def depends_on(self) -> tuple[str, ...]:
-        """Names of steps this step depends on."""
-        return self._depends_on
-
-    @property
-    def description(self) -> str:
-        """Human-readable description of the step."""
-        return self._description
 
     def execute(self, year: int, state: "YearState") -> "YearState":
         """Execute computation for a given year.

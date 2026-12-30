@@ -92,12 +92,6 @@ class TestPortfolioStepProtocol:
         )
         assert step.name == "custom_portfolio"
 
-    def test_depends_on_defaults_to_empty(
-        self, portfolio_computation_step: PortfolioComputationStep
-    ) -> None:
-        """Given default step, depends_on is empty tuple."""
-        assert portfolio_computation_step.depends_on == ()
-
     def test_execute_returns_year_state(
         self,
         portfolio_computation_step: PortfolioComputationStep,
@@ -548,28 +542,6 @@ class TestPortfolioStepBackwardCompat:
         result = step.execute(2025, year_state)
         assert COMPUTATION_RESULT_KEY in result.data
         assert result.data[COMPUTATION_RESULT_KEY].output_fields.equals(output)
-
-    def test_portfolio_step_in_pipeline_with_carry_forward(
-        self,
-        portfolio_computation_step: PortfolioComputationStep,
-    ) -> None:
-        """Given pipeline with PortfolioComputationStep + callable, runs OK."""
-        from reformlab.orchestrator.carry_forward import (
-            CarryForwardConfig,
-            CarryForwardStep,
-        )
-
-        carry_config = CarryForwardConfig(rules=())
-        carry_step = CarryForwardStep(config=carry_config)
-        config = OrchestratorConfig(
-            start_year=2025,
-            end_year=2025,
-            step_pipeline=(portfolio_computation_step, carry_step),
-        )
-        orchestrator = Orchestrator(config)
-        result = orchestrator.run()
-        assert result.success
-
 
 # ============================================================================
 # AC1, AC4: Full orchestrator pipeline integration

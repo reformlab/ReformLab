@@ -586,28 +586,6 @@ class TestCatalogWithRuntimeAvailability:
         assert "availability_reason" in data
         assert "only the carbon tax" in data["availability_reason"]
 
-    def test_custom_template_has_runtime_availability(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """Custom templates created via API have live_unavailable status."""
-        response = client.post(
-            "/api/templates/custom",
-            headers=auth_headers,
-            json={
-                "name": "test_custom_policy_24_1",
-                "description": "Test custom template for Story 24.1",
-                "parameters": [
-                    {"name": "rate", "type": "float", "default": 0.0, "unit": "EUR/t"}
-                ],
-            },
-        )
-        assert response.status_code == 201
-        data = response.json()
-        assert "runtime_availability" in data
-        assert data["runtime_availability"] == "live_unavailable"
-        assert "availability_reason" in data
-        assert data["availability_reason"] is None
-
     def test_stable_identifiers_preserved(
         self, client: TestClient, auth_headers: dict[str, str]
     ) -> None:

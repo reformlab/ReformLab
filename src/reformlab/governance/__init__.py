@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""Governance subsystem for reproducibility, lineage, and auditability.
+"""Governance subsystem for reproducibility and auditability.
 
 This module provides immutable run manifests for documenting all parameters,
 data sources, and assumptions used in simulation runs. Manifests support
@@ -10,12 +10,7 @@ Public API:
     RunManifest: Immutable manifest schema with integrity hashing
     ManifestIntegrityError: Raised on tampering detection
     ManifestValidationError: Raised on schema validation failures
-    LineageIntegrityError: Raised on lineage validation failures
-    ReproducibilityValidationError: Raised on reproducibility input contract errors
     ReplicationPackageError: Raised on replication package export/import failures
-    LineageGraph: Lineage graph query model
-    get_lineage: Extract lineage graph from manifest
-    validate_lineage: Validate bidirectional lineage integrity
     capture_assumptions: Capture structured assumption entries
     capture_mappings: Capture mapping configuration
     capture_policy: Capture policy snapshot
@@ -25,11 +20,6 @@ Public API:
     hash_output_artifacts: Hash output artifacts
     verify_artifact_hashes: Verify stored hashes against current files
     ArtifactVerificationResult: Hash verification result
-    check_reproducibility: Re-execute a run and verify outputs match
-    ReproducibilityResult: Result of reproducibility check
-    BenchmarkResult: Result of a single benchmark test
-    BenchmarkSuiteResult: Result of running the complete benchmark suite
-    run_benchmark_suite: Orchestrate benchmark checks
     MemoryEstimate: Memory usage estimate for simulation runs
     estimate_memory_usage: Estimate memory usage for a simulation
     get_available_memory: Get available system memory
@@ -43,11 +33,6 @@ Public API:
     reproduce_from_package: Re-execute simulation from an imported package
 """
 
-from reformlab.governance.benchmarking import (
-    BenchmarkResult,
-    BenchmarkSuiteResult,
-    run_benchmark_suite,
-)
 from reformlab.governance.capture import (
     TESTED_MAX_HORIZON_YEARS,
     TESTED_MAX_POPULATION_SIZE,
@@ -60,11 +45,9 @@ from reformlab.governance.capture import (
     capture_warnings,
 )
 from reformlab.governance.errors import (
-    LineageIntegrityError,
     ManifestIntegrityError,
     ManifestValidationError,
     ReplicationPackageError,
-    ReproducibilityValidationError,
 )
 from reformlab.governance.hashing import (
     ArtifactVerificationResult,
@@ -72,11 +55,6 @@ from reformlab.governance.hashing import (
     hash_input_artifacts,
     hash_output_artifacts,
     verify_artifact_hashes,
-)
-from reformlab.governance.lineage import (
-    LineageGraph,
-    get_lineage,
-    validate_lineage,
 )
 from reformlab.governance.manifest import RunManifest
 from reformlab.governance.memory import (
@@ -94,20 +72,11 @@ from reformlab.governance.replication import (
     import_replication_package,
     reproduce_from_package,
 )
-from reformlab.governance.reproducibility import (
-    ReproducibilityResult,
-    check_reproducibility,
-)
 
 __all__ = [
     "RunManifest",
     "ManifestIntegrityError",
     "ManifestValidationError",
-    "LineageIntegrityError",
-    "ReproducibilityValidationError",
-    "LineageGraph",
-    "get_lineage",
-    "validate_lineage",
     "TESTED_MAX_HORIZON_YEARS",
     "TESTED_MAX_POPULATION_SIZE",
     "capture_assumptions",
@@ -122,11 +91,6 @@ __all__ = [
     "hash_output_artifacts",
     "verify_artifact_hashes",
     "ArtifactVerificationResult",
-    "check_reproducibility",
-    "ReproducibilityResult",
-    "BenchmarkResult",
-    "BenchmarkSuiteResult",
-    "run_benchmark_suite",
     "MemoryEstimate",
     "estimate_memory_usage",
     "get_available_memory",

@@ -12,7 +12,6 @@ The stable Python API for running simulations and managing scenarios.
 Core functions:
     - run_scenario: Execute a complete simulation (accepts typed scenarios or RunConfig)
     - load_population: Load population data from CSV/Parquet
-    - run_benchmarks: Run benchmark validation suite
     - check_memory_requirements: Preflight memory-risk check before execution
     - create_scenario: Create and optionally register a scenario
     - clone_scenario: Clone an existing scenario
@@ -69,7 +68,6 @@ from reformlab.interfaces import (
     get_scenario,
     list_scenarios,
     load_population,
-    run_benchmarks,
     run_scenario,
 )
 from reformlab.visualization import create_figure, show, style_axes
@@ -80,7 +78,6 @@ __all__ = [
     # Core API functions
     "run_scenario",
     "load_population",
-    "run_benchmarks",
     "check_memory_requirements",
     "SimpleCarbonTaxAdapter",
     "create_scenario",

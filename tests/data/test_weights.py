@@ -10,7 +10,6 @@ import numpy as np
 import pyarrow as pa
 import pyarrow.compute as pc
 import pytest
-import yaml
 
 from reformlab.computation.types import ComputationResult
 from reformlab.data.emission_factors import household_fuel_emission_index
@@ -21,7 +20,6 @@ from reformlab.data.weights import (
     weighted_deciles,
     weighted_median,
 )
-from reformlab.governance.benchmarking import run_benchmark_suite
 from reformlab.indicators import (
     DistributionalConfig,
     FiscalConfig,
@@ -248,20 +246,6 @@ def test_an_unusable_weight_is_refused(bad: float | None) -> None:
     table = pa.table({WEIGHT_COLUMN: pa.array([1.0, bad], type=pa.float64())})
     with pytest.raises(ValueError, match="household_weight"):
         household_weights(table)
-
-
-def test_fiscal_benchmark_covers_the_whole_population(tmp_path: Path) -> None:
-    panel = _panel(False, 100.0, "")
-    revenue = float(panel.table.column("carbon_tax").to_numpy() @ _COPIES)
-    reference = tmp_path / "references.yaml"
-    reference.write_text(
-        yaml.safe_dump(
-            {"fiscal_aggregates": {"revenue": {"value": revenue, "tolerance": 1e-9, "source": "test"}}}
-        ),
-        encoding="utf-8",
-    )
-    results = run_benchmark_suite(panel, reference).results
-    assert [(r.metric_name, r.passed) for r in results if r.metric_name == "revenue"] == [("revenue", True)]
 
 
 def test_two_policies_keep_one_weight_and_one_income() -> None:

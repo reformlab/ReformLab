@@ -111,12 +111,6 @@ All populations must be executable, meaning they contain minimum required column
 # Check available populations
 curl -H "Authorization: Bearer <token>" \
   https://api.reformlab.com/api/populations
-
-# Check preflight validation for a specific population
-curl -X POST -H "Authorization: Bearer <token>" \
-  -H "Content-Type: application/json" \
-  -d '{"population_id": "<id>"}' \
-  https://api.reformlab.com/api/validation/preflight
 ```
 
 **Inspecting Population Files:**
@@ -290,23 +284,7 @@ tail -f reformlab.log | grep "<run_id>"
 
 ### Step 4: Validate Population
 
-**Endpoint:** `POST /api/validation/preflight` with `population_id`
-
-**Verify:**
-- Preflight passes for requested population
-- Population file exists and is readable
-- Schema contains required columns
-
-```bash
-curl -X POST -H "Authorization: Bearer <token>" \
-  -H "Content-Type: application/json" \
-  -d '{"population_id": "<id>"}' \
-  https://api.reformlab.com/api/validation/preflight
-```
-
-**Common Issues:**
-- Preflight fails: Fix population schema or select different population
-- File not found: Check population directory configuration
+Launch the run again with this population: a table that lacks a column is refused with status 422, and `why` names each missing column.
 
 ### Step 5: Verify Adapter
 
@@ -373,7 +351,6 @@ curl -H "Authorization: Bearer <token>" \
 | Endpoint | Purpose |
 |----------|---------|
 | `GET /api/docs` | Full API reference (Swagger UI) |
-| `POST /api/validation/preflight` | Validate configuration before running |
 | `GET /api/results/{run_id}` | Retrieve run result details |
 | `POST /api/indicators/{type}` | Compute indicators on a run |
 | `POST /api/comparison` | Compare two runs |
@@ -386,7 +363,6 @@ curl -H "Authorization: Bearer <token>" \
 |------|---------|
 | `src/reformlab/computation/result_normalizer.py` | Normalization implementation |
 | `src/reformlab/server/population_resolver.py` | Population resolution logic |
-| `src/reformlab/server/validation.py` | Preflight validation checks |
 | `src/reformlab/governance/manifest.py` | Manifest schema and validation |
 | `src/reformlab/server/result_store.py` | Result persistence and retrieval |
 | `src/reformlab/server/dependencies.py` | Adapter factory and singleton management |

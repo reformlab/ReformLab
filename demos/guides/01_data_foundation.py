@@ -12,8 +12,7 @@ That plumbing is what Epic 1 built. This script walks through it step by step:
 2. Tracking where data comes from — fingerprinting every file so results are reproducible
 3. Translating column names — the tax calculator uses its own naming; we map to ours
 4. Running the tax calculator — via pre-computed files or a fake stand-in for testing
-5. Checking output quality — catching missing values, wrong types, out-of-range numbers
-6. Version compatibility — knowing which versions of the tax calculator we support
+5. Version compatibility — knowing which versions of the tax calculator we support
 
 Usage:
     python demos/guides/01_data_foundation.py
@@ -295,64 +294,7 @@ print(f"\nCall log: {mock.call_log}")
 
 
 # ---------------------------------------------------------------------------
-# 5. Checking Output Quality
-# ---------------------------------------------------------------------------
-#
-# Even if the data loads fine and the calculator runs, we still need to check
-# the results before using them. Things that could go wrong:
-# - A column that should always have a value has blanks (nulls)
-# - A column has the wrong data type (text where we expected numbers)
-# - Values are outside a reasonable range
-
-from reformlab.computation import (
-    validate_output,
-    DEFAULT_OPENFISCA_OUTPUT_SCHEMA,
-    RangeRule,
-    DataQualityError,
-)
-
-# Run quality checks on the real result — should pass with flying colours
-qc = validate_output(
-    result,
-    DEFAULT_OPENFISCA_OUTPUT_SCHEMA,
-    range_rules=(
-        RangeRule(field="income_tax", min_value=0, max_value=100_000, description="Reasonable income tax range"),
-        RangeRule(field="carbon_tax", min_value=0, max_value=5_000, description="Reasonable carbon tax range"),
-    ),
-)
-
-print(f"Quality check passed: {qc.passed}")
-print(f"Checked columns:      {qc.checked_columns}")
-print(f"Rows validated:       {qc.row_count}")
-print(f"Errors:               {len(qc.errors)}")
-print(f"Warnings:             {len(qc.warnings)}")
-
-
-# Deliberately create bad data with missing values (None = blank)
-from reformlab.computation import ComputationResult
-
-bad_table = pa.table({
-    "income_tax": pa.array([1200.0, None, 3400.0]),   # row 1 is blank!
-    "carbon_tax": pa.array([100.0, 200.0, None]),      # row 2 is blank!
-})
-bad_result = ComputationResult(
-    output_fields=bad_table,
-    adapter_version="test",
-    period=2024,
-)
-
-# The quality check catches the blanks and tells us exactly where they are
-try:
-    validate_output(bad_result, DEFAULT_OPENFISCA_OUTPUT_SCHEMA)
-except DataQualityError as e:
-    print("Quality validation FAILED (as expected):")
-    print(f"  Blocking errors: {len(e.result.errors)}")
-    for issue in e.result.errors:
-        print(f"    Column '{issue.field}': {issue.issue_type} at row(s) {issue.row_indices}")
-
-
-# ---------------------------------------------------------------------------
-# 6. Version Compatibility
+# 5. Version Compatibility
 # ---------------------------------------------------------------------------
 #
 # OpenFisca evolves over time — new versions may change how calculations
@@ -383,7 +325,6 @@ for version in ["44.0.0", "44.2.2", "45.0.0", "43.0.0", "not-installed"]:
 # | Emission factor lookup | Look up CO2 per km, per kWh, etc.                 |
 # | Column name mapping    | Translate between OpenFisca's naming and ours      |
 # | Tax calculator adapter | Plug-and-play interface to OpenFisca               |
-# | Quality checks         | Automatic validation of results                    |
 # | Version compatibility  | Know if a given OpenFisca version is supported     |
 
 # Cleanup

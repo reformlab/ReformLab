@@ -16,7 +16,6 @@ from reformlab.orchestrator import (
     YearState,
 )
 from tests.orchestrator.conftest import (
-    add_year_marker,
     failing_step,
     increment_population,
 )
@@ -598,33 +597,6 @@ class TestProtocolStepExecution:
         assert result.success is False
         assert result.failed_step == "my_failing_step"
 
-    def test_decorated_step_executes_in_pipeline(self):
-        """Function decorated with @step runs in the orchestrator."""
-        from reformlab.orchestrator.step import step
-
-        @step(name="decorated_incrementer")
-        def decorated_incrementer(year: int, state: YearState) -> YearState:
-            new_data = dict(state.data)
-            new_data["value"] = new_data.get("value", 0) + 10
-            return replace(state, data=new_data)
-
-        config = OrchestratorConfig(
-            start_year=2025,
-            end_year=2027,
-            initial_state={"value": 100},
-            seed=None,
-            step_pipeline=(decorated_incrementer,),
-        )
-
-        orchestrator = Orchestrator(config)
-        result = orchestrator.run()
-
-        assert result.success is True
-        assert result.yearly_states[2025].data["value"] == 110
-        assert result.yearly_states[2026].data["value"] == 120
-        assert result.yearly_states[2027].data["value"] == 130
-
-
 # ============================================================================
 # Test: Mixed pipeline compatibility (AC-5 Story 3-2)
 # ============================================================================
@@ -667,36 +639,6 @@ class TestMixedPipelineCompatibility:
         assert result.yearly_states[2027].data["from_protocol"] == 3
         assert result.yearly_states[2027].data["from_bare"] == 3
 
-    def test_mixed_pipeline_with_decorated_step(self):
-        """Mixed pipeline with decorated step and bare callable works."""
-        from reformlab.orchestrator.step import step
-
-        @step(name="decorated_step")
-        def decorated_step(year: int, state: YearState) -> YearState:
-            new_data = dict(state.data)
-            new_data["from_decorated"] = True
-            return replace(state, data=new_data)
-
-        def bare_callable(year: int, state: YearState) -> YearState:
-            new_data = dict(state.data)
-            new_data["from_bare"] = True
-            return replace(state, data=new_data)
-
-        config = OrchestratorConfig(
-            start_year=2025,
-            end_year=2025,
-            initial_state={},
-            seed=None,
-            step_pipeline=(decorated_step, bare_callable),
-        )
-
-        orchestrator = Orchestrator(config)
-        result = orchestrator.run()
-
-        assert result.success is True
-        assert result.yearly_states[2025].data["from_decorated"] is True
-        assert result.yearly_states[2025].data["from_bare"] is True
-
     def test_step_execution_order_preserved_in_mixed_pipeline(self):
         """Steps execute in order regardless of type (protocol or callable)."""
         from dataclasses import dataclass
@@ -738,21 +680,3 @@ class TestMixedPipelineCompatibility:
         assert result.success is True
         assert execution_order == ["first_protocol", "second_bare", "third_protocol"]
 
-    def test_bare_callable_from_story_3_1_still_works(self):
-        """Existing bare YearStep callables from Story 3-1 remain compatible."""
-        # Use the existing test fixtures
-        config = OrchestratorConfig(
-            start_year=2025,
-            end_year=2027,
-            initial_state={"population": 1000},
-            seed=None,
-            step_pipeline=(increment_population, add_year_marker),
-        )
-
-        orchestrator = Orchestrator(config)
-        result = orchestrator.run()
-
-        # Verify existing behavior unchanged
-        assert result.success is True
-        assert result.yearly_states[2027].data["population"] == 1300
-        assert "marker_2027" in result.yearly_states[2027].metadata

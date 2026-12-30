@@ -35,7 +35,6 @@ if TYPE_CHECKING:
     from reformlab.computation.adapter import ComputationAdapter
     from reformlab.computation.types import PopulationData
     from reformlab.data.pipeline import DatasetManifest
-    from reformlab.governance.benchmarking import BenchmarkSuiteResult
     from reformlab.governance.manifest import RunManifest
     from reformlab.governance.memory import MemoryEstimate
     from reformlab.governance.replication import ReplicationPackageMetadata
@@ -58,7 +57,6 @@ class ScenarioConfig:
         end_year: Last year of the projection.
         seed: Optional random seed for reproducibility.
         baseline_id: Optional baseline scenario ID for reform scenarios.
-        exogenous_series: Optional list of exogenous series names for scenario.
             Story 21.6 / AC2.
         population_id: Optional population identifier for provenance tracking.
             Story 23.3 / AC-2.
@@ -75,7 +73,6 @@ class ScenarioConfig:
     population_path: Path | None = None
     seed: int | None = None
     baseline_id: str | None = None
-    exogenous_series: list[str] | None = None  # Story 21.6 / AC2
     population_id: str | None = None  # Story 23.3 / AC-2
     population_source: str | None = None  # Story 23.3 / AC-2
     policy_type: str | None = None
@@ -698,7 +695,7 @@ def run_scenario(
         seed: Random seed for direct-scenario execution. For config-based execution,
             use RunConfig.seed instead.
         steps: Optional additional pipeline steps to append after the default
-            ComputationStep. For example, ``(CarryForwardStep(config),)``.
+            ComputationStep..
         initial_state: Optional initial state dict passed to the orchestrator.
             Keys are state slot names (e.g., ``"inflation_factor"``).
         skip_memory_check: Skip memory preflight check.
@@ -747,7 +744,7 @@ def run_scenario(
                 field_path="steps",
                 expected="tuple of PipelineStep instances or None",
                 actual=f"{type(steps).__name__}",
-                fix="Pass steps as a tuple, e.g. steps=(CarryForwardStep(config),)",
+                fix="Pass steps as a tuple, even with a single step",
             )
         for i, step in enumerate(steps):
             is_callable = callable(step)
@@ -2546,57 +2543,6 @@ def generate_population(
         row_count=len(table),
         path=None,
     )
-
-
-def run_benchmarks(
-    panel: PanelOutput | None = None,
-    result: SimulationResult | None = None,
-    reference_path: Path | None = None,
-) -> BenchmarkSuiteResult:
-    """Run benchmark validation suite against simulation outputs.
-
-    This is a thin facade over the governance benchmarking subsystem,
-    providing a stable user-facing API for benchmark verification.
-
-    Args:
-        panel: Panel output to benchmark. If None, extracts from result.
-        result: Simulation result containing panel output. Used if panel is None.
-        reference_path: Path to benchmark reference YAML file.
-            If None, uses default location.
-
-    Returns:
-        BenchmarkSuiteResult with benchmark outcomes and timing.
-
-    Raises:
-        SimulationError: If no panel output is available.
-        FileNotFoundError: If reference file is not found.
-
-    Example:
-        >>> from reformlab import run_scenario, run_benchmarks
-        >>> result = run_scenario(config)
-        >>> benchmark_result = run_benchmarks(result=result)
-        >>> print(benchmark_result)
-        BenchmarkSuiteResult(3/3 passed, 0.45s)
-    """
-    from reformlab.governance.benchmarking import run_benchmark_suite
-    from reformlab.interfaces.errors import SimulationError
-
-    # Extract panel from result if not provided
-    if panel is None:
-        if result is None:
-            raise SimulationError(
-                "Benchmark validation failed — No panel or result provided — Pass panel=<PanelOutput> or result=<SimulationResult>",
-                fix="Pass panel=<PanelOutput> or result=<SimulationResult>",
-            )
-        if result.panel_output is None:
-            raise SimulationError(
-                "Benchmark validation failed — Simulation result has no panel output — Ensure the simulation completed successfully",
-                fix="Ensure the simulation completed successfully",
-            )
-        panel = result.panel_output
-
-    # Delegate to governance benchmarking subsystem
-    return run_benchmark_suite(panel, reference_path)
 
 
 def _should_skip_memory_check() -> bool:

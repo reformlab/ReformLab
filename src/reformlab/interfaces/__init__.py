@@ -20,7 +20,6 @@ from reformlab.interfaces.api import (
     get_scenario,
     list_scenarios,
     load_population,
-    run_benchmarks,
     run_scenario,
 )
 from reformlab.interfaces.errors import (
@@ -35,7 +34,6 @@ __all__ = [
     # Core API functions
     "run_scenario",
     "load_population",
-    "run_benchmarks",
     "check_memory_requirements",
     "SimpleCarbonTaxAdapter",
     "create_scenario",

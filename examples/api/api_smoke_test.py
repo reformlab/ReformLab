@@ -305,25 +305,6 @@ def main() -> int:
                 )
     print(f"[smoke] population listing evidence fields ok ({len(populations)} checked)")
 
-    # Test result endpoint includes evidence metadata
-    _, result_detail_data, _ = _request(
-        method="GET",
-        base_url=base_url,
-        path=f"/api/results/{baseline_run_id}",
-        timeout=timeout,
-        token=token,
-    )
-    # Null when the manifest of the run lists none
-    if not isinstance(result_detail_data["evidence_assets"], list | None):
-        raise SmokeTestError("evidence_assets must be a list or null")
-    print("[smoke] result evidence metadata ok")
-
-    # Note: AC4 preflight trust-status validation checks and 403 trust-status
-    # violation tests are deferred - these require dedicated engine validation
-    # endpoints that are not yet implemented. The smoke test verifies evidence
-    # fields are present in API responses; full trust-status rule enforcement
-    # testing is in tests/regression/test_evidence_model.py.
-
     print("[smoke] all checks passed")
     return 0
 

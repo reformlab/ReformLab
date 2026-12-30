@@ -21,7 +21,6 @@ Import from the `reformlab` package top-level (`from reformlab import ...`).
 | `get_scenario(name)` | Get a scenario from the registry; returns `ScenarioConfig` |
 | `generate_population(sources, merge_method, ...)` | Generate synthetic population via data fusion; returns `PopulationData` |
 | `check_memory_requirements(config)` | Preflight memory-risk check; returns `MemoryCheckResult` |
-| `run_benchmarks()` | Run benchmark validation suite; returns benchmark report |
 
 <details>
 <summary>Key return types</summary>
@@ -178,8 +177,6 @@ baseline_ref: str | None
 |--------|------|-------------|
 | `GET` | `/api/templates/` | List all available templates |
 | `GET` | `/api/templates/{name}` | Get template detail and parameter schema |
-| `POST` | `/api/templates/custom` | Register a custom template |
-| `DELETE` | `/api/templates/custom/{name}` | Unregister a custom template |
 
 <details>
 <summary>Request and response models</summary>
@@ -197,24 +194,6 @@ is_custom: bool = False
 ```
 
 **TemplateDetailResponse** — extends `TemplateListItem` with `default_policy: dict[str, Any]`.
-
-**CreateCustomTemplateRequest**
-
-```python
-name: str
-description: str = ""
-parameters: list[CustomTemplateParameterSpec]
-# CustomTemplateParameterSpec: {name, type, default, unit, min, max}
-```
-
-**CustomTemplateResponse**
-
-```python
-name: str
-description: str
-parameter_count: int
-is_custom: bool = True
-```
 
 </details>
 

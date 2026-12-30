@@ -74,9 +74,6 @@ class ResultMetadata:
     policy_type: str | None = None  # scenario runs only
     portfolio_name: str | None = None  # portfolio runs only
     portfolio_policy_count: int | None = None  # portfolio runs only
-    # Story 21.6 / AC6: Exogenous series fields for comparison dimension
-    exogenous_series_hash: str | None = None  # SHA-256 hash of exogenous series
-    exogenous_series_names: list[str] | None = None  # Series names for display
     # Story 23.1 / AC-4: Runtime mode from manifest ("live" or "replay")
     runtime_mode: str = "live"
     # Story 23.2 / AC-5: Population source classification from resolver

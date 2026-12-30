@@ -381,43 +381,6 @@ class TestUploadedPopulationLiveExecution:
         data = response.json()
         assert data["success"] is True
 
-    def test_uploaded_population_missing_columns_fails_preflight(
-        self,
-        data_dir: Path,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Uploaded population missing required columns fails preflight with actionable error."""
-        # Create uploaded directory and population with missing columns
-        uploaded_dir = data_dir / "uploaded"
-        uploaded_dir.mkdir()
-        # Missing income
-        (uploaded_dir / "bad-schema-upload.csv").write_text(
-            "household_id,emissions\n"
-            "1,2.5\n"
-            "2,3.5\n",
-            encoding="utf-8",
-        )
-
-        import reformlab.server.dependencies as deps
-        from reformlab.server.models import PreflightRequest
-        from reformlab.server.population_resolver import PopulationResolver
-        from reformlab.server.validation import _check_population_executable
-
-        resolver = PopulationResolver(data_dir, uploaded_dir)
-        monkeypatch.setattr(deps, "_population_resolver", resolver)
-
-        request = PreflightRequest(
-            scenario={"portfolioName": "test-portfolio"},
-            population_id="bad-schema-upload",
-        )
-        result = _check_population_executable(request)
-
-        assert result.id == "population-executable"
-        assert result.passed is False
-        assert "Missing required columns" in result.message
-        assert "income" in result.message
-
-
 # ---------------------------------------------------------------------------
 # TestGeneratedPopulationLiveExecution (Task 3)
 # ---------------------------------------------------------------------------

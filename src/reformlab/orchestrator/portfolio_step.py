@@ -343,8 +343,6 @@ class PortfolioComputationStep:
         "_portfolio",
         "_runtime_mode",
         "_name",
-        "_depends_on",
-        "_description",
     )
 
     def __init__(
@@ -354,8 +352,6 @@ class PortfolioComputationStep:
         portfolio: PolicyPortfolio,
         runtime_mode: Literal["live", "replay"] = "live",
         name: str = "portfolio_computation",
-        depends_on: tuple[str, ...] = (),
-        description: str | None = None,
     ) -> None:
         """Initialize the portfolio computation step.
 
@@ -364,8 +360,6 @@ class PortfolioComputationStep:
             population: PopulationData to pass to adapter.
             portfolio: PolicyPortfolio with 2+ policies.
             name: Step name for registry.
-            depends_on: Names of steps this step depends on.
-            description: Optional description.
 
         Raises:
             PortfolioComputationStepError: If portfolio has < 2 policies
@@ -376,10 +370,6 @@ class PortfolioComputationStep:
         self._portfolio = portfolio
         self._runtime_mode = runtime_mode
         self._name = name
-        self._depends_on = depends_on
-        self._description = (
-            description or "Portfolio computation step for multi-policy execution"
-        )
 
         # Defensive validation (should be guaranteed by PolicyPortfolio.__post_init__)
         if len(portfolio.policies) < 1:
@@ -401,16 +391,6 @@ class PortfolioComputationStep:
     def name(self) -> str:
         """Unique identifier for this step."""
         return self._name
-
-    @property
-    def depends_on(self) -> tuple[str, ...]:
-        """Names of steps this step depends on."""
-        return self._depends_on
-
-    @property
-    def description(self) -> str:
-        """Human-readable description of the step."""
-        return self._description
 
     def execute(self, year: int, state: YearState) -> YearState:
         """Execute all portfolio policies for a given year.

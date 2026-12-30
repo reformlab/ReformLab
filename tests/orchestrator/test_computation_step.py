@@ -109,27 +109,6 @@ class TestComputationStepProtocol:
         )
         assert step.name == "custom_computation"
 
-    def test_depends_on_defaults_to_empty(
-        self, computation_step: ComputationStep
-    ) -> None:
-        """Given ComputationStep without depends_on, then it defaults to empty tuple."""
-        assert computation_step.depends_on == ()
-
-    def test_custom_depends_on(
-        self,
-        mock_adapter: MockAdapter,
-        sample_population: PopulationData,
-        sample_policy: PolicyConfig,
-    ) -> None:
-        """Given ComputationStep with depends_on, returns configured value."""
-        step = ComputationStep(
-            adapter=mock_adapter,
-            population=sample_population,
-            policy=sample_policy,
-            depends_on=("data_load",),
-        )
-        assert step.depends_on == ("data_load",)
-
     def test_execute_signature(
         self, computation_step: ComputationStep, year_state: YearState
     ) -> None:

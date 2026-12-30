@@ -7,7 +7,6 @@ Story 3-5: Integrate ComputationAdapter calls into orchestrator yearly loop.
 Tests cover:
 - AC-3: Mock adapter enables full pipeline testing
 - AC-4: Partial results preserved on adapter failure
-- Full pipeline with MockAdapter + CarryForwardStep
 """
 
 from __future__ import annotations
@@ -17,18 +16,12 @@ import pytest
 
 from reformlab.computation.mock_adapter import MockAdapter
 from reformlab.computation.types import ComputationResult, PolicyConfig, PopulationData
-from reformlab.orchestrator.carry_forward import (
-    CarryForwardConfig,
-    CarryForwardRule,
-    CarryForwardStep,
-)
 from reformlab.orchestrator.computation_step import (
     COMPUTATION_METADATA_KEY,
     COMPUTATION_RESULT_KEY,
     ComputationStep,
 )
 from reformlab.orchestrator.runner import Orchestrator
-from reformlab.orchestrator.step import StepRegistry
 from reformlab.orchestrator.types import OrchestratorConfig
 
 
@@ -72,22 +65,6 @@ def computation_step(
         population=sample_population,
         policy=sample_policy,
     )
-
-
-@pytest.fixture
-def carry_forward_step() -> CarryForwardStep:
-    """CarryForwardStep for testing pipeline integration."""
-    config = CarryForwardConfig(
-        rules=(
-            CarryForwardRule(
-                variable="inflation_factor",
-                rule_type="scale",
-                period_semantics="annual_growth_factor",
-                value=1.02,
-            ),
-        ),
-    )
-    return CarryForwardStep(config=config)
 
 
 class TestMockAdapterPipelineIntegration:
@@ -137,90 +114,6 @@ class TestMockAdapterPipelineIntegration:
             comp_result = state.data[COMPUTATION_RESULT_KEY]
             assert isinstance(comp_result, ComputationResult)
             assert comp_result.period == year
-
-    def test_full_pipeline_with_all_step_types(
-        self,
-        computation_step: ComputationStep,
-        carry_forward_step: CarryForwardStep,
-        mock_adapter: MockAdapter,
-    ) -> None:
-        """Given full pipeline with computation + carry_forward,
-        then orchestrator completes successfully using mock results."""
-        config = OrchestratorConfig(
-            start_year=2025,
-            end_year=2027,
-            initial_state={"inflation_factor": 1.0},
-            seed=42,
-            step_pipeline=(computation_step, carry_forward_step),
-        )
-
-        orchestrator = Orchestrator(config)
-        result = orchestrator.run()
-
-        assert result.success is True
-        assert len(result.yearly_states) == 3
-
-        # Verify computation results present
-        for year in [2025, 2026, 2027]:
-            state = result.yearly_states[year]
-            assert COMPUTATION_RESULT_KEY in state.data
-            assert COMPUTATION_METADATA_KEY in state.metadata
-
-        # Verify carry forward applied
-        final_state = result.yearly_states[2027]
-        # 1.0 * 1.02 * 1.02 * 1.02 ≈ 1.061208
-        assert final_state.data["inflation_factor"] == pytest.approx(1.061208, rel=1e-5)
-
-
-class TestPipelineOrdering:
-    """Test step pipeline ordering behavior."""
-
-    def test_computation_runs_before_transition_steps(
-        self,
-        computation_step: ComputationStep,
-        carry_forward_step: CarryForwardStep,
-        mock_adapter: MockAdapter,
-    ) -> None:
-        """Given pipeline, computation runs before transition steps."""
-        # Register steps in order
-        registry = StepRegistry()
-        registry.register(computation_step)
-        registry.register(carry_forward_step)
-
-        pipeline = registry.build_pipeline()
-
-        # Computation should be first in pipeline
-        assert len(pipeline) == 2
-        assert pipeline[0].name == "computation"
-
-    def test_pipeline_ordering_with_explicit_dependencies(
-        self,
-        mock_adapter: MockAdapter,
-        sample_population: PopulationData,
-        sample_policy: PolicyConfig,
-    ) -> None:
-        """Given steps with explicit dependencies, then topological order is correct."""
-        computation = ComputationStep(
-            adapter=mock_adapter,
-            population=sample_population,
-            policy=sample_policy,
-        )
-
-        # Each step depends on the one before
-        first = CarryForwardStep(CarryForwardConfig(rules=()), name="first", depends_on=("computation",))
-        last = CarryForwardStep(CarryForwardConfig(rules=()), name="last", depends_on=("first",))
-
-        registry = StepRegistry()
-        # Register in reverse order to test topological sort
-        registry.register(last)
-        registry.register(first)
-        registry.register(computation)
-
-        pipeline = registry.build_pipeline()
-
-        # Despite reverse registration, dependencies enforce order
-        assert [s.name for s in pipeline] == ["computation", "first", "last"]
-
 
 class TestPartialResultsOnFailure:
     """AC-4: Partial results (completed years) preserved on adapter failure."""

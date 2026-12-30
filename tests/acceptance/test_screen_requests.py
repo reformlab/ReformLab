@@ -11,6 +11,7 @@ from __future__ import annotations
 import io
 import json
 import re
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -25,7 +26,12 @@ from reformlab.governance.replication import (
     reproduce_from_package,
 )
 from reformlab.server import dependencies as deps
-from reformlab.templates.schema import unregister_policy_type
+from reformlab.templates.schema import (
+    PolicyParameters,
+    register_custom_template,
+    register_policy_type,
+    unregister_policy_type,
+)
 
 _ROOT = Path(__file__).resolve().parents[2]
 _POPULATION = "fr-deciles-2017"
@@ -205,27 +211,10 @@ def test_two_taxes_add_up_and_compare_with_one(api: TestClient) -> None:
     assert side_by_side.json()["portfolio_labels"] == ["fuel", "fuel-and-gas"]
 
 
-def test_the_check_before_a_run_agrees_with_the_run(api: TestClient) -> None:
+def test_only_the_carbon_tax_can_be_run_from_a_policy_set(api: TestClient) -> None:
     cases = {"carbon-tax-flat-no-redistribution": True, "subsidy-energy-retrofit": False}
     for template, expected in cases.items():
         _save(api, template, [_add_template(api, template)])
-        response = api.post(
-            "/api/validation/preflight",
-            json={
-                "scenario": {
-                    "portfolioName": template,
-                    "populationIds": [_POPULATION],
-                    "engineConfig": {
-                        "startYear": 2026,
-                        "endYear": 2027,
-                        "investmentDecisionsEnabled": False,
-                    },
-                },
-                "population_id": _POPULATION,
-            },
-        )
-        assert response.status_code == 200, response.text
-        assert response.json()["passed"] is expected, response.text
         assert (_launch(api, portfolio_name=template).status_code == 200) is expected
 
 
@@ -277,6 +266,14 @@ def test_the_explorer_describes_each_column(api: TestClient) -> None:
     assert sum(entry["count"] for entry in heating["value_counts"]) == 100_000
 
 
+def test_a_run_names_the_columns_missing_from_a_table(api: TestClient) -> None:
+    file = b"household_id,emissions\n1,2.5\n2,3.5\n"
+    uploaded = api.post("/api/populations/upload", files={"file": ("mine.csv", file)}).json()
+    refused = _launch(api, uploaded["id"], template_name="carbon-tax-flat-no-redistribution")
+    assert refused.status_code == 422
+    assert "missing column(s) income, carbon_emissions" in refused.json()["why"]
+
+
 def test_rows_without_a_value_are_counted_too(api: TestClient) -> None:
     households = pa.table(
         {
@@ -296,10 +293,14 @@ def test_rows_without_a_value_are_counted_too(api: TestClient) -> None:
     assert counts == {("75", "gas"): 1, (None, "oil"): 2}
 
 
+@dataclass(frozen=True)
+class _Amount(PolicyParameters):
+    amount: float = 0.0
+
+
 def test_a_policy_set_of_a_forgotten_type_does_not_hide_the_others(api: TestClient) -> None:
-    """The types created through the API are lost when the server restarts."""
-    custom = {"name": "forgotten_type", "parameters": [{"name": "amount"}]}
-    assert api.post("/api/templates/custom", json=custom).status_code == 201
+    """A type that a Python program registered is unknown to the next server."""
+    register_custom_template(register_policy_type("forgotten_type"), _Amount)
     try:
         _save(api, "lost", [{"type": "forgotten_type", "rates": {"2026": 1}, "parameters": {"amount": 2.0}}])
         _save(api, "kept", [_add_template(api, "carbon-tax-flat-no-redistribution")])

@@ -253,7 +253,6 @@ def _scenario_config(
         end_year=body.end_year,
         population_path=population_path,
         seed=body.seed,
-        exogenous_series=body.exogenous_series,  # Story 21.6 / AC2
         population_id=body.population_id,  # Story 23.3 / AC-2
         population_source=population_source,  # Story 23.3 / AC-2
         policy_type=body.policy_type,
@@ -345,21 +344,6 @@ def _with_population_provenance(
     return replace(result, manifest=updated_manifest)
 
 
-def _exogenous_series_summary(
-    result: SimulationResult | None,
-) -> tuple[str | None, list[str] | None]:
-    """Return deterministic exogenous-series hash fields for run metadata."""
-    if result is None or not result.manifest.exogenous_series:
-        return None, None
-
-    import hashlib
-
-    exog_names = list(result.manifest.exogenous_series)
-    hash_input = "|".join(sorted(exog_names))
-    exog_hash = hashlib.sha256(hash_input.encode("utf-8")).hexdigest()
-    return exog_hash, exog_names
-
-
 def _policy_type(template_name: str) -> str | None:
     """Return the policy type of a shipped template, None for any other name."""
     from reformlab.templates.packs import find_template
@@ -387,7 +371,6 @@ def _persist_run_outputs(
     """Persist run metadata and available artifacts without masking execution errors."""
     from reformlab.server.result_store import ResultMetadata
 
-    exog_hash, exog_names = _exogenous_series_summary(result)
 
     try:
         run_kind = "portfolio" if body.portfolio_name else "scenario"
@@ -414,8 +397,6 @@ def _persist_run_outputs(
                 finished_at=finished_at,
                 status=status,
                 portfolio_policy_count=portfolio_policy_count,
-                exogenous_series_hash=exog_hash,
-                exogenous_series_names=exog_names,
                 population_source=population_source,
             ),
         )
@@ -434,24 +415,6 @@ def _persist_run_outputs(
             logger.exception("event=manifest_save_failed run_id=%s", run_id)
 
 
-def _trust_warnings(result: SimulationResult) -> list[str]:
-    """Generate trust warnings for exploratory evidence assets."""
-    if not result.manifest.evidence_assets:
-        return []
-
-    exploratory_assets = [
-        asset.get("name", asset.get("asset_id", "unknown"))
-        for asset in result.manifest.evidence_assets
-        if asset.get("trust_status") in ("exploratory", "demo-only", "validation-pending")
-    ]
-    if not exploratory_assets:
-        return []
-    return [
-        f"Run uses exploratory data sources: {', '.join(exploratory_assets)}. "
-        "Results should not be used for production decision support."
-    ]
-
-
 def _build_run_response(
     run_id: str,
     result: SimulationResult,
@@ -466,7 +429,6 @@ def _build_run_response(
         years=sorted(result.yearly_states.keys()),
         row_count=row_count,
         manifest_id=result.manifest.manifest_id,
-        trust_warnings=_trust_warnings(result),
         # Story 23.1 / AC-4: Runtime mode from manifest
         runtime_mode=cast(Literal["live", "replay"], result.manifest.runtime_mode),
         # Story 23.2 / AC-5: Population source from resolver
