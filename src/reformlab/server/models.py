@@ -12,7 +12,7 @@ import math
 import re
 from typing import Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, computed_field, field_validator, model_validator
 
 # Story 21.2 / AC7: Import canonical evidence literal types from reformlab.data
 from reformlab.data import (
@@ -109,6 +109,7 @@ class MemoryCheckRequest(BaseModel):
 
 class IndicatorRequest(BaseModel):
     run_id: str
+    group_by: str = "decile"  # or a column of the results, such as region_code
     income_field: str = "income"
     by_year: bool = False
 
@@ -144,7 +145,6 @@ class IndicatorResponse(BaseModel):
     data: dict[str, list[Any]]
     metadata: dict[str, Any]
     warnings: list[str]
-    excluded_count: int
 
 
 class TemplateListItem(BaseModel):
@@ -514,42 +514,20 @@ class ResultDetailResponse(BaseModel):
 # ---------------------------------------------------------------------------
 
 
-class PortfolioComparisonRequest(BaseModel):
-    """Request for multi-run portfolio comparison."""
+class ComparisonRequest(BaseModel):
+    """Two to five runs to compare, by tenth of income or by a column of the results."""
 
-    run_ids: list[str]  # 2-5 run IDs; duplicates rejected
-    baseline_run_id: str | None = None  # defaults to first run_id
-    indicator_types: list[str] = Field(
-        default_factory=lambda: ["distributional", "fiscal"]
-    )
-    include_welfare: bool = True
-    include_deltas: bool = True
-    include_pct_deltas: bool = True
+    run_ids: list[str]
+    baseline_run_id: str | None = None  # the first run when left out
+    group_by: str = "decile"
 
 
-class ComparisonData(BaseModel):
-    """Comparison result for a single indicator type."""
+class ComparisonResponse(BaseModel):
+    """Indicators of several runs, with one column of values per run."""
 
-    columns: list[str]
-    data: dict[str, list[Any]]
-
-
-class CrossMetricItem(BaseModel):
-    """Single cross-comparison metric ranking portfolios."""
-
-    criterion: str
-    best_portfolio: str
-    value: float
-    all_values: dict[str, float]
-
-
-class PortfolioComparisonResponse(BaseModel):
-    """Response for multi-run portfolio comparison."""
-
-    comparisons: dict[str, ComparisonData]  # keyed by indicator type
-    cross_metrics: list[CrossMetricItem]
-    portfolio_labels: list[str]
-    metadata: dict[str, Any]
+    labels: list[str]
+    baseline: str
+    comparisons: dict[str, dict[str, list[Any]]]  # distributional, fiscal and welfare
     warnings: list[str]
 
 

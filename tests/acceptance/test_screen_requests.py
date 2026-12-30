@@ -195,15 +195,15 @@ def test_two_taxes_add_up_and_compare_with_one(api: TestClient) -> None:
     assert central == pytest.approx(_revenue(api, both))
     assert min(data["revenue"]) < min(central) and max(data["revenue"]) > max(central)
 
-    side_by_side = api.post("/api/comparison/portfolios", json={"run_ids": [one, both]})
+    side_by_side = api.post("/api/comparison", json={"run_ids": [one, both]})
     assert side_by_side.status_code == 200, side_by_side.text
-    assert side_by_side.json()["portfolio_labels"] == ["fuel", "fuel-and-gas"]
-    tables = {name: item["data"] for name, item in side_by_side.json()["comparisons"].items()}
+    assert side_by_side.json()["labels"] == ["fuel", "fuel-and-gas"]
+    tables = side_by_side.json()["comparisons"]
     years = [row for row, metric in enumerate(tables["fiscal"]["metric"]) if metric == "revenue"]
     for column, run in (("fuel", one), ("delta_fuel-and-gas", other)):
         assert [tables["fiscal"][column][row] for row in years] == pytest.approx(_revenue(api, run))
     # Welfare compares the income left after every policy, so adding the tax on gas costs its revenue.
-    pairs = zip(tables["welfare"]["metric"], tables["welfare"]["value"], strict=True)
+    pairs = zip(tables["welfare"]["metric"], tables["welfare"]["fuel-and-gas"], strict=True)
     assert sum(value for metric, value in pairs if metric == "net_change") == pytest.approx(-totals[1])
 
 

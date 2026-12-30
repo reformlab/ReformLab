@@ -22,9 +22,7 @@ import pytest
 
 from reformlab.data.synthetic import generate_synthetic_population
 from reformlab.governance.memory import estimate_memory_usage
-from reformlab.indicators.distributional import compute_distributional_indicators
-from reformlab.indicators.fiscal import compute_fiscal_indicators
-from reformlab.indicators.types import FiscalConfig
+from reformlab.indicators import budget, statistics_by_group
 from reformlab.interfaces.errors import MemoryWarning
 from reformlab.orchestrator.panel import PanelOutput
 
@@ -89,8 +87,8 @@ def test_nfr1_performance_100k() -> None:
     t_panel = time.perf_counter() - t0
 
     t0 = time.perf_counter()
-    compute_distributional_indicators(panel)
-    compute_fiscal_indicators(panel, FiscalConfig(revenue_fields=["carbon_tax"]))
+    statistics_by_group(panel.table)
+    budget(panel.table)
     t_indicators = time.perf_counter() - t0
 
     t_total = time.perf_counter() - t_start

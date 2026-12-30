@@ -18,16 +18,16 @@ from reformlab.server.dependencies import (
     get_result_store,
 )
 from reformlab.server.models import (
-    ComparisonData,
-    CrossMetricItem,
+    ComparisonRequest,
+    ComparisonResponse,
     IndicatorRequest,
     IndicatorResponse,
-    PortfolioComparisonRequest,
-    PortfolioComparisonResponse,
 )
 from reformlab.server.result_store import ResultNotFound
 
 if TYPE_CHECKING:
+    import pyarrow as pa
+
     from reformlab.interfaces.result import SimulationResult
     from reformlab.server.population_resolver import PopulationResolver
     from reformlab.server.result_store import ResultMetadata, ResultStore
@@ -35,8 +35,6 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
-
-INDICATOR_TYPES = ("distributional", "fiscal", "geographic")
 
 
 def _refused(what: str, why: str, fix: str) -> HTTPException:
@@ -101,7 +99,7 @@ async def compute_effects(
         about = resolver.resolve(metadata.population_id or "").metadata
     except PopulationResolutionError:  # deleted since the run: the figures still hold
         about = {}
-    fiscal = result.indicators("fiscal", by_year=True).to_table().to_pylist()
+    fiscal = result.indicators("fiscal").table.to_pylist()
     revenue = {row["year"]: row["value"] for row in fiscal if row["metric"] == "revenue"}
     # What households gain is what the State loses, and the other way round.
     totals = [(row["year"], row["decile"], row.pop("total_effect")) for row in rows]
@@ -124,7 +122,6 @@ async def compute_effects(
             "investment_decisions": recorded_investment(result.manifest.assumptions) is not None,
         },
         warnings=[],
-        excluded_count=0,
     )
 
 
@@ -163,7 +160,6 @@ async def read_investment(
             "reading": "lowest and highest: one documented value changed at a time",
         },
         warnings=[],
-        excluded_count=0,
     )
 
 
@@ -275,7 +271,6 @@ async def compute_sensitivity(
             "reading": "range of sensitivity to documented inputs, not a confidence interval",
         },
         warnings=[],
-        excluded_count=0,
     )
 
 
@@ -286,39 +281,37 @@ async def compute_indicator(
     cache: ResultCache = Depends(get_result_cache),
     store: ResultStore = Depends(get_result_store),
 ) -> IndicatorResponse:
-    """Compute an indicator from the results of a run."""
+    """Statistics by group of households (``distributional``), or budget of the State (``fiscal``)."""
     if indicator_type == "welfare":
         raise _refused(
             "Winners and losers need two runs",
             "They compare the income of each household in both",
-            "Use POST /api/comparison/portfolios with the two runs",
+            "Use POST /api/comparison with the two runs",
         )
-    if indicator_type not in INDICATOR_TYPES:
+    if indicator_type not in ("distributional", "fiscal"):
         raise _refused(
             f"No indicator is called '{indicator_type}'",
-            f"There are {', '.join(INDICATOR_TYPES)}",
+            "There are distributional and fiscal",
             "Choose one of them",
         )
     _metadata_or_404(body.run_id, store)
     result = _result_or_409(body.run_id, cache, store)
-    options: dict[str, Any] = {"by_year": body.by_year}
+    options: dict[str, Any] = {}
     if indicator_type == "distributional":
-        options["income_field"] = body.income_field
-    indicators = result.indicators(indicator_type, **options)
+        options = {"group": body.group_by, "income_field": body.income_field, "by_year": body.by_year}
+    try:
+        indicators = result.indicators(indicator_type, **options)
+    except ValueError as exc:
+        raise _refused("These results have no such indicator", str(exc), "Choose another column") from exc
     return IndicatorResponse(
         indicator_type=indicator_type,
-        data=indicators.to_table().to_pydict(),
-        metadata=indicators.metadata,
+        data=indicators.table.to_pydict(),
+        metadata=options,
         warnings=indicators.warnings,
-        excluded_count=indicators.excluded_count,
     )
 
 
 comparison_router = APIRouter()
-
-# Names of the columns of a comparison: a run cannot have one of them as its name.
-_COLUMN_NAMES = frozenset({"field_name", "decile", "year", "metric", "value", "region"})
-_COLUMN_PREFIXES = ("delta_", "pct_delta_")
 
 
 def _labels(runs: list[ResultMetadata]) -> list[str]:
@@ -328,68 +321,61 @@ def _labels(runs: list[ResultMetadata]) -> list[str]:
     return [name if count == 1 else f"{name}_{count}" for name, count in zip(names, counts, strict=True)]
 
 
-@comparison_router.post("/portfolios", response_model=PortfolioComparisonResponse)
-async def compare_portfolio_runs(
-    body: PortfolioComparisonRequest,
+@comparison_router.post("", response_model=ComparisonResponse)
+async def compare_runs(
+    body: ComparisonRequest,
     cache: ResultCache = Depends(get_result_cache),
     store: ResultStore = Depends(get_result_store),
-) -> PortfolioComparisonResponse:
-    """Compare the indicators of two to five runs, with the first one or the one chosen."""
-    from reformlab.indicators.portfolio_comparison import (
-        PortfolioComparisonConfig,
-        PortfolioComparisonInput,
-        compare_portfolios,
-    )
+) -> ComparisonResponse:
+    """Put the indicators of two to five runs side by side, compared with the first or a chosen one."""
+    from reformlab.indicators import budget, side_by_side, statistics_by_group, winners_and_losers
 
     run_ids = body.run_ids
     if not 2 <= len(run_ids) <= 5:
         raise _refused(f"{len(run_ids)} runs to compare", "It takes 2 to 5", "Select 2 to 5 runs")
     if repeated := sorted({run_id for run_id in run_ids if run_ids.count(run_id) > 1}):
         raise _refused(f"The same run is given twice: {repeated}", "A run is compared once", "Remove it")
-    if body.baseline_run_id is not None and body.baseline_run_id not in run_ids:
+    baseline_id = body.baseline_run_id or run_ids[0]
+    if baseline_id not in run_ids:
         raise _refused(
-            f"baseline_run_id '{body.baseline_run_id}' is not one of the runs",
+            f"baseline_run_id '{baseline_id}' is not one of the runs",
             "The others are compared with one of them",
             "Set baseline_run_id to one of the run_ids, or leave it out to use the first one",
         )
     labels = _labels([_metadata_or_404(run_id, store) for run_id in run_ids])
-    inputs = [
-        PortfolioComparisonInput(label=label, panel=panel)
-        for label, run_id in zip(labels, run_ids, strict=True)
-        if (panel := _result_or_409(run_id, cache, store).panel_output) is not None
-    ]
-    if unsafe := [name for name in labels if name in _COLUMN_NAMES or name.startswith(_COLUMN_PREFIXES)]:
-        raise _refused(
-            f"These names cannot be compared: {unsafe}",
-            "The table of the comparison has columns with these names",
-            "Save the policy set under another name, then run it again",
-        )
-    config = PortfolioComparisonConfig(
-        baseline_label=labels[run_ids.index(body.baseline_run_id)] if body.baseline_run_id else None,
-        indicator_types=tuple(name for name in body.indicator_types if name != "welfare"),
-        include_welfare=body.include_welfare,
-        include_deltas=body.include_deltas,
-        include_pct_deltas=body.include_pct_deltas,
-    )
+    baseline = labels[run_ids.index(baseline_id)]
+    panels: dict[str, pa.Table] = {}
+    for label, run_id in zip(labels, run_ids, strict=True):
+        panel = _result_or_409(run_id, cache, store).panel_output
+        assert panel is not None
+        panels[label] = panel.table
     try:
-        result = compare_portfolios(inputs, config)
+        groups = {label: statistics_by_group(panel, body.group_by) for label, panel in panels.items()}
+        budgets = {label: budget(panel) for label, panel in panels.items()}
+        changes = {
+            label: winners_and_losers(panels[baseline], panel, body.group_by)
+            for label, panel in panels.items()
+            if label != baseline
+        }
+        comparisons = {
+            "distributional": side_by_side({name: item.table for name, item in groups.items()}, baseline),
+            "fiscal": side_by_side({name: item.table for name, item in budgets.items()}, baseline),
+            "welfare": side_by_side({name: item.table for name, item in changes.items()}),
+        }
     except ValueError as exc:
-        raise _refused("These runs cannot be compared", str(exc), "Select runs that succeeded") from exc
-    return PortfolioComparisonResponse(
-        comparisons={
-            name: ComparisonData(columns=item.table.column_names, data=item.table.to_pydict())
-            for name, item in result.comparisons.items()
-        },
-        cross_metrics=[
-            CrossMetricItem(
-                criterion=item.criterion,
-                best_portfolio=item.best_portfolio,
-                value=item.value,
-                all_values=dict(item.all_values),
-            )
-            for item in result.cross_metrics
+        raise _refused(
+            "These runs cannot be compared",
+            str(exc),
+            "Select other runs, or rename the policy set and run it again",
+        ) from exc
+    return ComparisonResponse(
+        labels=labels,
+        baseline=baseline,
+        comparisons={name: table.to_pydict() for name, table in comparisons.items()},
+        warnings=[
+            f"{name}: {warning}"
+            for results in (groups, changes)
+            for name, item in results.items()
+            for warning in item.warnings
         ],
-        portfolio_labels=list(result.portfolio_labels),
-        metadata=result.metadata,
-        warnings=result.warnings,
     )

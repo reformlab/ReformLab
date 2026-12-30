@@ -1,187 +1,83 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""Tests for reformlab.visualization.plotting module."""
+"""Charts show the figures they are given."""
 
 from __future__ import annotations
 
-import matplotlib
-import matplotlib.pyplot as plt
+from collections.abc import Iterator
+
 import pyarrow as pa
 import pytest
 
+matplotlib = pytest.importorskip("matplotlib")
 matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
 
-from reformlab.indicators.types import IndicatorResult
-from reformlab.visualization.plotting import plot_comparison, plot_deciles, plot_yearly
+from reformlab.indicators import statistics_by_group  # noqa: E402
+from reformlab.visualization import (  # noqa: E402
+    create_figure_grid,
+    plot_bar_series,
+    plot_comparison,
+    plot_histogram,
+    plot_yearly,
+)
 
-
-class TestPlotDeciles:
-    """Tests for plot_deciles() bar chart function."""
-
-    def test_returns_fig_axes(self, sample_indicator_table: pa.Table) -> None:
-        """Verify return types."""
-        fig, ax = plot_deciles(sample_indicator_table, "carbon_tax")
-        assert isinstance(fig, matplotlib.figure.Figure)
-        assert isinstance(ax, matplotlib.axes.Axes)
-        plt.close(fig)
-
-    def test_correct_bar_count(self, sample_indicator_table: pa.Table) -> None:
-        """Verify 10 bars for 10 deciles."""
-        fig, ax = plot_deciles(sample_indicator_table, "carbon_tax")
-        bars = [p for p in ax.patches if hasattr(p, "get_height")]
-        assert len(bars) == 10
-        plt.close(fig)
-
-    def test_auto_title(self, sample_indicator_table: pa.Table) -> None:
-        """Verify title contains field name."""
-        fig, ax = plot_deciles(sample_indicator_table, "carbon_tax")
-        assert "carbon_tax" in ax.get_title()
-        plt.close(fig)
-
-    def test_field_not_found(self, sample_indicator_table: pa.Table) -> None:
-        """Verify ValueError raised for nonexistent field."""
-        with pytest.raises(ValueError, match="not found"):
-            plot_deciles(sample_indicator_table, "nonexistent_field")
-
-    def test_empty_indicators(self) -> None:
-        """Verify ValueError raised for empty table with valid field."""
-        empty_table = pa.table(
-            {
-                "field_name": pa.array([], type=pa.utf8()),
-                "decile": pa.array([], type=pa.int64()),
-                "year": pa.array([], type=pa.int64()),
-                "metric": pa.array([], type=pa.utf8()),
-                "value": pa.array([], type=pa.float64()),
-            }
-        )
-        with pytest.raises(ValueError, match="not found"):
-            plot_deciles(empty_table, "carbon_tax")
+PANEL = pa.table(
+    {
+        "household_id": [*range(10)] * 2,
+        "year": [2026] * 10 + [2025] * 10,
+        "income": [float(i) for i in range(10)] * 2,
+        "household_weight": [3.0] + [1.0] * 19,
+        "carbon_tax": [120.0] + [0.0] * 9 + [float(i) for i in range(10)],
+    }
+)
+YEAR = PANEL.slice(10)
 
 
-class TestPlotYearly:
-    """Tests for plot_yearly() line chart function."""
-
-    def test_returns_fig_axes(self, sample_multi_year_panel: pa.Table) -> None:
-        """Verify return types."""
-        fig, ax = plot_yearly(sample_multi_year_panel, "carbon_tax")
-        assert isinstance(fig, matplotlib.figure.Figure)
-        assert isinstance(ax, matplotlib.axes.Axes)
-        plt.close(fig)
-
-    def test_line_data_points(self, sample_multi_year_panel: pa.Table) -> None:
-        """Verify line has correct number of points (2 years)."""
-        fig, ax = plot_yearly(sample_multi_year_panel, "carbon_tax")
-        lines = ax.get_lines()
-        assert len(lines) == 1
-        xdata = lines[0].get_xdata()
-        assert len(xdata) == 2
-        plt.close(fig)
-
-    def test_field_not_found(self, sample_multi_year_panel: pa.Table) -> None:
-        """Verify ValueError raised for nonexistent field."""
-        with pytest.raises(ValueError, match="not found"):
-            plot_yearly(sample_multi_year_panel, "nonexistent_field")
+@pytest.fixture(autouse=True)
+def close_figures() -> Iterator[None]:
+    yield
+    plt.close("all")
 
 
-class TestPlotYearlyMetrics:
-    """Tests for plot_yearly() with different aggregation metrics."""
+def test_tenths_are_bars() -> None:
+    _, ax = statistics_by_group(YEAR).plot_deciles("carbon_tax", "sum", title="Who pays")
 
-    def test_median_metric(self, sample_multi_year_panel: pa.Table) -> None:
-        """Verify plot_yearly works with metric='median'."""
-        fig, ax = plot_yearly(sample_multi_year_panel, "carbon_tax", metric="median")
-        lines = ax.get_lines()
-        assert len(lines) == 1
-        assert len(lines[0].get_xdata()) == 2
-        plt.close(fig)
-
-    def test_sum_metric(self, sample_multi_year_panel: pa.Table) -> None:
-        """Verify plot_yearly works with metric='sum'."""
-        fig, ax = plot_yearly(sample_multi_year_panel, "carbon_tax", metric="sum")
-        lines = ax.get_lines()
-        assert len(lines) == 1
-        plt.close(fig)
-
-    def test_unsupported_metric(self, sample_multi_year_panel: pa.Table) -> None:
-        """Verify ValueError for unsupported metric."""
-        with pytest.raises(ValueError, match="Unsupported metric"):
-            plot_yearly(sample_multi_year_panel, "carbon_tax", metric="mode")
+    assert [bar.get_height() for bar in ax.patches] == [float(i) for i in range(10)]
+    assert ax.get_title() == "Who pays"
 
 
-class TestPlotComparison:
-    """Tests for plot_comparison() grouped bar chart function."""
+def test_years_are_a_line_and_weights_count() -> None:
+    _, ax = plot_yearly(PANEL, "carbon_tax")
 
-    def test_returns_fig_axes(self, sample_indicator_table: pa.Table) -> None:
-        """Verify return types."""
-        fig, ax = plot_comparison(
-            sample_indicator_table, sample_indicator_table, "carbon_tax"
-        )
-        assert isinstance(fig, matplotlib.figure.Figure)
-        assert isinstance(ax, matplotlib.axes.Axes)
-        plt.close(fig)
-
-    def test_grouped_bars(self, sample_indicator_table: pa.Table) -> None:
-        """Verify two bar groups exist (20 bars total: 10 baseline + 10 reform)."""
-        fig, ax = plot_comparison(
-            sample_indicator_table, sample_indicator_table, "carbon_tax"
-        )
-        bars = [p for p in ax.patches if hasattr(p, "get_height")]
-        assert len(bars) == 20  # 10 baseline + 10 reform
-        plt.close(fig)
-
-    def test_legend_labels(self, sample_indicator_table: pa.Table) -> None:
-        """Verify legend has baseline/reform labels."""
-        fig, ax = plot_comparison(
-            sample_indicator_table,
-            sample_indicator_table,
-            "carbon_tax",
-            baseline_label="Baseline",
-            reform_label="Reform",
-        )
-        legend = ax.get_legend()
-        assert legend is not None
-        labels = [text.get_text() for text in legend.get_texts()]
-        assert "Baseline" in labels
-        assert "Reform" in labels
-        plt.close(fig)
-
-    def test_decile_mismatch_raises(self) -> None:
-        """Verify ValueError when baseline and reform have different deciles."""
-        baseline = pa.table(
-            {
-                "field_name": pa.array(["tax"] * 10, type=pa.utf8()),
-                "decile": pa.array(list(range(1, 11)), type=pa.int64()),
-                "year": pa.array([None] * 10, type=pa.int64()),
-                "metric": pa.array(["mean"] * 10, type=pa.utf8()),
-                "value": pa.array([float(i) for i in range(10)], type=pa.float64()),
-            }
-        )
-        reform = pa.table(
-            {
-                "field_name": pa.array(["tax"] * 5, type=pa.utf8()),
-                "decile": pa.array(list(range(1, 6)), type=pa.int64()),
-                "year": pa.array([None] * 5, type=pa.int64()),
-                "metric": pa.array(["mean"] * 5, type=pa.utf8()),
-                "value": pa.array([float(i) for i in range(5)], type=pa.float64()),
-            }
-        )
-        with pytest.raises(ValueError, match="Decile mismatch"):
-            plot_comparison(baseline, reform, "tax")
+    (line,) = ax.get_lines()
+    assert line.get_xydata().tolist() == [[2025, 4.5], [2026, 30.0]]  # 3 x 120 / 12
 
 
-class TestIndicatorResultPlotDeciles:
-    """Tests for IndicatorResult.plot_deciles() convenience method."""
+def test_two_runs_are_side_by_side() -> None:
+    table = statistics_by_group(YEAR).table
+    _, ax = plot_comparison(table, table, "carbon_tax", reform_label="Higher")
 
-    def test_returns_fig_axes(self, sample_indicator_result: IndicatorResult) -> None:
-        """Verify the convenience method returns (Figure, Axes)."""
-        fig, ax = sample_indicator_result.plot_deciles("carbon_tax")
-        assert isinstance(fig, matplotlib.figure.Figure)
-        assert isinstance(ax, matplotlib.axes.Axes)
-        plt.close(fig)
+    assert len(ax.patches) == 20
+    assert [text.get_text() for text in ax.get_legend().get_texts()] == ["Baseline", "Higher"]
+    with pytest.raises(ValueError, match="same tenths"):
+        plot_comparison(table, table.filter(pa.compute.field("decile") < 6), "carbon_tax")
 
-    def test_custom_title(self, sample_indicator_result: IndicatorResult) -> None:
-        """Verify custom title is applied."""
-        fig, ax = sample_indicator_result.plot_deciles(
-            "carbon_tax", title="Custom Title"
-        )
-        assert ax.get_title() == "Custom Title"
-        plt.close(fig)
+
+def test_what_is_not_there_is_named() -> None:
+    with pytest.raises(ValueError, match="'missing'"):
+        plot_yearly(PANEL, "missing")
+    with pytest.raises(ValueError, match="'mode'"):
+        plot_yearly(PANEL, "carbon_tax", "mode")
+    with pytest.raises(ValueError, match="'missing'.*carbon_tax"):
+        statistics_by_group(YEAR).plot_deciles("missing")
+
+
+def test_a_grid_holds_several_charts() -> None:
+    figure, (left, right) = create_figure_grid(1, 2)
+    plot_bar_series(["a", "b"], [1.0, 2.0], ax=left)
+    plot_histogram([1.0, 1.0, 5.0], bins=2, ax=right)
+
+    assert [bar.get_height() for bar in left.patches] == [1.0, 2.0]
+    assert [bar.get_height() for bar in right.patches] == [2.0, 1.0]
+    assert left.get_figure() is right.get_figure() is figure

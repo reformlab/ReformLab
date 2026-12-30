@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -15,25 +16,14 @@ if TYPE_CHECKING:
     from matplotlib.figure import Figure
 
     from reformlab.governance.manifest import RunManifest
-    from reformlab.indicators.types import IndicatorResult
+    from reformlab.indicators import IndicatorResult
     from reformlab.orchestrator.panel import PanelOutput
     from reformlab.orchestrator.runner import YearState
 
 
 @dataclass(frozen=True)
 class SimulationResult:
-    """Result of a simulation run with notebook-friendly display.
-
-    Provides access to yearly states, panel output, manifest, and
-    computed indicators. Immutable after construction.
-
-    Attributes:
-        success: Whether the simulation completed successfully.
-        scenario_id: Identifier for the scenario that was run.
-        yearly_states: Dictionary mapping year to state for completed years.
-        panel_output: Stacked panel dataset (household × year), or None if failed.
-        manifest: Run manifest with provenance and parameters.
-    """
+    """Result of a run. ``panel_output`` has one row per household and year, None if the run failed."""
 
     success: bool
     scenario_id: str
@@ -42,14 +32,12 @@ class SimulationResult:
     manifest: RunManifest
 
     def __repr__(self) -> str:
-        """Return notebook-friendly representation showing key run information."""
-        years = sorted(self.yearly_states.keys())
-        year_range = f"{years[0]}-{years[-1]}" if years else "none"
-        rows = self.panel_output.table.num_rows if self.panel_output else 0
-        status = "SUCCESS" if self.success else "FAILED"
+        years = sorted(self.yearly_states)
         return (
-            f"SimulationResult({status}, scenario={self.scenario_id!r}, "
-            f"years={year_range}, rows={rows}, manifest={self.manifest.manifest_id!r})"
+            f"SimulationResult({'SUCCESS' if self.success else 'FAILED'}, scenario={self.scenario_id!r}, "
+            f"years={f'{years[0]}-{years[-1]}' if years else 'none'}, "
+            f"rows={self.panel_output.table.num_rows if self.panel_output else 0}, "
+            f"manifest={self.manifest.manifest_id!r})"
         )
 
     def _panel(self) -> PanelOutput:
@@ -61,98 +49,33 @@ class SimulationResult:
             )
         return self.panel_output
 
-    def indicators(
-        self,
-        indicator_type: str,
-        **kwargs: Any,
-    ) -> IndicatorResult:
-        """Compute indicators from panel output.
+    def indicators(self, indicator_type: str, **options: Any) -> IndicatorResult:
+        """Compute an indicator. The options are those of the function in ``indicators/tables.py``.
 
-        Args:
-            indicator_type: Type of indicator to compute
-                (e.g., "distributional", "geographic", "welfare", "fiscal").
-            **kwargs: Additional arguments passed to indicator computation.
-
-        Returns:
-            IndicatorResult with computed indicator data.
-
-        Raises:
-            SimulationError: If panel output is not available or indicator
-                type is invalid.
-
-        Example:
-            >>> result = run_scenario(config)
-            >>> indicators = result.indicators("distributional")
+        - ``distributional``: statistics by tenth of income, or by ``group="region_code"``
+        - ``fiscal``: revenue, cost and balance of the State each year
+        - ``welfare``: winners and losers with another run, given as ``reform_result=``
         """
-        panel = self._panel()
-        from reformlab.indicators import (
-            compute_distributional_indicators,
-            compute_fiscal_indicators,
-            compute_geographic_indicators,
-            compute_welfare_indicators,
-        )
+        from reformlab.indicators import budget, statistics_by_group, winners_and_losers
 
-        indicator_type_lower = indicator_type.lower()
-
-        if indicator_type_lower == "distributional":
-            from reformlab.indicators.types import DistributionalConfig
-
-            config = DistributionalConfig(
-                income_field=kwargs.pop("income_field", "income"),
-                by_year=kwargs.pop("by_year", False),
-            )
-            return compute_distributional_indicators(panel, config=config)
-        elif indicator_type_lower == "geographic":
-            from reformlab.indicators.types import GeographicConfig
-
-            config_geo = GeographicConfig(
-                region_field=kwargs.pop("region_field", "region_code"),
-                by_year=kwargs.pop("by_year", False),
-            )
-            return compute_geographic_indicators(panel, config=config_geo)
-        elif indicator_type_lower == "welfare":
-            from reformlab.indicators.types import WelfareConfig
-
-            reform_panel = kwargs.pop("reform_panel", None)
-            reform_result = kwargs.pop("reform_result", None)
-
-            if reform_panel is None and reform_result is not None:
-                reform_panel = getattr(reform_result, "panel_output", None)
-
-            if reform_panel is None:
+        panel = self._panel().table
+        if indicator_type == "distributional":
+            return statistics_by_group(panel, **options)
+        if indicator_type == "fiscal":
+            return budget(panel, **options)
+        if indicator_type == "welfare":
+            other = options.pop("reform_result", None)
+            if other is None:
                 raise SimulationError(
-                    "Welfare indicator computation failed — No reform panel provided — "
-                    "Pass reform_result=<SimulationResult> or reform_panel=<PanelOutput>",
-                    fix="Pass reform_result=<SimulationResult> or reform_panel=<PanelOutput>",
+                    "Winners and losers need two runs — No other run was given — Pass reform_result=",
+                    fix="Pass the other run as reform_result=",
                 )
-
-            config_welfare = WelfareConfig(
-                welfare_field=kwargs.pop("welfare_field", "disposable_income"),
-                threshold=kwargs.pop("threshold", 0.0),
-            )
-            return compute_welfare_indicators(
-                panel,
-                reform_panel,
-                config=config_welfare,
-            )
-        elif indicator_type_lower == "fiscal":
-            from reformlab.indicators.fiscal import fiscal_config
-            from reformlab.indicators.types import FiscalConfig
-
-            by_year = kwargs.pop("by_year", False)
-            revenue_fields = list(kwargs.pop("revenue_fields", None) or [])
-            cost_fields = list(kwargs.pop("cost_fields", None) or [])
-            if revenue_fields or cost_fields:
-                config_fiscal = FiscalConfig(revenue_fields, cost_fields, by_year=by_year)
-            else:
-                config_fiscal = fiscal_config(panel, by_year)
-            return compute_fiscal_indicators(panel, config=config_fiscal)
-        else:
-            raise SimulationError(
-                f"Indicator computation failed — Unknown indicator type '{indicator_type}' — "
-                "Use one of: distributional, geographic, welfare, fiscal",
-                fix="Use one of the supported indicator types: distributional, geographic, welfare, fiscal",
-            )
+            return winners_and_losers(panel, other._panel().table, **options)
+        raise SimulationError(
+            f"No indicator is called '{indicator_type}' — There are distributional, fiscal and welfare — "
+            "Choose one of them",
+            fix="Choose distributional, fiscal or welfare",
+        )
 
     def export_replication_package(self, folder: Path) -> Path:
         """Write a ZIP file that lets someone else check this run: see ``governance/replication.py``."""
@@ -161,70 +84,19 @@ class SimulationResult:
         return export_replication_package(self, folder)
 
     def export_manifest(self, path: str | Path) -> Path:
-        """Export run manifest to JSON file.
-
-        Writes the complete manifest (parameters, seeds, data hashes, versions,
-        assumptions) as canonical JSON. Useful for audit trails and reproducibility.
-
-        Args:
-            path: Destination file path for JSON export.
-
-        Returns:
-            Path to the written JSON file.
-
-        Example:
-            >>> result = run_scenario(config)
-            >>> manifest_path = result.export_manifest("output/manifest.json")
-        """
-        import json
-
-        dest = Path(path)
-        dest.parent.mkdir(parents=True, exist_ok=True)
-
-        # Use to_json() for canonical content, then pretty-print for readability
-        canonical = self.manifest.to_json()
-        parsed = json.loads(canonical)
-        dest.write_text(json.dumps(parsed, indent=2, sort_keys=True), encoding="utf-8")
-
-        return dest
+        """Write the policies, data, versions and assumptions of the run to a JSON file."""
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        manifest = json.loads(self.manifest.to_json())
+        path.write_text(json.dumps(manifest, indent=2, sort_keys=True), encoding="utf-8")
+        return path
 
     def export_csv(self, path: str | Path) -> Path:
-        """Export simulation panel output to CSV file.
-
-        Args:
-            path: Destination file path for CSV export.
-
-        Returns:
-            Path to the written CSV file.
-
-        Raises:
-            SimulationError: If panel output is not available.
-
-        Example:
-            >>> result = run_scenario(config)
-            >>> output_path = result.export_csv("output/simulation.csv")
-        """
+        """Write the households, year by year, to a CSV file."""
         return self._panel().to_csv(path)
 
     def export_parquet(self, path: str | Path) -> Path:
-        """Export simulation panel output to Parquet file.
-
-        Parquet export includes run provenance metadata in the schema metadata,
-        including manifest ID and engine version context for traceability.
-
-        Args:
-            path: Destination file path for Parquet export.
-
-        Returns:
-            Path to the written Parquet file.
-
-        Raises:
-            SimulationError: If panel output is not available.
-
-        Example:
-            >>> result = run_scenario(config)
-            >>> output_path = result.export_parquet("output/simulation.parquet")
-        """
+        """Write the households, year by year, to a Parquet file that says which run they come from."""
         manifest = self.manifest
         about = {
             "reformlab_manifest_id": manifest.manifest_id,
@@ -234,74 +106,17 @@ class SimulationResult:
         }
         return self._panel().to_parquet(path, about)
 
-    def plot_yearly(
-        self,
-        field: str,
-        metric: str = "mean",
-        *,
-        title: str | None = None,
-        color: str = "steelblue",
-    ) -> tuple[Figure, Axes]:
-        """Line chart of a field's metric over time from panel output.
-
-        Args:
-            field: Name of the field to plot (e.g., "carbon_tax").
-            metric: Aggregation metric ("mean", "median", "sum").
-            title: Chart title. Auto-generated if None.
-            color: Line color. Defaults to "steelblue".
-
-        Returns:
-            Tuple of (Figure, Axes).
-
-        Raises:
-            SimulationError: If panel output is not available.
-        """
+    def plot_yearly(self, field: str, metric: str = "mean", **style: Any) -> tuple[Figure, Axes]:
+        """Draw a column of the results year after year."""
         from reformlab.visualization.plotting import plot_yearly
 
-        return plot_yearly(
-            self._panel().table, field, metric, title=title, color=color,
-        )
+        return plot_yearly(self._panel().table, field, metric, **style)
 
     def plot_comparison(
-        self,
-        other: SimulationResult,
-        field: str,
-        metric: str = "mean",
-        *,
-        baseline_label: str = "Baseline",
-        reform_label: str = "Reform",
-        title: str | None = None,
+        self, other: SimulationResult, field: str, metric: str = "mean", **style: Any
     ) -> tuple[Figure, Axes]:
-        """Side-by-side bar chart comparing this result with another by decile.
-
-        Computes distributional indicators for both results and plots them
-        as a grouped bar chart.
-
-        Args:
-            other: Other SimulationResult to compare against.
-            field: Name of the field to compare (e.g., "carbon_tax").
-            metric: Metric to compare (e.g., "mean").
-            baseline_label: Legend label for this result's bars.
-            reform_label: Legend label for the other result's bars.
-            title: Chart title. Auto-generated if None.
-
-        Returns:
-            Tuple of (Figure, Axes).
-
-        Raises:
-            SimulationError: If panel output is not available on either result.
-        """
+        """Draw a column of this run and of another one by tenth of income, side by side."""
         from reformlab.visualization.plotting import plot_comparison
 
-        baseline_indicators = self.indicators("distributional")
-        reform_indicators = other.indicators("distributional")
-
-        return plot_comparison(
-            baseline_indicators.to_table(),
-            reform_indicators.to_table(),
-            field,
-            metric,
-            baseline_label=baseline_label,
-            reform_label=reform_label,
-            title=title,
-        )
+        mine, theirs = (result.indicators("distributional").table for result in (self, other))
+        return plot_comparison(mine, theirs, field, metric, **style)

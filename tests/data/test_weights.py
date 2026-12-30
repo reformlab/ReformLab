@@ -17,18 +17,7 @@ from reformlab.data.weights import (
     weighted_deciles,
     weighted_median,
 )
-from reformlab.indicators import (
-    DistributionalConfig,
-    FiscalConfig,
-    GeographicConfig,
-    IndicatorResult,
-    WelfareConfig,
-    compute_distributional_indicators,
-    compute_fiscal_indicators,
-    compute_geographic_indicators,
-    compute_welfare_indicators,
-)
-from reformlab.orchestrator.panel import PanelOutput
+from reformlab.indicators import budget, statistics_by_group, winners_and_losers
 from reformlab.orchestrator.steps import add_up
 from reformlab.templates.carbon_tax import simulate_household_carbon_tax
 from reformlab.templates.portfolios.portfolio import PolicyConfig, PolicyPortfolio
@@ -61,7 +50,7 @@ def _population(repeat: bool) -> pa.Table:
     )
 
 
-def _panel(repeat: bool, rate: float, redistribution: str) -> PanelOutput:
+def _panel(repeat: bool, rate: float, redistribution: str) -> pa.Table:
     population = _population(repeat)
     policy = CarbonTaxParameters(
         rate_schedule={2026: rate},
@@ -71,108 +60,30 @@ def _panel(repeat: bool, rate: float, redistribution: str) -> PanelOutput:
     )
     households, _ = simulate_household_carbon_tax(population, policy, 2026)
     households = households.append_column("region_code", population.column("region_code"))
-    return PanelOutput(
-        table=households.append_column("year", pa.array([2026] * households.num_rows))
-    )
-
-
-def _without_weights(panel: PanelOutput) -> PanelOutput:
-    return PanelOutput(table=panel.table.drop_columns([WEIGHT_COLUMN]))
-
-
-def _values(result: IndicatorResult, without: tuple[str, ...] = ()) -> dict[tuple[object, ...], object]:
-    table = result.to_table()
-    keys = [c for c in table.column_names if c != "value"]
-    return {
-        tuple(row[k] for k in keys): row["value"]
-        for row in table.to_pylist()
-        if row["metric"] not in without
-    }
+    return households.append_column("year", pa.array([2026] * households.num_rows))
 
 
 @pytest.mark.parametrize("redistribution", ["", "lump_sum", "progressive_dividend"])
 def test_weights_and_repeated_rows_agree(redistribution: str) -> None:
-    """The repeated panel has no weight column, so it goes through the unweighted code.
-
-    Deciles are the exception: the two definitions differ on a few rows, so that
-    comparison keeps a weight of one per repeated row.
-    """
+    """The panel with repeated rows has no weight at all."""
     weighted, repeated = (_panel(r, 100.0, redistribution) for r in (False, True))
     before, before_repeated = (_panel(r, 0.0, "") for r in (False, True))
-    fiscal = FiscalConfig(revenue_fields=["carbon_tax"], cost_fields=["redistribution"])
-    by_region = WelfareConfig(group_by_decile=False, group_by_region=True, threshold=40.0)
-    # Arrow approximates the unweighted median, so it cannot be compared exactly.
-    median = ("median",)
+    repeated, before_repeated = (p.drop_columns([WEIGHT_COLUMN]) for p in (repeated, before_repeated))
 
-    pairs = [
+    for one, other in (
+        (budget(weighted), budget(repeated)),
+        (statistics_by_group(weighted), statistics_by_group(repeated)),
+        (statistics_by_group(weighted, "region_code"), statistics_by_group(repeated, "region_code")),
         (
-            _values(compute_fiscal_indicators(weighted, fiscal)),
-            _values(compute_fiscal_indicators(_without_weights(repeated), fiscal)),
+            winners_and_losers(before, weighted, "region_code", threshold=40.0),
+            winners_and_losers(before_repeated, repeated, "region_code", threshold=40.0),
         ),
-        (
-            _values(compute_geographic_indicators(weighted, GeographicConfig()), median),
-            _values(
-                compute_geographic_indicators(_without_weights(repeated), GeographicConfig()), median
-            ),
-        ),
-        (
-            _values(compute_welfare_indicators(before, weighted, by_region)),
-            _values(
-                compute_welfare_indicators(
-                    _without_weights(before_repeated), _without_weights(repeated), by_region
-                )
-            ),
-        ),
-        (
-            _values(compute_distributional_indicators(weighted, DistributionalConfig())),
-            _values(compute_distributional_indicators(repeated, DistributionalConfig())),
-        ),
-    ]
-    for one, other in pairs:
-        assert one.keys() == other.keys()
-        for key, value in one.items():
-            assert value == pytest.approx(other[key], rel=1e-9, abs=1e-6), key
-
-
-def test_neutral_households_are_counted_as_households() -> None:
-    before, after = _panel(False, 0.0, ""), _panel(False, 100.0, "")
-    values = _values(
-        compute_welfare_indicators(
-            before,
-            after,
-            WelfareConfig(group_by_decile=False, group_by_region=True, threshold=300.0),
+    ):
+        assert one.table.drop_columns(["value"]).equals(other.table.drop_columns(["value"]))
+        assert one.table["value"].to_pylist() == pytest.approx(
+            other.table["value"].to_pylist(), rel=1e-9, abs=1e-6
         )
-    )
-    by_metric = {
-        metric: sum(v for k, v in values.items() if metric in k)
-        for metric in ("winner_count", "loser_count", "neutral_count")
-    }
-    tax = after.table.column("carbon_tax").to_numpy()
-    assert by_metric["neutral_count"] == _COPIES[tax <= 300.0].sum() > 0
-    assert sum(by_metric.values()) == _COPIES.sum()
-
-
-def test_unknown_changes_are_left_out_of_the_welfare_counts() -> None:
-    def panel(incomes: list[float | None]) -> PanelOutput:
-        return PanelOutput(
-            table=pa.table(
-                {
-                    "household_id": [1, 2, 3],
-                    "year": [2026] * 3,
-                    "region_code": ["11"] * 3,
-                    "disposable_income": pa.array(incomes, type=pa.float64()),
-                }
-            ),
-        )
-
-    result = compute_welfare_indicators(
-        panel([100.0, 100.0, 100.0]),
-        panel([101.0, float("nan"), 98.0]),
-        WelfareConfig(group_by_decile=False, group_by_region=True),
-    )
-    values = {key[-1]: value for key, value in _values(result).items()}
-    counts = [values[m] for m in ("winner_count", "loser_count", "neutral_count")]
-    assert counts == [1, 1, 0]
+        assert WEIGHT_COLUMN not in one.table["field_name"].to_pylist()
 
 
 @pytest.mark.parametrize(
@@ -192,11 +103,6 @@ def test_a_row_that_stands_for_nobody_is_ignored() -> None:
     table = pa.table({"g": [1, 1], "x": [1e9, 5.0], WEIGHT_COLUMN: [0.0, 2.0]})
     row = aggregate_field(table, ["g"], "x").to_pylist()[0]
     assert (row["x_max"], row["x_min"], row["x_mean"], row["x_count"]) == (5.0, 5.0, 5.0, 2)
-
-
-def test_weight_is_not_reported_as_a_result() -> None:
-    result = compute_distributional_indicators(_panel(False, 50.0, ""), DistributionalConfig())
-    assert WEIGHT_COLUMN not in {indicator.field_name for indicator in result.indicators}
 
 
 def test_equal_weights_give_equal_tenths_and_equal_incomes_stay_together() -> None:

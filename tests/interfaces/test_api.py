@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import Any
 
 import pyarrow as pa
+import pyarrow.csv as pa_csv
+import pyarrow.parquet as pq
 import pytest
 import yaml
 
@@ -16,6 +18,7 @@ from reformlab import (
     ConfigurationError,
     ScenarioConfig,
     SimulationError,
+    SimulationResult,
     ValidationErrors,
     run_scenario,
 )
@@ -29,432 +32,75 @@ from reformlab.orchestrator.runner import YearState
 from reformlab.templates.schema import BaselineScenario, CarbonTaxParameters, YearSchedule
 
 
-class TestSimulationResult:
-    """Test SimulationResult dataclass."""
-
-    def test_simulation_result_is_frozen(self) -> None:
-        """SimulationResult is immutable after construction."""
-        from datetime import datetime, timezone
-
-        from reformlab import SimulationResult
-
-        result = SimulationResult(
-            success=True,
-            scenario_id="test-scenario",
-            yearly_states={},
-            panel_output=None,
-            manifest=RunManifest(
-                manifest_id="test-id",
-                created_at=datetime.now(timezone.utc).isoformat(),
-                engine_version="1.0",
-                adapter_version="1.0",
-            ),
-        )
-
-        with pytest.raises(AttributeError):
-            result.success = False  # type: ignore[misc]
-
-    def test_simulation_result_repr_success(self) -> None:
-        """__repr__ shows success status, years, rows, and manifest ID."""
-        from datetime import datetime, timezone
-
-        from reformlab import SimulationResult
-
-        yearly_states = {
-            2025: YearState(year=2025, data={}, seed=42),
-            2026: YearState(year=2026, data={}, seed=43),
+def _result(tax: float = 150.0, *, success: bool = True) -> SimulationResult:
+    """The result of a run of two years with ten households, or of one that failed."""
+    incomes = [20_000.0 + 2_000.0 * i for i in range(10)]
+    panel = pa.table(
+        {
+            "household_id": [*range(10)] * 2,
+            "year": [2025] * 10 + [2026] * 10,
+            "income": incomes * 2,
+            "disposable_income": [income - tax for income in incomes] * 2,
+            "carbon_tax": [tax] * 20,
         }
-
-        panel_table = pa.table(
-            {
-                "household_id": pa.array([1, 2, 3], type=pa.int64()),
-                "year": pa.array([2025, 2025, 2025], type=pa.int64()),
-            }
-        )
-
-        panel_output = PanelOutput(table=panel_table)
-
-        result = SimulationResult(
-            success=True,
-            scenario_id="carbon-tax",
-            yearly_states=yearly_states,
-            panel_output=panel_output,
-            manifest=RunManifest(
-                manifest_id="abc123",
-                created_at=datetime.now(timezone.utc).isoformat(),
-                engine_version="1.0",
-                adapter_version="1.0",
-            ),
-        )
-
-        repr_str = repr(result)
-
-        assert "SUCCESS" in repr_str
-        assert "scenario='carbon-tax'" in repr_str
-        assert "years=2025-2026" in repr_str
-        assert "rows=3" in repr_str
-        assert "manifest='abc123'" in repr_str
-
-    def test_simulation_result_repr_failure(self) -> None:
-        """__repr__ shows FAILED status for unsuccessful runs."""
-        from datetime import datetime, timezone
-
-        from reformlab import SimulationResult
-
-        result = SimulationResult(
-            success=False,
-            scenario_id="failed-scenario",
-            yearly_states={},
-            panel_output=None,
-            manifest=RunManifest(
-                manifest_id="fail-id",
-                created_at=datetime.now(timezone.utc).isoformat(),
-                engine_version="1.0",
-                adapter_version="1.0",
-            ),
-        )
-
-        repr_str = repr(result)
-
-        assert "FAILED" in repr_str
-        assert "years=none" in repr_str
-        assert "rows=0" in repr_str
-
-    def test_simulation_result_indicators_no_panel(self) -> None:
-        """indicators() raises SimulationError when panel_output is None."""
-        from datetime import datetime, timezone
-
-        from reformlab import SimulationError, SimulationResult
-
-        result = SimulationResult(
-            success=False,
-            scenario_id="test",
-            yearly_states={},
-            panel_output=None,
-            manifest=RunManifest(
-                manifest_id="test-id",
-                created_at=datetime.now(timezone.utc).isoformat(),
-                engine_version="1.0",
-                adapter_version="1.0",
-            ),
-        )
-
-        with pytest.raises(SimulationError, match="No panel output available"):
-            result.indicators("distributional")
-
-    def test_simulation_result_indicators_unknown_type(self) -> None:
-        """indicators() raises SimulationError for unknown indicator type."""
-        from datetime import datetime, timezone
-
-        from reformlab import SimulationError, SimulationResult
-
-        panel_table = pa.table(
-            {
-                "household_id": pa.array([1], type=pa.int64()),
-                "year": pa.array([2025], type=pa.int64()),
-            }
-        )
-
-        result = SimulationResult(
-            success=True,
-            scenario_id="test",
-            yearly_states={},
-            panel_output=PanelOutput(table=panel_table),
-            manifest=RunManifest(
-                manifest_id="test-id",
-                created_at=datetime.now(timezone.utc).isoformat(),
-                engine_version="1.0",
-                adapter_version="1.0",
-            ),
-        )
-
-        with pytest.raises(SimulationError, match="Unknown indicator type"):
-            result.indicators("invalid_type")
-
-    def test_simulation_result_welfare_requires_reform_input(self) -> None:
-        """welfare indicators require a reform panel/result argument."""
-        from datetime import datetime, timezone
-
-        from reformlab import SimulationError, SimulationResult
-
-        panel_table = pa.table(
-            {
-                "household_id": pa.array([1, 2], type=pa.int64()),
-                "year": pa.array([2025, 2025], type=pa.int64()),
-                "income": pa.array([20000.0, 30000.0], type=pa.float64()),
-                "disposable_income": pa.array([19800.0, 29650.0], type=pa.float64()),
-            }
-        )
-
-        result = SimulationResult(
-            success=True,
-            scenario_id="baseline",
-            yearly_states={},
-            panel_output=PanelOutput(table=panel_table),
-            manifest=RunManifest(
-                manifest_id="test-id",
-                created_at=datetime.now(timezone.utc).isoformat(),
-                engine_version="1.0",
-                adapter_version="1.0",
-            ),
-        )
-
-        with pytest.raises(SimulationError, match="Welfare indicator computation failed"):
-            result.indicators("welfare")
-
-    def test_simulation_result_welfare_accepts_reform_result(self) -> None:
-        """welfare indicators compute successfully with reform_result input."""
-        from datetime import datetime, timezone
-
-        from reformlab import SimulationResult
-
-        household_ids = list(range(1, 11))
-        income = [20000.0 + (i * 2000.0) for i in range(10)]
-        baseline_disposable_income = [v - 150.0 for v in income]
-        reform_disposable_income = [v - 300.0 for v in income]
-
-        baseline_table = pa.table(
-            {
-                "household_id": pa.array(household_ids, type=pa.int64()),
-                "year": pa.array([2025] * 10, type=pa.int64()),
-                "income": pa.array(income, type=pa.float64()),
-                "disposable_income": pa.array(
-                    baseline_disposable_income,
-                    type=pa.float64(),
-                ),
-            }
-        )
-        reform_table = pa.table(
-            {
-                "household_id": pa.array(household_ids, type=pa.int64()),
-                "year": pa.array([2025] * 10, type=pa.int64()),
-                "income": pa.array(income, type=pa.float64()),
-                "disposable_income": pa.array(
-                    reform_disposable_income,
-                    type=pa.float64(),
-                ),
-            }
-        )
-
-        baseline_result = SimulationResult(
-            success=True,
-            scenario_id="baseline",
-            yearly_states={},
-            panel_output=PanelOutput(table=baseline_table),
-            manifest=RunManifest(
-                manifest_id="baseline-id",
-                created_at=datetime.now(timezone.utc).isoformat(),
-                engine_version="1.0",
-                adapter_version="1.0",
-            ),
-        )
-        reform_result = SimulationResult(
-            success=True,
-            scenario_id="reform",
-            yearly_states={},
-            panel_output=PanelOutput(table=reform_table),
-            manifest=RunManifest(
-                manifest_id="reform-id",
-                created_at=datetime.now(timezone.utc).isoformat(),
-                engine_version="1.0",
-                adapter_version="1.0",
-            ),
-        )
-
-        indicators = baseline_result.indicators("welfare", reform_result=reform_result)
-
-        assert indicators.indicators
-        assert indicators.metadata["group_type"] == "decile"
-
-    def test_simulation_result_export_csv(self, tmp_path: Path) -> None:
-        """export_csv() writes panel output to CSV and returns Path."""
-        from datetime import datetime, timezone
-
-        from reformlab import SimulationResult
-
-        panel_table = pa.table(
-            {
-                "household_id": pa.array([1, 2, 3], type=pa.int64()),
-                "year": pa.array([2025, 2025, 2025], type=pa.int64()),
-                "income": pa.array([20000.0, 30000.0, 40000.0], type=pa.float64()),
-            }
-        )
-
-        result = SimulationResult(
-            success=True,
-            scenario_id="test-scenario",
-            yearly_states={},
-            panel_output=PanelOutput(table=panel_table),
-            manifest=RunManifest(
-                manifest_id="test-id",
-                created_at=datetime.now(timezone.utc).isoformat(),
-                engine_version="1.0",
-                adapter_version="1.0",
-            ),
-        )
-
-        output_path = tmp_path / "output.csv"
-        returned_path = result.export_csv(output_path)
-
-        # AC-1: export_csv returns Path to written file
-        assert returned_path == output_path
-        assert output_path.exists()
-
-        # Verify CSV content is readable
-        import pyarrow.csv as pa_csv
-
-        loaded_table = pa_csv.read_csv(output_path)
-        assert loaded_table.num_rows == 3
-        assert set(loaded_table.column_names) == {"household_id", "year", "income"}
-
-    def test_simulation_result_export_parquet(self, tmp_path: Path) -> None:
-        """export_parquet() writes panel output to Parquet and returns Path."""
-        from datetime import datetime, timezone
-
-        from reformlab import SimulationResult
-
-        created_at = datetime.now(timezone.utc).isoformat()
-
-        panel_table = pa.table(
-            {
-                "household_id": pa.array([1, 2], type=pa.int64()),
-                "year": pa.array([2025, 2025], type=pa.int64()),
-                "carbon_tax": pa.array([150.0, 200.0], type=pa.float64()),
-            }
-        )
-
-        result = SimulationResult(
-            success=True,
-            scenario_id="carbon-tax",
-            yearly_states={},
-            panel_output=PanelOutput(table=panel_table),
-            manifest=RunManifest(
-                manifest_id="manifest-123",
-                created_at=created_at,
-                engine_version="1.0.0",
-                adapter_version="2.0.0",
-            ),
-        )
-
-        output_path = tmp_path / "output.parquet"
-        returned_path = result.export_parquet(output_path)
-
-        # AC-1: export_parquet returns Path to written file
-        assert returned_path == output_path
-        assert output_path.exists()
-
-        # Verify Parquet content is readable with schema metadata
-        import pyarrow.parquet as pq
-
-        loaded_table = pq.read_table(output_path)
-        assert loaded_table.num_rows == 2
-        assert set(loaded_table.column_names) == {"household_id", "year", "carbon_tax"}
-
-        # AC-4: Parquet schema metadata includes provenance
-        schema_metadata = loaded_table.schema.metadata
-        assert schema_metadata is not None
-        assert schema_metadata[b"reformlab_manifest_id"] == b"manifest-123"
-        assert schema_metadata[b"reformlab_manifest_created_at"] == created_at.encode()
-        assert schema_metadata[b"reformlab_engine_version"] == b"1.0.0"
-        assert schema_metadata[b"reformlab_adapter_version"] == b"2.0.0"
-
-    def test_simulation_result_export_manifest(self, tmp_path: Path) -> None:
-        """export_manifest() writes manifest to JSON and returns Path."""
-        import json
-        from datetime import datetime, timezone
-
-        from reformlab import SimulationResult
-
-        created_at = datetime.now(timezone.utc).isoformat()
-
-        result = SimulationResult(
-            success=True,
-            scenario_id="carbon-tax",
-            yearly_states={},
-            panel_output=PanelOutput(
-                table=pa.table({"household_id": pa.array([1], type=pa.int64())}),
-            ),
-            manifest=RunManifest(
-                manifest_id="manifest-456",
-                created_at=created_at,
-                engine_version="1.0.0",
-                adapter_version="2.0.0",
-                policy={"rate_schedule": {"2025": 44.0}},
-                seeds={"master": 42},
-            ),
-        )
-
-        output_path = tmp_path / "manifest.json"
-        returned_path = result.export_manifest(output_path)
-
-        # Returns Path to written file
-        assert returned_path == output_path
-        assert output_path.exists()
-
-        # Verify JSON content is readable and complete
-        loaded = json.loads(output_path.read_text(encoding="utf-8"))
-        assert loaded["manifest_id"] == "manifest-456"
-        assert loaded["engine_version"] == "1.0.0"
-        assert loaded["policy"] == {"rate_schedule": {"2025": 44.0}}
-        assert loaded["seeds"] == {"master": 42}
-
-    def test_simulation_result_export_manifest_creates_parent_dirs(
-        self, tmp_path: Path
-    ) -> None:
-        """export_manifest() creates parent directories if needed."""
-        from datetime import datetime, timezone
-
-        from reformlab import SimulationResult
-
-        result = SimulationResult(
-            success=True,
-            scenario_id="carbon-tax",
-            yearly_states={},
-            panel_output=PanelOutput(
-                table=pa.table({"household_id": pa.array([1], type=pa.int64())}),
-            ),
-            manifest=RunManifest(
-                manifest_id="manifest-789",
-                created_at=datetime.now(timezone.utc).isoformat(),
-                engine_version="1.0.0",
-                adapter_version="1.0.0",
-            ),
-        )
-
-        nested_path = tmp_path / "sub" / "dir" / "manifest.json"
-        returned_path = result.export_manifest(nested_path)
-
-        assert returned_path == nested_path
-        assert nested_path.exists()
-
-    def test_simulation_result_export_no_panel(self, tmp_path: Path) -> None:
-        """export methods raise SimulationError when panel_output is None."""
-        from datetime import datetime, timezone
-
-        from reformlab import SimulationError, SimulationResult
-
-        result = SimulationResult(
-            success=False,
-            scenario_id="failed",
-            yearly_states={},
-            panel_output=None,
-            manifest=RunManifest(
-                manifest_id="fail-id",
-                created_at=datetime.now(timezone.utc).isoformat(),
-                engine_version="1.0",
-                adapter_version="1.0",
-            ),
-        )
-
-        output_csv = tmp_path / "output.csv"
-        output_parquet = tmp_path / "output.parquet"
-
-        # AC-1: Raise clear SimulationError when panel_output is unavailable
-        with pytest.raises(SimulationError, match="No panel output available"):
-            result.export_csv(output_csv)
-
-        with pytest.raises(SimulationError, match="No panel output available"):
-            result.export_parquet(output_parquet)
+    )
+    return SimulationResult(
+        success=success,
+        scenario_id="carbon-tax",
+        yearly_states={year: YearState(year, {}, 42) for year in (2025, 2026)} if success else {},
+        panel_output=PanelOutput(panel) if success else None,
+        manifest=RunManifest("manifest-1", "2026-01-01T00:00:00+00:00", "1.0", "2.0"),
+    )
+
+
+class TestSimulationResult:
+    def test_it_says_what_it_holds(self) -> None:
+        for text in ("SUCCESS", "scenario='carbon-tax'", "years=2025-2026", "rows=20", "'manifest-1'"):
+            assert text in repr(_result())
+        for text in ("FAILED", "years=none", "rows=0"):
+            assert text in repr(_result(success=False))
+
+    def test_it_computes_the_three_indicators(self) -> None:
+        by_tenth = _result().indicators("distributional").table
+        assert set(by_tenth["decile"].to_pylist()) == set(range(1, 11))
+        budget = _result().indicators("fiscal").table.to_pylist()
+        assert [row["value"] for row in budget if row["metric"] == "revenue"] == [1_500.0, 1_500.0]
+        changes = _result().indicators("welfare", reform_result=_result(300.0)).table.to_pylist()
+        assert sum(row["value"] for row in changes if row["metric"] == "net_change") == -3_000.0
+
+    @pytest.mark.parametrize(("name", "text"), [("unknown", "called 'unknown'"), ("welfare", "two runs")])
+    def test_an_indicator_that_cannot_be_computed_is_explained(self, name: str, text: str) -> None:
+        with pytest.raises(SimulationError, match=text):
+            _result().indicators(name)
+
+    def test_its_files_hold_every_row(self, tmp_path: Path) -> None:
+        result = _result()
+        assert result.panel_output is not None
+        table = result.panel_output.table
+
+        csv = pa_csv.read_csv(result.export_csv(tmp_path / "rows.csv"))
+        assert csv["carbon_tax"].to_pylist() == [150] * 20
+        saved = pq.read_table(result.export_parquet(tmp_path / "rows.parquet"))
+        assert saved.replace_schema_metadata(None).equals(table)
+        assert saved.schema.metadata[b"reformlab_manifest_id"] == b"manifest-1"
+        assert saved.schema.metadata[b"reformlab_adapter_version"] == b"2.0"
+
+    def test_its_manifest_is_a_file_people_can_read(self, tmp_path: Path) -> None:
+        path = _result().export_manifest(tmp_path / "new" / "folder" / "manifest.json")
+
+        assert RunManifest.from_json(path.read_text(encoding="utf-8")) == _result().manifest
+        assert path.read_text(encoding="utf-8").startswith('{\n  "')
+
+    def test_a_run_that_failed_has_no_figures(self, tmp_path: Path) -> None:
+        failed = _result(success=False)
+        for action in (
+            lambda: failed.indicators("distributional"),
+            lambda: _result().indicators("welfare", reform_result=failed),
+            lambda: failed.export_csv(tmp_path / "rows.csv"),
+            lambda: failed.export_parquet(tmp_path / "rows.parquet"),
+        ):
+            with pytest.raises(SimulationError, match="No panel output available"):
+                action()
 
 
 class TestConfigurationTypes:

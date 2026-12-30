@@ -146,7 +146,7 @@ class TestStore:
 class TestRoutes:
     def test_a_login_is_needed(self, client: TestClient) -> None:
         assert client.get("/api/results").status_code == 401
-        assert client.post("/api/comparison/portfolios", json={"run_ids": ["a", "b"]}).status_code == 401
+        assert client.post("/api/comparison", json={"run_ids": ["a", "b"]}).status_code == 401
 
     def test_the_list_says_which_runs_still_have_their_rows(
         self, runs_api: TestClient, store: ResultStore
@@ -197,7 +197,7 @@ class TestRoutes:
         for answer in (
             runs_api.get("/api/results/run-1/export/csv"),
             runs_api.post("/api/indicators/distributional", json={"run_id": "run-1"}),
-            runs_api.post("/api/comparison/portfolios", json={"run_ids": ["run-1", "run-2"]}),
+            runs_api.post("/api/comparison", json={"run_ids": ["run-1", "run-2"]}),
         ):
             assert answer.status_code == 409
             assert "no longer stored" in answer.json()["detail"]["why"]
@@ -209,7 +209,7 @@ class TestRoutes:
             runs_api.delete("/api/results/missing"),
             runs_api.get("/api/results/missing/export/csv"),
             runs_api.post("/api/indicators/fiscal", json={"run_id": "missing"}),
-            runs_api.post("/api/comparison/portfolios", json={"run_ids": ["run-1", "missing"]}),
+            runs_api.post("/api/comparison", json={"run_ids": ["run-1", "missing"]}),
         ):
             assert answer.status_code == 404
             assert "missing" in answer.json()["detail"]["what"]
@@ -238,18 +238,28 @@ class TestIndicators:
     def test_figures_of_a_saved_run(self, runs_api: TestClient, store: ResultStore) -> None:
         _save(store)
 
-        fiscal = runs_api.post("/api/indicators/fiscal", json={"run_id": "run-1", "by_year": True})
+        fiscal = runs_api.post("/api/indicators/fiscal", json={"run_id": "run-1"})
         assert self._values(fiscal, "metric", "year")[("revenue", 2025)] == 300.0
-        by_region = runs_api.post("/api/indicators/geographic", json={"run_id": "run-1"})
-        assert self._values(by_region, "field_name", "region", "metric")[("income", "11", "mean")] == 15_000.0
+        by_region = runs_api.post(
+            "/api/indicators/distributional", json={"run_id": "run-1", "group_by": "region_code"}
+        )
+        figures = self._values(by_region, "field_name", "region_code", "metric")
+        assert figures[("income", "11", "mean")] == 15_000.0
         by_tenth = runs_api.post(
             "/api/indicators/distributional", json={"run_id": "run-1", "income_field": "disposable_income"}
         )
-        assert self._values(by_tenth, "field_name", "decile", "metric")[("carbon_tax", 10, "sum")] == 100.0
+        figures = self._values(by_tenth, "field_name", "decile", "metric")
+        # Three households share ten tenths: each is in the one where its third of them starts.
+        assert [figures[("carbon_tax", tenth, "sum")] for tenth in (1, 4, 7)] == [100.0] * 3
 
-    @pytest.mark.parametrize(("name", "text"), [("welfare", "two runs"), ("unknown", "unknown")])
-    def test_what_is_not_an_indicator_of_one_run(self, name: str, text: str, runs_api: TestClient) -> None:
-        answer = runs_api.post(f"/api/indicators/{name}", json={"run_id": "run-1"})
+    @pytest.mark.parametrize(
+        ("name", "text"), [("welfare", "two runs"), ("unknown", "unknown"), ("distributional", "no such")]
+    )
+    def test_what_is_not_an_indicator_of_one_run(
+        self, name: str, text: str, runs_api: TestClient, store: ResultStore
+    ) -> None:
+        _save(store)
+        answer = runs_api.post(f"/api/indicators/{name}", json={"run_id": "run-1", "group_by": "size"})
 
         assert answer.status_code == 422
         assert text in answer.json()["detail"]["what"]
@@ -264,18 +274,21 @@ class TestComparison:
         _save(store, "set", tax=200.0, portfolio_name="green")
 
         answer = runs_api.post(
-            "/api/comparison/portfolios", json={"run_ids": ["one", "two", "set"], "baseline_run_id": "two"}
+            "/api/comparison", json={"run_ids": ["one", "two", "set"], "baseline_run_id": "two"}
         )
 
         assert answer.status_code == 200, answer.text
         body = answer.json()
-        assert body["portfolio_labels"] == ["carbon_tax", "carbon_tax_2", "green"]
-        fiscal = body["comparisons"]["fiscal"]["data"]
+        assert body["labels"] == ["carbon_tax", "carbon_tax_2", "green"]
+        assert body["baseline"] == "carbon_tax_2"
+        fiscal = body["comparisons"]["fiscal"]
         row = fiscal["metric"].index("revenue")
-        assert [fiscal[name][row] for name in body["portfolio_labels"]] == [300.0, 450.0, 600.0]
+        assert [fiscal[name][row] for name in body["labels"]] == [300.0, 450.0, 600.0]
         assert (fiscal["delta_carbon_tax"][row], fiscal["delta_green"][row]) == (-150.0, 150.0)
-        best = {item["criterion"]: item["best_portfolio"] for item in body["cross_metrics"]}
-        assert best["max_fiscal_revenue"] == "green"
+        welfare = body["comparisons"]["welfare"]
+        assert "carbon_tax_2" not in welfare  # the others are compared with it
+        changes = zip(welfare["metric"], welfare["green"], strict=True)
+        assert sum(value for metric, value in changes if metric == "net_change") == -50.0
 
     @pytest.mark.parametrize(
         ("request_", "text"),
@@ -285,7 +298,7 @@ class TestComparison:
             ({"run_ids": list("abcdef")}, "6 runs"),
             ({"run_ids": ["one", "one"]}, "twice"),
             ({"run_ids": ["one", "two"], "baseline_run_id": "three"}, "baseline_run_id"),
-            ({"run_ids": ["one", "two"], "indicator_types": ["unknown"]}, "cannot be compared"),
+            ({"run_ids": ["one", "two"], "group_by": "size"}, "cannot be compared"),
             ({"run_ids": ["one", "column"]}, "cannot be compared"),
         ],
     )
@@ -296,7 +309,7 @@ class TestComparison:
             _save(store, name)
         _save(store, "column", template_name="decile")
 
-        answer = runs_api.post("/api/comparison/portfolios", json=request_)
+        answer = runs_api.post("/api/comparison", json=request_)
 
         assert answer.status_code == 422
         assert text in answer.json()["detail"]["what"]
