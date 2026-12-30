@@ -189,7 +189,7 @@ def test_a_user_simulates_the_cut_of_2020_and_reads_its_effects(api: TestClient)
         "tax_law",
     )
     cost, winners = -data["budget"][0], data["winners"][0]
-    assert cost == pytest.approx(5_040e6 * 1.092, rel=0.001)  # 9.2 % above the report
+    assert cost == pytest.approx(5_040e6 * 1.094, rel=0.001)  # 9.4 % above the report
     assert winners == pytest.approx(16.877e6, rel=0.10)
     assert cost / winners == pytest.approx(303, rel=0.10)
     assert data["losers"][0] < 0.005 * data["households"][0]
@@ -203,8 +203,8 @@ def test_a_user_simulates_the_cut_of_2020_and_reads_its_effects(api: TestClient)
     costs = dict(zip(answer.json()["data"]["variant"], answer.json()["data"]["budget"], strict=True))
     assert -costs.pop("central") == pytest.approx(cost)
     assert min(costs, key=lambda name: -costs[name]) == "same_incomes"
-    assert -min(costs.values()) == pytest.approx(5_573e6, rel=0.001)
-    assert -max(costs.values()) == pytest.approx(5_183e6, rel=0.001)
+    assert -min(costs.values()) == pytest.approx(5_585e6, rel=0.001)
+    assert -max(costs.values()) == pytest.approx(5_194e6, rel=0.001)
 
 
 @pytest.mark.integration

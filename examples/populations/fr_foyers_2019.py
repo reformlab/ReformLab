@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import runpy
 import sys
+from importlib.metadata import version
 from pathlib import Path
 from statistics import NormalDist
 from typing import Any, NamedTuple
@@ -380,7 +381,8 @@ SOURCES = [
     ),
     Source(
         "O",
-        "OpenFisca-France 175.0.18: allowances and tax reductions of the law for the incomes of 2019",
+        f"OpenFisca-France {version('openfisca-france')}: allowances and tax reductions of the law for the "
+        "incomes of 2019",
         "https://github.com/openfisca/openfisca-france",
         _NO_DATE,
         _READ,
@@ -549,7 +551,7 @@ def checks_of(table: pa.Table) -> list[Check]:
         "taxed_under_15000": (
             "With a tax to pay, income under 15,000 EUR",
             "With wages or pensions alone, the law asks for nothing at these incomes: the publication does "
-            "not say who pays. This error and the next one offset each other: the total is only 1.5 % lower.",
+            "not say who pays. This error and the next one offset each other: the total is only 1.3 % lower.",
         ),
         "taxed_30000_50000": (
             "With a tax to pay, income from 30,000 to 50,000 EUR",
@@ -558,13 +560,14 @@ def checks_of(table: pa.Table) -> list[Check]:
         "income_tax": (
             "Income tax",
             "Not the same amount: ours is before tax credits, and the published one after them. Half of the "
-            "gap, 9.0 of 18.7 billion EUR, comes from incomes above 100,000 EUR: it would take credits of "
+            "gap, 9.1 of 18.9 billion EUR, comes from incomes above 100,000 EUR: it would take credits of "
             "about 10,000 EUR for each of them, which nothing proves.",
         ),
         "cost": (
             "Cost of the tax cut of 2020",
-            "Within the tolerance only with the tax reductions for care homes and for homes overseas, whose "
-            "split by income and family is an assumption: 10.5 % above without them.",
+            "Within the tolerance only with both tax reductions, for care homes and for homes overseas, "
+            "whose split by income and family is an assumption: 10.1 % above without one, 10.8 % without "
+            "both.",
         ),
         "winners": ("Tax households that gain from it", ""),
         "mean_gain": ("Mean gain of these tax households", ""),
