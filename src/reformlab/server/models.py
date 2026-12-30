@@ -125,6 +125,17 @@ class IndicatorRequest(BaseModel):
     by_year: bool = False
 
 
+class ViewRequest(BaseModel):
+    """A chart of a run: what it shows, and the groups of households, two at most."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    run_id: str
+    view: Literal["means", "spread", "distribution", "points", "budget"]
+    by: list[str] = []
+    year: int | None = None
+
+
 # ---------------------------------------------------------------------------
 # Response models
 # ---------------------------------------------------------------------------
