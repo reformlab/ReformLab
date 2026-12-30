@@ -70,6 +70,12 @@ def test_ci_workflow_checks_the_frontend() -> None:
         assert command in commands
 
 
+def test_ci_workflow_tries_the_images_for_the_processor_of_the_server() -> None:
+    assert "python3 config/check_images.py --arch arm64" in _check_job_run_commands("images")
+    kamal = (PROJECT_ROOT / "config" / "deploy.yml").read_text(encoding="utf-8")
+    assert "\n  arch: arm64\n" in kamal
+
+
 def test_merging_puts_nothing_online() -> None:
     """Only a person who starts the workflow by hand publishes the app, the site or the documentation."""
     # YAML reads the key "on" as True.
