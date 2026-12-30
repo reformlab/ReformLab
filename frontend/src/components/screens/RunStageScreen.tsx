@@ -15,22 +15,21 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { useAppState } from "@/contexts/AppContext";
+import { say, t } from "@/language";
 import { useAboutPopulation } from "@/hooks/useAboutPopulation";
 import type { RunSettings, StageKey } from "@/types/workspace";
 import { fuelsOf, fuelsText, policyText, rateText } from "@/utils/policies";
 import { sizeOf } from "@/utils/population";
 import { scenarioTitle, whyNoRun } from "@/utils/scenario";
 
-const YEARS: { field: "startYear" | "endYear"; label: string }[] = [
-  { field: "startYear", label: "First year" },
-  { field: "endYear", label: "Last year" },
-];
+const YEARS = [{ field: "startYear", name: "firstYear" }, { field: "endYear", name: "lastYear" }] as const;
+const POINTS: ComparisonPoint[] = ["current_law", "no_carbon_tax"];
 
 function Change({ step }: { step: StageKey }) {
   const { navigateTo } = useAppState();
   return (
     <button type="button" className="text-xs text-blue-700 underline" onClick={() => { navigateTo(step); }}>
-      Change
+      {t.run.change}
     </button>
   );
 }
@@ -46,17 +45,17 @@ export function RunStageScreen() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-lg font-semibold text-slate-900">Run the simulation</h1>
+      <h1 className="text-lg font-semibold text-slate-900">{t.run.title}</h1>
       <ExampleNote name={scenarioTitle(scenario)} />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <fieldset disabled={running} className="min-w-0 space-y-6">
           <section className="space-y-2">
-            <h2 className="text-sm font-semibold text-slate-700">Years to simulate</h2>
+            <h2 className="text-sm font-semibold text-slate-700">{t.run.years}</h2>
             <div className="flex gap-3">
-              {YEARS.map(({ field, label }) => (
+              {YEARS.map(({ field, name }) => (
                 <label key={field} className="space-y-1 text-xs text-slate-600">
-                  {label}
+                  {t.run[name]}
                   <Input
                     type="number"
                     className="block w-28"
@@ -69,14 +68,13 @@ export function RunStageScreen() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-sm font-semibold text-slate-700"><label htmlFor="compare-with">Effects compared with</label></h2>
+            <h2 className="text-sm font-semibold text-slate-700"><label htmlFor="compare-with">{t.run.comparedWith}</label></h2>
             <Select
               id="compare-with"
               value={settings.compareWith}
               onChange={(event) => { change({ compareWith: event.target.value as ComparisonPoint }); }}
             >
-              <option value="current_law">Today&apos;s law: the carbon tax already in fuel prices</option>
-              <option value="no_carbon_tax">No carbon tax at all</option>
+              {POINTS.map((point) => <option key={point} value={point}>{t.run.compareWith[point]}</option>)}
             </Select>
           </section>
 
@@ -89,7 +87,7 @@ export function RunStageScreen() {
           />
 
           <details open={settings.keep === "groups" ? true : undefined}>
-            <summary className="cursor-pointer text-sm font-semibold text-slate-700">Results kept on the server</summary>
+            <summary className="cursor-pointer text-sm font-semibold text-slate-700">{t.run.keptOnServer}</summary>
             <div className="mt-2">
               <ResultsKept
                 about={groupColumns}
@@ -103,25 +101,25 @@ export function RunStageScreen() {
           </details>
         </fieldset>
 
-        <section aria-label="What will be simulated" className="space-y-4 self-start rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
+        <section aria-label={t.run.what} className="space-y-4 self-start rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
           <div className="space-y-1">
             <h2 className="flex items-center justify-between font-semibold text-slate-700">
-              {policies.length > 1 ? "Policies" : "Policy"} <Change step="policies" />
+              {t.run.policy(policies.length)} <Change step="policies" />
             </h2>
             {policies.map((policy) => (
-              <div key={policy.name}>
-                <p className="text-slate-900">{policy.name}: {rateText(policy, settings)} on {fuelsText(fuelsOf([policy]))}</p>
+              <div key={say(policy.name)}>
+                <p className="text-slate-900">{t.run.policyLine(say(policy.name), rateText(policy, settings), fuelsText(fuelsOf([policy])))}</p>
                 <p className="text-xs text-slate-600">{policyText(policy).join(" ")}</p>
               </div>
             ))}
           </div>
           <div className="space-y-1">
             <h2 className="flex items-center justify-between font-semibold text-slate-700">
-              Population <Change step="population" />
+              {t.run.population} <Change step="population" />
             </h2>
             {population ? (
               <>
-                <p className="text-slate-900">{population.name}</p>
+                <p className="text-slate-900">{say(population.name)}</p>
                 <p className="text-xs text-slate-600">{sizeOf(population)}</p>
               </>
             ) : null}
@@ -134,9 +132,9 @@ export function RunStageScreen() {
           ) : null}
           <Button size="lg" className="w-full" disabled={running || problems.length > 0} onClick={() => void startRun()}>
             {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-            {running ? "Running…" : "Run the simulation"}
+            {running ? t.run.running : t.run.title}
           </Button>
-          {running ? <p role="status" className="text-xs text-slate-600">The results open by themselves when they are ready.</p> : null}
+          {running ? <p role="status" className="text-xs text-slate-600">{t.run.wait}</p> : null}
           {runProblem ? <ErrorAlert {...runProblem} /> : null}
         </section>
       </div>

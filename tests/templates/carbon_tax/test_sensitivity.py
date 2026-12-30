@@ -7,6 +7,7 @@ from __future__ import annotations
 import csv
 import importlib.util
 import json
+from dataclasses import asdict
 from pathlib import Path
 
 import pyarrow as pa
@@ -20,9 +21,12 @@ from reformlab.templates.carbon_tax import (
 )
 from reformlab.templates.carbon_tax.sensitivity import PriceResponse
 from reformlab.templates.schema import CarbonTaxParameters
+from reformlab.text import Text
 
 _ROOT = Path(__file__).resolve().parents[3]
 _FOLDER = _ROOT / "data" / "populations" / "fr-deciles-2017"
+_TEXT = Text.same("test")
+_WORDS = asdict(_TEXT)
 
 
 def _policy(rate: float) -> CarbonTaxParameters:
@@ -42,11 +46,11 @@ def test_diesel_has_its_own_emission_factor() -> None:
 
 
 def test_scale_and_price_response_change_the_tax_as_computed_by_hand() -> None:
-    scaled = Variant("less", "10 % less", "test", scale={"energy_transport_diesel": 0.9})
+    scaled = Variant("less", _TEXT, _TEXT, scale={"energy_transport_diesel": 0.9})
     reacting = Variant(
         "react",
-        "price response",
-        "test",
+        _TEXT,
+        _TEXT,
         price_response={"energy_transport_diesel": PriceResponse(elasticity=-0.5, price=1.2)},
         observed_rate=30.0,
         vat=0.2,
@@ -81,8 +85,8 @@ def test_two_taxes_add_up_and_households_react_to_what_they_pay_on_each_fuel() -
     response = PriceResponse(elasticity=-0.5, price=1.0)
     reacting = Variant(
         "react",
-        "price response",
-        "test",
+        _TEXT,
+        _TEXT,
         price_response={
             "energy_transport_diesel": response,
             "energy_natural_gas": response,
@@ -132,7 +136,7 @@ def test_ten_factors_apply_to_the_tenths_and_not_to_the_rows() -> None:
         }
     )
     factors = [tenth / 10 for tenth in range(1, 11)]
-    variant = Variant("tenths", "tenths", "test", scale={"energy_transport_diesel": factors})
+    variant = Variant("tenths", _TEXT, _TEXT, scale={"energy_transport_diesel": factors})
     result = carbon_tax_sensitivity(population, [_policy(100.0)], 2018, [variant])[1]
     assert result.mean_tax_by_decile == pytest.approx([262.0 * factor for factor in factors])
 
@@ -146,7 +150,7 @@ def test_no_reaction_at_the_rate_already_observed() -> None:
 @pytest.mark.parametrize(
     ("change", "message"),
     [
-        ({"source": " "}, "no source"),
+        ({"source": {"en": "INSEE", "fr": " "}}, "source is not given in both languages"),
         ({"scale": {}}, "changes nothing"),
         ({"scale": {"energy_coal": 0.5}}, "unknown column"),
     ],
@@ -154,7 +158,7 @@ def test_no_reaction_at_the_rate_already_observed() -> None:
 def test_an_undocumented_variant_is_refused(
     tmp_path: Path, change: dict[str, object], message: str
 ) -> None:
-    entry = {"name": "x", "label": "x", "source": "x", "scale": {"energy_natural_gas": 0.5}}
+    entry = {"name": "x", "label": _WORDS, "source": _WORDS, "scale": {"energy_natural_gas": 0.5}}
     path = tmp_path / "sensitivity.json"
     path.write_text(json.dumps([{**entry, **change}]), encoding="utf-8")
     with pytest.raises(ValueError, match=message):
@@ -177,7 +181,7 @@ def test_an_impossible_variant_is_refused(
     tmp_path: Path, change: dict[str, object], reason: str
 ) -> None:
     path = tmp_path / "sensitivity.json"
-    path.write_text(json.dumps([{"name": "x", "label": "x", "source": "test", **change}]))
+    path.write_text(json.dumps([{"name": "x", "label": _WORDS, "source": _WORDS, **change}]))
     with pytest.raises(ValueError, match=reason):
         load_variants(path)
 
@@ -197,5 +201,6 @@ def test_shipped_population_is_what_its_builder_produces() -> None:
     with (_FOLDER / "data.csv").open(encoding="utf-8") as file:
         shipped = [{k: float(v) for k, v in row.items()} for row in csv.DictReader(file)]
     assert shipped == built.households
-    assert json.loads((_FOLDER / "sensitivity.json").read_text(encoding="utf-8")) == built.variants
+    written = json.dumps(built.variants, default=asdict)
+    assert json.loads((_FOLDER / "sensitivity.json").read_text(encoding="utf-8")) == json.loads(written)
     assert sum(row["household_weight"] for row in shipped) == pytest.approx(29_478_400)

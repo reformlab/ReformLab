@@ -13,7 +13,7 @@ import saves from "../fixtures/policy-set-saves.json";
 import { mockTemplate } from "../mock-library";
 import { answer, click, openApp, refused, sent, sentTo } from "../open-app";
 
-const { rate_schedule, covered_categories, exemptions, thresholds, extra_params } = saves.create.policies[0];
+const { name, rate_schedule, covered_categories, exemptions, thresholds, extra_params } = saves.create.policies[0];
 const NAME = saves.create.name;
 
 const save = async (name: string) => {
@@ -25,6 +25,7 @@ const save = async (name: string) => {
 beforeEach(async () => {
   answer({
     "GET /api/templates": { templates: [mockTemplate("Carbon tax", {
+      name,
       default_policy: { rate_schedule, covered_categories, exemptions, thresholds, ...extra_params },
     })] },
     "GET /api/portfolios": [{ name: "Theirs", description: "", policy_count: 1 }],

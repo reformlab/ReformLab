@@ -1,7 +1,13 @@
 {
   "id": "made-up-100",
-  "title": "100 made-up households",
-  "description": "Invented for the tests: only total emissions, and nothing about real households.",
+  "title": {
+    "en": "100 made-up households",
+    "fr": "100 ménages inventés"
+  },
+  "description": {
+    "en": "Invented for the tests: only total emissions, and nothing about real households.",
+    "fr": "Inventés pour les tests : seulement les émissions totales, et rien sur de vrais ménages."
+  },
   "output": {
     "file": "data.csv",
     "sha256": "8c92d86519128d80f5894b706e83f06a3d0c3d3b11b3503c6f6fcd6d3e0d0c33",

@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+from reformlab.text import Refusal
+
 
 class EngineNotInstalledError(Exception):
     """A package of OpenFisca is missing."""
@@ -12,11 +14,5 @@ class EngineNotInstalledError(Exception):
         super().__init__(f"{package} is not installed. Install it with: uv sync --extra openfisca")
 
 
-class ApiMappingError(Exception):
+class ApiMappingError(Refusal):
     """The engine cannot compute this policy on this population; the user can correct it."""
-
-    def __init__(self, *, summary: str, reason: str, fix: str) -> None:
-        self.summary = summary
-        self.reason = reason
-        self.fix = fix
-        super().__init__(f"{summary} - {reason} - {fix}")

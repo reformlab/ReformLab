@@ -26,8 +26,8 @@ def test_every_template_says_whether_a_run_simulates_it(runs_api: TestClient) ->
         ("vehicle_malus", "live_unavailable"),
     }
     for item in templates:
-        reason = item["availability_reason"] or ""
-        assert ("only carbon taxes" in reason) == (item["runtime_availability"] != "live_ready")
+        reason = item["availability_reason"] or {"en": ""}
+        assert ("only carbon taxes" in reason["en"]) == (item["runtime_availability"] != "live_ready")
 
 
 def test_a_template_comes_with_its_parameters(runs_api: TestClient) -> None:
@@ -42,4 +42,4 @@ def test_an_unknown_template_is_explained(runs_api: TestClient) -> None:
     answer = runs_api.get("/api/templates/missing")
 
     assert answer.status_code == 404
-    assert set(answer.json()["detail"]) == {"what", "why", "fix"}
+    assert set(answer.json()) == {"what", "why", "fix"}

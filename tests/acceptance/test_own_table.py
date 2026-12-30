@@ -139,19 +139,19 @@ def test_a_table_that_would_give_wrong_results_is_refused(
     answer = _send(api, table)
     assert answer.status_code == 422, answer.text
     problem = answer.json()
-    assert what in problem["what"]
-    assert why in problem["why"]
-    assert fix in problem["fix"]
+    assert what in problem["what"]["en"]
+    assert why in problem["why"]["en"]
+    assert fix in problem["fix"]["en"]
     assert api.get("/api/populations").json() == before
 
 
 def test_files_that_are_not_tables_are_refused(api: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
-    assert ".xlsx" in _send(api, b"PK", "table.xlsx").json()["why"]
-    assert "separated by commas" in _send(api, _GOOD.replace(",", ";")).json()["what"]
+    assert ".xlsx" in _send(api, b"PK", "table.xlsx").json()["why"]["en"]
+    assert "separated by commas" in _send(api, _GOOD.replace(",", ";")).json()["what"]["en"]
 
     monkeypatch.setattr("reformlab.server.routes.populations.MAX_UPLOAD_SIZE", 100)
     large = _send(api, _GOOD)
-    assert (large.status_code, large.json()["what"]) == (413, "The file is too large")
+    assert (large.status_code, large.json()["what"]["en"]) == (413, "The file is too large")
 
 
 @pytest.mark.parametrize(
@@ -182,7 +182,7 @@ def test_what_looks_wrong_is_said_on_the_screen_and_in_the_manifest(
     assert sent.status_code == 200, sent.text
     warnings = sent.json()["warnings"]
     assert len(warnings) == len(words)
-    assert all(text in warning for text, warning in zip(words, warnings, strict=True))
+    assert all(text in warning["en"] for text, warning in zip(words, warnings, strict=True))
     assert api.get(f"/api/populations/{sent.json()['id']}").json()["warnings"] == warnings
 
     run = _run(api, sent.json()["id"])
@@ -248,7 +248,7 @@ def test_a_table_damaged_after_the_upload_is_not_simulated(api: TestClient, tmp_
     file.write_text(_GOOD.replace("18000", "18001"), encoding="utf-8")
     refused = _run(api, sent["id"])
     assert refused.status_code == 422
-    assert "changed after" in refused.json()["why"]
+    assert "changed after" in refused.json()["why"]["en"]
     file.write_text(_GOOD.replace("18000", ""), encoding="utf-8")
-    assert "income has empty cells" in _run(api, sent["id"]).json()["what"]
+    assert "income has empty cells" in _run(api, sent["id"]).json()["what"]["en"]
     assert api.get(f"/api/populations/{sent['id']}/profile").status_code == 422

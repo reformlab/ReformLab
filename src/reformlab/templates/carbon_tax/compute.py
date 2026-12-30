@@ -32,6 +32,7 @@ from reformlab.data.weights import (
     tenths_by,
 )
 from reformlab.templates.schema import CarbonTaxParameters
+from reformlab.text import Text, listed, number
 
 # Total household emissions, in tonnes of CO2 per year.
 EMISSIONS_COLUMN = "carbon_emissions"
@@ -59,14 +60,24 @@ def rate_of_year(rate_schedule: Mapping[int, float], year: int) -> float:
         ValueError: If the schedule has no rate for the year, or a negative one.
     """
     if year not in rate_schedule:
-        known = ", ".join(str(known_year) for known_year in sorted(rate_schedule))
+        known = listed([str(known_year) for known_year in sorted(rate_schedule)])
         raise ValueError(
-            f"the carbon tax has no rate for {year}{f', only for {known}' if known else ''}. "
-            f"Give a rate for {year} (0 for no tax), or simulate other years"
+            Text(
+                f"The carbon tax has no rate for {year}{known.en and f', only for {known.en}'}. "
+                f"Give a rate for {year} (0 for no tax), or simulate other years",
+                f"La taxe carbone n'a pas de taux pour {year}{known.fr and f', seulement pour {known.fr}'}. "
+                f"Donnez un taux pour {year} (0 pour aucune taxe), ou simulez d'autres années",
+            )
         )
     rate = float(rate_schedule[year])
     if rate < 0:
-        raise ValueError(f"the carbon tax has a negative rate for {year}: {rate:g}. Give 0 or more")
+        shown = number(rate, "g")
+        raise ValueError(
+            Text(
+                f"The carbon tax has a negative rate for {year}: {shown.en}. Give 0 or more",
+                f"La taxe carbone a un taux négatif pour {year} : {shown.fr}. Donnez 0 ou plus",
+            )
+        )
     return rate
 
 
@@ -126,15 +137,28 @@ def simulate_household_carbon_tax(
     """
     columns = set(population.column_names)
     if missing := missing_columns(columns):
+        absent, others = listed(missing), ", ".join(_COLUMN_TO_CATEGORY)
         raise ValueError(
-            f"population is missing column(s) {', '.join(missing)}. {EMISSIONS_COLUMN} is in tCO2 per "
-            f"year; any of {', '.join(_COLUMN_TO_CATEGORY)} can replace it"
+            Text(
+                f"The population has no {absent.en}. {EMISSIONS_COLUMN} is in tCO2 per year; any of {others} "
+                "can replace it",
+                f"La population n'a pas de colonne {absent.fr}. {EMISSIONS_COLUMN} est en tCO2 par an ; une "
+                f"de ces colonnes peut la remplacer : {others}",
+            )
         )
     used = columns & {"household_id", "income", WEIGHT_COLUMN, EMISSIONS_COLUMN, *_COLUMN_TO_CATEGORY}
     if with_nulls := sorted(name for name in used if population.column(name).null_count):
-        raise ValueError(f"population has missing values in {with_nulls}")
+        names = listed(with_nulls)
+        raise ValueError(
+            Text(
+                f"The population has missing values in {names.en}",
+                f"La population a des valeurs manquantes dans {names.fr}",
+            )
+        )
     if not policy.covered_categories:
-        raise ValueError("covered_categories is empty, so the carbon tax applies to nothing")
+        raise ValueError(
+            Text("The carbon tax applies to no fuel", "La taxe carbone ne s'applique à aucune énergie")
+        )
 
     weights = household_weights(population)
     income = numbers(population, "income")
@@ -200,38 +224,65 @@ def _redistribution(
         shares = _by_tenth(policy.income_weights, deciles)
     else:
         raise ValueError(
-            f"unknown redistribution {policy.redistribution_type!r}: use 'lump_sum', "
-            "'progressive_dividend', or nothing to keep the revenue"
+            Text(
+                f"'{policy.redistribution_type}' is not a way to pay the revenue back: use 'lump_sum', "
+                "'progressive_dividend', or nothing to keep the revenue",
+                f"« {policy.redistribution_type} » n'est pas une façon de rendre la recette : utilisez "
+                "« lump_sum », « progressive_dividend », ou rien pour conserver la recette",
+            )
         )
     recipients = float(shares @ weights)
     if len(deciles) and recipients <= 0:
-        raise ValueError("income_weights are 0 for every household, so nobody would get the dividend")
+        raise ValueError(
+            Text(
+                "The shares of all tenths are 0, so nobody would get anything back",
+                "La part de chaque dixième est 0 : personne ne recevrait rien",
+            )
+        )
     return shares * revenue / recipients
 
 
 def _assumptions(population: pa.Table, weights: np.ndarray) -> dict[str, Any]:
     columns = set(population.column_names)
+    households = number(weights.sum(), ",.0f")
     assumptions: dict[str, Any] = {
-        "income_concept": "income = disposable income before the carbon tax",
-        "behavioural_response": "none within the year",
+        "income_concept": Text(
+            "Income is disposable income before the carbon tax",
+            "Le revenu est le revenu disponible avant la taxe carbone",
+        ),
+        "behavioural_response": Text("None within the year", "Aucune dans l'année"),
         "household_weights": (
-            f"{WEIGHT_COLUMN}: {weights.sum():.0f} households"
+            Text(f"{WEIGHT_COLUMN}: {households.en} households", f"{WEIGHT_COLUMN} : {households.fr} ménages")
             if WEIGHT_COLUMN in columns
-            else "none, every row counts for one household"
+            else Text(
+                "None: every row counts for one household", "Aucun : chaque ligne compte pour un ménage"
+            )
         ),
         "tenths": (
-            "households sorted by standard of living: income divided by consumption_units"
+            Text(
+                "Households sorted by standard of living: income divided by consumption_units",
+                "Ménages classés par niveau de vie : revenu divisé par consumption_units",
+            )
             if tenths_by(columns) == "standard_of_living"
-            else "households sorted by income: the population has no consumption_units"
+            else Text(
+                "Households sorted by income: the population has no consumption_units",
+                "Ménages classés par revenu : la population n'a pas de colonne consumption_units",
+            )
         ),
     }
     if _has_only_total_emissions(population):
-        return {**assumptions, "taxed_emissions": f"all of {EMISSIONS_COLUMN}, read as tCO2 per year"}
+        emissions = Text(
+            f"All of {EMISSIONS_COLUMN}, read as tCO2 per year",
+            f"Toute la colonne {EMISSIONS_COLUMN}, lue en tCO2 par an",
+        )
+        return {**assumptions, "taxed_emissions": emissions}
     used = {factor for column, factor in ENERGY_COLUMN_TO_FACTOR.items() if column in columns}
     return {
         **assumptions,
         "emission_factors": {
-            category: f"{value} {unit} ({fuel})"
+            category: Text(
+                f"{number(value, 'g').en} {unit} ({fuel.en})", f"{number(value, 'g').fr} {unit} ({fuel.fr})"
+            )
             for category, value, unit, fuel in HOUSEHOLD_FUEL_FACTORS
             if category in used
         },

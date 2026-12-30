@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/** A window above the screen. Escape, the cross and a click outside close it, except while it is `busy`. */
+/**
+ * A window above the screen. Escape, the cross and a click outside close it, except while it is `busy`. The focus goes
+ * to what has `data-first`, or to the window itself, then back to what opened it. `autoFocus` would come too early: the
+ * window that this one replaces has not given the focus back yet.
+ */
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 
+import { t } from "@/language";
 import { cn } from "@/lib/utils";
 
 interface DialogProps {
@@ -21,8 +26,7 @@ export function Dialog({ title, onClose, busy = false, className, children }: Di
 
   useEffect(() => {
     const opener = document.activeElement;
-    // A field with autoFocus already has the focus
-    if (!windowRef.current?.contains(opener)) windowRef.current?.focus();
+    (windowRef.current?.querySelector<HTMLElement>("[data-first]") ?? windowRef.current)?.focus();
     return () => { if (opener instanceof HTMLElement) opener.focus(); };
   }, []);
 
@@ -53,7 +57,7 @@ export function Dialog({ title, onClose, busy = false, className, children }: Di
             type="button"
             onClick={onClose}
             disabled={busy}
-            aria-label="Close"
+            aria-label={t.close}
             className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
           >
             <X className="h-4 w-4" />

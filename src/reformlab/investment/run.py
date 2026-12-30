@@ -34,6 +34,7 @@ from reformlab.templates.carbon_tax.sensitivity import (
     scale_energy,
 )
 from reformlab.templates.schema import CarbonTaxParameters
+from reformlab.text import Text, listed
 
 if TYPE_CHECKING:
     from reformlab.computation.adapter import ComputationAdapter
@@ -91,11 +92,25 @@ class InvestmentRun:
     def __post_init__(self) -> None:
         if self.years[0] < self.calibration.first_year:
             first = self.calibration.first_year
-            raise ValueError(f"purchases are known from {first} on, and the run starts in {self.years[0]}")
+            raise ValueError(
+                Text(
+                    f"Purchases are known from {first} on, and the run starts in {self.years[0]}",
+                    f"Les achats sont connus à partir de {first}, et la simulation commence en "
+                    f"{self.years[0]}",
+                )
+            )
         if missing := {PETROL, GAS, OIL, "income"} - set(self.population.column_names):
-            raise ValueError(f"the population is missing column(s) {', '.join(sorted(missing))}")
+            names = listed(sorted(missing))
+            raise ValueError(
+                Text(f"The population has no {names.en}", f"La population n'a pas de colonne {names.fr}")
+            )
         if not self._households.all():
-            raise ValueError("the population has no household in some tenths")
+            raise ValueError(
+                Text(
+                    "The population has no household in some tenths",
+                    "La population n'a aucun ménage dans certains dixièmes",
+                )
+            )
 
     @cached_property
     def _tenths(self) -> np.ndarray:
@@ -186,7 +201,10 @@ class InvestmentRun:
                 "current_law_source": CURRENT_LAW_SOURCE,
                 "equipment": owned,
             },
-            "source": f"{CALIBRATION_FILE} of the population; each value has its own source",
+            "source": Text(
+                f"{CALIBRATION_FILE} of the population; each value has its own source",
+                f"{CALIBRATION_FILE} de la population ; chaque valeur a sa propre source",
+            ),
             "is_default": False,
         }
 

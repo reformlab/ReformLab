@@ -2,6 +2,7 @@
 // Copyright 2026 Lucas Vivier
 /** Effects of made-up runs with two tenths, for the comparison tests. */
 
+import { text } from "@/__tests__/mock-library";
 import type { ComparisonPoint, EffectsResponse, SensitivityResponse, TenthsBy } from "@/api/types";
 
 interface RunFigures {
@@ -56,8 +57,8 @@ export function sensitivityOf({ years = [2026], population = "fr-deciles-2017", 
     data: {
       year: years.flatMap((year) => [year, year]),
       variant: pick(["central", "survey"]),
-      label: pick(["Inputs unchanged", "Energy use as declared"]),
-      source: pick(["population file", "S1"]),
+      label: pick([text("Inputs unchanged"), text("Energy use as declared")]),
+      source: pick([text("population file"), text("S1")]),
       revenue: pick([revenue.central, revenue.survey]),
       budget: pick([budgetOf(effects.central), budgetOf(effects.survey)]),
       // The server gives every tenth, with 0 for those without households.

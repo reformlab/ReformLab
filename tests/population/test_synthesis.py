@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import csv
 import json
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -34,8 +35,10 @@ from reformlab.population.synthesis import (
     split_by_shares,
     write_population,
 )
+from reformlab.text import Text
 
 POPULATIONS = Path(__file__).resolve().parents[2] / "data" / "populations"
+_TEXT = Text.same("words")
 OUT_OF_TOLERANCE = {"energy at home", "tenth 9", "tenth 10"}
 
 # 3 census lines of owners in the north and 1 of tenants there; none in the south for tenants.
@@ -138,23 +141,24 @@ def test_each_tenth_holds_a_tenth_of_the_households() -> None:
 
 
 def test_a_gap_out_of_tolerance_is_written_with_its_reason(tmp_path: Path) -> None:
-    gap: dict[str, Any] = {"name": "tax", "obtained": 80.0, "published": 100.0, "unit": "EUR", "source": "S1"}
+    words = {"name": _TEXT, "unit": _TEXT, "source": _TEXT}
+    gap: dict[str, Any] = {**words, "obtained": 80.0, "published": 100.0}
     with pytest.raises(ValueError, match="out of tolerance"):
         Check(**gap, tolerance=0.1)
-    checks = [Check(**gap, tolerance=0.2), Check(**gap, tolerance=0.1, explanation="Not explained.")]
+    checks = [Check(**gap, tolerance=0.2), Check(**gap, tolerance=0.1, explanation=_TEXT)]
     write_population(tmp_path, _household("north", "owner"), _recipe(checks))
     written = json.loads((tmp_path / "recipe.json").read_text(encoding="utf-8"))
     assert [(check["passed"], check["explanation"]) for check in written["checks"]] == [
-        (True, ""),
-        (False, "Not explained."),
+        (True, None),
+        (False, asdict(_TEXT)),
     ]
 
 
 def test_an_assumption_needs_a_range_and_a_source_or_a_reason() -> None:
     with pytest.raises(ValueError, match="needs a range"):
-        Assumption("litres", "Litres", 6.7, "litres", "", source="A")
+        Assumption("litres", _TEXT, 6.7, _TEXT, Text("", ""), source=_TEXT)
     with pytest.raises(ValueError, match="a source or a reason"):
-        Assumption("litres", "Litres", 6.7, "litres", "6 to 7")
+        Assumption("litres", _TEXT, 6.7, _TEXT, _TEXT)
 
 
 def test_same_inputs_give_the_same_files(tmp_path: Path) -> None:
@@ -184,9 +188,11 @@ def test_a_recipe_describes_the_file_next_to_it(population: str) -> None:
     recipe = _read_recipe(POPULATIONS / population)
     assert recipe["id"] == population
     for step in recipe["steps"]:
-        for name, value in step["counts"].items():
+        for count in step["counts"]:
+            name = count["label"]["en"]
             if name.startswith("SHA-256 of "):
-                assert hash_file(POPULATIONS / population / name.removeprefix("SHA-256 of ")) == value
+                file = POPULATIONS / population / name.removeprefix("SHA-256 of ")
+                assert hash_file(file) == count["value"]
     assert hash_file(POPULATIONS / population / recipe["output"]["file"]) == recipe["output"]["sha256"]
     page = (POPULATIONS / population / "_sources.md").read_text(encoding="utf-8")
     for source in recipe["sources"]:
@@ -214,7 +220,7 @@ def test_real_households_are_rebuilt_from_the_public_files(tmp_path: Path) -> No
     assert (tmp_path / "census_2023.csv").read_bytes() == (shipped / "census_2023.csv").read_bytes()
     with (shipped / "published_national.csv").open(encoding="utf-8") as file:
         used = {row["key"]: float(row["value"]) for row in csv.DictReader(file)}
-    means = recipe["steps"][0]["counts"]
+    means = {figure["label"]["en"]: figure["value"] for figure in recipe["steps"][0]["counts"]}
     table = pq.read_table(tmp_path / "data.parquet")
     weights, tenths = table["household_weight"].to_numpy(), table["income_decile"].to_numpy()
     units = np.bincount(tenths, weights * table["consumption_units"].to_numpy())[1:]
@@ -254,8 +260,9 @@ def _compare_with_published_amounts(folder: Path) -> None:
     assert {name for name, gap in gaps.items() if gap > 1} == OUT_OF_TOLERANCE
 
     checks = {
-        check["name"].split(maxsplit=3 if check["name"].startswith("Tax") else 2)[-1]: check
+        name.split(maxsplit=3 if name.startswith("Tax") else 2)[-1]: check
         for check in _read_recipe(folder)["checks"]
+        if (name := check["name"]["en"])
     }
     assert len(checks) == len(gaps)
     assert {name for name, check in checks.items() if not check["passed"]} == OUT_OF_TOLERANCE
@@ -288,4 +295,4 @@ def _read_recipe(folder: Path) -> dict[str, Any]:
 
 
 def _recipe(checks: list[Check]) -> Recipe:
-    return Recipe("test", "Test", "Two lines", [2019], [], [], [], checks)
+    return Recipe("test", _TEXT, _TEXT, [2019], [], [], [], checks)

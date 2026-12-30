@@ -5,30 +5,35 @@
 import { useState } from "react";
 import { ArrowRight, LockKeyhole } from "lucide-react";
 
+import type { Problem } from "@/api/types";
+import { LanguageButton } from "@/components/layout/LanguageButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { say, t } from "@/language";
 
 interface PasswordPromptProps {
-  onSubmit: (password: string) => Promise<string | null>;
+  onSubmit: (password: string) => Promise<Problem | null>;
   loading: boolean;
 }
 
 export function PasswordPrompt({ onSubmit, loading }: PasswordPromptProps) {
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [problem, setProblem] = useState<Problem | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError("");
-    const errorMessage = await onSubmit(password);
-    if (errorMessage) {
-      setError(errorMessage);
+    setProblem(null);
+    const refusal = await onSubmit(password);
+    if (refusal) {
+      setProblem(refusal);
       setPassword("");
     }
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-white px-4">
+    <div className="relative flex min-h-screen flex-col items-center justify-center bg-white px-4">
+      <div className="absolute right-4 top-3"><LanguageButton /></div>
+
       {/* Logo */}
       <img
         src="/logo.svg"
@@ -44,40 +49,42 @@ export function PasswordPrompt({ onSubmit, loading }: PasswordPromptProps) {
 
       {/* Tagline */}
       <p className="mt-1.5 text-sm text-slate-500">
-        See the impact before the vote.
+        {t.login.tagline}
       </p>
 
       {/* Auth card */}
       <div className="mt-10 w-full max-w-xs">
         <div className="flex items-center gap-2 text-xs text-slate-400">
           <LockKeyhole className="h-3.5 w-3.5" />
-          <span>Shared workspace password</span>
+          <span>{t.login.shared}</span>
         </div>
 
         <form onSubmit={handleSubmit} className="mt-3 space-y-3">
-          <label htmlFor="password" className="sr-only">Password</label>
+          <label htmlFor="password" className="sr-only">{t.login.password}</label>
           <Input
             id="password"
             type="password"
-            placeholder="Enter password"
+            placeholder={t.login.enterPassword}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoFocus
             disabled={loading}
             className="h-11"
-            aria-describedby={error ? "password-error" : undefined}
+            aria-describedby={problem ? "password-error" : undefined}
           />
-          {error ? (
-            <p id="password-error" className="text-sm text-red-500" role="alert">{error}</p>
+          {problem ? (
+            <p id="password-error" className="text-sm text-red-600" role="alert">
+              {[problem.what, problem.why, problem.fix].map((words) => `${say(words)}.`).join(" ")}
+            </p>
           ) : null}
           <Button
             type="submit"
             className="h-11 w-full gap-2"
             disabled={loading || !password}
           >
-            {loading ? "Authenticating..." : (
+            {loading ? t.login.checking : (
               <>
-                Enter workspace
+                {t.login.enter}
                 <ArrowRight className="h-4 w-4" />
               </>
             )}
@@ -87,7 +94,7 @@ export function PasswordPrompt({ onSubmit, loading }: PasswordPromptProps) {
 
       {/* Footer */}
       <p className="mt-16 text-xs text-slate-300">
-        Open-source &middot; Open-data-first &middot; France &amp; Europe
+        {t.login.footer}
       </p>
     </div>
   );

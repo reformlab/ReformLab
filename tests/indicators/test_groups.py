@@ -122,7 +122,7 @@ def test_less_than_a_cent_is_neither_a_gain_nor_a_loss() -> None:
 
 def test_only_what_describes_households_makes_groups() -> None:
     assert group_columns(_PANEL.schema) == ["tenure", "cars", "persons"]
-    with pytest.raises(ValueError, match="cannot be grouped by 'carbon_tax'"):
+    with pytest.raises(ValueError, match="cannot be grouped by carbon_tax"):
         group_households(_PANEL, ["carbon_tax"])
     street = pa.array([f"street {i % 51}" for i in range(_PANEL.num_rows)])
     with pytest.raises(ValueError, match="more than 50"):
@@ -130,7 +130,7 @@ def test_only_what_describes_households_makes_groups() -> None:
 
 
 def test_without_an_income_there_is_no_effect() -> None:
-    with pytest.raises(ValueError, match="no column"):
+    with pytest.raises(ValueError, match="no disposable_income"):
         group_households(_PANEL.drop_columns(["disposable_income"]))
     some = pc.if_else(pc.equal(_PANEL["persons"], 1), None, _PANEL["income"])
     with pytest.raises(ValueError, match="no income"):

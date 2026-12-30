@@ -1,0 +1,53 @@
+{
+ "name": "gas boiler to replace",
+ "who": {
+  "heating": [
+   "gas"
+  ]
+ },
+ "rate": 0.0407,
+ "options": [
+  {
+   "name": "gas again",
+   "share": 0.6859999999999999,
+   "sets": {
+    "heating": "gas"
+   }
+  },
+  {
+   "name": "leaves gas",
+   "energy": {
+    "energy_natural_gas": {
+     "is": 0
+    }
+   },
+   "sets": {
+    "heating": "other"
+   }
+  }
+ ],
+ "sensitivity": -0.0964,
+ "interest": {
+  "by": "tenth",
+  "values": {
+   "1": 0.19,
+   "2": 0.19,
+   "3": 0.10300000000000001,
+   "4": 0.10300000000000001,
+   "5": 0.052000000000000005,
+   "6": 0.052000000000000005,
+   "7": 0.052000000000000005,
+   "8": 0.052000000000000005,
+   "9": 0.032,
+   "10": 0.032
+  }
+ },
+ "years": 17.0,
+ "sources": {
+  "rate": "SDES, La rénovation énergétique des maisons individuelles, survey Tremi 2020, table 4, https://www.statistiques.developpement-durable.gouv.fr/media/6281/download?inline: 658,010 systems in 16,169,000 houses, all energies Assumption: The rate of houses, for all energies, applies to every home heated with gas.",
+  "share": "SDES, survey Trelo 2023, houses, figure 3, https://www.statistiques.developpement-durable.gouv.fr/media/9929/download?inline, 2022 and 2023 Assumption: The share seen in houses applies to every home, in every tenth.",
+  "sensitivity": "CIRED, model Res-IRF 4, https://github.com/CIRED/Res-IRF4, project/input/investment/stated_preferences_heater.csv Assumption: It comes from a survey on intentions, not from purchases, and is the same for every tenth.",
+  "interest": "CIRED, model Res-IRF 4, https://github.com/CIRED/Res-IRF4, project/input/investment/present_discount_rate.csv",
+  "years": "Ministry in charge of energy, energy savings certificates, sheets BAR-TH-104 and BAR-TH-106"
+ }
+}

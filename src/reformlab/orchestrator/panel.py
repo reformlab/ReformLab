@@ -18,8 +18,9 @@ from reformlab.computation.result_normalizer import normalize_computation_result
 from reformlab.data.weights import CONSUMPTION_UNITS, WEIGHT_COLUMN
 from reformlab.orchestrator.runner import YearState
 from reformlab.orchestrator.steps import COMPUTATION_RESULT_KEY
-from reformlab.population.table import columns_by_name
+from reformlab.population.table import PERSONS, columns_by_name
 from reformlab.templates.carbon_tax.current_law import CURRENT_LAW_INCOME
+from reformlab.text import Text, number
 
 # A column of the population with more values than this makes groups that nobody can read.
 MAX_VALUES = 50
@@ -31,27 +32,45 @@ _NAMES_OF_THE_RUN = {
     "mean_income", "mean_effect", "total_effect",
 }  # fmt: skip
 
-# What the usual columns mean. Of another one, the screen can only show the name and the values.
+# What the usual columns mean. Of another one, the screen can only show the name.
 _MEANINGS = {
-    "tenure": "Owner or tenant",
-    "cars": "Number of cars",
-    "persons": "Number of persons in the household",
-    "age_band": "Age of the main person",
-    "dwelling": "House or flat",
-    "heating": "Fuel of the heating",
-    "surface_band": "Floor area of the home",
-    "commune_density": "How dense the municipality is",
-    "main_car_energy": "Fuel of the main car",
-    "main_car_acquired": "Year when the main car was bought",
-    "income_decile": "Tenth of households in the source of the data",
-    "region": "Region",
-    "region_code": "Region",
-    "department": "Department",
-    "situation": "Single person, couple or widowed person",
-    "children": "Number of children under 18",
-    "adult_children": "Number of adult children on the tax declaration",
-    "over_65": "Number of declarants aged over 65",
-    "overseas_reduction": "Lives overseas: 30 or 40 % off the tax",
+    "tenure": Text("Owner or tenant", "Propriétaire ou locataire"),
+    "cars": Text("Number of cars", "Nombre de voitures"),
+    "persons": Text("Number of persons in the household", "Nombre de personnes du ménage"),
+    "age_band": Text("Age of the main person", "Âge de la personne de référence"),
+    "dwelling": Text("House or flat", "Maison ou appartement"),
+    "heating": Text("Fuel of the heating", "Énergie de chauffage"),
+    "surface_band": Text("Floor area of the home", "Surface du logement"),
+    "commune_density": Text("How dense the municipality is", "Densité de la commune"),
+    "main_car_energy": Text("Fuel of the main car", "Énergie de la voiture principale"),
+    "main_car_acquired": Text("Year when the main car was bought", "Année d'achat de la voiture principale"),
+    "income_decile": Text(
+        "Tenth of households in the source of the data", "Dixième de ménages dans la source des données"
+    ),
+    "region": Text("Region", "Région"),
+    "region_code": Text("Region", "Région"),
+    "department": Text("Department", "Département"),
+    "situation": Text(
+        "Single person, couple or widowed person",
+        "Personne seule, couple marié ou pacsé, ou personne veuve",
+    ),
+    "children": Text("Number of children under 18", "Nombre d'enfants de moins de 18 ans"),
+    "shared_children": Text(
+        "Number of children under 18 in shared custody",
+        "Nombre d'enfants de moins de 18 ans en résidence alternée",
+    ),
+    "adult_children": Text(
+        "Number of adult children on the tax declaration",
+        "Nombre d'enfants majeurs sur la déclaration de revenus",
+    ),
+    "over_65": Text("Number of declarants aged over 65", "Nombre de déclarants de plus de 65 ans"),
+    "half_part_box": Text(
+        "Box of the tax declaration that gives a half part",
+        "Case de la déclaration de revenus qui donne une demi-part",
+    ),
+    "overseas_reduction": Text(
+        "Lives overseas: 30 or 40 % off the tax", "Réside outre-mer : 30 ou 40 % d'impôt en moins"
+    ),
 }
 
 # Written on a column of the results that describes households, and is not an amount of the simulation.
@@ -91,24 +110,40 @@ def kinds_of_household(population: pa.Table, taken: Collection[str] = ()) -> dic
 def _quantities(population: pa.Table) -> set[str]:
     """Return the identifiers and quantities of the calculation, which say nothing of a kind of household."""
     known = columns_by_name(population.column_names).values()
-    return {c.name for c in known if c.rule != "one of" and c.unit not in ("persons", "%")}
+    return {c.name for c in known if not c.choices and c.unit != PERSONS}
 
 
-def why_not_a_kind(population: pa.Table, column: str) -> str:
+def why_not_a_kind(population: pa.Table, column: str) -> Text:
     """Say why a column that is not a name of ``kinds_of_household`` cannot group the results."""
     if column not in population.column_names:
-        return "The population has no such column"
+        return Text("The population has no such column", "La population n'a pas cette colonne")
     if column in _quantities(population):
-        return "It is an amount or an identifier, not a kind of household"
+        return Text(
+            "It is an amount or an identifier, not a kind of household",
+            "C'est un montant ou un identifiant, pas un type de ménage",
+        )
     for shown, name in kinds_of_household(population).items():
         if name == column:
-            return f"The run has its own '{name}': the one of the population is '{shown}' in the results"
-    return f"It has {_different_values(population[column]):,} different values: groups take 1 to {MAX_VALUES}"
+            return _renamed(name, shown)
+    values = number(_different_values(population[column]))
+    return Text(
+        f"It has {values.en} different values: groups take 1 to {MAX_VALUES}",
+        f"Elle a {values.fr} valeurs différentes : un regroupement en accepte de 1 à {MAX_VALUES}",
+    )
 
 
-def meaning(column: str) -> str:
+def _renamed(name: str, shown: str) -> Text:
+    return Text(
+        f"The run has its own '{name}': the column of that name in the population is '{shown}' in the "
+        "results",
+        f"La simulation a sa propre colonne « {name} » : celle de la population s'appelle « {shown} » dans "
+        "les résultats",
+    )
+
+
+def meaning(column: str) -> Text | None:
     """Say in words what a column of the population is, or nothing when it is not a usual one."""
-    return _MEANINGS.get(column, "")
+    return _MEANINGS.get(column)
 
 
 def values_of(column: pa.ChunkedArray) -> list[Any]:
@@ -134,7 +169,7 @@ def _different_values(column: pa.ChunkedArray) -> int:
         return 0
 
 
-def describe_households(panel: pa.Table, population: pa.Table) -> tuple[pa.Table, list[str]]:
+def describe_households(panel: pa.Table, population: pa.Table) -> tuple[pa.Table, list[Text]]:
     """Add to the results what the population says of each household, and say which columns were renamed.
 
     Added: the weight, the consumption units and the columns of ``kinds_of_household``. Results that
@@ -160,10 +195,7 @@ def describe_households(panel: pa.Table, population: pa.Table) -> tuple[pa.Table
             panel = panel.drop_columns([shown])
         panel = panel.append_column(kind_field(shown, values.type), values)
         if shown != name:
-            renamed.append(
-                f"The run has its own '{name}': the column of that name in the population is '{shown}' "
-                "in the results"
-            )
+            renamed.append(_renamed(name, shown))
     return panel, renamed
 
 

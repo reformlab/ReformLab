@@ -13,7 +13,7 @@ from collections import defaultdict
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 
 from reformlab.server.dependencies import (
     ResultCache,
@@ -21,6 +21,8 @@ from reformlab.server.dependencies import (
     get_population_library,
     get_result_cache,
     get_result_store,
+    metadata_of,
+    result_of,
 )
 from reformlab.server.models import (
     ComparisonRequest,
@@ -28,10 +30,9 @@ from reformlab.server.models import (
     IndicatorRequest,
     IndicatorResponse,
 )
-from reformlab.server.result_store import ResultNotFound
+from reformlab.text import Refusal, Text, said
 
 if TYPE_CHECKING:
-    from reformlab.interfaces.result import SimulationResult
     from reformlab.population.library import PopulationLibrary
     from reformlab.server.result_store import ResultMetadata, ResultStore
 
@@ -40,38 +41,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-def _refused(what: str, why: str, fix: str) -> HTTPException:
-    return HTTPException(status_code=422, detail={"what": what, "why": why, "fix": fix})
-
-
-def _metadata_or_404(run_id: str, store: ResultStore) -> ResultMetadata:
-    """Return the run's metadata, or raise a 404 when the run is unknown."""
-    try:
-        return store.get_metadata(run_id)
-    except ResultNotFound:
-        raise HTTPException(
-            status_code=404,
-            detail={
-                "what": f"Run '{run_id}' not found",
-                "why": "No metadata record exists for this run_id",
-                "fix": "Check the run_id and ensure the simulation has been executed",
-            },
-        )
-
-
-def _result_or_409(run_id: str, cache: ResultCache, store: ResultStore) -> SimulationResult:
-    """Return the run's result, or raise a 409 when it has none."""
-    result = cache.get_or_load(run_id, store)
-    if result is None or result.kept is None:
-        raise HTTPException(
-            status_code=409,
-            detail={
-                "what": f"Run '{run_id}' data is not available",
-                "why": "This run failed, or its rows are no longer stored",
-                "fix": "Run the simulation again, or select another run",
-            },
-        )
-    return result
+_RUN_AGAIN = Text("Run the simulation again", "Relancez la simulation")
 
 
 @router.post("/effects", response_model=IndicatorResponse)
@@ -92,17 +62,21 @@ def compute_effects(
     from reformlab.population.table import PopulationError
     from reformlab.templates.carbon_tax.current_law import comparison_point, current_law_rate
 
-    metadata = _metadata_or_404(body.run_id, store)
-    result = _result_or_409(body.run_id, cache, store)
+    metadata = metadata_of(body.run_id, store)
+    result = result_of(body.run_id, cache, store)
     assert result.kept is not None
     try:
         groups = result.by_group(body.group_by)
         rows = effects(groups, body.group_by).to_pylist()
     except ValueError as exc:
-        raise _refused(
-            f"No effect on households for run '{body.run_id}'",
-            str(exc),
-            "Run a carbon tax on a population with one row per household, or choose another column",
+        raise Refusal(
+            Text("No effect on households for this run", "Pas d'effet sur les ménages pour cette simulation"),
+            said(exc),
+            Text(
+                "Run a carbon tax on a population with one row per household, or choose another column",
+                "Simulez une taxe carbone sur une population avec une ligne par ménage, ou choisissez une "
+                "autre colonne",
+            ),
         ) from exc
     try:
         about = library.find(metadata.population_id or "").recipe
@@ -133,7 +107,8 @@ def compute_effects(
             "tenths_by": tenths_by(groups.column_names),
             "group_by": body.group_by,
             "group_columns": [
-                {"name": name, "meaning": meaning(name)} for name in group_columns(result.kept.schema)
+                {"name": name, "meaning": meaning(name), "labels": about.get("values", {}).get(name, {})}
+                for name in group_columns(result.kept.schema)
             ],
             "keep": "groups" if result.panel_output is None else "households",
             "compared_with": comparison_point(result.manifest.assumptions),
@@ -153,14 +128,23 @@ def read_investment(
     """Cars and heating systems of households each year, in %, with the policies and with today's law."""
     from reformlab.investment import recorded_investment
 
-    _metadata_or_404(body.run_id, store)
-    result = _result_or_409(body.run_id, cache, store)
+    metadata_of(body.run_id, store)
+    result = result_of(body.run_id, cache, store)
     recorded = recorded_investment(result.manifest.assumptions)
     if recorded is None:
-        raise _refused(
-            f"No cars and heating systems for run '{body.run_id}'",
-            "It was run without investment decisions",
-            "Turn on investment decisions in the scenario, then run it again",
+        raise Refusal(
+            Text(
+                "No cars and heating systems for this run",
+                "Pas de voitures ni de chauffages dans cette simulation",
+            ),
+            Text(
+                "Households bought nothing: it was run without these purchases",
+                "Les ménages n'ont rien acheté : elle a été lancée sans ces achats",
+            ),
+            Text(
+                "Turn on the purchases in the scenario, then run it again",
+                "Activez les achats dans le scénario, puis relancez-la",
+            ),
         )
     rows: list[dict[str, Any]] = []
     for year, equipment in recorded["equipment"].items():
@@ -210,48 +194,67 @@ def compute_sensitivity(
     from reformlab.templates.policy_format import policy_from_dict
     from reformlab.templates.schema import CarbonTaxParameters, PolicyConfig, TaxBenefitParameters
 
-    metadata = _metadata_or_404(body.run_id, store)
+    metadata = metadata_of(body.run_id, store)
     result = cache.get_or_load(body.run_id, store)
 
-    def unavailable(why: str, fix: str) -> HTTPException:
-        return _refused(f"No sensitivity range for run '{body.run_id}'", why, fix)
+    def unavailable(why: Text, fix: Text = _RUN_AGAIN) -> Refusal:
+        return Refusal(Text("No range for this run", "Pas de fourchette pour cette simulation"), why, fix)
 
     if result is None or metadata.status != "completed":
-        raise unavailable("It needs a completed run", "Run the simulation again")
+        raise unavailable(Text("This run failed", "Cette simulation a échoué"))
     recorded_policy = result.manifest.policy
     entries: list[dict[str, Any]] = [{"policy_type": metadata.policy_type, "policy": recorded_policy}]
     if metadata.run_kind == "portfolio":
         entries = recorded_policy.get("policies", [])
     if not entries:
-        raise unavailable("This run did not record its policies", "Run the simulation again")
+        raise unavailable(
+            Text("This run did not record its policies", "Cette simulation n'a pas conservé ses politiques")
+        )
     given = [policy_from_dict(entry["policy"], entry["policy_type"]) for entry in entries]
     policies = [policy for policy in given if isinstance(policy, CarbonTaxParameters)]
     reforms = [policy for policy in given if isinstance(policy, TaxBenefitParameters)]
     if len(policies) + len(reforms) < len(given):
         raise unavailable(
-            "Only carbon taxes and reforms of the income tax have one", "Select a run with only these"
+            Text(
+                "Only carbon taxes and reforms of the income tax have one",
+                "Seules les taxes carbone et les réformes de l'impôt sur le revenu en ont une",
+            ),
+            Text("Choose a run with only these", "Choisissez une simulation qui n'a rien d'autre"),
         )
     try:
         data_path = library.find(metadata.population_id or "").data_path
     except PopulationError as exc:
-        raise unavailable(exc.why, "Restore the population, then retry") from exc
+        raise unavailable(
+            exc.why, Text("Put the population back, then try again", "Remettez la population, puis réessayez")
+        ) from exc
     variants_path = data_path.parent / SENSITIVITY_FILE
     if not variants_path.exists():
         raise unavailable(
-            "This population documents no alternative inputs",
-            f"Use a population with a {SENSITIVITY_FILE} file, such as fr-deciles-2017",
+            Text(
+                "This population documents no alternative inputs",
+                "Cette population ne documente aucune autre valeur possible de ses données",
+            ),
+            Text(
+                f"Use a population with a {SENSITIVITY_FILE} file, such as fr-deciles-2017",
+                f"Prenez une population avec un fichier {SENSITIVITY_FILE}, comme fr-deciles-2017",
+            ),
         )
 
     recorded = result.manifest.data_hashes.get("population")
     if recorded is None:
         raise unavailable(
-            "This run did not record which version of the population file it used",
-            "Run the simulation again",
+            Text(
+                "This run did not record which version of the population file it used",
+                "Cette simulation n'a pas noté quelle version du fichier de la population elle a utilisée",
+            )
         )
     if recorded != hash_file(data_path):
         raise unavailable(
-            "The population file is not the one this run used, so the range would not match it",
-            "Run the simulation again",
+            Text(
+                "The population file is not the one this run used, so the range would not match it",
+                "Le fichier de la population n'est plus celui de cette simulation : la fourchette n'y "
+                "correspondrait pas",
+            )
         )
 
     years = range(metadata.start_year, metadata.end_year + 1)
@@ -260,7 +263,11 @@ def compute_sensitivity(
     recorded_decisions = recorded_investment(result.manifest.assumptions)
     if recorded_decisions and not all("role" in entry for entry in recorded_decisions["parameters"]):
         raise unavailable(
-            "An older version saved this run, without all that the range needs", "Run the simulation again"
+            Text(
+                "An older version saved this run, without all that the range needs",
+                "Une version précédente a enregistré cette simulation, sans tout ce qu'il faut pour la "
+                "fourchette",
+            )
         )
     try:
         population = load_population(data_path).tables["default"]
@@ -283,7 +290,11 @@ def compute_sensitivity(
                 for year in years
             }
     except (ValueError, KeyError, PopulationError) as exc:
-        raise unavailable(str(exc), f"Correct the population or its {SENSITIVITY_FILE}") from exc
+        fix = Text(
+            f"Correct the population or its {SENSITIVITY_FILE}",
+            f"Corrigez la population ou son fichier {SENSITIVITY_FILE}",
+        )
+        raise unavailable(said(exc), fix) from exc
     rows: list[dict[str, Any]] = []
     for year in years:
         for outcome in outcomes[year]:
@@ -323,26 +334,30 @@ def compute_indicator(
 ) -> IndicatorResponse:
     """Statistics by group of households (``distributional``), or budget of the State (``fiscal``)."""
     if indicator_type == "welfare":
-        raise _refused(
-            "Winners and losers need two runs",
-            "They compare the income of each household in both",
-            "Use POST /api/comparison with the two runs",
+        raise Refusal(
+            Text.same("Winners and losers need two runs"),
+            Text.same("They compare the income of each household in both"),
+            Text.same("Use POST /api/comparison with the two runs"),
         )
     if indicator_type not in ("distributional", "fiscal"):
-        raise _refused(
-            f"No indicator is called '{indicator_type}'",
-            "There are distributional and fiscal",
-            "Choose one of them",
+        raise Refusal(
+            Text.same(f"No indicator is called '{indicator_type}'"),
+            Text.same("There are distributional and fiscal"),
+            Text.same("Choose one of them"),
         )
-    _metadata_or_404(body.run_id, store)
-    result = _result_or_409(body.run_id, cache, store)
+    metadata_of(body.run_id, store)
+    result = result_of(body.run_id, cache, store)
     options: dict[str, Any] = {}
     if indicator_type == "distributional":
         options = {"group": body.group_by, "income_field": body.income_field, "by_year": body.by_year}
     try:
         indicators = result.indicators(indicator_type, **options)
     except ValueError as exc:
-        raise _refused("These results have no such indicator", str(exc), "Choose another column") from exc
+        raise Refusal(
+            Text("These results have no such indicator", "Ces résultats n'ont pas cet indicateur"),
+            said(exc),
+            Text("Choose another column", "Choisissez une autre colonne"),
+        ) from exc
     return IndicatorResponse(
         indicator_type=indicator_type,
         data=indicators.table.to_pydict(),
@@ -356,7 +371,7 @@ comparison_router = APIRouter()
 
 def _labels(runs: list[ResultMetadata]) -> list[str]:
     """Return the name shown for each run: its policy set or its template, numbered if repeated."""
-    names = [run.portfolio_name or run.template_name or run.run_id[:8] for run in runs]
+    names = [str(run.portfolio_name or run.template_name or run.run_id[:8]) for run in runs]
     labels: list[str] = []
     for i, name in enumerate(names):
         label, count = name, 1
@@ -384,29 +399,51 @@ def compare_runs(
 
     run_ids = body.run_ids
     if not 2 <= len(run_ids) <= 5:
-        raise _refused(f"{len(run_ids)} runs to compare", "It takes 2 to 5", "Select 2 to 5 runs")
+        raise Refusal(
+            Text(f"{len(run_ids)} runs to compare", f"{len(run_ids)} simulation(s) à comparer"),
+            Text("It takes 2 to 5", "Il en faut de 2 à 5"),
+            Text("Select 2 to 5 runs", "Choisissez de 2 à 5 simulations"),
+        )
     if repeated := sorted({run_id for run_id in run_ids if run_ids.count(run_id) > 1}):
-        raise _refused(f"The same run is given twice: {repeated}", "A run is compared once", "Remove it")
+        raise Refusal(
+            Text(
+                f"The same run is given twice: {repeated}",
+                f"La même simulation est donnée deux fois : {repeated}",
+            ),
+            Text("A run is compared once", "Une simulation ne se compare qu'une fois"),
+            Text("Remove it", "Retirez-la"),
+        )
     baseline_id = body.baseline_run_id or run_ids[0]
     if baseline_id not in run_ids:
-        raise _refused(
-            f"baseline_run_id '{baseline_id}' is not one of the runs",
-            "The others are compared with one of them",
-            "Set baseline_run_id to one of the run_ids, or leave it out to use the first one",
+        raise Refusal(
+            Text(
+                f"baseline_run_id '{baseline_id}' is not one of the runs",
+                f"baseline_run_id « {baseline_id} » n'est pas une des simulations",
+            ),
+            Text("The others are compared with one of them", "Les autres se comparent à l'une d'elles"),
+            Text(
+                "Set baseline_run_id to one of the run_ids, or leave it out to use the first one",
+                "Donnez l'un des run_ids, ou rien pour prendre la première",
+            ),
         )
-    labels = _labels([_metadata_or_404(run_id, store) for run_id in run_ids])
+    labels = _labels([metadata_of(run_id, store) for run_id in run_ids])
     baseline = labels[run_ids.index(baseline_id)]
-    runs = {
-        label: _result_or_409(run_id, cache, store) for label, run_id in zip(labels, run_ids, strict=True)
-    }
+    runs = {label: result_of(run_id, cache, store) for label, run_id in zip(labels, run_ids, strict=True)}
     tables = [run.panel_output.table if run.panel_output else run.groups for run in runs.values()]
     units = {unit_of(table.column_names) for table in tables if table is not None}
     if len(units) > 1:
-        raise _refused(
-            "These runs do not count the same thing",
-            "One has results by household, and another by tax household: two partners who are not married "
-            "are one household and two tax households",
-            "Select runs made with populations of the same kind",
+        raise Refusal(
+            Text("These runs do not count the same thing", "Ces simulations ne comptent pas la même chose"),
+            Text(
+                "One has results by household, and another by tax household: two partners who are not "
+                "married are one household and two tax households",
+                "L'une a des résultats par ménage, une autre par foyer fiscal : deux partenaires ni mariés "
+                "ni pacsés sont un ménage et deux foyers fiscaux",
+            ),
+            Text(
+                "Select runs made with populations of the same kind",
+                "Choisissez des simulations faites avec des populations de même nature",
+            ),
         )
     # Two runs can be compared household by household when both kept them.
     panels = {label: run.panel_output.table for label, run in runs.items() if run.panel_output}
@@ -430,10 +467,13 @@ def compare_runs(
         if changes:
             comparisons["welfare"] = side_by_side({name: item.table for name, item in changes.items()})
     except ValueError as exc:
-        raise _refused(
-            "These runs cannot be compared",
-            str(exc),
-            "Select other runs, or rename the policy set and run it again",
+        raise Refusal(
+            Text("These runs cannot be compared", "Ces simulations ne peuvent pas être comparées"),
+            said(exc),
+            Text(
+                "Choose other runs, or rename the policy set and run it again",
+                "Choisissez d'autres simulations, ou renommez l'ensemble de politiques et relancez-le",
+            ),
         ) from exc
     return ComparisonResponse(
         labels=labels,
