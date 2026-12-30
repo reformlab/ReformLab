@@ -113,6 +113,24 @@ def test_the_cut_of_2020_gives_the_published_gain_of_each_family(france: OpenFis
     assert (round(before), round(result["income_tax"][1].as_py())) == (4137, 3251)
 
 
+def test_the_losers_of_another_reform_are_real(france: OpenFiscaApiAdapter) -> None:
+    """The recipe of fr-foyers-2019 says so: 12 % instead of 11 % in the cut of 2020 is enough."""
+    one = {name: values[:1] for name, values in tax_households().to_pydict().items()}
+    alone = pa.table(one | {"wages": [36000.0], "income": [32400.0], "tax_parts": [1.0]})
+
+    def gain(first_rate: float) -> float:
+        reform = TaxBenefitParameters(changes={**_CUT.changes, "first_rate": first_rate})
+        result = _compute(france, alone, reform).output_fields
+        with_reform, without = result["disposable_income"], result["current_law_disposable_income"]
+        return float(with_reform[0].as_py() - without[0].as_py())
+
+    # Less on the first band, and 30 % from 25,659 EUR instead of 27,794
+    for first_rate, expected in ((0.11, 126), (0.12, -30)):
+        saved = 0.14 * (27794 - 10064) - first_rate * (25659 - 10064) - 0.30 * (27794 - 25659)
+        assert saved == pytest.approx(expected, abs=1)
+        assert gain(first_rate) == pytest.approx(saved, abs=1)
+
+
 @pytest.mark.integration
 def test_each_column_of_a_tax_household_changes_its_tax_as_the_law_says(france: OpenFiscaApiAdapter) -> None:
     """One person with 36,000 EUR of wages, and one thing more on each line.
@@ -235,6 +253,7 @@ def test_an_assistant_tries_the_cut_of_2020_and_compares_it_with_the_official_co
     assert everyone["mean_gain"] == pytest.approx(303, rel=0.10)
     explained = ask("explain_run", run_id=voted["run_id"])
     assert all(isinstance(limit, str) for limit in answer["limits"] + explained["limits"])
+    assert all(len({*said["limits"]}) == len(said["limits"]) for said in (answer, explained))
     assert explained["assumptions"]["comparison_point"]["changes"][0]["in_force"] == 0.14
 
 

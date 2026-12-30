@@ -81,7 +81,7 @@ Le retour aux cases de 250 € est venu après avoir vu un dixième hors toléra
 - **Lire « foyer fiscal » comme « ménage ».**
 - **Lire `income` comme un revenu disponible.** C'est le revenu fiscal de référence.
 - **Croire que l'accord vaut pour toute réforme.** Celle-ci touche le milieu de l'échelle. Pour les familles aisées, tout dépendrait de nos hypothèses.
-- **Croire qu'il y a des perdants.** Les 82 000 affichés viennent des revenus du capital, donnés à tous les foyers d'une tranche. La population le dit dans ses avertissements.
+- **Croire aux perdants de la baisse de 2020, telle qu'elle a été votée.** Les 82 000 affichés viennent des revenus du capital, donnés à tous les foyers d'une tranche. Avec une autre réforme, les perdants peuvent être réels. Exemple, la même baisse avec un premier taux de 12 % au lieu de 11 % : une personne seule qui a de 30 000 à 60 000 € de revenu imposable paie 30 € de plus que sous la loi en vigueur. La population dit les deux dans ses avertissements.
 - **Croire que l'impôt de 2019 est bon.** Le nombre de foyers imposés ne l'est que par deux erreurs qui se compensent, et la moitié de l'écart sur l'impôt vient des revenus au-dessus de 100 000 €.
 - **Prendre la fourchette pour une garantie.** De 5 194 à 5 585 M€, elle ne contient pas le chiffre du Gouvernement.
 - **Prendre le calage pour une preuve.** Seuls les neuf familles, le coût, les gagnants et les gains prouvent quelque chose.

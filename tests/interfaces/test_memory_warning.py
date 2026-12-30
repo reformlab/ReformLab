@@ -64,7 +64,7 @@ def test_a_large_one_warns_and_says_what_to_do(large: ScenarioConfig) -> None:
     result = check_memory_requirements(large)
     assert result.should_warn
     assert isinstance(result.message, Text)
-    assert result.message.en.startswith("600,000 households over 11 years need about ")
+    assert result.message.en.startswith("600,000 rows over 11 years need about ")
     assert "more than the 2.0 GB" in result.message.en and "plus que les 2,0 Go" in result.message.fr
     (warning,) = _memory_warnings(large)
     assert warning.startswith(result.message.en)
@@ -81,7 +81,7 @@ def test_the_same_run_fits_on_a_usual_computer(
 @pytest.mark.filterwarnings("ignore::reformlab.interfaces.errors.MemoryWarning")
 def test_the_warning_is_in_the_manifest(large: ScenarioConfig) -> None:
     manifest = run_scenario(large, adapter=MockAdapter()).manifest
-    assert any("600,000 households" in w["en"] for w in manifest.warnings)
+    assert any("600,000 rows" in w["en"] for w in manifest.warnings)
 
 
 def test_it_can_be_turned_off_for_a_run(large: ScenarioConfig) -> None:

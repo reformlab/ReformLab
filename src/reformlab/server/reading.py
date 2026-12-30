@@ -69,8 +69,8 @@ class Reading:
             "mean_income": _rounded(income),
             "mean_effect": _figure(row, "mean_effect"),
             "effect_pct_of_income": round(100 * row["mean_effect"] / income, 2) if income else None,
-            "winners_pct": round(100 * row["winners"] / count),
-            "losers_pct": round(100 * row["losers"] / count),
+            "winners_pct": _rounded(100 * row["winners"] / count),
+            "losers_pct": _rounded(100 * row["losers"] / count),
             "mean_gain": _figure(row, "mean_gain"),
             "mean_loss": _figure(row, "mean_loss"),
         }
@@ -155,7 +155,7 @@ def _limits(manifest: RunManifest, recipe: Answer) -> list[str]:
         if not check["passed"]:
             gap = f"{check['obtained'] / check['published'] - 1:+.0%}"
             limits.append(f"{english(check['name'])}: {gap} from the published figure.")
-    return [english(limit) for limit in limits]
+    return [*dict.fromkeys(english(limit) for limit in limits)]  # the population can say one of them too
 
 
 def recipe_of(population_id: str | None) -> Answer:

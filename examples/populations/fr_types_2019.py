@@ -486,7 +486,8 @@ def shared_warnings() -> list[Text]:
             "No public file gives both the income and the heating of a household: here, heating does not "
             "depend directly on income. Do not conclude on the two together.",
             "Aucun fichier public ne donne à la fois le revenu et le chauffage d'un ménage : ici, le "
-            "chauffage ne dépend pas directement du revenu. Ne tirez pas de conclusion sur les deux à la fois.",
+            "chauffage ne dépend pas directement du revenu. Ne tirez pas de conclusion sur les deux à la "
+            "fois.",
         ),
     ]
 
