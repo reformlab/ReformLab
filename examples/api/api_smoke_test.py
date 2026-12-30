@@ -21,6 +21,8 @@ import urllib.error
 import urllib.request
 from typing import Any
 
+POPULATION_ID = "fr-deciles-2017"
+
 
 class SmokeTestError(RuntimeError):
     """Raised when a smoke test step fails."""
@@ -151,9 +153,9 @@ def main() -> int:
         create_body = {
             "name": scenario_name,
             "policy_type": "carbon_tax",
-            "policy": {"rate_schedule": {"2025": 44.6, "2026": 55.0, "2027": 65.0}},
-            "start_year": 2025,
-            "end_year": 2027,
+            "policy": {"rate_schedule": {"2026": 44.6, "2027": 55.0, "2028": 65.0}},
+            "start_year": 2026,
+            "end_year": 2028,
             "description": "Auto-created by API smoke test",
         }
         _request(
@@ -191,100 +193,27 @@ def main() -> int:
     run_body_baseline = {
         "template_name": template_id,
         "policy": baseline_policy,
-        "start_year": 2025,
-        "end_year": 2027,
+        "start_year": 2026,
+        "end_year": 2028,
+        "population_id": POPULATION_ID,
     }
     run_body_reform = {
         "template_name": template_id,
         "policy": reform_policy,
-        "start_year": 2025,
-        "end_year": 2027,
+        "start_year": 2026,
+        "end_year": 2028,
+        "population_id": POPULATION_ID,
     }
 
-    # 4) Runs (degrades gracefully when simulation data is unavailable)
-    baseline_status, baseline_run_data, _ = _request(
+    # 4) Runs
+    _, baseline_run_data, _ = _request(
         method="POST",
         base_url=base_url,
         path="/api/runs",
         timeout=timeout,
         token=token,
         body=run_body_baseline,
-        expected_statuses=(200, 500),
     )
-
-    degraded_mode = baseline_status == 500
-    if degraded_mode:
-        required = {"error", "what", "why", "fix", "status_code"}
-        if not isinstance(baseline_run_data, dict) or not required.issubset(
-            set(baseline_run_data.keys())
-        ):
-            raise SmokeTestError(
-                "Baseline run failed without structured error payload required by API contract"
-            )
-        print("[smoke] baseline run unavailable in this environment (structured 500 confirmed)")
-
-        _request(
-            method="POST",
-            base_url=base_url,
-            path="/api/runs/memory-check",
-            timeout=timeout,
-            token=token,
-            body={
-                "template_name": template_id,
-                "policy": baseline_policy,
-                "start_year": 2025,
-                "end_year": 2027,
-            },
-        )
-        print("[smoke] memory-check ok")
-
-        _request(
-            method="POST",
-            base_url=base_url,
-            path="/api/indicators/invalid_type",
-            timeout=timeout,
-            token=token,
-            body={"run_id": "smoke-missing-run"},
-            expected_statuses=(422,),
-        )
-        print("[smoke] indicator validation path ok (422)")
-
-        _request(
-            method="POST",
-            base_url=base_url,
-            path="/api/comparison",
-            timeout=timeout,
-            token=token,
-            body={
-                "baseline_run_id": "missing-baseline",
-                "reform_run_id": "missing-reform",
-            },
-            expected_statuses=(404,),
-        )
-        print("[smoke] comparison missing-run path ok (404)")
-
-        _request(
-            method="POST",
-            base_url=base_url,
-            path="/api/exports/csv",
-            timeout=timeout,
-            token=token,
-            body={"run_id": "missing-run"},
-            expected_statuses=(404,),
-        )
-        _request(
-            method="POST",
-            base_url=base_url,
-            path="/api/exports/parquet",
-            timeout=timeout,
-            token=token,
-            body={"run_id": "missing-run"},
-            expected_statuses=(404,),
-        )
-        print("[smoke] export missing-run paths ok (404)")
-        print("[smoke] checks passed (degraded mode)")
-        return 0
-
     baseline_run_id = baseline_run_data.get("run_id")
     if not isinstance(baseline_run_id, str) or not baseline_run_id:
         raise SmokeTestError("Baseline run did not return run_id")
@@ -378,31 +307,24 @@ def main() -> int:
                 )
     print(f"[smoke] population listing evidence fields ok ({len(populations)} checked)")
 
-    # Test result endpoint includes evidence metadata (if run completed successfully)
-    if not degraded_mode:
-        _, result_detail_data, _ = _request(
-            method="GET",
-            base_url=base_url,
-            path=f"/api/results/{baseline_run_id}",
-            timeout=timeout,
-            token=token,
-        )
-        # Check for evidence_assets field (may be empty list)
-        # Note: This field is populated from the manifest when available
-        if "evidence_assets" not in result_detail_data:
-            raise SmokeTestError(
-                "Result detail missing 'evidence_assets' field"
-            )
-        evidence_assets = result_detail_data.get("evidence_assets", [])
-        if not isinstance(evidence_assets, list):
-            raise SmokeTestError("evidence_assets must be a list")
-        print("[smoke] result evidence metadata ok")
+    # Test result endpoint includes evidence metadata
+    _, result_detail_data, _ = _request(
+        method="GET",
+        base_url=base_url,
+        path=f"/api/results/{baseline_run_id}",
+        timeout=timeout,
+        token=token,
+    )
+    # Null when the manifest of the run lists none
+    if not isinstance(result_detail_data["evidence_assets"], list | None):
+        raise SmokeTestError("evidence_assets must be a list or null")
+    print("[smoke] result evidence metadata ok")
 
-        # Note: AC4 preflight trust-status validation checks and 403 trust-status
-        # violation tests are deferred - these require dedicated engine validation
-        # endpoints that are not yet implemented. The smoke test verifies evidence
-        # fields are present in API responses; full trust-status rule enforcement
-        # testing is in tests/regression/test_evidence_model.py.
+    # Note: AC4 preflight trust-status validation checks and 403 trust-status
+    # violation tests are deferred - these require dedicated engine validation
+    # endpoints that are not yet implemented. The smoke test verifies evidence
+    # fields are present in API responses; full trust-status rule enforcement
+    # testing is in tests/regression/test_evidence_model.py.
 
     print("[smoke] all checks passed")
     return 0
