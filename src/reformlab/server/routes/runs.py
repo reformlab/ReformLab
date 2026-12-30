@@ -93,6 +93,9 @@ async def run_simulation(
                 population_source=population_source,
             )
 
+        if body.runtime_mode == "live":
+            result = _with_comparison(result, body, adapter, population_path)
+
         _log_runtime_mode_mismatch(result, body.runtime_mode, run_id)
         result = _with_population_provenance(
             result,
@@ -222,6 +225,22 @@ def _run_single_scenario(
         runtime_mode=body.runtime_mode,
     )
     return run_scenario(run_config, adapter=adapter)
+
+
+def _with_comparison(
+    result: SimulationResult,
+    body: RunRequest,
+    adapter: ComputationAdapter,
+    population_path: Path | None,
+) -> SimulationResult:
+    """Say what the effects are compared with, and compute it when it is current law."""
+    from reformlab.interfaces.api import compare_with_current_law
+    from reformlab.templates.carbon_tax.current_law import comparison_entry
+
+    if body.compare_with == "current_law":
+        return compare_with_current_law(result, adapter, population_path=population_path, seed=body.seed)
+    assumptions = [*result.manifest.assumptions, comparison_entry("no_carbon_tax")]
+    return replace(result, manifest=replace(result.manifest, assumptions=assumptions))
 
 
 def _log_runtime_mode_mismatch(

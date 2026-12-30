@@ -48,13 +48,14 @@ Execute a simulation synchronously. Blocks until complete (<10s for 100k househo
 |-------|------|---------|-------------|
 | `template_name` | `string?` | `null` | Policy template to use from the registry |
 | `policy` | `dict` | `{}` | Policy parameter overrides |
-| `start_year` | `int` | `2025` | First simulation year |
-| `end_year` | `int` | `2030` | Last simulation year |
+| `start_year` | `int` | `2026` | First simulation year. A carbon tax needs a rate for every simulated year, 0 for no tax |
+| `end_year` | `int` | `2031` | Last simulation year |
 | `population_id` | `string?` | `null` | ID of a population file in `data/populations/` |
 | `seed` | `int?` | `null` | Random seed for deterministic results |
 | `baseline_id` | `string?` | `null` | Run ID of baseline (for reform runs) |
 | `portfolio_name` | `string?` | `null` | Set automatically for portfolio-originated runs |
 | `policy_type` | `string?` | `null` | For metadata recording |
+| `compare_with` | `current_law` or `no_carbon_tax` | `current_law` | Starting point of the effects on households, recorded in the manifest |
 
 **Response (200) — `RunResponse`:**
 

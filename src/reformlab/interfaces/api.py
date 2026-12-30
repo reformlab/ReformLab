@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import os
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, cast
 
@@ -481,7 +481,7 @@ class SimpleCarbonTaxAdapter:
         disposable_income = income − carbon_tax
 
     The rate comes from the ``rate_schedule`` of the policy, for the year simulated: a year
-    without a rate has no tax.
+    without a rate is refused.
 
     Example::
 
@@ -516,6 +516,7 @@ class SimpleCarbonTaxAdapter:
 
         from reformlab.computation.types import ComputationResult
         from reformlab.interfaces.errors import ConfigurationError
+        from reformlab.templates.carbon_tax.compute import rate_of_year
 
         parameters = policy.policy
         rates = parameters.get("rate_schedule") if isinstance(parameters, dict) else getattr(parameters, "rate_schedule", None)
@@ -539,7 +540,15 @@ class SimpleCarbonTaxAdapter:
                 fix="Run this policy with OpenFisca (uv sync --extra openfisca), or remove these parameters",
             )
         # Keys are text when the policy was read from a JSON file
-        rate = float({int(year): value for year, value in rates.items()}.get(period, 0.0))
+        try:
+            rate = rate_of_year({int(year): value for year, value in rates.items()}, period)
+        except ValueError as exc:
+            raise ConfigurationError(
+                field_path="policy.rate_schedule",
+                expected=f"a rate for {period}",
+                actual=sorted(rates),
+                fix=str(exc),
+            ) from exc
 
         required = {"household_id", "income", "carbon_emissions"}
         table = population.tables.get("default")
@@ -709,9 +718,9 @@ def run_scenario(
             >>> config = RunConfig(
             ...     scenario=ScenarioConfig(
             ...         template_name="carbon-tax",
-            ...         policy={"rate_schedule": {2025: 50.0}},
-            ...         start_year=2025,
-            ...         end_year=2030,
+            ...         policy={"rate_schedule": {2026: 50.0, 2027: 60.0}},
+            ...         start_year=2026,
+            ...         end_year=2027,
             ...     ),
             ...     seed=42,
             ... )
@@ -721,11 +730,11 @@ def run_scenario(
 
             >>> from reformlab.templates.schema import BaselineScenario, CarbonTaxParameters, YearSchedule
             >>> scenario = BaselineScenario(
-            ...     name="carbon-tax-2025",
-            ...     year_schedule=YearSchedule(2025, 2030),
-            ...     policy=CarbonTaxParameters(rate_schedule={2025: 44.60}),
+            ...     name="carbon-tax",
+            ...     year_schedule=YearSchedule(2026, 2027),
+            ...     policy=CarbonTaxParameters(rate_schedule={2026: 50.0, 2027: 60.0}),
             ... )
-            >>> population = load_population("data/population.csv")
+            >>> population = load_population("data/populations/demo-quickstart-100.csv")
             >>> result = run_scenario(scenario, population=population, adapter=adapter, seed=42)
     """
     from reformlab.interfaces.errors import ConfigurationError, SimulationError
@@ -1442,6 +1451,69 @@ def _load_scenario(
     )
 
 
+def compare_with_current_law(
+    result: SimulationResult,
+    adapter: ComputationAdapter | None = None,
+    *,
+    population_path: Path | None,
+    seed: int | None = None,
+    rate: float | None = None,
+) -> SimulationResult:
+    """Add to a run of carbon taxes what the same households have under current law.
+
+    Current law is simulated for the same years and the same population. The panel gets
+    a column, the disposable income under current law, and the manifest says that the
+    effects are compared with it. A run without the income of households before and after
+    the policy has no effect to compare: it comes back unchanged.
+
+    ``rate`` is the one in force, in EUR per tonne of CO2, unless an earlier run is reproduced.
+    """
+    from reformlab.computation.types import serialize_policy
+    from reformlab.interfaces.errors import SimulationError
+    from reformlab.templates.carbon_tax.current_law import (
+        CURRENT_LAW_INCOME,
+        CURRENT_LAW_RATE,
+        comparison_entry,
+        current_law,
+    )
+
+    keys = ("household_id", "year")
+    if result.panel_output is None:
+        return result
+    panel = result.panel_output.table
+    if not {*keys, "income", "disposable_income"} <= set(panel.column_names):
+        return result
+
+    rate = CURRENT_LAW_RATE if rate is None else rate
+    years = sorted(result.yearly_states)
+    law = run_scenario(
+        ScenarioConfig(
+            template_name="current-law",
+            policy=serialize_policy(current_law(years, rate)),
+            policy_type="carbon_tax",
+            start_year=years[0],
+            end_year=years[-1],
+            population_path=population_path,
+            seed=seed,
+        ),
+        adapter=adapter,
+        skip_memory_check=True,
+    )
+    law_panel = law.panel_output.table if law.panel_output else None
+    if law_panel is None or not all(panel.column(key).equals(law_panel.column(key)) for key in keys):
+        raise SimulationError(
+            "Current law could not be computed for the same households",
+            fix="Run the simulation again, or compare with no carbon tax",
+        )
+    panel = panel.append_column(CURRENT_LAW_INCOME, law_panel.column("disposable_income"))
+    assumptions = [*result.manifest.assumptions, comparison_entry("current_law", rate)]
+    return replace(
+        result,
+        panel_output=replace(result.panel_output, table=panel),
+        manifest=replace(result.manifest, assumptions=assumptions),
+    )
+
+
 def _run_direct_scenario(
     scenario: BaselineScenario | ReformScenario,
     adapter: ComputationAdapter | None,
@@ -2054,7 +2126,7 @@ def _resolve_openfisca_data_dir(run_config: RunConfig) -> Path:
     )
 
 
-def load_population(path: Path) -> PopulationData:
+def load_population(path: Path | str) -> PopulationData:
     """Load population data from a CSV or Parquet file.
 
     This is the public helper for loading population data for direct-scenario
@@ -2076,7 +2148,7 @@ def load_population(path: Path) -> PopulationData:
     """
     from reformlab.computation.types import PopulationData
 
-    result = _load_population_data(path)
+    result = _load_population_data(Path(path))
     if not isinstance(result, PopulationData):
         return PopulationData(tables={"default": result}, metadata={"source": str(path)})
     return result
@@ -2210,11 +2282,11 @@ def create_scenario(
         >>> from reformlab import create_scenario
         >>> from reformlab.templates.schema import BaselineScenario, CarbonTaxParameters, YearSchedule
         >>> scenario = BaselineScenario(
-        ...     name="carbon-tax-2025",
-        ...     year_schedule=YearSchedule(2025, 2030),
-        ...     policy=CarbonTaxParameters(rate_schedule={2025: 44.60}),
+        ...     name="carbon-tax",
+        ...     year_schedule=YearSchedule(2026, 2027),
+        ...     policy=CarbonTaxParameters(rate_schedule={2026: 50.0, 2027: 60.0}),
         ... )
-        >>> version_id = create_scenario(scenario, "carbon-tax-2025", register=True)
+        >>> version_id = create_scenario(scenario, "carbon-tax", register=True)
     """
     from reformlab.templates.registry import ScenarioRegistry
 

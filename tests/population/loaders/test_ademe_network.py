@@ -36,9 +36,17 @@ class TestADEMENetworkDownload:
         assert table.num_rows > 1000
         assert table.schema.equals(loader.schema())
 
-        # Verify emission factor data exists
-        names = table.column("name_fr").to_pylist()
-        assert any("naturel" in str(n).lower() for n in names)
+        # Petrol at the pump: 2.69 kgCO2e per litre, extraction and refining included
+        petrol = [
+            row
+            for row in table.to_pylist()
+            if row["element_id"] == 25763 and row["line_type"] == "El\xe9ment"
+        ]
+        assert len(petrol) == 1
+        assert petrol[0]["unit_fr"] == "kgCO2e/litre"
+        assert petrol[0]["total_co2e"] == pytest.approx(2.69, rel=0.05)
+        gases = ("co2_fossil", "ch4_fossil", "ch4_biogenic", "n2o", "other_ghg")
+        assert sum(petrol[0][gas] for gas in gases) == pytest.approx(petrol[0]["total_co2e"], rel=0.01)
 
         # Verify manifest provenance
         assert manifest.row_count == table.num_rows

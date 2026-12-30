@@ -21,7 +21,11 @@ export interface RunRequest {
   baseline_id?: string | null;
   // Story 23.1 / AC-3: Optional runtime mode (defaults to "live" on backend)
   runtime_mode?: "live" | "replay";
+  compare_with?: ComparisonPoint;
 }
+
+/** What the effects of a run are compared with: the carbon tax in force, or none. */
+export type ComparisonPoint = "current_law" | "no_carbon_tax";
 
 export interface MemoryCheckRequest {
   template_name: string;
@@ -98,8 +102,17 @@ export interface EffectsResponse {
     mean_income: number[];
     mean_effect: number[];
     revenue: (number | null)[];
+    /** What the State gains compared with the starting point. */
+    budget: number[];
   };
-  metadata: { population_name: string | null; population_years: number[]; weighted: boolean };
+  metadata: {
+    population_name: string | null;
+    population_years: number[];
+    weighted: boolean;
+    compared_with: ComparisonPoint;
+    /** EUR per tonne of CO2; null when the run is not compared with current law. */
+    current_law_rate: number | null;
+  };
 }
 
 /** One entry per year and variant, with the columns `mean_effect_d0` to `mean_effect_d10`. */
@@ -110,6 +123,7 @@ export interface SensitivityResponse {
     label: string[];
     source: string[];
     revenue: number[];
+    budget: number[];
   } & Record<`mean_effect_d${number}`, number[]>;
   metadata: { population_id: string | null };
 }

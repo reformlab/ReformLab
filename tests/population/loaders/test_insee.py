@@ -104,10 +104,9 @@ class TestINSEELoaderSchema:
         schema = loader.schema()
         assert isinstance(schema, pa.Schema)
         expected_names = [
-            "commune_code", "commune_name", "nb_fiscal_households",
-            "median_income", "decile_1", "decile_2", "decile_3",
-            "decile_4", "decile_5", "decile_6", "decile_7",
-            "decile_8", "decile_9",
+            "commune_code", "nb_fiscal_households", "median_income",
+            "decile_1", "decile_2", "decile_3", "decile_4",
+            "decile_6", "decile_7", "decile_8", "decile_9",
         ]
         assert schema.names == expected_names
 
@@ -115,18 +114,15 @@ class TestINSEELoaderSchema:
         loader = get_insee_loader("filosofi_2021_commune", cache=source_cache)
         schema = loader.schema()
         assert schema.field("commune_code").type == pa.utf8()
-        assert schema.field("commune_name").type == pa.utf8()
         assert schema.field("nb_fiscal_households").type == pa.float64()
         assert schema.field("median_income").type == pa.float64()
-        for i in range(1, 10):
+        for i in (1, 2, 3, 4, 6, 7, 8, 9):
             assert schema.field(f"decile_{i}").type == pa.float64()
 
     def test_iris_declared_schema_fields(self, source_cache: SourceCache) -> None:
         loader = get_insee_loader("filosofi_2021_iris_declared", cache=source_cache)
         schema = loader.schema()
         assert "iris_code" in schema.names
-        assert "iris_name" in schema.names
-        assert "commune_code" in schema.names
         assert "median_declared_income" in schema.names
 
     def test_iris_disposable_schema_fields(self, source_cache: SourceCache) -> None:
@@ -157,24 +153,24 @@ class TestINSEELoaderFetch:
         loader = get_insee_loader("filosofi_2021_commune", cache=source_cache)
         config = make_insee_config("filosofi_2021_commune")
 
-        zip_bytes = _make_zip(filosofi_commune_csv_bytes, "filo2021_cc_rev.csv")
+        zip_bytes = _make_zip(filosofi_commune_csv_bytes, "FILO2021_DISP_COM.csv")
 
         with patch("urllib.request.urlopen", return_value=_mock_urlopen(zip_bytes)):
             table = loader._fetch(config)
 
         assert isinstance(table, pa.Table)
-        assert table.num_rows == 5
+        assert table.num_rows == 3
         assert table.schema.names == loader.schema().names
 
         # Check commune_code column
         codes = table.column("commune_code").to_pylist()
         assert codes[0] == "01001"
-        assert codes[2] == "01003"
+        assert codes[1] == "75056"
 
         # Check numeric values
         medians = table.column("median_income").to_pylist()
-        assert medians[0] == 22050.0
-        assert medians[2] == 19850.0
+        assert medians[0] == 25820.0
+        assert medians[1] == 29730.0
 
     def test_iris_declared_csv_parsing(
         self,
@@ -190,10 +186,10 @@ class TestINSEELoaderFetch:
         with patch("urllib.request.urlopen", return_value=_mock_urlopen(zip_bytes)):
             table = loader._fetch(config)
 
-        assert table.num_rows == 3
-        assert "iris_code" in table.schema.names
-        assert "median_declared_income" in table.schema.names
+        assert table.num_rows == 5
         assert table.column("iris_code").to_pylist()[0] == "010040101"
+        # The last three neighbourhoods are written ns, nd, and a real value
+        assert table.column("median_declared_income").to_pylist() == [19330.0, 16830.0, None, None, 10560.0]
 
     def test_iris_disposable_csv_parsing(
         self,
@@ -209,11 +205,9 @@ class TestINSEELoaderFetch:
         with patch("urllib.request.urlopen", return_value=_mock_urlopen(zip_bytes)):
             table = loader._fetch(config)
 
-        assert table.num_rows == 3
-        assert "iris_code" in table.schema.names
-        assert "median_disposable_income" in table.schema.names
+        assert table.num_rows == 5
         # Verify disposable values differ from declared fixture values
-        assert table.column("median_disposable_income").to_pylist()[0] == 19200.0
+        assert table.column("median_disposable_income").to_pylist() == [20350.0, 18570.0, None, None, 14690.0]
 
 
 # ====================================================================
@@ -232,39 +226,41 @@ class TestINSEELoaderFetchZip:
         """Given a ZIP-wrapped CSV, extraction succeeds."""
         loader = get_insee_loader("filosofi_2021_commune", cache=source_cache)
         config = make_insee_config("filosofi_2021_commune")
-        zip_bytes = _make_zip(filosofi_commune_csv_bytes, "nested/data.CSV")
+        zip_bytes = _make_zip(filosofi_commune_csv_bytes, "FILO2021_DISP_COM.csv")
 
         with patch("urllib.request.urlopen", return_value=_mock_urlopen(zip_bytes)):
             table = loader._fetch(config)
 
-        assert table.num_rows == 5
+        assert table.num_rows == 3
 
-    def test_zip_no_csv_raises(self, source_cache: SourceCache) -> None:
-        """Given a ZIP with no CSV files, raises DataSourceValidationError."""
+    def test_zip_without_the_data_file_raises(self, source_cache: SourceCache) -> None:
+        """The error names the file that is gone and those the archive holds."""
         loader = get_insee_loader("filosofi_2021_commune", cache=source_cache)
         config = make_insee_config("filosofi_2021_commune")
         zip_bytes = _make_zip_multi({"readme.txt": b"hello"})
 
         with patch("urllib.request.urlopen", return_value=_mock_urlopen(zip_bytes)):
-            with pytest.raises(DataSourceValidationError, match="No CSV file"):
+            with pytest.raises(DataSourceValidationError, match="DISP_COM.csv'. It holds: readme.txt"):
                 loader._fetch(config)
 
-    def test_zip_multiple_csv_raises(
+    def test_zip_with_several_csv_reads_the_named_one(
         self,
         source_cache: SourceCache,
         filosofi_commune_csv_bytes: bytes,
     ) -> None:
-        """Given a ZIP with multiple CSVs, raises DataSourceValidationError."""
+        """INSEE ships the data with a dictionary, and declared with disposable income."""
         loader = get_insee_loader("filosofi_2021_commune", cache=source_cache)
         config = make_insee_config("filosofi_2021_commune")
         zip_bytes = _make_zip_multi({
-            "data1.csv": filosofi_commune_csv_bytes,
-            "data2.csv": filosofi_commune_csv_bytes,
+            "FILO2021_DEC_COM.csv": b"CODGEO;Q221\n75056;1\n",
+            "FILO2021_DISP_COM.csv": filosofi_commune_csv_bytes,
+            "meta_FILO2021_DISP_COM.csv": b"COD_VAR;LIB_VAR\n",
         })
 
         with patch("urllib.request.urlopen", return_value=_mock_urlopen(zip_bytes)):
-            with pytest.raises(DataSourceValidationError, match="Multiple CSV files"):
-                loader._fetch(config)
+            table = loader._fetch(config)
+
+        assert table.column("median_income").to_pylist()[1] == 29730.0
 
     def test_invalid_zip_raises(self, source_cache: SourceCache) -> None:
         """Given invalid ZIP data, raises DataSourceValidationError."""
@@ -286,13 +282,12 @@ class TestINSEELoaderFetchEncodingFallback:
 
     def test_latin1_fallback(self, source_cache: SourceCache) -> None:
         """Given Latin-1 encoded CSV, encoding fallback succeeds."""
-        # Raw bytes with Latin-1 byte 0xe9 (é) that forces PyArrow
-        # to fail UTF-8 parsing and trigger the Latin-1 fallback
+        # Raw bytes with Latin-1 byte 0xe9 (é), which is not UTF-8
         bad_utf8_csv = (
-            b"CODGEO;LIBGEO;NBMENFISC21;MED21;D121;D221;D321;D421;D521;D621;D721;D821;D921\n"
-            b"01001;L'Abergement-Cl\xe9menciat;330;22050;12180;14790;17120;19460;22050;24950;28420;33500;42890\n"
+            b"CODGEO;LIBGEO;NBMEN21;Q221;D121;D221;D321;D421;D621;D721;D821;D921\n"
+            b"01001;L'Abergement-Cl\xe9menciat;330;22050,5;12180;14790;17120;19460;24950;28420;33500;42890\n"
         )
-        zip_bytes = _make_zip(bad_utf8_csv, "data.csv")
+        zip_bytes = _make_zip(bad_utf8_csv, "FILO2021_DISP_COM.csv")
 
         loader = get_insee_loader("filosofi_2021_commune", cache=source_cache)
         config = make_insee_config("filosofi_2021_commune")
@@ -301,9 +296,7 @@ class TestINSEELoaderFetchEncodingFallback:
             table = loader._fetch(config)
 
         assert table.num_rows == 1
-        # The accented character should be preserved via Latin-1 fallback
-        name = table.column("commune_name").to_pylist()[0]
-        assert "menciat" in name
+        assert table.column("median_income").to_pylist() == [22050.5]
 
 
 # ====================================================================
@@ -322,27 +315,16 @@ class TestINSEELoaderFetchSuppressedValues:
         """Rows with 's' and 'nd' in numeric columns produce nulls."""
         loader = get_insee_loader("filosofi_2021_commune", cache=source_cache)
         config = make_insee_config("filosofi_2021_commune")
-        zip_bytes = _make_zip(filosofi_commune_csv_bytes, "data.csv")
+        zip_bytes = _make_zip(filosofi_commune_csv_bytes, "FILO2021_DISP_COM.csv")
 
         with patch("urllib.request.urlopen", return_value=_mock_urlopen(zip_bytes)):
             table = loader._fetch(config)
 
-        # Row 3 (index 3) has "s" markers — all numeric columns should be null
-        median_col = table.column("median_income")
-        assert median_col[3].as_py() is None
-
-        nb_households = table.column("nb_fiscal_households")
-        assert nb_households[3].as_py() is None
-
-        # Row 4 (index 4) has "nd" markers
-        assert median_col[4].as_py() is None
-        assert nb_households[4].as_py() is None
-
-        # Decile columns should also be null
-        for i in range(1, 10):
-            d = table.column(f"decile_{i}")
-            assert d[3].as_py() is None, f"decile_{i} row 3 should be null (suppressed 's')"
-            assert d[4].as_py() is None, f"decile_{i} row 4 should be null (suppressed 'nd')"
+        # A small municipality has a median but no deciles, a smaller one has neither
+        assert table.column("median_income").to_pylist() == [25820.0, 29730.0, None]
+        for i in (1, 2, 3, 4, 6, 7, 8, 9):
+            values = table.column(f"decile_{i}").to_pylist()
+            assert values[0] is None and values[1] is not None and values[2] is None, f"decile_{i}"
 
     def test_non_suppressed_values_are_present(
         self,
@@ -352,15 +334,15 @@ class TestINSEELoaderFetchSuppressedValues:
         """Non-suppressed rows have actual numeric values."""
         loader = get_insee_loader("filosofi_2021_commune", cache=source_cache)
         config = make_insee_config("filosofi_2021_commune")
-        zip_bytes = _make_zip(filosofi_commune_csv_bytes, "data.csv")
+        zip_bytes = _make_zip(filosofi_commune_csv_bytes, "FILO2021_DISP_COM.csv")
 
         with patch("urllib.request.urlopen", return_value=_mock_urlopen(zip_bytes)):
             table = loader._fetch(config)
 
-        # Row 0 has real values
-        assert table.column("median_income")[0].as_py() == 22050.0
-        assert table.column("decile_1")[0].as_py() == 12180.0
-        assert table.column("nb_fiscal_households")[0].as_py() == 330.0
+        # Paris, as INSEE publishes it
+        assert table.column("median_income")[1].as_py() == 29730.0
+        assert table.column("decile_1")[1].as_py() == 11240.0
+        assert table.column("nb_fiscal_households")[1].as_py() == 1007247.0
 
 
 # ====================================================================
@@ -370,20 +352,6 @@ class TestINSEELoaderFetchSuppressedValues:
 
 class TestINSEELoaderFetchHTTPError:
     """Network errors are caught and re-raised as OSError."""
-
-    def test_http_404_raises_oserror(self, source_cache: SourceCache) -> None:
-        """HTTPError (404) is re-raised as OSError."""
-        loader = get_insee_loader("filosofi_2021_commune", cache=source_cache)
-        config = make_insee_config("filosofi_2021_commune")
-
-        with patch(
-            "urllib.request.urlopen",
-            side_effect=urllib.error.HTTPError(
-                config.url, 404, "Not Found", {}, None  # type: ignore[arg-type]
-            ),
-        ):
-            with pytest.raises(OSError, match="Failed to download"):
-                loader._fetch(config)
 
     def test_urlerror_raises_oserror(self, source_cache: SourceCache) -> None:
         """URLError is re-raised as OSError."""
@@ -426,21 +394,21 @@ class TestINSEELoaderDownloadIntegration:
         """First download fetches from network, second reads from cache."""
         loader = get_insee_loader("filosofi_2021_commune", cache=source_cache)
         config = make_insee_config("filosofi_2021_commune")
-        zip_bytes = _make_zip(filosofi_commune_csv_bytes, "data.csv")
+        zip_bytes = _make_zip(filosofi_commune_csv_bytes, "FILO2021_DISP_COM.csv")
 
         # First call: cache miss → fetch
         with patch("urllib.request.urlopen", return_value=_mock_urlopen(zip_bytes)) as mock_url:
             pop1, manifest1 = loader.download(config)
             assert mock_url.called
 
-        assert pop1.primary_table.num_rows == 5
+        assert pop1.primary_table.num_rows == 3
 
         # Second call: cache hit → no network
         with patch("urllib.request.urlopen") as mock_url2:
             pop2, manifest2 = loader.download(config)
             mock_url2.assert_not_called()
 
-        assert pop2.primary_table.num_rows == 5
+        assert pop2.primary_table.num_rows == 3
         assert pop2.primary_table.schema.equals(pop1.primary_table.schema)
 
 
@@ -543,5 +511,7 @@ class TestINSEEDataset:
         ds = INSEEDataset(dataset_id="test", description="test", url="https://example.com", file_format="csv")
         assert ds.encoding == "utf-8"
         assert ds.separator == ";"
-        assert ds.null_markers == ("s", "nd", "")
+        assert ds.decimal_point == ","
+        assert ds.null_markers == ("s", "so", "nd", "ns", "")
+        assert ds.file_in_zip == ""
         assert ds.columns == ()

@@ -8,7 +8,6 @@ import io
 import zipfile
 from unittest.mock import MagicMock, patch
 
-import pyarrow as pa
 import pytest
 
 from reformlab.population.loaders.ademe import get_ademe_loader, make_ademe_config
@@ -27,7 +26,7 @@ def _mock_urlopen(data: bytes) -> MagicMock:
     return response
 
 
-def _make_zip(csv_bytes: bytes, filename: str = "data.csv") -> bytes:
+def _make_zip(csv_bytes: bytes, filename: str = "FILO2021_DISP_COM.csv") -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as zf:
         zf.writestr(filename, csv_bytes)
@@ -70,7 +69,7 @@ def test_ademe_validation_error_does_not_trigger_stale_fallback(
     _mark_current_cache_as_stale(source_cache, config)
 
     with patch("urllib.request.urlopen", return_value=_mock_urlopen(b"\xff\xff\xff")):
-        with pytest.raises(DataSourceValidationError, match="CSV parsing failed"):
+        with pytest.raises(DataSourceValidationError, match="The publisher changed the format of the file"):
             loader.download(config)
 
 
@@ -87,5 +86,5 @@ def test_sdes_parse_error_does_not_trigger_stale_fallback(
 
     bad_csv = b"REGION_CODE;ONLY_ONE_COLUMN\n84;bad\n"
     with patch("urllib.request.urlopen", return_value=_mock_urlopen(bad_csv)):
-        with pytest.raises((pa.ArrowInvalid, pa.lib.ArrowKeyError)):
+        with pytest.raises(DataSourceValidationError, match="vehicle_fleet has no column 'COMMUNE_CODE'"):
             loader.download(config)

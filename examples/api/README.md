@@ -23,10 +23,6 @@ You can also run a full API smoke flow directly from VS Code tasks:
 
 Smoke implementation file: `examples/api/api_smoke_test.py`
 
-If simulation data is not configured locally, the smoke script automatically
-falls back to a "degraded mode" that still validates auth, template discovery,
-memory check, and error contracts for indicators/comparison/exports.
-
 ## How variable chaining works
 
 - `# @name login` names a request.

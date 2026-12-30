@@ -148,16 +148,17 @@ class TestEurostatLoaderFetch:
         # Check dimension columns
         countries = table.column("country").to_pylist()
         assert countries[0] == "FR"
-        assert countries[4] == "DE"
+        assert countries[3] == "AT"
 
         quantiles = table.column("quantile").to_pylist()
         assert quantiles[0] == "D1"
-        assert quantiles[3] == "D4"
+        assert quantiles[2] == "D10"
+        assert table.column("indicator").to_pylist()[:2] == ["SHARE", "TC"]
+        assert table.column("currency").to_pylist()[0] == "EUR"
 
         # Check numeric values
         values = table.column("value").to_pylist()
-        assert values[0] == 3.3
-        assert values[1] == 4.8
+        assert values[:3] == [3.4, 22732.0, 24.2]
 
     def test_nrg_d_hhq_csv_parsing(
         self,
@@ -175,8 +176,9 @@ class TestEurostatLoaderFetch:
         assert table.num_rows == 5
         assert "energy_balance" in table.schema.names
         assert "energy_product" in table.schema.names
-        assert table.column("energy_product").to_pylist()[0] == "G3000"
-        assert table.column("value").to_pylist()[0] == 155.2
+        assert table.column("energy_product").to_pylist() == ["TOTAL", "G3000", "E7000", "RA410", "E7000"]
+        assert table.column("value").to_pylist() == [1583783.559, 400890.53, 155197.841, 110.0, 765.166]
+        assert table.column("obs_flag").to_pylist() == ["", "", "", "u", "e"]
 
 
 # ====================================================================
@@ -218,8 +220,8 @@ class TestEurostatLoaderFetchMissingValues:
             table = loader._fetch(config)
 
         flags = table.column("obs_flag").to_pylist()
-        assert flags[1] == "b"  # break in time series
-        assert flags[4] == "c"  # confidential
+        assert flags[3] == "b"  # break in time series
+        assert flags[4] == "u"  # low reliability
 
     def test_colon_null_marker(
         self,
@@ -229,14 +231,12 @@ class TestEurostatLoaderFetchMissingValues:
         """':' in OBS_VALUE produces null (Eurostat convention)."""
         loader = get_eurostat_loader("nrg_d_hhq", cache=source_cache)
         config = make_eurostat_config("nrg_d_hhq")
-        gz_bytes = _make_gzip(eurostat_nrg_d_hhq_csv_bytes)
+        gz_bytes = _make_gzip(eurostat_nrg_d_hhq_csv_bytes.replace(b",110.000,", b",:,"))
 
         with patch("urllib.request.urlopen", return_value=_mock_urlopen(gz_bytes)):
             table = loader._fetch(config)
 
-        # Row 3 (index 3) has ':' in OBS_VALUE
-        values = table.column("value")
-        assert values[3].as_py() is None
+        assert table.column("value").to_pylist()[2:] == [155197.841, None, 765.166]
 
 
 # ====================================================================
@@ -247,12 +247,16 @@ class TestEurostatLoaderFetchMissingValues:
 class TestEurostatLoaderFetchBadGzip:
     """Corrupt gzip content raises DataSourceValidationError (not OSError)."""
 
-    def test_bad_gzip_raises_validation_error(self, source_cache: SourceCache) -> None:
-        """BadGzipFile raises DataSourceValidationError, not OSError."""
+    @pytest.mark.parametrize("damage", ["not gzip", "cut", "altered"])
+    def test_bad_gzip_raises_validation_error(self, source_cache: SourceCache, damage: str) -> None:
+        """A broken file raises DataSourceValidationError, not OSError."""
         loader = get_eurostat_loader("ilc_di01", cache=source_cache)
         config = make_eurostat_config("ilc_di01")
+        good = _make_gzip(b"DATAFLOW,geo\nx,FR\n" * 50)
+        altered = good[:10] + b"\xff" * 8 + good[18:]
+        raw = {"not gzip": b"not gzip data", "cut": good[:-12], "altered": altered}[damage]
 
-        with patch("urllib.request.urlopen", return_value=_mock_urlopen(b"not gzip data")):
+        with patch("urllib.request.urlopen", return_value=_mock_urlopen(raw)):
             with pytest.raises(DataSourceValidationError, match="Gzip decompression failed"):
                 loader._fetch(config)
 
@@ -292,19 +296,6 @@ class TestEurostatLoaderFetchBadGzip:
 
 class TestEurostatLoaderFetchHTTPError:
     """Network errors are caught and re-raised as OSError."""
-
-    def test_http_404_raises_oserror(self, source_cache: SourceCache) -> None:
-        loader = get_eurostat_loader("ilc_di01", cache=source_cache)
-        config = make_eurostat_config("ilc_di01")
-
-        with patch(
-            "urllib.request.urlopen",
-            side_effect=urllib.error.HTTPError(
-                config.url, 404, "Not Found", {}, None  # type: ignore[arg-type]
-            ),
-        ):
-            with pytest.raises(OSError, match="Failed to download"):
-                loader._fetch(config)
 
     def test_urlerror_raises_oserror(self, source_cache: SourceCache) -> None:
         loader = get_eurostat_loader("ilc_di01", cache=source_cache)

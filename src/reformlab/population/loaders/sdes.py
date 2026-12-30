@@ -3,7 +3,7 @@
 """SDES institutional data source loader.
 
 Downloads, caches, and schema-validates SDES vehicle fleet composition
-datasets (communal-level data from data.gouv.fr). Concrete implementation
+datasets (by municipality, from its open data server DiDo). Concrete implementation
 of the ``DataSourceLoader`` protocol via ``CachedLoader``.
 
 Handles DiDo CSV format with UTF-8 encoding, semicolon separator, and
@@ -16,21 +16,18 @@ available datasets).
 
 from __future__ import annotations
 
-import http.client
-import io
 import logging
-import urllib.error
-import urllib.request
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import pyarrow as pa
-import pyarrow.csv as pcsv
 
 from reformlab.computation.ingestion import DataSchema
 from reformlab.data.descriptor import DatasetDescriptor
 from reformlab.population.loaders.base import CachedLoader, SourceConfig
+from reformlab.population.loaders.csv_columns import read_columns
 from reformlab.population.loaders.errors import DataSourceValidationError
+from reformlab.population.loaders.http_download import download_file
 
 if TYPE_CHECKING:
     from reformlab.population.loaders.cache import SourceCache
@@ -67,24 +64,31 @@ class SDESDataset:
 # ====================================================================
 
 _VEHICLE_FLEET_COLUMNS: tuple[tuple[str, str], ...] = (
-    ("REGION_CODE", "region_code"),
-    ("REGION_LIBELLE", "region_name"),
-    ("CLASSE_VEHICULE", "vehicle_class"),
-    ("CATEGORIE_VEHICULE", "vehicle_category"),
+    ("COMMUNE_CODE", "commune_code"),
+    ("COMMUNE_NOM", "commune_name"),
     ("CARBURANT", "fuel_type"),
-    ("AGE", "vehicle_age"),
-    ("CRITAIR", "critair_sticker"),
-    ("PARC_2022", "fleet_count_2022"),
+    ("CRIT_AIR", "critair_sticker"),
+    ("PARC_2017", "fleet_count_2017"),
+    ("PARC_2026", "fleet_count_2026"),
+)
+
+# The server of the SDES returns only the rows and columns asked for: less than 30 MB instead of 230 MB.
+# "millesime" sets the edition, so that the same request always gives the same data.
+_VEHICLE_FLEET_URL = (
+    "https://data.statistiques.developpement-durable.gouv.fr/dido/api/v1/datafiles/"
+    "1582861b-e042-4490-9161-6429d8229703/csv?millesime=2026-06"
+    "&GROUPE=eq:VP&STATUT_UTILISATEUR=eq:Particulier"
+    f"&columns={','.join(name for name, _ in _VEHICLE_FLEET_COLUMNS)}"
 )
 
 SDES_CATALOG: dict[str, SDESDataset] = {
     "vehicle_fleet": SDESDataset(
         dataset_id="vehicle_fleet",
         description=(
-            "Vehicle fleet composition by fuel type, age, "
-            "Crit'Air, region (communal-level data from data.gouv.fr)"
+            "Passenger cars owned by private individuals on 1 January, by municipality, "
+            "fuel and Crit'Air sticker (edition of June 2026)"
         ),
-        url="https://www.data.gouv.fr/api/1/datasets/r/2f9fd9c8-e6e1-450e-8548-f479b8a401cd",
+        url=_VEHICLE_FLEET_URL,
         columns=_VEHICLE_FLEET_COLUMNS,
     ),
 }
@@ -100,14 +104,12 @@ SDES_AVAILABLE_DATASETS: tuple[str, ...] = tuple(sorted(SDES_CATALOG.keys()))
 
 def _vehicle_fleet_schema() -> pa.Schema:
     return pa.schema([
-        pa.field("region_code", pa.utf8()),
-        pa.field("region_name", pa.utf8()),
-        pa.field("vehicle_class", pa.utf8()),
-        pa.field("vehicle_category", pa.utf8()),
+        pa.field("commune_code", pa.utf8()),
+        pa.field("commune_name", pa.utf8()),
         pa.field("fuel_type", pa.utf8()),
-        pa.field("vehicle_age", pa.utf8()),
         pa.field("critair_sticker", pa.utf8()),
-        pa.field("fleet_count_2022", pa.float64()),
+        pa.field("fleet_count_2017", pa.float64()),
+        pa.field("fleet_count_2026", pa.float64()),
     ])
 
 
@@ -119,15 +121,6 @@ _DATASET_SCHEMAS: dict[str, pa.Schema] = {
 # ====================================================================
 # SDESLoader
 # ====================================================================
-
-_NETWORK_ERRORS: tuple[type[Exception], ...] = (
-    urllib.error.URLError,
-    OSError,
-    http.client.HTTPException,
-)
-
-_HTTP_TIMEOUT_SECONDS = 300
-"""Timeout for SDES HTTP downloads (5 minutes)."""
 
 
 class SDESLoader(CachedLoader):
@@ -188,14 +181,11 @@ class SDESLoader(CachedLoader):
             config.url,
         )
 
-        try:
-            with urllib.request.urlopen(config.url, timeout=_HTTP_TIMEOUT_SECONDS) as response:  # noqa: S310
-                raw_bytes = response.read()
-        except _NETWORK_ERRORS as exc:
-            raise OSError(
-                f"Failed to download sdes/{self._dataset.dataset_id} "
-                f"from {config.url}: {exc}"
-            ) from exc
+        raw_bytes = download_file(
+            config.url,
+            source=f"sdes/{self._dataset.dataset_id}",
+            columns=tuple(name for name, _ in self._dataset.columns),
+        )
 
         table = self._parse_csv(raw_bytes)
 
@@ -210,36 +200,16 @@ class SDESLoader(CachedLoader):
     def _parse_csv(self, csv_bytes: bytes) -> pa.Table:
         """Parse DiDo CSV bytes into a pa.Table with schema enforcement."""
         ds = self._dataset
-        raw_names = [col[0] for col in ds.columns]
-        project_names = [col[1] for col in ds.columns]
-        expected_schema = self.schema()
-
-        # Build column_types mapping using RAW column names
-        column_types: dict[str, pa.DataType] = {}
-        for raw_name, proj_name in ds.columns:
-            column_types[raw_name] = expected_schema.field(proj_name).type
-
-        convert_options = pcsv.ConvertOptions(
-            null_values=list(ds.null_markers),
-            column_types=column_types,
-            include_columns=raw_names,
-        )
-        parse_options = pcsv.ParseOptions(delimiter=ds.separator)
-        read_options = pcsv.ReadOptions(
-            encoding=ds.encoding,
+        return read_columns(
+            csv_bytes,
+            source=f"sdes/{ds.dataset_id}",
+            columns=ds.columns,
+            schema=self.schema(),
+            encodings=(ds.encoding,),
+            separator=ds.separator,
+            null_markers=ds.null_markers,
             skip_rows=ds.skip_rows,
         )
-
-        table = pcsv.read_csv(
-            io.BytesIO(csv_bytes),
-            read_options=read_options,
-            parse_options=parse_options,
-            convert_options=convert_options,
-        )
-
-        # Rename columns from raw DiDo names to project names
-        table = table.rename_columns(project_names)
-        return table
 
 
 # ====================================================================

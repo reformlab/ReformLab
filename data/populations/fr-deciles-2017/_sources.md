@@ -68,7 +68,9 @@ Une variante à la fois, dans `sensitivity.json`. C'est une plage de sensibilit�
 
 ## Limites
 
-- **Le point de comparaison est l'absence de toute taxe carbone, pas le droit en vigueur.** Les prix de 2017 contenaient déjà 30,5 €/t. Le taux est de 44,6 €/t depuis 2018, et les tarifs ont été maintenus depuis pour la plupart des produits (S15). Pour l'effet d'une réforme, comparer avec une simulation à 44,6 €/t sans reversement.
+- **L'effet d'une réforme est compté par rapport à la loi actuelle, réduite à une taxe de 44,6 €/t sans reversement** sur les carburants, le fioul et le gaz, pour chaque année simulée (S15 : taux de 2018, tarifs maintenus depuis pour la plupart des produits). L'absence de toute taxe carbone reste au choix ; c'est elle qui sert à la comparaison avec les chiffres publiés ci-dessus.
+- **Hausses de l'accise non comptées dans la loi actuelle.** Gaz de chauffage : 8,45 €/MWh de 2018 à 2020, 16,37 en 2024, 16,66 depuis août 2026. Fioul domestique : 15,62 €/MWh en 2024, 16,66 depuis août 2026 (S15, pages 18 et 26). S15 ne les présente pas comme un prix du carbone. Une partie finance l'électricité des zones non interconnectées : 5,93 €/MWh depuis août 2026.
+- Les prix de 2017, et donc les consommations de ce fichier, contenaient 30,5 €/t. Les effets supposent une consommation inchangée ; seule la variante de réaction des ménages en tient compte.
 - Taxe hors TVA, payée par les ménages seulement : ni entreprises, ni administrations.
 - Niveaux de vie par dixième de personnes (S7), appliqués à des dixièmes de ménages.
 - Des moyennes seulement : aucun gagnant ni perdant à l'intérieur d'un dixième.
@@ -94,7 +96,7 @@ Une variante à la fois, dans `sensitivity.json`. C'est une plage de sensibilit�
 | S12 | [Malliet, OFCE Policy brief 62](https://www.ofce.sciences-po.fr/pdf/pbrief/2020/OFCEpbrief62.pdf), janvier 2020 | 176 € en moyenne (page 8) ; revenus et émissions directes (tableau 1, page 7) ; montants par dixième mesurés sur le graphique 6 (page 9) |
 | S13 | [Directive 2009/28/CE, annexe III](https://www.legislation.gov.uk/eudr/2009/28/annex/III), copie du gouvernement britannique | Énergie par litre : gazole 36, essence 32, biodiesel 33, éthanol 21 MJ |
 | S14 | [Ecalle, La taxation des carburants, FIPECO](https://www.fipeco.fr/pdf/Carburants2021.pdf), 30 septembre 2021 | Composante carbone en 2018 : 11,8 centimes par litre de gazole, 10,2 par litre de SP95-E5 |
-| S15 | [Ministère de la Transition écologique, Guide 2026 sur la fiscalité des énergies](https://www.ecologie.gouv.fr/sites/default/files/documents/Guide%202026%20sur%20fiscalit%C3%A9%20des%20%C3%A9nergies%202026.pdf), pages 6, 8 et 9 | Composante carbone : 30,5 €/t en 2017, 44,6 €/t en 2018, tarifs maintenus depuis pour la plupart des produits ; TVA à 20 % |
+| S15 | [Ministère de la Transition écologique, Guide 2026 sur la fiscalité des énergies](https://www.ecologie.gouv.fr/sites/default/files/documents/Guide%202026%20sur%20fiscalit%C3%A9%20des%20%C3%A9nergies%202026.pdf), pages 6, 8, 9, 17, 18, 25 et 26 | Composante carbone : 30,5 €/t en 2017, 44,6 €/t en 2018, tarifs maintenus depuis pour la plupart des produits ; accise sur le gaz et le fioul de chauffage ; TVA à 20 % |
 
 Les montants par dixième de S12 ne sont pas écrits dans l'étude. Ils ont été mesurés sur les barres du graphique 6. Contrôle : leur moyenne donne 176,1 €, pour 176 € dans le texte.
 

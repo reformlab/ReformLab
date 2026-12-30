@@ -11,6 +11,7 @@ This module implements the core computation logic for carbon tax scenarios:
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -187,6 +188,24 @@ def get_exemption_rate(
     return 0.0
 
 
+def rate_of_year(rate_schedule: Mapping[int, float], year: int) -> float:
+    """Return the rate of one year, in EUR per tonne of CO2.
+
+    A year without a rate is refused. Reading it as a rate of zero would show a tax that
+    has not started yet as the end of the one in force.
+
+    Raises:
+        ValueError: If the schedule has no rate for the year.
+    """
+    if year not in rate_schedule:
+        known = ", ".join(str(known_year) for known_year in sorted(rate_schedule))
+        raise ValueError(
+            f"the carbon tax has no rate for {year}{f', only for {known}' if known else ''}. "
+            f"Give a rate for {year} (0 for no tax), or simulate other years"
+        )
+    return float(rate_schedule[year])
+
+
 def compute_tax_burden(
     population: pa.Table,
     policy: CarbonTaxParameters,
@@ -214,11 +233,11 @@ def compute_tax_burden(
         Array of tax burden amounts in EUR per household.
 
     Raises:
-        ValueError: If the policy treats fuels differently but the population only
-            has total emissions.
+        ValueError: If the policy has no rate for the year, or if it treats fuels
+            differently but the population only has total emissions.
     """
     # Get the carbon tax rate for this year
-    rate_eur_per_tonne = float(policy.rate_schedule.get(year, 0.0))
+    rate_eur_per_tonne = rate_of_year(policy.rate_schedule, year)
     num_households = population.num_rows
     if num_households == 0:
         return pa.array([], type=pa.float64())

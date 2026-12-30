@@ -33,38 +33,20 @@ Error types:
     - MemoryWarning: Memory-risk warning category for preflight alerts
     - SimulationError: Execution failure during simulation
 
-Example usage (direct scenario):
----------------------------------
-    >>> from reformlab import run_scenario, load_population
-    >>> from reformlab.templates.schema import (
-    ...     BaselineScenario, CarbonTaxParameters, PolicyType, YearSchedule,
-    ... )
-    >>> scenario = BaselineScenario(
-    ...     name="carbon-tax-2025",
-    ...     policy_type=PolicyType.CARBON_TAX,
-    ...     year_schedule=YearSchedule(start_year=2025, end_year=2030),
-    ...     policy=CarbonTaxParameters(rate_schedule={2025: 50.0}),
-    ... )
-    >>> population = load_population("data/populations/demo.csv")
-    >>> result = run_scenario(scenario, population=population, seed=42)
-    >>> print(result)
-    SimulationResult(SUCCESS, scenario='carbon-tax-2025', years=2025-2030, ...)
+Example, run as a test (``tests/interfaces/test_api.py``):
 
-Example usage (config-based, legacy):
---------------------------------------
-    >>> from reformlab import run_scenario, RunConfig, ScenarioConfig
-    >>> config = RunConfig(
-    ...     scenario=ScenarioConfig(
-    ...         template_name="carbon-tax",
-    ...         policy={"rate_schedule": {2025: 50.0}},
-    ...         start_year=2025,
-    ...         end_year=2030,
-    ...     ),
-    ...     seed=42,
+    >>> from reformlab import SimpleCarbonTaxAdapter, load_population, run_scenario
+    >>> from reformlab.templates.schema import BaselineScenario, CarbonTaxParameters, YearSchedule
+    >>> scenario = BaselineScenario(
+    ...     name="carbon-tax",
+    ...     year_schedule=YearSchedule(2026, 2027),
+    ...     policy=CarbonTaxParameters(rate_schedule={2026: 50.0, 2027: 60.0}),  # EUR per tCO2
     ... )
-    >>> result = run_scenario(config)
+    >>> population = load_population("data/populations/demo-quickstart-100.csv")  # test data
+    >>> adapter = SimpleCarbonTaxAdapter()
+    >>> result = run_scenario(scenario, population=population, adapter=adapter, seed=42)
     >>> print(result)
-    SimulationResult(SUCCESS, scenario='carbon-tax', years=2025-2030, ...)
+    SimulationResult(SUCCESS, scenario='carbon-tax', years=2026-2027, ...)
 
 For more details, see the documentation at: https://reformlab.readthedocs.io
 """

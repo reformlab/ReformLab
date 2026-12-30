@@ -20,6 +20,7 @@ import { getEffects, getSensitivity } from "@/api/indicators";
 import type { EffectsResponse, SensitivityResponse } from "@/api/types";
 import { AXIS_TICK, GRID_PROPS, RELATIVE_COLORS } from "@/components/simulation/chart-theme";
 import {
+  COMPARISON_POINTS,
   money,
   type Range,
   rangeOf,
@@ -27,7 +28,8 @@ import {
   reasonOf,
   sameSize,
   signed,
-  STARTING_POINT,
+  signedMoney,
+  startingPoint,
   UNEVEN_TENTHS,
 } from "@/components/simulation/effects";
 import { Select } from "@/components/ui/select";
@@ -116,6 +118,7 @@ export function RunEffects({ runId }: { runId: string }) {
   const households = data.households[indexes[0]];
   const revenue = data.revenue[indexes[0]];
   const revenueRange = rangeOf(sensitivity, "revenue", year);
+  const againstLaw = metadata.compared_with === "current_law";
 
   return (
     <div className="space-y-3">
@@ -133,18 +136,25 @@ export function RunEffects({ runId }: { runId: string }) {
         ) : <span className="text-xs text-slate-500">{year}</span>}
       </div>
 
-      <p className="text-xs text-slate-700">{STARTING_POINT}</p>
+      <p className="text-xs text-slate-700">{startingPoint(metadata)}</p>
 
       {sameSize(tenths.map((row) => row.households)) ? null : (
         <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">{UNEVEN_TENTHS}</p>
       )}
 
-      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
         {revenue !== null ? (
           <Figure
             label={metadata.weighted ? "Tax paid by households, before VAT" : "Tax paid by the households of the file, before VAT"}
             value={money(revenue)}
             range={rangeText(revenueRange, money)}
+          />
+        ) : null}
+        {againstLaw && metadata.weighted ? (
+          <Figure
+            label="Change in the State budget, before VAT"
+            value={signedMoney(data.budget[indexes[0]])}
+            range={rangeText(rangeOf(sensitivity, "budget", year), signedMoney)}
           />
         ) : null}
         {everyone ? (
@@ -160,8 +170,9 @@ export function RunEffects({ runId }: { runId: string }) {
 
       <div className="rounded-lg border border-slate-200 bg-white p-3">
         <p className="text-xs text-slate-500">
-          Income with this policy minus income with no carbon tax, in euros per household and year, from the
-          tenth of households with the lowest incomes (1) to the tenth with the highest (10)
+          Income with this policy minus income under {COMPARISON_POINTS[metadata.compared_with]}, in euros per
+          household and year, from the tenth of households with the lowest incomes (1) to the tenth with the
+          highest (10)
         </p>
         <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
@@ -201,7 +212,7 @@ export function RunEffects({ runId }: { runId: string }) {
             <tr>
               <th className="text-left font-medium">Tenth</th>
               <th className="font-medium">Households</th>
-              <th className="font-medium">Income without the tax</th>
+              <th className="font-medium">Income under {COMPARISON_POINTS[metadata.compared_with]}</th>
               <th className="font-medium">Effect</th>
               <th className="font-medium">Share of income</th>
               <th className="font-medium">Range</th>

@@ -9,6 +9,8 @@
  * Story 20.1 — FR32 stage-based GUI.
  */
 
+import type { ComparisonPoint } from "@/api/types";
+
 // ============================================================================
 // Stage and routing types
 // ============================================================================
@@ -141,6 +143,8 @@ export interface EngineConfig {
   calibrationState?: CalibrationState;  // Story 22.6; optional for persisted legacy scenarios
   // Story 28.1 / AC-1: Technology set for investment decisions
   technologySet?: TechnologySet | null;
+  // Optional for scenarios saved before it existed: they are compared with current law
+  compareWith?: ComparisonPoint;
 }
 
 export interface WorkspaceScenario {

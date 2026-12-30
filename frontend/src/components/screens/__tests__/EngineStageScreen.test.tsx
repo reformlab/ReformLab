@@ -286,6 +286,17 @@ describe("EngineStageScreen — Story 20.5", () => {
       expect(mockSetSelectedPopulationId).toHaveBeenCalledWith("eu-silc-2023");
     });
 
+    it("compares with today's law unless the user chooses no carbon tax", () => {
+      renderScreen();
+      const select = screen.getByRole("combobox", { name: "Effects compared with" });
+      expect(select).toHaveValue("current_law");
+      fireEvent.change(select, { target: { value: "no_carbon_tax" } });
+      expect(mockUpdateScenarioField).toHaveBeenCalledWith(
+        "engineConfig",
+        expect.objectContaining({ compareWith: "no_carbon_tax", startYear: 2025 }),
+      );
+    });
+
     it("offers no setting that the simulation ignores, and says what is not simulated", () => {
       renderScreen();
       expect(screen.queryByText(/investment decisions/i)).not.toBeInTheDocument();

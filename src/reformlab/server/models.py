@@ -8,6 +8,7 @@ the server layer creates parallel Pydantic models for wire format translation.
 
 from __future__ import annotations
 
+import math
 import re
 from typing import Any, Literal, Self
 
@@ -19,6 +20,7 @@ from reformlab.data import (  # type: ignore[attr-defined]
     DataAssetOrigin,
     DataAssetTrustStatus,
 )
+from reformlab.templates.carbon_tax.current_law import ComparisonPoint
 
 # Story 24.1 / AC-1: Runtime availability literal type
 RuntimeAvailability = Literal["live_ready", "live_unavailable"]
@@ -51,8 +53,8 @@ class LoginRequest(BaseModel):
 class RunRequest(BaseModel):
     template_name: str | None = None
     policy: dict[str, Any] = {}
-    start_year: int = 2025
-    end_year: int = 2030
+    start_year: int = 2026  # first year of the shipped carbon taxes
+    end_year: int = 2031
     population_id: str | None = None
     seed: int | None = None
     baseline_id: str | None = None
@@ -63,11 +65,22 @@ class RunRequest(BaseModel):
     runtime_mode: Literal["live", "replay"] = "live"
     # Story 28.1 / AC-6: Technology set for investment decisions
     technology_set: dict[str, Any] | None = None
+    # What the effects are compared with. Replayed outputs have no comparison.
+    compare_with: ComparisonPoint = "current_law"
 
     @field_validator("population_id")
     @classmethod
     def _validate_population_id(cls, value: str | None) -> str | None:
         return _validate_safe_identifier(value, "population_id")
+
+    @field_validator("policy")
+    @classmethod
+    def _validate_rates(cls, value: dict[str, Any]) -> dict[str, Any]:
+        rates = value.get("rate_schedule")
+        for year, rate in (rates.items() if isinstance(rates, dict) else ()):
+            if isinstance(rate, bool) or not isinstance(rate, int | float) or not math.isfinite(rate):
+                raise ValueError(f"the rate for {year} must be a number (0 for no tax), got {rate!r}")
+        return value
 
     @field_validator("start_year", "end_year")
     @classmethod

@@ -21,6 +21,7 @@ import type { EffectsResponse, SensitivityResponse } from "@/api/types";
 import { escapeCsvField } from "@/components/comparison/comparison-helpers";
 import { AXIS_TICK, CHART_COLORS, GRID_PROPS, TOOLTIP_STYLE } from "@/components/simulation/chart-theme";
 import {
+  COMPARISON_POINTS,
   money,
   type RangeColumn,
   rangeOf,
@@ -29,7 +30,8 @@ import {
   reasonOf,
   sameSize,
   signed,
-  STARTING_POINT,
+  signedMoney,
+  startingPoint,
   UNEVEN_TENTHS,
 } from "@/components/simulation/effects";
 import { Button } from "@/components/ui/button";
@@ -59,10 +61,11 @@ async function load(run: ComparedRun): Promise<LoadedRun> {
 /** What a run gives in one year for one line: the revenue, or the mean effect on a tenth (0 = all). */
 function valueOf(run: LoadedRun, column: RangeColumn, year: number): number | null {
   const { data } = run.effects;
-  const tenth = column === "revenue" ? 0 : Number(column.slice("mean_effect_d".length));
+  const total = column === "revenue" || column === "budget";
+  const tenth = total ? 0 : Number(column.slice("mean_effect_d".length));
   const i = data.year.findIndex((value, index) => value === year && data.decile[index] === tenth);
   if (i < 0) return null;
-  return column === "revenue" ? data.revenue[i] : data.mean_effect[i];
+  return total ? data[column][i] : data.mean_effect[i];
 }
 
 /** Number of households in each tenth. */
@@ -74,6 +77,7 @@ function tenthsOf(run: LoadedRun, year: number): number[] {
 const TENTHS = Array.from({ length: 10 }, (_, i) => i + 1);
 const LINES: { label: string; column: RangeColumn; format: (value: number) => string }[] = [
   { label: "Tax paid by households, before VAT", column: "revenue", format: money },
+  { label: "Change in the State budget, before VAT", column: "budget", format: signedMoney },
   { label: "All households", column: "mean_effect_d0", format: signed },
   ...TENTHS.map((tenth) => ({
     label: `Tenth ${tenth}${tenth === 1 ? " (lowest incomes)" : tenth === 10 ? " (highest incomes)" : ""}`,
@@ -82,17 +86,27 @@ const LINES: { label: string; column: RangeColumn; format: (value: number) => st
   })),
 ];
 
+/** Without weights, the households of a file say nothing about the State budget. */
+function linesFor(runs: LoadedRun[]) {
+  return runs.every((run) => run.effects.metadata.weighted) ? LINES : LINES.filter(({ column }) => column !== "budget");
+}
+
+function startOf({ effects: { metadata } }: LoadedRun): string {
+  const point = COMPARISON_POINTS[metadata.compared_with];
+  return metadata.current_law_rate === null ? point : `${point} (€${metadata.current_law_rate} per tonne)`;
+}
+
 function exportCsv(runs: LoadedRun[], years: number[]) {
-  const lines = [["run", "run_id", "year", "line", "value", "low", "high"].join(",")];
+  const lines = [["run", "run_id", "compared_with", "year", "line", "value", "low", "high"].join(",")];
   for (const run of runs) {
     for (const year of years) {
-      for (const { label, column } of LINES) {
+      for (const { label, column } of linesFor(runs)) {
         const range = rangeOf(run.sensitivity, column, year);
-        lines.push([run.label, run.id, year, label, valueOf(run, column, year), range?.[0], range?.[1]].map(escapeCsvField).join(","));
+        lines.push([run.label, run.id, startOf(run), year, label, valueOf(run, column, year), range?.[0], range?.[1]].map(escapeCsvField).join(","));
       }
     }
   }
-  const url = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
+  const url = URL.createObjectURL(new Blob(["\ufeff", lines.join("\n")], { type: "text/csv" }));
   const link = document.createElement("a");
   link.href = url;
   link.download = "comparison.csv";
@@ -119,6 +133,15 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
     return <p role="alert" className="text-xs text-red-700">These runs cannot be compared. {problem}.</p>;
   }
   if (!loaded) return <p role="status" className="text-xs text-slate-500">Loading the runs…</p>;
+
+  if (new Set(loaded.map(startOf)).size > 1) {
+    return (
+      <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
+        These runs do not have the same starting point, so their effects cannot be compared:{" "}
+        {loaded.map((run) => `${run.label} is compared with ${startOf(run)}`).join(", ")}. Run them again with the same one.
+      </p>
+    );
+  }
 
   const years = [...new Set(loaded[0].effects.data.year)].filter((year) =>
     loaded.every((run) => run.effects.data.year.includes(year)));
@@ -163,10 +186,10 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
         <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">{UNEVEN_TENTHS}</p>
       )}
 
-      <p className="text-xs text-slate-700">{STARTING_POINT}</p>
+      <p className="text-xs text-slate-700">{startingPoint(reference.effects.metadata)}</p>
       <p className="text-xs text-slate-500">
-        Income with each policy minus income with no carbon tax, in euros per household and year, by tenth of
-        households from the lowest incomes (1) to the highest (10)
+        Income with each policy minus income under {COMPARISON_POINTS[reference.effects.metadata.compared_with]}, in
+        euros per household and year, by tenth of households from the lowest incomes (1) to the highest (10)
       </p>
       <div className="h-64">
         <ResponsiveContainer width="100%" height="100%">
@@ -203,7 +226,7 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
             </tr>
           </thead>
           <tbody>
-            {LINES.map(({ label, column, format }) => (
+            {linesFor(loaded).map(({ label, column, format }) => (
               <tr key={column} className="border-t border-slate-100 align-top">
                 <td className="py-1 text-left text-slate-700">{label}</td>
                 {loaded.map((run) => (

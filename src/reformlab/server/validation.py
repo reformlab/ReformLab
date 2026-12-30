@@ -331,8 +331,8 @@ def _check_memory_preflight(request: PreflightRequest) -> ValidationCheckResult:
         scenario_config = ScenarioConfig(
             template_name=request.template_name or "",
             policy={},
-            start_year=engine_config.get("startYear", 2025),
-            end_year=engine_config.get("endYear", 2030),
+            start_year=engine_config.get("startYear", 2026),
+            end_year=engine_config.get("endYear", 2031),
             population_path=population_path,
         )
 

@@ -45,6 +45,7 @@ def _run(
             "start_year": min(rates),
             "end_year": max(rates),
             "population_id": _POPULATION,
+            "compare_with": "no_carbon_tax",
         },
     )
     assert response.status_code == 200, response.text
@@ -177,6 +178,7 @@ def test_a_reform_is_read_against_a_run_at_the_rate_in_force(api: TestClient) ->
     effects = {}
     for template in ("carbon-tax-flat-no-redistribution", "carbon-tax-progressive-no-redistribution"):
         body = {"template_name": template, "population_id": _POPULATION, "start_year": 2026, "end_year": 2026}
+        body["compare_with"] = "no_carbon_tax"
         run_id = api.post("/api/runs", json=body).json()["run_id"]
         effects[template] = _indicator(api, "effects", run_id)["mean_effect"]
     in_force, reform = effects.values()
@@ -219,6 +221,7 @@ def test_range_is_refused_when_a_file_no_longer_fits(
 def test_effect_on_income_is_the_dividend_minus_the_tax(api: TestClient) -> None:
     template = "carbon-tax-flat-lump-sum-dividend"
     body = {"population_id": _POPULATION, "start_year": 2026, "end_year": 2027}
+    body["compare_with"] = "no_carbon_tax"
     run_id = api.post("/api/runs", json={**body, "template_name": template}).json()["run_id"]
     effects = _indicator(api, "effects", run_id)
     shown = {

@@ -6,7 +6,7 @@ Turnkey microsimulation of environmental policies on public data: "given today's
 
 ## What works
 
-- **Carbon taxes**, alone or several together, on a table with one row per household: revenue, effect on income by tenth of households, range of sensitivity.
+- **Carbon taxes**, alone or several together, on a table with one row per household: revenue, effect on income by tenth of households, range of sensitivity. The effect is the difference with the carbon tax in force in France, or with none if the user chooses so.
 - Everything else (subsidy, rebate, feebate, vehicle malus, energy aid) is refused with a reason. Some OpenFisca variables for them exist in `computation/`, with invented amounts.
 - `data/populations/fr-deciles-2017` is built from public statistics and reproduces a published figure (`tests/acceptance/test_published_figures.py`). The other populations are test data.
 

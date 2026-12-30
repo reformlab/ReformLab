@@ -222,7 +222,7 @@ docker build -t reformlab .
 
 1. Install Python 3.13 + uv
 2. `uv sync --locked --all-extras --dev`
-3. `ruff check` → `mypy` → `pytest --cov` → `nbmake` (6 notebooks)
+3. `ruff check` → `mypy` → `pytest --cov` → the 11 guides of `demos/guides/`
 
 ### CD (by hand: Actions tab, Deploy, Run workflow)
 

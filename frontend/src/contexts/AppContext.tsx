@@ -688,8 +688,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       portfolioName: null,
       populationIds: selectedPopulationId ? [selectedPopulationId] : [],
       engineConfig: {
-        startYear: 2025,
-        endYear: 2030,
+        startYear: 2026,  // first year of the shipped carbon taxes: a year without a rate is refused
+        endYear: 2031,
         seed: null,
         investmentDecisionsEnabled: null,  // Story 27.6: null = not started (not false)
         logitModel: null,

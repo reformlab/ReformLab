@@ -12,6 +12,7 @@ import type { WorkspaceScenario } from "@/types/workspace";
 import type { PortfolioListItem } from "@/api/types";
 import type { Population } from "@/data/mock-data";
 import type { GenerationResult } from "@/api/types";
+import { COMPARISON_POINTS } from "@/components/simulation/effects";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 
@@ -124,6 +125,11 @@ export function RunSummaryPanel({ scenario, populations, portfolios, dataFusionR
             {startYear >= endYear ? "Invalid range" : "Range too large (>50yr)"}
           </span>
         )}
+      </div>
+
+      <div className="flex justify-between">
+        <span className="text-slate-500">Compared with</span>
+        <span className="text-slate-700">{COMPARISON_POINTS[engineConfig.compareWith ?? "current_law"]}</span>
       </div>
 
       {/* Seed */}

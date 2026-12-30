@@ -914,7 +914,12 @@ def reproduce_from_package(
         ) from exc
 
     # ── Runtime import to avoid circular dependencies ─────────────────────────
-    from reformlab.interfaces.api import ScenarioConfig, run_scenario  # noqa: PLC0415
+    from reformlab.interfaces.api import (  # noqa: PLC0415
+        ScenarioConfig,
+        compare_with_current_law,
+        run_scenario,
+    )
+    from reformlab.templates.carbon_tax.current_law import current_law_rate  # noqa: PLC0415
 
     policy, policy_type = package.policy, package.policy.get("policy_type")
     recorded_set = policy.get("policies")
@@ -941,6 +946,11 @@ def reproduce_from_package(
         reproduced = run_scenario(
             config, adapter, steps=steps, skip_memory_check=True
         )
+        law_rate = current_law_rate(package.manifest.assumptions)
+        if law_rate is not None:
+            reproduced = compare_with_current_law(
+                reproduced, adapter, population_path=population_path, seed=seed, rate=law_rate
+            )
     except Exception as exc:
         logger.info(
             "event=reproduction_completed passed=False tolerance=%s discrepancy_count=1",
