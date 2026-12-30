@@ -47,7 +47,7 @@ Par dixième de niveau de vie (euros par ménage) :
 
 ## Chèque énergie : comparaison
 
-Ce que l'outil compte, ce sont les **ménages qui ont droit au chèque**, pas ceux qui le reçoivent. En 2025, 4,2 millions de chèques ont été envoyés en France, pour 632 millions d'euros (N).
+Ce que l'outil compte, ce sont les **ménages qui ont droit au chèque**, pas ceux qui le reçoivent. En 2025, 4,2 millions de chèques ont été envoyés en France, pour 632 millions d'euros (N). En 2026, 4,5 millions l'ont été sans demande, pour 682 millions d'euros (N) : ceux demandés ensuite s'y ajoutent.
 
 **Campagne de 2021**, métropole, avec la règle de 2021 (revenu de tout le ménage) et les revenus de 2019. Tolérances fixées avant tout calcul. L'étude se refait : [`validation/energy_voucher_2021`](../../../validation/energy_voucher_2021/result.md).
 
@@ -62,18 +62,22 @@ Ce que l'outil compte, ce sont les **ménages qui ont droit au chèque**, pas ce
 
 **Règle depuis 2025** (le foyer fiscal qui a le contrat), revenus de 2023. La fourchette change une hypothèse à la fois.
 
-| | Chèques envoyés, France (N, P) | fr-types-2019 | Fourchette | fr-households-2019 | Fourchette |
-| --- | --- | --- | --- | --- | --- |
-| Ménages ayant droit au chèque | 4,2 millions | 5,12 millions | 4,30 à 5,51 | 4,97 millions | 4,20 à 5,38 |
-| Coût, si tous le reçoivent | 632 M€ | 764 M€ | 656 à 816 | 760 M€ | 652 à 811 |
-| Chèque moyen | 151,4 € | 149,5 € | 148 à 153 | 152,7 € | 151 à 155 |
+| | Chèques envoyés en 2025, France (N, P) | Les mêmes, métropole : notre calcul | fr-types-2019 | Fourchette | fr-households-2019 | Fourchette |
+| --- | --- | --- | --- | --- | --- | --- |
+| Ménages ayant droit au chèque | 4,2 millions | environ 3,93 millions | 5,12 millions | 4,30 à 5,51 | 4,97 millions | 4,20 à 5,38 |
+| Coût, si tous le reçoivent | 632 M€ | environ 595 M€ | 764 M€ | 656 à 816 | 760 M€ | 652 à 811 |
+| Chèque moyen | 151,4 € | 151,4 €, supposé le même | 149,5 € | 148 à 153 | 152,7 € | 151 à 155 |
+
+**Autre repère : ceux qui y ont droit.** Le Sénat (N) écrit qu'environ 5,5 millions de ménages ont droit au chèque, et que 1,3 million d'entre eux ne l'ont pas eu en 2025. Sans l'outre-mer, cela fait environ 5,23 millions : `fr-types-2019` en compte 2 % de moins. Réserve : ces 5,5 millions sont les chèques envoyés avant 2025, avec l'ancienne règle, celle du revenu de tout le ménage.
+
+**Métropole : comment.** On retire l'outre-mer : 35,3 % de ses 769 000 ménages, la part qui avait un chèque en 2021 (L, page 281 ; G). Cela fait 271 000 ménages, supposés les mêmes en 2025.
 
 **Quatre erreurs connues, non corrigées.** Aucune valeur n'a été choisie pour les réduire.
 
 1. **2e dixième, trop de chèques (73 % au lieu de 60 %) ; 3e, pas assez (7 % au lieu de 20 %).** Dans un type de logement, le revenu déclaré et le revenu disponible donnent ici le même ordre. En réalité, les prestations le changent. Avec une corrélation de 0,9 entre les deux ordres, on aurait 57 % et 23 %, et presque le même total. Les chiffres publiés par dixième sont eux-mêmes le résultat d'un modèle, pour le chèque de 2019.
 2. **`fr-households-2019` a 2,8 % de ménages de moins que `fr-types-2019` ayant droit au chèque**, pour une tolérance de 2 %. Les ménages de l'enquête mobilité n'ont pas tout à fait les tailles, statuts d'occupation et âges des logements du recensement. Quatre tirages ont donné de -1,8 à -2,8 %.
 3. **Perdants du 1er dixième avec une taxe à 100 €/tCO2 et un chèque doublé : 28,6 % dans `fr-types-2019`, 24,6 % dans `fr-households-2019`**, pour une tolérance de 3 points. Dans `fr-types-2019`, tous les types d'un dixième ont les mêmes revenus fiscaux. Avec l'hypothèse sur les rangs, ce chiffre monte à 37 % : c'est le moins sûr de tous.
-4. **Plus de ménages ayant droit au chèque que de chèques envoyés : 5,12 contre 4,2 millions**, outre-mer compris dans le second. Depuis 2025, une partie des ménages doit demander le chèque. On ne sait pas séparer ceux qui ne le demandent pas de notre erreur. Aucun taux de recours n'est inventé.
+4. **Plus de ménages ayant droit au chèque que de chèques envoyés : 5,12 contre environ 3,93 millions en métropole**, soit 1,2 million. Depuis 2025, une partie des ménages doit demander le chèque. D'après le repère ci-dessus, la plus grande part de l'écart viendrait d'eux, et non de notre erreur ; mais ce repère vaut pour l'ancienne règle. L'outil donne le chèque à tous ceux qui y ont droit : aucun taux de recours n'est inventé.
 
 ## Fourchette
 
@@ -109,9 +113,9 @@ Une variante à la fois (`sensitivity.json`, écrit par le script). C'est une pl
 5. **Revenu.** Niveau de vie moyen du dixième (S7) × unités de consommation, puis calé sur le revenu disponible moyen de 2018 (S6) : le facteur est de 1,009.
 
 6. **Revenu fiscal, pour le chèque énergie.** Le recensement de 2020 (G) est compté par type de famille, âge, statut d'occupation et taille, avec le foyer fiscal de la personne de référence : c'est lui qui est supposé avoir le contrat d'électricité. Chaque type est réparti entre les neuf déciles de son revenu déclaré et de son revenu disponible (H) ; l'écart à un décile publié est de 0,07 point au plus. Le revenu déclaré donne le revenu fiscal de 2019 (× 0,90), puis celui de 2023 (I et J, croissance par décile). Le revenu disponible donne le dixième.
-7. **Jonction.** `fr-types-2019` : chaque type est réparti comme les logements de son dixième, tous les 250 € de revenu par unité. `fr-households-2019` : chaque ligne reçoit le revenu fiscal d'un logement tiré au hasard (graine 2026) parmi ceux du même dixième, nombre de personnes, statut d'occupation et âge. Ni le nombre de ménages, ni leur énergie ne changent.
+7. **Jonction.** `fr-types-2019` : chaque type est réparti comme les logements de son dixième, par tranches de 250 € de revenu par unité. `fr-households-2019` : chaque ligne reçoit la tranche de revenu fiscal d'un logement tiré au hasard (graine 2026) parmi ceux du même dixième, nombre de personnes, statut d'occupation et âge. Ni le nombre de ménages, ni leur énergie ne changent. Dans une tranche, les lignes sont ensuite réparties régulièrement entre les deux bornes, selon leur poids. Leur ordre suit les multiples du nombre d'or : deux types semblables, qui se suivent dans la table, sont éloignés. Il n'y a pas de tirage.
 
-**Pourquoi 250 €.** Ce pas est choisi sur la précision quand on change les plafonds, avant toute nouvelle comparaison avec un chiffre officiel. Quand les quatre plafonds bougent ensemble de -2 000 à +9 000 €, l'écart à un calcul tous les 25 € est de 1,4 % au plus sur le nombre et de 0,9 % sur le coût. Avec 500 €, il va jusqu'à 3,3 % ; avec 1 000 €, 6,5 %. Au-delà de 20 000 € par unité, tous les revenus sont ensemble : un plafond plus haut est refusé.
+**Changer un plafond : la précision.** Comparé à un calcul tous les 10 €, l'effet d'un changement des plafonds est juste à 20 000 ménages et 1,3 million d'euros près, dans la table et dans ses cinq variantes. **En dessous de 50 € par unité, le résultat ne veut rien dire** : l'erreur peut atteindre près de la moitié de l'effet. Exemple, le dernier plafond relevé de 100 €, comme en 2021 : 53 000 ménages et 3,06 millions d'euros de plus, contre 53 500 et 3,09. Avant le 30 décembre 2026, chaque ménage était au milieu de sa tranche, et ce même changement donnait zéro. Au-delà de 20 000 € par unité, tous les revenus sont ensemble : un plafond plus haut est refusé.
 
 Colonnes utiles pour grouper : `income_decile`, `cars`, `dwelling`, `heating`, `surface_band`. `fr-households-2019` a aussi `tenure`, `persons`, `age_band`, `commune_density`, `department`, et la voiture qui roule le plus (`main_car_*` : énergie, âge, année d'acquisition, kilomètres, litres aux 100 km).
 
@@ -154,9 +158,9 @@ L'outil range les ménages par niveau de vie, et tous ceux d'un dixième ont ici
 | I | [INSEE Première 2063](https://www.insee.fr/fr/statistiques/8600989), 7 juillet 2025, tableau complémentaire 1 | Déciles du niveau de vie avant redistribution, 2019 et 2023 : `published_growth.csv` |
 | J | [INSEE, prix à la consommation, série 001759970](https://bdm.insee.fr/series/sdmx/data/SERIES_BDM/001759970?startPeriod=2019&endPeriod=2025), 15 janvier 2026 | Moyennes de 2019 et 2023 : +12,7 % |
 | K | [Service-public.gouv.fr, Chèque énergie](https://www.service-public.gouv.fr/particuliers/vosdroits/F33667), vérifié le 17 octobre 2025 | Règle, plafonds et montants de 2025 |
-| L | [DREES, Minima sociaux 2022, fiche 35](https://drees.solidarites-sante.gouv.fr/sites/default/files/2022-11/MINIMA22-MAJ%20Fiche%2035%20-%20Le%20ch%C3%A8que%20%C3%A9nergie.pdf), pages 280 et 282 | Chèque de 2021 : 5 887 100 ménages, 148 €. Ici sans l'outre-mer : 35,3 % de 769 000 ménages |
+| L | [DREES, Minima sociaux 2022, fiche 35](https://drees.solidarites-sante.gouv.fr/sites/default/files/2022-11/MINIMA22-MAJ%20Fiche%2035%20-%20Le%20ch%C3%A8que%20%C3%A9nergie.pdf), pages 280 et 281 | Chèque de 2021 : 5 887 100 ménages, 148 €. Ici sans l'outre-mer : 35,3 % de 769 000 ménages |
 | M | [Cour des comptes, Le chèque énergie](https://www.ccomptes.fr/sites/default/files/2022-02/20220224-rapport-cheque-energie.pdf), février 2022, tableau 12, page 63 | Part de chaque dixième ayant le chèque, 2019 : résultat d'un modèle du ministère |
-| N | [Sénat, rapport général n° 156](https://www.senat.fr/rap/l26-156-311-1/l26-156-311-1_mono.html), 19 novembre 2026 | Chèques envoyés en 2025 : 4,2 millions, 632 M€ |
+| N | [Sénat, rapport général n° 156](https://www.senat.fr/rap/l26-156-311-1/l26-156-311-1_mono.html), 19 novembre 2026 | Chèques envoyés en 2025 : 4,2 millions, 632 M€ ; en 2026, sans demande : 4,5 millions, 682 M€. Ménages y ayant droit : environ 5,5 millions |
 | P | [Sénat, avis n° 157, tome II](https://www.senat.fr/rap/a26-157-2/a26-157-2_mono.html), 19 novembre 2026 | Chèque moyen envoyé en 2025 : 151,43 € |
 | S5 | [OFEV, Facteurs d'émission de CO2](https://www.bafu.admin.ch/dam/fr/sd-web/NlGIhzJ8OW0t/Faktenblatt_CO2-Emissionsfaktoren_01-2026_FR.pdf), janvier 2026, tableaux 1 et 2 | Facteurs et pouvoirs calorifiques |
 | S6 | [INSEE, Revenu disponible des ménages](https://www.insee.fr/fr/statistiques/5371205?sommaire=5371304), figure 2 | 37 670 € par ménage en 2018 |

@@ -100,7 +100,7 @@ def test_what_a_user_can_change_is_the_scale_in_force() -> None:
         ({"changes": {"ceiling_1": 7000}}, "7,000, 6,800, 7,850 and 11,000: none can be below"),
         ({"changes": {"ceiling_5": 12000}}, "Only the ceilings of income and the amounts"),
         ({"changes": {"amount_1_1": -1}}, "1 person, under the 1st ceiling: -1 is out of bounds"),
-        ({"changes": {"ceiling_4": 30000}}, "4th ceiling: 30000 is out of bounds"),
+        ({"changes": {"ceiling_4": 110000}}, "4th ceiling: 110000 is out of bounds"),
         ({"rate_schedule": {"2026": 150}}, "150 is out of bounds for the number that multiplies"),
     ],
 )
@@ -114,7 +114,7 @@ def test_a_scale_that_cannot_be_used_is_refused(change: dict[str, Any], message:
 
 def test_what_cannot_give_a_right_amount_is_refused() -> None:
     table = _households((5_000, 1))
-    with pytest.raises(Refusal, match="tax_income missing — Choose fr-types-2019"):
+    with pytest.raises(Refusal, match="tax_income missing — Choose the population 'French households"):
         simulate_energy_voucher(table.drop_columns("tax_income"), _LAW, 2026)
     with pytest.raises(Refusal, match="rows are tax households"):
         simulate_energy_voucher(table.append_column("tax_parts", pa.array([1.0])), _LAW, 2026)

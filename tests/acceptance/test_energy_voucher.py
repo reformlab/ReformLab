@@ -78,12 +78,13 @@ def test_doubling_every_voucher_costs_what_they_cost_today(api: TestClient, tabl
     assert _changes(run_id) == [194, 176, 76, 0]
     assert effects["metadata"]["compared_with"] == "current_law"
     assert effects["metadata"]["current_law_rate"] is None  # no carbon tax in this run
-    assert effects["metadata"]["energy_voucher"]["sent"]["vouchers"] == 4_200_000
+    assert effects["metadata"]["policy_types"] == ["energy_voucher"]
+    assert set(effects["data"]["revenue"]) == {None}  # no tax, which is not a tax of 0
 
 
 def test_the_voucher_in_force_changes_nothing(api: TestClient, table: str) -> None:
     assert _changes(_run(api, table, _voucher())) == [0, 0, 0, 0]
-    alone = _run(api, table, _voucher(), compare_with="no_carbon_tax")
+    alone = _run(api, table, _voucher(), compare_with="none")
     assert _changes(alone) == [194, 176, 76, 0]
 
 
@@ -95,7 +96,7 @@ def test_other_ceilings_help_other_households(api: TestClient, table: str) -> No
 
 def test_a_tax_and_a_voucher_together_change_what_each_changes_alone(api: TestClient, table: str) -> None:
     tax, voucher = _tax(100), _voucher(2)
-    for compare_with in ("current_law", "no_carbon_tax"):
+    for compare_with in ("current_law", "none"):
         both, first, second = (
             _changes(_run(api, table, *policies, compare_with=compare_with))
             for policies in ((tax, voucher), (tax,), (voucher,))
@@ -129,7 +130,7 @@ def test_a_population_that_does_not_say_who_is_entitled_is_refused(api: TestClie
 
     assert answer.status_code == 422, answer.text
     assert "tax_income" in answer.json()["why"]["en"] and "tax_income" in answer.json()["why"]["fr"]
-    assert "fr-types-2019" in answer.json()["fix"]["fr"]
+    assert "Ménages français en 1\u00a0680 types, 2019" in answer.json()["fix"]["fr"]
 
 
 def test_an_income_tax_and_a_voucher_are_not_simulated_together(api: TestClient) -> None:
@@ -156,7 +157,7 @@ def test_a_table_with_one_of_the_two_columns_is_refused(api: TestClient) -> None
 
 
 def test_on_french_households_it_gives_the_cost_its_range_and_its_known_errors(api: TestClient) -> None:
-    run_id = _run(api, "fr-types-2019", _voucher(), compare_with="no_carbon_tax")
+    run_id = _run(api, "fr-types-2019", _voucher(), compare_with="none")
     effects = _effects(api, run_id)
 
     data, about = effects["data"], effects["metadata"]["energy_voucher"]
@@ -165,8 +166,10 @@ def test_on_french_households_it_gives_the_cost_its_range_and_its_known_errors(a
     assert spending == pytest.approx(764.5e6, rel=1e-3)
     # The mean voucher is near the one of those sent in 2025, the number is not: some must ask for it
     assert spending / entitled == pytest.approx(151.43, rel=0.05)
-    assert entitled > 1.2 * about["sent"]["vouchers"]
+    assert "4,2 millions de chèques en 2025" in about["take_up"]["text"]["fr"]
+    assert about["take_up"]["source"].startswith("Sénat, rapport général n° 156")
     assert [check["obtained"] for check in about["failed_checks"]] == [73.4, 6.8, 28.6]
+    assert about["failed_checks"][0]["source"]["fr"].startswith("Cour des comptes")
     assert all({"en", "fr"} <= set(check["explanation"]) for check in about["failed_checks"])
 
     answer = api.post("/api/indicators/sensitivity", json={"run_id": run_id})
@@ -178,6 +181,56 @@ def test_on_french_households_it_gives_the_cost_its_range_and_its_known_errors(a
     ) == pytest.approx((4.30, 5.51), abs=0.01)
     assert (min(ranges["budget"]) / 1e6, max(ranges["budget"]) / 1e6) == pytest.approx((-816, -656), abs=1)
     assert len(ranges["variant"]) == 6  # those of the carbon tax change nothing here
+
+
+def test_a_small_rise_of_a_ceiling_helps_the_households_just_above_it(api: TestClient) -> None:
+    """As in 2021. A calculation every 10 EUR gives 53,500 households more, and 3.09 million EUR."""
+    data = _effects(api, _run(api, "fr-types-2019", _voucher(ceiling_4=11_100)))["data"]
+    assert data["winners"][0] == pytest.approx(53_500, rel=0.02)
+    assert data["budget"][0] == pytest.approx(-3.09e6, rel=0.02)
+    assert data["losers"][0] == 0
+
+
+def test_a_ceiling_above_what_the_population_tells_apart_is_refused(api: TestClient, table: str) -> None:
+    raised = _voucher(ceiling_4=40_000)
+    answer = _ask(api, "fr-types-2019", raised)
+    assert answer.status_code == 422, answer.text
+    assert "20,000 EUR" in answer.json()["why"]["en"] and "20\u00a0000 €" in answer.json()["why"]["fr"]
+    # A table of one's own has each income: 46,667 EUR by unit for the last household
+    assert _changes(_run(api, table, raised)) == [0, 0, 0, 0]
+    assert _changes(_run(api, table, _voucher(ceiling_4=50_000))) == [0, 0, 0, 63]
+
+
+def test_who_is_entitled_by_heating_is_not_a_result(api: TestClient) -> None:
+    run_id = _run(api, "fr-types-2019", _voucher(2), _tax(100))
+
+    def warnings(column: str) -> list[dict[str, str]]:
+        body = {"run_id": run_id, "group_by": column}
+        return list(api.post("/api/indicators/effects", json=body).json()["warnings"])
+
+    assert "do not conclude on who is entitled" in warnings("heating")[0]["en"]
+    assert warnings("decile") == []
+
+
+def test_each_line_of_the_results_says_what_decided_its_voucher(api: TestClient, table: str) -> None:
+    for policies in ((_voucher(),), (_tax(100), _voucher())):
+        result = deps.get_result_cache().get(_run(api, table, *policies))
+        assert result is not None and result.panel_output is not None
+        kept = result.panel_output.table.select(["energy_voucher", "tax_income", "tax_units"]).to_pylist()
+        assert kept[1] == {"energy_voucher": 176, "tax_income": 12_000, "tax_units": 1.8}
+
+
+def test_what_a_voucher_does_not_read_is_refused(api: TestClient, table: str) -> None:
+    answer = _ask(api, table, {**_voucher(), "covered_categories": ["natural_gas"]})
+    assert answer.status_code == 422, answer.text
+    assert answer.json()["what"]["fr"] == "Un chèque énergie n'a pas de covered_categories"
+
+
+def test_the_range_of_a_voucher_on_ones_own_table_advises_a_population_that_has_one(
+    api: TestClient, table: str
+) -> None:
+    answer = api.post("/api/indicators/sensitivity", json={"run_id": _run(api, table, _voucher())})
+    assert "French households in 1,680 types, 2019" in answer.json()["fix"]["en"]
 
 
 def test_a_tax_at_100_euros_and_doubled_vouchers_on_french_households(api: TestClient) -> None:
