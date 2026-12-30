@@ -199,20 +199,18 @@ Décidé par Lucas le 30 décembre 2026 : une étude dont les données ne sont p
 
 L'enquête espagnole (170 Mo) se télécharge : son test ne tourne que dans `check.sh full`.
 
-### Lot 8. Un écran clair pour une administration
-
-Vu en se servant de l'écran le 30 décembre 2026 :
-
-- La démonstration montre +187 € pour tous les dixièmes : elle simule le taux d'aujourd'hui avec un dividende égal, alors que l'État garde la recette dans la loi. Exact, mais illisible sans explication.
-- Des mots du code sont affichés (`RATE_SCHEDULE`, « 0 PARAMS », l'identifiant d'un modèle comme titre).
-- L'étape 1 n'est pas cochée alors qu'une politique est choisie. Au premier lancement, « Run Simulation » reste grisé tant qu'on n'a pas cliqué sur la démonstration.
-- Une politique créée de zéro montre des champs que le serveur ignore.
-- Le paquet de réplication ne se télécharge pas depuis l'écran.
-- « New Scenario » et « Load » effacent sans demander des politiques non enregistrées.
-- Avec plusieurs taxes, le message ne dit pas laquelle n'a pas de taux.
-- Tout est en anglais. **À demander à Lucas au début du lot** : français, anglais, ou les deux.
+### Lot 8. Un écran clair pour une administration (fait, en anglais)
 
 **Fini quand** : une personne qui ne connaît pas l'outil choisit une taxe, la lance et dit qui paie, sans aide ni mot de code.
+
+- **Première page** : une phrase sur ce que fait l'outil, un exemple prêt à lancer, ou sa propre politique. L'exemple porte la taxe de 44,60 à 100 €/t et rend le surplus à parts égales ; l'écran dit que ce n'est pas une proposition.
+- **Quatre étapes** : politique, population, lancement, résultats. Un seul bouton pour lancer, un seul endroit pour les années et les options.
+- **Résultats** : une phrase répond à « qui paie ? », puis les montants, le graphique et la fourchette. Un tableau nomme la donnée derrière chaque bout de la fourchette.
+- **Travail non enregistré** : l'écran demande avant de le remplacer.
+- **Paquet de réplication** : il se télécharge depuis les résultats, et un test rejoue un run à partir de lui.
+- **Retirés** : les politiques créées de zéro, dont le serveur ignorait des champs, la graine aléatoire à l'écran, qui ne changeait aucun résultat, et les anciennes fenêtres de réglage et de comparaison.
+
+**À la main de Lucas** : la langue de l'écran (français, les deux, ou anglais comme aujourd'hui).
 
 ### Lot 9. Une réforme fiscale hors environnement
 
