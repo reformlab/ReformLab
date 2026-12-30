@@ -57,10 +57,12 @@ async def run_simulation(
     cache: ResultCache = Depends(get_result_cache),
     store: ResultStore = Depends(get_result_store),
 ) -> RunResponse:
-    """Execute a simulation synchronously and return the result.
+    """Execute a simulation synchronously and return the result."""
+    return simulate_and_save(body, cache, store)
 
-    MVP: Blocks until simulation completes (<10s for 100k households).
-    Auto-saves run metadata to persistent store on both success and failure.
+
+def simulate_and_save(body: RunRequest, cache: ResultCache, store: ResultStore) -> RunResponse:
+    """Run a simulation, and save it with its record, even when it fails. The MCP server calls it too.
 
     Dispatch logic:
     - ``policies`` provided → simulate this set, saved or not; ``portfolio_name``
