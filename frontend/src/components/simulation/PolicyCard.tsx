@@ -27,7 +27,7 @@ export function PolicyCard({ policy, years, onChange, onRemove }: PolicyCardProp
     <article aria-label={policy.name} className="space-y-3 rounded-lg border border-slate-200 bg-white p-3">
       <div className="flex items-start justify-between gap-2">
         <h3 className="text-sm font-semibold text-slate-900">{policy.name}</h3>
-        <Button variant="ghost" size="sm" aria-label={`Remove ${policy.name}`} title="Remove" onClick={onRemove}>
+        <Button variant="ghost" size="sm" className="-my-1.5" aria-label={`Remove ${policy.name}`} title="Remove" onClick={onRemove}>
           <Trash2 className="h-3.5 w-3.5 text-red-600" />
         </Button>
       </div>

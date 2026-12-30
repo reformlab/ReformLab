@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-import type { ReactNode } from "react";
+/** The middle of the page. Each step, run or population opened starts at its top. */
 
-interface MainContentProps {
-  children: ReactNode;
-}
+import { type ReactNode, useEffect, useRef } from "react";
 
-export function MainContent({ children }: MainContentProps) {
+import { useAppState } from "@/contexts/AppContext";
+
+export function MainContent({ children }: { children: ReactNode }) {
+  const { stage, detail } = useAppState();
+  const scrolled = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (scrolled.current) scrolled.current.scrollTop = 0; }, [stage, detail]);
   return (
     <main className="h-full min-w-0 bg-white">
-      <div className="h-full overflow-auto p-3">{children}</div>
+      <div ref={scrolled} className="h-full overflow-auto p-3">{children}</div>
     </main>
   );
 }

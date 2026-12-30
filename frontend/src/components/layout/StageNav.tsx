@@ -9,26 +9,26 @@ import { cn } from "@/lib/utils";
 import { STAGES, type StageKey } from "@/types/workspace";
 import { policiesText } from "@/utils/policies";
 import { yearsText } from "@/utils/runs";
-import { savedSetText } from "@/utils/scenario";
+import { populationIsGone, savedSetText, whatPoliciesLack } from "@/utils/scenario";
 
 /** `compact` only shows the numbers; `row` is for a narrow screen. */
 export function StageNav({ layout }: { layout: "full" | "compact" | "row" }) {
   const { stage: active, navigateTo, scenario, populations } = useAppState();
   const { policies, populationId, settings, lastRunId } = scenario;
-  // What was chosen in each step, or null while something is missing
+  const gone = populationIsGone(scenario, populations);
+  const toFix: Partial<Record<StageKey, boolean>> = { policies: whatPoliciesLack(scenario).length > 0, population: gone };
+  // What was chosen in each step, or null when nothing was
   const chosen: Record<StageKey, string | null> = {
     policies: policies.length > 0 ? savedSetText(scenario) ?? policiesText(policies, settings) : null,
-    population: populationId
-      ? populations.find(({ id }) => id === populationId)?.name ?? (populations.length > 0 ? "No longer in the library" : "")
-      : null,
+    population: populationId ? populations.find(({ id }) => id === populationId)?.name ?? (gone ? "No longer in the library" : "") : null,
     run: lastRunId ? yearsText(settings.startYear, settings.endYear) : null,
     results: lastRunId ? "Ready" : null,
   };
 
   return (
-    <nav aria-label="Steps" className={cn("flex", layout === "row" ? "gap-2 overflow-x-auto border-b border-slate-200 px-4 py-2" : "flex-col gap-1")}>
+    <nav aria-label="Steps" className={cn("flex", layout === "row" ? "justify-between overflow-x-auto border-b border-slate-200 px-1.5 py-2 sm:justify-start" : "flex-col gap-1")}>
       {STAGES.map(({ key, label }, index) => {
-        const done = chosen[key] !== null;
+        const done = chosen[key] !== null && !toFix[key];
         return (
           <button
             key={key}
@@ -37,7 +37,7 @@ export function StageNav({ layout }: { layout: "full" | "compact" | "row" }) {
             aria-current={key === active ? "step" : undefined}
             title={layout === "compact" ? label : undefined}
             onClick={() => { navigateTo(key); }}
-            className={cn("flex items-start gap-2 rounded-md p-2 text-left hover:bg-slate-100", key === active && "bg-blue-50 hover:bg-blue-50")}
+            className={cn("flex items-start rounded-md text-left hover:bg-slate-100", layout === "row" ? "gap-1 px-1.5 py-1 sm:gap-2 sm:px-2" : "gap-2 p-2", key === active && "bg-blue-50 hover:bg-blue-50")}
           >
             <span
               className={cn(

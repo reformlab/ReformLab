@@ -64,11 +64,14 @@ describe("the list of runs", () => {
     expect(lines[3]).toMatch(/ · results no longer on the server$/);
   });
 
-  it("opens a run at its own address, and deletes one", async () => {
+  it("opens a run at its own address and at its top, and deletes one", async () => {
     await openResults([{ run_id: "one" }, { run_id: "two", portfolio_name: "Other tax" }]);
     expect(screen.getByRole("status")).toHaveTextContent("This scenario has not been run yet");
+    const scrolled = screen.getByRole("main").firstElementChild!;
+    scrolled.scrollTop = 1400;
     await click(/^Other tax/);
     expect(window.location.hash).toBe("#results/two");
+    expect(scrolled.scrollTop).toBe(0);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Other tax");
     expect(await screen.findByText("Who pays?")).toBeInTheDocument();
 

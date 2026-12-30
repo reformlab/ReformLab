@@ -67,6 +67,7 @@ describe("the policies of step 1", () => {
     expect(button("Step 1: Policy, done")).toHaveTextContent("Tax A, €44.6 to €65 per tonne on motor fuels");
     await userEvent.click(fuel("motor fuels"));
     expect(scenarioPolicies().getByRole("alert")).toHaveTextContent("Tick at least one fuel");
+    expect(screen.queryByRole("button", { name: "Step 1: Policy, done" })).not.toBeInTheDocument();
     await click(/^Step 3/);
     expect(screen.getByText('"Tax A" taxes no fuel: tick one in step 1.')).toBeInTheDocument();
     expect(button("Run the simulation")).toBeDisabled();

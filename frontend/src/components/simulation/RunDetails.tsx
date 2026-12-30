@@ -23,8 +23,8 @@ const DOWNLOADS: { format: ExportFormat; label: string; what: ReactNode }[] = [
     label: "Replication package",
     what: (
       <>
-        The same table with the record of the run: policies, assumptions, and what recognises the file of the population,
-        which is not inside. <a href={REPLICATION_GUIDE} target="_blank" rel="noopener noreferrer" className="text-blue-700 underline">How to do the run again</a>
+        The same table with the record of the run: policies, assumptions and the fingerprint of the file of households.
+        This file is not inside. <a href={REPLICATION_GUIDE} target="_blank" rel="noopener noreferrer" className="text-blue-700 underline">How to do the run again</a>
       </>
     ),
   },

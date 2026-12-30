@@ -98,22 +98,31 @@ interface Known {
   groupColumns: GroupColumnsResponse | null;
 }
 
+/** What the policies lack to be simulated. */
+export const whatPoliciesLack = ({ policies, settings }: Scenario): string[] =>
+  policies.flatMap((policy) => {
+    const years = missingRates(policy, settings);
+    return [
+      ...(years.length > 0 ? [`"${policy.name}" has no rate for ${listText(years)}: give one in step 1.`] : []),
+      ...(policy.policy_type === "carbon_tax" && fuelsOf([policy]).length === 0 ? [`"${policy.name}" taxes no fuel: tick one in step 1.`] : []),
+    ];
+  });
+
+/** Whether the population chosen was deleted since. Not known while the library is empty: it may still be loading. */
+export const populationIsGone = ({ populationId }: Scenario, populations: PopulationLibraryItem[]): boolean =>
+  populationId !== "" && populations.length > 0 && !populations.some(({ id }) => id === populationId);
+
 /** What prevents the run, and where to fix it. */
-export function whyNoRun({ policies, populationId, settings }: Scenario, known: Known): string[] {
+export function whyNoRun(scenario: Scenario, known: Known): string[] {
+  const { policies, populationId, settings } = scenario;
   const { startYear, endYear, investmentDecisions, keep, groupBy } = settings;
   const noInvestment = investmentDecisions && known.investment ? whyNoInvestment(known.investment, startYear) : null;
   const missing = keep === "groups" && known.groupColumns ? missingColumns(groupBy, known.groupColumns) : [];
   return [
     ...(policies.length === 0 ? ["Choose a policy in step 1."] : []),
-    ...policies.flatMap((policy) => {
-      const years = missingRates(policy, settings);
-      return [
-        ...(years.length > 0 ? [`"${policy.name}" has no rate for ${listText(years)}: give one in step 1.`] : []),
-        ...(policy.policy_type === "carbon_tax" && fuelsOf([policy]).length === 0 ? [`"${policy.name}" taxes no fuel: tick one in step 1.`] : []),
-      ];
-    }),
+    ...whatPoliciesLack(scenario),
     ...(populationId === "" ? ["Choose a population in step 2."] : []),
-    ...(populationId !== "" && known.populations.length > 0 && !known.populations.some(({ id }) => id === populationId)
+    ...(populationIsGone(scenario, known.populations)
       ? ["The population of this scenario is no longer in the library: choose another one in step 2."]
       : []),
     ...(startYear > endYear ? ["The last year comes before the first one."] : []),
