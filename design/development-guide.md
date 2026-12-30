@@ -70,14 +70,14 @@ uv run ruff check src/ tests/
 # Type checking — strict mode, all files
 uv run mypy src/
 
-# Tests — 3,143 tests, 80%+ coverage required
+# Tests, 80%+ coverage required
 uv run pytest tests/
 
 # Tests with coverage report
 uv run pytest --cov=src/reformlab --cov-report=term-missing tests/
 
 # Notebook validation (CI runs these too)
-uv run pytest --nbmake notebooks/quickstart.ipynb notebooks/advanced.ipynb
+uv run pytest --nbmake notebooks/quickstart.ipynb
 ```
 
 ### Frontend

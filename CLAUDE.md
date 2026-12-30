@@ -19,7 +19,7 @@ src/reformlab/
   data/          populations, weights, emission factors, loaders
   templates/     policies (carbon_tax/ is the one simulated), portfolios, registry of saved work
   investment/    cars and heating systems bought: logit.py is the model, calibration.py its values, by role
-  orchestrator/  year by year run (the core); discrete_choice/, vintage/, calibration/ plug into it, not used by the server
+  orchestrator/  year by year run (the core)
   indicators/    effects by tenth, revenue, welfare
   governance/    manifest of each run
   interfaces/    Python API

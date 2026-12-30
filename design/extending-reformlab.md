@@ -154,7 +154,6 @@ The orchestrator detects circular dependencies and raises an error at build time
 - `carry_forward_step` — Carries state between years
 - `portfolio_step` — Handles portfolio policy combination
 - `VintageTransitionStep` — Ages capital stock
-- `DiscreteChoiceStep` / `LogitChoiceStep` — Behavioral decisions
 
 ---
 
@@ -306,72 +305,6 @@ class NearestNeighborMethod:
 
 ---
 
-## 6. Adding a Discrete Choice Domain
-
-**Problem:** You want to model a new household decision (beyond vehicle and heating choices).
-
-**Protocol:** `DecisionDomain` (`src/reformlab/discrete_choice/domain.py`)
-
-```python
-@runtime_checkable
-class DecisionDomain(Protocol):
-    @property
-    def name(self) -> str: ...
-
-    @property
-    def alternatives(self) -> tuple[Alternative, ...]: ...
-
-    @property
-    def cost_column(self) -> str: ...
-
-    def apply_alternative(
-        self, table: pa.Table, alternative: Alternative
-    ) -> pa.Table: ...
-```
-
-**Example:**
-
-```python
-from reformlab.discrete_choice.types import Alternative
-
-class DietDomain:
-    """Model household dietary transition decisions."""
-
-    @property
-    def name(self) -> str:
-        return "diet"
-
-    @property
-    def alternatives(self) -> tuple[Alternative, ...]:
-        return (
-            Alternative(id="current", label="Current Diet",
-                       attributes={"cost": 0.0, "emissions": 1.0}),
-            Alternative(id="flexitarian", label="Flexitarian",
-                       attributes={"cost": -0.05, "emissions": 0.6}),
-            Alternative(id="vegetarian", label="Vegetarian",
-                       attributes={"cost": -0.15, "emissions": 0.4}),
-        )
-
-    @property
-    def cost_column(self) -> str:
-        return "diet_annual_cost"
-
-    def apply_alternative(
-        self, table: pa.Table, alternative: Alternative
-    ) -> pa.Table:
-        # Modify the population table based on the chosen alternative
-        # e.g., adjust food expenditure and emissions columns
-        ...
-```
-
-**Integration:** Create a `DiscreteChoiceStep` or `LogitChoiceStep` with your domain and register it as an orchestrator step.
-
-**Existing domains:**
-- Vehicle domain — `keep_current`, `buy_petrol`, `buy_diesel`, `buy_hybrid`, `buy_ev`, `buy_no_vehicle`
-- Heating domain — `keep_current`, `gas_boiler`, `heat_pump`, `electric`, `wood_pellet`
-
----
-
 ## 7. Adding a New Indicator
 
 **Problem:** You want to compute a new type of analysis from simulation results.
@@ -419,7 +352,6 @@ def compute_energy_poverty(
 | Policy type | `register_policy_type()` | `templates/schema.py` | Module-level call |
 | Data source | `DataSourceLoader` / `CachedLoader` | `population/loaders/base.py` | `population/__init__.py` |
 | Merge method | `MergeMethod` | `population/methods/base.py` | Pipeline configuration |
-| Decision domain | `DecisionDomain` | `discrete_choice/domain.py` | `DiscreteChoiceStep` constructor |
 | Indicator | Function returning `IndicatorResult` | `indicators/` | `__init__.py` + route registration |
 
 All protocols use `@runtime_checkable` and structural typing — no inheritance required.

@@ -1,5 +1,5 @@
 """
-Epic 3 Demo — Dynamic Orchestrator and Vintage Tracking
+Epic 3 Demo — Dynamic Orchestrator
 
 In Epic 1 we built the data/computation foundation. In Epic 2 we built
 scenario templates and workflow configs. Epic 3 is where the platform starts
@@ -10,11 +10,10 @@ This script walks through the Epic 3 capabilities step by step:
 1. Yearly loop execution — deterministic run from start_year to end_year
 2. Pluggable step pipelines — dependency-aware ordering with StepRegistry
 3. Carry-forward logic — deterministic state updates between years
-4. Vintage transitions — cohort aging, retirement, and new entry
-5. Computation integration — adapter calls in the yearly loop
-6. Workflow handoff — running through run_workflow() + OrchestratorRunner
-7. Panel output — household-by-year tables and baseline/reform comparison
-8. Failure behavior — partial results preserved when a year fails
+4. Computation integration — adapter calls in the yearly loop
+5. Workflow handoff — running through run_workflow() + OrchestratorRunner
+6. Panel output — household-by-year tables and baseline/reform comparison
+7. Failure behavior — partial results preserved when a year fails
 
 Usage:
     python demos/guides/03_multiyear_orchestration.py
@@ -55,14 +54,6 @@ from reformlab.templates.workflow import (
     ScenarioRef,
     WorkflowConfig,
     run_workflow,
-)
-from reformlab.vintage import (
-    VintageCohort,
-    VintageConfig,
-    VintageState,
-    VintageSummary,
-    VintageTransitionRule,
-    VintageTransitionStep,
 )
 from reformlab.visualization import show
 
@@ -199,57 +190,7 @@ for year in sorted(carry_result.yearly_states):
 
 
 # ---------------------------------------------------------------------------
-# 4. Vintage Cohort Transitions
-# ---------------------------------------------------------------------------
-#
-# Vintage tracking models asset cohorts (for MVP: vehicles) over time.
-#
-# Each year:
-# 1. Existing cohorts age (age += 1)
-# 2. Cohorts above max_age retire
-# 3. A new age-0 entry cohort is added
-
-initial_vehicle_state = VintageState(
-    asset_class="vehicle",
-    cohorts=(
-        VintageCohort(age=0, count=900),
-        VintageCohort(age=2, count=300),
-    ),
-)
-
-vintage_step = VintageTransitionStep(
-    VintageConfig(
-        asset_class="vehicle",
-        rules=(
-            VintageTransitionRule(rule_type="fixed_entry", parameters={"count": 250}),
-            VintageTransitionRule(rule_type="max_age_retirement", parameters={"max_age": 3}),
-        ),
-        initial_state=initial_vehicle_state,
-    )
-)
-
-vintage_config = OrchestratorConfig(
-    start_year=2026,
-    end_year=2029,
-    initial_state={},
-    seed=11,
-    step_pipeline=(vintage_step,),
-)
-vintage_result = Orchestrator(vintage_config).run()
-
-for year in sorted(vintage_result.yearly_states):
-    state = vintage_result.yearly_states[year]
-    vintage_state = state.data["vintage_vehicle"]
-    summary = VintageSummary.from_state(vintage_state)
-    print(
-        f"Year {year}: total={summary.total_count}, "
-        f"mean_age={summary.mean_age:.2f}, "
-        f"distribution={summary.age_distribution}"
-    )
-
-
-# ---------------------------------------------------------------------------
-# 5. Computation Step in the Yearly Loop
+# 4. Computation Step in the Yearly Loop
 # ---------------------------------------------------------------------------
 #
 # ComputationStep invokes a ComputationAdapter each year and stores:
@@ -309,12 +250,11 @@ show(computation_result.yearly_states[2026].data[COMPUTATION_RESULT_KEY].output_
 
 
 # ---------------------------------------------------------------------------
-# 6. Full Pipeline + Workflow Handoff
+# 5. Full Pipeline + Workflow Handoff
 # ---------------------------------------------------------------------------
 #
 # Now combine Epic 3 pieces in one run:
 # - computation
-# - vintage transition
 # - carry-forward
 #
 # Then run through the workflow API using OrchestratorRunner.
@@ -332,16 +272,11 @@ pipeline_carry = CarryForwardStep(
             ),
         )
     ),
-    depends_on=("vintage_transition",),
-)
-pipeline_vintage = VintageTransitionStep(
-    vintage_step.config,
     depends_on=("computation",),
 )
 
 # Register out of order on purpose
 pipeline_registry.register(pipeline_carry)
-pipeline_registry.register(pipeline_vintage)
 pipeline_registry.register(computation_step)
 
 pipeline = pipeline_registry.build_pipeline()
@@ -365,7 +300,6 @@ for record in full_result.metadata[STEP_EXECUTION_LOG_KEY][:5]:
 
 final_state = full_result.yearly_states[2028]
 print(f"\nFinal income_index: {final_state.data['income_index']:.6f}")
-print(f"Final vintage total: {final_state.data['vintage_vehicle'].total_count}")
 
 workflow_config = WorkflowConfig(
     name="epic3_workflow_demo",
@@ -386,7 +320,7 @@ print(f"  Years:   {sorted(int(y) for y in workflow_result.outputs['yearly_state
 
 
 # ---------------------------------------------------------------------------
-# 7. Scenario-Year Panel Output + Baseline/Reform Comparison
+# 6. Scenario-Year Panel Output + Baseline/Reform Comparison
 # ---------------------------------------------------------------------------
 #
 # Epic 3 converts yearly states into a panel table (household_id, year,
@@ -454,7 +388,7 @@ print(sorted(comparison.metadata.keys()))
 
 
 # ---------------------------------------------------------------------------
-# 8. Failure Path and Partial Results
+# 7. Failure Path and Partial Results
 # ---------------------------------------------------------------------------
 #
 # If a step fails in year t, the orchestrator returns:
@@ -518,7 +452,6 @@ print(f"Partial metadata flag: {partial_panel.metadata.get('partial')}")
 # | Yearly loop orchestrator | Runs projection years with deterministic seeds    |
 # | Step plugin model        | Pluggable steps without changing orchestrator core |
 # | Carry-forward step       | Deterministic updates of state between years       |
-# | Vintage transition step  | Cohort aging, retirement, and entry                |
 # | Computation integration  | Calls adapters inside the yearly loop              |
 # | Workflow handoff         | Executes via run_workflow() + OrchestratorRunner   |
 # | Panel output             | Household-by-year tables with CSV/Parquet export   |

@@ -250,7 +250,7 @@ class StepRegistry:
     Example:
         registry = StepRegistry()
         registry.register(CarryForwardStep())
-        registry.register(VintageTransitionStep())
+        registry.register(CarryForwardStep(config))
         pipeline = registry.build_pipeline()  # Topologically sorted
     """
 

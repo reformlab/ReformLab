@@ -60,9 +60,7 @@ flowchart TB
 
     subgraph "Orchestration Layer"
         ORCH["Orchestrator (orchestrator/)"]
-        DC["Discrete Choice (discrete_choice/)"]
-        VIN["Vintage Tracking (vintage/)"]
-        CAL["Calibration (calibration/)"]
+        INV["Investment (investment/)"]
     end
 
     subgraph "Domain Layer"
@@ -82,16 +80,14 @@ flowchart TB
     NB --> INT
     SRV --> INT
     INT --> ORCH
-    ORCH --> DC
-    ORCH --> VIN
+    SRV --> INV
+    INV --> TPL
     ORCH --> COMP
     ORCH --> TPL
     INT --> IND
-    DC --> CAL
     POP --> DATA
     ORCH -.-> GOV
     IND -.-> GOV
-    CAL -.-> GOV
 ```
 
 **Reading the diagram:** Solid arrows = direct dependency. Dotted arrows = cross-cutting concern (governance is used by many layers but does not own any business logic).
@@ -170,7 +166,6 @@ class YearState:
 - `PopulationData.tables` — input households
 - `ComputationResult.output_fields` — tax-benefit computation output
 - `PanelOutput.table` — household-by-year panel (main simulation output)
-- `CostMatrix.table` — discrete choice cost matrix
 - `IndicatorResult.indicators` — typed indicator sequences (`DecileIndicators`, `RegionIndicators`, etc.)
 
 ### 3.5 Manifest-First Governance
@@ -229,8 +224,6 @@ sequenceDiagram
     loop For each year
         O->>A: adapter.compute(population, policy, year)
         A-->>O: ComputationResult
-        O->>O: DiscreteChoiceStep (if configured)
-        O->>O: VintageTransitionStep (if configured)
         O->>O: CarryForwardStep
     end
 
@@ -351,8 +344,8 @@ PolicyParameters (base: rate_schedule, exemptions, thresholds, covered_categorie
 **How it works:** The `Orchestrator` takes a `YearState` and runs it through a pipeline of steps for each year. Each step transforms the state and passes it to the next.
 
 ```text
-Year 2025: state₀ → [ComputationStep] → [DiscreteChoiceStep] → [VintageStep] → [CarryForward] → state₁
-Year 2026: state₁ → [ComputationStep] → [DiscreteChoiceStep] → [VintageStep] → [CarryForward] → state₂
+Year 2025: state₀ → [ComputationStep] → [CarryForward] → state₁
+Year 2026: state₁ → [ComputationStep] → [CarryForward] → state₂
 ...
 ```
 
@@ -361,40 +354,10 @@ Year 2026: state₁ → [ComputationStep] → [DiscreteChoiceStep] → [VintageS
 | Step | Purpose |
 | ---- | ------- |
 | `ComputationStep` | Invokes the adapter to compute taxes/benefits |
-| `DiscreteChoiceStep` | Expands population, computes choice probabilities |
-| `VintageTransitionStep` | Ages asset cohorts, applies transition rules |
 | `CarryForwardStep` | Deterministic state carry-over between years |
 | `PortfolioComputationStep` | Runs multiple policies in sequence |
 
 **Extensibility:** Any class with a `name` property and an `execute(year, state)` method satisfies the `OrchestratorStep` protocol. You can also use bare functions via `adapt_callable()`.
-
-### 5.4 Discrete Choice (`discrete_choice/`)
-
-**Not used by the server.** What households buy is simulated by tenth of income in `investment/`, from published statistics. This module draws a choice for each household; it waits for a population of real households and for sourced costs.
-
-**Purpose:** Model household behavioral responses to policy changes (e.g., vehicle investment, heating system choice).
-
-**The pipeline:**
-
-1. **Expansion** — N households × M alternatives = N×M rows
-2. **Cost matrix** — Compute cost of each alternative for each household
-3. **Logit model** — Conditional logit with seed-controlled random draws
-4. **State update** — Apply chosen alternative to household state
-
-**Decision domains:** `VehicleInvestmentDomain` and `HeatingInvestmentDomain` are the concrete implementations. Each defines its alternatives, cost function, and state update logic.
-
-**Eligibility filtering:** `EligibilityFilter` pre-screens households to skip those with no viable alternatives, improving performance on large populations.
-
-### 5.5 Calibration (`calibration/`)
-
-**Purpose:** Tune discrete choice taste parameters so simulated transition rates match observed real-world rates.
-
-**Workflow:**
-
-1. Load `CalibrationTargetSet` — observed transition rates (e.g., "5% of households switched to EV in 2024")
-2. `CalibrationEngine` optimizes `TasteParameters` via scipy to minimize divergence
-3. `validate_holdout()` tests calibrated parameters against held-out data
-4. `capture_calibration_provenance()` records everything in the run manifest
 
 ### 5.6 Population (`population/`)
 
@@ -504,19 +467,6 @@ Note: The stage key `engine` refers to the simulation/execution configuration sc
 **State management:** Single `AppContext` manages data fetching, stage navigation, selected scenario, population/profile inspection state, and run execution. Typed hooks in `useApi.ts` handle individual data domains with loading/error/mock-fallback patterns.
 
 **Design system:** 18 Shadcn/Radix UI primitives styled with Tailwind v4. Chart colors defined as CSS custom properties (`--chart-baseline`, `--chart-reform-a` through `-d`).
-
-### 5.11 Vintage (`vintage/`)
-
-**Purpose:** Track and apply vintage transitions across multi-year horizon runs — i.e., the year-over-year evolution of household state (e.g., incumbent technology stock) that the discrete-choice and orchestrator layers depend on.
-
-**Modules:**
-
-- `config.py` — vintage configuration types.
-- `types.py` — vintage state and transition value types.
-- `transition.py` — `VintageTransitionStep` invoked by the orchestrator between yearly snapshots.
-- `errors.py` — domain errors raised when transitions are inconsistent.
-
-**Consumed by:** Orchestrator (§5.3), Discrete Choice (§5.4), Population (§5.6).
 
 ### 5.12 Visualization (`visualization/`)
 

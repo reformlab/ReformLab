@@ -66,7 +66,7 @@ Scenarios are version-tracked: each save creates a new immutable version via `Sc
 
 ## Orchestrator
 
-The orchestrator is ReformLab's coordination layer — it runs your simulation year by year over the projection horizon. For each year, it feeds the current household state through a pipeline of steps: compute taxes, model behavioral responses (e.g., vehicle switching), age asset cohorts, and carry state forward to the next year. The result is a complete multi-year trajectory showing how households evolve under the policy.
+The orchestrator is ReformLab's coordination layer — it runs your simulation year by year over the projection horizon. For each year, it feeds the current household state through a pipeline of steps: compute taxes, then carry state forward to the next year. The result is a complete multi-year trajectory showing how households evolve under the policy.
 
 <details>
 <summary>How it works in code</summary>
@@ -75,7 +75,7 @@ The `Orchestrator` runs a pipeline of `OrchestratorStep` instances for each year
 
 ```python
 # Simplified pipeline for one year:
-# state₀ → ComputationStep → DiscreteChoiceStep → VintageStep → CarryForward → state₁
+# state₀ → ComputationStep → CarryForward → state₁
 
 @runtime_checkable
 class OrchestratorStep(Protocol):
@@ -84,7 +84,7 @@ class OrchestratorStep(Protocol):
     def execute(self, year: int, state: YearState) -> YearState: ...
 ```
 
-Built-in steps: `ComputationStep`, `DiscreteChoiceStep`, `VintageTransitionStep`, `CarryForwardStep`, `PortfolioComputationStep`.
+Built-in steps: `ComputationStep`, `CarryForwardStep`, `PortfolioComputationStep`.
 
 </details>
 

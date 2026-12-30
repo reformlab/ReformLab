@@ -13,6 +13,7 @@ Tests cover:
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -1295,14 +1296,6 @@ class TestPublicAPIImports:
             "SimulationError",
             "ValidationErrors",
             "ValidationIssue",
-            "VintageCohort",
-            "VintageConfig",
-            "VintageConfigError",
-            "VintageState",
-            "VintageSummary",
-            "VintageTransitionError",
-            "VintageTransitionRule",
-            "VintageTransitionStep",
             "show",
             "create_figure",
             "style_axes",
@@ -1365,147 +1358,30 @@ class TestErrorHandling:
             run_scenario(config, adapter=adapter)
 
 
-class TestRunScenarioWithSteps:
-    """Test run_scenario with optional steps and initial_state parameters."""
+def test_steps_and_initial_state_are_part_of_the_run() -> None:
+    """A step of the caller runs each year, from the state the caller gives."""
+    from reformlab import RunConfig, ScenarioConfig, run_scenario
 
-    def test_run_scenario_with_vintage_step(self) -> None:
-        """Passing a VintageTransitionStep via steps= populates vintage state."""
-        from reformlab import RunConfig, ScenarioConfig, run_scenario
-        from reformlab.vintage import (
-            VintageConfig,
-            VintageState,
-            VintageTransitionRule,
-            VintageTransitionStep,
-        )
+    class OneMore:
+        name = "one_more"
+        depends_on: tuple[str, ...] = ()
 
-        config = RunConfig(
-            scenario=ScenarioConfig(
-                template_name="carbon-tax",
-                policy={"rate_schedule": {2025: 50.0, 2026: 60.0}},
-                start_year=2025,
-                end_year=2026,
-            ),
-            seed=42,
-        )
+        def execute(self, year: int, state: YearState) -> YearState:
+            return replace(state, data={**state.data, "count": state.data["count"] + 1})
 
-        vintage_step = VintageTransitionStep(
-            VintageConfig(
-                asset_class="vehicle",
-                rules=(
-                    VintageTransitionRule(
-                        rule_type="fixed_entry",
-                        parameters={"count": 10},
-                    ),
-                    VintageTransitionRule(
-                        rule_type="max_age_retirement",
-                        parameters={"max_age": 15},
-                    ),
-                ),
-            )
-        )
+    config = RunConfig(
+        scenario=ScenarioConfig(
+            template_name="carbon-tax",
+            policy={"rate_schedule": {2025: 50.0, 2026: 60.0}},
+            start_year=2025,
+            end_year=2026,
+        ),
+        seed=42,
+    )
+    result = run_scenario(config, adapter=MockAdapter(), steps=(OneMore(),), initial_state={"count": 10})
 
-        adapter = MockAdapter()
-
-        result = run_scenario(
-            config,
-            adapter=adapter,
-            steps=(vintage_step,),
-        )
-
-        assert result.success
-        for year in (2025, 2026):
-            state = result.yearly_states[year]
-            assert "vintage_vehicle" in state.data
-            vintage = state.data["vintage_vehicle"]
-            assert isinstance(vintage, VintageState)
-            assert vintage.total_count > 0
-
-    def test_run_scenario_with_initial_state(self) -> None:
-        """Passing initial_state seeds the orchestrator with pre-existing state."""
-        from reformlab import RunConfig, ScenarioConfig, run_scenario
-        from reformlab.vintage import (
-            VintageCohort,
-            VintageConfig,
-            VintageState,
-            VintageSummary,
-            VintageTransitionRule,
-            VintageTransitionStep,
-        )
-
-        config = RunConfig(
-            scenario=ScenarioConfig(
-                template_name="carbon-tax",
-                policy={"rate_schedule": {2025: 50.0}},
-                start_year=2025,
-                end_year=2025,
-            ),
-            seed=42,
-        )
-
-        vintage_step = VintageTransitionStep(
-            VintageConfig(
-                asset_class="vehicle",
-                rules=(
-                    VintageTransitionRule(
-                        rule_type="fixed_entry",
-                        parameters={"count": 10},
-                    ),
-                    VintageTransitionRule(
-                        rule_type="max_age_retirement",
-                        parameters={"max_age": 15},
-                    ),
-                ),
-            )
-        )
-
-        # Initial fleet: 55 vehicles spread across ages 0-10
-        initial_fleet = VintageState(
-            asset_class="vehicle",
-            cohorts=tuple(
-                VintageCohort(age=age, count=10 - age)
-                for age in range(11)
-            ),
-        )
-        assert initial_fleet.total_count == 55
-
-        adapter = MockAdapter()
-
-        result = run_scenario(
-            config,
-            adapter=adapter,
-            steps=(vintage_step,),
-            initial_state={"vintage_vehicle": initial_fleet},
-        )
-
-        assert result.success
-        vintage = result.yearly_states[2025].data["vintage_vehicle"]
-        summary = VintageSummary.from_state(vintage)
-        # After aging: ages 1-11, retired none (max_age=15), plus 10 new at age 0
-        # Original cohorts: (0,10),(1,9),...,(10,1) -> aged to (1,10),(2,9),...,(11,1)
-        # Plus 10 new at age 0 -> total = 55 + 10 = 65
-        assert summary.total_count == 65
-
-    def test_run_scenario_without_steps_unchanged(self) -> None:
-        """Calling run_scenario without steps produces no vintage state."""
-        from reformlab import RunConfig, ScenarioConfig, run_scenario
-
-        config = RunConfig(
-            scenario=ScenarioConfig(
-                template_name="carbon-tax",
-                policy={"rate_schedule": {2025: 50.0}},
-                start_year=2025,
-                end_year=2025,
-            ),
-            seed=42,
-        )
-
-        adapter = MockAdapter()
-
-        result = run_scenario(config, adapter=adapter)
-
-        assert result.success
-        state = result.yearly_states[2025]
-        assert "vintage_vehicle" not in state.data
+    assert result.success
+    assert [result.yearly_states[year].data["count"] for year in (2025, 2026)] == [11, 12]
 
 
 class TestRuntimePopulationProvenance:

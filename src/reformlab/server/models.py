@@ -969,24 +969,3 @@ class TechnologyAlternativeModel(BaseModel):
     attributes: dict[str, Any] = {}
 
 
-class DomainTechnologySetResponse(BaseModel):
-    """Per-domain technology set response.
-
-    Story 28.1, AC-3: Pydantic model for DomainTechnologySet API response.
-    """
-
-    domain: str  # "heating" | "vehicle"
-    enabled: bool
-    alternatives: list[TechnologyAlternativeModel]
-    referenceAlternativeId: str | None = None
-    costColumn: str | None = None
-
-
-class TechnologySetResponse(BaseModel):
-    """Full technology set response with version and all domains.
-
-    Story 28.1, AC-3: Pydantic model for TechnologySet API response.
-    """
-
-    version: str  # e.g., "fr-default-2026-04-26"
-    domains: dict[str, DomainTechnologySetResponse]

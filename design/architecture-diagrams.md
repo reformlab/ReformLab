@@ -18,7 +18,7 @@ Three views of the same system at different zoom levels:
 
 ## 1. Data Flow Architecture
 
-Three input streams converge into OpenFisca computation, producing distributional results. The orchestrator wraps the entire process in a multi-year loop, feeding each year's outputs back as the next year's inputs with vintage and state updates.
+Three input streams converge into OpenFisca computation, producing distributional results. The orchestrator wraps the entire process in a multi-year loop, feeding each year's outputs back as the next year's inputs with state updates.
 
 ```mermaid
 flowchart LR
@@ -63,7 +63,7 @@ flowchart LR
     subgraph LOOP ["🔄 ORCHESTRATOR — CORE PRODUCT"]
         direction TB
         ORCH["Yearly Loop\n(year t → t+1 → ... → t+n)"]
-        VINT["Vintage & State Updates\n(fleet aging, carry-forward)"]
+        VINT["State Updates\n(carry-forward)"]
         ORCH --> VINT
     end
 
@@ -178,7 +178,6 @@ classDiagram
         }
         class OrchestratorState {
             +population : PopulationData
-            +vintage_state : dict
             +year : int
             +seed : int
         }
@@ -190,28 +189,11 @@ classDiagram
         }
     }
 
-    namespace vintage {
-        class VintageTransitionStep {
-            -asset_class : str
-            -transition_rules : list~TransitionRule~
-            +execute(state, year) OrchestratorState
-            +name() str
-        }
+    namespace steps {
         class CarryForwardStep {
             -rules : dict
             +execute(state, year) OrchestratorState
             +name() str
-        }
-        class AssetCohort {
-            +asset_class : str
-            +vintage_year : int
-            +count : int
-            +attributes : dict
-        }
-        class TransitionRule {
-            +asset_class : str
-            +aging_fn : Callable
-            +replacement_fn : Callable
         }
     }
 
@@ -263,7 +245,6 @@ classDiagram
     }
 
     OpenFiscaAdapter ..|> ComputationAdapter
-    VintageTransitionStep ..|> OrchestratorStep
     CarryForwardStep ..|> OrchestratorStep
     DistributionalIndicator ..|> Indicator
     WelfareIndicator ..|> Indicator
@@ -276,8 +257,6 @@ classDiagram
     YearlyOrchestrator --> ScenarioTemplate : reads
     ScenarioRegistry --> ScenarioTemplate : stores
     Reform --> ScenarioTemplate : overrides
-    VintageTransitionStep --> AssetCohort : updates
-    VintageTransitionStep --> TransitionRule : applies
     ScenarioComparison --> PanelResult : compares
     DataPipeline --> DataContract : validates against
     DataPipeline --> PopulationData : produces
@@ -299,7 +278,6 @@ sequenceDiagram
     participant PIPE as StepPipeline
     participant ADAPT as ComputationAdapter
     participant TMPL as ScenarioTemplate
-    participant VIN as VintageTransitionStep
     participant CFW as CarryForwardStep
     participant GOV as RunManifest
     participant LIN as RunLineage
@@ -322,10 +300,6 @@ sequenceDiagram
         TMPL -->> ORCH: environmental adjustments
 
         ORCH ->> PIPE: execute_all(state, t)
-
-        PIPE ->> VIN: execute(state, t)
-        Note right of VIN: Age cohorts, apply<br/>fleet turnover rules
-        VIN -->> PIPE: updated vintage state
 
         PIPE ->> CFW: execute(state, t)
         Note right of CFW: Income updates,<br/>demographic changes

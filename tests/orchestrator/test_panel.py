@@ -20,7 +20,6 @@ from pathlib import Path
 import pyarrow as pa
 
 from reformlab.computation.types import ComputationResult
-from reformlab.discrete_choice.decision_record import DECISION_LOG_KEY, DecisionRecord
 from reformlab.orchestrator.computation_step import COMPUTATION_RESULT_KEY
 from reformlab.orchestrator.panel import PanelOutput, compare_panels
 from reformlab.orchestrator.runner import SEED_LOG_KEY, STEP_EXECUTION_LOG_KEY
@@ -566,81 +565,6 @@ class TestPanelBuilderWithNormalizer:
         assert "revenu_disponible" not in panel.table.column_names
         assert "irpp_economique" not in panel.table.column_names
 
-    def test_normalizer_preserves_decision_columns(self) -> None:
-        """Decision columns from Story 14-6 survive normalization."""
-        year = 2025
-
-        # Create computation result
-        table = pa.table({
-            "household_id": pa.array([1, 2, 3], type=pa.int64()),
-            "income": pa.array([50000.0, 60000.0, 70000.0]),
-        })
-        comp_result = ComputationResult(
-            output_fields=table,
-            adapter_version="test-1.0.0",
-            period=year,
-        )
-
-        # Create decision log
-        decision_prob = pa.table({
-            "alt_a": pa.array([0.6, 0.5, 0.4]),
-            "alt_b": pa.array([0.4, 0.5, 0.6]),
-        })
-        decision_util = pa.table({
-            "alt_a": pa.array([10.0, 12.0, 8.0]),
-            "alt_b": pa.array([8.0, 10.0, 12.0]),
-        })
-        decision_record = DecisionRecord(
-            domain_name="mobility",
-            alternative_ids=("alt_a", "alt_b"),
-            chosen=pa.array(["alt_a", "alt_b", "alt_a"]),
-            probabilities=decision_prob,
-            utilities=decision_util,
-            seed=42,
-            taste_parameters={"beta_cost": -0.01},
-            eligibility_summary={"eligible": 3, "ineligible": 0},
-        )
-
-        yearly_states: dict[int, YearState] = {
-            year: YearState(
-                year=year,
-                data={
-                    COMPUTATION_RESULT_KEY: comp_result,
-                    DECISION_LOG_KEY: (decision_record,),
-                },
-                seed=42,
-                metadata={},
-            )
-        }
-
-        result = OrchestratorResult(
-            success=True,
-            yearly_states=yearly_states,
-            errors=[],
-            failed_year=None,
-            metadata={
-                "start_year": 2025,
-                "end_year": 2025,
-                "seed": 42,
-                "step_pipeline": ["computation"],
-            },
-        )
-
-        # Normalizer that doesn't affect decision columns
-        def normalizer(comp_result: ComputationResult) -> pa.Table:
-            return comp_result.output_fields  # Passthrough for this test
-
-        panel = PanelOutput.from_orchestrator_result(result, normalizer=normalizer)
-
-        # Decision columns present
-        assert "mobility_chosen" in panel.table.column_names
-        assert "mobility_probabilities" in panel.table.column_names
-        assert "mobility_utilities" in panel.table.column_names
-        assert "decision_domains" in panel.table.column_names
-
-        # Data columns present
-        assert "income" in panel.table.column_names
-
     def test_panel_metadata_records_normalization(self) -> None:
         """Metadata includes 'normalized': true when normalizer is provided."""
         years = [2020, 2021]
@@ -716,169 +640,11 @@ class TestPanelBuilderWithNormalizer:
 # ============================================================================
 
 
-def _make_minimal_decision_record(domain: str, n: int) -> DecisionRecord:
-    """Minimal DecisionRecord for schema-mismatch tests."""
-    return DecisionRecord(
-        domain_name=domain,
-        alternative_ids=("ev", "ice"),
-        chosen=pa.array(["ev"] * n, type=pa.string()),
-        probabilities=pa.table({"ev": [0.6] * n, "ice": [0.4] * n}),
-        utilities=pa.table({"ev": [-1.0] * n, "ice": [-2.0] * n}),
-        seed=42,
-        taste_parameters={"beta_cost": -0.01},
-        eligibility_summary=None,
-    )
-
-
 class TestConcatTablesSchemaMismatch:
-    """Regression tests for pa.concat_tables() schema-mismatch paths in panel.py.
-
-    Story 29.5 / AC-1–4: Verify permissive promotion handles:
-    - Decision columns present in one year only
-    - Output columns present in one year only (non-decision branch)
-    - Numeric type mismatches (int64 vs float64)
-    """
-
-    def test_decision_column_in_first_year_only_fills_null_in_second(self) -> None:
-        """AC-1: permissive promotion fills decision columns absent in year-2 with null."""
-        import pyarrow.compute as pc
-
-        n = 3
-        comp_2024 = ComputationResult(
-            output_fields=pa.table({
-                "household_id": pa.array(range(n), type=pa.int64()),
-                "income": pa.array([50000.0] * n),
-            }),
-            adapter_version="test-1.0.0",
-            period=2024,
-        )
-        comp_2025 = ComputationResult(
-            output_fields=pa.table({
-                "household_id": pa.array(range(n), type=pa.int64()),
-                "income": pa.array([52000.0] * n),
-            }),
-            adapter_version="test-1.0.0",
-            period=2025,
-        )
-        decision = _make_minimal_decision_record("heating", n)
-
-        result = OrchestratorResult(
-            success=True,
-            yearly_states={
-                2024: YearState(
-                    year=2024,
-                    data={
-                        COMPUTATION_RESULT_KEY: comp_2024,
-                        DECISION_LOG_KEY: (decision,),
-                    },
-                    seed=42,
-                    metadata={},
-                ),
-                2025: YearState(
-                    year=2025,
-                    data={COMPUTATION_RESULT_KEY: comp_2025},
-                    seed=43,
-                    metadata={},
-                ),
-            },
-            errors=[],
-            failed_year=None,
-            metadata={
-                "start_year": 2024,
-                "end_year": 2025,
-                "seed": 42,
-                "step_pipeline": ["computation"],
-            },
-        )
-
-        panel = PanelOutput.from_orchestrator_result(result)
-
-        assert panel.table.num_rows == n * 2
-        assert "heating_chosen" in panel.table.column_names
-
-        year_2024_rows = panel.table.filter(pc.equal(panel.table.column("year"), 2024))
-        assert year_2024_rows.num_rows == n
-        assert not any(v is None for v in year_2024_rows.column("heating_chosen").to_pylist())
-
-        year_2025_rows = panel.table.filter(pc.equal(panel.table.column("year"), 2025))
-        assert year_2025_rows.num_rows == n
-        assert all(v is None for v in year_2025_rows.column("heating_chosen").to_pylist())
-        # All decision-injected columns are null-filled for the year without a record
-        assert all(v is None for v in year_2025_rows.column("heating_probabilities").to_pylist())
-        assert all(v is None for v in year_2025_rows.column("heating_utilities").to_pylist())
-        assert all(v is None for v in year_2025_rows.column("decision_domains").to_pylist())
-
-    def test_decision_column_in_second_year_only_fills_null_in_first(self) -> None:
-        """AC-1: permissive promotion fills decision columns absent in year-2024 with null."""
-        import pyarrow.compute as pc
-
-        n = 3
-        comp_2024 = ComputationResult(
-            output_fields=pa.table({
-                "household_id": pa.array(range(n), type=pa.int64()),
-                "income": pa.array([50000.0] * n),
-            }),
-            adapter_version="test-1.0.0",
-            period=2024,
-        )
-        comp_2025 = ComputationResult(
-            output_fields=pa.table({
-                "household_id": pa.array(range(n), type=pa.int64()),
-                "income": pa.array([52000.0] * n),
-            }),
-            adapter_version="test-1.0.0",
-            period=2025,
-        )
-        decision = _make_minimal_decision_record("heating", n)
-
-        result = OrchestratorResult(
-            success=True,
-            yearly_states={
-                2024: YearState(
-                    year=2024,
-                    data={COMPUTATION_RESULT_KEY: comp_2024},
-                    seed=42,
-                    metadata={},
-                ),
-                2025: YearState(
-                    year=2025,
-                    data={
-                        COMPUTATION_RESULT_KEY: comp_2025,
-                        DECISION_LOG_KEY: (decision,),
-                    },
-                    seed=43,
-                    metadata={},
-                ),
-            },
-            errors=[],
-            failed_year=None,
-            metadata={
-                "start_year": 2024,
-                "end_year": 2025,
-                "seed": 42,
-                "step_pipeline": ["computation"],
-            },
-        )
-
-        panel = PanelOutput.from_orchestrator_result(result)
-
-        assert panel.table.num_rows == n * 2
-        assert "heating_chosen" in panel.table.column_names
-
-        year_2024_rows = panel.table.filter(pc.equal(panel.table.column("year"), 2024))
-        assert year_2024_rows.num_rows == n
-        assert all(v is None for v in year_2024_rows.column("heating_chosen").to_pylist())
-        # All decision-injected columns are null-filled for the year without a record
-        assert all(v is None for v in year_2024_rows.column("heating_probabilities").to_pylist())
-        assert all(v is None for v in year_2024_rows.column("heating_utilities").to_pylist())
-        assert all(v is None for v in year_2024_rows.column("decision_domains").to_pylist())
-
-        year_2025_rows = panel.table.filter(pc.equal(panel.table.column("year"), 2025))
-        assert year_2025_rows.num_rows == n
-        assert not any(v is None for v in year_2025_rows.column("heating_chosen").to_pylist())
+    """Years with other columns, or with integers instead of decimals, still make one panel."""
 
     def test_output_column_in_first_year_only_fills_null_in_second(self) -> None:
-        """AC-2: non-decision branch promotes missing output columns with null."""
+        """Permissive concat promotes missing output columns with null."""
         import pyarrow.compute as pc
 
         n = 3
@@ -916,7 +682,6 @@ class TestConcatTablesSchemaMismatch:
             },
         )
 
-        # No decision records → non-decision branch (panel.py:163)
         panel = PanelOutput.from_orchestrator_result(result)
 
         assert panel.table.num_rows == n * 2
@@ -981,7 +746,7 @@ class TestConcatTablesSchemaMismatch:
         assert year_2025_rows.column("income").to_pylist() == [52000.5, 62000.5, 72000.5]
 
     def test_output_column_in_second_year_only_fills_null_in_first(self) -> None:
-        """AC-2: non-decision branch promotes missing output columns with null (symmetric case)."""
+        """Permissive concat promotes missing output columns with null (symmetric case)."""
         import pyarrow.compute as pc
 
         n = 3
@@ -1019,7 +784,6 @@ class TestConcatTablesSchemaMismatch:
             },
         )
 
-        # No decision records → non-decision branch (panel.py:163)
         panel = PanelOutput.from_orchestrator_result(result)
 
         assert panel.table.num_rows == n * 2
@@ -1035,67 +799,3 @@ class TestConcatTablesSchemaMismatch:
         # Year-2025 has subsidy_amount → non-null
         assert not any(v is None for v in year_2025_rows.column("subsidy_amount").to_pylist())
 
-    def test_int_float_type_mismatch_in_decision_branch_promotes_to_float(self) -> None:
-        """AC-3: permissive concat promotes int64/float64 mismatch to float64 in decision branch."""
-        import pyarrow.compute as pc
-
-        n = 3
-        comp_2024 = ComputationResult(
-            output_fields=pa.table({
-                "household_id": pa.array(range(n), type=pa.int64()),
-                "income": pa.array([50000, 60000, 70000], type=pa.int64()),
-            }),
-            adapter_version="test-1.0.0",
-            period=2024,
-        )
-        comp_2025 = ComputationResult(
-            output_fields=pa.table({
-                "household_id": pa.array(range(n), type=pa.int64()),
-                "income": pa.array([52000.5, 62000.5, 72000.5], type=pa.float64()),
-            }),
-            adapter_version="test-1.0.0",
-            period=2025,
-        )
-        decision = _make_minimal_decision_record("heating", n)
-
-        result = OrchestratorResult(
-            success=True,
-            yearly_states={
-                2024: YearState(
-                    year=2024,
-                    data={
-                        COMPUTATION_RESULT_KEY: comp_2024,
-                        DECISION_LOG_KEY: (decision,),
-                    },
-                    seed=42,
-                    metadata={},
-                ),
-                2025: YearState(
-                    year=2025,
-                    data={COMPUTATION_RESULT_KEY: comp_2025},
-                    seed=43,
-                    metadata={},
-                ),
-            },
-            errors=[],
-            failed_year=None,
-            metadata={
-                "start_year": 2024,
-                "end_year": 2025,
-                "seed": 42,
-                "step_pipeline": ["computation"],
-            },
-        )
-
-        # has_any_decision_columns=True → decision branch (panel.py:158)
-        panel = PanelOutput.from_orchestrator_result(result)
-
-        assert panel.table.num_rows == n * 2
-        # Permissive promotion widens to float64 specifically (not float16/float32)
-        assert panel.table.schema.field("income").type == pa.float64()
-        year_2024_rows = panel.table.filter(pc.equal(panel.table.column("year"), 2024))
-        assert year_2024_rows.num_rows == n
-        assert year_2024_rows.column("income").to_pylist() == [50000.0, 60000.0, 70000.0]
-        year_2025_rows = panel.table.filter(pc.equal(panel.table.column("year"), 2025))
-        assert year_2025_rows.num_rows == n
-        assert year_2025_rows.column("income").to_pylist() == [52000.5, 62000.5, 72000.5]

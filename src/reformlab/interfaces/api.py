@@ -698,9 +698,9 @@ def run_scenario(
         seed: Random seed for direct-scenario execution. For config-based execution,
             use RunConfig.seed instead.
         steps: Optional additional pipeline steps to append after the default
-            ComputationStep. For example, ``(VintageTransitionStep(vintage_config),)``.
+            ComputationStep. For example, ``(CarryForwardStep(config),)``.
         initial_state: Optional initial state dict passed to the orchestrator.
-            Keys are state slot names (e.g., ``"vintage_vehicle"``).
+            Keys are state slot names (e.g., ``"inflation_factor"``).
         skip_memory_check: Skip memory preflight check.
         baseline: Baseline scenario for reform resolution. Required when
             passing a ReformScenario without a registry-resolvable baseline_ref.
@@ -747,7 +747,7 @@ def run_scenario(
                 field_path="steps",
                 expected="tuple of PipelineStep instances or None",
                 actual=f"{type(steps).__name__}",
-                fix="Pass steps as a tuple, e.g. steps=(VintageTransitionStep(config),)",
+                fix="Pass steps as a tuple, e.g. steps=(CarryForwardStep(config),)",
             )
         for i, step in enumerate(steps):
             is_callable = callable(step)

@@ -7,11 +7,10 @@ license = "AGPL-3.0-or-later"
 requires-python = ">=3.13"
 dependencies = [
     "jsonschema>=4.23.0",
-    "marimo>=0.20.4",
     "matplotlib>=3.8.0",
+    "numpy>=2.0",
     "pyarrow>=18.0.0",
     "pyyaml>=6.0.2",
-    "scipy>=1.14.0",
 ]
 
 [project.optional-dependencies]
@@ -95,10 +94,6 @@ ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 module = ["fastapi", "fastapi.*", "uvicorn", "uvicorn.*", "starlette", "starlette.*"]
-ignore_missing_imports = true
-
-[[tool.mypy.overrides]]
-module = ["scipy", "scipy.*"]
 ignore_missing_imports = true
 
 [tool.coverage.run]

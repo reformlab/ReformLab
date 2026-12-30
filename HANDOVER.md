@@ -113,7 +113,7 @@ Retiré : la page `live-policy-catalog` de la documentation et son exemple. Ils 
 
 Une case dans l'étape Scénario : les ménages achètent des voitures électriques et quittent le gaz et le fioul au fil des ans. Seule `fr-deciles-2017` le permet, à partir de 2023. Méthode, contrôles et limites : `_sources.md` de cette population.
 
-- Le calcul est nouveau : `src/reformlab/investment/`, par dixième, sans tirage au sort. Les valeurs de l'ancien code (`discrete_choice/`, `calibration/`) n'avaient pas de source ; aucune n'est reprise.
+- Le calcul est nouveau : `src/reformlab/investment/`, par dixième, sans tirage au sort. Les valeurs de l'ancien code n'avaient pas de source ; aucune n'est reprise.
 - Chaque valeur est dans `investment.json`, avec sa source ou sa mention d'hypothèse. Sept hypothèses qui complètent une valeur mesurée n'ont pas de fourchette, et l'écran le dit. L'écran et le manifeste les montrent toutes. Pour changer une valeur : ce fichier, puis les tests.
 - Preuve : `tests/acceptance/test_investment_decisions.py`. Le parc électrique calculé pour 2024 à 2026 retombe sur la statistique à 0,05 point près.
 - Une taxe de 100 €/t change peu les achats (8,28 % de voitures électriques en 2035 au lieu de 8,13 %). La recette, elle, baisse avec le parc qui brûle du carburant : 9,9 Md€ en 2035 au lieu de 11,2 en 2026.
@@ -134,8 +134,11 @@ Décidé par Lucas le 30 décembre 2026 : un code qu'un auditeur lit en entier, 
 
 - **Modèle d'investissement**. Lucas, le 30 décembre 2026 : c'est un logit, donc un module à part ; tout le reste est dans le calibrage, c'est-à-dire quels paramètres on prend et ce qu'on utilise. Enlever le redondant, sans rien perdre d'utile.
   - Fait : `investment/` sépare le logit (`logit.py`), les valeurs et leur rôle (`calibration.py`), les achats de chaque année (`purchases.py`) et le calcul (`run.py`). Les chiffres n'ont pas changé.
-  - `discrete_choice/`, `calibration/` et `vintage/` refont le même logit ménage par ménage, en 7 100 lignes, sans donnée réelle. À reprendre avant de les retirer : le choix entre plus de deux options, le tirage reproductible par ménage, les constantes calées sur des taux observés selon l'équipement de départ, le contrôle sur des années laissées de côté, l'âge des voitures et le tri de ceux qui achètent dans l'année.
-  - À ne pas reprendre : la sensibilité au coût calée sur des parts observées (elles ne la disent pas), le double mode de paramètres, les coûts et valeurs sans source.
+  - `discrete_choice/`, `calibration/` et `vintage/` refaisaient ce logit ménage par ménage, en 7 100 lignes, avec des coûts et des valeurs sans source. Retirés ; le dernier commit qui les contient est `4859c9e`.
+  - Repris dans `logit.py`, pour une population de vrais ménages (lot 6) : le choix entre plusieurs options (`shares`), les constantes calées sur des parts observées, par équipement de départ si besoin (`calibrate`), le tirage reproductible (`draw`). Mêmes probabilités que l'ancien code à 10⁻¹⁵ près. Le contrôle sur des années laissées de côté est dans `tests/investment/` : calé sur 2022 et 2023, le modèle annonce le parc électrique de 2026.
+  - À écrire quand la population portera l'âge des équipements : chaque année ils vieillissent d'un an, une part est remplacée, et seuls ceux qui remplacent ou achètent choisissent.
+  - Non repris, exprès : la sensibilité au coût calée sur des parts observées, qui ne la disent pas. Elle vient d'études.
+  - Les champs `taste_parameters` et `technology_set` du manifeste sont toujours vides. Les retirer quand le lot 6 change ce format : les calculs déjà enregistrés ne se reliraient plus.
 - **Code que rien n’utilise** : ce que seuls les `__init__` importent encore. L’historique git le garde. Fait : `templates/{feebate,rebate,subsidy}/`, qui additionnaient les lignes sans leur poids.
 - **Tests** : un test par règle. Retirer ceux qui répètent un autre, qui vérifient un appel simulé plutôt qu'un résultat, ou qui portent sur du code retiré. Ne jamais retirer le seul test d'une règle.
 - **Redondances** : l'export d'un résultat était écrit quatre fois, il l'est une seule fois (`/api/results/{id}/export/{csv ou parquet}`).
