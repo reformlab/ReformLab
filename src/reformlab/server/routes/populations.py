@@ -35,6 +35,8 @@ from reformlab.server.models import (
     ColumnProfileCategorical,
     ColumnProfileEntry,
     ColumnProfileNumeric,
+    InvestmentDecisionsResponse,
+    InvestmentParameter,
     NumericColumnComparison,
     PopulationComparisonResponse,
     PopulationCrosstabResponse,
@@ -1189,6 +1191,38 @@ async def crosstab_population(
 # =============================================================================
 # Upload endpoint — Task 20.7.5
 # =============================================================================
+
+
+@router.get("/{population_id}/investment-decisions", response_model=InvestmentDecisionsResponse)
+async def describe_investment_decisions(population_id: str) -> InvestmentDecisionsResponse:
+    """Say whether households can buy cars and heating systems, and with which values."""
+    from reformlab.templates.carbon_tax.investment import INVESTMENT_FILE, load_investment
+
+    file_path = _find_population_file(population_id)
+    if file_path is None:
+        raise HTTPException(
+            status_code=404,
+            detail={
+                "what": f"Population '{population_id}' not found",
+                "why": "No population file exists for this ID",
+                "fix": "Check available populations via GET /api/populations",
+            },
+        )
+    path = file_path.parent / INVESTMENT_FILE
+    if not path.exists():
+        return InvestmentDecisionsResponse(
+            available=False, why="This population does not describe cars and heating systems."
+        )
+    investment = load_investment(path)
+    return InvestmentDecisionsResponse(
+        available=True,
+        first_year=investment.first_year,
+        parameters=[
+            InvestmentParameter(**entry, tested_range=investment.tested_range(entry["name"]))
+            for entry in investment.parameters
+        ],
+        assumptions=list(investment.assumptions),
+    )
 
 
 @router.post("/upload", response_model=PopulationUploadResponse)

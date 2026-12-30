@@ -80,9 +80,6 @@ export function createTestScenario(overrides?: Partial<WorkspaceScenario>): Work
       startYear: 2025,
       endYear: 2030,
       seed: 42,
-      investmentDecisionsEnabled: false,
-      logitModel: null,
-      discountRate: 0.03,
     },
     policyType: "carbon-tax",
     lastRunId: null,
@@ -191,9 +188,6 @@ export const defaultEngineConfig = {
   startYear: 2025,
   endYear: 2030,
   seed: 42,
-  investmentDecisionsEnabled: false,
-  logitModel: null,
-  discountRate: 0.03,
 };
 
 /**
@@ -203,21 +197,6 @@ export const alternativeEngineConfig = {
   startYear: 2026,
   endYear: 2035,
   seed: 123,
-  investmentDecisionsEnabled: false,
-  logitModel: null,
-  discountRate: 0.04,
-};
-
-/**
- * Scenario config with investment decisions enabled (for future testing).
- */
-export const investmentEngineConfig = {
-  startYear: 2025,
-  endYear: 2030,
-  seed: 42,
-  investmentDecisionsEnabled: true,
-  logitModel: "multinomial_logit" as const,
-  discountRate: 0.03,
 };
 
 // ============================================================================

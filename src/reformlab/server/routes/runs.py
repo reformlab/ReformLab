@@ -31,8 +31,9 @@ from reformlab.server.routes.portfolios import _build_portfolio
 
 if TYPE_CHECKING:
     from reformlab.computation.adapter import ComputationAdapter
-    from reformlab.interfaces.api import SimulationResult
+    from reformlab.interfaces.api import ScenarioConfig, SimulationResult
     from reformlab.server.result_store import ResultStore
+    from reformlab.templates.carbon_tax.investment import InvestmentRun
     from reformlab.templates.portfolios.portfolio import PolicyPortfolio
     from reformlab.templates.registry import ScenarioRegistry
 
@@ -69,6 +70,10 @@ async def run_simulation(
     adapter = _select_adapter(body)
     population_path, population_source = _resolve_population(body.population_id)
     template_name = body.template_name or ""
+    law_adapter = adapter
+    investment = _investment_run(body, policy_set, population_path) if body.investment_decisions else None
+    if investment is not None:
+        adapter, law_adapter = investment.adapters(adapter)
 
     run_id = str(uuid.uuid4())
     started_at = datetime.now(timezone.utc).isoformat()
@@ -97,13 +102,15 @@ async def run_simulation(
             result = _run_single_scenario(
                 body=body,
                 adapter=adapter,
-                template_name=template_name,
                 population_path=population_path,
                 population_source=population_source,
             )
 
         if body.runtime_mode == "live":
-            result = _with_comparison(result, body, adapter, population_path)
+            result = _with_comparison(result, body, law_adapter, population_path)
+        if investment is not None:
+            assumptions = [*result.manifest.assumptions, investment.entry()]
+            result = replace(result, manifest=replace(result.manifest, assumptions=assumptions))
 
         _log_runtime_mode_mismatch(result, body.runtime_mode, run_id)
         result = _with_population_provenance(
@@ -209,15 +216,28 @@ def _run_single_scenario(
     *,
     body: RunRequest,
     adapter: ComputationAdapter,
-    template_name: str,
     population_path: Path | None,
     population_source: str | None,
 ) -> SimulationResult:
     """Execute the single-policy scenario path."""
-    from reformlab.interfaces.api import RunConfig, ScenarioConfig, run_scenario
+    from reformlab.interfaces.api import RunConfig, run_scenario
 
-    scenario_config = ScenarioConfig(
-        template_name=template_name,
+    run_config = RunConfig(
+        scenario=_scenario_config(body, population_path, population_source),
+        seed=body.seed,
+        runtime_mode=body.runtime_mode,
+    )
+    return run_scenario(run_config, adapter=adapter)
+
+
+def _scenario_config(
+    body: RunRequest, population_path: Path | None, population_source: str | None = None
+) -> ScenarioConfig:
+    """Describe a run of one policy: the template, and the parameters that replace its own."""
+    from reformlab.interfaces.api import ScenarioConfig
+
+    return ScenarioConfig(
+        template_name=body.template_name or "",
         policy=body.policy,
         start_year=body.start_year,
         end_year=body.end_year,
@@ -228,12 +248,43 @@ def _run_single_scenario(
         population_source=population_source,  # Story 23.3 / AC-2
         policy_type=body.policy_type,
     )
-    run_config = RunConfig(
-        scenario=scenario_config,
-        seed=body.seed,
-        runtime_mode=body.runtime_mode,
-    )
-    return run_scenario(run_config, adapter=adapter)
+
+
+def _investment_run(
+    body: RunRequest, policy_set: PolicyPortfolio | None, population_path: Path | None
+) -> InvestmentRun:
+    """Prepare what households buy during the run, or refuse with the reason."""
+    from reformlab.interfaces.api import load_population, resolve_policy
+    from reformlab.templates.carbon_tax.investment import INVESTMENT_FILE, InvestmentRun, load_investment
+    from reformlab.templates.schema import CarbonTaxParameters
+
+    def refused(why: str, fix: str) -> HTTPException:
+        what = "Investment decisions cannot be simulated"
+        return HTTPException(status_code=422, detail={"what": what, "why": why, "fix": fix})
+
+    fix = "Choose the population fr-deciles-2017, or run without investment decisions"
+    if population_path is None:
+        raise refused("No population was chosen", fix)
+    path = population_path.parent / INVESTMENT_FILE
+    if not path.exists():
+        raise refused(f"Population '{body.population_id}' does not describe cars and heating systems", fix)
+    if body.runtime_mode != "live":
+        raise refused("Outputs computed elsewhere are only read back", "Run in live mode")
+    policies = [config.policy for config in policy_set.policies] if policy_set else []
+    if policy_set is None:
+        policies = [resolve_policy(_scenario_config(body, population_path))]
+    taxes = [policy for policy in policies if isinstance(policy, CarbonTaxParameters)]
+    if len(taxes) < len(policies):
+        raise refused("Only a carbon tax changes what households buy here", "Keep only carbon taxes")
+    try:
+        return InvestmentRun(
+            load_investment(path),
+            load_population(population_path).tables["default"],
+            tuple(taxes),
+            range(body.start_year, body.end_year + 1),
+        )
+    except ValueError as exc:
+        raise refused(str(exc), "Start the run later, or run without investment decisions") from exc
 
 
 def _with_comparison(

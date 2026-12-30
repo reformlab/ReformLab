@@ -41,11 +41,6 @@ describe("ContextualHelpPanel", () => {
     expect(screen.getByText("Comparison Dashboard")).toBeInTheDocument();
   });
 
-  it("renders Behavioral Decisions title for results/decisions sub-view", () => {
-    render(<ContextualHelpPanel activeStage="results" activeSubView="decisions" />);
-    expect(screen.getByText("Behavioral Decisions")).toBeInTheDocument();
-  });
-
   it("renders Population Builder title for population/data-fusion sub-view", () => {
     render(<ContextualHelpPanel activeStage="population" activeSubView="data-fusion" />);
     expect(screen.getByText("Population Builder")).toBeInTheDocument();

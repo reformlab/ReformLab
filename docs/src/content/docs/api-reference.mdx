@@ -82,10 +82,14 @@ portfolio_name: str | None
 policies: list[PortfolioPolicyRequest] | None
 policy_type: str | None
 compare_with: "current_law" | "no_carbon_tax" = "current_law"
+investment_decisions: bool = False
 ```
 
 `compare_with` sets the starting point of the effects on households: the carbon tax in force in France, or no
 carbon tax at all. The manifest records it.
+
+`investment_decisions` lets households buy electric cars and leave gas and oil over the years, a little faster with a
+higher carbon tax. It needs a population that describes them.
 
 `policies` simulates several policies together without saving them first. `portfolio_name` alone simulates a
 saved set; with `policies`, it only names them.
@@ -332,6 +336,7 @@ portfolio_name: str | None
 | `POST` | `/api/indicators/fiscal` | Compute fiscal indicators (revenue, cost, balance) |
 | `POST` | `/api/indicators/effects` | Mean change in household income by year and tenth of income, and change in the State budget |
 | `POST` | `/api/indicators/sensitivity` | The same effects with each documented variant of the inputs |
+| `POST` | `/api/indicators/investment` | Electric cars, and homes heated with gas and oil, by year and tenth, for a run with investment decisions |
 
 <details>
 <summary>Request and response models</summary>
@@ -450,6 +455,7 @@ lists what it lacks for a carbon tax; when the list is not empty, a run is refus
 | `GET` | `/api/populations` | List the populations: shipped, uploaded, and merged from public sources |
 | `GET` | `/api/populations/{id}/preview` | Rows of the table |
 | `GET` | `/api/populations/{id}/profile` | Distribution of each column, counted in rows and, when the table has a weight, in households |
+| `GET` | `/api/populations/{id}/investment-decisions` | Whether purchases of cars and heating systems can be simulated, and every value used with its source |
 | `GET` | `/api/populations/{id}/crosstab` | Two columns crossed; `count=rows` or `count=households` |
 | `POST` | `/api/populations/upload` | Add a CSV or Parquet file |
 | `DELETE` | `/api/populations/{id}` | Delete an uploaded or merged population |
@@ -465,38 +471,6 @@ name: str
 households: int   # number of rows
 source: str
 year: int         # 0 when the file does not say
-```
-
-</details>
-
----
-
-### Decisions — `/api/decisions`
-
-| Method | Path | Description |
-|--------|------|-------------|
-| `POST` | `/api/decisions/summary` | Generate behavioral decision summary for a run |
-
-<details>
-<summary>Request and response models</summary>
-
-**DecisionSummaryRequest**
-
-```python
-run_id: str
-domain_name: str | None         # None = all domains
-group_by: str | None            # "decile" or None
-group_value: str | None         # e.g., "3" for D3; None = all
-year: int | None                # If set, include mean probabilities
-```
-
-**DecisionSummaryResponse**
-
-```python
-run_id: str
-domains: list[DomainSummary]    # Per-domain yearly outcomes
-metadata: dict[str, Any]
-warnings: list[str]
 ```
 
 </details>

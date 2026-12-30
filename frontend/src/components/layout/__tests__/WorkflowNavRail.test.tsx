@@ -84,7 +84,7 @@ describe("WorkflowNavRail - completion state", () => {
     const activeScenario = {
       id: "s1", name: "S", version: "1.0", status: "ready", isBaseline: false,
       baselineRef: null, portfolioName: "p1", populationIds: [],
-      engineConfig: { startYear: 2025, endYear: 2030, seed: null, investmentDecisionsEnabled: false, logitModel: null as null, discountRate: 0.03 },
+      engineConfig: { startYear: 2025, endYear: 2030, seed: null},
       policyType: null, lastRunId: null,
       stageTouched: { policies: true }, // Story 27.6: stage must be touched for completion
     };
@@ -105,7 +105,7 @@ describe("WorkflowNavRail - completion state", () => {
     const activeScenario = {
       id: "s1", name: "S", version: "1.0", status: "ready", isBaseline: false,
       baselineRef: null, portfolioName: null, populationIds: [],
-      engineConfig: { startYear: 2025, endYear: 2030, seed: null, investmentDecisionsEnabled: false, logitModel: null as null, discountRate: 0.03 },
+      engineConfig: { startYear: 2025, endYear: 2030, seed: null},
       policyType: null, lastRunId: null,
       stageTouched: { results: true }, // Story 27.6: stage must be touched for completion
     };
@@ -136,7 +136,7 @@ describe("WorkflowNavRail - summary lines", () => {
     const activeScenario = {
       id: "s1", name: "S", version: "1.0", status: "ready", isBaseline: false,
       baselineRef: null, portfolioName: "carbon-transition", populationIds: [],
-      engineConfig: { startYear: 2025, endYear: 2030, seed: null, investmentDecisionsEnabled: false, logitModel: null as null, discountRate: 0.03 },
+      engineConfig: { startYear: 2025, endYear: 2030, seed: null},
       policyType: null, lastRunId: null,
       stageTouched: { policies: true }, // Story 27.6: stage must be touched for completion
     };
@@ -239,8 +239,6 @@ describe("WorkflowNavRail - Not started state (Story 27.6)", () => {
       baselineRef: null, portfolioName: null, populationIds: [],
       engineConfig: {
         startYear: 2025, endYear: 2030, seed: null,
-        investmentDecisionsEnabled: null, // NEW: null = not started
-        logitModel: null, discountRate: 0.03,
       },
       policyType: null, lastRunId: null,
       stageTouched: {}, // NEW: no stages touched
@@ -275,8 +273,6 @@ describe("WorkflowNavRail - Not started state (Story 27.6)", () => {
       baselineRef: null, portfolioName: null, populationIds: ["fr-synthetic-2024"],
       engineConfig: {
         startYear: 2025, endYear: 2030, seed: null,
-        investmentDecisionsEnabled: null,
-        logitModel: null, discountRate: 0.03,
       },
       policyType: null, lastRunId: null,
       stageTouched: { population: true }, // Only population touched
@@ -296,7 +292,7 @@ describe("WorkflowNavRail - Not started state (Story 27.6)", () => {
     const scenario = (startYear: number, endYear: number, engine: boolean) => ({
       id: "s1", name: "S", version: "1.0", status: "ready", isBaseline: false,
       baselineRef: null, portfolioName: null, populationIds: ["fr-synthetic-2024"],
-      engineConfig: { startYear, endYear, seed: null, investmentDecisionsEnabled: null, logitModel: null, discountRate: 0.03 },
+      engineConfig: { startYear, endYear, seed: null},
       policyType: null, lastRunId: null,
       stageTouched: { population: true, engine },
     });
@@ -363,7 +359,7 @@ describe("WorkflowNavRail - Population sub-steps (Story 27.8)", () => {
     const activeScenario = {
       id: "s1", name: "S", version: "1.0", status: "ready", isBaseline: false,
       baselineRef: null, portfolioName: null, populationIds: [],
-      engineConfig: { startYear: 2025, endYear: 2030, seed: null, investmentDecisionsEnabled: false, logitModel: null as null, discountRate: 0.03 },
+      engineConfig: { startYear: 2025, endYear: 2030, seed: null},
       policyType: null, lastRunId: null,
     };
     render(<WorkflowNavRail {...baseProps({ activeStage: "population", activeScenario })} />);
@@ -388,7 +384,7 @@ describe("WorkflowNavRail - Population sub-steps (Story 27.8)", () => {
     const activeScenario = {
       id: "s1", name: "S", version: "1.0", status: "ready", isBaseline: false,
       baselineRef: null, portfolioName: null, populationIds: ["fr-synthetic-2024"],
-      engineConfig: { startYear: 2025, endYear: 2030, seed: null, investmentDecisionsEnabled: false, logitModel: null as null, discountRate: 0.03 },
+      engineConfig: { startYear: 2025, endYear: 2030, seed: null},
       policyType: null, lastRunId: null,
     };
     render(<WorkflowNavRail {...baseProps({ activeStage: "population", activeScenario })} />);

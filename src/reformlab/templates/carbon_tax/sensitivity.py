@@ -127,22 +127,40 @@ def _read_variants(entries: list[dict[str, Any]]) -> Iterator[Variant]:
         yield variant
 
 
-def _rate_paid(
+def _kg_per_unit(column: str) -> float:
+    """Return the CO2 released by one unit of an energy column."""
+    factors = {category: value for category, value, _, _ in HOUSEHOLD_FUEL_FACTORS}
+    return factors[ENERGY_COLUMN_TO_FACTOR[column]]
+
+
+def scale_energy(population: pa.Table, factors: Mapping[str, np.ndarray]) -> pa.Table:
+    """Multiply the energy columns that a population has, by one number or one per row."""
+    for column, factor in factors.items():
+        if column in population.column_names:
+            quantity = pc.cast(population.column(column), pa.float64()).to_numpy()
+            population = population.set_column(
+                population.schema.get_field_index(column), column, pa.array(quantity * factor)
+            )
+    return population
+
+
+def rate_paid(
     population: pa.Table,
     policies: Sequence[CarbonTaxParameters],
     year: int,
     deciles: pa.Array,
     column: str,
-    kg_per_unit: float,
 ) -> np.ndarray:
     """Return what each row pays for one more tonne of CO2 from one fuel, in EUR.
 
     Coverage, exemptions and rates by tenth all count, and several taxes add up.
     """
+    nothing = pa.array([0.0] * population.num_rows)
     one_tonne = pa.table(
         {
             "household_id": population.column("household_id"),
-            column: pa.array([1000 / kg_per_unit] * population.num_rows),
+            **dict.fromkeys(ENERGY_COLUMN_TO_FACTOR, nothing),
+            column: pa.array([1000 / _kg_per_unit(column)] * population.num_rows),
         }
     )
     emission_index = household_fuel_emission_index(year)
@@ -163,7 +181,6 @@ def _apply(
     deciles: pa.Array,
 ) -> pa.Table:
     """Return the population with the energy use this variant implies under the policies."""
-    kg_per_unit = {category: value for category, value, _, _ in HOUSEHOLD_FUEL_FACTORS}
     factors = {column: np.asarray(factor, float) for column, factor in variant.scale.items()}
     for column, factor in factors.items():
         if factor.ndim and len(factor) != population.num_rows:
@@ -172,19 +189,13 @@ def _apply(
                 f"but the population has {population.num_rows} rows"
             )
     for column, response in variant.price_response.items():
-        kg = kg_per_unit[ENERGY_COLUMN_TO_FACTOR[column]]
-        rate = _rate_paid(population, policies, year, deciles, column, kg)
+        kg = _kg_per_unit(column)
+        rate = rate_paid(population, policies, year, deciles, column)
         added_tax = (rate - variant.observed_rate) * kg / 1000 * (1 + variant.vat)
         reaction = (1 + added_tax / response.price) ** response.elasticity
         factors[column] = factors.get(column, np.asarray(1.0)) * reaction
 
-    for column, factor in factors.items():
-        if column in population.column_names:
-            quantity = pc.cast(population.column(column), pa.float64()).to_numpy()
-            population = population.set_column(
-                population.schema.get_field_index(column), column, pa.array(quantity * factor)
-            )
-    return population
+    return scale_energy(population, factors)
 
 
 def _simulate(
@@ -211,11 +222,14 @@ def carbon_tax_sensitivity(
     variants: Sequence[Variant],
     *,
     reference: Sequence[CarbonTaxParameters] = (),
+    equipment: tuple[Mapping[str, np.ndarray], Mapping[str, np.ndarray]] = ({}, {}),
 ) -> list[VariantResult]:
     """Simulate one year of carbon taxes with the central inputs, then each variant.
 
     Several taxes add up, as in a run of a policy set. The effect is the difference with
     the taxes of ``reference``, computed with the same variant; by default, no carbon tax.
+    ``equipment`` multiplies energy columns, under the policies then under the reference: it
+    is how cars and heating systems bought over the years change what is taxed.
     """
     central = Variant(CENTRAL, "Inputs of the population, unchanged", "population file")
     weights = household_weights(population)
@@ -223,13 +237,15 @@ def carbon_tax_sensitivity(
     income_deciles = assign_income_deciles(income, weights)
     deciles = np.asarray(income_deciles)
 
+    with_policies, with_reference = (scale_energy(population, factors) for factors in equipment)
+
     results = []
     for variant in (central, *variants):
         tax, effect = _simulate(
-            _apply(population, variant, policies, year, income_deciles), policies, year
+            _apply(with_policies, variant, policies, year, income_deciles), policies, year
         )
         _, effect_of_reference = _simulate(
-            _apply(population, variant, reference, year, income_deciles), reference, year
+            _apply(with_reference, variant, reference, year, income_deciles), reference, year
         )
         effect -= effect_of_reference
 

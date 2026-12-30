@@ -1094,7 +1094,7 @@ Reference: `_bmad-output/implementation-artifacts/30-2-default-scenario-name-fro
 
 ### Story 30.3: Technology-step fixes: clear/reset control, dynamic alternative counts, real population incumbents
 
-**Status:** backlog
+**Status:** closed. The wizard and its five steps are removed: one choice in the Scenario stage shows every value with its source (HANDOVER.md, lot 4)
 **Dependencies:** None
 
 The Investment-Decisions technology step has three defects that combine to block users: (1) once the default French technology set is loaded, there is no control to clear/reset it back to null, so a user who picked it cannot back out; (2) the "5 heating, 6 vehicle" counts are hard-coded strings rather than derived from the loaded set; and (3) `populationIncumbents` is stubbed to empty sets behind a deferred Story 28.4 TODO, so the population-aware badges/warnings never reflect real data. Add a clear/reset affordance, derive alternative counts from the actual technology set, and wire real population incumbents from the active population. Confirm whether a validation check is also needed so progression isn't silently blocked.
@@ -1103,7 +1103,7 @@ Reference: `_bmad-output/implementation-artifacts/30-3-technology-step-clear-dyn
 
 ### Story 30.4: Investigate & restore the dedicated Investment Decisions stage (EPIC-26 five-stage regression)
 
-**Status:** backlog
+**Status:** closed. The wizard and its five steps are removed: one choice in the Scenario stage shows every value with its source (HANDOVER.md, lot 4)
 **Dependencies:** Story 30.3
 
 EPIC-26 (stories 26-1 "migrate nav rail to five stages" and 26-2 "extract Investment Decisions into a dedicated Stage 3") is marked `done` in `sprint-status.yaml`, but `workspace.ts` `STAGES` currently defines only four stages and Investment Decisions is embedded inside the Engine/Scenario stage via `InvestmentDecisionsWizard`. **Investigation-first:** before changing UI, determine via git history whether the five-stage work was implemented and later reverted, or whether 26-1/26-2 were closed without the dedicated stage ever shipping. Document the finding. Then restore Investment Decisions as a dedicated stage consistent with EPIC-26's `UX-DR6`/`UX-DR11` intent (five-stage nav rail; Investment Decisions as Stage 3, optional and skippable when disabled), reconciling the sprint-status records with reality.

@@ -38,6 +38,7 @@ export function effectsOf({
       weighted,
       compared_with: comparedWith,
       current_law_rate: comparedWith === "current_law" ? 44.6 : null,
+      investment_decisions: false,
     },
   };
 }

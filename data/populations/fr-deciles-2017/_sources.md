@@ -57,6 +57,43 @@ Une variante à la fois, dans `sensitivity.json`. C'est une plage de sensibilit�
 - Les facteurs d'émission du gaz et du fioul ne varient pas, faute d'une seconde source.
 - La fourchette ne couvre pas ce qui a changé depuis 2017 (véhicules, chauffage, prix, revenus). Ces changements peuvent compter davantage que la fourchette elle-même.
 
+## Achats de voitures et de chauffages
+
+Au choix de l'utilisateur, les ménages achètent des voitures et des chauffages au fil des ans. `investment.json` donne chaque valeur avec sa source, ou avec sa mention d'hypothèse et sa fourchette. L'écran et le manifeste les reprennent.
+
+- **Voitures** : le parc électrique de chaque dixième part du 1er janvier 2023. Chaque année, une partie des voitures est remplacée par des neuves ou des occasions, dont une part électrique. Une voiture électrique est remplacée aussi souvent qu'une autre.
+- **Chauffage** : la part des logements au gaz et au fioul suit la statistique jusqu'en 2024, puis continue comme en 2024.
+- **Taxe** : l'écart avec la taxe en vigueur change le coût de chaque achat, donc la part de ceux qui choisissent l'électrique ou quittent le gaz (modèle logit). Avec la taxe en vigueur, rien ne change.
+- **Énergie taxée** : celle de 2017, multipliée par la part de l'équipement qui brûle encore du carburant, du fioul ou du gaz, rapportée à celle de 2017.
+
+Voitures électriques parmi celles des ménages, au 1er janvier :
+
+| | 2023 | 2024 | 2025 | 2026 |
+| --- | --- | --- | --- | --- |
+| Calculé | 1,25 % | 1,76 % | 2,29 % | 2,81 % |
+| Publié (SDES, parc des particuliers) | 1,20 % | 1,74 % | 2,27 % | 2,76 % |
+
+- L'écart de départ vient des voitures dont le niveau de vie du propriétaire est inconnu : la table par dixième les laisse de côté.
+- Ce contrôle porte sur le calcul du parc à partir des achats, pas sur la réaction à la taxe. Les parts de logements au gaz et au fioul jusqu'en 2024 sont des données d'entrée : les retrouver ne prouve rien.
+- La réaction des acheteurs de voitures est contrôlée à part. Retirer le bonus de 2022 (5 375 € par voiture) ferait baisser les ventes de voitures électriques de 20 % ; l'Institut des politiques publiques trouve 19 % (juin 2026, tableau 4.1). La sensibilité vient de la même étude : le calcul est donc cohérent avec elle, sans la confirmer.
+- La réaction des ménages qui changent de chauffage n'a été comparée à aucun résultat observé.
+
+Effet d'une taxe de 100 €/t dès 2026, en 2035 :
+
+| | Loi actuelle | 100 €/t | Fourchette à 100 €/t |
+| --- | --- | --- | --- |
+| Voitures électriques | 8,13 % | 8,28 % | 8,02 à 16,24 % |
+| Logements au gaz | 28,78 % | 28,39 % | 22,25 à 32,81 % |
+
+La taxe change donc peu les achats. La fourchette vient surtout de ce que les ménages achèteront de toute façon.
+
+Limites propres à ces achats :
+
+- La taxe change le choix au moment d'un achat, pas la date de l'achat, ni l'usage de la voiture ou du chauffage.
+- L'effet sur le revenu ne compte ni le prix de la voiture ou du chauffage, ni l'énergie économisée ou achetée à la place.
+- La variante « réaction des ménages » (S10) s'ajoute aux achats. Une partie de cette réaction est peut-être déjà dans les achats.
+- Règlement (UE) 2023/851 : la fin des voitures neuves émettant du CO2 en 2035 n'est qu'une borne haute, car sa révision était en discussion fin 2026. À revérifier.
+
 ## Méthode
 
 - **Carburants** : dépense moyenne par ménage (S3) divisée par le prix à la pompe, au partage essence et gazole des voitures (S4). Le même partage est appliqué à tous les dixièmes, faute de donnée. Prix de l'essence : SP95. Contrôle : ces 31,95 milliards de litres contiennent environ 26,1 Mtep, contre 26,4 Mtep d'énergie pour les déplacements des ménages dans S3 (figure 5.2.1), soit 1 % d'écart.

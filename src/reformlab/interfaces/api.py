@@ -979,7 +979,7 @@ def _sanitize_error_text(value: str) -> str:
     return cleaned.strip(" :-")
 
 
-def _resolve_policy(scenario: ScenarioConfig) -> PolicyParameters:
+def resolve_policy(scenario: ScenarioConfig) -> PolicyParameters:
     """Build the typed policy: the template's parameters, then the scenario's."""
     from reformlab.computation.types import deserialize_policy, serialize_policy
     from reformlab.templates.packs import find_template
@@ -1946,7 +1946,7 @@ def _execute_orchestration(
     from reformlab.orchestrator.types import OrchestratorResult, YearState
     from reformlab.templates.workflow import WorkflowResult
 
-    typed_policy = _resolve_policy(scenario)
+    typed_policy = resolve_policy(scenario)
 
     # Story 24.2: Translate domain policy for live execution
     typed_policy = _translate_policy_for_live_execution(typed_policy, scenario.template_name)

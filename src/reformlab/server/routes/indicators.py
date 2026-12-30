@@ -7,6 +7,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Any
 
+import numpy as np
 from fastapi import APIRouter, Depends, HTTPException
 
 from reformlab.data.weights import WEIGHT_COLUMN
@@ -96,6 +97,7 @@ async def compute_effects(
     from reformlab.indicators.effects import household_effects
     from reformlab.server.population_resolver import PopulationResolutionError
     from reformlab.templates.carbon_tax.current_law import current_law_rate
+    from reformlab.templates.carbon_tax.investment import recorded_investment
 
     metadata = _metadata_or_404(body.run_id, store)
     result = _result_or_409(body.run_id, cache, store)
@@ -135,6 +137,49 @@ async def compute_effects(
             "weighted": WEIGHT_COLUMN in result.panel_output.table.column_names,
             "compared_with": "no_carbon_tax" if law_rate is None else "current_law",
             "current_law_rate": law_rate,
+            "investment_decisions": recorded_investment(result.manifest.assumptions) is not None,
+        },
+        warnings=[],
+        excluded_count=0,
+    )
+
+
+@router.post("/investment", response_model=IndicatorResponse)
+async def read_investment(
+    body: IndicatorRequest,
+    cache: ResultCache = Depends(get_result_cache),
+    store: ResultStore = Depends(get_result_store),
+) -> IndicatorResponse:
+    """Cars and heating systems of households each year, in %, with the policies and with today's law."""
+    from reformlab.templates.carbon_tax.investment import recorded_investment
+
+    _metadata_or_404(body.run_id, store)
+    result = _result_or_409(body.run_id, cache, store)
+    recorded = recorded_investment(result.manifest.assumptions)
+    if recorded is None:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "what": f"No cars and heating systems for run '{body.run_id}'",
+                "why": "It was run without investment decisions",
+                "fix": "Turn on investment decisions in the scenario, then run it again",
+            },
+        )
+    rows: list[dict[str, Any]] = []
+    for year, equipment in recorded["equipment"].items():
+        for name, shares in equipment.items():
+            percent = {key: np.multiply(share, 100).tolist() for key, share in shares.items()}
+            for key in ("policies", "current_law"):
+                by_tenth = percent.pop(f"{key}_by_tenth")
+                percent |= {f"{key}_d{tenth}": share for tenth, share in enumerate(by_tenth, start=1)}
+            rows.append({"equipment": name, "year": int(year), **percent})
+    return IndicatorResponse(
+        indicator_type="investment",
+        data={key: [row[key] for row in rows] for key in rows[0]},
+        metadata={
+            "current_law_rate": recorded["current_law_rate"],
+            "assumptions": recorded["assumptions"],
+            "reading": "lowest and highest: one documented value changed at a time",
         },
         warnings=[],
         excluded_count=0,
@@ -160,6 +205,7 @@ async def compute_sensitivity(
         load_variants,
     )
     from reformlab.templates.carbon_tax.current_law import current_law, current_law_rate
+    from reformlab.templates.carbon_tax.investment import recorded_investment, recorded_run
     from reformlab.templates.schema import CarbonTaxParameters
 
     metadata = _metadata_or_404(body.run_id, store)
@@ -212,10 +258,14 @@ async def compute_sensitivity(
     try:
         population = load_population(data_path).tables["default"]
         variants = load_variants(variants_path)
-        outcomes = {
-            year: carbon_tax_sensitivity(population, policies, year, variants, reference=reference)
-            for year in years
-        }
+        if recorded_decisions := recorded_investment(result.manifest.assumptions):
+            run = recorded_run(recorded_decisions, population, policies, years)
+            outcomes = run.sensitivity(variants, reference)
+        else:
+            outcomes = {
+                year: carbon_tax_sensitivity(population, policies, year, variants, reference=reference)
+                for year in years
+            }
     except (ValueError, KeyError, ConfigurationError) as exc:
         raise unavailable(str(exc), f"Correct the population or its {SENSITIVITY_FILE}") from exc
     rows: list[dict[str, Any]] = []

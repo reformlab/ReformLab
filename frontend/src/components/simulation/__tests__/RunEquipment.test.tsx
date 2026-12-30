@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright 2026 Lucas Vivier
+import { render, screen, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/api/indicators", () => ({ getInvestment: vi.fn() }));
+
+import { ApiError } from "@/api/client";
+import { getInvestment } from "@/api/indicators";
+import type { InvestmentResponse } from "@/api/types";
+import { RunEquipment } from "@/components/simulation/RunEquipment";
+
+const byTenth = (key: string, values: number[]) =>
+  Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`${key}_d${i + 1}`, values.map((value) => value * (i + 1))]));
+
+const equipment = {
+  data: {
+    equipment: ["electric_cars", "gas_homes", "electric_cars", "gas_homes"],
+    year: [2026, 2026, 2030, 2030],
+    policies: [2.81, 33.89, 5.09, 31.32],
+    current_law: [2.81, 33.89, 5.03, 31.51],
+    lowest: [2.8, 32.34, 5.04, 27.39],
+    highest: [2.82, 34.79, 6.83, 33.9],
+    ...byTenth("policies", [0.5, 30, 0.9, 29]),
+    ...byTenth("current_law", [0.5, 30, 0.8, 29.5]),
+  },
+  metadata: { current_law_rate: 44.6, assumptions: ["Neither the price of the new car nor the energy it saves."] },
+} as InvestmentResponse;
+
+describe("RunEquipment", () => {
+  beforeEach(() => { vi.mocked(getInvestment).mockResolvedValue(equipment); });
+
+  it("compares the policy with today's law for the chosen year, with a range", async () => {
+    render(<RunEquipment runId="run-1" year={2030} />);
+    const row = within((await screen.findByText("Electric cars, among cars owned", { selector: "td" })).closest("tr")!);
+    expect(row.getAllByRole("cell").slice(1).map((cell) => cell.textContent)).toEqual(["5.03%", "5.09%", "5.04% to 6.83%"]);
+    expect(screen.getByText(/carbon tax of €44.6 per tonne/)).toBeInTheDocument();
+    expect(screen.getByText("Neither the price of the new car nor the energy it saves.")).toBeInTheDocument();
+  });
+
+  it("lists every year, and electric cars by tenth", async () => {
+    render(<RunEquipment runId="run-1" year={2030} />);
+    const years = within((await screen.findByText("Every year")).closest("details")!);
+    expect(years.getByText("2026").closest("tr")).toHaveTextContent("20262.81%33.89%—");
+    const tenths = within(screen.getByText("Electric cars by tenth of income").closest("details")!);
+    expect(tenths.getByText("10").closest("tr")).toHaveTextContent("108.00%9.00%");
+  });
+
+  it("says why there is nothing to show", async () => {
+    vi.mocked(getInvestment).mockRejectedValue(new ApiError({ error: "", what: "w", why: "It was run without them", fix: "f", status_code: 422 }));
+    render(<RunEquipment runId="run-1" year={2030} />);
+    expect(await screen.findByText(/It was run without them/)).toBeInTheDocument();
+  });
+});

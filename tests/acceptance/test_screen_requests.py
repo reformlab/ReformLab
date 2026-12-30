@@ -320,6 +320,8 @@ def test_a_run_is_reproduced_from_its_package(api: TestClient, tmp_path: Path) -
         "template": {"template_name": template},
         "one": {"portfolio_name": "one"},
         "two": {"portfolio_name": "two"},
+        "purchases": {"template_name": template, "investment_decisions": True},
+        "two with purchases": {"portfolio_name": "two", "investment_decisions": True},
     }.items():
         result = deps.get_result_store().load_from_disk(_run_id(_launch(api, **policy)))
         assert result is not None

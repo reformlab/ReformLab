@@ -5,6 +5,9 @@ import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 
 vi.mock("@/api/indicators", () => ({ getEffects: vi.fn(), getSensitivity: vi.fn() }));
+vi.mock("@/components/simulation/RunEquipment", () => ({
+  RunEquipment: ({ year }: { year: number }) => <p>Equipment of {year}</p>,
+}));
 
 import { ApiError } from "@/api/client";
 import { getEffects, getSensitivity } from "@/api/indicators";
@@ -32,6 +35,7 @@ const effects: EffectsResponse = {
     weighted: true,
     compared_with: "current_law",
     current_law_rate: 44.6,
+    investment_decisions: false,
   },
 };
 const sensitivity: SensitivityResponse = {
@@ -67,6 +71,17 @@ describe("RunEffects", () => {
 
     await userEvent.selectOptions(screen.getByLabelText("Year shown"), "2027");
     expect(screen.getByText("from +€130 to +€160")).toBeInTheDocument();
+  });
+
+  it("shows what households hold only when the run simulates their purchases", async () => {
+    const { rerender } = render(<RunEffects runId="run-1" />);
+    await screen.findByText(/Incomes and energy use are estimates for 2017/);
+    expect(screen.queryByText("Equipment of 2026")).not.toBeInTheDocument();
+
+    vi.mocked(getEffects).mockResolvedValue({ ...effects, metadata: { ...effects.metadata, investment_decisions: true } });
+    rerender(<RunEffects runId="run-2" />);
+    expect(await screen.findByText("Equipment of 2026")).toBeInTheDocument();
+    expect(screen.getByText(/Incomes, distances driven and needs for heating are estimates for 2017/)).toBeInTheDocument();
   });
 
   it("says that it starts from today's law, and what the State gains or loses", async () => {

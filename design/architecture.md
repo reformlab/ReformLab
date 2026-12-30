@@ -370,6 +370,8 @@ Year 2026: state₁ → [ComputationStep] → [DiscreteChoiceStep] → [VintageS
 
 ### 5.4 Discrete Choice (`discrete_choice/`)
 
+**Not used by the server.** What households buy is simulated by tenth of income in `templates/carbon_tax/investment.py`, from published statistics. This module draws a choice for each household; it waits for a population of real households and for sourced costs.
+
 **Purpose:** Model household behavioral responses to policy changes (e.g., vehicle investment, heating system choice).
 
 **The pipeline:**
@@ -467,10 +469,8 @@ Year 2026: state₁ → [ComputationStep] → [DiscreteChoiceStep] → [VintageS
 | `/api/populations` | `GET /`, `GET /{id}/preview`, `GET /{id}/profile`, `GET /{id}/crosstab`, `POST /upload`, `GET /compare`, `DELETE /{id}` |
 | `/api/data-fusion` | `GET /sources`, `GET /sources/{provider}/{dataset_id}`, `GET /merge-methods`, `POST /generate` |
 | `/api/exogenous` | `GET /series`, plus two related lookup endpoints for exogenous time-series data |
-| `/api/discrete-choice/technology-sets` | `GET /default`, `GET /default/all` (Epic 28 — technology-set contract for investment decisions) |
 | `/api/results` | `GET /` list saved results |
 | `/api/exports` | `POST /` CSV export |
-| `/api/decisions` | `GET /` decision audit trail |
 | `/api/validation` | `POST /preflight` cross-stage validation checks before run |
 
 **Canonical analysis objects:** `Portfolio` stores reusable policy bundles. `Scenario` stores the versioned combination of portfolio, selected population(s), simulation configuration, mappings, and metadata. `Run` executes one scenario version, potentially as a scenario-by-population matrix when multiple populations are selected.

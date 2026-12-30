@@ -250,52 +250,6 @@ def _check_time_horizon_valid(request: PreflightRequest) -> ValidationCheckResul
     )
 
 
-def _check_investment_decisions_calibrated(request: PreflightRequest) -> ValidationCheckResult:
-    """Check that investment decisions are calibrated (if enabled)."""
-    engine_config = request.scenario.get("engineConfig", {})
-
-    if not isinstance(engine_config, dict):
-        return ValidationCheckResult(
-            id="investment-decisions-calibrated",
-            label="Investment decisions calibrated",
-            passed=True,
-            severity="warning",
-            message="Engine configuration missing",
-        )
-
-    investment_enabled = engine_config.get("investmentDecisionsEnabled", False)
-
-    if not investment_enabled:
-        return ValidationCheckResult(
-            id="investment-decisions-calibrated",
-            label="Investment decisions calibrated",
-            passed=True,
-            severity="warning",
-            message="Investment decisions not enabled",
-        )
-
-    # Check for calibration data placeholder
-    # In a full implementation, this would check for actual calibration files
-    logit_model = engine_config.get("logitModel")
-
-    if not logit_model:
-        return ValidationCheckResult(
-            id="investment-decisions-calibrated",
-            label="Investment decisions calibrated",
-            passed=False,
-            severity="warning",
-            message="Investment decisions enabled but no logit model specified",
-        )
-
-    return ValidationCheckResult(
-        id="investment-decisions-calibrated",
-        label="Investment decisions calibrated",
-        passed=True,
-        severity="warning",
-        message=f"Logit model configured: {logit_model}",
-    )
-
-
 def _check_memory_preflight(request: PreflightRequest) -> ValidationCheckResult:
     """Check memory requirements for the simulation.
 
@@ -865,12 +819,6 @@ def _register_builtin_checks() -> None:
             label="Time horizon valid",
             severity="error",
             check_fn=_check_time_horizon_valid,
-        ),
-        ValidationCheck(
-            check_id="investment-decisions-calibrated",
-            label="Investment decisions calibrated",
-            severity="warning",
-            check_fn=_check_investment_decisions_calibrated,
         ),
         ValidationCheck(
             check_id="memory-preflight",

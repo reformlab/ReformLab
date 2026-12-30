@@ -14,7 +14,7 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 1 | Réparer les téléchargements de données publiques | Fait |
 | 2 | Comparer la taxe carbone à la loi actuelle | Fait |
 | 3 | Corriger les limites connues de l'écran | Fait |
-| 4 | Brancher les décisions d'investissement | À faire |
+| 4 | Brancher les décisions d'investissement | Fait |
 | 5 | Vérifier les images Docker | Fait |
 | 5 bis | Simplifier : moins de code, moins de tests, rien en double | À faire |
 | 6 | Données de chacun, populations synthétiques détaillées et tracées, résultats complets ou agrégés | À faire |
@@ -109,19 +109,16 @@ Epic 30, points vérifiés : « 0 rows » vient d'un fichier illisible ou vide, 
 
 Retiré : la page `live-policy-catalog` de la documentation et son exemple. Ils présentaient comme disponibles des politiques que le serveur refuse.
 
-### Lot 4. Décisions d'investissement
+### Lot 4. Décisions d'investissement (fait)
 
-Le calcul existe dans `src/reformlab/discrete_choice/` et `src/reformlab/calibration/`. Le serveur ne s'en sert que pour lister les technologies. Les écrans existent mais ne sont pas affichés : `frontend/src/components/engine/{InvestmentDecisions*,TechnologyStep,CalibrationPanel}`, `ui/switch`, `api/technology-sets.ts`.
+Une case dans l'étape Scénario : les ménages achètent des voitures électriques et quittent le gaz et le fioul au fil des ans. Seule `fr-deciles-2017` le permet, à partir de 2023. Méthode, contrôles et limites : `_sources.md` de cette population.
 
-Trois difficultés, à traiter dans cet ordre :
-
-1. **Données.** `fr-deciles-2017` a dix ménages moyens, sans véhicule ni chauffage. Il faut leur répartition par dixième, depuis une source publique.
-2. **Comportement.** Les prix, les coûts et la sensibilité des ménages aux prix doivent venir d'études publiées, sinon suivre la décision 4. Ne pas reprendre les valeurs du code sans avoir trouvé leur source.
-3. **Branchement.** Lancement, résultats, manifeste, puis écran (epic 30, points 30.3 et 30.4 de `design/epics.md`).
-
-`TestNightlyFullPopulation` (`tests/orchestrator/test_multi_period_decisions.py`) est un test vide, toujours sauté, que `check.sh full` compte comme réussi. L'écrire sur les 100 000 ménages de `fr-synthetic-2024`.
-
-**Fini quand** : un test d'acceptation lance par le vrai serveur une taxe carbone avec et sans décisions d'investissement ; la part de chaque technologie est comparée à une statistique publiée pour une année passée ; chaque paramètre a sa source ou sa mention d'hypothèse avec fourchette ; tout figure dans le manifeste. Sans ces preuves, l'option reste refusée avec une raison.
+- Le calcul est nouveau : `src/reformlab/templates/carbon_tax/investment.py`, par dixième, sans tirage au sort. Les valeurs de l'ancien code (`discrete_choice/`, `calibration/`) n'avaient pas de source ; aucune n'est reprise.
+- Chaque valeur est dans `investment.json`, avec sa source ou sa mention d'hypothèse et sa fourchette. L'écran et le manifeste les montrent toutes. Pour changer une valeur : ce fichier, puis les tests.
+- Preuve : `tests/acceptance/test_investment_decisions.py`. Le parc électrique calculé pour 2024 à 2026 retombe sur la statistique à 0,05 point près.
+- Une taxe de 100 €/t change peu les achats (8,28 % de voitures électriques en 2035 au lieu de 8,13 %). La recette, elle, baisse avec le parc qui brûle du carburant : 9,9 Md€ en 2035 au lieu de 11,2 en 2026.
+- Retirés : l'assistant en cinq étapes, l'écran des décisions, `/api/decisions` et `/api/discrete-choice`. Aucun ne montrait de résultat.
+- Le test des 100 000 ménages, vide jusque-là, est écrit.
 
 ### Lot 5. Images Docker (fait)
 
@@ -130,6 +127,31 @@ Trois difficultés, à traiter dans cet ordre :
 - `images` n'est pas exigé par la protection de `master` : regarder qu'il est vert avant de fusionner. Lucas peut l'ajouter aux vérifications obligatoires.
 - L'écran transmet `/api/` à `api.reform-lab.eu` et ne démarre pas si cette adresse n'existe pas encore : la créer avant la première mise en ligne.
 - Dans le cloud, le Docker de la machine doit être démarré (`dockerd`), et les images ne se construisent pas telles quelles à cause du proxy. S'en remettre à GitHub.
+
+### Lot 5 bis. Simplifier
+
+Décidé par Lucas le 30 décembre 2026 : un code qu'un auditeur lit en entier, sans redondance. Mesuré ce jour-là : 74 000 lignes de code (Python et écran) et 107 000 lignes de tests, pour simuler des taxes carbone. Les tests d'acceptation, sur le vrai serveur, en font 1 200.
+
+- **Code que rien n'utilise** : `calibration/`, `discrete_choice/`, `templates/{feebate,rebate,subsidy}/`, et ce que seuls les `__init__` importent encore. L'historique git les garde.
+- **Tests** : un test par règle. Retirer ceux qui répètent un autre, qui vérifient un appel simulé plutôt qu'un résultat, ou qui portent sur du code retiré. Ne jamais retirer le seul test d'une règle.
+- **Commentaires d'historique** (« Story 25.3 », « AC-4 ») : environ 1 600 dans le code. Garder ce qui explique pourquoi, retirer le reste.
+
+**Fini quand** : chaque module de `src/reformlab` sert au serveur, à l'API Python ou à un guide ; les tests d'acceptation passent sans avoir changé ; la couverture demandée par GitHub tient ; le nombre de lignes avant et après est écrit ici.
+
+### Lot 6. Données de chacun, et populations synthétiques
+
+But donné par Lucas le 30 décembre 2026 : l'outil ne dépend pas des données d'entrée. Chacun peut apporter les siennes ; une population synthétique, construite à partir de statistiques publiques, permet des scénarios plausibles à ceux qui n'en ont pas.
+
+- **Import d'un fichier** : le bouton « Upload » de l'écran n'envoie rien au serveur et affiche un nombre de lignes deviné d'après la taille du fichier. À réparer en premier.
+- **Format d'entrée** documenté et vérifié au chargement : colonnes, unités, poids. Aujourd'hui, un fichier chargé se simule s'il a un identifiant, un revenu et des énergies ou des émissions. La loi actuelle est française dans le code, et `investment.json` ne se charge pas.
+- **Population synthétique détaillée**, un ménage par ligne, calée sur des totaux publiés (INSEE, SDES), à la place de `fr-synthetic-2024` dont les formules sont inventées. Principe posé par Lucas : elle doit pouvoir se construire sans fichier détaillé d'enquête. Ces fichiers existent pourtant, en accès libre, et relient mieux les variables entre elles. SDES, enquête mobilité 2018-2019 : 13 825 ménages avec dixième de revenu, voitures, énergie et kilomètres, ouvert et vérifié. INSEE, recensement, logements 2023 : combustible de chauffage et nombre de voitures, sans revenu, d'après son dictionnaire.
+- **Plusieurs méthodes, entièrement tracées.** Le tirage uniforme, le tirage par groupes et le calage (IPF) existent dans `population/methods/`. Une population fusionnée garde sa recette et ses hypothèses. Il manque l'empreinte et la date de chaque fichier source, et la recette dans le manifeste du calcul.
+- **Contrôle** : la comparer à des chiffres publiés qui n'ont pas servi à la construire. Les liens entre variables que les totaux ne donnent pas (revenu, chauffage et voiture d'un même ménage) sont des hypothèses, à montrer avec leur fourchette.
+- **Résultats : tout, ou des agrégats au choix.** Demande de Lucas : pouvoir garder chaque ménage, ou seulement des résultats groupés selon quelques dimensions choisies, pour gagner de la place. Aujourd'hui, un calcul garde toujours une ligne par ménage et par an (`panel.parquet`), et l'écran ne groupe que par dixième de revenu.
+
+### Plus tard, une fois l'outil en ligne
+
+Un serveur MCP au-dessus de l'API, pour brancher un assistant sur l'outil (demande de Lucas, 30 décembre 2026) : lister les populations, lancer une taxe, lire les effets et leur fourchette, comparer. Prévoir d'abord un accès par utilisateur.
 
 ## Avant la première mise en ligne, avec Lucas
 
@@ -155,7 +177,6 @@ Fait : BMAD, ses copies pour les autres assistants, les fiches de stories et le 
 
 - **`_bmad-output/grant-applications/`** : dossier NLnet, ignoré par git. Le Mac de Lucas en a peut-être la seule copie. Ne jamais supprimer `_bmad-output/` en entier.
 - `_bmad-output/{strategy,communication,presentations}/`, `ideas.md` et `project-context.md` : à garder ou non, au choix de Lucas.
-- `src/reformlab/templates/{feebate,rebate,subsidy}/` ne servent ni au serveur ni à l'API Python. Gardés jusqu'au choix de la prochaine politique.
 - Quelques fonctions de `frontend/src/api/` ne servent plus qu'à des tests.
 
 ## Pièges

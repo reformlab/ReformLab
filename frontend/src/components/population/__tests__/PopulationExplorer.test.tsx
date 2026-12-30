@@ -7,6 +7,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/api/populations", () => ({
+  getInvestmentDecisions: vi.fn().mockResolvedValue({ available: false, why: null, first_year: null, parameters: [], assumptions: [] }),
   getPopulationPreview: vi.fn(),
   getPopulationProfile: vi.fn(),
   getPopulationCrosstab: vi.fn(),

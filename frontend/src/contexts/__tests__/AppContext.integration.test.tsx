@@ -26,6 +26,7 @@ globalThis.ResizeObserver ??= class {
 // Mock all API modules before imports (same pattern as first-launch-flow.test.tsx)
 vi.mock("@/api/auth", () => ({ login: vi.fn(), logout: vi.fn() }));
 vi.mock("@/api/populations", () => ({
+  getInvestmentDecisions: vi.fn().mockResolvedValue({ available: false, why: null, first_year: null, parameters: [], assumptions: [] }),
   listPopulations: vi.fn(),
   getPopulationPreview: vi.fn(),
   getPopulationProfile: vi.fn(),
@@ -68,7 +69,6 @@ vi.mock("@/api/indicators", () => ({
   getIndicators: vi.fn(),
   comparePortfolios: vi.fn(),
 }));
-vi.mock("@/api/decisions", () => ({ getDecisionSummary: vi.fn() }));
 vi.mock("@/api/exports", () => ({ exportCsv: vi.fn(), exportParquet: vi.fn() }));
 
 // Mock useScenarioPersistence to avoid localStorage
@@ -254,11 +254,6 @@ describe("Story 27.13: AppContext naming-state hardening", () => {
         startYear: 2025,
         endYear: 2030,
         seed: 42,
-        investmentDecisionsEnabled: null,
-        logitModel: null,
-        discountRate: 0.03,
-        tasteParameters: null,
-        calibrationState: "not_configured",
       },
       policyType: "carbon-tax",
       lastRunId: null,
@@ -336,11 +331,6 @@ describe("Story 27.13: AppContext naming-state hardening", () => {
         startYear: 2025,
         endYear: 2030,
         seed: 42,
-        investmentDecisionsEnabled: null,
-        logitModel: null,
-        discountRate: 0.03,
-        tasteParameters: null,
-        calibrationState: "not_configured",
       },
       policyType: "carbon-tax",
       lastRunId: null,
@@ -418,11 +408,6 @@ describe("Story 27.13: AppContext naming-state hardening", () => {
         startYear: 2025,
         endYear: 2030,
         seed: 42,
-        investmentDecisionsEnabled: null,
-        logitModel: null,
-        discountRate: 0.03,
-        tasteParameters: null,
-        calibrationState: "not_configured",
       },
       policyType: "carbon-tax",
       lastRunId: null,
@@ -500,11 +485,6 @@ describe("Story 27.13: AppContext naming-state hardening", () => {
         startYear: 2025,
         endYear: 2030,
         seed: 42,
-        investmentDecisionsEnabled: null,
-        logitModel: null,
-        discountRate: 0.03,
-        tasteParameters: null,
-        calibrationState: "not_configured",
       },
       policyType: "carbon-tax",
       lastRunId: null,
@@ -563,11 +543,6 @@ describe("Story 27.13: AppContext naming-state hardening", () => {
         startYear: 2025,
         endYear: 2030,
         seed: 42,
-        investmentDecisionsEnabled: null,
-        logitModel: null,
-        discountRate: 0.03,
-        tasteParameters: null,
-        calibrationState: "not_configured",
       },
       policyType: "carbon-tax",
       lastRunId: null,

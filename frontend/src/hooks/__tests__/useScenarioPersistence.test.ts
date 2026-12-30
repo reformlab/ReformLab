@@ -22,16 +22,10 @@ import {
   saveStage,
 } from "@/hooks/useScenarioPersistence";
 import type { WorkspaceScenario } from "@/types/workspace";
-import { DEFAULT_TASTE_PARAMETERS } from "@/types/workspace";
 
 // ============================================================================
 // Helpers
 // ============================================================================
-
-type LegacyEngineConfig = WorkspaceScenario["engineConfig"] & {
-  tasteParameters?: unknown;
-  calibrationState?: unknown;
-};
 
 function makeScenario(overrides: Partial<WorkspaceScenario> = {}): WorkspaceScenario {
   return {
@@ -47,11 +41,6 @@ function makeScenario(overrides: Partial<WorkspaceScenario> = {}): WorkspaceScen
       startYear: 2025,
       endYear: 2030,
       seed: 42,
-      investmentDecisionsEnabled: null,  // Use null to avoid migration in round-trip test
-      logitModel: null,
-      discountRate: 0.03,
-      tasteParameters: DEFAULT_TASTE_PARAMETERS,  // Story 22.6
-      calibrationState: "not_configured",  // Story 22.6
     },
     policyType: "carbon-tax",
     lastRunId: null,
@@ -119,74 +108,24 @@ describe("saveScenario / loadScenario", () => {
         startYear: 2026,
         endYear: 2035,
         seed: 99,
-        investmentDecisionsEnabled: true,
-        logitModel: "multinomial_logit",
-        discountRate: 0.05,
-        tasteParameters: DEFAULT_TASTE_PARAMETERS,  // Story 22.6
-        calibrationState: "not_configured",  // Story 22.6
+        investmentDecisions: true,
       },
     });
     saveScenario(scenario);
     const loaded = loadScenario();
     expect(loaded?.engineConfig.seed).toBe(99);
-    expect(loaded?.engineConfig.investmentDecisionsEnabled).toBe(true);
+    expect(loaded?.engineConfig.investmentDecisions).toBe(true);
   });
 
-  describe("Story 22.6: Migration logic", () => {
-    it("loadScenario migrates missing tasteParameters with defaults", () => {
-      // Save a legacy scenario without tasteParameters
-      const legacyScenario = makeScenario();
-      delete (legacyScenario.engineConfig as LegacyEngineConfig).tasteParameters;
-      delete (legacyScenario.engineConfig as LegacyEngineConfig).calibrationState;
+  it("scenarios saved before stages were tracked have no stage touched", () => {
+    const old: Partial<WorkspaceScenario> = makeScenario();
+    delete old.stageTouched;
+    localStorage.setItem(SCENARIO_STORAGE_KEY, JSON.stringify(old));
+    localStorage.setItem(SAVED_SCENARIOS_KEY, JSON.stringify([old]));
 
-      localStorage.setItem(SCENARIO_STORAGE_KEY, JSON.stringify(legacyScenario));
-
-      const { loadScenario } = getPersistence();
-      const loaded = loadScenario();
-
-      expect(loaded?.engineConfig.tasteParameters).toEqual(DEFAULT_TASTE_PARAMETERS);
-      expect(loaded?.engineConfig.calibrationState).toBe("not_configured");
-    });
-
-    it("loadScenario does not mutate the stored scenario object", () => {
-      // Save a legacy scenario
-      const legacyScenario = makeScenario();
-      delete (legacyScenario.engineConfig as LegacyEngineConfig).tasteParameters;
-
-      const rawJson = JSON.stringify(legacyScenario);
-      localStorage.setItem(SCENARIO_STORAGE_KEY, rawJson);
-
-      const { loadScenario } = getPersistence();
-      const loaded = loadScenario();
-
-      // The stored JSON should remain unchanged
-      expect(localStorage.getItem(SCENARIO_STORAGE_KEY)).toBe(rawJson);
-
-      // But the loaded object should have the migrated fields
-      expect(loaded?.engineConfig.tasteParameters).toEqual(DEFAULT_TASTE_PARAMETERS);
-    });
-
-    it("getSavedScenarios migrates missing tasteParameters with defaults", () => {
-      const legacyScenarios = [
-        makeScenario({ id: "s1" }),
-        makeScenario({ id: "s2" }),
-      ];
-
-      // Remove tasteParameters from one scenario
-      delete (legacyScenarios[0].engineConfig as LegacyEngineConfig).tasteParameters;
-      delete (legacyScenarios[0].engineConfig as LegacyEngineConfig).calibrationState;
-
-      localStorage.setItem(SAVED_SCENARIOS_KEY, JSON.stringify(legacyScenarios));
-
-      const { getSavedScenarios } = getPersistence();
-      const loaded = getSavedScenarios();
-
-      expect(loaded).toHaveLength(2);
-      expect(loaded[0].engineConfig.tasteParameters).toEqual(DEFAULT_TASTE_PARAMETERS);
-      expect(loaded[0].engineConfig.calibrationState).toBe("not_configured");
-      // Second scenario should be unchanged
-      expect(loaded[1].engineConfig.tasteParameters).toEqual(DEFAULT_TASTE_PARAMETERS);
-    });
+    const { loadScenario, getSavedScenarios } = getPersistence();
+    expect(loadScenario()?.stageTouched).toEqual({});
+    expect(getSavedScenarios()[0].stageTouched).toEqual({});
   });
 });
 

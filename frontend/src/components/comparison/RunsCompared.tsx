@@ -19,7 +19,7 @@ import { Download } from "lucide-react";
 import { getEffects, getSensitivity } from "@/api/indicators";
 import type { EffectsResponse, SensitivityResponse } from "@/api/types";
 import { escapeCsvField } from "@/components/comparison/comparison-helpers";
-import { AXIS_TICK, CHART_COLORS, GRID_PROPS, TOOLTIP_STYLE } from "@/components/simulation/chart-theme";
+import { AXIS_TICK, CHART_COLORS, fromZero, GRID_PROPS, TOOLTIP_STYLE } from "@/components/simulation/chart-theme";
 import {
   COMPARISON_POINTS,
   money,
@@ -155,6 +155,7 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
     tenth,
     ...Object.fromEntries(loaded.map((run) => [run.id, valueOf(run, `mean_effect_d${tenth}`, year)])),
   }));
+  const effects = loaded.flatMap((run) => TENTHS.map((tenth) => valueOf(run, `mean_effect_d${tenth}`, year) ?? 0));
 
   return (
     <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-3">
@@ -196,7 +197,7 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
           <BarChart data={bars} margin={{ top: 4, bottom: 0 }} barGap={2}>
             <CartesianGrid {...GRID_PROPS} vertical={false} />
             <XAxis dataKey="tenth" tick={AXIS_TICK} tickLine={false} axisLine={false} />
-            <YAxis tick={AXIS_TICK} tickLine={false} axisLine={false} tickFormatter={signed} width={56} />
+            <YAxis domain={fromZero(effects)} tick={AXIS_TICK} tickLine={false} axisLine={false} tickFormatter={signed} width={56} />
             <ReferenceLine y={0} stroke={AXIS_TICK.fill} />
             <Tooltip
               contentStyle={TOOLTIP_STYLE}

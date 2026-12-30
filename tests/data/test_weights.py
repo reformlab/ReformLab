@@ -38,7 +38,6 @@ from reformlab.orchestrator.portfolio_step import (
     PortfolioComputationStepError,
     _merge_policy_results,
 )
-from reformlab.server.routes.decisions import _count_alternatives
 from reformlab.templates.carbon_tax import (
     aggregate_by_decile,
     compute_carbon_tax,
@@ -263,12 +262,6 @@ def test_fiscal_benchmark_covers_the_whole_population(tmp_path: Path) -> None:
     )
     results = run_benchmark_suite(panel, reference).results
     assert [(r.metric_name, r.passed) for r in results if r.metric_name == "revenue"] == [("revenue", True)]
-
-
-def test_decision_counts_are_households() -> None:
-    chosen = pa.array(["keep", "switch", "keep", "other"])
-    counts = _count_alternatives(chosen, ["keep", "switch"], np.array([10.0, 5.0, 1.0, 7.0]))
-    assert counts == {"keep": 11, "switch": 5}
 
 
 def test_two_policies_keep_one_weight_and_one_income() -> None:

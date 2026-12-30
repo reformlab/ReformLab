@@ -10,7 +10,7 @@
  * - AC-4: Run button state depends on validation
  */
 
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { setupResizeObserver } from "@/__tests__/workflows/helpers";
@@ -32,6 +32,12 @@ vi.mock("@/api/runs", () => ({
   }),
 }));
 
+vi.mock("@/api/populations", () => ({
+  getInvestmentDecisions: vi.fn().mockResolvedValue({
+    available: true, why: null, first_year: 2023, parameters: [], assumptions: [],
+  }),
+}));
+
 vi.mock("sonner", () => ({
   toast: {
     success: vi.fn(),
@@ -49,7 +55,6 @@ import { useAppState } from "@/contexts/AppContext";
 import { EngineStageScreen } from "@/components/screens/EngineStageScreen";
 import type { WorkspaceScenario } from "@/types/workspace";
 import type { GenerationResult } from "@/api/types";
-import { DEFAULT_TASTE_PARAMETERS } from "@/types/workspace";
 
 // ============================================================================
 // Helpers
@@ -69,11 +74,6 @@ function makeScenario(overrides: Partial<WorkspaceScenario> = {}): WorkspaceScen
       startYear: 2025,
       endYear: 2030,
       seed: null,
-      investmentDecisionsEnabled: false,
-      logitModel: null,
-      discountRate: 0.03,
-      tasteParameters: DEFAULT_TASTE_PARAMETERS,  // Story 22.6
-      calibrationState: "not_configured",  // Story 22.6
     },
     policyType: "carbon-tax",
     lastRunId: null,
@@ -211,11 +211,6 @@ describe("EngineStageScreen — Story 20.5", () => {
             startYear: 2030,
             endYear: 2025,
             seed: null,
-            investmentDecisionsEnabled: false,
-            logitModel: null,
-            discountRate: 0.03,
-            tasteParameters: DEFAULT_TASTE_PARAMETERS,
-            calibrationState: "not_configured",
           },
         }),
       });
@@ -297,12 +292,22 @@ describe("EngineStageScreen — Story 20.5", () => {
       );
     });
 
-    it("offers no setting that the simulation ignores, and says what is not simulated", () => {
+    it("turns investment decisions on when the population describes equipment", async () => {
+      const user = userEvent.setup();
       renderScreen();
-      expect(screen.queryByText(/investment decisions/i)).not.toBeInTheDocument();
+      const choice = screen.getByRole("checkbox", { name: /let households buy cars/i });
+      await waitFor(() => { expect(choice).toBeEnabled(); });
+      await user.click(choice);
+      expect(mockUpdateScenarioField).toHaveBeenCalledWith(
+        "engineConfig",
+        expect.objectContaining({ investmentDecisions: true, startYear: 2025 }),
+      );
+    });
+
+    it("offers no setting that the simulation ignores", () => {
+      renderScreen();
       expect(screen.queryByText(/discount rate/i)).not.toBeInTheDocument();
       expect(screen.queryByText(/for sensitivity/i)).not.toBeInTheDocument();
-      expect(screen.getByText(/buying new ones is not simulated yet/)).toBeInTheDocument();
     });
   });
 

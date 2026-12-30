@@ -127,6 +127,11 @@ export function RunSummaryPanel({ scenario, populations, portfolios }: RunSummar
         <span className="text-slate-700">{COMPARISON_POINTS[engineConfig.compareWith ?? "current_law"]}</span>
       </div>
 
+      <div className="flex justify-between">
+        <span className="text-slate-500">Investment decisions</span>
+        <span className="text-slate-700">{engineConfig.investmentDecisions ? "Simulated" : "Not simulated"}</span>
+      </div>
+
       {/* Seed */}
       <div className="flex justify-between">
         <span className="text-slate-500">Seed</span>

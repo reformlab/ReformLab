@@ -17,6 +17,7 @@ import { AppProvider } from "@/contexts/AppContext";
 // Mock all API dependencies
 vi.mock("@/api/auth", () => ({ login: vi.fn() }));
 vi.mock("@/api/populations", () => ({
+  getInvestmentDecisions: vi.fn().mockResolvedValue({ available: false, why: null, first_year: null, parameters: [], assumptions: [] }),
   listPopulations: vi.fn(),
   getPopulationPreview: vi.fn(),
   getPopulationProfile: vi.fn(),
@@ -60,7 +61,6 @@ vi.mock("@/api/indicators", () => ({
   getIndicators: vi.fn(),
   comparePortfolios: vi.fn(),
 }));
-vi.mock("@/api/decisions", () => ({ getDecisionSummary: vi.fn() }));
 vi.mock("@/api/exports", () => ({
   exportCsv: vi.fn(),
   exportParquet: vi.fn(),

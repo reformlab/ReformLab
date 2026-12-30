@@ -24,6 +24,7 @@ export interface RunRequest {
   // Story 23.1 / AC-3: Optional runtime mode (defaults to "live" on backend)
   runtime_mode?: "live" | "replay";
   compare_with?: ComparisonPoint;
+  investment_decisions?: boolean;
 }
 
 /** What the effects of a run are compared with: the carbon tax in force, or none. */
@@ -114,7 +115,43 @@ export interface EffectsResponse {
     compared_with: ComparisonPoint;
     /** EUR per tonne of CO2; null when the run is not compared with current law. */
     current_law_rate: number | null;
+    /** Whether households buy cars and heating systems during the run. */
+    investment_decisions: boolean;
   };
+}
+
+export type Equipment = "electric_cars" | "gas_homes" | "oil_homes";
+
+/** Shares in %, one entry per year and equipment. `lowest` and `highest` are for the policies. */
+export interface InvestmentResponse {
+  data: {
+    equipment: Equipment[];
+    year: number[];
+    policies: number[];
+    current_law: number[];
+    lowest: number[];
+    highest: number[];
+  } & Record<`policies_d${number}` | `current_law_d${number}`, number[]>;
+  metadata: { current_law_rate: number; assumptions: string[] };
+}
+
+/** A value behind what households buy: one for all, one per tenth, or one per year. */
+export interface InvestmentParameter {
+  name: string;
+  label: string;
+  unit: string;
+  value: number | number[] | Record<string, number>;
+  source: string;
+  assumption: string | null;
+  tested_range: [number, number] | null;
+}
+
+export interface InvestmentDecisions {
+  available: boolean;
+  why: string | null;
+  first_year: number | null;
+  parameters: InvestmentParameter[];
+  assumptions: string[];
 }
 
 /** One entry per year and variant, with the columns `mean_effect_d0` to `mean_effect_d10`. */
@@ -593,42 +630,6 @@ export interface PopulationLibraryItem extends PopulationItem {
   merge_assumptions?: string[];
   // Story 21.4 / AC5: Computed field for easier UI filtering
   is_synthetic?: boolean;
-}
-
-// ============================================================================
-// Decision viewer types — Story 17.5
-// ============================================================================
-
-export interface DecisionSummaryRequest {
-  run_id: string;
-  domain_name?: string | null;
-  group_by?: string | null;
-  group_value?: string | null;
-  year?: number | null;
-}
-
-export interface YearlyOutcome {
-  year: number;
-  total_households: number;
-  counts: Record<string, number>;
-  percentages: Record<string, number>;
-  mean_probabilities: Record<string, number> | null;
-}
-
-export interface DomainSummary {
-  domain_name: string;
-  alternative_ids: string[];
-  alternative_labels: Record<string, string>;
-  yearly_outcomes: YearlyOutcome[];
-  /** Keys: n_total, n_eligible, n_ineligible. Null when domain has no eligibility concept. */
-  eligibility: { n_total: number; n_eligible: number; n_ineligible: number } | null;
-}
-
-export interface DecisionSummaryResponse {
-  run_id: string;
-  domains: DomainSummary[];
-  metadata: Record<string, unknown>;
-  warnings: string[];
 }
 
 // ============================================================================
