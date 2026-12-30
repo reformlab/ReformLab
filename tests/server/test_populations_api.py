@@ -75,6 +75,7 @@ RECIPE: dict[str, Any] = {
             "tolerance": 0.05,
             "passed": not i,
             "explanation": "Not explained" if i else "",
+            "policy": "",
         }
         for i in range(2)
     ],

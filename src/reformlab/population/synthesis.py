@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import json
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -31,6 +31,7 @@ import pyarrow.parquet as pq
 
 from reformlab.data.weights import WEIGHT_COLUMN, household_weights
 from reformlab.population.library import RECIPE_FILE, output_of
+from reformlab.text import Text, Written
 
 DATA_FILE = "data.parquet"
 
@@ -40,22 +41,30 @@ class Source:
     """A public file or page. ``sha256`` is None when the figures were copied by hand."""
 
     id: str
-    title: str
+    title: Written
     url: str
-    published: str
-    downloaded: str
-    licence: str
+    published: Written
+    downloaded: Written
+    licence: Written
     file: str | None = None
     sha256: str | None = None
+
+
+@dataclass(frozen=True)
+class Figure:
+    """One figure among several, with the words that say which one."""
+
+    label: Text
+    value: Any
 
 
 @dataclass(frozen=True)
 class Step:
     """One operation. ``counts`` says what it did; ``seed`` is None when nothing is random."""
 
-    method: str
-    description: str
-    counts: dict[str, Any]
+    method: Written
+    description: Written
+    counts: Mapping[str, Any] | Sequence[Figure]
     seed: int | None = None
 
 
@@ -67,12 +76,12 @@ class Assumption:
     """
 
     name: str
-    label: str
+    label: Written
     value: Any
-    unit: str
-    range: str
-    source: str = ""
-    assumption: str = ""
+    unit: Written
+    range: Written
+    source: Written = ""
+    assumption: Written = ""
 
     def __post_init__(self) -> None:
         if not self.range or not (self.source or self.assumption):
@@ -81,19 +90,23 @@ class Assumption:
 
 @dataclass(frozen=True)
 class Check:
-    """A result of the population next to the published one."""
+    """A result of the population next to the published one.
 
-    name: str
+    ``policy`` is the type of the only policy that it says something about: its results show the check.
+    """
+
+    name: Written
     obtained: float
     published: float
-    unit: str
-    source: str
+    unit: Written
+    source: Written
     tolerance: float
-    explanation: str = ""
+    explanation: Written = ""
+    policy: str = ""
 
     def __post_init__(self) -> None:
         if not self.passed and not self.explanation:
-            raise ValueError(f"check {self.name!r} is out of tolerance: say why, or that it is not explained")
+            raise ValueError(f"check '{self.name}' is out of tolerance: say why, or that it is not explained")
 
     @property
     def passed(self) -> bool:
@@ -105,14 +118,14 @@ class Recipe:
     """All there is to know about a population."""
 
     id: str
-    title: str
-    description: str
+    title: Written
+    description: Written
     years: Sequence[int]
     sources: Sequence[Source]
     steps: Sequence[Step]
     assumptions: Sequence[Assumption]
     checks: Sequence[Check]
-    warnings: Sequence[str] = ()
+    warnings: Sequence[Written] = ()
 
 
 def split_by_shares(
@@ -230,6 +243,13 @@ def write_population(folder: Path, table: pa.Table, recipe: Recipe) -> None:
     write_recipe(folder, recipe, DATA_FILE)
 
 
+def write_numbered(path: Path, table: pa.Table) -> None:
+    """Write a table whose rows are numbered from 1: this way, the numbers take no place."""
+    others = [name for name in table.column_names if name != "household_id"]
+    numbers = {"household_id": "DELTA_BINARY_PACKED"}
+    pq.write_table(table, path, compression="zstd", use_dictionary=others, column_encoding=numbers)
+
+
 def write_recipe(folder: Path, recipe: Recipe, data_file: str) -> None:
     """Write ``recipe.json`` for a data file already in the folder."""
     path = folder / data_file
@@ -237,6 +257,8 @@ def write_recipe(folder: Path, recipe: Recipe, data_file: str) -> None:
     content = asdict(recipe)
     for shown, check in zip(content["checks"], recipe.checks, strict=True):
         shown["passed"] = check.passed
+        if not check.policy:
+            del shown["policy"]
     content["output"] = output_of(path, table)
     text = json.dumps(content, indent=2, ensure_ascii=False)
     (folder / RECIPE_FILE).write_text(text + "\n", encoding="utf-8")

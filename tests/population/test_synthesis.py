@@ -20,6 +20,7 @@ import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
+from energy_voucher_recipe import losers_of_tenth_1
 
 from reformlab.data.weights import weighted_deciles
 from reformlab.governance.hashing import hash_file
@@ -175,7 +176,9 @@ def test_same_inputs_give_the_same_files(tmp_path: Path) -> None:
 
 def test_the_shipped_types_are_what_their_builder_produces(tmp_path: Path) -> None:
     fr_types_2019.main(tmp_path)
-    for file in ("data.parquet", "recipe.json", "sensitivity.json"):
+    written = sorted(path.name for path in tmp_path.iterdir())
+    assert {"data.parquet", "recipe.json", "sensitivity.json"} < set(written)
+    for file in written:
         assert (tmp_path / file).read_bytes() == (POPULATIONS / "fr-types-2019" / file).read_bytes(), file
 
 
@@ -184,7 +187,10 @@ def test_a_recipe_describes_the_file_next_to_it(population: str) -> None:
     recipe = _read_recipe(POPULATIONS / population)
     assert recipe["id"] == population
     for step in recipe["steps"]:
-        for name, value in step["counts"].items():
+        counts = step["counts"]
+        if isinstance(counts, list):
+            counts = {figure["label"]["en"]: figure["value"] for figure in counts}
+        for name, value in counts.items():
             if name.startswith("SHA-256 of "):
                 assert hash_file(POPULATIONS / population / name.removeprefix("SHA-256 of ")) == value
     assert hash_file(POPULATIONS / population / recipe["output"]["file"]) == recipe["output"]["sha256"]
@@ -222,6 +228,13 @@ def test_real_households_are_rebuilt_from_the_public_files(tmp_path: Path) -> No
     assert units / np.bincount(tenths, weights)[1:] == pytest.approx(expected, abs=6e-4)
     for fuel in ("petrol", "diesel"):
         assert means[f"mean litres per 100 km, {fuel}"] == used[f"litres_per_100km_{fuel}"]
+    assert losers_of_tenth_1(table) == pytest.approx(used["losers_tenth_1_households"], abs=0.05)
+
+    # A known error: fewer households entitled to the energy voucher than in fr-types-2019, by 2.8 %
+    joined = [check for check in recipe["checks"] if "policy" in check]
+    assert [(check["obtained"], check["published"], check["passed"]) for check in joined] == [
+        (4974.5, 5115.4, False)
+    ]
 
 
 def _compare_with_published_amounts(folder: Path) -> None:
@@ -256,6 +269,7 @@ def _compare_with_published_amounts(folder: Path) -> None:
     checks = {
         check["name"].split(maxsplit=3 if check["name"].startswith("Tax") else 2)[-1]: check
         for check in _read_recipe(folder)["checks"]
+        if "policy" not in check  # those of one policy: tests/population/test_tax_income_of_homes.py
     }
     assert len(checks) == len(gaps)
     assert {name for name, check in checks.items() if not check["passed"]} == OUT_OF_TOLERANCE

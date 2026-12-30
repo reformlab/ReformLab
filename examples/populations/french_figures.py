@@ -10,6 +10,7 @@ from __future__ import annotations
 import csv
 import json
 from collections.abc import Mapping, Sequence
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -242,7 +243,8 @@ def figures_by_tenth(path: Path) -> dict[str, np.ndarray]:
 
 def write_variants(folder: Path, variants: Sequence[Mapping[str, Any]]) -> None:
     """Write ``sensitivity.json``: what else each uncertain input could be, with its source."""
-    (folder / SENSITIVITY_FILE).write_text(json.dumps(variants, indent=2) + "\n", encoding="utf-8")
+    text = json.dumps(variants, indent=2, default=asdict)
+    (folder / SENSITIVITY_FILE).write_text(text + "\n", encoding="utf-8")
 
 
 def carbon_tax_checks(

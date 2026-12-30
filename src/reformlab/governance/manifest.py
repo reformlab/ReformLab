@@ -31,7 +31,7 @@ class RunManifest:
     adapter_version: str  # OpenFisca and the law of the country, or the engine given instead
     policy: dict[str, Any] = field(default_factory=dict)
     assumptions: list[AssumptionEntry] = field(default_factory=list)
-    warnings: list[str] = field(default_factory=list)
+    warnings: list[Any] = field(default_factory=list)  # words, or both languages of a text
     step_pipeline: list[str] = field(default_factory=list)  # what was done each year, in order
     seeds: dict[str, int] = field(default_factory=dict)
     population_id: str = ""  # empty when the file was given directly

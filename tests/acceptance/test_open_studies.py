@@ -4,10 +4,13 @@
 
 from __future__ import annotations
 
+import io
 import runpy
 from pathlib import Path
 
+import pyarrow.csv as pa_csv
 import pytest
+from fastapi.testclient import TestClient
 
 _STUDIES = Path(__file__).resolve().parents[2] / "validation"
 
@@ -19,6 +22,52 @@ def test_the_logit_gives_the_published_choices_of_heating() -> None:
     assert len(figures) == 8
     for label, published, ours, decimals in figures:
         assert ours == pytest.approx(published, abs=1.01 * 10**-decimals), label
+
+
+def test_the_energy_voucher_of_2021_has_the_documented_gaps(api: TestClient) -> None:
+    """``result.md`` holds what ReformLab gives today: 11 figures within their tolerance, 2 known errors."""
+    folder = _STUDIES / "energy_voucher_2021"
+    study = runpy.run_path(str(folder / "study.py"))
+    figures = study["figures"]()
+    row = runpy.run_path(str(_STUDIES / "report.py"))["Figure"]
+    written = (folder / "result.md").read_text(encoding="utf-8").splitlines()
+    assert [row(*figure).row() for figure in figures] == written[-len(figures) :]
+
+    ours, published = study["obtained"](), study["published"]()
+    out = {
+        key: round(float(ours[key]), 1)
+        for key, row in published.items()
+        if abs(ours[key] / float(row["value"]) - 1) > study["allowed"](row)
+    }
+    # Known errors, explained in validation/README.md: neither the tolerances nor the model move
+    assert out == {"tenth_2": 73.4, "tenth_3": 6.8}
+    assert len(published) == 13
+
+    # A user who uploads this table and asks for the scale of 2021 gets the same figures
+    file = io.BytesIO()
+    pa_csv.write_csv(study["homes"](), file)
+    uploaded = api.post("/api/populations/upload", files={"file": ("homes.csv", file.getvalue())})
+    assert uploaded.status_code == 200, uploaded.text
+    policy = {
+        "name": "voucher of 2021",
+        "policy_type": "energy_voucher",
+        "rate_schedule": {"2021": 1},
+        "extra_params": {"ceilings": list(study["CEILINGS_2021"])},
+    }
+    run = api.post(
+        "/api/runs",
+        json={
+            "policies": [policy],
+            "population_id": uploaded.json()["id"],
+            "start_year": 2021,
+            "end_year": 2021,
+            "compare_with": "no_carbon_tax",
+        },
+    )
+    assert run.status_code == 200, run.text
+    effects = api.post("/api/indicators/effects", json={"run_id": run.json()["run_id"]}).json()["data"]
+    assert effects["entitled"][0] / 1e3 == pytest.approx(ours["households"], rel=1e-6)
+    assert effects["spending"][0] / 1e6 == pytest.approx(ours["spending"], rel=1e-6)
 
 
 @pytest.mark.network()

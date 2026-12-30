@@ -20,15 +20,14 @@ from __future__ import annotations
 import runpy
 import sys
 from pathlib import Path
-from statistics import NormalDist
 from typing import Any, NamedTuple
 
 import numpy as np
 import pyarrow as pa
 import pyarrow.csv as pa_csv
-import pyarrow.parquet as pq
 from french_figures import INSEE_LICENCE, POPULATIONS, write_variants
 from openfisca_france import CountryTaxBenefitSystem
+from tax_income_of_homes import share_below
 
 from reformlab.computation.types import PopulationData
 from reformlab.data.weights import WEIGHT_COLUMN
@@ -41,6 +40,7 @@ from reformlab.population.synthesis import (
     Source,
     Step,
     calibrate,
+    write_numbered,
     write_population,
 )
 from reformlab.templates.tax_benefit import INCOME_YEAR
@@ -111,18 +111,6 @@ def income_cells() -> tuple[np.ndarray, np.ndarray]:
     limits = np.r_[np.arange(0, 50_000, STEP), np.arange(50_000, 100_001, 2_500)]
     means = 1000 * BY_INCOME["income_thousand_eur"][RICH] / BY_INCOME["tax_households"][RICH]
     return limits, np.r_[(limits[1:] + limits[:-1]) / 2, means]
-
-
-def share_below(amounts: np.ndarray, deciles: np.ndarray) -> np.ndarray:
-    """Return the share of the households below each amount, from the nine deciles.
-
-    From one decile to the next, the logarithm of income is a straight line of the normal score.
-    """
-    score = np.array([NormalDist().inv_cdf(tenth / 10) for tenth in range(1, 10)])
-    known, wanted = np.log(deciles), np.log(np.maximum(amounts, 1))
-    line = np.clip(np.searchsorted(known, wanted) - 1, 0, 7)
-    slope = np.diff(score) / np.diff(known)
-    return np.array([NormalDist().cdf(z) for z in score[line] + (wanted - known[line]) * slope[line]])
 
 
 def types_by_income(choices: Choices) -> tuple[Columns, np.ndarray]:
@@ -641,16 +629,7 @@ def recipe_of(table: pa.Table, folder: Path) -> Recipe:
 def main(folder: Path = FOLDER) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     for name, (choices, *_) in VARIANTS.items():
-        variant = make(choices)
-        # Row numbers one after the other take no place this way
-        others = [column for column in variant.column_names if column != "household_id"]
-        pq.write_table(
-            variant,
-            folder / f"{name}.parquet",
-            compression="zstd",
-            use_dictionary=others,
-            column_encoding={"household_id": "DELTA_BINARY_PACKED"},
-        )
+        write_numbered(folder / f"{name}.parquet", make(choices))
     write_variants(
         folder,
         [
