@@ -193,7 +193,7 @@ def test_the_manifest_holds_every_value_with_its_source(api: TestClient) -> None
     assert set(entry["value"]["equipment"]) == {str(year) for year in range(2026, 2036)}
     left_out = [text["en"] for text in _indicator(api, "investment", run_id)["metadata"]["assumptions"]]
     assert left_out == [text["en"] for text in shown["assumptions"]]
-    assert len(left_out) == 5 and "price of the new car" in " ".join(left_out)
+    assert len(left_out) == 6 and "price of the new car" in " ".join(left_out)
 
     without = deps.get_result_cache().get(_run(api, 100.0))
     assert without is not None
