@@ -10,12 +10,13 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Iterable, Mapping
 from typing import Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
 from reformlab.templates.carbon_tax.current_law import ComparisonPoint
-from reformlab.text import Text, Written
+from reformlab.text import Refusal, Text, Written, said
 
 # Runtime availability literal type
 RuntimeAvailability = Literal["live_ready", "live_unavailable"]
@@ -37,6 +38,22 @@ def _validate_safe_identifier(value: str | None, field_name: str) -> str | None:
             )
         )
     return value
+
+
+def wrong_fields(errors: Iterable[Mapping[str, Any]]) -> Refusal:
+    """Name the fields that are wrong. The words are ours for our own rules, else those of the library."""
+    problems = []
+    for error in errors:
+        field = ".".join(str(part) for part in error["loc"]) or "request"
+        cause = error.get("ctx", {}).get("error")
+        why = said(cause) if isinstance(cause, Exception) else Text.same(error["msg"])
+        problems.append(Text(f"{field}: {why.en}", f"{field} : {why.fr}"))
+    return Refusal(
+        Text("The server does not accept this request", "Le serveur n'accepte pas cette demande"),
+        Text("; ".join(one.en for one in problems), " ; ".join(one.fr for one in problems)),
+        Text("Correct the fields named above", "Corrigez les champs nommés ci-dessus"),
+    )
+
 
 # ---------------------------------------------------------------------------
 # Request models
