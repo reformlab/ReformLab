@@ -130,7 +130,7 @@ export const fr: Texts = {
     fromLaw: "Réforme de l'impôt sur le revenu",
     fromLawText: (year) => `Partez de la loi appliquée aux revenus de ${year}, et changez vous-même ses valeurs.`,
     addOne: (name) => `Ajouter ${name}`,
-    notInList: (names, why) => `Hors de cette liste : ${names} (${why}).`,
+    notInList: (names) => `Pas encore sur cet écran, simulé depuis Python et le serveur : ${names}.`,
     ofScenario: "Politiques de ce scénario",
     none: "Ajoutez une politique de la liste : vous pourrez ensuite changer ses valeurs.",
     ratesFor: (years) => `Taux pour ${years}, les années à simuler, que vous pouvez changer à l'étape 3.`,
@@ -167,7 +167,7 @@ export const fr: Texts = {
       "Toute la recette de la taxe est rendue aux ménages, davantage à certains dixièmes qu'à d'autres. " +
       `Parts, du 1er au 10e dixième : ${shares}.`,
     unknownUse: (name) => `Usage inconnu de la recette : ${name}.`,
-    notSimulated: "Pas encore simulée : une simulation avec cette politique est refusée.",
+    noForm: "Cet écran ne permet pas encore de modifier cette politique : elle est simulée telle qu'elle a été enregistrée.",
   },
 
   rateProblems: {

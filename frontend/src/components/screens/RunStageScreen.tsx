@@ -18,7 +18,7 @@ import { useAppState } from "@/contexts/AppContext";
 import { say, t } from "@/language";
 import { useAboutPopulation } from "@/hooks/useAboutPopulation";
 import type { RunSettings, StageKey } from "@/types/workspace";
-import { fuelsOf, fuelsText, isTaxReform, policyText, rateText } from "@/utils/policies";
+import { fuelsOf, fuelsText, hasForm, isTaxReform, policyText, rateText } from "@/utils/policies";
 import { sizeOf } from "@/utils/population";
 import { scenarioTitle, whyNoRun } from "@/utils/scenario";
 
@@ -119,7 +119,9 @@ export function RunStageScreen() {
             {policies.map((policy) => (
               <div key={say(policy.name)}>
                 <p className="text-slate-900">
-                  {reform ? say(policy.name) : t.run.policyLine(say(policy.name), rateText(policy, settings), fuelsText(fuelsOf([policy])))}
+                  {reform || !hasForm(policy.policy_type)
+                    ? say(policy.name)
+                    : t.run.policyLine(say(policy.name), rateText(policy, settings), fuelsText(fuelsOf([policy])))}
                 </p>
                 <ul className="space-y-0.5 text-xs text-slate-600">
                   {policyText(policy, templates).map((line) => <li key={line}>{line}</li>)}

@@ -15,6 +15,9 @@ export const FUELS: readonly Fuel[] = ["transport_fuel", "heating_fuel", "natura
 
 const TENTHS = Array.from({ length: 10 }, (_, i) => `decile_${i + 1}`);
 
+/** The voucher is not here: the screen does not have the fields to change it yet. */
+export const hasForm = (type: string): boolean => ["carbon_tax", TAX_REFORM].includes(type);
+
 /** A new policy with the values of a template, and a name that no other policy of the scenario has. */
 export function policyFromTemplate({ name, type, default_policy }: Template, others: Policy[]): Policy {
   const { rate_schedule, ...parameters } = default_policy;
@@ -131,7 +134,8 @@ export const fuelsText = (fuels: readonly Fuel[]): string => listText(fuels.map(
 export const policiesText = (policies: Policy[], years: Years, templates: Template[] = []): string =>
   policies.map((policy) => {
     if (isTaxReform([policy])) return changesText(policy, parametersOf(policy, templates)).join(" · ") || say(policy.name);
-    const only = policy.policy_type === "carbon_tax" && fuelsOf([policy], false).length > 0;
+    if (!hasForm(policy.policy_type)) return say(policy.name);
+    const only = fuelsOf([policy], false).length > 0;
     return t.policies.withRate(say(policy.name), rateText(policy, years), only ? fuelsText(fuelsOf([policy])) : null);
   }).join(" + ");
 
@@ -152,7 +156,7 @@ function revenueText(redistribution: string, shares: Record<string, unknown>): s
 export function policyText(policy: Policy, templates: Template[] = []): string[] {
   const { policy_type, parameters } = policy;
   if (isTaxReform([policy])) return changesText(policy, parametersOf(policy, templates));
-  if (policy_type !== "carbon_tax") return [t.policies.notSimulated];
+  if (!hasForm(policy_type)) return [t.policies.noForm];
   const exemptions = (parameters.exemptions ?? []) as { category?: string; rate_reduction?: number }[];
   const thresholds = (parameters.thresholds ?? []) as Record<string, unknown>[];
   const weights = (parameters.income_weights ?? {}) as Record<string, unknown>;

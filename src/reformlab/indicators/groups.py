@@ -34,7 +34,8 @@ from reformlab.orchestrator.panel import (
     kinds_of_household,
     why_not_a_kind,
 )
-from reformlab.templates.carbon_tax.current_law import CURRENT_LAW_INCOME
+from reformlab.templates.current_law import CURRENT_LAW_INCOME
+from reformlab.templates.energy_voucher import ENTITLED
 from reformlab.text import Text, listed
 
 # The group of households that is computed from their income, instead of read from a column.
@@ -191,9 +192,10 @@ def effects(groups: pa.Table, *columns: str) -> pa.Table:
     Without ``columns``, groups are tenths. With several, they are all their combinations.
 
     Income without the policy is the income under current law when the run computed it,
-    else the income without any carbon tax. Tenths are the same in both cases: households
-    are sorted before any carbon tax. Tenth 0 stands for all households. A tenth without
-    households has no row, and the mean gain of nobody has no value.
+    else the income without any of its policies. Tenths are the same in both cases: households
+    are sorted before any policy. Tenth 0 stands for all households. A tenth without
+    households has no row, and the mean gain of nobody has no value. With an energy voucher,
+    ``entitled`` counts the households that have it.
     """
     columns = columns or (DECILE,)
     table = put_together(groups, "year", *columns)
@@ -213,6 +215,8 @@ def effects(groups: pa.Table, *columns: str) -> pa.Table:
         "mean_gain": _mean(table, "gains", "winners"),
         "mean_loss": _mean(table, "losses", "losers"),
     }
+    if ENTITLED in table.column_names:
+        figures["entitled"] = numbers(table, ENTITLED).round().astype(np.int64)
     answer = table.select(["year", *columns])
     for name, values in figures.items():
         answer = answer.append_column(name, pa.array(values, from_pandas=True))  # nan: no value

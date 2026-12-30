@@ -36,7 +36,7 @@ if TYPE_CHECKING:
 
 _STATISTICS = ("count", "mean", "median", "sum", "min", "max")
 _REVENUE_ENDINGS = ("_revenue", "_tax", "_levy", "_duty")
-_COST_ENDINGS = ("redistribution",)  # what the State gives back to households
+_COST_ENDINGS = ("redistribution", "_voucher")  # what the State gives to households
 
 
 @dataclass(frozen=True)
@@ -110,7 +110,7 @@ def budget(
 ) -> IndicatorResult:
     """Revenue, cost and balance of the State each year, and their totals since the first year.
 
-    Without fields, taxes are revenue and what is given back to households is a cost. The table of
+    Without fields, taxes are revenue and what is given to households is a cost. The table of
     groups gives the same amounts as the one of households.
     """
     if not revenue_fields and not cost_fields:

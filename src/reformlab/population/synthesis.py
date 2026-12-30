@@ -96,7 +96,10 @@ class Assumption:
 
 @dataclass(frozen=True)
 class Check:
-    """A result of the population next to the published one."""
+    """A result of the population next to the published one.
+
+    ``policy`` is the type of the only policy that it says something about: its results show the check.
+    """
 
     name: Text
     obtained: float
@@ -105,6 +108,7 @@ class Check:
     source: Text
     tolerance: float
     explanation: Text | None = None
+    policy: str = ""
 
     def __post_init__(self) -> None:
         if not self.passed and not self.explanation:
@@ -250,6 +254,13 @@ def write_population(folder: Path, table: pa.Table, recipe: Recipe) -> None:
     write_recipe(folder, recipe, DATA_FILE)
 
 
+def write_numbered(path: Path, table: pa.Table) -> None:
+    """Write a table whose rows are numbered from 1: this way, the numbers take no place."""
+    others = [name for name in table.column_names if name != "household_id"]
+    numbers = {"household_id": "DELTA_BINARY_PACKED"}
+    pq.write_table(table, path, compression="zstd", use_dictionary=others, column_encoding=numbers)
+
+
 def write_recipe(folder: Path, recipe: Recipe, data_file: str) -> None:
     """Write ``recipe.json`` for a data file already in the folder."""
     path = folder / data_file
@@ -257,6 +268,8 @@ def write_recipe(folder: Path, recipe: Recipe, data_file: str) -> None:
     content = asdict(recipe)
     for shown, check in zip(content["checks"], recipe.checks, strict=True):
         shown["passed"] = check.passed
+        if not check.policy:
+            del shown["policy"]
     content["output"] = output_of(path, table)
     text = json.dumps(content, indent=2, ensure_ascii=False)
     (folder / RECIPE_FILE).write_text(text + "\n", encoding="utf-8")
