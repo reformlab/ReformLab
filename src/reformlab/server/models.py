@@ -162,6 +162,12 @@ class MemoryCheckRequest(BaseModel):
     population_id: str | None = None
 
 
+class EffectsRequest(BaseModel):
+    run_id: str
+    # Tenths of households ("decile"), a column of the results, or several to cross them
+    group_by: str | list[str] = "decile"
+
+
 class IndicatorRequest(BaseModel):
     run_id: str
     group_by: str = "decile"  # tenths of households, or a column of the results

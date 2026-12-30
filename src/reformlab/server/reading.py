@@ -3,14 +3,13 @@
 """What a run says, in few words and figures: its effects, their range and their limits, for the MCP server.
 
 The figures come from the functions behind the routes, those of the screen. Here they are only put together
-and rounded to whole numbers, in million EUR for the country and in EUR for a household. Below 1, one digit
+and rounded to whole numbers, in million EUR for the country and in EUR for a household. Below 1, one decimal
 is kept.
 """
 
 from __future__ import annotations
 
-import functools
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -26,7 +25,7 @@ from reformlab.server.dependencies import (
     metadata_of,
     result_of,
 )
-from reformlab.server.models import IndicatorRequest, IndicatorResponse
+from reformlab.server.models import EffectsRequest, IndicatorRequest, IndicatorResponse
 from reformlab.server.routes.indicators import compute_effects, compute_sensitivity, read_investment
 from reformlab.templates.carbon_tax.current_law import COMPARISON_POINT
 from reformlab.templates.carbon_tax.sensitivity import CENTRAL
@@ -35,6 +34,9 @@ from reformlab.text import Refusal, Text
 Answer = dict[str, Any]
 DECILE = "decile"
 EVERYONE = "all"
+# The columns of ``Reading.rows`` that are amounts, with the ends of their ranges
+_AMOUNTS = ("mean_income", "mean_effect", "mean_gain", "mean_loss", "revenue", "budget")
+IN_EUR = {f"{name}{end}" for name in _AMOUNTS for end in ("", "_lowest", "_highest")}
 # Sentences of a run that say how it is computed. The other ones say what it leaves out
 _HOW_IT_IS_COMPUTED = {"emission_factors_source", "household_weights", "income_concept", "tenths"}
 
@@ -74,31 +76,35 @@ class Reading:
         }
 
 
-def read(run_id: str, group_by: str) -> Reading:
-    """Ask for the effects of a run and their range, as the screen does."""
+def read(run_id: str, group_by: Sequence[str]) -> Reading:
+    """Ask for the effects of a run and their range, as the screen does.
+
+    Several columns are crossed: "1, gas" is then the group of the first tenth that heats with gas.
+    """
     cache, store, library = get_result_cache(), get_result_store(), get_population_library()
     metadata = metadata_of(run_id, store)
-    effects = compute_effects(IndicatorRequest(run_id=run_id), cache, store, library)
+    effects = compute_effects(EffectsRequest(run_id=run_id), cache, store, library)
     rows = [{"group": str(row.pop(DECILE) or EVERYONE)} | row for row in _rows(effects)]
-    if group_by != DECILE:
-        asked = compute_effects(IndicatorRequest(run_id=run_id, group_by=group_by), cache, store, library)
+    by_tenth = [*group_by] == [DECILE]
+    if not by_tenth:
+        asked = compute_effects(EffectsRequest(run_id=run_id, group_by=[*group_by]), cache, store, library)
         rows = [row for row in rows if row["group"] == EVERYONE]
-        rows += [{"group": str(row.pop(group_by))} | row for row in _rows(asked)]
+        rows += [{"group": ", ".join(str(row.pop(name)) for name in group_by)} | row for row in _rows(asked)]
     variants: list[Answer] = []
     try:
-        variants = _variants(run_id)
+        variants = _rows(compute_sensitivity(IndicatorRequest(run_id=run_id), cache, store, library))
         limits = [
             "The range is the lowest and the highest result when one documented input changes at a time. "
             "It is not a confidence interval."
         ]
-        limits += [] if group_by == DECILE else ["Groups other than tenths have no range."]
+        limits += [] if by_tenth else ["Groups other than tenths have no range."]
     except Refusal as exc:
         limits = [f"The figures have no range. {exc.why}."]
     unit = f"{effects.metadata['unit']}s"
     rows = [{"group": row["group"], "year": row["year"], unit: row.pop("households")} | row for row in rows]
     for row in rows if variants else ():
         columns = {"revenue": "revenue", "budget": "budget"}
-        if row["group"] == EVERYONE or group_by == DECILE:
+        if row["group"] == EVERYONE or by_tenth:
             columns["mean_effect"] = f"mean_effect_d{row['group'].replace(EVERYONE, '0')}"
         for name, column in columns.items():
             ends = [variant[column] for variant in variants if variant["year"] == row["year"]]
@@ -122,16 +128,12 @@ def read(run_id: str, group_by: str) -> Reading:
             "source": official["source"],
         }
     else:
-        limits.append("There is no official cost of exactly these policies to compare the result with.")
+        limits.append(
+            "Without `official_cost`, a result is not verified: no source says what the State expected these "
+            "very policies to cost."
+        )
     limits += _limits(result_of(run_id, cache, store).manifest, recipe_of(metadata.population_id))
     return Reading(run_id, about, rows, variants, limits)
-
-
-@functools.lru_cache(maxsize=100)
-def _variants(run_id: str) -> list[Answer]:
-    """Compute the range of a run once: for an income tax reform, it is longer than the run."""
-    cache, store, library = get_result_cache(), get_result_store(), get_population_library()
-    return _rows(compute_sensitivity(IndicatorRequest(run_id=run_id), cache, store, library))
 
 
 def _limits(manifest: RunManifest, recipe: Answer) -> list[str]:
@@ -147,10 +149,6 @@ def _limits(manifest: RunManifest, recipe: Answer) -> list[str]:
     parts = [compared, *compared.values()]
     limits += [part["assumption"] for part in parts if isinstance(part, Mapping) and "assumption" in part]
     if bought := recorded_investment(manifest.assumptions):
-        limits.append(
-            "The range of the shares of cars and homes is not that of the effect of the policies: the same "
-            "inputs also change these shares with the law in force."
-        )
         limits += assumptions_of([read_decision(written) for written in bought["decisions"]])
     limits += manifest.warnings
     for check in recipe.get("checks", []):
@@ -179,7 +177,7 @@ def _figure(row: Answer, name: str, unit: float = 1) -> Any:
 
 
 def _rounded(value: float) -> float:
-    return round(value) if abs(value) >= 1 else float(f"{value:.1g}") or 0
+    return round(value) if abs(value) >= 1 else round(value, 1) or 0
 
 
 def causes_of_range(run: Reading) -> Answer:
@@ -196,15 +194,19 @@ def causes_of_range(run: Reading) -> Answer:
 
 
 def equipment(run_id: str, year: int) -> Answer:
-    """Return the cars and heating systems of households on 1 January, in %."""
+    """Return what households own on 1 January, in %, and the effect of the policies on it, in points."""
     response = read_investment(IndicatorRequest(run_id=run_id), get_result_cache(), get_result_store())
     return {
         row["equipment"]: {
             "with_policies": [round(row[key], 1) for key in ("policies", "lowest", "highest")],
             "with_current_law": round(row["current_law"], 1),
+            "effect": [round(row[key], 1) or 0 for key in ("effect", "effect_lowest", "effect_highest")],
         }
-        for row in _rows(response)
-        if row["year"] == year
+        for row in [
+            row | {"effect": row["policies"] - row["current_law"]}
+            for row in _rows(response)
+            if row["year"] == year
+        ]
     }
 
 

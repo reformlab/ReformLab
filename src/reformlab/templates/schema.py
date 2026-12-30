@@ -49,6 +49,11 @@ class PolicyParameters:
         _CLASSES[policy_type] = cls
 
 
+def policy_types() -> list[str]:
+    """Return the types of policies that can be described, simulated or not."""
+    return list(_CLASSES)
+
+
 def parameters_class(policy_type: str) -> type[PolicyParameters]:
     """Return the class that holds the parameters of a type of policy."""
     if policy_type not in _CLASSES:

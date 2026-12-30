@@ -18,7 +18,7 @@ import itertools
 import math
 import re
 import sys
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -47,6 +47,7 @@ from reformlab.server.models import (
 )
 from reformlab.server.reading import (
     DECILE,
+    IN_EUR,
     Answer,
     Reading,
     causes_of_range,
@@ -61,7 +62,6 @@ from reformlab.server.routes.runs import group_columns, memory_check, simulate_a
 from reformlab.server.routes.templates import list_templates
 from reformlab.templates.carbon_tax.current_law import ComparisonPoint, comparison_entry
 from reformlab.templates.carbon_tax.sensitivity import SENSITIVITY_FILE
-from reformlab.templates.packs import find_template
 from reformlab.templates.policy_format import policy_to_dict
 from reformlab.templates.schema import parameters_class
 from reformlab.text import Refusal, Text
@@ -69,9 +69,31 @@ from reformlab.text import Refusal, Text
 MAX_COMBINATIONS = 60
 MAX_SECONDS = 300  # then no other combination starts. An income tax reform and its range take about 35 s
 MAX_ROWS_KEPT = 500_000  # population x years x combinations: above it, runs keep groups, not each row
+_GROUP_BY = "'decile' (tenths), a column of the population, or several to cross them: ['decile', 'heating']"
+_Columns = Annotated[list[str], Field(min_length=1)]
 _ONE_BY_ONE = anyio.CapacityLimiter(1)  # even when the assistant asks for several at once
 
-mcp = MCPServer(
+
+class _Server(MCPServer[Any]):
+    """The assistant reads why a call is refused, and can correct it. No argument is left out silently."""
+
+    async def call_tool(self, name: str, arguments: Answer, context: Context[Any, Any] | None = None) -> Any:
+        known = {tool.name: list(tool.input_schema["properties"]) for tool in await self.list_tools()}
+        try:
+            if unknown := [one for one in arguments if one not in known.get(name, arguments)]:
+                fix = f"Its arguments are {', '.join(known[name])}" if known[name] else "Give no argument"
+                raise _refusal(f"{name} cannot be called", f"It has no argument '{unknown[0]}'", fix)
+            return await super().call_tool(name, arguments, context)
+        except (Refusal, ToolError) as exc:
+            refused = exc if isinstance(exc, Refusal) else exc.__cause__
+            if isinstance(refused, ValidationError):
+                refused = wrong_fields(refused.errors())
+            if isinstance(refused, Refusal):
+                raise ToolError(_words(refused)) from exc
+            raise
+
+
+mcp = _Server(
     "reformlab",
     log_level="WARNING",
     instructions=(
@@ -104,17 +126,12 @@ class Policy(BaseModel):
 
 
 def _tool[**Given](title: str, reads: bool = True) -> Callable[..., Callable[Given, Awaitable[Answer]]]:
-    """Make a tool of a function. The assistant reads what is refused, and can correct it."""
+    """Make a tool of a function."""
 
     def register(function: Callable[Given, Awaitable[Answer]]) -> Callable[Given, Awaitable[Answer]]:
         @functools.wraps(function)
         async def answer(*args: Given.args, **kwargs: Given.kwargs) -> Answer:
-            try:
-                return dict(english(await function(*args, **kwargs)))
-            except Refusal as exc:
-                raise ToolError(_words(exc)) from exc
-            except ValidationError as exc:
-                raise ToolError(_words(wrong_fields(exc.errors()))) from exc
+            return dict(english(await function(*args, **kwargs)))
 
         hints = ToolAnnotations(read_only_hint=reads, destructive_hint=False, open_world_hint=False)
         return mcp.tool(title=title, annotations=hints)(answer)
@@ -187,7 +204,9 @@ async def simulate(
     ctx: Context[Any, Any],
     population: Annotated[str, Field(description="Id of a population")],
     policies: Annotated[list[Policy], Field(description="Simulated together: their amounts add up")],
-    start_year: int,
+    start_year: Annotated[
+        int, Field(description="From the first of the `years` of the population, such as 2026")
+    ],
     end_year: Annotated[int | None, Field(description="By default, the first year only")] = None,
     vary: Annotated[
         dict[str, Annotated[list[Any], Field(min_length=1)]],
@@ -199,19 +218,23 @@ async def simulate(
     ] = {},  # noqa: B006
     title: Annotated[str, Field(description="What is tried, for the list of runs on screen")] = "Assistant",
     group_by: Annotated[
-        str,
+        str | _Columns,
         Field(
-            description="'decile' (tenths) or a column of the population. Above 500,000 rows in all, a run "
-            "keeps nothing else for read_run than this column and the tenths"
+            description=f"{_GROUP_BY}. Above 500,000 rows in all, a run keeps nothing else for read_run than "
+            "these columns and the tenths"
         ),
     ] = DECILE,
-    tenths: Annotated[list[int], Field(description="Tenths shown, 1 has the lowest incomes")] = [1, 5, 10],  # noqa: B006
+    tenths: Annotated[
+        list[Annotated[int, Field(ge=1, le=10)]],
+        Field(description="Tenths shown, 1 has the lowest incomes"),
+    ] = [1, 5, 10],  # noqa: B006
     compare_with: ComparisonPoint = "current_law",
     investment_decisions: Annotated[
         bool, Field(description="Households also buy cars and heating systems, if the population allows it")
     ] = False,
     save_table: Annotated[
-        str, Field(description="Name of a new CSV file, to keep every year, group and range")
+        str,
+        Field(description="Name of a new CSV file, to keep every year, group and range. Amounts are in EUR"),
     ] = "",
 ) -> Answer:
     """Simulate policies together, once or in many combinations, and compare them in the last year.
@@ -219,13 +242,15 @@ async def simulate(
     One row per combination. `budget`: what the State gains in a year, in million EUR, net of what it pays
     back and of the taxes that the policies replace. `mean_effect` and `effects`: what a household, or a tax
     household, gains (+) or loses (-) in a year, in EUR, on average and by group. `winners_pct` and
-    `losers_pct`: those who gain and those who lose, in %. `equipment`, with `investment_decisions`: cars that
-    are electric and homes heated with gas or oil on 1 January, in %. A figure is [result, lowest, highest].
-    `official_cost`: what the State expected this very policy to cost.
+    `losers_pct`: those who gain and those who lose more than one cent a year, in %. `equipment`, with
+    `investment_decisions`: what households own on 1 January, such as electric cars, in %, and the `effect` of
+    the policies on it, in points. A figure is [result, lowest, highest]. `official_cost`: what the State
+    expected this very policy to cost.
 
     The range changes the same input in every combination: two ranges can overlap when one combination is
     better than the other whatever the input. After five minutes, the rest is in `not_tried`: call again.
     """
+    columns = [group_by] if isinstance(group_by, str) else group_by
     found = get_population_library().find(population)
     last = start_year if end_year is None else end_year
     years = range(start_year, last + 1)
@@ -243,7 +268,7 @@ async def simulate(
                 compare_with=compare_with,
                 investment_decisions=investment_decisions,
                 keep="households" if rows <= MAX_ROWS_KEPT else "groups",
-                group_by=[] if group_by == DECILE else [group_by],
+                group_by=[column for column in columns if column != DECILE],
             ),
         )
         for tried, kept in combinations
@@ -261,7 +286,7 @@ async def simulate(
         if runs and anyio.current_time() > end:
             break
         try:
-            run = await anyio.to_thread.run_sync(_run, request, group_by, limiter=_ONE_BY_ONE)
+            run = await anyio.to_thread.run_sync(_run, request, columns, limiter=_ONE_BY_ONE)
         except Refusal as exc:
             if len(asked) == 1:
                 raise
@@ -272,7 +297,7 @@ async def simulate(
             row["effects"] = {
                 name: group["mean_effect"]
                 for name, group in groups.items()
-                if group_by != DECILE or int(name) in tenths
+                if columns[0] != DECILE or int(name.partition(",")[0]) in tenths
             }
             if investment_decisions:
                 row["equipment"] = equipment(run.id, last)
@@ -295,16 +320,18 @@ async def simulate(
 @_tool("Read a run")
 async def read_run(
     run_id: str,
-    group_by: Annotated[str, Field(description="'decile' (tenths) or a column of the population")] = DECILE,
+    group_by: Annotated[str | _Columns, Field(description=_GROUP_BY)] = DECILE,
     year: Annotated[int | None, Field(description="Year of the groups, the last one by default")] = None,
 ) -> Answer:
     """Read the results of a run, made here or on the screen: totals of each year, and groups of one year.
 
     `revenue` is what the policies collect, and `budget` what the State gains, both in million EUR a year.
-    Other amounts are in EUR a year for one household, or tax household, and `equipment` is in % of cars and
-    of homes. A figure is [result, lowest, highest].
+    Other amounts are in EUR a year for one household, or tax household. Winners and losers are those who gain
+    or lose more than one cent a year. `equipment` is in % of cars and of homes, and its `effect` in points. A
+    figure is [result, lowest, highest].
     """
-    run = await anyio.to_thread.run_sync(read, run_id, group_by, limiter=_ONE_BY_ONE)
+    columns = [group_by] if isinstance(group_by, str) else group_by
+    run = await anyio.to_thread.run_sync(read, run_id, columns, limiter=_ONE_BY_ONE)
     first, last = run.about["years"]
     year = last if year is None else year
     if not first <= year <= last:
@@ -313,7 +340,7 @@ async def read_run(
     return {
         **run.about,
         f"all_{run.about['unit']}": {one: run.shown(one)[0] for one in range(first, last + 1)},
-        "groups": {"year": year, "by": group_by, "results": run.shown(year)[1]},
+        "groups": {"year": year, "by": columns, "results": run.shown(year)[1]},
         **({"equipment": equipment(run_id, year)} if run.about["investment_decisions"] else {}),
         "limits": run.limits,
     }
@@ -325,7 +352,7 @@ async def explain_run(run_id: str) -> Answer:
 
     Longer than the other answers. Codes such as S9 name the entries of `sources`.
     """
-    run = await anyio.to_thread.run_sync(read, run_id, DECILE, limiter=_ONE_BY_ONE)
+    run = await anyio.to_thread.run_sync(read, run_id, [DECILE], limiter=_ONE_BY_ONE)
     manifest = result_of(run_id, get_result_cache(), get_result_store()).manifest
     recipe = recipe_of(run.about["population"])
     assumptions = {entry["key"].removeprefix("population."): entry["value"] for entry in manifest.assumptions}
@@ -402,20 +429,9 @@ def _combinations(policies: list[Policy], vary: dict[str, list[Any]]) -> list[tu
 
 def _policy(policy: Policy, years: range) -> PortfolioPolicyRequest:
     """Read a policy as the server and Python do, and write it as the screen sends it."""
-    given = dict(policy.parameters)
-    rate = given.get("rate_schedule")
-    if isinstance(rate, int | float) and not isinstance(rate, bool):
-        given["rate_schedule"] = dict.fromkeys(years, rate)
-    template = find_template(policy.policy)
-    example = policy_to_dict(template.policy) if template else {}
-    for key in [key for key in given if "." in key]:  # one value inside others, which stay
-        inside, _, name = key.partition(".")
-        others = given.get(inside, example.get(inside, {}))
-        if isinstance(others, Mapping):
-            given[inside] = {**others, name: given.pop(key)}
     scenario = ScenarioConfig(
         template_name=policy.policy,
-        policy=given,
+        policy=policy.parameters,
         start_year=years.start,
         end_year=years.stop - 1,
         policy_type=policy.policy,
@@ -440,13 +456,14 @@ def _table_path(name: str) -> Path:
 def _write_table(path: Path, rows: list[Answer]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("x", newline="", encoding="utf-8") as file:
-        writer = csv.DictWriter(file, [*dict.fromkeys(name for row in rows for name in row)])
-        writer.writeheader()
+        columns = dict.fromkeys(name for row in rows for name in row)
+        writer = csv.DictWriter(file, columns)
+        writer.writerow({name: f"{name}_eur" if name in IN_EUR else name for name in columns})
         writer.writerows(rows)
 
 
-def _run(request: RunRequest, group_by: str) -> Reading:
-    return read(simulate_and_save(request, get_result_cache(), get_result_store()).run_id, group_by)
+def _run(request: RunRequest, columns: list[str]) -> Reading:
+    return read(simulate_and_save(request, get_result_cache(), get_result_store()).run_id, columns)
 
 
 def main() -> None:
