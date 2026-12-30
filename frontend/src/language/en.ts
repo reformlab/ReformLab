@@ -585,6 +585,8 @@ export const en = {
     eachReplaces: "Each run replaces the tax, the voucher or both, depending on its policies. A tax also replaces the one of today on the fuels that it leaves out.",
     cost: "Cost of the vouchers",
     entitled: "Households entitled to the voucher",
+    haveRight: "Entitled to the voucher",
+    lose: "Lose income",
     knownErrors: "Known errors on the energy voucher, explained in step 2 under Sources and checks:",
     knownError: (name: string, ours: string, published: string, unit: string) => `${name}: ${ours} here, ${published} published (${unit})`,
   },

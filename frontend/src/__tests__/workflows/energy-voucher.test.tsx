@@ -52,6 +52,11 @@ it("a user doubles the voucher and reads who is entitled, what it costs, and wha
   expect(said).toHaveTextContent("Not verified: ReformLab has no official costing to compare this result with.");
   expect(said).toHaveTextContent("The State sent 4.2 million vouchers in 2025, for 632 million EUR");
   expect(said).toHaveTextContent("Households of tenth 2 entitled to the energy voucher in 2021: 73.4 here, 59.9 published");
+  // Who is entitled and who loses, that an average hides
+  await userEvent.click(screen.getByText("Figures by tenth"));
+  const shares = within(screen.getAllByRole("table")[0]).getAllByRole("row").slice(0, 4).map((row) =>
+    within(row).getAllByRole(row.querySelector("th") ? "columnheader" : "cell").slice(-2).map((cell) => cell.textContent));
+  expect(shares).toEqual([["Entitled to the voucher", "Lose income"], ["99%", "0%"], ["61%", "0%"], ["11%", "0%"]]);
   // The words of a carbon tax: this run has none
   expect(said.textContent?.match(/VAT|€0 per tonne|Tax paid/gi)).toBeNull();
 });
