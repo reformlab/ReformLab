@@ -562,6 +562,8 @@ export const fr: Texts = {
     eachReplaces: "Chaque simulation remplace la taxe, le chèque ou les deux, selon ses politiques. Une taxe remplace aussi l'actuelle sur les énergies qu'elle ne taxe pas.",
     cost: "Coût des chèques",
     entitled: "Ménages qui ont droit au chèque",
+    haveRight: "Ont droit au chèque",
+    lose: "Perdent du revenu",
     knownErrors: "Erreurs connues sur le chèque énergie, expliquées à l'étape 2, sous « Sources et vérifications » :",
     knownError: (name, ours, published, unit) => `${name} : ${ours} ici, ${published} publié (${unit})`,
   },
