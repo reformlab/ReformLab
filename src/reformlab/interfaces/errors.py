@@ -95,14 +95,14 @@ class MemoryWarning(UserWarning):
     """A run may need more memory than the computer has. ``text`` says it in both languages."""
 
     def __init__(self, estimate: MemoryEstimate) -> None:
-        households, years = number(estimate.population_size), estimate.projection_years
+        rows, years = number(estimate.population_size), estimate.projection_years
         needed = number(estimate.estimated_gb, ".1f")
         possible = number(min(estimate.available_gb, estimate.threshold_gb), ".1f")
         self.estimate = estimate
         self.text = Text(
-            f"{households.en} households over {years} years need about {needed.en} GB of memory, more than "
+            f"{rows.en} rows over {years} years need about {needed.en} GB of memory, more than "
             f"the {possible.en} GB that a run can take on this computer",
-            f"{households.fr} ménages sur {years} ans demandent environ {needed.fr} Go de mémoire, plus que "
+            f"{rows.fr} lignes sur {years} ans demandent environ {needed.fr} Go de mémoire, plus que "
             f"les {possible.fr} Go qu'une simulation peut occuper sur cette machine",
         )
         # The estimate, not the text: Python rebuilds an exception from these arguments when it
@@ -111,6 +111,6 @@ class MemoryWarning(UserWarning):
 
     def __str__(self) -> str:
         return (
-            f"{self.text}. Take fewer households or fewer years, or go on anyway with skip_memory_check=True "
+            f"{self.text}. Take fewer rows or fewer years, or go on anyway with skip_memory_check=True "
             "or REFORMLAB_SKIP_MEMORY_WARNING=true"
         )

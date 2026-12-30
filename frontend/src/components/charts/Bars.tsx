@@ -135,7 +135,7 @@ interface LabelProps { x?: number; y?: number; width?: number; height?: number; 
 /** A figure on a piece of a bar, if the piece is large enough. */
 function Inside({ x = 0, y = 0, width = 0, height = 0, index = 0, at, ink }: LabelProps & { at: (index: number) => string; ink: string }) {
   const written = at(index);
-  if (Math.abs(width) < widthOf(written) + 3 || Math.abs(height) < 13) return null;
+  if (Math.abs(width) < widthOf(written) || Math.abs(height) < 13) return null;
   return <text x={x + width / 2} y={y + height / 2} dy="0.35em" textAnchor="middle" fill={ink} {...LABEL}>{written}</text>;
 }
 

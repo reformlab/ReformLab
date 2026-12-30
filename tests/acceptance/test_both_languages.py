@@ -125,7 +125,7 @@ def test_what_a_run_says(api: TestClient) -> None:
 
 def test_what_the_manifest_says_of_a_reform_of_the_income_tax() -> None:
     said = json.loads(json.dumps(assumptions({"first_rate": 0.11}), default=asdict))
-    assert _check(said) == 6
+    assert _check(said) == 7
 
 
 _CUT = {"policy_type": "tax_benefit", "policy": {"changes": {"first_rate": 0.11}}, "start_year": 2019,

@@ -72,12 +72,11 @@ def compute_effects(
         rows = effects(groups, body.group_by).to_pylist()
     except ValueError as exc:
         raise Refusal(
-            Text("No effect on households for this run", "Pas d'effet sur les ménages pour cette simulation"),
+            Text("This run has no effect to show", "Cette simulation n'a pas d'effet à montrer"),
             said(exc),
             Text(
-                "Run a carbon tax on a population with one row per household, or choose another column",
-                "Simulez une taxe carbone sur une population avec une ligne par ménage, ou choisissez une "
-                "autre colonne",
+                "Choose another column, or a population that gives incomes",
+                "Choisissez une autre colonne, ou une population qui donne les revenus",
             ),
         ) from exc
     fiscal = budget(groups).table.to_pylist()

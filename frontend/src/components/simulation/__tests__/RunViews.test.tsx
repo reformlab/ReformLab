@@ -119,6 +119,9 @@ it("puts two runs on the same chart, or one next to the other when the colours a
   const colours = screen.getByRole("list", { name: "What the colours stand for" });
   expect(within(colours).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Tax", "Same tax, groups only"]);
   expect((await figures()).filter(([tenth]) => tenth === "1").map((row) => [row[1], row.at(-1)])).toEqual([["Tax", "+€200"], ["Same tax, groups only", "+€200"]]);
+  // A view that one of them cannot give says which one
+  await choose("Look at", "Spread");
+  expect((await screen.findByRole("alert")).previousElementSibling).toHaveTextContent("Same tax, groups only");
   await choose("Look at", "State budget");
   expect(await screen.findAllByRole("group", { name: /What does the State receive.*(Tax|only)$/ })).toHaveLength(2);
 });
@@ -126,7 +129,7 @@ it("puts two runs on the same chart, or one next to the other when the colours a
 it("keeps the chart in hand until the next answer, from one column to another", async () => {
   const both = { ...metadata, group_columns: [...metadata.group_columns, { name: "zone", meaning: null, labels: {} }] };
   const ofTenure = recorded.find(({ request }) => request.by.join() === "tenure" && request.view === "means")!.answer;
-  let answer = (_: Response) => undefined as void;
+  let answer: (response: Response) => void = () => undefined;
   const played = fetch;
   vi.stubGlobal("fetch", vi.fn((address: string, options: RequestInit) =>
     ((options.body as string).includes("zone") ? new Promise<Response>((resolve) => { answer = resolve; }) : played(address, options))));
@@ -136,8 +139,9 @@ it("keeps the chart in hand until the next answer, from one column to another", 
 
   await choose("By", "zone");
   expect((await figures()).map(([name]) => name)).toEqual(["owner", "tenant"]);
-  const { tenure: _, ...data } = ofTenure.data!;
-  answer(Response.json({ data: { zone: ["north", "south"], ...data }, metadata: both }));
+  const data: Record<string, unknown> = { ...ofTenure.data, zone: ["north", "south"] };
+  delete data.tenure;
+  answer(Response.json({ data, metadata: both }));
   await waitFor(async () => { expect((await figures()).map(([name, , , effect]) => [name, effect])).toEqual([["north", "-€200"], ["south", "+€133"]]); });
 });
 
