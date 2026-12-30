@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import numpy as np
 import pyarrow as pa
@@ -29,9 +29,10 @@ class Column:
     name: str
     label: str
     unit: str
-    rule: Literal["used once", "a word", "a number", "0 or more", "above 0"]
+    rule: Literal["used once", "one of", "a number", "a whole number", "0 or more", "above 0"]
     required: bool = False
     energy: bool = False
+    choices: tuple[str | int, ...] = ()  # for "one of"
 
 
 COLUMNS = (
@@ -51,28 +52,30 @@ TAX_HOUSEHOLD_COLUMNS = (
     Column("household_weight", "Weight of the row", "tax households", "above 0", required=True),
     Column("income", "Reference tax income, before the tax", "EUR per year", "0 or more", required=True),
     Column(TAX_PARTS, "Parts that divide the income (quotient familial)", "parts", "above 0", required=True),
-    Column("situation", "Who declares: single, couple or widowed", "", "a word", required=True),
-    Column("over_65", "Declarants aged over 65", "persons", "0 or more", required=True),
-    Column("children", "Children under 18, not in shared custody", "persons", "0 or more", required=True),
-    Column("shared_children", "Children under 18 in shared custody", "persons", "0 or more", required=True),
-    Column("adult_children", "Adult children on the declaration", "persons", "0 or more", required=True),
-    Column("half_part_box", "Box that gives a half part: L, P, S, T, W or none", "", "a word", required=True),
+    Column("situation", "Who declares: single, couple or widowed", "", "one of", required=True,
+           choices=("single", "couple", "widowed")),
+    Column("over_65", "Declarants aged over 65", "persons", "a whole number", required=True),
+    Column("children", "Children under 18, not in shared custody", "persons", "a whole number",
+           required=True),
+    Column("shared_children", "Children under 18 in shared custody", "persons", "a whole number",
+           required=True),
+    Column("adult_children", "Adult children on the declaration", "persons", "a whole number", required=True),
+    Column("half_part_box", "Box that gives a half part: L, P, S, T, W or none", "", "one of", required=True,
+           choices=("none", "L", "P", "S", "T", "W")),
     Column("wages", "Wages declared by the couple or the person", "EUR per year", "0 or more", required=True),
     Column("pensions", "Pensions declared", "EUR per year", "0 or more", required=True),
     Column("flat_tax_income", "Capital income at the flat tax", "EUR per year", "0 or more", required=True),
     Column("gifts", "Gifts that reduce the tax by 66 % (box 7UF)", "EUR per year", "0 or more"),
     Column("care_home", "Cost of a care home (box 7CD)", "EUR per year", "0 or more"),
     Column("school_reduction", "Tax reduction for children at school", "EUR per year", "0 or more"),
-    Column("overseas_reduction", "Tax reduction overseas: 0, 30 or 40", "%", "0 or more"),
-)
+    Column("overseas_reduction", "Tax reduction overseas: 0, 30 or 40", "%", "one of", choices=(0, 30, 40)),
+)  # fmt: skip
 EXTENSIONS = (".parquet", ".csv")
 
 # Under this median, an income is probably monthly; above these litres, a quantity is probably in kWh
 _LOWEST_MEDIAN_INCOME = 3_000
 _MOST_LITRES = 20_000
 _LINES_SHOWN = 5
-# Rules of the columns that do not hold numbers
-_WORDS = ("used once", "a word")
 
 _NUMBER_TYPES = (pa.types.is_integer, pa.types.is_floating, pa.types.is_decimal)
 _NUMBER = r"^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$"
@@ -140,7 +143,7 @@ def read_table(path: Path) -> HouseholdTable:
             "Save the table again as CSV (UTF-8), with a comma between the columns and a point for decimals",
         ) from exc
     # A spreadsheet numbers its lines from 1, and the first one holds the names of the columns
-    return _checked(table, _Lines("line", 2) if is_csv else _Lines("row", 1))
+    return check_table(table, _Lines("line", 2) if is_csv else _Lines("row", 1))
 
 
 @dataclass(frozen=True)
@@ -183,10 +186,14 @@ def _read_csv(path: Path) -> pa.Table:
     text = pa_csv.ConvertOptions(column_types={name: pa.string() for name in names}, strings_can_be_null=True)
     table = pa_csv.read_csv(path, convert_options=text)
     columns = [
-        column if name in known and known[name].rule not in _WORDS else _typed(column)
+        column if name in known and _holds_numbers(known[name]) else _typed(column)
         for name, column in zip(table.column_names, table.columns, strict=True)
     ]
     return pa.table(columns, names=table.column_names)
+
+
+def _holds_numbers(column: Column) -> bool:
+    return column.rule != "used once" and not any(isinstance(choice, str) for choice in column.choices)
 
 
 def _typed(text: pa.ChunkedArray) -> pa.ChunkedArray:
@@ -201,7 +208,8 @@ def _typed(text: pa.ChunkedArray) -> pa.ChunkedArray:
     return text
 
 
-def _checked(table: pa.Table, lines: _Lines) -> HouseholdTable:
+def check_table(table: pa.Table, lines: _Lines = _Lines("row", 1)) -> HouseholdTable:
+    """Return the households of a table that follows the rules of its columns, or refuse it."""
     names = table.column_names
     _check_names(names)
     if not table.num_rows:
@@ -214,10 +222,14 @@ def _checked(table: pa.Table, lines: _Lines) -> HouseholdTable:
     known = columns_by_name(names)
     for i, name in enumerate(names):
         values, column = table.column(name), known.get(name)
-        if column and column.rule not in _WORDS:
+        if column and _holds_numbers(column):
             table = table.set_column(i, name, _numbers(values, column, lines))
+        elif column and column.choices:
+            _check_choices(values.to_pylist(), column, lines)
         elif pa.types.is_floating(values.type):
             table = table.set_column(i, name, pc.if_else(pc.is_nan(values), None, values))
+    if unit_of(names) == "tax_household":
+        _check_declarants(table, lines)
     return HouseholdTable(table, tuple(_warnings(table, lines)))
 
 
@@ -227,8 +239,8 @@ def _check_names(names: list[str]) -> None:
         raise PopulationError(
             "Two columns have the same name", f"The table has several {in_words(twice)}", "Keep one of each"
         )
-    known = columns_by_name(names).values()
-    missing = [column for column in known if column.required and column.name not in names]
+    known = columns_by_name(names)
+    missing = [column for column in known.values() if column.required and column.name not in names]
     if missing:
         needed = [f"{c.name} ({c.label.lower()}{f', in {c.unit}' if c.unit else ''})" for c in missing]
         ones = " Write 1 on every line if each line is one household."
@@ -242,6 +254,15 @@ def _check_names(names: list[str]) -> None:
         return
     fuels = [column for column in COLUMNS if column.energy]
     if not {"carbon_emissions", *(column.name for column in fuels)} & {*names}:
+        declared = [column.name for column in TAX_HOUSEHOLD_COLUMNS if column.name in names]
+        if declared := [name for name in declared if name not in known]:
+            raise PopulationError(
+                f"The table has no {TAX_PARTS}",
+                f"{in_words(declared)} {'are' if len(declared) > 1 else 'is'} in tables of tax households, "
+                f"which need {TAX_PARTS}: the parts that divide the income (quotient familial)",
+                f"Add {TAX_PARTS} to simulate the income tax. For a carbon tax, add the energy used instead, "
+                "or carbon_emissions",
+            )
         raise PopulationError(
             "The table says nothing about energy",
             "A carbon tax is computed from the energy that each household uses, and no column gives it",
@@ -304,14 +325,45 @@ def _numbers(values: pa.ChunkedArray, column: Column, lines: _Lines) -> pa.Chunk
             f"Fill these cells, in {column.unit}, or remove these households.{zero}",
         )
     amounts = numbers.to_numpy()
-    wrong = {"0 or more": amounts < 0, "above 0": amounts <= 0}.get(column.rule)
+    wrong = {
+        "0 or more": amounts < 0,
+        "above 0": amounts <= 0,
+        "a whole number": (amounts < 0) | (amounts % 1 != 0),
+    }.get(column.rule)
     if wrong is not None and wrong.any():
         raise PopulationError(
             f"{column.name} must be {column.rule}",
             f"It is {amounts[np.argmax(wrong)]:g} on {lines.named(wrong)}",
             "Correct these cells, or remove these households",
         )
+    if column.choices:
+        _check_choices(amounts, column, lines)
     return numbers
+
+
+def _check_choices(values: Sequence[Any] | np.ndarray, column: Column, lines: _Lines) -> None:
+    """Refuse a cell that is not one of the words or numbers that the simulation knows."""
+    wrong = np.array([value not in column.choices for value in values])
+    if wrong.any():
+        value = values[int(np.argmax(wrong))]
+        raise PopulationError(
+            f"{column.name} has an unknown value",
+            f"It is {'empty' if value is None else f"'{value}'"} on {lines.named(wrong)}",
+            f"Write one of these: {', '.join(map(str, column.choices))}",
+        )
+
+
+def _check_declarants(table: pa.Table, lines: _Lines) -> None:
+    """Refuse more declarants over 65 than declarants."""
+    over_65 = table["over_65"].to_numpy()
+    wrong = over_65 > np.where(pc.equal(table["situation"], "couple").to_numpy(), 2, 1)
+    if wrong.any():
+        raise PopulationError(
+            "over_65 counts more persons than those who declare",
+            f"It is {over_65[np.argmax(wrong)]:g} on {lines.named(wrong)}. A couple has two declarants, and "
+            "the others have one",
+            "Count only the persons who declare, without the others who live with them",
+        )
 
 
 def _warnings(table: pa.Table, lines: _Lines) -> list[str]:

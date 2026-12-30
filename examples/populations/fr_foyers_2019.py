@@ -17,6 +17,7 @@ Run: ``uv run python examples/populations/fr_foyers_2019.py``. No download, abou
 
 from __future__ import annotations
 
+import runpy
 import sys
 from pathlib import Path
 from statistics import NormalDist
@@ -42,12 +43,11 @@ from reformlab.population.synthesis import (
     calibrate,
     write_population,
 )
-from reformlab.templates.packs import load_template
-from reformlab.templates.schema import PolicyConfig, TaxBenefitParameters
 from reformlab.templates.tax_benefit import INCOME_YEAR
 
 ID = "fr-foyers-2019"
 FOLDER = POPULATIONS / ID
+STUDY = Path(__file__).resolve().parents[2] / "validation" / "income_tax_2020" / "study.py"
 STEP = 250  # EUR between two incomes, up to 50,000
 RARE = 5000  # a type with fewer tax households is left to the others: 0.5 % of them in all
 INPUTS = (
@@ -299,19 +299,12 @@ def split_by_reduction(
     return pa.concat_tables(parts), np.concatenate(counts)
 
 
-def simulate(table: pa.Table, reform: TaxBenefitParameters) -> pa.Table:
-    """Return the results of ReformLab for each tax household."""
-    policy = PolicyConfig(policy=reform, name="reform")
-    return create_adapter().compute(PopulationData.from_table(table), policy, INCOME_YEAR).output_fields
-
-
 def make(choices: Choices = Choices()) -> pa.Table:
     """Return the tax households made with these assumptions."""
     law = CountryTaxBenefitSystem().parameters(f"{INCOME_YEAR}-01-01")
     rows, start = rows_of(*types_by_income(choices))
     table = tax_households(rows, choices, law)
-    table = table.append_column("household_id", pa.array(np.arange(table.num_rows)))
-    today = simulate(table, TaxBenefitParameters())
+    today = create_adapter().income_tax(table)
     for name in ("income", "tax_parts"):
         table = table.set_column(table.column_names.index(name), name, today[name])
     weights = calibrate(start, *published_totals(rows, table))
@@ -319,7 +312,7 @@ def make(choices: Choices = Choices()) -> pa.Table:
         table, weights = split_by_reduction(table, rows, weights, today["income_tax"].to_numpy(), law)
     # Whole tax households: a row that stands for less than a half of one is left out
     weights = weights.round().astype(np.int32)
-    table = table.filter(pa.array(weights > 0)).drop_columns(["household_id"])
+    table = table.filter(pa.array(weights > 0))
     ids = pa.array(np.arange(1, table.num_rows + 1, dtype=np.int32))
     table = table.add_column(0, WEIGHT_COLUMN, pa.array(weights[weights > 0]))
     return table.add_column(0, "household_id", ids)
@@ -541,49 +534,51 @@ WARNINGS = [
     "income is the reference tax income. There are no benefits, and no tax credits.",
     "How income depends on the family is estimated, not observed: do not conclude on a reform that aims at "
     "families with high incomes.",
+    "The losers that a tax cut shows are not real: 0.2 % of the tax households with the cut of 2020. They "
+    "come from an assumption. Everybody has some capital income at the flat tax here, while the declarations "
+    "(D) count 9.3 million tax households with interest and 8.9 with dividends, out of 39.3. Without this "
+    "income, nobody loses more than 1 EUR.",
 ]
 
 
 def checks_of(table: pa.Table) -> list[Check]:
     """Compare the tax of 2019, and the tax cut of 2020, with what was published."""
-    template = load_template("income-tax-cut-2020").policy
-    assert isinstance(template, TaxBenefitParameters)
-    results = simulate(table, template)
-    income, today, after = (
-        results[name].to_numpy() for name in ("income", "current_law_disposable_income", "disposable_income")
-    )
-    weights, tax, gain = table[WEIGHT_COLUMN].to_numpy(), income - today, after - today
-    wins = gain > 1  # the report counts the gains above 1 EUR
-    obtained = {
-        "taxed": (
-            "Tax households with a tax to pay",
-            weights[tax > 0].sum() / 1e6,
-            "Ours is before tax credits, and the published one after them: we should find more.",
+    study = runpy.run_path(str(STUDY))
+    obtained = study["main_figures"](study["results"](PopulationData.from_table(table), create_adapter()))
+    texts = {
+        "taxed_under_15000": (
+            "With a tax to pay, income under 15,000 EUR",
+            "With wages or pensions alone, the law asks for nothing at these incomes: the publication does "
+            "not say who pays. This error and the next one offset each other: the total is only 1.5 % lower.",
+        ),
+        "taxed_30000_50000": (
+            "With a tax to pay, income from 30,000 to 50,000 EUR",
+            "Everybody pays. Ours is before tax credits, and the published number after them.",
         ),
         "income_tax": (
             "Income tax",
-            weights @ tax / 1e9,
-            "Not the same amount: ours is before tax credits, and the published one after them. The rest of "
-            "the gap is not explained.",
+            "Not the same amount: ours is before tax credits, and the published one after them. Half of the "
+            "gap, 9.0 of 18.7 billion EUR, comes from incomes above 100,000 EUR: it would take credits of "
+            "about 10,000 EUR for each of them, which nothing proves.",
         ),
         "cost": (
             "Cost of the tax cut of 2020",
-            weights @ gain / 1e6,
-            "Just within the tolerance, and out of it without the tax reductions: see no_reductions.",
+            "Within the tolerance only with the tax reductions for care homes and for homes overseas, whose "
+            "split by income and family is an assumption: 10.5 % above without them.",
         ),
-        "winners": ("Tax households that gain from it", weights[wins].sum() / 1e6, ""),
-        "mean_gain": ("Mean gain of these tax households", np.average(gain[wins], weights=weights[wins]), ""),
+        "winners": ("Tax households that gain from it", ""),
+        "mean_gain": ("Mean gain of these tax households", ""),
     }
     published = {row["key"]: row for row in pa_csv.read_csv(FOLDER / "published_results.csv").to_pylist()}
     return [
         Check(
             name,
-            round(float(value), 3),
+            round(float(obtained[key]), 3),
             **{column: published[key][column] for column in ("unit", "source", "tolerance")},
             published=published[key]["value"],
             explanation=explanation,
         )
-        for key, (name, value, explanation) in obtained.items()
+        for key, (name, explanation) in texts.items()
     ]
 
 

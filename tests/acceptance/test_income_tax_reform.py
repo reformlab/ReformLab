@@ -33,6 +33,7 @@ _CARBON_TAX = {
         ({"start_year": 2026, "end_year": 2026}, "those of 2019", "Simulate 2019 alone"),
         ({"policy": {"changes": {"rsa": 600}}}, "who receives benefits", "first_rate"),
         ({"policy": {"changes": {"first_rate": 11}}}, "0.11 for 11 %", "from 0 to 1"),
+        ({"policy": {"rates": {"first_rate": 0.1}}}, "no parameter with this name", "changes"),
     ],
 )
 def test_a_reform_that_cannot_be_computed_is_explained(
@@ -57,6 +58,14 @@ def test_a_reform_is_not_saved_with_another_policy(api: TestClient) -> None:
     assert answer.status_code == 422, answer.text
     assert "do not add up" in answer.json()["why"]
     assert "in one reform" in answer.json()["fix"]
+
+
+def test_a_reform_with_a_typing_error_is_not_saved(api: TestClient) -> None:
+    policy = {"name": "cut", "policy_type": "tax_benefit", "extra_params": {"changees": {"first_rate": 0.1}}}
+    answer = api.post("/api/portfolios", json={"name": "wrong", "policies": [policy]})
+
+    assert answer.status_code == 422, answer.text
+    assert "changees" in answer.json()["what"]
 
 
 def test_the_population_says_that_it_counts_tax_households(api: TestClient) -> None:

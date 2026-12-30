@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import difflib
 import importlib.metadata
+from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
@@ -28,9 +29,15 @@ import pyarrow as pa
 import pyarrow.compute as pc
 
 from reformlab.computation.exceptions import ApiMappingError, EngineNotInstalledError
-from reformlab.computation.tax_households import as_openfisca_reads_it, assumptions, with_changes
+from reformlab.computation.tax_households import (
+    as_openfisca_reads_it,
+    assumptions,
+    check_income_and_parts,
+    with_changes,
+)
 from reformlab.computation.types import ComputationResult, PopulationData
 from reformlab.data.weights import TAX_PARTS, unit_of
+from reformlab.population.table import check_table
 from reformlab.templates.carbon_tax.current_law import CURRENT_LAW_INCOME
 from reformlab.templates.schema import PolicyConfig, TaxBenefitParameters
 from reformlab.templates.tax_benefit import INCOME_YEAR
@@ -56,11 +63,11 @@ class OpenFiscaApiAdapter:
             )
         self._country_package = country_package
         self._output_variables = output_variables
-        self._version = _installed_version("openfisca-core")
+        self._version = _installed_versions("openfisca-core", country_package.replace("_", "-"))
         self._loaded_system: Any = None
 
     def version(self) -> str:
-        """Return the version of OpenFisca-Core."""
+        """Return the versions of OpenFisca and of the package that holds the law of the country."""
         return self._version
 
     def compute(self, population: PopulationData, policy: PolicyConfig, period: int) -> ComputationResult:
@@ -145,27 +152,40 @@ class OpenFiscaApiAdapter:
                 "change in other years",
                 fix=f"Simulate {INCOME_YEAR} alone: it is the first year and the last one",
             )
-        persons, law = as_openfisca_reads_it(households, year), self._system()
-        due = "impot_revenu_restant_a_payer"  # nothing is asked for when the tax is 61 EUR or less
-        before = _calculate(law, persons, ("rfr", "nbptr", due), year)["foyers_fiscaux"]
-        after = _calculate(with_changes(law, reform.changes, year), persons, (due,), year)["foyers_fiscaux"]
-        # OpenFisca counts what people receive: a tax is negative, and minus zero is zero
-        tax, tax_before = (pc.add(pc.negate(result[due]), 0.0) for result in (after, before))
+        households = check_table(households).households  # a table in memory was not read from a file
+        today = self.income_tax(households)
+        check_income_and_parts(households, today)
+        income, tax = today["income"], self.income_tax(households, reform.changes)["income_tax"]
         return ComputationResult(
             output_fields=pa.table(
                 {
                     "household_id": households["household_id"],
-                    "income": before["rfr"],
-                    TAX_PARTS: before["nbptr"],
+                    "income": income,
+                    TAX_PARTS: today[TAX_PARTS],
                     "income_tax": tax,
-                    "disposable_income": pc.subtract(before["rfr"], tax),
-                    CURRENT_LAW_INCOME: pc.subtract(before["rfr"], tax_before),
+                    "disposable_income": pc.subtract(income, tax),
+                    CURRENT_LAW_INCOME: pc.subtract(income, today["income_tax"]),
                 }
             ),
             adapter_version=self._version,
             period=year,
             metadata={"source": "api", "policy_name": name, "assumptions": assumptions(reform.changes)},
         )
+
+    def income_tax(self, households: pa.Table, changes: Mapping[str, float] | None = None) -> pa.Table:
+        """Return the reference tax income, the parts and the tax of each tax household.
+
+        With the law of ``INCOME_YEAR``, or with other values of some of its parameters.
+        """
+        law = self._system()
+        if changes:
+            law = with_changes(law, changes, INCOME_YEAR)
+        due = "impot_revenu_restant_a_payer"  # nothing is asked for when the tax is 61 EUR or less
+        persons = as_openfisca_reads_it(households, INCOME_YEAR)
+        result = _calculate(law, persons, ("rfr", "nbptr", due), INCOME_YEAR)["foyers_fiscaux"]
+        # OpenFisca counts what people receive: a tax is negative, and minus zero is zero
+        tax = pc.add(pc.negate(result[due]), 0.0)
+        return pa.table({"income": result["rfr"], TAX_PARTS: result["nbptr"], "income_tax": tax})
 
     def _current_law(self, population: PopulationData, policy: PolicyConfig, year: int) -> ComputationResult:
         from reformlab.templates.schema import PolicyParameters
@@ -223,11 +243,15 @@ class OpenFiscaApiAdapter:
             )
 
 
-def _installed_version(package: str) -> str:
+def _installed_versions(core: str, country: str) -> str:
     try:
-        return importlib.metadata.version(package)
+        core_version = importlib.metadata.version(core)
     except importlib.metadata.PackageNotFoundError as exc:
-        raise EngineNotInstalledError(package) from exc
+        raise EngineNotInstalledError(core) from exc
+    try:
+        return f"{core} {core_version}, {country} {importlib.metadata.version(country)}"
+    except importlib.metadata.PackageNotFoundError:  # the first computation that needs it will say so
+        return f"{core} {core_version}"
 
 
 def _calculate(

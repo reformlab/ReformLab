@@ -219,7 +219,7 @@ def run_scenario(
         scenario = replace(scenario, seed=seed)
 
     memory_warnings = _check_before_run(scenario, skip_memory_check)
-    # The names given by the caller are recorded too, even those the typed policy does not know.
+    # Without a type, the policy does not know the other names given by the caller: they are recorded too
     recorded = {**scenario.policy, **policy_to_dict(policy)}
     if policy.policy_type:
         recorded["policy_type"] = policy.policy_type

@@ -13,7 +13,7 @@ import pyarrow as pa
 
 from reformlab.computation.exceptions import ApiMappingError
 from reformlab.computation.types import PopulationData
-from reformlab.data.weights import numbers
+from reformlab.data.weights import TAX_PARTS, numbers
 from reformlab.templates.carbon_tax.current_law import COMPARISON_POINT
 from reformlab.templates.tax_benefit import INCOME_YEAR, TAX_PARAMETERS
 
@@ -28,20 +28,16 @@ _CHILD, _ADULT_CHILD, _DECLARANT, _RETIRED = 10, 20, 45, 75
 def as_openfisca_reads_it(households: pa.Table, year: int) -> PopulationData:
     """Return the persons of each tax household, and what it declares.
 
-    The two members of a couple share wages and pensions equally: the tax is on their sum.
-
-    Raises:
-        ApiMappingError: If a word of the table is unknown.
+    The words and numbers follow the rules of ``population/table.py``. The two members of a couple
+    share wages and pensions equally: the tax is on their sum.
     """
-    situation = _words(households, "situation", tuple(_SITUATIONS))
-    box = _words(households, "half_part_box", ("none", *_BOXES))
+    situation, box = (np.array(households[name].to_pylist()) for name in ("situation", "half_part_box"))
     status = np.array([_SITUATIONS[word] for word in situation])
     couple = situation == "couple"
     over_65, children, shared, adults = (
         numbers(households, name).astype(int)
         for name in ("over_65", "children", "shared_children", "adult_children")
     )
-    over_65 = np.minimum(over_65, 1 + couple)
     row = np.arange(households.num_rows)
     # Each kind of person: how many the tax households have, then their age
     ages = (_RETIRED, _DECLARANT, _CHILD, _CHILD, _ADULT_CHILD)
@@ -79,20 +75,29 @@ def as_openfisca_reads_it(households: pa.Table, year: int) -> PopulationData:
     return PopulationData(tables={"individu": pa.table(persons), "foyer_fiscal": pa.table(declared)})
 
 
-def _words(households: pa.Table, name: str, known: tuple[str, ...]) -> np.ndarray:
-    """Return a column of words, refusing those that mean nothing here."""
-    values = np.asarray(households[name].to_pylist(), dtype=object).astype(str)
-    if unknown := sorted(set(values) - set(known)):
-        raise ApiMappingError(
-            summary=f"{name} has an unknown value",
-            reason=f"the table says '{unknown[0]}'",
-            fix=f"Write one of these words in {name}: {', '.join(known)}",
-        )
-    return values
-
-
 def _optional(households: pa.Table, name: str) -> np.ndarray:
     return numbers(households, name) if name in households.column_names else np.zeros(households.num_rows)
+
+
+def check_income_and_parts(households: pa.Table, computed: pa.Table) -> None:
+    """Refuse an income or parts that do not follow from the declaration: nothing replaces them silently.
+
+    Raises:
+        ApiMappingError: With the first tax household concerned, and what the law gives.
+    """
+    for name, margin in (("income", 1.0), (TAX_PARTS, 0.01)):
+        given, right = numbers(households, name), numbers(computed, name)
+        wrong = np.flatnonzero(~np.isclose(given, right, rtol=1e-6, atol=margin))
+        if len(wrong):
+            first = int(wrong[0])
+            raise ApiMappingError(
+                summary=f"{name} does not agree with the rest of the declaration",
+                reason=f"Tax household {households['household_id'][first].as_py()} says {given[first]:,.2f}, "
+                f"and its family, wages, pensions and capital income give {right[first]:,.2f} with the law "
+                f"of {INCOME_YEAR}. This concerns {len(wrong):,} tax household{'s' * (len(wrong) > 1)}",
+                fix=f"Correct {name}, or the other columns. income is the reference tax income (revenu "
+                "fiscal de référence), after the allowances on wages and pensions",
+            )
 
 
 def with_changes(law: Any, changes: Mapping[str, float], year: int) -> Any:
@@ -134,6 +139,7 @@ def assumptions(changes: Mapping[str, float]) -> dict[str, Any]:
         "their parents does not count.",
         "tax_reform.income": "income is the reference tax income (revenu fiscal de référence). "
         "disposable_income is this income minus the income tax: benefits, social contributions and "
-        "tax credits are not in it. income_tax has the flat tax of 12.8 % on capital income in it.",
+        "tax credits are not in it. income_tax has in it the flat tax of 12.8 % on capital income, and the "
+        "contribution on high incomes.",
         "tax_reform.behaviour": "Nobody works, declares or gives more or less because of the reform.",
     }

@@ -20,10 +20,12 @@ import pyarrow.csv as pa_csv
 import pytest
 from fastapi.testclient import TestClient
 
+import reformlab.server.dependencies as deps
 from reformlab.computation.exceptions import ApiMappingError
 from reformlab.computation.openfisca_api_adapter import OpenFiscaApiAdapter
 from reformlab.computation.types import ComputationResult, PopulationData
 from reformlab.interfaces.api import ScenarioConfig, create_adapter, resolve_policy
+from reformlab.population.table import PopulationError
 from reformlab.templates.exceptions import PolicyError
 from reformlab.templates.packs import load_template
 from reformlab.templates.portfolios.portfolio import PolicyPortfolio
@@ -48,13 +50,13 @@ def _compute(
         (_HOUSEHOLDS, _CUT, 2019, "Choose a population of tax households"),
         (tax_households(), CarbonTaxParameters(rate_schedule={2019: 44.6}), 2019, "not the fuels they burn"),
         (tax_households(), _CUT, 2026, "The income tax of 2026 is not simulated"),
-        (tax_households(situation=["divorced"] * 7), _CUT, 2019, "'divorced'.*single, couple, widowed"),
+        (tax_households(situation=["divorced"] * 9), _CUT, 2019, "'divorced'.*single, couple, widowed"),
     ],
 )
 def test_what_a_population_cannot_show_is_refused(
     table: pa.Table, policy: Any, year: int, message: str
 ) -> None:
-    with pytest.raises(ApiMappingError, match=message):
+    with pytest.raises((ApiMappingError, PopulationError), match=message):
         _compute(create_adapter(), table, policy, year)
 
 
@@ -98,12 +100,11 @@ def france() -> OpenFiscaApiAdapter:
     return create_adapter()
 
 
-@pytest.mark.integration
 def test_the_cut_of_2020_gives_the_published_gain_of_each_family(france: OpenFiscaApiAdapter) -> None:
-    """To the euro, for the seven families of the report."""
+    """Within one euro, for the nine families of the report. In the default suite: this is the law itself."""
     result = _compute(france, tax_households()).output_fields
     gain = np.subtract(result["disposable_income"], result["current_law_disposable_income"])
-    assert gain.round().tolist() == [published for *_, published in STUDY["FAMILIES"]]
+    assert gain == pytest.approx([published for *_, published in STUDY["FAMILIES"]], abs=1)
     # The report also gives the tax of the second family, before and after
     before = result["income"][1].as_py() - result["current_law_disposable_income"][1].as_py()
     assert (round(before), round(result["income_tax"][1].as_py())) == (4137, 3251)
@@ -111,27 +112,29 @@ def test_the_cut_of_2020_gives_the_published_gain_of_each_family(france: OpenFis
 
 @pytest.mark.integration
 def test_each_column_of_a_tax_household_changes_its_tax_as_the_law_says(france: OpenFiscaApiAdapter) -> None:
-    """One person with 36,000 EUR of wages, and one thing more on each line."""
+    """One person with 36,000 EUR of wages, and one thing more on each line.
+
+    The table gives the income and the parts of the law: if OpenFisca found others, it would be refused.
+    """
     lines: list[dict[str, Any]] = [
         {},
-        {"half_part_box": "L"},
-        {"children": 1},
-        {"shared_children": 1},
-        {"adult_children": 1},
+        {"half_part_box": "L", "tax_parts": 1.5},
+        {"children": 1, "tax_parts": 1.5},
+        {"shared_children": 1, "tax_parts": 1.25},
+        {"adult_children": 1, "tax_parts": 1.5},
         {"gifts": 1000.0},
         {"care_home": 12000.0},
         {"school_reduction": 153.0},
         {"overseas_reduction": 30},
         {"overseas_reduction": 40},
-        {"flat_tax_income": 1000.0},
+        {"flat_tax_income": 1000.0, "income": 33400.0},
     ]
     one = {name: values[0] for name, values in tax_households().to_pydict().items()}
     one |= dict.fromkeys(("gifts", "care_home", "school_reduction", "overseas_reduction"), 0.0)
-    one["wages"] = 36000.0
+    one |= {"wages": 36000.0, "income": 32400.0, "tax_parts": 1.0}
     table = pa.Table.from_pylist([one | line | {"household_id": i} for i, line in enumerate(lines)])
     result = _compute(france, table, TaxBenefitParameters()).output_fields
 
-    assert result["tax_parts"].to_pylist() == [1, 1.5, 1.5, 1.25, 1.5, 1, 1, 1, 1, 1, 1]
     tax = np.asarray(result["income_tax"])
     # 14 % from 10,064 to 27,794 EUR, then 30 %, on 90 % of the wages
     alone = 0.14 * (27794 - 10064) + 0.30 * (32400 - 27794)
@@ -140,7 +143,6 @@ def test_each_column_of_a_tax_household_changes_its_tax_as_the_law_says(france: 
     assert saved[5:8].tolist() == [660, 2500, 153]
     assert saved[8:10] == pytest.approx([0.3 * alone, 0.4 * alone], abs=1)
     assert saved[10] == -128  # 12.8 %, outside the scale
-    assert result["income"][10].as_py() == pytest.approx(result["income"][0].as_py() + 1000)
     # Without a change, nobody gains or loses
     assert result["disposable_income"] == result["current_law_disposable_income"]
 
@@ -163,8 +165,12 @@ def test_the_study_of_the_cut_of_2020_has_the_documented_gaps() -> None:
     row = runpy.run_path(str(_ROOT / "validation" / "report.py"))["Figure"]
     written = (_ROOT / "validation/income_tax_2020/result.md").read_text(encoding="utf-8").splitlines()
     assert [row(*figure).row() for figure in figures] == written[-len(figures) :]
-    out = [label for label, *_, how in figures if "**out of**" in how]
-    assert out == ["Law of 2019: income tax, ours before tax credits, the published one after, billion EUR"]
+    assert [label.removeprefix("Law of 2019: ") for label, *_, how in figures if "**out of**" in how] == [
+        "with a tax to pay, income under 15,000 EUR, million tax households",
+        "with a tax to pay, income from 30,000 to 50,000 EUR, million tax households",
+        "income tax, ours before tax credits, the published one after, billion EUR",
+        "the same, incomes above 100,000 EUR, billion EUR",
+    ]
 
 
 @pytest.mark.integration
@@ -203,7 +209,7 @@ def test_a_user_simulates_the_cut_of_2020_and_reads_its_effects(api: TestClient)
 
 @pytest.mark.integration
 def test_a_reform_saved_by_a_user_runs_on_their_own_table(api: TestClient) -> None:
-    """The seven families, sent as a file, gain the published amounts together."""
+    """The nine families, sent as a file, gain the published amounts together."""
     table = io.BytesIO()
     pa_csv.write_csv(tax_households(), table)
     file = {"file": ("families.csv", table.getvalue())}
@@ -219,7 +225,20 @@ def test_a_reform_saved_by_a_user_runs_on_their_own_table(api: TestClient) -> No
         answer = api.post("/api/runs", json=run | choice)
         assert answer.status_code == 200, answer.text
         effects = api.post("/api/indicators/effects", json={"run_id": answer.json()["run_id"]}).json()
-        assert -effects["data"]["budget"][0] == pytest.approx(published, abs=0.5 * 7)
+        assert -effects["data"]["budget"][0] == pytest.approx(published, abs=1)
+
+
+def test_an_income_that_does_not_follow_from_the_declaration_is_refused_at_upload(
+    api: TestClient, france: OpenFiscaApiAdapter, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(deps, "_adapter", france)  # OpenFisca is loaded once for this file
+    for column, value, right in (("income", 20_000.0, "21,600.00"), ("tax_parts", 1.5, "1.00")):
+        table = io.BytesIO()
+        cells = [value, *tax_households()[column].to_pylist()[1:]]
+        pa_csv.write_csv(tax_households(**{column: cells}), table)
+        answer = api.post("/api/populations/upload", files={"file": ("mine.csv", table.getvalue())})
+        assert answer.status_code == 422, answer.text
+        assert f"give {right} with the law of 2019" in answer.json()["why"]
 
 
 @pytest.mark.integration

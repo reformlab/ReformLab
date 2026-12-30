@@ -71,9 +71,9 @@ React, in `frontend/src`. Everything the user chooses is one object, the `Scenar
 - **Tables are PyArrow tables**, saved as Parquet.
 - **Weights everywhere.** A row stands for `household_weight` households. Every total, mean, median and tenth uses it (`data/weights.py`).
 - **Tenths are computed in one place**, `household_tenths`, on the income before any carbon tax, within each year. Households are sorted by income divided by their consumption units when the population has them, by income when it has not, and the answers say which. Tax households are sorted by income divided by their parts.
-- **The unit is read in one place**, `unit_of`: a table with `tax_parts` holds tax households. A carbon tax refuses them, and a reform of the income tax refuses households.
+- **The unit is read in one place**, `unit_of`: a table with `tax_parts` holds tax households. A carbon tax refuses them, a reform of the income tax refuses households, and runs of both kinds are not compared.
 - **Groups hold sums, never means.** Rows of `groups.parquet` can be put together without error: the effect by tenure is a sum over the tenths. A name of the population never replaces an amount of the run: it becomes `population_<name>`, and the manifest says so.
-- **No silent value.** An amount has a public source, or it is shown as an assumption with its range, on screen and in the manifest.
+- **No silent value.** An amount has a public source, or it is shown as an assumption with its range, on screen and in the manifest. A name of parameter that a policy does not have is refused, and so is a cell that breaks the rule of its column.
 - **An error says `what`, `why` and `fix`.** The server refuses what it cannot simulate instead of returning zeros.
 - **A run can be done again.** The same inputs give the same panel, and a replication package checks it. No policy draws at random today; a step that does would use the seed of its year, and the seed is in the manifest.
 

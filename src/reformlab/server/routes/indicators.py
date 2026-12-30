@@ -192,6 +192,8 @@ def compute_sensitivity(
     """Rerun the policies with each documented variant of the population's inputs."""
     from reformlab.computation.tax_sensitivity import tax_reform_sensitivity
     from reformlab.governance.hashing import hash_file
+    from reformlab.indicators.groups import DECILE, put_together
+    from reformlab.indicators.groups import years as years_of
     from reformlab.interfaces.api import load_population
     from reformlab.investment import recorded_investment, recorded_run
     from reformlab.population.table import PopulationError
@@ -265,9 +267,12 @@ def compute_sensitivity(
         variants = load_variants(variants_path)
         if reforms:  # always alone
             reform = PolicyConfig(reforms[0], metadata.template_name or "")
+            groups = put_together(result.by_group(), "year", DECILE)
             outcomes = {
-                year: tax_reform_sensitivity(get_adapter(), data_path, reform, year, variants)
-                for year in years
+                year: tax_reform_sensitivity(
+                    get_adapter(), data_path.parent, reform, year, variants, of_year
+                )
+                for year, of_year in years_of(groups)
             }
         elif recorded_decisions:
             run = recorded_run(recorded_decisions, population, policies, years)
@@ -369,6 +374,7 @@ def compare_runs(
     store: ResultStore = Depends(get_result_store),
 ) -> ComparisonResponse:
     """Put the indicators of two to five runs side by side, compared with the first or a chosen one."""
+    from reformlab.data.weights import unit_of
     from reformlab.indicators import (
         side_by_side,
         statistics_by_group,
@@ -393,6 +399,15 @@ def compare_runs(
     runs = {
         label: _result_or_409(run_id, cache, store) for label, run_id in zip(labels, run_ids, strict=True)
     }
+    tables = [run.panel_output.table if run.panel_output else run.groups for run in runs.values()]
+    units = {unit_of(table.column_names) for table in tables if table is not None}
+    if len(units) > 1:
+        raise _refused(
+            "These runs do not count the same thing",
+            "One has results by household, and another by tax household: two partners who are not married "
+            "are one household and two tax households",
+            "Select runs made with populations of the same kind",
+        )
     # Two runs can be compared household by household when both kept them.
     panels = {label: run.panel_output.table for label, run in runs.items() if run.panel_output}
     try:

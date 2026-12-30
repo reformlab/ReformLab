@@ -14,10 +14,12 @@ import pyarrow.compute as pc
 from fastapi import APIRouter, Depends, File, Query, UploadFile
 from pydantic import ValidationError
 
-from reformlab.data.weights import WEIGHT_COLUMN, household_weights, weighted_quantile
+from reformlab.computation.exceptions import ApiMappingError
+from reformlab.computation.types import PopulationData
+from reformlab.data.weights import WEIGHT_COLUMN, household_weights, unit_of, weighted_quantile
 from reformlab.population.library import RECIPE_FILE, Population, PopulationLibrary
 from reformlab.population.table import COLUMNS, PopulationError, columns_by_name, extension_of, read_table
-from reformlab.server.dependencies import get_population_library
+from reformlab.server.dependencies import get_adapter, get_population_library
 from reformlab.server.models import (
     ColumnProfile,
     ColumnProfileCategorical,
@@ -34,6 +36,8 @@ from reformlab.server.models import (
     Problem,
     TableColumn,
 )
+from reformlab.templates.schema import PolicyConfig, TaxBenefitParameters
+from reformlab.templates.tax_benefit import INCOME_YEAR
 
 CROSSTAB_MAX_COMBINATIONS = 1000
 HISTOGRAM_BINS = 20
@@ -91,7 +95,17 @@ def upload_population(
                         status_code=413,
                     )
                 copy.write(chunk)
-        return _detail(library.add(path, name))
+        return _detail(library.add(path, name, check=_check_tax_households))
+
+
+def _check_tax_households(households: pa.Table) -> None:
+    """Compute the tax in force once: a declaration that does not hold together is refused now."""
+    if unit_of(households.column_names) == "tax_household":
+        law_in_force = PolicyConfig(TaxBenefitParameters(), "law in force")
+        try:
+            get_adapter().compute(PopulationData.from_table(households), law_in_force, INCOME_YEAR)
+        except ApiMappingError as exc:
+            raise PopulationError(exc.summary, exc.reason, exc.fix) from exc
 
 
 @router.get("/{population_id}", response_model=PopulationDetailResponse)

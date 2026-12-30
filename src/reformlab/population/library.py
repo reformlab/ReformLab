@@ -13,6 +13,7 @@ import math
 import re
 import shutil
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -95,13 +96,18 @@ class PopulationLibrary:
             )
         return Population(population_id, origin, data, recipe)
 
-    def add(self, file: Path, name: str) -> Population:
+    def add(
+        self, file: Path, name: str, check: Callable[[pa.Table], None] = lambda households: None
+    ) -> Population:
         """Check the table that a user sends, and keep it under its file name.
+
+        ``check`` can refuse the households for a reason that needs the engine.
 
         Raises:
             PopulationError: If the table is refused. Nothing is kept then.
         """
         table = read_table(file)
+        check(table.households)
         population_id = f"uploaded-{uuid.uuid4()}"
         # Hidden until it is complete
         folder = self._uploaded / f".{population_id}"

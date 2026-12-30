@@ -91,7 +91,7 @@ def kinds_of_household(population: pa.Table, taken: Collection[str] = ()) -> dic
 def _quantities(population: pa.Table) -> set[str]:
     """Return the identifiers and quantities of the calculation, which say nothing of a kind of household."""
     known = columns_by_name(population.column_names).values()
-    return {c.name for c in known if c.rule != "a word" and c.unit not in ("persons", "%")}
+    return {c.name for c in known if c.rule != "one of" and c.unit not in ("persons", "%")}
 
 
 def why_not_a_kind(population: pa.Table, column: str) -> str:

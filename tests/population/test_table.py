@@ -167,6 +167,30 @@ def test_a_table_of_tax_households_has_its_own_columns(tmp_path: Path) -> None:
 
     pa_csv.write_csv(table.drop_columns(["wages"]), path)
     assert "wages declared by the couple or the person, in EUR per year" in _refusal(path).why
+    pa_csv.write_csv(table.drop_columns(["tax_parts"]), path)
+    assert _refusal(path).what == "The table has no tax_parts"
+
+
+@pytest.mark.parametrize(
+    ("column", "value", "words"),
+    [
+        ("situation", "divorced", "'divorced' on line 2"),
+        ("situation", None, "empty on line 2"),
+        ("half_part_box", "Z", "'Z' on line 2"),
+        ("overseas_reduction", 25, "'25.0' on line 2"),
+        ("children", 1.5, "1.5 on line 2"),
+        ("over_65", 2, "2 on line 2. A couple has two declarants"),
+    ],
+)
+def test_a_wrong_cell_of_a_tax_household_is_refused(
+    tmp_path: Path, column: str, value: Any, words: str
+) -> None:
+    """The first family is a single person. Nothing is rounded, cut or read as zero."""
+    table = tax_households()
+    others = table[column].to_pylist()[1:] if column in table.column_names else [0] * (len(table) - 1)
+    path = tmp_path / "mine.csv"
+    pa_csv.write_csv(tax_households(**{column: [value, *others]}), path)
+    assert words in _refusal(path).why
 
 
 def test_the_refusal_survives_a_change_of_process() -> None:

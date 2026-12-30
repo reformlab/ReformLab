@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import re
 import sys
 from types import ModuleType
 from typing import Any
@@ -166,6 +167,12 @@ def test_only_a_carbon_tax_runs_on_households(country: str) -> None:
 def test_a_period_is_a_year(country: str, year: int) -> None:
     with pytest.raises(ApiMappingError, match="not a year with 4 digits"):
         _compute(_tiny(country), year, person={"wage": [1.0]})
+
+
+def test_the_version_is_also_that_of_the_law(country: str) -> None:
+    france = OpenFiscaApiAdapter(country_package="openfisca_france", output_variables=("wage",))
+    assert re.fullmatch(r"openfisca-core [\d.]+, openfisca-france [\d.]+", france.version())
+    assert re.fullmatch(r"openfisca-core [\d.]+", _tiny(country).version())
 
 
 def test_a_country_that_is_not_installed() -> None:

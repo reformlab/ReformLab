@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""A small table of tax households: the seven families of the official report on the tax cut of 2020."""
+"""A small table of tax households: the nine families of the official report on the tax cut of 2020."""
 
 from __future__ import annotations
 

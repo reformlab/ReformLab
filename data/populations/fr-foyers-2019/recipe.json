@@ -247,14 +247,24 @@
   ],
   "checks": [
     {
-      "name": "Tax households with a tax to pay",
-      "obtained": 19.314,
-      "published": 19.599239,
+      "name": "With a tax to pay, income under 15,000 EUR",
+      "obtained": 0.0,
+      "published": 1.336764,
       "unit": "million tax households",
       "source": "I",
       "tolerance": 0.1,
-      "explanation": "Ours is before tax credits, and the published one after them: we should find more.",
-      "passed": true
+      "explanation": "With wages or pensions alone, the law asks for nothing at these incomes: the publication does not say who pays. This error and the next one offset each other: the total is only 1.5 % lower.",
+      "passed": false
+    },
+    {
+      "name": "With a tax to pay, income from 30,000 to 50,000 EUR",
+      "obtained": 7.066,
+      "published": 5.657287,
+      "unit": "million tax households",
+      "source": "I",
+      "tolerance": 0.1,
+      "explanation": "Everybody pays. Ours is before tax credits, and the published number after them.",
+      "passed": false
     },
     {
       "name": "Income tax",
@@ -263,7 +273,7 @@
       "unit": "billion EUR",
       "source": "I",
       "tolerance": 0.1,
-      "explanation": "Not the same amount: ours is before tax credits, and the published one after them. The rest of the gap is not explained.",
+      "explanation": "Not the same amount: ours is before tax credits, and the published one after them. Half of the gap, 9.0 of 18.7 billion EUR, comes from incomes above 100,000 EUR: it would take credits of about 10,000 EUR for each of them, which nothing proves.",
       "passed": false
     },
     {
@@ -273,7 +283,7 @@
       "unit": "million EUR",
       "source": "S",
       "tolerance": 0.1,
-      "explanation": "Just within the tolerance, and out of it without the tax reductions: see no_reductions.",
+      "explanation": "Within the tolerance only with the tax reductions for care homes and for homes overseas, whose split by income and family is an assumption: 10.5 % above without them.",
       "passed": true
     },
     {
@@ -300,7 +310,8 @@
   "warnings": [
     "One row is a type of tax household, the persons on one declaration, not a household: two partners without marriage or PACS count twice, a student on the declaration of their parents does not count.",
     "income is the reference tax income. There are no benefits, and no tax credits.",
-    "How income depends on the family is estimated, not observed: do not conclude on a reform that aims at families with high incomes."
+    "How income depends on the family is estimated, not observed: do not conclude on a reform that aims at families with high incomes.",
+    "The losers that a tax cut shows are not real: 0.2 % of the tax households with the cut of 2020. They come from an assumption. Everybody has some capital income at the flat tax here, while the declarations (D) count 9.3 million tax households with interest and 8.9 with dividends, out of 39.3. Without this income, nobody loses more than 1 EUR."
   ],
   "output": {
     "file": "data.parquet",
