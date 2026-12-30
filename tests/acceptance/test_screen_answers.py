@@ -77,10 +77,9 @@ def test_the_screen_is_tested_on_what_the_server_answers(api: TestClient) -> Non
 
 
 def test_the_screen_is_tested_on_what_the_server_answers_of_an_energy_voucher(api: TestClient) -> None:
-    template = api.get("/api/templates/energy-voucher-france").json()
-    voucher = {"name": template["name"], "policy_type": template["type"], "rate_schedule": {"2026": 2}}
-    run = {"policies": [voucher], "start_year": 2026, "end_year": 2026, "population_id": "fr-types-2019"}
+    """The run is what the screen sends: see ``energy-voucher.test.tsx``."""
+    sent = json.loads((FIXTURES / "voucher-run.json").read_text(encoding="utf-8"))
 
-    answer = api.post("/api/runs", json=run)
+    answer = api.post("/api/runs", json=sent)
 
     check_recorded_answers(api, "voucher-answers.json", answer.json()["run_id"])

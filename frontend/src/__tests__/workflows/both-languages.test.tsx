@@ -79,6 +79,17 @@ const PAGES: Record<string, () => Promise<unknown>> = {
     await click(en.policies.kinds.tax_benefit);
     await click("Add Income tax cut of 2020 (France)");
   },
+  "the values of an energy voucher": async () => {
+    await openApp("#policies");
+    await click(en.policies.kinds.energy_voucher);
+    await click("Add Energy voucher (chèque énergie)");
+    openAll();
+    fireEvent.change(screen.getByLabelText("4th ceiling"), { target: { value: "12000" } });
+  },
+  "the choices of a run with an energy voucher": async () => {
+    await PAGES["the values of an energy voucher"]();
+    await go("#run");
+  },
   "the choices of a run on tax households": async () => {
     await PAGES["the values of a reform"]();
     await go("#run");
