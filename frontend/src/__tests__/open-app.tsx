@@ -10,9 +10,10 @@ import App from "@/App";
 import { setAuthToken } from "@/api/client";
 import type { Policy } from "@/api/types";
 import { AppProvider } from "@/contexts/AppContext";
+import { say, setLanguage } from "@/language";
 import { runRequest } from "@/utils/scenario";
 import { loadScenario } from "@/utils/storage";
-import { mockPopulation } from "./mock-library";
+import { mockPopulation, text } from "./mock-library";
 
 /** What the server answers to "GET /api/results": a value, or a function when it changes or comes late. */
 type Answers = Record<string, unknown>;
@@ -27,7 +28,7 @@ export function answer(more: Answers) {
 
 /** A refusal in the words of the server. */
 export const refused = (why: string, status = 409) =>
-  () => Response.json({ error: "x", what: "Refused", why, fix: "Do something else", status_code: status }, { status });
+  () => Response.json({ what: text("Refused"), why: text(why), fix: text("Do something else") }, { status });
 
 /** An answer that comes when the test says so. */
 export function late(value: unknown) {
@@ -37,6 +38,7 @@ export function late(value: unknown) {
 }
 
 beforeEach(() => {
+  setLanguage("en");
   sessionStorage.clear();
   localStorage.clear();
   window.location.hash = "";
@@ -82,4 +84,4 @@ export const sentTo = (request: string) => sent.filter((one) => one.request === 
 export const simulated = () => runRequest(loadScenario()!);
 /** "Tax A €44.6, Tax B €50" in the first year simulated. */
 export const ratesOf = (policies: Pick<Policy, "name" | "rate_schedule">[]) =>
-  policies.map(({ name, rate_schedule }) => `${name} €${rate_schedule[2026]}`).join(", ");
+  policies.map(({ name, rate_schedule }) => `${say(name)} €${rate_schedule[2026]}`).join(", ");

@@ -6,24 +6,26 @@ import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { createPortfolio, deletePortfolio, updatePortfolio } from "@/api/portfolios";
+import type { Problem } from "@/api/types";
 import { ErrorAlert } from "@/components/simulation/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useAppState } from "@/contexts/AppContext";
-import { describeError, type ErrorState, toastError } from "@/utils/errors";
+import { both, say, t } from "@/language";
+import { describeError, toastError } from "@/utils/errors";
 import { policiesRequest } from "@/utils/policies";
 
 const MAX_NAME = 60; // The server refuses more
 
 export function SavePolicySet({ onClose }: { onClose: () => void }) {
   const { scenario: { policies, savedSet }, setScenario, refetchPolicySets } = useAppState();
-  const suggestion = policies.map((policy) => policy.name).join(" + ");
+  const suggestion = policies.map((policy) => say(policy.name)).join(" + ");
   const [name, setName] = useState(savedSet?.name ?? (suggestion.length <= MAX_NAME ? suggestion : ""));
   const [description, setDescription] = useState(savedSet?.description ?? "");
   const [saving, setSaving] = useState(false);
-  const [problem, setProblem] = useState<ErrorState | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
   const update = name.trim() === savedSet?.name;
 
   async function save(event: FormEvent) {
@@ -37,35 +39,33 @@ export function SavePolicySet({ onClose }: { onClose: () => void }) {
       // Policies changed in the meantime are not in the set: they stay unsaved
       setScenario((now) => (now.policies === policies ? { ...now, savedSet: set, policiesChanged: false } : now));
       void refetchPolicySets();
-      toast.success(`"${set.name}" is saved`);
+      toast.success(t.sets.isSaved(set.name));
       onClose();
     } catch (error) {
-      setProblem(describeError(error, "The policies were not saved"));
+      setProblem(describeError(error, both(() => t.sets.notSaved)));
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <Dialog title="Save these policies" onClose={onClose} busy={saving}>
+    <Dialog title={t.policies.save} onClose={onClose} busy={saving}>
       <form onSubmit={(event) => void save(event)} className="space-y-3 text-xs">
         <label className="block space-y-1 font-medium text-slate-700">
-          Name
-          <Input autoFocus value={name} maxLength={MAX_NAME} onChange={(event) => { setName(event.target.value); }} />
+          {t.sets.name}
+          <Input data-first value={name} maxLength={MAX_NAME} onChange={(event) => { setName(event.target.value); }} />
         </label>
         <label className="block space-y-1 font-medium text-slate-700">
-          Description, if useful
+          {t.sets.description}
           <Input value={description} onChange={(event) => { setDescription(event.target.value); }} />
         </label>
         <p className="text-slate-600">
-          {update
-            ? `This replaces "${savedSet?.name}" for everyone who can open this ReformLab.`
-            : "Everyone who can open this ReformLab sees the policies you save."}
+          {update ? t.sets.replaces(savedSet.name) : t.sets.shared}
         </p>
         {problem ? <ErrorAlert {...problem} /> : null}
         <div className="flex justify-end">
           <Button type="submit" size="sm" disabled={saving || !name.trim()}>
-            {saving ? "Saving…" : update ? "Save the changes" : "Save"}
+            {saving ? t.sets.saving : update ? t.sets.saveChanges : t.save}
           </Button>
         </div>
       </form>
@@ -83,20 +83,20 @@ export function OpenPolicySet({ onOpen, onClose }: { onOpen: (name: string) => v
       setScenario((now) => (now.savedSet?.name === name ? { ...now, savedSet: null, policiesChanged: true } : now));
       void refetchPolicySets();
     } catch (error) {
-      toastError(error, `"${name}" was not deleted`);
+      toastError(error, t.sets.notDeleted(name));
     }
   }
 
   return (
-    <Dialog title="Open saved policies" onClose={onClose}>
-      {policySets.length === 0 ? <p className="text-sm text-slate-600">Nothing is saved yet.</p> : null}
+    <Dialog title={t.policies.open} onClose={onClose}>
+      {policySets.length === 0 ? <p className="text-sm text-slate-600">{t.sets.none}</p> : null}
       <ul className="space-y-1.5">
         {policySets.map(({ name, description, policy_count: count }) => (
-          <li key={name} className="flex items-center gap-1 rounded border border-slate-200">
+          <li key={name} className="flex flex-wrap items-center gap-1 rounded border border-slate-200">
             <button type="button" className="min-w-0 flex-1 p-2 text-left hover:bg-slate-50" onClick={() => { onOpen(name); }}>
               <span className="block truncate text-sm text-slate-900">{name}</span>
               <span className="block truncate text-xs text-slate-600">
-                {count} {count === 1 ? "policy" : "policies"}{description ? ` · ${description}` : ""}
+                {t.sets.policies(count)}{description ? ` · ${say(description)}` : ""}
               </span>
             </button>
             <DeleteButton shared name={name} onDelete={() => void remove(name)} />

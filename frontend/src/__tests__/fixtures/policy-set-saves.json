@@ -4,7 +4,7 @@
     "description": "",
     "policies": [
       {
-        "name": "Carbon tax",
+        "name": { "en": "Carbon tax", "fr": "Taxe carbone" },
         "policy_type": "carbon_tax",
         "rate_schedule": { "2026": 44.6, "2027": 44.6 },
         "exemptions": [],
@@ -18,7 +18,7 @@
     "description": "",
     "policies": [
       {
-        "name": "Carbon tax",
+        "name": { "en": "Carbon tax", "fr": "Taxe carbone" },
         "policy_type": "carbon_tax",
         "rate_schedule": { "2026": 60, "2027": 60 },
         "exemptions": [],

@@ -2,7 +2,7 @@
 // Copyright 2026 Lucas Vivier
 import { describe, expect, it } from "vitest";
 
-import { mockPopulation, mockTemplate } from "@/__tests__/mock-library";
+import { mockPopulation, mockTemplate, text } from "@/__tests__/mock-library";
 import type { Scenario } from "@/types/workspace";
 import { policyFromTemplate } from "@/utils/policies";
 import { changed, exampleScenario, newScenario, whyNoRun } from "@/utils/scenario";
@@ -24,8 +24,8 @@ describe("whyNoRun", () => {
   });
 
   it("gives what the server says of the population", () => {
-    const investment = { available: false, why: "This population does not describe cars.", first_year: null, parameters: [], assumptions: [] };
-    expect(whyNoRun(settings({ investmentDecisions: true }), { ...NOTHING_KNOWN, investment })).toEqual([investment.why]);
+    const investment = { available: false, why: text("This population does not describe cars."), first_year: null, parameters: [], assumptions: [] };
+    expect(whyNoRun(settings({ investmentDecisions: true }), { ...NOTHING_KNOWN, investment })).toEqual([investment.why.en]);
     const groupColumns = { available: true, why: null, columns: [], rows: 10 };
     expect(whyNoRun(settings({ keep: "groups", groupBy: ["zone"] }), { ...NOTHING_KNOWN, groupColumns }))
       .toEqual(["This population has no column zone to group the results by."]);

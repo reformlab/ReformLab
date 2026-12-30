@@ -1,8 +1,8 @@
 {
-  "portfolio_name": "Example: a higher carbon tax, paid back equally",
+  "portfolio_name": {"en": "Example: a higher carbon tax, paid back equally", "fr": "Exemple : une taxe carbone plus élevée, rendue à parts égales"},
   "policies": [
     {
-      "name": "Carbon tax in force today",
+      "name": {"en": "Carbon tax in force today", "fr": "Taxe carbone en vigueur"},
       "policy_type": "carbon_tax",
       "rate_schedule": {
         "2026": 44.6,
@@ -23,7 +23,7 @@
       }
     },
     {
-      "name": "Extra carbon tax, paid back equally",
+      "name": {"en": "Extra carbon tax, paid back equally", "fr": "Taxe carbone supplémentaire, rendue à parts égales"},
       "policy_type": "carbon_tax",
       "rate_schedule": {
         "2026": 55.4,

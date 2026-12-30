@@ -17,6 +17,7 @@ import { RunStageScreen } from "@/components/screens/RunStageScreen";
 import { WelcomeScreen } from "@/components/screens/WelcomeScreen";
 import { Toaster } from "@/components/ui/sonner";
 import { useAppState } from "@/contexts/AppContext";
+import { useLanguage } from "@/language";
 import type { StageKey } from "@/types/workspace";
 
 const SCREENS: Record<StageKey, ComponentType> = {
@@ -80,6 +81,7 @@ function Workspace() {
 
 export default function App() {
   const { isAuthenticated, authLoading, authenticate } = useAppState();
+  useLanguage();
 
   if (!isAuthenticated) {
     return (
