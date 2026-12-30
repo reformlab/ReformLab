@@ -9,6 +9,7 @@ of ``validation/income_tax_2020/result.md``: if one moves, the page is corrected
 from __future__ import annotations
 
 import io
+import json
 import runpy
 from pathlib import Path
 from typing import Any
@@ -31,6 +32,7 @@ from reformlab.templates.packs import load_template
 from reformlab.templates.portfolios.portfolio import PolicyPortfolio
 from reformlab.templates.schema import CarbonTaxParameters, PolicyConfig, TaxBenefitParameters
 from reformlab.templates.tax_benefit import TAX_PARAMETERS
+from tests.acceptance.test_screen_answers import FIXTURES, check_recorded_answers
 from tests.tax_households import STUDY, tax_households
 
 _ROOT = Path(__file__).resolve().parents[2]
@@ -64,7 +66,7 @@ def test_what_a_population_cannot_show_is_refused(
     ("changes", "message"),
     [
         ({"rsa": 600}, "'rsa' cannot be changed.*who receives benefits.*first_rate"),
-        ({"first_rate": 11}, "11 is out of bounds.*0.11 for 11 %.*from 0 to 1"),
+        ({"first_rate": 11}, "11 is out of bounds.*0.11 for 11%.*from 0 to 1"),
         ({"second_threshold": 9000}, "from 20000 to 50000"),
         ({"first_rate": float("nan")}, "nan is out of bounds"),
     ],
@@ -175,9 +177,9 @@ def test_the_study_of_the_cut_of_2020_has_the_documented_gaps() -> None:
 
 @pytest.mark.integration
 def test_a_user_simulates_the_cut_of_2020_and_reads_its_effects(api: TestClient) -> None:
-    """The whole way through the server, and the same amounts as in the study."""
-    run = {"template_name": "income-tax-cut-2020", "policy": {}, "population_id": "fr-foyers-2019"}
-    answer = api.post("/api/runs", json=run | {"start_year": 2019, "end_year": 2019})
+    """What the screen sends (``income-tax-reform.test.tsx``) gives the same amounts as in the study."""
+    sent = json.loads((FIXTURES / "reform-run.json").read_text(encoding="utf-8"))
+    answer = api.post("/api/runs", json=sent)
     assert answer.status_code == 200, answer.text
     run_id = {"run_id": answer.json()["run_id"]}
 
@@ -189,6 +191,8 @@ def test_a_user_simulates_the_cut_of_2020_and_reads_its_effects(api: TestClient)
         "tax_law",
     )
     cost, winners = -data["budget"][0], data["winners"][0]
+    assert about["official_cost"]["amount"] == 5_040e6
+    assert about["official_cost"]["gap"] == pytest.approx(cost / 5_040e6 - 1)
     assert cost == pytest.approx(5_040e6 * 1.094, rel=0.001)  # 9.4 % above the report
     assert winners == pytest.approx(16.877e6, rel=0.10)
     assert cost / winners == pytest.approx(303, rel=0.10)
@@ -205,6 +209,7 @@ def test_a_user_simulates_the_cut_of_2020_and_reads_its_effects(api: TestClient)
     assert min(costs, key=lambda name: -costs[name]) == "same_incomes"
     assert -min(costs.values()) == pytest.approx(5_585e6, rel=0.001)
     assert -max(costs.values()) == pytest.approx(5_194e6, rel=0.001)
+    check_recorded_answers(api, "reform-answers.json", run_id["run_id"])
 
 
 @pytest.mark.integration

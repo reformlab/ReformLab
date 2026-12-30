@@ -18,7 +18,7 @@ import { useAppState } from "@/contexts/AppContext";
 import { say, t } from "@/language";
 import { useAboutPopulation } from "@/hooks/useAboutPopulation";
 import type { RunSettings, StageKey } from "@/types/workspace";
-import { fuelsOf, fuelsText, policyText, rateText } from "@/utils/policies";
+import { fuelsOf, fuelsText, isTaxReform, policyText, rateText } from "@/utils/policies";
 import { sizeOf } from "@/utils/population";
 import { scenarioTitle, whyNoRun } from "@/utils/scenario";
 
@@ -35,13 +35,14 @@ function Change({ step }: { step: StageKey }) {
 }
 
 export function RunStageScreen() {
-  const { scenario, changeScenario, populations, running, runProblem, startRun } = useAppState();
+  const { scenario, changeScenario, templates, populations, running, runProblem, startRun } = useAppState();
   const { policies, populationId, settings } = scenario;
   const investment = useAboutPopulation(populationId, getInvestmentDecisions);
   const groupColumns = useAboutPopulation(populationId, getGroupColumns);
   const change = (some: Partial<RunSettings>) => { changeScenario({ settings: { ...settings, ...some } }); };
   const population = populations.find(({ id }) => id === populationId);
-  const problems = whyNoRun(scenario, { populations, investment, groupColumns });
+  const problems = whyNoRun(scenario, { populations, investment, groupColumns, templates });
+  const reform = isTaxReform(policies);
 
   return (
     <div className="space-y-4">
@@ -52,45 +53,54 @@ export function RunStageScreen() {
         <fieldset disabled={running} className="min-w-0 space-y-6">
           <section className="space-y-2">
             <h2 className="text-sm font-semibold text-slate-700">{t.run.years}</h2>
-            <div className="flex gap-3">
-              {YEARS.map(({ field, name }) => (
-                <label key={field} className="space-y-1 text-xs text-slate-600">
-                  {t.run[name]}
-                  <Input
-                    type="number"
-                    className="block w-28"
-                    value={settings[field] || ""}
-                    onChange={(event) => { change({ [field]: Number(event.target.value) }); }}
-                  />
-                </label>
-              ))}
-            </div>
+            {reform ? <p className="text-sm text-slate-900">{t.run.onlyYear(settings.startYear)}</p> : (
+              <div className="flex gap-3">
+                {YEARS.map(({ field, name }) => (
+                  <label key={field} className="space-y-1 text-xs text-slate-600">
+                    {t.run[name]}
+                    <Input
+                      type="number"
+                      className="block w-28"
+                      value={settings[field] || ""}
+                      onChange={(event) => { change({ [field]: Number(event.target.value) }); }}
+                    />
+                  </label>
+                ))}
+              </div>
+            )}
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-sm font-semibold text-slate-700"><label htmlFor="compare-with">{t.run.comparedWith}</label></h2>
-            <Select
-              id="compare-with"
-              value={settings.compareWith}
-              onChange={(event) => { change({ compareWith: event.target.value as ComparisonPoint }); }}
-            >
-              {POINTS.map((point) => <option key={point} value={point}>{t.run.compareWith[point]}</option>)}
-            </Select>
+            <h2 className="text-sm font-semibold text-slate-700">
+              {reform ? t.run.comparedWith : <label htmlFor="compare-with">{t.run.comparedWith}</label>}
+            </h2>
+            {reform ? <p className="text-sm text-slate-900">{t.run.comparedWithLaw(settings.startYear)}</p> : (
+              <Select
+                id="compare-with"
+                value={settings.compareWith}
+                onChange={(event) => { change({ compareWith: event.target.value as ComparisonPoint }); }}
+              >
+                {POINTS.map((point) => <option key={point} value={point}>{t.run.compareWith[point]}</option>)}
+              </Select>
+            )}
           </section>
 
-          <InvestmentDecisions
-            description={investment}
-            hasPopulation={populationId !== ""}
-            startYear={settings.startYear}
-            enabled={settings.investmentDecisions}
-            onChange={(investmentDecisions) => { change({ investmentDecisions }); }}
-          />
+          {reform ? null : (
+            <InvestmentDecisions
+              description={investment}
+              hasPopulation={populationId !== ""}
+              startYear={settings.startYear}
+              enabled={settings.investmentDecisions}
+              onChange={(investmentDecisions) => { change({ investmentDecisions }); }}
+            />
+          )}
 
           <details open={settings.keep === "groups" ? true : undefined}>
             <summary className="cursor-pointer text-sm font-semibold text-slate-700">{t.run.keptOnServer}</summary>
             <div className="mt-2">
               <ResultsKept
                 about={groupColumns}
+                unit={population?.unit ?? "household"}
                 hasPopulation={populationId !== ""}
                 years={settings.endYear - settings.startYear + 1}
                 keep={settings.keep}
@@ -108,8 +118,12 @@ export function RunStageScreen() {
             </h2>
             {policies.map((policy) => (
               <div key={say(policy.name)}>
-                <p className="text-slate-900">{t.run.policyLine(say(policy.name), rateText(policy, settings), fuelsText(fuelsOf([policy])))}</p>
-                <p className="text-xs text-slate-600">{policyText(policy).join(" ")}</p>
+                <p className="text-slate-900">
+                  {reform ? say(policy.name) : t.run.policyLine(say(policy.name), rateText(policy, settings), fuelsText(fuelsOf([policy])))}
+                </p>
+                <ul className="space-y-0.5 text-xs text-slate-600">
+                  {policyText(policy, templates).map((line) => <li key={line}>{line}</li>)}
+                </ul>
               </div>
             ))}
           </div>

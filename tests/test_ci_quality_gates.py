@@ -102,6 +102,16 @@ def test_what_starts_by_itself_has_no_means_to_publish() -> None:
             assert "secrets" not in text and "github.token" not in text, f"{path.name}: {name}"
 
 
+def test_the_weekly_control_of_the_sources_fails_when_the_script_does() -> None:
+    path = DEPLOY_WORKFLOW_PATH.with_name("sources.yml")
+    workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+    assert set(workflow[True]) == {"schedule", "workflow_dispatch"}
+    *_, control = workflow["jobs"]["sources"]["steps"]
+    assert "scripts/check_sources.py" in control["run"]
+    # "bash" alone adds pipefail: without it, tee would hide the failure
+    assert control["shell"] == "bash"
+
+
 def test_nothing_is_deployed_before_the_checks_pass() -> None:
     jobs = yaml.safe_load(DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8"))["jobs"]
     assert jobs["checks"] == {"uses": "./.github/workflows/ci.yml"}

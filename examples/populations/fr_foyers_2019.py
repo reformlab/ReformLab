@@ -12,7 +12,7 @@
 The published income tax is never an input: it is a check. Sources, method and limits:
 ``data/populations/fr-foyers-2019/_sources.md``.
 
-Run: ``uv run python examples/populations/fr_foyers_2019.py``. No download, about four minutes.
+Run: ``uv run python examples/populations/fr_foyers_2019.py``. No download, about one minute.
 """
 
 from __future__ import annotations
@@ -470,10 +470,10 @@ ASSUMPTIONS = [
             "The deciles are those of homes, not of tax households. Those who live with their parents have "
             "the incomes of a man alone, those in an institution those of a home aged 75 or more. Above "
             "100,000 EUR, every type is spread as I spreads all tax households.",
-            "Ces déciles sont ceux des ménages, pas des foyers fiscaux. Ceux qui vivent chez leurs parents "
-            "ont les revenus d'un homme seul, ceux qui vivent en établissement ceux d'un ménage de 75 ans "
-            "ou plus. Au-dessus de 100 000 €, chaque type est réparti comme l'ensemble des foyers fiscaux "
-            "dans I.",
+            "Ces déciles sont ceux des ménages, pas des foyers fiscaux. Ceux qui vivent chez leurs "
+            "parents ont les revenus d'un homme seul, et ceux qui vivent en établissement, ceux d'un "
+            "ménage de 75 ans ou plus. Au-dessus de 100 000 €, chaque type est réparti comme l'ensemble "
+            "des foyers fiscaux dans I.",
         ),
     ),
     Assumption(
@@ -552,10 +552,11 @@ ASSUMPTIONS = [
             "D, cases 2DC, 2FU, 2TS, 2TR, 2TT, 2TQ, 2GO, 3VG et 3UA",
         ),
         assumption=Text(
-            "Each bracket has it in proportion to what is neither wage nor pension in I. Those who choose "
-            "the scale instead are not told apart.",
-            "Chaque tranche en reçoit en proportion de ce qui n'est ni salaire ni pension dans I. Ceux qui "
-            "choisissent le barème ne sont pas distingués.",
+            "They are spread over the brackets of income in proportion to what is neither wage nor "
+            "pension in I. Tax households that choose the scale instead are not told apart.",
+            "Ils sont répartis entre les tranches de revenu en proportion de ce qui n'est ni salaire ni "
+            "pension dans I. Les foyers fiscaux qui choisissent le barème progressif ne sont pas "
+            "distingués.",
         ),
     ),
     Assumption(
@@ -566,16 +567,16 @@ ASSUMPTIONS = [
         ),
         Text(
             "pensions if a declarant is retired, and nobody works or one is over 65",
-            "des pensions si un déclarant est retraité, et que personne ne travaille ou que l'un a plus de "
-            "65 ans",
+            "des pensions si l'un des déclarants est retraité, et si aucun ne travaille ou si l'un d'eux "
+            "a plus de 65 ans",
         ),
         None,
         Text("not tested", "non testées"),
         assumption=Text(
             "Income from self-employment, rents or unemployment is counted with the wages, with the same "
             "allowance of 10 %.",
-            "Les revenus d'indépendant, les loyers et le chômage sont comptés avec les salaires, avec le "
-            "même abattement de 10 %.",
+            "Les revenus des indépendants, les loyers et les allocations de chômage sont comptés avec les "
+            "salaires, avec le même abattement de 10 %.",
         ),
     ),
     Assumption(
@@ -597,7 +598,7 @@ ASSUMPTIONS = [
         "care_home",
         Text(
             "Tax households that pay a care home",
-            "Foyers fiscaux qui paient un établissement pour personnes dépendantes",
+            "Foyers fiscaux qui paient l'accueil dans un établissement pour personnes dépendantes",
         ),
         declared("7CD"),
         _TAX_HOUSEHOLDS,
@@ -606,13 +607,17 @@ ASSUMPTIONS = [
         assumption=Text(
             "As often at all incomes among the retired with a declarant aged 75 or more. Each pays the most "
             "that counts, 10,000 EUR: the mean cost of D is 18,600 EUR.",
-            "La même fréquence à tous les revenus, parmi les retraités dont un déclarant a 75 ans ou plus. "
-            "Chacun paie le maximum pris en compte, 10 000 € : la dépense moyenne dans D est de 18 600 €.",
+            "La même fréquence à tous les revenus, parmi les foyers fiscaux de retraités dont un "
+            "déclarant a 75 ans ou plus. Chacun paie le maximum pris en compte, 10 000 € : la dépense "
+            "moyenne dans D est de 18 600 €.",
         ),
     ),
     Assumption(
         "schools",
-        Text("Tax reduction for children at school", "Réduction d'impôt pour enfants scolarisés"),
+        Text(
+            "Tax reduction for children who study",
+            "Réduction d'impôt pour les enfants qui poursuivent leurs études",
+        ),
         Text(
             "the mean by child under 18, and by adult child",
             "la moyenne par enfant de moins de 18 ans, et par enfant majeur",
@@ -646,9 +651,10 @@ ASSUMPTIONS = [
     Assumption(
         "left_out",
         Text(
-            "Other tax reductions: homes to let, shares of small firms, support after a divorce",
-            "Autres réductions d'impôt : logements mis en location, parts de petites entreprises, "
-            "prestations compensatoires après un divorce",
+            "Other tax reductions: homes bought to let, shares of small firms, compensation paid to a "
+            "former spouse",
+            "Autres réductions d'impôt : investissement locatif, souscription au capital de petites et "
+            "moyennes entreprises, prestations compensatoires versées après un divorce",
         ),
         Text("none", "aucune"),
         None,
@@ -658,25 +664,29 @@ ASSUMPTIONS = [
         ),
         assumption=Text(
             "No open source gives them by income. Nobody has two reductions among gifts, care home and "
-            "overseas. Tax credits are paid back even without tax: they do not change what a reform gives.",
-            "Aucune source ouverte ne les donne par revenu. Personne n'a deux réductions parmi les dons, "
-            "l'établissement pour personnes dépendantes et l'outre-mer. Les crédits d'impôt sont versés même "
-            "sans impôt : ils ne changent pas ce qu'une réforme apporte.",
+            "overseas. Tax credits are paid even to those who owe no tax: they do not change what a "
+            "reform gives.",
+            "Aucune source ouverte ne les donne par revenu. Personne ne cumule deux réductions parmi les "
+            "dons, l'établissement pour personnes dépendantes et l'outre-mer. Les crédits d'impôt sont "
+            "versés même à ceux qui ne paient pas d'impôt : ils ne changent pas le gain que donne une "
+            "réforme.",
         ),
     ),
 ]
 
 WARNINGS = [
     Text(
-        "One row is a type of tax household, the persons on one declaration, not a household: two partners "
-        "without marriage or PACS count twice, a student on the declaration of their parents does not count.",
-        "Une ligne est un type de foyer fiscal, c'est-à-dire les personnes d'une même déclaration, et non un "
-        "ménage : deux partenaires ni mariés ni pacsés comptent pour deux, un étudiant rattaché à ses "
-        "parents ne compte pas.",
+        "One row is a type of tax household, the persons on one declaration, not a household: two "
+        "partners without marriage or PACS count twice, an adult child on the declaration of their "
+        "parents does not count.",
+        "Une ligne est un type de foyer fiscal, c'est-à-dire les personnes d'une même déclaration de "
+        "revenus, et non un ménage : deux partenaires ni mariés ni pacsés comptent pour deux, un enfant "
+        "majeur rattaché à ses parents ne compte pas.",
     ),
     Text(
-        "income is the reference tax income. There are no benefits, and no tax credits.",
-        "income est le revenu fiscal de référence. Il n'y a ni prestations ni crédits d'impôt.",
+        "The column income holds the reference tax income. Benefits and tax credits are not counted.",
+        "La colonne income contient le revenu fiscal de référence. Les prestations et les crédits d'impôt "
+        "ne sont pas comptés.",
     ),
     Text(
         "How income depends on the family is estimated, not observed: do not conclude on a reform that aims "
@@ -685,15 +695,22 @@ WARNINGS = [
         "réforme qui vise les familles aux revenus élevés.",
     ),
     Text(
-        "The losers that a tax cut shows are not real: 0.2 % of the tax households with the cut of 2020. "
-        "They come from an assumption. Everybody has some capital income at the flat tax here, while the "
-        "declarations (D) count 9.3 million tax households with interest and 8.9 with dividends, out of "
-        "39.3. Without this income, nobody loses more than 1 EUR.",
-        "Les perdants que montre une baisse d'impôt n'existent pas : 0,2 % des foyers fiscaux avec la baisse "
-        "de 2020. Ils viennent d'une hypothèse. Tout le monde a ici des revenus du capital au prélèvement "
-        "forfaitaire, alors que les déclarations (D) comptent 9,3 millions de foyers fiscaux avec des "
-        "intérêts et 8,9 millions avec des dividendes, sur 39,3 millions. Sans ces revenus, personne ne perd "
-        "plus de 1 €.",
+        "The tax computed, 95.8 billion EUR, is 25 % above the published one, 76.9 billion, which is counted "
+        "after tax credits. Half of the gap comes from incomes above 100,000 EUR, and no source explains it: "
+        "do not conclude on a reform that aims at them.",
+        "L'impôt calculé, 95,8 milliards d'euros, dépasse de 25 % l'impôt publié, 76,9 milliards, qui est "
+        "compté après les crédits d'impôt. La moitié de l'écart vient des revenus de plus de 100 000 €, et "
+        "aucune source ne l'explique : ne tirez pas de conclusion sur une réforme qui les vise.",
+    ),
+    Text(
+        "With the cut of 2020, 0.2 % of the tax households lose a little: do not conclude on them, this "
+        "comes from an assumption. All have some capital income at the flat tax here, while the "
+        "declarations (D) count 9.3 million tax households with interest and 8.9 million with dividends, "
+        "out of 39.3 million. Without this income, nobody loses more than 1 EUR.",
+        "Avec la baisse de 2020, 0,2 % des foyers fiscaux perdent un peu : n'en tirez pas de conclusion, "
+        "cela vient d'une hypothèse. Tous ont ici des revenus du capital au prélèvement forfaitaire, "
+        "alors que les déclarations (D) comptent 9,3 millions de foyers fiscaux avec des intérêts et 8,9 "
+        "millions avec des dividendes, sur 39,3 millions. Sans ces revenus, personne ne perd plus de 1 €.",
     ),
 ]
 
@@ -731,9 +748,9 @@ def checks_of(table: pa.Table) -> list[Check]:
                 "With wages or pensions alone, the law asks for nothing at these incomes: the publication "
                 "does not say who pays. This error and the next one offset each other: the total is only "
                 "1.3 % lower.",
-                "Avec des salaires ou des pensions seulement, la loi ne demande rien à ces niveaux de revenu "
-                ": la publication ne dit pas qui paie. Cette erreur et la suivante se compensent : le total "
-                "n'est inférieur que de 1,3 %.",
+                "Avec des salaires ou des pensions seulement, aucun impôt n'est dû à ces niveaux de "
+                "revenu : la publication ne dit pas qui paie. Cette erreur et la suivante se compensent : "
+                "le total n'est inférieur que de 1,3 %.",
             ),
         ),
         "taxed_30000_50000": (
@@ -750,27 +767,31 @@ def checks_of(table: pa.Table) -> list[Check]:
         "income_tax": (
             Text("Income tax", "Impôt sur le revenu"),
             Text(
-                "Not the same amount: ours is before tax credits, and the published one after them. Half of "
-                "the gap, 9.1 of 18.9 billion EUR, comes from incomes above 100,000 EUR: it would take "
-                "credits of about 10,000 EUR for each of them, which nothing proves.",
+                "Not the same amount: ours is before tax credits, and the published one after them. Half "
+                "of the gap, 9.1 of 18.9 billion EUR, comes from incomes above 100,000 EUR: it would take "
+                "credits of about 10,000 EUR for each of these tax households, which no source confirms.",
                 "Ce n'est pas le même montant : le nôtre est calculé avant les crédits d'impôt, celui qui "
-                "est publié après. La moitié de l'écart, 9,1 milliards d'euros sur 18,9, vient des revenus "
-                "de plus de 100 000 € : il faudrait environ 10 000 € de crédits à chacun d'eux, ce que rien "
-                "ne prouve.",
+                "est publié après. La moitié de l'écart, 9,1 milliards d'euros sur 18,9, vient des "
+                "revenus de plus de 100 000 € : il faudrait environ 10 000 € de crédits d'impôt pour "
+                "chacun de ces foyers fiscaux, ce qu'aucune source ne confirme.",
             ),
         ),
         "cost": (
             Text("Cost of the tax cut of 2020", "Coût de la baisse d'impôt de 2020"),
             Text(
-                "Within the tolerance only with both tax reductions, for care homes and for homes overseas, "
-                "whose split by income and family is an assumption: 10.1 % above without one, 10.8 % without "
-                "both.",
-                "L'écart n'est acceptable que grâce à deux réductions d'impôt, pour les établissements de "
-                "personnes dépendantes et pour l'outre-mer, dont la répartition par revenu et par famille "
-                "est une hypothèse : 10,1 % de plus sans l'une, 10,8 % sans les deux.",
+                "Two tax reductions keep the gap within the tolerance: care homes and overseas. Yet their "
+                "split by income and family is an assumption. The gap would be 10.1 % without either one, "
+                "and 10.8 % without both.",
+                "Deux réductions d'impôt maintiennent l'écart dans la tolérance : l'accueil en "
+                "établissement pour personnes dépendantes et l'outre-mer. Or leur répartition par revenu "
+                "et par famille est une hypothèse. L'écart serait de 10,1 % sans l'une ou l'autre, et de "
+                "10,8 % sans les deux.",
             ),
         ),
-        "winners": (Text("Tax households that gain from it", "Foyers fiscaux qui y gagnent"), None),
+        "winners": (
+            Text("Tax households that gain from it", "Foyers fiscaux gagnants avec cette baisse"),
+            None,
+        ),
         "mean_gain": (
             Text("Mean gain of these tax households", "Gain moyen de ces foyers fiscaux"),
             None,
@@ -800,11 +821,13 @@ def recipe_of(table: pa.Table, folder: Path) -> Recipe:
         description=Text(
             "The tax households of France, overseas included, by situation, children and income. Made for "
             "reforms of the income tax: each row says what is declared, and OpenFisca computes the tax. "
-            "Built from tables published by INSEE and DGFiP and from the census, without any tax file.",
+            "Built from tables published by INSEE and DGFiP and from the census, without any individual "
+            "declaration.",
             "Les foyers fiscaux de France, outre-mer compris, selon leur situation, leurs enfants et leur "
-            "revenu. Faite pour les réformes de l'impôt sur le revenu : chaque ligne dit ce qui est déclaré, "
-            "et OpenFisca calcule l'impôt. Construite à partir de tableaux publiés par l'INSEE et la DGFiP "
-            "et du recensement, sans aucun fichier fiscal.",
+            "revenu. Cette population est faite pour les réformes de l'impôt sur le revenu : chaque ligne "
+            "dit ce qui est déclaré, et OpenFisca calcule l'impôt. Elle est construite à partir du "
+            "recensement et de tableaux publiés par l'INSEE et la DGFiP, sans aucune déclaration "
+            "individuelle.",
         ),
         years=[INCOME_YEAR],
         sources=SOURCES,
@@ -830,7 +853,7 @@ def recipe_of(table: pa.Table, folder: Path) -> Recipe:
                     f"Les déciles de F donnent la part de chaque type par pas de {STEP} € jusqu'à 50 000 €, "
                     "de 2 500 € jusqu'à 100 000 €, puis dans les tranches de I. Les types que l'impôt sur le "
                     f"revenu ne distingue pas sont réunis, et ceux de moins de {number(RARE).fr} foyers "
-                    "fiscaux sont laissés aux autres.",
+                    "fiscaux sont fondus dans les autres.",
                 ),
                 [
                     Figure(Text("types", "types"), len(counted)),
@@ -842,8 +865,8 @@ def recipe_of(table: pa.Table, folder: Path) -> Recipe:
                 Text(
                     "The amount that gives the income of the row after the allowances of the law (O). "
                     "OpenFisca then computes the reference tax income and the parts.",
-                    "Le montant qui donne le revenu de la ligne après les abattements de la loi (O). "
-                    "OpenFisca calcule ensuite le revenu fiscal de référence et les parts.",
+                    "C'est le montant qui donne le revenu de la ligne après les abattements de la loi "
+                    "(O). OpenFisca calcule ensuite le revenu fiscal de référence et les parts.",
                 ),
             ),
             Step(
@@ -852,10 +875,10 @@ def recipe_of(table: pa.Table, folder: Path) -> Recipe:
                     "The weights closest to the first ones that give at once: tax households and income by "
                     "bracket, those with wages or pensions (I); couples, widowed persons, children, adult "
                     "children, half parts and shared custody (D).",
-                    "Les poids les plus proches des premiers qui donnent à la fois : les foyers fiscaux et "
-                    "le revenu par tranche, ceux qui ont des salaires ou des pensions (I) ; les couples, les "
-                    "personnes veuves, les enfants, les enfants majeurs, les demi-parts et les résidences "
-                    "alternées (D).",
+                    "Les poids sont les plus proches des précédents qui donnent à la fois : les foyers "
+                    "fiscaux et le revenu par tranche, ceux qui ont des salaires ou des pensions (I) ; "
+                    "les couples, les personnes veuves, les enfants, les enfants majeurs, les demi-parts "
+                    "et les résidences alternées (D).",
                 ),
                 [Figure(_TAX_HOUSEHOLDS, int(BY_INCOME["tax_households"].sum()))],
             ),

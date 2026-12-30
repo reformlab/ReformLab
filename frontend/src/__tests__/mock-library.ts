@@ -74,6 +74,9 @@ export function mockTemplate(name: string, overrides: Partial<Template> = {}): T
       covered_categories: ["transport_fuel", "heating_fuel", "natural_gas"],
       redistribution_type: "",
     },
+    parameters: [],
+    start_year: 2026,
+    end_year: 2031,
     ...overrides,
   };
 }

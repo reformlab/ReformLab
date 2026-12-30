@@ -104,14 +104,19 @@ def test_a_small_move_of_a_threshold_changes_the_right_number_of_households() ->
     """Against a table ten times finer: within 10 rows, for each threshold and each move."""
     table, finer = _columns(_spain()), _columns(_spain(rows=400_000))
 
-    def passing(homes: dict[str, np.ndarray], threshold: float, move: float) -> float:
-        living = homes["living"]
-        return float(((living >= threshold) & (living < threshold + move)).mean())
+    def passing(homes: dict[str, np.ndarray], threshold: float, move: float, amount: str = "living") -> float:
+        amounts = homes[amount]
+        return float(((amounts >= threshold) & (amounts < threshold + move)).mean())
 
-    for threshold in (6_000, 8_000, 9_500, 11_000, 13_700, 17_300, 24_000):
-        for move in (20, 50, 100, 250, 1_000):
-            rows = 40_000 * passing(table, threshold, move), 40_000 * passing(finer, threshold, move)
-            assert abs(rows[0] - rows[1]) <= 10, (threshold, move)
+    # The income is the living standard times the consumption units: no table gives it
+    for amount, thresholds in {
+        "living": (6_000, 8_000, 9_500, 11_000, 13_700, 17_300, 24_000),
+        "income": (8_000, 12_000, 16_000, 20_000, 30_000, 55_000),
+    }.items():
+        for threshold in thresholds:
+            for move in (20, 50, 100, 250, 1_000):
+                rows = [40_000 * passing(homes, threshold, move, amount) for homes in (table, finer)]
+                assert abs(rows[0] - rows[1]) <= 10, (amount, threshold, move)
     # The recipe says from which move the change is right within 10 %
     steps = {step.method.en: step for step in _spain().steps}
     (smallest,) = (
@@ -137,11 +142,8 @@ def test_a_strength_does_not_change_what_the_tables_give() -> None:
             assert (homes["heating"] == value).mean() == pytest.approx(
                 (central["heating"] == value).mean(), abs=1e-3
             )
-        gas = {
-            name: (some["living"][some["heating"] == "gas"]).mean()
-            for name, some in (("a", homes), ("b", central))
-        }
-        assert (gas["a"] > gas["b"]) == (strength > 0)
+        moved, before = (some["living"][some["heating"] == "gas"].mean() for some in (homes, central))
+        assert (moved > before) == (strength > 0)
 
 
 def test_the_recipe_says_each_step_and_each_pair_in_both_languages() -> None:
@@ -160,7 +162,7 @@ def test_the_recipe_says_each_step_and_each_pair_in_both_languages() -> None:
     assert len(known) == 9 * 8 / 2
 
 
-# --- A made-up region, with five tables ----------------------------------------------------------------------
+# --- A made-up region, with five tables ---
 
 _TABLES = {
     "persons.csv": "persons,count\n1,40\n2,60\n",
@@ -213,7 +215,7 @@ def test_five_tables_make_a_population_that_can_be_simulated(tmp_path: Path) -> 
     assert homes["household_weight"].to_pylist() == [500.0] * 2_000
     recipe = json.loads((tmp_path / "region" / "recipe.json").read_text(encoding="utf-8"))
     assert recipe["output"]["households"] == 1_000_000
-    assert [step["method"]["en"] for step in recipe["steps"]][1:3] == ["Add 'Persons'", "Add 'Tenure'"]
+    assert [step["method"]["en"] for step in recipe["steps"]][1:3] == ["Add 'persons'", "Add 'tenure'"]
     assert recipe["assumptions"][0]["value"] == 1_000_000
 
     # Half own their home, so 0.5 x 60 % + 0.5 x 30 % = 45 % burn gas: 1,000 m3 each, 2.086 kgCO2 per m3
@@ -230,14 +232,25 @@ def test_five_tables_make_a_population_that_can_be_simulated(tmp_path: Path) -> 
 
 def test_an_amount_given_by_limits_is_spread_between_them(tmp_path: Path) -> None:
     """A quarter of the households under 15,000: they are everywhere below, never all in the middle."""
-    income = np.sort(build(read_description(_region(tmp_path))).table["income"].to_numpy())
+    income = build(read_description(_region(tmp_path))).table["income"].to_numpy()
+    assert len(np.unique(income)) == 2_000
     assert (income < 15_000).mean() == pytest.approx(0.25, abs=0.001)
     assert (income < 30_000).mean() == pytest.approx(0.75, abs=0.001)
-    assert np.diff(income[20:-20]).max() < 250
-    assert len(np.unique(income)) == 2_000
+    # From 15,000 to 30,000: each step of 1,000 holds households, and not only the one of the middle
+    shares = np.histogram(income, bins=np.arange(15_000, 31_000, 1_000))[0] / 2_000
+    assert shares.min() > 0.02
+    assert shares.max() < 0.05
 
 
-# --- What is refused, and what the person reads ----------------------------------------------------------------
+def test_a_rule_limits_an_amount_before_it_is_given(tmp_path: Path) -> None:
+    """Nobody under 9,000: the quarter under 15,000 is spread from 9,000, and the table still holds."""
+    change = _rule(must={"income": {"min": 9_000}})
+    income = build(read_description(_region(tmp_path, change))).table["income"].to_numpy()
+    assert income.min() >= 9_000
+    assert (income < 15_000).mean() == pytest.approx(0.25, abs=0.001)
+
+
+# --- What is refused, and what the person reads ---
 
 
 def _table(name: str, text: str) -> Callable[..., None]:
@@ -300,11 +313,11 @@ REFUSED = {
     "a negative number": (_table("persons.csv", "persons,count\n1,40\n2,-6\n"), ("persons.csv", "line 3")),
     "a case written twice": (
         _table("tenure_heating.csv", _TABLES["tenure_heating.csv"] + _LINE),
-        ("tenure_heating.csv", "twice", "tenure = tenant"),
+        ("tenure_heating.csv", "on several lines: tenure = tenant, heating = electricity (lines 5 and 6)"),
     ),
     "a hole between limits": (
         _table("income.csv", _TABLES["income.csv"].replace("15000,30000", "16000,30000")),
-        ("income.csv", "15,000", "16,000"),
+        ("income.csv", "hole or overlap on line 3"),
     ),
     "a table that lacks a case": (
         _table("tenure_heating.csv", "tenure,heating,share\nowner,gas,60\nowner,electricity,40\n"),
@@ -320,15 +333,20 @@ REFUSED = {
             _step(3, tables=["tenure_heating.csv", "national.csv"]),
             lambda description, tables: description["sources"][0]["tables"].append("national.csv"),
         ),
-        ("national.csv", "35 % of the households are in another case", "heating = gas", "tolerated"),
+        (
+            "national.csv",
+            "contradicts national.csv: 32.8 % of the households",
+            "30 % here, 67.7 % with the rest",
+            "'tolerated'",
+        ),
     ),
     "a rule that leaves no case": (
-        _both(_rule(when={"tenure": "tenant"}, must={"heating": "wood"})),
+        _rule(when={"tenure": "tenant"}, must={"heating": "wood"}),
         ("tenure = tenant", "Made up"),
     ),
     "a rule that a household breaks": (
-        _rule(must={"income": {"min": 9_000}}),
-        ("Some households are not possible", "rows of 2,000", "such as households", "income = "),
+        _rule(when={"persons": 1}, must={"energy_natural_gas": {"max": 900}}),
+        ("not possible: 'Made up'", "rows of 2,000", "such as households", "energy_natural_gas = 1000"),
     ),
     "households tolerated without a reason": (
         _rule(must={"income": {"min": 9_000}}, tolerated=20),
@@ -343,7 +361,10 @@ REFUSED = {
         ),
         ("order", "gas", "electricity"),
     ),
-    "a condition that nobody meets": (_step(4, when={"heating": "coal"}), ("heating", "coal")),
+    "a condition that nobody meets": (
+        _step(4, when={"heating": "coal"}),
+        ("No household meets its condition", "heating = gas; heating = electricity"),
+    ),
 }
 
 
@@ -364,7 +385,7 @@ def test_a_gap_accepted_by_the_author_stays_written_in_the_recipe(tmp_path: Path
     accepted = {"tolerated": 40, "why": {"en": "Two surveys, two dates", "fr": "Deux enquêtes, deux dates"}}
     change, _ = REFUSED["tables that contradict each other"]
     built = build(read_description(_region(tmp_path, _both(change, _step(3, **accepted)))))
-    step = next(step for step in built.steps if step.method.en.startswith("Add 'Heating"))
+    step = next(step for step in built.steps if step.method.en.startswith("Add 'heating"))
     assert "Two surveys, two dates" in step.description.en
     assert "Deux enquêtes, deux dates" in step.description.fr
-    assert max(figure.value for figure in step.counts) == pytest.approx(35, abs=1)
+    assert max(figure.value for figure in step.counts) == pytest.approx(32.8, abs=0.1)

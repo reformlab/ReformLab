@@ -11,12 +11,13 @@ years: [2019]
 sources:
 - id: INE
   title: Encuesta de Presupuestos Familiares 2019, microdatos
-  url: https://www.ine.es/ftp/microdatos/epf2006/datos_2019.zip
+  url: https://www.ine.es/dyngs/INEbase/es/operacion.htm?c=Estadistica_C&cid=1254736176806&menu=resultados&idp=1254735976608
   published: {en: "INE, files dated 10 June 2026", fr: "INE, fichiers datés du 10 juin 2026"}
   downloaded: "2026-12-30"
   licence: >-
     CC BY 4.0. Elaboración propia con datos extraídos del sitio web del INE: www.ine.es
-  file: datos_2019.zip
+  file: https://www.ine.es/ftp/microdatos/epf2006/datos_2019.zip
+  sha256: 19e852490500a2f143c8cb0ef98df7d6a12c5abac7185113c6ad7b8db7778618
   tables: [community.csv, community_town.csv, persons.csv, units_by_persons.csv, people_by_persons.csv,
     community_tenure.csv, persons_tenure.csv, living_all.csv, living_persons.csv, living_tenure.csv,
     town_dwelling.csv, tenure_dwelling.csv, community_heating.csv, dwelling_heating.csv, persons_motor.csv,

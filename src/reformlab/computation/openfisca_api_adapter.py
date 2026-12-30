@@ -20,6 +20,7 @@ OpenFisca is imported at the first computation that needs it.
 from __future__ import annotations
 
 import difflib
+import gc
 import importlib.metadata
 from collections.abc import Collection, Mapping
 from typing import Any
@@ -46,6 +47,7 @@ from reformlab.text import Text, Written, in_both, listed, said
 # OpenFisca adds up these periods to give the amount of a year.
 _SHORTER_THAN_A_YEAR = ("month", "week", "weekday", "day")
 CANNOT_BE_COMPUTED = Text("The carbon tax cannot be computed", "La taxe carbone ne peut pas être calculée")
+KEEP_CARBON_TAXES = Text("Keep only carbon taxes", "Ne gardez que des taxes carbone")
 
 
 class OpenFiscaApiAdapter:
@@ -115,9 +117,8 @@ class OpenFiscaApiAdapter:
                     "revenus, pas les énergies qu'ils consomment",
                 ),
                 Text(
-                    "Choose a population of households, such as fr-types-2019, or a reform of the income tax",
-                    "Choisissez une population de ménages, comme fr-types-2019, ou une réforme de l'impôt "
-                    "sur le revenu",
+                    "Choose a population of households, or a reform of the income tax",
+                    "Choisissez une population de ménages, ou une réforme de l'impôt sur le revenu",
                 ),
             )
         if not isinstance(policy.policy, CarbonTaxParameters):
@@ -127,7 +128,7 @@ class OpenFiscaApiAdapter:
                     "Only the carbon tax is computed on a population with one row per household",
                     "Seule la taxe carbone est calculée sur une population avec une ligne par ménage",
                 ),
-                Text("Keep only carbon taxes", "Ne gardez que des taxes carbone"),
+                KEEP_CARBON_TAXES,
             )
         try:
             output, assumptions = simulate_household_carbon_tax(households, policy.policy, year)
@@ -171,8 +172,8 @@ class OpenFiscaApiAdapter:
                     "salaires et les pensions",
                 ),
                 Text(
-                    "Choose a population of tax households, such as fr-foyers-2019, or a carbon tax",
-                    "Choisissez une population de foyers fiscaux, comme fr-foyers-2019, ou une taxe carbone",
+                    "Choose a population of tax households, or a carbon tax",
+                    "Choisissez une population de foyers fiscaux, ou une taxe carbone",
                 ),
             )
         if year != INCOME_YEAR:
@@ -226,6 +227,7 @@ class OpenFiscaApiAdapter:
         # it. Nobody does here, but OpenFisca would compute the two years before: 20 times longer, 7 GB
         not_used = [("rfr", INCOME_YEAR - 1), ("rfr", INCOME_YEAR - 2)]
         result = _calculate(law, persons, ("rfr", "nbptr", due), INCOME_YEAR, not_used)["foyers_fiscaux"]
+        gc.collect()  # a simulation of OpenFisca refers to itself: 500 MB would stay until Python looks
         # OpenFisca counts what people receive: a tax is negative, and minus zero is zero
         tax = pc.add(pc.negate(result[due]), 0.0)
         return pa.table({"income": result["rfr"], TAX_PARTS: result["nbptr"], "income_tax": tax})

@@ -151,8 +151,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [runProblem, setRunProblem] = useState<Problem | null>(null);
   const changeScenario = useCallback((change: ScenarioChange) => {
     setRunProblem(null);
-    setScenario((now) => changed(now, change));
-  }, []);
+    setScenario((now) => changed(now, change, templates));
+  }, [templates]);
   const startRun = useCallback(async () => {
     setRunning(true);
     setRunProblem(null);

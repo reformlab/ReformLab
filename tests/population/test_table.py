@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import pickle
+import re
 from pathlib import Path
 from typing import Any
 
@@ -169,6 +170,25 @@ def test_a_table_of_tax_households_has_its_own_columns(tmp_path: Path) -> None:
     assert "wages declared by the couple or the person, in EUR per year" in _refusal(path).why.en
     pa_csv.write_csv(table.drop_columns(["tax_parts"]), path)
     assert _refusal(path).what.en == "The table has no tax_parts"
+
+
+def test_tax_households_are_never_called_households(tmp_path: Path) -> None:
+    table, path = tax_households(), tmp_path / "mine.csv"
+    twice = {"household_id": ["1"] * len(table)}
+    wrong = [table.slice(0, 0), table.drop_columns(["household_weight"]), tax_households(**twice)]
+    for name in ("household_id", "wages"):
+        wrong.append(tax_households(**{name: [None, *table[name].to_pylist()[1:]]}))
+    said = []
+    for one in wrong:
+        pa_csv.write_csv(one, path)
+        refusal = _refusal(path)
+        said += [refusal.what, refusal.why, refusal.fix]
+    pa_csv.write_csv(tax_households(income=[1_000.0] * len(table)), path)
+    said += read_table(path).warnings
+    assert len(said) == 16
+    for text in said:
+        assert "household" not in re.sub(r"tax households?|household_\w+", "", text.en), text.en
+        assert "ménage" not in text.fr, text.fr
 
 
 @pytest.mark.parametrize(

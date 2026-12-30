@@ -49,9 +49,12 @@ describe("PopulationDataTable", () => {
     expect(screen.getByText("FR-00001")).toBeInTheDocument();
   });
 
-  it("shows pagination indicator with total row count", () => {
-    render(<PopulationDataTable {...defaultProps} />);
-    expect(screen.getByText(/showing/i)).toBeInTheDocument();
+  it("says that the filter only looks at the rows loaded", async () => {
+    const { rerender } = render(<PopulationDataTable {...defaultProps} totalRows={1_680} />);
+    await userEvent.setup().type(screen.getAllByPlaceholderText(/filter/i)[0]!, "FR-0000");
+    expect(screen.getByText("Showing 1–9 of 9 (among the first 100 rows of the table, which has 1,680)")).toBeInTheDocument();
+    rerender(<PopulationDataTable {...defaultProps} totalRows={100} />);
+    expect(screen.getByText("Showing 1–9 of 9 (filtered from 100)")).toBeInTheDocument();
   });
 
   it("shows 'Showing 1–50 of 100' for 100-row dataset with page size 50", () => {
@@ -120,5 +123,6 @@ describe("PopulationDataTable", () => {
     await waitFor(() => {
       expect(screen.getByText(/no rows match/i)).toBeInTheDocument();
     });
+    expect(screen.getByText(/Showing 0–0 of 0/)).toBeInTheDocument();
   });
 });

@@ -28,9 +28,13 @@ from reformlab.text import Text, listed, said
 RECIPE_FILE = "recipe.json"
 DATA_FILES = tuple(f"data{extension}" for extension in EXTENSIONS)
 _OUTPUT = ("file", "sha256", "rows", "households")
-_BUILD_AGAIN = Text(
+BUILD_AGAIN = Text(
     "Build this population again, or upload its table on the screen",
     "Reconstruisez cette population, ou envoyez son tableau depuis l'écran",
+)
+# The name of fr-deciles-2017, advised by the refusals of what few populations document
+BEST_DOCUMENTED = Text(
+    "French households by standard of living, 2017", "Ménages français par niveau de vie, 2017"
 )
 Origin = Literal["bundled", "uploaded"]
 
@@ -108,7 +112,7 @@ class PopulationLibrary:
                     f"Les ménages de « {population_id} » sont absents",
                 ),
                 Text(f"Its folder has no file {data.name}", f"Son dossier n'a pas de fichier {data.name}"),
-                _BUILD_AGAIN,
+                BUILD_AGAIN,
             )
         return Population(population_id, origin, data, recipe)
 
@@ -200,7 +204,7 @@ def read_recipe(folder: Path) -> dict[str, Any]:
                 f"Rien ne décrit la population « {folder.name} »",
             ),
             Text(f"Its folder has no {RECIPE_FILE}", f"Son dossier n'a pas de fichier {RECIPE_FILE}"),
-            _BUILD_AGAIN,
+            BUILD_AGAIN,
         ) from exc
     except (OSError, ValueError, TypeError) as exc:
         why = said(exc)
@@ -210,7 +214,7 @@ def read_recipe(folder: Path) -> dict[str, Any]:
                 f"La description de la population « {folder.name} » est illisible",
             ),
             Text(f"{RECIPE_FILE}: {why.en}", f"{RECIPE_FILE} : {why.fr}"),
-            _BUILD_AGAIN,
+            BUILD_AGAIN,
         ) from exc
     return recipe
 
@@ -236,6 +240,6 @@ def recipe_of(data_path: Path, sha256: str) -> dict[str, Any] | None:
                 f"{data_path.name} changed after {RECIPE_FILE} was written",
                 f"{data_path.name} a changé après l'écriture de {RECIPE_FILE}",
             ),
-            _BUILD_AGAIN,
+            BUILD_AGAIN,
         )
     return recipe

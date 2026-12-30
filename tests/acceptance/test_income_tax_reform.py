@@ -32,7 +32,7 @@ _CARBON_TAX = {
         ({"population_id": "fr-types-2019"}, "are households", "Choose a population of tax households"),
         ({"start_year": 2026, "end_year": 2026}, "those of 2019", "Simulate 2019 alone"),
         ({"policy": {"changes": {"rsa": 600}}}, "who receives benefits", "first_rate"),
-        ({"policy": {"changes": {"first_rate": 11}}}, "0.11 for 11 %", "from 0 to 1"),
+        ({"policy": {"changes": {"first_rate": 11}}}, "0.11 for 11%", "from 0 to 1"),
         ({"policy": {"rates": {"first_rate": 0.1}}}, "no parameter with this name", "changes"),
     ],
 )

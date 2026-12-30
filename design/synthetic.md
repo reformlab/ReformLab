@@ -1,6 +1,6 @@
 # Fabriquer des ménages un par un à partir de tableaux publiés
 
-Étude et prototype du lot 10 ter, 30 décembre 2026. Rien n'a changé dans le dépôt. Détail, choix fixés avant les calculs et essais ratés : `journal.md`. Chiffres : mes calculs, sauf mention.
+Étude et prototype du lot 10 ter, 30 décembre 2026. Le code du produit qui en vient est `src/reformlab/population/pipeline/`, écrit ensuite. Détail, choix fixés avant les calculs et essais ratés : `journal.md`. Chiffres : mes calculs, sauf mention.
 
 **En bref**
 1. **Ça marche.** Des tableaux publiés seuls donnent 100 000 ménages entiers et cohérents en 1,3 s et 230 Mo. Leur taxe carbone par dixième est à -2 à +6 % de celle de la population bâtie sur l'enquête.
