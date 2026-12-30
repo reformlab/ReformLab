@@ -8,7 +8,7 @@ Turnkey microsimulation of environmental policies on public data: "given today's
 
 - **Carbon taxes**, alone or several together, on a table with one row per household: revenue, effect on income by tenth of households, range of sensitivity. The effect is the difference with the carbon tax in force in France, or with none if the user chooses so. A run keeps every household, or only its results by group (`indicators/groups.py`).
 - **Investment decisions**, if the user turns them on: households buy electric cars and leave gas and oil over the years, a little faster with a higher tax (`investment/`). Only for a population with a folder `decisions/`: one JSON file per decision, which gives each value with its source or its range.
-- **Reform of the French income tax** (`tax_benefit`), alone, for 2019, computed by OpenFisca on tax households, compared with an official costing (`design/lot-9.md`). From Python and the server; its screen is not written yet.
+- **Reform of the French income tax** (`tax_benefit`), alone, for 2019, computed by OpenFisca on tax households, compared with an official costing (`design/lot-9.md`). From the screen, Python and the server. The gap to the costing is shown only for the exact values of the cut of 2020: any other reform is marked not verified.
 - Everything else (subsidy, rebate, feebate, vehicle malus, energy aid) is refused with a reason.
 - **Populations** are folders with `data.*` and `recipe.json`: sources, steps, assumptions, checks against published figures. `fr-deciles-2017` (ten average households) and `fr-types-2019` (1,680 types) are compared with published amounts, gaps included (`tests/acceptance/test_published_figures.py`). `fr-foyers-2019` holds 153,761 types of tax households. A script builds `fr-households-2019`, 485,602 lines, outside the repository. A user can also upload a table: `population/table.py` holds its columns, units and refusals. Small tables for tests are in `tests/fixtures/populations/`.
 - **Results** in full or by group: a run keeps every household, or only sums by tenth and up to three columns of the population.
@@ -20,7 +20,7 @@ src/reformlab/
   computation/   adapter to OpenFisca; household formula for carbon taxes
   data/          weights, emission factors
   population/    format of a table of households, library of populations, methods to build one
-  templates/     policies (carbon_tax/ and tax_benefit.py are simulated), portfolios, sets saved by a user
+  templates/     policies (carbon_tax/ and tax_benefit.py are simulated), portfolios, sets saved by a user; parameters.py: what a user can change in a policy, one number at a time
   investment/    decisions of households: model.py is the logit over the years, decision.py reads the JSON files
   orchestrator/  year by year run (the core)
   indicators/    results by group of households: effects, revenue, welfare
@@ -45,7 +45,7 @@ bash .claude/check.sh full                        # also real OpenFisca, large p
 
 uv sync --locked --all-extras --dev
 uv run pytest -n auto                             # default suite on every core; drop -n for a single file
-uv run pytest -m integration tests/computation    # real OpenFisca, slow
+uv run pytest -m integration tests/computation    # real OpenFisca, slow; up to 4 GB for one test, one process per test is safer
 uv run ruff check src tests && uv run mypy src
 REFORMLAB_PASSWORD=x uv run uvicorn reformlab.server.app:create_app --factory   # server on :8000; without a password every login fails
 cd frontend && npm run dev                        # screen on :5173, talks to that server
