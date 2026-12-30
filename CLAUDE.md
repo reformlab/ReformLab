@@ -1,55 +1,70 @@
 # ReformLab
 
-OpenFisca-first environmental policy analysis platform. Builds data preparation, scenario templates, dynamic multi-year orchestration with vintage tracking, indicators, governance, and user interfaces on top of OpenFisca's tax-benefit computation engine.
+Turnkey microsimulation of environmental policies on public data: "given today's data, here is the effect this policy would have, and with what uncertainty". French households first, for administrations. OpenFisca computes taxes and benefits; this project does the rest.
 
-## Tech Stack
+`HANDOVER.md`, while it exists, is where to pick up the work: decisions already taken, lots in order, when each one is done, how to work and be judged without a human.
 
-- Python 3.13+, uv, pyproject.toml
-- OpenFisca (tax-benefit backend, accessed via adapter interface)
-- CSV/Parquet data contracts
-- pytest, ruff, mypy
-- Target: single-machine / laptop (16GB RAM)
+## What works
 
-## Architecture
+- **Carbon taxes**, alone or several together, on a table with one row per household: revenue, effect on income by tenth of households, range of sensitivity.
+- Everything else (subsidy, rebate, feebate, vehicle malus, energy aid) is refused with a reason. Some OpenFisca variables for them exist in `computation/`, with invented amounts.
+- `data/populations/fr-deciles-2017` is built from public statistics and reproduces a published figure (`tests/acceptance/test_published_figures.py`). The other populations are test data.
 
-Layered design: Computation Adapter → Data Layer → Scenario Templates → Dynamic Orchestrator → Discrete Choice / Vintage / Calibration → Indicators → Population → Governance → Visualization → Server → Interfaces (Python API, Notebooks, No-Code GUI).
-
-The **dynamic orchestrator is the core product** — not a computation engine. OpenFisca handles policy calculations; this project handles everything above that.
-
-## Key Decisions
-
-- **OpenFisca-first**: No custom policy engine, formula compiler, or entity graph engine.
-- **Open-data-first**: Works out of the box with public data (synthetic populations, emission factors). Custom data optional.
-- **Adapter pattern**: Computation backends can be swapped without changing orchestration layer.
-- **France/Europe first**: Initial focus on French household carbon-tax and redistribution scenarios, with European data sources (INSEE, Eurostat, EU-SILC).
-
-## Project Structure
+## Where things are
 
 ```
-src/                    — Application code
-tests/                  — Tests
-docs/                   — Project documentation
-frontend/               — React 19 / TypeScript frontend
-_bmad/                  — BMAD framework (do not edit manually)
-_bmad-output/
-  planning-artifacts/   — PRD, architecture, UX, active epics
-  implementation-artifacts/ — Active sprint/story artifacts
+src/reformlab/
+  computation/   adapter to OpenFisca; household formula for carbon taxes
+  data/          populations, weights, emission factors, loaders
+  templates/     policies (carbon_tax/ is the one simulated), portfolios, registry of saved work
+  orchestrator/  year by year run (the core); discrete_choice/, vintage/, calibration/ plug into it
+  indicators/    effects by tenth, revenue, welfare
+  governance/    manifest of each run
+  interfaces/    Python API
+  server/        FastAPI
+frontend/        React 19, TypeScript, Vite, Tailwind 4
+tests/acceptance the real server without mocks: the judge of what works
+website/, docs/  public site and documentation (Astro)
+design/          product requirements, architecture, UX, guides: they describe more than what works
+branding/        colours and logos, used by the frontend build
 ```
 
-## Planning Artifacts (read these for full context)
+## Commands
 
-- `_bmad-output/planning-artifacts/prd.md` — Product requirements
-- `_bmad-output/planning-artifacts/architecture.md` — Technical architecture
-- `_bmad-output/planning-artifacts/ux-design-specification.md` — UX design
-- `_bmad-output/planning-artifacts/epics.md` — Active epics (28, 29 archived next cycle); epics 1–24 complete and archived in git history
+```bash
+bash .claude/check.sh                             # before each push, about 2 minutes; GitHub adds the guides, the build and coverage
+bash .claude/check.sh full                        # also guides, real OpenFisca, large populations, downloads
 
-## Current Status
+uv sync --locked --all-extras --dev
+uv run pytest -n auto                             # default suite on every core; drop -n for a single file
+uv run pytest -m integration tests/computation    # real OpenFisca, slow
+uv run ruff check src tests && uv run mypy src
+REFORMLAB_PASSWORD=x uv run uvicorn reformlab.server.app:create_app --factory   # server on :8000; without a password every login fails
+cd frontend && npm run dev                        # screen on :5173, talks to that server
+cd frontend && npm ci && npm run typecheck && npm run lint && npm test && npm run build
+```
 
-Epics 23–29 complete. Latest closed: Epic 29 (custom OpenFisca variables — `montant_subvention`, `eligible_subvention`, `malus_ecologique`, `aide_energie`) finished 2026-05-23. See `_bmad-output/implementation-artifacts/sprint-status.yaml` for authoritative per-story state.
+## Rules
 
-## Conventions
+- A feature is done when a test without a mock proves it. Check economic values, not only a status code.
+- Give the public source of every economic assumption and amount. When none exists, show the value as an assumption on screen and in the manifest, with its range. Never a silent one.
+- Units: emissions in tCO2 per year, `income` is disposable income before the policy, `household_weight` is the number of households a row stands for.
+- Runs are reproducible, and each one records its policies, data and assumptions in a manifest.
+- Error answers say `what`, `why` and `fix`, in words a non-developer understands.
+- Nobody uses the product yet: simplify rather than keep compatibility.
+- `master` is protected on GitHub: work on a branch and open a pull request. Merging puts nothing online: only Lucas starts the Deploy and Docs workflows, by hand.
+- The repository is public: no secret, personal data or weakness of the live server in it. Such notes go in a `*.local.md` file, which git ignores.
+- Error toasts only for something the user clicked; automatic loading fails silently.
 
-- Follow existing code patterns and project structure
-- All runs must be deterministic and reproducible
-- Data contracts use CSV/Parquet at ingestion boundaries
-- Assumption transparency is non-optional — every run produces a manifest
+## Cloud sessions
+
+- `.claude/cloud-setup.sh` installs the packages at the start of the session.
+- Choose the environment named ReformLab: it reaches the whole internet. Default blocks INSEE, Eurostat and data.gouv.fr, which only `check.sh full` needs.
+- Push after each commit: the machine is erased at the end. One agent at a time runs `check.sh`, which uses all 4 cores.
+- Files that git ignores are not there: grant application, deployment secrets, `*.local.md`.
+
+## Frontend traps
+
+- `npx tsc --noEmit` checks nothing here: use `npm run typecheck`.
+- vitest can fail with every test green: a `vi.mock("@/api/...")` lacks a function that the screen now calls.
+- Tests that use `localStorage` clear it in `beforeEach`, never in `afterEach`: the screen still mounted can write to it again, and the next test then fails when the machine is busy.

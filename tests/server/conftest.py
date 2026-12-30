@@ -4,57 +4,29 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 
 
 @pytest.fixture(autouse=True, scope="session")
-def _cleanup_test_registry() -> None:
-    """Clean up test registry before the test session starts.
+def _isolated_home(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
+    """Keep the registry, results and uploads of the tests out of the user's home."""
+    import reformlab.server.dependencies as deps
+    from reformlab.server.result_store import ResultStore
+    from reformlab.templates.registry import ScenarioRegistry
 
-    Removes leftover portfolios and templates that reference custom policy types
-    which may not be registered in all test contexts.
-    """
-    import shutil
-
-    from reformlab.server.dependencies import get_registry
-
-    registry = get_registry()
-    registry_path = registry.path
-
-    # List of test portfolio/template names to clean up
-    test_names = [
-        "carbon-plus-rebate",
-        "carbon-tax-flat-rate-plus-2-more",
-        "test-check",
-        "test-live-ready-portfolio",
-        "test-clone-source-17-6",
-        "test-detail-scenario-17-6",
-        "test-template",
-        "test-scenario-create",
-        "test-scenario-visible-pack-24-1",
-        "test-type-discriminator",
-        "a1",
-        "ab",
-        "abc",
-        "green-transition-2030",
-        "my-portfolio",
-        "portfolio",
-        "second-portfolio",
-    ]
-
-    # Also clean up dynamically named test entries from previous interrupted runs.
-    for entry in registry_path.iterdir():
-        if entry.is_dir() and (
-            entry.name.startswith("rest-smoke-")
-            or entry.name.startswith("test-unavail-rt-")
-        ):
-            shutil.rmtree(entry)
-
-    for name in test_names:
-        entry_path = registry_path / name
-        if entry_path.exists():
-            shutil.rmtree(entry_path)
+    home = tmp_path_factory.mktemp("reformlab-home")
+    (home / "registry").mkdir()
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("REFORMLAB_REGISTRY_PATH", str(home / "registry"))
+        patch.setenv("REFORMLAB_UPLOADED_POPULATIONS_DIR", str(home / "uploaded-populations"))
+        patch.setattr(deps, "_registry", ScenarioRegistry(home / "registry"))
+        patch.setattr(deps, "_result_store", ResultStore(base_dir=home / "results"))
+        patch.setattr(deps, "_population_resolver", None)
+        yield
 
 
 @pytest.fixture(autouse=True)
@@ -100,7 +72,3 @@ def auth_token(client: TestClient) -> str:
 def auth_headers(auth_token: str) -> dict[str, str]:
     """Return headers with a valid auth token."""
     return {"Authorization": f"Bearer {auth_token}"}
-
-
-# Import Path for type hints
-from pathlib import Path  # noqa: E402

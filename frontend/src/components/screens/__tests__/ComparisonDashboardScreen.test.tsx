@@ -1,408 +1,161 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/** Tests for ComparisonDashboardScreen — Story 17.4, AC-1 through AC-5.
- * Story 27.12, AC-6: Stale-comparison reset when activeScenario.id changes.
- * Story 27.12, AC-7: Failed-runs summary display.
- */
+/** Tests for ComparisonDashboardScreen: the right runs, the right differences, the right ranges. */
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 
-// Mock comparePortfolios API
-vi.mock("@/api/indicators", () => ({
-  comparePortfolios: vi.fn(),
-}));
+vi.mock("@/api/indicators", () => ({ getEffects: vi.fn(), getSensitivity: vi.fn() }));
 
-import { comparePortfolios } from "@/api/indicators";
+import { getEffects, getSensitivity } from "@/api/indicators";
+import type { ResultListItem } from "@/api/types";
+import { effectsOf, sensitivityOf } from "@/components/comparison/__tests__/run-figures";
 import { ComparisonDashboardScreen } from "@/components/screens/ComparisonDashboardScreen";
-import type { PortfolioComparisonResponse, ResultListItem } from "@/api/types";
 
-// Recharts ResizeObserver
 beforeAll(() => {
-  globalThis.ResizeObserver ??= class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  };
+  globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
 });
 
-// ============================================================================
-// Fixtures
-// ============================================================================
+type Figures = Parameters<typeof effectsOf>[0];
 
-function makeResult(
-  overrides: Partial<ResultListItem> = {},
-): ResultListItem {
+// Run B doubles run A. Both fall by a tenth with the survey inputs.
+const FIGURES: Record<string, Figures> = {
+  "run-a": { effects: { central: [-100, -200], survey: [-90, -180] }, revenue: { central: 5e9, survey: 4.5e9 } },
+  "run-b": { effects: { central: [-200, -400], survey: [-180, -360] }, revenue: { central: 10e9, survey: 9e9 } },
+};
+
+function makeRun(runId: string, overrides: Partial<ResultListItem> = {}): ResultListItem {
   return {
-    run_id: "run-test-001",
+    run_id: runId,
     timestamp: "2026-03-07T22:00:00+00:00",
-    run_kind: "scenario",
-    start_year: 2025,
-    end_year: 2030,
-    row_count: 1000,
+    run_kind: "portfolio",
+    start_year: 2026,
+    end_year: 2026,
+    row_count: 10,
     status: "completed",
     data_available: true,
-    template_name: "Carbon Tax",
-    policy_type: "carbon_tax",
-    portfolio_name: null,
+    template_name: null,
+    policy_type: null,
+    portfolio_name: `Policy ${runId.slice(-1).toUpperCase()}`,
     ...overrides,
   };
 }
 
-const mockResults: ResultListItem[] = [
-  makeResult({ run_id: "run-a", template_name: "Policy A" }),
-  makeResult({ run_id: "run-b", template_name: "Policy B" }),
-  makeResult({ run_id: "run-c", template_name: "Policy C" }),
-];
+function setup(results = [makeRun("run-a"), makeRun("run-b")], figures = FIGURES) {
+  vi.mocked(getEffects).mockImplementation((id) => Promise.resolve(effectsOf(figures[id])));
+  vi.mocked(getSensitivity).mockImplementation((id) => Promise.resolve(sensitivityOf(figures[id])));
+  const onBack = vi.fn();
+  const screenFor = (scenario: string) => (
+    <ComparisonDashboardScreen results={results} onBack={onBack} activeScenarioId={scenario} />
+  );
+  const view = render(screenFor("scenario-1"));
+  return { onBack, switchScenario: () => { view.rerender(screenFor("scenario-2")); } };
+}
 
-const mockComparisonResponse: PortfolioComparisonResponse = {
-  comparisons: {
-    distributional: {
-      columns: ["decile", "Policy A", "Policy B", "delta_Policy B"],
-      data: {
-        decile: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
-        "Policy A": [-120, -180, -240, -310, -400, -520, -680, -890, -1200, -1800],
-        "Policy B": [-80, -150, -210, -290, -390, -520, -690, -920, -1260, -1950],
-        "delta_Policy B": [40, 30, 30, 20, 10, 0, -10, -30, -60, -150],
-      },
-    },
-    fiscal: {
-      columns: ["year", "metric", "Policy A", "Policy B"],
-      data: {
-        year: [2025, 2026],
-        metric: ["revenue", "revenue"],
-        "Policy A": [2100000000, 2300000000],
-        "Policy B": [1800000000, 2000000000],
-      },
-    },
-  },
-  cross_metrics: [
-    {
-      criterion: "max_fiscal_revenue",
-      best_portfolio: "Policy A",
-      value: 4400000000,
-      all_values: { "Policy A": 4400000000, "Policy B": 3800000000 },
-    },
-  ],
-  portfolio_labels: ["Policy A", "Policy B"],
-  metadata: { baseline_label: "Policy A" },
-  warnings: [],
-};
+const compareButton = () => screen.getByRole("button", { name: /^compare \d/i });
 
-const defaultProps = {
-  results: mockResults,
-  onBack: vi.fn(),
-  activeScenarioId: null,
-};
+async function compare(...runIds: string[]) {
+  for (const id of runIds) await userEvent.click(screen.getByRole("checkbox", { name: `Select run ${id}` }));
+  await userEvent.click(compareButton());
+}
 
-// ============================================================================
-// Tests
-// ============================================================================
+/** Cells of one line of the table: each run, then each difference from the first. */
+async function line(name: string): Promise<(string | null)[]> {
+  const row = (await screen.findByText(name, { selector: "td" })).closest("tr")!;
+  return within(row).getAllByRole("cell").slice(1).map((cell) => cell.textContent);
+}
 
 describe("ComparisonDashboardScreen", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
+  it("shows each run and its difference from the first one selected, with ranges", async () => {
+    setup();
+    await compare("run-a", "run-b");
+    expect(await line("Tenth 1 (lowest incomes)")).toEqual([
+      "-€100from -€100 to -€90",
+      "-€200from -€200 to -€180",
+      "-€100from -€100 to -€90", // the same input changes in both runs
+    ]);
+    expect(await line("Tax paid by households, before VAT")).toEqual([
+      "€5.0 bnfrom €4.5 bn to €5.0 bn",
+      "€10.0 bnfrom €9.0 bn to €10.0 bn",
+      "€5.0 bnfrom €4.5 bn to €5.0 bn",
+    ]);
+    expect(screen.getByText("Policy B minus Policy A")).toBeInTheDocument();
   });
 
-  describe("AC-1: Multi-run selection", () => {
-    it("renders run selector with completed results", () => {
-      render(<ComparisonDashboardScreen {...defaultProps} />);
-      // Completed runs should be displayed
-      expect(screen.getByText("Policy A")).toBeInTheDocument();
-      expect(screen.getByText("Policy B")).toBeInTheDocument();
-    });
-
-    it("shows max-5 indicator", () => {
-      render(<ComparisonDashboardScreen {...defaultProps} />);
-      expect(screen.getByText(/Max 5 runs|max 5 runs|0\/5/i)).toBeInTheDocument();
-    });
-
-    it("enables Compare button when 2+ runs selected", async () => {
-      const user = userEvent.setup();
-      render(<ComparisonDashboardScreen {...defaultProps} />);
-
-      const checkboxes = screen.getAllByRole("checkbox");
-      await user.click(checkboxes[0]);
-      await user.click(checkboxes[1]);
-
-      const compareBtn = screen.getByRole("button", { name: /Compare/i });
-      expect(compareBtn).not.toBeDisabled();
-    });
-
-    it("disables Compare button when <2 runs selected", () => {
-      render(<ComparisonDashboardScreen {...defaultProps} />);
-      // No selections made
-      const compareBtn = screen.getByRole("button", { name: /Compare/i });
-      expect(compareBtn).toBeDisabled();
-    });
-
-    it("shows evicted badge for runs with data_available=false", () => {
-      const resultsWithEvicted: ResultListItem[] = [
-        makeResult({ run_id: "run-live" }),
-        makeResult({
-          run_id: "run-evicted",
-          data_available: false,
-          template_name: "Evicted Policy",
-        }),
-      ];
-      render(
-        <ComparisonDashboardScreen results={resultsWithEvicted} onBack={vi.fn()} activeScenarioId={null} />,
-      );
-      expect(screen.getByText("(evicted)")).toBeInTheDocument();
-    });
-
-    it("shows empty state when no completed results", () => {
-      render(<ComparisonDashboardScreen results={[]} onBack={vi.fn()} activeScenarioId={null} />);
-      expect(
-        screen.getByText(/No completed runs/i),
-      ).toBeInTheDocument();
-    });
+  it("takes the first run selected as the reference", async () => {
+    setup();
+    await compare("run-b", "run-a");
+    expect(await screen.findByText("Policy A minus Policy B")).toBeInTheDocument();
+    expect((await line("Tenth 1 (lowest incomes)"))[2]).toBe("+€100from +€90 to +€100");
   });
 
-  describe("AC-2: Side-by-side indicator display", () => {
-    it("shows comparison data after successful compare", async () => {
-      vi.mocked(comparePortfolios).mockResolvedValueOnce(mockComparisonResponse);
-      const user = userEvent.setup();
-      render(<ComparisonDashboardScreen {...defaultProps} />);
-
-      const checkboxes = screen.getAllByRole("checkbox");
-      await user.click(checkboxes[0]);
-      await user.click(checkboxes[1]);
-      await user.click(screen.getByRole("button", { name: /Compare/i }));
-
-      await waitFor(() => {
-        expect(screen.getByText("Distributional")).toBeInTheDocument();
-        expect(screen.getByText("Fiscal")).toBeInTheDocument();
-        expect(screen.getByText("Welfare")).toBeInTheDocument();
-      });
-    });
-
-    it("shows distributional tab by default", async () => {
-      vi.mocked(comparePortfolios).mockResolvedValueOnce(mockComparisonResponse);
-      const user = userEvent.setup();
-      render(<ComparisonDashboardScreen {...defaultProps} />);
-
-      const checkboxes = screen.getAllByRole("checkbox");
-      await user.click(checkboxes[0]);
-      await user.click(checkboxes[1]);
-      await user.click(screen.getByRole("button", { name: /Compare/i }));
-
-      await waitFor(() => {
-        expect(screen.getByText("Income Decile Impact")).toBeInTheDocument();
-      });
-    });
+  it("tells two runs of the same policy apart", async () => {
+    setup([makeRun("run-a", { portfolio_name: "Tax" }), makeRun("run-b", { portfolio_name: "Tax" })]);
+    await compare("run-a", "run-b");
+    expect(await screen.findByText("Tax (run-b) minus Tax (run-a)")).toBeInTheDocument();
   });
 
-  describe("AC-4: Absolute/relative toggle", () => {
-    it("renders absolute/relative buttons after data loads", async () => {
-      vi.mocked(comparePortfolios).mockResolvedValueOnce(mockComparisonResponse);
-      const user = userEvent.setup();
-      render(<ComparisonDashboardScreen {...defaultProps} />);
-
-      const checkboxes = screen.getAllByRole("checkbox");
-      await user.click(checkboxes[0]);
-      await user.click(checkboxes[1]);
-      await user.click(screen.getByRole("button", { name: /Compare/i }));
-
-      await waitFor(() => {
-        expect(screen.getByRole("button", { name: /Absolute/i })).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: /Relative/i })).toBeInTheDocument();
-      });
-    });
-
-    it("switches to relative view on toggle", async () => {
-      vi.mocked(comparePortfolios).mockResolvedValueOnce(mockComparisonResponse);
-      const user = userEvent.setup();
-      render(<ComparisonDashboardScreen {...defaultProps} />);
-
-      const checkboxes = screen.getAllByRole("checkbox");
-      await user.click(checkboxes[0]);
-      await user.click(checkboxes[1]);
-      await user.click(screen.getByRole("button", { name: /Compare/i }));
-
-      await waitFor(() => {
-        expect(screen.getByRole("button", { name: /Relative/i })).toBeInTheDocument();
-      });
-
-      await user.click(screen.getByRole("button", { name: /Relative/i }));
-
-      // Toggle should now show Relative as pressed
-      const relativeBtn = screen.getByRole("button", { name: /Relative/i });
-      expect(relativeBtn).toHaveAttribute("aria-pressed", "true");
-    });
+  it("warns when the populations differ, and gives no range for the difference", async () => {
+    setup(undefined, { ...FIGURES, "run-b": { ...FIGURES["run-b"], population: "other" } });
+    await compare("run-a", "run-b");
+    expect(await screen.findByText(/different populations/)).toBeInTheDocument();
+    expect((await line("Tenth 1 (lowest incomes)"))[2]).toBe("-€100");
   });
 
-  describe("AC-5: Cross-comparison metrics", () => {
-    it("shows cross-metric panel when data loads", async () => {
-      vi.mocked(comparePortfolios).mockResolvedValueOnce(mockComparisonResponse);
-      const user = userEvent.setup();
-      render(<ComparisonDashboardScreen {...defaultProps} />);
-
-      const checkboxes = screen.getAllByRole("checkbox");
-      await user.click(checkboxes[0]);
-      await user.click(checkboxes[1]);
-      await user.click(screen.getByRole("button", { name: /Compare/i }));
-
-      await waitFor(() => {
-        expect(screen.getByText("Cross-Portfolio Rankings")).toBeInTheDocument();
-        expect(screen.getByText("Max Fiscal Revenue")).toBeInTheDocument();
-      });
-    });
+  it("still compares runs without a range, and says so", async () => {
+    setup();
+    vi.mocked(getSensitivity).mockRejectedValue(new Error("no variants"));
+    await compare("run-a", "run-b");
+    expect(await line("Tenth 1 (lowest incomes)")).toEqual(["-€100", "-€200", "-€100"]);
+    expect(screen.getByText(/No range for Policy A: no variants\./)).toBeInTheDocument();
   });
 
-  describe("error handling", () => {
-    it("shows error state on API failure", async () => {
-      vi.mocked(comparePortfolios).mockRejectedValueOnce({
-        what: "Run data unavailable",
-        why: "The result has been evicted from cache",
-        fix: "Re-run the simulation",
-      });
-      const user = userEvent.setup();
-      render(<ComparisonDashboardScreen {...defaultProps} />);
-
-      const checkboxes = screen.getAllByRole("checkbox");
-      await user.click(checkboxes[0]);
-      await user.click(checkboxes[1]);
-      await user.click(screen.getByRole("button", { name: /Compare/i }));
-
-      await waitFor(() => {
-        expect(screen.getByRole("alert")).toBeInTheDocument();
-        expect(screen.getByText("Run data unavailable")).toBeInTheDocument();
-      });
-    });
+  it("names the run that has no effect to show", async () => {
+    setup();
+    vi.mocked(getEffects).mockRejectedValue(new Error("no household income"));
+    await compare("run-a", "run-b");
+    expect(await screen.findByText(/Policy A: no household income/)).toBeInTheDocument();
   });
 
-  describe("navigation", () => {
-    it("calls onBack when Back button is clicked", async () => {
-      const onBack = vi.fn();
-      const user = userEvent.setup();
-      render(<ComparisonDashboardScreen results={mockResults} onBack={onBack} activeScenarioId={null} />);
-      await user.click(screen.getByRole("button", { name: /Back/i }));
-      expect(onBack).toHaveBeenCalledOnce();
-    });
+  it("only compares years that every run has", async () => {
+    setup(undefined, { ...FIGURES, "run-a": { ...FIGURES["run-a"], years: [2026, 2027] }, "run-b": { ...FIGURES["run-b"], years: [2027, 2028] } });
+    await compare("run-a", "run-b");
+    const years = within(await screen.findByLabelText("Year compared")).getAllByRole("option");
+    expect(years.map((option) => option.textContent)).toEqual(["2027"]);
   });
 
-  describe("export", () => {
-    it("shows Export CSV button after data loads", async () => {
-      vi.mocked(comparePortfolios).mockResolvedValueOnce(mockComparisonResponse);
-      const user = userEvent.setup();
-      render(<ComparisonDashboardScreen {...defaultProps} />);
-
-      const checkboxes = screen.getAllByRole("checkbox");
-      await user.click(checkboxes[0]);
-      await user.click(checkboxes[1]);
-      await user.click(screen.getByRole("button", { name: /Compare/i }));
-
-      await waitFor(() => {
-        expect(screen.getByRole("button", { name: /Export CSV/i })).toBeInTheDocument();
-      });
-    });
+  it("says when the runs have no year in common", async () => {
+    setup(undefined, { ...FIGURES, "run-b": { ...FIGURES["run-b"], years: [2030] } });
+    await compare("run-a", "run-b");
+    expect(await screen.findByText(/no year in common/)).toBeInTheDocument();
   });
 
-  describe("Story 27.12, AC-6: Stale-comparison reset", () => {
-    it("resets selectedRunIds and comparisonData when activeScenarioId changes", async () => {
-      vi.mocked(comparePortfolios).mockResolvedValueOnce(mockComparisonResponse);
-      const { rerender } = render(<ComparisonDashboardScreen {...defaultProps} activeScenarioId="scenario-1" />);
-      const user = userEvent.setup();
-
-      // Select runs and compare
-      const checkboxes = screen.getAllByRole("checkbox");
-      await user.click(checkboxes[0]);
-      await user.click(checkboxes[1]);
-      await user.click(screen.getByRole("button", { name: /Compare/i }));
-
-      await waitFor(() => {
-        expect(screen.getByText("Distributional")).toBeInTheDocument();
-      });
-
-      // Change scenario ID - should reset comparison state
-      rerender(<ComparisonDashboardScreen {...defaultProps} activeScenarioId="scenario-2" />);
-
-      // Comparison data should be cleared
-      expect(screen.queryByText("Distributional")).not.toBeInTheDocument();
-    });
-
-    it("clears comparison state when switching from one scenario to another", async () => {
-      vi.mocked(comparePortfolios).mockResolvedValueOnce(mockComparisonResponse);
-      const { rerender } = render(<ComparisonDashboardScreen {...defaultProps} activeScenarioId="scenario-a" />);
-      const user = userEvent.setup();
-
-      // Select runs and compare
-      const checkboxes = screen.getAllByRole("checkbox");
-      await user.click(checkboxes[0]);
-      await user.click(checkboxes[1]);
-      await user.click(screen.getByRole("button", { name: /Compare/i }));
-
-      await waitFor(() => {
-        expect(screen.getByText("Distributional")).toBeInTheDocument();
-      });
-
-      // Rerender with same scenario ID - comparison should persist
-      rerender(<ComparisonDashboardScreen {...defaultProps} activeScenarioId="scenario-a" />);
-      expect(screen.getByText("Distributional")).toBeInTheDocument();
-
-      // Rerender with different scenario ID - comparison should clear
-      rerender(<ComparisonDashboardScreen {...defaultProps} activeScenarioId="scenario-b" />);
-      expect(screen.queryByText("Distributional")).not.toBeInTheDocument();
-    });
+  it("needs two completed runs with data", async () => {
+    setup([
+      makeRun("run-a"),
+      makeRun("run-b", { data_available: false }),
+      makeRun("run-c", { status: "failed", data_available: false }),
+    ]);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select run run-a" }));
+    expect(compareButton()).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: "Select run run-b" })).toBeDisabled();
+    expect(screen.queryByRole("checkbox", { name: "Select run run-c" })).not.toBeInTheDocument();
+    expect(screen.getByText("2 runs completed, 1 failed (excluded from comparison)")).toBeInTheDocument();
   });
 
-  describe("Story 27.12, AC-7: Failed-runs summary", () => {
-    it("shows summary when there are failed runs in the results list", () => {
-      const resultsWithFailed: ResultListItem[] = [
-        makeResult({ run_id: "run-1", status: "completed" }),
-        makeResult({ run_id: "run-2", status: "completed" }),
-        makeResult({ run_id: "run-3", status: "failed" }),
-      ];
-      render(
-        <ComparisonDashboardScreen
-          results={resultsWithFailed}
-          onBack={vi.fn()}
-          activeScenarioId="scenario-1"
-        />
-      );
+  it("clears the comparison when the scenario changes", async () => {
+    const { switchScenario } = setup();
+    await compare("run-a", "run-b");
+    expect(await screen.findByText("Policy B minus Policy A")).toBeInTheDocument();
+    switchScenario();
+    expect(screen.queryByText("Policy B minus Policy A")).not.toBeInTheDocument();
+    expect(screen.getByText(/0\/5 selected/)).toBeInTheDocument();
+  });
 
-      // Should show the failed-runs summary
-      expect(screen.getByText(/2 runs completed/i)).toBeInTheDocument();
-      expect(screen.getByText(/1 failed \(excluded from comparison\)/i)).toBeInTheDocument();
-    });
-
-    it("does not show summary when all runs are completed", () => {
-      const resultsAllCompleted: ResultListItem[] = [
-        makeResult({ run_id: "run-1", status: "completed" }),
-        makeResult({ run_id: "run-2", status: "completed" }),
-      ];
-      render(
-        <ComparisonDashboardScreen
-          results={resultsAllCompleted}
-          onBack={vi.fn()}
-          activeScenarioId="scenario-1"
-        />
-      );
-
-      // Should not show the failed-runs summary
-      expect(screen.queryByText(/failed \(excluded from comparison\)/i)).not.toBeInTheDocument();
-    });
-
-    it("shows correct count when multiple runs are failed", () => {
-      const resultsWithManyFailed: ResultListItem[] = [
-        makeResult({ run_id: "run-1", status: "completed" }),
-        makeResult({ run_id: "run-2", status: "failed" }),
-        makeResult({ run_id: "run-3", status: "failed" }),
-        makeResult({ run_id: "run-4", status: "failed" }),
-      ];
-      render(
-        <ComparisonDashboardScreen
-          results={resultsWithManyFailed}
-          onBack={vi.fn()}
-          activeScenarioId="scenario-1"
-        />
-      );
-
-      // Should show the failed-runs summary with correct counts
-      expect(screen.getByText(/1 runs completed/i)).toBeInTheDocument();
-      expect(screen.getByText(/3 failed \(excluded from comparison\)/i)).toBeInTheDocument();
-    });
+  it("goes back", async () => {
+    const { onBack } = setup();
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(onBack).toHaveBeenCalledOnce();
   });
 });

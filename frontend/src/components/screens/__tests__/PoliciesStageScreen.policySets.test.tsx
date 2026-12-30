@@ -132,7 +132,7 @@ function makeDefaultAppState(overrides: Partial<ReturnType<typeof useAppState>> 
     setSelectedPortfolioName: vi.fn(),
     isAuthenticated: true,
     ...overrides,
-  };
+  } as unknown as ReturnType<typeof useAppState>;
 }
 
 function makeDraft(overrides: Partial<NonNullable<ReturnType<typeof loadCompositionDraft>>> = {}) {
@@ -541,60 +541,18 @@ describe("Story 27.5: Auto-save policy set composition draft to localStorage", (
       expect(draft?.savedPortfolioName).toBeNull(); // No portfolio loaded yet
     });
 
-    it("should debounce saves to avoid excessive localStorage writes", async () => {
-      render(<PoliciesStageScreen />);
-
+    it("keeps an edit even if the screen is left at once", async () => {
+      const { unmount } = render(<PoliciesStageScreen />);
       await vi.waitFor(() => {
         expect(screen.getByText("Policy Templates")).toBeInTheDocument();
       });
-
-      // Let saveCount be tracked via the saved draft rather than setItem calls
-      // The debouncing is implemented in the component with a 500ms timeout
-      // We verify the draft is saved after the debounce period
-
-      // Add a policy to trigger auto-save
-      const addPolicyButton = screen.getByText("Add Policy");
-      await act(async () => {
-        fireEvent.click(addPolicyButton);
-      });
-
-      const cancelButton = screen.getByText("Cancel");
-      await act(async () => {
-        fireEvent.click(cancelButton);
-      });
-
-      // Get all template cards with this text
-      const templateCards = screen.getAllByText("Carbon Tax — Flat Rate");
-      await act(async () => {
-        fireEvent.click(templateCards[0]);
-      });
-
-      // Wait less than debounce period (draft should not be saved yet)
-      await act(async () => {
-        vi.advanceTimersByTime(200);
-      });
-
-      // Add another policy quickly
-      await act(async () => {
-        fireEvent.click(addPolicyButton);
-      });
+      expect(loadCompositionDraft()).toBeNull(); // Opening the screen is not an edit
 
       await act(async () => {
-        fireEvent.click(cancelButton);
+        fireEvent.click(screen.getByText("Carbon Tax — Flat Rate"));
       });
-
-      // Use a different approach - just verify that multiple rapid changes
-      // result in a single save after the debounce period completes
-      // Advance timer past debounce threshold
-      await act(async () => {
-        vi.advanceTimersByTime(600);
-      });
-
-      // After debounce completes, draft should be saved
-      const draft = loadCompositionDraft();
-      // The draft should exist (not null) - this confirms save happened
-      // The exact count is hard to verify due to component complexity
-      expect(draft).not.toBeNull();
+      unmount();
+      expect(loadCompositionDraft()?.composition).toHaveLength(1);
     });
   });
 
@@ -630,6 +588,25 @@ describe("Story 27.5: Auto-save policy set composition draft to localStorage", (
       });
 
       expect(screen.getByText("Unsaved policy set")).toBeInTheDocument();
+    });
+
+    it("keeps the unsaved changes made to the policy set of the scenario", async () => {
+      saveCompositionDraft(makeDraft({ savedPortfolioName: "scenario-portfolio" }));
+      vi.mocked(useAppState).mockReturnValue(
+        makeDefaultAppState({
+          activeScenario: makeScenario({ portfolioName: "scenario-portfolio" }),
+          portfolios: [{ name: "scenario-portfolio", description: "Saved", version_id: "v1", policy_count: 1 }],
+        }),
+      );
+
+      render(<PoliciesStageScreen />);
+      await act(async () => {
+        vi.advanceTimersByTime(600);
+      });
+
+      expect(screen.getByText("Draft Carbon Tax")).toBeInTheDocument();
+      expect(getPortfolio).not.toHaveBeenCalled();
+      expect(loadCompositionDraft()?.savedPortfolioName).toBe("scenario-portfolio");
     });
 
     it("should clear the draft after scenario auto-load replaces it", async () => {
@@ -723,6 +700,13 @@ describe("Story 27.5: Auto-save policy set composition draft to localStorage", (
       });
 
       expect(loadCompositionDraft()).toBeNull();
+
+      // The first change made after loading is kept: a run would not include it.
+      fireEvent.click(screen.getByRole("button", { name: "Remove policy" }));
+      await act(async () => {
+        vi.advanceTimersByTime(600);
+      });
+      expect(loadCompositionDraft()?.composition).toEqual([]);
     });
   });
 

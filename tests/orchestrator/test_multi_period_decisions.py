@@ -605,10 +605,6 @@ class TestNoDecisionsBackwardCompat:
         skips state updates entirely. This test validates determinism
         (same inputs → same outputs) as a proxy for backward compatibility.
         """
-        # Store initial incumbents
-        initial_incumbents = population_1k_mixed_incumbents.tables["menage"].column(
-            "incumbent_heating"
-        ).to_pylist()
 
         # Run the scenario twice with identical config
         config_baseline = OrchestratorConfig(

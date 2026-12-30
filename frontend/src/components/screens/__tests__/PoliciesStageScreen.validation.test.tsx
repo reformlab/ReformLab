@@ -39,6 +39,11 @@ vi.mock("@/api/portfolios", () => ({
   validatePortfolio: vi.fn(),
 }));
 
+vi.mock("@/api/templates", () => ({
+  getTemplate: vi.fn().mockResolvedValue({ parameter_groups: [], default_policy: {} }),
+  createBlankPolicy: vi.fn(),
+}));
+
 vi.mock("@/api/categories", () => ({
   listCategories: vi.fn(),
 }));
@@ -73,6 +78,8 @@ import {
   validatePortfolio,
 } from "@/api/portfolios";
 import { listCategories } from "@/api/categories";
+import { getTemplate } from "@/api/templates";
+import type { TemplateDetailResponse } from "@/api/types";
 import { getPopulationProfile } from "@/api/populations";
 import { PoliciesStageScreen } from "@/components/screens/PoliciesStageScreen";
 import { mockTemplates } from "@/data/mock-data";
@@ -131,16 +138,12 @@ function makeDefaultAppState(overrides: Partial<ReturnType<typeof useAppState>> 
     parameterValues: {},
     setParameterValue: vi.fn(),
     scenarios: [],
-    decileData: [],
     selectedPopulationId: "",
     setSelectedPopulationId: vi.fn(),
     selectedTemplateId: "",
     selectTemplate: vi.fn(),
     selectedScenarioId: "",
     setSelectedScenarioId: vi.fn(),
-    startRun: vi.fn(),
-    runLoading: false,
-    runResult: null,
     cloneScenario: vi.fn(),
     deleteScenario: vi.fn(),
     populationsLoading: false,
@@ -192,11 +195,19 @@ beforeEach(() => {
   vi.mocked(validatePortfolio).mockResolvedValue({ conflicts: [], is_compatible: true });
   vi.mocked(createPortfolio).mockResolvedValue("v-abc123");
   vi.mocked(listCategories).mockResolvedValue(mockCategories);
+  vi.mocked(getTemplate).mockResolvedValue({
+    parameter_groups: [],
+    default_policy: {},
+  } as unknown as TemplateDetailResponse);
 });
 
 // ============================================================================
 // AC-1: Per-policy validation tests
 // ============================================================================
+
+// The draft of the composition must not pass from one test to the next. Cleared before each test, not
+// after: an answer of the server that comes late makes the screen save it once more until it is unmounted.
+beforeEach(() => { localStorage.clear(); });
 
 describe("PoliciesStageScreen — AC-1: Per-policy validation", () => {
   // Note: From-scratch field-level error detection (missing policy_type,
@@ -210,15 +221,17 @@ describe("PoliciesStageScreen — AC-1: Per-policy validation", () => {
   // spurious errors for valid template policies.
 
   describe("valid template-based policy (no errors)", () => {
-    it("does not show validation error banner for a valid template policy", () => {
+    it("does not show validation error banner for a valid template policy", async () => {
       renderScreen();
       fireEvent.click(screen.getByRole("button", { name: /Carbon Tax.*Flat Rate/i }));
+      await screen.findByTestId("validity-indicator-valid");
       expect(screen.queryByText(/Policy validation errors/i)).not.toBeInTheDocument();
     });
 
-    it("does not render an error badge on a valid template policy card", () => {
+    it("does not render an error badge on a valid template policy card", async () => {
       renderScreen();
       fireEvent.click(screen.getByRole("button", { name: /Carbon Tax.*Flat Rate/i }));
+      await screen.findByTestId("validity-indicator-valid");
       // The "Error" badge is only rendered for policies with validation errors.
       const errorBadges = screen.queryAllByText(/^Error$/);
       expect(errorBadges).toHaveLength(0);
@@ -265,7 +278,7 @@ describe("PoliciesStageScreen — AC-1: Per-policy validation", () => {
 // ============================================================================
 
 import { validateCompositionEntry, validateComposition } from "@/components/simulation/portfolioValidation";
-import type { CompositionEntry } from "@/components/simulation/PortfolioCompositionPanel";
+import type { CompositionEntry } from "@/api/types";
 
 describe("validateCompositionEntry", () => {
   it("returns null for valid template-based policy", () => {

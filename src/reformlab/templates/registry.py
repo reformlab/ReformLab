@@ -36,6 +36,7 @@ from reformlab.templates.migration import (
     migrate_scenario_dict,
 )
 from reformlab.templates.portfolios.composition import (
+    _dict_to_custom_policy_parameters,
     dict_to_portfolio,
     portfolio_to_dict,
 )
@@ -43,6 +44,7 @@ from reformlab.templates.portfolios.portfolio import PolicyPortfolio
 from reformlab.templates.schema import (
     BaselineScenario,
     CarbonTaxParameters,
+    CustomPolicyType,
     FeebateParameters,
     PolicyParameters,
     PolicyType,
@@ -50,6 +52,7 @@ from reformlab.templates.schema import (
     ReformScenario,
     SubsidyParameters,
     YearSchedule,
+    get_policy_type,
 )
 
 logger = logging.getLogger(__name__)
@@ -418,6 +421,7 @@ class ScenarioRegistry:
 
         scenario_name = _validate_scenario_name(name)
         incoming_type = _get_registry_type_for_artifact(scenario)
+        scenario = self._as_read_back(scenario, scenario_name)
 
         # Generate version ID based on artifact type
         if isinstance(scenario, PolicyPortfolio):
@@ -1141,6 +1145,32 @@ class ScenarioRegistry:
 
         return False
 
+    def _as_read_back(
+        self,
+        artifact: BaselineScenario | ReformScenario | PolicyPortfolio,
+        scenario_name: str,
+    ) -> BaselineScenario | ReformScenario | PolicyPortfolio:
+        """Return the artifact as it will be read from its file.
+
+        The version ID must not depend on how a number was typed: a browser sends
+        ``1`` where the file is read back as ``1.0``.
+        """
+        read_back: BaselineScenario | ReformScenario | PolicyPortfolio
+        if isinstance(artifact, PolicyPortfolio):
+            text = yaml.safe_dump(_portfolio_to_dict_for_registry(artifact))
+            read_back = _dict_to_portfolio_from_registry(yaml.safe_load(text))
+        else:
+            text = yaml.safe_dump(_scenario_to_dict_for_registry(artifact))
+            read_back = self._dict_to_scenario(yaml.safe_load(text))
+        if read_back != artifact:
+            raise RegistryError(
+                summary="Cannot save",
+                reason=f"'{scenario_name}' would not be read back as it is",
+                fix="Check that every parameter of the policy is supported",
+                scenario_name=scenario_name,
+            )
+        return read_back
+
     def _ensure_version_integrity(
         self,
         *,
@@ -1292,7 +1322,7 @@ class ScenarioRegistry:
 
         This mirrors the loader logic but without file handling.
         """
-        policy_type = PolicyType(data["policy_type"])
+        policy_type = get_policy_type(data["policy_type"])
         name = str(data["name"])
         version = str(data.get("version", "1.0"))
         description = str(data.get("description", ""))
@@ -1342,7 +1372,7 @@ class ScenarioRegistry:
 
     def _dict_to_policy(
         self,
-        policy_type: PolicyType,
+        policy_type: PolicyType | CustomPolicyType,
         raw: dict[str, Any],
     ) -> PolicyParameters:
         """Convert a dictionary to policy parameters."""
@@ -1357,6 +1387,8 @@ class ScenarioRegistry:
         thresholds = tuple(raw.get("thresholds", []))
         covered_categories = tuple(raw.get("covered_categories", []))
 
+        if isinstance(policy_type, CustomPolicyType):
+            return _dict_to_custom_policy_parameters(raw, policy_type, rate_schedule, "policy")
         if policy_type == PolicyType.CARBON_TAX:
             redistribution_type = ""
             income_weights: dict[str, float] = {}

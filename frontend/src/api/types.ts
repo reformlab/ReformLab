@@ -2,8 +2,6 @@
 // Copyright 2026 Lucas Vivier
 /** TypeScript interfaces matching the backend Pydantic response models. */
 
-import type { ReactNode } from "react";
-
 // ============================================================================
 // Request types
 // ============================================================================
@@ -11,13 +9,11 @@ import type { ReactNode } from "react";
 // Story 24.1 / AC-1: Runtime availability literal type
 export type RuntimeAvailability = "live_ready" | "live_unavailable";
 
-export interface LoginRequest {
-  password: string;
-}
-
 export interface RunRequest {
-  template_name: string;
-  policy: Record<string, unknown>;
+  // Exactly one of the two: a saved policy set, or a single template.
+  portfolio_name?: string;
+  template_name?: string;
+  policy?: Record<string, unknown>;
   start_year: number;
   end_year: number;
   population_id?: string | null;
@@ -39,13 +35,6 @@ export interface IndicatorRequest {
   run_id: string;
   income_field?: string;
   by_year?: boolean;
-}
-
-export interface ComparisonRequest {
-  baseline_run_id: string;
-  reform_run_id: string;
-  welfare_field?: string;
-  threshold?: number;
 }
 
 export interface ExportRequest {
@@ -100,6 +89,31 @@ export interface IndicatorResponse {
   excluded_count: number;
 }
 
+/** One entry per year and tenth of income; tenth 0 stands for all households. */
+export interface EffectsResponse {
+  data: {
+    year: number[];
+    decile: number[];
+    households: number[];
+    mean_income: number[];
+    mean_effect: number[];
+    revenue: (number | null)[];
+  };
+  metadata: { population_name: string | null; population_years: number[]; weighted: boolean };
+}
+
+/** One entry per year and variant, with the columns `mean_effect_d0` to `mean_effect_d10`. */
+export interface SensitivityResponse {
+  data: {
+    year: number[];
+    variant: string[];
+    label: string[];
+    source: string[];
+    revenue: number[];
+  } & Record<`mean_effect_d${number}`, number[]>;
+  metadata: { population_id: string | null };
+}
+
 export interface ScenarioResponse {
   name: string;
   policy_type: string;
@@ -137,31 +151,6 @@ export interface Category {
 
 export interface TemplateDetailResponse extends TemplateListItem {
   default_policy: Record<string, unknown>;
-}
-
-export interface CustomTemplateParameterSpec {
-  name: string;
-  type: string;
-  default?: number | string | null;
-  unit?: string;
-  min?: number | null;
-  max?: number | null;
-}
-
-export interface CreateCustomTemplateRequest {
-  name: string;
-  description?: string;
-  parameters: CustomTemplateParameterSpec[];
-}
-
-export interface CustomTemplateResponse {
-  name: string;
-  description: string;
-  parameter_count: number;
-  is_custom: boolean;
-  // Story 24.1 / AC-1: Runtime availability metadata for custom templates
-  runtime_availability: RuntimeAvailability;
-  availability_reason: string | null;
 }
 
 // Story 25.3: Blank policy creation types for from-scratch flow
@@ -229,12 +218,6 @@ export interface ColumnInfo {
 
 export interface DataSourceDetail extends DataSourceItem {
   columns: ColumnInfo[];
-}
-
-export interface VariableInfo {
-  name: string;
-  description: string;
-  present_in: string[];
 }
 
 export interface MergeMethodParam {
@@ -403,7 +386,10 @@ export interface PortfolioPolicyItem {
  * Story 27.11: Moved from PortfolioCompositionPanel to api/types for
  * type system unification and to resolve circular import risks.
  */
-export interface CompositionEntry extends PortfolioPolicyItem {
+export interface CompositionEntry
+  extends Omit<PortfolioPolicyItem, "policy_type" | "rate_schedule"> {
+  /** Set for saved and from-scratch policies; otherwise read from the template. */
+  policy_type?: string;
   /** Unique instance ID for duplicate policy support (Story 25.2) */
   instanceId: string;
   /** Template ID for template-instantiated policies (empty for from-scratch) */
@@ -499,7 +485,6 @@ export interface PortfolioComparisonResponse {
   warnings: string[];
 }
 
-
 // ============================================================================
 // Population explorer types — Story 20.4
 // ============================================================================
@@ -587,18 +572,6 @@ export interface PopulationLibraryItem extends PopulationItem {
   is_synthetic?: boolean;
 }
 
-export interface PopulationSummaryData {
-  record_count: number;
-  column_count: number;
-  estimated_memory_mb: number;
-  columns: Array<{
-    name: string;
-    type: "numeric" | "categorical" | "boolean" | "string";
-    null_pct: number;
-    cardinality: number | null;
-  }>;
-}
-
 // ============================================================================
 // Decision viewer types — Story 17.5
 // ============================================================================
@@ -651,33 +624,6 @@ export interface ExecutionMatrixCell {
   finishedAt?: string;
 }
 
-export interface ScenarioSummary {
-  id: string;
-  name: string;
-  portfolioName: string | null;
-  populationIds: string[];
-  status: string;
-  lastRunId: string | null;
-}
-
-// ============================================================================
-// Comparison dimension types — Story 20.6
-// ============================================================================
-
-export interface ComparisonDimension<T = unknown> {
-  id: string;
-  label: string;
-  description: string;
-  getValue(runResult: ResultDetailResponse): T | null;
-  render?(value: T): ReactNode;
-}
-
-export interface DimensionFilter {
-  dimensionId: string;
-  operator: "equals" | "contains" | "in";
-  values: unknown[];
-}
-
 // ============================================================================
 // Population comparison types — Story 21.4
 // ============================================================================
@@ -724,89 +670,4 @@ export interface PopulationComparisonResponse {
       trust_status: string;
     };
   };
-}
-
-// ============================================================================
-// Exogenous asset types — Story 21.6
-// ============================================================================
-
-export type DataAssetOrigin =
-  | "open-official"
-  | "open-third-party"
-  | "proprietary";
-
-export type DataAssetAccessMode = "bundled" | "fetched" | "deferred-user-connector";
-
-export type DataAssetTrustStatus =
-  | "production-safe"
-  | "exploratory"
-  | "deprecated"
-  | "demo-only"
-  | "validation-pending"
-  | "not-for-public-inference";
-
-export type InterpolationMethod = "linear" | "step" | "none";
-
-export interface ExogenousAssetRequest {
-  name: string;
-  description: string;
-  origin: DataAssetOrigin;
-  access_mode: DataAssetAccessMode;
-  trust_status: DataAssetTrustStatus;
-  source_url?: string;
-  license?: string;
-  version?: string;
-  geographic_coverage?: string[];
-  years?: number[];
-  intended_use?: string;
-  redistribution_allowed?: boolean;
-  redistribution_notes?: string;
-  update_cadence?: string;
-  quality_notes?: string;
-  references?: string[];
-  unit: string;
-  values: Record<string, number>; // Year (string key) → value mapping
-  frequency?: string;
-  source?: string;
-  vintage?: string;
-  interpolation_method?: InterpolationMethod;
-  aggregation_method?: string;
-  revision_policy?: string;
-}
-
-export interface ExogenousAssetResponse {
-  // Descriptor fields
-  asset_id: string;
-  name: string;
-  description: string;
-  data_class: "exogenous";
-  origin: DataAssetOrigin;
-  access_mode: DataAssetAccessMode;
-  trust_status: DataAssetTrustStatus;
-  source_url: string;
-  license: string;
-  version: string;
-  geographic_coverage: string[];
-  years: number[];
-  intended_use: string;
-  redistribution_allowed: boolean;
-  redistribution_notes: string;
-  update_cadence: string;
-  quality_notes: string;
-  references: string[];
-  // Exogenous-specific fields
-  unit: string;
-  values: Record<number, number>; // Year → value mapping
-  frequency: string;
-  source: string;
-  vintage: string;
-  interpolation_method: string;
-  aggregation_method: string;
-  revision_policy: string;
-}
-
-export interface ExogenousFilters {
-  origin?: DataAssetOrigin;
-  unit?: string;
-  source?: string;
 }

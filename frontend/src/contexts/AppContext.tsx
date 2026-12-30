@@ -27,21 +27,18 @@ import { toast } from "sonner";
 import { setOnAuthInvalid } from "@/api/client";
 import { login, logout as apiLogout } from "@/api/auth";
 import { getAuthToken, setAuthToken } from "@/api/client";
-import { createScenario as apiCreateScenario, cloneScenario as apiCloneScenario } from "@/api/scenarios";
+import { cloneScenario as apiCloneScenario } from "@/api/scenarios";
 import {
   usePopulations,
   useTemplates,
   useTemplateDetails,
-  useRunSimulation,
-  useIndicators,
   useDataSources,
   useMergeMethods,
   usePortfolios,
   useResults,
 } from "@/hooks/useApi";
-import type { DecileData, Parameter, Scenario, Template, MockDataSource, MockMergeMethod } from "@/data/mock-data";
-import { mockDecileData, mockParameters, mockScenarios } from "@/data/mock-data";
-import type { RunResponse, IndicatorResponse, GenerationResult, PortfolioListItem, ResultListItem, PopulationLibraryItem } from "@/api/types";
+import type { Parameter, Scenario, Template, MockDataSource, MockMergeMethod } from "@/data/mock-data";
+import type { GenerationResult, PortfolioListItem, ResultListItem, PopulationLibraryItem } from "@/api/types";
 import type { StageKey, SubView, WorkspaceScenario } from "@/types/workspace";
 import { isValidStage, isValidSubView, LEGACY_POPULATION_SUBVIEW_MAP } from "@/types/workspace";
 import {
@@ -99,7 +96,6 @@ interface AppState {
   parameterValues: Record<string, number>;
   setParameterValue: (id: string, value: number) => void;
   scenarios: Scenario[];
-  decileData: DecileData[];
 
   // Selections
   selectedPopulationId: string;
@@ -110,9 +106,6 @@ interface AppState {
   setSelectedScenarioId: (id: string) => void;
 
   // Actions
-  startRun: () => Promise<void>;
-  runLoading: boolean;
-  runResult: RunResponse | null;
   cloneScenario: (id: string) => void;
   deleteScenario: (id: string) => void;
 
@@ -378,7 +371,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         // Story 27.13: Record restoration timestamp to prevent auto-renaming
         lastRestoreTimestamp.current = Date.now();
         setActiveScenario(saved);
-        // Sync legacy selectors so startRun() uses the restored scenario's values
+        // Sync legacy selectors to the restored scenario's values
         if (saved.policyType) setSelectedTemplateId(saved.policyType);
         if (saved.populationIds.length > 0) setSelectedPopulationId(saved.populationIds[0]);
       } else {
@@ -447,8 +440,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Data hooks
   // ============================================================================
 
-  const { populations, loading: populationsLoading, usingMockData: populationsMock, refetch: refetchPopulations } = usePopulations();
-  const { templates, loading: templatesLoading, usingMockData: templatesMock, refetch: refetchTemplates } = useTemplates();
+  const { populations, loading: populationsLoading, refetch: refetchPopulations } = usePopulations();
+  const { templates, loading: templatesLoading, refetch: refetchTemplates } = useTemplates();
 
   // Data fusion hooks (Story 17.1)
   const { sources: dataFusionSources, loading: dataFusionSourcesLoading, refetch: refetchDataFusionSources } = useDataSources();
@@ -494,29 +487,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Selections
   const [selectedPopulationId, setSelectedPopulationId] = useState("");
   const [selectedTemplateId, setSelectedTemplateId] = useState("");
-  const [selectedScenarioId, setSelectedScenarioId] = useState("reform-a");
-  const [scenarios, setScenarios] = useState<Scenario[]>(() => [...mockScenarios]);
+  const [selectedScenarioId, setSelectedScenarioId] = useState("");
+  const [scenarios, setScenarios] = useState<Scenario[]>([]);
 
   // Template details
   const { parameters: templateParams, defaultValues, loading: parametersLoading, refetch: refetchParams } = useTemplateDetails(selectedTemplateId);
-  const [parameterValues, setParameterValues] = useState<Record<string, number>>(() =>
-    Object.fromEntries(mockParameters.map((p) => [p.id, p.value])),
-  );
+  const [parameterValues, setParameterValues] = useState<Record<string, number>>({});
 
-  // Set initial selection when populations/templates load
+  // Set initial selection once populations/templates are loaded
   useEffect(() => {
-    if (populations.length > 0 && !selectedPopulationId) {
+    if (!populationsLoading && populations.length > 0 && !selectedPopulationId) {
       // Story 27.13: Mark this as a default selection (implicit, not user action)
       isDefaultPopulationSelection.current = true;
       setSelectedPopulationId(populations[0].id);
     }
-  }, [populations, selectedPopulationId]);
+  }, [populations, populationsLoading, selectedPopulationId]);
 
   useEffect(() => {
-    if (templates.length > 0 && !selectedTemplateId) {
+    if (!templatesLoading && templates.length > 0 && !selectedTemplateId) {
       setSelectedTemplateId(templates[0].id);
     }
-  }, [templates, selectedTemplateId]);
+  }, [templates, templatesLoading, selectedTemplateId]);
 
   // Fetch template details when template selection changes
   useEffect(() => {
@@ -543,18 +534,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       refetchResults().catch(() => {});
     }
   }, [isAuthenticated, refetchPopulations, refetchTemplates, refetchDataFusionSources, refetchDataFusionMethods, refetchPortfolios, refetchResults]);
-
-  // Warn user if data is still mock after loading completes
-  useEffect(() => {
-    if (isAuthenticated && !populationsLoading && !templatesLoading) {
-      if (populationsMock || templatesMock) {
-        toast.warning("Loaded sample data — API returned empty or errored for populations/templates", {
-          id: "mock-data-warning",
-          duration: 10000,
-        });
-      }
-    }
-  }, [isAuthenticated, populationsLoading, templatesLoading, populationsMock, templatesMock]);
 
   // Story 22.3: Auto-update scenario name when portfolio or population context changes
   // Only applies if the scenario name hasn't been manually edited and it's not the demo scenario
@@ -663,7 +642,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // the race condition window between scenario activation and default selection
       lastRestoreTimestamp.current = Date.now();
       setActiveScenario(found);
-      // Sync legacy selectors so startRun() uses the loaded scenario's values
+      // Sync legacy selectors to the loaded scenario's values
       if (found.policyType) setSelectedTemplateId(found.policyType);
       if (found.populationIds.length > 0) setSelectedPopulationId(found.populationIds[0]);
       navigateTo("policies");
@@ -771,145 +750,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setParameterValues((current) => ({ ...current, [id]: value }));
   }, []);
 
-  // Run simulation
-  const { result: runResult, loading: runLoading, run: executeRun } = useRunSimulation();
-  const { fetch: fetchIndicators } = useIndicators();
-
-  // Decile data from indicators
-  const [decileData, setDecileData] = useState<DecileData[]>(mockDecileData);
-
-  // When run result comes in, fetch distributional indicators
-  useEffect(() => {
-    if (runResult?.run_id) {
-      fetchIndicators(runResult.run_id, "distributional").then((response) => {
-        if (response) {
-          const mapped = mapIndicatorToDecileData(response);
-          if (mapped.length > 0) {
-            setDecileData(mapped);
-          }
-        }
-      }).catch(() => {});
-    }
-  }, [runResult, fetchIndicators]);
-
-  const formatTimestamp = (): string => {
-    const now = new Date();
-    const pad = (n: number) => String(n).padStart(2, "0");
-    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
-  };
-
-  const startRun = useCallback(async () => {
-    const template = templates.find((t) => t.id === selectedTemplateId);
-    const templateName = template?.name ?? selectedTemplateId;
-
-    // Count changed parameters
-    const changedCount = templateParams.filter((p) => {
-      const currentVal = parameterValues[p.id] ?? p.value;
-      return Math.abs(currentVal - p.baseline) > 1e-6;
-    }).length;
-
-    // Create or update scenario
-    const currentScenario = scenarios.find((s) => s.id === selectedScenarioId);
-    const needsNewScenario = !currentScenario || currentScenario.isBaseline || currentScenario.templateId !== selectedTemplateId;
-
-    let activeScenarioId = selectedScenarioId;
-
-    // Story 27.6: visiting the run flow is an explicit stage action.
-    setActiveScenario((current) => (
-      current ? {
-        ...current,
-        stageTouched: {
-          ...(current.stageTouched ?? {}),
-          results: true,
-        },
-      } : null
-    ));
-
-    if (needsNewScenario) {
-      const existingCount = scenarios.filter((s) => !s.isBaseline).length;
-      const newId = `reform-${String.fromCharCode(97 + existingCount)}`;
-      const newScenario: Scenario = {
-        id: newId,
-        name: templateName,
-        status: "running",
-        isBaseline: false,
-        parameterChanges: changedCount,
-        linkedBaseline: "baseline",
-        lastRun: formatTimestamp(),
-        templateId: selectedTemplateId,
-        templateName,
-      };
-      setScenarios((current) => [...current, newScenario]);
-      setSelectedScenarioId(newId);
-      activeScenarioId = newId;
-
-      // Register scenario with backend API
-      try {
-        const template = templates.find((t) => t.id === selectedTemplateId);
-        await apiCreateScenario({
-          name: newId,
-          policy_type: template?.type ?? "carbon_tax",
-          policy: parameterValues,
-          start_year: 2025,
-          end_year: 2030,
-          description: templateName,
-          baseline_ref: null,
-        });
-      } catch {
-        // Non-fatal: scenario still runs even if registration fails
-        // Non-fatal: run will still proceed
-      }
-    } else {
-      setScenarios((current) =>
-        current.map((s) =>
-          s.id === selectedScenarioId
-            ? { ...s, status: "running" as const, parameterChanges: changedCount, lastRun: formatTimestamp() }
-            : s,
-        ),
-      );
-    }
-
-    try {
-      const response = await executeRun({
-        template_name: selectedTemplateId,
-        policy: parameterValues,
-        start_year: 2025,
-        end_year: 2030,
-        population_id: selectedPopulationId || null,
-      });
-
-      setActiveScenario((current) => (
-        current ? {
-          ...current,
-          lastRunId: response.run_id,
-          stageTouched: {
-            ...(current.stageTouched ?? {}),
-            results: true,
-          },
-        } : null
-      ));
-      void refetchResults().catch(() => {});
-
-      // Mark completed
-      setScenarios((current) =>
-        current.map((s) =>
-          s.id === activeScenarioId
-            ? { ...s, status: "completed" as const }
-            : s,
-        ),
-      );
-    } catch {
-      // Mark failed
-      setScenarios((current) =>
-        current.map((s) =>
-          s.id === activeScenarioId
-            ? { ...s, status: "failed" as const }
-            : s,
-        ),
-      );
-    }
-  }, [templates, selectedTemplateId, templateParams, parameterValues, scenarios, selectedScenarioId, selectedPopulationId, executeRun, refetchResults]);
-
   const cloneScenario = useCallback((id: string) => {
     const source = scenarios.find((s) => s.id === id);
     if (!source) return;
@@ -975,16 +815,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       parameterValues,
       setParameterValue,
       scenarios,
-      decileData,
       selectedPopulationId,
       setSelectedPopulationId,
       selectedTemplateId,
       selectTemplate,
       selectedScenarioId,
       setSelectedScenarioId,
-      startRun,
-      runLoading,
-      runResult,
       cloneScenario,
       deleteScenario,
       populationsLoading,
@@ -1017,10 +853,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       activeScenario, setActiveScenario, updateScenarioField,
       savedScenarios, saveCurrentScenario, loadSavedScenario, resetToDemo, loadFullDemo, createNewScenario, cloneCurrentScenario,
       populations, templates, templateParams, parameterValues, setParameterValue,
-      scenarios, decileData,
+      scenarios,
       selectedPopulationId, selectedTemplateId, selectTemplate,
       selectedScenarioId,
-      startRun, runLoading, runResult,
       cloneScenario, deleteScenario,
       populationsLoading, templatesLoading, parametersLoading,
       refetchPopulations, refetchTemplates,
@@ -1035,25 +870,4 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   return <AppContext value={value}>{children}</AppContext>;
-}
-
-// ============================================================================
-// Helpers
-// ============================================================================
-
-function mapIndicatorToDecileData(response: IndicatorResponse): DecileData[] {
-  const data = response.data;
-  const deciles = data["decile"] as string[] | undefined;
-  const baseline = data["baseline"] as number[] | undefined;
-  const reform = data["reform"] as number[] | undefined;
-  const delta = data["delta"] as number[] | undefined;
-
-  if (!deciles || !baseline || !reform) return [];
-
-  return deciles.map((d, i) => ({
-    decile: String(d),
-    baseline: baseline[i] ?? 0,
-    reform: reform[i] ?? 0,
-    delta: delta?.[i] ?? (reform[i] ?? 0) - (baseline[i] ?? 0),
-  }));
 }

@@ -9,17 +9,17 @@
  * Story 20.4 — AC-3.
  */
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { DatasetView } from "./DatasetView";
 import { PopulationDataTable } from "./PopulationDataTable";
 import { PopulationProfiler } from "./PopulationProfiler";
 import { PopulationSummaryView } from "./PopulationSummaryView";
-import { usePopulationPreview, usePopulationProfile } from "@/hooks/useApi";
-import { mockPopulationSummary, mockCrosstabData } from "@/data/mock-population-explorer";
-import type { PopulationCrosstabResponse, PopulationPreviewResponse, PopulationProfileResponse } from "@/api/types";
+import { usePopulationCrosstab, usePopulationPreview, usePopulationProfile, type Dataset } from "@/hooks/useApi";
+import type { PopulationPreviewResponse, PopulationProfileResponse } from "@/api/types";
 
 // ============================================================================
 // Types
@@ -28,11 +28,10 @@ import type { PopulationCrosstabResponse, PopulationPreviewResponse, PopulationP
 export interface PopulationExplorerProps {
   populationId: string | null;
   onBack: () => void;
-  onCrosstabRequest?: (id: string, colA: string, colB: string) => void;
   /** When provided, uses this data instead of fetching via hooks. */
   externalData?: {
-    preview: PopulationPreviewResponse;
-    profile: PopulationProfileResponse;
+    preview: Dataset<PopulationPreviewResponse>;
+    profile: Dataset<PopulationProfileResponse>;
   };
   /** Label for the back button (defaults to "Back to Library"). */
   backLabel?: string;
@@ -45,20 +44,16 @@ export interface PopulationExplorerProps {
 export function PopulationExplorer({
   populationId,
   onBack,
-  onCrosstabRequest,
   externalData,
   backLabel = "Back to Library",
 }: PopulationExplorerProps) {
-  const [crosstabData, setCrosstabData] = useState<PopulationCrosstabResponse | null>(null);
-  const populationPreviewHook = usePopulationPreview(externalData ? null : populationId);
-  const populationProfileHook = usePopulationProfile(externalData ? null : populationId);
-  const preview = externalData?.preview ?? populationPreviewHook.data;
-  const profile = externalData?.profile ?? populationProfileHook.data;
-
-  // Reset crosstab when population changes
-  useEffect(() => {
-    setCrosstabData(null);
-  }, [populationId]);
+  const [crossed, setCrossed] = useState<{ id: string | null; colA: string; colB: string } | null>(null);
+  const ownPreview = usePopulationPreview(externalData ? null : populationId);
+  const ownProfile = usePopulationProfile(externalData ? null : populationId);
+  const preview = externalData?.preview ?? ownPreview;
+  const profile = externalData?.profile ?? ownProfile;
+  const pair = crossed?.id === populationId ? crossed : null;
+  const crosstab = usePopulationCrosstab(populationId, pair?.colA ?? null, pair?.colB ?? null);
 
   // Empty state — no population selected
   if (!populationId) {
@@ -72,12 +67,6 @@ export function PopulationExplorer({
         </Button>
       </div>
     );
-  }
-
-  function handleCrosstabRequest(colA: string, colB: string) {
-    // Use mock data for Story 20.4; Story 20.7 wires real API
-    setCrosstabData({ ...mockCrosstabData, col_a: colA, col_b: colB });
-    onCrosstabRequest?.(populationId!, colA, colB);
   }
 
   return (
@@ -95,13 +84,17 @@ export function PopulationExplorer({
           {backLabel}
         </Button>
         <span className="text-slate-300">|</span>
-        <span className="text-sm font-semibold text-slate-900">{preview.name}</span>
-        <Badge variant="secondary" className="text-xs">
-          {preview.total_rows.toLocaleString()} rows
-        </Badge>
-        <Badge variant="outline" className="text-xs">
-          {preview.columns.length} cols
-        </Badge>
+        <span className="text-sm font-semibold text-slate-900">{preview.data?.name ?? populationId}</span>
+        {preview.data && (
+          <>
+            <Badge variant="secondary" className="text-xs">
+              {preview.data.total_rows.toLocaleString()} rows
+            </Badge>
+            <Badge variant="outline" className="text-xs">
+              {preview.data.columns.length} cols
+            </Badge>
+          </>
+        )}
       </div>
 
       {/* Tabs */}
@@ -115,23 +108,30 @@ export function PopulationExplorer({
         </div>
 
         <TabsContent value="table" className="flex-1 overflow-hidden m-0">
-          <PopulationDataTable
-            rows={preview.rows}
-            columns={preview.columns}
-            totalRows={preview.total_rows}
-          />
+          <DatasetView dataset={preview}>
+            {(data) => <PopulationDataTable rows={data.rows} columns={data.columns} totalRows={data.total_rows} />}
+          </DatasetView>
         </TabsContent>
 
         <TabsContent value="profile" className="flex-1 overflow-hidden m-0">
-          <PopulationProfiler
-            profile={profile}
-            crosstabData={crosstabData}
-            onCrosstabRequest={handleCrosstabRequest}
-          />
+          <DatasetView dataset={profile}>
+            {(data) => (
+              <PopulationProfiler
+                key={data.id}
+                profile={data}
+                crosstab={crosstab}
+                onCrosstabRequest={
+                  externalData ? undefined : (colA, colB) => { setCrossed({ id: populationId, colA, colB }); }
+                }
+              />
+            )}
+          </DatasetView>
         </TabsContent>
 
         <TabsContent value="summary" className="flex-1 overflow-y-auto m-0">
-          <PopulationSummaryView summary={mockPopulationSummary} />
+          <DatasetView dataset={profile}>
+            {(data) => <PopulationSummaryView rows={data.columns[0]?.profile.count ?? 0} profile={data} />}
+          </DatasetView>
         </TabsContent>
       </Tabs>
     </div>

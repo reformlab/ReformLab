@@ -4,7 +4,7 @@
 
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 // Mock the API modules so no real HTTP calls are made
 vi.mock("@/api/runs", () => ({
@@ -77,14 +77,35 @@ vi.mock("@/contexts/AppContext", () => ({
       lastRunId: null,
     },
     updateExecutionCell: vi.fn(),
+    refetchResults: vi.fn(() => Promise.resolve()),
     updateScenarioField: vi.fn(),
   }),
   AppProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
 import { SimulationRunnerScreen } from "@/components/screens/SimulationRunnerScreen";
+import { saveCompositionDraft } from "@/hooks/useCompositionDraft";
 
 describe("SimulationRunnerScreen", () => {
+  afterEach(() => { saveCompositionDraft(null); });
+
+  it("warns when the policies being composed are not the ones that will run", () => {
+    const { unmount } = render(<SimulationRunnerScreen onCancel={vi.fn()} />);
+    expect(screen.queryByText(/are not saved/)).not.toBeInTheDocument();
+    unmount();
+
+    const entry = { instanceId: "one", templateId: "flat-tax", name: "Flat tax", parameters: {}, rateSchedule: { "2026": 100 } };
+    saveCompositionDraft({ composition: [entry], resolutionStrategy: "error", instanceCounter: 1, savedPortfolioName: null });
+    const composed = render(<SimulationRunnerScreen onCancel={vi.fn()} />);
+    expect(screen.getByText(/are not saved. This run uses carbon-50/)).toBeInTheDocument();
+    composed.unmount();
+
+    // Every policy of the saved set was removed
+    saveCompositionDraft({ composition: [], resolutionStrategy: "error", instanceCounter: 1, savedPortfolioName: "carbon-50" });
+    render(<SimulationRunnerScreen onCancel={vi.fn()} />);
+    expect(screen.getByText(/are not saved. This run uses carbon-50/)).toBeInTheDocument();
+  });
+
   describe("pre-run configure view", () => {
     const onCancel = vi.fn();
 

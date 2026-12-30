@@ -40,6 +40,7 @@ from reformlab.server.models import (
     PopulationProfileResponse,
     PopulationUploadResponse,
 )
+from reformlab.server.population_resolver import PopulationResolutionError, PopulationResolver
 
 if TYPE_CHECKING:
     from reformlab.server.result_store import ResultStore
@@ -100,23 +101,11 @@ def _get_data_dir() -> Path:
 
 
 def _find_population_file(population_id: str) -> Path | None:
-    """Find a population file by ID, checking all directories in order."""
-    data_dir = _get_data_dir()
-    uploaded_dir = _get_uploaded_dir()
-
-    # Check built-in populations first
-    for ext in _DATA_EXTENSIONS:
-        path = data_dir / f"{population_id}{ext}"
-        if path.exists():
-            return path
-
-    # Check uploaded populations
-    for ext in _DATA_EXTENSIONS:
-        path = uploaded_dir / f"{population_id}{ext}"
-        if path.exists():
-            return path
-
-    return None
+    """Return the file of a population, the same one a run would use."""
+    try:
+        return PopulationResolver(_get_data_dir(), _get_uploaded_dir()).resolve(population_id).data_path
+    except PopulationResolutionError:
+        return None
 
 
 def _get_population_origin(
@@ -180,6 +169,15 @@ def _load_population_table(file_path: Path) -> pa.Table:
         return pa.parquet.read_table(file_path)
     else:  # CSV
         return pa.csv.read_csv(file_path)
+
+
+def _table_size(path: Path) -> tuple[int, int]:
+    """Return the rows and columns of a population file, or zeros when it cannot be read."""
+    try:
+        table = _load_population_table(path)
+    except Exception:
+        return 0, 0
+    return table.num_rows, table.num_columns
 
 
 # =============================================================================
@@ -276,6 +274,14 @@ def _read_descriptor_from_folder(population_id: str, data_dir: Path) -> dict[str
         return None
 
 
+def _display_name(population_id: str) -> str:
+    """Return the name of a population as its descriptor gives it, or one made from its ID."""
+    described = _read_descriptor_from_folder(population_id, _get_data_dir())
+    described = described or _read_uploaded_metadata(population_id) or {}
+    name: str | None = described.get("name") or described.get("original_filename")
+    return name or population_id.replace("-", " ").title()
+
+
 # =============================================================================
 # Extended list endpoint with origin detection — Task 20.7.1
 # =============================================================================
@@ -298,56 +304,24 @@ def _scan_populations_with_origin() -> list[PopulationLibraryItem]:
             if not pop_folder.is_dir():
                 continue
 
-            # Check if this folder contains a data file
-            data_file = None
-            for ext in _DATA_EXTENSIONS:
-                candidate = pop_folder / f"data.{ext.lstrip('.')}"
-                if candidate.exists():
-                    data_file = candidate
-                    break
-
-            # If no data.csv/data.parquet, check for any CSV/Parquet file
-            if data_file is None:
-                for ext in (".csv", ".parquet"):
-                    candidates = list(pop_folder.glob(f"*{ext}"))
-                    if len(candidates) == 1:
-                        data_file = candidates[0]
-                        break
-
-            if data_file is None:
-                continue
-
             pop_id = pop_folder.name
-            if pop_id in seen_ids:
+            data_file = _find_population_file(pop_id)
+            # A single file with the same name comes first: the scan below lists it
+            if data_file is None or data_file.parent.resolve() != pop_folder.resolve():
                 continue
             seen_ids.add(pop_id)
 
             # Check for descriptor.json in folder
             descriptor = _read_descriptor_from_folder(pop_id, data_dir)
 
-            # Load column count from data file
-            column_count = 0
-            try:
-                table = _load_population_table(data_file)
-                column_count = table.num_columns
-            except Exception:
-                column_count = 0
+            households, column_count = _table_size(data_file)
 
             # Derive display name and metadata
             name = pop_id.replace("-", " ").title()
 
             parts = pop_id.split("-")
             source = parts[0] if parts else "unknown"
-            year = 2025
-            households = 0
-
-            for part in parts:
-                if len(part) == 4 and part.isdigit():
-                    year = int(part)
-                elif part.endswith("k") and part[:-1].isdigit():
-                    households = int(part[:-1]) * 1000
-                elif part.isdigit() and len(part) >= 3:
-                    households = int(part)
+            year = next((int(p) for p in parts if len(p) == 4 and p.isdigit()), 2025)
 
             # Determine canonical evidence from descriptor or use defaults
             if descriptor and all(k in descriptor for k in ("origin", "access_mode", "trust_status")):
@@ -392,43 +366,25 @@ def _scan_populations_with_origin() -> list[PopulationLibraryItem]:
             # Determine origin
             origin = _get_population_origin(pop_id, path)
             created_date: str | None = None
-            column_count = 0
+            households, column_count = _table_size(path)
 
             # Load metadata based on origin
             if origin == "generated":
                 meta = _read_generated_metadata(pop_id)
                 if meta:
                     created_date = meta.get("generated_at")
-                    column_count = meta.get("summary", {}).get("column_count", 0)
             elif origin == "uploaded":
                 meta = _read_uploaded_metadata(pop_id)
                 if meta:
                     created_date = meta.get("created_date")
-                    # column_count will be loaded from file
-            else:
-                # Built-in: load column count from file
-                try:
-                    table = _load_population_table(path)
-                    column_count = table.num_columns
-                except Exception:
-                    column_count = 0
 
             # Derive display name from filename
             name = pop_id.replace("-", " ").title()
 
-            # Derive source, year, households from filename (legacy parsing)
+            # Derive source and year from filename (legacy parsing)
             parts = pop_id.split("-")
             source = parts[0] if parts else "unknown"
-            year = 2025
-            households = 0
-
-            for part in parts:
-                if len(part) == 4 and part.isdigit():
-                    year = int(part)
-                elif part.endswith("k") and part[:-1].isdigit():
-                    households = int(part[:-1]) * 1000
-                elif part.isdigit() and len(part) >= 3:
-                    households = int(part)
+            year = next((int(p) for p in parts if len(p) == 4 and p.isdigit()), 2025)
 
             # Story 21.4 / Task 2.6: Check for descriptor.json in population folder first
             descriptor = _read_descriptor_from_folder(pop_id, data_dir)
@@ -481,18 +437,10 @@ def _scan_populations_with_origin() -> list[PopulationLibraryItem]:
                 )
                 continue
 
-            # Load column count from data file
-            column_count = 0
             data_path = uploaded_dir / f"{pop_id}.csv"
             if not data_path.exists():
                 data_path = uploaded_dir / f"{pop_id}.parquet"
-
-            if data_path.exists():
-                try:
-                    table = _load_population_table(data_path)
-                    column_count = table.num_columns
-                except Exception:
-                    pass
+            households, column_count = _table_size(data_path)
 
             # Story 21.2 / Task 9: Get canonical evidence from metadata with defaults
             # for legacy files
@@ -505,7 +453,7 @@ def _scan_populations_with_origin() -> list[PopulationLibraryItem]:
                 PopulationLibraryItem(
                     id=pop_id,
                     name=meta.get("original_filename", pop_id),
-                    households=0,
+                    households=households,
                     source="uploaded",
                     year=2025,
                     origin="uploaded",  # Legacy field preserved for UI compatibility
@@ -546,36 +494,6 @@ async def compare_populations_endpoint(
 
     Returns comparison metrics with trust labels for both assets.
     """
-    data_dir = _get_data_dir()
-    uploaded_dir = _get_uploaded_dir()
-
-    # Helper function to get population file path
-    def _get_pop_path(pop_id: str) -> Path | None:
-        # Check folder-based populations (with descriptor.json)
-        pop_folder = data_dir / pop_id
-        if pop_folder.is_dir():
-            # Check for data.csv or data.parquet
-            for ext in ("data.parquet", "data.csv"):
-                candidate = pop_folder / ext
-                if candidate.exists():
-                    return candidate
-            # Check for any CSV or Parquet file
-            for ext in (".parquet", ".csv"):
-                candidates = list(pop_folder.glob(f"*{ext}"))
-                if len(candidates) == 1:
-                    return candidates[0]
-        # Check file-based populations
-        for ext in (".parquet", ".csv"):
-            candidate = data_dir / f"{pop_id}{ext}"
-            if candidate.exists():
-                return candidate
-        # Check uploaded populations
-        for ext in (".parquet", ".csv"):
-            candidate = uploaded_dir / f"{pop_id}{ext}"
-            if candidate.exists():
-                return candidate
-        return None
-
     # Helper function to get descriptor from metadata
     def _get_descriptor(pop_id: str, data_file: Path) -> DataAssetDescriptor:
         """Get DataAssetDescriptor from descriptor.json or create default.
@@ -634,8 +552,8 @@ async def compare_populations_endpoint(
         )
 
     # Validate both populations exist
-    observed_file = _get_pop_path(observed_id)
-    synthetic_file = _get_pop_path(synthetic_id)
+    observed_file = _find_population_file(observed_id)
+    synthetic_file = _find_population_file(synthetic_id)
 
     if observed_file is None:
         raise HTTPException(
@@ -836,7 +754,7 @@ async def preview_population(
 
         return PopulationPreviewResponse(
             id=population_id,
-            name=population_id.replace("-", " ").title(),
+            name=_display_name(population_id),
             rows=rows,
             columns=columns,
             total_rows=total_rows,
@@ -904,7 +822,7 @@ def _compute_numeric_profile(table: pa.Table, column_name: str) -> ColumnProfile
 
     # Compute percentiles
     percentiles = {}
-    for p in [1, 5, 25, 50, 75, 95, 99]:
+    for p in [1, 5, 10, 25, 50, 75, 90, 95, 99]:
         q = p / 100
         try:
             result_array = pc.quantile(valid_data, q=q)
@@ -963,20 +881,10 @@ def _compute_categorical_profile(table: pa.Table, column_name: str) -> ColumnPro
     valid_data = column.drop_null()
     cardinality = len(valid_data.unique())
 
-    # Get top 50 values
-    value_counts_list = []
-    try:
-        value_counts_table = pc.value_counts(valid_data)
-        sorted_table = value_counts_table.sort_by([("counts", "descending")])
-
-        # Take top N values
-        limit = min(CATEGORICAL_TOP_VALUES, sorted_table.num_rows)
-        for i in range(limit):
-            val = sorted_table["values"][i].as_py()
-            cnt = sorted_table["counts"][i].as_py()
-            value_counts_list.append({"value": str(val), "count": int(cnt)})
-    except Exception:
-        pass
+    counts = sorted(valid_data.value_counts().to_pylist(), key=lambda entry: entry["counts"], reverse=True)
+    value_counts_list = [
+        {"value": str(entry["values"]), "count": entry["counts"]} for entry in counts[:CATEGORICAL_TOP_VALUES]
+    ]
 
     return ColumnProfileCategorical(
         type="categorical",
@@ -1126,7 +1034,7 @@ async def crosstab_population(
         # Compute cross-tabulation using groupby
         try:
             grouped = table.group_by([col_a, col_b]).aggregate(
-                [(col_a, "count")]
+                [(col_a, "count", pc.CountOptions(mode="all"))]  # Rows without a value count too
             )
 
             # Sort by count descending

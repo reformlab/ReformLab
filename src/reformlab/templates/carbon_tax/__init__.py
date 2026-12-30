@@ -26,15 +26,28 @@ from reformlab.templates.carbon_tax.compute import (
     compute_progressive_redistribution,
     compute_tax_burden,
     get_exemption_rate,
+    simulate_household_carbon_tax,
+)
+from reformlab.templates.carbon_tax.sensitivity import (
+    SENSITIVITY_FILE,
+    Variant,
+    VariantResult,
+    carbon_tax_sensitivity,
+    load_variants,
 )
 
 __all__ = [
+    "SENSITIVITY_FILE",
     # Result types
     "CarbonTaxResult",
     "ComparisonResult",
     "DecileResults",
+    "Variant",
+    "VariantResult",
     # Computation functions
     "aggregate_by_decile",
+    "carbon_tax_sensitivity",
+    "load_variants",
     "assign_income_deciles",
     "compare_decile_impacts",
     "compute_carbon_tax",
@@ -44,4 +57,5 @@ __all__ = [
     "decile_results_to_table",
     "get_exemption_rate",
     "run_carbon_tax_batch",
+    "simulate_household_carbon_tax",
 ]

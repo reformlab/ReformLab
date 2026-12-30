@@ -22,13 +22,7 @@ export type SubView =
   | "decisions"
   | "runner"
   | "source"  // Story 27.8: New Source sub-view for Population
-  | "inspect"; // Story 27.8: New Inspect sub-view for Population
-
-// ============================================================================
-// Population sub-step types — Story 27.8 (restructured from Story 22.4)
-// ============================================================================
-
-export type PopulationSubStep = "source" | "inspect";
+  | "inspect";
 
 export const POPULATION_SUB_STEPS = [
   { key: "source" as const, label: "Source", subView: null as const | "source" },
@@ -43,14 +37,12 @@ export const POPULATION_SUB_STEPS = [
  *
  * Story 27.8: Used for URL hash migration and activeSubView migration.
  * - Empty string (null sub-view) → "source" (Library default)
- * - "data-fusion" (Build) → "source" (Build is within Source)
  * - "population-explorer" (Explorer) → "inspect"
  *
  * Note: Object keys are always strings, so we use "" for null.
  */
 export const LEGACY_POPULATION_SUBVIEW_MAP: Record<string, SubView> = {
   "": "source",
-  "data-fusion": "source",
   "population-explorer": "inspect",
 };
 

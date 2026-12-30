@@ -141,12 +141,33 @@ class OpenFiscaApiAdapter:
 
         Raises:
             ApiMappingError: If the period is invalid (not a 4-digit year
-                in range [1000, 9999]).
+                in range [1000, 9999]), or if the policy would have no effect.
         """
+        from reformlab.templates.schema import PolicyParameters
+
         # Story 9.3 AC-3: Period validation — FIRST check before any TBS operations.
         self._validate_period(period)
 
         start = time.monotonic()
+
+        # A flat household file carries disposable income already, so a carbon
+        # tax on it needs no tax-benefit calculation.
+        households = population.tables.get("default")
+        if households is not None:
+            return self._compute_on_households(households, policy, period, start)
+
+        if policy.policy not in (PolicyParameters(rate_schedule={}), {}):
+            raise ApiMappingError(
+                summary="Policy not applied",
+                reason=(
+                    f"'{policy.name}' would have no effect: OpenFisca runs current law, "
+                    "it does not receive the parameters of the policy"
+                ),
+                fix=(
+                    "Use a population with one row per household for a carbon tax, "
+                    "or PolicyParameters(rate_schedule={}) to compute current law."
+                ),
+            )
 
         tbs = self._get_tax_benefit_system()
         self._validate_output_variables(tbs)
@@ -167,8 +188,8 @@ class OpenFiscaApiAdapter:
         # dict so the adapter skips variable injection and validation.
         #
         # Future adapters may translate PolicyParameters into OpenFisca
-        # parameter reforms; for now, the computation is driven by the
-        # TaxBenefitSystem defaults and population data.
+        # parameter reforms; for now, only current law is computed, and any
+        # other policy is refused above.
         policy_params_dict: dict[str, Any] = {}
 
         simulation = self._build_simulation(population, policy_params_dict, period, tbs)
@@ -221,6 +242,58 @@ class OpenFiscaApiAdapter:
     # ------------------------------------------------------------------
     # Internal helpers
     # ------------------------------------------------------------------
+
+    def _compute_on_households(
+        self,
+        households: pa.Table,
+        policy: PolicyConfig,
+        period: int,
+        start: float,
+    ) -> ComputationResult:
+        """Simulate a policy on a flat table with one row per household."""
+        from reformlab.templates.carbon_tax import simulate_household_carbon_tax
+        from reformlab.templates.schema import CarbonTaxParameters
+
+        if not isinstance(policy.policy, CarbonTaxParameters):
+            raise ApiMappingError(
+                summary="Policy not available for this population",
+                reason=(
+                    f"'{policy.name}' ({type(policy.policy).__name__}) cannot be "
+                    "simulated on a population with one row per household"
+                ),
+                fix=(
+                    "Use a carbon tax template, or a population with OpenFisca "
+                    "entity tables (individu, menage, famille, foyer_fiscal)."
+                ),
+                invalid_names=("default",),
+                valid_names=("famille", "foyer_fiscal", "individu", "menage"),
+            )
+
+        try:
+            output, assumptions = simulate_household_carbon_tax(
+                households, policy.policy, period
+            )
+        except ValueError as exc:
+            raise ApiMappingError(
+                summary="Carbon tax cannot be computed",
+                reason=str(exc),
+                fix="Correct the population file or the policy parameters.",
+                invalid_names=(),
+                valid_names=(),
+            ) from exc
+
+        return ComputationResult(
+            output_fields=output,
+            adapter_version=self._version,
+            period=period,
+            metadata={
+                "timing_seconds": round(time.monotonic() - start, 4),
+                "row_count": output.num_rows,
+                "source": "household_formula",
+                "policy_name": policy.name,
+                "assumptions": assumptions,
+            },
+        )
 
     def _get_tax_benefit_system(self) -> Any:
         """Lazily import the country package and cache the TaxBenefitSystem."""

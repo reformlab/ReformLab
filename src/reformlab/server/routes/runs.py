@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import logging
 import uuid
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal, cast
@@ -138,6 +139,15 @@ def _validate_run_dispatch(body: RunRequest) -> None:
                 "fix": "Specify portfolio_name or template_name, not both",
             },
         )
+    if not body.portfolio_name and not body.policy and _policy_type(body.template_name or "") is None:
+        raise HTTPException(
+            status_code=404,
+            detail={
+                "what": "No policy to simulate",
+                "why": f"No template is called '{body.template_name or ''}', and no policy was given",
+                "fix": "Pick a template from the catalogue, or save a policy set and run it",
+            },
+        )
 
 
 def _select_adapter(body: RunRequest) -> ComputationAdapter:
@@ -204,6 +214,7 @@ def _run_single_scenario(
         exogenous_series=body.exogenous_series,  # Story 21.6 / AC2
         population_id=body.population_id,  # Story 23.3 / AC-2
         population_source=population_source,  # Story 23.3 / AC-2
+        policy_type=body.policy_type,
     )
     run_config = RunConfig(
         scenario=scenario_config,
@@ -236,14 +247,13 @@ def _with_population_provenance(
     population_source: str | None,
 ) -> SimulationResult:
     """Patch population provenance into the manifest before cache/disk writes."""
-    from dataclasses import replace as _dc_replace
 
-    updated_manifest = _dc_replace(
+    updated_manifest = replace(
         result.manifest,
         population_id=population_id or "",
         population_source=population_source or "",
     )
-    return _dc_replace(result, manifest=updated_manifest)
+    return replace(result, manifest=updated_manifest)
 
 
 def _exogenous_series_summary(
@@ -259,6 +269,16 @@ def _exogenous_series_summary(
     hash_input = "|".join(sorted(exog_names))
     exog_hash = hashlib.sha256(hash_input.encode("utf-8")).hexdigest()
     return exog_hash, exog_names
+
+
+def _policy_type(template_name: str) -> str | None:
+    """Return the policy type of a shipped template, None for any other name."""
+    from reformlab.templates.packs import find_template
+
+    template = find_template(template_name)
+    if template is None or template.policy_type is None:
+        return None
+    return template.policy_type.value
 
 
 def _persist_run_outputs(
@@ -291,7 +311,7 @@ def _persist_run_outputs(
                 timestamp=started_at,
                 run_kind=run_kind,
                 template_name=template_name or None,
-                policy_type=body.policy_type,
+                policy_type=_policy_type(template_name) or body.policy_type,
                 portfolio_name=body.portfolio_name,
                 start_year=body.start_year,
                 end_year=body.end_year,
@@ -322,7 +342,7 @@ def _persist_run_outputs(
             logger.exception("event=panel_save_failed run_id=%s", run_id)
     if result is not None:
         try:
-            store.save_manifest(run_id, result.manifest.to_json())
+            store.save_manifest(run_id, result.manifest.with_integrity_hash().to_json())
         except Exception:
             logger.exception("event=manifest_save_failed run_id=%s", run_id)
 
@@ -404,14 +424,11 @@ def _ensure_portfolio_live_ready(
         raise HTTPException(
             status_code=422,
             detail={
-                "what": "Portfolio contains policies unavailable for live execution",
-                "why": (
-                    f"Portfolio '{portfolio_name}' contains policies unavailable "
-                    f"for live execution: {', '.join(unavailable)}"
-                ),
+                "what": "This policy set cannot be simulated",
+                "why": f"'{portfolio_name}' has policies without a simulation: {', '.join(unavailable)}",
                 "fix": (
-                    "Use runtime_mode='replay' or remove replay-only policies. "
-                    f"Live-ready policy types: {', '.join(sorted(LIVE_READY_TYPES))}"
+                    "Remove them from the set. Policy types that can be simulated: "
+                    f"{', '.join(sorted(LIVE_READY_TYPES))}"
                 ),
             },
         )
@@ -497,6 +514,7 @@ def _run_portfolio(
         seed=body.seed,
         population_id=population_id,  # Story 23.3 / AC-2
         population_source=population_source,  # Story 23.3 / AC-2
+        policy_type=pt.value if pt is not None else None,
     )
     run_config = RunConfig(scenario=scenario_config, seed=body.seed, runtime_mode=body.runtime_mode)
 
@@ -505,6 +523,24 @@ def _run_portfolio(
         adapter=adapter,
         steps=(portfolio_step,),
     )
+    # run_scenario only knows the first policy: record the whole set.
+    policies = [
+        {
+            "name": config.name,
+            "policy_type": config.policy_type.value if config.policy_type else None,
+            "policy": serialize_policy(config.policy),
+        }
+        for config in entry.policies
+    ]
+    manifest = replace(
+        sim_result.manifest,
+        policy={
+            "name": entry.name,
+            "resolution_strategy": entry.resolution_strategy,
+            "policies": policies,
+        },
+    )
+    sim_result = replace(sim_result, manifest=manifest)
     return sim_result, entry.policy_count, entry.resolution_strategy
 
 

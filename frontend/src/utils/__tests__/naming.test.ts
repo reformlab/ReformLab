@@ -32,7 +32,7 @@ import {
 import { validatePortfolioName } from "@/components/simulation/portfolioValidation";
 import type { Template } from "@/data/mock-data";
 import type { Population } from "@/data/mock-data";
-import type { CompositionEntry } from "@/components/simulation/PortfolioCompositionPanel";
+import type { CompositionEntry } from "@/api/types";
 import type { Category } from "@/api/types";
 
 // ============================================================================
@@ -72,7 +72,7 @@ const makeComposition = (templateIds: string[]): CompositionEntry[] =>
   templateIds.map((id) => {
     const template = mockTemplates.find((t) => t.id === id);
     return {
-      templateId: id,
+      instanceId: "test", templateId: id,
       name: template?.name ?? id,
       parameters: {},
       rateSchedule: {},
@@ -82,7 +82,7 @@ const makeComposition = (templateIds: string[]): CompositionEntry[] =>
 // Story 27.9: Helper to create composition with from-scratch policy
 const makeFromScratchComposition = (policyType: string, categoryId: string): CompositionEntry[] => [
   {
-    templateId: "",
+    instanceId: "test", templateId: "",
     name: `${policyType.charAt(0).toUpperCase() + policyType.slice(1)} — Test`,
     parameters: {},
     rateSchedule: {},
@@ -182,7 +182,7 @@ describe("generatePortfolioSuggestion()", () => {
 
   it("uses entry name when template not found in templates list", () => {
     const composition: CompositionEntry[] = [
-      { templateId: "unknown-id", name: "Custom Policy Name", parameters: {}, rateSchedule: {} },
+      { instanceId: "test", templateId: "unknown-id", name: "Custom Policy Name", parameters: {}, rateSchedule: {} },
     ];
     const result = generatePortfolioSuggestion([], composition);
     expect(result).toBe("custom-policy-name");
@@ -390,7 +390,7 @@ describe("generatePortfolioCloneName()", () => {
 describe("extractTypeAndCategory()", () => {
   it("extracts type and category from template policy", () => {
     const entry: CompositionEntry = {
-      templateId: "carbon-tax-flat",
+      instanceId: "test", templateId: "carbon-tax-flat",
       name: "Carbon Tax — Flat Rate",
       parameters: {},
       rateSchedule: {},
@@ -405,7 +405,7 @@ describe("extractTypeAndCategory()", () => {
 
   it("extracts type and category from from-scratch policy", () => {
     const entry: CompositionEntry = {
-      templateId: "",
+      instanceId: "test", templateId: "",
       name: "Tax — Test",
       parameters: {},
       rateSchedule: {},
@@ -422,7 +422,7 @@ describe("extractTypeAndCategory()", () => {
 
   it("returns 'policy' type when template.type not recognized", () => {
     const entry: CompositionEntry = {
-      templateId: "unknown-template",
+      instanceId: "test", templateId: "unknown-template",
       name: "Unknown Template",
       parameters: {},
       rateSchedule: {},
@@ -436,7 +436,7 @@ describe("extractTypeAndCategory()", () => {
 
   it("returns 'other' category when category_id not found", () => {
     const entry: CompositionEntry = {
-      templateId: "carbon-tax-flat",
+      instanceId: "test", templateId: "carbon-tax-flat",
       name: "Carbon Tax",
       parameters: {},
       rateSchedule: {},
@@ -450,7 +450,7 @@ describe("extractTypeAndCategory()", () => {
 
   it("handles null categories gracefully", () => {
     const entry: CompositionEntry = {
-      templateId: "carbon-tax-flat",
+      instanceId: "test", templateId: "carbon-tax-flat",
       name: "Carbon Tax",
       parameters: {},
       rateSchedule: {},
@@ -493,8 +493,8 @@ describe("getDominantCategory()", () => {
 
   it("handles from-scratch policies", () => {
     const composition: CompositionEntry[] = [
-      { templateId: "", name: "Tax — Income", parameters: {}, rateSchedule: {}, policy_type: "tax", category_id: "income" },
-      { templateId: "carbon-tax-flat", name: "Carbon Tax", parameters: {}, rateSchedule: {} },
+      { instanceId: "test", templateId: "", name: "Tax — Income", parameters: {}, rateSchedule: {}, policy_type: "tax", category_id: "income" },
+      { instanceId: "test", templateId: "carbon-tax-flat", name: "Carbon Tax", parameters: {}, rateSchedule: {} },
     ];
     const templatesWithCarbon: Template[] = [mockTemplatesWithCategories[0]!];
     const result = getDominantCategory(composition, templatesWithCarbon, mockCategories);
@@ -524,7 +524,7 @@ describe("generatePortfolioSuggestion() - Story 27.9 type-category naming", () =
       // Create a from-scratch policy with a custom name that matches the pattern
       const composition: CompositionEntry[] = [
         {
-          templateId: "",
+          instanceId: "test", templateId: "",
           name: "Tax — Carbon Emissions",  // Matches "{Type} — {Category}" pattern
           parameters: {},
           rateSchedule: {},
@@ -539,7 +539,7 @@ describe("generatePortfolioSuggestion() - Story 27.9 type-category naming", () =
 
     it("falls back to entry name when template not found", () => {
       const composition: CompositionEntry[] = [
-        { templateId: "unknown", name: "Custom Policy Name", parameters: {}, rateSchedule: {} },
+        { instanceId: "test", templateId: "unknown", name: "Custom Policy Name", parameters: {}, rateSchedule: {} },
       ];
       const result = generatePortfolioSuggestion([], composition, mockCategories);
       expect(result).toBe("custom-policy-name");
@@ -630,7 +630,7 @@ describe("generatePortfolioSuggestion() - Story 27.9 type-category naming", () =
 
   describe("Story 27.9: parameter-based enrichment", () => {
     // Mock parameter schemas for testing
-    const mockParameterSchemas: Record<string, ReturnType<typeof import("@/data/mock-data").Parameter>[]> = {
+    const mockParameterSchemas: Record<string, import("@/data/mock-data").Parameter[]> = {
       "carbon-tax-flat": [
         { id: "tax_rate", label: "Tax Rate", value: 44, baseline: 44, unit: "€/tonne", group: "Rates", type: "slider" },
         { id: "exemption_threshold", label: "Exemption Threshold", value: 15000, baseline: 10000, unit: "€", group: "Exemptions", type: "number" },
@@ -645,7 +645,7 @@ describe("generatePortfolioSuggestion() - Story 27.9 type-category naming", () =
 
     it("includes rate parameter in name for single policy", () => {
       const composition: CompositionEntry[] = [
-        { templateId: "carbon-tax-flat", name: "Carbon Tax", parameters: { tax_rate: 44 }, rateSchedule: {} },
+        { instanceId: "test", templateId: "carbon-tax-flat", name: "Carbon Tax", parameters: { tax_rate: 44 }, rateSchedule: {} },
       ];
       const result = generatePortfolioSuggestion(mockTemplatesWithCategories, composition, mockCategories, mockParameterSchemas);
       expect(result).toBe("tax-carbon-emissions-44eur");
@@ -653,7 +653,7 @@ describe("generatePortfolioSuggestion() - Story 27.9 type-category naming", () =
 
     it("includes threshold parameter in name for single policy", () => {
       const composition: CompositionEntry[] = [
-        { templateId: "carbon-tax-flat", name: "Carbon Tax", parameters: { exemption_threshold: 15000 }, rateSchedule: {} },
+        { instanceId: "test", templateId: "carbon-tax-flat", name: "Carbon Tax", parameters: { exemption_threshold: 15000 }, rateSchedule: {} },
       ];
       const result = generatePortfolioSuggestion(mockTemplatesWithCategories, composition, mockCategories, mockParameterSchemas);
       expect(result).toBe("tax-carbon-emissions-15000eur");
@@ -661,7 +661,7 @@ describe("generatePortfolioSuggestion() - Story 27.9 type-category naming", () =
 
     it("includes percentage unit as 'pct' for rate parameters", () => {
       const composition: CompositionEntry[] = [
-        { templateId: "subsidy-energy", name: "Energy Subsidy", parameters: { subsidy_rate: 0.2 }, rateSchedule: {} },
+        { instanceId: "test", templateId: "subsidy-energy", name: "Energy Subsidy", parameters: { subsidy_rate: 0.2 }, rateSchedule: {} },
       ];
       const result = generatePortfolioSuggestion(mockTemplatesWithCategories, composition, mockCategories, mockParameterSchemas);
       expect(result).toBe("subsidy-energy-consumption-20pct");
@@ -669,7 +669,7 @@ describe("generatePortfolioSuggestion() - Story 27.9 type-category naming", () =
 
     it("skips enrichment if adding parameter would exceed 48 chars", () => {
       const composition: CompositionEntry[] = [
-        { templateId: "carbon-tax-flat", name: "Carbon Tax", parameters: { exemption_threshold: 15000 }, rateSchedule: {} },
+        { instanceId: "test", templateId: "carbon-tax-flat", name: "Carbon Tax", parameters: { exemption_threshold: 15000 }, rateSchedule: {} },
       ];
       // Create a very long category label
       const longCategories: Category[] = [
@@ -678,7 +678,7 @@ describe("generatePortfolioSuggestion() - Story 27.9 type-category naming", () =
       const templatesWithLongCategory: Template[] = [
         { ...mockTemplatesWithCategories[0]!, category_id: "long" },
       ];
-      const longSchemas: Record<string, ReturnType<typeof import("@/data/mock-data").Parameter>[]> = {
+      const longSchemas: Record<string, import("@/data/mock-data").Parameter[]> = {
         "carbon-tax-flat": [
           { id: "exemption_threshold", label: "Exemption", value: 15000, baseline: 10000, unit: "€", group: "Exemptions", type: "number" },
         ],
@@ -690,7 +690,7 @@ describe("generatePortfolioSuggestion() - Story 27.9 type-category naming", () =
 
     it("returns null when no parameters configured", () => {
       const composition: CompositionEntry[] = [
-        { templateId: "carbon-tax-flat", name: "Carbon Tax", parameters: {}, rateSchedule: {} },
+        { instanceId: "test", templateId: "carbon-tax-flat", name: "Carbon Tax", parameters: {}, rateSchedule: {} },
       ];
       const result = extractPrimaryParameterValue(composition[0]!, mockParameterSchemas);
       expect(result).toBeNull();
@@ -698,7 +698,7 @@ describe("generatePortfolioSuggestion() - Story 27.9 type-category naming", () =
 
     it("returns null when parameter schemas not available", () => {
       const composition: CompositionEntry[] = [
-        { templateId: "carbon-tax-flat", name: "Carbon Tax", parameters: { tax_rate: 44 }, rateSchedule: {} },
+        { instanceId: "test", templateId: "carbon-tax-flat", name: "Carbon Tax", parameters: { tax_rate: 44 }, rateSchedule: {} },
       ];
       const result = extractPrimaryParameterValue(composition[0]!, null);
       expect(result).toBeNull();
@@ -721,7 +721,7 @@ describe("generatePortfolioSuggestion() - Story 27.9 type-category naming", () =
 
     it("parameter enrichment passes validation", () => {
       const composition: CompositionEntry[] = [
-        { templateId: "carbon-tax-flat", name: "Carbon Tax", parameters: { tax_rate: 44 }, rateSchedule: {} },
+        { instanceId: "test", templateId: "carbon-tax-flat", name: "Carbon Tax", parameters: { tax_rate: 44 }, rateSchedule: {} },
       ];
       const result = generatePortfolioSuggestion(mockTemplatesWithCategories, composition, mockCategories, mockParameterSchemas);
       const validationError = validatePortfolioName(result);

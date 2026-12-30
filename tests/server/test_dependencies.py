@@ -7,11 +7,12 @@ Story 23.4: Tests for adapter selection based on REFORMLAB_RUNTIME_MODE.
 
 from __future__ import annotations
 
-import logging
 from pathlib import Path
 
 import pytest
+from fastapi import HTTPException
 
+from reformlab.computation.exceptions import CompatibilityError
 from reformlab.computation.mock_adapter import MockAdapter
 from reformlab.computation.result_normalizer import _DEFAULT_LIVE_OUTPUT_VARIABLES
 from reformlab.server.dependencies import (
@@ -276,54 +277,34 @@ class TestCreateAdapterReplayMode:
         assert isinstance(adapter, MockAdapter)
 
 
-class TestCreateAdapterFallback:
-    """Story 23.4: _create_adapter() falls back to MockAdapter."""
+class TestNoEngine:
+    """Without an engine, the server says so instead of answering with made-up figures."""
 
-    def test_live_mode_falls_back_to_mock_on_import_error(
-        self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    @pytest.mark.parametrize(
+        "error",
+        [
+            ImportError("No OpenFisca"),
+            CompatibilityError(expected=">=44", actual="not-installed"),
+            FileNotFoundError("No data dir"),
+        ],
+    )
+    @pytest.mark.parametrize("mode", ["live", "replay"])
+    def test_missing_engine_is_a_503(
+        self, monkeypatch: pytest.MonkeyPatch, mode: str, error: Exception
     ) -> None:
-        """Live mode falls back to MockAdapter when OpenFisca import fails."""
         import reformlab.server.dependencies as deps
 
-        # Enable logging capture at INFO level
-        caplog.set_level(logging.INFO, logger="reformlab.server.dependencies")
-        monkeypatch.delenv("REFORMLAB_RUNTIME_MODE", raising=False)
-        monkeypatch.setattr(deps, "_adapter", None)
+        def failing() -> MockAdapter:
+            raise error
 
-        # Make _create_live_adapter raise ImportError
-        def failing_live_adapter() -> MockAdapter:
-            raise ImportError("No OpenFisca")
+        monkeypatch.setenv("REFORMLAB_RUNTIME_MODE", mode)
+        monkeypatch.setattr(deps, f"_create_{mode}_adapter", failing)
 
-        monkeypatch.setattr(deps, "_create_live_adapter", failing_live_adapter)
+        with pytest.raises(HTTPException) as caught:
+            _create_adapter()
 
-        adapter = deps._create_adapter()
-        assert isinstance(adapter, MockAdapter)
-        assert "OpenFisca not installed" in caplog.text
-
-    def test_replay_mode_falls_back_to_mock_on_missing_data(
-        self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-    ) -> None:
-        """Replay mode falls back to MockAdapter when data dir not found."""
-        import reformlab.server.dependencies as deps
-
-        # Enable logging capture at WARNING level
-        caplog.set_level(logging.WARNING, logger="reformlab.server.dependencies")
-
-        # Set replay mode but ensure no data dir exists
-        monkeypatch.setenv("REFORMLAB_RUNTIME_MODE", "replay")
-        # Point to non-existent directory
-        monkeypatch.setenv("REFORMLAB_OPENFISCA_DATA_DIR", "/nonexistent/path")
-        monkeypatch.setattr(deps, "_adapter", None)
-
-        # Patch _create_replay_adapter to raise FileNotFoundError
-        def failing_replay_adapter() -> MockAdapter:
-            raise FileNotFoundError("No data dir")
-
-        monkeypatch.setattr(deps, "_create_replay_adapter", failing_replay_adapter)
-
-        adapter = deps._create_adapter()
-        assert isinstance(adapter, MockAdapter)
-        assert "precomputed data not found" in caplog.text or "Replay adapter failed" in caplog.text
+        assert caught.value.status_code == 503
+        assert str(error) in str(caught.value.detail)
 
 
 class TestGetAdapterSingleton:

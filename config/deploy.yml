@@ -32,10 +32,10 @@ builder:
 
 volumes:
   - /data/reformlab:/app/data
+  # Saved policy sets, results and uploaded populations, kept from one deployment to the next
+  - reformlab-saved:/home/appuser/.reformlab
 
 env:
-  clear:
-    REFORMLAB_DATA_DIR: /app/data
   secret:
     - REFORMLAB_PASSWORD
 

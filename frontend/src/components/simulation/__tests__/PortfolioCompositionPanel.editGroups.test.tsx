@@ -8,7 +8,7 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { vi } from "vitest";
 
 import { PortfolioCompositionPanel } from "@/components/simulation/PortfolioCompositionPanel";
-import type { CompositionEntry } from "@/components/simulation/PortfolioCompositionPanel";
+import type { CompositionEntry } from "@/api/types";
 import { mockTemplates } from "@/data/mock-data";
 
 const mockCategories = [

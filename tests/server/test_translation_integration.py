@@ -70,48 +70,20 @@ def auth_headers(client: TestClient) -> dict[str, str]:
 
 
 class TestCatalogLiveReadiness:
-    """Tests that catalog reflects live_ready for newly-live policies."""
+    """The catalogue says which policies a run really simulates."""
 
-    def test_subsidy_is_live_ready_in_catalog(
-        self, client: TestClient, auth_headers: dict[str, str]
+    @pytest.mark.parametrize(
+        "policy_type", ["subsidy", "rebate", "feebate", "vehicle_malus", "energy_poverty_aid"]
+    )
+    def test_policies_without_a_computation_say_so(
+        self, client: TestClient, auth_headers: dict[str, str], policy_type: str
     ) -> None:
-        """AC #1: Subsidy templates have runtime_availability='live_ready'."""
-        response = client.get("/api/templates", headers=auth_headers)
-        assert response.status_code == 200
-        templates = response.json()["templates"]
-        subsidy_templates = [t for t in templates if t["type"] == "subsidy"]
-        for t in subsidy_templates:
-            if t.get("is_custom", False):
-                continue
-            assert t["runtime_availability"] == "live_ready", (
-                f"Subsidy template '{t['id']}' should be live_ready"
-            )
-
-    def test_vehicle_malus_is_live_ready_in_catalog(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """AC #1: Vehicle malus templates have runtime_availability='live_ready'."""
-        response = client.get("/api/templates", headers=auth_headers)
-        assert response.status_code == 200
-        templates = response.json()["templates"]
-        vm_templates = [t for t in templates if t["type"] == "vehicle_malus"]
-        for t in vm_templates:
-            assert t["runtime_availability"] == "live_ready", (
-                f"Vehicle malus template '{t['id']}' should be live_ready"
-            )
-
-    def test_energy_poverty_aid_is_live_ready_in_catalog(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """AC #1: Energy poverty aid templates have runtime_availability='live_ready'."""
-        response = client.get("/api/templates", headers=auth_headers)
-        assert response.status_code == 200
-        templates = response.json()["templates"]
-        epa_templates = [t for t in templates if t["type"] == "energy_poverty_aid"]
-        for t in epa_templates:
-            assert t["runtime_availability"] == "live_ready", (
-                f"Energy poverty aid template '{t['id']}' should be live_ready"
-            )
+        templates = client.get("/api/templates", headers=auth_headers).json()["templates"]
+        shipped = [t for t in templates if t["type"] == policy_type]
+        assert shipped
+        for template in shipped:
+            assert template["runtime_availability"] == "live_unavailable"
+            assert "only the carbon tax" in template["availability_reason"]
 
 
 # ============================================================================
@@ -133,32 +105,6 @@ class TestNonRegression:
         for t in ct_templates:
             assert t["runtime_availability"] == "live_ready", (
                 f"Carbon tax template '{t['id']}' should remain live_ready"
-            )
-
-    def test_rebate_still_live_ready(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """AC #8: Rebate templates remain live_ready."""
-        response = client.get("/api/templates", headers=auth_headers)
-        assert response.status_code == 200
-        templates = response.json()["templates"]
-        rebate_templates = [t for t in templates if t["type"] == "rebate"]
-        for t in rebate_templates:
-            assert t["runtime_availability"] == "live_ready", (
-                f"Rebate template '{t['id']}' should remain live_ready"
-            )
-
-    def test_feebate_still_live_ready(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """AC #8: Feebate templates remain live_ready."""
-        response = client.get("/api/templates", headers=auth_headers)
-        assert response.status_code == 200
-        templates = response.json()["templates"]
-        feebate_templates = [t for t in templates if t["type"] == "feebate"]
-        for t in feebate_templates:
-            assert t["runtime_availability"] == "live_ready", (
-                f"Feebate template '{t['id']}' should remain live_ready"
             )
 
 

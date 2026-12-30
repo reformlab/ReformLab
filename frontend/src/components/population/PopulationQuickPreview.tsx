@@ -14,7 +14,8 @@ import { X, ArrowUp, ArrowDown, ArrowUpDown, ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { usePopulationPreview } from "@/hooks/useApi";
+import { usePopulationPreview, type Dataset } from "@/hooks/useApi";
+import { DatasetView } from "./DatasetView";
 import type { ColumnInfo, PopulationPreviewResponse } from "@/api/types";
 
 // ============================================================================
@@ -27,7 +28,7 @@ export interface PopulationQuickPreviewProps {
   onClose: () => void;
   onOpenFullView: (id: string) => void;
   /** When provided, uses this data instead of fetching via usePopulationPreview. */
-  externalPreview?: { data: PopulationPreviewResponse; loading: boolean };
+  externalPreview?: Dataset<PopulationPreviewResponse>;
 }
 
 type SortDirection = "asc" | "desc" | null;
@@ -112,7 +113,7 @@ export function PopulationQuickPreview({
   externalPreview,
 }: PopulationQuickPreviewProps) {
   const populationHook = usePopulationPreview(externalPreview ? null : populationId);
-  const { data: preview, loading } = externalPreview ?? populationHook;
+  const dataset = externalPreview ?? populationHook;
   const [sortCol, setSortCol] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<SortDirection>(null);
   const [filters, setFilters] = useState<Record<string, string>>({});
@@ -143,7 +144,7 @@ export function PopulationQuickPreview({
     setFilters((prev) => ({ ...prev, [col]: value }));
   }
 
-  const visibleRows = sortRows(filterRows(preview.rows, filters), sortCol, sortDir);
+  const visibleRows = sortRows(filterRows(dataset.data?.rows ?? [], filters), sortCol, sortDir);
 
   return (
     <div
@@ -169,9 +170,11 @@ export function PopulationQuickPreview({
           <div className="flex-1 truncate">
             <h2 className="truncate text-sm font-semibold text-slate-900">{populationName}</h2>
           </div>
-          <Badge variant="secondary" className="shrink-0 text-xs">
-            {preview.total_rows.toLocaleString()} rows
-          </Badge>
+          {dataset.data && (
+            <Badge variant="secondary" className="shrink-0 text-xs">
+              {dataset.data.total_rows.toLocaleString()} rows
+            </Badge>
+          )}
           <button
             type="button"
             onClick={onClose}
@@ -182,15 +185,9 @@ export function PopulationQuickPreview({
           </button>
         </div>
 
-        {/* Loading indicator */}
-        {loading && (
-          <div className="shrink-0 border-b border-slate-100 bg-slate-50 px-4 py-1.5 text-xs text-slate-400">
-            Loading data…
-          </div>
-        )}
-
         {/* Table */}
         <div className="flex-1 overflow-auto">
+          <DatasetView dataset={dataset}>{(preview) => (
           <table className="w-full border-collapse text-xs">
             <thead className="sticky top-0 z-10">
               <tr>
@@ -241,12 +238,13 @@ export function PopulationQuickPreview({
               )}
             </tbody>
           </table>
+          )}</DatasetView>
         </div>
 
         {/* Footer */}
         <div className="flex shrink-0 items-center justify-between border-t border-slate-200 px-4 py-2">
           <span className="text-xs text-slate-400">
-            Showing {visibleRows.length} of {preview.rows.length} preview rows
+            {dataset.data && `Showing ${visibleRows.length} of ${dataset.data.rows.length} preview rows`}
           </span>
           <Button
             size="sm"

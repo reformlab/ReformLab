@@ -1,9 +1,7 @@
 name: Docs
 
+# A pull request checks the build. Publishing is by hand only: Actions tab, Docs, Run workflow.
 on:
-  push:
-    branches: [master]
-    paths: ['docs/**', '.github/workflows/docs.yml']
   pull_request:
     paths: ['docs/**', '.github/workflows/docs.yml']
   workflow_dispatch:

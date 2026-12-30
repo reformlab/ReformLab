@@ -37,7 +37,6 @@ import {
   deletePortfolio,
   validatePortfolio,
 } from "@/api/portfolios";
-import { normalizePolicyType } from "@/utils/policyTypes";
 // Story 25.1 / Task 3.1: Import listCategories
 import { listCategories } from "@/api/categories";
 // Story 25.3: Import createBlankPolicy for from-scratch flow
@@ -49,7 +48,7 @@ import { useAppState } from "@/contexts/AppContext";
 import { Play } from "lucide-react";
 import type { PortfolioConflict, Category, EditableParameterGroup, TemplateDetailResponse } from "@/api/types";
 // Story 27.11: Use unified portfolio dialog hook
-import { usePortfolioDialog } from "@/hooks/usePortfolioDialog";
+import { buildPortfolioPolicies, usePortfolioDialog } from "@/hooks/usePortfolioDialog";
 // Story 27.5: Import composition draft persistence
 import { saveCompositionDraft, loadCompositionDraft } from "@/hooks/useCompositionDraft";
 // Story 25.6: Import validation functions
@@ -179,11 +178,8 @@ export function PoliciesStageScreen() {
 
   // Prevent auto-load from triggering after a save (which sets portfolioName, which fires effect)
   const loadedRef = useRef<string | null>(null);
-  // Skip next auto-save cycle after explicit draft clears (load, save, clear button)
-  // This prevents auto-save from immediately recreating a just-cleared draft.
-  const skipNextDraftSaveRef = useRef(false);
-  // Keep auto-save disabled after programmatic load/save/clear until a real user edit happens.
-  const suppressDraftAutosaveRef = useRef(false);
+  // Auto-save waits for a real user edit, at first and after a programmatic load/save/clear.
+  const suppressDraftAutosaveRef = useRef(true);
   const markDraftDirty = useCallback(() => {
     suppressDraftAutosaveRef.current = false;
   }, []);
@@ -237,13 +233,15 @@ export function PoliciesStageScreen() {
 
       const editableParameterGroups = buildEditableParameterGroups(detail);
 
+      const { rate_schedule: rateSchedule, ...parameters } = detail.default_policy;
+
       const id = instanceCounterRef.current++;
       const newInstance: CompositionEntry = {
         instanceId: `${templateId}-ins${id}`, // Guaranteed unique via counter
         templateId,
         name: t?.name ?? templateId,
-        parameters: detail.default_policy as Record<string, number>,
-        rateSchedule: {},
+        parameters,
+        rateSchedule: (rateSchedule ?? {}) as Record<string, number>,
         editableParameterGroups,
       };
 
@@ -291,7 +289,7 @@ export function PoliciesStageScreen() {
         instanceId: `blank-${id}`, // MUST use counter pattern per story spec
         templateId: "", // Empty for from-scratch policies
         name: response.name,
-        parameters: response.parameters as Record<string, number>,
+        parameters: response.parameters,
         rateSchedule: response.rate_schedule,
         policy_type: response.policy_type,
         category_id: response.category_id,
@@ -341,7 +339,9 @@ export function PoliciesStageScreen() {
 
       const results = await Promise.allSettled(scaffoldingPromises);
 
-      if (cancelled) return;
+      // Without any new group, updating the composition would only start this effect again,
+      // and send the same failing requests without end.
+      if (cancelled || !results.some((r) => r.status === "fulfilled" && r.value)) return;
 
       // Update composition with scaffolded groups
       setComposition((prev) =>
@@ -545,18 +545,7 @@ export function PoliciesStageScreen() {
     setValidationLoading(true);
     try {
       const result = await validatePortfolio({
-        policies: composition.map((e) => {
-          const t = templates.find((tmpl) => tmpl.id === e.templateId);
-          return {
-            name: e.name,
-            policy_type: normalizePolicyType(t?.type ?? "carbon_tax"),
-            rate_schedule: e.rateSchedule,
-            exemptions: [],
-            thresholds: [],
-            covered_categories: [],
-            extra_params: e.parameters as Record<string, unknown>,
-          };
-        }),
+        policies: buildPortfolioPolicies(composition, templates),
         resolution_strategy: resolutionStrategy,
       });
       setConflicts(result.conflicts);
@@ -665,34 +654,19 @@ export function PoliciesStageScreen() {
   // Story 27.5: Auto-save composition draft to localStorage
   // ============================================================================
 
-  // AC-1: Auto-save on composition changes (debounced 500ms)
-  const draftSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
+  // AC-1: Auto-save on composition changes, at once: a user who leaves right after an edit keeps it.
   useEffect(() => {
     if (suppressDraftAutosaveRef.current) {
       return;
     }
 
-    // Skip this auto-save cycle if flagged (after explicit clear/load/save)
-    if (skipNextDraftSaveRef.current) {
-      skipNextDraftSaveRef.current = false;
-      return;
-    }
-
-    if (draftSaveTimerRef.current) clearTimeout(draftSaveTimerRef.current);
-    draftSaveTimerRef.current = setTimeout(() => {
-      saveCompositionDraft({
-        composition,
-        resolutionStrategy,
-        instanceCounter: instanceCounterRef.current,
-        savedPortfolioName: activePortfolioName,
-        timestamp: Date.now(),
-      });
-    }, 500);
-
-    return () => {
-      if (draftSaveTimerRef.current) clearTimeout(draftSaveTimerRef.current);
-    };
+    saveCompositionDraft({
+      composition,
+      resolutionStrategy,
+      instanceCounter: instanceCounterRef.current,
+      savedPortfolioName: activePortfolioName,
+      timestamp: Date.now(),
+    });
   }, [composition, resolutionStrategy, activePortfolioName]);
 
   // AC-2, AC-6: Restore draft on mount (only if composition is empty)
@@ -703,8 +677,11 @@ export function PoliciesStageScreen() {
     const draft = loadCompositionDraft();
     if (!draft) return;
 
-    // Restore draft and skip next auto-save (the restored state shouldn't be immediately re-saved)
-    skipNextDraftSaveRef.current = true;
+    // Changes made to the scenario's own policy set are kept, not covered by a reload of that set.
+    // The scenario itself is not known yet when the page has just been opened.
+    const linkedName =
+      !activeScenario || activeScenario.portfolioName === draft.savedPortfolioName ? draft.savedPortfolioName : null;
+    if (draft.composition.length > 0) loadedRef.current = linkedName;
     setComposition(draft.composition);
     setResolutionStrategy(
       VALID_STRATEGIES.includes(draft.resolutionStrategy as ResolutionStrategy)
@@ -712,7 +689,7 @@ export function PoliciesStageScreen() {
         : "error"
     );
     instanceCounterRef.current = draft.instanceCounter;
-    setActivePortfolioName(null); // AC-6: drafts are unsaved
+    setActivePortfolioName(linkedName);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- Restore draft only once on mount.
   }, []);
 
@@ -742,10 +719,9 @@ export function PoliciesStageScreen() {
     updateScenarioPortfolioName: (name) => updateScenarioField("portfolioName", name),
     setSelectedPortfolioName,
     refetchPortfolios,
-    // Story 27.5: Clear draft after successful save (AC-4) and skip auto-save
+    // Story 27.5: Clear draft after successful save (AC-4)
     onSavedSuccessfully: () => {
       suppressDraftAutosaveRef.current = true;
-      skipNextDraftSaveRef.current = true;
       saveCompositionDraft(null);
     },
     // Story 27.9: Pass categories for type-category naming
@@ -773,10 +749,9 @@ export function PoliciesStageScreen() {
     setInstanceCounter: (value: number) => {
       instanceCounterRef.current = value;
     },
-    // Story 27.5: Clear draft after successful load (AC-3) and skip auto-save
+    // Story 27.5: Clear draft after successful load (AC-3)
     onLoadedSuccessfully: () => {
       suppressDraftAutosaveRef.current = true;
-      skipNextDraftSaveRef.current = true;
       saveCompositionDraft(null);
     },
   });
@@ -803,12 +778,12 @@ export function PoliciesStageScreen() {
   // Story 27.5: Clear draft on Clear button (AC-5)
   const handleClear = useCallback(() => {
     suppressDraftAutosaveRef.current = true;
-    skipNextDraftSaveRef.current = true; // Prevent auto-save from recreating draft
     setComposition([]);
     setConflicts([]);
     setActivePortfolioName(null);
     loadedRef.current = null;
     updateScenarioField("portfolioName", null);
+    updateScenarioField("policyType", null); // Else a run would use the policy of the demo
     setSelectedPortfolioName(null);
     instanceCounterRef.current = 0; // Reset counter on clear
     saveCompositionDraft(null); // Clear draft
@@ -826,6 +801,7 @@ export function PoliciesStageScreen() {
       // If the deleted portfolio is the active one, delink from scenario
       if (activeScenario?.portfolioName === name) {
         updateScenarioField("portfolioName", null);
+        updateScenarioField("policyType", null);
         setSelectedPortfolioName(null);
         setActivePortfolioName(null);
       }

@@ -1,0 +1,245 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright 2026 Lucas Vivier
+/** Effects of several runs side by side, and how far each is from the first one. */
+
+import { useEffect, useState } from "react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { Download } from "lucide-react";
+
+import { getEffects, getSensitivity } from "@/api/indicators";
+import type { EffectsResponse, SensitivityResponse } from "@/api/types";
+import { escapeCsvField } from "@/components/comparison/comparison-helpers";
+import { AXIS_TICK, CHART_COLORS, GRID_PROPS, TOOLTIP_STYLE } from "@/components/simulation/chart-theme";
+import {
+  money,
+  type RangeColumn,
+  rangeOf,
+  rangeOfDifference,
+  rangeText,
+  reasonOf,
+  sameSize,
+  signed,
+  STARTING_POINT,
+  UNEVEN_TENTHS,
+} from "@/components/simulation/effects";
+import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
+
+export interface ComparedRun {
+  id: string;
+  label: string;
+}
+
+interface LoadedRun extends ComparedRun {
+  effects: EffectsResponse;
+  sensitivity: SensitivityResponse | null;
+  /** Why there is no range, when there is none. */
+  noRange: string | null;
+}
+
+async function load(run: ComparedRun): Promise<LoadedRun> {
+  let noRange: string | null = null;
+  const [effects, sensitivity] = await Promise.all([
+    getEffects(run.id).catch((error: unknown) => { throw new Error(`${run.label}: ${reasonOf(error)}`); }),
+    getSensitivity(run.id).catch((error: unknown) => { noRange = reasonOf(error); return null; }),
+  ]);
+  return { ...run, effects, sensitivity, noRange };
+}
+
+/** What a run gives in one year for one line: the revenue, or the mean effect on a tenth (0 = all). */
+function valueOf(run: LoadedRun, column: RangeColumn, year: number): number | null {
+  const { data } = run.effects;
+  const tenth = column === "revenue" ? 0 : Number(column.slice("mean_effect_d".length));
+  const i = data.year.findIndex((value, index) => value === year && data.decile[index] === tenth);
+  if (i < 0) return null;
+  return column === "revenue" ? data.revenue[i] : data.mean_effect[i];
+}
+
+/** Number of households in each tenth. */
+function tenthsOf(run: LoadedRun, year: number): number[] {
+  const { data } = run.effects;
+  return data.households.filter((_, i) => data.year[i] === year && data.decile[i] > 0);
+}
+
+const TENTHS = Array.from({ length: 10 }, (_, i) => i + 1);
+const LINES: { label: string; column: RangeColumn; format: (value: number) => string }[] = [
+  { label: "Tax paid by households, before VAT", column: "revenue", format: money },
+  { label: "All households", column: "mean_effect_d0", format: signed },
+  ...TENTHS.map((tenth) => ({
+    label: `Tenth ${tenth}${tenth === 1 ? " (lowest incomes)" : tenth === 10 ? " (highest incomes)" : ""}`,
+    column: `mean_effect_d${tenth}` as const,
+    format: signed,
+  })),
+];
+
+function exportCsv(runs: LoadedRun[], years: number[]) {
+  const lines = [["run", "run_id", "year", "line", "value", "low", "high"].join(",")];
+  for (const run of runs) {
+    for (const year of years) {
+      for (const { label, column } of LINES) {
+        const range = rangeOf(run.sensitivity, column, year);
+        lines.push([run.label, run.id, year, label, valueOf(run, column, year), range?.[0], range?.[1]].map(escapeCsvField).join(","));
+      }
+    }
+  }
+  const url = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "comparison.csv";
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
+  const [loaded, setLoaded] = useState<LoadedRun[] | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [chosenYear, setChosenYear] = useState<number | null>(null);
+
+  useEffect(() => {
+    let current = true;
+    setLoaded(null);
+    setProblem(null);
+    Promise.all(runs.map(load))
+      .then((results) => { if (current) setLoaded(results); })
+      .catch((error: unknown) => { if (current) setProblem(reasonOf(error)); });
+    return () => { current = false; };
+  }, [runs]);
+
+  if (problem) {
+    return <p role="alert" className="text-xs text-red-700">These runs cannot be compared. {problem}.</p>;
+  }
+  if (!loaded) return <p role="status" className="text-xs text-slate-500">Loading the runs…</p>;
+
+  const years = [...new Set(loaded[0].effects.data.year)].filter((year) =>
+    loaded.every((run) => run.effects.data.year.includes(year)));
+  if (years.length === 0) {
+    return <p role="alert" className="text-xs text-red-700">These runs have no year in common.</p>;
+  }
+  const year = chosenYear !== null && years.includes(chosenYear) ? chosenYear : years[0];
+  const [reference, ...others] = loaded;
+  const populations = new Set(loaded.map((run) => run.effects.metadata.population_name));
+  const bars = TENTHS.map((tenth) => ({
+    tenth,
+    ...Object.fromEntries(loaded.map((run) => [run.id, valueOf(run, `mean_effect_d${tenth}`, year)])),
+  }));
+
+  return (
+    <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-3">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm font-semibold text-slate-900">Effect on household income</p>
+        <div className="flex items-center gap-2">
+          <Select
+            aria-label="Year compared"
+            className="w-24"
+            value={String(year)}
+            onChange={(event) => { setChosenYear(Number(event.target.value)); }}
+          >
+            {years.map((value) => <option key={value} value={value}>{value}</option>)}
+          </Select>
+          <Button variant="outline" size="sm" onClick={() => { exportCsv(loaded, years); }}>
+            <Download className="mr-1 h-3.5 w-3.5" />
+            Export CSV
+          </Button>
+        </div>
+      </div>
+
+      {populations.size > 1 ? (
+        <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
+          These runs use different populations: their differences do not come from the policies alone.
+        </p>
+      ) : null}
+
+      {loaded.every((run) => sameSize(tenthsOf(run, year))) ? null : (
+        <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">{UNEVEN_TENTHS}</p>
+      )}
+
+      <p className="text-xs text-slate-700">{STARTING_POINT}</p>
+      <p className="text-xs text-slate-500">
+        Income with each policy minus income with no carbon tax, in euros per household and year, by tenth of
+        households from the lowest incomes (1) to the highest (10)
+      </p>
+      <div className="h-64">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={bars} margin={{ top: 4, bottom: 0 }} barGap={2}>
+            <CartesianGrid {...GRID_PROPS} vertical={false} />
+            <XAxis dataKey="tenth" tick={AXIS_TICK} tickLine={false} axisLine={false} />
+            <YAxis tick={AXIS_TICK} tickLine={false} axisLine={false} tickFormatter={signed} width={56} />
+            <ReferenceLine y={0} stroke={AXIS_TICK.fill} />
+            <Tooltip
+              contentStyle={TOOLTIP_STYLE}
+              labelFormatter={(tenth) => `Tenth ${String(tenth)}`}
+              formatter={(value) => signed(Number(value))}
+            />
+            <Legend
+              wrapperStyle={{ fontSize: 12 }}
+              formatter={(label: string) => <span className="text-slate-700">{label}</span>}
+            />
+            {loaded.map((run, i) => (
+              <Bar key={run.id} dataKey={run.id} name={run.label} fill={CHART_COLORS[i]} maxBarSize={16} isAnimationActive={false} />
+            ))}
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full text-right text-xs tabular-nums">
+          <thead className="align-bottom text-slate-500">
+            <tr>
+              <th className="text-left font-medium">{year}</th>
+              {loaded.map((run) => <th key={run.id} className="pl-3 font-medium">{run.label}</th>)}
+              {others.map((run) => (
+                <th key={run.id} className="pl-3 font-medium">{run.label} minus {reference.label}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {LINES.map(({ label, column, format }) => (
+              <tr key={column} className="border-t border-slate-100 align-top">
+                <td className="py-1 text-left text-slate-700">{label}</td>
+                {loaded.map((run) => (
+                  <Cell key={run.id} value={valueOf(run, column, year)} format={format} range={rangeText(rangeOf(run.sensitivity, column, year), format)} />
+                ))}
+                {others.map((run) => {
+                  const [value, before] = [valueOf(run, column, year), valueOf(reference, column, year)];
+                  return (
+                    <Cell
+                      key={run.id}
+                      value={value === null || before === null ? null : value - before}
+                      format={format}
+                      range={rangeText(rangeOfDifference(run.sensitivity, reference.sensitivity, column, year), format)}
+                    />
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <p className="text-xs text-slate-500">
+        Ranges run from the lowest to the highest result when one documented input changes at a time. They are not
+        confidence intervals. For a difference, the same input changes in both runs.
+        {loaded.map((run) => (run.noRange ? ` No range for ${run.label}: ${run.noRange}.` : ""))}
+      </p>
+    </div>
+  );
+}
+
+function Cell({ value, format, range }: { value: number | null; format: (value: number) => string; range: string | null }) {
+  return (
+    <td className="whitespace-nowrap py-1 pl-3">
+      {value === null ? "—" : format(value)}
+      {range ? <span className="block text-slate-500">{range}</span> : null}
+    </td>
+  );
+}

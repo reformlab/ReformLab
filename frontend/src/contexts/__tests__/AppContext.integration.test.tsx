@@ -58,9 +58,13 @@ vi.mock("@/api/data-fusion", () => ({
   listDataSources: vi.fn(),
   listMergeMethods: vi.fn(),
   generatePopulation: vi.fn(),
+  getDataSourcePreview: vi.fn(),
+  getDataSourceProfile: vi.fn(),
 }));
 vi.mock("@/api/runs", () => ({ runScenario: vi.fn() }));
 vi.mock("@/api/indicators", () => ({
+  getEffects: vi.fn(() => new Promise(() => {})),
+  getSensitivity: vi.fn(() => new Promise(() => {})),
   getIndicators: vi.fn(),
   comparePortfolios: vi.fn(),
 }));
@@ -88,6 +92,7 @@ vi.mock("@/hooks/useScenarioPersistence", () => ({
 
 // Imports after vi.mock hoisting
 import { login } from "@/api/auth";
+import type { PopulationLibraryItem, TemplateDetailResponse, TemplateListItem } from "@/api/types";
 import { listPopulations } from "@/api/populations";
 import { listTemplates, getTemplate } from "@/api/templates";
 import { listResults } from "@/api/results";
@@ -142,19 +147,15 @@ function renderAppWithStateAccess() {
 function setupDefaultMocks() {
   vi.mocked(login).mockResolvedValue({ token: "test-token" });
   vi.mocked(listPopulations).mockResolvedValue([
-    { id: "fr-synthetic-2024", name: "FR Synthetic 2024", shortName: "FR Synthetic 2024" },
-    { id: "fr-household-2023", name: "FR Household 2023", shortName: "FR Household 2023" },
-  ]);
+    { id: "fr-synthetic-2024", name: "FR Synthetic 2024", },
+    { id: "fr-household-2023", name: "FR Household 2023" },
+  ] as PopulationLibraryItem[]);
   vi.mocked(listTemplates).mockResolvedValue([
-    { id: "carbon-tax", name: "Carbon Tax", type: "carbon-tax", category_id: "carbon" },
-  ]);
+    { id: "carbon-tax", name: "Carbon Tax", type: "carbon_tax", category_id: "carbon", parameter_groups: [] },
+  ] as unknown as TemplateListItem[]);
   vi.mocked(getTemplate).mockResolvedValue({
-    parameters: [],
-    defaultValues: {},
     default_policy: {},
-    policy_types: [],
-    policy_schema: {},
-  });
+  } as unknown as TemplateDetailResponse);
   vi.mocked(listResults).mockResolvedValue([]);
   vi.mocked(listPortfolios).mockResolvedValue([]);
   vi.mocked(listDataSources).mockResolvedValue({});
@@ -519,7 +520,7 @@ describe("Story 27.13: AppContext naming-state hardening", () => {
     // This should NOT trigger a rename because it's an implicit selection
     await waitFor(() => {
       // Verify default selection happened
-      expect(getState().selectedPopulationId).toBe("fr-synthetic-2024");
+      expect(getState().selectedPopulationId).toBe("fr-deciles-2017");
     });
 
     // Assert: Name is still "My Scenario" (not auto-renamed)
@@ -579,7 +580,7 @@ describe("Story 27.13: AppContext naming-state hardening", () => {
 
     // Wait for default selection to complete
     await waitFor(() => {
-      expect(getState().selectedPopulationId).toBe("fr-synthetic-2024");
+      expect(getState().selectedPopulationId).toBe("fr-deciles-2017");
     });
 
     // Verify name is still "My Scenario" after default selection

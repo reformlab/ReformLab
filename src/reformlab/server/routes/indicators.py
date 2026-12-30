@@ -9,7 +9,13 @@ from typing import TYPE_CHECKING, Any
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from reformlab.server.dependencies import ResultCache, get_result_cache, get_result_store
+from reformlab.data.weights import WEIGHT_COLUMN
+from reformlab.server.dependencies import (
+    ResultCache,
+    get_population_resolver,
+    get_result_cache,
+    get_result_store,
+)
 from reformlab.server.models import (
     ComparisonData,
     ComparisonRequest,
@@ -22,7 +28,9 @@ from reformlab.server.models import (
 from reformlab.server.result_store import ResultNotFound
 
 if TYPE_CHECKING:
-    from reformlab.server.result_store import ResultStore
+    from reformlab.interfaces.api import SimulationResult
+    from reformlab.server.population_resolver import PopulationResolver
+    from reformlab.server.result_store import ResultMetadata, ResultStore
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +52,192 @@ def _indicator_result_to_response(
         metadata=result.metadata,
         warnings=result.warnings,
         excluded_count=result.excluded_count,
+    )
+
+
+def _metadata_or_404(run_id: str, store: ResultStore) -> ResultMetadata:
+    """Return the run's metadata, or raise a 404 when the run is unknown."""
+    try:
+        return store.get_metadata(run_id)
+    except ResultNotFound:
+        raise HTTPException(
+            status_code=404,
+            detail={
+                "what": f"Run '{run_id}' not found",
+                "why": "No metadata record exists for this run_id",
+                "fix": "Check the run_id and ensure the simulation has been executed",
+            },
+        )
+
+
+def _result_or_409(run_id: str, cache: ResultCache, store: ResultStore) -> SimulationResult:
+    """Return the run's result, or raise a 409 when its households are gone."""
+    result = cache.get_or_load(run_id, store)
+    if result is None or result.panel_output is None:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "what": f"Run '{run_id}' data is not available",
+                "why": "The simulation result has been evicted from the in-memory cache",
+                "fix": "Re-run the simulation or select runs with data_available=true",
+            },
+        )
+    return result
+
+
+@router.post("/effects", response_model=IndicatorResponse)
+async def compute_effects(
+    body: IndicatorRequest,
+    cache: ResultCache = Depends(get_result_cache),
+    store: ResultStore = Depends(get_result_store),
+    resolver: PopulationResolver = Depends(get_population_resolver),
+) -> IndicatorResponse:
+    """Mean change in household income, by year and tenth of income (0 = all households)."""
+    from reformlab.indicators.effects import household_effects
+    from reformlab.server.population_resolver import PopulationResolutionError
+
+    metadata = _metadata_or_404(body.run_id, store)
+    result = _result_or_409(body.run_id, cache, store)
+    assert result.panel_output is not None
+    try:
+        rows = household_effects(result.panel_output.table)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "what": f"No effect on households for run '{body.run_id}'",
+                "why": str(exc),
+                "fix": "Run a carbon tax on a population with one row per household",
+            },
+        ) from exc
+    try:
+        about = resolver.resolve(metadata.population_id or "").metadata
+    except PopulationResolutionError:  # deleted since the run: the figures still hold
+        about = {}
+    fiscal = result.indicators("fiscal", by_year=True).to_table().to_pylist()
+    revenue = {row["year"]: row["value"] for row in fiscal if row["metric"] == "revenue"}
+    return IndicatorResponse(
+        indicator_type="effects",
+        data={
+            **{key: [row[key] for row in rows] for key in rows[0]},
+            "revenue": [revenue.get(row["year"]) for row in rows],
+        },
+        metadata={
+            "population_name": about.get("name") or metadata.population_id,
+            "population_years": about.get("years") or [],
+            # Without weights, revenue covers the rows of the file, not a country.
+            "weighted": WEIGHT_COLUMN in result.panel_output.table.column_names,
+        },
+        warnings=[],
+        excluded_count=0,
+    )
+
+
+@router.post("/sensitivity", response_model=IndicatorResponse)
+async def compute_sensitivity(
+    body: IndicatorRequest,
+    cache: ResultCache = Depends(get_result_cache),
+    store: ResultStore = Depends(get_result_store),
+    resolver: PopulationResolver = Depends(get_population_resolver),
+) -> IndicatorResponse:
+    """Rerun carbon taxes with each documented variant of the population's inputs."""
+    from reformlab.computation.types import deserialize_policy
+    from reformlab.governance.hashing import hash_file
+    from reformlab.interfaces.api import load_population
+    from reformlab.interfaces.errors import ConfigurationError
+    from reformlab.server.population_resolver import PopulationResolutionError
+    from reformlab.templates.carbon_tax import (
+        SENSITIVITY_FILE,
+        carbon_tax_sensitivity,
+        load_variants,
+    )
+    from reformlab.templates.schema import CarbonTaxParameters
+
+    metadata = _metadata_or_404(body.run_id, store)
+    result = cache.get_or_load(body.run_id, store)
+
+    def unavailable(why: str, fix: str) -> HTTPException:
+        what = f"No sensitivity range for run '{body.run_id}'"
+        return HTTPException(status_code=422, detail={"what": what, "why": why, "fix": fix})
+
+    if result is None or metadata.status != "completed":
+        raise unavailable("It needs a completed run", "Run the simulation again")
+    recorded_policy = result.manifest.policy
+    entries: list[dict[str, Any]] = [{"policy_type": metadata.policy_type, "policy": recorded_policy}]
+    if metadata.run_kind == "portfolio":
+        entries = recorded_policy.get("policies", [])
+    if not entries:
+        raise unavailable("This run did not record its policies", "Run the simulation again")
+    policies: list[CarbonTaxParameters] = []
+    for entry in entries:
+        policy = deserialize_policy(entry["policy"], entry["policy_type"])
+        if not isinstance(policy, CarbonTaxParameters):
+            raise unavailable("Only carbon taxes have one", "Select a run with only carbon taxes")
+        policies.append(policy)
+    try:
+        data_path = resolver.resolve(metadata.population_id or "").data_path
+    except PopulationResolutionError as exc:
+        raise unavailable(str(exc.args[0]["why"]), "Restore the population, then retry") from exc
+    variants_path = data_path.parent / SENSITIVITY_FILE
+    if not variants_path.exists():
+        raise unavailable(
+            f"Population '{metadata.population_id}' documents no alternative inputs",
+            f"Use a population with a {SENSITIVITY_FILE} file, such as fr-deciles-2017",
+        )
+
+    recorded = result.manifest.data_hashes.get("population")
+    if recorded is None:
+        raise unavailable(
+            "This run did not record which version of the population file it used",
+            "Run the simulation again",
+        )
+    if not data_path.exists() or recorded != hash_file(data_path):
+        raise unavailable(
+            "The population file is not the one this run used, so the range would not match it",
+            "Run the simulation again",
+        )
+
+    years = range(metadata.start_year, metadata.end_year + 1)
+    try:
+        population = load_population(data_path).tables["default"]
+        variants = load_variants(variants_path)
+        outcomes = {
+            year: carbon_tax_sensitivity(population, policies, year, variants) for year in years
+        }
+    except (ValueError, KeyError, ConfigurationError) as exc:
+        raise unavailable(str(exc), f"Correct the population or its {SENSITIVITY_FILE}") from exc
+    rows: list[dict[str, Any]] = []
+    for year in years:
+        for outcome in outcomes[year]:
+            rows.append(
+                {
+                    "year": year,
+                    "variant": outcome.variant.name,
+                    "label": outcome.variant.label,
+                    "source": outcome.variant.source,
+                    "revenue": outcome.revenue,
+                    "mean_tax": outcome.mean_tax,
+                    "mean_effect_d0": outcome.mean_effect,
+                    **{
+                        f"mean_tax_d{i}": value
+                        for i, value in enumerate(outcome.mean_tax_by_decile, start=1)
+                    },
+                    **{
+                        f"mean_effect_d{i}": value
+                        for i, value in enumerate(outcome.mean_effect_by_decile, start=1)
+                    },
+                }
+            )
+
+    return IndicatorResponse(
+        indicator_type="sensitivity",
+        data={key: [row[key] for row in rows] for key in rows[0]},
+        metadata={
+            "population_id": metadata.population_id,
+            "reading": "range of sensitivity to documented inputs, not a confidence interval",
+        },
+        warnings=[],
+        excluded_count=0,
     )
 
 
@@ -76,29 +270,10 @@ async def compute_indicator(
         )
 
     # Step 1: Check ResultStore metadata (404 if completely unknown)
-    try:
-        store.get_metadata(body.run_id)
-    except ResultNotFound:
-        raise HTTPException(
-            status_code=404,
-            detail={
-                "what": f"Run '{body.run_id}' not found",
-                "why": "No metadata record exists for this run_id",
-                "fix": "Check the run_id and ensure the simulation has been executed",
-            },
-        )
+    _metadata_or_404(body.run_id, store)
 
     # Step 2: Check cache or disk (409 if no panel data)
-    result = cache.get_or_load(body.run_id, store)
-    if result is None or result.panel_output is None:
-        raise HTTPException(
-            status_code=409,
-            detail={
-                "what": f"Run '{body.run_id}' data is not available",
-                "why": "The simulation result has been evicted from the in-memory cache",
-                "fix": "Re-run the simulation or select runs with data_available=true",
-            },
-        )
+    result = _result_or_409(body.run_id, cache, store)
 
     kwargs: dict[str, Any] = {}
     if indicator_type == "distributional":

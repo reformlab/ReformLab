@@ -292,41 +292,19 @@ describe("WorkflowNavRail - Not started state (Story 27.6)", () => {
     expect(screen.getByTestId("step-indicator-results")).not.toHaveClass("bg-emerald-500");
   });
 
-  it("shows green for Investment Decisions when explicitly skipped (investmentDecisionsEnabled=false with touched)", () => {
-    // User explicitly skipped investment decisions
-    const scenarioWithSkip = {
+  it("shows the Scenario stage green once visited with a valid range of years", () => {
+    const scenario = (startYear: number, endYear: number, engine: boolean) => ({
       id: "s1", name: "S", version: "1.0", status: "ready", isBaseline: false,
       baselineRef: null, portfolioName: null, populationIds: ["fr-synthetic-2024"],
-      engineConfig: {
-        startYear: 2025, endYear: 2030, seed: null,
-        investmentDecisionsEnabled: false, // Explicit false = skipped
-        logitModel: null, discountRate: 0.03,
-      },
+      engineConfig: { startYear, endYear, seed: null, investmentDecisionsEnabled: null, logitModel: null, discountRate: 0.03 },
       policyType: null, lastRunId: null,
-      stageTouched: { population: true, engine: true }, // Engine touched (decisions skipped)
-    };
-    render(<WorkflowNavRail {...baseProps({ activeScenario: scenarioWithSkip })} />);
-
-    // Engine (stage 3) should be green (explicitly skipped)
+      stageTouched: { population: true, engine },
+    });
+    const { rerender } = render(<WorkflowNavRail {...baseProps({ activeScenario: scenario(2025, 2030, true) })} />);
     expect(screen.getByTestId("step-indicator-engine")).toHaveClass("bg-emerald-500");
-  });
-
-  it("does NOT show green for Investment Decisions when null (not started)", () => {
-    // User never touched investment decisions (null = not started)
-    const scenarioWithNullDecisions = {
-      id: "s1", name: "S", version: "1.0", status: "ready", isBaseline: false,
-      baselineRef: null, portfolioName: null, populationIds: ["fr-synthetic-2024"],
-      engineConfig: {
-        startYear: 2025, endYear: 2030, seed: null,
-        investmentDecisionsEnabled: null, // null = not started
-        logitModel: null, discountRate: 0.03,
-      },
-      policyType: null, lastRunId: null,
-      stageTouched: { population: true }, // Only population touched, not engine
-    };
-    render(<WorkflowNavRail {...baseProps({ activeScenario: scenarioWithNullDecisions })} />);
-
-    // Engine should NOT be green
+    rerender(<WorkflowNavRail {...baseProps({ activeScenario: scenario(2030, 2025, true) })} />);
+    expect(screen.getByTestId("step-indicator-engine")).not.toHaveClass("bg-emerald-500");
+    rerender(<WorkflowNavRail {...baseProps({ activeScenario: scenario(2025, 2030, false) })} />);
     expect(screen.getByTestId("step-indicator-engine")).not.toHaveClass("bg-emerald-500");
   });
 });

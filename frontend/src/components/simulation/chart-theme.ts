@@ -5,8 +5,7 @@
  * Story 18.8: Chart polish and color palette refinement.
  *
  * Centralizes all Recharts styling to ensure visual consistency across
- * DistributionalChart, MultiRunChart, TransitionChart,
- * PopulationDistributionChart, and YearDetailPanel.
+ * RunEffects, TransitionChart and YearDetailPanel.
  */
 
 import { brand } from "@/lib/brand-tokens";
@@ -15,14 +14,16 @@ import { brand } from "@/lib/brand-tokens";
 // Color palettes (CSS custom properties — defined in index.css :root)
 // ============================================================================
 
-/** Series colors for comparison charts (max 5 scenarios). */
+/** Series colors for comparison charts (max 5 scenarios).
+ * The order keeps neighbours apart for color-blind readers: blue next to violet is not. */
 export const CHART_COLORS = [
   "var(--chart-baseline)", // index 0 — baseline (slate-400)
   "var(--chart-reform-a)", // index 1 (blue-500)
-  "var(--chart-reform-b)", // index 2 (violet-500)
-  "var(--chart-reform-c)", // index 3 (emerald-500)
-  "var(--chart-reform-d)", // index 4 (amber-500)
+  "var(--chart-reform-d)", // index 2 (amber-500)
+  "var(--chart-reform-b)", // index 3 (violet-500)
+  "var(--chart-reform-c)", // index 4 (emerald-500)
 ] as const;
+
 
 /** Extended palette for decision/transition charts (6 colors). */
 export const DECISION_COLORS = [

@@ -30,7 +30,7 @@ vi.mock("@/api/templates", () => ({ listTemplates: vi.fn(), getTemplate: vi.fn()
 vi.mock("@/api/scenarios", () => ({ listScenarios: vi.fn(), getScenario: vi.fn(), createScenario: vi.fn(), cloneScenario: vi.fn(), deleteScenario: vi.fn() }));
 vi.mock("@/api/results", () => ({ listResults: vi.fn(), getResult: vi.fn(), deleteResult: vi.fn(), exportResultCsv: vi.fn(), exportResultParquet: vi.fn() }));
 vi.mock("@/api/portfolios", () => ({ listPortfolios: vi.fn(), createPortfolio: vi.fn(), deletePortfolio: vi.fn(), validatePortfolio: vi.fn() }));
-vi.mock("@/api/data-fusion", () => ({ listDataSources: vi.fn(), listMergeMethods: vi.fn(), generatePopulation: vi.fn() }));
+vi.mock("@/api/data-fusion", () => ({ listDataSources: vi.fn(), listMergeMethods: vi.fn(), generatePopulation: vi.fn(), getDataSourcePreview: vi.fn(), getDataSourceProfile: vi.fn() }));
 vi.mock("@/api/runs", () => ({ runScenario: vi.fn() }));
 vi.mock("@/api/indicators", () => ({ getIndicators: vi.fn(), comparePortfolios: vi.fn() }));
 vi.mock("@/api/decisions", () => ({ getDecisionSummary: vi.fn() }));
@@ -190,8 +190,7 @@ describe("App", () => {
 
       await waitFor(() => {
         // Breadcrumb shows "Results > Comparison"
-        expect(screen.getByText(/results/i)).toBeInTheDocument();
-        expect(screen.getByText(/comparison/i)).toBeInTheDocument();
+        expect(screen.getByText("Results").parentElement).toHaveTextContent("Results/Comparison");
       });
     });
 
@@ -213,8 +212,7 @@ describe("App", () => {
 
       await waitFor(() => {
         // Breadcrumb shows "Results > Overview"
-        expect(screen.getByText(/results/i)).toBeInTheDocument();
-        expect(screen.getByText(/overview/i)).toBeInTheDocument();
+        expect(screen.getByText("Results").parentElement).toHaveTextContent("Results/Overview");
       });
     });
 
@@ -236,8 +234,7 @@ describe("App", () => {
 
       await waitFor(() => {
         // Breadcrumb shows "Results > Runner"
-        expect(screen.getByText(/results/i)).toBeInTheDocument();
-        expect(screen.getByText(/runner/i)).toBeInTheDocument();
+        expect(screen.getByText("Results").parentElement).toHaveTextContent("Results/Runner");
       });
     });
   });

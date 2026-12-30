@@ -7,7 +7,12 @@ import { toast } from "sonner";
 
 import { ApiError } from "@/api/client";
 import { clonePortfolio, createPortfolio, getPortfolio, updatePortfolio } from "@/api/portfolios";
-import type { Category, CompositionEntry, PortfolioConflict } from "@/api/types";
+import type {
+  Category,
+  CompositionEntry,
+  PortfolioConflict,
+  PortfolioDetailResponse,
+} from "@/api/types";
 import type { Template } from "@/data/mock-data";
 import { usePortfolioDialog } from "../usePortfolioDialog";
 
@@ -224,7 +229,7 @@ describe("usePortfolioDialog — save mode", () => {
 
   it("updates an existing portfolio when the loaded ref matches", async () => {
     mockLoadedRef.current = "existing-portfolio";
-    mockUpdatePortfolio.mockResolvedValue(undefined);
+    mockUpdatePortfolio.mockResolvedValue({} as PortfolioDetailResponse);
 
     const { result } = renderHook(() =>
       usePortfolioDialog("save", {
@@ -537,7 +542,7 @@ describe("usePortfolioDialog — clone mode", () => {
   });
 
   it("clones a portfolio successfully", async () => {
-    mockClonePortfolio.mockResolvedValue(undefined);
+    mockClonePortfolio.mockResolvedValue({} as PortfolioDetailResponse);
 
     const { result } = renderHook(() =>
       usePortfolioDialog("clone", {

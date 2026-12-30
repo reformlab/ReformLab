@@ -11,4 +11,4 @@ Key distributions:
   heating_type: 5 unique values: ['electric', 'oil', 'gas', 'heat_pump', 'wood']
   vehicle_type: 3 unique values: ['Diesel', 'Electrique', 'Essence']
   energy_consumption: min=5200.0, max=12000.0, mean=8586.7
-  carbon_emissions: min=169.0, max=3264.0, mean=1014.3
+  carbon_emissions (tCO2/year): min=0.169, max=3.264, mean=1.014

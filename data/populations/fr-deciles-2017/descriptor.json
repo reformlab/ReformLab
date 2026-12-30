@@ -1,0 +1,21 @@
+{
+  "asset_id": "fr-deciles-2017",
+  "data_file": "data.csv",
+  "name": "French households by standard of living, 2017",
+  "description": "Ten average households, one per tenth of the standard of living, each standing for 2.9 million French households. Built from published INSEE and SDES statistics.",
+  "data_class": "structural",
+  "origin": "open-official",
+  "access_mode": "bundled",
+  "trust_status": "exploratory",
+  "source_url": "https://www.insee.fr/fr/statistiques/4648335",
+  "license": "Licence Ouverte 2.0 (Etalab) for INSEE data",
+  "version": "1.0.0",
+  "geographic_coverage": ["FR"],
+  "years": [2017],
+  "intended_use": "National revenue and average effect by tenth of a carbon tax on household fuels.",
+  "redistribution_allowed": true,
+  "redistribution_notes": "Cite: Source INSEE, SDES. See _sources.md.",
+  "update_cadence": "",
+  "quality_notes": "Averages only: it cannot show winners and losers within a tenth. See _sources.md for the method and the comparison with published results.",
+  "references": ["https://www.insee.fr/fr/statistiques/4648335", "https://www.statistiques.developpement-durable.gouv.fr/bilan-energetique-de-la-france-pour-2017"]
+}

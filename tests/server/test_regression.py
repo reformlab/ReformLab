@@ -390,11 +390,11 @@ class TestUploadedPopulationLiveExecution:
         # Create uploaded directory and population with missing columns
         uploaded_dir = data_dir / "uploaded"
         uploaded_dir.mkdir()
-        # Missing disposable_income and carbon_tax
+        # Missing income
         (uploaded_dir / "bad-schema-upload.csv").write_text(
-            "household_id,income\n"
-            "1,50000\n"
-            "2,60000\n",
+            "household_id,emissions\n"
+            "1,2.5\n"
+            "2,3.5\n",
             encoding="utf-8",
         )
 
@@ -415,8 +415,7 @@ class TestUploadedPopulationLiveExecution:
         assert result.id == "population-executable"
         assert result.passed is False
         assert "Missing required columns" in result.message
-        assert "disposable_income" in result.message
-        assert "carbon_tax" in result.message
+        assert "income" in result.message
 
 
 # ---------------------------------------------------------------------------

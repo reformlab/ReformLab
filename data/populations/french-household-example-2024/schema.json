@@ -10,6 +10,6 @@
     {"name": "vehicle_type", "type": "string", "required": false},
     {"name": "vehicle_age", "type": "int64", "required": false},
     {"name": "energy_consumption", "type": "double", "required": false},
-    {"name": "carbon_emissions", "type": "double", "required": false}
+    {"name": "carbon_emissions", "type": "double", "required": false, "unit": "tCO2/year", "description": "Emissions from home energy use only (no transport)"}
   ]
 }

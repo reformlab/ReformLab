@@ -29,6 +29,11 @@ vi.mock("@/contexts/AppContext", () => ({
   useAppState: vi.fn(),
 }));
 
+vi.mock("@/api/templates", () => ({
+  getTemplate: vi.fn().mockResolvedValue({ parameter_groups: [], default_policy: {} }),
+  createBlankPolicy: vi.fn(),
+}));
+
 vi.mock("@/api/categories", () => ({
   listCategories: vi.fn(),
 }));
@@ -56,6 +61,8 @@ vi.mock("sonner", () => ({
 
 import { useAppState } from "@/contexts/AppContext";
 import { listCategories } from "@/api/categories";
+import { getTemplate } from "@/api/templates";
+import type { TemplateDetailResponse } from "@/api/types";
 import { PoliciesStageScreen } from "../PoliciesStageScreen";
 
 // ============================================================================
@@ -148,7 +155,7 @@ function mockUseAppState() {
     activeScenario: null,
     updateScenarioField: vi.fn(),
     setSelectedPortfolioName: vi.fn(),
-  };
+  } as unknown as ReturnType<typeof useAppState>;
 }
 
 // ============================================================================
@@ -504,6 +511,10 @@ describe("Story 25.1 - Regression tests", () => {
   });
 
   it("templates can be added as multiple instances (Story 25.2)", async () => {
+    vi.mocked(getTemplate).mockResolvedValue({
+      parameter_groups: [],
+      default_policy: {},
+    } as unknown as TemplateDetailResponse);
     const user = userEvent.setup();
     const { container } = render(<PoliciesStageScreen />);
 

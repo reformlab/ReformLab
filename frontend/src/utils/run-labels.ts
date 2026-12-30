@@ -7,7 +7,7 @@
  * Consolidates duplicate policyLabel helpers from ResultsListPanel and ResultDetailView.
  */
 
-import type { ResultListItem, ResultDetailResponse } from "@/api/types";
+import type { ResultListItem } from "@/api/types";
 
 /**
  * Returns a human-readable label for a run's policy/template/portfolio.
@@ -27,7 +27,9 @@ import type { ResultListItem, ResultDetailResponse } from "@/api/types";
  * @example policyLabel({ run_kind: "scenario" }) // "Scenario run"
  */
 export function policyLabel(
-  run: Pick<ResultListItem | ResultDetailResponse, "portfolio_name" | "template_name" | "run_kind">,
+  run: {
+    [K in "portfolio_name" | "template_name" | "run_kind"]?: ResultListItem[K] | null;
+  },
 ): string {
   if (run.portfolio_name) return run.portfolio_name;
   if (run.template_name) return run.template_name;

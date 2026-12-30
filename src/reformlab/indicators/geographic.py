@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING
 import pyarrow as pa
 import pyarrow.compute as pc
 
+from reformlab.data.weights import WEIGHT_COLUMN, aggregate_field
 from reformlab.indicators.types import (
     GeographicConfig,
     IndicatorResult,
@@ -208,7 +209,6 @@ def aggregate_by_region(
         raise ValueError("Table must have 'year' column when group_by_year=True.")
 
     group_keys = [region_field, "year"] if group_by_year else [region_field]
-    grouped = table.group_by(group_keys)
     result_tables: list[pa.Table] = []
 
     for field_name in numeric_fields:
@@ -221,17 +221,7 @@ def aggregate_by_region(
         if not (pa.types.is_floating(field_type) or pa.types.is_integer(field_type)):
             continue
 
-        # Compute aggregations (including grouped approximate median) in one pass.
-        agg_result = grouped.aggregate(
-            [
-                (field_name, "count"),
-                (field_name, "sum"),
-                (field_name, "mean"),
-                (field_name, "approximate_median"),
-                (field_name, "min"),
-                (field_name, "max"),
-            ]
-        )
+        agg_result = aggregate_field(table, group_keys, field_name)
 
         # Build one normalized result table per field.
         column_dict: dict[str, pa.Array] = {
@@ -343,9 +333,9 @@ def compute_geographic_indicators(
         for w in warning_list:
             captured_warnings.append(str(w.message))
 
-    # Identify numeric fields (exclude household_id, year, region_field)
+    # Identify numeric fields (exclude identifiers, the weight and region_field)
     numeric_fields = []
-    exclude_fields = {"household_id", "year", config.region_field}
+    exclude_fields = {"household_id", "year", WEIGHT_COLUMN, config.region_field}
 
     for field_name in table_with_regions.column_names:
         if field_name in exclude_fields:

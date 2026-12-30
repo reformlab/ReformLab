@@ -65,7 +65,7 @@ export function InvestmentDecisionsAccordion({ config, onEngineConfigChange }: I
           <p className="text-xs text-slate-500">Model household technology adoption</p>
         </div>
         <Switch
-          checked={config.investmentDecisionsEnabled}
+          checked={config.investmentDecisionsEnabled ?? false}
           onChange={(e) => handleToggle(e.target.checked)}
           aria-label="Toggle investment decisions"
         />

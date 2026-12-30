@@ -34,11 +34,15 @@ from reformlab.server.models import (
     ValidatePortfolioRequest,
     ValidatePortfolioResponse,
 )
+from reformlab.templates.portfolios.exceptions import PortfolioError
 from reformlab.templates.registry import RegistryError
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+# What reading a saved policy set may raise
+_CANNOT_LOAD = (KeyError, FileNotFoundError, ValueError, RegistryError, PortfolioError)
 
 # ---------------------------------------------------------------------------
 # Validation helpers
@@ -275,12 +279,12 @@ def _build_policy_config(req: PortfolioPolicyRequest) -> Any:
         allowed -= {"rate_schedule", "exemptions", "thresholds", "covered_categories"}
         for k, v in req.extra_params.items():
             if k in allowed:
-                extra[k] = v
+                extra[k] = tuple(v) if isinstance(v, list) else v
 
     policy = params_cls(
         rate_schedule=rate_schedule,
-        exemptions=tuple(req.exemptions),  # type: ignore[arg-type]
-        thresholds=tuple(req.thresholds),  # type: ignore[arg-type]
+        exemptions=tuple(req.exemptions),
+        thresholds=tuple(req.thresholds),
         covered_categories=tuple(req.covered_categories),
         **extra,
     )
@@ -338,7 +342,9 @@ def _build_portfolio(name: str, description: str, resolution_strategy: str,
     return portfolio
 
 
-def _portfolio_to_detail(name: str, portfolio: Any, version_id: str, metadata: dict[str, Any] | None = None) -> PortfolioDetailResponse:
+def _portfolio_to_detail(
+    name: str, portfolio: Any, version_id: str, metadata: dict[str, Any] | None = None
+) -> PortfolioDetailResponse:
     """Convert a PolicyPortfolio domain object to a PortfolioDetailResponse.
 
     Story 25.4: Accepts optional metadata dict containing UI-layer fields
@@ -484,7 +490,7 @@ async def list_portfolios() -> list[PortfolioListItem]:
                 version_id=entry.latest_version,
                 policy_count=portfolio.policy_count,
             ))
-        except (KeyError, FileNotFoundError, ValueError, RegistryError):
+        except _CANNOT_LOAD:
             logger.warning("event=list_portfolios_skip name=%s reason=load_error", name)
             continue
     return result
@@ -499,7 +505,7 @@ async def get_portfolio(name: str) -> PortfolioDetailResponse:
     registry = get_registry()
     try:
         portfolio = registry.get(name)
-    except (KeyError, FileNotFoundError, ValueError, RegistryError) as exc:
+    except _CANNOT_LOAD as exc:
         raise HTTPException(
             status_code=404,
             detail={
@@ -512,7 +518,7 @@ async def get_portfolio(name: str) -> PortfolioDetailResponse:
     # Confirm it's actually a portfolio
     try:
         entry_type = registry.get_entry_type(name)
-    except (KeyError, FileNotFoundError, ValueError, RegistryError):
+    except _CANNOT_LOAD:
         entry_type = "portfolio"
 
     if entry_type != "portfolio":
@@ -595,7 +601,7 @@ async def update_portfolio(name: str, body: UpdatePortfolioRequest) -> Portfolio
 
     try:
         entry_type = registry.get_entry_type(name)
-    except (KeyError, FileNotFoundError, ValueError, RegistryError):
+    except _CANNOT_LOAD:
         entry_type = "portfolio"
 
     if entry_type != "portfolio":
@@ -654,7 +660,7 @@ async def delete_portfolio(name: str) -> None:
     # Confirm it's a portfolio before deleting — fail-closed on registry error
     try:
         entry_type = registry.get_entry_type(name)
-    except (KeyError, FileNotFoundError, ValueError, RegistryError):
+    except _CANNOT_LOAD:
         entry_type = "unknown"
 
     if entry_type != "portfolio":
@@ -692,7 +698,7 @@ async def clone_portfolio(name: str, body: ClonePortfolioRequest) -> PortfolioDe
     # Verify source is a portfolio
     try:
         entry_type = registry.get_entry_type(name)
-    except (KeyError, FileNotFoundError, ValueError, RegistryError):
+    except _CANNOT_LOAD:
         entry_type = "portfolio"
 
     if entry_type != "portfolio":

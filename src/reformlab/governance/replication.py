@@ -916,9 +916,20 @@ def reproduce_from_package(
     # ── Runtime import to avoid circular dependencies ─────────────────────────
     from reformlab.interfaces.api import ScenarioConfig, run_scenario  # noqa: PLC0415
 
+    policy, policy_type = package.policy, package.policy.get("policy_type")
+    recorded_set = policy.get("policies")
+    if recorded_set is not None:
+        if len(recorded_set) != 1:
+            raise ReplicationPackageError(
+                f"The package holds a set of {len(recorded_set)} policies; "
+                "only a run of one policy can be reproduced"
+            )
+        policy, policy_type = recorded_set[0]["policy"], recorded_set[0]["policy_type"]
+
     config = ScenarioConfig(
         template_name="reproduction",
-        policy=package.policy,
+        policy=policy,
+        policy_type=policy_type,
         start_year=start_year,
         end_year=end_year,
         seed=seed,

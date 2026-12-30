@@ -13,8 +13,16 @@ from __future__ import annotations
 
 import warnings
 
+import numpy as np
 import pyarrow as pa
 import pyarrow.compute as pc
+
+from reformlab.data.weights import (
+    WEIGHT_COLUMN,
+    aggregate_field,
+    household_weights,
+    weighted_deciles,
+)
 
 
 def assign_deciles(
@@ -25,7 +33,8 @@ def assign_deciles(
 
     Uses quantile-based boundaries to assign each household to decile 1-10
     (D1 = lowest 10%, D10 = highest 10%). Households with null/missing income
-    are excluded from decile assignment.
+    are excluded from decile assignment. When the table has household weights,
+    each decile holds 10% of the weighted households.
 
     Args:
         table: PyArrow table containing household data with income field.
@@ -71,8 +80,13 @@ def assign_deciles(
             "Cannot compute deciles."
         )
 
-    # Compute decile boundaries (0.1, 0.2, ..., 0.9)
     valid_income = valid_table.column(income_field)
+    if WEIGHT_COLUMN in valid_table.column_names:
+        incomes = np.asarray(pc.cast(valid_income, pa.float64()).to_numpy(), dtype=float)
+        weighted = weighted_deciles(incomes, household_weights(valid_table))
+        return valid_table.append_column("decile", pa.array(weighted)), excluded_count
+
+    # Compute decile boundaries (0.1, 0.2, ..., 0.9)
     quantiles = [i / 10.0 for i in range(1, 10)]
 
     # Compute quantile boundaries
@@ -137,7 +151,6 @@ def aggregate_by_decile(
         raise ValueError("Table must have 'year' column when group_by_year=True.")
 
     group_keys = ["decile", "year"] if group_by_year else ["decile"]
-    grouped = table.group_by(group_keys)
     result_tables: list[pa.Table] = []
 
     for field_name in numeric_fields:
@@ -150,17 +163,7 @@ def aggregate_by_decile(
         if not (pa.types.is_floating(field_type) or pa.types.is_integer(field_type)):
             continue
 
-        # Compute aggregations (including grouped approximate median) in one pass.
-        agg_result = grouped.aggregate(
-            [
-                (field_name, "count"),
-                (field_name, "sum"),
-                (field_name, "mean"),
-                (field_name, "approximate_median"),
-                (field_name, "min"),
-                (field_name, "max"),
-            ]
-        )
+        agg_result = aggregate_field(table, group_keys, field_name)
         # Build one normalized result table per field.
         column_dict: dict[str, pa.Array] = {
             "field_name": pa.array(

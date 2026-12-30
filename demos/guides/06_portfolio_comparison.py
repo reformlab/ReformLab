@@ -36,7 +36,7 @@ from reformlab.indicators import (
 )
 from reformlab.visualization import show
 
-OUTPUT_DIR = REPO_ROOT / "notebooks" / "guides" / "data" / "epic12_outputs"
+OUTPUT_DIR = REPO_ROOT / "demos" / "guides" / "data" / "epic12_outputs"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 print(f"Repo root:  {REPO_ROOT}")

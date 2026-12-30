@@ -41,17 +41,6 @@ yarn-error.log*
 # === Grant Applications ===
 _bmad-output/grant-applications/
 
-# === BMAD Framework & Outputs ===
-# Keep BMAD assets versioned for branch portability.
-# Ignore only local runtime/cache noise.
-.bmad-assist/cache/
-.bmad-assist/logs/
-.bmad-assist/running.lock
-.bmad-assist/prompts/
-.bmad-assist/runs/
-bmad-assist-test.yaml
-bmad-assist.legacy.yaml
-
 # === Local scripts ===
 scripts/
 
@@ -80,6 +69,8 @@ logs/
 .kamal/secrets
 
 # === Data artifacts ===
+demos/guides/data/*_outputs/
+demos/guides/data/replication_demo/
 *.parquet
 /data/*
 !/data/populations/
@@ -95,6 +86,5 @@ notebooks/data/
 notebooks/scratch/
 notebooks/__marimo__/
 
-# bmad-assist artifacts (redundant with _bmad/ rules above, kept for meta/tpl files outside _bmad)
-*.meta.yaml
-*.tpl.xml
+# === Notes that must stay out of this public repository ===
+*.local.md

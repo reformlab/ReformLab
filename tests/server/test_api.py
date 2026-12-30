@@ -560,10 +560,10 @@ class TestCatalogWithRuntimeAvailability:
         for pack_id in visible_packs | hidden_packs:
             assert pack_id in template_ids, f"Missing template: {pack_id}"
 
-    def test_visible_packs_have_live_ready_status(
+    def test_carbon_tax_packs_have_live_ready_status(
         self, client: TestClient, auth_headers: dict[str, str]
     ) -> None:
-        """Visible packs have runtime_availability: 'live_ready'."""
+        """Carbon tax packs have runtime_availability: 'live_ready'."""
         response = client.get("/api/templates", headers=auth_headers)
         assert response.status_code == 200
         templates = response.json()["templates"]
@@ -574,9 +574,6 @@ class TestCatalogWithRuntimeAvailability:
             "carbon-tax-flat-progressive-dividend",
             "carbon-tax-progressive-no-redistribution",
             "carbon-tax-progressive-progressive-dividend",
-            "subsidy-energy-retrofit",
-            "rebate-progressive-income",
-            "feebate-vehicle-emissions",
         }
 
         for template in templates:
@@ -584,30 +581,6 @@ class TestCatalogWithRuntimeAvailability:
                 assert (
                     template["runtime_availability"] == "live_ready"
                 ), f"{template['id']} should be live_ready"
-
-    def test_subsidy_family_packs_are_live_ready(
-        self, client: TestClient, auth_headers: dict[str, str]
-    ) -> None:
-        """Story 24.2: Subsidy-family packs are now live_ready after translation."""
-        response = client.get("/api/templates", headers=auth_headers)
-        assert response.status_code == 200
-        templates = response.json()["templates"]
-
-        subsidy_family_pack_ids = {
-            "vehicle-malus-flat-rate",
-            "vehicle-malus-french-2026",
-            "energy-poverty-cheque-energie",
-            "energy-poverty-generous",
-        }
-
-        for template in templates:
-            if template["id"] in subsidy_family_pack_ids:
-                assert (
-                    template["runtime_availability"] == "live_ready"
-                ), f"{template['id']} should be live_ready after Story 24.2"
-                assert (
-                    template["availability_reason"] is None
-                ), f"{template['id']} should have no availability_reason"
 
     def test_template_detail_includes_runtime_availability(
         self, client: TestClient, auth_headers: dict[str, str]
@@ -625,7 +598,7 @@ class TestCatalogWithRuntimeAvailability:
         assert "availability_reason" in data
         assert data["availability_reason"] is None
 
-        # Story 24.2: Vehicle malus is now live_ready after translation
+        # Nothing simulates a vehicle malus on households yet
         response = client.get(
             "/api/templates/vehicle-malus-flat-rate",
             headers=auth_headers,
@@ -633,9 +606,9 @@ class TestCatalogWithRuntimeAvailability:
         assert response.status_code == 200
         data = response.json()
         assert "runtime_availability" in data
-        assert data["runtime_availability"] == "live_ready"
+        assert data["runtime_availability"] == "live_unavailable"
         assert "availability_reason" in data
-        assert data["availability_reason"] is None
+        assert "only the carbon tax" in data["availability_reason"]
 
     def test_custom_template_has_runtime_availability(
         self, client: TestClient, auth_headers: dict[str, str]
@@ -765,7 +738,7 @@ class TestCatalogWithRuntimeAvailability:
                         "policy_type": "subsidy",
                         "rate_schedule": {"2026": 5000.0},
                         "exemptions": [],
-                        "thresholds": [30000.0],
+                        "thresholds": [],
                         "covered_categories": ["energy_retrofit"],
                         "extra_params": {},
                     },

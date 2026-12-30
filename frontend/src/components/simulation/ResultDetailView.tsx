@@ -3,7 +3,7 @@
 /** Result detail view — Story 17.3, AC-4.
  *
  * Tabbed view with:
- *   - Indicators tab: distributional chart + KPI cards
+ *   - Indicators tab: effect on households and its range
  *   - Data Summary tab: row/column count, year range, columns list
  *   - Manifest tab: manifest ID, scenario ID, adapter version, seed, timestamps
  *
@@ -17,6 +17,7 @@ import { Download, RefreshCcw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { RunEffects } from "@/components/simulation/RunEffects";
 import type { ResultDetailResponse } from "@/api/types";
 import { statusVariant } from "@/lib/status-variants";
 import { formatTimestamp, formatNumber } from "@/utils/formatters";
@@ -52,29 +53,7 @@ function IndicatorsTab({ detail }: { detail: ResultDetailResponse }) {
     );
   }
 
-  const indicators = detail.indicators as Record<string, unknown> | null;
-
-  return (
-    <div className="space-y-2">
-      {indicators ? (
-        <div className="rounded-lg border border-slate-200 bg-white p-3">
-          <p className="text-xs font-semibold uppercase text-slate-500 mb-2">Summary</p>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
-            {Object.entries(indicators).map(([key, val]) => (
-              <div key={key} className="contents">
-                <span className="text-slate-500">{key}</span>
-                <span className="data-mono font-medium text-slate-800">
-                  {typeof val === "number" ? formatNumber(val) : String(val)}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      ) : (
-        <p className="text-xs text-slate-400">No indicator data available.</p>
-      )}
-    </div>
-  );
+  return <RunEffects runId={detail.run_id} />;
 }
 
 // ============================================================================

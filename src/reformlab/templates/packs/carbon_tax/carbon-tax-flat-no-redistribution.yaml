@@ -6,6 +6,8 @@ description: >
   Uniform carbon tax with a single rate per tonne CO2 applied to all covered
   energy categories. All tax revenue is retained by government (no redistribution).
   This variant serves as a baseline for comparing redistribution mechanisms.
+  The 2026 rate is the one in force in France since 2018. Later years are illustrative
+  values, not an official trajectory.
 policy_type: carbon_tax
 
 year_schedule:
@@ -14,7 +16,8 @@ year_schedule:
 
 policy:
   rate_schedule:
-    # EUR per tonne CO2 - based on EU ETS and French carbon tax trajectory
+    # EUR per tonne CO2. 2026 rate: in force in France since 2018 (ministry of ecology, energy taxation guide 2026, p. 9).
+    # Later years: illustrative values, not an official trajectory.
     2026: 44.60
     2027: 50.00
     2028: 55.00

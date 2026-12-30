@@ -23,9 +23,9 @@ describe("createDemoScenario", () => {
     expect(scenario.id).toBe(DEMO_SCENARIO_ID);
   });
 
-  it("has engineConfig.startYear === 2025 and endYear === 2030", () => {
+  it("covers 2026 to 2030, the years for which the template has rates", () => {
     const { engineConfig } = createDemoScenario();
-    expect(engineConfig.startYear).toBe(2025);
+    expect(engineConfig.startYear).toBe(2026);
     expect(engineConfig.endYear).toBe(2030);
   });
 
@@ -39,9 +39,9 @@ describe("createDemoScenario", () => {
     expect(scenario.populationIds).toEqual([]);
   });
 
-  it("policyType is 'carbon-tax'", () => {
+  it("policyType is the template that the runner sends to the server", () => {
     const scenario = createDemoScenario();
-    expect(scenario.policyType).toBe("carbon-tax");
+    expect(scenario.policyType).toBe(DEMO_TEMPLATE_ID);
   });
 
   it("status is 'ready'", () => {
@@ -110,7 +110,7 @@ describe("createDemoScenario - Story 27.6 changes", () => {
   it("all other fields remain valid for demo scenario", () => {
     const scenario = createDemoScenario();
     expect(scenario.id).toBe(DEMO_SCENARIO_ID);
-    expect(scenario.policyType).toBe("carbon-tax");
+    expect(scenario.policyType).toBe(DEMO_TEMPLATE_ID);
     expect(scenario.portfolioName).toBeNull();
     expect(scenario.lastRunId).toBeNull();
   });
@@ -144,12 +144,13 @@ describe("constants", () => {
     expect(DEMO_SCENARIO_ID.length).toBeGreaterThan(0);
   });
 
-  it("DEMO_TEMPLATE_ID is 'carbon-tax-dividend'", () => {
-    expect(DEMO_TEMPLATE_ID).toBe("carbon-tax-dividend");
+  it("DEMO_TEMPLATE_ID is a template shipped with the server", () => {
+    // tests/acceptance/test_screen_requests.py runs this template on the real server.
+    expect(DEMO_TEMPLATE_ID).toBe("carbon-tax-flat-lump-sum-dividend");
   });
 
-  it("DEMO_POPULATION_ID is 'fr-synthetic-2024'", () => {
-    expect(DEMO_POPULATION_ID).toBe("fr-synthetic-2024");
+  it("DEMO_POPULATION_ID is 'fr-deciles-2017'", () => {
+    expect(DEMO_POPULATION_ID).toBe("fr-deciles-2017");
   });
 });
 

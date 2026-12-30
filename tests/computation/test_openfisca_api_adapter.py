@@ -29,7 +29,7 @@ from reformlab.computation.adapter import ComputationAdapter
 from reformlab.computation.exceptions import ApiMappingError, CompatibilityError
 from reformlab.computation.openfisca_api_adapter import OpenFiscaApiAdapter
 from reformlab.computation.types import ComputationResult, PolicyConfig, PopulationData
-from reformlab.templates.schema import PolicyParameters
+from reformlab.templates.schema import CarbonTaxParameters, PolicyParameters, SubsidyParameters
 
 # ---------------------------------------------------------------------------
 # Helpers / Fixtures
@@ -41,9 +41,14 @@ from reformlab.templates.schema import PolicyParameters
 # sys.modules so the import succeeds, then individual tests patch
 # the SimulationBuilder attribute.
 
-_mock_sim_builder_module = MagicMock()
-sys.modules.setdefault("openfisca_core", MagicMock())
-sys.modules.setdefault("openfisca_core.simulation_builder", _mock_sim_builder_module)
+# Only when OpenFisca is not installed: sys.modules is shared by the whole
+# pytest session, so a fake module here would hide the real one from other tests.
+
+try:
+    import openfisca_core.simulation_builder  # noqa: F401
+except ImportError:
+    sys.modules["openfisca_core"] = MagicMock()
+    sys.modules["openfisca_core.simulation_builder"] = MagicMock()
 
 
 def _make_mock_tbs(
@@ -196,9 +201,9 @@ def _make_mock_simulation(
 
 
 def _patch_simulation_builder(mock_builder_instance: MagicMock):  # type: ignore[no-untyped-def]
-    """Patch SimulationBuilder in the fake openfisca_core.simulation_builder module."""
+    """Patch SimulationBuilder in openfisca_core.simulation_builder, real or fake."""
     return patch.object(
-        _mock_sim_builder_module,
+        sys.modules["openfisca_core.simulation_builder"],
         "SimulationBuilder",
         return_value=mock_builder_instance,
     )
@@ -216,14 +221,6 @@ def sample_population() -> PopulationData:
             ),
         },
         metadata={"source": "test"},
-    )
-
-
-@pytest.fixture()
-def sample_policy() -> PolicyConfig:
-    return PolicyConfig(
-        policy={"salary": 35000.0},
-        name="test-policy",
     )
 
 
@@ -399,32 +396,6 @@ class TestCompute:
         assert result.period == 2025
         assert result.output_fields.num_rows == 3
         assert result.output_fields.column_names == ["income_tax"]
-
-    def test_compute_with_policy_parameters(
-        self, sample_population: PopulationData, sample_policy: PolicyConfig
-    ) -> None:
-        adapter = OpenFiscaApiAdapter(
-            output_variables=("income_tax",),
-            skip_version_check=True,
-        )
-
-        mock_tbs = _make_mock_tbs()
-        mock_simulation = _make_mock_simulation(
-            {"income_tax": np.array([3500.0, 3500.0, 3500.0])}
-        )
-        adapter._tax_benefit_system = mock_tbs
-
-        mock_builder_instance = MagicMock()
-        mock_builder_instance.build_from_entities.return_value = mock_simulation
-
-        with _patch_simulation_builder(mock_builder_instance):
-            result = adapter.compute(sample_population, sample_policy, 2025)
-
-        assert isinstance(result, ComputationResult)
-        call_args = mock_builder_instance.build_from_entities.call_args
-        entities_dict = call_args[0][1]
-        for instance_data in entities_dict["persons"].values():
-            assert "salary" in instance_data
 
     def test_compute_multiple_output_variables(
         self, sample_population: PopulationData, empty_policy: PolicyConfig
@@ -713,7 +684,7 @@ class TestEntityMapping:
     """Entity keys in PopulationData must match TBS entity names."""
 
     def test_unknown_entity_raises_api_mapping_error(
-        self, sample_policy: PolicyConfig
+        self, empty_policy: PolicyConfig
     ) -> None:
         adapter = OpenFiscaApiAdapter(
             output_variables=("income_tax",),
@@ -732,47 +703,29 @@ class TestEntityMapping:
         mock_builder_instance = MagicMock()
         with _patch_simulation_builder(mock_builder_instance):
             with pytest.raises(ApiMappingError) as exc_info:
-                adapter.compute(bad_population, sample_policy, 2025)
+                adapter.compute(bad_population, empty_policy, 2025)
 
         assert "unknown_entity" in str(exc_info.value)
         assert exc_info.value.invalid_names == ("unknown_entity",)
 
-    def test_typed_policy_skips_variable_validation(self) -> None:
-        """Typed PolicyParameters don't inject as OpenFisca variables.
+    @pytest.mark.parametrize(
+        "policy",
+        [
+            CarbonTaxParameters(rate_schedule={2025: 100.0}),
+            SubsidyParameters(rate_schedule={}),
+            PolicyParameters(rate_schedule={2025: 100.0}),
+            {"salary": 35000.0},
+        ],
+    )
+    def test_policy_without_effect_is_refused(
+        self, sample_population: PopulationData, policy: PolicyParameters
+    ) -> None:
+        """OpenFisca never receives the policy, so its result would be current law."""
+        adapter = OpenFiscaApiAdapter(output_variables=("income_tax",), skip_version_check=True)
+        adapter._tax_benefit_system = _make_mock_tbs()
 
-        With the typed policy model, the adapter receives structured domain
-        parameters (rate_schedule, exemptions, etc.) rather than flat OpenFisca
-        variable names. The old-style validation and injection is bypassed.
-        """
-        adapter = OpenFiscaApiAdapter(
-            output_variables=("income_tax",),
-            skip_version_check=True,
-        )
-
-        mock_tbs = _make_mock_tbs(variable_names=("income_tax", "salary"))
-        adapter._tax_benefit_system = mock_tbs
-
-        population = PopulationData(
-            tables={
-                "persons": pa.table({"salary": pa.array([30000.0])}),
-            },
-        )
-        # Typed policy — adapter should not attempt to inject these as variables
-        typed_policy = PolicyConfig(
-            policy=PolicyParameters(rate_schedule={2025: 100.0}),
-            name="typed-policy",
-        )
-
-        mock_builder_instance = MagicMock()
-        mock_simulation = _make_mock_simulation(
-            results={"income_tax": np.array([3000.0])},
-        )
-        mock_builder_instance.build_from_entities.return_value = mock_simulation
-
-        with _patch_simulation_builder(mock_builder_instance):
-            result = adapter.compute(population, typed_policy, 2025)
-
-        assert result.output_fields.num_rows == 1
+        with pytest.raises(ApiMappingError, match="would have no effect"):
+            adapter.compute(sample_population, PolicyConfig(policy=policy, name="p"), 2025)
 
 
 # ===========================================================================

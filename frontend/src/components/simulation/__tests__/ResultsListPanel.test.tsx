@@ -4,7 +4,7 @@
  * Story 27.12, AC-4: Run-id width (≥12 chars) and copy-to-clipboard button.
  */
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi, beforeEach } from "vitest";
 

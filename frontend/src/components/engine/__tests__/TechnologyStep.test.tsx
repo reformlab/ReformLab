@@ -45,7 +45,6 @@ function renderTechnologyStep(config: EngineConfig = makeConfig()) {
     <TechnologyStep
       engineConfig={config}
       onUpdateEngineConfig={mockOnUpdateEngineConfig}
-      populationId="test-population"
       populationIncumbents={{ heating: new Set(), vehicle: new Set() }}
     />,
   );

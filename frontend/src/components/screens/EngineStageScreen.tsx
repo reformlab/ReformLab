@@ -2,23 +2,20 @@
 // Copyright 2026 Lucas Vivier
 /** EngineStageScreen — Stage 3: Scenario Configuration.
  *
- * Two-column layout: left config form (time horizon, population, seed,
- * investment decisions, discount rate) + right panel (RunSummaryPanel +
- * ValidationGate). Toolbar shows scenario name (editable), Save, and Clone.
+ * Two-column layout: left config form (time horizon, population, seed) + right
+ * panel (RunSummaryPanel + ValidationGate). Toolbar shows scenario name (editable), Save, and Clone.
  *
  * Story 20.5 — AC-1, AC-2, AC-3, AC-4.
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Save, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Slider } from "@/components/ui/slider";
 import { Separator } from "@/components/ui/separator";
 import { useAppState } from "@/contexts/AppContext";
 import { RunSummaryPanel } from "@/components/engine/RunSummaryPanel";
 import { ValidationGate } from "@/components/engine/ValidationGate";
-import { InvestmentDecisionsWizard } from "@/components/engine/InvestmentDecisionsWizard";
 import type { EngineConfig } from "@/types/workspace";
 
 // ============================================================================
@@ -38,16 +35,6 @@ export function EngineStageScreen() {
     portfolios,
     setSelectedPopulationId,
   } = useAppState();
-
-  // Local state — initialize from scenario (handles reload when scenario already has 2 populations)
-  const [hasSecondary, setHasSecondary] = useState(() => (activeScenario?.populationIds?.length ?? 0) > 1);
-
-  // Sync hasSecondary when the active scenario changes (e.g. after clone or load).
-  // Depends only on scenario identity — not on populationIds.length — to avoid
-  // resetting state while the user is interacting with the secondary dropdown.
-  useEffect(() => {
-    setHasSecondary((activeScenario?.populationIds?.length ?? 0) > 1); // eslint-disable-line react-hooks/exhaustive-deps
-  }, [activeScenario?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ============================================================================
   // Population list — hook must be before early return
@@ -83,12 +70,12 @@ export function EngineStageScreen() {
   }
 
   const engineConfig = activeScenario.engineConfig;
-  const { startYear, endYear, seed, discountRate } = engineConfig;
+  const { startYear, endYear, seed } = engineConfig;
 
   // Computed helpers
   const horizonValid = startYear < endYear && endYear - startYear <= 50;
   const horizonLabel = horizonValid
-    ? `${endYear - startYear}-year projection`
+    ? `${endYear - startYear + 1} years simulated`
     : startYear >= endYear
       ? "End year must be after start year"
       : "Range too large (max 50 years)";
@@ -98,21 +85,10 @@ export function EngineStageScreen() {
   };
 
   const primaryId = activeScenario.populationIds[0] ?? "";
-  const secondaryId = activeScenario.populationIds[1] ?? "";
 
-  const handlePrimaryPopChange = (id: string) => {
-    const ids = id ? (hasSecondary && secondaryId ? [id, secondaryId] : [id]) : [];
-    updateScenarioField("populationIds", ids);
+  const handlePopulationChange = (id: string) => {
+    updateScenarioField("populationIds", id ? [id] : []);
     setSelectedPopulationId(id);
-  };
-
-  const handleSecondaryPopChange = (id: string) => {
-    updateScenarioField("populationIds", [primaryId, id]);
-  };
-
-  const handleRemoveSecondary = () => {
-    setHasSecondary(false);
-    updateScenarioField("populationIds", primaryId ? [primaryId] : []);
   };
 
   // ============================================================================
@@ -127,16 +103,6 @@ export function EngineStageScreen() {
 
   const handleSeedValue = (value: number) => {
     updateEngineConfig({ ...engineConfig, seed: value });
-  };
-
-  // ============================================================================
-  // Discount rate
-  // ============================================================================
-
-  const discountRatePct = Math.round(discountRate * 100 * 10) / 10;
-
-  const handleDiscountRateSlider = (value: number) => {
-    updateEngineConfig({ ...engineConfig, discountRate: value / 100 });
   };
 
   // ============================================================================
@@ -195,9 +161,9 @@ export function EngineStageScreen() {
           {/* Time Horizon */}
           <section className="space-y-3">
             <h3 className="text-sm font-semibold text-slate-700">Time Horizon</h3>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <div className="space-y-1">
-                <label className="text-xs text-slate-500">Start year</label>
+                <label className="block text-xs text-slate-500">Start year</label>
                 <Input
                   type="number"
                   min={1990}
@@ -212,7 +178,7 @@ export function EngineStageScreen() {
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-xs text-slate-500">End year</label>
+                <label className="block text-xs text-slate-500">End year</label>
                 <Input
                   type="number"
                   min={1990}
@@ -239,59 +205,22 @@ export function EngineStageScreen() {
             <h3 className="text-sm font-semibold text-slate-700">Population</h3>
             <div className="space-y-2">
               <div className="space-y-1">
-                <label className="text-xs text-slate-500">Primary population</label>
+                <label className="text-xs text-slate-500">Households simulated</label>
                 <select
                   className="w-full rounded border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-400"
                   value={primaryId}
-                  aria-label="Primary population"
-                  onChange={(e) => handlePrimaryPopChange(e.target.value)}
+                  aria-label="Population"
+                  onChange={(e) => handlePopulationChange(e.target.value)}
                 >
                   <option value="">— Select population —</option>
                   {allPopulations.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.name} ({p.households.toLocaleString()})
+                      {p.name} ({p.households.toLocaleString()} rows)
                     </option>
                   ))}
                 </select>
               </div>
 
-              {hasSecondary && (
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs text-slate-500">Secondary population (sensitivity)</label>
-                    <button
-                      type="button"
-                      className="text-xs text-slate-400 hover:text-slate-600"
-                      onClick={handleRemoveSecondary}
-                    >
-                      × Remove
-                    </button>
-                  </div>
-                  <select
-                    className="w-full rounded border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-400"
-                    value={secondaryId}
-                    aria-label="Secondary population"
-                    onChange={(e) => handleSecondaryPopChange(e.target.value)}
-                  >
-                    <option value="">— Select population —</option>
-                    {allPopulations.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} ({p.households.toLocaleString()})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              {!hasSecondary && (
-                <button
-                  type="button"
-                  className="text-sm text-blue-600 underline"
-                  onClick={() => setHasSecondary(true)}
-                >
-                  + Add population for sensitivity
-                </button>
-              )}
             </div>
           </section>
 
@@ -300,7 +229,7 @@ export function EngineStageScreen() {
           {/* Random Seed */}
           <section className="space-y-3">
             <h3 className="text-sm font-semibold text-slate-700">Random Seed</h3>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <input
                 type="checkbox"
                 id="seed-enabled"
@@ -330,45 +259,9 @@ export function EngineStageScreen() {
 
           <Separator />
 
-          {/* Investment Decisions */}
-          <section className="space-y-3">
-            <InvestmentDecisionsWizard
-              engineConfig={engineConfig}
-              onUpdateEngineConfig={updateEngineConfig}
-            />
-          </section>
-
-          <Separator />
-
-          {/* Discount Rate */}
-          <section className="space-y-3">
-            <h3 className="text-sm font-semibold text-slate-700">Discount Rate</h3>
-            <div className="flex items-center gap-4">
-              <Slider
-                min={0}
-                max={10}
-                step={0.5}
-                value={[discountRatePct]}
-                onValueChange={([v]) => handleDiscountRateSlider(v!)}
-                className="flex-1"
-                aria-label="Discount rate"
-              />
-              <Input
-                type="number"
-                min={0}
-                max={10}
-                step={0.5}
-                className="w-20"
-                value={discountRatePct}
-                aria-label="Discount rate value"
-                onChange={(e) => {
-                  const v = parseFloat(e.target.value);
-                  if (!isNaN(v) && v >= 0 && v <= 10) handleDiscountRateSlider(v);
-                }}
-              />
-              <span className="text-sm text-slate-600 whitespace-nowrap">{discountRatePct}%</span>
-            </div>
-          </section>
+          <p className="text-xs text-slate-500">
+            Households keep their car and heating system: buying new ones is not simulated yet.
+          </p>
         </div>
 
         {/* Right: summary + validation */}

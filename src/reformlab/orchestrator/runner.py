@@ -157,6 +157,8 @@ class Orchestrator:
                             self.config.step_pipeline
                         ),
                         "completed_years": sorted(yearly_states.keys()),
+                        # The API tells apart a mistake in the inputs from a crash
+                        "original_error": e.original_error,
                         # AC-6: Include trace on failure path
                         SEED_LOG_KEY: seed_log,
                         STEP_EXECUTION_LOG_KEY: step_execution_log,
@@ -527,6 +529,17 @@ class OrchestratorRunner:
             step_pipeline=self.step_pipeline,
         )
 
+        # Hash the inputs first: a file edited during the run must not pass for the one used.
+        try:
+            input_paths = _coerce_path_map(request.get("input_paths"))
+            output_paths = _coerce_path_map(request.get("output_paths"))
+        except ValueError as exc:
+            return WorkflowResult(
+                success=False,
+                errors=[f"Invalid artifact paths: {exc}"],
+            )
+        data_hashes = hash_input_artifacts(input_paths) if input_paths else {}
+
         # Execute orchestrator
         orchestrator = Orchestrator(config)
         result = orchestrator.run()
@@ -537,20 +550,11 @@ class OrchestratorRunner:
             # Each yearly child gets its own unique manifest ID
             child_manifests[year] = str(uuid.uuid4())
 
-        try:
-            input_paths = _coerce_path_map(request.get("input_paths"))
-            output_paths = _coerce_path_map(request.get("output_paths"))
-        except ValueError as exc:
-            return WorkflowResult(
-                success=False,
-                errors=[f"Invalid artifact paths: {exc}"],
-            )
-
         manifest_capture = self._capture_manifest_fields(
             request,
             parent_manifest_id,
             child_manifests,
-            input_paths=input_paths,
+            data_hashes=data_hashes,
             output_paths=output_paths,
         )
 
@@ -600,13 +604,13 @@ class OrchestratorRunner:
         request: dict[str, Any],
         parent_manifest_id: str,
         child_manifests: dict[int, str],
-        input_paths: dict[str, Path] | None = None,
+        data_hashes: dict[str, str] | None = None,
         output_paths: dict[str, Path] | None = None,
     ) -> dict[str, Any]:
         """Capture governance metadata once at runner boundary.
 
         Story 5-3 AC-5: Includes lineage metadata (parent_manifest_id, child_manifests).
-        Story 5-4 AC-5: Hash input/output artifacts when paths provided.
+        Story 5-4 AC-5: Hash output artifacts when paths provided.
         """
         assumption_defaults = _coerce_dict(
             request.get("assumption_defaults", self.assumption_defaults)
@@ -660,11 +664,6 @@ class OrchestratorRunner:
         if mapping_payload is not None and hasattr(mapping_payload, "is_validated"):
             resolved_mapping_config = mapping_payload
 
-        # Story 5-4 AC-5: Hash artifacts if paths provided
-        data_hashes: dict[str, str] = {}
-        if input_paths:
-            data_hashes = hash_input_artifacts(input_paths)
-
         output_hashes: dict[str, str] = {}
         if output_paths:
             output_hashes = hash_output_artifacts(output_paths)
@@ -691,7 +690,7 @@ class OrchestratorRunner:
             "scenario_version": scenario_version,
             "parent_manifest_id": parent_manifest_id,
             "child_manifests": child_manifests,
-            "data_hashes": data_hashes,
+            "data_hashes": data_hashes or {},
             "output_hashes": output_hashes,
             # Story 28.3 / AC-6: Capture technology_set with proper serialization
             "technology_set": capture_technology_set(

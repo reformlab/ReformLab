@@ -3,7 +3,7 @@
  *
  * Single source of truth for brand colors, fonts, and semantic tokens.
  * Imported by: frontend/src/index.css, website/src/styles/global.css
- * Reference:   _bmad-output/branding/visual-identity-guide.md
+ * Reference:   branding/visual-identity-guide.md
  *
  * Uses Tailwind v4 @theme so all values become utility classes automatically.
  */

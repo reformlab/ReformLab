@@ -9,6 +9,12 @@
 // ============================================================================
 // Types imported from workspace.ts to avoid duplication
 // ============================================================================
+import type {
+  DecisionDomainKey,
+  DomainTechnologySet,
+  TechnologySet,
+} from "@/types/workspace";
+
 export type {
   DecisionDomainKey,
   TechnologyAlternative,

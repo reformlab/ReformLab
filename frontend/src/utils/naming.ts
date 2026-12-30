@@ -330,6 +330,7 @@ export function extractPrimaryParameterValue(
     // Only use explicitly configured value (key exists in entry.parameters)
     if (param.id in entry.parameters) {
       const value = entry.parameters[param.id];
+      if (typeof value !== "number") continue;
       const formatted = formatParameterForName(value, param.unit);
       return { paramId: param.id, value, unit: param.unit, formatted };
     }

@@ -11,7 +11,7 @@ import { useState, useCallback } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { CHART_COLORS } from "@/components/simulation/MultiRunChart";
+import { CHART_COLORS } from "@/components/simulation/chart-theme";
 import type { ResultListItem } from "@/api/types";
 import { MAX_RUNS, runLabel, statusVariant } from "./comparison-helpers";
 import { toast } from "sonner";
@@ -78,7 +78,6 @@ export interface RunSelectorProps {
   selectedIds: string[];
   onToggle: (runId: string) => void;
   onCompare: () => void;
-  loading: boolean;
 }
 
 export function RunSelector({
@@ -86,7 +85,6 @@ export function RunSelector({
   selectedIds,
   onToggle,
   onCompare,
-  loading,
 }: RunSelectorProps) {
   const completed = results.filter((r) => r.status === "completed");
 
@@ -110,8 +108,8 @@ export function RunSelector({
           {completed.map((item) => {
             const isSelected = selectedIds.includes(item.run_id);
             const isEvicted = !item.data_available;
-            const isDisabled = loading || isEvicted || (!isSelected && selectedIds.length >= MAX_RUNS);
-            const isBaseline = isSelected && selectedIds[0] === item.run_id;
+            const isDisabled = isEvicted || (!isSelected && selectedIds.length >= MAX_RUNS);
+            const isReference = isSelected && selectedIds[0] === item.run_id;
 
             return (
               <li key={item.run_id} className="flex items-center gap-2 px-3 py-2">
@@ -143,12 +141,12 @@ export function RunSelector({
                 {isEvicted ? (
                   <span className="shrink-0 text-xs text-slate-400">(evicted)</span>
                 ) : null}
-                {isBaseline ? (
+                {isReference ? (
                   <Badge variant="default" className="shrink-0 text-xs">
-                    baseline
+                    reference
                   </Badge>
                 ) : null}
-                {isSelected && !isBaseline ? (
+                {isSelected && !isReference ? (
                   <span
                     className="shrink-0 text-xs font-medium"
                     style={{ color: CHART_COLORS[selectedIds.indexOf(item.run_id)] }}
@@ -165,10 +163,10 @@ export function RunSelector({
       <div className="mt-3">
         <Button
           onClick={onCompare}
-          disabled={selectedIds.length < 2 || loading}
+          disabled={selectedIds.length < 2}
           size="sm"
         >
-          {loading ? "Loading..." : `Compare ${selectedIds.length} Runs`}
+          {`Compare ${selectedIds.length} Runs`}
         </Button>
       </div>
     </section>

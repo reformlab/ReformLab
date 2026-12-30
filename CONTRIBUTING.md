@@ -16,7 +16,7 @@ All checks must pass before submitting:
 ```bash
 uv run ruff check src/ tests/
 uv run mypy src/
-uv run pytest
+uv run pytest -n auto
 ```
 
 ```bash

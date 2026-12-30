@@ -1,0 +1,129 @@
+[
+  {
+    "name": "survey_consumption",
+    "label": "Energy use as declared in the household survey, which records less than was sold",
+    "source": "S1 for spending, S3 for prices",
+    "scale": {
+      "energy_transport_fuel": 0.7993,
+      "energy_transport_diesel": 0.7993,
+      "energy_heating_fuel": 0.7793,
+      "energy_natural_gas": 0.9495
+    }
+  },
+  {
+    "name": "traffic_statistics",
+    "label": "Motor fuel burnt by all cars and two-wheelers, from road traffic statistics",
+    "source": "S4 fig. G3-4, mainland France, company and foreign cars included",
+    "scale": {
+      "energy_transport_fuel": 0.9913,
+      "energy_transport_diesel": 0.9242
+    }
+  },
+  {
+    "name": "tariff_factors",
+    "label": "Carbon content of motor fuels written in the French tariffs",
+    "source": "S14 page 3",
+    "scale": {
+      "energy_transport_fuel": 0.9858,
+      "energy_transport_diesel": 1.0118
+    }
+  },
+  {
+    "name": "fossil_carbon_only",
+    "label": "Biofuels blended in motor fuels left out of the tax base",
+    "source": "S3 section 5.5 for their share of the energy, S13 for the energy per litre",
+    "scale": {
+      "energy_transport_fuel": 0.8957,
+      "energy_transport_diesel": 0.9134
+    }
+  },
+  {
+    "name": "other_distribution",
+    "label": "Same national total, shared between tenths as in the OFCE study of 2020",
+    "source": "S12 table 1, direct emissions by tenth, 2011 survey",
+    "scale": {
+      "energy_transport_fuel": [
+        0.8509,
+        0.943,
+        0.9412,
+        0.8949,
+        0.9222,
+        1.0432,
+        0.9491,
+        1.0282,
+        1.113,
+        1.1543
+      ],
+      "energy_transport_diesel": [
+        0.8509,
+        0.943,
+        0.9412,
+        0.8949,
+        0.9222,
+        1.0432,
+        0.9491,
+        1.0282,
+        1.113,
+        1.1543
+      ],
+      "energy_heating_fuel": [
+        0.8509,
+        0.943,
+        0.9412,
+        0.8949,
+        0.9222,
+        1.0432,
+        0.9491,
+        1.0282,
+        1.113,
+        1.1543
+      ],
+      "energy_natural_gas": [
+        0.8509,
+        0.943,
+        0.9412,
+        0.8949,
+        0.9222,
+        1.0432,
+        0.9491,
+        1.0282,
+        1.113,
+        1.1543
+      ]
+    }
+  },
+  {
+    "name": "normal_weather",
+    "label": "Heating needs of a year with normal weather (2017 was mild)",
+    "source": "S3 section 5.3 and fig. 5.3.2",
+    "scale": {
+      "energy_heating_fuel": 1.0377,
+      "energy_natural_gas": 1.0442
+    }
+  },
+  {
+    "name": "behavioural_response",
+    "label": "Households adjust energy use to the gap between this rate and the 30.5 EUR/tCO2 in 2017 prices",
+    "source": "S10 for elasticities, S3 for prices, S9 for the 2017 rate",
+    "observed_rate": 30.5,
+    "vat": 0.2,
+    "price_response": {
+      "energy_transport_fuel": {
+        "elasticity": -0.45,
+        "price": 1.38
+      },
+      "energy_transport_diesel": {
+        "elasticity": -0.45,
+        "price": 1.23
+      },
+      "energy_heating_fuel": {
+        "elasticity": -0.2,
+        "price": 0.74
+      },
+      "energy_natural_gas": {
+        "elasticity": -0.2,
+        "price": 0.7832
+      }
+    }
+  }
+]

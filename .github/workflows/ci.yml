@@ -1,6 +1,10 @@
 name: CI
 
-on: [push, pull_request]
+# deploy.yml runs these checks first and deploys only if they pass.
+on:
+  push:
+  pull_request:
+  workflow_call:
 
 jobs:
   check:
@@ -14,7 +18,7 @@ jobs:
       - run: uv sync --locked --all-extras --dev
       - run: uv run ruff check src tests
       - run: uv run mypy src
-      - run: uv run pytest --cov=src/reformlab --cov-report=term-missing tests/
+      - run: uv run pytest -n auto --cov=src/reformlab --cov-report=term-missing tests/
       - run: uv run python demos/guides/01_data_foundation.py
       - run: uv run python demos/guides/02_scenario_templates.py
       - run: uv run python demos/guides/03_multiyear_orchestration.py
@@ -26,3 +30,21 @@ jobs:
       - run: uv run python demos/guides/09_population_generation.py
       - run: uv run python demos/guides/10_calibration_workflow.py
       - run: uv run python demos/guides/11_replication_workflow.py
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build

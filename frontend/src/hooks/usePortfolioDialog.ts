@@ -38,19 +38,22 @@ const DEFAULT_PARAM_ASSIGNMENTS: Record<string, string[]> = {
   "Redistribution": ["divisible", "recipients", "income_weights"],
 };
 
-function buildPortfolioPolicies(composition: CompositionEntry[], templates: Template[]) {
+/** What the server expects for each policy of a set, to check it or to save it. */
+export function buildPortfolioPolicies(composition: CompositionEntry[], templates: Template[]) {
   return composition.map((entry) => {
     const template = templates.find((tmpl) => tmpl.id === entry.templateId);
     const policyType = entry.policy_type ?? template?.type ?? "carbon_tax";
+    // The server ignores these three when they are among the type-specific parameters.
+    const { exemptions, thresholds, covered_categories, ...extraParams } = entry.parameters;
 
     return {
       name: entry.name,
       policy_type: normalizePolicyType(policyType),
       rate_schedule: entry.rateSchedule,
-      exemptions: [],
-      thresholds: [],
-      covered_categories: [],
-      extra_params: entry.parameters as Record<string, unknown>,
+      exemptions: (exemptions ?? []) as string[],
+      thresholds: (thresholds ?? []) as number[],
+      covered_categories: (covered_categories ?? []) as string[],
+      extra_params: extraParams,
       category_id: entry.category_id,
       parameter_groups: entry.parameter_groups,
       editable_parameter_groups: entry.editableParameterGroups,

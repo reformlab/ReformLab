@@ -1,0 +1,161 @@
+# Handover ReformLab
+
+État au 30 décembre 2026. Ce fichier est la mémoire du projet entre deux sessions : un agent qui arrive doit pouvoir reprendre avec `CLAUDE.md` et lui, sans lire de conversation. À supprimer après le premier déploiement réussi, une fois les lots finis.
+
+**En cas de contradiction, ce fichier prime sur `design/`**, qui décrit plus que ce qui marche.
+
+## Où en est le projet
+
+La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'écran comme en Python, sur des ménages tirés de statistiques publiques. Le résultat retrouve des chiffres publiés, écarts expliqués ou signalés comme inexpliqués (`data/populations/fr-deciles-2017/_sources.md`).
+
+| Lot | But | État |
+| --- | --- | --- |
+| 0 | Travailler et vérifier entièrement dans le cloud | Fait, à fusionner dans `master` |
+| 1 | Réparer les téléchargements de données publiques | À faire |
+| 2 | Comparer la taxe carbone à la loi actuelle | À faire |
+| 3 | Corriger les limites connues de l'écran | À faire |
+| 4 | Brancher les décisions d'investissement | À faire, après le lot 1 |
+| 5 | Vérifier les images Docker | À faire |
+
+Un lot à la fois, dans cet ordre. Les lots 2 et 3 ne dépendent pas du lot 1.
+
+Lot 0 : branche `claude/gifted-clarke-r0ktsc`, qui contient aussi tout le travail de la branche `cloud`. Fini quand `origin/master` contient `.claude/check.sh`. Ne rien commencer d'autre avant : sans lui, une session qui part de `master` ne voit ni ce fichier ni la taxe carbone.
+
+## Décisions de Lucas
+
+Prises le 30 décembre 2026. Elles ne sont plus à redemander.
+
+1. **Priorité** : fiabiliser la taxe carbone. Pas de nouvelle politique avant la fin des lots.
+2. **Décisions d'investissement** (véhicule, chauffage) : les brancher, de l'écran aux résultats.
+3. **Publication** : l'agent ouvre et fusionne les pull requests quand les tests et le juge sont d'accord. Mettre en ligne reste un geste de Lucas (GitHub, onglet Actions, Deploy, Run workflow).
+4. **Source publique introuvable** : avancer avec une hypothèse signalée comme telle à l'écran et dans le manifeste, avec sa fourchette. Jamais de valeur silencieuse.
+
+Plus anciennes :
+
+- Le revenu vient de sources réelles. Les autres populations fournies ne sont que des données de test.
+- Tonnes de CO2 par an partout.
+- Les administrations d'abord.
+- Aucune compatibilité à préserver.
+
+L'agent décide seul de tout ce qui est réversible et le note ici. Il ne s'arrête que pour ce qui ne se défait pas : mettre en ligne, supprimer une donnée sans autre copie, engager une dépense, publier au nom de Lucas ailleurs que dans ce dépôt.
+
+## Comment travailler seul
+
+1. Lire `CLAUDE.md`, puis ce fichier. Prendre le premier lot qui n'est pas fait.
+2. Partir de `master` à jour. Si le lot est gros, le couper en pull requests qui passent chacune les tests.
+3. Écrire d'abord le test qui prouve le « Fini quand » du lot, sans mock. Puis coder.
+4. Lancer `bash .claude/check.sh`. Pousser après chaque commit : la machine cloud est effacée à la fin.
+5. Faire juger par un agent neuf (règles ci-dessous). Corriger, rejuger. Après trois refus : laisser la branche poussée sans la fusionner, noter ici ce qui bloque par une pull request séparée, et passer au lot suivant.
+6. Ouvrir la pull request, avec le verdict du juge dans sa description et le tableau des lots à jour dans ses fichiers. `gh pr` est refusé dans le cloud : passer par `gh api repos/reformlab/ReformLab/pulls`.
+7. Avant de fusionner : `check` et `frontend` verts sur GitHub, verdict « accepté », et aucun `push` parmi les déclencheurs de `deploy.yml` et `docs.yml` sur la branche. Sinon, fusionner mettrait en ligne.
+
+### Le juge
+
+Un sous-agent qui n'a pas vu le travail se faire. Lui donner le lot tel qu'écrit ici et la branche, jamais les explications de l'auteur. Il ne modifie rien. Il doit :
+
+- lancer lui-même les vérifications, puis essayer de faire échouer la fonction avec des cas à lui ;
+- refaire à la main au moins un calcul économique, et le comparer à une source publiée ;
+- chercher les valeurs sans source, les tests affaiblis ou supprimés, les textes qui promettent plus que ce qui marche ;
+- répondre « accepté » ou « refusé », avec pour chaque défaut le fichier, la ligne et le moyen de le reproduire.
+
+Un juge LLM partage les angles morts de l'auteur. Pour l'économie, l'arbitre final est `tests/acceptance/test_published_figures.py`, pas son avis.
+
+### Le cloud
+
+- Environnement à choisir au lancement : **ReformLab** (tout internet). « Default » bloque l'INSEE, Eurostat et data.gouv.fr.
+- Machine mesurée le 30 décembre 2026 : 4 cœurs, 16 Go de mémoire, 59 Go de disque libres. `check.sh full` monte à 3,5 Go de mémoire et ne consomme presque pas de disque. La limite est le temps de calcul.
+- `check.sh` prend environ 2 minutes, `check.sh full` environ 5. Un seul agent à la fois le lance : deux en même temps se gênent. Les agents qui lisent ou cherchent peuvent être plusieurs.
+- Un seul agent écrit dans le dossier. Pour en faire écrire deux, donner au second son propre worktree, avec ses paquets installés (environ 1,2 Go).
+- Une session par lot : le contexte reste court, et ce fichier fait le lien.
+
+## Les lots
+
+### Lot 1. Téléchargements de données publiques
+
+Constaté le 30 décembre 2026 avec `uv run pytest -m network tests/population/loaders` : 4 échecs sur 5. D'ici là, `check.sh full` échoue sur la ligne `downloads`, et sur elle seule. Le code est dans `src/reformlab/population/loaders/`. Les tests ordinaires passent parce que `tests/fixtures/` reproduit les anciens formats.
+
+- **Eurostat `ilc_di01`** : les colonnes sont maintenant `freq, quant_inc, statinfo, unit, geo, TIME_PERIOD, OBS_VALUE, OBS_FLAG, CONF_STATUS`. Le code attend encore `quantile`, `indic_il` et `currency`.
+- **ADEME `base_carbone`** : `Autre GES` est devenu `Autres GES`. Le fichier est en Windows-1252 et ses nombres ont une virgule (`2,81`) : vérifier qu'ils sont lus comme des nombres.
+- **SDES `vehicle_fleet`** : le fichier est par commune, sans région ni âge. Colonnes : `COMMUNE_CODE, COMMUNE_NOM, CARBURANT, CRIT_AIR, STATUT_UTILISATEUR, GROUPE, CATEGORIE`, puis `PARC_2011` à `PARC_2026`. Le test a duré 197 s, sans doute à cause de la taille du fichier. Décidé : garder ce fichier, abandonner l'âge.
+- **INSEE `filosofi_2021_commune`** : le lien renvoie une erreur 500 à chaque essai, alors que les deux fichiers par IRIS répondent. Trouver le nouveau lien depuis <https://www.insee.fr/fr/statistiques/7758831>.
+
+Qui s'en sert : la fusion de sources à l'écran (`src/reformlab/server/routes/data_fusion.py`). Aucune simulation de taxe carbone n'en dépend.
+
+**Fini quand** : les tests réseau passent, contrôlent des valeurs (par exemple un total national proche d'un chiffre publié) et couvrent aussi les fichiers par IRIS ; `tests/fixtures/` reprend les vrais en-têtes ; un format qui change donne une erreur `what`, `why`, `fix` qui nomme la colonne manquante.
+
+### Lot 2. Comparer à la loi actuelle
+
+Aujourd'hui le point de comparaison est l'absence de toute taxe carbone. Une administration veut l'effet d'une réforme par rapport à la loi en vigueur : 44,6 €/t depuis 2018 selon S15 (`_sources.md`). Vérifier ce taux au moment du travail.
+
+Décidé :
+
+- La loi actuelle est une taxe à 44,6 €/t sur les énergies du modèle, pour chaque année simulée, sans reversement. S15 dit que des produits font exception : vérifier lesquels.
+- L'effet est la différence entre la réforme et la loi actuelle, chacune calculée comme elle est écrite. Une réforme qui reverse toute sa recette reverse donc aussi ce qui est prélevé aujourd'hui, et l'écran le dit.
+- La loi actuelle devient le point de comparaison par défaut, l'absence de taxe reste au choix.
+- L'écran dit toujours lequel est utilisé (`frontend/src/components/simulation/effects.ts` l'explique déjà en partie).
+
+Piège : `tests/acceptance/test_published_figures.py` doit seulement demander l'absence de taxe. Ne changer ni ses montants, ni ses tolérances.
+
+**Fini quand** : une taxe à 44,6 €/t sans reversement a un effet nul par rapport à la loi actuelle ; une taxe à 100 €/t a l'effet d'une taxe de 55,4 €/t, dixième par dixième ; les chiffres publiés sont toujours retrouvés face à l'absence de taxe ; le manifeste dit quel point de comparaison a servi.
+
+### Lot 3. Limites de l'écran
+
+- Un lien direct vers `#results/comparison` revient à `#results`.
+- Une population fabriquée par fusion de sources ne peut être ni ouverte ni simulée : le serveur ne la garde pas. La garder et l'ouvrir ; la simuler si elle a les colonnes de la taxe carbone, sinon dire lesquelles manquent.
+- Une politique composée mais non enregistrée n'est pas simulée ; l'écran de lancement le dit. La simuler telle qu'affichée.
+- Un paquet de réplication ne reproduit que la simulation d'une seule politique ; pour plusieurs, il refuse. L'étendre à plusieurs.
+- L'explorateur compte des lignes, pas des ménages pondérés, et le dit. Montrer les deux.
+- Une politique enregistrée contient le chemin de la machine qui l'a écrite (`"$schema"` dans `src/reformlab/templates/portfolios/composition.py`). Écrire un chemin relatif, comme `templates/loader.py`.
+- Deux points de l'epic 30 (`design/epics.md`) à vérifier d'abord, car l'écran a changé depuis : le « 0 rows » d'une population, et le nom proposé pour un nouveau scénario.
+
+**Fini quand** : chaque ligne est corrigée avec un test, ou gardée ici avec la raison. Le parcours complet est essayé dans un vrai navigateur, avec le vrai serveur.
+
+### Lot 4. Décisions d'investissement
+
+Le calcul existe dans `src/reformlab/discrete_choice/` et `src/reformlab/calibration/`. Le serveur ne s'en sert que pour lister les technologies et pour ajouter des colonnes aux populations fusionnées (`data_fusion.py`). Les écrans existent mais ne sont pas affichés : `frontend/src/components/engine/{InvestmentDecisions*,TechnologyStep,CalibrationPanel}`, `ui/switch`, `api/technology-sets.ts`.
+
+Trois difficultés, à traiter dans cet ordre :
+
+1. **Données.** `fr-deciles-2017` a dix ménages moyens, sans véhicule ni chauffage. Il faut leur répartition par dixième, depuis une source publique.
+2. **Comportement.** Les prix, les coûts et la sensibilité des ménages aux prix doivent venir d'études publiées, sinon suivre la décision 4. Ne pas reprendre les valeurs du code sans avoir trouvé leur source.
+3. **Branchement.** Lancement, résultats, manifeste, puis écran (epic 30, points 30.3 et 30.4 de `design/epics.md`).
+
+**Fini quand** : un test d'acceptation lance par le vrai serveur une taxe carbone avec et sans décisions d'investissement ; la part de chaque technologie est comparée à une statistique publiée pour une année passée ; chaque paramètre a sa source ou sa mention d'hypothèse avec fourchette ; tout figure dans le manifeste. Sans ces preuves, l'option reste refusée avec une raison.
+
+### Lot 5. Images Docker
+
+Trois images : serveur (`Dockerfile`), écran (`frontend/Dockerfile`), site public (`website/Dockerfile`). Celle du serveur n'a jamais été construite dans son état actuel. La machine cloud est en x86 et le serveur en ARM : `frontend/Dockerfile` installe des paquets ARM et ne s'y construit sans doute pas. Le faire sur une machine ARM de GitHub Actions, sans rien publier.
+
+**Fini quand** : les trois images se construisent en arm64 dans la CI, le serveur démarre, répond et peut écrire dans `/home/appuser/.reformlab`.
+
+## Avant la première mise en ligne, avec Lucas
+
+- Lots 1 à 5 finis, ou les restes acceptés.
+- Points de sécurité : dans `SECURITE.local.md`, sur l'ordinateur de Lucas seulement, parce que le dépôt est public. Un agent cloud ne les voit pas.
+- `config/deploy.yml` ajoute un volume `reformlab-saved` pour les travaux enregistrés. Les populations déposées à la main dans `/data/reformlab` ne sont plus lues : l'image contient les siennes.
+- Jamais vérifiés : Kamal, les secrets, le serveur en ligne, l'accessibilité avec un lecteur d'écran.
+
+## Limites connues de l'économie
+
+- Statique : consommation et revenus de 2017 pour toutes les années simulées, sauf la variante « réaction des ménages ».
+- La fourchette montre l'effet de données différentes, une à la fois. Ce n'est pas un intervalle de confiance.
+- Dix ménages moyens : aucune différence à l'intérieur d'un dixième, donc pas de gagnants et de perdants au sein d'un même dixième.
+- Hors TVA.
+- Les variables OpenFisca de l'epic 29 (aide de 150 € sous 20 000 €, malus au-delà de 118 g/km) ont des montants inventés. Elles sont refusées au lancement et doivent le rester tant que leurs montants n'ont pas de source.
+- Une population qui décrit des personnes et des familles, et non une ligne par ménage, ne calcule que la loi en vigueur.
+- L'indicateur de bien-être et `indicators/portfolio_comparison.py` restent à revoir : poids de la référence seulement pour le premier, comparaisons croisées sans signification pour le second.
+- Les simulations d'un ensemble de politiques enregistrées avant ces changements n'ont pas de fourchette.
+
+## Nettoyage
+
+Fait : BMAD, ses copies pour les autres assistants, les fiches de stories et le code web jamais affiché. Tout reste dans l'historique git (`git show 8efd8175:<chemin>`). `design/epics.md` cite encore des fiches retirées.
+
+- **`_bmad-output/grant-applications/`** : dossier NLnet, ignoré par git. Le Mac de Lucas en a peut-être la seule copie. Ne jamais supprimer `_bmad-output/` en entier.
+- `_bmad-output/{strategy,communication,presentations}/`, `ideas.md` et `project-context.md` : à garder ou non, au choix de Lucas.
+- `src/reformlab/templates/{feebate,rebate,subsidy}/` ne servent ni au serveur ni à l'API Python. Gardés jusqu'au choix de la prochaine politique.
+- Quelques fonctions de `frontend/src/api/` ne servent plus qu'à des tests.
+
+## Pièges
+
+- Sur un ordinateur, les guides de `demos/` ouvrent des fenêtres et attendent qu'on les ferme : lancer avec `MPLBACKEND=Agg`.
+- Le hook Stop (`.claude/settings.json`) lance les tests du frontend dès qu'un fichier de `frontend/src` a changé sans être commité.

@@ -20,6 +20,20 @@ if TYPE_CHECKING:
 _PACKS_DIR = Path(__file__).parent
 
 
+def find_template(name: str) -> BaselineScenario | None:
+    """Return the shipped template called *name* (its file name), or None."""
+    # Registers the custom policy types used by two of the packs.
+    import reformlab.templates.energy_poverty_aid  # noqa: F401
+    import reformlab.templates.vehicle_malus  # noqa: F401
+    from reformlab.templates.schema import BaselineScenario
+
+    for path in sorted(_PACKS_DIR.glob("*/*.yaml")):
+        if path.stem == name:
+            scenario = load_scenario_template(path)
+            return scenario if isinstance(scenario, BaselineScenario) else None
+    return None
+
+
 def list_carbon_tax_templates() -> list[str]:
     """List available carbon tax template variant names.
 

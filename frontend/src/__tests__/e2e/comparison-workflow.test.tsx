@@ -60,9 +60,13 @@ vi.mock("@/api/data-fusion", () => ({
   listDataSources: vi.fn(),
   listMergeMethods: vi.fn(),
   generatePopulation: vi.fn(),
+  getDataSourcePreview: vi.fn(),
+  getDataSourceProfile: vi.fn(),
 }));
 vi.mock("@/api/runs", () => ({ runScenario: vi.fn() }));
 vi.mock("@/api/indicators", () => ({
+  getEffects: vi.fn(() => new Promise(() => {})),
+  getSensitivity: vi.fn(() => new Promise(() => {})),
   getIndicators: vi.fn(),
   comparePortfolios: vi.fn(),
 }));

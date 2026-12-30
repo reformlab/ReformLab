@@ -39,6 +39,40 @@ class EmissionFactorIndex:
         return tuple(sorted(v for v in unique if v is not None))
 
 
+# CO2 released by burning one unit of fuel: (category, kg CO2 per unit, unit, fuel).
+# Combustion only, no upstream emissions, because that is what a carbon tax on
+# fuels charges. Diesel has its own column, ``energy_transport_diesel``; the other
+# transport fuel is counted as petrol.
+HOUSEHOLD_FUEL_FACTORS: tuple[tuple[str, float, str, str], ...] = (
+    ("transport_fuel", 2.32, "kgCO2/L", "petrol"),
+    ("transport_diesel", 2.62, "kgCO2/L", "diesel"),
+    ("heating_fuel", 2.65, "kgCO2/L", "heating oil"),
+    ("natural_gas", 2.086, "kgCO2/m3", "natural gas, 2025"),
+)
+HOUSEHOLD_FUEL_FACTORS_SOURCE = (
+    "OFEV (Swiss Federal Office for the Environment), Facteurs d'émission de CO2 "
+    "selon l'inventaire des gaz à effet de serre de la Suisse, January 2026, tables 1-2"
+)
+
+
+def household_fuel_emission_index(year: int) -> EmissionFactorIndex:
+    """Return the default household fuel factors, valid for *year*."""
+    n = len(HOUSEHOLD_FUEL_FACTORS)
+    categories, values, units, fuels = zip(*HOUSEHOLD_FUEL_FACTORS, strict=True)
+    return EmissionFactorIndex(
+        _table=pa.table(
+            {
+                "category": pa.array(categories, type=pa.utf8()),
+                "factor_value": pa.array(values, type=pa.float64()),
+                "unit": pa.array(units, type=pa.utf8()),
+                "year": pa.array([year] * n, type=pa.int64()),
+                "subcategory": pa.array(fuels, type=pa.utf8()),
+                "source": pa.array([HOUSEHOLD_FUEL_FACTORS_SOURCE] * n, type=pa.utf8()),
+            }
+        )
+    )
+
+
 def build_emission_factor_index(table: pa.Table) -> EmissionFactorIndex:
     """Create an ``EmissionFactorIndex`` from a loaded emission factor table."""
     return EmissionFactorIndex(_table=table)

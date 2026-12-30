@@ -11,7 +11,7 @@
 
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import type { PopulationSummaryData } from "@/api/types";
+import type { PopulationProfileResponse } from "@/api/types";
 import { formatNumber } from "@/utils/formatters";
 
 // ============================================================================
@@ -19,26 +19,19 @@ import { formatNumber } from "@/utils/formatters";
 // ============================================================================
 
 export interface PopulationSummaryViewProps {
-  summary: PopulationSummaryData;
-}
-
-// ============================================================================
-// Type breakdown counts
-// ============================================================================
-
-function typeCount(summary: PopulationSummaryData, type: string): number {
-  return summary.columns.filter((c) => c.type === type).length;
+  rows: number;
+  profile: PopulationProfileResponse;
 }
 
 // ============================================================================
 // Main component
 // ============================================================================
 
-export function PopulationSummaryView({ summary }: PopulationSummaryViewProps) {
-  const numericCount = typeCount(summary, "numeric");
-  const categoricalCount = typeCount(summary, "categorical");
-  const booleanCount = typeCount(summary, "boolean");
-  const stringCount = typeCount(summary, "string");
+export function PopulationSummaryView({ rows, profile }: PopulationSummaryViewProps) {
+  const count = (type: string) => profile.columns.filter((column) => column.profile.type === type).length;
+  const numericCount = count("numeric");
+  const categoricalCount = count("categorical");
+  const booleanCount = count("boolean");
 
   return (
     <div className="flex flex-col gap-6 p-4">
@@ -47,22 +40,16 @@ export function PopulationSummaryView({ summary }: PopulationSummaryViewProps) {
         <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
           Dataset Overview
         </h3>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 gap-3">
           <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-center">
             <p className="text-2xl font-bold text-slate-900">
-              {formatNumber(summary.record_count)}
+              {formatNumber(rows)}
             </p>
             <p className="text-xs text-slate-500">rows</p>
           </div>
           <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-center">
-            <p className="text-2xl font-bold text-slate-900">{summary.column_count}</p>
+            <p className="text-2xl font-bold text-slate-900">{profile.columns.length}</p>
             <p className="text-xs text-slate-500">columns</p>
-          </div>
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-center">
-            <p className="text-2xl font-bold text-slate-900">
-              {summary.estimated_memory_mb.toFixed(1)}
-            </p>
-            <p className="text-xs text-slate-500">MB (estimated)</p>
           </div>
         </div>
       </div>
@@ -82,9 +69,6 @@ export function PopulationSummaryView({ summary }: PopulationSummaryViewProps) {
           {booleanCount > 0 && (
             <Badge variant="default">{booleanCount} boolean</Badge>
           )}
-          {stringCount > 0 && (
-            <Badge variant="secondary">{stringCount} string</Badge>
-          )}
         </div>
       </div>
 
@@ -103,21 +87,21 @@ export function PopulationSummaryView({ summary }: PopulationSummaryViewProps) {
                   Null %
                 </th>
                 <th className="px-3 py-2 text-right font-semibold text-slate-700">
-                  Cardinality
+                  Distinct values
                 </th>
               </tr>
             </thead>
             <tbody>
-              {summary.columns.map((col) => (
+              {profile.columns.map(({ name, profile: col }) => (
                 <tr
-                  key={col.name}
+                  key={name}
                   className={cn(
                     "border-b border-slate-100",
                     col.null_pct > 50 && "bg-red-50",
                     col.null_pct > 10 && col.null_pct <= 50 && "bg-amber-50",
                   )}
                 >
-                  <td className="px-3 py-1.5 font-medium text-slate-800">{col.name}</td>
+                  <td className="px-3 py-1.5 font-medium text-slate-800">{name}</td>
                   <td className="px-3 py-1.5">
                     <Badge variant="secondary" className="text-[10px]">
                       {col.type}
@@ -134,7 +118,7 @@ export function PopulationSummaryView({ summary }: PopulationSummaryViewProps) {
                     {col.null_pct.toFixed(1)}%
                   </td>
                   <td className="px-3 py-1.5 text-right font-mono text-slate-500">
-                    {col.cardinality !== null ? formatNumber(col.cardinality) : "—"}
+                    {col.type === "categorical" ? formatNumber(col.cardinality) : "—"}
                   </td>
                 </tr>
               ))}

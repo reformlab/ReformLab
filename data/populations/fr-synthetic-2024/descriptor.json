@@ -1,5 +1,6 @@
 {
   "asset_id": "fr-synthetic-2024",
+  "data_file": "data.parquet",
   "name": "French Synthetic Population 2024",
   "description": "100k synthetic households for France - exploratory use only. Generated deterministically with seed=42 for benchmarking and scale validation. Not for production decision support.",
   "data_class": "structural",

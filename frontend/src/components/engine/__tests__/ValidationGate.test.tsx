@@ -20,7 +20,6 @@ vi.mock("@/api/runs", () => ({
 import { checkMemory } from "@/api/runs";
 import { ValidationGate } from "../ValidationGate";
 import type { ValidationContext } from "../validationChecks";
-import { DEFAULT_TASTE_PARAMETERS } from "@/types/workspace";
 
 // ============================================================================
 // Helpers
@@ -82,7 +81,6 @@ describe("ValidationGate — Story 20.5", () => {
       expect(screen.getByText("Portfolio selected")).toBeInTheDocument();
       expect(screen.getByText("Population selected")).toBeInTheDocument();
       expect(screen.getByText("Time horizon valid")).toBeInTheDocument();
-      expect(screen.getByText("Investment decisions calibrated")).toBeInTheDocument();
       expect(screen.getByText("Memory preflight")).toBeInTheDocument();
     });
 
@@ -127,23 +125,6 @@ describe("ValidationGate — Story 20.5", () => {
       });
       render(<ValidationGate context={ctx} onRun={vi.fn()} runLoading={false} />);
       expect(screen.getByRole("button", { name: /run simulation/i })).toBeDisabled();
-    });
-
-    it("Run button is NOT disabled when only a warning check fails (calibration)", () => {
-      const ctx = makeContext({
-        scenario: {
-          ...makeContext().scenario!,
-          engineConfig: {
-            ...makeContext().scenario!.engineConfig,
-            investmentDecisionsEnabled: true,
-            logitModel: "multinomial_logit" as const,
-            tasteParameters: DEFAULT_TASTE_PARAMETERS,  // Story 22.6: satisfy new validation checks
-            calibrationState: "not_configured",
-          },
-        },
-      });
-      render(<ValidationGate context={ctx} onRun={vi.fn()} runLoading={false} />);
-      expect(screen.getByRole("button", { name: /run simulation/i })).not.toBeDisabled();
     });
 
     it("clicking Run when all errors pass calls onRun", async () => {

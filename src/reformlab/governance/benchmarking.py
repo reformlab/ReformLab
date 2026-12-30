@@ -17,8 +17,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Sequence
 
+import numpy as np
+import pyarrow as pa
 import pyarrow.compute as pc
 import yaml
+
+from reformlab.data.weights import household_weights
 
 if TYPE_CHECKING:
     from reformlab.indicators.types import DecileIndicators
@@ -263,8 +267,10 @@ def _check_fiscal_aggregate(
         deviation = 1.0 if expected != 0 else 0.0
         passed = False
     else:
-        carbon_tax_col = panel.table.column(carbon_tax_field)
-        actual = float(pc.sum(carbon_tax_col).as_py() or 0.0)
+        carbon_tax = pc.fill_null(
+            pc.cast(panel.table.column(carbon_tax_field), pa.float64()), 0.0
+        )
+        actual = float(np.asarray(carbon_tax.to_numpy()) @ household_weights(panel.table))
         passed = within_tolerance(expected, actual, tolerance)
         deviation = (
             (actual - expected) / abs(expected) if expected != 0 else float("inf")

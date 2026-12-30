@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 
 import pyarrow as pa
 
+from reformlab.data.weights import WEIGHT_COLUMN
 from reformlab.indicators.deciles import aggregate_by_decile, assign_deciles
 from reformlab.indicators.types import (
     DecileIndicators,
@@ -77,9 +78,9 @@ def compute_distributional_indicators(
         for w in warning_list:
             captured_warnings.append(str(w.message))
 
-    # Identify numeric fields (exclude household_id, year, decile, and income_field)
+    # Identify numeric fields (exclude identifiers, the weight, decile and income_field)
     numeric_fields = []
-    exclude_fields = {"household_id", "year", "decile", config.income_field}
+    exclude_fields = {"household_id", "year", "decile", WEIGHT_COLUMN, config.income_field}
 
     for field_name in table_with_deciles.column_names:
         if field_name in exclude_fields:

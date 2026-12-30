@@ -29,7 +29,7 @@ Baseline scenario with uniform carbon price. All tax revenue retained by governm
 ### 2. Flat Rate with Lump-Sum Dividend
 **File:** `carbon-tax-flat-lump-sum-dividend.yaml`
 
-Uniform carbon tax with 100% revenue returned as equal per-capita dividend.
+Uniform carbon tax with 100% revenue returned as an equal dividend per household.
 
 - **Use case:** Revenue-neutral carbon pricing, "fee and dividend" proposals
 - **Distributional impact:** Mildly progressive (lower-income households typically receive more than they pay)
@@ -61,7 +61,7 @@ Maximum progressivity: combines income-based rates with income-weighted redistri
 ## Parameters
 
 ### Rate Schedule
-All templates use a 10-year rate trajectory (2026-2036) based on EU ETS reference prices:
+The 2026 rate is the one in force in France since 2018 ([ministry of ecology, energy taxation guide 2026](https://www.ecologie.gouv.fr/sites/default/files/documents/Guide%202026%20sur%20fiscalit%C3%A9%20des%20%C3%A9nergies%202026.pdf), page 9). Later years are illustrative values, not an official trajectory:
 
 | Year | Rate (EUR/tCO2) |
 |------|-----------------|
@@ -90,7 +90,7 @@ Computation uses emission factors from the EmissionFactorIndex:
 - Natural gas: ~2.0 kg CO2/m³
 
 ### Income Weights (Progressive Variants)
-For progressive redistribution, weights determine share of total revenue:
+For progressive redistribution, weights determine share of total revenue. They are illustrative, like the rate multipliers by tenth (0.5 to 1.5): neither is an official or proposed scale.
 
 | Decile | Weight | Description |
 |--------|--------|-------------|

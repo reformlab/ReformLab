@@ -4,13 +4,30 @@
 
 import { apiFetch } from "./client";
 import type {
-  ComparisonRequest,
+  EffectsResponse,
   IndicatorRequest,
   IndicatorResponse,
   IndicatorType,
   PortfolioComparisonRequest,
   PortfolioComparisonResponse,
+  SensitivityResponse,
 } from "./types";
+
+/** Mean change in household income, by year and tenth of income (0 = all households). */
+export async function getEffects(runId: string): Promise<EffectsResponse> {
+  return apiFetch<EffectsResponse>("/api/indicators/effects", {
+    method: "POST",
+    body: JSON.stringify({ run_id: runId }),
+  });
+}
+
+/** The same policy with each documented alternative to the inputs of the population. */
+export async function getSensitivity(runId: string): Promise<SensitivityResponse> {
+  return apiFetch<SensitivityResponse>("/api/indicators/sensitivity", {
+    method: "POST",
+    body: JSON.stringify({ run_id: runId }),
+  });
+}
 
 /** Compute an indicator from a cached simulation result. */
 export async function getIndicators(
@@ -18,16 +35,6 @@ export async function getIndicators(
   request: IndicatorRequest,
 ): Promise<IndicatorResponse> {
   return apiFetch<IndicatorResponse>(`/api/indicators/${type}`, {
-    method: "POST",
-    body: JSON.stringify(request),
-  });
-}
-
-/** Compute welfare comparison between baseline and reform runs. */
-export async function compareScenarios(
-  request: ComparisonRequest,
-): Promise<IndicatorResponse> {
-  return apiFetch<IndicatorResponse>("/api/comparison", {
     method: "POST",
     body: JSON.stringify(request),
   });

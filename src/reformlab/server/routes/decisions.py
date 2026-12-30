@@ -10,12 +10,14 @@ Endpoint: POST /api/decisions/summary
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
+import numpy as np
 import pyarrow as pa
 import pyarrow.compute as pc
 from fastapi import APIRouter, Depends, HTTPException
 
+from reformlab.data.weights import WEIGHT_COLUMN, household_weights, weighted_deciles
 from reformlab.server.dependencies import ResultCache, get_result_cache, get_result_store
 from reformlab.server.models import (
     DecisionSummaryRequest,
@@ -247,7 +249,8 @@ def _build_domain_summary(
         if group_by == "decile" and group_value is not None:
             year_table = _filter_to_decile(year_table, int(group_value))
 
-        total_households = year_table.num_rows
+        weights = household_weights(year_table)
+        total_households = round(float(weights.sum()))
 
         # Count chosen alternatives using PyArrow value_counts
         if total_households > 0:
@@ -264,7 +267,7 @@ def _build_domain_summary(
                     },
                 )
             chosen_col = year_table.column(chosen_col_name)
-            counts = _count_alternatives(chosen_col, alt_ids)
+            counts = _count_alternatives(chosen_col, alt_ids, weights)
         else:
             counts = {alt_id: 0 for alt_id in alt_ids}
 
@@ -283,7 +286,7 @@ def _build_domain_summary(
             prob_col_name = f"{domain_name}_probabilities"
             if prob_col_name in year_table.column_names:
                 mean_probabilities = _compute_mean_probabilities(
-                    year_table.column(prob_col_name), alt_ids
+                    year_table.column(prob_col_name), alt_ids, weights
                 )
             else:
                 warnings.append(
@@ -325,30 +328,29 @@ def _build_domain_summary(
 
 
 def _count_alternatives(
-    chosen_col: pa.ChunkedArray | pa.Array, alt_ids: list[str]
+    chosen_col: pa.ChunkedArray | pa.Array, alt_ids: list[str], weights: np.ndarray
 ) -> dict[str, int]:
-    """Count occurrences of each alternative in the chosen column."""
-    counts: dict[str, int] = {alt_id: 0 for alt_id in alt_ids}
-    value_counts: Any = pc.value_counts(chosen_col)
-    for item in value_counts.to_pylist():
-        alt_id = item["values"]
-        if alt_id in counts:
-            counts[alt_id] = int(item["counts"])
-    return counts
+    """Count the households that chose each alternative."""
+    chosen = np.asarray(chosen_col.to_pylist(), dtype=object)
+    return {alt_id: round(float(weights[chosen == alt_id].sum())) for alt_id in alt_ids}
 
 
 def _filter_to_decile(year_table: pa.Table, decile: int) -> pa.Table:
     """Filter a year table to households in the given income decile (1–10).
 
-    Decile assignment uses PyArrow compute exclusively (no NumPy).
-    Boundaries are computed via pc.quantile on the income column.
-    Null income values are treated as decile 1 (lowest boundary not exceeded).
+    With household weights, each decile holds a tenth of the households. Without,
+    boundaries are computed via pc.quantile on the income column, and null income
+    values are treated as decile 1 (lowest boundary not exceeded).
     """
     if year_table.num_rows == 0:
         return year_table
 
     income_col: pa.ChunkedArray | pa.Array = year_table.column("income")
-    decile_col = _assign_deciles(income_col)
+    if WEIGHT_COLUMN in year_table.column_names and not income_col.null_count:
+        incomes = np.asarray(income_col.to_numpy(), dtype=float)
+        decile_col = pa.array(weighted_deciles(incomes, household_weights(year_table)))
+    else:
+        decile_col = _assign_deciles(income_col)
     mask = pc.equal(decile_col, decile)
     return year_table.filter(mask)
 
@@ -385,7 +387,7 @@ def _assign_deciles(
 
 
 def _compute_mean_probabilities(
-    prob_col: pa.ChunkedArray | pa.Array, alt_ids: list[str]
+    prob_col: pa.ChunkedArray | pa.Array, alt_ids: list[str], weights: np.ndarray
 ) -> dict[str, float]:
     """Compute element-wise mean probability across all households.
 
@@ -396,15 +398,15 @@ def _compute_mean_probabilities(
     prob_lists: list[list[float] | None] = prob_col.to_pylist()
 
     mean_probs = [0.0] * n_alts
-    count_valid = 0
+    count_valid = 0.0
 
-    for prob_list in prob_lists:
+    for prob_list, weight in zip(prob_lists, weights, strict=True):
         if prob_list is None or len(prob_list) != n_alts:
             continue
         for j, p in enumerate(prob_list):
             if p is not None:
-                mean_probs[j] += p
-        count_valid += 1
+                mean_probs[j] += p * weight
+        count_valid += weight
 
     if count_valid > 0:
         mean_probs = [p / count_valid for p in mean_probs]

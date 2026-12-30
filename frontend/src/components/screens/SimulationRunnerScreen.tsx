@@ -22,6 +22,7 @@ import { runScenario } from "@/api/runs";
 import { listResults, exportResultCsv, exportResultParquet } from "@/api/results";
 import type { ResultDetailResponse, ResultListItem } from "@/api/types";
 import { useAppState } from "@/contexts/AppContext";
+import { loadCompositionDraft } from "@/hooks/useCompositionDraft";
 
 // ============================================================================
 // Types
@@ -40,6 +41,8 @@ interface SimulationRunnerScreenProps {
 export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps) {
   const {
     activeScenario,
+    loadFullDemo,
+    refetchResults,
     updateExecutionCell,
     updateScenarioField,
   } = useAppState();
@@ -95,6 +98,7 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
       return;
     }
 
+    const { portfolioName, policyType } = activeScenario;
     // Use the first population ID for now (multi-population support in future stories)
     const populationId = currentPopulationId ?? activeScenario.populationIds[0] ?? null;
 
@@ -127,8 +131,7 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
 
     try {
       const result = await runScenario({
-        template_name: activeScenario.portfolioName ?? activeScenario.policyType ?? "carbon_tax",
-        policy: {},
+        ...(portfolioName ? { portfolio_name: portfolioName } : { template_name: policyType ?? undefined }),
         start_year: activeScenario.engineConfig.startYear,
         end_year: activeScenario.engineConfig.endYear,
         population_id: populationId,
@@ -166,7 +169,7 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
         // Fallback — show without detail
       }
 
-      await fetchResults();
+      await Promise.all([fetchResults(), refetchResults()]);
       setSubView("post-run");
     } catch (err: unknown) {
       clearTimer();
@@ -189,8 +192,10 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
     activeScenario,
     currentPopulationId,
     updateExecutionCell,
+    updateScenarioField,
     clearTimer,
     fetchResults,
+    refetchResults,
   ]);
 
   // Load initial results list on mount
@@ -228,14 +233,17 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
       setSelectedResultId(null);
       setSelectedDetail(null);
     }
-    await fetchResults();
-  }, [selectedResultId, fetchResults]);
+    await Promise.all([fetchResults(), refetchResults()]);
+  }, [selectedResultId, fetchResults, refetchResults]);
 
   // -------------------------------------------------------------------------
   // Sub-view: Configure
   // -------------------------------------------------------------------------
 
   if (subView === "configure") {
+    const policyName = activeScenario?.portfolioName || activeScenario?.policyType;
+    const draft = loadCompositionDraft();
+    const hasUnsavedPolicies = draft !== null && (draft.composition.length > 0 || draft.savedPortfolioName !== null);
     return (
       <section className="space-y-3" aria-label="Simulation runner configuration">
         <div className="rounded-lg border border-slate-200 bg-white p-3">
@@ -254,10 +262,10 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
               <span className="text-slate-500">Name</span>
               <span className="font-medium text-slate-800">{activeScenario.name}</span>
 
-              <span className="text-slate-500">Portfolio</span>
+              <span className="text-slate-500">Policy</span>
               <span className="font-medium text-slate-800">
-                {activeScenario.portfolioName ?? (
-                  <span className="text-amber-600">no portfolio selected</span>
+                {policyName ?? (
+                  <span className="text-amber-600">no policy selected</span>
                 )}
               </span>
 
@@ -269,6 +277,22 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
                 }
               </span>
             </div>
+
+            {policyName && hasUnsavedPolicies ? (
+              <p className="text-xs text-amber-800">
+                The changes made in step 1 are not saved. This run uses {policyName} as it was saved: save the
+                changes first to simulate them.
+              </p>
+            ) : null}
+
+            {activeScenario.populationIds.length === 0 ? (
+              <div className="flex items-center gap-2 text-xs text-slate-500">
+                Pick a population in step 2, or
+                <Button type="button" variant="outline" size="sm" onClick={loadFullDemo}>
+                  Try the demo
+                </Button>
+              </div>
+            ) : null}
           </div>
         ) : (
           <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
@@ -342,7 +366,11 @@ export function SimulationRunnerScreen({ onCancel }: SimulationRunnerScreenProps
           <Button
             onClick={() => void handleStartRun()}
             aria-label="Run simulation"
-            disabled={!activeScenario || activeScenario.populationIds.length === 0}
+            disabled={
+              !activeScenario ||
+              activeScenario.populationIds.length === 0 ||
+              !policyName
+            }
           >
             Run Simulation
           </Button>

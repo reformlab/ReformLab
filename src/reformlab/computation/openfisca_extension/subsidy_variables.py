@@ -30,7 +30,7 @@ try:
     from openfisca_core.variables import Variable
 except ImportError:
     # OpenFisca not available - define placeholder
-    Variable = object  # type: ignore
+    Variable = object
     periods = None  # type: ignore
 
 
