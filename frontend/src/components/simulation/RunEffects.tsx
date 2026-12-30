@@ -179,8 +179,10 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
   const [lowest, highest] = [Number(tenths[0]?.group), Number(tenths[tenths.length - 1]?.group)];
   const chosen = metadata.group_columns.find(({ name }) => name === column);
   const unit = chosen ? columnLabel(chosen) : words.tenth;
+  // Just after a change of column, the answer is still the one of the former column
+  const values = byColumn?.data[column];
   const shown = chosen
-    ? byColumn ? rowsOf(byColumn.data, year, (i) => nameOf(byColumn.data[column][i], chosen.labels), () => null) : null
+    ? byColumn && values ? rowsOf(byColumn.data, year, (i) => nameOf(values[i], chosen.labels), () => null) : null
     : tenths;
   // About 100 letters fit side by side under the chart
   const tilted = Math.max(0, ...(shown ?? []).map((row) => row.group.length)) * (shown?.length ?? 0) > 100;
