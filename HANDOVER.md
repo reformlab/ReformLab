@@ -16,6 +16,8 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 3 | Corriger les limites connues de l'écran | Fait |
 | 4 | Brancher les décisions d'investissement | À faire |
 | 5 | Vérifier les images Docker | À faire |
+| 5 bis | Simplifier : moins de code, moins de tests, rien en double | À faire |
+| 6 | Données de chacun, populations synthétiques détaillées et tracées, résultats complets ou agrégés | À faire |
 
 Un lot à la fois, dans cet ordre. Un lot marqué « Fait » l'est quand cette ligne est dans `master`.
 
@@ -27,6 +29,9 @@ Prises le 30 décembre 2026. Elles ne sont plus à redemander.
 2. **Décisions d'investissement** (véhicule, chauffage) : les brancher, de l'écran aux résultats.
 3. **Publication** : l'agent ouvre et fusionne les pull requests quand les tests et le juge sont d'accord. Mettre en ligne reste un geste de Lucas (GitHub, onglet Actions, Deploy, Run workflow).
 4. **Source publique introuvable** : avancer avec une hypothèse signalée comme telle à l'écran et dans le manifeste, avec sa fourchette. Jamais de valeur silencieuse.
+5. **Un code auditable, simple, sans redondance.** Lot de simplification avant le lot 6 : retirer le code que rien n'utilise, les tests qui se répètent et les commentaires d'historique. Les tests sur le vrai serveur et ceux des chiffres publiés restent.
+6. **Un juge allégé** : voir « Le juge ».
+7. **Lot 6** : un agent Fable conçoit la méthode, un autre juge le résultat, Opus écrit le code. L'outil doit pouvoir simuler une population synthétique détaillée, même sans fichier détaillé de l'INSEE ou du SDES.
 
 Plus anciennes :
 
@@ -55,6 +60,8 @@ Un sous-agent qui n'a pas vu le travail se faire. Lui donner le lot tel qu'écri
 - refaire à la main au moins un calcul économique, et le comparer à une source publiée ;
 - chercher les valeurs sans source, les tests affaiblis ou supprimés, les textes qui promettent plus que ce qui marche ;
 - répondre « accepté » ou « refusé », avec pour chaque défaut le fichier, la ligne et le moyen de le reproduire.
+
+Il ne refuse que pour un chiffre faux, un travail perdu ou une action courante cassée, dans un usage normal. Tout le reste (cas rares, réponses artificiellement lentes, formulations) est une remarque : la corriger si c'est court, sinon la noter ici.
 
 Un juge LLM partage les angles morts de l'auteur. Pour l'économie, l'arbitre final est `tests/acceptance/test_published_figures.py`, pas son avis.
 
