@@ -83,3 +83,6 @@ scratch/
 notebooks/data/
 notebooks/scratch/
 notebooks/__marimo__/
+
+# === Notes that must stay out of this public repository ===
+*.local.md

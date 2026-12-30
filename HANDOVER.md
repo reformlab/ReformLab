@@ -8,7 +8,7 @@
 
 La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'écran comme en Python, sur des ménages tirés de statistiques publiques. Le résultat retrouve des chiffres publiés, écarts expliqués ou signalés comme inexpliqués (`data/populations/fr-deciles-2017/_sources.md`).
 
-**Commité sur `master`, pas poussé.** Le travail part du commit `8efd8175`.
+**Commité sur la branche `cloud`.** Le travail part du commit `8efd8175`. Pousser `cloud` lance les tests sur GitHub sans déployer ; seul `master` déploie.
 
 | Étape | État |
 | --- | --- |
@@ -83,6 +83,6 @@ Un push sur `master` déploie, une fois les tests passés.
 
 ## Pièges
 
-- `npx tsc --noEmit` ne vérifie rien ici : utiliser `npm run typecheck`.
 - Les guides de `demos/` ouvrent des fenêtres et attendent qu'on les ferme : lancer avec `MPLBACKEND=Agg`.
 - Le hook Stop (`.claude/settings.json`) lance les tests du frontend dès qu'un fichier de `frontend/src` change.
+- L'image du frontend (`frontend/Dockerfile`) installe des paquets pour processeurs ARM : elle ne se construit sans doute pas dans une session cloud, qui est en x86.

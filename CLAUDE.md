@@ -48,3 +48,18 @@ cd frontend && npm ci && npm run typecheck && npm run lint && npm test && npm ru
 - Error answers say `what`, `why` and `fix`, in words a non-developer understands.
 - Nobody uses the product yet: simplify rather than keep compatibility.
 - A push on `master` deploys once the checks pass.
+- The repository is public: no secret, personal data or weakness of the live server in it. Such notes go in a `*.local.md` file, which git ignores.
+- Error toasts only for something the user clicked; automatic loading fails silently.
+
+## Cloud sessions
+
+- `.claude/cloud-setup.sh` installs the packages at the start of the session.
+- Work on a branch and open a pull request. Never push to `master` from the cloud.
+- The tests need no outside site. Public data does: `www.insee.fr`, `ec.europa.eu` and `www.data.gouv.fr` must be allowed in the environment.
+- Files that git ignores are not there: grant application, deployment secrets, `*.local.md`.
+
+## Frontend traps
+
+- `npx tsc --noEmit` checks nothing here: use `npm run typecheck`.
+- vitest can fail with every test green: a `vi.mock("@/api/...")` lacks a function that the screen now calls.
+- Tests of the first launch must call `localStorage.clear()` in `beforeEach`.
