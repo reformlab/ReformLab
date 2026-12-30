@@ -173,7 +173,7 @@ export const fr: Texts = {
   rateProblems: {
     missing: "Valeur obligatoire",
     negative: "Doit être positif ou nul",
-    unclear: "Ambigu : écrivez 1000 pour mille, 1,0 pour un",
+    unclear: (thousands, decimal) => `Ambigu : écrivez ${thousands} ou ${decimal}`,
     noNumber: "Doit être un nombre",
   },
 
@@ -559,9 +559,10 @@ export const fr: Texts = {
     share: "Part",
     today: "Loi actuelle",
     policy: "Cette politique",
+    effect: "Effet, en points",
     text: (rate) =>
       `La loi actuelle est une taxe carbone de ${rate} par tonne. Ce qui est acheté une année compte à partir du 1er janvier suivant. ` +
-      "La fourchette est celle de la politique, quand une seule valeur documentée change à la fois.",
+      "Dans chaque fourchette, une seule valeur documentée change à la fois. Une valeur qui déplace autant les deux parts laisse l'effet inchangé.",
     everyYear: "Chaque année",
     year: "Année",
     byTenth: "Par dixième de ménages",
@@ -623,6 +624,7 @@ export const fr: Texts = {
 
   help: {
     title: "Aide",
+    purchases: "Achats de voitures et de chauffages : les ménages remplacent les leurs au fil des années. Les valeurs utilisées et leurs sources figurent sous la case à cocher",
     welcome: {
       summary: "Une étude se fait en quatre étapes, dans le panneau de gauche. Vous pouvez revenir à chacune.",
       tips: [
@@ -655,22 +657,21 @@ export const fr: Texts = {
         "Vous pouvez supprimer les tableaux envoyés, pas les populations fournies",
       ],
       words: [
-        { word: "Ligne", meaning: "Une ligne peut représenter de nombreux ménages semblables. Son poids (household_weight) dit combien." },
+        { word: "Ligne", meaning: "Une ligne peut représenter de nombreux ménages ou foyers fiscaux semblables. Son poids (household_weight) dit combien." },
         { word: "Vérification", meaning: "Un total calculé sur la population, à côté du chiffre publié par une institution publique. Elle échoue quand l'écart dépasse la tolérance." },
       ],
     },
     run: {
       summary: "Chaque année est calculée deux fois : avec les politiques, et sans elles, dans la situation à laquelle on compare.",
       tips: [
-        "Achats de voitures et de chauffages : les ménages remplacent les leurs au fil des années. Les valeurs utilisées et leurs sources figurent sous la case à cocher",
-        "Résultats conservés sur le serveur : ne conservez que des groupes pour gagner de la place. Les effets sont les mêmes, mais les ménages ne peuvent plus être téléchargés",
+        "Résultats conservés sur le serveur : ne conservez que des groupes pour gagner de la place. Les effets sont les mêmes, mais les lignes de la population ne peuvent plus être téléchargées",
       ],
       words: [],
     },
     results: {
       summary: "Au-dessus de zéro, le revenu augmente. Au-dessous, il baisse.",
       tips: [
-        "Changez l'année au-dessus du graphique. Si la population en dit plus sur ses ménages, groupez-les aussi par logement ou par chauffage",
+        "Changez l'année au-dessus du graphique. Si la population en dit plus, groupez aussi les résultats par une autre de ses colonnes",
         "Chaque simulation est conservée : retrouvez-la dans la liste, et cochez-en plusieurs pour les comparer",
       ],
       words: [

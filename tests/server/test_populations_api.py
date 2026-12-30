@@ -16,7 +16,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import reformlab.server.routes.populations as routes
-from reformlab.population.table import COLUMNS
+from reformlab.population.table import COLUMNS, TAX_HOUSEHOLD_COLUMNS
 from tests.populations import HOUSEHOLDS, make_population
 
 
@@ -149,6 +149,19 @@ def test_the_columns_of_a_table_are_described(get: Callable[[str], Any]) -> None
         "required": True,
         "energy": False,
     }
+
+
+def test_the_columns_of_a_table_of_tax_households_are_described_too(get: Callable[[str], Any]) -> None:
+    columns = get("/columns?unit=tax_household")
+    assert [column["name"] for column in columns] == [column.name for column in TAX_HOUSEHOLD_COLUMNS]
+    assert [column["name"] for column in columns if not column["required"]] == [
+        "gifts",
+        "care_home",
+        "school_reduction",
+        "overseas_reduction",
+    ]
+    assert columns[4]["label"]["en"] == "Who declares: single, couple or widowed"
+    assert columns[4]["rule"] == {"en": "one of these values", "fr": "l'une de ces valeurs"}
 
 
 def test_rows_are_shown_by_page_and_sorted(get: Callable[[str], Any], shipped: Path) -> None:

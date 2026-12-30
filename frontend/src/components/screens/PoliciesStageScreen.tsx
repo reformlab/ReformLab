@@ -81,7 +81,7 @@ export function PoliciesStageScreen() {
       const set = await getPortfolio(name);
       // A slow answer does not erase what the user changed since the click
       setScenario((now) => (now.policies === policies
-        ? { ...changed(now, { policies: set.policies }, templates), savedSet: { name, description: say(set.description) }, policiesChanged: false }
+        ? { ...changed(now, { policies: set.policies }, templates), savedSet: { name, description: say(set.description), policies: set.policies }, policiesChanged: false }
         : now));
     } catch (error) {
       toastError(error, t.policies.notOpened(name));

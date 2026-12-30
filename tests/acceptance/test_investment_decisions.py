@@ -80,6 +80,18 @@ def test_a_higher_tax_leads_to_more_electric_cars_and_fewer_homes_on_gas(api: Te
     assert oil["policies"] == pytest.approx(oil["current_law"])
 
 
+def test_the_effect_has_its_own_range(api: TestClient) -> None:
+    """How fast cars become electric is unknown, tax or no tax: the effect of the tax is better known."""
+    owned = _equipment(api, _run(api, 150.0, 2026, 2036, investment_decisions=True))
+    cars, gas, oil = (owned[name, 2036] for name in ("electric_cars", "gas_homes", "oil_homes"))
+    assert (cars["lowest"], cars["highest"]) == pytest.approx((8.79, 18.86), abs=0.01)
+    assert (cars["effect_lowest"], cars["effect_highest"]) == pytest.approx((0.13, 0.42), abs=0.01)
+    assert cars["policies"] - cars["current_law"] == pytest.approx(0.32, abs=0.01)
+    # When no gas system is replaced by another, whatever the tax, it changes nothing
+    assert (gas["effect_lowest"], gas["effect_highest"]) == pytest.approx((-1.48, 0), abs=0.01)
+    assert (oil["effect_lowest"], oil["effect_highest"]) == pytest.approx((0, 0))
+
+
 def test_the_tax_in_force_changes_no_purchase_and_no_income(api: TestClient) -> None:
     run_id = _run(api, 44.6, investment_decisions=True)
     for row in _equipment(api, run_id).values():
@@ -181,7 +193,7 @@ def test_the_manifest_holds_every_value_with_its_source(api: TestClient) -> None
     assert set(entry["value"]["equipment"]) == {str(year) for year in range(2026, 2036)}
     left_out = [text["en"] for text in _indicator(api, "investment", run_id)["metadata"]["assumptions"]]
     assert left_out == [text["en"] for text in shown["assumptions"]]
-    assert len(left_out) == 5 and "price of the new car" in " ".join(left_out)
+    assert len(left_out) == 6 and "price of the new car" in " ".join(left_out)
 
     without = deps.get_result_cache().get(_run(api, 100.0))
     assert without is not None
