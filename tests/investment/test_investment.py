@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -290,14 +291,34 @@ def test_a_decision_that_misses_something_is_refused(
 def test_what_the_data_do_not_cover_is_refused(decisions: tuple[Decision, ...], population: pa.Table) -> None:
     with pytest.raises(ValueError, match="2023"):
         _run(decisions, population, 100.0, range(2022, 2027))
-    with pytest.raises(ValueError, match="energy_natural_gas"):
+    with pytest.raises(Refusal, match="has no energy_natural_gas"):
         _run(decisions, population.drop_columns(["energy_natural_gas"]), 100.0)
     with pytest.raises(ValueError, match="no household in some tenths"):
         _run(decisions, population.slice(0, 1), 100.0).equipment()
 
 
-def test_a_file_that_is_not_json_is_refused(tmp_path: Path) -> None:
-    (tmp_path / "decisions").mkdir()
-    (tmp_path / "decisions" / "car.json").write_text("{", encoding="utf-8")
+def test_the_order_of_the_decisions_is_in_the_data(tmp_path: Path, population: pa.Table) -> None:
+    shutil.copytree(_FOLDER / "decisions", tmp_path / "decisions")
+    order = tmp_path / "decisions" / "order.json"
+    order.write_text('["heating", "car"]', encoding="utf-8")
+    heating, car = load_decisions(tmp_path)
+    assert (heating.id, car.id) == ("heating", "car")
+    recorded = recorded_investment([_run((heating, car), population, 100.0).entry()])
+    assert recorded is not None and [name.en for name in recorded["order"]] == ["Heating system", "Car"]
+
+    order.write_text('["car"]', encoding="utf-8")
+    with pytest.raises(Refusal, match="the list of car and heating, in the order"):
+        load_decisions(tmp_path)
+    order.write_text("[", encoding="utf-8")
     with pytest.raises(Refusal, match="not a JSON file"):
         load_decisions(tmp_path)
+
+
+def test_a_decision_cannot_read_what_a_later_one_fills(
+    decisions: tuple[Decision, ...], population: pa.Table
+) -> None:
+    car, heating = decisions
+    with_a_car = read_decision({**heating.written, "who": {"heating": ["gas"], "car": ["fuel"]}})
+    assert _run((car, with_a_car), population, 100.0).equipment()
+    with pytest.raises(Refusal, match="It reads car, which 'Car' fills after it — Put 'Car' before it"):
+        _run((with_a_car, car), population, 100.0)

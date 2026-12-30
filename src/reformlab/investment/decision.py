@@ -14,6 +14,9 @@ A decision is a JSON file. The two of ``data/populations/fr-deciles-2017/decisio
   most, by one of them. Each has its own rate, options and sensitivity.
 - ``owned``: what the average households of a population own, when its table does not say it.
 
+Beside these files, ``order.json`` lists their names: each year, households decide in this order, and a
+decision sees what the ones before it changed.
+
 A number is written as it is, or by the name of one of the ``values`` of the file, where it has its unit, its
 source and its assumption. A value in % is read as a share. No number is hidden in the code.
 """
@@ -32,6 +35,7 @@ from reformlab.investment.situations import TENTH, Situations
 from reformlab.text import Refusal, Text, Written, in_both, listed, read_written, said
 
 DECISIONS_FOLDER = "decisions"
+ORDER = "order"  # name of the file that gives the order of the others
 
 # What each documented value is for. Only ``chosen`` calibrates the logit model: it sets its constants.
 ROLES = {
@@ -203,7 +207,7 @@ class Decision:
             made when the source does not measure exactly that.
         variants: Documented changes of some values, each with its source.
         assumptions: What this decision leaves out, in plain words.
-        columns: Columns that the population must have.
+        columns: Columns that it reads and does not fill itself.
         written: The content of the file.
     """
 
@@ -244,20 +248,77 @@ class Decision:
         """How many of the things decided on each household has: cars, for example."""
         return self.owned.count if self.owned else ONE
 
+    @property
+    def fills(self) -> frozenset[str]:
+        """Columns that it adds to the population."""
+        return frozenset({self.owned.column} if self.owned else ())
+
 
 def load_decisions(folder: Path) -> tuple[Decision, ...]:
-    """Read the decisions of a population, in the order of the names of their files. None: no folder."""
-    decisions = []
-    for path in sorted((folder / DECISIONS_FOLDER).glob("*.json")):
-        try:
-            decisions.append(read_decision(json.loads(path.read_text(encoding="utf-8"))))
-        except json.JSONDecodeError as exc:
+    """Read the decisions of a population, in their order. None: no folder.
+
+    Raises:
+        Refusal: If a file cannot be read, or if ``order.json`` does not name each of them once.
+    """
+    files = {path.stem: path for path in (folder / DECISIONS_FOLDER).glob("*.json")}
+    if not files:
+        return ()
+    order = _content(files.pop(ORDER)) if ORDER in files else []
+    if sorted(order) != sorted(files):
+        names = listed(sorted(files))
+        raise _refusal(
+            f"{ORDER}.json",
+            Text("The order of the decisions is not known", "L'ordre des décisions n'est pas connu"),
+            Text(
+                f"Write in {DECISIONS_FOLDER}/{ORDER}.json the list of {names.en}, in the order in which "
+                "households decide",
+                f"Écrivez dans {DECISIONS_FOLDER}/{ORDER}.json la liste de {names.fr}, dans l'ordre où les "
+                "ménages décident",
+            ),
+        )
+    return tuple(read_decision(_content(files[name])) for name in order)
+
+
+def _content(path: Path) -> Any:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise _refusal(
+            path.name,
+            Text(f"It is not a JSON file: {exc}", f"Ce n'est pas un fichier JSON : {exc}"),
+            Text("Correct the file", "Corrigez le fichier"),
+        ) from exc
+
+
+def check_columns(decisions: Sequence[Decision], population: Collection[str]) -> None:
+    """Refuse a decision that reads a column which is nowhere, or which only a later decision fills."""
+    known = set(population)
+    for i, decision in enumerate(decisions):
+        name = in_both(decision.name)
+        if missing := decision.columns - known:
+            columns = listed(sorted(missing))
+            later = [in_both(other.name) for other in decisions[i + 1 :] if other.fills & missing]
+            if later:
+                raise _refusal(
+                    name,
+                    Text(
+                        f"It reads {columns.en}, which '{later[0].en}' fills after it",
+                        f"Elle lit {columns.fr}, que « {later[0].fr} » remplit après elle",
+                    ),
+                    Text(
+                        f"Put '{later[0].en}' before it, in {ORDER}.json",
+                        f"Placez « {later[0].fr} » avant elle, dans {ORDER}.json",
+                    ),
+                )
             raise _refusal(
-                path.name,
-                Text(f"It is not a JSON file: {exc}", f"Ce n'est pas un fichier JSON : {exc}"),
-                Text("Correct the file", "Corrigez le fichier"),
-            ) from exc
-    return tuple(decisions)
+                name,
+                Text(f"The population has no {columns.en}", f"La population n'a pas de colonne {columns.fr}"),
+                Text(
+                    "Choose a population that has it, or run without the investment decisions",
+                    "Choisissez une population qui l'a, ou simulez sans les décisions d'investissement",
+                ),
+            )
+        known |= decision.fills
 
 
 def assumptions_of(decisions: Sequence[Decision]) -> list[Text]:
@@ -271,8 +332,9 @@ def read_decision(data: Mapping[str, Any]) -> Decision:
     Raises:
         Refusal: If something is missing, unknown or impossible. It says what to correct.
     """
-    name = str(data.get("name") or data.get("id") or "?") if isinstance(data, Mapping) else "?"
+    name: Written = "?"
     try:
+        name = read_written(data["name"], "name")
         return _Reader(name, data).decision()
     except (KeyError, TypeError, ValueError, AttributeError, IndexError) as exc:
         missing = isinstance(exc, KeyError)
@@ -286,10 +348,11 @@ _SEE_THE_FORMAT = Text(
 )
 
 
-def _refusal(decision: str, why: Text, fix: Text) -> Refusal:
+def _refusal(decision: Written, why: Text, fix: Text) -> Refusal:
+    name = in_both(decision)
     what = Text(
-        f"The decision '{decision}' cannot be used",
-        f"La décision « {decision} » ne peut pas être utilisée",
+        f"The decision '{name.en}' cannot be used",
+        f"La décision « {name.fr} » ne peut pas être utilisée",
     )
     return Refusal(what, why, fix)
 
@@ -300,7 +363,7 @@ class _Reader:
     NUMBERS = ("rate", "sensitivity", "interest", "years", "bill_weight")
     WAY = ("id", "name", "group", "observed_in", "options", *NUMBERS)
 
-    def __init__(self, name: str, data: Mapping[str, Any]) -> None:
+    def __init__(self, name: Written, data: Mapping[str, Any]) -> None:
         self.name = name
         self.data = data
         self.values: dict[str, dict[str, Any]] = {}
@@ -321,7 +384,7 @@ class _Reader:
         only_way = {key: data[key] for key in self.WAY if key in data}
         return Decision(
             id=self._id(data),
-            name=read_written(data["name"]),
+            name=self.name,
             ways=tuple(self._way(way) for way in data.get("ways", [only_way])),
             who=self._condition(data.get("who", {})),
             first_year=data.get("first_year"),
@@ -452,4 +515,4 @@ class _Reader:
     @staticmethod
     def _id(data: Mapping[str, Any]) -> str:
         """Return the short name that the rest of the file uses: the name itself if none is given."""
-        return str(data.get("id") or data["name"])
+        return str(data.get("id") or read_written(data["name"]))
