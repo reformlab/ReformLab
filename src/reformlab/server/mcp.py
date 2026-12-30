@@ -18,8 +18,7 @@ import itertools
 import math
 import re
 import sys
-from collections.abc import Awaitable, Callable
-from dataclasses import fields
+from collections.abc import Awaitable, Callable, Mapping
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -48,7 +47,6 @@ from reformlab.server.models import (
 )
 from reformlab.server.reading import (
     DECILE,
-    EVERYONE,
     Answer,
     Reading,
     causes_of_range,
@@ -56,7 +54,6 @@ from reformlab.server.reading import (
     equipment,
     read,
     recipe_of,
-    shown,
 )
 from reformlab.server.routes.populations import list_populations
 from reformlab.server.routes.results import list_results
@@ -64,13 +61,14 @@ from reformlab.server.routes.runs import group_columns, memory_check, simulate_a
 from reformlab.server.routes.templates import list_templates
 from reformlab.templates.carbon_tax.current_law import ComparisonPoint, comparison_entry
 from reformlab.templates.carbon_tax.sensitivity import SENSITIVITY_FILE
+from reformlab.templates.packs import find_template
 from reformlab.templates.policy_format import policy_to_dict
 from reformlab.templates.schema import parameters_class
 from reformlab.text import Refusal, Text
 
 MAX_COMBINATIONS = 60
-MAX_ROWS = 25_000_000  # rows of the population x years x combinations: about two minutes
-MAX_ROWS_KEPT = 100_000  # above it, a run keeps its results by group, not each household
+MAX_SECONDS = 300  # then no other combination starts. An income tax reform and its range take about 35 s
+MAX_ROWS_KEPT = 500_000  # population x years x combinations: above it, runs keep groups, not each row
 _ONE_BY_ONE = anyio.CapacityLimiter(1)  # even when the assistant asks for several at once
 
 mcp = MCPServer(
@@ -84,6 +82,8 @@ mcp = MCPServer(
         "give replace that law. A figure is [result, lowest, highest]: always give this range with the "
         "result. A single number has no range. Say the `limits` once in your answer. The results are orders "
         "of magnitude, not a forecast. Never fill a gap with a figure of your own: say what is missing.\n"
+        "`unit` says what a population counts: households, or tax_households, the persons on one tax "
+        "declaration. Say it in your answer, never one for the other. `tenths_by` says what sorts them.\n"
         "Runs stay on this computer, and the user finds them on the screen of ReformLab."
     ),
 )
@@ -97,7 +97,9 @@ class Policy(BaseModel):
     policy: str = Field(description="A type, such as 'carbon_tax', or the id of an example to start from")
     name: str = Field("", pattern="^[^.]*$", description="Short name, used in `vary`. `policy` by default")
     parameters: dict[str, Any] = Field(
-        {}, description="Values by name. `rate_schedule` can be one number, for every year simulated"
+        {},
+        description="Values by name. The others stay as in the example, or as in the law for a reform. "
+        "`changes.first_rate` is one value inside `changes`. `rate_schedule` can be one number for all years",
     )
 
 
@@ -133,7 +135,8 @@ async def list_policies_and_populations() -> Answer:
     """List the policies that can be simulated, the law in force, and the populations. Call this first.
 
     A policy says what its parameters mean, their units and possible values, and gives examples to start
-    from. A population says whom it describes, and the columns that can group its results (`group_by`).
+    from. `changes` lists the values that a reform can change by name, with the one of the law (`in_force`).
+    A population says whom it describes, and the columns that can group its results (`group_by`).
     """
     policies: dict[str, Answer] = {}
     not_simulated: dict[str, list[str]] = {}
@@ -142,12 +145,15 @@ async def list_policies_and_populations() -> Answer:
             others = not_simulated.setdefault(item.availability_reason.en, [])
             others += [item.type] if item.type not in others else []
             continue
-        cls = parameters_class(item.type)
-        about = inspect.cleandoc(cls.__doc__ or "").replace("``", "`")
-        policy = {"about": about, "parameters": [field.name for field in fields(cls)], "examples": []}
+        about = inspect.getdoc(parameters_class(item.type)) or ""
+        policy: Answer = {"about": about.replace("``", "`"), "examples": []}
+        if item.parameters:
+            left_out = {"group", "percent", "source"}
+            policy["changes"] = [one.model_dump(exclude=left_out) for one in item.parameters]
+            policy["source_of_law"] = [*dict.fromkeys(one.source for one in item.parameters)]
         given = {name: value for name, value in item.default_policy.items() if value not in ((), [], {}, "")}
-        example = {"id": item.id, "about": item.description, "parameters": given}
-        policies.setdefault(item.type, policy)["examples"].append(example)
+        example = {"id": item.id, "about": item.description, "years": [item.start_year, item.end_year]}
+        policies.setdefault(item.type, policy)["examples"].append(example | {"parameters": given})
     law = comparison_entry("current_law")
     library = get_population_library()
     return {
@@ -159,12 +165,13 @@ async def list_policies_and_populations() -> Answer:
 
 
 async def _population(item: PopulationLibraryItem) -> Answer:
-    kept = {"id", "name", "description", "years", "rows", "households", "warnings", "problem"}
+    kept = {"id", "name", "description", "years", "rows", "warnings", "problem"}
     about = item.model_dump(include=kept, exclude_none=True)
     if item.problem:
         return about
     folder = get_population_library().find(item.id).data_path.parent
     return about | {
+        f"{item.unit}s": item.households,
         "checks_passed": f"{item.checks_passed} of {item.checks_total}",
         "group_by": {
             column.name: {"about": column.meaning, "values": column.values}
@@ -185,17 +192,23 @@ async def simulate(
     vary: Annotated[
         dict[str, Annotated[list[Any], Field(min_length=1)]],
         Field(
-            description="Values to try, in every combination. A key is `name.parameter`, or `name` alone "
-            "with [true, false] to try with and without a policy. Example: {'carbon_tax.rate_schedule': "
-            "[60, 80], 'carbon_tax.redistribution_type': ['', 'lump_sum'], 'other': [true, false]}"
+            description="Values to try, in every combination. A key is `name.parameter`, with the names of "
+            "`parameters`, or `name` alone with [true, false], to try with and without it beside another "
+            "policy. Example: {'tax.rate_schedule': [60, 80], 'cut.changes.first_rate': [0.1, 0.11]}"
         ),
     ] = {},  # noqa: B006
     title: Annotated[str, Field(description="What is tried, for the list of runs on screen")] = "Assistant",
-    group_by: Annotated[str, Field(description="'decile' (tenths) or a column of the population")] = DECILE,
-    tenths: Annotated[list[int], Field(description="Tenths shown, 1 is the poorest")] = [1, 5, 10],  # noqa: B006
+    group_by: Annotated[
+        str,
+        Field(
+            description="'decile' (tenths) or a column of the population. Above 500,000 rows in all, a run "
+            "keeps nothing else for read_run than this column and the tenths"
+        ),
+    ] = DECILE,
+    tenths: Annotated[list[int], Field(description="Tenths shown, 1 has the lowest incomes")] = [1, 5, 10],  # noqa: B006
     compare_with: ComparisonPoint = "current_law",
     investment_decisions: Annotated[
-        bool, Field(description="Households buy cars and heating systems, if the population allows it")
+        bool, Field(description="Households also buy cars and heating systems, if the population allows it")
     ] = False,
     save_table: Annotated[
         str, Field(description="Name of a new CSV file, to keep every year, group and range")
@@ -204,18 +217,20 @@ async def simulate(
     """Simulate policies together, once or in many combinations, and compare them in the last year.
 
     One row per combination. `budget`: what the State gains in a year, in million EUR, net of what it pays
-    back and of the taxes that the policies replace. `mean_effect` and `effects`: what a household gains (+)
-    or loses (-) in a year, in EUR, on average and by group. `losers_pct`: households that lose, in %.
-    `equipment`, with `investment_decisions`: cars that are electric and homes heated with gas or oil on
-    1 January, in %. A figure is [result, lowest, highest].
+    back and of the taxes that the policies replace. `mean_effect` and `effects`: what a household, or a tax
+    household, gains (+) or loses (-) in a year, in EUR, on average and by group. `winners_pct` and
+    `losers_pct`: those who gain and those who lose, in %. `equipment`, with `investment_decisions`: cars that
+    are electric and homes heated with gas or oil on 1 January, in %. A figure is [result, lowest, highest].
+    `official_cost`: what the State expected this very policy to cost.
 
     The range changes the same input in every combination: two ranges can overlap when one combination is
-    better than the other whatever the input.
+    better than the other whatever the input. After five minutes, the rest is in `not_tried`: call again.
     """
     found = get_population_library().find(population)
     last = start_year if end_year is None else end_year
     years = range(start_year, last + 1)
-    rows = int(found.recipe["output"]["rows"]) * len(years)
+    combinations = _combinations(policies, vary)
+    rows = int(found.recipe["output"]["rows"]) * len(years) * len(combinations)
     asked = [
         (
             tried,
@@ -231,14 +246,20 @@ async def simulate(
                 group_by=[] if group_by == DECILE else [group_by],
             ),
         )
-        for tried, kept in _combinations(policies, vary)
+        for tried, kept in combinations
     ]
-    await _check_size(asked[0][1], rows * len(asked))
+    size = await memory_check(MemoryCheckRequest.model_validate(asked[0][1], from_attributes=True))
+    if size.should_warn:
+        raise _refusal("There is not enough memory", str(size.message), "Simulate fewer years")
     path = _table_path(save_table) if save_table else None
     runs: list[Answer] = []
     table: list[Answer] = []
+    about: Answer = {}
     limits: dict[str, None] = {}
-    for done, (tried, request) in enumerate(asked, start=1):
+    end = anyio.current_time() + MAX_SECONDS
+    for tried, request in asked:
+        if runs and anyio.current_time() > end:
+            break
         try:
             run = await anyio.to_thread.run_sync(_run, request, group_by, limiter=_ONE_BY_ONE)
         except Refusal as exc:
@@ -246,20 +267,29 @@ async def simulate(
                 raise
             runs.append(tried | {"refused": _words(exc)})
         else:
-            results = {row["group"]: shown(row) for row in run.rows if row["year"] == last}
-            everyone = results.pop(EVERYONE)
-            groups = [group for group in results if group_by != DECILE or int(group) in tenths]
-            row = {key: everyone[key] for key in ("budget", "mean_effect", "losers_pct")}
-            row["effects"] = {group: results[group]["mean_effect"] for group in groups}
+            everyone, groups = run.shown(last)
+            row = {key: everyone[key] for key in ("budget", "mean_effect", "winners_pct", "losers_pct")}
+            row["effects"] = {
+                name: group["mean_effect"]
+                for name, group in groups.items()
+                if group_by != DECILE or int(name) in tenths
+            }
             if investment_decisions:
                 row["equipment"] = equipment(run.id, last)
+            if "official_cost" in run.about:
+                row["official_cost"] = run.about["official_cost"]
             runs.append(tried | {"run_id": run.id} | row)
             table += [tried | {"run_id": run.id} | row for row in run.rows]
             limits |= dict.fromkeys(run.limits)
-        await ctx.report_progress(done, len(asked), str(request.portfolio_name))
+            about = {key: run.about[key] for key in ("unit", "tenths_by", "compared_with")}
+        await ctx.report_progress(len(runs), len(asked), str(request.portfolio_name))
+    answer = {"year": last, **about, "runs": runs, "limits": [*limits]}
+    if len(runs) < len(asked):
+        answer["not_tried"] = [tried for tried, _ in asked[len(runs) :]]
     if path:
         _write_table(path, table)
-    return {"year": last, "runs": runs, "limits": [*limits]} | ({"table": str(path)} if path else {})
+        answer["table"] = str(path)
+    return answer
 
 
 @_tool("Read a run")
@@ -271,28 +301,19 @@ async def read_run(
     """Read the results of a run, made here or on the screen: totals of each year, and groups of one year.
 
     `revenue` is what the policies collect, and `budget` what the State gains, both in million EUR a year.
-    Other amounts are in EUR per household and year, and `equipment` is in % of cars and of homes. A figure
-    is [result, lowest, highest].
+    Other amounts are in EUR a year for one household, or tax household, and `equipment` is in % of cars and
+    of homes. A figure is [result, lowest, highest].
     """
     run = await anyio.to_thread.run_sync(read, run_id, group_by, limiter=_ONE_BY_ONE)
-    totals = {row["year"]: shown(row) for row in run.rows if row["group"] == EVERYONE}
-    year = max(totals) if year is None else year
-    if year not in totals:
-        why = f"It has {', '.join(map(str, totals))}"
-        raise _refusal(f"This run has no year {year}", why, "Choose one of them, or simulate other years")
-    of_country = ("revenue", "budget")
+    first, last = run.about["years"]
+    year = last if year is None else year
+    if not first <= year <= last:
+        fix = "Choose one of them, or simulate other years"
+        raise _refusal(f"This run has no year {year}", f"Its years are {first} to {last}", fix)
     return {
         **run.about,
-        "all_households": totals,
-        "groups": {
-            "year": year,
-            "by": group_by,
-            "results": {
-                row["group"]: {key: value for key, value in shown(row).items() if key not in of_country}
-                for row in run.rows
-                if row["year"] == year and row["group"] != EVERYONE
-            },
-        },
+        f"all_{run.about['unit']}": {one: run.shown(one)[0] for one in range(first, last + 1)},
+        "groups": {"year": year, "by": group_by, "results": run.shown(year)[1]},
         **({"equipment": equipment(run_id, year)} if run.about["investment_decisions"] else {}),
         "limits": run.limits,
     }
@@ -360,20 +381,16 @@ def _combinations(policies: list[Policy], vary: dict[str, list[Any]]) -> list[tu
         )
     combinations: list[tuple[Answer, list[Policy]]] = []
     for choice in itertools.product(*vary.values()):
-        changed: dict[str, Answer] = {name: {} for name in names}
-        for key, value in zip(vary, choice, strict=True):
-            name, _, parameter = key.partition(".")
-            changed[name][parameter] = value
+        tried = dict(zip(vary, choice, strict=True))
+        out = [name for name in names if tried.get(name) is False]
         # Without a policy, its parameters change nothing: they are not tried
-        changed = {name: {"": False} if new.get("") is False else new for name, new in changed.items()}
-        tried = {
-            f"{name}.{key}".rstrip("."): value for name, new in changed.items() for key, value in new.items()
-        }
-        kept = [
-            policy.model_copy(update={"parameters": policy.parameters | {k: v for k, v in new.items() if k}})
-            for policy, new in zip(policies, changed.values(), strict=True)
-            if new.get("", True)
-        ]
+        tried = {key: value for key, value in tried.items() if key in out or key.partition(".")[0] not in out}
+        kept = []
+        for name, policy in zip(names, policies, strict=True):
+            if name not in out:
+                start = f"{name}."
+                new = {key.removeprefix(start): tried[key] for key in tried if key.startswith(start)}
+                kept.append(policy.model_copy(update={"parameters": policy.parameters | new}))
         if (tried, kept) not in combinations:
             combinations.append((tried, kept))
     return combinations
@@ -385,6 +402,13 @@ def _policy(policy: Policy, years: range) -> PortfolioPolicyRequest:
     rate = given.get("rate_schedule")
     if isinstance(rate, int | float) and not isinstance(rate, bool):
         given["rate_schedule"] = dict.fromkeys(years, rate)
+    template = find_template(policy.policy)
+    example = policy_to_dict(template.policy) if template else {}
+    for key in [key for key in given if "." in key]:  # one value inside others, which stay
+        inside, _, name = key.partition(".")
+        others = given.get(inside, example.get(inside, {}))
+        if isinstance(others, Mapping):
+            given[inside] = {**others, name: given.pop(key)}
     scenario = ScenarioConfig(
         template_name=policy.policy,
         policy=given,
@@ -397,23 +421,6 @@ def _policy(policy: Policy, years: range) -> PortfolioPolicyRequest:
     usual = {name: values.pop(name) for name in PortfolioPolicyRequest.model_fields if name in values}
     name = policy.name or policy.policy
     return PortfolioPolicyRequest(name=name, policy_type=read.policy_type, **usual, extra_params=values)
-
-
-async def _check_size(request: RunRequest, rows: int) -> None:
-    """Refuse what would take too long, or more memory than there is."""
-    if rows > MAX_ROWS:
-        raise _refusal(
-            "This is too long to compute",
-            f"It is {rows:,} rows, for {MAX_ROWS:,} at most: population x years x combinations",
-            "Simulate one year, fewer combinations, or a smaller population",
-        )
-    size = await memory_check(
-        MemoryCheckRequest(
-            population_id=request.population_id, start_year=request.start_year, end_year=request.end_year
-        )
-    )
-    if size.should_warn:
-        raise _refusal("There is not enough memory", str(size.message), "Simulate fewer years")
 
 
 def _table_path(name: str) -> Path:
