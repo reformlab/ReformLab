@@ -19,6 +19,7 @@ export function mockPopulation(overrides: Partial<PopulationLibraryItem> = {}): 
     years: [2019],
     rows: 100,
     households: 5_000,
+    unit: "household",
     warnings: [],
     checks_passed: 0,
     checks_total: 0,

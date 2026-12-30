@@ -52,6 +52,13 @@ describe("PopulationExplorer", () => {
     expect(screen.getByText("26,800,000")).toBeInTheDocument();
   });
 
+  it("never calls tax households households", async () => {
+    vi.mocked(getPopulation).mockResolvedValue(mockPopulationDetail({ rows: 10, households: 39_000_000, unit: "tax_household" }));
+    render(<PopulationExplorer populationId="ten-rows" firstTab="summary" onBack={vi.fn()} />);
+    expect(await screen.findByText("10 rows for 39,000,000 tax households")).toBeInTheDocument();
+    expect(await screen.findByText("tax households they stand for")).toBeInTheDocument();
+  });
+
   it("gives the reason, and no figure, when the server cannot answer", async () => {
     const refusal = new ApiError({ what: "Not found", why: "No population file exists", fix: "" });
     vi.mocked(getPopulation).mockRejectedValue(refusal);
