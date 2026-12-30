@@ -11,6 +11,8 @@ Données consultées le 30 décembre 2026. `recipe.json` donne chaque source, é
 
 ## Comparaison avec les chiffres publiés
 
+**ReformLab applique exactement la loi : les neuf familles du rapport du Sénat sont retrouvées à un euro près. Sur des foyers fiscaux reconstruits avec des données ouvertes, il donne le bon ordre de grandeur et la bonne répartition de la baisse de 2020, avec un coût 9 % au-dessus du chiffrage officiel. Cela ne valide ni le niveau de l'impôt (+24 %), ni les réformes qui visent les hauts revenus ou les familles nombreuses.**
+
 La baisse de l'impôt sur le revenu de 2020, sur les revenus de 2019. Tolérances écrites avant le premier calcul. **En gras, hors tolérance.** Le détail, avec les dixièmes : [`validation/income_tax_2020/result.md`](../../../validation/income_tax_2020/result.md).
 
 | | Publié | Sans réductions d'impôt | La population | Écart | Tolérance |
@@ -18,16 +20,19 @@ La baisse de l'impôt sur le revenu de 2020, sur les revenus de 2019. Tolérance
 | Coût (S) | 5 040 M€ | **5 573 M€** | 5 502 M€ | +9,2 % | 10 % |
 | Foyers gagnants (S) | 16,88 M | 18,25 M | 17,91 M | +6,1 % | 10 % |
 | Gain moyen d'un gagnant (S) | 303 € | 306 € | 307 € | +1,5 % | 10 % |
-| Foyers imposés, loi de 2019 (I) | 19,60 M | 19,55 M | 19,31 M | -1,5 % | 10 % |
 | Impôt, loi de 2019 (I) | 76,9 Md€ | **98,5 Md€** | **95,7 Md€** | **+24 %** | 10 % |
+| Foyers imposés sous 15 000 € (I) | 1,34 M | **0** | **0** | **-100 %** | 10 % |
+| Foyers imposés de 30 000 à 50 000 € (I) | 5,66 M | **7,07 M** | **7,07 M** | **+25 %** | 10 % |
 
-- **Coût : juste dedans, donc peu solide.** Il passe grâce aux réductions d'impôt, ajoutées en une seule fois : sources et méthode étaient écrites avant le calcul. Il reste trop haut. D'autres réductions manquent, qui le feraient baisser.
-- **Impôt de 2019 : comparaison mal posée.** Le nôtre est avant crédits d'impôt, le publié après. Personne n'a montré ici que l'écart entier vient de là.
-- **Foyers imposés : accord en partie trompeur**, pour la même raison. Sans crédits, nous devrions en trouver plus.
-- **81 000 foyers perdent**, 64 € au plus, dont 71 000 plus d'un euro. Un impôt de 61 € ou moins n'est pas demandé, et la réforme leur fait passer ce seuil. L'Insee n'en trouve aucun.
-- **L'Insee** ([France portrait social 2022](https://www.insee.fr/fr/statistiques/6535299), page 91) estime le coût à 5 390 M€ pour les ménages ordinaires de métropole. Les deux chiffres officiels diffèrent donc de 7 %.
+- **Coût : juste dedans, donc peu solide.** Il passe grâce à deux réductions, l'hébergement en établissement (-33 M€) et l'outre-mer (-36 M€). Leur répartition par revenu et par famille est une hypothèse. Sans l'une ou l'autre, l'écart est de 9,8 ou 9,9 %. Sans les deux, 10,5 % : hors tolérance. Les dons (-1,6 M€) et l'école (-0,4 M€) ne comptent presque pas.
+- **Ces réductions ne pouvaient que faire baisser le coût.** Elles ont été ajoutées en un seul essai, sources et méthode écrites avant, alors que le journal disait qu'aucune correction ne serait plus faite : voir [`design/lot-9.md`](../../../design/lot-9.md).
+- **Impôt de 2019 : l'écart n'est pas expliqué.** Le nôtre est avant crédits d'impôt, le publié après. Sur 18,7 Md€ d'écart, 9,0 viennent des revenus au-dessus de 100 000 € (43,3 contre 34,2). Il faudrait environ 10 000 € de crédits pour chacun de ces foyers, et rien ne le prouve. Notre impôt comprend aussi environ 1,0 Md€ de contribution sur les hauts revenus : nous ne savons pas si le chiffre publié la comprend.
+- **Nombre de foyers imposés : le total trompe.** Il est juste à 1,5 % près (19,31 M contre 19,60), parce que les deux erreurs du tableau se compensent.
+- **Les 81 000 perdants sont un artefact**, pas un effet de la réforme. Ici, tous les foyers d'une tranche ont un peu de revenus du capital au taux forfaitaire (`fr_foyers_2019.py`). En vrai, 9,3 millions de foyers déclarent des intérêts et 8,9 des dividendes (D, cases 2TR et 2DC), sur 39,3. Sans ces revenus, personne ne perd plus d'un euro. L'Insee n'en trouve aucun.
+- **Gagnants par dixième** : les bornes de revenu par part sont de 0,6 à 3,7 % au-dessus de celles du Sénat. Elles n'ont servi à rien construire.
+- **L'Insee** ([France portrait social 2022](https://www.insee.fr/fr/statistiques/6535299), page 89, figure 1) donne 5 390 M€. Ce n'est pas le même calcul que le Gouvernement : ménages ordinaires de métropole, revenus de 2019 portés à 2021. L'écart de 7 % entre les deux mêle l'année et le champ.
 
-**Ce que cette comparaison prouve, et ne prouve pas.** Les nombres de foyers, les revenus et les situations sont ceux des publications par construction : les retrouver ne prouve rien. L'impôt publié n'a jamais servi à construire. L'accord vaut pour une réforme du milieu de l'échelle. Une réforme des familles aisées dépendrait surtout de nos hypothèses.
+**Ce que cette comparaison montre, et ne montre pas.** Les nombres de foyers, les revenus et les situations sont ceux des publications par construction : les retrouver ne prouve rien. L'impôt publié n'a jamais servi à construire. L'accord vaut pour une réforme du milieu de l'échelle. Une réforme des familles aisées dépendrait surtout de nos hypothèses.
 
 ## Fourchette
 

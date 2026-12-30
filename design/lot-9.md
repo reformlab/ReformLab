@@ -4,7 +4,7 @@
 
 **But.** Montrer que l'outil n'est pas lié au carbone : une réforme de l'impôt sur le revenu, calculée par OpenFisca, comparée à un chiffrage officiel.
 
-**Résultat.** Gagnants, gain moyen et gain par dixième sont retrouvés. Le coût est 9,2 % trop haut, juste sous la tolérance de 10 % écrite avant le premier calcul. L'impôt de 2019 est hors tolérance (+24 %).
+**Résultat.** ReformLab applique exactement la loi : les neuf familles du rapport du Sénat sont retrouvées à un euro près. Sur des foyers fiscaux reconstruits avec des données ouvertes, il donne le bon ordre de grandeur et la bonne répartition de la baisse de 2020, avec un coût 9 % au-dessus du chiffrage officiel. Cela ne valide ni le niveau de l'impôt (+24 %), ni les réformes qui visent les hauts revenus ou les familles nombreuses. L'écart sur le coût est juste sous la tolérance de 10 %, écrite avant le premier calcul.
 
 ## La réforme choisie
 
@@ -19,7 +19,7 @@ La baisse de l'impôt sur le revenu de la loi de finances pour 2020, article 2, 
 | Pente de la décote | 75 % | 45,25 % |
 | Réduction de 20 % pour revenus modestes | oui | supprimée |
 
-- Son chiffrage est détaillé : coût, trois composantes, gagnants, gain par dixième, sept familles. On peut être contredit en beaucoup de points.
+- Son chiffrage est détaillé : coût, trois composantes, gagnants, gain par dixième, neuf familles. On peut être contredit en beaucoup de points.
 - Elle dépend du revenu et de la situation de famille, que des sources ouvertes donnent.
 
 Écartées :
@@ -59,6 +59,10 @@ Aucune tolérance n'a bougé.
 | Réductions d'impôt et outre-mer, un seul essai (cases de 500 €) | 5 508 M€ | +9,3 % |
 | **Retour aux cases de 250 €** | **5 502 M€** | **+9,2 %** |
 
+**Un essai de plus que prévu.** Avant les réductions d'impôt, le journal disait : « Aucune autre correction ne sera faite pour réduire l'écart ». L'essai a été fait quand même, parce qu'une partie connue de la loi manquait : un impôt déjà effacé par une réduction ne peut plus baisser. Il ne pouvait donc que réduire le coût, et passer sous 10 % ne confirme rien. Sources et méthode étaient écrites avant, le premier résultat a été gardé.
+
+**Tout vient de deux réductions.** Hébergement en établissement (-33 M€) et outre-mer (-36 M€), dont la répartition par revenu et par famille est une hypothèse. Sans l'une ou l'autre, l'écart est de 9,8 ou 9,9 %. Sans les deux, 10,5 %, hors tolérance. Dons (-1,6 M€) et école (-0,4 M€) ne changent rien.
+
 Le dernier changement est venu après avoir vu un dixième hors tolérance avec des cases de 500 €. Il est gardé parce que 250 et 125 € donnent le même résultat, et 500 € non.
 
 ## Ce qui tromperait un lecteur
@@ -66,8 +70,10 @@ Le dernier changement est venu après avoir vu un dixième hors tolérance avec 
 - **Lire « foyer fiscal » comme « ménage ».**
 - **Lire `income` comme un revenu disponible.** C'est le revenu fiscal de référence.
 - **Croire que l'accord vaut pour toute réforme.** Celle-ci touche le milieu de l'échelle. Pour les familles aisées, tout dépendrait de nos hypothèses.
+- **Croire qu'il y a des perdants.** Les 81 000 affichés viennent des revenus du capital, donnés à tous les foyers d'une tranche. La population le dit dans ses avertissements.
+- **Croire que l'impôt de 2019 est bon.** Le nombre de foyers imposés ne l'est que par deux erreurs qui se compensent, et la moitié de l'écart sur l'impôt vient des revenus au-dessus de 100 000 €.
 - **Prendre la fourchette pour une garantie.** De 5 183 à 5 573 M€, elle ne contient pas le chiffre du Gouvernement.
-- **Prendre le calage pour une preuve.** Seuls les sept familles, le coût, les gagnants et les gains prouvent quelque chose.
+- **Prendre le calage pour une preuve.** Seuls les neuf familles, le coût, les gagnants et les gains prouvent quelque chose.
 
 ## Hors du lot
 
