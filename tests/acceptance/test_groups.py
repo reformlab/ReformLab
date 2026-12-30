@@ -185,6 +185,7 @@ def test_what_needs_every_household_says_so(api: TestClient, population: str) ->
         api.post("/api/indicators/effects", json={"run_id": run_id, "group_by": "cars"}),
         api.get(f"/api/results/{run_id}/export/csv"),
         api.get(f"/api/results/{run_id}/export/parquet"),
+        api.get(f"/api/results/{run_id}/export/replication"),
     ]
     for answer in refused:
         assert answer.status_code == 409, answer.text

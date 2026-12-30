@@ -2,15 +2,14 @@
 # Copyright 2026 Lucas Vivier
 """What the web screens send, replayed on the real server.
 
-Each helper below copies one screen action. The names of the demo are read from the
-frontend code, so the test fails if the two sides stop agreeing.
+Each helper below copies one screen action. The tests of the screen check that it sends the
+very files of ``frontend/src/__tests__/fixtures``, so the two sides cannot stop agreeing.
 """
 
 from __future__ import annotations
 
 import io
 import json
-import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -21,23 +20,19 @@ import pytest
 from fastapi.testclient import TestClient
 
 from reformlab.governance.replication import (
-    export_replication_package,
     import_replication_package,
     reproduce_from_package,
 )
 from reformlab.server import dependencies as deps
 from reformlab.templates import schema
 
-_ROOT = Path(__file__).resolve().parents[2]
+_FIXTURES = Path(__file__).resolve().parents[2] / "frontend/src/__tests__/fixtures"
 _POPULATION = "fr-deciles-2017"
 _TOP_LEVEL = ("exemptions", "thresholds", "covered_categories")
 
 
-def _demo(constant: str) -> str:
-    source = (_ROOT / "frontend/src/data/demo-scenario.ts").read_text(encoding="utf-8")
-    found = re.search(rf'{constant} = "([^"]+)"', source)
-    assert found is not None
-    return found.group(1)
+def _sent(fixture: str) -> Any:
+    return json.loads((_FIXTURES / fixture).read_text(encoding="utf-8"))
 
 
 def _as_javascript(value: Any) -> Any:
@@ -50,7 +45,7 @@ def _as_javascript(value: Any) -> Any:
 
 
 def _add_template(api: TestClient, template_id: str) -> dict[str, Any]:
-    """Click on a template: PoliciesStageScreen.addTemplateInstance."""
+    """Click on a template: ``policyFromTemplate`` in utils/policies.ts."""
     detail = api.get(f"/api/templates/{template_id}").json()
     parameters = dict(detail["default_policy"])
     rates = parameters.pop("rate_schedule", {})
@@ -58,7 +53,7 @@ def _add_template(api: TestClient, template_id: str) -> dict[str, Any]:
 
 
 def _composed(entries: list[dict[str, Any]]) -> dict[str, Any]:
-    """The policies as the screen sends them: usePortfolioDialog.buildPortfolioPolicies."""
+    """The policies as the screen sends them: ``policiesRequest`` in utils/policies.ts."""
     policies = [
         {
             "name": f"policy {i}",
@@ -78,7 +73,7 @@ def _save(api: TestClient, name: str, entries: list[dict[str, Any]]) -> None:
 
 
 def _load(api: TestClient, name: str) -> list[dict[str, Any]]:
-    """Open a saved policy set: usePortfolioDialog.loadPortfolioIntoComposition."""
+    """Open a saved policy set."""
     policies = api.get(f"/api/portfolios/{name}").json()["policies"]
     return [
         {"type": p["policy_type"], "rates": p["rate_schedule"], "parameters": p["parameters"]}
@@ -87,7 +82,7 @@ def _load(api: TestClient, name: str) -> list[dict[str, Any]]:
 
 
 def _launch(api: TestClient, population: str | None = _POPULATION, **policy: Any) -> Any:
-    """Click on Run: SimulationRunnerScreen.handleStartRun."""
+    """Click on "Run the simulation"."""
     body = {"start_year": 2026, "end_year": 2027, "seed": 42, "population_id": population}
     return api.post("/api/runs", json={**body, **policy})
 
@@ -108,10 +103,25 @@ def _templates(api: TestClient, availability: str) -> list[str]:
     return [t["id"] for t in templates if t["runtime_availability"] == availability]
 
 
-def test_the_demo_runs(api: TestClient) -> None:
-    template, population = _demo("DEMO_TEMPLATE_ID"), _demo("DEMO_POPULATION_ID")
-    run_id = _run_id(_launch(api, population, template_name=template))
-    assert all(revenue > 0 for revenue in _revenue(api, run_id))
+def test_the_example_shows_who_gains_and_who_loses(api: TestClient) -> None:
+    run_id = _run_id(api.post("/api/runs", json=_sent("example-run.json")))
+
+    answer = api.post("/api/indicators/effects", json={"run_id": run_id}).json()
+    effects, first_year = answer["data"], answer["data"]["year"].index(2026)
+    everyone, *tenths = effects["mean_effect"][first_year : first_year + 11]
+    # Low incomes gain and high incomes lose: what the text of the example says on screen
+    assert all(effect > 0 for effect in tenths[:4]) and all(effect < 0 for effect in tenths[4:])
+    assert tenths[0] == pytest.approx(73, abs=1)
+    # The State gives back exactly what the extra tax brings in
+    assert everyone == pytest.approx(0, abs=0.01)
+    assert effects["budget"] == pytest.approx([0] * len(effects["budget"]), abs=1)
+
+    # It has a range, and by heating the losses are the largest for homes heated with oil
+    assert api.post("/api/indicators/sensitivity", json={"run_id": run_id}).status_code == 200
+    by_heating = api.post("/api/indicators/effects", json={"run_id": run_id, "group_by": "heating"})
+    data = by_heating.json()["data"]
+    losses = dict(zip(data["heating"], data["mean_effect"], strict=False))
+    assert min(losses, key=losses.__getitem__) == "oil"
 
 
 def test_every_template_shown_as_ready_can_be_saved_then_run(api: TestClient) -> None:
@@ -148,16 +158,14 @@ def test_a_policy_set_opened_and_saved_again_gives_the_same_result(api: TestClie
 
 def test_a_policy_set_saved_again_under_its_name_is_simulated_with_its_new_rates(api: TestClient) -> None:
     # The screen sends these very bodies: frontend/src/__tests__/workflows/policy-set-saves.test.tsx
-    source = _ROOT / "frontend/src/__tests__/fixtures/policy-set-saves.json"
-    saves = json.loads(source.read_text(encoding="utf-8"))
-
+    saves = _sent("policy-set-saves.json")
     created = api.post("/api/portfolios", json=saves["create"])
     assert created.status_code == 201, created.text
-    before = _revenue(api, _run_id(_launch(api, portfolio_name="daily-work")))
+    before = _revenue(api, _run_id(_launch(api, portfolio_name="Daily work")))
 
-    updated = api.put("/api/portfolios/daily-work", json=saves["update"])
+    updated = api.put("/api/portfolios/Daily work", json=saves["update"])
     assert updated.status_code == 200, updated.text
-    after = _revenue(api, _run_id(_launch(api, portfolio_name="daily-work")))
+    after = _revenue(api, _run_id(_launch(api, portfolio_name="Daily work")))
     assert after == pytest.approx([revenue * 60 / 44.6 for revenue in before])
 
 
@@ -308,9 +316,10 @@ def test_a_run_is_reproduced_from_its_package(api: TestClient, tmp_path: Path) -
         "purchases": {"template_name": template, "investment_decisions": True},
         "two with purchases": {"portfolio_name": "two", "investment_decisions": True},
     }.items():
-        result = deps.get_result_store().load_from_disk(_run_id(_launch(api, **policy)))
-        assert result is not None
-        packages[name] = import_replication_package(export_replication_package(result, tmp_path))
+        run_id = _run_id(_launch(api, **policy))
+        file = tmp_path / "package.zip"
+        file.write_bytes(api.get(f"/api/results/{run_id}/export/replication").content)
+        packages[name] = import_replication_package(file)
     for name, package in packages.items():
         again = reproduce_from_package(package, deps.get_adapter(), population_path=population)
         assert again.passed, (name, again.differences)

@@ -157,49 +157,14 @@ class IndicatorResponse(BaseModel):
     warnings: list[str]
 
 
-class TemplateListItem(BaseModel):
+class TemplateItem(BaseModel):
     id: str
     name: str
     type: str
-    parameter_count: int
     description: str
-    parameter_groups: list[str]
     runtime_availability: RuntimeAvailability = "live_unavailable"
     availability_reason: str | None = None
-    category_id: str | None = None
-
-
-class CategoryItem(BaseModel):
-    """What a policy can apply to: columns of the population, and types of policy that can use them."""
-
-    id: str  # e.g., "carbon_emissions", "income"
-    label: str  # Human-readable name, e.g., "Carbon Emissions"
-    columns: list[str]  # Data columns this category operates on
-    compatible_types: list[str]  # Policy types that can use this category
-    formula_explanation: str  # Plain-language formula description
-    description: str  # What this category applies to
-
-
-class TemplateDetailResponse(TemplateListItem):
     default_policy: dict[str, Any]
-
-
-class CreateBlankPolicyRequest(BaseModel):
-    """Request body for POST /api/templates/from-scratch."""
-
-    policy_type: str  # "tax" | "subsidy" | "transfer" (lowercase)
-    category_id: str  # e.g., "carbon_emissions", "income"
-
-
-class BlankPolicyResponse(BaseModel):
-    """An empty policy."""
-
-    name: str  # Auto-generated: "{Type} — {Category}"
-    policy_type: str  # "tax" | "subsidy" | "transfer"
-    category_id: str  # Category ID
-    parameters: dict[str, Any]  # Placeholder parameters with defaults
-    parameter_groups: list[str]  # Default groups based on type
-    rate_schedule: dict[str, float]  # Empty year-indexed schedule
 
 
 # ---------------------------------------------------------------------------
@@ -208,11 +173,7 @@ class BlankPolicyResponse(BaseModel):
 
 
 class PortfolioPolicyRequest(BaseModel):
-    """A single policy entry in a portfolio create/update request.
-
-    Added optional policy_type, category_id, and parameter_groups for from-scratch policies.
-    Added optional editable_parameter_groups for editable parameter groups.
-    """
+    """One policy of a set, as the screen sends it."""
 
     model_config = {"from_attributes": True, "extra": "forbid"}
     name: str
@@ -222,12 +183,6 @@ class PortfolioPolicyRequest(BaseModel):
     thresholds: list[dict[str, Any]] = []
     covered_categories: list[str] = []
     extra_params: dict[str, Any] = {}
-    # Optional fields for from-scratch policies
-    category_id: str | None = None  # Category ID for from-scratch policies
-    parameter_groups: list[str] = []  # Parameter groups for from-scratch policies
-    # Editable parameter groups (optional for backward compatibility)
-    # Each group: {"id": str, "name": str, "parameter_ids": list[str]}
-    editable_parameter_groups: list[dict[str, Any]] | None = None
 
 
 class CreatePortfolioRequest(BaseModel):
@@ -241,11 +196,6 @@ class UpdatePortfolioRequest(BaseModel):
     model_config = {"from_attributes": True, "extra": "forbid"}
     description: str | None = None
     policies: list[PortfolioPolicyRequest]
-
-
-class ClonePortfolioRequest(BaseModel):
-    model_config = {"from_attributes": True, "extra": "forbid"}
-    new_name: str
 
 
 class PolicyOverlap(BaseModel):
@@ -269,20 +219,13 @@ class ValidatePortfolioResponse(BaseModel):
 
 
 class PortfolioPolicyItem(BaseModel):
-    """Added optional category_id and parameter_groups for from-sscratch policies.
-    Added optional editable_parameter_groups for editable parameter groups.
-    """
+    """One policy of a saved set."""
 
     model_config = {"from_attributes": True}
     name: str
     policy_type: str
     rate_schedule: dict[str, float]
     parameters: dict[str, Any]
-    category_id: str | None = None  # Category ID for from-scratch policies
-    parameter_groups: list[str] = []  # Parameter groups for from-scratch policies
-    # Editable parameter groups (optional for backward compatibility)
-    # Each group: {"id": str, "name": str, "parameter_ids": list[str]}
-    editable_parameter_groups: list[dict[str, Any]] | None = None
 
 
 class PortfolioDetailResponse(BaseModel):
@@ -316,6 +259,7 @@ class ResultListItem(BaseModel):
     run_kind: str  # "scenario" | "portfolio"
     start_year: int
     end_year: int
+    population_id: str | None
     row_count: int  # of the table that the run kept
     status: str
     data_available: bool  # the results can be read, by household or by group
@@ -350,6 +294,7 @@ class ResultDetailResponse(BaseModel):
     portfolio_name: str | None = None
     population_source: Literal["bundled", "uploaded"] | None = None
     # Only when data_available is true:
+    investment_decisions: bool | None = None  # households bought cars and heating systems
     columns: list[str] | None = None
     column_count: int | None = None
 

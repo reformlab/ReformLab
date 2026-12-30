@@ -158,7 +158,7 @@ class TestRoutes:
 
         assert listed["run-1"]["data_available"] is True
         assert (listed["run-2"]["status"], listed["run-2"]["data_available"]) == ("failed", False)
-        assert listed["run-1"]["template_name"] == "carbon_tax"
+        assert (listed["run-1"]["template_name"], listed["run-1"]["population_id"]) == ("carbon_tax", None)
 
     def test_the_detail_describes_the_run(self, runs_api: TestClient, store: ResultStore) -> None:
         _save(
@@ -173,7 +173,7 @@ class TestRoutes:
 
         assert (detail["portfolio_name"], detail["population_source"]) == ("green", "uploaded")
         assert (detail["seed"], detail["manifest_id"], detail["data_available"]) == (42, "manifest-1", True)
-        assert detail["columns"] == _panel().table.column_names
+        assert (detail["columns"], detail["investment_decisions"]) == (_panel().table.column_names, False)
 
     def test_both_files_hold_every_row(self, runs_api: TestClient, store: ResultStore) -> None:
         _save(store)

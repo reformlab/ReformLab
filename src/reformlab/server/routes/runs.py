@@ -323,7 +323,7 @@ def _persist_run_outputs(
     from reformlab.server.result_store import ResultMetadata
 
     try:
-        run_kind = "portfolio" if body.portfolio_name else "scenario"
+        run_kind = "scenario" if body.portfolio_name is None and body.policies is None else "portfolio"
         store.save_metadata(
             run_id,
             ResultMetadata(

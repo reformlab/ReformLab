@@ -1,8 +1,7 @@
-name: "Carbon Tax - Flat Rate, No Redistribution"
+name: "Carbon tax, kept by the State"
 description: >
-  Uniform carbon tax with a single rate per tonne CO2 applied to all covered
-  energy categories. All tax revenue is retained by government (no redistribution).
-  This variant serves as a baseline for comparing redistribution mechanisms.
+  Every household pays the same rate, and the State keeps what the tax brings in, as under
+  today's law.
   The 2026 rate is the one in force in France since 2018. Later years are illustrative
   values, not an official trajectory.
 policy_type: carbon_tax

@@ -1,12 +1,9 @@
-name: "Carbon Tax - Flat Rate with Progressive Dividend"
+name: "Carbon tax, paid back more to low incomes"
 description: >
-  Uniform carbon tax with income-weighted dividend redistribution. Tax revenue
-  is returned to households with lower-income households receiving a higher
-  share. This design combines environmental pricing with explicit redistribution
-  to lower income deciles, maximizing progressivity while maintaining carbon
-  price signal.
+  Every household pays the same rate. All that the tax brings in is paid back, with more for
+  low incomes than for high ones.
   The 2026 rate is the one in force in France since 2018. Later years are illustrative
-  values, not an official trajectory, nor are the dividend weights official.
+  values, not an official trajectory, nor are the shares by tenth official.
 policy_type: carbon_tax
 
 year_schedule:

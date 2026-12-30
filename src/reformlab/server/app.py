@@ -23,7 +23,6 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 import reformlab
 from reformlab.server.auth import AuthMiddleware
 from reformlab.server.auth import router as auth_router
-from reformlab.server.routes.categories import router as categories_router
 from reformlab.server.routes.indicators import comparison_router
 from reformlab.server.routes.indicators import router as indicators_router
 from reformlab.server.routes.populations import router as populations_router
@@ -84,7 +83,6 @@ def create_app() -> FastAPI:
 
     # Register route groups
     app.include_router(auth_router, prefix="/api/auth")
-    app.include_router(categories_router, prefix="/api/categories")
     app.include_router(runs_router, prefix="/api/runs")
     app.include_router(indicators_router, prefix="/api/indicators")
     app.include_router(comparison_router, prefix="/api/comparison")

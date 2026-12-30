@@ -1,11 +1,10 @@
-name: "Carbon Tax - Progressive Rate with Progressive Dividend"
+name: "Carbon tax, higher for high incomes and paid back more to low ones"
 description: >
-  Maximum progressivity scenario: combines income-based tax rates (higher-income
-  households pay higher rates) with income-weighted redistribution (lower-income
-  households receive larger dividends). This dual mechanism provides the strongest
-  redistributive impact while maintaining carbon price incentives.
+  The rate goes from half of the one below for the lowest tenth of incomes to one and a half
+  for the highest. All that the tax brings in is paid back, with more for low incomes than for
+  high ones.
   The 2026 rate is the one in force in France since 2018. Later years are illustrative
-  values, not an official trajectory, nor are the scales by income official.
+  values, not an official trajectory, nor are the scales by tenth official.
 policy_type: carbon_tax
 
 year_schedule:

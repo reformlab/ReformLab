@@ -9,13 +9,15 @@ Endpoint table:
     GET    /api/results                       — list all saved results (metadata)
     GET    /api/results/{run_id}              — get result detail
     DELETE /api/results/{run_id}              — delete from store and cache
-    GET    /api/results/{run_id}/export/{csv or parquet} — download every row
+    GET    /api/results/{run_id}/export/{file_format} — download every row, or what replicates the run
 """
 
 from __future__ import annotations
 
 import io
 import logging
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Literal, cast
 
 import pyarrow.csv as pa_csv
@@ -23,6 +25,8 @@ import pyarrow.parquet as pq
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 
+from reformlab.governance.replication import export_replication_package
+from reformlab.investment import recorded_investment
 from reformlab.server.dependencies import ResultCache, get_result_cache, get_result_store
 from reformlab.server.models import ResultDetailResponse, ResultListItem
 from reformlab.server.result_store import ResultMetadata, ResultNotFound, ResultStore, ResultStoreError
@@ -30,6 +34,12 @@ from reformlab.server.result_store import ResultMetadata, ResultNotFound, Result
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+_FILES = {
+    "csv": ("text/csv", "csv"),
+    "parquet": ("application/octet-stream", "parquet"),
+    "replication": ("application/zip", "zip"),
+}
 
 
 # ---------------------------------------------------------------------------
@@ -71,6 +81,7 @@ def _metadata_to_list_item(
         run_kind=meta.run_kind,
         start_year=meta.start_year,
         end_year=meta.end_year,
+        population_id=meta.population_id,
         row_count=meta.row_count,
         status=meta.status,
         data_available=data_available,
@@ -111,6 +122,7 @@ def _metadata_to_detail(
         template_name=meta.template_name,
         policy_type=meta.policy_type,
         portfolio_name=meta.portfolio_name,
+        investment_decisions=recorded_investment(result.manifest.assumptions) is not None if result else None,
         columns=columns,
         column_count=len(columns) if columns is not None else None,
         population_source=cast(
@@ -181,19 +193,20 @@ async def delete_result(
 
 
 # ---------------------------------------------------------------------------
-# GET /api/results/{run_id}/export/{csv or parquet}
+# GET /api/results/{run_id}/export/{file_format}
 # ---------------------------------------------------------------------------
 
 
 @router.get("/{run_id}/export/{file_format}")
 def export_result(
     run_id: str,
-    file_format: Literal["csv", "parquet"],
+    file_format: Literal["csv", "parquet", "replication"],
     cache: ResultCache = Depends(get_result_cache),
     store: ResultStore = Depends(get_result_store),
 ) -> Response:
     """Send every row of a result, one per household and year, as a file.
 
+    ``replication`` is a ZIP file: these rows and the manifest, to check the run or to do it again.
     Returns 404 for an unknown run, 409 for a run without rows, such as one that failed or one
     that only kept its results by group.
     """
@@ -212,10 +225,14 @@ def export_result(
     buffer = io.BytesIO()
     if file_format == "csv":
         pa_csv.write_csv(households, buffer)
-    else:
+    elif file_format == "parquet":
         pq.write_table(households, buffer)
+    else:
+        with TemporaryDirectory() as folder:
+            buffer.write(export_replication_package(result, Path(folder)).read_bytes())
+    media_type, extension = _FILES[file_format]
     return Response(  # in one piece: sent line by line, 100,000 households take over a minute
         buffer.getvalue(),
-        media_type="text/csv" if file_format == "csv" else "application/octet-stream",
-        headers={"Content-Disposition": f'attachment; filename="reformlab-{run_id[:8]}.{file_format}"'},
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="reformlab-{run_id[:8]}.{extension}"'},
     )
