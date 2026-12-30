@@ -89,6 +89,7 @@ def _check(content: Any) -> int:
         ("/api/templates", 30),
         ("/api/populations", 8),
         ("/api/populations/columns", 20),
+        ("/api/populations/columns?unit=tax_household", 40),
         ("/api/populations/fr-deciles-2017", 90),
         ("/api/populations/fr-types-2019", 100),
         ("/api/populations/fr-foyers-2019", 80),

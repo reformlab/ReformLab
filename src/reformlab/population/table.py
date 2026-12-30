@@ -19,11 +19,11 @@ import pyarrow.compute as pc
 import pyarrow.csv as pa_csv
 import pyarrow.parquet as pq
 
-from reformlab.data.weights import ROW_STANDS_FOR, TAX_PARTS, unit_of, weighted_median
+from reformlab.data.weights import ROW_STANDS_FOR, TAX_PARTS, Unit, unit_of, weighted_median
 from reformlab.text import Refusal, Text, listed, number
 
 _USED_ONCE = Text("used once", "utilisé une seule fois")
-_ONE_OF = Text("one of", "au choix parmi")
+_ONE_OF = Text("one of these values", "l'une de ces valeurs")
 _A_NUMBER = Text("a number", "un nombre")
 _A_WHOLE_NUMBER = Text("a whole number", "un nombre entier, 0 ou plus")
 _ZERO_OR_MORE = Text("0 or more", "0 ou plus")
@@ -40,7 +40,7 @@ class Column:
     rule: Text
     required: bool = False
     energy: bool = False
-    choices: tuple[str | int, ...] = ()  # for "one of"
+    choices: tuple[str | int, ...] = ()  # for "one of these values": the label gives them
 
 
 PERSONS = Text("persons", "personnes")
@@ -162,10 +162,14 @@ _WHOLE_NUMBER = r"^-?(0|[1-9]\d*)$"
 _PLAIN_NUMBER = r"^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?$"
 
 
+def columns_for(unit: Unit) -> tuple[Column, ...]:
+    """Return the columns that a table can have when each row stands for this unit."""
+    return TAX_HOUSEHOLD_COLUMNS if unit == "tax_household" else COLUMNS
+
+
 def columns_by_name(names: Collection[str]) -> dict[str, Column]:
     """Return the columns that a table with these names can have: those of its unit."""
-    columns = TAX_HOUSEHOLD_COLUMNS if unit_of(names) == "tax_household" else COLUMNS
-    return {column.name: column for column in columns}
+    return {column.name: column for column in columns_for(unit_of(names))}
 
 
 class PopulationError(Refusal):

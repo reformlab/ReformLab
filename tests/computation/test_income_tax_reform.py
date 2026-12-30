@@ -291,6 +291,16 @@ def test_an_income_that_does_not_follow_from_the_declaration_is_refused_at_uploa
         assert f"give {right} with the law of 2019" in answer.json()["why"]["en"]
 
 
+def test_the_example_of_the_page_about_tables_agrees_with_the_law(
+    api: TestClient, france: OpenFiscaApiAdapter, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(deps, "_adapter", france)
+    page = Path(__file__).resolve().parents[2] / "docs/src/content/docs/your-own-table.mdx"
+    example = page.read_text(encoding="utf-8").split("```csv\n")[2].split("```")[0]
+    answer = api.post("/api/populations/upload", files={"file": ("mine.csv", example)})
+    assert (answer.status_code, answer.json().get("warnings")) == (200, []), answer.text
+
+
 @pytest.mark.integration
 def test_the_shipped_tax_households_are_what_their_builder_produces(tmp_path: Path) -> None:
     fr_foyers_2019.main(tmp_path)
