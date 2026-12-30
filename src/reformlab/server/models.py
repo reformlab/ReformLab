@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Annotated, Any, Literal, Self
 
 from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, field_validator, model_validator
@@ -225,7 +225,7 @@ class IndicatorResponse(BaseModel):
     indicator_type: str
     data: dict[str, list[Any]]
     metadata: dict[str, Any]
-    warnings: list[str]
+    warnings: Sequence[Written]
 
 
 class ParameterItem(BaseModel):

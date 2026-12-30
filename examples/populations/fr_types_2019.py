@@ -27,7 +27,7 @@ from typing import Any
 import numpy as np
 import pyarrow as pa
 import pyarrow.csv as pa_csv
-from energy_voucher_recipe import checks_with_published_figures, with_the_voucher
+from energy_voucher_recipe import checks_with_published_figures, in_a_cell, with_the_voucher
 from french_figures import (
     BOTTLED_GAS,
     DECILES_2017,
@@ -99,6 +99,8 @@ FUELS = {"petrol": "energy_transport_fuel", "diesel": "energy_transport_diesel"}
 FUEL_NAMES = {"petrol": Text("petrol", "essence"), "diesel": Text("diesel", "gazole")}
 # What makes a household of the census like one of the population
 KEYS = {"cars": Text("number of cars", "nombre de voitures")}
+# In a tenth, the tax incomes are the same whatever the value of these columns
+_SAME_TAX_INCOMES = ("cars", "dwelling", "heating", "surface_band")
 RANGE_OF_LITRES = Text(
     "petrol 6.7 to 6.9, diesel 6.0 to 6.34 (E: all cars registered in France in 2019)",
     "essence de 6,7 à 6,9, gazole de 6,0 à 6,34 (E : toutes les voitures immatriculées en France en 2019)",
@@ -804,28 +806,42 @@ def about_the_voucher(table: pa.Table) -> tuple[Step, list[Check], list[Text]]:
     """Say how the types were split between tax incomes, and what the result is worth."""
     step = Step(
         Text("Split each type by tax income", "Répartition de chaque type par revenu fiscal"),
-        Text(
-            "Each type is split like the homes of its tenth: by size of the tax household and by tax "
-            f"income, every {STEP} EUR by tax unit. The number of households of a type does not change, nor "
-            "what they burn. A share under 0.01 % of a tenth is left to the others.",
-            "Chaque type est réparti comme les logements de son dixième : par taille du foyer fiscal et "
-            f"par revenu fiscal, tous les {STEP} € par unité. Le nombre de ménages d'un type ne change pas, "
-            "ni ce qu'ils consomment. Une part inférieure à 0,01 % d'un dixième est laissée aux autres.",
+        in_a_cell(
+            Text(
+                "Each type is split like the homes of its tenth: by size of the tax household and by tax "
+                f"income, in cells of {STEP} EUR by tax unit. The number of households of a type does not "
+                "change, nor what they burn. A share under 0.01 % of a tenth is left to the others.",
+                "Chaque type est réparti comme les logements de son dixième : par taille du foyer fiscal et "
+                f"par revenu fiscal, en tranches de {STEP} € par unité. Le nombre de ménages d'un type ne "
+                "change pas, ni ce qu'ils consomment. Une part inférieure à 0,01 % d'un dixième est laissée "
+                "aux autres.",
+            )
         ),
         [Figure(Text("lines", "lignes"), table.num_rows)],
     )
-    warning = Text(
-        "Energy voucher: in a tenth, all types of households have the same tax incomes. Do not conclude on "
-        "who is entitled to it by car, home or heating.",
-        "Chèque énergie : dans un dixième, tous les types de ménages ont les mêmes revenus fiscaux. Ne "
-        "concluez pas sur ceux qui y ont droit selon la voiture, le logement ou le chauffage.",
-    )
-    return step, checks_with_published_figures(table), [warning]
+    warnings = [
+        Text(
+            "Energy voucher: in a tenth, all types of households have the same tax incomes. Do not conclude "
+            "on who is entitled to it by car, home or heating.",
+            "Chèque énergie : dans un dixième, tous les types de ménages ont les mêmes revenus fiscaux. Ne "
+            "concluez pas sur ceux qui y ont droit selon la voiture, le logement ou le chauffage.",
+        ),
+        Text(
+            "Energy voucher: a ceiling moved by less than 50 EUR by tax unit means nothing here. Compared "
+            "with a calculation every 10 EUR, a change of the ceilings is right to within 20,000 households "
+            "and 1.3 million EUR. This is on top of the range.",
+            "Chèque énergie : déplacer un plafond de moins de 50 € par unité ne veut rien dire ici. Par "
+            "rapport à un calcul tous les 10 €, l'effet d'un changement de plafonds est juste à 20 000 "
+            "ménages et 1,3 million d'euros près. Cette erreur s'ajoute à la fourchette.",
+        ),
+    ]
+    return step, checks_with_published_figures(table), warnings
 
 
 def main(folder: Path = FOLDER) -> None:
     types, recipe, variants = build()
-    table = with_the_voucher(folder, recipe, variants, partial(split_by_tax_income, types), about_the_voucher)
+    make = partial(split_by_tax_income, types)
+    table = with_the_voucher(folder, recipe, variants, make, about_the_voucher, _SAME_TAX_INCOMES)
     print(f"{types.num_rows} types of households, {table.num_rows} lines written to {folder}")
     for check in json.loads((folder / RECIPE_FILE).read_text(encoding="utf-8"))["checks"]:
         name, gap = check["name"]["en"], check["obtained"] / check["published"] - 1

@@ -52,14 +52,15 @@ class Choices(NamedTuple):
 
 
 CEILINGS_2021 = (5600.0, 6700.0, 7700.0, 10800.0)
+HIGHEST_CEILING = 20_000  # EUR by tax unit: a table cannot say who a higher one would help
 
 
 def limits_every(step: int) -> np.ndarray:
     """Return the limits of the tax incomes by tax unit that a table tells apart.
 
-    The ceilings of the law are among them. The homes above 20,000 EUR are together: no ceiling can be higher.
+    The ceilings of the law are among them. The homes above ``HIGHEST_CEILING`` are together.
     """
-    return np.unique(np.r_[np.arange(0, 20_001, step), CEILINGS_2021, CEILINGS])
+    return np.unique(np.r_[np.arange(0, HIGHEST_CEILING + 1, step), CEILINGS_2021, CEILINGS])
 
 
 def incomes_between(limits: np.ndarray) -> np.ndarray:
@@ -67,8 +68,8 @@ def incomes_between(limits: np.ndarray) -> np.ndarray:
     return np.r_[(limits[1:] + limits[:-1]) / 2, 25_000]
 
 
-# When a user moves the four ceilings, 250 EUR gives the vouchers and the spending within 1.4 % of what
-# 25 EUR gives, 500 EUR within 3.3 %: see design/lot-10.md
+# The households of a cell are then spread between its limits: when a ceiling moves, the change is that of
+# cells of 10 EUR, to within 20,000 households and 1.3 million EUR. See design/lot-10.md
 STEP = 250
 LIMITS = limits_every(STEP)
 RARE = 1e-4  # a smaller share of the homes of a tenth is left to the others
@@ -340,8 +341,28 @@ def draw_tax_income(households: pa.Table, seed: int, choices: Choices = Choices(
 
 
 def _with_columns(table: pa.Table, size: np.ndarray, cell: np.ndarray) -> pa.Table:
-    """Add ``tax_income`` and ``tax_units``, given the size and the cell of income of each row."""
-    tax_income = np.round(incomes_between(LIMITS)[cell] * UNITS[size], 2)
+    """Add ``tax_income`` and ``tax_units``, given the size and the cell of income of each row.
+
+    The households of a cell are spread evenly between its limits: all in the middle, they would gain or
+    lose a voucher together, and a ceiling raised by 100 EUR would often change nothing. The multiples of
+    the golden ratio give their order, so that similar rows, which follow each other, are far apart.
+    """
+    group = size * len(LIMITS) + cell
+    rows = np.argsort(group, kind="stable")
+    group = group[rows]
+    first = np.searchsorted(group, group)
+    rows = rows[np.lexsort(((np.arange(len(rows)) - first) * (5**0.5 - 1) / 2 % 1, group))]
+    weights = table[WEIGHT_COLUMN].to_numpy()[rows]
+    before = np.r_[0, np.cumsum(weights)]
+    last = np.searchsorted(group, group, side="right")
+    place = np.empty(len(rows))
+    place[rows] = (before[:-1] + weights / 2 - before[first]) / (before[last] - before[first])
+    by_unit = np.where(
+        cell < len(LIMITS) - 1,
+        LIMITS[cell] + place * np.diff(LIMITS, append=LIMITS[-1])[cell],
+        incomes_between(LIMITS)[-1],
+    )
+    tax_income = np.floor(by_unit * UNITS[size])  # whole euros, and never up to the limit above
     return table.append_column(TAX_INCOME, pa.array(tax_income)).append_column(
         TAX_UNITS, pa.array(UNITS[size])
     )
