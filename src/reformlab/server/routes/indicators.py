@@ -121,9 +121,26 @@ def compute_effects(
             "compared_with": comparison_point(result.manifest.assumptions),
             "current_law_rate": law_rate,
             "investment_decisions": recorded_investment(result.manifest.assumptions) is not None,
+            "official_cost": _official_cost(metadata, -balance[rows[0]["year"]]),
         },
         warnings=[],
     )
+
+
+def _official_cost(metadata: ResultMetadata, cost: float) -> dict[str, Any] | None:
+    """Return the official cost of the reform simulated, and how far ours is from it.
+
+    None when there is no such figure, or with the table of a user: it may not stand for the country.
+    """
+    from reformlab.templates.packs import official_cost
+
+    if metadata.population_source != "bundled" or len(metadata.policies) != 1:
+        return None
+    policy = metadata.policies[0]
+    official = official_cost(policy["policy_type"], policy["parameters"].get("changes", {}))
+    if official is None:
+        return None
+    return {"amount": official.amount, "gap": cost / official.amount - 1, "source": official.source}
 
 
 @router.post("/investment", response_model=IndicatorResponse)
