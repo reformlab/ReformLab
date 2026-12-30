@@ -106,6 +106,47 @@ def test_the_effect_on_what_households_own_has_its_own_range() -> None:
     assert sum("20.8% of electric cars" in limit for limit in answer["limits"]) == 1
 
 
+def test_an_aid_for_solar_panels_is_costed_and_tried_at_several_levels() -> None:
+    """What does an aid of 1,000 euros for solar panels cost, and how many more are installed?"""
+    listed = ask("list_policies_and_populations")["decision_examples"]["solar_panels"]
+    assert listed["can_change"]["small_aid"]["value"] == 0
+
+    study = {"population": "fr-types-2019", "start_year": 2026, "decisions": ["solar_panels"]}
+    aids = {f"solar_panels.{size}_aid": [0, 1000] for size in ("small", "large")}
+    nothing, _, _, both = ask("simulate", **study, vary=aids)["runs"]
+    assert nothing["aid_cost"] == [0, 0, 0] == nothing["budget"]
+
+    # 0.192 % and 0.433 % of 16.3 million houses take one each year without the aid. All of them receive it
+    houses, options = both["choices"]["solar_panels"]["choosing"], both["choices"]["solar_panels"]["options"]
+    assert houses == pytest.approx(16.3e6, rel=0.01)
+    assert (options["small"]["before"], options["large"]["before"]) == (0.192, 0.433)
+    assert both["aid_windfall"] == round(houses * 0.00625 * 1000 / 1e6)
+    more, *ends = (sum(options[size]["more"][i] for size in ("small", "large")) for i in range(3))
+    assert more == pytest.approx(houses * 0.00625 * 0.046, rel=0.02)  # 4.6 % more, for 7.2 % of the price
+    assert both["aid_cost"] == [round(houses * 0.00625 / 1e3 + n / 1e3) for n in (more, *ends)]
+    assert both["budget"] == [-both["aid_cost"][i] for i in (0, 2, 1)]
+
+    assert ask("read_run", run_id=both["run_id"])["decision_changes"] == {
+        "solar_panels": {"small_aid": 1000, "large_aid": 1000}
+    }
+
+
+def test_an_assistant_writes_another_decision_from_the_example() -> None:
+    given = ask("describe_decision", decision="solar_panels")
+    assert "sales_if_10_percent_cheaper" in given["format"]
+    mine = given["decision"] | {"id": "mine", "who": {"dwelling": ["flat"], "panels": ["none"]}}
+    study = {"population": "fr-types-2019", "start_year": 2026, "decisions": [mine]}
+    run = ask("simulate", **study, decision_changes={"mine": {"small_aid": 1000}})["runs"][0]
+    assert run["choices"]["mine"]["options"]["small"]["more"][0] > 0
+    by_size = ask("read_run", run_id=run["run_id"], group_by="surface_band")["choices"]
+    assert "large" in by_size["120 m2 or more"]["mine"]["options"]
+    assert by_size["30 to 39 m2"]["mine"]["options"]["large"]["after"] == 0
+
+    refused = ask("simulate", **study, decision_changes={"mine": {"small_aid": 20_000}})
+    assert "more than its price, 9,000 EUR" in refused
+    assert "There is no example with this name" in ask("describe_decision", decision="boat")
+
+
 def test_two_columns_are_crossed_and_each_says_the_same_as_alone() -> None:
     run = ask("simulate", **_STUDY)["runs"][0]["run_id"]
     crossed = ask("read_run", run_id=run, group_by=["decile", "heating"])["groups"]["results"]
@@ -185,7 +226,7 @@ def test_a_mistake_is_refused_with_its_reason_before_anything_runs() -> None:
     wrong_rate = _TAX | {"parameters": _PARAMETERS | {"rate_schedule": "abc"}}
     cut = {"policy": "tax_benefit", "parameters": {"first_rate": 0.11}}
     refused = {
-        "Its arguments are population, policies": {"varry": {}},
+        "Its arguments are population, start_year, policies": {"varry": {}},
         "61 combinations are too many": {"vary": too_many},
         "There is no parameter with this name": {"policies": [misspelt]},
         "`vary` cannot try 'taxe.rate_schedule'": {"vary": {"taxe.rate_schedule": [1]}},

@@ -18,7 +18,7 @@ import itertools
 import math
 import re
 import sys
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -30,7 +30,15 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from reformlab.interfaces.api import ScenarioConfig, resolve_policy
-from reformlab.investment import load_decisions, read_decision, values_of
+from reformlab.investment import (
+    Decision,
+    list_examples,
+    load_decisions,
+    load_example,
+    read_decision,
+    reader,
+    values_of,
+)
 from reformlab.investment.run import INVESTMENT_DECISIONS
 from reformlab.server.dependencies import (
     get_population_library,
@@ -47,10 +55,12 @@ from reformlab.server.models import (
 )
 from reformlab.server.reading import (
     DECILE,
+    EVERYONE,
     IN_EUR,
     Answer,
     Reading,
     causes_of_range,
+    choices,
     english,
     equipment,
     read,
@@ -103,6 +113,8 @@ mcp = _Server(
         "give replace that law. A figure is [result, lowest, highest]: always give this range with the "
         "result. A single number has no range. Say the `limits` once in your answer. The results are orders "
         "of magnitude, not a forecast. Never fill a gap with a figure of your own: say what is missing.\n"
+        "An aid for something that households buy is not one of the policies: it changes a value of a "
+        "decision, such as solar_panels. describe_decision shows how to write another decision.\n"
         "`unit` says what a population counts: households, or tax_households, the persons on one tax "
         "declaration. Say it in your answer, never one for the other. `tenths_by` says what sorts them.\n"
         "Runs stay on this computer, and the user finds them on the screen of ReformLab."
@@ -152,7 +164,10 @@ async def list_policies_and_populations() -> Answer:
 
     A policy says what its parameters mean, their units and possible values, and gives examples to start
     from. `changes` lists the values that a reform can change by name, with the one of the law (`in_force`).
-    A population says whom it describes, and the columns that can group its results (`group_by`).
+    A population says whom it describes, and the columns that can group its results (`group_by`). `decisions`
+    are what its households decide with `investment_decisions`. `can_change` lists what `decision_changes` can
+    change in a decision, with its value today. `decision_examples` can be used with a population that has
+    the columns they read.
     """
     policies: dict[str, Answer] = {}
     not_simulated: dict[str, list[str]] = {}
@@ -177,6 +192,21 @@ async def list_policies_and_populations() -> Answer:
         "law_in_force": {**law["value"], "source": law["source"]},
         "not_simulated": not_simulated,
         "populations": [await _population(item) for item in list_populations(library)["populations"]],
+        "decision_examples": _decisions([read_decision(load_example(name)) for name in list_examples()]),
+    }
+
+
+def _decisions(decisions: Iterable[Decision]) -> Answer:
+    left_out = {"name", "role", "source"}
+    return {
+        decision.id: {
+            "about": decision.name,
+            "can_change": {
+                entry["name"]: {key: entry[key] for key in entry.keys() - left_out}
+                for entry in decision.changeable
+            },
+        }
+        for decision in decisions
     }
 
 
@@ -194,25 +224,49 @@ async def _population(item: PopulationLibraryItem) -> Answer:
             for column in (await group_columns(item.id)).columns
         },
         "has_range": (folder / SENSITIVITY_FILE).exists(),
-        "investment_decisions": [decision.name for decision in load_decisions(folder)],
+        "decisions": _decisions(load_decisions(folder)),
     }
+
+
+@_tool("Read a decision of households")
+async def describe_decision(
+    decision: Annotated[str, Field(description="Id of an example, or of a decision of the population")],
+    population: Annotated[str, Field(description="Id of a population, for one of its decisions")] = "",
+) -> Answer:
+    """Give a decision in full, and the format of all decisions: to write another one for `simulate`.
+
+    Every number has a unit and a source. When there is no source, say that it is an assumption.
+    """
+    known = {}
+    if population:
+        folder = get_population_library().find(population).data_path.parent
+        known = {one.id: dict(one.written) for one in load_decisions(folder)}
+    written = known.get(decision) or load_example(decision)
+    return {"format": inspect.getdoc(reader), "decision": written}
 
 
 @_tool("Simulate policies", reads=False)
 async def simulate(
     ctx: Context[Any, Any],
     population: Annotated[str, Field(description="Id of a population")],
-    policies: Annotated[list[Policy], Field(description="Simulated together: their amounts add up")],
     start_year: Annotated[
         int, Field(description="From the first of the `years` of the population, such as 2026")
     ],
+    policies: Annotated[
+        list[Policy],
+        Field(
+            description="Simulated together: their amounts add up. None: the law stays, and only "
+            "`decision_changes` change something"
+        ),
+    ] = [],  # noqa: B006
     end_year: Annotated[int | None, Field(description="By default, the first year only")] = None,
     vary: Annotated[
         dict[str, Annotated[list[Any], Field(min_length=1)]],
         Field(
             description="Values to try, in every combination. A key is `name.parameter`, with the names of "
             "`parameters`, or `name` alone with [true, false], to try with and without it beside another "
-            "policy. Example: {'tax.rate_schedule': [60, 80], 'cut.changes.first_rate': [0.1, 0.11]}"
+            "policy. For `decision_changes`, `name` is the id of a decision. Example: {'tax.rate_schedule': "
+            "[60, 80], 'cut.changes.first_rate': [0.1, 0.11], 'solar_panels.small_aid': [0, 1000]}"
         ),
     ] = {},  # noqa: B006
     title: Annotated[str, Field(description="What is tried, for the list of runs on screen")] = "Assistant",
@@ -229,8 +283,22 @@ async def simulate(
     ] = [1, 5, 10],  # noqa: B006
     compare_with: ComparisonPoint = "current_law",
     investment_decisions: Annotated[
-        bool, Field(description="Households also buy cars and heating systems, if the population allows it")
+        bool, Field(description="Households also take the `decisions` of the population, such as a car")
     ] = False,
+    decisions: Annotated[
+        list[str | dict[str, Any]],
+        Field(
+            description="Other decisions that households take, after those of the population: ids of "
+            "`decision_examples`, or decisions that you write as describe_decision shows"
+        ),
+    ] = [],  # noqa: B006
+    decision_changes: Annotated[
+        dict[str, dict[str, Any]],
+        Field(
+            description="What the policies change in the decisions, such as an aid: the new value of what is "
+            "in `can_change`. Example: {'solar_panels': {'small_aid': 1000, 'large_aid': 1000}}"
+        ),
+    ] = {},  # noqa: B006
     save_table: Annotated[
         str,
         Field(description="Name of a new CSV file, to keep every year, group and range. Amounts are in EUR"),
@@ -241,10 +309,14 @@ async def simulate(
     One row per combination. `budget`: what the State gains in a year, in million EUR, net of what it pays
     back and of the taxes that the policies replace. `mean_effect` and `effects`: what a household, or a tax
     household, gains (+) or loses (-) in a year, in EUR, on average and by group. `winners_pct` and
-    `losers_pct`: those who gain and those who lose more than one cent a year, in %. `equipment`, with
-    `investment_decisions`: what households own on 1 January, such as electric cars, in %, and the `effect` of
-    the policies on it, in points. A figure is [result, lowest, highest]. `official_cost`: what the State
-    expected this very policy to cost.
+    `losers_pct`: those who gain and those who lose more than one cent a year, in %. A figure is [result,
+    lowest, highest]. `official_cost`: what the State expected this very policy to cost.
+
+    When households decide: `equipment` is what they own on 1 January, such as electric cars, in %, and the
+    `effect` of the policies on it, in points. `choices` is what those who choose in the year do, in %, before
+    the policies and after, and how many `more` take each option in a year. `aid_cost` is what the State pays
+    more for the aid of these choices, already in `budget`, and `aid_windfall` the part of it for those who
+    would take the same option without the policies.
 
     The range changes the same input in every combination: two ranges can overlap when one combination is
     better than the other whatever the input. After five minutes, the rest is in `not_tried`: call again.
@@ -253,19 +325,32 @@ async def simulate(
     found = get_population_library().find(population)
     last = start_year if end_year is None else end_year
     years = range(start_year, last + 1)
-    combinations = _combinations(policies, vary)
+    written = [load_example(one) if isinstance(one, str) else one for one in decisions]
+    taken = [read_decision(one) for one in written]
+    if investment_decisions:
+        taken += load_decisions(found.data_path.parent)
+    names = [policy.name or policy.policy for policy in policies]
+    changed = {**dict.fromkeys((one.id for one in taken), {}), **decision_changes}
+    parameters = [(name, policy.parameters) for name, policy in zip(names, policies, strict=True)]
+    combinations = _combinations([*parameters, *changed.items()], vary)
     rows = int(found.recipe["output"]["rows"]) * len(years) * len(combinations)
     asked = [
         (
             tried,
             RunRequest(
                 portfolio_name=", ".join([title, *(f"{key} = {value}" for key, value in tried.items())]),
-                policies=[_policy(policy, years) for policy in kept],
+                policies=[
+                    _policy(policy.model_copy(update={"parameters": kept[name]}), years)
+                    for name, policy in zip(names, policies, strict=True)
+                    if name in kept
+                ],
                 population_id=population,
                 start_year=start_year,
                 end_year=last,
                 compare_with=compare_with,
                 investment_decisions=investment_decisions,
+                decisions=written,
+                decision_changes={name: kept[name] for name in changed if kept.get(name)},
                 keep="households" if rows <= MAX_ROWS_KEPT else "groups",
                 group_by=[column for column in columns if column != DECILE],
             ),
@@ -292,14 +377,16 @@ async def simulate(
             runs.append(tried | {"refused": _words(exc)})
         else:
             everyone, groups = run.shown(last)
-            row = {key: everyone[key] for key in ("budget", "mean_effect", "winners_pct", "losers_pct")}
+            shown = ("budget", "aid_cost", "aid_windfall", "mean_effect", "winners_pct", "losers_pct")
+            row = {key: everyone[key] for key in shown if key in everyone}
             row["effects"] = {
                 name: group["mean_effect"]
                 for name, group in groups.items()
                 if columns[0] != DECILE or int(name.partition(",")[0]) in tenths
             }
-            if investment_decisions:
+            if run.about["investment_decisions"]:
                 row["equipment"] = equipment(run.id, last)
+                row["choices"] = choices(run.id, last).get(EVERYONE, {})
             if "official_cost" in run.about:
                 row["official_cost"] = run.about["official_cost"]
             runs.append(tried | {"run_id": run.id} | row)
@@ -326,8 +413,10 @@ async def read_run(
 
     `revenue` is what the policies collect, and `budget` what the State gains, both in million EUR a year.
     Other amounts are in EUR a year for one household, or tax household. Winners and losers are those who gain
-    or lose more than one cent a year. `equipment` is in % of cars and of homes, and its `effect` in points. A
-    figure is [result, lowest, highest].
+    or lose more than one cent a year. A figure is [result, lowest, highest].
+
+    When households decide, `equipment`, `choices`, `aid_cost` and `aid_windfall` say the same as in simulate.
+    `choices` are by group for one column, and by tenth when several are crossed.
     """
     columns = _columns(group_by)
     run = await anyio.to_thread.run_sync(read, run_id, columns, limiter=_ONE_BY_ONE)
@@ -340,9 +429,14 @@ async def read_run(
         **run.about,
         f"all_{run.about['unit']}": {one: run.shown(one)[0] for one in range(first, last + 1)},
         "groups": {"year": year, "by": columns, "results": run.shown(year)[1]},
-        **({"equipment": equipment(run_id, year)} if run.about["investment_decisions"] else {}),
+        **(_decided(run_id, year, columns) if run.about["investment_decisions"] else {}),
         "limits": run.limits,
     }
+
+
+def _decided(run_id: str, year: int, columns: list[str]) -> Answer:
+    by = columns[0] if len(columns) == 1 else DECILE
+    return {"equipment": equipment(run_id, year), "choices": choices(run_id, year, by)}
 
 
 @_tool("Explain a run")
@@ -389,9 +483,12 @@ async def list_runs(
     return {"runs": found[:limit], "not_shown": max(0, len(found) - limit)}
 
 
-def _combinations(policies: list[Policy], vary: dict[str, list[Any]]) -> list[tuple[Answer, list[Policy]]]:
-    """Return the values tried in each combination, and the policies with these values."""
-    names = [policy.name or policy.policy for policy in policies]
+def _combinations(given: list[tuple[str, Answer]], vary: dict[str, list[Any]]) -> list[tuple[Answer, Answer]]:
+    """Return the values tried in each combination, and the parameters that each policy then has.
+
+    ``given`` has the name and the parameters of each policy, then of each decision that policies can change.
+    """
+    names = [name for name, _ in given]
     if len(set(names)) < len(names):
         fix = "Give each policy its own `name`"
         raise _refusal("Two policies have the same name", f"The names are {', '.join(names)}", fix)
@@ -409,18 +506,19 @@ def _combinations(policies: list[Policy], vary: dict[str, list[Any]]) -> list[tu
             f"One call tries {MAX_COMBINATIONS} at most",
             "Try fewer values first, then more of them around the best combination",
         )
-    combinations: list[tuple[Answer, list[Policy]]] = []
+    combinations: list[tuple[Answer, Answer]] = []
     for choice in itertools.product(*vary.values()):
         tried = dict(zip(vary, choice, strict=True))
         out = [name for name in names if tried.get(name) is False]
         # Without a policy, its parameters change nothing: they are not tried
         tried = {key: value for key, value in tried.items() if key in out or key.partition(".")[0] not in out}
-        kept = []
-        for name, policy in zip(names, policies, strict=True):
+        kept = {}
+        for name, parameters in given:
             if name not in out:
                 start = f"{name}."
-                new = {key.removeprefix(start): tried[key] for key in tried if key.startswith(start)}
-                kept.append(policy.model_copy(update={"parameters": policy.parameters | new}))
+                kept[name] = parameters | {
+                    key.removeprefix(start): tried[key] for key in tried if key.startswith(start)
+                }
         if (tried, kept) not in combinations:
             combinations.append((tried, kept))
     return combinations

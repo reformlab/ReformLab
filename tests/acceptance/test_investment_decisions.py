@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import json
 import shutil
 from pathlib import Path
 from typing import Any
@@ -149,18 +150,19 @@ def test_the_range_covers_the_data_and_the_purchases(api: TestClient) -> None:
     assert all(data["source"][i]["en"].strip() for i in rows)
 
 
-def test_the_range_of_a_run_of_an_older_version_says_to_run_it_again(api: TestClient) -> None:
+def test_a_run_of_an_older_version_says_to_run_it_again(api: TestClient) -> None:
     run_id = _run(api, 100.0, end=2027, investment_decisions=True)
-    result = deps.get_result_cache().get(run_id)
-    assert result is not None
-    (entry,) = [e for e in result.manifest.assumptions if e["key"] == "investment_decisions"]
-    del entry["value"]["decisions"]  # what a run of an older version does not have
+    file = deps.get_result_store().folder / run_id / "metadata.json"
+    saved = json.loads(file.read_text(encoding="utf-8"))
+    del saved["version"]  # what a run of an older version does not have
+    file.write_text(json.dumps(saved), encoding="utf-8")
 
-    answer = api.post("/api/indicators/sensitivity", json={"run_id": run_id})
-
-    assert answer.status_code == 422, answer.text
-    assert "older version" in answer.json()["why"]["en"]
-    assert answer.json()["fix"]["en"] == "Run the simulation again"
+    for kind in ("effects", "sensitivity", "investment", "choices", "fiscal"):
+        answer = api.post(f"/api/indicators/{kind}", json={"run_id": run_id})
+        assert answer.status_code == 409, answer.text
+        assert "older version" in answer.json()["why"]["en"]
+        assert answer.json()["fix"]["en"] == "Run the simulation again"
+    assert [run["run_id"] for run in api.get("/api/results").json()] == [run_id]  # still in the list
 
 
 def test_several_taxes_and_no_comparison_work_too(api: TestClient) -> None:
@@ -195,7 +197,7 @@ def test_the_manifest_holds_every_value_with_its_source(api: TestClient) -> None
     assert set(entry["value"]["equipment"]) == {str(year) for year in range(2026, 2036)}
     left_out = [text["en"] for text in _indicator(api, "investment", run_id)["metadata"]["assumptions"]]
     assert left_out == [text["en"] for text in shown["assumptions"]]
-    assert len(left_out) == 7 and "The price of what is chosen" in " ".join(left_out)
+    assert len(left_out) == 8 and "neither the price of what is chosen" in " ".join(left_out)
 
     without = deps.get_result_cache().get(_run(api, 100.0))
     assert without is not None

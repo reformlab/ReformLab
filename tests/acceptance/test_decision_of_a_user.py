@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 
 import reformlab.server.dependencies as deps
 from reformlab.governance.replication import import_replication_package, reproduce_from_package
+from reformlab.investment import load_example
 
 _REPO = Path(__file__).resolve().parents[2]
 _HOMES, _TENTHS = "made-up-homes", "fr-deciles-2017"
@@ -23,8 +24,9 @@ Row = dict[str, Any]
 
 
 def _solar_panels() -> dict[str, Any]:
-    written = (_REPO / "examples" / "decisions" / "solar_panels.json").read_text(encoding="utf-8")
-    return dict(json.loads(written))
+    """The example, for owners only. Each year, 0.192 % take a small installation, and 0.433 % a large one."""
+    written = load_example("solar_panels")
+    return {**written, "who": {**written["who"], "tenure": ["owner"]}}
 
 
 def _value(name: str, value: Any, unit: str = "%", role: str = "chosen") -> dict[str, Any]:
@@ -100,17 +102,17 @@ def test_an_aid_for_solar_panels_moves_the_choice_of_two_houses(api: TestClient)
 
     # All together, the 17 houses of 100 owners choose as observed before the aid
     everybody = [chosen["solar_panels", option, 0] for option in options]
-    assert [row["before"] for row in everybody] == pytest.approx([0.99244, 0.00233, 0.00523])
+    assert [row["before"] for row in everybody] == pytest.approx([0.99375, 0.00192, 0.00433])
     assert sum(row["after"] for row in everybody) == pytest.approx(1)
     assert everybody[0]["weight"] == 1700
     # The year after, those who installed panels do not choose any more
     assert _choices(api, run_id, "solar_panels", 2027)["solar_panels", "small", 0]["weight"] == pytest.approx(
-        1700 * 0.99244
+        1700 * 0.99375
     )
 
-    # 6.5 % more are sold when the price, 13,843 euros on average, is 10 % lower
-    average = (0.233 * 9 + 0.523 * 16) / (0.233 + 0.523)
-    reaction = log(1.065) / (0.1 * average * (1 - 0.00756))
+    # 6.5 % more are sold when the price, 13,850 euros on average, is 10 % lower
+    average = (0.192 * 9 + 0.433 * 16) / (0.192 + 0.433)
+    reaction = log(1.065) / (0.1 * average * (1 - 0.00625))
     # In the last tenth, two large houses choose between all. In the first, a house of 70 to 99 m² cannot
     # take the large installation
     for tenth, gains in ((10, {"nothing": 0, "small": 1, "large": 2}), (1, {"nothing": 0, "small": 1})):
@@ -126,12 +128,87 @@ def test_an_aid_for_solar_panels_moves_the_choice_of_two_houses(api: TestClient)
     assert {group for _, _, group in by_tenure} == {"owner"}
     assert by_tenure["solar_panels", "large", "owner"]["after"] == pytest.approx(everybody[2]["after"])
 
-    # The aid is not counted in incomes, and the answer says so
-    assert {row["mean_effect"] for row in _rows(api, "effects", run_id)} == {0}
+    # The State pays the aid of all those who take one. It is not counted in incomes, and the answer says so
+    effects = next(row for row in _rows(api, "effects", run_id) if row["year"] == 2026)
+    cost = 1700 * (everybody[1]["after"] * 1000 + everybody[2]["after"] * 2000)
+    assert effects["aid_cost"] == pytest.approx(cost) == -effects["budget"]
+    assert effects["aid_windfall"] == pytest.approx(1700 * (0.00192 * 1000 + 0.00433 * 2000))
+    assert effects["aid_cost_lowest"] < cost < effects["aid_cost_highest"]
+    assert effects["mean_effect"] == 0
     about = api.post("/api/indicators/choices", json={"run_id": run_id}).json()["metadata"]
     assert about["decisions"]["solar_panels"]["options"]["small"]["fr"] == "Petite installation, 3 kWc"
     said = " ".join(text["en"] for text in about["assumptions"])
-    assert "not counted in incomes" in said and "No carbon tax changes 'Solar panels'" in said
+    assert "nor the aid received" in said and "No carbon tax changes 'Solar panels'" in said
+
+
+def test_a_choice_of_those_who_took_the_one_before_it(api: TestClient) -> None:
+    """Nobody has panels at first. Those who install some then choose: 10 % take a battery, without an aid."""
+    battery = {
+        "id": "battery",
+        "name": "Battery",
+        "who": {"panels": ["small", "large"], "battery": ["none"]},
+        "start": {"battery": "none"},
+        "options": [
+            {"id": "without", "name": "No battery"},
+            {**_option("with", "price", aid="aid"), "sets": {"battery": "with"}},
+        ],
+        "sensitivity": "reaction",
+        "values": [
+            *(_value("with", 10), _value("reaction", -0.2, "log-odds", "reaction")),
+            *(_value("price", 6000, "EUR", "cost"), _value("aid", 0, "EUR", "cost")),
+        ],
+    }
+    more = {"decisions": [_solar_panels(), battery], "decision_changes": {"battery": {"aid": 1000}}}
+    run_id = _run(api, _HOMES, **more)
+
+    after = 0.1 * exp(0.2) / (0.9 + 0.1 * exp(0.2))
+    panels = []  # those of 2026, then those of 2027
+    for year in (2026, 2027):
+        solar = _choices(api, run_id, "solar_panels", year)
+        rows = [solar["solar_panels", size, 0] for size in ("small", "large")]
+        panels.append(sum(row["weight"] * row["before"] for row in rows))
+    assert panels[0] == pytest.approx(1700 * 0.00625)
+    choosing = {2026: panels[0], 2027: panels[0] * 0.9 + panels[1]}
+    with_aid = {2026: panels[0], 2027: panels[0] * (1 - after) + panels[1]}
+    for year in (2026, 2027):
+        chosen = _choices(api, run_id, "battery", year)["battery", "with", 0]
+        assert (chosen["before"], chosen["after"]) == pytest.approx((0.1, after))
+        assert chosen["weight"] == pytest.approx(choosing[year])
+        effects = next(row for row in _rows(api, "effects", run_id) if row["year"] == year)
+        assert effects["aid_cost"] == pytest.approx(with_aid[year] * after * 1000)
+        assert effects["aid_windfall"] == pytest.approx(choosing[year] * 0.1 * 1000)
+
+
+def test_the_aid_and_the_tax_add_up_in_the_budget(api: TestClient) -> None:
+    """Solar panels change no fuel that is taxed."""
+    aid = {"decision_changes": {"solar_panels": {"small_aid": 1000}}}
+    tax = _tax(100, (2026, 2027))
+    alone = _rows(api, "effects", _run(api, _HOMES, **tax))
+    both = _rows(api, "effects", _run(api, _HOMES, **tax, **aid, decisions=[_solar_panels()]))
+    for without, with_aid in zip(alone, both, strict=True):
+        assert with_aid["budget"] == pytest.approx(without["budget"] - with_aid["aid_cost"])
+        assert with_aid["aid_cost"] > with_aid["aid_windfall"] > 0
+
+
+def test_nobody_burns_less_than_nothing(api: TestClient) -> None:
+    """A household would get money from the tax. The unit of the column shows a mistake between kWh and m³."""
+    insulation = _solar_panels() | {"id": "insulation", "prices": {"energy_natural_gas": "electricity_price"}}
+    text = json.dumps(insulation).replace("energy_electricity", "energy_natural_gas")
+    insulation = json.loads(text) | {"start": {"panels": "none"}}
+    for value in insulation["values"]:
+        if value["name"].endswith("_saved"):
+            value["value"] = -5000
+    problem = _post(api, _HOMES, decisions=[insulation]).json()
+    assert "a household would burn -5,000 m³ per year of 'energy_natural_gas'" in problem["why"]["en"]
+    assert "consommerait -5 000 m³ par an".replace(" 000", "\u00a0000") in problem["why"]["fr"]
+
+
+def test_a_mistake_of_the_policy_is_not_blamed_on_a_variant(api: TestClient) -> None:
+    for aid, why in {-500: "'aid' is -500", 9500: "is 9,500 EUR, more than its price, 9,000 EUR"}.items():
+        change = {"solar_panels": {"small_aid": aid}}
+        problem = _post(api, _HOMES, decisions=[_solar_panels()], decision_changes=change).json()
+        assert problem["what"]["en"] == "The decision 'Solar panels' cannot be used"
+        assert why in problem["why"]["en"]
 
 
 def test_a_choice_that_depends_on_the_car_bought_before_it(api: TestClient) -> None:

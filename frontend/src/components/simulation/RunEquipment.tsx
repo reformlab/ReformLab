@@ -70,6 +70,7 @@ export function RunEquipment({ runId, year }: { runId: string; year: number }) {
           ))}
         </tbody>
       </table>
+      {metadata.checks.map((check) => <p key={check.en} className="text-amber-700">{say(check)}</p>)}
       <p className="text-slate-500">{t.equipment.text(formatRate(metadata.current_law_rate))}</p>
       {metadata.barriers.length ? (
         <section>

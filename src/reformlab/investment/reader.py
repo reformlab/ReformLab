@@ -2,8 +2,9 @@
 # Copyright 2026 Lucas Vivier
 """Reads a decision of households, written as a JSON file.
 
-``examples/decisions/solar_panels.json`` is a short example, written as a user would. The one of
-``examples/populations/fr-households-2019/decisions/`` has aid by income class and barriers.
+``examples/solar_panels.json`` is a short example, written as a user would. The one of
+``examples/populations/fr-households-2019/decisions/``, at the root of the project, has aid by income class
+and barriers.
 
 - ``who`` can decide: a condition on the columns of the population. ``rate``: the share of them who do so
   each year. Without it, all of them.
@@ -17,11 +18,12 @@
 - ``sales_if_10_percent_cheaper``: how much more is sold when all options cost 10 % less. Or ``sensitivity``:
   how a cost of 1,000 euros changes the choice, in log-odds.
 - ``interest``, ``years`` and ``bill_weight`` turn a bill paid every year into a cost paid on the day of the
-  choice.
+  choice. ``aid_weight``: how much one euro of aid counts, for one euro of price.
 - ``barriers``: a ``share`` of some households chooses as if it had no ``bills``, or no ``aid``.
 - ``classes``: groups made from other columns before the first year. A household is in the first one whose
   condition it meets, and the last one takes all others.
-- ``by_group``: what to know before reading the results of one group of households.
+- ``check``: what to know before reading the results, such as what was predicted and what was observed.
+  ``by_group``: the same for one group of households.
 - ``words``: how each of these classes, or any other word of a column, is said to a person.
 - ``start``: columns that the decision fills, with what they hold before the first year when the population
   does not have them.
@@ -52,7 +54,6 @@ from typing import Any
 
 from reformlab.investment.decision import (
     BARRIERS,
-    CHANGED_BY_A_POLICY,
     ROLES,
     ZERO,
     Barrier,
@@ -72,11 +73,12 @@ from reformlab.investment.situations import TENTH
 from reformlab.text import Text, Written, in_both, listed, read_written, said
 
 DECISIONS_FOLDER = "decisions"
+EXAMPLES = Path(__file__).parent / "examples"
 ORDER = "order"  # name of the file that gives the order of the others
 _WITHOUT_A_SOURCE = {0, 1, 0.001, 0.01, 0.1, 10, 100, 1000}
 _SEE_THE_FORMAT = Text(
-    "Correct it: examples/decisions/solar_panels.json shows the format",
-    "Corrigez-la : examples/decisions/solar_panels.json montre le format",
+    "Correct it: the example solar_panels.json shows the format",
+    "Corrigez-la : l'exemple solar_panels.json montre le format",
 )
 
 
@@ -101,6 +103,23 @@ def load_decisions(folder: Path) -> tuple[Decision, ...]:
             ),
         )
     return tuple(read_decision(_content(files[name])) for name in order)
+
+
+def list_examples() -> list[str]:
+    """Return the decisions that no population has, but that anyone can use or start from."""
+    return sorted(path.stem for path in EXAMPLES.glob("*.json"))
+
+
+def load_example(name: str) -> dict[str, Any]:
+    """Return an example of a decision, as JSON: ``read_decision`` reads it once it is adapted.
+
+    Raises:
+        Refusal: If there is no such example.
+    """
+    if name not in list_examples():
+        why = Text("There is no example with this name", "Aucun exemple ne porte ce nom")
+        raise refusal(name, why, _choose(list_examples()))
+    return dict(_content(EXAMPLES / f"{name}.json"))
 
 
 def _content(path: Path) -> Any:
@@ -154,7 +173,7 @@ def with_policy(decision: Decision, changes: Mapping[str, Any]) -> Decision:
     Raises:
         Refusal: If one is not a cost or a barrier: the others are read before any policy.
     """
-    possible = [entry["name"] for entry in decision.values if entry["role"] in CHANGED_BY_A_POLICY]
+    possible = [entry["name"] for entry in decision.changeable]
     if others := sorted(changes.keys() - possible):
         names, choice = listed(others), listed(possible)
         raise refusal(
@@ -236,13 +255,13 @@ class _Reader:
     """Reads one decision, looks up the documented values that it names, and notes the columns it needs."""
 
     REACTION = ("sales_if_10_percent_cheaper", "sensitivity")
-    NUMBERS = ("rate", *REACTION, "interest", "years", "bill_weight")
+    NUMBERS = ("rate", *REACTION, "interest", "years", "bill_weight", "aid_weight")
     WAY = ("id", "name", "group", "observed_in", "options", *NUMBERS)
     COSTS = ("price", "aid", "bill")
     OPTION = ("id", "name", "share", "by_year", *COSTS, "energy", "uses", "sets", "only_if")
     OWN = (
         *("ways", "who", "prices", "barriers", "classes", "start", "first_year", "owned", "shown"),
-        *("values", "variants", "assumptions", "by_group", "words"),
+        *("values", "variants", "assumptions", "check", "by_group", "words"),
     )
 
     def __init__(self, name: Written, data: Mapping[str, Any]) -> None:
@@ -281,6 +300,7 @@ class _Reader:
             values=tuple(self.values.values()),
             variants=variants,
             assumptions=tuple(in_both(read_written(text)) for text in data.get("assumptions", ())),
+            check=in_both(read_written(data["check"])) if "check" in data else None,
             by_group=in_both(read_written(data["by_group"])) if "by_group" in data else None,
             words={key: in_both(read_written(word)) for key, word in data.get("words", {}).items()},
             columns=frozenset(self.columns),

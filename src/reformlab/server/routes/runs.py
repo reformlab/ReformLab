@@ -426,19 +426,18 @@ def _build_run_response(
 
 def _requested_policy_set(body: RunRequest) -> PolicyPortfolio | None:
     """Return the policies composed on screen, or else the saved set the request names."""
+    if _is_about_decisions_only(body):
+        return _todays_carbon_tax(body)
     if body.policies is not None:
         unnamed = Text("Unsaved policies", "Politiques non enregistrées")
         return build_policy_set(body.portfolio_name or unnamed, "", body.policies)
-    if _is_about_decisions_only(body):
-        return _todays_carbon_tax(body)
     return get_policy_sets().get(str(body.portfolio_name)) if body.portfolio_name else None
 
 
 def _is_about_decisions_only(body: RunRequest) -> bool:
     """Say whether the run has no policy but what it changes in the decisions, or none at all."""
-    return body.with_decisions and not (
-        body.template_name or body.policy or body.portfolio_name or body.policies is not None
-    )
+    saved_set = body.portfolio_name and body.policies is None
+    return body.with_decisions and not (body.template_name or body.policy or body.policies or saved_set)
 
 
 def _todays_carbon_tax(body: RunRequest) -> PolicyPortfolio:

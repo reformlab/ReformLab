@@ -34,6 +34,7 @@ const equipment = {
       name: "landlords", role: text("What some households leave out"), label: text("Landlords who do not count the bill"),
       unit: text("% of rented homes"), value: 100, source: text("No source found"), assumption: text("All landlords."), tested_range: [0, 100],
     }],
+    checks: [text("8.8% of heat pumps predicted, 18.7% observed.")],
     by_group: [text("Do not compare groups here.")],
     assumptions: [text("Neither the price of the new car nor the energy it saves.")],
   },
@@ -50,11 +51,12 @@ describe("RunEquipment", () => {
     expect(screen.getByText("Neither the price of the new car nor the energy it saves.")).toBeInTheDocument();
   });
 
-  it("says beside the result which assumption has no source, and what not to read by tenth", async () => {
+  it("says beside the result which check fails, which assumption has no source, and what not to read by tenth", async () => {
     render(<RunEquipment runId="run-1" year={2030} />);
     const barrier = (await screen.findByText("Landlords who do not count the bill")).closest("li");
     expect(barrier).toHaveTextContent(/assumption.*100 \(% of rented homes\).*0 to 100.*No source found/);
     expect(barrier?.closest("details")).toBeNull();
+    expect(screen.getByText("8.8% of heat pumps predicted, 18.7% observed.").closest("details")).toBeNull();
     expect(screen.getByText("Do not compare groups here.").closest("details")).toHaveTextContent("By tenth of income");
   });
 

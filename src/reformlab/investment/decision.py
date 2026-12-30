@@ -52,7 +52,9 @@ LIMITS = {
     "share": _SHARE,
     "sensitivity": (-inf, 0, Text("0 or less", "0 ou moins")),
     "years": (1, inf, Text("1 or more", "1 ou plus")),
-    **dict.fromkeys(("price", "aid", "sales_if_10_percent_cheaper", "interest", "bill_weight"), _POSITIVE),
+    **dict.fromkeys(
+        ("price", "aid", "sales_if_10_percent_cheaper", "interest", "bill_weight", "aid_weight"), _POSITIVE
+    ),
 }
 BARRIERS = ("bills", "aid")  # what some households ignore
 CHANGED_BY_A_POLICY = ("cost", "barrier")  # the others say what households own and like, whatever the policy
@@ -230,7 +232,8 @@ class Way:
     sales_if_10_percent_cheaper: Number | None = None
     interest: Number = ZERO
     years: Number = ONE
-    bill_weight: Number = ONE
+    bill_weight: Number = ONE  # what one euro of bills, or of aid, counts in the choice: 1 as one of price
+    aid_weight: Number = ONE
 
 
 @dataclass(frozen=True)
@@ -290,7 +293,8 @@ class Decision:
             made when the source does not measure exactly that.
         variants: Documented changes of some values, each with its source.
         assumptions: What this decision leaves out, in plain words.
-        by_group: What to know before reading its results for one group of households.
+        check: What to know before reading its results: what it predicted, and what was observed.
+        by_group: What to know before reading them for one group of households.
         words: What the words found in the columns mean, for the person who reads the values.
         columns: Columns that the choices read.
         for_classes: Columns that its classes are made from.
@@ -312,6 +316,7 @@ class Decision:
     values: tuple[Mapping[str, Any], ...]
     variants: tuple[Mapping[str, Any], ...]
     assumptions: tuple[Text, ...]
+    check: Text | None
     by_group: Text | None
     words: Mapping[str, Text]
     columns: frozenset[str]
@@ -329,6 +334,11 @@ class Decision:
         for value in (central, *tested):
             numbers += value.values() if isinstance(value, Mapping) else np.ravel(value).tolist()
         return min(numbers), max(numbers)
+
+    @property
+    def changeable(self) -> list[Mapping[str, Any]]:
+        """The values that a policy can change."""
+        return [entry for entry in self.values if entry["role"] in CHANGED_BY_A_POLICY]
 
     @property
     def options(self) -> list[Option]:

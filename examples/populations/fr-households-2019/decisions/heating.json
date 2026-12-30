@@ -133,6 +133,7 @@
     }
   ],
   "sensitivity": "heating_sensitivity",
+  "aid_weight": "aid_weight",
   "interest": "heating_interest_rate",
   "years": "heating_years",
   "shown": {
@@ -253,8 +254,8 @@
         "fr": "SDES, enquête Trelo 2023, maisons, figure 7, https://www.statistiques.developpement-durable.gouv.fr/media/9929/download?inline"
       },
       "assumption": {
-        "en": "The median price, for every home.",
-        "fr": "Le prix médian, pour chaque logement."
+        "en": "The median price, for every home. The shares also count air to air heat pumps, which cost less: 9,991 EUR.",
+        "fr": "Le prix médian, pour chaque logement. Les parts comptent aussi les pompes à chaleur air-air, qui coûtent moins : 9 991 euros."
       }
     },
     {
@@ -709,6 +710,24 @@
       }
     },
     {
+      "name": "aid_weight",
+      "role": "reaction",
+      "label": {
+        "en": "What one euro of aid counts in the choice, for one euro of price",
+        "fr": "Poids d'un euro d'aide dans le choix, pour un euro de prix"
+      },
+      "unit": {"en": "euros of price", "fr": "euros de prix"},
+      "value": 1,
+      "source": {
+        "en": "No source: an assumption",
+        "fr": "Pas de source : une hypothèse"
+      },
+      "assumption": {
+        "en": "Buyers look at what they pay in the end. The survey behind the sensitivity finds that aid counts more: 1.73.",
+        "fr": "L'acheteur regarde ce qu'il paie à la fin. L'enquête d'où vient la sensibilité trouve que l'aide compte plus : 1,73."
+      }
+    },
+    {
       "name": "heating_interest_rate",
       "role": "reaction",
       "label": {
@@ -820,6 +839,18 @@
       "set": {"heating_sensitivity": -0.172}
     },
     {
+      "name": "aid_counts_more",
+      "set": {"aid_weight": 1.73},
+      "label": {
+        "en": "Aid counts more than the price in the choice of a heating system",
+        "fr": "L'aide compte plus que le prix dans le choix d'un chauffage"
+      },
+      "source": {
+        "en": "CIRED, model Res-IRF 4, https://github.com/CIRED/Res-IRF4, project/input/investment/stated_preferences_heater.csv: 0.167 for 1,000 EUR of aid, 0.0964 for 1,000 EUR of price",
+        "fr": "CIRED, modèle Res-IRF 4, https://github.com/CIRED/Res-IRF4, project/input/investment/stated_preferences_heater.csv : 0,167 pour 1 000 euros d'aide, 0,0964 pour 1 000 euros de prix"
+      }
+    },
+    {
       "name": "landlords_count_bills",
       "set": {"landlords": 0},
       "label": {
@@ -856,12 +887,12 @@
     {
       "en": "The prices, the aid and the tastes of 2022 and 2023 stay the same each year.",
       "fr": "Les prix, les aides et les goûts de 2022 et 2023 restent les mêmes chaque année."
-    },
-    {
-      "en": "Prices and aid explain only a small part of the move to heat pumps from 2019 to 2023: this check fails, see validation/heating_france.",
-      "fr": "Les prix et les aides n'expliquent qu'une petite partie de l'essor des pompes à chaleur de 2019 à 2023 : ce contrôle échoue, voir validation/heating_france."
     }
   ],
+  "check": {
+    "en": "This check fails: from the choices of 2019, the model predicts 8.8% of heat pumps in 2022-2023, and 18.7% were observed. Prices and aid explain only a small part of their rise, see validation/heating_france.",
+    "fr": "Ce contrôle échoue : à partir des choix de 2019, le modèle prédit 8,8 % de pompes à chaleur en 2022-2023, et 18,7 % ont été observés. Les prix et les aides n'expliquent qu'une petite partie de leur essor, voir validation/heating_france."
+  },
   "by_group": {
     "en": "Do not compare groups here. This model gives heat pumps to richer households than those who chose them in 2019: this check fails, see validation/heating_france. Only the total can be used.",
     "fr": "Ne comparez pas les groupes ici. Ce modèle attribue les pompes à chaleur à des ménages plus aisés que ceux qui les ont choisies en 2019 : ce contrôle échoue, voir validation/heating_france. Seul le total est utilisable."

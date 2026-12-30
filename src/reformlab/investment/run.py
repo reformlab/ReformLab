@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from functools import cached_property
 from typing import TYPE_CHECKING, Any
@@ -74,10 +74,16 @@ LEFT_OUT = (
         "Ce qui est choisi dans l'année compte à partir du 1er janvier suivant.",
     ),
     Text(
-        "The effects count the carbon tax only. The price of what is chosen, the aid received and the energy "
-        "that is not taxed change the choice, but are not counted in incomes nor in the public budget.",
-        "Les effets ne comptent que la taxe carbone. Le prix de ce qui est choisi, l'aide reçue et l'énergie "
-        "non taxée changent le choix, mais ne sont comptés ni dans les revenus ni dans le budget public.",
+        "The effect on incomes counts the carbon tax only: neither the price of what is chosen, nor the aid "
+        "received, nor the energy that is not taxed.",
+        "L'effet sur les revenus ne compte que la taxe carbone : ni le prix de ce qui est choisi, ni l'aide "
+        "reçue, ni l'énergie non taxée.",
+    ),
+    Text(
+        "The public budget counts the tax and the aid. Everyone who takes an option receives its aid, and "
+        "the State pays all of it.",
+        "Le budget public compte la taxe et l'aide. Tous ceux qui prennent une option reçoivent son aide, et "
+        "l'État la paie en entier.",
     ),
 )
 
@@ -116,6 +122,10 @@ class Outcome:
     policies: Path
     law: Path
     kind: np.ndarray
+
+    def more_aid(self, year: int) -> float:
+        """Return what the policies add to the aid that the State pays in a year, in EUR."""
+        return self.policies.aid[year] - self.law.aid[year]
 
     def energy(self, path: Path, year: int) -> dict[str, np.ndarray]:
         """Return the energy that each household of the population can expect to burn in a year."""
@@ -196,7 +206,9 @@ class InvestmentRun:
         classes = {name: after[name] for decision in changed for name in decision.classes if name in after}
         first, kind = alike([of[name] for of in (columns, classes) for name in sorted(of)])
         weight = np.bincount(kind, household_weights(self.population))
-        model = Model(decisions, {name: column[first] for name, column in columns.items()}, weight)
+        energies = [name for name in self.population.column_names if name.startswith("energy_")]
+        of_each_kind = {name: column[first] for name, column in columns.items()}
+        model = Model(decisions, of_each_kind, weight, energies)
         added = {
             year: {column: price[first] for column, price in prices.items()}
             for year, prices in self._added_prices.items()
@@ -258,38 +270,76 @@ class InvestmentRun:
                 if entry is not None:
                     named = Variant(entry["name"], entry["label"], entry["source"])
                     effects = [replace(effect, variant=named) for effect in effects]
-                results[year] += effects
+                results[year] += [
+                    replace(effect, budget=effect.budget - outcome.more_aid(year)) for effect in effects
+                ]
         return results
 
     def choices(self, by: str = DECILE) -> pa.Table:
         """Return how likely each option is in each group of households, before the policies and after.
 
         One row for each year, decision, way, option and group. ``weight`` is how many choose in the year.
-        ``before`` and ``after`` are about the same households, those who have to choose under the law. Among
-        the tenths, group 0 stands for all households.
+        ``before`` and ``after`` are about the same households, those who have to choose under the law.
+        ``effect`` is the difference, and ``effect_lowest`` and ``effect_highest`` its range, with every
+        documented variant of the decisions. Among the tenths, group 0 stands for all households.
 
         Raises:
             GroupingRefused: If the column ``by`` does not make groups.
         """
         labels, group = self._grouped(by)
-        weights, central = household_weights(self.population), self._central
+        weights = household_weights(self.population)
 
-        def in_all(of_each_kind: np.ndarray) -> np.ndarray:
-            total = np.bincount(group, weights * of_each_kind[central.kind], minlength=len(labels))
+        def in_groups(of_each_kind: np.ndarray, outcome: Outcome) -> np.ndarray:
+            total = np.bincount(group, weights * of_each_kind[outcome.kind], minlength=len(labels))
             return np.append(total.sum(), total[1:]) if by == DECILE else total
 
+        def chosen(outcome: Outcome, year: int) -> Iterator[tuple[dict[str, str], list[np.ndarray]]]:
+            """Yield how many choose, then how many take each option without the policies, and with them."""
+            for choice in outcome.model.choices(year, outcome.law, outcome.changed):
+                for option, *taken in zip(choice.way.options, choice.before, choice.after, strict=True):
+                    about = {"decision": choice.decision.id, "way": choice.way.id, "option": option.id}
+                    yield about, [in_groups(counts, outcome) for counts in (choice.deciders, *taken)]
+
+        outcomes = [self._central, *(outcome for _, outcome in self._variants)]
         rows = []
         for year in self.years:
-            for choice in central.model.choices(year, central.law, central.changed):
-                where = {"year": year, "decision": choice.decision.id, "way": choice.way.id}
-                deciders = in_all(choice.deciders)
-                for option, *taken in zip(choice.way.options, choice.before, choice.after, strict=True):
-                    before, after = (in_all(chance) for chance in taken)
-                    for i in np.flatnonzero(deciders):
-                        chances = {"before": before[i] / deciders[i], "after": after[i] / deciders[i]}
-                        about = {"option": option.id, "group": labels[i]}
-                        rows.append({**where, **about, **chances, "weight": deciders[i]})
+            for of_an_option in zip(*(chosen(outcome, year) for outcome in outcomes), strict=True):
+                about, (deciders, before, after) = of_an_option[0]
+                with np.errstate(invalid="ignore"):  # with a variant, nobody may have to choose in a group
+                    effects = np.array([(then - now) / count for _, (count, now, then) in of_an_option])
+                for i in np.flatnonzero(deciders):
+                    rows.append(
+                        {
+                            "year": year,
+                            **about,
+                            "group": labels[i],
+                            "before": before[i] / deciders[i],
+                            "after": after[i] / deciders[i],
+                            "effect": effects[0, i],
+                            "effect_lowest": np.nanmin(effects[:, i]),
+                            "effect_highest": np.nanmax(effects[:, i]),
+                            "weight": deciders[i],
+                        }
+                    )
         return pa.Table.from_pylist(rows)
+
+    def aid(self) -> dict[str, dict[str, float]]:
+        """Return what the policies add each year to the aid that the State pays, in EUR.
+
+        ``windfall`` is the part of those who would take the same option without the policies.
+        """
+        central, outcomes = self._central, [self._central, *(outcome for _, outcome in self._variants)]
+        costs = {}
+        for year in self.years:
+            added = [outcome.more_aid(year) for outcome in outcomes]
+            choices = central.model.choices(year, central.law, central.changed) if self.changes else ()
+            costs[str(year)] = {
+                "cost": added[0],
+                "cost_lowest": min(added),
+                "cost_highest": max(added),
+                "windfall": sum(float(central.model.start.weight @ choice.windfall) for choice in choices),
+            }
+        return costs
 
     def _grouped(self, by: str) -> tuple[list[Any], np.ndarray]:
         """Return the name of each group, and the position of the group of each household."""
@@ -348,6 +398,7 @@ class InvestmentRun:
                 "current_law_rate": self.law_rate,
                 "current_law_source": CURRENT_LAW_SOURCE,
                 "equipment": self.equipment(),
+                "aid": self.aid(),
             },
             "source": Text(
                 f"The files in {DECISIONS_FOLDER}/ of the population, then the decisions given with the run; "

@@ -232,7 +232,7 @@ def describe_investment_decisions(
         first_year=max(decision.first_year or 0 for decision in decisions) or None,
         parameters=parameters_of(decisions),
         words={key: word for decision in decisions for key, word in decision.words.items()},
-        assumptions=assumptions_of(decisions),
+        assumptions=[*(one.check for one in decisions if one.check), *assumptions_of(decisions)],
     )
 
 
