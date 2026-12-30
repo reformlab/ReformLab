@@ -19,8 +19,10 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 5 bis | Simplifier : moins de code, moins de tests, rien en double | Fait |
 | 6 | Données de chacun, populations synthétiques détaillées et tracées, résultats complets ou agrégés | Fait |
 | 7 | Refaire des études à données ouvertes | Fait |
-| 8 | Un écran clair pour une administration | À faire |
-| 9 | Une réforme fiscale hors environnement, pour valider la plateforme | À faire |
+| 8 | Un écran clair pour une administration | En cours |
+| 8 bis | L'écran en français et en anglais, avec un bouton | À faire |
+| 9 | Une réforme fiscale hors environnement, pour valider la plateforme | En cours |
+| 10 et suivants | Toutes les politiques publiques, l'environnement d'abord | À faire |
 
 Un lot à la fois, dans cet ordre. Un lot marqué « Fait » l'est quand cette ligne est dans `master`.
 
@@ -28,13 +30,16 @@ Un lot à la fois, dans cet ordre. Un lot marqué « Fait » l'est quand cette l
 
 Prises le 30 décembre 2026. Elles ne sont plus à redemander.
 
-1. **Priorité** : fiabiliser la taxe carbone. Pas de nouvelle politique avant la fin des lots.
+1. **Priorité** : fiabiliser la taxe carbone (fait), puis ouvrir **toutes les politiques publiques**. D'abord l'environnement : chèque énergie, bonus-malus, aides à l'achat et à la rénovation. Ensuite les prestations : RSA, prime d'activité, aides au logement, prestations familiales.
 2. **Décisions d'investissement** (véhicule, chauffage) : les brancher, de l'écran aux résultats.
 3. **Publication** : l'agent ouvre et fusionne les pull requests quand les tests et le juge sont d'accord. Mettre en ligne reste un geste de Lucas (GitHub, onglet Actions, Deploy, Run workflow).
 4. **Source publique introuvable** : avancer avec une hypothèse signalée comme telle à l'écran et dans le manifeste, avec sa fourchette. Jamais de valeur silencieuse.
 5. **Un code auditable, simple, sans redondance.** Un test par règle, un seul chemin par calcul, aucun commentaire d'historique. Vaut pour tous les lots.
 6. **Un juge allégé** : voir « Le juge ».
 7. **Lot 6** : un agent Fable a conçu la méthode, un autre juge le résultat, Opus écrit le code. L'outil doit pouvoir simuler une population synthétique détaillée, même sans fichier détaillé de l'INSEE ou du SDES.
+8. **Politique sans chiffrage officiel à comparer** : l'ouvrir quand même, marquée « non vérifiée » à l'écran et dans le manifeste.
+9. **Langue de l'écran** : français et anglais, avec un bouton.
+10. **`fr-households-2019`** : ne pas la publier. Le script suffit.
 
 Plus anciennes :
 
@@ -177,7 +182,6 @@ But donné par Lucas le 30 décembre 2026 : l'outil ne dépend pas des données 
 
 **À la main de Lucas**
 
-- Publier `fr-households-2019` ou non. Elle suit une enquête ligne à ligne, et l'historique git ne s'efface pas. Les pages lues indiquent une licence ouverte pour les deux fichiers (`_sources.md`, Licences).
 - Relire le texte du site public : il promettait des connecteurs et disait que les données restent sur la machine.
 
 **Reste, sans gravité**
@@ -210,13 +214,21 @@ L'enquête espagnole (170 Mo) se télécharge : son test ne tourne que dans `che
 - **Paquet de réplication** : il se télécharge depuis les résultats, et un test rejoue un run à partir de lui.
 - **Retirés** : les politiques créées de zéro, dont le serveur ignorait des champs, la graine aléatoire à l'écran, qui ne changeait aucun résultat, et les anciennes fenêtres de réglage et de comparaison.
 
-**À la main de Lucas** : la langue de l'écran (français, les deux, ou anglais comme aujourd'hui).
+### Lot 8 bis. L'écran en français et en anglais
+
+**Fini quand** : tout ce qu'on lit à l'écran change de langue avec un bouton, y compris ce que le serveur envoie (refus, recettes des populations, noms des variantes, modèles de politiques). Un test échoue si un texte manque dans l'une des deux langues.
 
 ### Lot 9. Une réforme fiscale hors environnement
 
 Demande de Lucas : montrer que la plateforme n'est pas liée au carbone. Une réforme qu'OpenFisca sait calculer (impôt sur le revenu, prestation), comparée à un chiffrage publié. Demande des personnes, des foyers fiscaux et des familles dans la population. Aujourd'hui, une telle table ne calcule que la loi en vigueur.
 
 **Fini quand** : un test sans mock retrouve un chiffrage officiel, source et écart affichés.
+
+### Lots 10 et suivants. Toutes les politiques publiques
+
+Demande de Lucas du 30 décembre 2026 : « Il faut l'ensemble des politiques publiques ». Étude à faire d'abord, dans `design/lot-10.md` : pour chaque politique, la règle et sa source, les données ouvertes qu'elle demande, le chiffrage officiel auquel la comparer, et la population qui la porte. Puis un lot par famille de politiques.
+
+**Fini quand**, pour chaque politique : elle se lance de l'écran, un test sans mock compare le résultat à un chiffre officiel, ou elle est marquée « non vérifiée ».
 
 ### Plus tard, une fois l'outil en ligne
 
@@ -244,7 +256,7 @@ Fait : BMAD, ses copies pour les autres assistants, les fiches de stories et le 
 
 - **`_bmad-output/grant-applications/`** : dossier NLnet, ignoré par git. Le Mac de Lucas en a peut-être la seule copie. Ne jamais supprimer `_bmad-output/` en entier.
 - `_bmad-output/{strategy,communication,presentations}/`, `ideas.md` et `project-context.md` : à garder ou non, au choix de Lucas.
-- Le site public (`website/`) promet plus que l'outil ne fait : suivi des équipements par âge, aides sociales, balayage de paramètres. Son texte est à revoir par Lucas.
+- Le site public (`website/`) promet plus que l'outil ne fait : suivi des équipements par âge, aides à l'énergie, aides sociales, balayage de paramètres. Lucas veut que l'outil rattrape le site (décision 1). Son texte reste à revoir par Lucas avant la mise en ligne.
 - `scripts/check_ai_usage.py` ne concerne pas le projet : à garder ou non, au choix de Lucas.
 
 ## Pièges
