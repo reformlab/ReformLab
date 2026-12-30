@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * Simulation Runner Screen — workflow integration tests (Story 20.6, AC-2).
+ * Simulation Runner Screen — workflow integration tests.
  *
  * Tests:
  *   4.2 — configure view → click Run → progress view appears immediately, runScenario called
@@ -91,7 +91,7 @@ describe("Simulation Runner workflow", () => {
     vi.mocked(listResults).mockResolvedValue([]);
   });
 
-  describe("Task 4.2 — initiates run from configure view", () => {
+  describe("initiates run from configure view", () => {
     it("shows progress view immediately and calls runScenario with correct config", async () => {
       vi.mocked(runScenario).mockResolvedValueOnce(mockRunResponse({ run_id: "run-test-001" }));
       vi.mocked(getResult).mockResolvedValue(mockResultDetailResponse({ run_id: "run-test-001" }));
@@ -126,7 +126,7 @@ describe("Simulation Runner workflow", () => {
     });
   });
 
-  describe("Task 4.3 — handles simulation failure gracefully", () => {
+  describe("handles simulation failure gracefully", () => {
     it("shows error state and allows reconfiguration", async () => {
       vi.mocked(runScenario).mockRejectedValueOnce({
         what: "Simulation failed",
@@ -152,7 +152,7 @@ describe("Simulation Runner workflow", () => {
     });
   });
 
-  describe("Task 4.4 — deletes a result from the list", () => {
+  describe("deletes a result from the list", () => {
     it("removes the result after deletion", async () => {
       const runIdA = "run-delete-a";
       const runIdB = "run-delete-b";
@@ -189,7 +189,7 @@ describe("Simulation Runner workflow", () => {
     });
   });
 
-  describe("Task 4.5 — exports result as CSV and Parquet", () => {
+  describe("exports result as CSV and Parquet", () => {
     it("calls export functions after selecting a pre-existing result in the configure view", async () => {
       // Pre-populate the results list shown in the configure view on mount.
       // Selecting the result calls getResult() (dynamic import, still mocked),

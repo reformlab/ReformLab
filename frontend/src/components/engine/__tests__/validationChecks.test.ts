@@ -2,7 +2,6 @@
 // Copyright 2026 Lucas Vivier
 /**
  * Unit tests for validation check registry.
- * Story 20.5 — AC-3, AC-5.
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";

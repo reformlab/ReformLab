@@ -2,7 +2,7 @@
 # Copyright 2026 Lucas Vivier
 """Unit tests for memory estimation.
 
-Story 7.2: Warn Before Exceeding Memory Limits
+Warn Before Exceeding Memory Limits
 
 Tests:
 - estimate_memory_usage() returns reasonable estimates

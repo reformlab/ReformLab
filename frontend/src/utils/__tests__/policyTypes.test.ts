@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * Policy type normalization tests (Story 27.11, Task 1).
+ * Policy type normalization tests.
  *
  * Tests for normalizePolicyType utility and TYPE_LABELS/TYPE_COLORS constants.
  */

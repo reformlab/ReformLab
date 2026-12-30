@@ -5,8 +5,6 @@
  *
  * Shows the first 100 rows in a sortable table with per-column filter inputs.
  * Closes on backdrop click, Escape key, or X button.
- *
- * Story 20.4 — AC-2.
  */
 
 import { useEffect, useRef, useState } from "react";

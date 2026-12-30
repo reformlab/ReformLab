@@ -16,7 +16,7 @@ SYNTHETIC_POPULATION_SCHEMA = DataSchema(
             pa.field("region_code", pa.utf8()),
             pa.field("housing_status", pa.utf8()),
             pa.field("household_size", pa.int64()),
-            # Energy consumption columns for carbon tax computation (Story 2.2)
+            # Energy consumption columns for carbon tax computation
             pa.field("energy_transport_fuel", pa.float64()),
             pa.field("energy_heating_fuel", pa.float64()),
             pa.field("energy_natural_gas", pa.float64()),

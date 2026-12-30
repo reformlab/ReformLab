@@ -23,7 +23,7 @@ class TestSyntheticPopulationSchema:
         """Verify optional energy columns are present in schema definition."""
         schema = SYNTHETIC_POPULATION_SCHEMA.schema
         names = schema.names
-        # AC-2 requires energy consumption data for carbon tax computation
+        # Energy consumption data for carbon tax computation
         assert "energy_transport_fuel" in names
         assert "energy_heating_fuel" in names
         assert "energy_natural_gas" in names

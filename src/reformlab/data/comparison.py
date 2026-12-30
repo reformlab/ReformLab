@@ -2,8 +2,6 @@
 # Copyright 2026 Lucas Vivier
 """Population comparison utility for observed vs synthetic datasets.
 
-Story 21.4 - add-public-synthetic-asset-ingestion-and-observed-versus-synthetic-comparison-flows.
-
 This module provides utilities for comparing observed and synthetic populations,
 computing distributional statistics (mean, median, std, quantiles) and relative
 differences for common numeric columns.
@@ -56,8 +54,6 @@ class NumericColumnComparison:
         90th percentile from observed population.
     synthetic_p90 : float
         90th percentile from synthetic population.
-
-    Story 21.4 / AC3, AC8.
     """
 
     column_name: str
@@ -98,8 +94,6 @@ class PopulationComparison:
     trust_labels : dict[str, dict[str, str]]
         Trust governance labels for both populations.
         Keys: "observed", "synthetic". Each has: "origin", "access_mode", "trust_status".
-
-    Story 21.4 / AC3, AC8.
     """
 
     observed_asset_id: str
@@ -145,8 +139,6 @@ def compare_populations(
     ------
     ValueError
         If no common numeric columns exist between the populations.
-
-    Story 21.4 / AC3, AC8.
     """
     import pyarrow.compute as pc
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /** Shared types, constants, and helpers for ComparisonDashboardScreen sub-components.
- * Extracted from ComparisonDashboardScreen.tsx — Story 18.5, AC-2.
+ * Extracted from ComparisonDashboardScreen.tsx.
  */
 
 import type { ResultListItem } from "@/api/types";
@@ -23,7 +23,7 @@ export function runLabel(item: ResultListItem): string {
   return item.run_id.slice(0, 8);
 }
 
-// Re-export from consolidated module (Story 27.10, AC-8)
+// Re-export from consolidated module
 export { statusVariant };
 
 /** Escape a CSV field: quote if it contains commas/quotes/newlines; prefix formula characters. */

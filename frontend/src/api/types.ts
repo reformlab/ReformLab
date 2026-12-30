@@ -6,7 +6,7 @@
 // Request types
 // ============================================================================
 
-// Story 24.1 / AC-1: Runtime availability literal type
+// Runtime availability literal type
 export type RuntimeAvailability = "live_ready" | "live_unavailable";
 
 export interface RunRequest {
@@ -139,14 +139,14 @@ export interface TemplateListItem {
   parameter_count: number;
   description: string;
   parameter_groups: string[];
-  // Story 24.1 / AC-1: Runtime availability metadata
+  // Runtime availability metadata
   runtime_availability: RuntimeAvailability;
   availability_reason: string | null;
-  // Story 25.1 / Task 2.2: Category ID for grouping and filtering
+  // Category ID for grouping and filtering
   category_id?: string;
 }
 
-// Story 25.1 / Task 2.1: Category type for API responses
+// Category type for API responses
 export interface Category {
   id: string;
   label: string;
@@ -160,7 +160,7 @@ export interface TemplateDetailResponse extends TemplateListItem {
   default_policy: Record<string, unknown>;
 }
 
-// Story 25.3: Blank policy creation types for from-scratch flow
+// Blank policy creation types for from-scratch flow
 export interface CreateBlankPolicyRequest {
   policy_type: "tax" | "subsidy" | "transfer"; // lowercase
   category_id: string;
@@ -192,7 +192,7 @@ export interface ErrorResponse {
 }
 
 // ============================================================================
-// Data fusion types — Story 17.1
+// Data fusion types
 // ============================================================================
 
 export interface DataSourceItem {
@@ -203,7 +203,7 @@ export interface DataSourceItem {
   variable_count: number;
   record_count: number | null;
   source_url: string;
-  // Story 21.2 / AC5, AC6: Evidence classification fields for data fusion sources
+  // Evidence classification fields for data fusion sources
   origin: "open-official" | "synthetic-public";
   access_mode: "bundled" | "fetched";
   trust_status:
@@ -309,7 +309,7 @@ export interface GenerationResult {
 }
 
 // ============================================================================
-// Editable parameter groups — Story 25.4
+// Editable parameter groups
 // ============================================================================
 
 export interface EditableParameterGroup {
@@ -319,7 +319,7 @@ export interface EditableParameterGroup {
 }
 
 // ============================================================================
-// Portfolio types — Story 17.2
+// Portfolio types
 // ============================================================================
 
 export interface PortfolioPolicyRequest {
@@ -330,10 +330,10 @@ export interface PortfolioPolicyRequest {
   thresholds: number[];
   covered_categories: string[];
   extra_params: Record<string, unknown>;
-  // Story 25.3: Optional fields for from-scratch policies
+  // Optional fields for from-scratch policies
   category_id?: string;
   parameter_groups?: string[];
-  // Story 25.4: Editable parameter groups
+  // Editable parameter groups
   editable_parameter_groups?: EditableParameterGroup[];
 }
 
@@ -373,11 +373,11 @@ export interface PortfolioPolicyItem {
   policy_type: string;
   rate_schedule: Record<string, number>;
   parameters: Record<string, unknown>;
-  // Story 25.3: Optional category_id for from-scratch policies
+  // Optional category_id for from-scratch policies
   category_id?: string;
-  // Story 25.3: Optional parameter_groups for from-scratch policies
+  // Optional parameter_groups for from-scratch policies
   parameter_groups?: string[];
-  // Story 25.4: Editable parameter groups
+  // Editable parameter groups
   editable_parameter_groups?: EditableParameterGroup[];
 }
 
@@ -389,20 +389,20 @@ export interface PortfolioPolicyItem {
  * instanceId for duplicate policy support and templateId for template
  * association.
  *
- * Story 27.11: Moved from PortfolioCompositionPanel to api/types for
+ * Moved from PortfolioCompositionPanel to api/types for
  * type system unification and to resolve circular import risks.
  */
 export interface CompositionEntry
   extends Omit<PortfolioPolicyItem, "policy_type" | "rate_schedule"> {
   /** Set for saved and from-scratch policies; otherwise read from the template. */
   policy_type?: string;
-  /** Unique instance ID for duplicate policy support (Story 25.2) */
+  /** Unique instance ID for duplicate policy support */
   instanceId: string;
   /** Template ID for template-instantiated policies (empty for from-scratch) */
   templateId: string;
   /** Year-indexed rate schedule; keys are year strings for JSON wire format. */
   rateSchedule: Record<string, number>;
-  /** Editable parameter groups (Story 25.4) */
+  /** Editable parameter groups */
   editableParameterGroups?: EditableParameterGroup[];
 }
 
@@ -422,7 +422,7 @@ export interface PortfolioListItem {
 }
 
 // ============================================================================
-// Result types — Story 17.3
+// Result types
 // ============================================================================
 
 export interface ResultListItem {
@@ -453,7 +453,7 @@ export interface ResultDetailResponse extends ResultListItem {
 }
 
 // ============================================================================
-// Population explorer types — Story 20.4
+// Population explorer types
 // ============================================================================
 
 export interface PopulationPreviewResponse {
@@ -529,7 +529,7 @@ export interface PopulationUploadResponse {
 export interface PopulationLibraryItem extends PopulationItem {
   // Legacy field preserved for UI behavior (edit/delete button visibility)
   origin: "built-in" | "generated" | "uploaded";
-  // Story 21.2 / AC1, AC2: New canonical fields for evidence governance
+  // New canonical fields for evidence governance
   canonical_origin: "open-official" | "synthetic-public";
   access_mode: "bundled" | "fetched";
   trust_status:
@@ -542,15 +542,15 @@ export interface PopulationLibraryItem extends PopulationItem {
   created_date: string | null;
   /** What a population merged on screen assumes, one sentence per merge, with the rows left out. */
   merge_assumptions?: string[];
-  // Story 21.4 / AC5: Computed field for easier UI filtering
+  // Computed field for easier UI filtering
   is_synthetic?: boolean;
 }
 
 // ============================================================================
-// Execution matrix types — Story 20.6
+// Execution matrix types
 // ============================================================================
 
 // ============================================================================
-// Population comparison types — Story 21.4
+// Population comparison types
 // ============================================================================
 

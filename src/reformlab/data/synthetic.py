@@ -2,12 +2,12 @@
 # Copyright 2026 Lucas Vivier
 """Synthetic population generation for benchmarking and scale validation.
 
-Story 8.2: Generate 100k-Household Synthetic Population
+Generate 100k-Household Synthetic Population
 
 This module extracts the deterministic population generation logic from
 tests/benchmarks/conftest.py into a reusable module. The generator produces
 bit-identical output for the same (size, seed) pair, preserving benchmark
-reference value validity (BKL-701).
+reference value validity.
 """
 
 from __future__ import annotations
@@ -115,7 +115,7 @@ def generate_synthetic_population(
             "energy_transport_fuel": pa.array(transport_fuel, type=pa.float64()),
             "energy_heating_fuel": pa.array(heating_fuel, type=pa.float64()),
             "energy_natural_gas": pa.array(natural_gas, type=pa.float64()),
-            # Story 28.2 / AC-6: Add incumbent technology columns for Quick Test Population
+            # Add incumbent technology columns for Quick Test Population
             "incumbent_heating": pa.array(
                 ["keep_current"] * size,
                 type=pa.dictionary(pa.int32(), pa.utf8()),

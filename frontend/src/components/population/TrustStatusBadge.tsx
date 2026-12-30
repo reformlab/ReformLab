@@ -3,8 +3,8 @@
 /**
  * TrustStatusBadge — displays trust status with color-coded badge.
  *
- * Story 21.2 / AC8: Display trust status using canonical evidence field.
- * Story 21.4: Extracted to shared component for reuse across population screens.
+ * Display trust status using canonical evidence field.
+ * Extracted to shared component for reuse across population screens.
  */
 
 import { Badge } from "@/components/ui/badge";

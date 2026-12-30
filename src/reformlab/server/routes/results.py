@@ -1,18 +1,16 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""Results CRUD routes — Story 17.3, Story 17.7.
+"""Results CRUD routes.
 
 Exposes saved simulation run metadata via REST endpoints. Full SimulationResult
 objects are served from the in-memory ResultCache when available; on cache miss,
-panel data is loaded from disk (panel.parquet) when present (Story 17.7).
+panel data is loaded from disk (panel.parquet) when present.
 
 Endpoint table:
     GET    /api/results                       — list all saved results (metadata)
     GET    /api/results/{run_id}              — get result detail
     DELETE /api/results/{run_id}              — delete from store and cache
     GET    /api/results/{run_id}/export/{csv or parquet} — download every row
-
-References: Story 17.3, Story 17.7, AC-2, AC-3, AC-4
 """
 
 from __future__ import annotations

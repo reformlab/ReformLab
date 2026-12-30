@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/** Tests for ResultsListPanel — Story 17.3, AC-3.
- * Story 27.12, AC-4: Run-id width (≥12 chars) and copy-to-clipboard button.
+/** Tests for ResultsListPanel.
+ * Run-id width (≥12 chars) and copy-to-clipboard button.
  */
 
 import { render, screen } from "@testing-library/react";
@@ -70,7 +70,7 @@ describe("ResultsListPanel", () => {
           onDelete={vi.fn()}
         />,
       );
-      // First 12 chars of run_id (Story 27.12, AC-4)
+      // First 12 chars of run_id
       // slice(0, 12) gives: a1b2c3d4-e5f (12 chars)
       expect(screen.getByText("a1b2c3d4-e5f")).toBeInTheDocument();
     });
@@ -197,7 +197,7 @@ describe("ResultsListPanel", () => {
     });
   });
 
-  describe("Story 27.12, AC-4: Run-id width and copy button", () => {
+  describe("Run-id width and copy button", () => {
     beforeEach(() => {
       mockWriteText.mockResolvedValue(undefined);
     });

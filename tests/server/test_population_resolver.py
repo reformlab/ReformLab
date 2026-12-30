@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""Unit tests for PopulationResolver — Story 23.2.
+"""Unit tests for PopulationResolver.
 
-AC-1: Bundled populations are resolved and executable.
-AC-2: Uploaded populations are resolved and executable.
-AC-3: Generated populations (with manifest) are resolved and executable.
-AC-4: Missing/unresolvable populations raise a clear error.
-AC-5: Resolved population metadata includes source classification.
+Bundled populations are resolved and executable.
+Uploaded populations are resolved and executable.
+Generated populations (with manifest) are resolved and executable.
+Missing/unresolvable populations raise a clear error.
+Resolved population metadata includes source classification.
 """
 
 from __future__ import annotations
@@ -74,12 +74,12 @@ def dirs(tmp_path: Path) -> tuple[Path, Path]:
 
 
 # ---------------------------------------------------------------------------
-# Story 23.2 / AC-1: Bundled population resolution
+# Bundled population resolution
 # ---------------------------------------------------------------------------
 
 
 class TestResolveBundled:
-    """AC-1: Bundled populations resolve correctly."""
+    """Bundled populations resolve correctly."""
 
     def test_resolve_bundled_csv(self, dirs: tuple[Path, Path]) -> None:
         data_dir, uploaded_dir = dirs
@@ -118,12 +118,12 @@ class TestResolveBundled:
 
 
 # ---------------------------------------------------------------------------
-# Story 23.2 / AC-2: Uploaded population resolution
+# Uploaded population resolution
 # ---------------------------------------------------------------------------
 
 
 class TestResolveUploaded:
-    """AC-2: Uploaded populations resolve correctly."""
+    """Uploaded populations resolve correctly."""
 
     def test_resolve_uploaded_csv(self, dirs: tuple[Path, Path]) -> None:
         data_dir, uploaded_dir = dirs
@@ -149,12 +149,12 @@ class TestResolveUploaded:
 
 
 # ---------------------------------------------------------------------------
-# Story 23.2 / AC-3: Generated population resolution
+# Generated population resolution
 # ---------------------------------------------------------------------------
 
 
 class TestResolveGenerated:
-    """AC-3: Generated populations resolve correctly."""
+    """Generated populations resolve correctly."""
 
     def test_resolve_generated_population(self, dirs: tuple[Path, Path]) -> None:
         data_dir, uploaded_dir = dirs
@@ -170,12 +170,12 @@ class TestResolveGenerated:
 
 
 # ---------------------------------------------------------------------------
-# Story 23.2 / AC-4: Error handling for missing/unresolvable populations
+# Error handling for missing/unresolvable populations
 # ---------------------------------------------------------------------------
 
 
 class TestResolveErrors:
-    """AC-4: Missing or unresolvable populations raise clear errors."""
+    """Missing or unresolvable populations raise clear errors."""
 
     def test_missing_population_raises_error(self, dirs: tuple[Path, Path]) -> None:
         data_dir, uploaded_dir = dirs
@@ -228,12 +228,12 @@ class TestResolveErrors:
 
 
 # ---------------------------------------------------------------------------
-# Story 23.2 / AC-5: Resolution metadata and source classification
+# Resolution metadata and source classification
 # ---------------------------------------------------------------------------
 
 
 class TestResolvedPopulationFields:
-    """AC-5: Resolved population has correct metadata fields."""
+    """Resolved population has correct metadata fields."""
 
     def test_resolved_population_has_all_fields(self, dirs: tuple[Path, Path]) -> None:
         data_dir, uploaded_dir = dirs

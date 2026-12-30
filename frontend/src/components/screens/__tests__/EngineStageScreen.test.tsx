@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * Unit tests for EngineStageScreen — Story 20.5.
+ * Unit tests for EngineStageScreen.
  *
  * Tests:
- * - AC-1: Engine configuration form (time horizon, population, seed)
- * - AC-2: Scenario save and clone toolbar actions
- * - AC-3: Cross-stage validation gate displayed in right panel
- * - AC-4: Run button state depends on validation
+ * - Engine configuration form (time horizon, population, seed)
+ * - Scenario save and clone toolbar actions
+ * - Cross-stage validation gate displayed in right panel
+ * - Run button state depends on validation
  */
 
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
@@ -160,8 +160,8 @@ beforeEach(() => {
 // Tests
 // ============================================================================
 
-describe("EngineStageScreen — Story 20.5", () => {
-  describe("AC-1: Engine configuration form", () => {
+describe("EngineStageScreen", () => {
+  describe("Engine configuration form", () => {
     it("renders 'Engine Configuration' heading", () => {
       renderScreen();
       expect(screen.getByRole("heading", { name: /scenario configuration/i })).toBeInTheDocument();
@@ -287,7 +287,7 @@ describe("EngineStageScreen — Story 20.5", () => {
     });
   });
 
-  describe("AC-2: Scenario save and clone", () => {
+  describe("Scenario save and clone", () => {
     it("Save Scenario button calls saveCurrentScenario", async () => {
       const user = userEvent.setup();
       renderScreen();
@@ -319,7 +319,7 @@ describe("EngineStageScreen — Story 20.5", () => {
     });
   });
 
-  describe("AC-3: Cross-stage validation gate", () => {
+  describe("Cross-stage validation gate", () => {
     it("renders ValidationGate (checklist) in right panel", () => {
       renderScreen();
       // Validation section heading

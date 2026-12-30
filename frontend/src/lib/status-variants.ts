@@ -3,7 +3,6 @@
 /**
  * Status variant helper for Badge components.
  *
- * Story 27.10, AC-8.
  * Consolidates duplicate statusVariant functions from ResultsListPanel,
  * ResultDetailView, and comparison-helpers.
  */

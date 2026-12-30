@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""Population dataset listing and explorer routes — Story 20.7."""
+"""Population dataset listing and explorer routes."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ import pyarrow.compute as pc
 import pyarrow.parquet as pq
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 
-# Story 21.2 / AC7: Import canonical evidence literal types from reformlab.data
+# Import canonical evidence literal types from reformlab.data
 from reformlab.data import (
     DataAssetAccessMode,
     DataAssetOrigin,
@@ -59,7 +59,7 @@ PREVIEW_MAX_LIMIT = 100
 CROSSTAB_MAX_COMBINATIONS = 1000
 HISTOGRAM_BINS = 20
 CATEGORICAL_TOP_VALUES = 50
-# Story 21.2 code review fix: Maximum upload size to prevent memory exhaustion (100 MB)
+# Maximum upload size to prevent memory exhaustion (100 MB)
 MAX_UPLOAD_SIZE = 100 * 1024 * 1024
 
 router = APIRouter()
@@ -224,7 +224,7 @@ def _display_name(population_id: str) -> str:
 
 
 # =============================================================================
-# Extended list endpoint with origin detection — Task 20.7.1
+# Extended list endpoint with origin detection
 # =============================================================================
 
 
@@ -240,7 +240,7 @@ def _scan_populations_with_origin() -> list[PopulationLibraryItem]:
 
     # Scan built-in and generated populations
     if data_dir.exists():
-        # Story 21.4 / Task 2.6: First scan folder-based populations (with descriptor.json)
+        # First scan folder-based populations (with descriptor.json)
         for pop_folder in sorted(data_dir.iterdir()):
             if not pop_folder.is_dir():
                 continue
@@ -327,7 +327,7 @@ def _scan_populations_with_origin() -> list[PopulationLibraryItem]:
             source = parts[0] if parts else "unknown"
             year = next((int(p) for p in parts if len(p) == 4 and p.isdigit()), 0)
 
-            # Story 21.4 / Task 2.6: Check for descriptor.json in population folder first
+            # Check for descriptor.json in population folder first
             descriptor = _read_descriptor_from_folder(pop_id, data_dir)
             if descriptor and all(k in descriptor for k in ("origin", "access_mode", "trust_status")):
                 # Use canonical evidence from descriptor.json
@@ -335,7 +335,7 @@ def _scan_populations_with_origin() -> list[PopulationLibraryItem]:
                 access_mode = descriptor["access_mode"]
                 trust_status = descriptor["trust_status"]
             else:
-                # Story 21.2 / AC3, AC4: Map legacy origin to canonical evidence fields
+                # Map legacy origin to canonical evidence fields
                 canonical_origin, access_mode, trust_status = _UNDESCRIBED
 
             items.append(
@@ -346,7 +346,7 @@ def _scan_populations_with_origin() -> list[PopulationLibraryItem]:
                     source=source,
                     year=year,
                     origin=origin,  # Legacy field preserved for UI compatibility
-                    canonical_origin=canonical_origin,  # Story 21.2 / AC1
+                    canonical_origin=canonical_origin,
                     access_mode=access_mode,
                     trust_status=trust_status,
                     column_count=column_count,
@@ -394,7 +394,7 @@ def _scan_populations_with_origin() -> list[PopulationLibraryItem]:
                     source=origin,
                     year=0,
                     origin=origin,  # Legacy field preserved for UI compatibility
-                    canonical_origin=canonical_origin,  # Story 21.2 / AC1
+                    canonical_origin=canonical_origin,
                     access_mode=access_mode,
                     trust_status=trust_status,
                     column_count=column_count,
@@ -408,13 +408,13 @@ def _scan_populations_with_origin() -> list[PopulationLibraryItem]:
 
 @router.get("", response_model=dict[str, list[PopulationLibraryItem]])
 async def list_populations() -> dict[str, list[PopulationLibraryItem]]:
-    """List available population datasets with origin tags — AC-1, #1."""
+    """List available population datasets with origin tags."""
     populations = _scan_populations_with_origin()
     return {"populations": populations}
 
 
 # =============================================================================
-# Comparison endpoint — Story 21.4 (MUST be before /{population_id} routes)
+# Comparison endpoint (MUST be before /{population_id} routes)
 # =============================================================================
 
 
@@ -423,7 +423,7 @@ async def compare_populations_endpoint(
     observed_id: str,
     synthetic_id: str,
 ) -> PopulationComparisonResponse:
-    """Compare observed and synthetic populations — Story 21.4 / AC4, AC8.
+    """Compare observed and synthetic populations.
 
     Validates:
     - Both populations exist (404 if not found)
@@ -610,7 +610,7 @@ async def compare_populations_endpoint(
 
 
 # =============================================================================
-# Preview endpoint — Task 20.7.2
+# Preview endpoint
 # =============================================================================
 
 
@@ -636,7 +636,7 @@ async def preview_population(
     sort_by: str | None = None,
     order: Literal["asc", "desc"] = "asc",
 ) -> PopulationPreviewResponse:
-    """Get a paginated preview of population rows — AC-1, #3."""
+    """Get a paginated preview of population rows."""
     file_path = _find_population_file(population_id)
 
     if file_path is None:
@@ -713,7 +713,7 @@ async def preview_population(
 
 
 # =============================================================================
-# Profile endpoint — Task 20.7.3
+# Profile endpoint
 # =============================================================================
 
 
@@ -927,7 +927,7 @@ def _household_weights(table: pa.Table) -> np.ndarray:
 
 @router.get("/{population_id}/profile", response_model=PopulationProfileResponse)
 async def profile_population(population_id: str) -> PopulationProfileResponse:
-    """Get per-column profile statistics — AC-1, #3."""
+    """Get per-column profile statistics."""
     file_path = _find_population_file(population_id)
 
     if file_path is None:
@@ -995,7 +995,7 @@ async def profile_population(population_id: str) -> PopulationProfileResponse:
 
 
 # =============================================================================
-# Crosstab endpoint — Task 20.7.4
+# Crosstab endpoint
 # =============================================================================
 
 
@@ -1118,7 +1118,7 @@ async def crosstab_population(
 
 
 # =============================================================================
-# Upload endpoint — Task 20.7.5
+# Upload endpoint
 # =============================================================================
 
 
@@ -1161,7 +1161,7 @@ async def describe_investment_decisions(population_id: str) -> InvestmentDecisio
 async def upload_population(
     file: UploadFile = File(...),
 ) -> PopulationUploadResponse:
-    """Upload a CSV or Parquet file as a new population — AC-1, #3."""
+    """Upload a CSV or Parquet file as a new population."""
     # Validate file extension
     filename = file.filename or "upload"
     ext = Path(filename).suffix.lower()
@@ -1183,7 +1183,7 @@ async def upload_population(
     # Save file with size limit to prevent memory exhaustion
     data_file = uploaded_dir / f"{population_id}{ext}"
     try:
-        # Story 21.2 code review fix: Stream file to disk with size limit
+        # Stream file to disk with size limit
         chunk_size = 64 * 1024  # 64 KB chunks
         total_size = 0
         with data_file.open("wb") as f:
@@ -1226,12 +1226,12 @@ async def upload_population(
 
         valid = len(missing_required) == 0
 
-        # Create metadata sidecar with evidence fields (Story 21.2 / AC3)
+        # Create metadata sidecar with evidence fields
         canonical_origin, access_mode, trust_status = _UNDESCRIBED
         meta = {
             "id": population_id,
             "origin": "uploaded",  # Legacy field preserved
-            # Story 21.2 / AC3: Canonical evidence fields
+            # Canonical evidence fields
             "canonical_origin": canonical_origin,
             "access_mode": access_mode,
             "trust_status": trust_status,
@@ -1299,7 +1299,7 @@ def save_generated_population(table: pa.Table, name: str, how: dict[str, Any]) -
 
 
 # =============================================================================
-# Delete endpoint — Task 20.7.6
+# Delete endpoint
 # =============================================================================
 
 
@@ -1308,7 +1308,7 @@ async def delete_population(
     population_id: str,
     store: ResultStore = Depends(get_result_store),
 ) -> None:
-    """Delete an uploaded or generated population — AC-1."""
+    """Delete an uploaded or generated population."""
     file_path = _find_population_file(population_id)
 
     if file_path is None:

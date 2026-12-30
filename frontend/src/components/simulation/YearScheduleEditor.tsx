@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * Year Schedule Editor (Story 17.2, AC-4).
+ * Year Schedule Editor.
  *
  * Editable table of year/value pairs with:
  * - Add/remove year buttons

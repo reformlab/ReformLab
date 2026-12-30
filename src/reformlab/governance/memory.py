@@ -2,7 +2,7 @@
 # Copyright 2026 Lucas Vivier
 """Memory estimation and warning for simulation runs.
 
-Story 7.2: Warn Before Exceeding Memory Limits
+Warn Before Exceeding Memory Limits
 
 This module provides:
 - MemoryEstimate: Dataclass with memory usage estimates
@@ -79,7 +79,7 @@ def estimate_memory_usage(
 ) -> MemoryEstimate:
     """Estimate memory usage for a simulation run.
 
-    Uses heuristic-based estimation derived from Story 7.1 benchmarks:
+    Uses heuristic-based estimation derived from benchmarks:
     - Base: ~800 bytes per household-year (state arrays, indicators, output buffers)
     - Safety multiplier: 2x (configurable via REFORMLAB_MEMORY_MULTIPLIER)
 
@@ -104,7 +104,7 @@ def estimate_memory_usage(
             f"projection_years must be >= 0, got {projection_years!r}"
         )
 
-    # Heuristic from Story 7.1 benchmarks:
+    # Heuristic from benchmarks:
     # ~200 bytes for core state arrays (income, carbon_tax, etc.)
     # ~100 bytes for indicator buffers during computation
     # ~500 bytes for PyArrow panel output (including schema overhead)

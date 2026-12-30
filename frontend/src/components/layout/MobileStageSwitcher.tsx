@@ -3,7 +3,7 @@
 /**
  * MobileStageSwitcher — horizontal stage navigation for narrow screens.
  *
- * Story 22.7 — AC-2: Stage navigation reachable from every screen at phone width.
+ * Stage navigation reachable from every screen at phone width.
  * Replaces the WorkflowNavRail on mobile (< lg breakpoint) with a horizontal
  * scrollable list of stage buttons.
  *

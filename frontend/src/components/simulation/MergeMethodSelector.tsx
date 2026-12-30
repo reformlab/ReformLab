@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/** Merge method selector for the Data Fusion Workbench (Story 17.1, AC-3). */
+/** Merge method selector for the Data Fusion Workbench. */
 
 import { Shuffle, Layers } from "lucide-react";
 import { cn } from "@/lib/utils";

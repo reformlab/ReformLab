@@ -3,7 +3,7 @@
 /**
  * WorkspaceLayout — responsive three-panel layout with mobile support.
  *
- * Story 22.7 — AC-4: Mobile layouts stack vertically, hide side panels.
+ * Mobile layouts stack vertically, hide side panels.
  * - Desktop (lg+): ResizablePanelGroup with left/main/right panels
  * - Mobile (< lg): Single column layout with main content only
  */
@@ -43,7 +43,7 @@ export function WorkspaceLayout({
 
       {isNarrow ? (
         <>
-          {/* Story 22.7: Mobile layout - single column, main content only */}
+          {/* Mobile layout - single column, main content only */}
           {mobileStageSwitcher}
           <div className="flex flex-col flex-1 overflow-hidden">
             <main className="flex-1 overflow-auto">
@@ -52,7 +52,7 @@ export function WorkspaceLayout({
           </div>
         </>
       ) : (
-        /* Story 22.7: Desktop layout - resizable three-panel layout */
+        /* Desktop layout - resizable three-panel layout */
         <div className="flex min-h-0 flex-1">
           <ResizablePanelGroup direction="horizontal" className="h-full">
             <ResizablePanel

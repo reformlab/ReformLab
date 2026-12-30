@@ -5,8 +5,6 @@
  *
  * Displays a grid of population cards (built-in, generated, uploaded) with
  * action buttons for preview, explore, select, upload, and build-new.
- *
- * Story 20.4 — AC-1, AC-5, AC-6.
  */
 
 import { useState } from "react";
@@ -74,7 +72,7 @@ function PopulationCard({
   onDelete,
   onEdit,
 }: PopulationCardProps) {
-  // Story 22.4: Special treatment for Quick Test Population
+  // Special treatment for Quick Test Population
   const isQuickTest = population.id === QUICK_TEST_POPULATION_ID;
   const [inspectOpen, setInspectOpen] = useState(false);
   const totalRows = previewMeta?.totalRows ?? population.households;
@@ -101,7 +99,7 @@ function PopulationCard({
       <div className="flex flex-col gap-1 pr-6">
         <div className="flex items-center gap-2">
           <span className="text-sm font-semibold text-slate-900 leading-tight">{population.name}</span>
-          {/* Story 22.4: Quick Test Population indicator */}
+          {/* Quick Test Population indicator */}
           {isQuickTest && (
             <div
               className="flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800"
@@ -112,8 +110,8 @@ function PopulationCard({
             </div>
           )}
         </div>
-        {/* Story 21.2 / AC8: Display trust status badge (canonical) */}
-        {/* Story 21.4 / AC6, AC10: Display synthetic indicator badge for observed/synthetic populations */}
+        {/* Display trust status badge (canonical) */}
+        {/* Display synthetic indicator badge for observed/synthetic populations */}
         <div className="flex flex-wrap gap-1">
           <OriginBadge origin={population.origin} />
           <TrustStatusBadge trustStatus={population.trust_status} />
@@ -261,7 +259,7 @@ export function PopulationLibraryScreen({
   onUpload,
   onBuildNew,
 }: PopulationLibraryScreenProps) {
-  // Story 22.4: Ensure Quick Test Population is always displayed first
+  // Ensure Quick Test Population is always displayed first
   // Use explicit filtering and spreading for guaranteed stable ordering
   const quickTestPop = populations.find((p) => p.id === QUICK_TEST_POPULATION_ID);
   const otherPops = populations.filter((p) => p.id !== QUICK_TEST_POPULATION_ID);
@@ -302,7 +300,7 @@ export function PopulationLibraryScreen({
             <Button size="sm" onClick={onBuildNew}>Build New Population</Button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"> {/* Story 22.7: Mobile-first grid */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"> {/* Mobile-first grid */}
             {sortedPopulations.map((pop) => (
               <PopulationCard
                 key={pop.id}

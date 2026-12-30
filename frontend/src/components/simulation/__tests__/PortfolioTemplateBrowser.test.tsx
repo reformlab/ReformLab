@@ -8,7 +8,7 @@ import { mockTemplates } from "@/__tests__/mock-library";
 describe("PortfolioTemplateBrowser", () => {
   const noop = () => {};
 
-  it("renders templates grouped by type (AC-1)", () => {
+  it("renders templates grouped by type", () => {
     render(
       <PortfolioTemplateBrowser
         templates={mockTemplates}
@@ -22,7 +22,7 @@ describe("PortfolioTemplateBrowser", () => {
     expect(screen.getAllByRole("button").length).toBeGreaterThan(0);
   });
 
-  it("shows template name and description (AC-1)", () => {
+  it("shows template name and description", () => {
     render(
       <PortfolioTemplateBrowser
         templates={mockTemplates}
@@ -36,7 +36,7 @@ describe("PortfolioTemplateBrowser", () => {
     expect(screen.getByText(/Flat carbon tax rate/)).toBeInTheDocument();
   });
 
-  it("shows parameter count badge (AC-1)", () => {
+  it("shows parameter count badge", () => {
     render(
       <PortfolioTemplateBrowser
         templates={mockTemplates}
@@ -49,7 +49,7 @@ describe("PortfolioTemplateBrowser", () => {
     expect(screen.getAllByText(/\d+ params/).length).toBeGreaterThan(0);
   });
 
-  it("shows type badge (AC-1)", () => {
+  it("shows type badge", () => {
     render(
       <PortfolioTemplateBrowser
         templates={mockTemplates}
@@ -62,7 +62,7 @@ describe("PortfolioTemplateBrowser", () => {
     expect(screen.getAllByText("Carbon Tax").length).toBeGreaterThan(0);
   });
 
-  // Story 25.2: Removed selected state test - no longer uses toggle selection
+  // Removed selected state test - no longer uses toggle selection
 
   it("calls onAddTemplate with template id when clicked", () => {
     const onAdd = vi.fn();
@@ -100,14 +100,14 @@ describe("PortfolioTemplateBrowser", () => {
 });
 
 // ============================================================================
-// Story 24.4: Surfaced Policy Packs
+// Surfaced Policy Packs
 // ============================================================================
 
-describe("Story 24.4: Surfaced Policy Packs", () => {
+describe("Surfaced Policy Packs", () => {
   const noop = () => {};
 
   describe("Policy Type Labels", () => {
-    it("should display 'Vehicle Malus' label for vehicle_malus type (AC-1)", () => {
+    it("should display 'Vehicle Malus' label for vehicle_malus type", () => {
       const vehicleMalusTemplate = {
         id: "vehicle-malus-flat",
         name: "Vehicle Malus — Flat Rate",
@@ -134,7 +134,7 @@ describe("Story 24.4: Surfaced Policy Packs", () => {
       expect(typeBadge).toHaveTextContent("Vehicle Malus");
     });
 
-    it("should display 'Energy Poverty Aid' label for energy_poverty_aid type (AC-1)", () => {
+    it("should display 'Energy Poverty Aid' label for energy_poverty_aid type", () => {
       const energyAidTemplate = {
         id: "energy-aid-flat",
         name: "Energy Poverty Aid — Cheque Énergie",
@@ -187,7 +187,7 @@ describe("Story 24.4: Surfaced Policy Packs", () => {
   });
 
   describe("Type Colors", () => {
-    it("should display rose color (bg-rose-100 text-rose-800) for vehicle_malus type (AC-1)", () => {
+    it("should display rose color (bg-rose-100 text-rose-800) for vehicle_malus type", () => {
       const vehicleMalusTemplate = {
         id: "vehicle-malus-flat",
         name: "Vehicle Malus — Flat Rate",
@@ -212,7 +212,7 @@ describe("Story 24.4: Surfaced Policy Packs", () => {
       expect(badge).toBeInTheDocument();
     });
 
-    it("should display cyan color (bg-cyan-100 text-cyan-800) for energy_poverty_aid type (AC-1)", () => {
+    it("should display cyan color (bg-cyan-100 text-cyan-800) for energy_poverty_aid type", () => {
       const energyAidTemplate = {
         id: "energy-aid-flat",
         name: "Energy Poverty Aid — Cheque Énergie",
@@ -239,7 +239,7 @@ describe("Story 24.4: Surfaced Policy Packs", () => {
   });
 
   describe("Runtime Availability Badges", () => {
-    it("should show 'Ready' badge for live_ready surfaced packs (AC-2)", () => {
+    it("should show 'Ready' badge for live_ready surfaced packs", () => {
       const vehicleMalusTemplate = {
         id: "vehicle-malus-flat",
         name: "Vehicle Malus — Flat Rate",
@@ -263,7 +263,7 @@ describe("Story 24.4: Surfaced Policy Packs", () => {
       expect(screen.getByText("Ready")).toBeInTheDocument();
     });
 
-    it("should show green styling for 'Ready' badge (bg-green-50 text-green-700 border-green-200) (AC-2)", () => {
+    it("should show green styling for 'Ready' badge (bg-green-50 text-green-700 border-green-200)", () => {
       const vehicleMalusTemplate = {
         id: "vehicle-malus-flat",
         name: "Vehicle Malus — Flat Rate",
@@ -288,7 +288,7 @@ describe("Story 24.4: Surfaced Policy Packs", () => {
       expect(readyBadge).toBeInTheDocument();
     });
 
-    it("should not show availability_reason for live_ready packs (AC-2)", () => {
+    it("should not show availability_reason for live_ready packs", () => {
       const vehicleMalusTemplate = {
         id: "vehicle-malus-flat",
         name: "Vehicle Malus — Flat Rate",
@@ -328,7 +328,7 @@ describe("Story 24.4: Surfaced Policy Packs", () => {
   });
 
   describe("No Runtime Selector", () => {
-    it("should not display any runtime or engine selector (AC-3)", () => {
+    it("should not display any runtime or engine selector", () => {
       const surfacedTemplates = [
         {
           id: "vehicle-malus-flat",

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/** Tests for SimulationRunnerScreen — Story 20.6, AC-2. */
+/** Tests for SimulationRunnerScreen. */
 
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

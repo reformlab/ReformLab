@@ -5,8 +5,6 @@
  *
  * Provides: New Scenario, Open Saved, Clone Current, Demo Scenario.
  * Triggered from TopBar scenario-name button.
- *
- * Story 20.2 — AC-3.
  */
 
 import { useEffect, useState } from "react";

@@ -1,6 +1,6 @@
 """Generate and persist a synthetic population Parquet file.
 
-Story 8.2 — Task 5: Persistent population file generation script.
+Persistent population file generation script.
 
 Usage:
     uv run python scripts/generate_synthetic_population.py

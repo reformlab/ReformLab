@@ -2,7 +2,6 @@
 // Copyright 2026 Lucas Vivier
 /**
  * Unit tests for ValidationGate component.
- * Story 20.5 — AC-3, AC-4.
  */
 
 import { render, screen, waitFor } from "@testing-library/react";
@@ -71,8 +70,8 @@ beforeEach(() => {
 // Tests
 // ============================================================================
 
-describe("ValidationGate — Story 20.5", () => {
-  describe("AC-3: Check list display", () => {
+describe("ValidationGate", () => {
+  describe("Check list display", () => {
     it("shows all check labels", () => {
       const onRun = vi.fn();
       render(<ValidationGate context={makeContext()} onRun={onRun} runLoading={false} />);
@@ -117,7 +116,7 @@ describe("ValidationGate — Story 20.5", () => {
     });
   });
 
-  describe("AC-4: Execution blocked on validation failure", () => {
+  describe("Execution blocked on validation failure", () => {
     it("Run button is disabled when no policy is chosen", () => {
       const ctx = makeContext({ scenario: { ...makeContext().scenario!, portfolioName: null, policyType: null } });
       render(<ValidationGate context={ctx} onRun={vi.fn()} runLoading={false} />);

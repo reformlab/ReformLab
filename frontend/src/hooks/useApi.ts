@@ -91,15 +91,15 @@ function mapTemplate(item: TemplateListItem): Template {
     parameterCount: item.parameter_count,
     description: item.description,
     parameterGroups: item.parameter_groups,
-    // Story 24.1 / AC-1: Include runtime availability metadata in mapping
+    // Include runtime availability metadata in mapping
     runtime_availability: item.runtime_availability,
     availability_reason: item.availability_reason,
-    // Story 25.1 / Task 2.4: Pass category_id through mapping
+    // Pass category_id through mapping
     category_id: item.category_id,
   };
 }
 
-/** Map template detail response to Parameter[] with group field — exported for template policy scaffolding (Story 27.4). */
+/** Map template detail response to Parameter[] with group field — exported for template policy scaffolding. */
 export function mapTemplateParameters(detail: TemplateDetailResponse): Parameter[] {
   const params: Parameter[] = [];
   const defaults = detail.default_policy;
@@ -196,7 +196,7 @@ export function useMergeMethods() {
 }
 
 // ============================================================================
-// Portfolios (Story 17.2)
+// Portfolios
 // ============================================================================
 
 export function usePortfolios() {
@@ -222,7 +222,7 @@ export function usePortfolios() {
 }
 
 // ============================================================================
-// Results — Story 17.3
+// Results
 // ============================================================================
 
 export function useResults() {

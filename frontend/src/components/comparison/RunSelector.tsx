@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /** Run selector sub-component for ComparisonDashboardScreen.
- * Extracted from ComparisonDashboardScreen.tsx lines 135-239 — Story 18.5, AC-2.
- * Story 27.12, AC-4: Shows ≥12 chars of run-id with copy-to-clipboard button.
+ * Extracted from ComparisonDashboardScreen.tsx lines 135-239.
+ * Shows ≥12 chars of run-id with copy-to-clipboard button.
  */
 
 import { Copy, Check } from "lucide-react";
@@ -18,7 +18,7 @@ import { toast } from "sonner";
 import { formatNumber } from "@/utils/formatters";
 
 // ============================================================================
-// RunIdDisplay sub-component with copy button (Story 27.12, AC-4)
+// RunIdDisplay sub-component with copy button
 // ============================================================================
 
 interface RunIdDisplayProps {
@@ -120,7 +120,7 @@ export function RunSelector({
                   aria-label={`Select run ${item.run_id.slice(0, 12)}`}
                   className="h-3.5 w-3.5"
                 />
-                {/* Run ID with copy button (Story 27.12, AC-4) */}
+                {/* Run ID with copy button */}
                 <RunIdDisplay runId={item.run_id} />
                 <span
                   className={`min-w-0 flex-1 truncate text-xs font-medium ${isDisabled ? "text-slate-400" : "text-slate-800"}`}

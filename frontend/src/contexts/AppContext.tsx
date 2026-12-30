@@ -5,9 +5,9 @@
  * Provides API data (populations, templates, scenarios) and auth state
  * to all components via React Context.
  *
- * Story 20.1: Adds hash-based stage routing (activeStage, activeSubView, navigateTo)
+ * Adds hash-based stage routing (activeStage, activeSubView, navigateTo)
  * and canonical scenario state (activeScenario, setActiveScenario, updateScenarioField).
- * Story 20.2: Adds first-launch demo scenario, returning-user restore, scenario
+ * Adds first-launch demo scenario, returning-user restore, scenario
  * persistence (localStorage), and scenario entry flow actions.
  */
 
@@ -68,12 +68,12 @@ interface AppState {
   authenticate: (password: string) => Promise<string | null>;
   logout: () => void;
 
-  // Stage routing (Story 20.1 — AC-2)
+  // Stage routing
   activeStage: StageKey;
   activeSubView: SubView | null;
   navigateTo: (stage: StageKey, subView?: SubView | null) => void;
 
-  // Canonical scenario state (Story 20.1 — AC-3)
+  // Canonical scenario state
   activeScenario: WorkspaceScenario | null;
   setActiveScenario: (scenario: WorkspaceScenario | null) => void;
   /** Changes each time a scenario is opened, created or cloned. */
@@ -89,12 +89,12 @@ interface AppState {
     unless?: (now: WorkspaceScenario) => boolean,
   ) => void;
 
-  // Scenario entry flow actions (Story 20.2 — AC-3, AC-5)
+  // Scenario entry flow actions
   savedScenarios: WorkspaceScenario[];
   saveCurrentScenario: () => void;
   loadSavedScenario: (id: string) => void;
   resetToDemo: () => void;
-  loadFullDemo: () => void;  // Story 27.6: Load demo with all stages touched (for "Try the demo" button)
+  loadFullDemo: () => void;  // Load demo with all stages touched (for "Try the demo" button)
   createNewScenario: (templateId?: string) => void;
   cloneCurrentScenario: () => void;
 
@@ -112,25 +112,25 @@ interface AppState {
   // Refetch
   refetchPopulations: () => Promise<void>;
 
-  // Data fusion (Story 17.1)
+  // Data fusion
   dataFusionSources: Record<string, DataSource[]>;
   dataFusionMethods: MergeMethod[];
   dataFusionResult: GenerationResult | null;
   setDataFusionResult: (result: GenerationResult | null) => void;
 
-  // Portfolios (Story 17.2)
+  // Portfolios
   portfolios: PortfolioListItem[];
   refetchPortfolios: () => Promise<void>;
 
-  // Results (Story 17.3)
+  // Results
   results: ResultListItem[];
   refetchResults: () => Promise<void>;
   selectedPortfolioName: string | null;
   setSelectedPortfolioName: (name: string | null) => void;
 
-  // Comparison (Story 17.4)
+  // Comparison
 
-  // Execution matrix (Story 20.6, AC-1, AC-3)
+  // Execution matrix
 
   // API connection status
   apiConnected: boolean;
@@ -184,7 +184,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // ============================================================================
-  // Stage routing — hash-based (Story 20.1, AC-2)
+  // Stage routing — hash-based
   // ============================================================================
 
   const [activeStage, setActiveStage] = useState<StageKey>("policies");
@@ -198,7 +198,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (stage && isValidStage(stage)) {
         setActiveStage(stage);
 
-        // Story 27.8: Migrate legacy Population sub-view values
+        // Migrate legacy Population sub-view values
         let subView: SubView | null = null;
         // Check for legacy Population sub-view values FIRST (before isValidSubView check)
         // This ensures migration happens even for legacy values still in VALID_SUBVIEWS
@@ -232,7 +232,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // ============================================================================
-  // Canonical scenario state — (Story 20.1, AC-3)
+  // Canonical scenario state —
   // ============================================================================
 
   const [activeScenario, setActiveScenario] = useState<WorkspaceScenario | null>(null);
@@ -254,7 +254,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (scenarioId && scenarioId !== current.id) return current;
       if (unless?.(current)) return current;
 
-      // Story 22.3: Track manual edits to the name field
+      // Track manual edits to the name field
       if (field === "name" && current.id) {
         // Don't mark demo scenario as manually edited (should always get auto-updates)
         if (current.id !== DEMO_SCENARIO_ID) {
@@ -271,7 +271,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
       }
 
-      // Story 27.13: Clear manual-edit lock when portfolioName changes
+      // Clear manual-edit lock when portfolioName changes
       // When a user explicitly changes the portfolio, this signals intent to
       // re-enable auto-naming for that scenario.
       if (field === "portfolioName" && current.id) {
@@ -287,11 +287,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         });
       }
       // Note: We do NOT clear the lock for populationIds changes - those are more
-      // exploratory and shouldn't override manual name curation (regression test in Task 2.4)
+      // exploratory and shouldn't override manual name curation
 
       const nextScenario: WorkspaceScenario = { ...current, [field]: value };
 
-      // Story 27.6: mark stages as touched when the user makes an explicit
+      // Mark stages as touched when the user makes an explicit
       // durable scenario change for that stage.
       const touchedStage =
         field === "portfolioName" || field === "unsavedPolicies" ? "policies"
@@ -311,20 +311,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // ============================================================================
-  // Scenario persistence — (Story 20.2, AC-2, AC-5)
+  // Scenario persistence —
   // ============================================================================
 
   // Gate that ensures the initialization effect fires exactly once per auth session
   // and prevents persistence effects from overwriting restored state before init completes.
   const initializedRef = useRef(false);
 
-  // Story 27.13: Track when the default-selection effect is running
+  // Track when the default-selection effect is running
   // This prevents auto-renaming restored scenarios when the default population is selected
   const isDefaultPopulationSelection = useRef(false);
-  // Story 27.13: Track restoration timestamp to detect scenarios just loaded from storage
+  // Track restoration timestamp to detect scenarios just loaded from storage
   // This prevents auto-renaming during the race condition window between activation and default selection
   const lastRestoreTimestamp = useRef(0);
-  // Story 27.13: Track whether we've seen the current scenario ID in the auto-name effect
+  // Track whether we've seen the current scenario ID in the auto-name effect
   // This allows us to protect the FIRST effect run after activation (for default selection)
   // but allow subsequent runs (for explicit user actions)
   const seenScenarioIdsInAutoName = useRef(new Set<string>());
@@ -332,7 +332,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Saved scenarios React state (lazy-initialized from localStorage)
   const [savedScenarios, setSavedScenarios] = useState<WorkspaceScenario[]>(() => getSavedScenarios());
 
-  // Story 22.3: Track scenario IDs with manually edited names (lazy-initialized from localStorage)
+  // Track scenario IDs with manually edited names (lazy-initialized from localStorage)
   const [manuallyEditedScenarioNames, setManuallyEditedScenarioNames] = useState<Set<string>>(
     () => getManuallyEditedNames(),
   );
@@ -362,7 +362,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // Returning user: restore saved scenario
       const saved = loadScenario();
       if (saved) {
-        // Story 27.13: Record restoration timestamp to prevent auto-renaming
+        // Record restoration timestamp to prevent auto-renaming
         lastRestoreTimestamp.current = Date.now();
         openScenario(saved);
         // Sync legacy selectors to the restored scenario's values
@@ -386,7 +386,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     persistScenario(activeScenario);
   }, [activeScenario, isAuthenticated]);
 
-  // Story 27.13: Clear seen scenario IDs when activeScenario changes to null
+  // Clear seen scenario IDs when activeScenario changes to null
   // This resets the tracking for the next scenario
   useEffect(() => {
     if (!activeScenario) {
@@ -436,15 +436,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const { populations, loading: populationsLoading, refetch: refetchPopulations } = usePopulations();
   const { templates, refetch: refetchTemplates } = useTemplates();
 
-  // Data fusion hooks (Story 17.1)
+  // Data fusion hooks
   const { sources: dataFusionSources, refetch: refetchDataFusionSources } = useDataSources();
   const { methods: dataFusionMethods, refetch: refetchDataFusionMethods } = useMergeMethods();
   const [dataFusionResult, setDataFusionResult] = useState<GenerationResult | null>(null);
 
-  // Portfolio hooks (Story 17.2)
+  // Portfolio hooks
   const { portfolios, refetch: refetchPortfolios } = usePortfolios();
 
-  // Results hooks (Story 17.3)
+  // Results hooks
   const { results, refetch: refetchResults } = useResults();
   const [selectedPortfolioName, setSelectedPortfolioName] = useState<string | null>(null);
 
@@ -454,7 +454,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Set initial selection once populations/templates are loaded
   useEffect(() => {
     if (!populationsLoading && populations.length > 0 && !selectedPopulationId) {
-      // Story 27.13: Mark this as a default selection (implicit, not user action)
+      // Mark this as a default selection (implicit, not user action)
       isDefaultPopulationSelection.current = true;
       setSelectedPopulationId(populations[0].id);
     }
@@ -472,7 +472,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [isAuthenticated, refetchPopulations, refetchTemplates, refetchDataFusionSources, refetchDataFusionMethods, refetchPortfolios, refetchResults]);
 
-  // Story 22.3: Auto-update scenario name when portfolio or population context changes
+  // Auto-update scenario name when portfolio or population context changes
   // Only applies if the scenario name hasn't been manually edited and it's not the demo scenario
   useEffect(() => {
     if (!activeScenario) return; // Null guard - no active scenario to update
@@ -483,27 +483,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     // Preserve the curated first-launch demo name; auto-naming is for user scenarios.
     if (isDemo) {
-      // Story 27.13: Clear flag on early return to prevent leak
+      // Clear flag on early return to prevent leak
       isDefaultPopulationSelection.current = false;
       return;
     }
 
     // Skip auto-update if name was manually edited.
     if (isManuallyEdited) {
-      // Story 27.13: Clear flag on early return to prevent leak
+      // Clear flag on early return to prevent leak
       isDefaultPopulationSelection.current = false;
       return;
     }
 
-    // Story 27.13: Capture default selection flag at effect execution time
+    // Capture default selection flag at effect execution time
     // This prevents race conditions where the flag is cleared before the updater runs
     const capturedIsDefaultSelection = isDefaultPopulationSelection.current;
 
-    // Story 27.13: Detect recently restored scenarios (via loadSavedScenario within 100ms)
+    // Detect recently restored scenarios (via loadSavedScenario within 100ms)
     const now = Date.now();
     const isRecentlyRestored = (now - lastRestoreTimestamp.current) < 100;
 
-    // Story 27.13: Track whether this is the first time we're seeing this scenario ID
+    // Track whether this is the first time we're seeing this scenario ID
     // This allows us to protect the FIRST effect run after activation (for default selection)
     // but allow subsequent runs (for explicit user actions like population/portfolio changes)
     const isFirstRunForScenario = !seenScenarioIdsInAutoName.current.has(activeScenario.id);
@@ -517,7 +517,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       [], // Composition not available in AppContext
     );
 
-    // Story 27.13: Move equality check AND isDefaultName check inside functional updater
+    // Move equality check AND isDefaultName check inside functional updater
     // to avoid stale closure on activeScenario.name. Using prev.name ensures we read
     // the latest scenario state, not the closure-captured value.
     setActiveScenario((prev) => {
@@ -539,14 +539,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return { ...prev, name: suggestedName };
     });
 
-    // Story 27.13: Mark this scenario ID as seen in auto-name effect
+    // Mark this scenario ID as seen in auto-name effect
     // This allows subsequent effect runs to proceed with renames
     seenScenarioIdsInAutoName.current.add(activeScenario.id);
 
     // Clear the flag after the effect completes
     isDefaultPopulationSelection.current = false;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    // Story 27.13: activeScenario object reference is intentionally omitted to avoid stale closure.
+    // activeScenario object reference is intentionally omitted to avoid stale closure.
     // Individual derived fields (id, portfolioName, populationIds) are in the dep array.
     // We use functional updater to read prev.name instead of activeScenario.name.
   }, [
@@ -561,7 +561,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   ]);
 
   // ============================================================================
-  // Scenario entry flow actions — (Story 20.2, AC-3)
+  // Scenario entry flow actions —
   // ============================================================================
 
   const saveCurrentScenario = useCallback(() => {
@@ -575,7 +575,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const list = getSavedScenarios();
     const found = list.find((s) => s.id === id);
     if (found) {
-      // Story 27.13: Record restoration timestamp to prevent auto-renaming during
+      // Record restoration timestamp to prevent auto-renaming during
       // the race condition window between scenario activation and default selection
       lastRestoreTimestamp.current = Date.now();
       openScenario(found);
@@ -593,7 +593,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [navigateTo, openScenario]);
 
   const loadFullDemo = useCallback(() => {
-    // Story 27.6: Load demo with all stages touched (for "Try the demo" button)
+    // Load demo with all stages touched (for "Try the demo" button)
     const fullDemo = createFullDemoScenario();
     openScenario(fullDemo);
     setSelectedPopulationId(DEMO_POPULATION_ID);
@@ -602,10 +602,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [navigateTo, openScenario]);
 
   const createNewScenario = useCallback((templateId?: string) => {
-    // Story 22.3: Generate scenario name from current context
-    // Story 27.13: Pass null for portfolioName since new scenarios have no portfolio
+    // Generate scenario name from current context
+    // Pass null for portfolioName since new scenarios have no portfolio
     const suggestedName = generateScenarioSuggestion(
-      null, // Story 27.13: New scenarios have no portfolio, use null instead of selectedPortfolioName
+      null, // New scenarios have no portfolio, use null instead of selectedPortfolioName
       selectedPopulationId,
       populations,
       templates,
@@ -628,10 +628,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       },
       policyType: templateId ?? null,
       lastRunId: null,
-      stageTouched: {},  // Story 27.6: explicit empty stageTouched for new scenarios
+      stageTouched: {},  // Explicit empty stageTouched for new scenarios
     };
     openScenario(newScenario);
-    // Story 27.13: Reset selectedPortfolioName for UI state hygiene
+    // Reset selectedPortfolioName for UI state hygiene
     setSelectedPortfolioName(null);
     navigateTo("policies");
   }, [navigateTo, openScenario, selectedPopulationId, populations, templates]);
@@ -639,7 +639,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const cloneCurrentScenario = useCallback(() => {
     if (!activeScenario) return;
 
-    // Story 22.3: Use collision handling for clone names
+    // Use collision handling for clone names
     const existingNames = new Set(savedScenarios.map((s) => s.name));
     const cloneName = generateScenarioCloneName(activeScenario.name, existingNames);
 
@@ -650,10 +650,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
     openScenario(cloned);
 
-    // Story 27.13: Reset selectedPortfolioName for UI state hygiene
+    // Reset selectedPortfolioName for UI state hygiene
     setSelectedPortfolioName(null);
 
-    // Story 22.3: Mark cloned name as manually edited (cloned name is "manual" by definition)
+    // Mark cloned name as manually edited (cloned name is "manual" by definition)
     setManuallyEditedScenarioNames((prev) => {
       // Avoid creating new Set if ID already exists (performance optimization)
       if (prev.has(cloned.id)) return prev;

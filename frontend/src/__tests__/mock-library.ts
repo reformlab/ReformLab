@@ -43,7 +43,7 @@ export const mockTemplates: Template[] = [
     parameterCount: 8,
     description: "Flat carbon tax rate applied uniformly across all households",
     parameterGroups: ["Tax Rates", "Thresholds"],
-    // Story 24.4: Runtime availability metadata
+    // Runtime availability metadata
     runtime_availability: "live_ready",
     availability_reason: null,
   },
@@ -87,7 +87,7 @@ export const mockTemplates: Template[] = [
     runtime_availability: "live_ready",
     availability_reason: null,
   },
-  // Story 24.4: Non-regression — rebate template for TYPE_LABELS/TYPE_COLORS coverage
+  // Non-regression — rebate template for TYPE_LABELS/TYPE_COLORS coverage
   {
     id: "rebate-energy",
     name: "Energy Rebate",
@@ -98,7 +98,7 @@ export const mockTemplates: Template[] = [
     runtime_availability: "live_ready",
     availability_reason: null,
   },
-  // Story 24.4: Surfaced pack templates - Vehicle Malus
+  // Surfaced pack templates - Vehicle Malus
   {
     id: "vehicle-malus-flat-rate",
     name: "Vehicle Malus \u2014 Flat Rate",
@@ -119,7 +119,7 @@ export const mockTemplates: Template[] = [
     runtime_availability: "live_ready",
     availability_reason: null,
   },
-  // Story 24.4: Surfaced pack templates - Energy Poverty Aid
+  // Surfaced pack templates - Energy Poverty Aid
   {
     id: "energy-poverty-cheque-energie",
     name: "Energy Poverty Aid \u2014 Cheque \u00c9nergie",

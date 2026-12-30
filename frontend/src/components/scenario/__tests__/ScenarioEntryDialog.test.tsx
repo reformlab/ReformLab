@@ -2,7 +2,6 @@
 // Copyright 2026 Lucas Vivier
 /**
  * Unit tests for ScenarioEntryDialog component.
- * Story 20.2 — Task 4, Task 7.5.
  */
 
 import { render, screen, waitFor } from "@testing-library/react";

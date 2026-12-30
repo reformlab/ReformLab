@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * Shared utilities for workflow integration tests (Story 17.8).
+ * Shared utilities for workflow integration tests.
  *
  * Provides: ResizeObserver + export browser-API polyfills, and mock factories
  * for all major response types used across workflow test files.

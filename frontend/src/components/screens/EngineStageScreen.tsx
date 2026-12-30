@@ -4,8 +4,6 @@
  *
  * Two-column layout: left config form (time horizon, population, seed) + right
  * panel (RunSummaryPanel + ValidationGate). Toolbar shows scenario name (editable), Save, and Clone.
- *
- * Story 20.5 — AC-1, AC-2, AC-3, AC-4.
  */
 
 import { useMemo } from "react";
@@ -154,7 +152,7 @@ export function EngineStageScreen() {
       </div>
 
       {/* ─── Body ────────────────────────────────────────────────────────── */}
-      {/* Story 22.7: Stack vertically on mobile, side-by-side on desktop */}
+      {/* Stack vertically on mobile, side-by-side on desktop */}
       <div className="flex flex-1 overflow-auto flex-col lg:flex-row">
         {/* Left: configuration form */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6 min-w-0">
@@ -292,7 +290,7 @@ export function EngineStageScreen() {
         </div>
 
         {/* Right: summary + validation */}
-        {/* Story 22.7: Full width on mobile, fixed width on desktop */}
+        {/* Full width on mobile, fixed width on desktop */}
         <div className="w-full lg:w-80 flex-shrink-0 border-l border-slate-200 p-4 space-y-4 overflow-y-auto bg-slate-50">
           <RunSummaryPanel
             scenario={activeScenario}

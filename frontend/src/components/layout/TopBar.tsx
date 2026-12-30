@@ -3,14 +3,14 @@
 /**
  * TopBar — 48px application top bar showing brand, scenario controls, and utility icons.
  *
- * Story 22.1 — AC-1: Brand block with logo + "ReformLab" wordmark.
- * Story 22.1 — AC-2: Docs and GitHub links open in new tab with security attributes.
- * Story 22.1 — AC-3: Scenario controls in center-left container with visual separation.
- * Story 22.1 — AC-4: Narrow screens hide secondary utilities; brand block always visible.
- * Story 22.1 — AC-5: Wordmark uses Inter semibold (600) with slate-700 (#334155).
+ * Brand block with logo + "ReformLab" wordmark.
+ * Docs and GitHub links open in new tab with security attributes.
+ * Scenario controls in center-left container with visual separation.
+ * Narrow screens hide secondary utilities; brand block always visible.
+ * Wordmark uses Inter semibold (600) with slate-700 (#334155).
  *
- * Story 20.1 — AC-1: TopBar shows current stage.
- * Story 20.2 — AC-3: scenario name opens ScenarioEntryDialog; Save button persists scenario.
+ * TopBar shows current stage.
+ * Scenario name opens ScenarioEntryDialog; Save button persists scenario.
  */
 
 import { useState } from "react";

@@ -449,7 +449,7 @@ def _load_energy_source() -> tuple[_FixtureLoader, SourceConfig]:
 
 
 # ====================================================================
-# Evidence descriptors (Story 21.8 / AC2)
+# Evidence descriptors
 # ====================================================================
 
 
@@ -727,7 +727,7 @@ def write_summary(
             unique = col.unique().to_pylist()
             lines.append(f"  {col_name}: {len(unique)} unique values: {unique[:10]}")
 
-    # Evidence classification (Story 21.8 / AC2)
+    # Evidence classification
     if evidence_descriptors:
         lines.extend([
             "",
@@ -783,7 +783,7 @@ def main() -> None:
     pcsv.write_csv(result.table, OUTPUT_CSV)
     logger.info("Population exported path=%s", OUTPUT_CSV)
 
-    # Create evidence descriptors and write manifest (Story 21.8 / AC2)
+    # Create evidence descriptors and write manifest
     evidence_descriptors = _create_evidence_descriptors()
     _write_evidence_manifest(evidence_descriptors, EVIDENCE_MANIFEST_FILE)
     logger.info("Evidence manifest written path=%s", EVIDENCE_MANIFEST_FILE)

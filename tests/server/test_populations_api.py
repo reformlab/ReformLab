@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: ACSEL-1.0
 # Copyright 2026 Lucas Vivier
-"""Tests for population explorer API endpoints — Story 20.7.
+"""Tests for population explorer API endpoints.
 
-AC-1: Population API Endpoints Exist and Match Frontend Contracts
-AC-2: Validation/Preflight Endpoint Returns Pass/Fail with Check-Level Detail
-AC-3: All New Endpoints Return Typed Responses Matching Frontend Model Contracts
+Population API Endpoints Exist and Match Frontend Contracts
+Validation/Preflight Endpoint Returns Pass/Fail with Check-Level Detail
+All New Endpoints Return Typed Responses Matching Frontend Model Contracts
 """
 
 from __future__ import annotations
@@ -80,7 +80,7 @@ def sample_parquet_population(tmp_path: Path) -> Path:
 
 
 # =============================================================================
-# Task 20.7.1: GET /api/populations with PopulationLibraryItem
+# GET /api/populations with PopulationLibraryItem
 # =============================================================================
 
 
@@ -94,7 +94,7 @@ class TestPopulationListEndpoint:
         populations_dir: Path,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """AC-1, #1: GET /api/populations returns PopulationLibraryItem[] with origin field."""
+        """GET /api/populations returns PopulationLibraryItem[] with origin field."""
         # Point to test populations directory
         monkeypatch.setenv("REFORMLAB_DATA_DIR", str(populations_dir.parent))
 
@@ -123,7 +123,7 @@ class TestPopulationListEndpoint:
         uploaded_dir: Path,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """AC-1, #1: Uploaded populations have origin='uploaded' and metadata from sidecar."""
+        """Uploaded populations have origin='uploaded' and metadata from sidecar."""
         # Set env vars before creating client
         monkeypatch.setenv("REFORMLAB_DATA_DIR", str(populations_dir.parent))
         monkeypatch.setenv("REFORMLAB_UPLOADED_POPULATIONS_DIR", str(uploaded_dir))
@@ -172,7 +172,7 @@ class TestPopulationListEndpoint:
         populations_dir: Path,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """AC-1, #1: Generated populations have origin='generated' detected from manifest."""
+        """Generated populations have origin='generated' detected from manifest."""
         # Set env vars before creating client
         monkeypatch.setenv("REFORMLAB_DATA_DIR", str(populations_dir.parent))
 
@@ -212,7 +212,7 @@ class TestPopulationListEndpoint:
 
 
 # =============================================================================
-# Task 20.7.2: GET /api/populations/{id}/preview
+# GET /api/populations/{id}/preview
 # =============================================================================
 
 
@@ -226,7 +226,7 @@ class TestPopulationPreviewEndpoint:
         populations_dir: Path,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """AC-1, #3: Preview endpoint returns rows, columns, total_rows matching frontend contract."""
+        """Preview endpoint returns rows, columns, total_rows matching frontend contract."""
         # Create test population
         test_file = populations_dir / "preview-test.csv"
         test_file.write_text(
@@ -265,7 +265,7 @@ class TestPopulationPreviewEndpoint:
         populations_dir: Path,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """AC-1, #3: Preview respects offset and limit query parameters."""
+        """Preview respects offset and limit query parameters."""
         # Create test population with 10 rows
         rows = ["household_id,income\n"]
         for i in range(10):
@@ -294,7 +294,7 @@ class TestPopulationPreviewEndpoint:
         populations_dir: Path,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """AC-1, #3: Preview returns 404 ErrorResponse for non-existent population."""
+        """Preview returns 404 ErrorResponse for non-existent population."""
         monkeypatch.setenv("REFORMLAB_DATA_DIR", str(populations_dir.parent))
 
         response = client.get("/api/populations/nonexistent/preview", headers=auth_headers)
@@ -307,7 +307,7 @@ class TestPopulationPreviewEndpoint:
 
 
 # =============================================================================
-# Task 20.7.3: GET /api/populations/{id}/profile
+# GET /api/populations/{id}/profile
 # =============================================================================
 
 
@@ -321,7 +321,7 @@ class TestPopulationProfileEndpoint:
         populations_dir: Path,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """AC-1, #3: Profile endpoint returns numeric/categorical/boolean profiles."""
+        """Profile endpoint returns numeric/categorical/boolean profiles."""
         # Create test population with mixed column types
         test_file = populations_dir / "profile-test.csv"
         test_file.write_text(
@@ -374,7 +374,7 @@ class TestPopulationProfileEndpoint:
         populations_dir: Path,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """AC-1, #3: Profile returns 404 ErrorResponse for non-existent population."""
+        """Profile returns 404 ErrorResponse for non-existent population."""
         monkeypatch.setenv("REFORMLAB_DATA_DIR", str(populations_dir.parent))
 
         response = client.get("/api/populations/nonexistent/profile", headers=auth_headers)
@@ -382,7 +382,7 @@ class TestPopulationProfileEndpoint:
 
 
 # =============================================================================
-# Task 20.7.4: GET /api/populations/{id}/crosstab
+# GET /api/populations/{id}/crosstab
 # =============================================================================
 
 
@@ -396,7 +396,7 @@ class TestPopulationCrosstabEndpoint:
         populations_dir: Path,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """AC-1, #3: Crosstab endpoint returns cross-tabulated data with col_a, col_b, count."""
+        """Crosstab endpoint returns cross-tabulated data with col_a, col_b, count."""
         # Create test population
         test_file = populations_dir / "crosstab-test.csv"
         test_file.write_text(
@@ -432,7 +432,7 @@ class TestPopulationCrosstabEndpoint:
         populations_dir: Path,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """AC-1, #3: Crosstab returns 400 ErrorResponse for non-existent column."""
+        """Crosstab returns 400 ErrorResponse for non-existent column."""
         test_file = populations_dir / "crosstab-test.csv"
         test_file.write_text("household_id,income\n1,50000\n")
 
@@ -548,7 +548,7 @@ class TestWeightedPopulation:
 
 
 # =============================================================================
-# Task 20.7.5: POST /api/populations/upload
+# POST /api/populations/upload
 # =============================================================================
 
 
@@ -562,7 +562,7 @@ class TestPopulationUploadEndpoint:
         uploaded_dir: Path,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """AC-1, #3: Upload endpoint creates population file and metadata sidecar."""
+        """Upload endpoint creates population file and metadata sidecar."""
         monkeypatch.setenv("REFORMLAB_UPLOADED_POPULATIONS_DIR", str(uploaded_dir))
 
         csv_content = "household_id,person_id,income\n1,1,50000\n1,2,30000\n"
@@ -608,7 +608,7 @@ class TestPopulationUploadEndpoint:
         uploaded_dir: Path,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """AC-1, #3: Upload endpoint rejects non-CSV/Parquet files."""
+        """Upload endpoint rejects non-CSV/Parquet files."""
         monkeypatch.setenv("REFORMLAB_UPLOADED_POPULATIONS_DIR", str(uploaded_dir))
 
         files = {"file": ("test.txt", "not a csv", "text/plain")}
@@ -622,7 +622,7 @@ class TestPopulationUploadEndpoint:
 
 
 # =============================================================================
-# Task 20.7.6: DELETE /api/populations/{id}
+# DELETE /api/populations/{id}
 # =============================================================================
 
 
@@ -637,7 +637,7 @@ class TestPopulationDeleteEndpoint:
         uploaded_dir: Path,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """AC-1: DELETE endpoint removes uploaded population files and returns 204."""
+        """DELETE endpoint removes uploaded population files and returns 204."""
         monkeypatch.setenv("REFORMLAB_DATA_DIR", str(populations_dir.parent))
         monkeypatch.setenv("REFORMLAB_UPLOADED_POPULATIONS_DIR", str(uploaded_dir))
 
@@ -665,7 +665,7 @@ class TestPopulationDeleteEndpoint:
         populations_dir: Path,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """AC-1: DELETE endpoint returns 403 for built-in populations."""
+        """DELETE endpoint returns 403 for built-in populations."""
         # Create a built-in population (in data/populations/)
         test_file = populations_dir / "builtin-test.csv"
         test_file.write_text("household_id,income\n1,50000\n")
@@ -687,7 +687,7 @@ class TestPopulationDeleteEndpoint:
         populations_dir: Path,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """AC-1: DELETE endpoint returns 404 for non-existent population."""
+        """DELETE endpoint returns 404 for non-existent population."""
         monkeypatch.setenv("REFORMLAB_DATA_DIR", str(populations_dir.parent))
 
         response = client.delete("/api/populations/nonexistent", headers=auth_headers)
@@ -695,12 +695,12 @@ class TestPopulationDeleteEndpoint:
 
 
 # =============================================================================
-# Task 20.7.7: POST /api/validation/preflight
+# POST /api/validation/preflight
 # =============================================================================
 
 
 # =============================================================================
-# Task 20.7.9: Parquet file support
+# Parquet file support
 # =============================================================================
 
 
@@ -715,7 +715,7 @@ class TestParquetFileSupport:
         sample_parquet_population: Path,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """AC-1, #3: Preview endpoint works with Parquet files."""
+        """Preview endpoint works with Parquet files."""
         # Copy parquet file to populations directory
         target_file = populations_dir / "parquet-test.parquet"
         target_file.write_bytes(sample_parquet_population.read_bytes())
@@ -738,7 +738,7 @@ class TestParquetFileSupport:
         sample_parquet_population: Path,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """AC-1, #3: Profile endpoint works with Parquet files."""
+        """Profile endpoint works with Parquet files."""
         target_file = populations_dir / "parquet-test.parquet"
         target_file.write_bytes(sample_parquet_population.read_bytes())
 
@@ -759,7 +759,7 @@ class TestParquetFileSupport:
         sample_parquet_population: Path,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """AC-1, #3: Upload endpoint accepts Parquet files."""
+        """Upload endpoint accepts Parquet files."""
         monkeypatch.setenv("REFORMLAB_UPLOADED_POPULATIONS_DIR", str(uploaded_dir))
 
         files = {

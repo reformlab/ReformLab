@@ -4,7 +4,6 @@
  * PopulationProfiler — column profiler with histograms, value counts, and cross-tabs.
  *
  * Profile View tab within the Full Data Explorer.
- * Story 20.4 — AC-3(b).
  */
 
 import { useState } from "react";

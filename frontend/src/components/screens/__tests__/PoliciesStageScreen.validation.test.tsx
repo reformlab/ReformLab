@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * Tests for per-policy validation in PoliciesStageScreen — Story 25.6.
+ * Tests for per-policy validation in PoliciesStageScreen.
  *
  * Tests cover:
- * - AC-1: Per-policy validation with field-level error messages
+ * - Per-policy validation with field-level error messages
  * - Missing type/category for from-scratch policies
  * - Empty parameters detection
  * - Invalid rate schedule structure
@@ -41,7 +41,7 @@ vi.mock("@/api/categories", () => ({
   listCategories: vi.fn(),
 }));
 
-// Story 25.6: Mock populations API for population column warnings
+// Mock populations API for population column warnings
 vi.mock("@/api/populations", () => ({
   getInvestmentDecisions: vi.fn().mockResolvedValue({ available: false, why: null, first_year: null, parameters: [], assumptions: [] }),
   listPopulations: vi.fn(),
@@ -177,20 +177,20 @@ beforeEach(() => {
 });
 
 // ============================================================================
-// AC-1: Per-policy validation tests
+// Per-policy validation tests
 // ============================================================================
 
 // The draft of the composition must not pass from one test to the next. Cleared before each test, not
 // after: an answer of the server that comes late makes the screen save it once more until it is unmounted.
 beforeEach(() => { localStorage.clear(); });
 
-describe("PoliciesStageScreen — AC-1: Per-policy validation", () => {
+describe("PoliciesStageScreen: Per-policy validation", () => {
   // Note: From-scratch field-level error detection (missing policy_type,
   // category_id, empty parameters, malformed rate schedule) is exhaustively
   // covered by the validateCompositionEntry / validateComposition unit tests
   // below. Triggering those code paths end-to-end through the UI requires the
   // from-scratch choice dialog + createBlankPolicy mock wiring, which is
-  // tested separately in PoliciesStageScreen.test.tsx (Story 25.3). These
+  // tested separately in PoliciesStageScreen.test.tsx. These
   // integration tests focus on the UI contracts that are directly observable
   // from a template-click workflow: validity indicator, save button, no
   // spurious errors for valid template policies.
@@ -476,20 +476,20 @@ describe("validateComposition", () => {
 });
 
 // ============================================================================
-// AC-2: Duplicate policy validation behavior tests
+// Duplicate policy validation behavior tests
 // ============================================================================
 
-// AC-2 (duplicate policy validation behavior) is covered end-to-end by:
-//   - PoliciesStageScreen.test.tsx — Story 25.2 duplicate-instance suite
+// Duplicate policies: this behavior is covered end-to-end by:
+//   - PoliciesStageScreen.test.tsx — duplicate-instance suite
 //     (duplicate templates produce independent composition entries)
-//   - PoliciesStageScreen.test.tsx — AC-3 suite: policies that add up
+//   - PoliciesStageScreen.test.tsx — suite: policies that add up
 // No additional tests are added here to avoid duplicating that coverage.
 
 // ============================================================================
-// AC-3: Population column compatibility warnings tests
+// Population column compatibility warnings tests
 // ============================================================================
 
-describe("PoliciesStageScreen — AC-3: Population column compatibility warnings", () => {
+describe("PoliciesStageScreen: Population column compatibility warnings", () => {
   // The warning effect runs for composition entries that carry a category_id.
   // Template-click flow (addTemplateInstance) does NOT propagate category_id
   // onto the composition entry — only the from-scratch flow
@@ -547,10 +547,10 @@ describe("PoliciesStageScreen — AC-3: Population column compatibility warnings
 });
 
 // ============================================================================
-// AC-4: Terminology consistency tests
+// Terminology consistency tests
 // ============================================================================
 
-describe("PoliciesStageScreen — AC-4: Terminology consistency", () => {
+describe("PoliciesStageScreen: Terminology consistency", () => {
   it("uses 'Policies' and 'Policy Set' terminology (not 'Portfolio')", () => {
     renderScreen();
 
@@ -574,7 +574,7 @@ describe("PoliciesStageScreen — AC-4: Terminology consistency", () => {
     // `Element.textContent` returns only the visible text content of the DOM
     // (it does NOT include aria-labels, titles, placeholders, or other attribute
     // values). So any occurrence of "Portfolio" here is user-facing copy and
-    // must be zero for AC-4.
+    // must be zero.
     const visibleText = document.body.textContent ?? "";
     const portfolioMatches = visibleText.match(/Portfolio/g) ?? [];
     expect(portfolioMatches).toHaveLength(0);

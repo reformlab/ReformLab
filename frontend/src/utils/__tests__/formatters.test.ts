@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * Unit tests for formatters.ts — Story 27.10, AC-1 through AC-7, AC-10.
+ * Unit tests for formatters.ts.
  */
 
 import { describe, it, expect } from "vitest";

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * Unified portfolio dialog hook (Story 27.11, Task 4).
+ * Unified portfolio dialog hook.
  *
  * Consolidates three separate hooks (usePortfolioSaveDialog, usePortfolioLoadDialog,
  * usePortfolioCloneDialog) into a single hook with mode-specific behavior.

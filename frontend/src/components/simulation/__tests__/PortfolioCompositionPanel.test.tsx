@@ -14,7 +14,7 @@ const baseEntry = (id: string): CompositionEntry => ({
 });
 
 describe("PortfolioCompositionPanel", () => {
-  it("shows empty state when no templates selected (AC-2)", () => {
+  it("shows empty state when no templates selected", () => {
     render(
       <PortfolioCompositionPanel
         templates={mockTemplates}
@@ -44,7 +44,7 @@ describe("PortfolioCompositionPanel", () => {
     expect(screen.queryByText(/at least/i)).not.toBeInTheDocument();
   });
 
-  it("renders each composition entry as a card (AC-2)", () => {
+  it("renders each composition entry as a card", () => {
     render(
       <PortfolioCompositionPanel
         templates={mockTemplates}
@@ -78,7 +78,7 @@ describe("PortfolioCompositionPanel", () => {
     expect(screen.getByText("Schedule: 44.6 in 2026")).toBeInTheDocument();
   });
 
-  it("move-up disabled for first item (AC-3)", () => {
+  it("move-up disabled for first item", () => {
     render(
       <PortfolioCompositionPanel
         templates={mockTemplates}
@@ -98,7 +98,7 @@ describe("PortfolioCompositionPanel", () => {
     expect(moveUpButtons[1]).not.toBeDisabled();
   });
 
-  it("move-down disabled for last item (AC-3)", () => {
+  it("move-down disabled for last item", () => {
     render(
       <PortfolioCompositionPanel
         templates={mockTemplates}
@@ -118,7 +118,7 @@ describe("PortfolioCompositionPanel", () => {
     expect(moveDownButtons[1]).toBeDisabled();
   });
 
-  it("calls onReorder when move-down clicked (AC-3)", () => {
+  it("calls onReorder when move-down clicked", () => {
     const onReorder = vi.fn();
     render(
       <PortfolioCompositionPanel
@@ -139,7 +139,7 @@ describe("PortfolioCompositionPanel", () => {
     expect(onReorder).toHaveBeenCalledWith(0, 1);
   });
 
-  it("calls onRemove when remove button clicked (AC-3)", () => {
+  it("calls onRemove when remove button clicked", () => {
     const onRemove = vi.fn();
     render(
       <PortfolioCompositionPanel
@@ -160,7 +160,7 @@ describe("PortfolioCompositionPanel", () => {
     expect(onRemove).toHaveBeenCalledWith(0);
   });
 
-  it("expands parameter editor when expand button clicked (AC-2)", () => {
+  it("expands parameter editor when expand button clicked", () => {
     render(
       <PortfolioCompositionPanel
         templates={mockTemplates}
@@ -187,11 +187,11 @@ describe("PortfolioCompositionPanel", () => {
 });
 
 // ============================================================================
-// Story 27.3: Show actual parameter values inline in policy cards
+// Show actual parameter values inline in policy cards
 // ============================================================================
 
-describe("Story 27.3: PortfolioCompositionPanel", () => {
-  describe("Collapsed card parameter summaries (AC-1, AC-2)", () => {
+describe("PortfolioCompositionPanel", () => {
+  describe("Collapsed card parameter summaries", () => {
     it("should show actual parameter values in collapsed card for editableParameterGroups", () => {
       const compositionWithEditableGroups: CompositionEntry[] = [
         {
@@ -273,7 +273,7 @@ describe("Story 27.3: PortfolioCompositionPanel", () => {
       expect(container.textContent).toContain("15000 €");
     });
 
-    it("should truncate parameter summaries with 4+ parameters (AC-1)", () => {
+    it("should truncate parameter summaries with 4+ parameters", () => {
       const compositionWithManyParams: CompositionEntry[] = [
         {
           templateId: "carbon-tax-complex",
@@ -324,7 +324,7 @@ describe("Story 27.3: PortfolioCompositionPanel", () => {
     });
   });
 
-  describe("Click-to-preview affordance (AC-3, AC-6)", () => {
+  describe("Click-to-preview affordance", () => {
     // Mock scrollIntoView before all tests in this describe block
     beforeEach(() => {
       Element.prototype.scrollIntoView = vi.fn();
@@ -522,7 +522,7 @@ describe("Story 27.3: PortfolioCompositionPanel", () => {
     });
   });
 
-  describe("Empty states and default values (AC-2, AC-5)", () => {
+  describe("Empty states and default values", () => {
     it("should show '—' for missing parameter values in populated groups", () => {
       const compositionWithMissingValues: CompositionEntry[] = [
         {
@@ -701,11 +701,11 @@ describe("Story 27.3: PortfolioCompositionPanel", () => {
 });
 
 // ============================================================================
-// Story 25.2: Category badges and duplicate instances
+// Category badges and duplicate instances
 // ============================================================================
 
-describe("Story 25.2: PortfolioCompositionPanel", () => {
-  describe("Category badges in composition panel (AC-4)", () => {
+describe("PortfolioCompositionPanel", () => {
+  describe("Category badges in composition panel", () => {
     const mockCategories = [
       {
         id: "carbon",
@@ -846,7 +846,7 @@ describe("Story 25.2: PortfolioCompositionPanel", () => {
     });
   });
 
-  describe("instanceId support (AC-5, AC-6)", () => {
+  describe("instanceId support", () => {
     it("should support instanceId in CompositionEntry", () => {
       const entryWithInstanceId: CompositionEntry = {
         templateId: "carbon-tax-flat",
@@ -917,11 +917,11 @@ describe("Story 25.2: PortfolioCompositionPanel", () => {
 });
 
 // ============================================================================
-// Story 27.4: Side-by-side functional equivalence test (AC-1, AC-6)
+// Side-by-side functional equivalence test
 // ============================================================================
 
-describe("Story 27.4: PortfolioCompositionPanel — functional equivalence", () => {
-  describe("AC-1, AC-6: Template and from-scratch policies have identical visual treatment", () => {
+describe("PortfolioCompositionPanel — functional equivalence", () => {
+  describe("Template and from-scratch policies have identical visual treatment", () => {
     it("should show both template and from-scratch policies with identical controls", () => {
       const templatePolicy: CompositionEntry = {
         templateId: "carbon-tax-flat",

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * Unit tests for PopulationProfiler — Story 20.4.
+ * Unit tests for PopulationProfiler.
  *
  * Tests:
  * - Column list renders all columns from profile data
@@ -29,7 +29,7 @@ beforeEach(() => {
 // Tests
 // ============================================================================
 
-describe("PopulationProfiler — Story 20.4", () => {
+describe("PopulationProfiler", () => {
   const defaultProps = {
     profile: mockPopulationProfile,
     onCrosstabRequest: vi.fn(),

@@ -2,7 +2,7 @@
 // Copyright 2026 Lucas Vivier
 /** Shared chart color palette and styling constants.
  *
- * Story 18.8: Chart polish and color palette refinement.
+ * Chart polish and color palette refinement.
  *
  * Centralizes all Recharts styling to ensure visual consistency across
  * charts.

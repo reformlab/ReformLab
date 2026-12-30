@@ -7,7 +7,7 @@ Flow:
 4) Baseline + reform runs
 5) Indicator + comparison
 6) CSV + Parquet export
-7) Evidence model verification (Story 21.8 / AC4)
+7) Evidence model verification
 """
 
 from __future__ import annotations
@@ -254,7 +254,7 @@ def main() -> int:
         raise SmokeTestError("Parquet export succeeded but did not return attachment headers")
     print("[smoke] parquet export ok")
 
-    # 7) Evidence model verification (Story 21.8 / AC4)
+    # 7) Evidence model verification
     # Test population listing includes evidence fields
     _, populations_data, _ = _request(
         method="GET",
@@ -266,7 +266,7 @@ def main() -> int:
     populations = populations_data.get("populations", [])
     if not isinstance(populations, list):
         raise SmokeTestError("Invalid populations payload shape")
-    # Check that ALL populations include evidence fields (Story 21.8 / AC4)
+    # Check that ALL populations include evidence fields
     for i, pop in enumerate(populations):
         if not isinstance(pop, dict):
             raise SmokeTestError(f"Population entry {i} must be an object")

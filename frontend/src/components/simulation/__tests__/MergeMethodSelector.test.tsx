@@ -8,7 +8,7 @@ import { mockMergeMethods } from "@/__tests__/mock-library";
 describe("MergeMethodSelector", () => {
   const noop = () => {};
 
-  it("renders the merge methods (AC-3)", () => {
+  it("renders the merge methods", () => {
     render(
       <MergeMethodSelector
         methods={mockMergeMethods}
@@ -21,7 +21,7 @@ describe("MergeMethodSelector", () => {
     expect(screen.getByText("Conditional Sampling")).toBeInTheDocument();
   });
 
-  it("shows plain-language description for selected method (AC-3)", () => {
+  it("shows plain-language description for selected method", () => {
     render(
       <MergeMethodSelector
         methods={mockMergeMethods}
@@ -36,7 +36,7 @@ describe("MergeMethodSelector", () => {
     expect(screen.getByText(/Trade-off/)).toBeInTheDocument();
   });
 
-  it("calls onSelectMethod with the method id when clicked (AC-3)", () => {
+  it("calls onSelectMethod with the method id when clicked", () => {
     const onSelect = vi.fn();
     render(
       <MergeMethodSelector
@@ -51,7 +51,7 @@ describe("MergeMethodSelector", () => {
     expect(onSelect).toHaveBeenCalledWith("conditional");
   });
 
-  it("marks the selected method button as pressed (AC-3)", () => {
+  it("marks the selected method button as pressed", () => {
     render(
       <MergeMethodSelector
         methods={mockMergeMethods}

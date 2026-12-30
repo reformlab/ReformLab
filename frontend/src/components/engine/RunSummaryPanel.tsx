@@ -4,8 +4,6 @@
  *
  * Compact read-only summary of what will be computed: scenario name, portfolio,
  * population(s), time horizon, investment decisions, seed, and estimated runs.
- *
- * Story 20.5 — AC-3.
  */
 
 import type { WorkspaceScenario } from "@/types/workspace";

@@ -104,8 +104,8 @@ describe("ParameterRow", () => {
     expect(screen.getByText("-10%")).toBeInTheDocument();
   });
 
-  // Story 22.2: Denser parameter typography
-  describe("Story 22.2: Typography density", () => {
+  // Denser parameter typography
+  describe("Typography density", () => {
     it("parameter label uses text-xs (denser than text-sm)", () => {
       const { container } = render(<ParameterRow parameter={sliderParam} value={44} onChange={vi.fn()} />);
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * Unit tests for run-labels.ts — Story 27.10, AC-12.
+ * Unit tests for run-labels.ts.
  */
 
 import { describe, it, expect } from "vitest";

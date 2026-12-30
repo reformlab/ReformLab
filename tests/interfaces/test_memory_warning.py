@@ -2,7 +2,7 @@
 # Copyright 2026 Lucas Vivier
 """Integration tests for memory warning flow.
 
-Story 7.2: Warn Before Exceeding Memory Limits
+Warn Before Exceeding Memory Limits
 
 Tests:
 - Large population triggers warning via run_scenario()

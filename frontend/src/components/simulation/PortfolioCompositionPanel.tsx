@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * Portfolio Composition Panel (Story 17.2, AC-2, AC-3).
+ * Portfolio Composition Panel.
  *
  * Ordered list of selected templates as cards with:
  * - Move-up / move-down buttons (arrow buttons, no DnD library)
@@ -9,21 +9,21 @@
  * - Expand/collapse for inline parameter editing
  * - ParameterRow editing when expanded
  *
- * Per AC-3, move-up is disabled for first item, move-down for last.
+ * Move-up is disabled for first item, move-down for last.
  *
- * Story 25.2: Category badges and duplicate instance support.
- * Story 25.3: From-scratch policies with policy_type and category_id fields.
- * Story 27.3: Show actual parameter values inline in policy cards.
- * Story 27.4: Unified PolicyCard component for all policy sources.
+ * Category badges and duplicate instance support.
+ * From-scratch policies with policy_type and category_id fields.
+ * Show actual parameter values inline in policy cards.
+ * Unified PolicyCard component for all policy sources.
  */
 
 import { useState, useEffect, useCallback } from "react";
 import { PolicyCard } from "@/components/simulation/PolicyCard";
 import type { Template, Parameter } from "@/types/library";
 import { normalizePolicyType } from "@/utils/policyTypes";
-// Story 27.11: Import CompositionEntry from api/types (moved from PortfolioCompositionPanel)
+// Import CompositionEntry from api/types (moved from PortfolioCompositionPanel)
 import type { CompositionEntry, Category } from "@/api/types";
-// Story 25.6: Import validation error type
+// Import validation error type
 import type { PolicyValidationError } from "@/components/simulation/portfolioValidation";
 
 interface PortfolioCompositionPanelProps {
@@ -40,23 +40,23 @@ interface PortfolioCompositionPanelProps {
    * Defaults to 1.
    */
   minimumPolicies?: number;
-  /** Story 25.2: Categories for category badge display */
+  /** Categories for category badge display */
   categories?: Category[] | null;
-  /** Story 25.3: Instance ID to auto-expand on mount (for newly created policies) */
+  /** Instance ID to auto-expand on mount (for newly created policies) */
   autoExpandInstanceId?: string | null;
-  /** Story 25.4: Index of card in edit-groups mode (null = none) */
+  /** Index of card in edit-groups mode (null = none) */
   editGroupsIndex?: number | null;
-  /** Story 25.4: Callback to toggle edit-groups mode */
+  /** Callback to toggle edit-groups mode */
   onToggleEditGroups?: (index: number) => void;
-  /** Story 25.4: Callback to rename a group */
+  /** Callback to rename a group */
   onGroupRename?: (policyIndex: number, groupId: string, newName: string) => void;
-  /** Story 25.4: Callback to add a new group */
+  /** Callback to add a new group */
   onAddGroup?: (policyIndex: number) => void;
-  /** Story 25.4: Callback to delete a group */
+  /** Callback to delete a group */
   onDeleteGroup?: (policyIndex: number, groupId: string) => void;
-  /** Story 25.4: Callback to move parameter between groups */
+  /** Callback to move parameter between groups */
   onMoveParameter?: (policyIndex: number, paramId: string, fromGroupId: string, toGroupId: string) => void;
-  /** Story 25.6: Validation errors for policies in the composition */
+  /** Validation errors for policies in the composition */
   validationErrors?: PolicyValidationError[];
 }
 
@@ -79,10 +79,10 @@ export function PortfolioCompositionPanel({
   onMoveParameter,
   validationErrors = [],
 }: PortfolioCompositionPanelProps) {
-  // Story 27.4: Track expanded indices as a Set for parent-controlled expand state
+  // Track expanded indices as a Set for parent-controlled expand state
   const [expandedIndices, setExpandedIndices] = useState<Set<number>>(new Set());
 
-  // Story 25.3: Auto-expand the newly created policy when autoExpandInstanceId changes
+  // Auto-expand the newly created policy when autoExpandInstanceId changes
   useEffect(() => {
     if (autoExpandInstanceId !== null) {
       const index = composition.findIndex((c) => c.instanceId === autoExpandInstanceId);
@@ -136,7 +136,7 @@ export function PortfolioCompositionPanel({
         const isExpanded = expandedIndices.has(index);
         const schemas = parameterSchemas[entry.templateId] ?? [];
 
-        // Story 25.6: Check if this policy has validation errors
+        // Check if this policy has validation errors
         const policyError = validationErrors.find((err) => err.policyIndex === index);
 
         return (

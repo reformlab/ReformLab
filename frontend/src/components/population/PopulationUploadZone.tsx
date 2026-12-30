@@ -3,10 +3,8 @@
 /**
  * PopulationUploadZone — drag-and-drop file upload with schema validation report.
  *
- * Story 20.4 AC-4 acceptance mode: schema validation is client-side (no backend).
- * The real upload path (POST /api/populations/upload) is wired in Story 20.7.
- *
- * Story 20.4 — AC-4.
+ * Schema validation is client-side (no backend).
+ * The real upload path (POST /api/populations/upload) is not called yet.
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -34,7 +32,7 @@ export interface PopulationUploadZoneProps {
 type UploadState = "idle" | "dragging" | "processing" | "validated" | "error";
 
 // ============================================================================
-// Client-side schema validation (Story 20.4 mode — no backend)
+// Client-side schema validation, without the server
 // ============================================================================
 
 async function readCsvHeader(file: File): Promise<string[]> {
@@ -63,8 +61,8 @@ async function simulateSchemaValidation(file: File): Promise<PopulationUploadRes
       columns = [];
     }
   } else if (file.name.endsWith(".parquet")) {
-    // Client-side Parquet schema parsing is not supported in Story 20.4 mode.
-    // Assume the file is valid; Story 20.7 performs real schema validation via the API.
+    // Client-side Parquet schema parsing is not supported.
+    // Assume the file is valid; the server checks it for real.
     return {
       id: `uploaded-${Date.now()}`,
       name: file.name.replace(/\.(csv|parquet)$/i, ""),
@@ -226,7 +224,7 @@ export function PopulationUploadZone({ onClose, onConfirm }: PopulationUploadZon
       source: "upload",
       year: new Date().getFullYear(),
       origin: "uploaded",
-      // Story 21.2 / AC3: Canonical evidence fields for uploaded populations
+      // Canonical evidence fields for uploaded populations
       canonical_origin: "synthetic-public",
       access_mode: "bundled",
       trust_status: "exploratory",

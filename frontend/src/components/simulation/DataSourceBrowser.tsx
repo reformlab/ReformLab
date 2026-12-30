@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/** Data source browser for the Data Fusion Workbench (Story 17.1, AC-1, AC-2). */
+/** Data source browser for the Data Fusion Workbench. */
 
 import { useState } from "react";
 import { Search, ExternalLink, ChevronDown, ChevronUp, Eye, BarChart3 } from "lucide-react";

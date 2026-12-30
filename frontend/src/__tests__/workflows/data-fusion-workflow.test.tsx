@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * Data Fusion Workbench — workflow integration tests (Story 17.8, AC-1, AC-3, AC-4).
+ * Data Fusion Workbench — workflow integration tests.
  *
  * Exercises the complete multi-step journey:
  *   Source Selection → Variable Review → Method Selection → Generation → Preview
@@ -50,7 +50,7 @@ describe("Data Fusion workflow", () => {
     vi.clearAllMocks();
   });
 
-  describe("Task 2.2 — completes full workflow: sources → overlap → method → generate → preview", () => {
+  describe("completes full workflow: sources → overlap → method → generate → preview", () => {
     it("generates population and shows preview after full workflow", async () => {
       const onPopulationGenerated = vi.fn();
       vi.mocked(generatePopulation).mockResolvedValueOnce(mockGenerationResult());
@@ -86,7 +86,7 @@ describe("Data Fusion workflow", () => {
     });
   });
 
-  describe("Task 2.3 — shows error when generation fails", () => {
+  describe("shows error when generation fails", () => {
     it("displays error state when generatePopulation rejects", async () => {
       vi.mocked(generatePopulation).mockRejectedValueOnce(
         new ApiError({
@@ -117,13 +117,13 @@ describe("Data Fusion workflow", () => {
         expect(screen.getByLabelText("Generation failed")).toBeInTheDocument();
       });
       expect(vi.mocked(generatePopulation)).toHaveBeenCalledOnce();
-      // Verify what/why/fix content is rendered (AC-3: regression detection)
+      // Verify what/why/fix content is rendered
       expect(screen.getByText("Population generation failed")).toBeInTheDocument();
       expect(screen.getByText("Incompatible variable schemas between sources")).toBeInTheDocument();
     });
   });
 
-  describe("Task 2.4 — enforces minimum 2 source selection before advancing", () => {
+  describe("enforces minimum 2 source selection before advancing", () => {
     it("keeps Next disabled with 0 sources and enables it after 2nd selection", async () => {
       const user = userEvent.setup();
       renderWorkbench();
@@ -146,7 +146,7 @@ describe("Data Fusion workflow", () => {
     });
   });
 
-  describe("Task 2.5 — allows navigating back through completed steps", () => {
+  describe("allows navigating back through completed steps", () => {
     it("navigates back through steps preserving selections", async () => {
       const user = userEvent.setup();
       renderWorkbench();

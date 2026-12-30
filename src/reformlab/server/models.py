@@ -14,7 +14,7 @@ from typing import Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, computed_field, field_validator, model_validator
 
-# Story 21.2 / AC7: Import canonical evidence literal types from reformlab.data
+# Import canonical evidence literal types from reformlab.data
 from reformlab.data import (
     DataAssetAccessMode,
     DataAssetOrigin,
@@ -22,7 +22,7 @@ from reformlab.data import (
 )
 from reformlab.templates.carbon_tax.current_law import ComparisonPoint
 
-# Story 24.1 / AC-1: Runtime availability literal type
+# Runtime availability literal type
 RuntimeAvailability = Literal["live_ready", "live_unavailable"]
 
 _SAFE_IDENTIFIER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
@@ -209,7 +209,7 @@ class ErrorResponse(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Data fusion models — Story 17.1
+# Data fusion models
 # ---------------------------------------------------------------------------
 
 
@@ -248,7 +248,7 @@ class ColumnInfo(BaseModel):
 class DataSourceItem(BaseModel):
     """Metadata for a single data source dataset.
 
-    Story 21.2 / AC5: Includes evidence classification fields for data fusion sources.
+    Includes evidence classification fields for data fusion sources.
     """
 
     id: str
@@ -258,8 +258,8 @@ class DataSourceItem(BaseModel):
     variable_count: int
     record_count: int | None = None
     source_url: str
-    # Story 21.2 / AC5, AC7: Evidence classification fields using canonical Literal types
-    # Story 21.2 code review fix: Removed defaults for Literal types - must be explicit
+    # Evidence classification fields using canonical Literal types
+    # Removed defaults for Literal types - must be explicit
     origin: DataAssetOrigin  # All current providers are open-official
     access_mode: DataAssetAccessMode  # All current providers are fetched
     trust_status: DataAssetTrustStatus  # Official sources are production-safe
@@ -359,15 +359,15 @@ class GeneratePopulationResponse(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Portfolio models — Story 17.2
+# Portfolio models
 # ---------------------------------------------------------------------------
 
 
 class PortfolioPolicyRequest(BaseModel):
     """A single policy entry in a portfolio create/update request.
 
-    Story 25.3: Added optional policy_type, category_id, and parameter_groups for from-scratch policies.
-    Story 25.4: Added optional editable_parameter_groups for editable parameter groups.
+    Added optional policy_type, category_id, and parameter_groups for from-scratch policies.
+    Added optional editable_parameter_groups for editable parameter groups.
     """
 
     model_config = {"from_attributes": True, "extra": "forbid"}
@@ -378,10 +378,10 @@ class PortfolioPolicyRequest(BaseModel):
     thresholds: list[dict[str, Any]] = []
     covered_categories: list[str] = []
     extra_params: dict[str, Any] = {}
-    # Story 25.3: Optional fields for from-scratch policies
+    # Optional fields for from-scratch policies
     category_id: str | None = None  # Category ID for from-scratch policies
     parameter_groups: list[str] = []  # Parameter groups for from-scratch policies
-    # Story 25.4: Editable parameter groups (optional for backward compatibility)
+    # Editable parameter groups (optional for backward compatibility)
     # Each group: {"id": str, "name": str, "parameter_ids": list[str]}
     editable_parameter_groups: list[dict[str, Any]] | None = None
 
@@ -425,8 +425,8 @@ class ValidatePortfolioResponse(BaseModel):
 
 
 class PortfolioPolicyItem(BaseModel):
-    """Story 25.3: Added optional category_id and parameter_groups for from-sscratch policies.
-    Story 25.4: Added optional editable_parameter_groups for editable parameter groups.
+    """Added optional category_id and parameter_groups for from-sscratch policies.
+    Added optional editable_parameter_groups for editable parameter groups.
     """
 
     model_config = {"from_attributes": True}
@@ -434,9 +434,9 @@ class PortfolioPolicyItem(BaseModel):
     policy_type: str
     rate_schedule: dict[str, float]
     parameters: dict[str, Any]
-    category_id: str | None = None  # Story 25.3: Category ID for from-scratch policies
-    parameter_groups: list[str] = []  # Story 25.3: Parameter groups for from-scratch policies
-    # Story 25.4: Editable parameter groups (optional for backward compatibility)
+    category_id: str | None = None  # Category ID for from-scratch policies
+    parameter_groups: list[str] = []  # Parameter groups for from-scratch policies
+    # Editable parameter groups (optional for backward compatibility)
     # Each group: {"id": str, "name": str, "parameter_ids": list[str]}
     editable_parameter_groups: list[dict[str, Any]] | None = None
 
@@ -459,7 +459,7 @@ class PortfolioListItem(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Result models — Story 17.3
+# Result models
 # ---------------------------------------------------------------------------
 
 
@@ -510,7 +510,7 @@ class ResultDetailResponse(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Portfolio comparison models — Story 17.4
+# Portfolio comparison models
 # ---------------------------------------------------------------------------
 
 
@@ -560,21 +560,21 @@ class InvestmentDecisionsResponse(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Population explorer models — Story 20.7
+# Population explorer models
 # ---------------------------------------------------------------------------
 
 
 class PopulationLibraryItem(BaseModel):
     """Extended population item with dual-field evidence classification.
 
-    Story 21.2 / AC1: Preserves legacy origin for UI behavior compatibility
-    while adding canonical evidence governance from Story 21.1.
+    Preserves legacy origin for UI behavior compatibility
+    while adding canonical evidence governance.
 
     Dual-field design:
     - Legacy origin field: Preserved for edit/delete button visibility and backward compatibility
     - Canonical fields: Added for evidence governance (canonical_origin, access_mode, trust_status)
 
-    Story 21.4 / AC5: Added is_synthetic boolean field for easier UI filtering.
+    Added is_synthetic boolean field for easier UI filtering.
     """
 
     id: str
@@ -584,7 +584,7 @@ class PopulationLibraryItem(BaseModel):
     year: int  # 0 when the file does not say
     # Legacy field preserved for UI compatibility (edit/delete button logic)
     origin: Literal["built-in", "generated", "uploaded"]
-    # Story 21.2 / AC1, AC7: New canonical fields for evidence governance
+    # New canonical fields for evidence governance
     canonical_origin: DataAssetOrigin  # "open-official" | "synthetic-public"
     access_mode: DataAssetAccessMode  # "bundled" | "fetched"
     trust_status: DataAssetTrustStatus  # "production-safe" | "exploratory" | ...
@@ -595,7 +595,7 @@ class PopulationLibraryItem(BaseModel):
 
     @computed_field
     def is_synthetic(self) -> bool:
-        """Story 21.4 / AC5: Computed field - True if canonical_origin is synthetic-public."""
+        """Computed field - True if canonical_origin is synthetic-public."""
         return bool(self.canonical_origin == "synthetic-public")
 
 
@@ -698,15 +698,12 @@ class PopulationUploadResponse(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Population comparison models — Story 21.4
+# Population comparison models
 # ---------------------------------------------------------------------------
 
 
 class NumericColumnComparison(BaseModel):
-    """Comparison of a single numeric column between observed and synthetic populations.
-
-    Story 21.4 / AC3, AC8.
-    """
+    """Comparison of a single numeric column between observed and synthetic populations."""
 
     column_name: str
     observed_mean: float
@@ -725,10 +722,7 @@ class NumericColumnComparison(BaseModel):
 
 
 class PopulationComparisonResponse(BaseModel):
-    """Response for GET /api/populations/compare.
-
-    Story 21.4 / AC4, AC8.
-    """
+    """Response for GET /api/populations/compare."""
 
     observed_asset_id: str
     synthetic_asset_id: str

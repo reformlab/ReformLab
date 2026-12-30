@@ -1,9 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
 """Tests for DataAssetDescriptor frozen dataclass.
-
-Story 21.1 - implement-canonical-evidence-asset-descriptor-and-current-phase-source-matrix.
-AC1, AC7, AC12, AC14: Construction, JSON round-trip, validation, frozen immutability.
+Construction, JSON round-trip, validation, frozen immutability.
 """
 
 from __future__ import annotations
@@ -17,7 +15,7 @@ from reformlab.data.errors import EvidenceAssetError
 class TestDataAssetDescriptorConstruction:
     """Tests for DataAssetDescriptor construction with all field combinations.
 
-    Story 21.1 / AC1: Required fields, optional fields with defaults.
+    Required fields, optional fields with defaults.
     """
 
     def test_create_with_all_required_fields_only(self) -> None:
@@ -92,7 +90,7 @@ class TestDataAssetDescriptorConstruction:
 class TestDataAssetDescriptorValidation:
     """Tests for DataAssetDescriptor validation in __post_init__.
 
-    Story 21.1 / AC7, AC14: Validation of required fields, literal values,
+    Validation of required fields, literal values,
     and cross-field combinations.
     """
 
@@ -177,7 +175,7 @@ class TestDataAssetDescriptorValidation:
     def test_reserved_origin_synthetic_internal_raises_error(self) -> None:
         """Given synthetic-internal origin, when created, then raises EvidenceAssetError.
 
-        Story 21.1 / AC14: Reserved values raise error in current phase.
+        Reserved values raise error in current phase.
         """
         with pytest.raises(
             EvidenceAssetError,
@@ -196,7 +194,7 @@ class TestDataAssetDescriptorValidation:
     def test_reserved_origin_restricted_raises_error(self) -> None:
         """Given restricted origin, when created, then raises EvidenceAssetError.
 
-        Story 21.1 / AC14: Reserved values raise error in current phase.
+        Reserved values raise error in current phase.
         """
         with pytest.raises(
             EvidenceAssetError,
@@ -215,7 +213,7 @@ class TestDataAssetDescriptorValidation:
     def test_reserved_access_mode_deferred_user_connector_raises_error(self) -> None:
         """Given deferred-user-connector access_mode, when created, then raises EvidenceAssetError.
 
-        Story 21.1 / AC14: Reserved values raise error in current phase.
+        Reserved values raise error in current phase.
         """
         with pytest.raises(
             EvidenceAssetError,
@@ -234,7 +232,7 @@ class TestDataAssetDescriptorValidation:
     def test_unsupported_combination_open_official_production_safe_bundled_allowed(self) -> None:
         """Given open-official/bundled/production-safe, when created, then succeeds.
 
-        Story 21.1 / AC14: Current-phase supported combinations table.
+        Current-phase supported combinations table.
         """
         descriptor = DataAssetDescriptor(
             asset_id="test",
@@ -251,7 +249,7 @@ class TestDataAssetDescriptorValidation:
     def test_unsupported_combination_synthetic_public_production_safe_raises_error(self) -> None:
         """Given synthetic-public/production-safe, when created, then raises EvidenceAssetError.
 
-        Story 21.1 / AC14: synthetic-public cannot be production-safe in current phase.
+        Synthetic-public cannot be production-safe in current phase.
         """
         with pytest.raises(EvidenceAssetError, match="is not a supported combination"):
             DataAssetDescriptor(
@@ -268,7 +266,7 @@ class TestDataAssetDescriptorValidation:
 class TestDataAssetDescriptorJsonRoundTrip:
     """Tests for JSON serialization and deserialization.
 
-    Story 21.1 / AC7: to_json() and from_json() with full validation.
+    to_json() and from_json() with full validation.
     """
 
     def test_to_json_minimal_descriptor(self) -> None:
@@ -482,7 +480,7 @@ class TestDataAssetDescriptorJsonRoundTrip:
 class TestDataAssetDescriptorFrozen:
     """Tests for frozen dataclass immutability.
 
-    Story 21.1 / AC1: Frozen dataclass prevents mutation.
+    Frozen dataclass prevents mutation.
     """
 
     def test_frozen_cannot_modify_required_field(self) -> None:
@@ -541,7 +539,7 @@ class TestDataAssetDescriptorFrozen:
 def exploratory_synthetic_descriptor() -> DataAssetDescriptor:
     """Valid exploratory synthetic-public bundled descriptor.
 
-    Story 21.1 / AC1: Example fixture for testing.
+    Example fixture for testing.
     """
     return DataAssetDescriptor(
         asset_id="reformlab-fr-synthetic-2024",
@@ -562,7 +560,7 @@ def exploratory_synthetic_descriptor() -> DataAssetDescriptor:
 def production_safe_open_official_descriptor() -> DataAssetDescriptor:
     """Valid production-safe open-official fetched descriptor.
 
-    Story 21.1 / AC1: Example fixture for testing.
+    Example fixture for testing.
     """
     return DataAssetDescriptor(
         asset_id="insee-fideli-2021",
@@ -584,7 +582,7 @@ def production_safe_open_official_descriptor() -> DataAssetDescriptor:
 def demo_only_descriptor() -> DataAssetDescriptor:
     """Valid demo-only descriptor.
 
-    Story 21.1 / AC1: Example fixture for testing.
+    Example fixture for testing.
     """
     return DataAssetDescriptor(
         asset_id="demo-population",

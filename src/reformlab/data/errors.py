@@ -5,7 +5,7 @@
 This module defines explicit error types for evidence asset operations:
 - EvidenceAssetError: Validation failures for DataAssetDescriptor
 
-Story 21.1 / FR: Trust-governed open & synthetic evidence foundation.
+Trust-governed open & synthetic evidence foundation.
 """
 
 from __future__ import annotations
@@ -20,8 +20,6 @@ class EvidenceAssetError(Exception):
 
     Error messages follow the pattern:
     "DataAssetDescriptor validation failed: {field_name} {issue} - {fix_suggestion}"
-
-    Story 21.1 / AC8, AC14.
     """
 
     pass

@@ -10,10 +10,8 @@ Every dataset — institutional or user-supplied — can be described declarativ
 with a ``DatasetDescriptor``.
 
 This module also defines the canonical evidence asset descriptor (``DataAssetDescriptor``)
-for trust-governed open & synthetic evidence foundation. See Story 21.1 and
+for trust-governed open & synthetic evidence foundation. See
 synthetic-data-decision-document-2026-03-23.md for the full evidence taxonomy.
-
-Story 21.1 - implement-canonical-evidence-asset-descriptor-and-current-phase-source-matrix.
 """
 
 from __future__ import annotations
@@ -27,7 +25,6 @@ from reformlab.data.errors import EvidenceAssetError
 # ============================================================================
 # Evidence Classification Literal Types
 # ============================================================================
-# Story 21.1 / AC2, AC3, AC4, AC5, AC6
 #
 # These literal types define the evidence taxonomy from the synthetic data
 # decision document (Section 3.2). They classify data assets by origin,
@@ -49,8 +46,6 @@ Values:
 - ``"synthetic-public"``: Public synthetic datasets from trusted external producers
 - ``"synthetic-internal"``: Internally generated synthetic assets (future phase)
 - ``"restricted"``: Access-controlled data (future phase)
-
-Story 21.1 / AC2.
 """
 
 DataAssetAccessMode = Literal[
@@ -64,8 +59,6 @@ Values:
 - ``"bundled"``: Distributed with the product or repository
 - ``"fetched"``: Obtained automatically from public sources
 - ``"deferred-user-connector"``: Reserved for future restricted-data integration
-
-Story 21.1 / AC3.
 """
 
 DataAssetTrustStatus = Literal[
@@ -83,8 +76,6 @@ Values:
 - ``"demo-only"``: Example data, not for analysis
 - ``"validation-pending"``: Requires validation dossier before production use
 - ``"not-for-public-inference"``: Internal use, cannot be used for public claims
-
-Story 21.1 / AC4.
 """
 
 DataAssetClass = Literal[
@@ -100,8 +91,6 @@ Values:
 - ``"exogenous"``: Observed/projected context inputs (prices, rates, costs)
 - ``"calibration"``: Fit the model to observed reality
 - ``"validation"``: Test the model against independent observations
-
-Story 21.1 / AC5.
 """
 
 # Runtime validation constants (single source of truth from Literal types)
@@ -111,7 +100,7 @@ _VALID_ACCESS_MODES = get_args(DataAssetAccessMode)
 _VALID_TRUST_STATUSES = get_args(DataAssetTrustStatus)
 _VALID_DATA_CLASSES = get_args(DataAssetClass)
 
-# Current-phase supported combinations (Story 21.1 / AC14)
+# Current-phase supported combinations
 #
 # These combinations are supported in the current phase. Reserved values
 # (synthetic-internal, restricted, deferred-user-connector) are not yet
@@ -262,7 +251,6 @@ class DatasetDescriptor:
 # ============================================================================
 # Evidence Asset Descriptor
 # ============================================================================
-# Story 21.1 / AC1, AC7, AC14
 
 
 @dataclass(frozen=True)
@@ -312,8 +300,6 @@ class DataAssetDescriptor:
         Known quality issues or limitations.
     references : tuple[str, ...]
         URLs to documentation, methodology papers, or source materials.
-
-    Story 21.1 / AC1.
     """
 
     # Required fields
@@ -342,8 +328,6 @@ class DataAssetDescriptor:
         """Validate required fields, literal values, and cross-field combinations.
 
         Raises EvidenceAssetError with actionable message if validation fails.
-
-        Story 21.1 / AC7, AC14.
         """
         # Validate required fields are non-empty strings
         for field_name in ("asset_id", "name", "description"):
@@ -379,7 +363,7 @@ class DataAssetDescriptor:
                 f"is not a valid DataAssetClass - use one of {_VALID_DATA_CLASSES}"
             )
 
-        # Validate current-phase supported combinations (AC14)
+        # Validate current-phase supported combinations
         # Reserved values raise EvidenceAssetError in current phase
         if self.origin in ("synthetic-internal", "restricted"):
             raise EvidenceAssetError(
@@ -421,8 +405,6 @@ class DataAssetDescriptor:
 
         Returns a dict with only non-empty fields. Empty strings, empty tuples,
         and default bool values are omitted to keep JSON compact.
-
-        Story 21.1 / AC7.
 
         Returns
         -------
@@ -471,8 +453,6 @@ class DataAssetDescriptor:
 
         Validates all fields and raises EvidenceAssetError with actionable
         message on any failure.
-
-        Story 21.1 / AC7.
 
         Parameters
         ----------

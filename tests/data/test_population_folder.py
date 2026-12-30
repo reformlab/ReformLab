@@ -137,7 +137,7 @@ class TestLoadPopulationFolderErrors:
     ) -> None:
         """Missing source.json (and descriptor.json) raises IngestionError.
 
-        Story 21.4 / AC2: Updated to expect new error message that mentions
+        Updated to expect new error message that mentions
         both descriptor.json and source.json as valid options.
         """
         folder = tmp_path / "dataset"

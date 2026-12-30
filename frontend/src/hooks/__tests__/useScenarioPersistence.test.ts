@@ -2,7 +2,6 @@
 // Copyright 2026 Lucas Vivier
 /**
  * Unit tests for scenario persistence utilities.
- * Story 20.2 — Task 2, Task 7.2.
  */
 
 import { beforeEach, describe, expect, it } from "vitest";
@@ -44,7 +43,7 @@ function makeScenario(overrides: Partial<WorkspaceScenario> = {}): WorkspaceScen
     },
     policyType: "carbon-tax",
     lastRunId: null,
-    stageTouched: {},  // Story 27.6: New scenarios have stageTouched
+    stageTouched: {},  // New scenarios have stageTouched
     ...overrides,
   };
 }

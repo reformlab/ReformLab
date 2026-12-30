@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * Unit tests for naming.ts utilities — Story 22.3.
+ * Unit tests for naming.ts utilities.
  *
  * Tests:
  * - slugify() with various edge cases
@@ -52,7 +52,7 @@ const mockPopulations: Population[] = [
   { id: "eu-silc-2022", name: "EU-SILC France Extract 2022", households: 50_000, source: "Eurostat", year: 2022 },
 ];
 
-// Story 27.9: Mock categories for type-category naming
+// Mock categories for type-category naming
 const mockCategories: Category[] = [
   { id: "carbon-emissions", label: "Carbon Emissions", columns: [], compatible_types: ["tax"], formula_explanation: "", description: "" },
   { id: "vehicle-emissions", label: "Vehicle Emissions", columns: [], compatible_types: ["tax", "subsidy"], formula_explanation: "", description: "" },
@@ -60,7 +60,7 @@ const mockCategories: Category[] = [
   { id: "income", label: "Income", columns: [], compatible_types: ["tax", "transfer"], formula_explanation: "", description: "" },
 ];
 
-// Story 27.9: Templates with category_id for testing
+// Templates with category_id for testing
 const mockTemplatesWithCategories: Template[] = [
   { id: "carbon-tax-flat", name: "Carbon Tax — Flat Rate", type: "carbon-tax", parameterCount: 8, description: "Flat carbon tax", parameterGroups: ["Rates"], runtime_availability: "live_ready", availability_reason: null, category_id: "carbon-emissions" },
   { id: "carbon-tax-progressive", name: "Carbon Tax — Progressive", type: "carbon-tax", parameterCount: 12, description: "Progressive carbon tax", parameterGroups: ["Rates"], runtime_availability: "live_ready", availability_reason: null, category_id: "carbon-emissions" },
@@ -79,7 +79,7 @@ const makeComposition = (templateIds: string[]): CompositionEntry[] =>
     };
   });
 
-// Story 27.9: Helper to create composition with from-scratch policy
+// Helper to create composition with from-scratch policy
 const makeFromScratchComposition = (policyType: string, categoryId: string): CompositionEntry[] => [
   {
     instanceId: "test", templateId: "",
@@ -391,7 +391,7 @@ describe("generatePortfolioCloneName()", () => {
 });
 
 // ============================================================================
-// Story 27.9: extractTypeAndCategory() tests
+// extractTypeAndCategory() tests
 // ============================================================================
 
 describe("extractTypeAndCategory()", () => {
@@ -470,7 +470,7 @@ describe("extractTypeAndCategory()", () => {
 });
 
 // ============================================================================
-// Story 27.9: getDominantCategory() tests
+// getDominantCategory() tests
 // ============================================================================
 
 describe("getDominantCategory()", () => {
@@ -510,10 +510,10 @@ describe("getDominantCategory()", () => {
 });
 
 // ============================================================================
-// Story 27.9: generatePortfolioSuggestion() with type-category tests
+// generatePortfolioSuggestion() with type-category tests
 // ============================================================================
 
-describe("generatePortfolioSuggestion() - Story 27.9 type-category naming", () => {
+describe("generatePortfolioSuggestion(): type-category naming", () => {
   describe("single policy naming", () => {
     it("uses 'type-category' pattern for single template policy", () => {
       const composition = makeComposition(["carbon-tax-flat"]);
@@ -540,7 +540,7 @@ describe("generatePortfolioSuggestion() - Story 27.9 type-category naming", () =
         },
       ];
       const result = generatePortfolioSuggestion([], composition, mockCategories);
-      // AC-2: Should reuse the slugified name, not extract type-category again
+      // Should reuse the slugified name, not extract type-category again
       expect(result).toBe("tax-carbon-emissions");
     });
 
@@ -635,7 +635,7 @@ describe("generatePortfolioSuggestion() - Story 27.9 type-category naming", () =
     });
   });
 
-  describe("Story 27.9: parameter-based enrichment", () => {
+  describe("parameter-based enrichment", () => {
     // Mock parameter schemas for testing
     const mockParameterSchemas: Record<string, import("@/types/library").Parameter[]> = {
       "carbon-tax-flat": [
