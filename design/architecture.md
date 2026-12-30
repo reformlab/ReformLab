@@ -63,7 +63,7 @@ React, in `frontend/src`. Everything the user chooses is one object, the `Scenar
 | `data/` | Weights of households, emission factors | `weights.py`, `emission_factors.py` |
 | `population/` | Columns and units of a table, what is refused, the folder of each population, methods to build one | `table.py`, `library.py`, `synthesis.py` |
 | `interfaces/` | Python API | `api.py`, `result.py` |
-| `server/` | HTTP routes over the Python API, saved runs, uploaded populations | `app.py`, `routes/` |
+| `server/` | HTTP routes over the Python API, saved runs, uploaded populations, and the tools of an assistant, which call the functions of the routes | `app.py`, `routes/`, `mcp.py` |
 | `visualization/` | Charts and tables for notebooks | `plotting.py` |
 
 ## Choices that hold everything together
@@ -101,7 +101,7 @@ Each household is split between its possible situations (`situations.py`): nobod
 
 ## How to add something
 
-**A type of policy.** A class with its values and its name in `templates/schema.py`. Files, saved sets and manifests then know it. To simulate it, the engine needs a formula, and the server must stop refusing it (`LIVE_READY_TYPES` in `routes/templates.py`). Each amount needs a source. A class with `can_change`, a list of `Parameter` (`templates/parameters.py`), and `changes`, the new values by name, has its form on screen without more code: `/api/templates` gives the list and `ParametersForm.tsx` draws it.
+**A type of policy.** A class with its values and its name in `templates/schema.py`. Files, saved sets and manifests then know it. An assistant reads the text of the class to use it: it gives the unit, the bounds and the possible values of each one. To simulate it, the engine needs a formula, and the server must stop refusing it (`LIVE_READY_TYPES` in `routes/templates.py`). Each amount needs a source. A class with `can_change`, a list of `Parameter` (`templates/parameters.py`), and `changes`, the new values by name, has its form on screen without more code: `/api/templates` gives the list and `ParametersForm.tsx` draws it.
 
 ```python
 @dataclass(frozen=True)
