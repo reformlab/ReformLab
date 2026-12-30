@@ -184,16 +184,19 @@ def put_together(groups: pa.Table, *keys: str) -> pa.Table:
     return _sum(groups.drop_columns(others), keys)
 
 
-def effects(groups: pa.Table, column: str = DECILE) -> pa.Table:
+def effects(groups: pa.Table, *columns: str) -> pa.Table:
     """Return what the policy changes for households, in EUR per year, by year and group.
+
+    Without ``columns``, groups are tenths. With several, they are all their combinations.
 
     Income without the policy is the income under current law when the run computed it,
     else the income without any carbon tax. Tenths are the same in both cases: households
     are sorted before any carbon tax. Tenth 0 stands for all households. A tenth without
     households has no row, and the mean gain of nobody has no value.
     """
-    table = put_together(groups, "year", column)
-    if column == DECILE:
+    columns = columns or (DECILE,)
+    table = put_together(groups, "year", *columns)
+    if columns == (DECILE,):
         everyone = put_together(groups, "year")
         everyone = everyone.add_column(1, DECILE, pa.array([0] * everyone.num_rows))
         table = pa.concat_tables([everyone, table]).sort_by([("year", "ascending"), (DECILE, "ascending")])
@@ -209,7 +212,7 @@ def effects(groups: pa.Table, column: str = DECILE) -> pa.Table:
         "mean_gain": _mean(table, "gains", "winners"),
         "mean_loss": _mean(table, "losses", "losers"),
     }
-    answer = table.select(["year", column])
+    answer = table.select(["year", *columns])
     for name, values in figures.items():
         answer = answer.append_column(name, pa.array(values, from_pandas=True))  # nan: no value
     return answer
