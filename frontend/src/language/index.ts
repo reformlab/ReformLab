@@ -47,15 +47,17 @@ export let t = TEXTS[language];
 
 const listeners = new Set<() => void>();
 
-function show(next: Language): void {
+document.documentElement.lang = language;
+
+/** From here on, `t` and `say` give this language. The page does not know it. */
+function switchTo(next: Language): void {
   language = next;
   t = TEXTS[next];
-  document.documentElement.lang = next;
 }
-show(language);
 
 export function setLanguage(next: Language): void {
-  show(next);
+  switchTo(next);
+  document.documentElement.lang = next;
   storeLanguage(next);
   for (const listener of listeners) listener();
 }
@@ -74,10 +76,10 @@ export const say = (text: Written): string =>
 /** What `write` gives in each language: for words that outlive the language shown, such as the name of a run. */
 export function both(write: () => string): Written {
   const shown = language;
-  show("en");
+  switchTo("en");
   const english = write();
-  show("fr");
+  switchTo("fr");
   const french = write();
-  show(shown);
+  switchTo(shown);
   return english === french ? english : { en: english, fr: french };
 }

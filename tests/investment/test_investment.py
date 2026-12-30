@@ -4,7 +4,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import json
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -14,24 +15,27 @@ import pytest
 
 from reformlab.interfaces.api import load_population
 from reformlab.investment import (
-    Calibration,
+    ROLES,
+    Decision,
     InvestmentRun,
-    load_calibration,
+    load_decisions,
+    read_decision,
     recorded_investment,
     recorded_run,
+    values_of,
 )
-from reformlab.investment.calibration import ROLES
-from reformlab.investment.logit import log_odds, move_share
-from reformlab.investment.purchases import Shares, all_households, equipment
+from reformlab.investment.model import calibrate, shares
 from reformlab.templates.carbon_tax.current_law import current_law
+from reformlab.templates.schema import CarbonTaxParameters
+from reformlab.text import Refusal
 
 _FOLDER = Path(__file__).parents[2] / "data" / "populations" / "fr-deciles-2017"
 _YEARS = range(2026, 2036)
 
 
 @pytest.fixture(scope="module")
-def calibration() -> Calibration:
-    return load_calibration(_FOLDER / "investment.json")
+def decisions() -> tuple[Decision, ...]:
+    return load_decisions(_FOLDER)
 
 
 @pytest.fixture(scope="module")
@@ -39,36 +43,90 @@ def population() -> pa.Table:
     return load_population(_FOLDER / "data.csv").tables["default"]
 
 
-def _with_values(calibration: Calibration, **values: Any) -> Calibration:
-    return calibration.with_variant({"set": values})
+def _run(
+    decisions: tuple[Decision, ...], population: pa.Table, rate: float, years: range = _YEARS
+) -> InvestmentRun:
+    return InvestmentRun(decisions, population, (current_law(years, rate),), years)
 
 
-def _run(calibration: Calibration, population: pa.Table, rate: float, years: range = _YEARS) -> InvestmentRun:
-    return InvestmentRun(calibration, population, (current_law(years, rate),), years)
+def _by_tenth(run: InvestmentRun, year: int, name: str) -> tuple[np.ndarray, np.ndarray]:
+    """Return a share under the policies, then under the law."""
+    shown = run.equipment()[str(year)][name]
+    return np.array(shown["policies_by_tenth"]), np.array(shown["current_law_by_tenth"])
 
 
-def _electric(calibration: Calibration, shares: Shares) -> float:
-    return 100 * all_households(calibration, shares)["electric_cars"]
+def _figures(value: Any, where: str = "") -> Iterator[tuple[str, float]]:
+    if isinstance(value, float):
+        yield where, value
+        return
+    for key, inside in value.items() if isinstance(value, dict) else enumerate(value):
+        yield from _figures(inside, f"{where}/{key}")
 
 
-def test_the_constant_is_read_on_the_observed_share_and_the_sensitivity_is_not() -> None:
-    """The two formulas of ``logit`` against the textbook one: share = exp(value) / sum of exp(values)."""
-    share, cost_today, more = 0.2079, 5.0, 1.0
-    after = []
-    for sensitivity in (-0.05, -0.5):
-        constant = log_odds(share) + sensitivity * cost_today
-        electric, other = np.exp(constant), np.exp(sensitivity * cost_today)
-        assert electric / (electric + other) == pytest.approx(share)  # whatever the sensitivity
-        other = np.exp(sensitivity * (cost_today + more))
-        after.append(electric / (electric + other))
-        assert move_share(np.array([share]), -sensitivity * more) == pytest.approx(after[-1])
-    assert after == pytest.approx([0.2163, 0.3020], abs=5e-5)
+def _replaced_as_before(heating: Decision) -> Decision:
+    """Take the 4.07 % of systems replaced in a year on the homes still on gas at the end of the year.
+
+    So did the first version. It is now taken on the homes on gas when the year starts.
+    """
+    central = {entry["name"]: entry["value"] for entry in heating.values}
+
+    def at_the_start(changed: dict[str, float]) -> float:
+        replaced, kept = ({**central, **changed}[name] / 100 for name in ("gas_replaced", "gas_kept"))
+        return 100 * replaced / (1 + replaced * (1 - kept))
+
+    variants = [
+        {**variant, "set": {**variant["set"], "gas_replaced": at_the_start(variant["set"])}}
+        for variant in heating.variants
+    ]
+    changed = heating.with_variant({"set": {"gas_replaced": at_the_start({})}})
+    return read_decision({**changed.written, "variants": variants})
 
 
-def test_every_value_says_what_it_is_and_where_it_comes_from(calibration: Calibration) -> None:
-    for entry in calibration.parameters:
+def test_the_results_are_those_of_the_first_version(
+    decisions: tuple[Decision, ...], population: pa.Table
+) -> None:
+    """``before.json`` was written by the code that knew these two decisions only, before it went away.
+
+    It holds each share by year and tenth, and the effect of each documented variant in the last year.
+    """
+    car, heating = decisions
+    decisions = (car, _replaced_as_before(heating))
+    before = json.loads((Path(__file__).parent / "before.json").read_text(encoding="utf-8"))
+    years = range(2023, 2032)
+    rising = {year: 30.0 * (year - 2022) for year in years}
+    two_taxes = (
+        CarbonTaxParameters(rate_schedule=rising, covered_categories=("transport_fuel",)),
+        CarbonTaxParameters(dict.fromkeys(years, 80.0), covered_categories=("natural_gas",)),
+    )
+    runs = {
+        "flat_100_from_2026": _run(decisions, population, 100.0),
+        "two_taxes_from_2023": InvestmentRun(decisions, population, two_taxes, years),
+    }
+    for name, run in runs.items():
+        effects = run.sensitivity((), [current_law(run.years)])[run.years[-1]]
+        now = {
+            "equipment": run.equipment(),
+            "range": {
+                effect.variant.name: [
+                    effect.revenue,
+                    effect.budget,
+                    effect.mean_effect,
+                    *effect.mean_effect_by_decile,
+                ]
+                for effect in effects
+            },
+        }
+        expected, found = dict(_figures(before[name])), dict(_figures(now))
+        assert found.keys() == expected.keys()
+        assert found == pytest.approx(expected, rel=1e-9, abs=1e-9)
+
+
+def test_every_value_says_what_it_is_and_where_it_comes_from(decisions: tuple[Decision, ...]) -> None:
+    values = {entry["name"]: (entry, tested) for entry, tested in values_of(decisions)}
+    assert len(values) == 27
+    for name, (entry, _) in values.items():
         assert entry["role"] in ROLES
-        assert "http" in entry["source"].en or entry["name"] in {
+        assert "http" in entry["source"].en or name in {
             "diesel_per_100_km",
             "fuel_cost_weight",
             "car_interest_rate",
@@ -77,60 +135,67 @@ def test_every_value_says_what_it_is_and_where_it_comes_from(calibration: Calibr
             "vat",
         }
     for name in ("car_sensitivity", "heating_sensitivity", "new_electric_share_2035", "gas_homes_change"):
-        low, high = calibration.tested_range(name) or (0, 0)
-        value = next(entry["value"] for entry in calibration.parameters if entry["name"] == name)
-        assert low <= np.min(value) and np.max(value) <= high and low < high
-    assert calibration.tested_range("vat") is None
+        entry, tested = values[name]
+        low, high = tested or (0, 0)
+        assert low <= np.min(entry["value"]) and np.max(entry["value"]) <= high and low < high
+    assert values["vat"][1] is None
 
 
-def test_the_choices_of_2023_foretell_the_electric_cars_of_2026(calibration: Calibration) -> None:
+def test_the_choices_of_2023_foretell_the_electric_cars_of_2026(
+    decisions: tuple[Decision, ...], population: pa.Table
+) -> None:
     """Published in 2026: 2.758 % of cars, 2.87 % once put on the basis of the tenths."""
-    known = _with_values(
-        calibration,
-        new_electric_share={"2022": 18.30, "2023": 22.23},
-        used_electric_share={"2022": 1.21, "2023": 1.48},
-        new_electric_share_2035=22.23,
-    )
-    assert _electric(known, equipment(known, 2026)[2026]) == pytest.approx(2.87, abs=0.1)
+    known = {
+        "new_electric_share": {"2022": 18.30, "2023": 22.23},
+        "used_electric_share": {"2022": 1.21, "2023": 1.48},
+        "new_electric_share_2035": 22.23,
+    }
+    car, heating = decisions
+    run = _run((car.with_variant({"set": known}), heating), population, 44.6, range(2026, 2027))
+    assert run.equipment()["2026"]["electric_cars"]["policies"] == pytest.approx(0.0287, abs=0.001)
 
 
-def test_the_response_agrees_with_the_study_of_the_2022_bonus(calibration: Calibration) -> None:
+def test_the_response_agrees_with_the_study_of_the_2022_bonus(decisions: tuple[Decision, ...]) -> None:
     """IPP, June 2026, table 4.1: without the bonus, 75.7 thousand electric cars instead of 93.4.
 
     The bonus cost 502 million euros, so 5,375 euros for each electric car.
     """
-    new = calibration.by_tenth("new_cars_2022")
-    electric = calibration.by_tenth("new_electric_cars_2022")
+    values = {
+        entry["name"]: np.array(entry["value"]) for entry in decisions[0].values if entry["role"] != "later"
+    }
+    new, electric = values["new_cars_2022"], values["new_electric_cars_2022"]
     bonus = 502e6 / 93.4e3
-    without = move_share(electric / new, calibration.by_tenth("car_sensitivity") * bonus / 1000)
-    assert (new * without).sum() / electric.sum() == pytest.approx(75.7 / 93.4, abs=0.02)
+    without = 0.0
+    for cars, share, sensitivity in zip(new, electric / new, values["car_sensitivity"], strict=True):
+        constants = calibrate(np.zeros((1, 2)), np.ones(1), np.array([share, 1 - share]))
+        without += cars * shares(constants + [[sensitivity * bonus / 1000, 0]])[0, 0]
+    assert without / electric.sum() == pytest.approx(75.7 / 93.4, abs=0.02)
 
 
-def test_the_choices_follow_the_tax(calibration: Calibration, population: pa.Table) -> None:
+def test_the_choices_follow_the_tax(decisions: tuple[Decision, ...], population: pa.Table) -> None:
     electric, gas = [], []
     for rate in (0.0, 44.6, 100.0, 250.0, 1e7):
-        policies, _ = _run(calibration, population, rate).equipment()
-        last = all_households(calibration, policies[2035])
-        electric.append(last["electric_cars"])
-        gas.append(last["gas_homes"])
-        for shares in policies.values():
-            for values in (shares.electric_cars, shares.gas_homes, shares.oil_homes):
-                assert np.isfinite(values).all() and (values >= 0).all() and (values <= 1).all()
+        owned = _run(decisions, population, rate).equipment()
+        electric.append(owned["2035"]["electric_cars"]["policies"])
+        gas.append(owned["2035"]["gas_homes"]["policies"])
+        assert all(0 <= share <= 1 for _, share in _figures(owned))
     assert electric == sorted(electric) and len(set(electric)) == 5
     assert gas == sorted(gas, reverse=True) and len(set(gas)) == 5
 
 
-def test_a_tax_changes_nothing_before_it_starts(calibration: Calibration, population: pa.Table) -> None:
-    policies, law = _run(calibration, population, 200.0).equipment()
-    for year in range(2023, 2027):
-        np.testing.assert_array_equal(policies[year].electric_cars, law[year].electric_cars)
-        np.testing.assert_array_equal(policies[year].gas_homes, law[year].gas_homes)
-    assert (policies[2027].electric_cars > law[2027].electric_cars).all()
+def test_a_tax_changes_nothing_before_it_starts(
+    decisions: tuple[Decision, ...], population: pa.Table
+) -> None:
+    run = _run(decisions, population, 200.0)
+    for name in ("electric_cars", "gas_homes"):
+        np.testing.assert_array_equal(*_by_tenth(run, 2026, name))
+    policies, law = _by_tenth(run, 2027, "electric_cars")
+    assert (policies > law).all()
 
 
-def test_the_response_of_one_tenth_by_hand(calibration: Calibration, population: pa.Table) -> None:
+def test_the_response_of_one_tenth_by_hand(decisions: tuple[Decision, ...], population: pa.Table) -> None:
     """First tenth, 100 EUR/t from 2026: the electric cars it buys that year, on the road in 2027."""
-    policies, law = _run(calibration, population, 100.0).equipment()
+    policies, law = _by_tenth(_run(decisions, population, 100.0), 2027, "electric_cars")
 
     tonnes = 97.14 * (5.47 * 2.32 + 0.62 * 2.62) / 1000
     annuity = (1 - 1.06**-15) / 0.06
@@ -142,10 +207,23 @@ def test_the_response_of_one_tenth_by_hand(calibration: Calibration, population:
     without = odds(2818 / 18081) * odds(0.2079) / odds(0.1830)
     bought = [o / (1 + o) for o in (without, without * np.exp(shift))]
     expected = (bought[1] - bought[0]) * 18081 / 1736710
-    assert policies[2027].electric_cars[0] - law[2027].electric_cars[0] == pytest.approx(expected, rel=1e-6)
+    assert policies[0] - law[0] == pytest.approx(expected, rel=1e-6)
 
 
-def test_households_of_a_tenth_share_its_equipment(calibration: Calibration, population: pa.Table) -> None:
+def test_the_homes_that_leave_gas_by_hand(decisions: tuple[Decision, ...], population: pa.Table) -> None:
+    """First tenth, 100 EUR/t from 2026: 4.07 % of the homes on gas replace their system, 68.6 % keep gas."""
+    policies, law = _by_tenth(_run(decisions, population, 100.0), 2027, "gas_homes")
+
+    tonnes = 271.453 / 0.3571 * 2.086 / 1000  # only homes on gas burn it
+    annuity = (1 - 1.19**-17) / 0.19
+    odds = 0.686 / 0.314 * np.exp(-0.0964 * (100 - 44.6) * tonnes * 1.2 * annuity / 1000)
+    kept = odds / (1 + odds)
+    assert policies[0] / law[0] == pytest.approx((1 - 0.0407 * (1 - kept)) / (1 - 0.0407 * 0.314), rel=1e-6)
+
+
+def test_households_of_a_tenth_share_its_equipment(
+    decisions: tuple[Decision, ...], population: pa.Table
+) -> None:
     """Splitting each average household in two changes neither the purchases nor the tax."""
     halves = pa.concat_tables([population, population])
     weight = halves.schema.get_field_index("household_weight")
@@ -153,15 +231,15 @@ def test_households_of_a_tenth_share_its_equipment(calibration: Calibration, pop
     halves = halves.set_column(weight, "household_weight", half)
     halves = halves.set_column(0, "household_id", pa.array(range(20)))
 
-    one, two = (_run(calibration, table, 100.0) for table in (population, halves))
-    np.testing.assert_allclose(one.equipment()[0][2035].gas_homes, two.equipment()[0][2035].gas_homes)
+    one, two = (_run(decisions, table, 100.0) for table in (population, halves))
+    np.testing.assert_allclose(_by_tenth(one, 2035, "gas_homes"), _by_tenth(two, 2035, "gas_homes"))
     law = [current_law(_YEARS)]
     revenues = [run.sensitivity((), law)[2035][0].revenue for run in (one, two)]
     assert revenues[0] == pytest.approx(revenues[1])
 
 
-def test_a_run_is_rebuilt_from_its_manifest(calibration: Calibration, population: pa.Table) -> None:
-    run = _run(calibration, population, 100.0)
+def test_a_run_is_rebuilt_from_its_manifest(decisions: tuple[Decision, ...], population: pa.Table) -> None:
+    run = _run(decisions, population, 100.0)
     recorded = recorded_investment([run.entry()])
     assert recorded is not None
     again = recorded_run(recorded, population, run.policies, run.years)
@@ -170,50 +248,56 @@ def test_a_run_is_rebuilt_from_its_manifest(calibration: Calibration, population
 
 
 def _no_source(data: dict[str, Any]) -> None:
-    data["parameters"][0]["source"] = " "
+    data["values"][0]["source"] = {"en": " ", "fr": " "}
 
 
-def _unknown(data: dict[str, Any]) -> None:
+def _unknown_value(data: dict[str, Any]) -> None:
     data["variants"][0]["set"] = {"car_colour": 1}
 
 
+def _unknown_word(data: dict[str, Any]) -> None:
+    data["ways"][0]["colour"] = "red"
+
+
 def _no_role(data: dict[str, Any]) -> None:
-    data["parameters"][0]["role"] = "other"
+    data["values"][0]["role"] = "other"
 
 
 def _missing(data: dict[str, Any]) -> None:
-    del data["first_year"]
+    del data["ways"][0]["options"]
 
 
 @pytest.mark.parametrize(
     ("change", "reason"),
     [
-        (_no_source, "no source"),
-        (_unknown, "car_colour"),
+        (_no_source, "source is not given in both languages"),
+        (_unknown_value, "car_colour"),
+        (_unknown_word, "colour"),
         (_no_role, "unknown role"),
-        (_missing, "first_year"),
+        (_missing, "options"),
     ],
 )
-def test_a_file_that_misses_something_is_refused(
-    calibration: Calibration, change: Callable[[dict[str, Any]], None], reason: str
+def test_a_decision_that_misses_something_is_refused(
+    change: Callable[[dict[str, Any]], None], reason: str
 ) -> None:
-    data = calibration.to_dict()
+    data = json.loads((_FOLDER / "decisions" / "car.json").read_text(encoding="utf-8"))
     change(data)
-    with pytest.raises(ValueError, match=reason):
-        Calibration.from_dict(data)
+    with pytest.raises(Refusal) as refused:
+        read_decision(data)
+    assert reason in refused.value.why.en and refused.value.fix.fr
 
 
-def test_what_the_data_do_not_cover_is_refused(calibration: Calibration, population: pa.Table) -> None:
+def test_what_the_data_do_not_cover_is_refused(decisions: tuple[Decision, ...], population: pa.Table) -> None:
     with pytest.raises(ValueError, match="2023"):
-        _run(calibration, population, 100.0, range(2022, 2027))
+        _run(decisions, population, 100.0, range(2022, 2027))
     with pytest.raises(ValueError, match="energy_natural_gas"):
-        _run(calibration, population.drop_columns(["energy_natural_gas"]), 100.0)
+        _run(decisions, population.drop_columns(["energy_natural_gas"]), 100.0)
     with pytest.raises(ValueError, match="no household in some tenths"):
-        _run(calibration, population.slice(0, 1), 100.0).equipment()
+        _run(decisions, population.slice(0, 1), 100.0).equipment()
 
 
 def test_a_file_that_is_not_json_is_refused(tmp_path: Path) -> None:
-    path = tmp_path / "investment.json"
-    path.write_text("{", encoding="utf-8")
-    with pytest.raises(ValueError, match="cannot be read"):
-        load_calibration(path)
+    (tmp_path / "decisions").mkdir()
+    (tmp_path / "decisions" / "car.json").write_text("{", encoding="utf-8")
+    with pytest.raises(Refusal, match="not a JSON file"):
+        load_decisions(tmp_path)
