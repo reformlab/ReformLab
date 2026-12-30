@@ -19,10 +19,6 @@ vi.mock("@/api/populations", () => ({ listPopulations: vi.fn(() => Promise.resol
 vi.mock("@/api/templates", () => ({ listTemplates: vi.fn(), getTemplate: vi.fn(), createBlankPolicy: vi.fn() }));
 vi.mock("@/api/categories", () => ({ listCategories: vi.fn(() => Promise.resolve([])) }));
 vi.mock("@/api/results", () => ({ listResults: vi.fn(() => Promise.resolve([])) }));
-vi.mock("@/api/data-fusion", () => ({
-  listDataSources: vi.fn(() => Promise.resolve({})),
-  listMergeMethods: vi.fn(() => Promise.resolve([])),
-}));
 
 import { setAuthToken } from "@/api/client";
 import { deletePortfolio, getPortfolio, listPortfolios, updatePortfolio } from "@/api/portfolios";

@@ -591,10 +591,10 @@ ReformLab is delivered as a **web application** (React 19 SPA + FastAPI backend)
 
 ### Workspace UX (delivered in Epics 20, 25–27; backfilled 2026-05-24)
 
-- FR56: Analyst navigates the no-code workspace through four top-level stages — Policies, Population, Scenario (engine), Run/Results/Compare — implemented as the canonical `StageKey` enum (`policies`, `population`, `engine`, `results`). Stage labels surface in the nav rail; sub-views (e.g., `data-fusion`, `decisions`, `runner`, `comparison`) route inside their owning stage. (Implemented by EPIC-26.)
+- FR56: Analyst navigates the no-code workspace through four top-level stages — Policies, Population, Scenario (engine), Run/Results/Compare — implemented as the canonical `StageKey` enum (`policies`, `population`, `engine`, `results`). Stage labels surface in the nav rail; sub-views (e.g., `inspect`, `runner`, `comparison`) route inside their owning stage. (Implemented by EPIC-26.)
 - FR57: The Policies stage exposes three first-class policy types — Tax, Subsidy, Transfer — with API-driven categories (`GET /api/categories`), per-category formula help, duplicate-instance policies, and editable parameter groups. (Implemented by EPIC-25.)
 - FR58: Policy Sets are first-class reusable artifacts independent from scenarios: analysts can save, load, rename, clone, and validate a Policy Set without committing to a scenario. Auto-name suggestions are deterministic and freeze after manual edit. The user-facing term replaces the legacy "portfolio" wording in Stage 1 surfaces. (Implemented by EPIC-25.5, EPIC-26.6.)
-- FR59: The Population Library surfaces built-in, generated, uploaded, and Quick Test populations as a single browseable catalog with profile previews, comparison, and explicit "Build new" entry into the Data Fusion workbench. (Implemented by EPIC-26.5 and EPIC-27.8.)
+- FR59: The Population Library surfaces built-in and uploaded populations as a single browseable catalog with previews, profiles, and the sources, assumptions and checks of each one.
 - FR60: The Scenario (engine) stage hosts an optional Investment Decisions wizard with clickable step labels (Enable → Model → Parameters → Review). When investment decisions are disabled, the wizard is skipped without blocking run validation. (Implemented by EPIC-26.2 and EPIC-27.7.)
 - FR61: The Run / Results / Compare stage exposes a dedicated Run Manifest Viewer that exposes the full immutable manifest (FR25) — versions, hashes, parameters, assumptions, lineage — alongside results. (Implemented by EPIC-26.4.)
 

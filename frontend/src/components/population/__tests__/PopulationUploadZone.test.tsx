@@ -10,7 +10,7 @@ import { mockPopulation } from "@/__tests__/mock-library";
 import { PopulationUploadZone } from "@/components/population/PopulationUploadZone";
 
 const COLUMNS = [
-  { name: "income", label: "Disposable income", unit: "EUR per year", rule: "Required", required: true, energy: false },
+  { name: "income", label: "Disposable income", unit: "EUR per year", rule: "a number", required: true, energy: false },
 ];
 const FILE = new File(["household_id,income\n1,30000\n"], "mine.csv", { type: "text/csv" });
 
@@ -36,7 +36,7 @@ const uploads = () => network.mock.calls.filter(([path]) => path === "/api/popul
 describe("PopulationUploadZone", () => {
   it("lists the columns of the server, with their unit", async () => {
     open();
-    expect(await screen.findByRole("row", { name: /income/ })).toHaveTextContent("Disposable income, in EUR per year. Required");
+    expect(await screen.findByRole("row", { name: /income/ })).toHaveTextContent("Disposable income, in EUR per year, a numberRequired");
     expect(screen.getByRole("link", { name: "How to prepare a table" })).toBeInTheDocument();
   });
 

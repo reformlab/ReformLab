@@ -34,12 +34,11 @@ function ExpectedColumns({ columns }: { columns: TableColumn[] }) {
     <table className="w-full text-xs text-slate-700">
       <caption className="pb-1 text-left text-slate-700">One row per household, with these columns:</caption>
       <tbody>
-        {columns.map(({ name, label, unit, rule }) => (
+        {columns.map(({ name, label, unit, rule, required, energy }) => (
           <tr key={name} className="border-t border-slate-100 align-top">
             <td className="py-1 pr-3 font-mono text-slate-900">{name}</td>
-            <td className="py-1">
-              {label}{unit ? <>, in <span className="font-medium">{unit}</span></> : null}. <span className="text-slate-600">{rule}</span>
-            </td>
+            <td className="py-1 pr-3">{label}{unit ? <>, in <span className="font-medium">{unit}</span></> : null}, {rule}</td>
+            <td className="whitespace-nowrap py-1">{required ? "Required" : energy ? "At least one of these" : "Optional"}</td>
           </tr>
         ))}
       </tbody>

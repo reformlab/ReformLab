@@ -37,8 +37,8 @@ flowchart LR
 | `investment/` | Electric cars bought, gas and oil left | `logit.py`, `calibration.py` |
 | `indicators/` | Effects by tenth of income, statistics by group, budget, winners and losers | `effects.py`, `tables.py` |
 | `governance/` | Manifest, hashes, replication package, memory check | `manifest.py`, `replication.py` |
-| `data/` | Weights of households, emission factors, description of a population folder | `weights.py`, `emission_factors.py` |
-| `population/` | Downloads of public data and random merges of tables | replaced in lot 6, see `HANDOVER.md` |
+| `data/` | Weights of households, emission factors | `weights.py`, `emission_factors.py` |
+| `population/` | Columns and units of a table, what is refused, the folder of each population | `table.py`, `library.py` |
 | `interfaces/` | Python API | `api.py`, `result.py` |
 | `server/` | HTTP routes over the Python API, saved runs, uploaded populations | `app.py`, `routes/` |
 | `visualization/` | Charts and tables for notebooks | `plotting.py` |
@@ -84,7 +84,7 @@ class ParkingLevyParameters(PolicyParameters, policy_type="parking_levy"):
     levy: float = 50.0
 ```
 
-**A population.** A folder in `data/populations/` with `data.csv` or `data.parquet`, `schema.json` and `descriptor.json`. `sensitivity.json` gives the range of its uncertain inputs, `investment.json` allows investment decisions. `fr-deciles-2017` is the example to follow, with `_sources.md`.
+**A population.** A folder in `data/populations/` with `data.csv` or `data.parquet`, and `recipe.json`: title, years, sources, steps, assumptions, comparison with published figures. The screen shows the recipe, and the manifest of a run copies its assumptions and its SHA-256. `population/table.py` is the only list of columns, units and refusals, for shipped and uploaded tables alike. `sensitivity.json` gives the range of its uncertain inputs, `investment.json` allows investment decisions. `fr-deciles-2017` is the example to follow, with `_sources.md`. If `recipe.json` gives the SHA-256 of the data, a table changed since is refused: build the recipe again.
 
 **A step of the yearly loop.** A function `(year, state) -> state`, given to `run_scenario(steps=...)`. It runs after the computation.
 
@@ -100,7 +100,6 @@ class ParkingLevyParameters(PolicyParameters, policy_type="parking_levy"):
 | `REFORMLAB_DATA_DIR` | Folder that holds `populations/`, the ones shipped |
 | `REFORMLAB_UPLOADED_POPULATIONS_DIR` | Folder of the populations uploaded |
 | `REFORMLAB_REGISTRY_PATH` | Folder of the policy sets saved |
-| `REFORMLAB_OFFLINE` | No download: only the files already in the cache |
 | `REFORMLAB_SKIP_MEMORY_WARNING`, `REFORMLAB_MEMORY_MULTIPLIER` | Turns off or adjusts the memory check |
 
 ## A run that fails

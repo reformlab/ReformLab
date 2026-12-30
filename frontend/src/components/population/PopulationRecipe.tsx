@@ -26,21 +26,23 @@ function Check({ check }: { check: RecipeCheck }) {
   // As many decimals as the published figure, so that both can be compared at a glance
   const decimals = String(published).split(".")[1]?.length ?? 0;
   return (
-    <tr className="border-t border-slate-100 align-top">
-      <td className="py-2 pr-4 text-slate-800">
-        {name}
-        {explanation ? <p className="max-w-xl text-slate-600">{explanation}</p> : null}
-      </td>
-      <td className="whitespace-nowrap py-2 pr-4 text-right tabular-nums">{formatNumber(obtained, { decimals })}</td>
-      <td className="whitespace-nowrap py-2 pr-4 text-right tabular-nums">{formatExact(published)}</td>
-      <td className="whitespace-nowrap py-2 pr-4">{unit}</td>
-      <td className="whitespace-nowrap py-2 pr-4 text-right tabular-nums">
-        {gap === null ? "" : `${gap > 0 ? "+" : ""}${formatPercent(gap, { decimals: 1 })}`}
-        {tolerance === null ? "" : ` (up to ${formatPercent(tolerance)} accepted)`}
-      </td>
-      <td className="py-2 pr-4"><Badge variant={passed ? "success" : "destructive"}>{passed ? "Passes" : "Fails"}</Badge></td>
-      <td className="py-2"><Source text={source} /></td>
-    </tr>
+    <>
+      <tr className="border-t border-slate-100 align-top">
+        <td className="py-2 pr-4 text-slate-800">{name}</td>
+        <td className="whitespace-nowrap py-2 pr-4 text-right tabular-nums">{formatNumber(obtained, { decimals })}</td>
+        <td className="whitespace-nowrap py-2 pr-4 text-right tabular-nums">{formatExact(published)}</td>
+        <td className="whitespace-nowrap py-2 pr-4">{unit}</td>
+        <td className="whitespace-nowrap py-2 pr-4 text-right tabular-nums">
+          {gap === null ? "" : `${gap > 0 ? "+" : ""}${formatPercent(gap, { decimals: 1 })}`}
+        </td>
+        <td className="whitespace-nowrap py-2 pr-4 text-right tabular-nums">
+          {tolerance === null ? "" : `±${formatPercent(tolerance)}`}
+        </td>
+        <td className="py-2 pr-4"><Badge variant={passed ? "success" : "destructive"}>{passed ? "Passes" : "Fails"}</Badge></td>
+        <td className="py-2"><Source text={source} /></td>
+      </tr>
+      {explanation ? <tr><td colSpan={8} className="max-w-xl pb-2 text-slate-600">{explanation}</td></tr> : null}
+    </>
   );
 }
 
@@ -117,6 +119,7 @@ export function PopulationRecipe({ population }: { population: PopulationDetail 
                     <th className="pb-1 pr-4 text-right font-medium">Published</th>
                     <th className="pb-1 pr-4 font-medium">Unit</th>
                     <th className="pb-1 pr-4 text-right font-medium">Gap</th>
+                    <th className="pb-1 pr-4 text-right font-medium">Accepted</th>
                     <th className="pb-1 pr-4 font-medium">Result</th>
                     <th className="pb-1 font-medium">Source</th>
                   </tr>

@@ -76,12 +76,12 @@ describe("Sources and checks", () => {
     const passes = screen.getByRole("row", { name: /tax on fuel/i });
     expect(passes).toHaveTextContent("2.90"); // with the decimals of the published figure
     expect(passes).toHaveTextContent("3.13");
-    expect(passes).toHaveTextContent("-7.3% (up to 10% accepted)");
+    expect(passes).toHaveTextContent("-7.3%±10%");
     expect(within(passes).getByText("Passes")).toBeInTheDocument();
     const fails = screen.getByRole("row", { name: /tax at home/i });
-    expect(fails).toHaveTextContent("-10.2% (up to 10% accepted)");
+    expect(fails).toHaveTextContent("-10.2%±10%");
     expect(within(fails).getByText("Fails")).toBeInTheDocument();
-    expect(fails).toHaveTextContent("Not explained.");
+    expect(screen.getByRole("row", { name: "Not explained." })).toBeInTheDocument();
   });
 
   it("shows each assumption with its value, its range and its source, and says when one is missing", async () => {
@@ -97,6 +97,8 @@ describe("Sources and checks", () => {
     expect(screen.getByRole("link", { name: "Survey of the tests" })).toHaveAttribute("href", "https://example.org/survey");
     expect(screen.getByRole("link", { name: "Exact file used" })).toHaveAttribute("href", "https://example.org/survey.csv");
     expect(screen.getByText(/fingerprint \(SHA-256\) abc123/)).toBeInTheDocument();
+    expect(screen.getByText(/licence: Open licence/)).toHaveTextContent("licence: Open licence (example.org)");
+    expect(screen.getByRole("link", { name: "example.org" })).toHaveAttribute("href", "https://example.org/licence");
     expect(screen.getByText("rows: 1,680")).toBeInTheDocument();
     expect(screen.getByText("The years are mixed.")).toBeInTheDocument();
   });

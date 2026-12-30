@@ -67,7 +67,7 @@ function PopulationCard({ population, isSelected, onPreview, onExplore, onRecipe
       {description ? <p className="text-xs text-slate-600">{description}</p> : null}
       <PopulationWarnings warnings={warnings} />
 
-      <Separator className="mt-auto" />
+      {problem && origin === "bundled" ? null : <Separator className="mt-auto" />}
 
       <div className="flex flex-wrap gap-1.5">
         {problem ? null : (

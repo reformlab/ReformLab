@@ -9,14 +9,15 @@ Turnkey microsimulation of environmental policies on public data: "given today's
 - **Carbon taxes**, alone or several together, on a table with one row per household: revenue, effect on income by tenth of households, range of sensitivity. The effect is the difference with the carbon tax in force in France, or with none if the user chooses so.
 - **Investment decisions**, if the user turns them on: households buy electric cars and leave gas and oil over the years, a little faster with a higher tax (`investment/`). Only for a population with an `investment.json`, which gives each value with its source or its range.
 - Everything else (subsidy, rebate, feebate, vehicle malus, energy aid) is refused with a reason.
-- `data/populations/fr-deciles-2017` is built from public statistics and reproduces a published figure (`tests/acceptance/test_published_figures.py`). The other populations are test data.
+- **Populations** are folders with `data.*` and `recipe.json`: sources, steps, assumptions, checks against published figures. `fr-deciles-2017`, built from public statistics, reproduces a published figure (`tests/acceptance/test_published_figures.py`). A user can also upload a table: `population/table.py` holds its columns, units and refusals. Small tables for tests are in `tests/fixtures/populations/`.
 
 ## Where things are
 
 ```
 src/reformlab/
   computation/   adapter to OpenFisca; household formula for carbon taxes
-  data/          populations, weights, emission factors, loaders
+  data/          weights, emission factors
+  population/    format of a table of households, library of populations
   templates/     policies (carbon_tax/ is the one simulated), portfolios, sets saved by a user
   investment/    cars and heating systems bought: logit.py is the model, calibration.py its values, by role
   orchestrator/  year by year run (the core)

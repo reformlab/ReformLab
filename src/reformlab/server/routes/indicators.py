@@ -211,7 +211,7 @@ async def compute_sensitivity(
     variants_path = data_path.parent / SENSITIVITY_FILE
     if not variants_path.exists():
         raise unavailable(
-            f"Population '{metadata.population_id}' documents no alternative inputs",
+            "This population documents no alternative inputs",
             f"Use a population with a {SENSITIVITY_FILE} file, such as fr-deciles-2017",
         )
 

@@ -26,15 +26,15 @@ const categories = [
     questions: [
       {
         q: "What data does it use?",
-        a: "By default, ReformLab works entirely with publicly available data: INSEE published tables, Eurostat aggregates, EU-SILC public-use files, emission factor databases. No restricted microdata is required for any core workflow."
+        a: "By default, ReformLab works entirely with publicly available data: statistics published by INSEE and SDES, and official emission factors. No restricted microdata is required."
       },
       {
         q: "Can I use my own (restricted) data?",
-        a: "Yes. The platform can ingest custom datasets. When you supply restricted microdata, it stays on your machine — the platform never copies, transmits, or persists your data beyond your local environment."
+        a: "Yes: upload a CSV or Parquet table with one row per household. For restricted data, install ReformLab on your own machine, and the table stays there. On a shared ReformLab, the server keeps the table and everyone who can open the app sees it."
       },
       {
         q: "How are synthetic populations generated?",
-        a: "From published marginal distributions using established statistical methods (iterative proportional fitting, combinatorial optimization). The generation process is fully documented: which source tables, which demographic targets, what tolerances were applied. No hidden defaults."
+        a: "From public statistics, with a script that anyone can read and run again. Each population lists its sources, its steps, its assumptions, and how its totals compare with published figures, including the ones that do not match."
       }
     ]
   },

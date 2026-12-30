@@ -291,7 +291,7 @@ def _warnings(table: pa.Table, lines: _Lines) -> list[str]:
     median = weighted_median(incomes, weights)
     if median is not None and median < _LOWEST_MEDIAN_INCOME:
         found.append(
-            f"Half of the households have less than {median:,.0f} EUR of income: "
+            f"Half of the households have {median:,.0f} EUR of income or less: "
             "it looks like a monthly income, and it is read as a yearly one."
         )
     for column in fuels:

@@ -252,7 +252,7 @@ export function RunEffects({ runId }: { runId: string }) {
             ))}
           </ul>
           <p className="mt-2 text-slate-500">
-            Tax paid by households with each input. S1, S2… are listed in the _sources.md file of the population.
+            Tax paid by households with each input. S1, S2… are listed in the population step, under Sources and checks.
           </p>
         </details>
       ) : null}
