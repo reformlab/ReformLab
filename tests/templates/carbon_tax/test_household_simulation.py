@@ -96,18 +96,13 @@ def test_a_progressive_dividend_gives_more_to_the_tenths_with_a_higher_share() -
 
 
 @pytest.mark.parametrize(
-    "multipliers",
-    [
-        {"income_weights": {"decile_1": 0.5, "decile_6": 1.5}},
-        {
-            "thresholds": ({"name": "progressive_rate_multipliers", "decile_1": 0.5, "decile_6": 1.5},),
-            "redistribution_type": "progressive_dividend",
-            "income_weights": {"decile_1": 9.0},
-        },
-    ],
+    "dividend",
+    [{}, {"redistribution_type": "progressive_dividend", "income_weights": {"decile_1": 9.0}}],
 )
-def test_the_rate_can_depend_on_the_tenth(multipliers: dict[str, Any]) -> None:
-    result, _ = simulate_household_carbon_tax(_emissions(2.0, 5.0), _policy(**multipliers), 2026)
+def test_the_rate_can_depend_on_the_tenth_whatever_is_paid_back(dividend: dict[str, Any]) -> None:
+    multipliers = {"name": "progressive_rate_multipliers", "decile_1": 0.5, "decile_6": 1.5}
+    policy = _policy(thresholds=(multipliers,), **dividend)
+    result, _ = simulate_household_carbon_tax(_emissions(2.0, 5.0), policy, 2026)
     assert result["carbon_tax"].to_pylist() == [100.0, 750.0]
 
 
@@ -142,6 +137,8 @@ def test_a_table_without_households_pays_nothing() -> None:
             _policy(redistribution_type="progressive_dividend", income_weights={"decile_1": 0.0}),
             "nobody would get anything back",
         ),
+        (_emissions(2.0), _policy(income_weights={"decile_1": 0.5}), "or give no income_weights"),
+        (_emissions(2.0), _policy(thresholds=({"name": "multipliers"},)), "no threshold 'multipliers'"),
         (_emissions(2.0), _policy(covered_categories=()), "applies to no fuel"),
         (_emissions(2.0), _policy(covered_categories=("natural_gas",)), "on some fuels only"),
         (
