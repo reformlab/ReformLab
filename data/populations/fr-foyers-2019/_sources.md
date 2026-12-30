@@ -24,7 +24,7 @@ La baisse de l'impôt sur le revenu de 2020, sur les revenus de 2019. Tolérance
 - **Coût : juste dedans, donc peu solide.** Il passe grâce aux réductions d'impôt, ajoutées en une seule fois : sources et méthode étaient écrites avant le calcul. Il reste trop haut. D'autres réductions manquent, qui le feraient baisser.
 - **Impôt de 2019 : comparaison mal posée.** Le nôtre est avant crédits d'impôt, le publié après. Personne n'a montré ici que l'écart entier vient de là.
 - **Foyers imposés : accord en partie trompeur**, pour la même raison. Sans crédits, nous devrions en trouver plus.
-- **71 000 foyers perdent**, 64 € au plus. Un impôt de 61 € ou moins n'est pas demandé, et la réforme leur fait passer ce seuil. L'Insee n'en trouve aucun.
+- **81 000 foyers perdent**, 64 € au plus, dont 71 000 plus d'un euro. Un impôt de 61 € ou moins n'est pas demandé, et la réforme leur fait passer ce seuil. L'Insee n'en trouve aucun.
 - **L'Insee** ([France portrait social 2022](https://www.insee.fr/fr/statistiques/6535299), page 91) estime le coût à 5 390 M€ pour les ménages ordinaires de métropole. Les deux chiffres officiels diffèrent donc de 7 %.
 
 **Ce que cette comparaison prouve, et ne prouve pas.** Les nombres de foyers, les revenus et les situations sont ceux des publications par construction : les retrouver ne prouve rien. L'impôt publié n'a jamais servi à construire. L'accord vaut pour une réforme du milieu de l'échelle. Une réforme des familles aisées dépendrait surtout de nos hypothèses.

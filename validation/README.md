@@ -49,6 +49,6 @@ Not explained:
 
 - 6 % too many winners.
 - The year of the incomes used by the Government: the report does not give it in what was read.
-- 71,000 tax households lose, 64 EUR at most, because their tax passes the 61 EUR under which it is not collected. INSEE finds nobody who loses.
+- 81,000 tax households lose, 64 EUR at most, because their tax passes the 61 EUR under which it is not collected. INSEE finds nobody who loses.
 
 Not compared: the effect by tenth of standard of living, published by INSEE. It needs households.
