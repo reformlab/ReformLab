@@ -92,9 +92,7 @@ export function policyText({ policy_type, parameters }: Policy): string[] {
   const thresholds = (parameters.thresholds ?? []) as Record<string, unknown>[];
   const weights = (parameters.income_weights ?? {}) as Record<string, unknown>;
   const redistribution = String(parameters.redistribution_type ?? "");
-  // A tax that pays nothing back can also give the scale of its rate as weights
-  const scale = thresholds.find(({ name }) => name === "progressive_rate_multipliers")
-    ?? (redistribution === "" && Object.keys(weights).length > 0 ? weights : null);
+  const scale = thresholds.find(({ name }) => name === "progressive_rate_multipliers");
 
   return [
     ...exemptions.map(({ category = "", rate_reduction = 0 }) =>
