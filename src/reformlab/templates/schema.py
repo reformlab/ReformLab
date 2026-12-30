@@ -70,12 +70,11 @@ class CarbonTaxParameters(PolicyParameters, policy_type="carbon_tax"):
     "heating_fuel" (heating oil) and "natural_gas".
     ``redistribution_type``: what is done with all the revenue of this tax. "" keeps it, "lump_sum" gives
     the same amount to each household, "progressive_dividend" gives more to some tenths of households.
-    ``income_weights``: a weight by tenth, 1 for one left out, such as {"decile_1": 1.5, "decile_10": 0}.
-    With "progressive_dividend", it shares the revenue between tenths. With "", it multiplies the rate that
-    each tenth pays: leave it out for one rate for all.
+    ``income_weights``: only with "progressive_dividend", the weight of each tenth in what is paid back, 1 for
+    one left out, such as {"decile_1": 1.5, "decile_10": 0}.
     ``exemptions``: such as [{"category": "heating_fuel", "rate_reduction": 1}], where 1 is no tax at all.
-    ``thresholds``: multiplies the rate of some tenths, such as [{"name": "progressive_rate_multipliers",
-    "decile_1": 0.5}].
+    ``thresholds``: only to multiply the rate of some tenths, such as
+    [{"name": "progressive_rate_multipliers", "decile_1": 0.5}].
 
     Several taxes add up. To pay back only the rise of today's tax, simulate two: the one in force, which
     keeps its revenue, and the rise alone, which pays it back.
