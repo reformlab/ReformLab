@@ -1,0 +1,17 @@
+N1 departments 96 within 3 points 81 %, within 5 92 mean gap 2.0 correlation 0.81 range ours 4.9 27.9 published 4.1 31.4
+   worst [(np.str_('05'), np.float64(10.9), 30.1), (np.str_('04'), np.float64(10.7), 25.4), (np.str_('48'), np.float64(15.4), 26.5), (np.str_('23'), np.float64(22.5), 31.4), (np.str_('19'), np.float64(15.5), 22.3), (np.str_('09'), np.float64(10.2), 16.5)]
+N2 poverty line 13161 all 14.5 published 14.5
+   household_type man alone 19.6/19.2; woman alone 17.7/17.3; couple 6.6/6.0; couple with children 13.3/12.8; one parent 29.0/29.0; other 18.0/18.5
+   age_group under 30 22.5/22.7; 30 to 39 16.5/16.8; 40 to 49 16.1/16.5; 50 to 59 13.8/14.2; 60 to 74 10.0/10.3; 75 or more 9.6/9.6
+   tenure owner 6.4/6.3; social tenant 35.2/35.4; private tenant 21.8/22.1
+   outside 2 points: 0 of 15
+N3 share of motor fuel by type {'alone': '18.4/17.0 (+8%)', 'one parent': '8.2/7.4 (+10%)', 'couple': '29.4/30.2 (-3%)', 'couple with children': '42.5/42.6 (-0%)', 'other': '1.5/2.6 (-43%)'}
+N4 tax by tenth [100. 126. 147. 152. 162. 167. 183. 188. 199. 219.] REF [103. 123. 143. 157. 165. 172. 188. 188. 197. 193.] gap % [-2.3  2.   2.7 -3.1 -1.7 -2.7 -2.4 -0.4  0.8 13.2] total 4.84 REF 4.76
+N5 spending by occupation {'1': '+22.5%', '2': '-6.4%', '3': '-23.5%', '4': '-3.0%', '5': '+16.1%', '6': '+22.3%'} mean 27534
+N6 mean wealth by age {'under 30': '+49%', '30 to 39': '+5%', '40 to 49': '-2%', '50 to 59': '-4%', '60 to 69': '+0%', '70 or more': '-4%'} all 309961 published 317100
+extra: mean income -0.2%
+inside each tenth, tax P10 P50 P90
+   1 [  0.  77. 233.]
+   5 [  0. 138. 336.]
+   10 [ 47. 195. 422.]
+low-wealth owners 0.0% F-G homes heated with gas or oil, owned by the poorest two quintiles: 500 thousand

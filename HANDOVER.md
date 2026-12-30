@@ -24,7 +24,7 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 9 | Une réforme fiscale hors environnement, pour valider la plateforme | En cours |
 | 10 | Chèque énergie, seul ou avec une taxe carbone | Calcul écrit, écran à faire |
 | 10 bis | Un seul cadre de décision : options, barrières, préférences | Étape 1 faite, étapes 2 et 3 en cours |
-| 10 ter | Fabriquer des ménages synthétiques à partir de tableaux agrégés | Étude en cours |
+| 10 ter | Fabriquer des ménages synthétiques à partir de tableaux agrégés | Étude faite, code en cours |
 | 10 quater | Plusieurs graphiques clairs pour un même résultat | À faire |
 | 10 quinquies | Serveur MCP, pour essayer beaucoup de combinaisons | Écrit, corrections puis juge |
 | 11 | Aide à l'achat d'une voiture | À faire |
@@ -312,7 +312,21 @@ Les lots 11 et 12 s'écrivent dans ce cadre.
 
 **Aujourd'hui** : un script par population, long (370 à 670 lignes), avec trois opérations communes (`population/synthesis.py`). Personne d'autre ne peut en faire une facilement.
 
-**Le but** : décrire une population (d'où partent les ménages, quels tableaux agrégés les complètent, quels totaux respecter), et obtenir des ménages un par un, cohérents, avec leur recette. Étude d'abord, dans `design/synthetic.md`.
+**Le but** : décrire une population (d'où partent les ménages, quels tableaux agrégés les complètent, quels totaux respecter), et obtenir des ménages un par un, cohérents, avec leur recette. **Étude faite** (`design/synthetic.md`, prototype dans `design/synthetic/`). Des tableaux publiés seuls donnent 100 000 ménages entiers en 1,3 s, sans tirage au sort. Le même code fait l'Espagne et une France riche (département, âge, métier, étiquette énergie, patrimoine). Le danger est un lien que personne n'a donné : la recette dira de chaque paire de colonnes si elle est vue, estimée ou supposée.
+
+Code, dans cet ordre :
+
+1. `population/pipeline.py`, avec une population dont on connaît la vérité comme test.
+2. `fr-types-2019` par une description, à la place de son script. Attend le lot 10. Le lien entre revenu et chauffage y passe de 0 à 0,2, avec une fourchette de 0 à 0,4.
+3. La France riche, sur le recensement : script seulement, comme `fr-households-2019`.
+4. Un contrôle des sources chaque semaine, sur GitHub.
+5. La route du serveur, puis l'écran : une population à partir de ses propres tableaux.
+6. Revenu par métier, climat et altitude : les deux premiers manques.
+
+Choix faits en l'absence de Lucas, à revoir s'il le souhaite :
+
+- La population faite de tableaux seuls remplace `fr-types-2019` dans le dépôt : aucune ligne n'y vient d'une enquête, comme aujourd'hui.
+- Le lien de 0,2 change des résultats publiés : la taxe carbone du premier dixième passe d'environ 102 à 92 € par ménage, celle du dernier de 197 à 211 €. « Budget de famille 2017 » montre que ce lien existe. Le changement a sa propre demande, avec les chiffres avant et après.
 
 **Fini quand** : une nouvelle population se fait avec une description et des tableaux, sans nouveau code de méthode ; les tableaux donnés sont retrouvés, les règles de cohérence sont vérifiées ménage par ménage, et la recette dit ce qui est observé, estimé ou supposé ; un contrôle lance régulièrement les chaînes et signale une source qui a changé.
 
