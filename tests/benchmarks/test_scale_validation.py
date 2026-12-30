@@ -64,7 +64,6 @@ def _build_panel_with_carbon_tax(
     )
     return PanelOutput(
         table=panel_table,
-        metadata={"start_year": 2025, "end_year": 2025},
     )
 
 

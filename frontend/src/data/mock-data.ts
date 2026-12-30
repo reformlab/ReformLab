@@ -17,7 +17,6 @@ export interface Template {
   parameterCount: number;
   description: string;
   parameterGroups: string[];
-  is_custom: boolean;
   // Story 24.1 / AC-1: Runtime availability metadata (required fields)
   runtime_availability: "live_ready" | "live_unavailable";
   availability_reason: string | null;
@@ -77,7 +76,6 @@ export const mockTemplates: Template[] = [
     parameterCount: 8,
     description: "Flat carbon tax rate applied uniformly across all households",
     parameterGroups: ["Tax Rates", "Thresholds"],
-    is_custom: false,
     // Story 24.4: Runtime availability metadata
     runtime_availability: "live_ready",
     availability_reason: null,
@@ -89,7 +87,6 @@ export const mockTemplates: Template[] = [
     parameterCount: 12,
     description: "Progressive rate by income decile with exemptions",
     parameterGroups: ["Tax Rates", "Thresholds"],
-    is_custom: false,
     runtime_availability: "live_ready",
     availability_reason: null,
   },
@@ -100,7 +97,6 @@ export const mockTemplates: Template[] = [
     parameterCount: 10,
     description: "Flat tax with equal per-capita dividend redistribution",
     parameterGroups: ["Tax Rates", "Thresholds", "Redistribution"],
-    is_custom: false,
     runtime_availability: "live_ready",
     availability_reason: null,
   },
@@ -111,7 +107,6 @@ export const mockTemplates: Template[] = [
     parameterCount: 6,
     description: "Means-tested energy efficiency subsidy for low-income households",
     parameterGroups: ["Redistribution", "Thresholds"],
-    is_custom: false,
     runtime_availability: "live_ready",
     availability_reason: null,
   },
@@ -122,7 +117,6 @@ export const mockTemplates: Template[] = [
     parameterCount: 9,
     description: "Fee on high-emission, rebate on low-emission vehicles",
     parameterGroups: ["Redistribution", "Thresholds"],
-    is_custom: false,
     runtime_availability: "live_ready",
     availability_reason: null,
   },
@@ -134,7 +128,6 @@ export const mockTemplates: Template[] = [
     parameterCount: 6,
     description: "Direct rebate for energy-efficient purchases and renovations",
     parameterGroups: ["Redistribution", "Thresholds"],
-    is_custom: false,
     runtime_availability: "live_ready",
     availability_reason: null,
   },
@@ -146,7 +139,6 @@ export const mockTemplates: Template[] = [
     parameterCount: 4,
     description: "Flat-rate malus for vehicles exceeding CO2 emissions threshold",
     parameterGroups: ["emission_threshold", "malus_rate_per_gkm", "rate_schedule", "threshold_schedule"],
-    is_custom: true,
     runtime_availability: "live_ready",
     availability_reason: null,
   },
@@ -157,7 +149,6 @@ export const mockTemplates: Template[] = [
     parameterCount: 5,
     description: "Tiered malus system following French 2026 emission bands",
     parameterGroups: ["emission_bands", "malus_schedule", "exemption_categories"],
-    is_custom: true,
     runtime_availability: "live_ready",
     availability_reason: null,
   },
@@ -169,7 +160,6 @@ export const mockTemplates: Template[] = [
     parameterCount: 4,
     description: "Flat energy voucher for eligible households based on income ceiling",
     parameterGroups: ["income_ceiling", "rate_schedule", "eligible_categories"],
-    is_custom: true,
     runtime_availability: "live_ready",
     availability_reason: null,
   },
@@ -180,7 +170,6 @@ export const mockTemplates: Template[] = [
     parameterCount: 5,
     description: "Enhanced aid with higher income ceiling and household size multiplier",
     parameterGroups: ["income_ceiling", "rate_schedule", "eligible_categories", "household_size_multiplier"],
-    is_custom: true,
     runtime_availability: "live_ready",
     availability_reason: null,
   },

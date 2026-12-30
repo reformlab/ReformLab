@@ -21,8 +21,6 @@ export interface RunRequest {
   population_id?: string | null;
   seed?: number | null;
   baseline_id?: string | null;
-  // Story 23.1 / AC-3: Optional runtime mode (defaults to "live" on backend)
-  runtime_mode?: "live" | "replay";
   compare_with?: ComparisonPoint;
   investment_decisions?: boolean;
 }
@@ -59,8 +57,6 @@ export interface RunResponse {
   years: number[];
   row_count: number;
   manifest_id: string;
-  // Story 23.1 / AC-4: Runtime mode of the executed run
-  runtime_mode?: "live" | "replay";
 }
 
 export interface MemoryCheckResponse {
@@ -157,7 +153,6 @@ export interface TemplateListItem {
   parameter_count: number;
   description: string;
   parameter_groups: string[];
-  is_custom: boolean;
   // Story 24.1 / AC-1: Runtime availability metadata
   runtime_availability: RuntimeAvailability;
   availability_reason: string | null;
@@ -471,9 +466,6 @@ export interface ResultDetailResponse extends ResultListItem {
   indicators: Record<string, unknown> | null;
   columns: string[] | null;
   column_count: number | null;
-  // Story 21.6 / AC6: Exogenous series fields for comparison dimension
-  // Story 23.1 / AC-4: Runtime mode from manifest
-  runtime_mode?: "live" | "replay";
 }
 
 // ============================================================================

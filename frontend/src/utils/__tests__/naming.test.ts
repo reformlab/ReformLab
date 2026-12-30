@@ -40,10 +40,10 @@ import type { Category } from "@/api/types";
 // ============================================================================
 
 const mockTemplates: Template[] = [
-  { id: "carbon-tax-flat", name: "Carbon Tax — Flat Rate", type: "carbon-tax", parameterCount: 8, description: "Flat carbon tax", parameterGroups: ["Rates"], is_custom: false, runtime_availability: "live_ready", availability_reason: null },
-  { id: "carbon-tax-progressive", name: "Carbon Tax — Progressive", type: "carbon-tax", parameterCount: 12, description: "Progressive carbon tax", parameterGroups: ["Rates"], is_custom: false, runtime_availability: "live_ready", availability_reason: null },
-  { id: "subsidy-energy", name: "Energy Efficiency Subsidy", type: "subsidy", parameterCount: 6, description: "Energy subsidy", parameterGroups: ["Redistribution"], is_custom: false, runtime_availability: "live_ready", availability_reason: null },
-  { id: "feebate-vehicle", name: "Vehicle Feebate", type: "feebate", parameterCount: 9, description: "Vehicle feebate", parameterGroups: ["Redistribution"], is_custom: false, runtime_availability: "live_ready", availability_reason: null },
+  { id: "carbon-tax-flat", name: "Carbon Tax — Flat Rate", type: "carbon-tax", parameterCount: 8, description: "Flat carbon tax", parameterGroups: ["Rates"], runtime_availability: "live_ready", availability_reason: null },
+  { id: "carbon-tax-progressive", name: "Carbon Tax — Progressive", type: "carbon-tax", parameterCount: 12, description: "Progressive carbon tax", parameterGroups: ["Rates"], runtime_availability: "live_ready", availability_reason: null },
+  { id: "subsidy-energy", name: "Energy Efficiency Subsidy", type: "subsidy", parameterCount: 6, description: "Energy subsidy", parameterGroups: ["Redistribution"], runtime_availability: "live_ready", availability_reason: null },
+  { id: "feebate-vehicle", name: "Vehicle Feebate", type: "feebate", parameterCount: 9, description: "Vehicle feebate", parameterGroups: ["Redistribution"], runtime_availability: "live_ready", availability_reason: null },
 ];
 
 const mockPopulations: Population[] = [
@@ -62,10 +62,10 @@ const mockCategories: Category[] = [
 
 // Story 27.9: Templates with category_id for testing
 const mockTemplatesWithCategories: Template[] = [
-  { id: "carbon-tax-flat", name: "Carbon Tax — Flat Rate", type: "carbon-tax", parameterCount: 8, description: "Flat carbon tax", parameterGroups: ["Rates"], is_custom: false, runtime_availability: "live_ready", availability_reason: null, category_id: "carbon-emissions" },
-  { id: "carbon-tax-progressive", name: "Carbon Tax — Progressive", type: "carbon-tax", parameterCount: 12, description: "Progressive carbon tax", parameterGroups: ["Rates"], is_custom: false, runtime_availability: "live_ready", availability_reason: null, category_id: "carbon-emissions" },
-  { id: "subsidy-energy", name: "Energy Efficiency Subsidy", type: "subsidy", parameterCount: 6, description: "Energy subsidy", parameterGroups: ["Redistribution"], is_custom: false, runtime_availability: "live_ready", availability_reason: null, category_id: "energy-consumption" },
-  { id: "feebate-vehicle", name: "Vehicle Feebate", type: "feebate", parameterCount: 9, description: "Vehicle feebate", parameterGroups: ["Redistribution"], is_custom: false, runtime_availability: "live_ready", availability_reason: null, category_id: "vehicle-emissions" },
+  { id: "carbon-tax-flat", name: "Carbon Tax — Flat Rate", type: "carbon-tax", parameterCount: 8, description: "Flat carbon tax", parameterGroups: ["Rates"], runtime_availability: "live_ready", availability_reason: null, category_id: "carbon-emissions" },
+  { id: "carbon-tax-progressive", name: "Carbon Tax — Progressive", type: "carbon-tax", parameterCount: 12, description: "Progressive carbon tax", parameterGroups: ["Rates"], runtime_availability: "live_ready", availability_reason: null, category_id: "carbon-emissions" },
+  { id: "subsidy-energy", name: "Energy Efficiency Subsidy", type: "subsidy", parameterCount: 6, description: "Energy subsidy", parameterGroups: ["Redistribution"], runtime_availability: "live_ready", availability_reason: null, category_id: "energy-consumption" },
+  { id: "feebate-vehicle", name: "Vehicle Feebate", type: "feebate", parameterCount: 9, description: "Vehicle feebate", parameterGroups: ["Redistribution"], runtime_availability: "live_ready", availability_reason: null, category_id: "vehicle-emissions" },
 ];
 
 const makeComposition = (templateIds: string[]): CompositionEntry[] =>
@@ -435,7 +435,7 @@ describe("extractTypeAndCategory()", () => {
       rateSchedule: {},
     };
     const templatesWithUnknown: Template[] = [
-      { id: "unknown-template", name: "Unknown", type: "unknown-type", parameterCount: 0, description: "", parameterGroups: [], is_custom: false, runtime_availability: "live_ready", availability_reason: null },
+      { id: "unknown-template", name: "Unknown", type: "unknown-type", parameterCount: 0, description: "", parameterGroups: [], runtime_availability: "live_ready", availability_reason: null },
     ];
     const result = extractTypeAndCategory(entry, templatesWithUnknown, mockCategories);
     expect(result.policyType).toBe("policy");

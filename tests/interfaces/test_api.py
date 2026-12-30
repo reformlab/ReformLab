@@ -25,7 +25,7 @@ from reformlab.computation.types import PolicyConfig, PopulationData
 from reformlab.governance.hashing import hash_file
 from reformlab.governance.manifest import RunManifest
 from reformlab.orchestrator.panel import PanelOutput
-from reformlab.orchestrator.types import YearState
+from reformlab.orchestrator.runner import YearState
 from reformlab.templates.schema import BaselineScenario, CarbonTaxParameters, YearSchedule
 
 
@@ -47,9 +47,7 @@ class TestSimulationResult:
                 manifest_id="test-id",
                 created_at=datetime.now(timezone.utc).isoformat(),
                 engine_version="1.0",
-                openfisca_version="1.0",
                 adapter_version="1.0",
-                scenario_version="1.0",
             ),
         )
 
@@ -74,7 +72,7 @@ class TestSimulationResult:
             }
         )
 
-        panel_output = PanelOutput(table=panel_table, metadata={})
+        panel_output = PanelOutput(table=panel_table)
 
         result = SimulationResult(
             success=True,
@@ -85,9 +83,7 @@ class TestSimulationResult:
                 manifest_id="abc123",
                 created_at=datetime.now(timezone.utc).isoformat(),
                 engine_version="1.0",
-                openfisca_version="1.0",
                 adapter_version="1.0",
-                scenario_version="1.0",
             ),
         )
 
@@ -114,9 +110,7 @@ class TestSimulationResult:
                 manifest_id="fail-id",
                 created_at=datetime.now(timezone.utc).isoformat(),
                 engine_version="1.0",
-                openfisca_version="1.0",
                 adapter_version="1.0",
-                scenario_version="1.0",
             ),
         )
 
@@ -141,9 +135,7 @@ class TestSimulationResult:
                 manifest_id="test-id",
                 created_at=datetime.now(timezone.utc).isoformat(),
                 engine_version="1.0",
-                openfisca_version="1.0",
                 adapter_version="1.0",
-                scenario_version="1.0",
             ),
         )
 
@@ -167,14 +159,12 @@ class TestSimulationResult:
             success=True,
             scenario_id="test",
             yearly_states={},
-            panel_output=PanelOutput(table=panel_table, metadata={}),
+            panel_output=PanelOutput(table=panel_table),
             manifest=RunManifest(
                 manifest_id="test-id",
                 created_at=datetime.now(timezone.utc).isoformat(),
                 engine_version="1.0",
-                openfisca_version="1.0",
                 adapter_version="1.0",
-                scenario_version="1.0",
             ),
         )
 
@@ -200,14 +190,12 @@ class TestSimulationResult:
             success=True,
             scenario_id="baseline",
             yearly_states={},
-            panel_output=PanelOutput(table=panel_table, metadata={}),
+            panel_output=PanelOutput(table=panel_table),
             manifest=RunManifest(
                 manifest_id="test-id",
                 created_at=datetime.now(timezone.utc).isoformat(),
                 engine_version="1.0",
-                openfisca_version="1.0",
                 adapter_version="1.0",
-                scenario_version="1.0",
             ),
         )
 
@@ -252,28 +240,24 @@ class TestSimulationResult:
             success=True,
             scenario_id="baseline",
             yearly_states={},
-            panel_output=PanelOutput(table=baseline_table, metadata={}),
+            panel_output=PanelOutput(table=baseline_table),
             manifest=RunManifest(
                 manifest_id="baseline-id",
                 created_at=datetime.now(timezone.utc).isoformat(),
                 engine_version="1.0",
-                openfisca_version="1.0",
                 adapter_version="1.0",
-                scenario_version="1.0",
             ),
         )
         reform_result = SimulationResult(
             success=True,
             scenario_id="reform",
             yearly_states={},
-            panel_output=PanelOutput(table=reform_table, metadata={}),
+            panel_output=PanelOutput(table=reform_table),
             manifest=RunManifest(
                 manifest_id="reform-id",
                 created_at=datetime.now(timezone.utc).isoformat(),
                 engine_version="1.0",
-                openfisca_version="1.0",
                 adapter_version="1.0",
-                scenario_version="1.0",
             ),
         )
 
@@ -300,14 +284,12 @@ class TestSimulationResult:
             success=True,
             scenario_id="test-scenario",
             yearly_states={},
-            panel_output=PanelOutput(table=panel_table, metadata={}),
+            panel_output=PanelOutput(table=panel_table),
             manifest=RunManifest(
                 manifest_id="test-id",
                 created_at=datetime.now(timezone.utc).isoformat(),
                 engine_version="1.0",
-                openfisca_version="1.0",
                 adapter_version="1.0",
-                scenario_version="1.0",
             ),
         )
 
@@ -345,14 +327,12 @@ class TestSimulationResult:
             success=True,
             scenario_id="carbon-tax",
             yearly_states={},
-            panel_output=PanelOutput(table=panel_table, metadata={}),
+            panel_output=PanelOutput(table=panel_table),
             manifest=RunManifest(
                 manifest_id="manifest-123",
                 created_at=created_at,
                 engine_version="1.0.0",
-                openfisca_version="2.0.0",
                 adapter_version="2.0.0",
-                scenario_version="1.0.0",
             ),
         )
 
@@ -373,13 +353,10 @@ class TestSimulationResult:
         # AC-4: Parquet schema metadata includes provenance
         schema_metadata = loaded_table.schema.metadata
         assert schema_metadata is not None
-        assert b"reformlab_panel_version" in schema_metadata
         assert schema_metadata[b"reformlab_manifest_id"] == b"manifest-123"
         assert schema_metadata[b"reformlab_manifest_created_at"] == created_at.encode()
         assert schema_metadata[b"reformlab_engine_version"] == b"1.0.0"
-        assert schema_metadata[b"reformlab_openfisca_version"] == b"2.0.0"
         assert schema_metadata[b"reformlab_adapter_version"] == b"2.0.0"
-        assert schema_metadata[b"reformlab_scenario_version"] == b"1.0.0"
 
     def test_simulation_result_export_manifest(self, tmp_path: Path) -> None:
         """export_manifest() writes manifest to JSON and returns Path."""
@@ -396,15 +373,12 @@ class TestSimulationResult:
             yearly_states={},
             panel_output=PanelOutput(
                 table=pa.table({"household_id": pa.array([1], type=pa.int64())}),
-                metadata={},
             ),
             manifest=RunManifest(
                 manifest_id="manifest-456",
                 created_at=created_at,
                 engine_version="1.0.0",
-                openfisca_version="2.0.0",
                 adapter_version="2.0.0",
-                scenario_version="1.0.0",
                 policy={"rate_schedule": {"2025": 44.0}},
                 seeds={"master": 42},
             ),
@@ -438,15 +412,12 @@ class TestSimulationResult:
             yearly_states={},
             panel_output=PanelOutput(
                 table=pa.table({"household_id": pa.array([1], type=pa.int64())}),
-                metadata={},
             ),
             manifest=RunManifest(
                 manifest_id="manifest-789",
                 created_at=datetime.now(timezone.utc).isoformat(),
                 engine_version="1.0.0",
-                openfisca_version="1.0.0",
                 adapter_version="1.0.0",
-                scenario_version="1.0.0",
             ),
         )
 
@@ -471,9 +442,7 @@ class TestSimulationResult:
                 manifest_id="fail-id",
                 created_at=datetime.now(timezone.utc).isoformat(),
                 engine_version="1.0",
-                openfisca_version="1.0",
                 adapter_version="1.0",
-                scenario_version="1.0",
             ),
         )
 
@@ -587,7 +556,7 @@ class TestRunScenario:
         }
 
     @pytest.mark.parametrize("typed", [True, False])
-    def test_a_run_that_stops_says_where_and_keeps_the_years_done(self, typed: bool) -> None:
+    def test_a_run_that_stops_says_where(self, typed: bool) -> None:
         class FailOnSecondYear(MockAdapter):
             def compute(self, population: PopulationData, policy: PolicyConfig, period: int) -> Any:
                 if period == 2026:
@@ -607,8 +576,6 @@ class TestRunScenario:
         message = error.value.message
         assert "year 2026" in message and "step 'computation'" in message
         assert "completed years: [2025]" in message
-        assert "ValueError" not in message
-        assert set(error.value.partial_states) == {2025}
         assert str(error.value.cause) == "invalid payload shape"
         assert error.value.status_code == 500
 
@@ -619,9 +586,6 @@ class TestRunScenario:
                     summary="Mapping validation failed",
                     reason="Variable 'incme_tax' not found in OpenFisca",
                     fix="Did you mean 'income_tax'? Check variable name spelling",
-                    invalid_names=("incme_tax",),
-                    valid_names=("income_tax",),
-                    suggestions={"incme_tax": ["income_tax"]},
                 )
 
         with pytest.raises(SimulationError) as error:
@@ -730,12 +694,12 @@ def test_without_openfisca_a_run_is_refused_not_replaced_by_the_demo(monkeypatch
     """The demo engine ignores dividends, so it cannot stand in silently."""
     import sys
 
-    from reformlab.interfaces.api import _create_live_adapter
+    from reformlab.interfaces.api import create_adapter
     from reformlab.interfaces.errors import ConfigurationError
 
     monkeypatch.setitem(sys.modules, "reformlab.computation.openfisca_api_adapter", None)
     with pytest.raises(ConfigurationError, match="Install OpenFisca"):
-        _create_live_adapter()
+        create_adapter()
 
 
 class TestPublicAPIImports:
@@ -814,9 +778,8 @@ def test_steps_and_initial_state_are_part_of_the_run() -> None:
     """A step of the caller runs each year, from the state the caller gives."""
     class OneMore:
         name = "one_more"
-        depends_on: tuple[str, ...] = ()
 
-        def execute(self, year: int, state: YearState) -> YearState:
+        def __call__(self, year: int, state: YearState) -> YearState:
             return replace(state, data={**state.data, "count": state.data["count"] + 1})
 
     result = run_scenario(SCENARIO, adapter=MockAdapter(), steps=(OneMore(),), initial_state={"count": 10})
@@ -825,11 +788,8 @@ def test_steps_and_initial_state_are_part_of_the_run() -> None:
     assert [result.yearly_states[year].data["count"] for year in (2025, 2026)] == [11, 12]
 
 
-def test_the_manifest_says_which_population_and_which_mode() -> None:
+def test_the_manifest_says_which_population() -> None:
     config = {**SCENARIO, "population_id": "fr-synthetic-2024", "population_source": "bundled"}
+    manifest = run_scenario(config, adapter=MockAdapter()).manifest
 
-    live = run_scenario(config, adapter=MockAdapter()).manifest
-    replay = run_scenario(config, adapter=MockAdapter(), runtime_mode="replay").manifest
-
-    assert (live.population_id, live.population_source) == ("fr-synthetic-2024", "bundled")
-    assert (live.runtime_mode, replay.runtime_mode) == ("live", "replay")
+    assert (manifest.population_id, manifest.population_source) == ("fr-synthetic-2024", "bundled")

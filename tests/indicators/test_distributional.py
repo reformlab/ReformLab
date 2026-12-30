@@ -334,7 +334,7 @@ class TestEdgeCases:
             }
         )
 
-        panel = PanelOutput(table=table, metadata={})
+        panel = PanelOutput(table=table)
 
         with pytest.raises(ValueError, match="No households with valid income"):
             compute_distributional_indicators(panel)
@@ -354,7 +354,7 @@ class TestEdgeCases:
             }
         )
 
-        panel = PanelOutput(table=table, metadata={})
+        panel = PanelOutput(table=table)
 
         result = compute_distributional_indicators(panel)
 
@@ -460,7 +460,7 @@ class TestIndicatorResultExport:
                 "disposable_income": pa.array(disposable_income, type=pa.float64()),
             }
         )
-        baseline_panel = PanelOutput(table=table, metadata={})
+        baseline_panel = PanelOutput(table=table)
 
         # Test distributional export
         dist_result = compute_distributional_indicators(baseline_panel)
@@ -497,7 +497,7 @@ class TestIndicatorResultExport:
             "disposable_income",
             pa.array([value + 250.0 for value in disposable_income], type=pa.float64()),
         )
-        reform_panel = PanelOutput(table=reform_table, metadata={})
+        reform_panel = PanelOutput(table=reform_table)
         welfare_result = compute_welfare_indicators(baseline_panel, reform_panel)
         welfare_csv = tmp_path / "welfare.csv"
         welfare_parquet = tmp_path / "welfare.parquet"

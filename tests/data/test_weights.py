@@ -8,10 +8,8 @@ from pathlib import Path
 
 import numpy as np
 import pyarrow as pa
-import pyarrow.compute as pc
 import pytest
 
-from reformlab.computation.types import ComputationResult
 from reformlab.data.weights import (
     WEIGHT_COLUMN,
     aggregate_field,
@@ -31,17 +29,13 @@ from reformlab.indicators import (
     compute_welfare_indicators,
 )
 from reformlab.orchestrator.panel import PanelOutput
-from reformlab.orchestrator.portfolio_step import (
-    PortfolioComputationStepError,
-    _merge_policy_results,
-)
+from reformlab.orchestrator.steps import add_up
 from reformlab.templates.carbon_tax import simulate_household_carbon_tax
 from reformlab.templates.portfolios.portfolio import PolicyConfig, PolicyPortfolio
 from reformlab.templates.portfolios.store import PolicySetStore
 from reformlab.templates.schema import (
     CarbonTaxParameters,
     PolicyParameters,
-    PolicyType,
     RebateParameters,
 )
 
@@ -78,12 +72,12 @@ def _panel(repeat: bool, rate: float, redistribution: str) -> PanelOutput:
     households, _ = simulate_household_carbon_tax(population, policy, 2026)
     households = households.append_column("region_code", population.column("region_code"))
     return PanelOutput(
-        table=households.append_column("year", pa.array([2026] * households.num_rows)), metadata={}
+        table=households.append_column("year", pa.array([2026] * households.num_rows))
     )
 
 
 def _without_weights(panel: PanelOutput) -> PanelOutput:
-    return PanelOutput(table=panel.table.drop_columns([WEIGHT_COLUMN]), metadata={})
+    return PanelOutput(table=panel.table.drop_columns([WEIGHT_COLUMN]))
 
 
 def _values(result: IndicatorResult, without: tuple[str, ...] = ()) -> dict[tuple[object, ...], object]:
@@ -169,7 +163,6 @@ def test_unknown_changes_are_left_out_of_the_welfare_counts() -> None:
                     "disposable_income": pa.array(incomes, type=pa.float64()),
                 }
             ),
-            metadata={},
         )
 
     result = compute_welfare_indicators(
@@ -219,40 +212,17 @@ def test_an_unusable_weight_is_refused(bad: float | None) -> None:
         household_weights(table)
 
 
-def test_two_policies_keep_one_weight_and_one_income() -> None:
-    policy = CarbonTaxParameters(
-        rate_schedule={2026: 50.0},
-        covered_categories=("transport_fuel", "heating_fuel", "natural_gas"),
-    )
+def test_two_taxes_on_the_same_households_add_up() -> None:
+    taxed = ("transport_fuel", "heating_fuel", "natural_gas")
+    policy = CarbonTaxParameters({2026: 50.0}, covered_categories=taxed)
     population = _population(False)
     households, _ = simulate_household_carbon_tax(population, policy, 2026)
-    result = ComputationResult(output_fields=households, adapter_version="test", period=2026)
-    portfolio = PolicyPortfolio(
-        name="two-taxes",
-        policies=tuple(
-            PolicyConfig(policy_type=PolicyType.CARBON_TAX, policy=policy, name=name) for name in "ab"
-        ),
-    )
-    merged = _merge_policy_results([result, result], portfolio)
-    names = merged.column_names
-    assert [n for n in names if n.endswith((WEIGHT_COLUMN, "income")) and "disposable" not in n] == [
-        "income",
-        WEIGHT_COLUMN,
-    ]
-    assert {"carbon_tax_0_carbon_tax", "carbon_tax_1_carbon_tax"} <= set(names)
-    assert merged.column(WEIGHT_COLUMN).to_pylist() == population.column(WEIGHT_COLUMN).to_pylist()
-    left = np.asarray(merged.column("disposable_income"))
-    paid = 2 * np.asarray(households.column("carbon_tax"))
-    assert left == pytest.approx(np.asarray(population.column("income")) - paid)
 
-    richer = households.set_column(
-        households.schema.get_field_index("income"),
-        "income",
-        pc.add(households.column("income"), 1.0),
-    )
-    other = ComputationResult(output_fields=richer, adapter_version="test", period=2026)
-    with pytest.raises(PortfolioComputationStepError, match="another 'income'"):
-        _merge_policy_results([result, other], portfolio)
+    together = add_up([households, households], ["carbon_tax", "carbon_tax"])
+
+    assert together[WEIGHT_COLUMN].to_pylist() == population[WEIGHT_COLUMN].to_pylist()
+    paid = 2 * np.asarray(households["carbon_tax"])
+    assert np.asarray(together["disposable_income"]) == pytest.approx(np.asarray(population["income"]) - paid)
 
 
 @pytest.mark.parametrize(

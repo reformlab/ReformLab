@@ -499,9 +499,7 @@ class TestPipelineAssumptionChainIntegrationWithManifest:
             manifest_id="test-pipeline-001",
             created_at="2026-01-01T00:00:00Z",
             engine_version="0.1.0",
-            openfisca_version="44.0.0",
             adapter_version="1.0.0",
-            scenario_version="v1",
             assumptions=[cast(AssumptionEntry, e) for e in governance_entries],
         )
 
@@ -545,9 +543,7 @@ class TestPipelineAssumptionChainIntegrationWithManifest:
             manifest_id="test-pipeline-002",
             created_at="2026-01-01T00:00:00Z",
             engine_version="0.1.0",
-            openfisca_version="44.0.0",
             adapter_version="1.0.0",
-            scenario_version="v1",
             assumptions=[cast(AssumptionEntry, governance_entries[0])],
         )
 

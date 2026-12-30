@@ -20,7 +20,7 @@ from openfisca_core.populations import ADD
 from openfisca_core.taxbenefitsystems import TaxBenefitSystem
 from openfisca_core.variables import Variable
 
-from reformlab.computation.exceptions import ApiMappingError, CompatibilityError
+from reformlab.computation.exceptions import ApiMappingError, EngineNotInstalledError
 from reformlab.computation.openfisca_api_adapter import OpenFiscaApiAdapter
 from reformlab.computation.types import ComputationResult, PolicyConfig, PopulationData
 from reformlab.templates.schema import CarbonTaxParameters, PolicyParameters, SubsidyParameters
@@ -170,7 +170,7 @@ def test_a_period_is_a_year(country: str, year: int) -> None:
 
 def test_a_country_that_is_not_installed() -> None:
     adapter = OpenFiscaApiAdapter(country_package="openfisca_atlantis", output_variables=("wage",))
-    with pytest.raises(CompatibilityError, match="'openfisca_atlantis' is not installed"):
+    with pytest.raises(EngineNotInstalledError, match="openfisca_atlantis is not installed"):
         _compute(adapter, person={"wage": [1.0]})
 
 

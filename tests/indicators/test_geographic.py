@@ -66,13 +66,8 @@ def simple_regional_panel() -> PanelOutput:
         }
     )
 
-    metadata = {
-        "start_year": 2020,
-        "end_year": 2020,
-        "seed": 42,
-    }
 
-    return PanelOutput(table=table, metadata=metadata)
+    return PanelOutput(table=table)
 
 
 @pytest.fixture
@@ -105,13 +100,8 @@ def multi_year_regional_panel() -> PanelOutput:
         }
     )
 
-    metadata = {
-        "start_year": 2020,
-        "end_year": 2021,
-        "seed": 42,
-    }
 
-    return PanelOutput(table=table, metadata=metadata)
+    return PanelOutput(table=table)
 
 
 @pytest.fixture
@@ -142,13 +132,8 @@ def panel_with_missing_regions() -> PanelOutput:
         }
     )
 
-    metadata = {
-        "start_year": 2020,
-        "end_year": 2020,
-        "seed": 42,
-    }
 
-    return PanelOutput(table=table, metadata=metadata)
+    return PanelOutput(table=table)
 
 
 @pytest.fixture
@@ -181,13 +166,8 @@ def panel_with_unmatched_regions() -> PanelOutput:
         }
     )
 
-    metadata = {
-        "start_year": 2020,
-        "end_year": 2020,
-        "seed": 42,
-    }
 
-    return PanelOutput(table=table, metadata=metadata)
+    return PanelOutput(table=table)
 
 
 @pytest.fixture

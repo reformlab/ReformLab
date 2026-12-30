@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -15,10 +15,9 @@ if TYPE_CHECKING:
     from matplotlib.figure import Figure
 
     from reformlab.governance.manifest import RunManifest
-    from reformlab.governance.replication import ReplicationPackageMetadata
     from reformlab.indicators.types import IndicatorResult
     from reformlab.orchestrator.panel import PanelOutput
-    from reformlab.orchestrator.types import YearState
+    from reformlab.orchestrator.runner import YearState
 
 
 @dataclass(frozen=True)
@@ -34,7 +33,6 @@ class SimulationResult:
         yearly_states: Dictionary mapping year to state for completed years.
         panel_output: Stacked panel dataset (household × year), or None if failed.
         manifest: Run manifest with provenance and parameters.
-        metadata: Additional execution metadata.
     """
 
     success: bool
@@ -42,7 +40,6 @@ class SimulationResult:
     yearly_states: dict[int, YearState]
     panel_output: PanelOutput | None
     manifest: RunManifest
-    metadata: dict[str, Any] = field(default_factory=dict)
 
     def __repr__(self) -> str:
         """Return notebook-friendly representation showing key run information."""
@@ -139,24 +136,16 @@ class SimulationResult:
                 config=config_welfare,
             )
         elif indicator_type_lower == "fiscal":
+            from reformlab.indicators.fiscal import fiscal_config
             from reformlab.indicators.types import FiscalConfig
 
+            by_year = kwargs.pop("by_year", False)
             revenue_fields = list(kwargs.pop("revenue_fields", None) or [])
             cost_fields = list(kwargs.pop("cost_fields", None) or [])
-            # Auto-detect fiscal columns when none explicitly configured
-            if not revenue_fields and not cost_fields:
-                _rev_suffixes = ("_revenue", "_tax", "_levy", "_duty")
-                column_names = panel.table.schema.names
-                revenue_fields = [
-                    c for c in column_names if any(c.endswith(s) for s in _rev_suffixes)
-                ]
-                # Revenue handed back to households is spending.
-                cost_fields = [c for c in column_names if c.endswith("redistribution")]
-            config_fiscal = FiscalConfig(
-                revenue_fields=revenue_fields,
-                cost_fields=cost_fields,
-                by_year=kwargs.pop("by_year", False),
-            )
+            if revenue_fields or cost_fields:
+                config_fiscal = FiscalConfig(revenue_fields, cost_fields, by_year=by_year)
+            else:
+                config_fiscal = fiscal_config(panel, by_year)
             return compute_fiscal_indicators(panel, config=config_fiscal)
         else:
             raise SimulationError(
@@ -165,49 +154,11 @@ class SimulationResult:
                 fix="Use one of the supported indicator types: distributional, geographic, welfare, fiscal",
             )
 
-    def export_replication_package(
-        self,
-        output_path: Path,
-        *,
-        compress: bool = False,
-        population_provenance: dict[str, Any] | None = None,
-        calibration_provenance: dict[str, Any] | None = None,
-    ) -> ReplicationPackageMetadata:
-        """Export this simulation run as a self-contained replication package.
-
-        Delegates to ``governance.export_replication_package()``. Creates a
-        structured directory (or ZIP archive) with panel output, policy
-        configuration, scenario metadata, and run manifest, plus a
-        ``package-index.json`` with SHA-256 hashes for all artifacts.
-
-        Optionally includes population generation provenance and calibration
-        provenance files when the caller provides them.
-
-        Args:
-            output_path: Existing directory where the package is written.
-            compress: If True, produce a ``.zip`` archive.
-            population_provenance: Optional population pipeline config dict.
-            calibration_provenance: Optional calibration provenance dict.
-
-        Returns:
-            ReplicationPackageMetadata with package location and index.
-
-        Raises:
-            ReplicationPackageError: If the result is not successful or
-                panel output is missing.
-
-        Story 16.1 / FR54.
-        Story 16.3 / AC-1, AC-2.
-        """
+    def export_replication_package(self, folder: Path) -> Path:
+        """Write a ZIP file that lets someone else check this run: see ``governance/replication.py``."""
         from reformlab.governance.replication import export_replication_package
 
-        return export_replication_package(
-            self,
-            output_path,
-            compress=compress,
-            population_provenance=population_provenance,
-            calibration_provenance=calibration_provenance,
-        )
+        return export_replication_package(self, folder)
 
     def export_manifest(self, path: str | Path) -> Path:
         """Export run manifest to JSON file.
@@ -274,19 +225,14 @@ class SimulationResult:
             >>> result = run_scenario(config)
             >>> output_path = result.export_parquet("output/simulation.parquet")
         """
-        provenance_metadata: dict[str, str | bytes] = {
-            "reformlab_manifest_id": self.manifest.manifest_id,
-            "reformlab_manifest_created_at": self.manifest.created_at,
-            "reformlab_engine_version": self.manifest.engine_version,
-            "reformlab_openfisca_version": self.manifest.openfisca_version,
-            "reformlab_adapter_version": self.manifest.adapter_version,
-            "reformlab_scenario_version": self.manifest.scenario_version,
+        manifest = self.manifest
+        about = {
+            "reformlab_manifest_id": manifest.manifest_id,
+            "reformlab_manifest_created_at": manifest.created_at,
+            "reformlab_engine_version": manifest.engine_version,
+            "reformlab_adapter_version": manifest.adapter_version,
         }
-
-        return self._panel().to_parquet(
-            path,
-            schema_metadata=provenance_metadata,
-        )
+        return self._panel().to_parquet(path, about)
 
     def plot_yearly(
         self,

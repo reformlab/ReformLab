@@ -151,20 +151,6 @@ class IngestionError(Exception):
         super().__init__(message)
 
 
-DEFAULT_OPENFISCA_OUTPUT_SCHEMA = DataSchema(
-    schema=pa.schema(
-        [
-            pa.field("household_id", pa.int64()),
-            pa.field("person_id", pa.int64()),
-            pa.field("income_tax", pa.float64()),
-            pa.field("carbon_tax", pa.float64()),
-        ]
-    ),
-    required_columns=("income_tax", "carbon_tax"),
-    optional_columns=("household_id", "person_id"),
-)
-
-
 def ingest_csv(path: str | Path, schema: DataSchema) -> IngestionResult:
     file_path = Path(path)
     if not file_path.exists():

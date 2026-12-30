@@ -163,7 +163,6 @@ beforeEach(() => {
       parameter_count: 1,
       description: "",
       parameter_groups: [],
-      is_custom: false,
       runtime_availability: "live_ready",
       availability_reason: null,
     },

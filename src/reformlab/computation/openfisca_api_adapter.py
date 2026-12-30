@@ -18,13 +18,12 @@ OpenFisca is imported at the first computation that needs it.
 from __future__ import annotations
 
 import difflib
-import importlib
+import importlib.metadata
 from typing import Any
 
 import pyarrow as pa
 
-from reformlab.computation.exceptions import ApiMappingError, CompatibilityError
-from reformlab.computation.openfisca_common import _check_version, _detect_openfisca_version
+from reformlab.computation.exceptions import ApiMappingError, EngineNotInstalledError
 from reformlab.computation.types import ComputationResult, PolicyConfig, PopulationData
 
 # OpenFisca adds up these periods to give the amount of a year.
@@ -39,7 +38,6 @@ class OpenFiscaApiAdapter:
         *,
         country_package: str = "openfisca_france",
         output_variables: tuple[str, ...],
-        skip_version_check: bool = False,
     ) -> None:
         if not output_variables:
             raise ApiMappingError(
@@ -49,11 +47,8 @@ class OpenFiscaApiAdapter:
             )
         self._country_package = country_package
         self._output_variables = output_variables
-        self._version = "unknown"
+        self._version = _installed_version("openfisca-core")
         self._loaded_system: Any = None
-        if not skip_version_check:
-            self._version = _detect_openfisca_version()
-            _check_version(self._version)
 
     def version(self) -> str:
         """Return the version of OpenFisca-Core."""
@@ -69,7 +64,7 @@ class OpenFiscaApiAdapter:
 
         Raises:
             ApiMappingError: If the population, the policy or the year cannot be used.
-            CompatibilityError: If the country package is not installed.
+            EngineNotInstalledError: If the country package is not installed.
         """
         if not 1000 <= period <= 9999:
             raise ApiMappingError(
@@ -161,14 +156,7 @@ class OpenFiscaApiAdapter:
             try:
                 package = importlib.import_module(self._country_package)
             except ImportError as exc:
-                raise CompatibilityError(
-                    expected=self._country_package,
-                    actual="not-installed",
-                    details=(
-                        f"Country package '{self._country_package}' is not installed. "
-                        "Install it with: uv sync --extra openfisca"
-                    ),
-                ) from exc
+                raise EngineNotInstalledError(self._country_package) from exc
             self._loaded_system = package.CountryTaxBenefitSystem()
         return self._loaded_system
 
@@ -186,6 +174,13 @@ class OpenFiscaApiAdapter:
                 ),
             )
         return {name: system.variables[name] for name in self._output_variables}
+
+
+def _installed_version(package: str) -> str:
+    try:
+        return importlib.metadata.version(package)
+    except importlib.metadata.PackageNotFoundError as exc:
+        raise EngineNotInstalledError(package) from exc
 
 
 def _situation(population: PopulationData, system: Any, year: str) -> dict[str, Any]:

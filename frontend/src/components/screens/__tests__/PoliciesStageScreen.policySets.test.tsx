@@ -48,7 +48,6 @@ vi.mock("@/api/templates", () => ({
     parameter_count: 2,
     description: "Flat rate carbon tax",
     parameter_groups: ["Tax Rates", "Thresholds"],
-    is_custom: false,
     runtime_availability: "live_ready" as const,
     availability_reason: null,
     category_id: "carbon",

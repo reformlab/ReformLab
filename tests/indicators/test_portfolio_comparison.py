@@ -179,7 +179,6 @@ class TestComparePortfoliosWelfare:
         invalid_panel_src = portfolio_panels[labels[2]]
         invalid_panel = PanelOutput(
             table=invalid_panel_src.table.drop_columns(["carbon_tax"]),
-            metadata=invalid_panel_src.metadata,
         )
         inputs = [
             _make_portfolio_input(labels[0], portfolio_panels[labels[0]]),

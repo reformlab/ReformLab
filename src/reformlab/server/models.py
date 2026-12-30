@@ -64,11 +64,9 @@ class RunRequest(BaseModel):
     # The policies as composed on screen, saved or not. portfolio_name is then only their name.
     policies: list[PortfolioPolicyRequest] | None = None
     policy_type: str | None = None  # for metadata recording
-    # Story 23.1 / AC-1, AC-2: Runtime mode with live default
-    runtime_mode: Literal["live", "replay"] = "live"
     # Households buy cars and heating systems over the years, and the policies change what they buy
     investment_decisions: bool = False
-    # What the effects are compared with. Replayed outputs have no comparison.
+    # What the effects are compared with.
     compare_with: ComparisonPoint = "current_law"
 
     @field_validator("population_id")
@@ -115,13 +113,6 @@ class IndicatorRequest(BaseModel):
     by_year: bool = False
 
 
-class ComparisonRequest(BaseModel):
-    baseline_run_id: str
-    reform_run_id: str
-    welfare_field: str = "disposable_income"
-    threshold: float = 0.0
-
-
 # ---------------------------------------------------------------------------
 # Response models
 # ---------------------------------------------------------------------------
@@ -138,10 +129,6 @@ class RunResponse(BaseModel):
     years: list[int]
     row_count: int
     manifest_id: str
-    # Story 21.8 / AC7: Trust warnings for exploratory data usage
-    # Story 23.1 / AC-4: Runtime mode of the executed run
-    runtime_mode: Literal["live", "replay"] = "live"
-    # Story 23.2 / AC-5: Population source classification from resolver
     population_source: Literal["bundled", "uploaded", "generated"] | None = None
 
 
@@ -167,20 +154,13 @@ class TemplateListItem(BaseModel):
     parameter_count: int
     description: str
     parameter_groups: list[str]
-    is_custom: bool = False
-    # Story 24.1 / AC-1: Runtime availability metadata
     runtime_availability: RuntimeAvailability = "live_unavailable"
     availability_reason: str | None = None
-    # Story 25.1 / Task 1.5: Category ID for grouping and filtering
     category_id: str | None = None
 
 
 class CategoryItem(BaseModel):
-    """Policy category metadata — Story 25.1, AC-1.
-
-    Categories define the data columns a policy operates on, compatible policy
-    types, formula explanations, and descriptions for user understanding.
-    """
+    """What a policy can apply to: columns of the population, and types of policy that can use them."""
 
     id: str  # e.g., "carbon_emissions", "income"
     label: str  # Human-readable name, e.g., "Carbon Emissions"
@@ -195,14 +175,14 @@ class TemplateDetailResponse(TemplateListItem):
 
 
 class CreateBlankPolicyRequest(BaseModel):
-    """Request body for POST /api/templates/from-scratch — Story 25.3."""
+    """Request body for POST /api/templates/from-scratch."""
 
     policy_type: str  # "tax" | "subsidy" | "transfer" (lowercase)
     category_id: str  # e.g., "carbon_emissions", "income"
 
 
 class BlankPolicyResponse(BaseModel):
-    """Response for blank policy creation — Story 25.3."""
+    """An empty policy."""
 
     name: str  # Auto-generated: "{Type} — {Category}"
     policy_type: str  # "tax" | "subsidy" | "transfer"
@@ -522,9 +502,6 @@ class ResultDetailResponse(BaseModel):
     template_name: str | None = None
     policy_type: str | None = None
     portfolio_name: str | None = None
-    # Story 23.1 / AC-4: Runtime mode from manifest
-    runtime_mode: Literal["live", "replay"] = "live"
-    # Story 23.2 / AC-5: Population source classification from resolver
     population_source: Literal["bundled", "uploaded", "generated"] | None = None
     # Populated only when data_available is True:
     indicators: dict[str, Any] | None = None

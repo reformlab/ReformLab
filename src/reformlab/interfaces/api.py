@@ -17,7 +17,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, fields, replace
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any
 
 import yaml
 
@@ -26,9 +26,10 @@ from reformlab.interfaces.result import SimulationResult
 if TYPE_CHECKING:
     from reformlab.computation.adapter import ComputationAdapter
     from reformlab.computation.types import PopulationData
+    from reformlab.governance.manifest import AssumptionEntry
     from reformlab.governance.memory import MemoryEstimate
     from reformlab.interfaces.errors import SimulationError
-    from reformlab.orchestrator.types import OrchestratorResult, PipelineStep, YearState
+    from reformlab.orchestrator.runner import Step, StepError, YearState
     from reformlab.templates.portfolios.portfolio import PolicyPortfolio
     from reformlab.templates.schema import BaselineScenario, PolicyParameters
 
@@ -154,10 +155,9 @@ def run_scenario(
     *,
     population: PopulationData | Path | None = None,
     seed: int | None = None,
-    steps: tuple[PipelineStep, ...] | None = None,
+    steps: tuple[Step, ...] | None = None,
     initial_state: dict[str, Any] | None = None,
     skip_memory_check: bool = False,
-    runtime_mode: Literal["live", "replay"] = "live",
 ) -> SimulationResult:
     """Simulate one policy, year by year.
 
@@ -170,7 +170,6 @@ def run_scenario(
         steps: Steps to run each year after the computation, in this order.
         initial_state: Data that the steps find in the first year.
         skip_memory_check: Do not compare the size of the run with the memory of the machine.
-        runtime_mode: "live" computes; "replay" reads outputs computed elsewhere.
 
     Raises:
         ConfigurationError, ValidationErrors: The run cannot start as described.
@@ -188,12 +187,11 @@ def run_scenario(
     """
     from reformlab.computation.types import PolicyConfig
     from reformlab.interfaces.errors import ConfigurationError
-    from reformlab.orchestrator.computation_step import ComputationStep
+    from reformlab.orchestrator.steps import policy_step
     from reformlab.templates.policy_format import policy_to_dict
     from reformlab.templates.schema import BaselineScenario
 
     _check_steps(steps)
-    version = "1.0.0"
     if isinstance(config, BaselineScenario):
         if population is None:
             raise ConfigurationError(
@@ -203,7 +201,6 @@ def run_scenario(
                 fix="Give the households: run_scenario(scenario, population=load_population(path), ...)",
             )
         policy = config.policy
-        version = config.version
         scenario = ScenarioConfig(
             template_name=config.name,
             policy={},
@@ -221,20 +218,18 @@ def run_scenario(
     memory_warnings = _check_before_run(scenario, skip_memory_check)
     # The names given by the caller are recorded too, even those the typed policy does not know.
     recorded = _with_policy_type({**scenario.policy, **policy_to_dict(policy)}, policy)
-    adapter = adapter or _default_adapter(runtime_mode)
-    computation = ComputationStep(
-        adapter=adapter,
-        population=population or _load_population_data(scenario.population_path),
-        policy=PolicyConfig(policy=policy, name=scenario.template_name),
+    adapter = adapter or create_adapter()
+    computation = policy_step(
+        adapter,
+        population or _load_population_data(scenario.population_path),
+        PolicyConfig(policy=policy, name=scenario.template_name),
     )
     return _simulate(
         replace(scenario, policy=recorded),
         adapter,
         (computation, *(steps or ())),
         initial_state=initial_state,
-        runtime_mode=runtime_mode,
         memory_warnings=memory_warnings,
-        version=version,
     )
 
 
@@ -248,11 +243,10 @@ def run_policy_set(
     population_path: Path | None = None,
     population_id: str | None = None,
     population_source: str | None = None,
-    runtime_mode: Literal["live", "replay"] = "live",
     skip_memory_check: bool = False,
 ) -> SimulationResult:
     """Simulate several policies together, and record all of them in the manifest."""
-    from reformlab.orchestrator.portfolio_step import PortfolioComputationStep
+    from reformlab.orchestrator.steps import policy_set_step
     from reformlab.templates.policy_format import policy_to_dict
 
     policies = [
@@ -274,14 +268,8 @@ def run_policy_set(
         population_source=population_source,
     )
     memory_warnings = _check_before_run(scenario, skip_memory_check)
-    computation = PortfolioComputationStep(
-        adapter=adapter,
-        population=_load_population_data(population_path),
-        portfolio=portfolio,
-    )
-    return _simulate(
-        scenario, adapter, (computation,), runtime_mode=runtime_mode, memory_warnings=memory_warnings
-    )
+    computation = policy_set_step(adapter, _load_population_data(population_path), portfolio)
+    return _simulate(scenario, adapter, (computation,), memory_warnings=memory_warnings)
 
 
 def compare_with_current_law(
@@ -350,122 +338,103 @@ def compare_with_current_law(
 def _simulate(
     scenario: ScenarioConfig,
     adapter: ComputationAdapter,
-    steps: tuple[PipelineStep, ...],
+    steps: tuple[Step, ...],
     *,
-    runtime_mode: Literal["live", "replay"],
     memory_warnings: list[str],
     initial_state: dict[str, Any] | None = None,
-    version: str = "1.0.0",
 ) -> SimulationResult:
     """Run the steps for each year, and write the manifest. ``scenario.policy`` is recorded as it is."""
     from reformlab import __version__
-    from reformlab.computation.result_normalizer import NormalizationError, normalize_computation_result
+    from reformlab.computation.result_normalizer import NormalizationError
     from reformlab.governance.capture import long_horizon_warning
-    from reformlab.governance.hashing import hash_input_artifacts
+    from reformlab.governance.hashing import hash_file
     from reformlab.governance.manifest import RunManifest
     from reformlab.interfaces.errors import SimulationError
     from reformlab.orchestrator.panel import PanelOutput
-    from reformlab.orchestrator.runner import Orchestrator
-    from reformlab.orchestrator.types import OrchestratorConfig
+    from reformlab.orchestrator.runner import StepError, run_years, step_name
 
     # Hash the file first: one edited during the run must not pass for the one used.
     path = scenario.population_path
-    data_hashes = hash_input_artifacts({"population": path}) if path else {}
-
-    outcome = Orchestrator(
-        OrchestratorConfig(
-            start_year=scenario.start_year,
-            end_year=scenario.end_year,
-            initial_state=dict(initial_state or {}),
-            seed=scenario.seed,
-            step_pipeline=steps,
-        )
-    ).run()
-    if not outcome.success:
-        raise _failure(outcome)
+    data_hashes = {"population": hash_file(path)} if path else {}
 
     try:
-        panel = PanelOutput.from_orchestrator_result(
-            outcome,
-            # Outputs computed elsewhere already have the names used here
-            normalizer=normalize_computation_result if runtime_mode == "live" else None,
+        states = run_years(
+            range(scenario.start_year, scenario.end_year + 1),
+            steps,
+            seed=scenario.seed,
+            initial_data=initial_state,
         )
+        panel = PanelOutput.from_years(states)
+    except StepError as exc:
+        raise _failure(exc) from exc
     except NormalizationError as exc:
         raise SimulationError(exc.what, cause=exc, fix=exc.fix, status_code=422) from exc
 
-    adapter_version = _safe_adapter_version(adapter)
     manifest = RunManifest(
         manifest_id=str(uuid.uuid4()),
         created_at=datetime.now(timezone.utc).isoformat(),
         engine_version=__version__,
-        openfisca_version=adapter_version,
-        adapter_version=adapter_version,
-        scenario_version=version,
+        adapter_version=adapter.version(),
         policy=scenario.policy,
         seeds={"master": scenario.seed} if scenario.seed is not None else {},
-        assumptions=_computed_assumptions(outcome.yearly_states),  # type: ignore[arg-type]
+        assumptions=_computed_assumptions(states),
         warnings=[*memory_warnings, *long_horizon_warning(scenario.end_year - scenario.start_year + 1)],
-        step_pipeline=outcome.metadata["step_pipeline"],
+        step_pipeline=[step_name(step) for step in steps],
         data_hashes=data_hashes,
-        runtime_mode=runtime_mode,
         population_id=scenario.population_id or "",
         population_source=scenario.population_source or "",
     )
     return SimulationResult(
         success=True,
         scenario_id=scenario.template_name,
-        yearly_states=outcome.yearly_states,
+        yearly_states=states,
         panel_output=panel,
         manifest=manifest,
-        metadata={**outcome.metadata, "runtime_mode": runtime_mode},
     )
 
 
-def _failure(outcome: OrchestratorResult) -> SimulationError:
+def _failure(error: StepError) -> SimulationError:
     """Say what stopped the run, in which year and at which step."""
     from reformlab.computation.exceptions import ApiMappingError
     from reformlab.interfaces.errors import SimulationError
 
-    completed = sorted(outcome.yearly_states)
-    context = f"year {outcome.failed_year}, step '{outcome.failed_step}'"
-    if completed:
-        context += f", completed years: {completed}"
-
-    cause = _unwrap_original_error(outcome.metadata["original_error"])
-    if isinstance(cause, ApiMappingError):  # The user can correct it
-        what = _sanitize_error_text(cause.summary)
-        why, fix = _sanitize_error_text(cause.reason), _sanitize_error_text(cause.fix)
+    context = f"year {error.year}, step '{error.step}'"
+    if error.completed:
+        context += f", completed years: {sorted(error.completed)}"
+    cause = error.__cause__
+    if isinstance(cause, ApiMappingError):  # the user can correct it
+        what, why, fix = (_sanitize_error_text(text) for text in (cause.summary, cause.reason, cause.fix))
         status_code = 422
     else:
-        what, why = "Simulation execution failed", _sanitize_error_text(outcome.errors[0])
-        fix = f"Check adapter configuration and input data for year {outcome.failed_year}"
+        what = "Simulation execution failed"
+        why = _sanitize_error_text(f"{type(cause).__name__}: {cause}")
+        fix = f"Check the engine and the data of year {error.year}"
         status_code = 500
     return SimulationError(
         f"{what} — {why} (failure context: {context}) — {fix}",
-        cause=cause,
+        cause=cause if isinstance(cause, Exception) else error,
         fix=fix,
         status_code=status_code,
-        partial_states=outcome.yearly_states,
     )
 
 
-def _check_steps(steps: tuple[PipelineStep, ...] | None) -> None:
+def _check_steps(steps: tuple[Step, ...] | None) -> None:
     from reformlab.interfaces.errors import ConfigurationError
 
     if steps is not None and not isinstance(steps, tuple):
         raise ConfigurationError(
             field_path="steps",
-            expected="tuple of PipelineStep instances or None",
+            expected="a tuple of functions, or None",
             actual=type(steps).__name__,
             fix="Pass steps as a tuple, even with a single step",
         )
     for i, step in enumerate(steps or ()):
-        if not (callable(step) or callable(getattr(step, "execute", None))):
+        if not callable(step):
             raise ConfigurationError(
                 field_path=f"steps[{i}]",
-                expected="callable or object with execute() method",
+                expected="a function (year, state) -> state",
                 actual=type(step).__name__,
-                fix="Each step must be callable or implement the OrchestratorStep protocol",
+                fix="Give functions, or objects that can be called like one",
             )
 
 
@@ -580,56 +549,20 @@ def _with_policy_type(parameters: dict[str, Any], policy: PolicyParameters) -> d
         return parameters
 
 
-def _computed_assumptions(yearly_states: dict[int, YearState]) -> list[dict[str, Any]]:
+def _computed_assumptions(states: dict[int, YearState]) -> list[AssumptionEntry]:
     """Collect the assumptions reported by the computations, for the manifest."""
-    from reformlab.orchestrator.computation_step import COMPUTATION_RESULT_KEY
+    from reformlab.orchestrator.steps import COMPUTATION_RESULT_KEY
 
     collected: dict[str, Any] = {}
-    for year in sorted(yearly_states):
-        result = yearly_states[year].data.get(COMPUTATION_RESULT_KEY)
-        metadata = getattr(result, "metadata", None)
-        if isinstance(metadata, dict):
-            collected.update(metadata.get("assumptions") or {})
+    for _, state in sorted(states.items()):
+        collected |= state.data[COMPUTATION_RESULT_KEY].metadata.get("assumptions") or {}
     return [
         {"key": key, "value": value, "source": "computation", "is_default": True}
         for key, value in sorted(collected.items())
     ]
 
 
-def _unwrap_original_error(exc: Exception) -> Exception:
-    """Unwrap nested ``original_error`` links to reach root cause."""
-    current: Exception = exc
-    seen_ids: set[int] = set()
-    while id(current) not in seen_ids:
-        seen_ids.add(id(current))
-        nested = getattr(current, "original_error", None)
-        if isinstance(nested, Exception):
-            current = nested
-            continue
-        break
-    return current
-
-
-def _default_adapter(runtime_mode: Literal["live", "replay"]) -> ComputationAdapter:
-    """OpenFisca, or the files computed elsewhere in replay mode."""
-    from reformlab.computation.openfisca_adapter import OpenFiscaAdapter
-    from reformlab.interfaces.errors import ConfigurationError
-
-    if runtime_mode == "live":
-        return _create_live_adapter()
-    data_dir = Path(os.environ.get("REFORMLAB_OPENFISCA_DATA_DIR", "data/openfisca"))
-    try:
-        return OpenFiscaAdapter(data_dir=data_dir)
-    except Exception as exc:
-        raise ConfigurationError(
-            field_path="adapter",
-            expected="a folder of precomputed files",
-            actual=str(data_dir),
-            fix="Set REFORMLAB_OPENFISCA_DATA_DIR to that folder, or pass an adapter",
-        ) from exc
-
-
-def _create_live_adapter() -> ComputationAdapter:
+def create_adapter() -> ComputationAdapter:
     """Start OpenFisca. Nothing replaces it silently: another engine would give other figures."""
     from reformlab.interfaces.errors import ConfigurationError
 
@@ -644,7 +577,7 @@ def _create_live_adapter() -> ComputationAdapter:
     except Exception as exc:
         raise ConfigurationError(
             field_path="adapter",
-            expected="initializable live OpenFisca adapter",
+            expected="OpenFisca",
             actual=str(exc),
             fix=(
                 "Install OpenFisca: uv sync --extra openfisca. For a demo without it, "
@@ -723,15 +656,3 @@ def _load_population_data(population_path: Path | None) -> Any:
         tables={"default": table},
         metadata={"source": str(population_path)},
     )
-
-
-def _safe_adapter_version(adapter: ComputationAdapter) -> str:
-    """Return adapter version defensively for manifest packaging."""
-    version_method = getattr(adapter, "version", None)
-    if not callable(version_method):
-        return "unknown"
-    try:
-        version = version_method()
-    except Exception:
-        return "unknown"
-    return str(version) if version else "unknown"

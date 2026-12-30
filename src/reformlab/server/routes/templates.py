@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""Template listing and custom template CRUD routes."""
+"""Policy templates shipped with ReformLab, and policies started from an empty form."""
 
 from __future__ import annotations
 
 import logging
-import re
+from dataclasses import asdict
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
@@ -13,10 +13,10 @@ from fastapi import APIRouter, HTTPException
 from reformlab.server.models import (
     BlankPolicyResponse,
     CreateBlankPolicyRequest,
-    RuntimeAvailability,
     TemplateDetailResponse,
     TemplateListItem,
 )
+from reformlab.server.routes.categories import CATEGORIES
 from reformlab.templates import packs
 from reformlab.templates.exceptions import PolicyError, TemplateError
 
@@ -24,379 +24,110 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-# Story 25.1 / Task 1.6: Type-to-category mapping for templates
-TYPE_TO_CATEGORY: dict[str, str | None] = {
-    "carbon-tax": "carbon_emissions",
-    "carbon_tax": "carbon_emissions",  # API uses underscore format
+# A subsidy, a rebate or a feebate can apply to several categories: the screen groups them apart.
+TYPE_TO_CATEGORY = {
+    "carbon_tax": "carbon_emissions",
     "vehicle_malus": "vehicle_emissions",
     "energy_poverty_aid": "income",
-    # subsidy, rebate, feebate → None intentionally (may apply to multiple categories)
-    # These will appear in "Other" group until proper metadata is added in 25.2-25.3
 }
-
 
 # Types that a run really simulates. The others can be described and saved, but no
 # computation applies them to households yet.
 LIVE_READY_TYPES = {"carbon_tax"}
 NOT_SIMULATED = "Not simulated yet: only the carbon tax is computed on households"
 
-
-def _classify_runtime_availability(
-    policy_type: str,
-    is_builtin: bool,
-) -> tuple[RuntimeAvailability, str | None]:
-    """Classify runtime availability for a template based on its origin and type.
-
-    Story 24.1 / AC-1, #2: Determines live_ready vs live_unavailable status.
-
-    Args:
-        policy_type: The policy type name (e.g., "carbon_tax").
-        is_builtin: True if loaded from built-in YAML packs.
-
-    Returns:
-        Tuple of (runtime_availability, availability_reason).
-    """
-    if policy_type in LIVE_READY_TYPES:
-        return "live_ready", None
-
-    # Non-built-in templates: user-saved scenarios or user-created custom types
-    if not is_builtin:
-        return "live_unavailable", None
-
-    return "live_unavailable", NOT_SIMULATED
-
-
-def _template_to_list_item(
-    name: str,
-    template: Any,
-    is_builtin: bool = False,
-) -> TemplateListItem:
-    """Convert a domain template to a TemplateListItem."""
-    from reformlab.templates.schema import CustomPolicyType
-
-    pt = template.policy_type
-    policy_type = pt.value if hasattr(pt, "value") else str(pt)
-    is_custom = isinstance(pt, CustomPolicyType)
-
-    # Story 24.1 / AC-1: Classify runtime availability
-    runtime_availability, availability_reason = _classify_runtime_availability(
-        policy_type, is_builtin
-    )
-
-    # Count policy fields
-    params = template.policy
-    param_count = 0
-    param_groups: list[str] = []
-    if hasattr(params, "__dataclass_fields__"):
-        param_count = len(params.__dataclass_fields__)
-        param_groups = list(params.__dataclass_fields__.keys())
-    elif isinstance(params, dict):
-        param_count = len(params)
-        param_groups = list(params.keys())
-
-    # Story 25.1 / Task 1.6: Map policy type to category
-    category_id = TYPE_TO_CATEGORY.get(policy_type)
-
-    return TemplateListItem(
-        id=name,
-        name=getattr(template, "name", name),
-        type=policy_type,
-        parameter_count=param_count,
-        description=getattr(template, "description", ""),
-        parameter_groups=param_groups,
-        is_custom=is_custom,
-        runtime_availability=runtime_availability,
-        availability_reason=availability_reason,
-        category_id=category_id,
-    )
-
-
-def _template_to_detail(
-    name: str, template: Any, is_builtin: bool = False
-) -> TemplateDetailResponse:
-    """Convert a domain template to a TemplateDetailResponse."""
-    # Story 24.1 / AC-1: Pass is_builtin for correct availability classification
-    list_item = _template_to_list_item(name, template, is_builtin=is_builtin)
-
-    # Extract default policy as dict
-    params = template.policy
-    default_params: dict[str, Any] = {}
-    if hasattr(params, "__dataclass_fields__"):
-        from dataclasses import asdict
-
-        default_params = asdict(params)
-    elif isinstance(params, dict):
-        default_params = dict(params)
-
-    return TemplateDetailResponse(
-        **list_item.model_dump(),
-        default_policy=default_params,
-    )
-
-
-def _shipped_template(name: str) -> Any | None:
-    """Return a template shipped with ReformLab, or None if it does not exist or cannot be read."""
-    try:
-        return packs.find_template(name)
-    except (TemplateError, PolicyError):
-        logger.warning("Failed to load shipped template '%s', skipping", name)
-        return None
-
-
-@router.get("", response_model=dict[str, list[TemplateListItem]])
-async def list_templates() -> dict[str, list[TemplateListItem]]:
-    """List available policy templates."""
-    items: list[TemplateListItem] = []
-    seen_names: set[str] = set()
-
-    # 1. Built-in template packs (YAML files shipped with ReformLab)
-    for name in packs.list_templates():
-        template = _shipped_template(name)
-        if template is not None:
-            items.append(_template_to_list_item(name, template, is_builtin=True))
-            seen_names.add(name)
-
-    # 2. In-memory custom registrations not already listed
-    from reformlab.templates.schema import list_custom_registrations
-
-    for type_name, params_class in list_custom_registrations().items():
-        if type_name in seen_names:
-            continue
-        param_count = 0
-        param_groups: list[str] = []
-        if hasattr(params_class, "__dataclass_fields__"):
-            param_count = len(params_class.__dataclass_fields__)
-            param_groups = list(params_class.__dataclass_fields__.keys())
-        # Story 24.2: Built-in custom types (vehicle_malus, energy_poverty_aid)
-        # are shipped with the package and should be classified as built-in
-        # for runtime availability purposes.
-        is_builtin_custom = params_class.__module__.startswith("reformlab.")
-        runtime_availability, availability_reason = _classify_runtime_availability(
-            type_name, is_builtin=is_builtin_custom
-        )
-        # Story 25.1 / Task 1.6: Map policy type to category
-        category_id = TYPE_TO_CATEGORY.get(type_name)
-
-        items.append(
-            TemplateListItem(
-                id=type_name,
-                name=type_name,
-                type=type_name,
-                parameter_count=param_count,
-                description="",
-                parameter_groups=param_groups,
-                is_custom=True,
-                runtime_availability=runtime_availability,
-                availability_reason=availability_reason,
-                category_id=category_id,
-            )
-        )
-
-    # Story 24.1 / Code Review: Enforce deterministic ordering (group by type, sort by id)
-    items.sort(key=lambda t: (t.type, t.id))
-
-    return {"templates": items}
-
-
-@router.get("/{name}", response_model=TemplateDetailResponse)
-async def get_template(name: str) -> TemplateDetailResponse:
-    """Get a template with full parameter details."""
-    # 1. Try built-in template packs (YAML files)
-    builtin_template = _shipped_template(name)
-    if builtin_template is not None:
-        # Story 24.1 / AC-1: Built-in templates have is_builtin=True
-        return _template_to_detail(name, builtin_template, is_builtin=True)
-
-    # 2. Try in-memory custom registrations
-    from reformlab.templates.schema import list_custom_registrations
-
-    custom = list_custom_registrations()
-    if name in custom:
-        params_class = custom[name]
-        param_count = 0
-        param_groups: list[str] = []
-        default_policy: dict[str, Any] = {}
-        if hasattr(params_class, "__dataclass_fields__"):
-            param_count = len(params_class.__dataclass_fields__)
-            param_groups = list(params_class.__dataclass_fields__.keys())
-        # Story 24.2: Built-in custom types (vehicle_malus, energy_poverty_aid)
-        # are shipped with the package and should be classified as built-in
-        # for runtime availability purposes.
-        is_builtin_custom = name in LIVE_READY_TYPES
-        runtime_availability, availability_reason = _classify_runtime_availability(
-            name, is_builtin=is_builtin_custom
-        )
-        # Story 25.1 / Task 1.6: Map policy type to category
-        category_id = TYPE_TO_CATEGORY.get(name)
-        return TemplateDetailResponse(
-            id=name,
-            name=name,
-            type=name,
-            parameter_count=param_count,
-            description="",
-            parameter_groups=param_groups,
-            is_custom=True,
-            runtime_availability=runtime_availability,
-            availability_reason=availability_reason,
-            category_id=category_id,
-            default_policy=default_policy,
-        )
-
-    raise HTTPException(
-        status_code=404,
-        detail={
-            "what": f"Template '{name}' not found",
-            "why": f"No template named '{name}' is shipped with ReformLab",
-            "fix": "Check the template name",
-        },
-    )
-
-
-_SNAKE_CASE_RE = re.compile(r"^[a-z][a-z0-9]*(_[a-z0-9]+)*$")
-
-
-# ============================================================================
-# Story 25.3: POST /api/templates/from-scratch
-# ============================================================================
-
-_VALID_POLICY_TYPES = {"tax", "subsidy", "transfer"}
-
-_TYPE_TO_LABELS = {
-    "tax": "Tax",
-    "subsidy": "Subsidy",
-    "transfer": "Transfer",
-}
-
-# Default parameter groups by policy type (Story 25.3, AC-4, AC-5, AC-6)
-_DEFAULT_PARAMETER_GROUPS: dict[str, list[str]] = {
+# Groups of parameters that an empty form starts with.
+_PARAMETER_GROUPS = {
     "tax": ["Mechanism", "Eligibility", "Schedule", "Redistribution"],
     "subsidy": ["Mechanism", "Eligibility", "Schedule"],
     "transfer": ["Mechanism", "Eligibility", "Schedule"],
 }
 
 
-def _get_category_label(category_id: str) -> str:
-    """Get human-readable label for a category ID."""
-    from reformlab.server.routes.categories import _CATEGORY_DEFINITIONS
+def _describe(name: str) -> TemplateDetailResponse | None:
+    """Describe a shipped template, or return None if it does not exist or cannot be read."""
+    try:
+        template = packs.find_template(name)
+    except (TemplateError, PolicyError):
+        logger.warning("Failed to load shipped template '%s', skipping", name)
+        return None
+    if template is None:
+        return None
+    policy = asdict(template.policy)
+    type_ = template.policy_type.value if template.policy_type else ""
+    simulated = type_ in LIVE_READY_TYPES
+    return TemplateDetailResponse(
+        id=name,
+        name=template.name,
+        type=type_,
+        parameter_count=len(policy),
+        description=template.description,
+        parameter_groups=list(policy),
+        runtime_availability="live_ready" if simulated else "live_unavailable",
+        availability_reason=None if simulated else NOT_SIMULATED,
+        category_id=TYPE_TO_CATEGORY.get(type_),
+        default_policy=policy,
+    )
 
-    for cat in _CATEGORY_DEFINITIONS:
-        if cat.id == category_id:
-            return cat.label
-    # Fallback: convert snake_case to Title Case
-    return category_id.replace("_", " ").title()
+
+@router.get("", response_model=dict[str, list[TemplateListItem]])
+async def list_templates() -> dict[str, list[TemplateDetailResponse]]:
+    """List the templates, by type then by name."""
+    described = (_describe(name) for name in packs.list_templates())
+    return {"templates": sorted(filter(None, described), key=lambda item: (item.type, item.id))}
 
 
-def _validate_category_exists(category_id: str) -> None:
-    """Validate that a category ID exists in the registry.
-
-    Raises:
-        HTTPException: 400 if category_id not found
-    """
-    from reformlab.server.routes.categories import _CATEGORY_DEFINITIONS
-
-    category_ids = {cat.id for cat in _CATEGORY_DEFINITIONS}
-    if category_id not in category_ids:
+@router.get("/{name}", response_model=TemplateDetailResponse)
+async def get_template(name: str) -> TemplateDetailResponse:
+    """Return a template with its parameters."""
+    template = _describe(name)
+    if template is None:
         raise HTTPException(
-            status_code=400,
+            status_code=404,
             detail={
-                "what": f"Category '{category_id}' not found",
-                "why": f"Category must be one of: {', '.join(sorted(category_ids))}",
-                "fix": "Select a valid category ID",
+                "what": f"Template '{name}' not found",
+                "why": f"No template named '{name}' is shipped with ReformLab",
+                "fix": "Check the template name",
             },
         )
-
-
-def _validate_category_compatible(category_id: str, policy_type: str) -> None:
-    """Validate that a category is compatible with the requested policy type.
-
-    Raises:
-        HTTPException: 400 if category is not compatible with policy_type
-    """
-    from reformlab.server.routes.categories import _CATEGORY_DEFINITIONS
-
-    for cat in _CATEGORY_DEFINITIONS:
-        if cat.id == category_id:
-            if policy_type not in cat.compatible_types:
-                raise HTTPException(
-                    status_code=400,
-                    detail={
-                        "what": f"Category '{category_id}' is not compatible with '{policy_type}'",
-                        "why": f"Category only supports: {', '.join(cat.compatible_types)}",
-                        "fix": "Select a compatible category or change policy type",
-                    },
-                )
-            return
-
-    # Should not reach here if _validate_category_exists was called first
-    raise HTTPException(
-        status_code=400,
-        detail={
-            "what": f"Category '{category_id}' not found",
-            "why": "Category does not exist",
-            "fix": "Select a valid category ID",
-        },
-    )
+    return template
 
 
 @router.post("/from-scratch", response_model=BlankPolicyResponse, status_code=201)
 async def create_blank_policy(body: CreateBlankPolicyRequest) -> BlankPolicyResponse:
-    """Create a blank policy from scratch with default parameter groups.
+    """Return an empty policy of a type, on a category."""
 
-    Story 25.3: Allows users to create policies by selecting a type and category,
-    rather than starting from a template.
+    def refused(what: str, why: str, fix: str) -> HTTPException:
+        return HTTPException(status_code=400, detail={"what": what, "why": why, "fix": fix})
 
-    Args:
-        body: Request with policy_type and category_id
-
-    Returns:
-        BlankPolicyResponse with auto-generated name and default parameters
-
-    Raises:
-        HTTPException: 400 if validation fails
-    """
-    # Validate policy_type is in closed set (lowercase)
-    if body.policy_type not in _VALID_POLICY_TYPES:
-        raise HTTPException(
-            status_code=400,
-            detail={
-                "what": f"Invalid policy type '{body.policy_type}'",
-                "why": f"Policy type must be one of: {', '.join(sorted(_VALID_POLICY_TYPES))}",
-                "fix": "Select a valid policy type (tax, subsidy, or transfer)",
-            },
+    if body.policy_type not in _PARAMETER_GROUPS:
+        raise refused(
+            f"Invalid policy type '{body.policy_type}'",
+            f"Policy type must be one of: {', '.join(sorted(_PARAMETER_GROUPS))}",
+            "Select a valid policy type",
+        )
+    category = next((item for item in CATEGORIES if item.id == body.category_id), None)
+    if category is None:
+        raise refused(
+            f"Category '{body.category_id}' not found",
+            f"Category must be one of: {', '.join(sorted(item.id for item in CATEGORIES))}",
+            "Select a valid category",
+        )
+    if body.policy_type not in category.compatible_types:
+        raise refused(
+            f"Category '{category.id}' is not compatible with '{body.policy_type}'",
+            f"Category only supports: {', '.join(category.compatible_types)}",
+            "Select a compatible category or change policy type",
         )
 
-    # Validate category exists
-    _validate_category_exists(body.category_id)
-
-    # Validate category is compatible with policy type
-    _validate_category_compatible(body.category_id, body.policy_type)
-
-    # Generate auto-generated name: "{Type} — {Category}"
-    type_label = _TYPE_TO_LABELS[body.policy_type]
-    category_label = _get_category_label(body.category_id)
-    name = f"{type_label} — {category_label}"
-
-    # Default placeholder parameters
-    parameters: dict[str, Any] = {
-        "rate": 0,
-        "unit": "EUR",
-        "threshold": 0,
-        "ceiling": None,
-    }
-
-    # Add Redistribution group defaults for Tax policies (Story 25.3, AC-4)
+    parameters: dict[str, Any] = {"rate": 0, "unit": "EUR", "threshold": 0, "ceiling": None}
     if body.policy_type == "tax":
-        parameters["divisible"] = True
-        parameters["recipients"] = "all"
-
-    # Get default parameter groups for the policy type
-    parameter_groups = _DEFAULT_PARAMETER_GROUPS.get(body.policy_type, [])
-
+        parameters |= {"divisible": True, "recipients": "all"}
     return BlankPolicyResponse(
-        name=name,
+        name=f"{body.policy_type.capitalize()} — {category.label}",
         policy_type=body.policy_type,
-        category_id=body.category_id,
+        category_id=category.id,
         parameters=parameters,
-        parameter_groups=parameter_groups,
+        parameter_groups=_PARAMETER_GROUPS[body.policy_type],
         rate_schedule={},
     )

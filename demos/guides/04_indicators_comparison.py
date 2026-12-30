@@ -134,7 +134,6 @@ def build_panel(label: str, subsidy_multiplier: float = 0.0) -> PanelOutput:
     )
     return PanelOutput(
         table=table,
-        metadata={"label": label, "start_year": 2026, "end_year": 2028, "seed": 42},
     )
 
 

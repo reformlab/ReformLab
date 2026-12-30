@@ -115,7 +115,6 @@ describe("Story 24.4: Surfaced Policy Packs", () => {
         parameterCount: 4,
         description: "Flat-rate malus for vehicles exceeding CO2 emissions threshold",
         parameterGroups: ["emission_threshold", "malus_rate_per_gkm"],
-        is_custom: true,
         runtime_availability: "live_ready" as const,
         availability_reason: null,
       };
@@ -143,7 +142,6 @@ describe("Story 24.4: Surfaced Policy Packs", () => {
         parameterCount: 4,
         description: "Flat energy voucher for eligible households based on income ceiling",
         parameterGroups: ["income_ceiling", "rate_schedule"],
-        is_custom: true,
         runtime_availability: "live_ready" as const,
         availability_reason: null,
       };
@@ -171,7 +169,6 @@ describe("Story 24.4: Surfaced Policy Packs", () => {
         parameterCount: 8,
         description: "Template with underscore format type",
         parameterGroups: ["Tax Rates"],
-        is_custom: false,
         runtime_availability: "live_ready" as const,
         availability_reason: null,
       };
@@ -198,7 +195,6 @@ describe("Story 24.4: Surfaced Policy Packs", () => {
         parameterCount: 4,
         description: "Flat-rate malus for vehicles exceeding CO2 emissions threshold",
         parameterGroups: ["emission_threshold", "malus_rate_per_gkm"],
-        is_custom: true,
         runtime_availability: "live_ready" as const,
         availability_reason: null,
       };
@@ -224,7 +220,6 @@ describe("Story 24.4: Surfaced Policy Packs", () => {
         parameterCount: 4,
         description: "Flat energy voucher for eligible households based on income ceiling",
         parameterGroups: ["income_ceiling", "rate_schedule"],
-        is_custom: true,
         runtime_availability: "live_ready" as const,
         availability_reason: null,
       };
@@ -252,7 +247,6 @@ describe("Story 24.4: Surfaced Policy Packs", () => {
         parameterCount: 4,
         description: "Flat-rate malus for vehicles exceeding CO2 emissions threshold",
         parameterGroups: ["emission_threshold", "malus_rate_per_gkm"],
-        is_custom: true,
         runtime_availability: "live_ready" as const,
         availability_reason: null,
       };
@@ -277,7 +271,6 @@ describe("Story 24.4: Surfaced Policy Packs", () => {
         parameterCount: 4,
         description: "Flat-rate malus for vehicles exceeding CO2 emissions threshold",
         parameterGroups: ["emission_threshold", "malus_rate_per_gkm"],
-        is_custom: true,
         runtime_availability: "live_ready" as const,
         availability_reason: null,
       };
@@ -303,7 +296,6 @@ describe("Story 24.4: Surfaced Policy Packs", () => {
         parameterCount: 4,
         description: "Flat-rate malus for vehicles exceeding CO2 emissions threshold",
         parameterGroups: ["emission_threshold", "malus_rate_per_gkm"],
-        is_custom: true,
         runtime_availability: "live_ready" as const,
         availability_reason: null,
       };
@@ -345,7 +337,6 @@ describe("Story 24.4: Surfaced Policy Packs", () => {
           parameterCount: 4,
           description: "Flat-rate malus for vehicles exceeding CO2 emissions threshold",
           parameterGroups: ["emission_threshold", "malus_rate_per_gkm"],
-          is_custom: true,
           runtime_availability: "live_ready" as const,
           availability_reason: null,
         },
@@ -356,7 +347,6 @@ describe("Story 24.4: Surfaced Policy Packs", () => {
           parameterCount: 4,
           description: "Flat energy voucher for eligible households",
           parameterGroups: ["income_ceiling", "rate_schedule"],
-          is_custom: true,
           runtime_availability: "live_ready" as const,
           availability_reason: null,
         },

@@ -108,7 +108,6 @@ def build_portfolio_panel(
     )
     return PanelOutput(
         table=table,
-        metadata={"label": label, "start_year": 2025, "end_year": 2027, "seed": 42},
     )
 
 

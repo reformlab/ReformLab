@@ -676,8 +676,6 @@ def compute_welfare_indicators(
         "group_type": group_type,
         "baseline_panel_shape": baseline.shape,
         "reform_panel_shape": reform.shape,
-        "baseline_metadata": baseline.metadata,
-        "reform_metadata": reform.metadata,
         "unmatched_count": unmatched_count,
         "excluded_count": excluded_count,
     }

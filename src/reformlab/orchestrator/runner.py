@@ -1,382 +1,70 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""Yearly loop orchestrator implementation.
-
-Executes a step pipeline for each year in a projection horizon,
-managing deterministic state transitions and seed control.
-"""
+"""Run the same steps every year. Each year starts from what the previous one left."""
 
 from __future__ import annotations
 
 import logging
-from dataclasses import replace
-from typing import TYPE_CHECKING, TypedDict, cast
-
-from reformlab.orchestrator.errors import OrchestratorError
-from reformlab.orchestrator.types import (
-    OrchestratorConfig,
-    OrchestratorResult,
-    YearState,
-)
-
-if TYPE_CHECKING:
-    from reformlab.orchestrator.types import PipelineStep
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
-# Stable metadata keys for execution trace (AC-6)
-STEP_EXECUTION_LOG_KEY = "step_execution_log"
-SEED_LOG_KEY = "seed_log"
 
-
-class StepExecutionRecord(TypedDict):
-    """Single step execution record for the execution log."""
+@dataclass(frozen=True)
+class YearState:
+    """What the steps know during a year: ``data`` goes from step to step, then to the next year."""
 
     year: int
-    step_index: int
-    step_total: int
-    step_name: str
-    status: str  # "completed" or "failed"
+    data: dict[str, Any] = field(default_factory=dict)
+    seed: int | None = None  # for random draws: another one each year, always the same in a new run
 
 
-class Orchestrator:
-    """Yearly loop orchestrator with step pipeline execution.
+# A step receives the year and the state, and returns the new state.
+Step = Callable[[int, YearState], YearState]
 
-    Executes an ordered step pipeline for each year from start_year
-    to end_year (inclusive). Each year receives the output state from
-    the previous year as input.
 
-    The orchestrator ensures:
-    - Strict year ordering (year t completes before year t+1)
-    - Deterministic execution with explicit seed control
-    - Clear error context on step failure with partial results
+class StepError(Exception):
+    """A step failed: ``__cause__`` is the reason, ``completed`` the years before."""
+
+    def __init__(self, year: int, step: str, completed: dict[int, YearState]) -> None:
+        self.year = year
+        self.step = step
+        self.completed = completed
+        super().__init__(f"step '{step}' failed in {year}")
+
+
+def step_name(step: Step) -> str:
+    """Return the name of a function, or the one an object gives itself."""
+    return getattr(step, "name", None) or getattr(step, "__name__", None) or type(step).__name__
+
+
+def run_years(
+    years: range,
+    steps: Sequence[Step],
+    *,
+    seed: int | None = None,
+    initial_data: dict[str, Any] | None = None,
+) -> dict[int, YearState]:
+    """Return the state at the end of each year.
+
+    Raises:
+        StepError: When a step fails. The years after are not run.
     """
-
-    def __init__(self, config: OrchestratorConfig) -> None:
-        """Initialize the orchestrator with configuration.
-
-        Args:
-            config: Orchestrator configuration with projection bounds,
-                initial state, seed, and step pipeline.
-        """
-        self.config = config
-
-    def run(self) -> OrchestratorResult:
-        """Execute the full projection from start_year to end_year.
-
-        Iterates through each year in the projection range, executing
-        the step pipeline for each year. State is carried forward
-        between years.
-
-        Returns:
-            OrchestratorResult with success status, yearly states,
-            and error information if execution failed.
-        """
-        yearly_states: dict[int, YearState] = {}
-
-        # AC-6: Collect execution trace metadata
-        seed_log: dict[int, int | None] = {}
-        step_execution_log: list[StepExecutionRecord] = []
-
-        # Initialize state for year before start
-        current_state = YearState(
-            year=self.config.start_year - 1,
-            data=dict(self.config.initial_state),
-            seed=self._derive_year_seed(self.config.start_year - 1),
-            metadata={},
-        )
-
-        logger.info(
-            "Starting orchestrator run: years %d-%d with %d steps",
-            self.config.start_year,
-            self.config.end_year,
-            len(self.config.step_pipeline),
-        )
-
-        for year in range(self.config.start_year, self.config.end_year + 1):
-            logger.debug("Starting year %d", year)
-
+    states: dict[int, YearState] = {}
+    data = dict(initial_data or {})
+    for year in years:
+        state = YearState(year, data, None if seed is None else seed ^ year)
+        for step in steps:
             try:
-                current_state, year_step_records = self._run_year(year, current_state)
-                yearly_states[year] = current_state
-                # AC-6: Collect seed and step execution records
-                seed_log[year] = current_state.seed
-                step_execution_log.extend(year_step_records)
-                logger.debug("Completed year %d", year)
-
-            except OrchestratorError as e:
-                if e.step_records:
-                    step_execution_log.extend(
-                        cast(list[StepExecutionRecord], e.step_records)
-                    )
-                if e.year_seed is not None or self.config.seed is None:
-                    seed_log[year] = e.year_seed
-                else:
-                    seed_log[year] = self._derive_year_seed(year)
-
-                if not e.partial_states and yearly_states:
-                    e.partial_states = dict(yearly_states)
-
-                # Error already has context, just return failure result
-                logger.error("Orchestrator failed at year %d: %s", year, e)
-                return OrchestratorResult(
-                    success=False,
-                    yearly_states=yearly_states,
-                    errors=[str(e)],
-                    failed_year=e.year,
-                    failed_step=e.step_name,
-                    metadata={
-                        "partial": True,
-                        "start_year": self.config.start_year,
-                        "end_year": self.config.end_year,
-                        "seed": self.config.seed,
-                        "step_pipeline": _step_pipeline_names(
-                            self.config.step_pipeline
-                        ),
-                        "completed_years": sorted(yearly_states.keys()),
-                        # The API tells apart a mistake in the inputs from a crash
-                        "original_error": e.original_error,
-                        # AC-6: Include trace on failure path
-                        SEED_LOG_KEY: seed_log,
-                        STEP_EXECUTION_LOG_KEY: step_execution_log,
-                    },
-                )
-
-        logger.info(
-            "Orchestrator completed successfully: %d years processed",
-            len(yearly_states),
-        )
-
-        return OrchestratorResult(
-            success=True,
-            yearly_states=yearly_states,
-            errors=[],
-            failed_year=None,
-            failed_step=None,
-            metadata={
-                "start_year": self.config.start_year,
-                "end_year": self.config.end_year,
-                "seed": self.config.seed,
-                "step_pipeline": _step_pipeline_names(self.config.step_pipeline),
-                # AC-6: Include trace on success path
-                SEED_LOG_KEY: seed_log,
-                STEP_EXECUTION_LOG_KEY: step_execution_log,
-            },
-        )
-
-    def _run_year(
-        self, year: int, state: YearState
-    ) -> tuple[YearState, list[StepExecutionRecord]]:
-        """Execute all steps for a single year.
-
-        Args:
-            year: The year to execute.
-            state: Input state from previous year.
-
-        Returns:
-            Tuple of (updated state after all steps complete, step execution records).
-
-        Raises:
-            OrchestratorError: If any step fails.
-        """
-        # Create state for this year with appropriate seed
-        year_seed = self._derive_year_seed(year)
-        current = replace(
-            state,
-            year=year,
-            seed=year_seed,
-            metadata={"previous_year": state.year},
-        )
-
-        # AC-6: Collect step execution records for this year
-        step_records: list[StepExecutionRecord] = []
-
-        # AC-1: Emit year-start INFO log with stable markers
-        logger.info(
-            "year=%d seed=%s master_seed=%s event=year_start",
-            year,
-            year_seed,
-            self.config.seed,
-        )
-        logger.debug(
-            "Year %d initialized with seed=%s (previous_year=%d)",
-            year,
-            current.seed,
-            state.year,
-        )
-
-        # Execute empty pipeline gracefully
-        step_total = len(self.config.step_pipeline)
-        if step_total == 0:
-            logger.debug("Year %d: empty pipeline, no steps to execute", year)
-            # AC-4: Emit year-complete INFO summary (empty pipeline case)
-            logger.info(
-                "year=%d steps_executed=0 seed=%s adapter_version=n/a "
-                "event=year_complete",
-                year,
-                year_seed,
-            )
-            return current, step_records
-
-        # Execute each step in order (AC-2)
-        adapter_version: str | None = None
-        for step_index, step in enumerate(self.config.step_pipeline, start=1):
-            step_name = _extract_step_name(step)
-            try:
-                current, step_adapter_version = self._execute_step(
-                    step, year, current, step_index, step_total
-                )
-            except OrchestratorError as e:
-                step_records.append(
-                    StepExecutionRecord(
-                        year=year,
-                        step_index=step_index,
-                        step_total=step_total,
-                        step_name=step_name,
-                        status="failed",
-                    )
-                )
-                e.year_seed = year_seed
-                e.step_records = [dict(record) for record in step_records]
-                raise
-
-            # Capture adapter version from computation step if present
-            if step_adapter_version is not None:
-                adapter_version = step_adapter_version
-            # AC-6: Record step execution
-            step_records.append(
-                StepExecutionRecord(
-                    year=year,
-                    step_index=step_index,
-                    step_total=step_total,
-                    step_name=step_name,
-                    status="completed",
-                )
-            )
-
-        # AC-4: Emit year-complete INFO summary
-        logger.info(
-            "year=%d steps_executed=%d seed=%s adapter_version=%s event=year_complete",
-            year,
-            step_total,
-            year_seed,
-            adapter_version or "n/a",
-        )
-
-        return current, step_records
-
-    def _execute_step(
-        self,
-        step: "PipelineStep",
-        year: int,
-        state: YearState,
-        step_index: int,
-        step_total: int,
-    ) -> tuple[YearState, str | None]:
-        """Execute a single step with error handling.
-
-        Supports both protocol-based steps (OrchestratorStep) and
-        bare callables (YearStep) for backward compatibility.
-
-        Args:
-            step: The step to execute (protocol step or callable).
-            year: Current year.
-            state: Current state.
-            step_index: 1-based index of current step in pipeline.
-            step_total: Total number of steps in pipeline.
-
-        Returns:
-            Tuple of (updated state from step, adapter_version if computation step).
-
-        Raises:
-            OrchestratorError: If step raises an exception.
-        """
-        # Extract step name: prefer step.name for protocol steps
-        step_name = _extract_step_name(step)
-
-        # AC-2: Emit step-start DEBUG log with stable markers
-        logger.debug(
-            "year=%d step_index=%d step_total=%d step_name=%s event=step_start",
-            year,
-            step_index,
-            step_total,
-            step_name,
-        )
-
-        try:
-            # Dispatch based on step type
-            # Protocol steps have execute(), bare callables are directly callable
-            if hasattr(step, "execute") and callable(getattr(step, "execute")):
-                result = step.execute(year, state)
-            else:
-                result = step(year, state)  # type: ignore[operator]
-
-            if not isinstance(result, YearState):
-                raise TypeError(
-                    f"step returned {type(result).__name__}; expected YearState"
-                )
-
-            # AC-2: Emit step-end DEBUG log with stable markers
-            logger.debug(
-                "year=%d step_index=%d step_total=%d step_name=%s event=step_end",
-                year,
-                step_index,
-                step_total,
-                step_name,
-            )
-
-            # Extract adapter version from computation metadata if present
-            adapter_version: str | None = None
-            from reformlab.orchestrator.computation_step import COMPUTATION_METADATA_KEY
-
-            computation_meta = result.metadata.get(COMPUTATION_METADATA_KEY)
-            if isinstance(computation_meta, dict):
-                adapter_version = computation_meta.get("adapter_version")
-
-            return result, adapter_version
-
-        except Exception as e:
-            logger.exception("Step %s failed at year %d", step_name, year)
-
-            raise OrchestratorError(
-                summary=f"Step '{step_name}' failed",
-                reason=f"{type(e).__name__}: {e}",
-                year=year,
-                step_name=step_name,
-                partial_states={},  # Caller will fill this
-                original_error=e,
-            ) from e
-
-    def _derive_year_seed(self, year: int) -> int | None:
-        """Derive a deterministic seed for a specific year.
-
-        If a master seed is configured, derives a year-specific seed
-        to ensure reproducibility while allowing year-level variation.
-
-        Args:
-            year: The year to derive seed for.
-
-        Returns:
-            Year-specific seed, or None if no master seed configured.
-        """
-        if self.config.seed is None:
-            return None
-
-        # Simple deterministic derivation: master_seed XOR year
-        # This ensures each year gets a unique but reproducible seed
-        return self.config.seed ^ year
-
-
-def _extract_step_name(step: "PipelineStep") -> str:
-    """Extract step name from protocol step or callable.
-
-    Prefers step.name for protocol steps, falls back to __name__ or str.
-    """
-    if hasattr(step, "name"):
-        return step.name
-    return getattr(step, "__name__", str(step))
-
-
-def _step_pipeline_names(step_pipeline: tuple["PipelineStep", ...]) -> list[str]:
-    """Return stable step names for logging and metadata."""
-    return [_extract_step_name(step) for step in step_pipeline]
+                state = step(year, state)
+                if not isinstance(state, YearState):
+                    raise TypeError(f"the step returned {type(state).__name__} instead of YearState")
+            except Exception as exc:
+                logger.exception("event=step_failed year=%d step=%s", year, step_name(step))
+                raise StepError(year, step_name(step), states) from exc
+        logger.info("event=year_complete year=%d steps=%d seed=%s", year, len(steps), state.seed)
+        states[year] = state
+        data = state.data
+    return states

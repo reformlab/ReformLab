@@ -70,7 +70,6 @@ def reform_scenario_distributional() -> IndicatorResult:
 
     panel = PanelOutput(
         table=table,
-        metadata={"start_year": 2020, "end_year": 2020, "seed": 43},
     )
     return compute_distributional_indicators(panel)
 
@@ -96,7 +95,6 @@ def reform_b_scenario_distributional() -> IndicatorResult:
 
     panel = PanelOutput(
         table=table,
-        metadata={"start_year": 2020, "end_year": 2020, "seed": 44},
     )
     return compute_distributional_indicators(panel)
 
@@ -132,7 +130,6 @@ def baseline_scenario_fiscal() -> IndicatorResult:
 
     panel = PanelOutput(
         table=table,
-        metadata={"start_year": 2020, "end_year": 2021, "seed": 42},
     )
 
     config = FiscalConfig(
@@ -175,7 +172,6 @@ def reform_scenario_fiscal() -> IndicatorResult:
 
     panel = PanelOutput(
         table=table,
-        metadata={"start_year": 2020, "end_year": 2021, "seed": 43},
     )
 
     config = FiscalConfig(
@@ -716,7 +712,6 @@ class TestMismatchedInputHandling:
         )
         baseline_panel = PanelOutput(
             table=baseline_table,
-            metadata={"start_year": 2020, "end_year": 2020, "seed": 42},
         )
         baseline_indicators = compute_distributional_indicators(
             baseline_panel, config=DistributionalConfig(by_year=True)
@@ -761,7 +756,6 @@ class TestMismatchedInputHandling:
         )
         reform_panel = PanelOutput(
             table=reform_table,
-            metadata={"start_year": 2021, "end_year": 2021, "seed": 43},
         )
         reform_indicators = compute_distributional_indicators(
             reform_panel, config=DistributionalConfig(by_year=True)

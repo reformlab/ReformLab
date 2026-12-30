@@ -1,358 +1,302 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""Tests for the results API routes — Story 17.3, AC-2, AC-3, AC-4.
-
-Verifies:
-- GET /api/results — list all saved results
-- GET /api/results/{run_id} — detail view (metadata + cache enrichment)
-- DELETE /api/results/{run_id} — remove result
-- GET /api/results/{run_id}/export/csv — 200 with cached result, 409 without
-- GET /api/results/{run_id}/export/parquet — 200 with cached result, 409 without
-- 404 for unknown run_ids
-"""
+"""Saved runs: listed, read again after a restart, compared, exported and deleted."""
 
 from __future__ import annotations
 
+import io
+import json
+from dataclasses import asdict, replace
 from pathlib import Path
+from typing import Any
 
+import pyarrow as pa
+import pyarrow.csv as pa_csv
+import pyarrow.parquet as pq
 import pytest
 from fastapi.testclient import TestClient
 
-from reformlab.server.result_store import ResultMetadata, ResultStore
+from reformlab.governance.manifest import RunManifest
+from reformlab.orchestrator.panel import PanelOutput
+from reformlab.server.result_store import ResultMetadata, ResultNotFound, ResultStore, ResultStoreError
 
-# ---------------------------------------------------------------------------
-# Fixtures
-# ---------------------------------------------------------------------------
+RUN = ResultMetadata(
+    run_id="run-1",
+    timestamp="2026-03-07T22:00:00+00:00",
+    run_kind="scenario",
+    start_year=2025,
+    end_year=2025,
+    population_id=None,
+    seed=42,
+    row_count=3,
+    manifest_id="manifest-1",
+    scenario_id="scenario-1",
+    adapter_version="1.0.0",
+    started_at="2026-03-07T22:00:00+00:00",
+    finished_at="2026-03-07T22:00:05+00:00",
+    status="completed",
+    template_name="carbon_tax",
+    policy_type="carbon_tax",
+    portfolio_policy_count=2,
+)
+MANIFEST = RunManifest(
+    "manifest-1", RUN.started_at, "0.1.0", "1.0.0", policy={"rate_schedule": {"2025": 44.0}}
+)
 
 
-def _make_metadata(
-    run_id: str = "run-001",
-    status: str = "completed",
-    timestamp: str = "2026-03-07T22:00:00+00:00",
-    row_count: int = 1000,
-    run_kind: str = "scenario",
-) -> ResultMetadata:
-    return ResultMetadata(
-        run_id=run_id,
-        timestamp=timestamp,
-        run_kind=run_kind,
-        start_year=2025,
-        end_year=2030,
-        population_id="fr-synthetic-2024",
-        seed=42,
-        row_count=row_count,
-        manifest_id="manifest-001" if status == "completed" else "",
-        scenario_id="scenario-001" if status == "completed" else "",
-        adapter_version="1.0.0" if status == "completed" else "unknown",
-        started_at="2026-03-07T22:00:00+00:00",
-        finished_at="2026-03-07T22:00:05+00:00",
-        status=status,
-        template_name="Carbon Tax" if run_kind == "scenario" else None,
-        policy_type="carbon_tax" if run_kind == "scenario" else None,
-        portfolio_name="green-transition" if run_kind == "portfolio" else None,
+def _panel(tax: float = 100.0) -> PanelOutput:
+    return PanelOutput(
+        pa.table(
+            {
+                "household_id": [1, 2, 3],
+                "year": [2025] * 3,
+                "income": [10_000.0, 20_000.0, 30_000.0],
+                "disposable_income": [10_000.0 - tax, 20_000.0 - tax, 30_000.0 + tax],
+                "carbon_tax": [tax] * 3,
+                "region_code": ["11", "11", "24"],
+            }
+        )
     )
 
 
-@pytest.fixture()
-def tmp_store(tmp_path: Path) -> ResultStore:
-    """ResultStore backed by tmp_path (no pollution of real ~/.reformlab)."""
-    return ResultStore(base_dir=tmp_path)
+def _save(store: ResultStore, run_id: str = "run-1", tax: float = 100.0, **changes: Any) -> ResultMetadata:
+    run = replace(RUN, run_id=run_id, **changes)
+    store.save_metadata(run_id, run)
+    store.save_panel(run_id, _panel(tax))
+    store.save_manifest(run_id, MANIFEST.to_json())
+    return run
 
 
-@pytest.fixture()
-def client_with_store(tmp_store: ResultStore) -> TestClient:
-    """TestClient with ResultStore dependency overridden to use tmp_path."""
-    from reformlab.server.app import create_app
-    from reformlab.server.dependencies import get_result_store
+class TestStore:
+    def test_a_run_is_read_as_it_was_saved(self, store: ResultStore) -> None:
+        run = _save(store)
 
-    app = create_app()
-    app.dependency_overrides[get_result_store] = lambda: tmp_store
-    return TestClient(app)
+        assert store.get_metadata("run-1") == run
+        loaded = store.load_from_disk("run-1")
+        assert loaded is not None and loaded.success and loaded.panel_output is not None
+        assert loaded.panel_output.table.equals(_panel().table)
+        assert loaded.manifest == MANIFEST
+
+    def test_the_last_run_comes_first_and_a_damaged_one_is_left_out(
+        self, store: ResultStore, tmp_path: Path
+    ) -> None:
+        for day in (2, 9, 5):
+            _save(store, f"run-{day}", timestamp=f"2026-03-0{day}T00:00:00+00:00")
+        (tmp_path / "results" / "damaged").mkdir()
+        (tmp_path / "results" / "damaged" / "metadata.json").write_text("{not json")
+
+        assert [run.run_id for run in store.list_results()] == ["run-9", "run-5", "run-2"]
+
+    def test_a_run_of_an_older_version_is_read(self, store: ResultStore, tmp_path: Path) -> None:
+        run = _save(store)
+        old = {**asdict(run), "runtime_mode": "live"}
+        del old["population_source"]
+        (tmp_path / "results" / "run-1" / "metadata.json").write_text(json.dumps(old))
+
+        assert store.get_metadata("run-1") == run
+
+    def test_without_its_manifest_a_run_still_shows_its_figures(
+        self, store: ResultStore, tmp_path: Path
+    ) -> None:
+        _save(store)
+        (tmp_path / "results" / "run-1" / "manifest.json").write_text("{")
+
+        loaded = store.load_from_disk("run-1")
+        assert loaded is not None and loaded.manifest.manifest_id == "manifest-1"
+        assert loaded.manifest.policy == {}
+
+    def test_without_its_rows_a_run_has_no_figures(self, store: ResultStore, tmp_path: Path) -> None:
+        _save(store)
+        (tmp_path / "results" / "run-1" / "panel.parquet").write_bytes(b"not parquet")
+
+        assert store.load_from_disk("run-1") is None
+        with pytest.raises(ResultStoreError, match="panel.parquet"):
+            store.load_panel("run-1")
+
+    def test_a_file_is_never_half_written(self, store: ResultStore, tmp_path: Path) -> None:
+        _save(store)
+
+        class Stops(PanelOutput):
+            def to_parquet(self, path: str | Path, about: object = None) -> Path:
+                Path(path).write_bytes(b"half")
+                raise OSError("Disk full")
+
+        with pytest.raises(OSError, match="Disk full"):
+            store.save_panel("run-1", Stops(_panel().table))
+
+        assert store.load_panel("run-1").shape[0] == 3
+        assert not list((tmp_path / "results").rglob("*.tmp"))
+
+    @pytest.mark.parametrize("run_id", ["../secrets", "run-1/../../secrets", "/etc", "a/b", "."])
+    def test_an_identifier_cannot_leave_the_folder(self, run_id: str, store: ResultStore) -> None:
+        for action in (store.get_metadata, store.load_panel, store.load_manifest, store.delete_result):
+            with pytest.raises(ResultStoreError, match="Invalid run_id"):
+                action(run_id)
+
+    def test_a_deleted_run_is_gone(self, store: ResultStore) -> None:
+        _save(store)
+        store.delete_result("run-1")
+
+        assert store.list_results() == []
+        for action in (store.get_metadata, store.delete_result):
+            with pytest.raises(ResultNotFound):
+                action("run-1")
 
 
-@pytest.fixture()
-def auth_headers(client_with_store: TestClient) -> dict[str, str]:
-    response = client_with_store.post(
-        "/api/auth/login",
-        json={"password": "test-password-123"},
+class TestRoutes:
+    def test_a_login_is_needed(self, client: TestClient) -> None:
+        assert client.get("/api/results").status_code == 401
+        assert client.post("/api/comparison/portfolios", json={"run_ids": ["a", "b"]}).status_code == 401
+
+    def test_the_list_says_which_runs_still_have_their_rows(
+        self, runs_api: TestClient, store: ResultStore
+    ) -> None:
+        _save(store)
+        store.save_metadata("run-2", replace(RUN, run_id="run-2", status="failed", row_count=0))
+
+        listed = {run["run_id"]: run for run in runs_api.get("/api/results").json()}
+
+        assert listed["run-1"]["data_available"] is True
+        assert (listed["run-2"]["status"], listed["run-2"]["data_available"]) == ("failed", False)
+        assert listed["run-1"]["template_name"] == "carbon_tax"
+
+    def test_the_detail_describes_the_run(self, runs_api: TestClient, store: ResultStore) -> None:
+        _save(
+            store,
+            run_kind="portfolio",
+            template_name=None,
+            portfolio_name="green",
+            population_source="uploaded",
+        )
+
+        detail = runs_api.get("/api/results/run-1").json()
+
+        assert (detail["portfolio_name"], detail["population_source"]) == ("green", "uploaded")
+        assert (detail["seed"], detail["manifest_id"], detail["data_available"]) == (42, "manifest-1", True)
+        assert detail["columns"] == _panel().table.column_names
+
+    def test_both_files_hold_every_row(self, runs_api: TestClient, store: ResultStore) -> None:
+        _save(store)
+
+        parquet = runs_api.get("/api/results/run-1/export/parquet")
+        csv = runs_api.get("/api/results/run-1/export/csv")
+
+        assert pq.read_table(io.BytesIO(parquet.content)).equals(_panel().table)
+        assert pa_csv.read_csv(io.BytesIO(csv.content))["disposable_income"].to_pylist() == [
+            9_900,
+            19_900,
+            30_100,
+        ]
+        assert "reformlab-run-1.csv" in csv.headers["content-disposition"]
+        assert runs_api.get("/api/results/run-1/export/xlsx").status_code == 422
+
+    def test_a_run_without_rows_cannot_be_used(self, runs_api: TestClient, store: ResultStore) -> None:
+        store.save_metadata("run-1", RUN)
+        _save(store, "run-2")
+
+        for answer in (
+            runs_api.get("/api/results/run-1/export/csv"),
+            runs_api.post("/api/indicators/distributional", json={"run_id": "run-1"}),
+            runs_api.post("/api/comparison/portfolios", json={"run_ids": ["run-1", "run-2"]}),
+        ):
+            assert answer.status_code == 409
+            assert "no longer stored" in answer.json()["detail"]["why"]
+
+    def test_an_unknown_run_is_a_404(self, runs_api: TestClient, store: ResultStore) -> None:
+        _save(store)
+        for answer in (
+            runs_api.get("/api/results/missing"),
+            runs_api.delete("/api/results/missing"),
+            runs_api.get("/api/results/missing/export/csv"),
+            runs_api.post("/api/indicators/fiscal", json={"run_id": "missing"}),
+            runs_api.post("/api/comparison/portfolios", json={"run_ids": ["run-1", "missing"]}),
+        ):
+            assert answer.status_code == 404
+            assert "missing" in answer.json()["detail"]["what"]
+
+    @pytest.mark.parametrize("run_id", ["..%2Fetc%2Fpasswd", "....//....//etc", "%2E%2E"])
+    def test_an_address_cannot_leave_the_folder(self, run_id: str, runs_api: TestClient) -> None:
+        for path in (f"/api/results/{run_id}", f"/api/results/{run_id}/export/csv"):
+            assert runs_api.get(path).status_code in (400, 404)
+        assert runs_api.delete(f"/api/results/{run_id}").status_code in (400, 404, 405)
+
+    def test_a_deleted_run_is_gone_from_memory_too(self, runs_api: TestClient, store: ResultStore) -> None:
+        _save(store)
+        assert runs_api.get("/api/results/run-1").json()["data_available"]
+
+        assert runs_api.delete("/api/results/run-1").status_code == 204
+        assert runs_api.get("/api/results/run-1").status_code == 404
+
+
+class TestIndicators:
+    @staticmethod
+    def _values(answer: Any, *keys: str) -> dict[tuple[Any, ...], float]:
+        assert answer.status_code == 200, answer.text
+        data = answer.json()["data"]
+        return dict(zip(zip(*(data[key] for key in keys), strict=True), data["value"], strict=True))
+
+    def test_figures_of_a_saved_run(self, runs_api: TestClient, store: ResultStore) -> None:
+        _save(store)
+
+        fiscal = runs_api.post("/api/indicators/fiscal", json={"run_id": "run-1", "by_year": True})
+        assert self._values(fiscal, "metric", "year")[("revenue", 2025)] == 300.0
+        by_region = runs_api.post("/api/indicators/geographic", json={"run_id": "run-1"})
+        assert self._values(by_region, "field_name", "region", "metric")[("income", "11", "mean")] == 15_000.0
+        by_tenth = runs_api.post(
+            "/api/indicators/distributional", json={"run_id": "run-1", "income_field": "disposable_income"}
+        )
+        assert self._values(by_tenth, "field_name", "decile", "metric")[("carbon_tax", 10, "sum")] == 100.0
+
+    @pytest.mark.parametrize(("name", "text"), [("welfare", "two runs"), ("unknown", "unknown")])
+    def test_what_is_not_an_indicator_of_one_run(self, name: str, text: str, runs_api: TestClient) -> None:
+        answer = runs_api.post(f"/api/indicators/{name}", json={"run_id": "run-1"})
+
+        assert answer.status_code == 422
+        assert text in answer.json()["detail"]["what"]
+
+
+class TestComparison:
+    def test_runs_are_compared_under_the_names_of_their_policies(
+        self, runs_api: TestClient, store: ResultStore
+    ) -> None:
+        _save(store, "one", tax=100.0)
+        _save(store, "two", tax=150.0)
+        _save(store, "set", tax=200.0, portfolio_name="green")
+
+        answer = runs_api.post(
+            "/api/comparison/portfolios", json={"run_ids": ["one", "two", "set"], "baseline_run_id": "two"}
+        )
+
+        assert answer.status_code == 200, answer.text
+        body = answer.json()
+        assert body["portfolio_labels"] == ["carbon_tax", "carbon_tax_2", "green"]
+        fiscal = body["comparisons"]["fiscal"]["data"]
+        row = fiscal["metric"].index("revenue")
+        assert [fiscal[name][row] for name in body["portfolio_labels"]] == [300.0, 450.0, 600.0]
+        assert (fiscal["delta_carbon_tax"][row], fiscal["delta_green"][row]) == (-150.0, 150.0)
+        best = {item["criterion"]: item["best_portfolio"] for item in body["cross_metrics"]}
+        assert best["max_fiscal_revenue"] == "green"
+
+    @pytest.mark.parametrize(
+        ("request_", "text"),
+        [
+            ({"run_ids": []}, "0 runs"),
+            ({"run_ids": ["one"]}, "1 runs"),
+            ({"run_ids": list("abcdef")}, "6 runs"),
+            ({"run_ids": ["one", "one"]}, "twice"),
+            ({"run_ids": ["one", "two"], "baseline_run_id": "three"}, "baseline_run_id"),
+            ({"run_ids": ["one", "two"], "indicator_types": ["unknown"]}, "cannot be compared"),
+            ({"run_ids": ["one", "column"]}, "cannot be compared"),
+        ],
     )
-    assert response.status_code == 200
-    token = response.json()["token"]
-    return {"Authorization": f"Bearer {token}"}
-
-
-# ---------------------------------------------------------------------------
-# GET /api/results
-# ---------------------------------------------------------------------------
-
-
-class TestListResults:
-    """AC-3: persistent results listing."""
-
-    def test_empty_store_returns_empty_list(
-        self, client_with_store: TestClient, auth_headers: dict[str, str]
+    def test_comparisons_that_are_refused(
+        self, request_: dict[str, Any], text: str, runs_api: TestClient, store: ResultStore
     ) -> None:
-        response = client_with_store.get("/api/results", headers=auth_headers)
-        assert response.status_code == 200
-        assert response.json() == []
+        for name in ("one", "two"):
+            _save(store, name)
+        _save(store, "column", template_name="decile")
 
-    def test_single_result_returned(
-        self,
-        client_with_store: TestClient,
-        auth_headers: dict[str, str],
-        tmp_store: ResultStore,
-    ) -> None:
-        tmp_store.save_metadata("run-001", _make_metadata("run-001"))
-        response = client_with_store.get("/api/results", headers=auth_headers)
-        assert response.status_code == 200
-        data = response.json()
-        assert len(data) == 1
-        assert data[0]["run_id"] == "run-001"
-        assert data[0]["status"] == "completed"
+        answer = runs_api.post("/api/comparison/portfolios", json=request_)
 
-    def test_multiple_results_sorted_newest_first(
-        self,
-        client_with_store: TestClient,
-        auth_headers: dict[str, str],
-        tmp_store: ResultStore,
-    ) -> None:
-        tmp_store.save_metadata("run-old", _make_metadata("run-old", timestamp="2026-03-06T10:00:00+00:00"))
-        tmp_store.save_metadata("run-new", _make_metadata("run-new", timestamp="2026-03-07T10:00:00+00:00"))
-        response = client_with_store.get("/api/results", headers=auth_headers)
-        assert response.status_code == 200
-        data = response.json()
-        assert len(data) == 2
-        assert data[0]["run_id"] == "run-new"
-        assert data[1]["run_id"] == "run-old"
-
-    def test_data_available_false_when_not_in_cache(
-        self,
-        client_with_store: TestClient,
-        auth_headers: dict[str, str],
-        tmp_store: ResultStore,
-    ) -> None:
-        tmp_store.save_metadata("evicted-run", _make_metadata("evicted-run"))
-        response = client_with_store.get("/api/results", headers=auth_headers)
-        assert response.status_code == 200
-        data = response.json()
-        assert data[0]["data_available"] is False
-
-    def test_failed_run_appears_in_list(
-        self,
-        client_with_store: TestClient,
-        auth_headers: dict[str, str],
-        tmp_store: ResultStore,
-    ) -> None:
-        tmp_store.save_metadata(
-            "failed-run",
-            _make_metadata("failed-run", status="failed", row_count=0),
-        )
-        response = client_with_store.get("/api/results", headers=auth_headers)
-        assert response.status_code == 200
-        data = response.json()
-        assert len(data) == 1
-        assert data[0]["status"] == "failed"
-        assert data[0]["row_count"] == 0
-
-    def test_response_shape_includes_required_fields(
-        self,
-        client_with_store: TestClient,
-        auth_headers: dict[str, str],
-        tmp_store: ResultStore,
-    ) -> None:
-        tmp_store.save_metadata("run-shape", _make_metadata("run-shape"))
-        response = client_with_store.get("/api/results", headers=auth_headers)
-        item = response.json()[0]
-        for field in [
-            "run_id", "timestamp", "run_kind", "start_year", "end_year",
-            "row_count", "status", "data_available",
-        ]:
-            assert field in item, f"Missing field: {field}"
-
-    def test_unauthenticated_returns_401(self, client_with_store: TestClient) -> None:
-        response = client_with_store.get("/api/results")
-        assert response.status_code == 401
-
-
-# ---------------------------------------------------------------------------
-# GET /api/results/{run_id}
-# ---------------------------------------------------------------------------
-
-
-class TestGetResult:
-    """AC-4: run detail view."""
-
-    def test_get_existing_result_metadata_only(
-        self,
-        client_with_store: TestClient,
-        auth_headers: dict[str, str],
-        tmp_store: ResultStore,
-    ) -> None:
-        tmp_store.save_metadata("detail-run", _make_metadata("detail-run"))
-        response = client_with_store.get("/api/results/detail-run", headers=auth_headers)
-        assert response.status_code == 200
-        data = response.json()
-        assert data["run_id"] == "detail-run"
-        assert data["data_available"] is False
-        assert data["indicators"] is None
-        assert data["columns"] is None
-        assert data["column_count"] is None
-
-    def test_get_unknown_run_returns_404(
-        self,
-        client_with_store: TestClient,
-        auth_headers: dict[str, str],
-    ) -> None:
-        response = client_with_store.get("/api/results/nonexistent", headers=auth_headers)
-        assert response.status_code == 404
-        detail = response.json()["detail"]
-        assert "what" in detail
-        assert "why" in detail
-        assert "fix" in detail
-
-    def test_detail_includes_all_metadata_fields(
-        self,
-        client_with_store: TestClient,
-        auth_headers: dict[str, str],
-        tmp_store: ResultStore,
-    ) -> None:
-        tmp_store.save_metadata("full-run", _make_metadata("full-run"))
-        response = client_with_store.get("/api/results/full-run", headers=auth_headers)
-        assert response.status_code == 200
-        data = response.json()
-        for field in [
-            "run_id", "timestamp", "run_kind", "start_year", "end_year",
-            "population_id", "seed", "row_count", "manifest_id", "scenario_id",
-            "adapter_version", "started_at", "finished_at", "status", "data_available",
-        ]:
-            assert field in data, f"Missing field: {field}"
-
-    def test_portfolio_run_detail(
-        self,
-        client_with_store: TestClient,
-        auth_headers: dict[str, str],
-        tmp_store: ResultStore,
-    ) -> None:
-        tmp_store.save_metadata(
-            "port-run",
-            _make_metadata("port-run", run_kind="portfolio"),
-        )
-        response = client_with_store.get("/api/results/port-run", headers=auth_headers)
-        assert response.status_code == 200
-        data = response.json()
-        assert data["run_kind"] == "portfolio"
-        assert data["portfolio_name"] == "green-transition"
-        assert data["template_name"] is None
-
-
-# ---------------------------------------------------------------------------
-# DELETE /api/results/{run_id}
-# ---------------------------------------------------------------------------
-
-
-class TestDeleteResult:
-    """DELETE /api/results/{run_id}."""
-
-    def test_delete_existing_result(
-        self,
-        client_with_store: TestClient,
-        auth_headers: dict[str, str],
-        tmp_store: ResultStore,
-    ) -> None:
-        tmp_store.save_metadata("to-delete", _make_metadata("to-delete"))
-        response = client_with_store.delete("/api/results/to-delete", headers=auth_headers)
-        assert response.status_code == 204
-
-    def test_delete_removes_from_store(
-        self,
-        client_with_store: TestClient,
-        auth_headers: dict[str, str],
-        tmp_store: ResultStore,
-    ) -> None:
-        tmp_store.save_metadata("gone", _make_metadata("gone"))
-        client_with_store.delete("/api/results/gone", headers=auth_headers)
-        # Should now be missing
-        response = client_with_store.get("/api/results/gone", headers=auth_headers)
-        assert response.status_code == 404
-
-    def test_delete_unknown_run_returns_404(
-        self,
-        client_with_store: TestClient,
-        auth_headers: dict[str, str],
-    ) -> None:
-        response = client_with_store.delete("/api/results/nonexistent", headers=auth_headers)
-        assert response.status_code == 404
-
-
-# ---------------------------------------------------------------------------
-# GET /api/results/{run_id}/export/csv
-# ---------------------------------------------------------------------------
-
-
-# ---------------------------------------------------------------------------
-# GET /api/results/{run_id}/export/parquet
-# ---------------------------------------------------------------------------
-
-
-# ---------------------------------------------------------------------------
-# Path traversal — run_id as path parameter
-# ---------------------------------------------------------------------------
-
-
-class TestRunIdPathTraversal:
-    """Verify that path-traversal run_ids in URL path parameters are rejected."""
-
-    TRAVERSAL_IDS = [
-        "../etc/passwd",
-        "..%2Fetc%2Fpasswd",
-        "run-001/../../secrets",
-        "....//....//etc",
-    ]
-
-    @pytest.mark.parametrize("bad_id", TRAVERSAL_IDS)
-    def test_get_result_rejects_traversal(
-        self,
-        client_with_store: TestClient,
-        auth_headers: dict[str, str],
-        bad_id: str,
-    ) -> None:
-        response = client_with_store.get(
-            f"/api/results/{bad_id}", headers=auth_headers
-        )
-        assert response.status_code in (400, 404)
-
-    @pytest.mark.parametrize("bad_id", TRAVERSAL_IDS)
-    def test_delete_result_rejects_traversal(
-        self,
-        client_with_store: TestClient,
-        auth_headers: dict[str, str],
-        bad_id: str,
-    ) -> None:
-        response = client_with_store.delete(
-            f"/api/results/{bad_id}", headers=auth_headers
-        )
-        assert response.status_code in (400, 404)
-
-    @pytest.mark.parametrize("bad_id", TRAVERSAL_IDS)
-    def test_csv_export_rejects_traversal(
-        self,
-        client_with_store: TestClient,
-        auth_headers: dict[str, str],
-        bad_id: str,
-    ) -> None:
-        response = client_with_store.get(
-            f"/api/results/{bad_id}/export/csv", headers=auth_headers
-        )
-        assert response.status_code in (400, 404)
-
-    @pytest.mark.parametrize("bad_id", TRAVERSAL_IDS)
-    def test_parquet_export_rejects_traversal(
-        self,
-        client_with_store: TestClient,
-        auth_headers: dict[str, str],
-        bad_id: str,
-    ) -> None:
-        response = client_with_store.get(
-            f"/api/results/{bad_id}/export/parquet", headers=auth_headers
-        )
-        assert response.status_code in (400, 404)
+        assert answer.status_code == 422
+        assert text in answer.json()["detail"]["what"]

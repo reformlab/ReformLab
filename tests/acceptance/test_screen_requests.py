@@ -195,20 +195,16 @@ def test_two_taxes_add_up_and_compare_with_one(api: TestClient) -> None:
     assert central == pytest.approx(_revenue(api, both))
     assert min(data["revenue"]) < min(central) and max(data["revenue"]) > max(central)
 
-    # Welfare compares the income left after every policy, so adding the tax on gas costs its revenue.
-    welfare = api.post("/api/comparison", json={"baseline_run_id": one, "reform_run_id": both})
-    assert welfare.status_code == 200, welfare.text
-    data = welfare.json()["data"]
-    pairs = zip(data["metric"], data["value"], strict=True)
-    change = sum(value for metric, value in pairs if metric == "net_change")
-    assert change == pytest.approx(-totals[1])
-
-    side_by_side = api.post(
-        "/api/comparison/portfolios",
-        json={"run_ids": [one, both], "indicator_types": ["fiscal", "distributional"]},
-    )
+    side_by_side = api.post("/api/comparison/portfolios", json={"run_ids": [one, both]})
     assert side_by_side.status_code == 200, side_by_side.text
     assert side_by_side.json()["portfolio_labels"] == ["fuel", "fuel-and-gas"]
+    tables = {name: item["data"] for name, item in side_by_side.json()["comparisons"].items()}
+    years = [row for row, metric in enumerate(tables["fiscal"]["metric"]) if metric == "revenue"]
+    for column, run in (("fuel", one), ("delta_fuel-and-gas", other)):
+        assert [tables["fiscal"][column][row] for row in years] == pytest.approx(_revenue(api, run))
+    # Welfare compares the income left after every policy, so adding the tax on gas costs its revenue.
+    pairs = zip(tables["welfare"]["metric"], tables["welfare"]["value"], strict=True)
+    assert sum(value for metric, value in pairs if metric == "net_change") == pytest.approx(-totals[1])
 
 
 def test_only_the_carbon_tax_can_be_run_from_a_policy_set(api: TestClient) -> None:
@@ -328,12 +324,12 @@ def test_a_run_is_reproduced_from_its_package(api: TestClient, tmp_path: Path) -
     }.items():
         result = deps.get_result_store().load_from_disk(_run_id(_launch(api, **policy)))
         assert result is not None
-        packages[name] = import_replication_package(export_replication_package(result, tmp_path).package_path)
+        packages[name] = import_replication_package(export_replication_package(result, tmp_path))
     for name, package in packages.items():
         again = reproduce_from_package(package, deps.get_adapter(), population_path=population)
-        assert again.passed, (name, again.discrepancies)
-        assert again.reproduced_result is not None
-        assert again.reproduced_result.manifest.policy == package.manifest.policy
+        assert again.passed, (name, again.differences)
+        assert again.result is not None
+        assert again.result.manifest.policy == package.manifest.policy
 
 
 def test_a_composed_policy_set_is_simulated_without_being_saved(api: TestClient) -> None:

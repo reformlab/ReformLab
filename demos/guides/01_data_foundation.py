@@ -239,7 +239,6 @@ population = PopulationData(
 policy = PolicyConfig(
     policy=PolicyParameters(rate_schedule={2024: 44.6}),
     name="baseline_2024",
-    description="Baseline carbon tax scenario at 44.6 EUR/tCO2",
 )
 
 # "Compute" — in file mode this just reads the pre-computed CSV for year 2024

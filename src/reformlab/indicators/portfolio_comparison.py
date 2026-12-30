@@ -561,7 +561,7 @@ def _compute_indicators_for_type(
     Returns None if computation fails (adds warning instead of raising).
     """
     from reformlab.indicators.distributional import compute_distributional_indicators
-    from reformlab.indicators.fiscal import compute_fiscal_indicators
+    from reformlab.indicators.fiscal import compute_fiscal_indicators, fiscal_config
 
     try:
         if indicator_type == "distributional":
@@ -569,7 +569,9 @@ def _compute_indicators_for_type(
                 portfolio.panel, config.distributional_config
             )
         elif indicator_type == "fiscal":
-            return compute_fiscal_indicators(portfolio.panel, config.fiscal_config)
+            return compute_fiscal_indicators(
+                portfolio.panel, config.fiscal_config or fiscal_config(portfolio.panel)
+            )
         else:
             msg = (
                 f"Unknown indicator type '{indicator_type}'. "

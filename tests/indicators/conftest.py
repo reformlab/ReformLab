@@ -36,13 +36,8 @@ def simple_income_distribution_panel() -> PanelOutput:
         }
     )
 
-    metadata = {
-        "start_year": 2020,
-        "end_year": 2020,
-        "seed": 42,
-    }
 
-    return PanelOutput(table=table, metadata=metadata)
+    return PanelOutput(table=table)
 
 
 @pytest.fixture
@@ -78,13 +73,8 @@ def multi_year_panel() -> PanelOutput:
         }
     )
 
-    metadata = {
-        "start_year": 2020,
-        "end_year": 2022,
-        "seed": 42,
-    }
 
-    return PanelOutput(table=table, metadata=metadata)
+    return PanelOutput(table=table)
 
 
 @pytest.fixture
@@ -113,13 +103,8 @@ def panel_with_missing_income() -> PanelOutput:
         }
     )
 
-    metadata = {
-        "start_year": 2020,
-        "end_year": 2020,
-        "seed": 42,
-    }
 
-    return PanelOutput(table=table, metadata=metadata)
+    return PanelOutput(table=table)
 
 
 @pytest.fixture
@@ -171,7 +156,6 @@ def portfolio_panels() -> dict[str, PanelOutput]:
 
         panels[portfolio_label] = PanelOutput(
             table=table,
-            metadata={"start_year": 2025, "end_year": 2027, "seed": 42},
         )
 
     return panels
@@ -189,10 +173,5 @@ def empty_panel() -> PanelOutput:
         }
     )
 
-    metadata = {
-        "start_year": 2020,
-        "end_year": 2020,
-        "seed": 42,
-    }
 
-    return PanelOutput(table=table, metadata=metadata)
+    return PanelOutput(table=table)

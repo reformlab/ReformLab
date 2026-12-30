@@ -230,6 +230,16 @@ def _compute_cumulative_totals(annual_table: pa.Table) -> pa.Table:
     return result
 
 
+def fiscal_config(panel: PanelOutput, by_year: bool = False) -> FiscalConfig:
+    """Say which columns of the results are revenue, and which are spending."""
+    names = panel.table.column_names
+    return FiscalConfig(
+        revenue_fields=[name for name in names if name.endswith(("_revenue", "_tax", "_levy", "_duty"))],
+        cost_fields=[name for name in names if name.endswith("redistribution")],  # paid back to households
+        by_year=by_year,
+    )
+
+
 def compute_fiscal_indicators(
     panel: PanelOutput,
     config: FiscalConfig | None = None,
@@ -278,7 +288,6 @@ def compute_fiscal_indicators(
             "aggregate_years": config.aggregate_years,
             "cumulative": config.cumulative,
             "panel_shape": panel.shape,
-            "panel_metadata": panel.metadata,
         }
         return IndicatorResult(
             indicators=[],
@@ -316,7 +325,6 @@ def compute_fiscal_indicators(
                 "aggregate_years": config.aggregate_years,
                 "cumulative": config.cumulative,
                 "panel_shape": panel.shape,
-                "panel_metadata": panel.metadata,
             }
             return IndicatorResult(
                 indicators=[],
@@ -375,7 +383,6 @@ def compute_fiscal_indicators(
         "cumulative": config.cumulative,
         "group_by_year": group_by_year,
         "panel_shape": panel.shape,
-        "panel_metadata": panel.metadata,
     }
 
     return IndicatorResult(

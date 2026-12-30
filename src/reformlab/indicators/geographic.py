@@ -393,7 +393,6 @@ def compute_geographic_indicators(
         "aggregate_years": config.aggregate_years,
         "group_by_year": group_by_year,
         "panel_shape": panel.shape,
-        "panel_metadata": panel.metadata,
         "numeric_fields": numeric_fields,
         "excluded_count": excluded_count,
         "unmatched_count": unmatched_count,

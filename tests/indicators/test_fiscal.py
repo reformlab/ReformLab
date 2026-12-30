@@ -29,8 +29,7 @@ def simple_panel():
             "income": pa.array([30000.0, 40000.0, 35000.0], type=pa.float64()),
         }
     )
-    metadata = {"start_year": 2020, "end_year": 2020}
-    return PanelOutput(table=table, metadata=metadata)
+    return PanelOutput(table=table)
 
 
 @pytest.fixture
@@ -55,8 +54,7 @@ def multi_year_panel():
             ),
         }
     )
-    metadata = {"start_year": 2020, "end_year": 2021}
-    return PanelOutput(table=table, metadata=metadata)
+    return PanelOutput(table=table)
 
 
 @pytest.fixture
@@ -70,8 +68,7 @@ def panel_with_nulls():
             "subsidy_paid": pa.array([50.0, 75.0, None], type=pa.float64()),
         }
     )
-    metadata = {"start_year": 2020, "end_year": 2020}
-    return PanelOutput(table=table, metadata=metadata)
+    return PanelOutput(table=table)
 
 
 @pytest.fixture
@@ -85,8 +82,7 @@ def panel_with_integer_nulls():
             "subsidy_paid": pa.array([50, 75, None], type=pa.int64()),
         }
     )
-    metadata = {"start_year": 2020, "end_year": 2020}
-    return PanelOutput(table=table, metadata=metadata)
+    return PanelOutput(table=table)
 
 
 @pytest.fixture
@@ -98,8 +94,7 @@ def empty_panel():
             "year": pa.array([], type=pa.int64()),
         }
     )
-    metadata = {"start_year": 2020, "end_year": 2020}
-    return PanelOutput(table=table, metadata=metadata)
+    return PanelOutput(table=table)
 
 
 class TestAnnualFiscalComputation:
@@ -412,7 +407,7 @@ class TestEdgeCases:
             "policy_label",
             pa.array(["a", "b", "c"], type=pa.utf8()),
         )
-        text_panel = PanelOutput(table=table_with_text, metadata=simple_panel.metadata)
+        text_panel = PanelOutput(table=table_with_text)
         config = FiscalConfig(
             revenue_fields=["policy_label"],
             cost_fields=["subsidy_paid"],

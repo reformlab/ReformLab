@@ -126,13 +126,6 @@ def _metadata_to_detail(
         indicators=indicators,
         columns=columns,
         column_count=column_count,
-        # Story 21.8 / AC4: Evidence assets from manifest
-        # Story 23.1 / AC-4: Runtime mode from metadata
-        runtime_mode=cast(
-            Literal["live", "replay"],
-            meta.runtime_mode if meta.runtime_mode in ("live", "replay") else "live",
-        ),
-        # Story 23.2 / AC-5: Population source classification from resolver
         population_source=cast(
             "Literal['bundled', 'uploaded', 'generated'] | None",
             meta.population_source

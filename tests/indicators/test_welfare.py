@@ -72,7 +72,7 @@ def baseline_panel() -> PanelOutput:
             ),
         }
     )
-    return PanelOutput(table=table, metadata={"scenario": "baseline"})
+    return PanelOutput(table=table)
 
 
 @pytest.fixture
@@ -118,7 +118,7 @@ def reform_panel() -> PanelOutput:
             ),
         }
     )
-    return PanelOutput(table=table, metadata={"scenario": "reform"})
+    return PanelOutput(table=table)
 
 
 @pytest.fixture
@@ -126,7 +126,6 @@ def identical_reform_panel(baseline_panel: PanelOutput) -> PanelOutput:
     """Create a reform panel identical to baseline (all neutral scenario)."""
     return PanelOutput(
         table=baseline_panel.table,
-        metadata={"scenario": "identical_reform"},
     )
 
 
@@ -258,7 +257,7 @@ def test_unmatched_households_handling() -> None:
             ),
         }
     )
-    baseline = PanelOutput(table=baseline_table, metadata={})
+    baseline = PanelOutput(table=baseline_table)
 
     # Reform has households 3-7 (1,2 missing, 6,7 new)
     reform_table = pa.table(
@@ -273,7 +272,7 @@ def test_unmatched_households_handling() -> None:
             ),
         }
     )
-    reform = PanelOutput(table=reform_table, metadata={})
+    reform = PanelOutput(table=reform_table)
 
     config = WelfareConfig()
     result = compute_welfare_indicators(baseline, reform, config)
@@ -304,7 +303,7 @@ def test_welfare_by_year() -> None:
             "income": pa.array([15000.0, 25000.0, 16000.0, 26000.0], type=pa.float64()),
         }
     )
-    baseline = PanelOutput(table=baseline_table, metadata={})
+    baseline = PanelOutput(table=baseline_table)
 
     # Create multi-year reform
     reform_table = pa.table(
@@ -317,7 +316,7 @@ def test_welfare_by_year() -> None:
             "income": pa.array([15000.0, 25000.0, 16000.0, 26000.0], type=pa.float64()),
         }
     )
-    reform = PanelOutput(table=reform_table, metadata={})
+    reform = PanelOutput(table=reform_table)
 
     config = WelfareConfig(by_year=True)
     result = compute_welfare_indicators(baseline, reform, config)
@@ -348,7 +347,7 @@ def test_welfare_aggregate_years() -> None:
             "income": pa.array([15000.0, 25000.0, 16000.0, 26000.0], type=pa.float64()),
         }
     )
-    baseline = PanelOutput(table=baseline_table, metadata={})
+    baseline = PanelOutput(table=baseline_table)
 
     # Create multi-year reform
     reform_table = pa.table(
@@ -361,7 +360,7 @@ def test_welfare_aggregate_years() -> None:
             "income": pa.array([15000.0, 25000.0, 16000.0, 26000.0], type=pa.float64()),
         }
     )
-    reform = PanelOutput(table=reform_table, metadata={})
+    reform = PanelOutput(table=reform_table)
 
     config = WelfareConfig(by_year=False, aggregate_years=True)
     result = compute_welfare_indicators(baseline, reform, config)
@@ -389,7 +388,7 @@ def test_welfare_preserve_year_detail_without_by_year() -> None:
             "income": pa.array([15000.0, 25000.0, 16000.0, 26000.0], type=pa.float64()),
         }
     )
-    baseline = PanelOutput(table=baseline_table, metadata={})
+    baseline = PanelOutput(table=baseline_table)
 
     reform_table = pa.table(
         {
@@ -401,7 +400,7 @@ def test_welfare_preserve_year_detail_without_by_year() -> None:
             "income": pa.array([15000.0, 25000.0, 16000.0, 26000.0], type=pa.float64()),
         }
     )
-    reform = PanelOutput(table=reform_table, metadata={})
+    reform = PanelOutput(table=reform_table)
 
     config = WelfareConfig(by_year=False, aggregate_years=False)
     result = compute_welfare_indicators(baseline, reform, config)
@@ -500,8 +499,8 @@ def test_welfare_custom_income_field() -> None:
             "income_alt": pa.array([15000.0, 25000.0], type=pa.float64()),
         }
     )
-    baseline = PanelOutput(table=baseline_table, metadata={})
-    reform = PanelOutput(table=reform_table, metadata={})
+    baseline = PanelOutput(table=baseline_table)
+    reform = PanelOutput(table=reform_table)
 
     result = compute_welfare_indicators(
         baseline,
@@ -526,8 +525,8 @@ def test_welfare_empty_result() -> None:
             "income": pa.array([], type=pa.float64()),
         }
     )
-    baseline = PanelOutput(table=empty_table, metadata={})
-    reform = PanelOutput(table=empty_table, metadata={})
+    baseline = PanelOutput(table=empty_table)
+    reform = PanelOutput(table=empty_table)
 
     config = WelfareConfig()
 
@@ -546,7 +545,7 @@ def test_welfare_missing_field_error(baseline_panel: PanelOutput) -> None:
             "income": pa.array([15000.0, 25000.0, 35000.0], type=pa.float64()),
         }
     )
-    reform = PanelOutput(table=reform_table, metadata={})
+    reform = PanelOutput(table=reform_table)
 
     config = WelfareConfig(welfare_field="disposable_income")
 
@@ -565,8 +564,8 @@ def test_welfare_invalid_grouping_config() -> None:
             "disposable_income": pa.array([10000.0, 20000.0], type=pa.float64()),
         }
     )
-    baseline = PanelOutput(table=baseline_table, metadata={})
-    reform = PanelOutput(table=baseline_table, metadata={})
+    baseline = PanelOutput(table=baseline_table)
+    reform = PanelOutput(table=baseline_table)
 
     config = WelfareConfig(group_by_decile=False, group_by_region=False)
 
@@ -604,7 +603,7 @@ def test_welfare_mean_gain_losers_only() -> None:
             "income": pa.array([15000.0, 25000.0, 35000.0], type=pa.float64()),
         }
     )
-    baseline = PanelOutput(table=baseline_table, metadata={})
+    baseline = PanelOutput(table=baseline_table)
 
     reform_table = pa.table(
         {
@@ -616,7 +615,7 @@ def test_welfare_mean_gain_losers_only() -> None:
             "income": pa.array([15000.0, 25000.0, 35000.0], type=pa.float64()),
         }
     )
-    reform = PanelOutput(table=reform_table, metadata={})
+    reform = PanelOutput(table=reform_table)
 
     config = WelfareConfig()
     result = compute_welfare_indicators(baseline, reform, config)
@@ -654,8 +653,6 @@ def test_welfare_metadata_completeness(
     assert "group_type" in result.metadata
     assert "baseline_panel_shape" in result.metadata
     assert "reform_panel_shape" in result.metadata
-    assert "baseline_metadata" in result.metadata
-    assert "reform_metadata" in result.metadata
     assert "unmatched_count" in result.metadata
     assert "excluded_count" in result.metadata
 

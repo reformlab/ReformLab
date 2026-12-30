@@ -63,10 +63,10 @@ async def run_simulation(
     _validate_run_dispatch(body)
 
     policy_set = _requested_policy_set(body)
-    if policy_set and body.runtime_mode == "live":
+    if policy_set:
         _ensure_live_ready(policy_set)
 
-    adapter = _select_adapter(body)
+    adapter = get_adapter()
     population_path, population_source = _resolve_population(body.population_id)
     template_name = body.template_name or ""
     law_adapter = adapter
@@ -105,7 +105,6 @@ async def run_simulation(
                 population_path=population_path,
                 population_id=body.population_id,
                 population_source=population_source,
-                runtime_mode=body.runtime_mode,
             )
         else:
             result = _run_single_scenario(
@@ -115,13 +114,11 @@ async def run_simulation(
                 population_source=population_source,
             )
 
-        if body.runtime_mode == "live":
-            result = _with_comparison(result, body, law_adapter, population_path)
+        result = _with_comparison(result, body, law_adapter, population_path)
         if investment is not None:
             assumptions = [*result.manifest.assumptions, investment.entry()]
             result = replace(result, manifest=replace(result.manifest, assumptions=assumptions))
 
-        _log_runtime_mode_mismatch(result, body.runtime_mode, run_id)
         result = _with_population_provenance(
             result,
             population_id=body.population_id,
@@ -178,31 +175,6 @@ def _validate_run_dispatch(body: RunRequest) -> None:
         )
 
 
-def _select_adapter(body: RunRequest) -> ComputationAdapter:
-    """Select the computation adapter for live or replay execution."""
-    if body.runtime_mode != "replay":
-        # Story 23.4 / AC-1: Default live adapter via global singleton
-        return get_adapter()
-
-    # Story 23.4 / AC-2: Replay mode creates its own precomputed adapter
-    try:
-        from reformlab.server.dependencies import _create_replay_adapter
-
-        return _create_replay_adapter()
-    except (FileNotFoundError, ValueError, OSError) as exc:
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "what": "Replay mode unavailable",
-                "why": f"No precomputed output files found: {str(exc)}",
-                "fix": (
-                    "Run in live mode (default) or ensure "
-                    "precomputed data files exist in the data directory"
-                ),
-            },
-        ) from exc
-
-
 def _resolve_population(population_id: str | None) -> tuple[Path | None, str | None]:
     """Resolve a request population ID into an executable data path and source."""
     if not population_id:
@@ -232,7 +204,7 @@ def _run_single_scenario(
     from reformlab.interfaces.api import run_scenario
 
     scenario = _scenario_config(body, population_path, population_source)
-    return run_scenario(scenario, adapter, runtime_mode=body.runtime_mode)
+    return run_scenario(scenario, adapter)
 
 
 def _scenario_config(
@@ -248,8 +220,8 @@ def _scenario_config(
         end_year=body.end_year,
         population_path=population_path,
         seed=body.seed,
-        population_id=body.population_id,  # Story 23.3 / AC-2
-        population_source=population_source,  # Story 23.3 / AC-2
+        population_id=body.population_id,
+        population_source=population_source,
         policy_type=body.policy_type,
     )
 
@@ -272,8 +244,6 @@ def _investment_run(
     path = population_path.parent / CALIBRATION_FILE
     if not path.exists():
         raise refused(f"Population '{body.population_id}' does not describe cars and heating systems", fix)
-    if body.runtime_mode != "live":
-        raise refused("Outputs computed elsewhere are only read back", "Run in live mode")
     policies = [config.policy for config in policy_set.policies] if policy_set else []
     if policy_set is None:
         policies = [resolve_policy(_scenario_config(body, population_path))]
@@ -305,22 +275,6 @@ def _with_comparison(
         return compare_with_current_law(result, adapter, population_path=population_path, seed=body.seed)
     assumptions = [*result.manifest.assumptions, comparison_entry("no_carbon_tax")]
     return replace(result, manifest=replace(result.manifest, assumptions=assumptions))
-
-
-def _log_runtime_mode_mismatch(
-    result: SimulationResult,
-    requested_mode: Literal["live", "replay"],
-    run_id: str,
-) -> None:
-    """Log when execution silently downgraded or changed runtime mode."""
-    actual_mode = result.metadata.get("runtime_mode")
-    if actual_mode is not None and actual_mode != requested_mode:
-        logger.error(
-            "event=runtime_mode_mismatch requested=%s actual=%s run_id=%s",
-            requested_mode,
-            actual_mode,
-            run_id,
-        )
 
 
 def _with_population_provenance(
@@ -366,10 +320,8 @@ def _persist_run_outputs(
     """Persist run metadata and available artifacts without masking execution errors."""
     from reformlab.server.result_store import ResultMetadata
 
-
     try:
         run_kind = "portfolio" if body.portfolio_name else "scenario"
-        runtime_mode = result.manifest.runtime_mode if result else "live"
         store.save_metadata(
             run_id,
             ResultMetadata(
@@ -387,7 +339,6 @@ def _persist_run_outputs(
                 manifest_id=result.manifest.manifest_id if result else "",
                 scenario_id=result.scenario_id if result else "",
                 adapter_version=result.manifest.adapter_version if result else "unknown",
-                runtime_mode=runtime_mode,
                 started_at=started_at,
                 finished_at=finished_at,
                 status=status,
@@ -424,9 +375,6 @@ def _build_run_response(
         years=sorted(result.yearly_states.keys()),
         row_count=row_count,
         manifest_id=result.manifest.manifest_id,
-        # Story 23.1 / AC-4: Runtime mode from manifest
-        runtime_mode=cast(Literal["live", "replay"], result.manifest.runtime_mode),
-        # Story 23.2 / AC-5: Population source from resolver
         population_source=cast(
             "Literal['bundled', 'uploaded', 'generated'] | None", population_source
         ),
@@ -441,7 +389,7 @@ def _requested_policy_set(body: RunRequest) -> PolicyPortfolio | None:
 
 
 def _ensure_live_ready(portfolio: PolicyPortfolio) -> None:
-    """Reject live runs of a set that contains replay-only policy types."""
+    """Reject live runs of a set that contains policies without a simulation."""
     from reformlab.server.routes.templates import LIVE_READY_TYPES
 
     unavailable: list[str] = []

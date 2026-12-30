@@ -19,7 +19,6 @@ from reformlab.server.dependencies import (
 )
 from reformlab.server.models import (
     ComparisonData,
-    ComparisonRequest,
     CrossMetricItem,
     IndicatorRequest,
     IndicatorResponse,
@@ -37,23 +36,11 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-VALID_INDICATOR_TYPES = {"distributional", "geographic", "welfare", "fiscal"}
+INDICATOR_TYPES = ("distributional", "fiscal", "geographic")
 
 
-def _indicator_result_to_response(
-    indicator_type: str, result: Any
-) -> IndicatorResponse:
-    """Convert an IndicatorResult to an IndicatorResponse."""
-    table = result.to_table()
-    data: dict[str, list[Any]] = table.to_pydict()
-
-    return IndicatorResponse(
-        indicator_type=indicator_type,
-        data=data,
-        metadata=result.metadata,
-        warnings=result.warnings,
-        excluded_count=result.excluded_count,
-    )
+def _refused(what: str, why: str, fix: str) -> HTTPException:
+    return HTTPException(status_code=422, detail={"what": what, "why": why, "fix": fix})
 
 
 def _metadata_or_404(run_id: str, store: ResultStore) -> ResultMetadata:
@@ -79,8 +66,8 @@ def _result_or_409(run_id: str, cache: ResultCache, store: ResultStore) -> Simul
             status_code=409,
             detail={
                 "what": f"Run '{run_id}' data is not available",
-                "why": "The simulation result has been evicted from the in-memory cache",
-                "fix": "Re-run the simulation or select runs with data_available=true",
+                "why": "This run failed, or its rows are no longer stored",
+                "fix": "Run the simulation again, or select another run",
             },
         )
     return result
@@ -105,13 +92,10 @@ async def compute_effects(
     try:
         rows = household_effects(result.panel_output.table)
     except ValueError as exc:
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "what": f"No effect on households for run '{body.run_id}'",
-                "why": str(exc),
-                "fix": "Run a carbon tax on a population with one row per household",
-            },
+        raise _refused(
+            f"No effect on households for run '{body.run_id}'",
+            str(exc),
+            "Run a carbon tax on a population with one row per household",
         ) from exc
     try:
         about = resolver.resolve(metadata.population_id or "").metadata
@@ -157,13 +141,10 @@ async def read_investment(
     result = _result_or_409(body.run_id, cache, store)
     recorded = recorded_investment(result.manifest.assumptions)
     if recorded is None:
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "what": f"No cars and heating systems for run '{body.run_id}'",
-                "why": "It was run without investment decisions",
-                "fix": "Turn on investment decisions in the scenario, then run it again",
-            },
+        raise _refused(
+            f"No cars and heating systems for run '{body.run_id}'",
+            "It was run without investment decisions",
+            "Turn on investment decisions in the scenario, then run it again",
         )
     rows: list[dict[str, Any]] = []
     for year, equipment in recorded["equipment"].items():
@@ -212,8 +193,7 @@ async def compute_sensitivity(
     result = cache.get_or_load(body.run_id, store)
 
     def unavailable(why: str, fix: str) -> HTTPException:
-        what = f"No sensitivity range for run '{body.run_id}'"
-        return HTTPException(status_code=422, detail={"what": what, "why": why, "fix": fix})
+        return _refused(f"No sensitivity range for run '{body.run_id}'", why, fix)
 
     if result is None or metadata.status != "completed":
         raise unavailable("It needs a completed run", "Run the simulation again")
@@ -281,14 +261,8 @@ async def compute_sensitivity(
                     "budget": outcome.budget,
                     "mean_tax": outcome.mean_tax,
                     "mean_effect_d0": outcome.mean_effect,
-                    **{
-                        f"mean_tax_d{i}": value
-                        for i, value in enumerate(outcome.mean_tax_by_decile, start=1)
-                    },
-                    **{
-                        f"mean_effect_d{i}": value
-                        for i, value in enumerate(outcome.mean_effect_by_decile, start=1)
-                    },
+                    **{f"mean_tax_d{i}": tax for i, tax in enumerate(outcome.mean_tax_by_decile, 1)},
+                    **{f"mean_effect_d{i}": gain for i, gain in enumerate(outcome.mean_effect_by_decile, 1)},
                 }
             )
 
@@ -312,91 +286,46 @@ async def compute_indicator(
     cache: ResultCache = Depends(get_result_cache),
     store: ResultStore = Depends(get_result_store),
 ) -> IndicatorResponse:
-    """Compute an indicator from a cached simulation result."""
-    if indicator_type not in VALID_INDICATOR_TYPES:
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "what": f"Invalid indicator type '{indicator_type}'",
-                "why": f"Must be one of: {sorted(VALID_INDICATOR_TYPES)}",
-                "fix": "Use a valid indicator type from the list",
-            },
-        )
-
+    """Compute an indicator from the results of a run."""
     if indicator_type == "welfare":
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "what": "Welfare indicator requires two simulation runs",
-                "why": "Welfare compares a baseline and reform run; a single run_id is insufficient",
-                "fix": "Use POST /api/comparison with baseline_run_id and reform_run_id instead",
-            },
+        raise _refused(
+            "Winners and losers need two runs",
+            "They compare the income of each household in both",
+            "Use POST /api/comparison/portfolios with the two runs",
         )
-
-    # Step 1: Check ResultStore metadata (404 if completely unknown)
+    if indicator_type not in INDICATOR_TYPES:
+        raise _refused(
+            f"No indicator is called '{indicator_type}'",
+            f"There are {', '.join(INDICATOR_TYPES)}",
+            "Choose one of them",
+        )
     _metadata_or_404(body.run_id, store)
-
-    # Step 2: Check cache or disk (409 if no panel data)
     result = _result_or_409(body.run_id, cache, store)
-
-    kwargs: dict[str, Any] = {}
+    options: dict[str, Any] = {"by_year": body.by_year}
     if indicator_type == "distributional":
-        kwargs["income_field"] = body.income_field
-        kwargs["by_year"] = body.by_year
-    elif indicator_type in ("geographic", "fiscal"):
-        kwargs["by_year"] = body.by_year
-
-    indicator_result = result.indicators(indicator_type, **kwargs)
-    return _indicator_result_to_response(indicator_type, indicator_result)
+        options["income_field"] = body.income_field
+    indicators = result.indicators(indicator_type, **options)
+    return IndicatorResponse(
+        indicator_type=indicator_type,
+        data=indicators.to_table().to_pydict(),
+        metadata=indicators.metadata,
+        warnings=indicators.warnings,
+        excluded_count=indicators.excluded_count,
+    )
 
 
 comparison_router = APIRouter()
 
-# ---------------------------------------------------------------------------
-# Reserved label validation helpers
-# ---------------------------------------------------------------------------
-
-_RESERVED_LABEL_NAMES = frozenset(
-    {"field_name", "decile", "year", "metric", "value", "region"}
-)
-_RESERVED_LABEL_PREFIXES = ("delta_", "pct_delta_")
+# Names of the columns of a comparison: a run cannot have one of them as its name.
+_COLUMN_NAMES = frozenset({"field_name", "decile", "year", "metric", "value", "region"})
+_COLUMN_PREFIXES = ("delta_", "pct_delta_")
 
 
-def _is_safe_label(label: str) -> bool:
-    """Return False if label conflicts with reserved column names/prefixes."""
-    if label in _RESERVED_LABEL_NAMES:
-        return False
-    for prefix in _RESERVED_LABEL_PREFIXES:
-        if label.startswith(prefix):
-            return False
-    return True
-
-
-def _derive_label(run_id: str, store: ResultStore) -> str:
-    """Derive a human-readable label for a run from its stored metadata."""
-    try:
-        meta = store.get_metadata(run_id)
-        if meta.portfolio_name:
-            return meta.portfolio_name
-        if meta.template_name:
-            return meta.template_name
-        return run_id[:8]
-    except ResultNotFound:
-        return run_id[:8]
-
-
-def _deduplicate_labels(labels: list[str]) -> list[str]:
-    """Append _2, _3, ... suffixes to resolve duplicate labels."""
-    seen: dict[str, int] = {}
-    result: list[str] = []
-    for label in labels:
-        count = seen.get(label, 0)
-        seen[label] = count + 1
-        if count == 0:
-            result.append(label)
-        else:
-            result.append(f"{label}_{count + 1}")
-    return result
+def _labels(runs: list[ResultMetadata]) -> list[str]:
+    """Return the name shown for each run: its policy set or its template, numbered if repeated."""
+    names = [run.portfolio_name or run.template_name or run.run_id[:8] for run in runs]
+    counts = [names[:i].count(name) + 1 for i, name in enumerate(names)]
+    return [name if count == 1 else f"{name}_{count}" for name, count in zip(names, counts, strict=True)]
 
 
 @comparison_router.post("/portfolios", response_model=PortfolioComparisonResponse)
@@ -405,228 +334,62 @@ async def compare_portfolio_runs(
     cache: ResultCache = Depends(get_result_cache),
     store: ResultStore = Depends(get_result_store),
 ) -> PortfolioComparisonResponse:
-    """Compare indicator results across multiple portfolio simulation runs.
-
-    AC-1: validates 2–5 run IDs, rejects duplicates
-    AC-2: returns per-indicator comparison data for all selected runs
-    AC-5: returns cross-comparison aggregate metrics
-    """
+    """Compare the indicators of two to five runs, with the first one or the one chosen."""
     from reformlab.indicators.portfolio_comparison import (
         PortfolioComparisonConfig,
         PortfolioComparisonInput,
         compare_portfolios,
     )
 
-    # 1. Validate run count
-    if len(body.run_ids) < 2 or len(body.run_ids) > 5:
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "what": f"Invalid number of run_ids: {len(body.run_ids)}",
-                "why": "Comparison requires 2–5 run IDs",
-                "fix": "Provide between 2 and 5 run_ids in the request body",
-            },
+    run_ids = body.run_ids
+    if not 2 <= len(run_ids) <= 5:
+        raise _refused(f"{len(run_ids)} runs to compare", "It takes 2 to 5", "Select 2 to 5 runs")
+    if repeated := sorted({run_id for run_id in run_ids if run_ids.count(run_id) > 1}):
+        raise _refused(f"The same run is given twice: {repeated}", "A run is compared once", "Remove it")
+    if body.baseline_run_id is not None and body.baseline_run_id not in run_ids:
+        raise _refused(
+            f"baseline_run_id '{body.baseline_run_id}' is not one of the runs",
+            "The others are compared with one of them",
+            "Set baseline_run_id to one of the run_ids, or leave it out to use the first one",
         )
-
-    # 1b. Validate baseline_run_id is in run_ids (if provided)
-    if body.baseline_run_id is not None and body.baseline_run_id not in body.run_ids:
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "what": f"baseline_run_id '{body.baseline_run_id}' is not in run_ids",
-                "why": "The baseline run must be one of the selected run_ids",
-                "fix": "Set baseline_run_id to one of the provided run_ids, or omit it to use the first run",
-            },
-        )
-
-    # 1c. Validate no duplicates
-    if len(body.run_ids) != len(set(body.run_ids)):
-        seen: set[str] = set()
-        dupes = [r for r in body.run_ids if r in seen or seen.add(r)]  # type: ignore[func-returns-value]
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "what": f"Duplicate run_ids detected: {dupes}",
-                "why": "Each run_id must be unique in the comparison request",
-                "fix": "Remove duplicate run_ids from the request body",
-            },
-        )
-
-    # 2. Resolve each run from store and cache/disk
-    sim_results = []
-    for run_id in body.run_ids:
-        # Check store first (404 if completely unknown)
-        try:
-            store.get_metadata(run_id)
-        except ResultNotFound:
-            raise HTTPException(
-                status_code=404,
-                detail={
-                    "what": f"Run '{run_id}' not found",
-                    "why": "No metadata record exists for this run_id",
-                    "fix": "Check the run_id and ensure the simulation has been executed",
-                },
-            )
-
-        # Check cache or disk (409 if no panel data available)
-        sim_result = cache.get_or_load(run_id, store)
-        if sim_result is None or sim_result.panel_output is None:
-            raise HTTPException(
-                status_code=409,
-                detail={
-                    "what": f"Run '{run_id}' data is not available",
-                    "why": "The simulation result has been evicted from the in-memory cache",
-                    "fix": "Re-run the simulation or select runs with data_available=true",
-                },
-            )
-        sim_results.append((run_id, sim_result))
-
-    # 3. Derive labels
-    raw_labels = [_derive_label(run_id, store) for run_id, _ in sim_results]
-    labels = _deduplicate_labels(raw_labels)
-
-    # 4. Validate labels (reserved names/prefixes)
-    unsafe = [label for label in labels if not _is_safe_label(label)]
-    if unsafe:
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "what": f"Derived portfolio labels conflict with reserved names: {unsafe}",
-                "why": "Labels cannot match reserved column names or use delta_/pct_delta_ prefixes",
-                "fix": "Rename the portfolio or scenario so its derived label is not reserved",
-            },
-        )
-
-    # 5. Build PortfolioComparisonInput list
+    labels = _labels([_metadata_or_404(run_id, store) for run_id in run_ids])
     inputs = [
-        PortfolioComparisonInput(label=label, panel=sim_result.panel_output)  # type: ignore[arg-type]
-        for label, (_, sim_result) in zip(labels, sim_results)
+        PortfolioComparisonInput(label=label, panel=panel)
+        for label, run_id in zip(labels, run_ids, strict=True)
+        if (panel := _result_or_409(run_id, cache, store).panel_output) is not None
     ]
-
-    # 6. Resolve baseline label
-    baseline_label: str | None = None
-    if body.baseline_run_id is not None:
-        idx = next(
-            (i for i, (run_id, _) in enumerate(sim_results) if run_id == body.baseline_run_id),
-            None,
+    if unsafe := [name for name in labels if name in _COLUMN_NAMES or name.startswith(_COLUMN_PREFIXES)]:
+        raise _refused(
+            f"These names cannot be compared: {unsafe}",
+            "The table of the comparison has columns with these names",
+            "Save the policy set under another name, then run it again",
         )
-        if idx is not None:
-            baseline_label = labels[idx]
-
-    # 7. Run comparison
-    indicator_types_tuple = tuple(body.indicator_types)
-    # Remove "welfare" from indicator_types since it's controlled by include_welfare
-    filtered_types = tuple(t for t in indicator_types_tuple if t != "welfare")
-
     config = PortfolioComparisonConfig(
-        baseline_label=baseline_label,
-        indicator_types=filtered_types,
+        baseline_label=labels[run_ids.index(body.baseline_run_id)] if body.baseline_run_id else None,
+        indicator_types=tuple(name for name in body.indicator_types if name != "welfare"),
         include_welfare=body.include_welfare,
         include_deltas=body.include_deltas,
         include_pct_deltas=body.include_pct_deltas,
     )
-
     try:
         result = compare_portfolios(inputs, config)
     except ValueError as exc:
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "what": "Portfolio comparison failed",
-                "why": str(exc),
-                "fix": "Check run_ids and ensure all runs completed successfully",
-            },
-        ) from exc
-
-    # 8. Serialize result
-    comparison_data: dict[str, ComparisonData] = {}
-    for ind_type, comp_result in result.comparisons.items():
-        table_dict: dict[str, list[Any]] = {
-            k: list(v) for k, v in comp_result.table.to_pydict().items()
-        }
-        comparison_data[ind_type] = ComparisonData(
-            columns=comp_result.table.schema.names,
-            data=table_dict,
-        )
-
-    cross_metrics_list = [
-        CrossMetricItem(
-            criterion=m.criterion,
-            best_portfolio=m.best_portfolio,
-            value=m.value,
-            all_values=dict(m.all_values),
-        )
-        for m in result.cross_metrics
-    ]
-
+        raise _refused("These runs cannot be compared", str(exc), "Select runs that succeeded") from exc
     return PortfolioComparisonResponse(
-        comparisons=comparison_data,
-        cross_metrics=cross_metrics_list,
+        comparisons={
+            name: ComparisonData(columns=item.table.column_names, data=item.table.to_pydict())
+            for name, item in result.comparisons.items()
+        },
+        cross_metrics=[
+            CrossMetricItem(
+                criterion=item.criterion,
+                best_portfolio=item.best_portfolio,
+                value=item.value,
+                all_values=dict(item.all_values),
+            )
+            for item in result.cross_metrics
+        ],
         portfolio_labels=list(result.portfolio_labels),
         metadata=result.metadata,
         warnings=result.warnings,
     )
-
-
-@comparison_router.post("", response_model=IndicatorResponse)
-async def compute_comparison(
-    body: ComparisonRequest,
-    cache: ResultCache = Depends(get_result_cache),
-    store: ResultStore = Depends(get_result_store),
-) -> IndicatorResponse:
-    """Compute welfare comparison between baseline and reform runs."""
-    # Two-step lookup for baseline
-    try:
-        store.get_metadata(body.baseline_run_id)
-    except ResultNotFound:
-        raise HTTPException(
-            status_code=404,
-            detail={
-                "what": f"Baseline run '{body.baseline_run_id}' not found",
-                "why": "No metadata record exists for this run_id",
-                "fix": "Check the baseline_run_id and ensure the simulation has been executed",
-            },
-        )
-
-    baseline = cache.get_or_load(body.baseline_run_id, store)
-    if baseline is None or baseline.panel_output is None:
-        raise HTTPException(
-            status_code=409,
-            detail={
-                "what": f"Baseline run '{body.baseline_run_id}' data is not available",
-                "why": "The simulation result has been evicted from the in-memory cache",
-                "fix": "Re-run the simulation or select runs with data_available=true",
-            },
-        )
-
-    # Two-step lookup for reform
-    try:
-        store.get_metadata(body.reform_run_id)
-    except ResultNotFound:
-        raise HTTPException(
-            status_code=404,
-            detail={
-                "what": f"Reform run '{body.reform_run_id}' not found",
-                "why": "No metadata record exists for this run_id",
-                "fix": "Check the reform_run_id and ensure the simulation has been executed",
-            },
-        )
-
-    reform = cache.get_or_load(body.reform_run_id, store)
-    if reform is None or reform.panel_output is None:
-        raise HTTPException(
-            status_code=409,
-            detail={
-                "what": f"Reform run '{body.reform_run_id}' data is not available",
-                "why": "The simulation result has been evicted from the in-memory cache",
-                "fix": "Re-run the simulation or select runs with data_available=true",
-            },
-        )
-
-    indicator_result = baseline.indicators(
-        "welfare",
-        reform_result=reform,
-        welfare_field=body.welfare_field,
-        threshold=body.threshold,
-    )
-    return _indicator_result_to_response("welfare", indicator_result)
