@@ -6,11 +6,12 @@ import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Upload } from "lucide-react";
 
 import { getTableColumns, uploadPopulation } from "@/api/populations";
-import type { PopulationLibraryItem, TableColumn } from "@/api/types";
+import type { PopulationLibraryItem, Problem, TableColumn } from "@/api/types";
 import { ErrorAlert } from "@/components/simulation/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { describeError, type ErrorState } from "@/utils/errors";
+import { both, say, t } from "@/language";
+import { describeError } from "@/utils/errors";
 import { sizeOf } from "@/utils/population";
 import { PopulationWarnings } from "./PopulationWarnings";
 
@@ -27,19 +28,19 @@ export interface PopulationUploadZoneProps {
 type Step =
   | { name: "choose" }
   | { name: "sending"; file: string }
-  | { name: "refused"; error: ErrorState }
+  | { name: "refused"; error: Problem }
   | { name: "added"; population: PopulationLibraryItem };
 
 function ExpectedColumns({ columns }: { columns: TableColumn[] }) {
   return (
     <table className="w-full text-xs text-slate-700">
-      <caption className="pb-1 text-left text-slate-700">One row per household, with these columns:</caption>
+      <caption className="pb-1 text-left text-slate-700">{t.upload.columns}</caption>
       <tbody>
         {columns.map(({ name, label, unit, rule, required, energy }) => (
           <tr key={name} className="border-t border-slate-100 align-top">
             <td className="py-1 pr-3 font-mono text-slate-900">{name}</td>
-            <td className="py-1 pr-3">{label}{unit ? <>, in <span className="font-medium">{unit}</span></> : null}, {rule}</td>
-            <td className="whitespace-nowrap py-1">{required ? "Required" : energy ? "At least one of these" : "Optional"}</td>
+            <td className="py-1 pr-3">{t.upload.column(say(label), unit && say(unit), say(rule))}</td>
+            <td className="whitespace-nowrap py-1">{required ? t.upload.required : energy ? t.upload.oneOfThese : t.upload.optional}</td>
           </tr>
         ))}
       </tbody>
@@ -68,12 +69,12 @@ export function PopulationUploadZone({ onClose, onUploaded, onSelect }: Populati
       setStep({ name: "added", population });
       onUploaded(population);
     } catch (error) {
-      setStep({ name: "refused", error: describeError(error, `${file.name} was not sent`) });
+      setStep({ name: "refused", error: describeError(error, both(() => t.upload.notSent(file.name))) });
     }
   }
 
   return (
-    <Dialog title="Upload your own table" onClose={onClose} className="max-w-2xl">
+    <Dialog title={t.populations.upload} onClose={onClose} className="max-w-2xl">
         {step.name === "choose" ? (
           <>
             <div
@@ -87,17 +88,17 @@ export function PopulationUploadZone({ onClose, onUploaded, onSelect }: Populati
                 setDragging(false);
                 void send(e.dataTransfer.files[0]);
               }}
-              aria-label="Drop zone for population file"
+              aria-label={t.upload.dropZone}
             >
               <Upload className="h-8 w-8 text-slate-400" />
               <p className="text-sm font-medium text-slate-700">
-                Drop a CSV or Parquet file here, or{" "}
+                {t.upload.dropHere}
                 <button
                   type="button"
                   className="text-blue-600 underline hover:text-blue-700"
                   onClick={() => { fileInputRef.current?.click(); }}
                 >
-                  choose one
+                  {t.upload.chooseOne}
                 </button>
               </p>
             </div>
@@ -105,28 +106,28 @@ export function PopulationUploadZone({ onClose, onUploaded, onSelect }: Populati
               ref={fileInputRef}
               type="file"
               accept=".csv,.parquet"
-              aria-label="Table of households"
+              aria-label={t.upload.file}
               className="hidden"
               onChange={(e) => { void send(e.target.files?.[0]); }}
             />
             {columns.length > 0 ? <ExpectedColumns columns={columns} /> : null}
             <p className="text-xs text-slate-600">
-              Everyone who can open this ReformLab sees the file you send.{" "}
-              <a href={GUIDE} target="_blank" rel="noreferrer" className="text-blue-700 underline">How to prepare a table</a>
+              {t.upload.shared}{" "}
+              <a href={GUIDE} target="_blank" rel="noreferrer" className="text-blue-700 underline">{t.upload.guide}</a>
             </p>
           </>
         ) : null}
 
         {step.name === "sending" ? (
-          <p role="status" className="py-8 text-center text-sm text-slate-600">Sending and checking {step.file}…</p>
+          <p role="status" className="py-8 text-center text-sm text-slate-600">{t.upload.sending(step.file)}</p>
         ) : null}
 
         {step.name === "refused" ? (
           <>
             <ErrorAlert {...step.error} />
             <div className="flex justify-end gap-2">
-              <Button variant="outline" size="sm" onClick={onClose}>Close</Button>
-              <Button size="sm" onClick={() => { setStep({ name: "choose" }); }}>Send another file</Button>
+              <Button variant="outline" size="sm" onClick={onClose}>{t.close}</Button>
+              <Button size="sm" onClick={() => { setStep({ name: "choose" }); }}>{t.upload.another}</Button>
             </div>
           </>
         ) : null}
@@ -136,13 +137,13 @@ export function PopulationUploadZone({ onClose, onUploaded, onSelect }: Populati
             <p role="status" className="flex items-start gap-2 text-sm text-slate-800">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
               <span>
-                <span className="font-medium">{step.population.name}</span> is in the library: {sizeOf(step.population)}.
+                <span className="font-medium">{say(step.population.name)}</span>{t.upload.added(sizeOf(step.population))}
               </span>
             </p>
             <PopulationWarnings warnings={step.population.warnings} />
             <div className="flex justify-end gap-2">
-              <Button variant="outline" size="sm" onClick={onClose}>Close</Button>
-              <Button size="sm" onClick={() => { onSelect(step.population.id); }}>Use it in the scenario</Button>
+              <Button variant="outline" size="sm" onClick={onClose}>{t.close}</Button>
+              <Button size="sm" onClick={() => { onSelect(step.population.id); }}>{t.upload.use}</Button>
             </div>
           </>
         ) : null}

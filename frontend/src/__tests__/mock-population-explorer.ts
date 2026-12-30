@@ -9,6 +9,7 @@ import type {
   PopulationProfileResponse,
   ColumnInfo,
 } from "@/api/types";
+import { text } from "./mock-library";
 
 // ============================================================================
 // Constants
@@ -65,16 +66,16 @@ function buildPreviewRows(): Record<string, unknown>[] {
 }
 
 const PREVIEW_COLUMNS: ColumnInfo[] = [
-  { name: "household_id", type: "string", description: "Unique household identifier" },
-  { name: "income", type: "numeric", description: "Annual household income (EUR)" },
-  { name: "region", type: "categorical", description: "French administrative region" },
-  { name: "housing_type", type: "categorical", description: "Type of dwelling" },
-  { name: "heating_type", type: "categorical", description: "Primary heating energy source" },
-  { name: "vehicle_type", type: "categorical", description: "Primary vehicle fuel type" },
-  { name: "vehicle_age", type: "numeric", description: "Vehicle age in years (null if no vehicle)" },
-  { name: "energy_consumption", type: "numeric", description: "Annual energy consumption (kWh)" },
-  { name: "carbon_emissions", type: "numeric", description: "Annual CO₂ equivalent emissions (kg)" },
-  { name: "household_size", type: "numeric", description: "Number of persons in household" },
+  { name: "household_id", type: "string", description: text("Unique household identifier") },
+  { name: "income", type: "numeric", description: text("Annual household income (EUR)") },
+  { name: "region", type: "categorical", description: text("French administrative region") },
+  { name: "housing_type", type: "categorical", description: text("Type of dwelling") },
+  { name: "heating_type", type: "categorical", description: text("Primary heating energy source") },
+  { name: "vehicle_type", type: "categorical", description: text("Primary vehicle fuel type") },
+  { name: "vehicle_age", type: "numeric", description: text("Vehicle age in years (null if no vehicle)") },
+  { name: "energy_consumption", type: "numeric", description: text("Annual energy consumption (kWh)") },
+  { name: "carbon_emissions", type: "numeric", description: text("Annual CO₂ equivalent emissions (kg)") },
+  { name: "household_size", type: "numeric", description: text("Number of persons in household") },
 ];
 
 export const mockPopulationPreview: PopulationPreviewResponse = {

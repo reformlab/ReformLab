@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/** What the browser remembers: the scenario in progress, the last step open and the scenarios saved. */
+/** What the browser remembers: the language, the scenario in progress, the last step open and the scenarios saved. */
 
+import type { Language } from "@/language";
 import { isStage, type Scenario, type StageKey } from "@/types/workspace";
 
 export const SCENARIO_KEY = "reformlab-scenario";
 export const SAVED_SCENARIOS_KEY = "reformlab-scenarios";
 export const STAGE_KEY = "reformlab-stage";
+const LANGUAGE_KEY = "reformlab-language";
 
 function read<T>(key: string): T | null {
   try {
@@ -25,6 +27,13 @@ function write(key: string, value: unknown): boolean {
     return false;
   }
 }
+
+/** The language that the user chose, or null. */
+export function loadLanguage(): Language | null {
+  const language = read<string>(LANGUAGE_KEY);
+  return language === "en" || language === "fr" ? language : null;
+}
+export const storeLanguage = (language: Language) => write(LANGUAGE_KEY, language);
 
 export const loadScenario = () => read<Scenario>(SCENARIO_KEY);
 export const storeScenario = (scenario: Scenario) => write(SCENARIO_KEY, scenario);
