@@ -67,8 +67,6 @@ export function mockTemplate(name: string, overrides: Partial<Template> = {}): T
     name: text(name),
     type: "carbon_tax",
     description: text(`About ${name}.`),
-    runtime_availability: "live_ready",
-    availability_reason: null,
     default_policy: {
       rate_schedule: { "2026": 44.6, "2027": 50, "2028": 55, "2029": 60, "2030": 65, "2031": 70 },
       covered_categories: ["transport_fuel", "heating_fuel", "natural_gas"],

@@ -29,7 +29,7 @@ A table with one row per household: its income, the energy it burns, and `househ
 
 ## Policy
 
-What is evaluated: rates by year, energies covered, what is done with the revenue. Only carbon taxes are simulated today, alone or several together. Subsidies, rebates, feebates, vehicle malus and energy aid can be described, and the app refuses to run them, because their amounts have no source yet.
+What is evaluated: rates by year, energies covered, what is done with the revenue. Three types are simulated: carbon taxes, alone or several together, the energy voucher (chèque énergie), alone or with carbon taxes, and a reform of the French income tax, alone. A subsidy for homes or cars and the vehicle malus are not.
 
 <details>
 <summary>In the code</summary>
@@ -64,7 +64,7 @@ It runs the simulation year by year. Each year starts from what the previous one
 
 ## Engine
 
-It computes the amounts of each household for one year. OpenFisca France computes taxes and benefits of persons and families. A short formula computes the carbon tax of a household: energy burnt × CO₂ per unit × rate.
+It computes the amounts of each household for one year. OpenFisca France computes taxes and benefits of persons and families. A short formula computes the carbon tax of a household: energy burnt × CO₂ per unit × rate. Another one computes its energy voucher: an amount read in the scale, from its tax income and its size.
 
 <details>
 <summary>In the code</summary>

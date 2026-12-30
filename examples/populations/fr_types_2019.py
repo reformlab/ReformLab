@@ -2,6 +2,8 @@
 # Copyright 2026 Lucas Vivier
 """Build ``fr-types-2019``: 1,680 types of households, from published tables and national averages.
 
+Then each type is split between the tax incomes of the homes of its tenth, for the energy voucher.
+
 For each tenth of the standard of living and number of cars (40 lines), the tables that
 SDES publishes with its mobility survey give the households, the energy of their cars and
 the kilometres driven. Each line is then split between house or flat, heating energy and
@@ -15,14 +17,17 @@ Run: ``uv run python examples/populations/fr_types_2019.py``
 
 from __future__ import annotations
 
+import json
 import sys
 from collections.abc import Mapping, Sequence
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pyarrow as pa
 import pyarrow.csv as pa_csv
+from energy_voucher_recipe import checks_with_published_figures, with_the_voucher
 from french_figures import (
     BOTTLED_GAS,
     DECILES_2017,
@@ -37,10 +42,11 @@ from french_figures import (
     households_adjust,
     in_french,
     national_figures,
-    write_variants,
 )
+from tax_income_of_homes import STEP, split_by_tax_income
 
 from reformlab.data.weights import WEIGHT_COLUMN
+from reformlab.population.library import RECIPE_FILE
 from reformlab.population.synthesis import (
     Assumption,
     Check,
@@ -50,9 +56,8 @@ from reformlab.population.synthesis import (
     even_tenths,
     scale_to_total,
     split_by_shares,
-    write_population,
 )
-from reformlab.templates.carbon_tax.current_law import CURRENT_LAW_RATE
+from reformlab.templates.current_law import CURRENT_LAW_RATE
 from reformlab.text import Text, listed, number
 
 ID = "fr-types-2019"
@@ -659,13 +664,16 @@ def build() -> tuple[pa.Table, Recipe, list[dict[str, Any]]]:
         id=ID,
         title=Text("French households in 1,680 types, 2019", "Ménages français en 1\u00a0680 types, 2019"),
         description=Text(
-            "Households of mainland France by standard of living, number of cars, home and heating. "
-            "Each line stands for up to 208,000 households, all alike. Built from tables published by SDES "
-            "and INSEE, so it does not show the differences inside a type.",
+            "Households of mainland France by standard of living, number of cars, home and heating. A type "
+            "stands for up to 208,000 households that burn as much. Each type is then split between tax "
+            "incomes, for the energy voucher: one line for each. Built from tables published by SDES and "
+            "INSEE, and from the census, so it does not show the other differences inside a type.",
             "Ménages de France métropolitaine selon leur niveau de vie, leur nombre de voitures, leur "
-            "logement et leur chauffage. Chaque ligne représente jusqu'à 208\u00a0000 ménages, tous "
-            "semblables. Construite à partir de tableaux publiés par le SDES et l'INSEE : elle ne montre "
-            "donc pas les différences à l'intérieur d'un type.",
+            "logement et leur chauffage. Un type représente jusqu'à 208\u00a0000 ménages, qui consomment "
+            "tous autant. Chaque type est ensuite réparti entre des revenus fiscaux, pour le chèque "
+            "énergie : une ligne pour chacun. Construite à partir de tableaux publiés par le SDES et "
+            "l'INSEE, et du recensement : elle ne montre donc pas les autres différences à l'intérieur "
+            "d'un type.",
         ),
         years=[2019],
         sources=[SOURCES[name] for name in ("A", "B", "C", "D", "E", *SHARED_SOURCES)],
@@ -786,14 +794,36 @@ def build() -> tuple[pa.Table, Recipe, list[dict[str, Any]]]:
     return table, recipe, variants
 
 
+def about_the_voucher(table: pa.Table) -> tuple[Step, list[Check], list[Text]]:
+    """Say how the types were split between tax incomes, and what the result is worth."""
+    step = Step(
+        Text("Split each type by tax income", "Répartition de chaque type par revenu fiscal"),
+        Text(
+            "Each type is split like the homes of its tenth: by size of the tax household and by tax "
+            f"income, every {STEP} EUR by tax unit. The number of households of a type does not change, nor "
+            "what they burn. A share under 0.01 % of a tenth is left to the others.",
+            "Chaque type est réparti comme les logements de son dixième : par taille du foyer fiscal et "
+            f"par revenu fiscal, tous les {STEP} € par unité. Le nombre de ménages d'un type ne change pas, "
+            "ni ce qu'ils consomment. Une part inférieure à 0,01 % d'un dixième est laissée aux autres.",
+        ),
+        [Figure(Text("lines", "lignes"), table.num_rows)],
+    )
+    warning = Text(
+        "Energy voucher: in a tenth, all types of households have the same tax incomes. Do not conclude on "
+        "who is entitled to it by car, home or heating.",
+        "Chèque énergie : dans un dixième, tous les types de ménages ont les mêmes revenus fiscaux. Ne "
+        "concluez pas sur ceux qui y ont droit selon la voiture, le logement ou le chauffage.",
+    )
+    return step, checks_with_published_figures(table), [warning]
+
+
 def main(folder: Path = FOLDER) -> None:
-    table, recipe, variants = build()
-    write_population(folder, table, recipe)
-    write_variants(folder, variants)
-    print(f"{table.num_rows} types of households written to {folder}")
-    for check in recipe.checks:
-        gap = check.obtained / check.published - 1
-        print(f"{check.name.en:<40} {check.obtained:9.2f} {check.published:9.2f} {check.unit} {gap:+.0%}")
+    types, recipe, variants = build()
+    table = with_the_voucher(folder, recipe, variants, partial(split_by_tax_income, types), about_the_voucher)
+    print(f"{types.num_rows} types of households, {table.num_rows} lines written to {folder}")
+    for check in json.loads((folder / RECIPE_FILE).read_text(encoding="utf-8"))["checks"]:
+        name, gap = check["name"]["en"], check["obtained"] / check["published"] - 1
+        print(f"{name:<80} {check['obtained']:9.2f} {check['published']:9.2f} {gap:+.0%} {check['passed']}")
 
 
 if __name__ == "__main__":

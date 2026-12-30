@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { useAppState } from "@/contexts/AppContext";
 import { say, t, type Written } from "@/language";
 import { toastError } from "@/utils/errors";
-import { canJoin, isTaxReform, listText, policiesRequest, policyFromTemplate, taxReformWith, yearsOf } from "@/utils/policies";
+import { canJoin, hasForm, isTaxReform, listText, policiesRequest, policyFromTemplate, taxReformWith, yearsOf } from "@/utils/policies";
 import { yearsText } from "@/utils/runs";
 import { changed, whatPoliciesLack, whereSaved } from "@/utils/scenario";
 
@@ -65,8 +65,8 @@ export function PoliciesStageScreen() {
     count.current = policies.length;
   }, [policies.length]);
 
-  const available = templates.filter((template) => template.runtime_availability === "live_ready");
-  const others = templates.filter((template) => template.runtime_availability !== "live_ready");
+  const available = templates.filter(({ type }) => hasForm(type));
+  const others = templates.filter(({ type }) => !hasForm(type));
   const types = [...new Set(available.map(({ type }) => type))];
   const kind = picked ?? policies.find(({ policy_type }) => types.includes(policy_type))?.policy_type ?? types[0] ?? "";
   const ofKind = available.filter(({ type }) => type === kind);
@@ -138,12 +138,7 @@ export function PoliciesStageScreen() {
             </article>
           ))}
           {others.length > 0 ? (
-            <p className="text-xs text-slate-600">
-              {t.policies.notInList(
-                listText(others.map(({ name }) => say(name))),
-                [...new Set(others.map((template) => say(template.availability_reason ?? "")))].join(", "),
-              )}
-            </p>
+            <p className="text-xs text-slate-600">{t.policies.notInList(listText(others.map(({ name }) => say(name))))}</p>
           ) : null}
         </section>
 
