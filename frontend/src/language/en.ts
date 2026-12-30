@@ -242,8 +242,9 @@ export const en = {
     types: { integer: "whole", float: "number", string: "text", boolean: "yes/no" } as Record<string, string>,
     filter: "filter…",
     none: "No rows match the current filters",
-    shown: (from: string, to: string, count: string, total: string | null) =>
-      `Showing ${from}–${to} of ${count}${total === null ? "" : ` (filtered from ${total} total)`}`,
+    shown: (from: string, to: string, count: string) => `Showing ${from}–${to} of ${count}`,
+    amongAll: (total: string) => ` (filtered from ${total})`,
+    amongFirst: (loaded: string, total: string) => ` (among the first ${loaded} rows of the table, which has ${total})`,
     page: (number: number, total: number) => `Page ${number} / ${total}`,
     previous: "Previous page",
     next: "Next page",
@@ -648,7 +649,7 @@ export const en = {
         "Summary: columns with more than 10% of empty cells are in amber, more than 50% in red",
       ],
       words: [
-        { word: "Percentile", meaning: "10% of the households are below the 10th percentile (p10), half are below the median." },
+        { word: "Percentile", meaning: "10% are below the 10th percentile (p10), half are below the median." },
       ],
     } as HelpEntry,
   },
