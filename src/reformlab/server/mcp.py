@@ -204,8 +204,10 @@ async def simulate(
     """Simulate policies together, once or in many combinations, and compare them in the last year.
 
     One row per combination. `budget`: what the State gains in a year, in million EUR, net of what it pays
-    back. `mean_effect` and `effects`: what a household gains (+) or loses (-) in a year, in EUR, on average
-    and by group. `losers_pct`: households that lose, in %. A figure is [result, lowest, highest].
+    back and of the taxes that the policies replace. `mean_effect` and `effects`: what a household gains (+)
+    or loses (-) in a year, in EUR, on average and by group. `losers_pct`: households that lose, in %.
+    `equipment`, with `investment_decisions`: cars that are electric and homes heated with gas or oil on
+    1 January, in %. A figure is [result, lowest, highest].
 
     The range changes the same input in every combination: two ranges can overlap when one combination is
     better than the other whatever the input.
@@ -249,6 +251,8 @@ async def simulate(
             groups = [group for group in results if group_by != DECILE or int(group) in tenths]
             row = {key: everyone[key] for key in ("budget", "mean_effect", "losers_pct")}
             row["effects"] = {group: results[group]["mean_effect"] for group in groups}
+            if investment_decisions:
+                row["equipment"] = equipment(run.id, last)
             runs.append(tried | {"run_id": run.id} | row)
             table += [tried | {"run_id": run.id} | row for row in run.rows]
             limits |= dict.fromkeys(run.limits)
@@ -267,7 +271,8 @@ async def read_run(
     """Read the results of a run, made here or on the screen: totals of each year, and groups of one year.
 
     `revenue` is what the policies collect, and `budget` what the State gains, both in million EUR a year.
-    Other amounts are in EUR per household and year. A figure is [result, lowest, highest].
+    Other amounts are in EUR per household and year, and `equipment` is in % of cars and of homes. A figure
+    is [result, lowest, highest].
     """
     run = await anyio.to_thread.run_sync(read, run_id, group_by, limiter=_ONE_BY_ONE)
     totals = {row["year"]: shown(row) for row in run.rows if row["group"] == EVERYONE}
@@ -295,7 +300,10 @@ async def read_run(
 
 @_tool("Explain a run")
 async def explain_run(run_id: str) -> Answer:
-    """Say what is behind a run: policies, comparison, causes of the range, assumptions, checks, sources."""
+    """Say what is behind a run: policies, comparison, causes of the range, assumptions, checks, sources.
+
+    Longer than the other answers. Codes such as S9 name the entries of `sources`.
+    """
     run = await anyio.to_thread.run_sync(read, run_id, DECILE, limiter=_ONE_BY_ONE)
     manifest = result_of(run_id, get_result_cache(), get_result_store()).manifest
     recipe = recipe_of(run.about["population"])
