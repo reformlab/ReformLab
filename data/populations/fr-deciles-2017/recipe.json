@@ -1,0 +1,398 @@
+{
+  "id": "fr-deciles-2017",
+  "title": "French households by standard of living, 2017",
+  "description": "Ten average households, one per tenth of the standard of living, each standing for 2.9 million French households. Built from published INSEE and SDES statistics.",
+  "years": [
+    2017
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "title": "INSEE, Budget de famille 2017, tableau TF106",
+      "url": "https://www.insee.fr/fr/statistiques/4648335",
+      "published": "2020-09-15",
+      "downloaded": "2026-12-30",
+      "licence": "Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)",
+      "file": null,
+      "sha256": null
+    },
+    {
+      "id": "S2",
+      "title": "INSEE, Ménages selon la structure familiale",
+      "url": "https://www.insee.fr/fr/statistiques/2381514",
+      "published": "2026-06-25",
+      "downloaded": "2026-12-30",
+      "licence": "Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)",
+      "file": null,
+      "sha256": null
+    },
+    {
+      "id": "S3",
+      "title": "SDES, Bilan énergétique de la France pour 2017",
+      "url": "https://www.statistiques.developpement-durable.gouv.fr/bilan-energetique-de-la-france-pour-2017",
+      "published": "2019-02-18",
+      "downloaded": "2026-12-30",
+      "licence": "Licence Ouverte (https://www.statistiques.developpement-durable.gouv.fr/mentions-legales)",
+      "file": null,
+      "sha256": null
+    },
+    {
+      "id": "S4",
+      "title": "SDES, Les comptes des transports en 2017, figure G3-4",
+      "url": "https://www.statistiques.developpement-durable.gouv.fr/les-comptes-des-transports-en-2017-55e-rapport-de-la-commission-des-comptes-des-transports-de-la",
+      "published": "2018-08-23",
+      "downloaded": "2026-12-30",
+      "licence": "Licence Ouverte (https://www.statistiques.developpement-durable.gouv.fr/mentions-legales)",
+      "file": null,
+      "sha256": null
+    },
+    {
+      "id": "S5",
+      "title": "OFEV, Facteurs d'émission de CO2, tableaux 1 et 2",
+      "url": "https://www.bafu.admin.ch/dam/fr/sd-web/NlGIhzJ8OW0t/Faktenblatt_CO2-Emissionsfaktoren_01-2026_FR.pdf",
+      "published": "2026-01",
+      "downloaded": "2026-12-30",
+      "licence": "not checked",
+      "file": null,
+      "sha256": null
+    },
+    {
+      "id": "S6",
+      "title": "INSEE, Revenu disponible des ménages, figure 2",
+      "url": "https://www.insee.fr/fr/statistiques/5371205?sommaire=5371304",
+      "published": "2021-05-27",
+      "downloaded": "2026-12-30",
+      "licence": "Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)",
+      "file": null,
+      "sha256": null
+    },
+    {
+      "id": "S7",
+      "title": "INSEE, Niveau de vie des personnes, figures 1 et 2",
+      "url": "https://www.insee.fr/fr/statistiques/5371207?sommaire=5371304",
+      "published": "2021-05-27",
+      "downloaded": "2026-12-30",
+      "licence": "Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)",
+      "file": null,
+      "sha256": null
+    },
+    {
+      "id": "S8",
+      "title": "INSEE, Niveaux de vie, figure 1",
+      "url": "https://www.insee.fr/fr/statistiques/4238393",
+      "published": "2019-11-19",
+      "downloaded": "2026-12-30",
+      "licence": "Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)",
+      "file": null,
+      "sha256": null
+    },
+    {
+      "id": "S9",
+      "title": "Callonnec, Gouëdard, Jolivet, Contribution climat-solidarité, partie 2 et tableau 3",
+      "url": "https://portail.documentation.developpement-durable.gouv.fr/pub/ITMOUV00253925-fiche-technique-sur-contribution-climat-solidarite.html",
+      "published": "2019-03",
+      "downloaded": "2026-12-30",
+      "licence": "not checked",
+      "file": null,
+      "sha256": null
+    },
+    {
+      "id": "S10",
+      "title": "Douenne, document de travail FAERE 2018.10, partie 3",
+      "url": "http://faere.fr/pub/WorkingPapers/Douenne_FAERE_WP2018.10.pdf",
+      "published": "2018",
+      "downloaded": "2026-12-30",
+      "licence": "not checked",
+      "file": null,
+      "sha256": null
+    },
+    {
+      "id": "S11",
+      "title": "Citepa, Evolution des émissions de CO₂ dans le secteur des Transports en France hexagonale",
+      "url": "https://www.citepa.org/wp-content/uploads/2026/06/2026_Analyse_Evolution_Emission_GES_Transport.pdf",
+      "published": "2026-06",
+      "downloaded": "2026-12-30",
+      "licence": "not checked",
+      "file": null,
+      "sha256": null
+    },
+    {
+      "id": "S12",
+      "title": "Malliet, OFCE Policy brief 62, page 8, tableau 1 et graphique 6 (enquête de 2011)",
+      "url": "https://www.ofce.sciences-po.fr/pdf/pbrief/2020/OFCEpbrief62.pdf",
+      "published": "2020-01",
+      "downloaded": "2026-12-30",
+      "licence": "not checked",
+      "file": null,
+      "sha256": null
+    },
+    {
+      "id": "S13",
+      "title": "Directive 2009/28/CE, annexe III",
+      "url": "https://www.legislation.gov.uk/eudr/2009/28/annex/III",
+      "published": "2009",
+      "downloaded": "2026-12-30",
+      "licence": "not checked",
+      "file": null,
+      "sha256": null
+    },
+    {
+      "id": "S14",
+      "title": "Ecalle, La taxation des carburants, FIPECO",
+      "url": "https://www.fipeco.fr/pdf/Carburants2021.pdf",
+      "published": "2021-09-30",
+      "downloaded": "2026-12-30",
+      "licence": "not checked",
+      "file": null,
+      "sha256": null
+    },
+    {
+      "id": "S15",
+      "title": "Ministère de la Transition écologique, Guide 2026 sur la fiscalité des énergies",
+      "url": "https://www.ecologie.gouv.fr/sites/default/files/documents/Guide%202026%20sur%20fiscalit%C3%A9%20des%20%C3%A9nergies%202026.pdf",
+      "published": "not given",
+      "downloaded": "2026-12-30",
+      "licence": "not checked",
+      "file": null,
+      "sha256": null
+    }
+  ],
+  "steps": [
+    {
+      "method": "spending / price",
+      "description": "Litres bought by an average household: its spending on motor fuels (S3) divided by the price at the pump, with the petrol and diesel shares of all cars (S4).",
+      "counts": {},
+      "seed": null
+    },
+    {
+      "method": "national total / households",
+      "description": "Gas and oil products burnt in homes (S3) divided by the number of households (S2).",
+      "counts": {},
+      "seed": null
+    },
+    {
+      "method": "split by shares",
+      "description": "Each energy is split between tenths like the spending of the household budget survey (S1).",
+      "counts": {
+        "tenths": 10
+      },
+      "seed": null
+    },
+    {
+      "method": "scale to a total",
+      "description": "Income is the mean standard of living of the tenth (S7) times its consumption units (S12), with one factor so that the mean income is the published one (S6), in 2017 euros (S7, S8).",
+      "counts": {},
+      "seed": null
+    }
+  ],
+  "assumptions": [
+    {
+      "name": "same_prices",
+      "label": "Price of energy",
+      "value": "the same for every tenth",
+      "unit": "",
+      "range": "see other_distribution in sensitivity.json: 15 % less to 15 % more energy by tenth",
+      "source": "S1 for spending, S3 for prices",
+      "assumption": "The survey gives what a tenth spends, not how much energy it buys."
+    },
+    {
+      "name": "same_petrol_share",
+      "label": "Petrol and diesel shares of motor fuel",
+      "value": "the same for every tenth",
+      "unit": "",
+      "range": "all petrol to all diesel: 8 % less to 4 % more CO2 for one litre",
+      "source": "S4 for all cars",
+      "assumption": "The survey has one line for both fuels."
+    },
+    {
+      "name": "oil_products",
+      "label": "Bottled and tank gas counted as heating oil",
+      "value": "same energy, in litres of heating oil",
+      "unit": "",
+      "range": "0 to 11 % less CO2 from these homes for the part that is bottled or tank gas",
+      "source": "S3 for the quantity, S5 for the CO2: 73.7 tCO2/TJ for heating oil, 65.5 for LPG",
+      "assumption": "The engine has no separate column for these gases."
+    },
+    {
+      "name": "consumption",
+      "label": "Energy bought in 2017",
+      "value": "national statistics",
+      "unit": "",
+      "range": "20 % less motor fuel, 22 % less oil and 5 % less gas as declared in the survey (S1); 1 % less petrol and 8 % less diesel in road traffic statistics (S4)",
+      "source": "S3",
+      "assumption": ""
+    },
+    {
+      "name": "income",
+      "label": "Income of an average household of each tenth",
+      "value": [
+        14762,
+        20575,
+        23523,
+        26877,
+        30649,
+        34439,
+        38139,
+        42736,
+        50171,
+        85525
+      ],
+      "unit": "EUR a year",
+      "range": "in the survey of 2011 (S12, table 1): from 7,462 in tenth 1 to 82,325 in tenth 10",
+      "source": "S6, S7, S12",
+      "assumption": "S7 sorts persons, not households, and the consumption units are those of 2011. It changes the weight of the tax in the income, not the tax."
+    }
+  ],
+  "checks": [
+    {
+      "name": "Tax paid on motor fuels",
+      "obtained": 3.5946,
+      "published": 3.1313,
+      "unit": "bn EUR a year",
+      "source": "S9, table 3, 2019",
+      "tolerance": 0.1,
+      "explanation": "Partly explained: about 0.20 bn EUR comes from litres that road traffic statistics do not count (S4), and probably 0.31 bn from biofuels, which S9 seems to leave out while the tax falls on them.",
+      "passed": false
+    },
+    {
+      "name": "Tax paid on energy at home",
+      "obtained": 1.9161,
+      "published": 2.1,
+      "unit": "bn EUR a year",
+      "source": "S9, part 2.1, 2019",
+      "tolerance": 0.1,
+      "explanation": "",
+      "passed": true
+    },
+    {
+      "name": "Tax paid in total",
+      "obtained": 5.5107,
+      "published": 5.2,
+      "unit": "bn EUR a year",
+      "source": "S9, part 2.1, 2019",
+      "tolerance": 0.1,
+      "explanation": "",
+      "passed": true
+    },
+    {
+      "name": "Tax paid by household",
+      "obtained": 186.939,
+      "published": 176.0,
+      "unit": "EUR a year",
+      "source": "S12, page 8, 2011",
+      "tolerance": 0.1,
+      "explanation": "",
+      "passed": true
+    },
+    {
+      "name": "Tax paid by tenth 1",
+      "obtained": 108.6824,
+      "published": 96.1,
+      "unit": "EUR a year",
+      "source": "S12, graph 6, 2011",
+      "tolerance": 0.15,
+      "explanation": "",
+      "passed": true
+    },
+    {
+      "name": "Tax paid by tenth 2",
+      "obtained": 137.8243,
+      "published": 123.3,
+      "unit": "EUR a year",
+      "source": "S12, graph 6, 2011",
+      "tolerance": 0.15,
+      "explanation": "",
+      "passed": true
+    },
+    {
+      "name": "Tax paid by tenth 3",
+      "obtained": 154.9056,
+      "published": 138.4,
+      "unit": "EUR a year",
+      "source": "S12, graph 6, 2011",
+      "tolerance": 0.15,
+      "explanation": "",
+      "passed": true
+    },
+    {
+      "name": "Tax paid by tenth 4",
+      "obtained": 179.6167,
+      "published": 151.8,
+      "unit": "EUR a year",
+      "source": "S12, graph 6, 2011",
+      "tolerance": 0.15,
+      "explanation": "Partly explained by motor fuels, too high by 15 % for all households. S12 uses the survey of 2011 and this population the one of 2017: the effect of the year cannot be told from the method.",
+      "passed": false
+    },
+    {
+      "name": "Tax paid by tenth 5",
+      "obtained": 192.8399,
+      "published": 167.9,
+      "unit": "EUR a year",
+      "source": "S12, graph 6, 2011",
+      "tolerance": 0.15,
+      "explanation": "",
+      "passed": true
+    },
+    {
+      "name": "Tax paid by tenth 6",
+      "obtained": 196.8884,
+      "published": 191.8,
+      "unit": "EUR a year",
+      "source": "S12, graph 6, 2011",
+      "tolerance": 0.15,
+      "explanation": "",
+      "passed": true
+    },
+    {
+      "name": "Tax paid by tenth 7",
+      "obtained": 215.8231,
+      "published": 194.8,
+      "unit": "EUR a year",
+      "source": "S12, graph 6, 2011",
+      "tolerance": 0.15,
+      "explanation": "",
+      "passed": true
+    },
+    {
+      "name": "Tax paid by tenth 8",
+      "obtained": 209.5535,
+      "published": 205.5,
+      "unit": "EUR a year",
+      "source": "S12, graph 6, 2011",
+      "tolerance": 0.15,
+      "explanation": "",
+      "passed": true
+    },
+    {
+      "name": "Tax paid by tenth 9",
+      "obtained": 228.1409,
+      "published": 241.4,
+      "unit": "EUR a year",
+      "source": "S12, graph 6, 2011",
+      "tolerance": 0.15,
+      "explanation": "",
+      "passed": true
+    },
+    {
+      "name": "Tax paid by tenth 10",
+      "obtained": 245.1158,
+      "published": 250.3,
+      "unit": "EUR a year",
+      "source": "S12, graph 6, 2011",
+      "tolerance": 0.15,
+      "explanation": "",
+      "passed": true
+    }
+  ],
+  "warnings": [
+    "Averages only: it cannot show winners and losers within a tenth.",
+    "The total is close to the published one partly because two gaps offset each other: too much on motor fuels, too little at home."
+  ],
+  "output": {
+    "file": "data.csv",
+    "sha256": "a5676a1952ceeae68cd9fa4b1127280915f7b0a80667c27ae5f97005af11cfe9",
+    "rows": 10,
+    "households": 29478400
+  }
+}

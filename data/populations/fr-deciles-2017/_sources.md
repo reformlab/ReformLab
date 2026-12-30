@@ -136,7 +136,7 @@ Limites propres à ces achats :
 | S2 | [INSEE, Ménages selon la structure familiale](https://www.insee.fr/fr/statistiques/2381514), 25 juin 2026 | 29 478,4 milliers de ménages en 2017, France hors Mayotte |
 | S3 | [SDES, Bilan énergétique de la France pour 2017](https://www.statistiques.developpement-durable.gouv.fr/bilan-energetique-de-la-france-pour-2017), février 2019 | Dépenses, consommations, prix, biocarburants, conversions |
 | S4 | [SDES, Les comptes des transports en 2017](https://www.statistiques.developpement-durable.gouv.fr/les-comptes-des-transports-en-2017-55e-rapport-de-la-commission-des-comptes-des-transports-de-la), figure G3-4 | Essence 9 597 et gazole 19 932 milliers de m³, voitures ; 697 milliers de m³, deux-roues, comptés en essence |
-| S5 | OFEV, Facteurs d'émission de CO2, janvier 2026, tableaux 1 et 2 | Facteurs et pouvoirs calorifiques |
+| S5 | [OFEV, Facteurs d'émission de CO2](https://www.bafu.admin.ch/dam/fr/sd-web/NlGIhzJ8OW0t/Faktenblatt_CO2-Emissionsfaktoren_01-2026_FR.pdf), janvier 2026, tableaux 1 et 2 | Facteurs et pouvoirs calorifiques |
 | S6 | [INSEE, Revenu disponible des ménages](https://www.insee.fr/fr/statistiques/5371205?sommaire=5371304), figure 2 | 37 400 € par ménage en 2017, en euros 2018, France métropolitaine |
 | S7 | [INSEE, Niveau de vie des personnes](https://www.insee.fr/fr/statistiques/5371207?sommaire=5371304), figures 1 et 2 | Niveau de vie moyen par dixième de personnes, 2018 |
 | S8 | [INSEE, Niveaux de vie](https://www.insee.fr/fr/statistiques/4238393), figure 1 | 23 920 € en 2017, en euros 2017 |

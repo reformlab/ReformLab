@@ -1,0 +1,21 @@
+key,value,unit,year,source
+km_per_petrol_car,8200.6,km a year (cars of households),2019,B table 4.3
+km_per_diesel_car,12990.3,km a year (cars of households),2019,B table 4.3
+litres_per_100km_petrol,6.70,litres per 100 km (cars of households),2019,A column KVCONS weighted mean of the answers from 3 to 15
+litres_per_100km_diesel,6.34,litres per 100 km (cars of households),2019,A column KVCONS weighted mean of the answers from 3 to 15
+traffic_litres_per_100km_petrol,6.9,litres per 100 km (all French cars),2019,E table G3.b
+traffic_litres_per_100km_diesel,6.0,litres per 100 km (all French cars),2019,E table G3.b
+residential_gas,132.7058,TWh NCV (mainland France),2019,D sheet Conso_usage
+residential_heating_oil,49.7445,TWh NCV (mainland France),2019,D sheet Conso_usage
+residential_lpg,8.9405,TWh NCV (mainland France),2019,D sheet Conso_usage
+mean_disposable_income,37670,2018 EUR per household (mainland France),2018,S6 fig. 2
+consumption_units_tenth_1,1.557,consumption units per household,2019,A column COEFFUC weighted mean of the tenth
+consumption_units_tenth_2,1.518,consumption units per household,2019,A column COEFFUC weighted mean of the tenth
+consumption_units_tenth_3,1.468,consumption units per household,2019,A column COEFFUC weighted mean of the tenth
+consumption_units_tenth_4,1.549,consumption units per household,2019,A column COEFFUC weighted mean of the tenth
+consumption_units_tenth_5,1.497,consumption units per household,2019,A column COEFFUC weighted mean of the tenth
+consumption_units_tenth_6,1.516,consumption units per household,2019,A column COEFFUC weighted mean of the tenth
+consumption_units_tenth_7,1.509,consumption units per household,2019,A column COEFFUC weighted mean of the tenth
+consumption_units_tenth_8,1.554,consumption units per household,2019,A column COEFFUC weighted mean of the tenth
+consumption_units_tenth_9,1.524,consumption units per household,2019,A column COEFFUC weighted mean of the tenth
+consumption_units_tenth_10,1.491,consumption units per household,2019,A column COEFFUC weighted mean of the tenth

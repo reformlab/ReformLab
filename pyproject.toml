@@ -40,7 +40,7 @@ packages = ["src/reformlab"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["src", "examples/populations"]
 addopts = "-m 'not integration and not scale and not network and not nightly'"
 markers = [
     "benchmark: marks tests as benchmark validation tests (deselect with '-m \"not benchmark\"')",

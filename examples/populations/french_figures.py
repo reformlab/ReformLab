@@ -1,0 +1,266 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright 2026 Lucas Vivier
+"""Published French figures that several populations share: sources, and results to compare with.
+
+The names are those of the pages ``_sources.md`` of the populations.
+"""
+
+from __future__ import annotations
+
+import csv
+from collections.abc import Mapping
+from pathlib import Path
+
+import numpy as np
+import pyarrow as pa
+
+from reformlab.data.weights import household_weights
+from reformlab.population.synthesis import Check, Source
+from reformlab.templates.carbon_tax.compute import tax_by_row
+from reformlab.templates.carbon_tax.current_law import CURRENT_LAW_RATE
+from reformlab.templates.schema import CarbonTaxParameters
+
+POPULATIONS = Path(__file__).resolve().parents[2] / "data" / "populations"
+DECILES_2017 = POPULATIONS / "fr-deciles-2017"
+
+_SDES = "https://www.statistiques.developpement-durable.gouv.fr"
+_INSEE_LICENCE = "Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)"
+_SDES_LICENCE = f"Licence Ouverte ({_SDES}/mentions-legales)"
+_UNKNOWN = "not checked"
+_NO_DATE = "not given"
+
+_SURVEY_PAGE = f"{_SDES}/resultats-detailles-de-lenquete-mobilite-des-personnes-de-2019"
+_READ_ON = "2026-12-30"
+
+# A to E are files, downloaded and read as a whole. The figures of S1 to S15 were copied by hand
+# from their pages, so there is no file to recognise.
+_SOURCES = [
+    Source(
+        "A",
+        "SDES, Enquête mobilité des personnes 2018-2019, données individuelles anonymisées",
+        _SURVEY_PAGE,
+        "2024-12-16",
+        _READ_ON,
+        _SDES_LICENCE,
+        f"{_SDES}/media/5052/download?inline",
+        "bf8bf76fcdf4b7700701ff91832e484ec79a0651be53dda9d753069d1be450e3",
+    ),
+    Source(
+        "B",
+        "SDES, Équipement des ménages en véhicules - EMP 2019, tableaux 1, 2, 4.2 et 4.3",
+        _SURVEY_PAGE,
+        "2021-12-22",
+        _READ_ON,
+        _SDES_LICENCE,
+        f"{_SDES}/media/5038/download?inline",
+        "1ab2d7876ae719dd1bbb789adcf6a60e84d0449ec611389c84bccd8c70624c28",
+    ),
+    Source(
+        "C",
+        "INSEE, Logements ordinaires en 2023, recensement de la population, fichier détail",
+        "https://www.insee.fr/fr/statistiques/9070285",
+        "2026-10-15",
+        _READ_ON,
+        _INSEE_LICENCE,
+        "https://www.insee.fr/fr/statistiques/fichier/9070285/RP2023_logemt.parquet",
+        "5c3c036df350bb21b4a5109f647f1609683c540ecc5c7d193a801f512bf2e137",
+    ),
+    Source(
+        "D",
+        "SDES (source Ceren), Consommation d'énergie par usage et parc de logements par énergie de chauffage",
+        f"{_SDES}/consommation-denergie-par-usage-et-parc-de-logements-par-energie-de-chauffage",
+        "2026-07-17",
+        _READ_ON,
+        _SDES_LICENCE,
+        f"{_SDES}/media/6410/download?inline",
+        "ac766d1f06f1d51c3a2a666fe298d5e78f7d0927acd8e7d1597bda2a8923e7cc",
+    ),
+    Source(
+        "E",
+        "SDES, Bilan de la circulation en 2022, tableau G3.b",
+        f"{_SDES}/bilan-de-la-circulation-en-2022",
+        "2023-11-16",
+        _READ_ON,
+        _SDES_LICENCE,
+        f"{_SDES}/media/6815/download?inline",
+        "cef7c00cebd8222b1a9843a24ae4258305a7fb58f5e967367f9d6f9409c5caac",
+    ),
+    Source(
+        "S1",
+        "INSEE, Budget de famille 2017, tableau TF106",
+        "https://www.insee.fr/fr/statistiques/4648335",
+        "2020-09-15",
+        _READ_ON,
+        _INSEE_LICENCE,
+    ),
+    Source(
+        "S2",
+        "INSEE, Ménages selon la structure familiale",
+        "https://www.insee.fr/fr/statistiques/2381514",
+        "2026-06-25",
+        _READ_ON,
+        _INSEE_LICENCE,
+    ),
+    Source(
+        "S3",
+        "SDES, Bilan énergétique de la France pour 2017",
+        f"{_SDES}/bilan-energetique-de-la-france-pour-2017",
+        "2019-02-18",
+        _READ_ON,
+        _SDES_LICENCE,
+    ),
+    Source(
+        "S4",
+        "SDES, Les comptes des transports en 2017, figure G3-4",
+        f"{_SDES}/les-comptes-des-transports-en-2017-"
+        "55e-rapport-de-la-commission-des-comptes-des-transports-de-la",
+        "2018-08-23",
+        _READ_ON,
+        _SDES_LICENCE,
+    ),
+    Source(
+        "S5",
+        "OFEV, Facteurs d'émission de CO2, tableaux 1 et 2",
+        "https://www.bafu.admin.ch/dam/fr/sd-web/NlGIhzJ8OW0t/Faktenblatt_CO2-Emissionsfaktoren_01-2026_FR.pdf",
+        "2026-01",
+        _READ_ON,
+        _UNKNOWN,
+    ),
+    Source(
+        "S6",
+        "INSEE, Revenu disponible des ménages, figure 2",
+        "https://www.insee.fr/fr/statistiques/5371205?sommaire=5371304",
+        "2021-05-27",
+        _READ_ON,
+        _INSEE_LICENCE,
+    ),
+    Source(
+        "S7",
+        "INSEE, Niveau de vie des personnes, figures 1 et 2",
+        "https://www.insee.fr/fr/statistiques/5371207?sommaire=5371304",
+        "2021-05-27",
+        _READ_ON,
+        _INSEE_LICENCE,
+    ),
+    Source(
+        "S8",
+        "INSEE, Niveaux de vie, figure 1",
+        "https://www.insee.fr/fr/statistiques/4238393",
+        "2019-11-19",
+        _READ_ON,
+        _INSEE_LICENCE,
+    ),
+    Source(
+        "S9",
+        "Callonnec, Gouëdard, Jolivet, Contribution climat-solidarité, partie 2 et tableau 3",
+        "https://portail.documentation.developpement-durable.gouv.fr/pub/"
+        "ITMOUV00253925-fiche-technique-sur-contribution-climat-solidarite.html",
+        "2019-03",
+        _READ_ON,
+        _UNKNOWN,
+    ),
+    Source(
+        "S10",
+        "Douenne, document de travail FAERE 2018.10, partie 3",
+        "http://faere.fr/pub/WorkingPapers/Douenne_FAERE_WP2018.10.pdf",
+        "2018",
+        _READ_ON,
+        _UNKNOWN,
+    ),
+    Source(
+        "S11",
+        "Citepa, Evolution des émissions de CO₂ dans le secteur des Transports en France hexagonale",
+        "https://www.citepa.org/wp-content/uploads/2026/06/2026_Analyse_Evolution_Emission_GES_Transport.pdf",
+        "2026-06",
+        _READ_ON,
+        _UNKNOWN,
+    ),
+    Source(
+        "S12",
+        "Malliet, OFCE Policy brief 62, page 8, tableau 1 et graphique 6 (enquête de 2011)",
+        "https://www.ofce.sciences-po.fr/pdf/pbrief/2020/OFCEpbrief62.pdf",
+        "2020-01",
+        _READ_ON,
+        _UNKNOWN,
+    ),
+    Source(
+        "S13",
+        "Directive 2009/28/CE, annexe III",
+        "https://www.legislation.gov.uk/eudr/2009/28/annex/III",
+        "2009",
+        _READ_ON,
+        _UNKNOWN,
+    ),
+    Source(
+        "S14",
+        "Ecalle, La taxation des carburants, FIPECO",
+        "https://www.fipeco.fr/pdf/Carburants2021.pdf",
+        "2021-09-30",
+        _READ_ON,
+        _UNKNOWN,
+    ),
+    Source(
+        "S15",
+        "Ministère de la Transition écologique, Guide 2026 sur la fiscalité des énergies",
+        "https://www.ecologie.gouv.fr/sites/default/files/documents/"
+        "Guide%202026%20sur%20fiscalit%C3%A9%20des%20%C3%A9nergies%202026.pdf",
+        _NO_DATE,
+        _READ_ON,
+        _UNKNOWN,
+    ),
+]
+SOURCES = {source.id: source for source in _SOURCES}
+
+
+def national_figures(folder: Path) -> dict[str, float]:
+    """Return the values of ``published_national.csv``, by key."""
+    with (folder / "published_national.csv").open(encoding="utf-8") as file:
+        return {row["key"]: float(row["value"]) for row in csv.DictReader(file)}
+
+
+def figures_by_tenth(path: Path) -> dict[str, np.ndarray]:
+    """Return the columns of a table with one line per tenth, from the poorest."""
+    with path.open(encoding="utf-8") as file:
+        rows = list(csv.DictReader(file))
+    return {name: np.array([float(row[name]) for row in rows]) for name in rows[0]}
+
+
+def carbon_tax_checks(
+    households: pa.Table, tenths: np.ndarray, explanations: Mapping[str, str]
+) -> list[Check]:
+    """Compare what households pay at 44.6 EUR/tCO2, VAT excluded, with published amounts.
+
+    ``explanations`` gives, by name of a check, the reason of its gap. A gap out of
+    tolerance without one is refused.
+    """
+    weights = household_weights(households)
+    everyone = np.ones(len(weights), dtype=np.int64)
+
+    def paid(*fuels: str) -> np.ndarray:
+        policy = CarbonTaxParameters(rate_schedule={2019: CURRENT_LAW_RATE}, covered_categories=fuels)
+        return tax_by_row(households, policy, 2019, everyone) * weights
+
+    count = weights.sum()
+    motor, homes = paid("transport_fuel"), paid("heating_fuel", "natural_gas")
+    total = motor + homes
+    by_tenth = np.bincount(tenths, total)[1:] / np.bincount(tenths, weights)[1:]
+    published = figures_by_tenth(DECILES_2017 / "published_results.csv")["carbon_component_eur"]
+    figures = [
+        ("Tax paid on motor fuels", motor.sum() / 1e9, 3.1313, "bn EUR a year", "S9, table 3, 2019", 0.10),
+        ("Tax paid on energy at home", homes.sum() / 1e9, 2.1, "bn EUR a year", "S9, part 2.1, 2019", 0.10),
+        ("Tax paid in total", total.sum() / 1e9, 5.2, "bn EUR a year", "S9, part 2.1, 2019", 0.10),
+        ("Tax paid by household", total.sum() / count, 176.0, "EUR a year", "S12, page 8, 2011", 0.10),
+        *(
+            (f"Tax paid by tenth {tenth}", mean, amount, "EUR a year", "S12, graph 6, 2011", 0.15)
+            for tenth, (mean, amount) in enumerate(zip(by_tenth, published, strict=True), start=1)
+        ),
+    ]
+    unknown = set(explanations) - {name for name, *_ in figures}
+    if unknown:
+        raise ValueError(f"no check is named {sorted(unknown)}")
+    return [
+        Check(
+            name, round(float(value), 4), float(amount), unit, source, tolerance, explanations.get(name, "")
+        )
+        for name, value, amount, unit, source, tolerance in figures
+    ]
