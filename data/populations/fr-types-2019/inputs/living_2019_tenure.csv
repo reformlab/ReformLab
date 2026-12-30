@@ -1,0 +1,31 @@
+"tenure","from","to","share"
+"owner",,14930,0.1
+"owner",14930,18180,0.1
+"owner",18180,20540,0.1
+"owner",20540,22660,0.1
+"owner",22660,24850,0.1
+"owner",24850,27330,0.1
+"owner",27330,30440,0.1
+"owner",30440,35020,0.1
+"owner",35020,43900,0.1
+"owner",43900,,0.1
+"social tenant",,9090,0.1
+"social tenant",9090,10940,0.1
+"social tenant",10940,12430,0.1
+"social tenant",12430,13750,0.1
+"social tenant",13750,15180,0.1
+"social tenant",15180,16780,0.1
+"social tenant",16780,18590,0.1
+"social tenant",18590,20820,0.1
+"social tenant",20820,24440,0.1
+"social tenant",24440,,0.1
+"private tenant",,9790,0.1
+"private tenant",9790,12660,0.1
+"private tenant",12660,14880,0.1
+"private tenant",14880,17020,0.1
+"private tenant",17020,19070,0.1
+"private tenant",19070,21240,0.1
+"private tenant",21240,23890,0.1
+"private tenant",23890,27570,0.1
+"private tenant",27570,34390,0.1
+"private tenant",34390,,0.1
