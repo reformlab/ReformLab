@@ -10,6 +10,7 @@ import App from "@/App";
 import { AppProvider } from "@/contexts/AppContext";
 import type { Language } from "@/language";
 import { en } from "@/language/en";
+import reformAnswers from "../fixtures/reform-answers.json";
 import answers from "../fixtures/server-answers.json";
 import { answer, click, openApp } from "../open-app";
 
@@ -72,6 +73,15 @@ const PAGES: Record<string, () => Promise<unknown>> = {
     await openApp("#policies");
     await click("Add Carbon tax, paid back equally");
   },
+  "the values of a reform": async () => {
+    await openApp("#policies");
+    await click(en.policies.kinds.tax_benefit);
+    await click("Add Income tax cut of 2020 (France)");
+  },
+  "the choices of a run on tax households": async () => {
+    await PAGES["the values of a reform"]();
+    await go("#run");
+  },
   "the window to save them": async () => { await PAGES["the policies"](); await click(en.policies.save); },
   "the scenarios": async () => { await PAGES["the policies"](); await click(en.scenarios.title); },
   "the populations": () => openApp("#population"),
@@ -103,6 +113,13 @@ const PAGES: Record<string, () => Promise<unknown>> = {
     await screen.findByText(en.effects.whereRange);
     openAll();
     await screen.findByText(en.equipment.leftOut);
+    await screen.findByText(en.details.started);
+  },
+  "the results of a reform": async () => {
+    answer(reformAnswers);
+    await openApp("#results/run-1");
+    await screen.findByText(en.effects.whereRange);
+    openAll();
     await screen.findByText(en.details.started);
   },
   "runs side by side": async () => {

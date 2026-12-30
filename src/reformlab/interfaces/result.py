@@ -9,8 +9,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from reformlab.interfaces.errors import HouseholdsNotKept, SimulationError
-from reformlab.text import Text
+from reformlab.interfaces.errors import RUN_AGAIN, HouseholdsNotKept, SimulationError
+from reformlab.text import Text, listed
 
 if TYPE_CHECKING:
     import pyarrow as pa
@@ -23,7 +23,7 @@ if TYPE_CHECKING:
     from reformlab.orchestrator.runner import YearState
 
 
-A_FILE = Text("A file with one row per household", "Un fichier avec une ligne par ménage")
+A_FILE = Text("A full file", "Un fichier complet")
 
 
 @dataclass(frozen=True)
@@ -56,8 +56,8 @@ class SimulationResult:
         """The most detailed table that the run kept: households, else groups, else none."""
         return self.panel_output if self.panel_output is not None else self.groups
 
-    def by_group(self, column: str = "decile") -> pa.Table:
-        """Return the table of groups that has this column, or the tenths of households.
+    def by_group(self, *columns: str) -> pa.Table:
+        """Return the table of groups that has these columns. It always has the tenths of households.
 
         Raises:
             HouseholdsNotKept: If the run kept other groups only.
@@ -65,22 +65,26 @@ class SimulationResult:
         """
         from reformlab.indicators.groups import DECILE, group_columns, group_households
 
-        if self.groups is not None and column in (DECILE, *group_columns(self.groups.schema)):
+        others = [column for column in columns if column != DECILE]
+        if self.groups is not None and {*others} <= {*group_columns(self.groups.schema)}:
             return self.groups
-        households = self.households(Text(f"The effect by '{column}'", f"L'effet par « {column} »")).table
-        return group_households(households, () if column == DECILE else (column,))
+        names = listed(others)
+        households = self.households(Text(f"The effect by {names.en}", f"L'effet par {names.fr}")).table
+        return group_households(households, others)
 
     def households(self, need: Text = Text("This", "Ceci")) -> PanelOutput:
         """Return the table of households, or say why ``need`` cannot be done without it."""
+        from reformlab.data.weights import unit_of
         from reformlab.indicators.groups import group_columns
 
         if self.panel_output is None and self.groups is not None:
-            raise HouseholdsNotKept(need, group_columns(self.groups.schema))
+            columns = self.groups.column_names
+            raise HouseholdsNotKept(need, group_columns(self.groups.schema), unit_of(columns))
         if self.panel_output is None:
             raise SimulationError(
                 Text("This run has no results", "Cette simulation n'a pas de résultats"),
                 Text("It failed, or was not saved", "Elle a échoué, ou n'a pas été enregistrée"),
-                Text("Run the simulation again", "Relancez la simulation"),
+                RUN_AGAIN,
                 status_code=409,
             )
         return self.panel_output

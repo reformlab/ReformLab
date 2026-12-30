@@ -97,7 +97,7 @@ L'outil range les ménages par niveau de vie, et tous ceux d'un dixième ont ici
 - Dans `fr-types-2019`, un ménage sans voiture a autant d'unités de consommation qu'un ménage qui en a trois. Cela change son revenu, pas sa taxe.
 - Les ménages d'un même dixième y ont aussi la même voiture moyenne, en partie essence et en partie diesel : les gros rouleurs n'apparaissent que dans `fr-households-2019`.
 - Le gaz de cuisson ou d'eau chaude d'un logement chauffé autrement est compté dans les logements chauffés au gaz.
-- Ni deux-roues, ni outre-mer. Pas de décisions d'investissement pour ces deux populations : il n'y a pas d'`investment.json`.
+- Ni deux-roues, ni outre-mer. Pas de décisions d'investissement pour ces deux populations : il n'y a pas de dossier `decisions/`.
 - Facteurs d'émission suisses (S5), à remplacer par la Base Carbone.
 
 ## Sources

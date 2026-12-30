@@ -248,7 +248,7 @@ class TestRunScenario:
         message = str(error.value)
         assert "Mapping validation failed" in message and "incme_tax" in message
         assert "Did you mean 'income_tax'?" in message
-        assert "ApiMappingError" not in message
+        assert "ApiMappingError" not in message and "step" not in message
         assert error.value.status_code == 422
 
     def test_the_manifest_warns_about_long_runs(self) -> None:
@@ -511,6 +511,20 @@ def test_a_run_can_keep_its_groups_only(tmp_path: Path) -> None:
         with pytest.raises(SimulationError, match="needs every household.*keep every household"):
             needs_households()
     assert not list(tmp_path.iterdir())
+
+
+def test_a_run_on_tax_households_that_kept_its_groups_only_never_speaks_of_households(tmp_path: Path) -> None:
+    scenario, population = _tenants_and_owners()
+    result = run_scenario(scenario, population=population, adapter=SimpleCarbonTaxAdapter(), keep="groups")
+    assert result.groups is not None
+    declarations = result.groups.append_column("tax_parts", pa.array([1.0] * result.groups.num_rows))
+
+    with pytest.raises(SimulationError) as refused:
+        replace(result, groups=declarations).export_csv(tmp_path / "rows.csv")
+
+    in_french = f"{refused.value.what.fr} {refused.value.why.fr} {refused.value.fix.fr}"
+    assert "chaque foyer fiscal" in in_french and "dixième de foyers fiscaux" in in_french
+    assert "ménage" not in in_french and "every household" not in str(refused.value)
 
 
 def test_columns_that_make_no_groups_stop_the_run_before_it_starts() -> None:

@@ -40,17 +40,44 @@ def _validate_safe_identifier(value: str | None, field_name: str) -> str | None:
     return value
 
 
-def wrong_fields(errors: Iterable[Mapping[str, Any]]) -> Refusal:
-    """Name the fields that are wrong. The words are ours for our own rules, else those of the library."""
+# What pydantic finds wrong in a field, by its name for it. Another problem keeps its English words
+_WRONG_FIELD_IN_FRENCH = {
+    "missing": "ce champ est obligatoire",
+    "extra_forbidden": "ce champ n'existe pas",
+    "bool_parsing": "il faut true ou false",
+    "bool_type": "il faut true ou false",
+    "dataclass_type": "il faut un texte dans les deux langues, en et fr",
+    "dict_type": "il faut un objet JSON",
+    "float_parsing": "il faut un nombre",
+    "float_type": "il faut un nombre",
+    "int_from_float": "il faut un nombre entier",
+    "int_parsing": "il faut un nombre entier",
+    "int_type": "il faut un nombre entier",
+    "json_invalid": "ce n'est pas du JSON",
+    "list_type": "il faut une liste",
+    "literal_error": "il faut {expected}",
+    "string_type": "il faut un texte",
+}
+
+
+def why_wrong(errors: Iterable[Mapping[str, Any]]) -> Text:
+    """Name the fields that are wrong, and say why: the words of our own rules, else those of pydantic."""
     problems = []
     for error in errors:
-        field = ".".join(str(part) for part in error["loc"]) or "request"
-        cause = error.get("ctx", {}).get("error")
-        why = said(cause) if isinstance(cause, Exception) else Text.same(error["msg"])
+        field = ".".join(map(str, error["loc"])) or "request"
+        context, english = error.get("ctx", {}), error["msg"]
+        cause, expected = context.get("error"), str(context.get("expected")).replace(" or ", " ou ")
+        french = _WRONG_FIELD_IN_FRENCH.get(error["type"], english).replace("{expected}", expected)
+        why = said(cause) if isinstance(cause, Exception) else Text(english, french)
         problems.append(Text(f"{field}: {why.en}", f"{field} : {why.fr}"))
+    return Text("; ".join(one.en for one in problems), " ; ".join(one.fr for one in problems))
+
+
+def wrong_fields(errors: Iterable[Mapping[str, Any]]) -> Refusal:
+    """Refuse a request, and name the fields that are wrong."""
     return Refusal(
         Text("The server does not accept this request", "Le serveur n'accepte pas cette demande"),
-        Text("; ".join(one.en for one in problems), " ; ".join(one.fr for one in problems)),
+        why_wrong(errors),
         Text("Correct the fields named above", "Corrigez les champs nommés ci-dessus"),
     )
 
@@ -133,6 +160,12 @@ class MemoryCheckRequest(BaseModel):
     start_year: int
     end_year: int
     population_id: str | None = None
+
+
+class EffectsRequest(BaseModel):
+    run_id: str
+    # Tenths of households ("decile"), a column of the results, or several to cross them
+    group_by: str | list[str] = "decile"
 
 
 class IndicatorRequest(BaseModel):

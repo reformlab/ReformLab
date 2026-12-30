@@ -47,6 +47,7 @@ from reformlab.text import Text, Written, in_both, listed, said
 # OpenFisca adds up these periods to give the amount of a year.
 _SHORTER_THAN_A_YEAR = ("month", "week", "weekday", "day")
 CANNOT_BE_COMPUTED = Text("The carbon tax cannot be computed", "La taxe carbone ne peut pas être calculée")
+KEEP_CARBON_TAXES = Text("Keep only carbon taxes", "Ne gardez que des taxes carbone")
 
 
 class OpenFiscaApiAdapter:
@@ -116,9 +117,8 @@ class OpenFiscaApiAdapter:
                     "revenus, pas les énergies qu'ils consomment",
                 ),
                 Text(
-                    "Choose a population of households, such as fr-types-2019, or a reform of the income tax",
-                    "Choisissez une population de ménages, comme fr-types-2019, ou une réforme de l'impôt "
-                    "sur le revenu",
+                    "Choose a population of households, or a reform of the income tax",
+                    "Choisissez une population de ménages, ou une réforme de l'impôt sur le revenu",
                 ),
             )
         if not isinstance(policy.policy, CarbonTaxParameters):
@@ -128,7 +128,7 @@ class OpenFiscaApiAdapter:
                     "Only the carbon tax is computed on a population with one row per household",
                     "Seule la taxe carbone est calculée sur une population avec une ligne par ménage",
                 ),
-                Text("Keep only carbon taxes", "Ne gardez que des taxes carbone"),
+                KEEP_CARBON_TAXES,
             )
         try:
             output, assumptions = simulate_household_carbon_tax(households, policy.policy, year)
@@ -172,8 +172,8 @@ class OpenFiscaApiAdapter:
                     "salaires et les pensions",
                 ),
                 Text(
-                    "Choose a population of tax households, such as fr-foyers-2019, or a carbon tax",
-                    "Choisissez une population de foyers fiscaux, comme fr-foyers-2019, ou une taxe carbone",
+                    "Choose a population of tax households, or a carbon tax",
+                    "Choisissez une population de foyers fiscaux, ou une taxe carbone",
                 ),
             )
         if year != INCOME_YEAR:

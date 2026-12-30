@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 
 from fastapi import APIRouter, Depends
 
-from reformlab.computation.openfisca_api_adapter import CANNOT_BE_COMPUTED
+from reformlab.computation.openfisca_api_adapter import CANNOT_BE_COMPUTED, KEEP_CARBON_TAXES
 from reformlab.indicators.groups import check_group_by
 from reformlab.server.dependencies import (
     ResultCache,
@@ -62,7 +62,9 @@ async def run_simulation(
 
 
 def simulate_and_save(body: RunRequest, cache: ResultCache, store: ResultStore) -> RunResponse:
-    """Run a simulation, and save it with its record, even when it fails. The MCP server calls it too.
+    """Run a simulation, and save it with its record. The MCP server calls it too.
+
+    A run that is refused leaves nothing: the user reads why at once. One that fails is saved as such.
 
     Dispatch logic:
     - ``policies`` provided → simulate this set, saved or not; ``portfolio_name``
@@ -82,6 +84,8 @@ def simulate_and_save(body: RunRequest, cache: ResultCache, store: ResultStore) 
     population_source = population.origin if population else None
     if body.group_by:
         check_group_by(_households(population_path), body.group_by)
+    if population:
+        _check_first_year(body.start_year, population)
     adapter = get_adapter()
     template_name = body.template_name or ""
     law_adapter = adapter
@@ -102,7 +106,7 @@ def simulate_and_save(body: RunRequest, cache: ResultCache, store: ResultStore) 
     run_id = str(uuid.uuid4())
     started_at = datetime.now(timezone.utc).isoformat()
     result: SimulationResult | None = None
-    status = "failed"
+    status, refused = "failed", False
     row_count = 0
     policies = policy_set.policies if policy_set else ()
 
@@ -137,21 +141,24 @@ def simulate_and_save(body: RunRequest, cache: ResultCache, store: ResultStore) 
         result = _with_groups(result, body)
         status = "completed" if result.success else "failed"
         row_count = result.kept.shape[0] if result.kept is not None else 0
+    except Refusal as exc:
+        refused = exc.status_code < 500
+        raise
     finally:
-        finished_at = datetime.now(timezone.utc).isoformat()
-        _persist_run_outputs(
-            store=store,
-            body=body,
-            run_id=run_id,
-            started_at=started_at,
-            finished_at=finished_at,
-            template_name=template_name,
-            result=result,
-            status=status,
-            row_count=row_count,
-            policies=policies,
-            population=population,
-        )
+        if not refused:
+            _persist_run_outputs(
+                store=store,
+                body=body,
+                run_id=run_id,
+                started_at=started_at,
+                finished_at=datetime.now(timezone.utc).isoformat(),
+                template_name=template_name,
+                result=result,
+                status=status,
+                row_count=row_count,
+                policies=policies,
+                population=population,
+            )
 
     if result is None:
         # Re-raise will have already propagated; this branch is unreachable
@@ -191,6 +198,19 @@ def _validate_run_dispatch(body: RunRequest) -> None:
                 "Prenez un modèle du catalogue, ou donnez une politique",
             ),
             status_code=404,
+        )
+
+
+def _check_first_year(year: int, population: Population) -> None:
+    """Refuse a year before the data: the figures would be those of the data, under another date."""
+    if (first := min(population.recipe.get("years") or [year])) > year:
+        raise Refusal(
+            Text(f"The year {year} cannot be simulated", f"L'année {year} ne peut pas être simulée"),
+            Text(
+                f"The population '{population.id}' describes {first}, and nothing here says what came before",
+                f"La population « {population.id} » décrit {first}, et rien ici ne dit ce qui précède",
+            ),
+            Text(f"Start in {first} or later", f"Commencez en {first} ou plus tard"),
         )
 
 
@@ -249,7 +269,8 @@ def _investment_run(
 ) -> InvestmentRun:
     """Prepare what households buy during the run, or refuse with the reason."""
     from reformlab.interfaces.api import load_population
-    from reformlab.investment import CALIBRATION_FILE, InvestmentRun, load_calibration
+    from reformlab.investment import InvestmentRun, load_decisions
+    from reformlab.population.library import BEST_DOCUMENTED
     from reformlab.templates.schema import CarbonTaxParameters
 
     def refused(why: Text, fix: Text) -> Refusal:
@@ -260,16 +281,16 @@ def _investment_run(
         return Refusal(what, why, fix)
 
     fix = Text(
-        "Choose the population fr-deciles-2017, or run without these purchases",
-        "Choisissez la population fr-deciles-2017, ou simulez sans ces achats",
+        f"Choose the population '{BEST_DOCUMENTED.en}', or run without these purchases",
+        f"Choisissez la population « {BEST_DOCUMENTED.fr} », ou simulez sans ces achats",
     )
     if population_path is None:
         raise refused(Text("No population was chosen", "Aucune population n'a été choisie"), fix)
-    path = population_path.parent / CALIBRATION_FILE
-    if not path.exists():
+    decisions = load_decisions(population_path.parent)
+    if not decisions:
         why = Text(
-            f"Population '{body.population_id}' does not describe cars and heating systems",
-            f"La population « {body.population_id} » ne décrit pas les voitures et les chauffages",
+            "This population does not describe cars and heating systems",
+            "Cette population ne décrit pas les voitures et les chauffages",
         )
         raise refused(why, fix)
     policies = [config.policy for config in policy_set.policies] if policy_set else []
@@ -282,11 +303,11 @@ def _investment_run(
                 "Only a carbon tax changes what households buy here",
                 "Seule une taxe carbone change ici ce que les ménages achètent",
             ),
-            Text("Keep only carbon taxes", "Ne gardez que des taxes carbone"),
+            KEEP_CARBON_TAXES,
         )
     try:
         return InvestmentRun(
-            load_calibration(path),
+            decisions,
             load_population(population_path).tables["default"],
             tuple(taxes),
             range(body.start_year, body.end_year + 1),
@@ -436,7 +457,7 @@ def _requested_policy_set(body: RunRequest) -> PolicyPortfolio | None:
 
 def _ensure_live_ready(portfolio: PolicyPortfolio) -> None:
     """Reject live runs of a set that contains policies without a simulation."""
-    from reformlab.server.routes.templates import LIVE_READY_TYPES, NOT_SIMULATED
+    from reformlab.server.routes.templates import KEEP_SIMULATED, LIVE_READY_TYPES, NOT_SIMULATED
 
     names = [in_both(policy.name or policy.policy.policy_type) for policy in portfolio.policies]
     unavailable = listed(
@@ -450,7 +471,7 @@ def _ensure_live_ready(portfolio: PolicyPortfolio) -> None:
         raise Refusal(
             Text("These policies cannot be simulated", "Ces politiques ne peuvent pas être simulées"),
             Text(f"{unavailable.en}: {NOT_SIMULATED.en}", f"{unavailable.fr} : {NOT_SIMULATED.fr}"),
-            Text("Keep only carbon taxes", "Ne gardez que des taxes carbone"),
+            KEEP_SIMULATED,
         )
 
 

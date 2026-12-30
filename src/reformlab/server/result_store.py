@@ -8,7 +8,8 @@
 - ``manifest.json``: the policies, the data and the assumptions;
 - ``groups.parquet``: the results by group of households, see ``indicators/groups.py``. Runs saved
   before it existed do not have it: it is computed from the households;
-- ``panel.parquet``: one row per household and year, unless the run only kept the groups.
+- ``panel.parquet``: one row per household and year, unless the run only kept the groups;
+- ``range.json``: the results with each other value of the inputs, once somebody has asked for them.
 """
 
 from __future__ import annotations
@@ -117,6 +118,13 @@ class ResultStore:
 
     def save_manifest(self, run_id: str, manifest_json: str) -> None:
         self._write(run_id, "manifest.json", lambda path: path.write_text(manifest_json, encoding="utf-8"))
+
+    def save_range(self, run_id: str, range_json: str) -> None:
+        self._write(run_id, "range.json", lambda path: path.write_text(range_json, encoding="utf-8"))
+
+    def load_range(self, run_id: str) -> str | None:
+        path = self._folder(run_id) / "range.json"
+        return path.read_text(encoding="utf-8") if path.exists() else None
 
     def get_metadata(self, run_id: str) -> ResultMetadata:
         return _read_metadata(self._file(run_id, "metadata.json"))

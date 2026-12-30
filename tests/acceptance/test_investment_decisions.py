@@ -76,7 +76,20 @@ def test_a_higher_tax_leads_to_more_electric_cars_and_fewer_homes_on_gas(api: Te
     assert gas["current_law"] - 1 < gas["policies"] < gas["current_law"]
     assert gas["lowest"] < gas["policies"] < gas["highest"]
     # Oil boilers are barred: the tax has nothing left to change
-    assert owned["oil_homes", 2035]["policies"] == owned["oil_homes", 2035]["current_law"]
+    oil = owned["oil_homes", 2035]
+    assert oil["policies"] == pytest.approx(oil["current_law"])
+
+
+def test_the_effect_has_its_own_range(api: TestClient) -> None:
+    """How fast cars become electric is unknown, tax or no tax: the effect of the tax is better known."""
+    owned = _equipment(api, _run(api, 150.0, 2026, 2036, investment_decisions=True))
+    cars, gas, oil = (owned[name, 2036] for name in ("electric_cars", "gas_homes", "oil_homes"))
+    assert (cars["lowest"], cars["highest"]) == pytest.approx((8.79, 18.86), abs=0.01)
+    assert (cars["effect_lowest"], cars["effect_highest"]) == pytest.approx((0.13, 0.42), abs=0.01)
+    assert cars["policies"] - cars["current_law"] == pytest.approx(0.32, abs=0.01)
+    # When no gas system is replaced by another, whatever the tax, it changes nothing
+    assert (gas["effect_lowest"], gas["effect_highest"]) == pytest.approx((-1.48, 0), abs=0.01)
+    assert (oil["effect_lowest"], oil["effect_highest"]) == pytest.approx((0, 0))
 
 
 def test_the_tax_in_force_changes_no_purchase_and_no_income(api: TestClient) -> None:
@@ -139,8 +152,7 @@ def test_the_range_of_a_run_of_an_older_version_says_to_run_it_again(api: TestCl
     result = deps.get_result_cache().get(run_id)
     assert result is not None
     (entry,) = [e for e in result.manifest.assumptions if e["key"] == "investment_decisions"]
-    for parameter in entry["value"]["parameters"]:
-        del parameter["role"]
+    del entry["value"]["decisions"]  # what a run of an older version does not have
 
     answer = api.post("/api/indicators/sensitivity", json={"run_id": run_id})
 
@@ -172,13 +184,16 @@ def test_the_manifest_holds_every_value_with_its_source(api: TestClient) -> None
     shown = api.get(f"/api/populations/{_POPULATION}/investment-decisions").json()
 
     assert shown["available"] is True
-    recorded = {p["name"]: p for p in entry["value"]["parameters"]}
+    recorded = {value["name"]: value for d in entry["value"]["decisions"] for value in d["values"]}
+    recorded["vat"] = entry["value"]["vat"]
     assert {p["name"] for p in shown["parameters"]} == set(recorded)
     for parameter in shown["parameters"]:
         assert parameter["source"]["en"].strip()
         assert recorded[parameter["name"]]["value"] == parameter["value"]
     assert set(entry["value"]["equipment"]) == {str(year) for year in range(2026, 2036)}
-    assert "price of the new car" in " ".join(text["en"] for text in entry["value"]["assumptions"])
+    left_out = [text["en"] for text in _indicator(api, "investment", run_id)["metadata"]["assumptions"]]
+    assert left_out == [text["en"] for text in shown["assumptions"]]
+    assert len(left_out) == 6 and "price of the new car" in " ".join(left_out)
 
     without = deps.get_result_cache().get(_run(api, 100.0))
     assert without is not None

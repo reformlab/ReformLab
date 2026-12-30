@@ -64,8 +64,11 @@ export interface MemoryCheckResponse {
   message: Written;
 }
 
-/** What sorts households into tenths: income by consumption unit, or income alone. */
-export type TenthsBy = "standard_of_living" | "income";
+/** What the effects of a run start from: the choice of the user, or the income tax before a reform. */
+export type StartingPoint = ComparisonPoint | "tax_law";
+
+/** What sorts households into tenths: income by consumption unit, by part of the income tax, or income alone. */
+export type TenthsBy = "standard_of_living" | "income_per_part" | "income";
 
 /** One entry per year and tenth of households; tenth 0 stands for all households. */
 export interface EffectsResponse {
@@ -75,6 +78,11 @@ export interface EffectsResponse {
     households: number[];
     mean_income: number[];
     mean_effect: number[];
+    /** How many gain, how many lose, and how much on average: null when there is nobody. */
+    winners: number[];
+    losers: number[];
+    mean_gain: (number | null)[];
+    mean_loss: (number | null)[];
     revenue: (number | null)[];
     /** What the State gains compared with the starting point. */
     budget: number[];
@@ -83,7 +91,10 @@ export interface EffectsResponse {
     population_name: Written | null;
     population_years: number[];
     weighted: boolean;
-    compared_with: ComparisonPoint;
+    unit: Unit;
+    compared_with: StartingPoint;
+    /** What the State expected the policy to cost, in EUR, and how far from it this run is. Null when no figure is known. */
+    official_cost: { amount: number; gap: number; source: string } | null;
     /** EUR per tonne of CO2; null when the run is not compared with current law. */
     current_law_rate: number | null;
     /** Whether households buy cars and heating systems during the run. */
@@ -106,7 +117,8 @@ export interface GroupEffectsResponse {
 
 export type Equipment = "electric_cars" | "gas_homes" | "oil_homes";
 
-/** Shares in %, one entry per year and equipment. `lowest` and `highest` are for the policies. */
+/** Shares in %, one entry per year and equipment. `lowest` and `highest` are for the policies, `effect_*` for the
+ * difference with the law, in points. */
 export interface InvestmentResponse {
   data: {
     equipment: Equipment[];
@@ -115,6 +127,8 @@ export interface InvestmentResponse {
     current_law: number[];
     lowest: number[];
     highest: number[];
+    effect_lowest: number[];
+    effect_highest: number[];
   } & Record<`policies_d${number}` | `current_law_d${number}`, number[]>;
   metadata: { current_law_rate: number; assumptions: Text[] };
 }
@@ -162,6 +176,26 @@ export interface Template {
   /** Why a run cannot simulate it. */
   availability_reason: Text | null;
   default_policy: { rate_schedule: Record<string, number> } & Record<string, unknown>;
+  /** What a user changes one number at a time. Empty for a carbon tax, which has another form. */
+  parameters: Parameter[];
+  start_year: number;
+  end_year: number;
+}
+
+/** An amount or a rate of the law. A policy keeps a new value in `parameters.changes`, under `name`. */
+export interface Parameter {
+  name: string;
+  /** Heading of the parameters in a row that have the same. */
+  group: Text;
+  label: Text;
+  unit: Text;
+  /** Whether a person reads 0.11 as 11 %. */
+  percent: boolean;
+  in_force: number;
+  lowest: number;
+  highest: number;
+  /** Where the value in force comes from. */
+  source: string;
 }
 
 /** What went wrong, why, and how to fix it. */
@@ -237,7 +271,7 @@ export interface ResultListItem {
   population_name: Written | null;
   /** Whether households bought cars and heating systems, and the starting point; null when it was not recorded. */
   investment_decisions: boolean | null;
-  compare_with: ComparisonPoint | null;
+  compare_with: StartingPoint | null;
 }
 
 export interface ResultDetailResponse extends ResultListItem {
