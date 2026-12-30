@@ -19,7 +19,7 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 5 bis | Simplifier : moins de code, moins de tests, rien en double | Fait |
 | 6 | Données de chacun, populations synthétiques détaillées et tracées, résultats complets ou agrégés | Fait |
 | 7 | Refaire des études à données ouvertes | Fait |
-| 8 | Un écran clair pour une administration | En cours |
+| 8 | Un écran clair pour une administration | Fait |
 | 8 bis | L'écran en français et en anglais, avec un bouton | À faire |
 | 9 | Une réforme fiscale hors environnement, pour valider la plateforme | En cours |
 | 10 et suivants | Toutes les politiques publiques, l'environnement d'abord | À faire |
@@ -203,14 +203,16 @@ Décidé par Lucas le 30 décembre 2026 : une étude dont les données ne sont p
 
 L'enquête espagnole (170 Mo) se télécharge : son test ne tourne que dans `check.sh full`.
 
-### Lot 8. Un écran clair pour une administration (fait, en anglais)
+### Lot 8. Un écran clair pour une administration (fait)
 
 **Fini quand** : une personne qui ne connaît pas l'outil choisit une taxe, la lance et dit qui paie, sans aide ni mot de code.
 
 - **Première page** : une phrase sur ce que fait l'outil, un exemple prêt à lancer, ou sa propre politique. L'exemple porte la taxe de 44,60 à 100 €/t et rend le surplus à parts égales ; l'écran dit que ce n'est pas une proposition.
 - **Quatre étapes** : politique, population, lancement, résultats. Un seul bouton pour lancer, un seul endroit pour les années et les options.
 - **Résultats** : une phrase répond à « qui paie ? », puis les montants, le graphique et la fourchette. Un tableau nomme la donnée derrière chaque bout de la fourchette.
-- **Travail non enregistré** : l'écran demande avant de le remplacer.
+- **Énergies taxées** : carburants, fioul, gaz, au choix pour chaque taxe.
+- **Un résultat porte toujours les politiques et les taux qu'il a calculés**, à l'écran, dans la comparaison et dans le CSV, quel que soit le nom donné.
+- **Travail non enregistré** : l'écran demande avant de le remplacer, et avant de supprimer.
 - **Paquet de réplication** : il se télécharge depuis les résultats, et un test rejoue un run à partir de lui.
 - **Retirés** : les politiques créées de zéro, dont le serveur ignorait des champs, la graine aléatoire à l'écran, qui ne changeait aucun résultat, et les anciennes fenêtres de réglage et de comparaison.
 
