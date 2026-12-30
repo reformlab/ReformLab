@@ -2,8 +2,12 @@
 # Runs the checks side by side. One line per check, and the end of the log of those that fail.
 #   bash .claude/check.sh         what a change must pass before each push
 #   bash .claude/check.sh full    also the guides, the real OpenFisca, large populations and public downloads
+case "$1" in
+  "" | full) ;;
+  *) echo "Unknown option '$1'. Use: bash .claude/check.sh [full]"; exit 2 ;;
+esac
 cd "$(dirname "$0")/.." || exit 1
-logs=$(mktemp -d)
+logs=$(mktemp -d) || exit 1
 failed=0
 names=()
 pids=()

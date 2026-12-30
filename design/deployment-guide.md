@@ -214,63 +214,21 @@ Kamal will:
 Visit `https://app.reformlab.fr` — your frontend should be live.
 Visit `https://api.reformlab.fr/health` — your backend should respond.
 
-## Step 7: Set Up GitHub Actions Auto-Deploy (10 min)
-
-### Add GitHub repository secrets
+## Step 7: Deploy from GitHub Actions (10 min)
 
 Go to your repo > **Settings > Secrets and variables > Actions** and add:
 
 | Secret | Value |
 | --- | --- |
 | `KAMAL_REGISTRY_PASSWORD` | Your GitHub personal access token |
-| `AUTH_PASSWORD` | The shared password for colleagues |
+| `REFORMLAB_PASSWORD` | The shared password for colleagues |
 | `SSH_PRIVATE_KEY` | Your SSH private key (the one whose public key is on Hetzner) |
+| `HETZNER_IP` | The address of the server |
+| `HETZNER_HOST_KEY` | The line `ssh-keyscan` gives for the server |
 
-### Create the workflow
+The workflow is `.github/workflows/deploy.yml`. It runs the checks first and deploys only if they pass.
 
-Create `.github/workflows/deploy.yml`:
-
-```yaml
-name: Deploy
-
-on:
-  push:
-    branches: [master]
-
-jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Ruby
-        uses: ruby/setup-ruby@v1
-        with:
-          ruby-version: "3.3"
-
-      - name: Install Kamal
-        run: gem install kamal
-
-      - name: Set up SSH key
-        run: |
-          mkdir -p ~/.ssh
-          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
-          chmod 600 ~/.ssh/id_rsa
-          ssh-keyscan -H 65.21.xxx.xxx >> ~/.ssh/known_hosts
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Deploy with Kamal
-        env:
-          KAMAL_REGISTRY_PASSWORD: ${{ secrets.KAMAL_REGISTRY_PASSWORD }}
-          AUTH_PASSWORD: ${{ secrets.AUTH_PASSWORD }}
-        run: kamal deploy
-```
-
-Replace `65.21.xxx.xxx` with your server IP.
-
-Merging into `master` deploys nothing. To deploy, run the Deploy workflow by hand: Actions tab, Deploy, Run workflow.
+Merging into `master` deploys nothing. To deploy, run it by hand: Actions tab, Deploy, Run workflow.
 
 ## Daily Operations
 

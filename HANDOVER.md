@@ -10,16 +10,14 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 
 | Lot | But | État |
 | --- | --- | --- |
-| 0 | Travailler et vérifier entièrement dans le cloud | Fait, à fusionner dans `master` |
-| 1 | Réparer les téléchargements de données publiques | À faire |
+| 0 | Travailler et vérifier entièrement dans le cloud | Fait |
+| 1 | Réparer les téléchargements de données publiques | Fait |
 | 2 | Comparer la taxe carbone à la loi actuelle | À faire |
 | 3 | Corriger les limites connues de l'écran | À faire |
-| 4 | Brancher les décisions d'investissement | À faire, après le lot 1 |
+| 4 | Brancher les décisions d'investissement | À faire |
 | 5 | Vérifier les images Docker | À faire |
 
-Un lot à la fois, dans cet ordre. Les lots 2 et 3 ne dépendent pas du lot 1.
-
-Lot 0 : branche `claude/gifted-clarke-r0ktsc`, qui contient aussi tout le travail de la branche `cloud`. Fini quand `origin/master` contient `.claude/check.sh`. Ne rien commencer d'autre avant : sans lui, une session qui part de `master` ne voit ni ce fichier ni la taxe carbone.
+Un lot à la fois, dans cet ordre. Un lot marqué « Fait » l'est quand cette ligne est dans `master`.
 
 ## Décisions de Lucas
 
@@ -47,7 +45,7 @@ L'agent décide seul de tout ce qui est réversible et le note ici. Il ne s'arr�
 4. Lancer `bash .claude/check.sh`. Pousser après chaque commit : la machine cloud est effacée à la fin.
 5. Faire juger par un agent neuf (règles ci-dessous). Corriger, rejuger. Après trois refus : laisser la branche poussée sans la fusionner, noter ici ce qui bloque par une pull request séparée, et passer au lot suivant.
 6. Ouvrir la pull request, avec le verdict du juge dans sa description et le tableau des lots à jour dans ses fichiers. `gh pr` est refusé dans le cloud : passer par `gh api repos/reformlab/ReformLab/pulls`.
-7. Avant de fusionner : `check` et `frontend` verts sur GitHub, verdict « accepté », et aucun `push` parmi les déclencheurs de `deploy.yml` et `docs.yml` sur la branche. Sinon, fusionner mettrait en ligne.
+7. Avant de fusionner : `check` et `frontend` verts sur GitHub, verdict « accepté », et aucun `push` parmi les déclencheurs de `deploy.yml` et `docs.yml` sur la branche. Sinon, fusionner mettrait en ligne. `tests/test_ci_quality_gates.py` le contrôle pour tous les workflows.
 
 ### Le juge
 
@@ -70,18 +68,12 @@ Un juge LLM partage les angles morts de l'auteur. Pour l'économie, l'arbitre fi
 
 ## Les lots
 
-### Lot 1. Téléchargements de données publiques
+### Lot 1. Téléchargements de données publiques (fait)
 
-Constaté le 30 décembre 2026 avec `uv run pytest -m network tests/population/loaders` : 4 échecs sur 5. D'ici là, `check.sh full` échoue sur la ligne `downloads`, et sur elle seule. Le code est dans `src/reformlab/population/loaders/`. Les tests ordinaires passent parce que `tests/fixtures/` reproduit les anciens formats.
+Les quatre sources sont lues comme elles sont publiées fin 2026, et `check.sh full` contrôle des chiffres publiés dans les vrais fichiers. Les colonnes à lire sont décrites dans chaque fichier de `src/reformlab/population/loaders/`. Si un producteur change encore son format, l'erreur nomme la colonne manquante.
 
-- **Eurostat `ilc_di01`** : les colonnes sont maintenant `freq, quant_inc, statinfo, unit, geo, TIME_PERIOD, OBS_VALUE, OBS_FLAG, CONF_STATUS`. Le code attend encore `quantile`, `indic_il` et `currency`.
-- **ADEME `base_carbone`** : `Autre GES` est devenu `Autres GES`. Le fichier est en Windows-1252 et ses nombres ont une virgule (`2,81`) : vérifier qu'ils sont lus comme des nombres.
-- **SDES `vehicle_fleet`** : le fichier est par commune, sans région ni âge. Colonnes : `COMMUNE_CODE, COMMUNE_NOM, CARBURANT, CRIT_AIR, STATUT_UTILISATEUR, GROUPE, CATEGORIE`, puis `PARC_2011` à `PARC_2026`. Le test a duré 197 s, sans doute à cause de la taille du fichier. Décidé : garder ce fichier, abandonner l'âge.
-- **INSEE `filosofi_2021_commune`** : le lien renvoie une erreur 500 à chaque essai, alors que les deux fichiers par IRIS répondent. Trouver le nouveau lien depuis <https://www.insee.fr/fr/statistiques/7758831>.
-
-Qui s'en sert : la fusion de sources à l'écran (`src/reformlab/server/routes/data_fusion.py`). Aucune simulation de taxe carbone n'en dépend.
-
-**Fini quand** : les tests réseau passent, contrôlent des valeurs (par exemple un total national proche d'un chiffre publié) et couvrent aussi les fichiers par IRIS ; `tests/fixtures/` reprend les vrais en-têtes ; un format qui change donne une erreur `what`, `why`, `fix` qui nomme la colonne manquante.
+- Le lien du SDES porte le millésime (`millesime=2026-06` dans `sdes.py`) : le changer pour lire l'édition suivante. Je n'ai pas vérifié combien de temps un millésime reste en ligne.
+- Les effectifs de véhicules n'ont ni région ni âge : le fichier par commune ne les donne plus.
 
 ### Lot 2. Comparer à la loi actuelle
 
@@ -106,6 +98,7 @@ Piège : `tests/acceptance/test_published_figures.py` doit seulement demander l'
 - Un paquet de réplication ne reproduit que la simulation d'une seule politique ; pour plusieurs, il refuse. L'étendre à plusieurs.
 - L'explorateur compte des lignes, pas des ménages pondérés, et le dit. Montrer les deux.
 - Une politique enregistrée contient le chemin de la machine qui l'a écrite (`"$schema"` dans `src/reformlab/templates/portfolios/composition.py`). Écrire un chemin relatif, comme `templates/loader.py`.
+- Fusionner les communes de l'INSEE (2021) et les voitures du SDES avec la méthode « conditional » sur `commune_code` échoue avec une erreur 500 et une longue liste de codes. Des communes de 2021 ont disparu de la liste du SDES, sans doute par fusion de communes. Garder les communes présentes des deux côtés, dire combien sont écartées, et répondre par `what`, `why`, `fix`.
 - Deux points de l'epic 30 (`design/epics.md`) à vérifier d'abord, car l'écran a changé depuis : le « 0 rows » d'une population, et le nom proposé pour un nouveau scénario.
 
 **Fini quand** : chaque ligne est corrigée avec un test, ou gardée ici avec la raison. Le parcours complet est essayé dans un vrai navigateur, avec le vrai serveur.
@@ -119,6 +112,8 @@ Trois difficultés, à traiter dans cet ordre :
 1. **Données.** `fr-deciles-2017` a dix ménages moyens, sans véhicule ni chauffage. Il faut leur répartition par dixième, depuis une source publique.
 2. **Comportement.** Les prix, les coûts et la sensibilité des ménages aux prix doivent venir d'études publiées, sinon suivre la décision 4. Ne pas reprendre les valeurs du code sans avoir trouvé leur source.
 3. **Branchement.** Lancement, résultats, manifeste, puis écran (epic 30, points 30.3 et 30.4 de `design/epics.md`).
+
+`TestNightlyFullPopulation` (`tests/orchestrator/test_multi_period_decisions.py`) est un test vide, toujours sauté, que `check.sh full` compte comme réussi. L'écrire sur les 100 000 ménages de `fr-synthetic-2024`.
 
 **Fini quand** : un test d'acceptation lance par le vrai serveur une taxe carbone avec et sans décisions d'investissement ; la part de chaque technologie est comparée à une statistique publiée pour une année passée ; chaque paramètre a sa source ou sa mention d'hypothèse avec fourchette ; tout figure dans le manifeste. Sans ces preuves, l'option reste refusée avec une raison.
 

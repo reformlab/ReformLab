@@ -78,7 +78,24 @@ def test_merging_puts_nothing_online() -> None:
 
     docs = yaml.safe_load(DOCS_WORKFLOW_PATH.read_text(encoding="utf-8"))
     assert set(docs[True]) == {"workflow_dispatch", "pull_request"}
-    assert docs["jobs"]["deploy"]["if"] == "github.event_name != 'pull_request'"
+    assert docs["jobs"]["deploy"]["if"] == "github.event_name == 'workflow_dispatch'"
+
+
+def test_what_starts_by_itself_has_no_means_to_publish() -> None:
+    """Any workflow, present or future: without a secret or a right to write, nothing goes online."""
+    workflows = sorted(DEPLOY_WORKFLOW_PATH.parent.iterdir())
+    assert {CI_WORKFLOW_PATH, DOCS_WORKFLOW_PATH} <= set(workflows)
+    for path in workflows:
+        workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+        if set(workflow[True]) == {"workflow_dispatch"}:
+            continue
+        assert workflow["permissions"] == {"contents": "read"}, path.name
+        for name, job in workflow["jobs"].items():
+            if job.get("if") == "github.event_name == 'workflow_dispatch'":
+                continue
+            text = yaml.dump(job)
+            assert "permissions" not in job, f"{path.name}: {name}"
+            assert "secrets" not in text and "github.token" not in text, f"{path.name}: {name}"
 
 
 def test_nothing_is_deployed_before_the_checks_pass() -> None:
