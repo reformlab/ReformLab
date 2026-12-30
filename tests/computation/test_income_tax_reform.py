@@ -253,6 +253,7 @@ def test_an_assistant_tries_the_cut_of_2020_and_compares_it_with_the_official_co
     assert everyone["mean_gain"] == pytest.approx(303, rel=0.10)
     explained = ask("explain_run", run_id=voted["run_id"])
     assert all(isinstance(limit, str) for limit in answer["limits"] + explained["limits"])
+    assert all(len({*said["limits"]}) == len(said["limits"]) for said in (answer, explained))
     assert explained["assumptions"]["comparison_point"]["changes"][0]["in_force"] == 0.14
 
 

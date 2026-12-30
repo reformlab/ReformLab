@@ -155,7 +155,7 @@ def _limits(manifest: RunManifest, recipe: Answer) -> list[str]:
         if not check["passed"]:
             gap = f"{check['obtained'] / check['published'] - 1:+.0%}"
             limits.append(f"{english(check['name'])}: {gap} from the published figure.")
-    return [english(limit) for limit in limits]
+    return [*dict.fromkeys(english(limit) for limit in limits)]  # the population can say one of them too
 
 
 def recipe_of(population_id: str | None) -> Answer:
