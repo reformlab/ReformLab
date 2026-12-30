@@ -20,9 +20,16 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 6 | Données de chacun, populations synthétiques détaillées et tracées, résultats complets ou agrégés | Fait |
 | 7 | Refaire des études à données ouvertes | Fait |
 | 8 | Un écran clair pour une administration | Fait |
-| 8 bis | L'écran en français et en anglais, avec un bouton | À faire |
+| 8 bis | L'écran en français et en anglais, avec un bouton | En cours |
 | 9 | Une réforme fiscale hors environnement, pour valider la plateforme | En cours |
-| 10 et suivants | Toutes les politiques publiques, l'environnement d'abord | À faire |
+| 10 | Chèque énergie, seul ou avec une taxe carbone | À faire |
+| 11 | Aide à l'achat d'une voiture | À faire |
+| 11 bis | Malus automobile | À faire, selon les données |
+| 12 | Aide à la rénovation (MaPrimeRénov') | À faire |
+| 13 | Une population avec personnes, familles et foyers fiscaux | À faire |
+| 14 | Prestations familiales | À faire |
+| 15 | Aides au logement | À faire |
+| 16 | RSA, puis prime d'activité | À faire |
 
 Un lot à la fois, dans cet ordre. Un lot marqué « Fait » l'est quand cette ligne est dans `master`.
 
@@ -228,7 +235,12 @@ Demande de Lucas : montrer que la plateforme n'est pas liée au carbone. Une ré
 
 ### Lots 10 et suivants. Toutes les politiques publiques
 
-Demande de Lucas du 30 décembre 2026 : « Il faut l'ensemble des politiques publiques ». Étude à faire d'abord, dans `design/lot-10.md` : pour chaque politique, la règle et sa source, les données ouvertes qu'elle demande, le chiffrage officiel auquel la comparer, et la population qui la porte. Puis un lot par famille de politiques.
+Demande de Lucas du 30 décembre 2026 : « Il faut l'ensemble des politiques publiques ». L'étude est faite : `design/lot-10.md` donne, pour chaque politique, la règle et sa source, les données ouvertes, le chiffrage officiel, la population, et le « fini quand » de chaque lot. À lire avant d'en commencer un.
+
+- **Les cinq types décrits sans calcul** (`rebate`, `feebate`, `subsidy`, `vehicle_malus`, `energy_poverty_aid`) laissent la place à trois vrais : `energy_voucher`, `car_purchase`, `renovation_aid`. Leurs montants étaient inventés. Rendre l'argent d'une taxe existe déjà dans `carbon_tax`.
+- **Chèque énergie** : deux contrôles échouent sur le prototype (2e et 3e dixièmes). Ils restent écrits comme échecs connus et se lisent à l'écran. Ne pas régler le modèle pour les faire passer.
+- **Malus** : l'ouvrir « non vérifié » (décision 8), dès qu'une donnée ouverte donne les ventes par CO2 et masse. Sans elle, dire à l'écran pourquoi il manque, et ne rien inventer.
+- **Mémoire** : aucune étape au-dessus de 5 Go.
 
 **Fini quand**, pour chaque politique : elle se lance de l'écran, un test sans mock compare le résultat à un chiffre officiel, ou elle est marquée « non vérifiée ».
 

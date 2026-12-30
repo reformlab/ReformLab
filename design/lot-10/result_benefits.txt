@@ -1,0 +1,9 @@
+homes treated, k 25913.417030391192 of 28849.021646948844
+families 87069 homes 25894.25856160359
+rsa            families    1465 k     6.12 Md€/an   |  RSA, foyers fin 2019, métropole 1707.8 202 s
+ppa            families    6807 k    15.97 Md€/an   |  prime d'activité, idem 4357.2 233 s
+aide_logement  families    4180 k     9.91 Md€/an   |  aides au logement, France fin 2020 moins 129 6544.4 240 s
+af             families    4607 k    10.78 Md€/an   |  AF, Md€ 2019 12.7 240 s
+cf             families     943 k     2.35 Md€/an   |  CF, Md€ 2.3 240 s
+asf            families    1823 k     4.10 Md€/an   |  ASF, Md€ 1.8 240 s
+ars            families    2769 k     2.04 Md€/an   |  ARS, Md€ 2.0 240 s
