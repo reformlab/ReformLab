@@ -32,6 +32,14 @@ from reformlab.text import Refusal, Text
 Answer = dict[str, Any]
 DECILE = "decile"
 EVERYONE = "all"
+# Assumptions of a run that say how it is computed. The other ones say what it leaves out
+_HOW_IT_IS_COMPUTED = {
+    "emission_factors",
+    "emission_factors_source",
+    "household_weights",
+    "income_concept",
+    "tenths",
+}
 
 
 @dataclass(frozen=True)
@@ -86,23 +94,21 @@ def read(run_id: str, group_by: str) -> Reading:
 
 def _limits(manifest: RunManifest, recipe: Answer) -> list[str]:
     """Say what the figures leave out, from the record of the run and the checks of its population."""
-    values = {entry["key"]: entry["value"] for entry in manifest.assumptions}
     limits = [
-        f"{words}: {english(values[key])}."
-        for key, words in {
-            "behavioural_response": "Reaction of households to the policies",
-            "not_counted": "Not counted",
-        }.items()
-        if key in values
+        entry["value"]
+        for entry in manifest.assumptions
+        if entry["source"] == "computation" and entry["key"] not in _HOW_IT_IS_COMPUTED
     ]
-    limits += [values[COMPARISON_POINT]["assumption"]] if "assumption" in values[COMPARISON_POINT] else []
+    compared = next(entry["value"] for entry in manifest.assumptions if entry["key"] == COMPARISON_POINT)
+    parts = [compared, *compared.values()]
+    limits += [part["assumption"] for part in parts if isinstance(part, Mapping) and "assumption" in part]
     limits += (recorded_investment(manifest.assumptions) or {}).get("assumptions", [])
     limits += manifest.warnings
     for check in recipe.get("checks", []):
         if not check["passed"]:
             gap = f"{check['obtained'] / check['published'] - 1:+.0%}"
             limits.append(f"{english(check['name'])}: {gap} from the published figure.")
-    return [str(english(limit)) for limit in limits]
+    return [english(limit) for limit in limits]
 
 
 def recipe_of(population_id: str | None) -> Answer:

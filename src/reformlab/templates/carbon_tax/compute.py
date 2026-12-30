@@ -260,10 +260,14 @@ def _assumptions(population: pa.Table, weights: np.ndarray) -> dict[str, Any]:
             "Income is disposable income before the carbon tax",
             "Le revenu est le revenu disponible avant la taxe carbone",
         ),
-        "behavioural_response": Text("None within the year", "Aucune dans l'année"),
+        "behavioural_response": Text(
+            "Households burn as much energy as before within the year, whatever the tax",
+            "Les ménages consomment autant d'énergie qu'avant dans l'année, quelle que soit la taxe",
+        ),
         "not_counted": Text(
-            "VAT on the carbon tax, and the tax paid by firms and administrations",
-            "La TVA sur la taxe carbone, et la taxe payée par les entreprises et les administrations",
+            "VAT on the carbon tax is not counted, nor the tax paid by firms and administrations",
+            "La TVA sur la taxe carbone n'est pas comptée, ni la taxe payée par les entreprises et les "
+            "administrations",
         ),
         "household_weights": (
             Text(f"{WEIGHT_COLUMN}: {households.en} households", f"{WEIGHT_COLUMN} : {households.fr} ménages")
