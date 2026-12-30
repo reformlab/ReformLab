@@ -64,8 +64,11 @@ export interface MemoryCheckResponse {
   message: Written;
 }
 
-/** What sorts households into tenths: income by consumption unit, or income alone. */
-export type TenthsBy = "standard_of_living" | "income";
+/** What the effects of a run start from: the choice of the user, or the income tax before a reform. */
+export type StartingPoint = ComparisonPoint | "tax_law";
+
+/** What sorts households into tenths: income by consumption unit, by part of the income tax, or income alone. */
+export type TenthsBy = "standard_of_living" | "income_per_part" | "income";
 
 /** One entry per year and tenth of households; tenth 0 stands for all households. */
 export interface EffectsResponse {
@@ -75,7 +78,16 @@ export interface EffectsResponse {
     households: number[];
     mean_income: number[];
     mean_effect: number[];
+    /** How many gain, how many lose, and how much on average: null when there is nobody. */
+    winners: number[];
+    losers: number[];
+    mean_gain: (number | null)[];
+    mean_loss: (number | null)[];
+    /** The tax of the policies. Null without a tax among them. */
     revenue: (number | null)[];
+    /** What the energy vouchers cost, and how many households are entitled to one, when the run has a voucher. */
+    spending: (number | null)[];
+    entitled?: number[];
     /** What the State gains compared with the starting point. */
     budget: number[];
   };
@@ -83,8 +95,18 @@ export interface EffectsResponse {
     population_name: Written | null;
     population_years: number[];
     weighted: boolean;
-    compared_with: ComparisonPoint;
-    /** EUR per tonne of CO2; null when the run is not compared with current law. */
+    unit: Unit;
+    /** Empty for an old run that did not record its policies. */
+    policy_types: string[];
+    compared_with: StartingPoint;
+    /** What is known of the energy voucher in real life, and what this population is known to get wrong. */
+    energy_voucher: {
+      sent: { year: number; vouchers: number; spending: number; scope: Text; source: string };
+      failed_checks: RecipeCheck[];
+    } | null;
+    /** What the State expected the policy to cost, in EUR, and how far from it this run is. Null when no figure is known. */
+    official_cost: { amount: number; gap: number; source: string } | null;
+    /** EUR per tonne of CO2; null when the run is not compared with the carbon tax in force. */
     current_law_rate: number | null;
     /** Whether households buy cars and heating systems during the run. */
     investment_decisions: boolean;
@@ -148,6 +170,7 @@ export interface SensitivityResponse {
     source: Text[];
     revenue: number[];
     budget: number[];
+    entitled_households: (number | null)[];
   } & Record<`mean_effect_d${number}`, number[]>;
   metadata: { population_id: string | null };
 }
@@ -159,6 +182,26 @@ export interface Template {
   type: string;
   description: Written;
   default_policy: { rate_schedule: Record<string, number> } & Record<string, unknown>;
+  /** What a user changes one number at a time. Empty for a carbon tax, which has another form. */
+  parameters: Parameter[];
+  start_year: number;
+  end_year: number;
+}
+
+/** An amount or a rate of the law. A policy keeps a new value in `parameters.changes`, under `name`. */
+export interface Parameter {
+  name: string;
+  /** Heading of the parameters in a row that have the same. */
+  group: Text;
+  label: Text;
+  unit: Text;
+  /** Whether a person reads 0.11 as 11 %. */
+  percent: boolean;
+  in_force: number;
+  lowest: number;
+  highest: number;
+  /** Where the value in force comes from. */
+  source: string;
 }
 
 /** What went wrong, why, and how to fix it. */
@@ -234,7 +277,7 @@ export interface ResultListItem {
   population_name: Written | null;
   /** Whether households bought cars and heating systems, and the starting point; null when it was not recorded. */
   investment_decisions: boolean | null;
-  compare_with: ComparisonPoint | null;
+  compare_with: StartingPoint | null;
 }
 
 export interface ResultDetailResponse extends ResultListItem {

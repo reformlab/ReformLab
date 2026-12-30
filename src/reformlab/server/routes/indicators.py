@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from fastapi import APIRouter, Depends
 
+from reformlab.interfaces.errors import RUN_AGAIN
 from reformlab.server.dependencies import (
     ResultCache,
     get_adapter,
@@ -42,7 +43,6 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-_RUN_AGAIN = Text("Run the simulation again", "Relancez la simulation")
 _NO_EQUIPMENT = Text(
     "No cars and heating systems for this run", "Pas de voitures ni de chauffages dans cette simulation"
 )
@@ -95,6 +95,9 @@ def compute_effects(
         {row["year"]: row["value"] for row in fiscal if row["metric"] == metric}
         for metric in ("revenue", "cost")
     )
+    types = {policy["policy_type"] for policy in metadata.policies}
+    if types == {"energy_voucher"}:
+        revenue = {}  # no policy of the run is a tax: this is not a tax of 0
     # What households gain is what the State loses, and the other way round.
     balance: dict[int, float] = defaultdict(float)
     for row in rows:
@@ -123,13 +126,31 @@ def compute_effects(
                 for name in group_columns(result.kept.schema)
             ],
             "keep": "groups" if result.panel_output is None else "households",
+            "policy_types": sorted(types),
             "compared_with": comparison_point(result.manifest.assumptions),
             "current_law_rate": law_rate,
             "investment_decisions": recorded_investment(result.manifest.assumptions) is not None,
+            "official_cost": _official_cost(metadata, -balance[rows[0]["year"]]),
             "energy_voucher": _about_vouchers(about) if "entitled" in rows[0] else None,
         },
         warnings=[],
     )
+
+
+def _official_cost(metadata: ResultMetadata, cost: float) -> dict[str, Any] | None:
+    """Return the official cost of the reform simulated, and how far ours is from it.
+
+    None when there is no such figure, or with the table of a user: it may not stand for the country.
+    """
+    from reformlab.templates.packs import official_cost
+
+    if metadata.population_source != "bundled" or len(metadata.policies) != 1:
+        return None
+    policy = metadata.policies[0]
+    official = official_cost(policy["policy_type"], policy["parameters"].get("changes", {}))
+    if official is None:
+        return None
+    return {"amount": official.amount, "gap": cost / official.amount - 1, "source": official.source}
 
 
 def _about_vouchers(recipe: dict[str, Any]) -> dict[str, Any]:
@@ -163,7 +184,7 @@ def read_investment(
             ),
         )
     if "decisions" not in recorded:
-        raise Refusal(_NO_EQUIPMENT, _OLDER_VERSION, _RUN_AGAIN)
+        raise Refusal(_NO_EQUIPMENT, _OLDER_VERSION, RUN_AGAIN)
     rows: list[dict[str, Any]] = []
     for year, equipment in recorded["equipment"].items():
         for name, shares in equipment.items():
@@ -198,6 +219,7 @@ def compute_sensitivity(
     from reformlab.indicators.groups import years as years_of
     from reformlab.interfaces.api import load_population
     from reformlab.investment import recorded_investment, recorded_run
+    from reformlab.population.library import BEST_DOCUMENTED
     from reformlab.population.table import PopulationError
     from reformlab.templates.current_law import comparison_point, recorded_law
     from reformlab.templates.household_policies import FORMULAS
@@ -213,7 +235,7 @@ def compute_sensitivity(
     metadata = metadata_of(body.run_id, store)
     result = cache.get_or_load(body.run_id, store)
 
-    def unavailable(why: Text, fix: Text = _RUN_AGAIN) -> Refusal:
+    def unavailable(why: Text, fix: Text = RUN_AGAIN) -> Refusal:
         return Refusal(Text("No range for this run", "Pas de fourchette pour cette simulation"), why, fix)
 
     if result is None or metadata.status != "completed":
@@ -243,8 +265,8 @@ def compute_sensitivity(
                 "Cette population ne documente aucune autre valeur possible de ses données",
             ),
             Text(
-                f"Use a population with a {SENSITIVITY_FILE} file, such as fr-deciles-2017",
-                f"Prenez une population avec un fichier {SENSITIVITY_FILE}, comme fr-deciles-2017",
+                f"Simulate on a population that documents some, such as '{BEST_DOCUMENTED.en}'",
+                f"Simulez sur une population qui en documente, comme « {BEST_DOCUMENTED.fr} »",
             ),
         )
 

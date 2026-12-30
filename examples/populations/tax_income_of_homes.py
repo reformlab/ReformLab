@@ -340,8 +340,28 @@ def draw_tax_income(households: pa.Table, seed: int, choices: Choices = Choices(
 
 
 def _with_columns(table: pa.Table, size: np.ndarray, cell: np.ndarray) -> pa.Table:
-    """Add ``tax_income`` and ``tax_units``, given the size and the cell of income of each row."""
-    tax_income = np.round(incomes_between(LIMITS)[cell] * UNITS[size], 2)
+    """Add ``tax_income`` and ``tax_units``, given the size and the cell of income of each row.
+
+    The households of a cell are spread evenly between its limits: all in the middle, they would gain or
+    lose a voucher together, and a ceiling raised by 100 EUR would often change nothing. The multiples of
+    the golden ratio give their order, so that similar rows, which follow each other, are far apart.
+    """
+    group = size * len(LIMITS) + cell
+    rows = np.argsort(group, kind="stable")
+    group = group[rows]
+    first = np.searchsorted(group, group)
+    rows = rows[np.lexsort(((np.arange(len(rows)) - first) * (5**0.5 - 1) / 2 % 1, group))]
+    weights = table[WEIGHT_COLUMN].to_numpy()[rows]
+    before = np.r_[0, np.cumsum(weights)]
+    last = np.searchsorted(group, group, side="right")
+    place = np.empty(len(rows))
+    place[rows] = (before[:-1] + weights / 2 - before[first]) / (before[last] - before[first])
+    by_unit = np.where(
+        cell < len(LIMITS) - 1,
+        LIMITS[cell] + place * np.diff(LIMITS, append=LIMITS[-1])[cell],
+        incomes_between(LIMITS)[-1],
+    )
+    tax_income = np.floor(by_unit * UNITS[size])  # whole euros, and never up to the limit above
     return table.append_column(TAX_INCOME, pa.array(tax_income)).append_column(
         TAX_UNITS, pa.array(UNITS[size])
     )

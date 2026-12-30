@@ -12,6 +12,7 @@ the run kept its households or not.
 ``households``        households that these rows stand for
 ``winners``           households whose income is higher than without the policy
 ``losers``            households whose income is lower
+``gains``, ``losses`` what the winners gain, and what the losers lose, in EUR per year
 others                sum over these households of each amount of the results, in EUR per year
 ====================  ==========================================================================
 """
@@ -43,7 +44,7 @@ MAX_COLUMNS = 3
 
 # The columns that are neither an amount of the results nor a kind of household.
 _IDENTIFIERS = {"household_id", "year", DECILE, WEIGHT_COLUMN}
-_COUNTS = {"rows", "households", "winners", "losers"}
+_COUNTS = {"rows", "households", "winners", "losers", "gains", "losses"}
 # A change of less than one cent a year comes from the rounding of the computer.
 _ONE_CENT = 0.01
 
@@ -148,6 +149,8 @@ def group_households(panel: pa.Table, columns: Sequence[str] = ()) -> pa.Table:
             "households": weights,
             "winners": np.where(change > _ONE_CENT, weights, 0.0),
             "losers": np.where(change < -_ONE_CENT, weights, 0.0),
+            "gains": np.where(change > _ONE_CENT, change * weights, 0.0),
+            "losses": np.where(change < -_ONE_CENT, -change * weights, 0.0),
         }
         for name in amounts(panel.schema):
             values = numbers(rows, name)
@@ -188,7 +191,8 @@ def effects(groups: pa.Table, column: str = DECILE) -> pa.Table:
     Income without the policy is the income under current law when the run computed it,
     else the income without any of its policies. Tenths are the same in both cases: households
     are sorted before any policy. Tenth 0 stands for all households. A tenth without
-    households has no row. With an energy voucher, ``entitled`` counts the households that have it.
+    households has no row, and the mean gain of nobody has no value. With an energy voucher,
+    ``entitled`` counts the households that have it.
     """
     table = put_together(groups, "year", column)
     if column == DECILE:
@@ -204,13 +208,23 @@ def effects(groups: pa.Table, column: str = DECILE) -> pa.Table:
         "total_effect": total,
         "winners": numbers(table, "winners").round().astype(np.int64),
         "losers": numbers(table, "losers").round().astype(np.int64),
+        "mean_gain": _mean(table, "gains", "winners"),
+        "mean_loss": _mean(table, "losses", "losers"),
     }
     if ENTITLED in table.column_names:
         figures["entitled"] = numbers(table, ENTITLED).round().astype(np.int64)
     answer = table.select(["year", column])
     for name, values in figures.items():
-        answer = answer.append_column(name, pa.array(values))
+        answer = answer.append_column(name, pa.array(values, from_pandas=True))  # nan: no value
     return answer
+
+
+def _mean(table: pa.Table, amount: str, among: str) -> np.ndarray:
+    """Return the mean amount of those counted in ``among``, or nan where there is nobody."""
+    count = numbers(table, among)
+    mean: np.ndarray = np.full(len(count), np.nan)
+    np.divide(numbers(table, amount), count, out=mean, where=count > 0)
+    return mean
 
 
 def _income_without(table: pa.Table) -> str:

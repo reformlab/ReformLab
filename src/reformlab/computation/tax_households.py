@@ -112,10 +112,10 @@ def check_income_and_parts(households: pa.Table, computed: pa.Table) -> None:
                     ),
                 ),
                 Text(
-                    f"Correct {name}, or the other columns. income is the reference tax income (revenu "
-                    "fiscal de référence), after the allowances on wages and pensions",
-                    f"Corrigez {name}, ou les autres colonnes. income est le revenu fiscal de référence, "
-                    "après les abattements sur les salaires et les pensions",
+                    f"Correct {name}, or the other columns. The column income holds the reference tax income "
+                    "(revenu fiscal de référence), after the allowances on wages and pensions",
+                    f"Corrigez {name}, ou les autres colonnes. La colonne income contient le revenu fiscal "
+                    "de référence, après les abattements sur les salaires et les pensions",
                 ),
             )
 
@@ -159,24 +159,25 @@ def assumptions(changes: Mapping[str, float]) -> dict[str, Any]:
         },
         "tax_reform.unit": Text(
             "Results are in tax households, the persons on one tax declaration, not in households: two "
-            "partners who are not married count twice, a student on the declaration of their parents does "
-            "not count.",
+            "partners who are neither married nor in a PACS count twice, an adult child on the "
+            "declaration of their parents does not count.",
             "Les résultats sont en foyers fiscaux, c'est-à-dire les personnes d'une même déclaration de "
             "revenus, et non en ménages : deux partenaires ni mariés ni pacsés comptent pour deux, un "
-            "étudiant rattaché à ses parents ne compte pas.",
+            "enfant majeur rattaché à ses parents ne compte pas.",
         ),
         "tax_reform.income": Text(
-            "income is the reference tax income (revenu fiscal de référence). disposable_income is this "
-            "income minus the income tax: benefits, social contributions and tax credits are not in it. "
-            "income_tax has in it the flat tax of 12.8 % on capital income, and the contribution on high "
-            "incomes.",
-            "income est le revenu fiscal de référence. disposable_income est ce revenu moins l'impôt sur le "
-            "revenu : les prestations, les cotisations sociales et les crédits d'impôt n'y sont pas. "
-            "income_tax comprend le prélèvement forfaitaire de 12,8 % sur les revenus du capital et la "
-            "contribution exceptionnelle sur les hauts revenus.",
+            "The column income holds the reference tax income (revenu fiscal de référence). "
+            "disposable_income is this income minus the income tax: benefits, social contributions and "
+            "tax credits are not counted. income_tax includes the flat tax of 12.8 % on capital income, "
+            "and the contribution on high incomes.",
+            "La colonne income contient le revenu fiscal de référence. disposable_income est ce revenu "
+            "moins l'impôt sur le revenu : les prestations, les cotisations sociales et les crédits "
+            "d'impôt ne sont pas comptés. income_tax comprend le prélèvement forfaitaire de 12,8 % sur "
+            "les revenus du capital et la contribution exceptionnelle sur les hauts revenus.",
         ),
         "tax_reform.behaviour": Text(
             "Nobody works, declares or gives more or less because of the reform.",
-            "Personne ne travaille, ne déclare ni ne donne plus ou moins à cause de la réforme.",
+            "La réforme ne change pas les comportements : personne ne travaille, ne déclare ni ne donne "
+            "plus ou moins.",
         ),
     }

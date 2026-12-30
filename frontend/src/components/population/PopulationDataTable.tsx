@@ -151,7 +151,7 @@ export function PopulationDataTable({ rows, columns, totalRows, values = NO_LABE
 
   const { pageIndex, pageSize } = pagination;
   const filteredCount = table.getFilteredRowModel().rows.length;
-  const fromRow = pageIndex * pageSize + 1;
+  const fromRow = Math.min(pageIndex * pageSize + 1, filteredCount);
   const toRow = Math.min((pageIndex + 1) * pageSize, filteredCount);
 
   return (
@@ -215,10 +215,9 @@ export function PopulationDataTable({ rows, columns, totalRows, values = NO_LABE
       {/* Pagination footer */}
       <div className="flex shrink-0 items-center justify-between border-t border-slate-200 bg-white px-4 py-2">
         <span className="text-xs text-slate-500">
-          {t.table.shown(
-            formatNumber(fromRow), formatNumber(toRow), formatNumber(filteredCount),
-            filteredCount === totalRows ? null : formatNumber(totalRows),
-          )}
+          {t.table.shown(formatNumber(fromRow), formatNumber(toRow), formatNumber(filteredCount))}
+          {rows.length < totalRows ? t.table.amongFirst(formatNumber(rows.length), formatNumber(totalRows)) : null}
+          {rows.length === totalRows && filteredCount < totalRows ? t.table.amongAll(formatNumber(totalRows)) : null}
         </span>
         <div className="flex items-center gap-2">
           <Button

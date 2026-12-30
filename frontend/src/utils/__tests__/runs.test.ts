@@ -17,7 +17,7 @@ it.each<[string, Partial<ResultListItem>, string[]]>([
   ["the minute", { timestamp: "2026-03-08T08:26:10" }, ["My tax (Mar 08, 2026, 08:25 AM)", "My tax (Mar 08, 2026, 08:26 AM)"]],
   ["the second", { timestamp: "2026-03-08T08:25:11" }, ["My tax (Mar 08, 2026, 08:25:10 AM)", "My tax (Mar 08, 2026, 08:25:11 AM)"]],
 ])("two runs of the same name are told apart by %s when it is what differs", (_what, other, titles) => {
-  expect(distinctTitles([mockRun({ timestamp: AT }), mockRun({ timestamp: AT, ...other })])).toEqual(titles);
+  expect(distinctTitles([mockRun({ timestamp: AT }), mockRun({ timestamp: AT, ...other })], [])).toEqual(titles);
 });
 
 it("the line of a run says the choices of step 3 that are not the usual ones", () => {

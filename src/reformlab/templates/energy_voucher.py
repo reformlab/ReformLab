@@ -15,7 +15,8 @@ server give the number of vouchers sent next to ours.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
+from itertools import pairwise
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -24,6 +25,7 @@ import pyarrow.compute as pc
 
 from reformlab.data.weights import WEIGHT_COLUMN, numbers, unit_of
 from reformlab.templates.exceptions import PolicyError
+from reformlab.templates.parameters import Parameter
 from reformlab.text import Refusal, Text, listed, number
 
 if TYPE_CHECKING:
@@ -64,68 +66,90 @@ _TAKE_UP = Text(
     "une partie d'entre eux doit le demander.",
 )
 
+_CEILINGS = Text("Ceilings of income", "Plafonds de revenu")
+_PER_UNIT = Text("EUR per year and consumption unit", "€ par an et par unité de consommation")
+_PER_YEAR = Text("EUR per year", "€ par an")
+_SIZES = (
+    Text("1 person", "1 personne"),
+    Text("2 or 3 persons", "2 ou 3 personnes"),
+    Text("4 persons or more", "4 personnes ou plus"),
+)
+_RANKS = (Text("1st", "1er"), Text("2nd", "2e"), Text("3rd", "3e"), Text("4th", "4e"))
+_BANDS = (
+    Text("under the 1st ceiling", "sous le 1er plafond"),
+    *(
+        Text(f"from the {low.en} to the {high.en} ceiling", f"du {low.fr} au {high.fr} plafond")
+        for low, high in pairwise(_RANKS)
+    ),
+)
 
-# What a user may write. They catch a typing mistake, such as 150 for 150 %, and have no source. The shipped
-# populations put together the households above the highest ceiling: another one would give a wrong number.
-_HIGHEST = {"multiplier": 10.0, "ceiling": 20_000.0, "amount": 10_000.0}
+# What a user can change. The bounds catch a typing mistake, except that of the ceilings: the shipped
+# populations put together the households above it, so a higher ceiling would give a wrong number.
+VOUCHER_PARAMETERS = (
+    *(
+        Parameter(
+            f"ceiling_{rank}", _CEILINGS, Text(f"{name.en} ceiling", f"{name.fr} plafond"), _PER_UNIT,
+            ceiling, 0, 20_000, LAW_SOURCE,
+        )
+        for rank, (name, ceiling) in enumerate(zip(_RANKS, CEILINGS, strict=True), start=1)
+    ),
+    *(
+        Parameter(
+            f"amount_{size}_{band}", Text(f"Amounts, {persons.en}", f"Montants, {persons.fr}"),
+            Text(f"{persons.en}, {income.en}", f"{persons.fr}, {income.fr}"), _PER_YEAR,
+            amount, 0, 10_000, LAW_SOURCE,
+        )
+        for size, (persons, line) in enumerate(zip(_SIZES, AMOUNTS, strict=True), start=1)
+        for band, (income, amount) in enumerate(zip(_BANDS, line, strict=True), start=1)
+    ),
+)  # fmt: skip
+WHY_NO_OTHER = Text(
+    "Only the ceilings of income and the amounts of the voucher can take another value. The number of each "
+    "year multiplies the amounts",
+    "Seuls les plafonds de revenu et les montants du chèque peuvent prendre une autre valeur. Le nombre de "
+    "chaque année multiplie les montants",
+)
+_HIGHEST_MULTIPLIER = 10.0  # catches a typing mistake, such as 150 for 150 %
 
 
-def check_scale(
-    multipliers: Mapping[int, float], ceilings: Sequence[float], amounts: Sequence[Sequence[float]]
-) -> None:
-    """Refuse a scale that does not have the form of the law, or a number out of its bounds.
+def scale(changes: Mapping[str, float]) -> dict[str, float]:
+    """Return every ceiling and amount by name: the new value, or the one in force."""
+    return {one.name: changes.get(one.name, one.in_force) for one in VOUCHER_PARAMETERS}
+
+
+def check_scale(multipliers: Mapping[int, float], changes: Mapping[str, float]) -> None:
+    """Refuse ceilings that are not in order, or a number of a year that is out of its bounds.
 
     Raises:
-        PolicyError: With what is wrong, and the form or the bounds.
+        PolicyError: With what is wrong, and what to give.
     """
     what = Text(
         "The scale of the energy voucher cannot be used", "Le barème du chèque énergie est inutilisable"
     )
-    if len(ceilings) != 4 or [len(line) for line in amounts] != [4, 4, 4]:
+    ceilings = [*scale(changes).values()][: len(CEILINGS)]
+    if ceilings != sorted(ceilings):
+        given = listed([number(ceiling, ",.12g") for ceiling in ceilings])
         raise PolicyError(
             what,
             Text(
-                "It needs 4 ceilings of income, and 3 lines of 4 amounts: one line per size of the tax "
-                "household, one amount under each ceiling",
-                "Il faut 4 plafonds de revenu, et 3 lignes de 4 montants : une ligne par taille du foyer "
-                "fiscal, un montant sous chaque plafond",
+                f"The ceilings are {given.en}: none can be below the one before",
+                f"Les plafonds sont {given.fr} : aucun ne peut être inférieur au précédent",
             ),
-            Text(
-                "Start from the scale in force and change its numbers",
-                "Partez du barème en vigueur et changez ses nombres",
-            ),
+            Text("Give them from the lowest to the highest", "Donnez-les du plus bas au plus haut"),
+            invalid_fields=("policy.changes",),
         )
-    if not all(low < high for low, high in zip((0.0, *ceilings), ceilings, strict=False)):
-        given = listed([number(ceiling, ",g") for ceiling in ceilings])
-        raise PolicyError(
-            what,
-            Text(
-                f"The ceilings are {given.en}: each one must be above the one before, and the first above 0",
-                f"Les plafonds sont {given.fr} : chacun doit dépasser le précédent, et le premier dépasser 0",
-            ),
-            Text("Write them from the lowest to the highest", "Écrivez-les du plus bas au plus haut"),
-        )
-    words = {
-        "multiplier": Text(
-            "a number that multiplies the amounts of a year", "nombre qui multiplie les montants d'une année"
-        ),
-        "ceiling": Text("a ceiling of income", "plafond de revenu"),
-        "amount": Text("an amount of a voucher", "montant d'un chèque"),
-    }
-    given_numbers = {"multiplier": multipliers.values(), "ceiling": ceilings, "amount": np.ravel(amounts)}
-    for name, values in given_numbers.items():
-        highest = _HIGHEST[name]
-        for value in values:
-            if not 0 <= value <= highest:  # also refuses what is not a number
-                wrong, most = number(value, ",g"), number(highest, ",g")
-                raise PolicyError(
-                    what,
-                    Text(
-                        f"{wrong.en} is out of bounds for {words[name].en}",
-                        f"{wrong.fr} est hors limites pour un {words[name].fr}",
-                    ),
-                    Text(f"Give a number from 0 to {most.en}", f"Donnez un nombre de 0 à {most.fr}"),
-                )
+    for year, multiplier in multipliers.items():
+        if not 0 <= multiplier <= _HIGHEST_MULTIPLIER:  # also refuses what is not a number
+            wrong, most = number(multiplier, ",.12g"), number(_HIGHEST_MULTIPLIER, "g")
+            raise PolicyError(
+                what,
+                Text(
+                    f"{wrong.en} is out of bounds for the number that multiplies the amounts of {year}",
+                    f"{wrong.fr} est hors limites pour le nombre qui multiplie les montants de {year}",
+                ),
+                Text(f"Give a number from 0 to {most.en}", f"Donnez un nombre de 0 à {most.fr}"),
+                invalid_fields=("policy.rate_schedule",),
+            )
 
 
 def simulate_energy_voucher(
@@ -193,8 +217,10 @@ def simulate_energy_voucher(
             Text("Correct these rows of the population", "Corrigez ces lignes de la population"),
         )
     size = np.digitize(units, (1 + 1e-9, 2 - 1e-9))  # 1 unit, between 1 and 2, 2 or more
-    band = np.digitize(tax_income / units, policy.ceilings)  # an income on a ceiling is not under it
-    amounts = np.column_stack((policy.amounts, np.zeros(len(policy.amounts))))
+    values = np.array([*scale(policy.changes).values()])
+    ceilings, amounts = values[: len(CEILINGS)], values[len(CEILINGS) :].reshape(len(AMOUNTS), -1)
+    band = np.digitize(tax_income / units, ceilings)  # an income on a ceiling is not under it
+    amounts = np.column_stack((amounts, np.zeros(len(amounts))))
     voucher = policy.rate_schedule[year] * amounts[size, band]
     households = pa.table(
         {

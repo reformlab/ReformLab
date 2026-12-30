@@ -3,27 +3,45 @@
 /** How the effects of a run, and their range, are read and written on screen. */
 
 import type { EffectsResponse, Policy, SensitivityResponse } from "@/api/types";
-import { say, t } from "@/language";
+import { say, t, textsOf } from "@/language";
 import type { Tenths } from "@/language/en";
 import { formatCurrency, formatRate, formatTotal } from "@/utils/formatters";
-import { FUELS, fuelsOf, fuelsText, listText } from "@/utils/policies";
+import { FUELS, fuelsOf, fuelsText, kindsOf, listText } from "@/utils/policies";
 
 export type Range = [low: number, high: number];
-export type RangeColumn = "revenue" | "budget" | `mean_effect_d${number}`;
+/** The cost is the budget seen from the other side. */
+export type RangeColumn = "revenue" | "budget" | "cost" | "entitled_households" | `mean_effect_d${number}`;
+
+/** The words for the effects of a run: a reform of the income tax and an energy voucher have some of their own. */
+export function wordsOf({ unit, compared_with, policy_types }: EffectsResponse["metadata"]): typeof t.effects {
+  const words = textsOf(unit).effects;
+  if (compared_with === "tax_law") return { ...words, ...t.taxReform.effects };
+  const { tax, voucher } = kindsOf(policy_types);
+  return { ...words, ...(voucher ? t.voucher.effects : {}), ...(voucher && !tax ? t.voucher.alone : {}) };
+}
 
 /**
  * What the effects start from, what this leaves out, and the fuels that `policies` tax when it is not all of them.
  * Without policies (several runs, or an old one that did not record them), the text holds for any.
  */
-export function startingPoint({ compared_with, current_law_rate }: EffectsResponse["metadata"], policies: Policy[] = []): string {
+export function startingPoint(
+  { compared_with, current_law_rate, policy_types }: Pick<EffectsResponse["metadata"], "compared_with" | "current_law_rate" | "policy_types">,
+  policies: Policy[] = [],
+): string {
+  if (compared_with === "tax_law") return t.taxReform.start;
   const known = policies.length > 0;
+  const { tax, voucher } = kindsOf(policy_types);
+  if (!tax) return compared_with === "no_carbon_tax" ? t.voucher.noneStart : t.voucher.todayStart;
   const [taxed, untaxed] = [fuelsText(fuelsOf(policies)), known ? fuelsOf(policies, false) : []];
   const some = untaxed.length > 0;
   return (compared_with === "no_carbon_tax"
-    ? [t.effects.noTaxStart, ...(some ? [t.effects.onlyTax(taxed)] : [])]
+    ? [voucher ? t.voucher.neitherStart : t.effects.noTaxStart, ...(some ? [t.effects.onlyTax(taxed)] : [])]
     : [
       t.effects.todayStart(formatRate(current_law_rate ?? 0), fuelsText(FUELS)),
-      known ? t.effects.replaced : t.effects.replacedEverywhere,
+      ...(voucher ? [t.voucher.alsoToday] : []),
+      voucher
+        ? known ? t.voucher.bothReplaced : t.voucher.eachReplaces
+        : known ? t.effects.replaced : t.effects.replacedEverywhere,
       ...(some ? [t.effects.onlyTaxNow(taxed, fuelsText(untaxed))] : []),
       t.effects.laterRises,
     ]).join(" ");
@@ -55,7 +73,8 @@ export function rangeText(range: Range | null, format: (value: number) => string
 /** The value of each variant of the inputs, for one year. */
 function byVariant(sensitivity: SensitivityResponse, column: RangeColumn, year: number): Map<string, number> {
   const { data } = sensitivity;
-  return new Map(data.variant.flatMap((variant, i) => (data.year[i] === year ? [[variant, data[column][i]] as const] : [])));
+  const value = (i: number) => (column === "cost" ? -data.budget[i] : data[column][i] ?? 0);
+  return new Map(data.variant.flatMap((variant, i) => (data.year[i] === year ? [[variant, value(i)] as const] : [])));
 }
 
 const ends = (values: number[]): Range | null => (values.length > 0 ? [Math.min(...values), Math.max(...values)] : null);
@@ -114,13 +133,13 @@ export function whoPays(
   year: number,
   tenths: { group: string; effect: number; range: Range | null }[],
   budget: number | null,
+  words = t.effects,
 ): string {
   const which = (test: (row: (typeof tenths)[number]) => boolean) => tenths.filter(test).map((row) => Number(row.group));
   const gain = which((row) => Math.round(row.effect) > 0);
   const lose = which((row) => Math.round(row.effect) < 0);
   const unsure = which(({ range }) => range !== null && Math.round(range[0]) < 0 && Math.round(range[1]) > 0);
 
-  const words = t.effects;
   let answer = words.noneChanges;
   if (gain.length === tenths.length) answer = words.allGain(budget !== null && budget < 0);
   else if (lose.length === tenths.length) answer = words.allLose(budget !== null && budget > 0);

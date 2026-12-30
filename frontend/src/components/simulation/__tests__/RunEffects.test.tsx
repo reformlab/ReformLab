@@ -16,6 +16,11 @@ import { RunEffects } from "@/components/simulation/RunEffects";
 import type { EffectsResponse, GroupColumn, SensitivityResponse } from "@/api/types";
 
 const [UNCHANGED, DECLARED] = [text("Inputs unchanged"), text("Energy use as declared")];
+/** Only a reform of the income tax shows how many gain and lose. */
+const nobody = (rows: number) => {
+  const [zero, none] = [Array.from({ length: rows }, () => 0), Array.from({ length: rows }, () => null)];
+  return { winners: zero, losers: zero, mean_gain: none, mean_loss: none };
+};
 // Two tenths and two years; the second year doubles the first.
 const effects: EffectsResponse = {
   data: {
@@ -24,14 +29,20 @@ const effects: EffectsResponse = {
     households: [20_000_000, 10_000_000, 10_000_000, 20_000_000, 10_000_000, 10_000_000],
     mean_income: [30_000, 20_000, 40_000, 30_000, 20_000, 40_000],
     mean_effect: [0, 80, -80, 0, 160, -160],
+    ...nobody(6),
     revenue: [5.5e9, 5.5e9, 5.5e9, 11e9, 11e9, 11e9],
+    spending: Array.from({ length: 6 }, () => null),
     budget: [-2.1e9, -2.1e9, -2.1e9, 3.2e9, 3.2e9, 3.2e9],
   },
   metadata: {
     population_name: text("French households, 2017"),
     population_years: [2017],
     weighted: true,
+    unit: "household",
+    official_cost: null,
+    policy_types: ["carbon_tax"],
     compared_with: "current_law",
+    energy_voucher: null,
     current_law_rate: 44.6,
     investment_decisions: false,
     tenths_by: "income",
@@ -47,6 +58,7 @@ const sensitivity: SensitivityResponse = {
     source: ["population file", "S1", "population file", "S1"].map((source) => text(source)),
     revenue: [5.5e9, 4.6e9, 11e9, 9.2e9],
     budget: [-2.1e9, -1.7e9, 3.2e9, 2.6e9],
+    entitled_households: [null, null, null, null],
     mean_effect_d0: [0, 0, 0, 0],
     mean_effect_d1: [80, 65, 160, 130],
     mean_effect_d2: [-80, -65, -160, -130],
@@ -145,6 +157,7 @@ describe("RunEffects", () => {
         households: groups.map((decile) => (decile === 0 ? 100 : 10)),
         mean_income: groups.map(() => 30_000),
         mean_effect: groups.map(() => -80),
+        ...nobody(11),
         revenue: groups.map(() => 8_000),
         budget: groups.map(() => 8_000),
       },

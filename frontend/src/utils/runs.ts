@@ -2,21 +2,21 @@
 // Copyright 2026 Lucas Vivier
 /** What the screen calls a run. Everything is read in the run: the scenario or the library may have changed since. */
 
-import type { ResultListItem } from "@/api/types";
+import type { ResultListItem, Template } from "@/api/types";
 import { say, t } from "@/language";
 import { formatTimestamp } from "@/utils/formatters";
-import { policiesText } from "@/utils/policies";
+import { pointOf, policiesText } from "@/utils/policies";
 
-/** What a run computed: its policies, with their rates and their fuels. */
-export const computedText = (run: ResultListItem): string =>
-  policiesText(run.policies, { startYear: run.start_year, endYear: run.end_year });
+/** What a run computed: its policies, with their rates and their fuels, or with the values they change. */
+export const computedText = (run: ResultListItem, templates: Template[]): string =>
+  policiesText(run.policies, { startYear: run.start_year, endYear: run.end_year }, templates);
 
 export const runTitle = (run: ResultListItem): string =>
-  say(run.portfolio_name ?? "") || computedText(run) || t.runs.noName;
+  say(run.portfolio_name ?? "") || computedText(run, []) || t.runs.noName;
 
 /** What a run computed, when its title does not already say it. */
-export const underTitle = (run: ResultListItem): string | null => {
-  const computed = computedText(run);
+export const underTitle = (run: ResultListItem, templates: Template[]): string | null => {
+  const computed = computedText(run, templates);
   return computed && computed !== runTitle(run) ? computed : null;
 };
 
@@ -28,7 +28,9 @@ const populationText = (run: ResultListItem): string =>
 /** The choices of step 3 that are not the usual ones. */
 const choicesOf = (run: ResultListItem): string[] => [
   ...(run.investment_decisions ? [t.runs.purchases] : []),
-  ...(run.compare_with === "no_carbon_tax" ? [t.runs.noTax] : []),
+  ...(run.compare_with === "no_carbon_tax"
+    ? [t.runs.comparedWith(t.points[pointOf(run.compare_with, run.policies.map(({ policy_type }) => policy_type))])]
+    : []),
 ];
 
 /** The population, the years simulated, the choices of step 3 and when the run was made. */
@@ -52,10 +54,10 @@ const DETAILS: ((run: ResultListItem) => string)[] = [
 ];
 
 /** A title for each run that no other one has: with what it computed, or else with the first detail that differs. */
-export function distinctTitles(runs: ResultListItem[]): string[] {
+export function distinctTitles(runs: ResultListItem[], templates: Template[]): string[] {
   const forms = [
     runTitle,
-    (run: ResultListItem) => [runTitle(run), underTitle(run)].filter(Boolean).join(t.colon),
+    (run: ResultListItem) => [runTitle(run), underTitle(run, templates)].filter(Boolean).join(t.colon),
     ...DETAILS.map((detail) => (run: ResultListItem) => `${runTitle(run)}${detail(run) && ` (${detail(run)})`}`),
   ];
   const alone = (form: (run: ResultListItem) => string, run: ResultListItem) =>

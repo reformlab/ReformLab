@@ -359,8 +359,17 @@ def test_a_setting_that_a_run_would_ignore_is_refused(api: TestClient) -> None:
     tax = _add_template(api, "carbon-tax-flat-no-redistribution")
     response = _launch(api, resolution_strategy="max", **_composed([tax, tax]))
     assert response.status_code == 422
-    assert response.json()["why"]["en"] == "resolution_strategy: Extra inputs are not permitted"
+    assert response.json()["why"] == {
+        "en": "resolution_strategy: Extra inputs are not permitted",
+        "fr": "resolution_strategy : ce champ n'existe pas",
+    }
     assert response.json()["what"]["en"] and response.json()["fix"]["en"]
+
+    wrong = _launch(api, seed="a", keep="all", investment_decisions=3, **_composed([tax]))
+    assert wrong.json()["why"]["fr"] == (
+        "seed : il faut un nombre entier ; investment_decisions : il faut true ou false ; "
+        "keep : il faut 'households' ou 'groups'"
+    )
 
     composed = _composed([tax])
     composed["policies"][0]["rate_schedul"] = {"2026": 500}

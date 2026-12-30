@@ -50,7 +50,8 @@ from reformlab.interfaces.api import ScenarioConfig, run_scenario  # noqa: E402
 
 YEAR = 2021
 # The scale of 2025 with the ceilings of 2021: the amounts are the same
-SCALE_OF_2021 = {"rate_schedule": {YEAR: 1.0}, "ceilings": CEILINGS_2021}
+CHANGES = {f"ceiling_{rank}": ceiling for rank, ceiling in enumerate(CEILINGS_2021, start=1)}
+SCALE_OF_2021 = {"rate_schedule": {YEAR: 1.0}, "changes": CHANGES}
 _PUBLISHERS = {"L": "DREES", "M": "Cour des comptes, a model"}
 _LABELS = {
     "households": "Households entitled to the voucher",

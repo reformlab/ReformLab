@@ -18,7 +18,7 @@ The formula is in `templates/carbon_tax/compute.py`, and the emission factors wi
 
 ## Income tax: simulated with OpenFisca
 
-`income-tax-cut-2020` is the cut of the finance law for 2020, on the incomes of 2019. It needs a population of tax households, such as `fr-foyers-2019`, and is simulated alone. `templates/tax_benefit.py` lists the parameters that a user can change, with their unit and bounds. The bounds are ours, without a source.
+`income-tax-cut-2020` is the cut of the finance law for 2020, on the incomes of 2019. It needs a population of tax households, such as `fr-foyers-2019`, and is simulated alone. `templates/tax_benefit.py` lists the parameters that a user can change, with their unit and bounds. The bounds are ours, without a source. `official_cost` gives what the State expected the reform to cost: results are compared with it, as long as the values are those of the file.
 
 ## Energy voucher: simulated
 

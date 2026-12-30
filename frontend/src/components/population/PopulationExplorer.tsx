@@ -33,6 +33,7 @@ export function PopulationExplorer({ populationId, firstTab = "table", onBack }:
   const preview = usePopulationPreview(populationId);
   const profile = usePopulationProfile(populationId);
   const crosstab = usePopulationCrosstab(populationId, pair?.colA ?? null, pair?.colB ?? null, pair?.count);
+  const meanings = Object.fromEntries((preview.data?.columns ?? []).map(({ name, description }) => [name, say(description ?? "")]));
 
   return (
     <div className="flex h-full flex-col">
@@ -69,6 +70,7 @@ export function PopulationExplorer({ populationId, firstTab = "table", onBack }:
             {(data) => (
               <PopulationProfiler
                 profile={data}
+                meanings={meanings}
                 values={population.data?.values}
                 crosstab={crosstab}
                 onCrosstabRequest={(colA, colB, count) => { setPair({ colA, colB, count }); }}
@@ -85,6 +87,7 @@ export function PopulationExplorer({ populationId, firstTab = "table", onBack }:
                 households={population.data?.households ?? null}
                 unit={population.data?.unit ?? "household"}
                 profile={data}
+                meanings={meanings}
               />
             )}
           </DatasetView>

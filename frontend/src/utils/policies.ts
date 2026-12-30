@@ -2,10 +2,10 @@
 // Copyright 2026 Lucas Vivier
 /** The policies of a scenario: made from a template, told in words, and as the server receives them. */
 
-import type { Policy, PortfolioPolicyRequest, Template } from "@/api/types";
+import type { Parameter, Policy, PopulationLibraryItem, PortfolioPolicyRequest, StartingPoint, Template, Unit } from "@/api/types";
 import { both, say, t } from "@/language";
 import type { RunSettings } from "@/types/workspace";
-import { formatExact, formatPercent, formatRate } from "@/utils/formatters";
+import { formatExact, formatPercent, formatRate, toPercent } from "@/utils/formatters";
 
 export type Years = Pick<RunSettings, "startYear" | "endYear">;
 
@@ -15,8 +15,8 @@ export const FUELS: readonly Fuel[] = ["transport_fuel", "heating_fuel", "natura
 
 const TENTHS = Array.from({ length: 10 }, (_, i) => `decile_${i + 1}`);
 
-/** Whether the screen has the fields to change the policies of this type. */
-export const hasForm = (type: string): boolean => type === "carbon_tax";
+/** The voucher is not here: the screen does not have the fields to change it yet. */
+export const hasForm = (type: string): boolean => ["carbon_tax", TAX_REFORM].includes(type);
 
 /** A new policy with the values of a template, and a name that no other policy of the scenario has. */
 export function policyFromTemplate({ name, type, default_policy }: Template, others: Policy[]): Policy {
@@ -27,6 +27,78 @@ export function policyFromTemplate({ name, type, default_policy }: Template, oth
   while (taken.has(numbered())) number++;
   return { name: both(numbered), policy_type: type, rate_schedule, parameters };
 }
+
+/**
+ * A reform of the income tax. It is simulated alone, for the only year whose incomes are known, on tax households:
+ * the server refuses anything else.
+ */
+const TAX_REFORM = "tax_benefit";
+export const isTaxReform = (policies: Pick<Policy, "policy_type">[]): boolean =>
+  policies.some(({ policy_type }) => policy_type === TAX_REFORM);
+
+/** Which policies of households a run has. One that did not record them had carbon taxes. */
+export const kindsOf = (types: string[]): { tax: boolean; voucher: boolean } => ({
+  tax: types.length === 0 || types.includes("carbon_tax"),
+  voucher: types.includes("energy_voucher"),
+});
+
+/** What the effects of these policies start from: without them, the words depend on what they are. */
+export function pointOf(compared: StartingPoint, types: string[]): keyof typeof t.points {
+  const { tax, voucher } = kindsOf(types);
+  if (compared !== "no_carbon_tax" || !voucher) return compared;
+  return tax ? "no_tax_nor_voucher" : "no_voucher";
+}
+
+/** Whether a policy of this type can join these ones. */
+export const canJoin = (policy_type: string, policies: Policy[]): boolean =>
+  policies.length === 0 || !isTaxReform([...policies, { policy_type }]);
+
+/** What the rows of a population must stand for with these policies. */
+export const unitFor = (policies: Policy[]): Unit => (isTaxReform(policies) ? "tax_household" : "household");
+
+/** Why these policies cannot be simulated on a population, or null. */
+export function whyNotOn({ unit }: Pick<PopulationLibraryItem, "unit">, policies: Policy[]): string | null {
+  return policies.length === 0 || unit === unitFor(policies) ? null : t.populations.wrongUnit[unit];
+}
+
+/** The values of the law that a policy changes, by name. Null for one that was typed and cannot be read. */
+export type Changes = Record<string, number | null>;
+export const changesOf = ({ parameters }: Policy): Changes => (parameters.changes ?? {}) as Changes;
+
+/** What a user can change in a policy. */
+export const parametersOf = ({ policy_type }: Pick<Policy, "policy_type">, templates: Template[]): Parameter[] =>
+  templates.find(({ type }) => type === policy_type)?.parameters ?? [];
+
+/**
+ * A reform of the income tax with these values. A reform of the list has its name and its source as long as it has its
+ * very values: any other one is the choice of the user.
+ */
+export function taxReformWith(changes: Changes, templates: Template[]): Policy {
+  const written = (some: unknown) => JSON.stringify(Object.entries(some as Changes).sort());
+  const known = templates.find(({ type, default_policy }) =>
+    type === TAX_REFORM && written(default_policy.changes) === written(changes));
+  return known
+    ? policyFromTemplate(known, [])
+    : { name: both(() => t.policies.fromLaw), policy_type: TAX_REFORM, rate_schedule: {}, parameters: { changes } };
+}
+
+export const isOutOfBounds = ({ lowest, highest }: Parameter, value: number): boolean => value < lowest || value > highest;
+
+/** "11 %" or "10 064". */
+export const figureText = ({ percent }: Parameter, value: number): string =>
+  (percent ? t.percent(formatExact(toPercent(value))) : formatExact(value));
+
+/** "11 %", or "10 064 € de revenu imposable par part". */
+export const valueText = (parameter: Parameter, value: number): string =>
+  figureText(parameter, value) + (parameter.percent ? "" : `\u00a0${say(parameter.unit)}`);
+
+/** "Taux de la 1re tranche imposée : 11 % au lieu de 14 %", for each value changed. */
+const changesText = (policy: Policy, parameters: Parameter[]): string[] =>
+  parameters.flatMap((parameter) => {
+    const value = changesOf(policy)[parameter.name];
+    if (value === undefined || value === null) return [];
+    return [t.policies.changed(say(parameter.label), figureText(parameter, value), valueText(parameter, parameter.in_force))];
+  });
 
 /** What a run and a saved set send to the server. */
 export function policiesRequest(policies: Policy[]): PortfolioPolicyRequest[] {
@@ -68,9 +140,13 @@ export const fuelsOf = (policies: Policy[], taxed = true): Fuel[] =>
 /** "motor fuels and natural gas". */
 export const fuelsText = (fuels: readonly Fuel[]): string => listText(fuels.map((fuel) => t.theFuels[fuel])) || t.noFuel;
 
-/** "Carbon tax, €80 per tonne on motor fuels". Fuels are only named when some are left out. */
-export const policiesText = (policies: Policy[], years: Years): string =>
+/**
+ * "Carbon tax, €80 per tonne on motor fuels". Fuels are only named when some are left out. A reform of the income tax
+ * is the values it changes when `templates` say what they are, or else its name.
+ */
+export const policiesText = (policies: Policy[], years: Years, templates: Template[] = []): string =>
   policies.map((policy) => {
+    if (isTaxReform([policy])) return changesText(policy, parametersOf(policy, templates)).join(" · ") || say(policy.name);
     if (!hasForm(policy.policy_type)) return say(policy.name);
     const only = fuelsOf([policy], false).length > 0;
     return t.policies.withRate(say(policy.name), rateText(policy, years), only ? fuelsText(fuelsOf([policy])) : null);
@@ -89,8 +165,10 @@ function revenueText(redistribution: string, shares: Record<string, unknown>): s
   return redistribution === "progressive_dividend" ? t.policies.paidBackByTenth(byTenth(shares)) : t.policies.unknownUse(redistribution);
 }
 
-/** How a carbon tax changes with fuels and with income, and what becomes of its revenue. */
-export function policyText({ policy_type, parameters }: Policy): string[] {
+/** How a carbon tax changes with fuels and with income, and what becomes of its revenue; or what a reform changes. */
+export function policyText(policy: Policy, templates: Template[] = []): string[] {
+  const { policy_type, parameters } = policy;
+  if (isTaxReform([policy])) return changesText(policy, parametersOf(policy, templates));
   if (!hasForm(policy_type)) return [t.policies.noForm];
   const exemptions = (parameters.exemptions ?? []) as { category?: string; rate_reduction?: number }[];
   const thresholds = (parameters.thresholds ?? []) as Record<string, unknown>[];

@@ -21,7 +21,7 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 7 | Refaire des études à données ouvertes | Fait |
 | 8 | Un écran clair pour une administration | Fait |
 | 8 bis | L'écran en français et en anglais, avec un bouton | Écrit, juge en cours |
-| 9 | Une réforme fiscale hors environnement, pour valider la plateforme | En cours |
+| 9 | Une réforme fiscale hors environnement, pour valider la plateforme | Calcul accepté ; écran fait, à juger |
 | 10 | Chèque énergie, seul ou avec une taxe carbone | Calcul écrit, écran à faire |
 | 10 bis | Un seul cadre de décision : options, barrières, préférences | Étape 1 faite, étapes 2 et 3 en cours |
 | 10 ter | Fabriquer des ménages synthétiques à partir de tableaux agrégés | Étude faite, code en cours |
@@ -97,7 +97,7 @@ Lucas demande au moins 12 heures de travail sans lui : « si jamais tu es bloqu�
 
 Un travail bloqué : écrire ici pourquoi, puis passer à un autre de la liste.
 
-Le travail en cours de chaque agent est sauvegardé toutes les 20 minutes dans une branche `claude/wip-…` (accord de Lucas). Elles se fusionnent dans la branche de travail quand leur lot est fini. Le cloud n'a pas le droit de supprimer une branche (refus 403) : celles qui sont fusionnées restent, à supprimer par Lucas sur GitHub. Déjà fusionnées : `claude/wip-openfisca`, `claude/wip-decisions`. Ne pas en ouvrir de pull request vers `master`.
+Le travail en cours de chaque agent est sauvegardé toutes les 20 minutes dans une branche `claude/wip-…` (accord de Lucas). Elles se fusionnent dans la branche de travail quand leur lot est fini. Le cloud n'a pas le droit de supprimer une branche (refus 403) : celles qui ne servent plus restent, à supprimer par Lucas sur GitHub : d'abord `claude/wip-decisions-code`, puis `claude/wip-openfisca`, `claude/wip-decisions`, `claude/wip-corrections-8bis`, `claude/wip-synthetic`. Aucun fichier de données tiré de `fr-households-2019`, même en moyennes, ne part dans le dépôt : ni commit, ni sauvegarde. Ne pas en ouvrir de pull request vers `master`.
 
 ### Le juge
 
@@ -260,12 +260,14 @@ L'enquête espagnole (170 Mo) se télécharge : son test ne tourne que dans `che
 
 ### Lot 9. Une réforme fiscale hors environnement
 
-Demande de Lucas : montrer que la plateforme n'est pas liée au carbone. **Le calcul est fait et accepté par un juge ; l'écran reste à écrire, après le lot 8 bis.** Méthode : `design/lot-9.md`.
+Demande de Lucas : montrer que la plateforme n'est pas liée au carbone. **Le calcul est fait et accepté par un juge ; l'écran est écrit dans les deux langues, reste à le juger avec un vrai calcul lancé depuis le navigateur.** Méthode : `design/lot-9.md`.
 
 - **La réforme** : baisse de l'impôt sur le revenu de 2020, calculée par OpenFisca sur `fr-foyers-2019` (153 761 types de foyers fiscaux faits de données ouvertes).
 - **La loi est exacte** : les neuf familles du rapport du Sénat sont retrouvées à un euro près.
 - **Le chiffrage est approché** : coût de 5 513 M€ pour 5 040 publiés (+9,4 %, tolérance 10 %), gagnants +6,3 %, gain moyen +1,5 %. Écrire « comparé à un chiffrage officiel, écart de 9 % », jamais « validé ».
 - **Ne pas conclure** sur le niveau de l'impôt (+25 %), les hauts revenus ni les familles nombreuses. Les quelques foyers perdants sont un artefact de la population.
+
+`reform-run.json` et `reform-answers.json`, que lisent les tests de l'écran, se réenregistrent avec `REFORMLAB_RECORD=1` et le test d'intégration `reads_its_effects`.
 
 **Fini quand** : la réforme se choisit et se lit à l'écran, dans les deux langues, avec ses écarts.
 

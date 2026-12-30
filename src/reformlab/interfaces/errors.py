@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from reformlab.data.weights import ROW_STANDS_FOR, Unit
 from reformlab.text import Refusal, Text, listed, number
 
 if TYPE_CHECKING:
@@ -64,20 +65,25 @@ class GroupingRefused(Refusal):
     """The results cannot be grouped as asked. Raised before the run starts."""
 
 
-class HouseholdsNotKept(SimulationError):
-    """What is asked needs every household, and the run only kept its results by group."""
+RUN_AGAIN = Text("Run the simulation again", "Relancez la simulation")
 
-    def __init__(self, need: Text, columns: Sequence[str]) -> None:
-        kept = listed([Text("year", "année"), Text("tenth of households", "dixième de ménages"), *columns])
+
+class HouseholdsNotKept(SimulationError):
+    """What is asked needs every household, or tax household, and the run only kept its results by group."""
+
+    def __init__(self, need: Text, columns: Sequence[str], unit: Unit) -> None:
+        one, several = ROW_STANDS_FOR[unit]
+        tenth = Text(f"tenth of {several.en}", f"dixième de {several.fr}")
+        kept = listed([Text("year", "année"), tenth, *columns])
         super().__init__(
-            Text(f"{need.en} needs every household", f"{need.fr} demande le détail de chaque ménage"),
+            Text(f"{need.en} needs every {one.en}", f"{need.fr} demande le détail de chaque {one.fr}"),
             Text(
                 f"This run only kept its results by group: {kept.en}",
                 f"Cette simulation n'a conservé que ses résultats par groupe : {kept.fr}",
             ),
             Text(
-                "Run the simulation again and keep every household",
-                "Relancez la simulation en conservant chaque ménage",
+                f"Run the simulation again and keep every {one.en}",
+                f"Relancez la simulation en conservant chaque {one.fr}",
             ),
             status_code=409,
         )

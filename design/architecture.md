@@ -54,7 +54,7 @@ React, in `frontend/src`. Everything the user chooses is one object, the `Scenar
 |---|---|---|
 | `templates/` | Policies: one class of values per type, their files, the sets saved by a user. Those computed on households are listed in `household_policies.py`, their law in force is in `current_law.py` and the range of their results in `sensitivity.py` | `schema.py`, `policy_format.py`, `household_policies.py` |
 | `templates/carbon_tax/`, `templates/energy_voucher.py` | Formula of the carbon taxes, and scale and formula of the energy voucher | `compute.py` |
-| `templates/tax_benefit.py` | Reforms of the income tax: the parameters that can change, with their bounds | |
+| `templates/parameters.py`, `tax_benefit.py` | What a user can change in a policy, one number at a time, and the list of the income tax | |
 | `computation/` | Engines. `openfisca_api_adapter.py` applies the formula of a policy to a table of households, and calls OpenFisca for the income tax. `tax_households.py` turns a table of tax households into what OpenFisca reads, `tax_sensitivity.py` gives the range | `adapter.py`, `types.py` |
 | `orchestrator/` | The loop over the years and the panel | `runner.py`, `steps.py`, `panel.py` |
 | `investment/` | Decisions of households over the years | `model.py`, `decision.py` |
@@ -109,6 +109,7 @@ Each household is split between its possible situations (`situations.py`): nobod
 3. The law in force, in `law_in_force` of `templates/current_law.py`: without it, the policy is compared with nothing.
 4. The columns it needs from a population, in `population/table.py`.
 5. An example in `templates/packs/`: the catalogue of the screen shows it.
+6. What a user can change: `can_change`, a list of `Parameter` (`templates/parameters.py`), and `changes`, the new values by name, in the class. The form on screen needs no more code: `/api/templates` gives the list and `ParametersForm.tsx` draws it.
 
 ```python
 @dataclass(frozen=True)

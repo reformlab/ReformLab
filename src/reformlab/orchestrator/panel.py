@@ -28,9 +28,10 @@ MAX_VALUES = 50
 
 # What a run computes or adds up, in the table of households, in the one of groups or in its effects.
 _NAMES_OF_THE_RUN = {
-    "year", "decile", "rows", "households", "winners", "losers", "revenue", "budget",
+    "year", "decile", "rows", "households", "winners", "losers", "gains", "losses",
     "carbon_tax", "income_tax", "redistribution", "energy_voucher", ENTITLED, "entitled",
-    "disposable_income", CURRENT_LAW_INCOME, "mean_income", "mean_effect", "total_effect", "spending",
+    "disposable_income", CURRENT_LAW_INCOME, "mean_income", "mean_effect", "total_effect",
+    "mean_gain", "mean_loss", "revenue", "spending", "budget",
 }  # fmt: skip
 
 # What the usual columns mean. Of another one, the screen can only show the name.

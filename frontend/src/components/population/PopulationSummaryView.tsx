@@ -23,13 +23,15 @@ export interface PopulationSummaryViewProps {
   households: number | null;
   unit: Unit;
   profile: PopulationProfileResponse;
+  /** By column, what it holds. */
+  meanings: Record<string, string>;
 }
 
 // ============================================================================
 // Main component
 // ============================================================================
 
-export function PopulationSummaryView({ rows, households, unit, profile }: PopulationSummaryViewProps) {
+export function PopulationSummaryView({ rows, households, unit, profile, meanings }: PopulationSummaryViewProps) {
   const count = (type: string) => profile.columns.filter((column) => column.profile.type === type).length;
   const numericCount = count("numeric");
   const categoricalCount = count("categorical");
@@ -105,7 +107,10 @@ export function PopulationSummaryView({ rows, households, unit, profile }: Popul
                     col.null_pct > 10 && col.null_pct <= 50 && "bg-amber-50",
                   )}
                 >
-                  <td className="px-3 py-1.5 font-medium text-slate-800">{name}</td>
+                  <td className="px-3 py-1.5 font-medium text-slate-800">
+                    {name}
+                    {meanings[name] ? <p className="font-normal text-slate-600">{meanings[name]}</p> : null}
+                  </td>
                   <td className="px-3 py-1.5">
                     <Badge variant="secondary" className="text-[10px]">
                       {t.profile.kinds[col.type]}

@@ -28,12 +28,14 @@ import {
   signed,
   signedTotal,
   startingPoint,
+  wordsOf,
 } from "@/components/simulation/effects";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
-import { say, t } from "@/language";
+import { say, t, textsOf } from "@/language";
 import { reasonOf } from "@/utils/errors";
-import { formatRate, formatTotal } from "@/utils/formatters";
+import { formatCount, formatRate, formatTotal } from "@/utils/formatters";
+import { kindsOf, pointOf } from "@/utils/policies";
 import { escapeCsvField, saveFile } from "@/utils/save-file";
 
 export interface ComparedRun {
@@ -65,11 +67,13 @@ async function load(id: string): Promise<Figures> {
 /** What a run gives in one year for one line: the revenue, or the mean effect on a tenth (0 = all). */
 function valueOf(run: LoadedRun, column: RangeColumn, year: number): number | null {
   const { data } = run.effects;
-  const total = column === "revenue" || column === "budget";
+  const total = !column.startsWith("mean_effect_d");
   const tenth = total ? 0 : Number(column.slice("mean_effect_d".length));
   const i = data.year.findIndex((value, index) => value === year && data.decile[index] === tenth);
   if (i < 0) return null;
-  return total ? data[column][i] : data.mean_effect[i];
+  if (!total) return data.mean_effect[i];
+  if (column === "entitled_households") return data.entitled?.[i] ?? null;
+  return column === "cost" ? -data.budget[i] : data[column as "revenue" | "budget"][i];
 }
 
 /** Number of households in each tenth. */
@@ -86,14 +90,23 @@ interface Line {
   format: (value: number) => string;
 }
 
+/** The types of policy that at least one of the runs has. */
+const typesOf = (runs: LoadedRun[]): string[] => runs.flatMap((run) => run.effects.metadata.policy_types);
+
 /** Without weights, the households of a file say nothing about the State budget. */
 function linesFor(runs: LoadedRun[]): Line[] {
-  const { lowest, highest } = t.sorted[runs[0].effects.metadata.tenths_by];
-  const budget: Line = { label: t.effects.budget, column: "budget", format: signedTotal };
+  const { metadata } = runs[0].effects;
+  const { lowest, highest } = t.sorted[metadata.tenths_by];
+  const reform = metadata.compared_with === "tax_law";
+  const { tax, voucher } = kindsOf(typesOf(runs));
+  const budget: Line = reform
+    ? { label: t.taxReform.costOrGain, column: "cost", format: formatTotal }
+    : { label: t.effects.budget, column: "budget", format: signedTotal };
   return [
-    { label: t.effects.tax, column: "revenue", format: formatTotal },
+    ...(tax && !reform ? [{ label: t.effects.tax, column: "revenue" as const, format: formatTotal }] : []),
     ...(runs.every((run) => run.effects.metadata.weighted) ? [budget] : []),
-    { label: t.comparison.everyone, column: "mean_effect_d0", format: signed },
+    ...(voucher ? [{ label: t.voucher.entitled, column: "entitled_households" as const, format: formatCount }] : []),
+    { label: textsOf(metadata.unit).comparison.everyone, column: "mean_effect_d0", format: signed },
     ...TENTHS.map((tenth): Line => ({
       label: t.effects.oneTenth(tenth, tenth === 1 ? lowest : tenth === 10 ? highest : null),
       column: `mean_effect_d${tenth}`,
@@ -103,7 +116,7 @@ function linesFor(runs: LoadedRun[]): Line[] {
 }
 
 function startOf({ effects: { metadata } }: LoadedRun): string {
-  const point = t.points[metadata.compared_with];
+  const point = t.points[pointOf(metadata.compared_with, metadata.policy_types)];
   return metadata.current_law_rate === null ? point : t.comparison.point(point, formatRate(metadata.current_law_rate));
 }
 
@@ -149,7 +162,14 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
   const loaded = runs.flatMap((run): LoadedRun[] => (run.id in figures ? [{ ...run, ...figures[run.id] }] : []));
   if (loaded.length < runs.length) return <p role="status" className="text-xs text-slate-500">{t.results.loading}</p>;
 
-  if (new Set(loaded.map(startOf)).size > 1) {
+  if (new Set(loaded.map((run) => run.effects.metadata.unit)).size > 1) {
+    return <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">{t.comparison.otherUnits}</p>;
+  }
+  const { metadata } = loaded[0].effects;
+  const points = new Set(loaded.map((run) => pointOf(run.effects.metadata.compared_with, run.effects.metadata.policy_types)));
+  // A run without a carbon tax has no rate: the tax in force is the same for all
+  const rates = [...new Set(loaded.flatMap((run) => run.effects.metadata.current_law_rate ?? []))];
+  if (points.size > 1 || rates.length > 1) {
     return (
       <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
         {t.comparison.otherStart(loaded.map((run) => t.comparison.start(run.label, startOf(run))).join(", "))}
@@ -165,7 +185,8 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
   const year = chosenYear !== null && years.includes(chosenYear) ? chosenYear : years[0];
   const [reference, ...others] = loaded;
   const populations = new Set(loaded.map((run) => say(run.effects.metadata.population_name ?? "")));
-  const { tenths_by: sortedBy, compared_with: point } = reference.effects.metadata;
+  const { tenths_by: sortedBy } = metadata;
+  const words = textsOf(reference.effects.metadata.unit).comparison;
   const purchases = new Set(loaded.map((run) => run.effects.metadata.investment_decisions));
   const bars = TENTHS.map((tenth) => ({
     tenth,
@@ -176,7 +197,7 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
   return (
     <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-3">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm font-semibold text-slate-900">{t.comparison.title}</p>
+        <p className="text-sm font-semibold text-slate-900">{words.title}</p>
         <div className="flex items-center gap-2">
           <Select
             aria-label={t.comparison.year}
@@ -195,12 +216,12 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
 
       {populations.size > 1 ? (
         <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
-          {t.comparison.otherPopulations}
+          {words.otherPopulations}
         </p>
       ) : null}
       {loaded.some((run) => run.effects.metadata.tenths_by !== sortedBy) ? (
         <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
-          {t.comparison.otherSorting}
+          {words.otherSorting}
         </p>
       ) : null}
       {purchases.size > 1 ? (
@@ -210,12 +231,12 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
       ) : null}
 
       {loaded.every((run) => sameSize(tenthsOf(run, year))) ? null : (
-        <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">{t.effects.uneven}</p>
+        <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">{wordsOf(reference.effects.metadata).uneven}</p>
       )}
 
-      <p className="text-xs text-slate-700">{startingPoint(reference.effects.metadata)}</p>
+      <p className="text-xs text-slate-700">{startingPoint({ ...metadata, current_law_rate: rates[0] ?? null, policy_types: typesOf(loaded) })}</p>
       <p className="text-xs text-slate-500">
-        {t.comparison.chart(t.under[point], t.sorted[sortedBy].fromTo(1, 10))}
+        {words.chart(t.under[[...points][0]], t.sorted[sortedBy].fromTo(1, 10))}
       </p>
       <div className="h-64">
         <ResponsiveContainer width="100%" height="100%">

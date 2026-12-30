@@ -471,16 +471,18 @@ def _simulate(
 
 
 def _failure(error: StepError) -> SimulationError:
-    """Say what stopped the run, in which year and at which step."""
+    """Say what stopped the run, in which year, and at which step when it is not for the user to correct."""
     from reformlab.interfaces.errors import SimulationError
 
     done = ", ".join(map(str, sorted(error.completed)))
-    where = Text(
-        f"year {error.year}, step '{error.step}'{done and f', completed years: {done}'}",
-        f"année {error.year}, étape « {error.step} »{done and f', années terminées : {done}'}",
-    )
     cause = error.__cause__ or error
-    if isinstance(cause, Refusal):  # the user can correct it
+    correctable = isinstance(cause, Refusal)
+    step = Text.same("") if correctable else Text(f", step '{error.step}'", f", étape « {error.step} »")
+    where = Text(
+        f"year {error.year}{step.en}{done and f', completed years: {done}'}",
+        f"année {error.year}{step.fr}{done and f', années terminées : {done}'}",
+    )
+    if isinstance(cause, Refusal):
         what, why, fix, status_code = cause.what, cause.why, cause.fix, 422
     else:
         logger.error("event=run_failed %s", where, exc_info=cause)
@@ -596,8 +598,8 @@ def resolve_policy(scenario: ScenarioConfig) -> PolicyParameters:
     if template is None:
         return policy_from_dict(scenario.policy, scenario.policy_type)
     given = policy_to_dict(template.policy)
-    if {"changes", "ceilings", "amounts"} & scenario.policy.keys():
-        given["source"] = ""  # the one of the template is about its own values
+    if "changes" in scenario.policy:
+        given.pop("source", None)  # the one of the template is about its own values
     return policy_from_dict({**given, **scenario.policy}, template.policy.policy_type)
 
 
