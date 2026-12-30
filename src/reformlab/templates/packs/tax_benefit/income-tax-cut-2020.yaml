@@ -16,6 +16,10 @@ official_cost:
   source: >-
     Direction de la législation fiscale, d'après Sénat, rapport général n° 140 (2019-2020), tome II,
     article 2, https://www.senat.fr/rap/l19-140-21-1/l19-140-21-1_mono.html
+  # Explained in the warnings of data/populations/fr-foyers-2019/recipe.json
+  losers:
+    en: Not real losers. They come from an assumption on capital income.
+    fr: Ces perdants ne sont pas réels. Ils viennent d'une hypothèse sur les revenus du capital.
 
 year_schedule:
   start_year: 2019

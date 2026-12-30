@@ -2,7 +2,8 @@
 // Copyright 2026 Lucas Vivier
 /** Several runs side by side: the right differences, the right ranges. */
 
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/api/indicators", () => ({ getEffects: vi.fn(), getSensitivity: vi.fn() }));
@@ -26,7 +27,7 @@ function serve(figures: typeof FIGURES) {
 }
 /** Compare run-a with run-b, unless `ids` says otherwise. */
 const compare = (ids = ["run-a", "run-b"]) =>
-  render(<RunsCompared runs={ids.map((id) => ({ id, label: `Policy ${id.slice(-1).toUpperCase()}`, computed: "Carbon tax, €80 per tonne" }))} />);
+  render(<RunsCompared runs={ids.map((id) => ({ id, label: `Policy ${id.slice(-1).toUpperCase()}`, computed: "Carbon tax, €80 per tonne", values: ["Carbon tax, €80 per tonne"] }))} />);
 /** The same runs, with something else about the second one. */
 const withB = (figures: Partial<Figures>) => ({ ...FIGURES, "run-b": { ...FIGURES["run-b"], ...figures } });
 
@@ -58,6 +59,32 @@ describe("RunsCompared", () => {
     ]);
     expect(screen.getByText("Policy B minus Policy A")).toBeInTheDocument();
     expect(screen.getByText(/Compared with today's law/)).toBeInTheDocument();
+  });
+
+  it("shows the effects before the ranges, which can take a minute", async () => {
+    let answer: () => void = () => undefined;
+    const all = new Promise<void>((resolve) => { answer = resolve; });
+    vi.mocked(getSensitivity).mockImplementation((id) => all.then(() => sensitivityOf(FIGURES[id])));
+    compare();
+    expect(await line("Tenth 1 (lowest incomes)")).toEqual(["-€100", "-€200", "-€100"]);
+    expect(screen.getByText(/^Ranges being computed/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Export CSV" })).toBeDisabled(); // it would lack them
+    answer();
+    await waitFor(() => { expect(screen.queryByText(/^Ranges being computed/)).not.toBeInTheDocument(); });
+    expect((await line("Tenth 1 (lowest incomes)"))[0]).toBe("-€100from -€100 to -€90");
+    expect(screen.getByRole("button", { name: "Export CSV" })).toBeEnabled();
+  });
+
+  it("folds a long list of values, those that differ first", async () => {
+    const [shared, rates] = [["Second rate: 30%", "Third rate: 41%", "Fourth rate: 45%"], { "run-a": "First rate: 11%", "run-b": "First rate: 12%" }];
+    render(<RunsCompared runs={Object.entries(rates).map(([id, rate]) => {
+      const values = [...shared, rate];
+      return { id, label: id, computed: values.join(" · "), values };
+    })} />);
+    const header = await screen.findByRole("columnheader", { name: /^run-b First/ });
+    expect(header).toHaveTextContent("run-bFirst rate: 12% · Second rate: 30% and 2 more");
+    await userEvent.click(within(header).getByRole("button", { name: "and 2 more" }));
+    expect(header).toHaveTextContent("run-bSecond rate: 30% · Third rate: 41% · Fourth rate: 45% · First rate: 12% Show less");
   });
 
   it("does not compare runs that do not start from the same point", async () => {

@@ -6,16 +6,18 @@ import { useState } from "react";
 
 import { RunsCompared } from "@/components/comparison/RunsCompared";
 import { ExampleNote } from "@/components/scenario/ExampleNote";
+import { Computed } from "@/components/simulation/Computed";
 import { RunDetails } from "@/components/simulation/RunDetails";
 import { RunEffects } from "@/components/simulation/RunEffects";
 import { RunsList } from "@/components/simulation/RunsList";
 import { Button } from "@/components/ui/button";
+import { Safe } from "@/components/ui/safe";
 import { useAppState } from "@/contexts/AppContext";
 import { t } from "@/language";
-import { aboutRun, computedText, distinctTitles, runTitle, underTitle } from "@/utils/runs";
+import { aboutRun, computedText, computedValues, distinctTitles, runTitle, underTitle } from "@/utils/runs";
 
 export function ResultsStageScreen() {
-  const { detail, scenario, templates, results, resultsLoading, navigateTo } = useAppState();
+  const { detail, scenario, templates, populations, results, resultsLoading, navigateTo } = useAppState();
   const [comparedIds, setComparedIds] = useState<string[]>([]);
   const shownId = detail ?? scenario.lastRunId;
   const run = results.find(({ run_id }) => run_id === shownId);
@@ -30,14 +32,21 @@ export function ResultsStageScreen() {
         <>
           <div>
             <h1 className="text-lg font-semibold text-slate-900">{runTitle(run)}</h1>
-            {computed ? <p className="text-sm text-slate-900">{computed}</p> : null}
+            {computed ? <p className="text-sm text-slate-900"><Computed key={run.run_id} text={computed} values={computedValues(run, templates)} /></p> : null}
             <p className="text-xs text-slate-600">{aboutRun(run)}</p>
           </div>
           <ExampleNote name={runTitle(run)} />
           {run.status !== "completed" ? (
             <p className="text-sm text-slate-700">{t.results.notFinished}</p>
           ) : run.data_available ? (
-            <RunEffects runId={run.run_id} policies={run.policies} source={[runTitle(run), computed, aboutRun(run), "ReformLab"].filter(Boolean).join(" · ")} />
+            <Safe of={run.run_id}>
+              <RunEffects
+                runId={run.run_id}
+                policies={run.policies}
+                source={[runTitle(run), computed, aboutRun(run), "ReformLab"].filter(Boolean).join(" · ")}
+                limited={populations.some(({ id, warnings }) => id === run.population_id && warnings.length > 0)}
+              />
+            </Safe>
           ) : (
             <p className="text-sm text-slate-700">{t.results.gone}</p>
           )}
@@ -54,7 +63,15 @@ export function ResultsStageScreen() {
       )}
 
       <RunsList shownId={run?.run_id ?? null} compared={comparedIds} onCompare={setComparedIds} />
-      {compared.length > 1 ? <RunsCompared runs={compared.map((one, i) => ({ id: one.run_id, label: titles[i], computed: computedText(one, templates) }))} /> : null}
+      {compared.length > 1 ? (
+        <Safe of={comparedIds.join(" ")}>
+          <RunsCompared
+            runs={compared.map((one, i) => ({
+              id: one.run_id, label: titles[i], computed: computedText(one, templates), values: computedValues(one, templates),
+            }))}
+          />
+        </Safe>
+      ) : null}
     </div>
   );
 }

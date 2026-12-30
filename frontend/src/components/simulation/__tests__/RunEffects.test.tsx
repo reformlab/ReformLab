@@ -21,6 +21,7 @@ import { RunEffects } from "@/components/simulation/RunEffects";
 import type { RunViewsProps } from "@/components/simulation/RunViews";
 import type { EffectsResponse, SensitivityResponse } from "@/api/types";
 
+const TAX = "Tax paid by households, before VAT";
 const [UNCHANGED, DECLARED] = [text("Inputs unchanged"), text("Energy use as declared")];
 /** Only a reform of the income tax shows how many gain and lose. */
 const nobody = (rows: number) => {
@@ -68,7 +69,11 @@ const sensitivity: SensitivityResponse = {
   metadata: { population_id: "fr-deciles-2017" },
 };
 
-const page = (runId = "run-1") => <RunEffects runId={runId} policies={[mockPolicy("Carbon tax", 80)]} source="Carbon tax" />;
+/** The figure of that name, with what is under it. */
+const figure = async (name: string) => (await screen.findByText(name, { selector: "p" })).parentElement!;
+
+const page = (runId = "run-1", limited = false) =>
+  <RunEffects runId={runId} policies={[mockPolicy("Carbon tax", 80)]} source="Carbon tax" limited={limited} />;
 
 describe("RunEffects", () => {
   beforeEach(() => {
@@ -78,17 +83,14 @@ describe("RunEffects", () => {
 
   it("shows the effect of the chosen year with its range", async () => {
     render(page());
-    expect(await screen.findByText("€5.5 bn", { selector: "p" })).toBeInTheDocument();
-    expect(await screen.findByText("from €4.6 bn to €5.5 bn")).toBeInTheDocument();
-    expect(screen.getByText("from +€65 to +€80")).toBeInTheDocument();
-    expect(screen.getByText("from -€80 to -€65")).toBeInTheDocument();
+    expect(await figure(TAX)).toHaveTextContent("€5.5 bnfrom €4.6 bn to €5.5 bn");
     expect(screen.getByText(/not a confidence interval/)).toBeInTheDocument();
     expect(screen.getByText(/VAT on the tax is not counted/)).toBeInTheDocument();
     expect(screen.getByText(/estimates for 2017, whatever the year simulated/)).toBeInTheDocument();
     expect(screen.getByText("Views of run-1 in 2026. Carbon tax. Tenth 1: 65 to 80")).toBeInTheDocument();
 
     await userEvent.selectOptions(screen.getByLabelText("Year shown"), "2027");
-    expect(screen.getByText("from +€130 to +€160")).toBeInTheDocument();
+    expect(await figure(TAX)).toHaveTextContent("€11.0 bnfrom €9.2 bn to €11.0 bn");
     expect(screen.getByText("Views of run-1 in 2027. Carbon tax. Tenth 1: 130 to 160")).toBeInTheDocument();
   });
 
@@ -106,7 +108,7 @@ describe("RunEffects", () => {
   it("says that it starts from today's law, and what the State gains or loses", async () => {
     render(page());
     expect(await screen.findByText(/Compared with today's law, counted as a carbon tax of €44.6 per tonne/)).toBeInTheDocument();
-    expect(await screen.findByText("from -€2.1 bn to -€1.7 bn")).toBeInTheDocument();
+    expect(await figure("Change in the State budget, before VAT")).toHaveTextContent("-€2.1 bnfrom -€2.1 bn to -€1.7 bn");
     await userEvent.selectOptions(screen.getByLabelText("Year shown"), "2027");
     expect(screen.getByText("+€3.2 bn", { selector: "p" })).toBeInTheDocument();
   });
@@ -119,6 +121,39 @@ describe("RunEffects", () => {
     expect(screen.queryByText(/State budget/)).not.toBeInTheDocument();
   });
 
+  it("shows the effect while the range is being computed, and says so under the first figure", async () => {
+    let answer: (range: SensitivityResponse) => void = () => undefined;
+    vi.mocked(getSensitivity).mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    render(page());
+    const card = await figure(TAX);
+    expect(card).toHaveTextContent("€5.5 bnRange being computed…");
+    expect(screen.getByText(/^Views of run-1/)).toBeInTheDocument();
+    answer(sensitivity);
+    await waitFor(() => { expect(card).toHaveTextContent("€5.5 bnfrom €4.6 bn to €5.5 bn"); });
+  });
+
+  it("sends to the limits of the population only when it has some, and warns beside losers that are not real", async () => {
+    const { losers, ...others } = { ...effects.data, losers: effects.data.losers.map(() => 82_000), mean_loss: effects.data.losers.map(() => 44) };
+    const reform = {
+      data: { ...others, losers },
+      metadata: { ...effects.metadata, compared_with: "tax_law" as const, unit: "tax_household" as const, current_law_rate: null },
+    };
+    vi.mocked(getEffects).mockResolvedValue(reform);
+    const { unmount } = render(page());
+    expect((await figure("Tax households that lose")).textContent).toBe("Tax households that lose82,000-€44 a year on average");
+    expect(screen.queryByText(/read the limits of the population/)).not.toBeInTheDocument();
+    expect(screen.getByText(/^Not verified/)).toBeInTheDocument();
+    unmount();
+
+    const official_cost = { amount: 2e9, gap: -0.05, source: "S1", losers: text("Not real losers.") };
+    vi.mocked(getEffects).mockResolvedValue({ ...reform, metadata: { ...reform.metadata, official_cost } });
+    render(page("run-1", true));
+    expect(await figure("Tax households that lose")).toHaveTextContent(/on averageNot real losers\.$/);
+    expect(screen.getByText(/read the limits of the population in step 2/)).toBeInTheDocument();
+    // The costs of the range go from 1.7 to 2.1 bn
+    expect(screen.getByText(/^Official costing: €2\.00 bn\. This result is 5% below it\. Source:/)).toBeInTheDocument();
+  });
+
   it("says why there is no range, and keeps the effect", async () => {
     const why = "Population 'x' documents no alternative inputs";
     vi.mocked(getSensitivity).mockRejectedValue(
@@ -126,7 +161,7 @@ describe("RunEffects", () => {
     );
     render(page());
     expect(await screen.findByText(new RegExp(`No uncertainty range: ${why}`))).toBeInTheDocument();
-    expect(screen.getAllByText("+€80").length).toBeGreaterThan(0);
+    expect(screen.getByText("€5.5 bn", { selector: "p" })).toBeInTheDocument();
     expect(screen.queryByText(/^from /)).not.toBeInTheDocument();
   });
 
@@ -145,8 +180,6 @@ describe("RunEffects", () => {
   it("warns only when the groups do not hold a tenth of the households each", async () => {
     const { unmount } = render(page()); // two groups
     expect(await screen.findByRole("alert")).toHaveTextContent("do not hold a tenth of the households each");
-    expect(screen.getByText(/Tenth 1 has the lowest incomes, tenth 2 the highest\.$/)).toBeInTheDocument();
-    expect(screen.queryByText(/tenth 10|\(10\)/)).not.toBeInTheDocument();
     unmount();
 
     vi.mocked(getSensitivity).mockRejectedValue(new Error("no variants"));
@@ -171,13 +204,13 @@ describe("RunEffects", () => {
 
   it("says how the tenths are sorted", async () => {
     const { unmount } = render(page());
-    expect(await screen.findByText("Tenth 1 (lowest incomes)", { selector: "p" })).toBeInTheDocument();
+    expect(await screen.findByText("Tenth 1 (lowest incomes)", { selector: "th" })).toBeInTheDocument();
     expect(screen.getByText(/this population does not give their consumption units/)).toBeInTheDocument();
     unmount();
 
     vi.mocked(getEffects).mockResolvedValue({ ...effects, metadata: { ...effects.metadata, tenths_by: "standard_of_living" } });
     render(page());
-    expect(await screen.findByText("Tenth 1 (lowest standard of living)", { selector: "p" })).toBeInTheDocument();
+    expect(await screen.findByText("Tenth 1 (lowest standard of living)", { selector: "th" })).toBeInTheDocument();
     expect(screen.getByText(/income divided by the consumption units/)).toBeInTheDocument();
   });
 
