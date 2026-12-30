@@ -12,7 +12,8 @@ before the tax, so no tax-benefit model is needed.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
+import math
+from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 
 import numpy as np
@@ -47,7 +48,7 @@ _COLUMN_TO_CATEGORY = {
 # Diesel is taxed as transport fuel, with its own emission factor.
 ENERGY_COLUMN_TO_FACTOR = {**_COLUMN_TO_CATEGORY, "energy_transport_diesel": "transport_diesel"}
 
-_TENTHS = range(1, 11)
+_TENTHS = tuple(f"decile_{tenth}" for tenth in range(1, 11))
 _MULTIPLIERS = "progressive_rate_multipliers"
 
 
@@ -89,8 +90,10 @@ def tax_by_row(
 
     Raises:
         ValueError: If the policy has no rate for the year, or if it treats fuels
-            differently but the population only has total emissions.
+            differently but the population only has total emissions, or if a name or a
+            number in the policy is wrong.
     """
+    _check(policy)
     rate = rate_of_year(policy.rate_schedule, year)
     if _has_only_total_emissions(population):
         if policy.exemptions or not {*_COLUMN_TO_CATEGORY.values()} <= {*policy.covered_categories}:
@@ -160,16 +163,6 @@ def simulate_household_carbon_tax(
         raise ValueError(
             Text("The carbon tax applies to no fuel", "La taxe carbone ne s'applique à aucune énergie")
         )
-    fuels = list(dict.fromkeys(_COLUMN_TO_CATEGORY.values()))
-    named = [*policy.covered_categories, *(str(one.get("category")) for one in policy.exemptions)]
-    if unknown := [name for name in named if name not in fuels]:
-        wrong, right = listed(unknown), listed(fuels)
-        raise ValueError(  # it would be left out without a word
-            Text(
-                f"The carbon tax names a fuel that does not exist: {wrong.en}. Use {right.en}",
-                f"La taxe carbone nomme un combustible qui n'existe pas : {wrong.fr}. Utilisez {right.fr}",
-            )
-        )
 
     weights = household_weights(population)
     income = numbers(population, "income")
@@ -197,33 +190,75 @@ def _has_only_total_emissions(population: pa.Table) -> bool:
     return EMISSIONS_COLUMN in columns and columns.isdisjoint(_COLUMN_TO_CATEGORY)
 
 
+def _check(policy: CarbonTaxParameters) -> None:
+    """Refuse a name or a number that the tax would leave out, or read as another one, without a word."""
+    fuels = tuple(dict.fromkeys(_COLUMN_TO_CATEGORY.values()))
+    for category in policy.covered_categories:
+        _check_name("covered_categories", category, fuels)
+    for exemption in policy.exemptions:
+        share = dict(exemption)
+        _check_name("exemptions, category", share.pop("category", None), fuels)
+        share.setdefault("rate_reduction", None)
+        _check_numbers("exemptions", share, ("rate_reduction",), highest=1)
+    for threshold in policy.thresholds:
+        multipliers = dict(threshold)
+        _check_name("thresholds, name", multipliers.pop("name", None), (_MULTIPLIERS,))
+        _check_numbers("thresholds", multipliers, _TENTHS)
+    _check_numbers("income_weights", policy.income_weights, _TENTHS)
+    named = [*(one["category"] for one in policy.exemptions), *(one["name"] for one in policy.thresholds)]
+    if twice := [name for name in fuels + (_MULTIPLIERS,) if named.count(name) > 1]:
+        raise ValueError(
+            Text(
+                f"exemptions, thresholds: '{twice[0]}' is given twice. Give it once",
+                f"exemptions, thresholds : « {twice[0]} » est donné deux fois. Donnez-le une fois",
+            )
+        )
+
+
+def _check_name(where: str, name: Any, known: Sequence[str]) -> None:
+    if name not in known:
+        right = Text("decile_1 to decile_10", "decile_1 à decile_10") if known is _TENTHS else listed(known)
+        raise ValueError(
+            Text(
+                f"{where}: '{name}' does not exist. Use {right.en}",
+                f"{where} : « {name} » n'existe pas. Utilisez {right.fr}",
+            )
+        )
+
+
+def _check_numbers(
+    where: str, given: Mapping[str, Any], known: Sequence[str], highest: float = math.inf
+) -> None:
+    for name, value in given.items():
+        _check_name(where, name, known)
+        if not isinstance(value, int | float) or not 0 <= value <= highest or value == math.inf:
+            bounds = Text("0 or more", "0 ou plus")
+            if highest < math.inf:
+                bounds = Text(f"from 0 to {highest}", f"de 0 à {highest}")
+            raise ValueError(
+                Text(
+                    f"{where}: {name} is {value!r}. Give a number, {bounds.en}",
+                    f"{where} : {name} vaut {value!r}. Donnez un nombre, {bounds.fr}",
+                )
+            )
+
+
 def _exemption(policy: CarbonTaxParameters, category: str) -> float:
     """Return the share of the rate that a fuel does not pay, 0 without exemption."""
     for exemption in policy.exemptions:
-        if exemption.get("category") == category:
-            return float(exemption.get("rate_reduction", 0.0))
+        if exemption["category"] == category:
+            return float(exemption["rate_reduction"])
     return 0.0
 
 
 def _rate_multipliers(policy: CarbonTaxParameters) -> Mapping[str, Any]:
-    """Return what multiplies the rate of each tenth, from the threshold that has them, if any."""
-    multipliers: Mapping[str, Any] = {}
-    for threshold in policy.thresholds:
-        if threshold.get("name") != _MULTIPLIERS:  # it would be left out without a word
-            name = threshold.get("name")
-            raise ValueError(
-                Text(
-                    f"A carbon tax has no threshold '{name}': its only one is '{_MULTIPLIERS}'",
-                    f"Une taxe carbone n'a pas de seuil « {name} » : le seul est « {_MULTIPLIERS} »",
-                )
-            )
-        multipliers = threshold
-    return multipliers
+    """Return what multiplies the rate of each tenth, from the only threshold that a carbon tax can have."""
+    return next(iter(policy.thresholds), {})
 
 
 def _by_tenth(values: Mapping[str, Any], deciles: np.ndarray) -> np.ndarray:
     """Return the value of each row's tenth, 1 for a tenth without a value."""
-    of_tenth = np.array([float(values.get(f"decile_{tenth}", 1.0)) for tenth in _TENTHS])
+    of_tenth = np.array([float(values.get(tenth, 1.0)) for tenth in _TENTHS])
     return np.asarray(of_tenth[deciles - 1])
 
 
