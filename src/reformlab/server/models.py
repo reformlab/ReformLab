@@ -109,7 +109,7 @@ class MemoryCheckRequest(BaseModel):
 
 class IndicatorRequest(BaseModel):
     run_id: str
-    group_by: str = "decile"  # or a column of the results, such as region_code
+    group_by: str = "decile"  # or a column of the results
     income_field: str = "income"
     by_year: bool = False
 

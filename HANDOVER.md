@@ -158,10 +158,10 @@ Un tiers du Python restant est `src/reformlab/population/`, que le lot 6 remplac
 - Variables OpenFisca de l'aide, du malus et du chèque énergie : montants inventés. À récrire avec un barème publié quand ces politiques seront simulées.
 - Mode « replay » et avertissement « non validé » : toute simulation passe par le vrai moteur.
 - Comparaisons deux à deux et classement du « meilleur » ensemble : une comparaison de deux à cinq calculs (`/api/comparison`).
-- Indicateur par région, avec sa table de régions : tout indicateur se groupe par une colonne au choix.
-- Champs du manifeste jamais remplis, journaux d'étapes : retirés. Un calcul enregistré avant s'ouvre encore.
+- Indicateur par région, avec sa table de régions : un indicateur se groupe par une colonne des résultats. Celles de la population y entrent au lot 6.
+- Champs du manifeste jamais remplis, journaux d'étapes : retirés. Un calcul enregistré avant s'ouvre encore ; avec décisions d'investissement, sa fourchette demande de le relancer.
 - Paquet de réplication en dossier avec index : un seul fichier ZIP, refait et comparé par les tests.
-- Sept guides de `demos/` et huit documents d'architecture : `notebooks/quickstart.ipynb`, exécuté par les tests, et `design/architecture.md`.
+- Les onze guides de `demos/` et huit documents d'architecture : `notebooks/quickstart.ipynb`, exécuté par les tests, et `design/architecture.md`.
 
 **Changé** : un mode de redistribution inconnu est refusé, au lieu d'être ignoré ; les dixièmes sont toujours pondérés et faits année par année ; `tests/server/test_api_reference.py` compare la page publique de l'API aux vraies routes.
 

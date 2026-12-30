@@ -134,6 +134,21 @@ def test_the_range_covers_the_data_and_the_purchases(api: TestClient) -> None:
     assert all(data["source"][i].strip() for i in rows)
 
 
+def test_the_range_of_a_run_of_an_older_version_says_to_run_it_again(api: TestClient) -> None:
+    run_id = _run(api, 100.0, end=2027, investment_decisions=True)
+    result = deps.get_result_cache().get(run_id)
+    assert result is not None
+    (entry,) = [e for e in result.manifest.assumptions if e["key"] == "investment_decisions"]
+    for parameter in entry["value"]["parameters"]:
+        del parameter["role"]
+
+    answer = api.post("/api/indicators/sensitivity", json={"run_id": run_id})
+
+    assert answer.status_code == 422, answer.text
+    assert "older version" in answer.json()["detail"]["why"]
+    assert answer.json()["detail"]["fix"] == "Run the simulation again"
+
+
 def test_several_taxes_and_no_comparison_work_too(api: TestClient) -> None:
     """Two taxes of 50 EUR/t lead to the same purchases as one of 100."""
     years = {str(year): 50.0 for year in range(2026, 2031)}

@@ -71,7 +71,7 @@ def statistics_by_group(
 ) -> IndicatorResult:
     """Count, mean, median, sum, lowest and highest value of each numeric column, by group.
 
-    ``group`` is a column of the results, such as ``region_code``, or ``decile`` for tenths of
+    ``group`` is a column of the results, or ``decile`` for tenths of
     ``income_field``, each with a tenth of the households of the year.
     """
     grouped, warnings = _grouped(panel, group, income_field)
@@ -145,6 +145,8 @@ def winners_and_losers(
         needed = kept if name == "first" else {*keys, welfare_field}
         if missing := sorted(needed - set(panel.column_names)):
             raise ValueError(f"The {name} run has no column {missing}")
+        if panel.select(keys).group_by(keys).aggregate([]).num_rows < panel.num_rows:
+            raise ValueError(f"The {name} run has the same household_id several times in a year")
     if WEIGHT_COLUMN in before.column_names:
         kept.add(WEIGHT_COLUMN)
     new = after.select([*keys, welfare_field]).rename_columns([*keys, "_after"])

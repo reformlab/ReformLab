@@ -231,10 +231,15 @@ async def compute_sensitivity(
     years = range(metadata.start_year, metadata.end_year + 1)
     law_rate = current_law_rate(result.manifest.assumptions)
     reference = [] if law_rate is None else [current_law(years, law_rate)]
+    recorded_decisions = recorded_investment(result.manifest.assumptions)
+    if recorded_decisions and not all("role" in entry for entry in recorded_decisions["parameters"]):
+        raise unavailable(
+            "An older version saved this run, without all that the range needs", "Run the simulation again"
+        )
     try:
         population = load_population(data_path).tables["default"]
         variants = load_variants(variants_path)
-        if recorded_decisions := recorded_investment(result.manifest.assumptions):
+        if recorded_decisions:
             run = recorded_run(recorded_decisions, population, policies, years)
             outcomes = run.sensitivity(variants, reference)
         else:
@@ -317,8 +322,14 @@ comparison_router = APIRouter()
 def _labels(runs: list[ResultMetadata]) -> list[str]:
     """Return the name shown for each run: its policy set or its template, numbered if repeated."""
     names = [run.portfolio_name or run.template_name or run.run_id[:8] for run in runs]
-    counts = [names[:i].count(name) + 1 for i, name in enumerate(names)]
-    return [name if count == 1 else f"{name}_{count}" for name, count in zip(names, counts, strict=True)]
+    labels: list[str] = []
+    for i, name in enumerate(names):
+        label, count = name, 1
+        while label in labels or (count > 1 and label in names[i + 1 :]):
+            count += 1
+            label = f"{name}_{count}"
+        labels.append(label)
+    return labels
 
 
 @comparison_router.post("", response_model=ComparisonResponse)

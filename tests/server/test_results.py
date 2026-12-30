@@ -290,6 +290,14 @@ class TestComparison:
         changes = zip(welfare["metric"], welfare["green"], strict=True)
         assert sum(value for metric, value in changes if metric == "net_change") == -50.0
 
+    def test_each_run_keeps_its_own_name(self, runs_api: TestClient, store: ResultStore) -> None:
+        for run_id, name in (("one", "a"), ("two", "a"), ("three", "a_2")):
+            _save(store, run_id, portfolio_name=name)
+
+        answer = runs_api.post("/api/comparison", json={"run_ids": ["one", "two", "three"]})
+
+        assert answer.json()["labels"] == ["a", "a_3", "a_2"]
+
     @pytest.mark.parametrize(
         ("request_", "text"),
         [

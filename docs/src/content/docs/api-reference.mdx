@@ -49,7 +49,7 @@ Every error says `what` happened, `why`, and how to `fix` it. The fields of each
 | `POST /api/runs` | Simulates policies on a population. `policies` sends them, `portfolio_name` names a saved set, `template_name` a template. `investment_decisions` lets households buy cars and heating systems |
 | `POST /api/runs/memory-check` | Says if a run needs too much memory |
 | `GET /api/results` | Lists the saved runs |
-| `GET /api/results/{run_id}` | Gives one run: status, policies, manifest |
+| `GET /api/results/{run_id}` | Gives one run: status, years, population, number of rows, and the identifier of its manifest |
 | `DELETE /api/results/{run_id}` | Deletes a run |
 | `GET /api/results/{run_id}/export/{file_format}` | Every row of a run, in `csv` or `parquet` |
 | `POST /api/indicators/effects` | Change in income by year and tenth, and change in the State budget |

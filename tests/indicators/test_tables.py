@@ -183,6 +183,11 @@ class TestWinnersAndLosers:
         counts = [figures["11", f"{name}_count"] for name in ("winner", "loser", "neutral")]
         assert counts == [1, 3, 4]
 
+    def test_a_repeated_household_is_refused(self) -> None:
+        twice = self.BEFORE.set_column(0, "household_id", pa.array([0, 0, 1, 1]))
+        with pytest.raises(ValueError, match="second run has the same household_id several times"):
+            winners_and_losers(self.BEFORE, twice)
+
     def test_a_missing_column_is_named_with_its_run(self) -> None:
         with pytest.raises(ValueError, match=r"second run has no column \['disposable_income'\]"):
             winners_and_losers(self.BEFORE, _panel())

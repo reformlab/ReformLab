@@ -52,7 +52,7 @@ class SimulationResult:
     def indicators(self, indicator_type: str, **options: Any) -> IndicatorResult:
         """Compute an indicator. The options are those of the function in ``indicators/tables.py``.
 
-        - ``distributional``: statistics by tenth of income, or by ``group="region_code"``
+        - ``distributional``: statistics by tenth of income, or by ``group=`` a column of the results
         - ``fiscal``: revenue, cost and balance of the State each year
         - ``welfare``: winners and losers with another run, given as ``reform_result=``
         """

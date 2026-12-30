@@ -222,14 +222,9 @@ def main() -> int:
         path="/api/comparison",
         timeout=timeout,
         token=token,
-        body={
-            "baseline_run_id": baseline_run_id,
-            "reform_run_id": reform_run_id,
-            "welfare_field": "disposable_income",
-            "threshold": 0,
-        },
+        body={"run_ids": [baseline_run_id, reform_run_id], "baseline_run_id": baseline_run_id},
     )
-    print("[smoke] welfare comparison ok")
+    print("[smoke] comparison ok")
 
     # 6) Exports
     _, _, csv_headers = _request(

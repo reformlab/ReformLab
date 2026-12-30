@@ -76,7 +76,7 @@ All the rest is calibration. The file `investment.json` of a population gives 27
 
 ## How to add something
 
-**A type of policy.** A class with its values and its name in `templates/schema.py`. Files, saved sets and manifests then know it. To simulate it, the engine needs a formula, and the server must stop refusing it in `routes/runs.py`. Each amount needs a source.
+**A type of policy.** A class with its values and its name in `templates/schema.py`. Files, saved sets and manifests then know it. To simulate it, the engine needs a formula, and the server must stop refusing it (`LIVE_READY_TYPES` in `routes/templates.py`). Each amount needs a source.
 
 ```python
 @dataclass(frozen=True)

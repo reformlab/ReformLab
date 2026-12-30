@@ -77,7 +77,7 @@ Le modèle est un logit : `log(part / (1 - part)) = constante + sensibilité × 
 | Dire la suite après la dernière année observée | Part électrique en 2035, sortie du gaz et du fioul | Hypothèses, avec fourchette |
 
 - La constante a une partie par dixième (achats de 2022) et une partie par an, la même pour tous (évolution nationale depuis 2022). L'écart entre dixièmes reste donc celui de 2022.
-- La moyenne des dixièmes ne retombe pas exactement sur la part nationale, et c'est voulu : en 2022, 18,43 % contre 18,30 % pour les voitures neuves, 1,32 % contre 1,21 % pour les occasions. Les dixièmes laissent de côté les acheteurs dont le niveau de vie est inconnu, qui achètent moins d'électrique.
+- La moyenne des dixièmes ne retombe pas exactement sur la part nationale, et c'est voulu : en 2022, 18,43 % contre 18,30 % pour les voitures neuves, 1,31 % contre 1,21 % pour les occasions. Les dixièmes laissent de côté les acheteurs dont le niveau de vie est inconnu, qui achètent moins d'électrique.
 
 Voitures électriques parmi celles des ménages, au 1er janvier :
 

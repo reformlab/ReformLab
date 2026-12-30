@@ -85,16 +85,14 @@ Content-Type: application/json
   "by_year": true
 }
 
-### Welfare comparison between baseline and reform runs
+### Compare the reform run with the baseline run
 POST {{baseUrl}}/api/comparison
 Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
-  "baseline_run_id": "{{runBaseline.response.body.$.run_id}}",
-  "reform_run_id": "{{runReform.response.body.$.run_id}}",
-  "welfare_field": "disposable_income",
-  "threshold": 0
+  "run_ids": ["{{runBaseline.response.body.$.run_id}}", "{{runReform.response.body.$.run_id}}"],
+  "baseline_run_id": "{{runBaseline.response.body.$.run_id}}"
 }
 
 ### Export baseline run to CSV
