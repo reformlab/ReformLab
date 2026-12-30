@@ -1,5 +1,14 @@
-name: "Subsidy - Home Energy Retrofit"
-description: "Targeted subsidy for home energy efficiency improvements (insulation, heating systems, windows). Eligibility based on income caps and housing characteristics. Subsidy amount declines over time as adoption increases."
+name:
+  en: "Subsidy - Home Energy Retrofit"
+  fr: "Subvention à la rénovation énergétique des logements"
+description:
+  en: >
+    Targeted subsidy for home energy efficiency improvements (insulation, heating systems,
+    windows). Eligibility based on income caps and housing characteristics. Subsidy amount
+    declines over time as adoption increases.
+  fr: >
+    Subvention ciblée pour l'isolation, le chauffage et les fenêtres. Le droit à l'aide dépend
+    du revenu et du logement. Le montant baisse au fil des ans.
 policy_type: subsidy
 
 year_schedule:

@@ -4,15 +4,20 @@
 
 from __future__ import annotations
 
+from reformlab.text import Text
+
 TESTED_MAX_HORIZON_YEARS = 20
 
 
-def long_horizon_warning(years: int) -> list[str]:
+def long_horizon_warning(years: int) -> list[Text]:
     """Warn about a run longer than those tested; nothing otherwise."""
     if years <= TESTED_MAX_HORIZON_YEARS:
         return []
     return [
-        f"WARNING: Projection horizon of {years} years exceeds tested "
-        f"range (10-{TESTED_MAX_HORIZON_YEARS} years). Action: Results for years "
-        "beyond tested range may have reduced credibility."
+        Text(
+            f"This run covers {years} years, and none longer than {TESTED_MAX_HORIZON_YEARS} years was "
+            "tested: the last years are less reliable.",
+            f"Cette simulation couvre {years} ans, et aucune de plus de {TESTED_MAX_HORIZON_YEARS} ans n'a "
+            "été vérifiée : les dernières années sont moins fiables.",
+        )
     ]

@@ -28,6 +28,7 @@ import pyarrow.parquet as pq
 
 from reformlab.governance.manifest import RunManifest
 from reformlab.orchestrator.panel import PanelOutput
+from reformlab.text import Written, read_written
 
 if TYPE_CHECKING:
     from reformlab.interfaces.result import SimulationResult
@@ -63,12 +64,15 @@ class ResultMetadata:
     status: str  # "completed" or "failed"
     template_name: str | None = None
     policy_type: str | None = None
-    portfolio_name: str | None = None
+    portfolio_name: Written | None = None
     # What was computed, and on whom: a name can say something else, and a population can be deleted
     policies: list[dict[str, Any]] = field(default_factory=list)
-    population_name: str | None = None
+    population_name: Written | None = None
     population_source: str | None = None  # "bundled" or "uploaded"
     keep: str = "households"  # or "groups"
+    # None in a run of an older version, which did not keep them here
+    investment_decisions: bool | None = None
+    compare_with: str | None = None  # "current_law" or "no_carbon_tax"
 
 
 class SavedPanel(PanelOutput):
@@ -225,4 +229,7 @@ class ResultStore:
 def _read_metadata(path: Path) -> ResultMetadata:
     data = json.loads(path.read_text(encoding="utf-8"))
     known = {one.name for one in fields(ResultMetadata)}  # older runs have more
+    for name in ("portfolio_name", "population_name"):
+        if data.get(name) is not None:
+            data[name] = read_written(data[name])
     return ResultMetadata(**{name: value for name, value in data.items() if name in known})

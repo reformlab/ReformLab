@@ -20,6 +20,7 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from starlette.responses import Response
 
 from reformlab.server.models import LoginRequest, LoginResponse
+from reformlab.text import Refusal, Text
 
 logger = logging.getLogger(__name__)
 
@@ -107,27 +108,43 @@ class AuthMiddleware(BaseHTTPMiddleware):
 @router.post("/login", response_model=LoginResponse)
 async def login(body: LoginRequest, request: Request) -> LoginResponse:
     """Validate password and issue a session token."""
-    from fastapi import HTTPException
-
     _prune_expired_sessions()
     client_ip = request.client.host if request.client else "unknown"
 
     # Rate limit check
     if not _check_rate_limit(client_ip):
         logger.warning("Rate limit exceeded for IP %s", client_ip)
-        raise HTTPException(
+        raise Refusal(
+            Text("Too many attempts", "Trop de tentatives"),
+            Text(
+                f"{_RATE_LIMIT_MAX} wrong passwords were given",
+                f"{_RATE_LIMIT_MAX} mots de passe erronés ont été saisis",
+            ),
+            Text("Try again in 15 minutes", "Réessayez dans 15 minutes"),
             status_code=429,
-            detail="Too many login attempts. Try again in 15 minutes.",
         )
 
     expected = os.environ.get("REFORMLAB_PASSWORD", "")
     if not expected:
         logger.warning("REFORMLAB_PASSWORD not set — all logins will fail")
-        raise HTTPException(status_code=401, detail="Server misconfigured: no password set")
+        raise Refusal(
+            Text("Nobody can log in", "Personne ne peut se connecter"),
+            Text("This server has no password", "Ce serveur n'a pas de mot de passe"),
+            Text("Set REFORMLAB_PASSWORD on the server", "Définissez REFORMLAB_PASSWORD sur le serveur"),
+            status_code=401,
+        )
 
     if not secrets.compare_digest(body.password, expected):
         _record_attempt(client_ip)
-        raise HTTPException(status_code=401, detail="Invalid password")
+        raise Refusal(
+            Text("Wrong password", "Mot de passe erroné"),
+            Text("It is not the one of this server", "Ce n'est pas celui de ce serveur"),
+            Text(
+                "Type it again, or ask the person who runs the server",
+                "Saisissez-le de nouveau, ou demandez-le à la personne qui gère le serveur",
+            ),
+            status_code=401,
+        )
 
     token = secrets.token_hex(32)
     _active_sessions[token] = time.monotonic()

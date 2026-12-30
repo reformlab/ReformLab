@@ -46,7 +46,7 @@ class MockAdapter:
         self.call_log.append(
             {
                 "population_row_count": population.row_count,
-                "policy_name": policy.name,
+                "policy_name": str(policy.name),
                 "period": period,
             }
         )

@@ -109,11 +109,11 @@ def test_without_groups_each_person_lives_alone(country: str) -> None:
 @pytest.mark.parametrize(
     ("tables", "message"),
     [
-        ({"person": {"wage": [1.0]}, "car": {"age": [3]}}, "car is not a kind of entity"),
+        ({"person": {"wage": [1.0]}, "car": {"age": [3]}}, "no entity called car"),
         ({"home": {"rent": [1.0]}}, "only has home"),
-        ({"person": {"wage": [1.0]}, "home": {"rent": [1.0]}}, "nothing says to which home"),
+        ({"person": {"wage": [1.0]}, "home": {"rent": [1.0]}}, "Nothing says to which home"),
         ({"person": {"wage": [1.0], "home_id": [1]}}, "has no home_role"),
-        ({"person": {"home_id": [1, None], "home_role": ["adults", "child"]}}, "row 1 has home_id=None"),
+        ({"person": {"home_id": [1, None], "home_role": ["adults", "child"]}}, "Row 1 has home_id=None"),
         ({"person": {"home_id": [1, 1], "home_role": ["adults", "cat"]}}, "roles are adults, child"),
         ({"person": {"home_id": [1, 1], "home_role": ["adults", None]}}, "home_role=None"),
     ],
@@ -132,7 +132,7 @@ def test_a_table_of_groups_must_have_each_group_once(country: str, home: dict[st
 def test_an_unknown_output_variable_is_refused_with_a_suggestion(country: str) -> None:
     with pytest.raises(ApiMappingError, match="did you mean wage"):
         _compute(_tiny(country, "wages"), person={"wage": [1.0]})
-    with pytest.raises(ApiMappingError, match="nothing to compute"):
+    with pytest.raises(ApiMappingError, match="No output variable"):
         OpenFiscaApiAdapter(country_package=country, output_variables=())
 
 
@@ -159,7 +159,7 @@ def test_only_a_carbon_tax_runs_on_households(country: str) -> None:
     with pytest.raises(ApiMappingError, match="no rate for 2025"):
         adapter.compute(households, PolicyConfig(policy=tax, name="tax"), 2025)
     subsidy = PolicyConfig(policy=SubsidyParameters(rate_schedule={2024: 50.0}), name="aid")
-    with pytest.raises(ApiMappingError, match="cannot be simulated on a population with one row"):
+    with pytest.raises(ApiMappingError, match="'aid' cannot be simulated"):
         adapter.compute(households, subsidy, 2024)
 
 

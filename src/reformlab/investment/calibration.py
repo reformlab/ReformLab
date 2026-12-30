@@ -17,16 +17,31 @@ from typing import Any
 
 import numpy as np
 
+from reformlab.text import Text, in_both, read_written, said
+
 CALIBRATION_FILE = "investment.json"
 TENTHS = 10
 
 # What each value is for. Only ``chosen`` calibrates the logit model: it sets its constants.
 ROLES = {
-    "owned": "What households own, and how much of it they replace each year",
-    "chosen": "What buyers chose: the model is calibrated on these shares",
-    "reaction": "How buyers react to a cost: from studies, because the shares above do not say it",
-    "tax": "What the tax adds to the cost of a car or of heating",
-    "later": "What comes after the last year observed",
+    "owned": Text(
+        "What households own, and how much of it they replace each year",
+        "Ce que les ménages possèdent, et ce qu'ils en remplacent chaque année",
+    ),
+    "chosen": Text(
+        "What buyers chose: the model is calibrated on these shares",
+        "Ce que les acheteurs ont choisi : le modèle est calé sur ces parts",
+    ),
+    "reaction": Text(
+        "How buyers react to a cost: from studies, because the shares above do not say it",
+        "Comment les acheteurs réagissent à un coût : d'après des études, car les parts ci-dessus ne le "
+        "disent pas",
+    ),
+    "tax": Text(
+        "What the tax adds to the cost of a car or of heating",
+        "Ce que la taxe ajoute au coût d'une voiture ou d'un chauffage",
+    ),
+    "later": Text("What comes after the last year observed", "Ce qui suit la dernière année observée"),
 }
 
 
@@ -47,22 +62,23 @@ class Calibration:
     first_year: int
     parameters: tuple[dict[str, Any], ...]
     variants: tuple[dict[str, Any], ...]
-    assumptions: tuple[str, ...]
+    assumptions: tuple[Text, ...]
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> Calibration:
         """Read the content of an ``investment.json`` file, or of a manifest.
 
         Raises:
-            ValueError: If a value has no source, or if an entry is missing or unknown.
+            ValueError: If a value has no source, or if an entry is missing or unknown. These files
+                come with ReformLab: the message is in English only.
         """
         try:
             calibration = cls(
                 base_year=int(data["base_year"]),
                 first_year=int(data["first_year"]),
-                parameters=tuple(dict(entry) for entry in data["parameters"]),
-                variants=tuple(dict(entry) for entry in data["variants"]),
-                assumptions=tuple(data["assumptions"]),
+                parameters=tuple(_read(entry, "label", "unit", "source") for entry in data["parameters"]),
+                variants=tuple(_read(entry, "label", "source") for entry in data["variants"]),
+                assumptions=tuple(in_both(read_written(text)) for text in data["assumptions"]),
             )
             names = {str(entry["name"]) for entry in calibration.parameters}
             for entry in (*calibration.parameters, *calibration.variants):
@@ -74,7 +90,7 @@ class Calibration:
                 if unknown := set(variant["set"]) - names:
                     raise ValueError(f"variant {variant['name']!r} changes unknown {sorted(unknown)}")
         except (KeyError, TypeError, AttributeError) as exc:
-            raise ValueError(f"investment decisions are not described correctly: {exc!r}") from exc
+            raise ValueError(f"investment decisions are not described correctly: {said(exc)}") from exc
         return calibration
 
     def to_dict(self) -> dict[str, Any]:
@@ -121,6 +137,13 @@ class Calibration:
         """Return a yearly percentage as shares. Years are text in a JSON file."""
         value = next(entry["value"] for entry in self.parameters if entry["name"] == name)
         return {int(year): float(share) / 100 for year, share in value.items()}
+
+
+def _read(entry: Mapping[str, Any], *texts: str) -> dict[str, Any]:
+    """Read one value or one variant, with its texts. A run of an older version has them in English only."""
+    if "assumption" in entry:
+        texts = (*texts, "assumption")
+    return {**entry, **{key: in_both(read_written(entry[key], key)) for key in texts}}
 
 
 def load_calibration(path: Path) -> Calibration:

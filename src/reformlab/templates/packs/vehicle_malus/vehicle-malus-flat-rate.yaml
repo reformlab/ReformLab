@@ -1,5 +1,13 @@
-name: "Vehicle Malus - Flat Rate"
-description: "Simple flat-rate vehicle malus with fixed threshold and constant rate over 11 years. Useful as a baseline comparison against progressive designs."
+name:
+  en: "Vehicle Malus - Flat Rate"
+  fr: "Malus automobile à taux unique"
+description:
+  en: >
+    Simple flat-rate vehicle malus with fixed threshold and constant rate over 11 years. Useful
+    as a baseline comparison against progressive designs.
+  fr: >
+    Malus simple, avec un seuil fixe et un taux constant pendant 11 ans. Sert de point de
+    comparaison pour des barèmes plus élaborés.
 policy_type: vehicle_malus
 
 year_schedule:

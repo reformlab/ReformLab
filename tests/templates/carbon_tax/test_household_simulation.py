@@ -49,7 +49,7 @@ def test_emissions_are_read_in_tonnes() -> None:
 
     assert result["carbon_tax"].to_pylist() == [200.0, 500.0]
     assert result["disposable_income"].to_pylist() == [19_800.0, 29_500.0]
-    assert "tCO2" in assumptions["taxed_emissions"]
+    assert "tCO2" in assumptions["taxed_emissions"].en
 
 
 def test_fuel_use_is_converted_with_combustion_factors() -> None:
@@ -59,7 +59,7 @@ def test_fuel_use_is_converted_with_combustion_factors() -> None:
     tonnes = (1_000 * 2.32 + 500 * 2.65 + 800 * 2.086) / 1_000
     assert result["carbon_tax"].to_pylist() == pytest.approx([100 * tonnes])
     assert set(assumptions["emission_factors"]) == set(_ALL)
-    assert "OFEV" in assumptions["emission_factors_source"]
+    assert "OFEV" in assumptions["emission_factors_source"].en
 
 
 def test_only_covered_fuels_are_taxed() -> None:
@@ -131,18 +131,18 @@ def test_a_table_without_households_pays_nothing() -> None:
 @pytest.mark.parametrize(
     ("population", "policy", "message"),
     [
-        (_emissions(2.0).drop_columns(["income"]), _policy(), "missing column"),
+        (_emissions(2.0).drop_columns(["income"]), _policy(), "has no income"),
         (_emissions(2.0).drop_columns(["carbon_emissions"]), _policy(), "carbon_emissions"),
         (_emissions(2.0, None), _policy(), "missing values"),
-        (_emissions(2.0), _policy(rate_schedule={2025: 1.0, 2027: 1.0}), "only for 2025, 2027"),
+        (_emissions(2.0), _policy(rate_schedule={2025: 1.0, 2027: 1.0}), "only for 2025 and 2027"),
         (_emissions(2.0), _policy(rate_schedule={2026: -1.0}), "negative rate for 2026"),
-        (_emissions(2.0), _policy(redistribution_type="by_region"), "unknown redistribution 'by_region'"),
+        (_emissions(2.0), _policy(redistribution_type="by_region"), "'by_region' is not a way to pay"),
         (
             _emissions(2.0),
             _policy(redistribution_type="progressive_dividend", income_weights={"decile_1": 0.0}),
-            "nobody would get the dividend",
+            "nobody would get anything back",
         ),
-        (_emissions(2.0), _policy(covered_categories=()), "covered_categories is empty"),
+        (_emissions(2.0), _policy(covered_categories=()), "applies to no fuel"),
         (_emissions(2.0), _policy(covered_categories=("natural_gas",)), "on some fuels only"),
         (
             _emissions(2.0),

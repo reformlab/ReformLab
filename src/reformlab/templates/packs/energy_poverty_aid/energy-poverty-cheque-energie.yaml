@@ -1,5 +1,15 @@
-name: "Energy Poverty Aid - Cheque Energie"
-description: "Simplified French cheque energie model. Income ceiling 11,000 EUR RFR/UC, 8% energy share threshold (TEE_3D), 150 EUR base aid with linear scaling by income ratio and energy burden severity."
+name:
+  en: "Energy Poverty Aid - Cheque Energie"
+  fr: "Aide à la précarité énergétique : chèque énergie"
+description:
+  en: >
+    Simplified French cheque energie model. Income ceiling 11,000 EUR RFR/UC, 8% energy share
+    threshold (TEE_3D), 150 EUR base aid with linear scaling by income ratio and energy burden
+    severity.
+  fr: >
+    Version simplifiée du chèque énergie français. Plafond de revenu fiscal de référence de
+    11 000 € par unité de consommation, dépenses d'énergie d'au moins 8 % du revenu, aide de
+    base de 150 €, qui varie avec le revenu et le poids de l'énergie.
 policy_type: energy_poverty_aid
 
 year_schedule:

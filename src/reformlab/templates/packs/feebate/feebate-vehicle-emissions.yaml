@@ -1,5 +1,15 @@
-name: "Feebate - Vehicle Emissions"
-description: "Vehicle emissions-based feebate with pivot at average emissions. Households with high-emission vehicles pay fees; households with low-emission vehicles receive rebates. Symmetric rates create revenue-neutral design at population average."
+name:
+  en: "Feebate - Vehicle Emissions"
+  fr: "Bonus-malus selon les émissions du véhicule"
+description:
+  en: >
+    Vehicle emissions-based feebate with pivot at average emissions. Households with
+    high-emission vehicles pay fees; households with low-emission vehicles receive rebates.
+    Symmetric rates create revenue-neutral design at population average.
+  fr: >
+    Bonus-malus autour des émissions moyennes : les ménages dont le véhicule émet plus paient,
+    ceux dont le véhicule émet moins reçoivent. Les deux taux sont égaux, pour un coût nul en
+    moyenne.
 policy_type: feebate
 
 year_schedule:
