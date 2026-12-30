@@ -15,7 +15,7 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 2 | Comparer la taxe carbone à la loi actuelle | Fait |
 | 3 | Corriger les limites connues de l'écran | Fait |
 | 4 | Brancher les décisions d'investissement | À faire |
-| 5 | Vérifier les images Docker | À faire |
+| 5 | Vérifier les images Docker | Fait |
 | 5 bis | Simplifier : moins de code, moins de tests, rien en double | À faire |
 | 6 | Données de chacun, populations synthétiques détaillées et tracées, résultats complets ou agrégés | À faire |
 
@@ -50,7 +50,7 @@ L'agent décide seul de tout ce qui est réversible et le note ici. Il ne s'arr�
 4. Lancer `bash .claude/check.sh`. Pousser après chaque commit : la machine cloud est effacée à la fin.
 5. Faire juger par un agent neuf (règles ci-dessous). Corriger, rejuger. Après trois refus : laisser la branche poussée sans la fusionner, noter ici ce qui bloque par une pull request séparée, et passer au lot suivant.
 6. Ouvrir la pull request, avec le verdict du juge dans sa description et le tableau des lots à jour dans ses fichiers. `gh pr` est refusé dans le cloud : passer par `gh api repos/reformlab/ReformLab/pulls`.
-7. Avant de fusionner : `check` et `frontend` verts sur GitHub, verdict « accepté », et aucun `push` parmi les déclencheurs de `deploy.yml` et `docs.yml` sur la branche. Sinon, fusionner mettrait en ligne. `tests/test_ci_quality_gates.py` le contrôle pour tous les workflows.
+7. Avant de fusionner : `check`, `frontend` et `images` verts sur GitHub, verdict « accepté », et aucun `push` parmi les déclencheurs de `deploy.yml` et `docs.yml` sur la branche. Sinon, fusionner mettrait en ligne. `tests/test_ci_quality_gates.py` le contrôle pour tous les workflows.
 
 ### Le juge
 
@@ -123,11 +123,13 @@ Trois difficultés, à traiter dans cet ordre :
 
 **Fini quand** : un test d'acceptation lance par le vrai serveur une taxe carbone avec et sans décisions d'investissement ; la part de chaque technologie est comparée à une statistique publiée pour une année passée ; chaque paramètre a sa source ou sa mention d'hypothèse avec fourchette ; tout figure dans le manifeste. Sans ces preuves, l'option reste refusée avec une raison.
 
-### Lot 5. Images Docker
+### Lot 5. Images Docker (fait)
 
-Trois images : serveur (`Dockerfile`), écran (`frontend/Dockerfile`), site public (`website/Dockerfile`). Celle du serveur n'a jamais été construite dans son état actuel. La machine cloud est en x86 et le serveur en ARM : `frontend/Dockerfile` installe des paquets ARM et ne s'y construit sans doute pas. Le faire sur une machine ARM de GitHub Actions, sans rien publier.
+`python3 config/check_images.py` construit les trois images (serveur, écran, site public) et les essaie : le serveur démarre, simule une taxe carbone et retrouve la recette publiée, puis un nouveau conteneur retrouve ce résultat dans `/home/appuser/.reformlab` ; l'écran et le site répondent. GitHub le fait à chaque push sur une machine ARM, comme celle du serveur (travail `images` de `ci.yml`), sans rien publier. Le déploiement attend qu'il passe.
 
-**Fini quand** : les trois images se construisent en arm64 dans la CI, le serveur démarre, répond et peut écrire dans `/home/appuser/.reformlab`.
+- `images` n'est pas exigé par la protection de `master` : regarder qu'il est vert avant de fusionner. Lucas peut l'ajouter aux vérifications obligatoires.
+- L'écran transmet `/api/` à `api.reform-lab.eu` et ne démarre pas si cette adresse n'existe pas encore : la créer avant la première mise en ligne.
+- Dans le cloud, le Docker de la machine doit être démarré (`dockerd`), et les images ne se construisent pas telles quelles à cause du proxy. S'en remettre à GitHub.
 
 ## Avant la première mise en ligne, avec Lucas
 
