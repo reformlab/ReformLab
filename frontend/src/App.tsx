@@ -33,7 +33,6 @@ function Workspace() {
   const {
     selectedPopulationId,
     populations,
-    dataFusionResult,
     portfolios,
     results,
     activeStage,
@@ -158,7 +157,6 @@ function Workspace() {
               navigateTo={navigateTo}
               collapsed={isNarrow ? true : leftCollapsed}
               selectedPopulationId={selectedPopulationId}
-              dataFusionResult={dataFusionResult}
               portfolios={portfolios}
               results={results}
               activeScenario={activeScenario}

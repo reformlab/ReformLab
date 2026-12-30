@@ -11,7 +11,7 @@
 
 import { Check, Circle } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { GenerationResult, PortfolioListItem, ResultListItem, PopulationItem } from "@/api/types";
+import type { PopulationLibraryItem, PortfolioListItem, ResultListItem } from "@/api/types";
 import type { StageKey, WorkspaceScenario, SubView } from "@/types/workspace";
 import { STAGES, POPULATION_SUB_STEPS } from "@/types/workspace";
 import { scenarioPolicy } from "@/utils/scenarioPolicy";
@@ -30,11 +30,10 @@ export interface WorkflowNavRailProps {
   navigateTo: (stage: StageKey, subView?: SubView | null) => void;
   collapsed: boolean;
   selectedPopulationId: string;
-  dataFusionResult: GenerationResult | null;
   portfolios: PortfolioListItem[];
   results: ResultListItem[];
   activeScenario: WorkspaceScenario | null;
-  populations: PopulationItem[];
+  populations: PopulationLibraryItem[];
   activeSubView: SubView | null; // For active sub-step indication
 }
 
@@ -62,7 +61,6 @@ type StageStatus = "not-started" | "active" | "complete" | "incomplete";
 function getStageStatus(
   key: StageKey,
   selectedPopulationId: string,
-  dataFusionResult: GenerationResult | null,
   _portfolios: PortfolioListItem[],
   results: ResultListItem[],
   activeScenario: WorkspaceScenario | null,
@@ -84,17 +82,10 @@ function getStageStatus(
       // not transient UI selector. For legacy scenarios, keep selector fallback.
       if (hasStageTouched) {
         // New path: only durable scenario state
-        dataSatisfied = (
-          (activeScenario?.populationIds?.length ?? 0) > 0 ||
-          dataFusionResult !== null
-        );
+        dataSatisfied = (activeScenario?.populationIds?.length ?? 0) > 0;
       } else {
         // Legacy path: include UI selector fallback
-        dataSatisfied = (
-          (activeScenario?.populationIds?.length ?? 0) > 0 ||
-          !!selectedPopulationId ||
-          dataFusionResult !== null
-        );
+        dataSatisfied = (activeScenario?.populationIds?.length ?? 0) > 0 || !!selectedPopulationId;
       }
       break;
     case "engine":
@@ -147,11 +138,10 @@ function getStageStatus(
 function getSummary(
   key: StageKey,
   selectedPopulationId: string,
-  dataFusionResult: GenerationResult | null,
   _portfolios: PortfolioListItem[],
   results: ResultListItem[],
   activeScenario: WorkspaceScenario | null,
-  populations: PopulationItem[],
+  populations: PopulationLibraryItem[],
 ): string | null {
   switch (key) {
     case "policies": {
@@ -160,14 +150,7 @@ function getSummary(
     case "population": {
       // Name only what the scenario will run on, not the population proposed by default
       const popId = activeScenario ? activeScenario.populationIds?.[0] : selectedPopulationId;
-      if (popId) {
-        return populations.find((p) => p.id === popId)?.name ?? popId;
-      }
-      if (dataFusionResult) {
-        const count = dataFusionResult.summary.record_count.toLocaleString();
-        return `${count} records`;
-      }
-      return null;
+      return popId ? populations.find((p) => p.id === popId)?.name ?? popId : null;
     }
     case "engine": {
       if (!activeScenario) return null;
@@ -271,7 +254,6 @@ export function WorkflowNavRail({
   navigateTo,
   collapsed,
   selectedPopulationId,
-  dataFusionResult,
   portfolios,
   results,
   activeScenario,
@@ -282,10 +264,10 @@ export function WorkflowNavRail({
     <nav aria-label="Workflow navigation" className="flex flex-col gap-0">
       {STAGES.map((stage, index) => {
         const active = stage.activeFor.includes(activeStage);
-        const status = getStageStatus(stage.key, selectedPopulationId, dataFusionResult, portfolios, results, activeScenario, activeStage);
+        const status = getStageStatus(stage.key, selectedPopulationId, portfolios, results, activeScenario, activeStage);
         const summary = collapsed
           ? null
-          : getSummary(stage.key, selectedPopulationId, dataFusionResult, portfolios, results, activeScenario, populations);
+          : getSummary(stage.key, selectedPopulationId, portfolios, results, activeScenario, populations);
         const isLast = index === STAGES.length - 1;
 
         // Population sub-steps (Source, Inspect)
@@ -337,19 +319,16 @@ export function WorkflowNavRail({
                   {showPopulationSubSteps && (
                     <div className="mt-2 flex flex-col gap-1 pl-6">
                       {POPULATION_SUB_STEPS.map((subStep) => {
-                        // Source is active when activeSubView is null, "data-fusion", or "source"
+                        // Source is active when activeSubView is null or "source"
                         // Inspect is active when activeSubView is "inspect" or "population-explorer" (legacy)
                         const isActive =
                           subStep.key === "source"
-                            ? activeSubView === null || activeSubView === "data-fusion" || activeSubView === "source"
+                            ? activeSubView === null || activeSubView === "source"
                             : activeSubView === "inspect" || activeSubView === "population-explorer";
 
                         // Inspect is disabled when no population is selected
-                        const hasPopulation = (
-                          (activeScenario?.populationIds?.length ?? 0) > 0 ||
-                          !!selectedPopulationId ||
-                          dataFusionResult !== null
-                        );
+                        const hasPopulation =
+                          (activeScenario?.populationIds?.length ?? 0) > 0 || !!selectedPopulationId;
                         const isDisabled = subStep.key === "inspect" && !hasPopulation;
 
                         return (
@@ -358,7 +337,7 @@ export function WorkflowNavRail({
                             label={subStep.label}
                             active={isActive}
                             disabled={isDisabled}
-                            disabledTooltip={isDisabled ? "Select or build a population first" : undefined}
+                            disabledTooltip={isDisabled ? "Select a population first" : undefined}
                             onClick={() => {
                               // Source navigates to null (Library default), Inspect navigates to "inspect"
                               const subView = subStep.key === "source" ? null : "inspect" as const;

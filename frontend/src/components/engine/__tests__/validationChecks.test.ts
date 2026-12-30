@@ -33,7 +33,6 @@ function makeContext(overrides: Partial<ValidationContext> = {}): ValidationCont
   return {
     scenario: null,
     populations: [],
-    dataFusionResult: null,
     portfolios: [],
     investment: null,
     ...overrides,
@@ -49,7 +48,7 @@ function makeScenario(overrides: Record<string, unknown> = {}) {
     isBaseline: false,
     baselineRef: null,
     portfolioName: "My Portfolio",
-    populationIds: ["fr-synthetic-2024"],
+    populationIds: ["made-up-100"],
     engineConfig: {
       startYear: 2025,
       endYear: 2030,
@@ -218,7 +217,7 @@ describe("memoryPreflightCheck", () => {
       template_name: "carbon-tax",
       start_year: 2025,
       end_year: 2030,
-      population_id: "fr-synthetic-2024",
+      population_id: "made-up-100",
     });
   });
 

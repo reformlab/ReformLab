@@ -19,6 +19,7 @@ import { RunSummaryPanel } from "@/components/engine/RunSummaryPanel";
 import { ValidationGate } from "@/components/engine/ValidationGate";
 import type { ComparisonPoint } from "@/api/types";
 import type { EngineConfig } from "@/types/workspace";
+import { sizeOf } from "@/utils/population";
 
 // ============================================================================
 // Component
@@ -33,7 +34,6 @@ export function EngineStageScreen() {
     createNewScenario,
     navigateTo,
     populations,
-    dataFusionResult,
     portfolios,
     setSelectedPopulationId,
   } = useAppState();
@@ -51,10 +51,9 @@ export function EngineStageScreen() {
   const validationContext = useMemo(() => ({
     scenario: activeScenario,
     populations,
-    dataFusionResult,
     portfolios,
     investment,
-  }), [activeScenario, populations, dataFusionResult, portfolios, investment]);
+  }), [activeScenario, populations, portfolios, investment]);
 
   // ============================================================================
   // Null state
@@ -214,8 +213,8 @@ export function EngineStageScreen() {
                 >
                   <option value="">— Select population —</option>
                   {populations.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} ({p.households.toLocaleString()} rows)
+                    <option key={p.id} value={p.id} disabled={p.problem !== null}>
+                      {p.name} ({sizeOf(p)})
                     </option>
                   ))}
                 </select>

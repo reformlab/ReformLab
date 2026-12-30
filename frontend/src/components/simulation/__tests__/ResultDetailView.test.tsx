@@ -14,7 +14,7 @@ const mockDetail = (overrides: Partial<ResultDetailResponse> = {}): ResultDetail
   run_kind: "scenario",
   start_year: 2025,
   end_year: 2030,
-  population_id: "fr-synthetic-2024",
+  population_id: "made-up-100",
   seed: 42,
   row_count: 600000,
   status: "completed",

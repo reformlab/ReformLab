@@ -53,7 +53,7 @@ vi.mock("sonner", () => ({
 import { useAppState } from "@/contexts/AppContext";
 import { EngineStageScreen } from "@/components/screens/EngineStageScreen";
 import type { WorkspaceScenario } from "@/types/workspace";
-import type { GenerationResult } from "@/api/types";
+import { mockPopulation } from "@/__tests__/mock-library";
 
 // ============================================================================
 // Helpers
@@ -68,7 +68,7 @@ function makeScenario(overrides: Partial<WorkspaceScenario> = {}): WorkspaceScen
     isBaseline: false,
     baselineRef: null,
     portfolioName: "Test Portfolio",
-    populationIds: ["fr-synthetic-2024"],
+    populationIds: ["made-up-100"],
     engineConfig: {
       startYear: 2025,
       endYear: 2030,
@@ -91,22 +91,8 @@ function makeDefaultAppState(overrides: Partial<ReturnType<typeof useAppState>> 
   return {
     activeScenario: makeScenario(),
     populations: [
-      {
-        id: "fr-synthetic-2024",
-        name: "FR 2024",
-        households: 100000,
-        source: "INSEE",
-        year: 2024,
-        origin: "built-in" as const,
-        canonical_origin: "open-official" as const,
-        access_mode: "bundled" as const,
-        trust_status: "production-safe" as const,
-        column_count: 10,
-        created_date: null,
-        is_synthetic: false,
-      },
+      mockPopulation({ id: "made-up-100", name: "FR 2024" }),
     ],
-    dataFusionResult: null as GenerationResult | null,
     portfolios: [{ name: "Test Portfolio", description: "", version_id: "v1", policy_count: 1 }],
     updateScenarioField: mockUpdateScenarioField,
     navigateTo: mockNavigateTo,
@@ -129,9 +115,6 @@ function makeDefaultAppState(overrides: Partial<ReturnType<typeof useAppState>> 
     selectedPopulationId: "",
     populationsLoading: false,
     refetchPopulations: vi.fn(),
-    dataFusionSources: {},
-    dataFusionMethods: [],
-    setDataFusionResult: vi.fn(),
     refetchPortfolios: vi.fn(),
     results: [],
     refetchResults: vi.fn(),
@@ -221,40 +204,14 @@ describe("EngineStageScreen", () => {
     it("selecting population calls updateScenarioField and setSelectedPopulationId", async () => {
       renderScreen({
         populations: [
-          {
-            id: "fr-synthetic-2024",
-            name: "FR 2024",
-            households: 100000,
-            source: "INSEE",
-            year: 2024,
-            origin: "built-in" as const,
-            canonical_origin: "open-official" as const,
-            access_mode: "bundled" as const,
-            trust_status: "production-safe" as const,
-            column_count: 10,
-            created_date: null,
-            is_synthetic: false,
-          },
-          {
-            id: "eu-silc-2023",
-            name: "EU-SILC 2023",
-            households: 80000,
-            source: "Eurostat",
-            year: 2023,
-            origin: "built-in" as const,
-            canonical_origin: "open-official" as const,
-            access_mode: "bundled" as const,
-            trust_status: "production-safe" as const,
-            column_count: 10,
-            created_date: null,
-            is_synthetic: false,
-          },
+          mockPopulation({ id: "made-up-100", name: "FR 2024" }),
+          mockPopulation({ id: "made-up-20", name: "Twenty made-up households" }),
         ],
       });
       const select = screen.getByRole("combobox", { name: "Population" });
-      fireEvent.change(select, { target: { value: "eu-silc-2023" } });
-      expect(mockUpdateScenarioField).toHaveBeenCalledWith("populationIds", ["eu-silc-2023"]);
-      expect(mockSetSelectedPopulationId).toHaveBeenCalledWith("eu-silc-2023");
+      fireEvent.change(select, { target: { value: "made-up-20" } });
+      expect(mockUpdateScenarioField).toHaveBeenCalledWith("populationIds", ["made-up-20"]);
+      expect(mockSetSelectedPopulationId).toHaveBeenCalledWith("made-up-20");
     });
 
     it("compares with today's law unless the user chooses no carbon tax", () => {

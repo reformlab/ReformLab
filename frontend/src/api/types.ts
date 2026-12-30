@@ -175,137 +175,12 @@ export interface BlankPolicyResponse {
   rate_schedule: Record<string, number>; // Empty year-indexed schedule
 }
 
-export interface PopulationItem {
-  id: string;
-  name: string;
-  households: number;
-  source: string;
-  year: number;
-}
-
 export interface ErrorResponse {
   error: string;
   what: string;
   why: string;
   fix: string;
   status_code: number;
-}
-
-// ============================================================================
-// Data fusion types
-// ============================================================================
-
-export interface DataSourceItem {
-  id: string;
-  provider: string;
-  name: string;
-  description: string;
-  variable_count: number;
-  record_count: number | null;
-  source_url: string;
-  // Evidence classification fields for data fusion sources
-  origin: "open-official" | "synthetic-public";
-  access_mode: "bundled" | "fetched";
-  trust_status:
-    | "production-safe"
-    | "exploratory"
-    | "demo-only"
-    | "validation-pending"
-    | "not-for-public-inference";
-  data_class: "structural";
-}
-
-export interface ColumnInfo {
-  name: string;
-  type: string;
-  description: string;
-}
-
-export interface DataSourceDetail extends DataSourceItem {
-  columns: ColumnInfo[];
-}
-
-export interface MergeMethodParam {
-  name: string;
-  type: string;
-  description: string;
-  required: boolean;
-}
-
-export interface MergeMethodInfo {
-  id: string;
-  name: string;
-  what_it_does: string;
-  assumption: string;
-  when_appropriate: string;
-  tradeoff: string;
-  parameters: MergeMethodParam[];
-}
-
-export interface IPFConstraintRequest {
-  dimension: string;
-  targets: Record<string, number>;
-}
-
-export interface GenerationRequest {
-  sources: Array<{ provider: string; dataset_id: string }>;
-  merge_method: string;
-  seed: number;
-  ipf_constraints?: IPFConstraintRequest[];
-  strata_columns?: string[];
-}
-
-export interface StepLogItem {
-  step_index: number;
-  step_type: string;
-  label: string;
-  input_labels: string[];
-  output_rows: number;
-  output_columns: string[];
-  method_name: string | null;
-  duration_ms: number;
-}
-
-export interface AssumptionRecordItem {
-  step_index: number;
-  step_label: string;
-  method: string;
-  description: string;
-}
-
-export interface MarginalResultResponse {
-  dimension: string;
-  passed: boolean;
-  max_deviation: number;
-  tolerance: number;
-  observed: Record<string, number>;
-  expected: Record<string, number>;
-  deviations: Record<string, number>;
-}
-
-export interface ValidationResultResponse {
-  all_passed: boolean;
-  total_constraints: number;
-  failed_count: number;
-  marginal_results: MarginalResultResponse[];
-}
-
-export interface PopulationSummary {
-  record_count: number;
-  column_count: number;
-  columns: string[];
-}
-
-export interface GenerationResult {
-  success: boolean;
-  summary: PopulationSummary;
-  step_log: StepLogItem[];
-  assumption_chain: AssumptionRecordItem[];
-  validation_result: ValidationResultResponse | null;
-  /** The server keeps the population: it is in the library under this ID */
-  population_id: string;
-  /** Columns it lacks to simulate a carbon tax */
-  missing_columns: string[];
 }
 
 // ============================================================================
@@ -455,6 +330,13 @@ export interface ResultDetailResponse extends ResultListItem {
 // Population explorer types
 // ============================================================================
 
+export interface ColumnInfo {
+  name: string;
+  type: string;
+  /** What the simulation reads in it, with its unit; empty for any other column. */
+  description: string;
+}
+
 export interface PopulationPreviewResponse {
   id: string;
   name: string;
@@ -486,23 +368,12 @@ export interface ColumnProfileCategorical {
   value_counts: Array<{ value: string; count: number }>;
 }
 
-export interface ColumnProfileBoolean {
-  type: "boolean";
-  count: number;
-  nulls: number;
-  null_pct: number;
-  true_count: number;
-  false_count: number;
-}
-
-export type ColumnProfile = ColumnProfileNumeric | ColumnProfileCategorical | ColumnProfileBoolean;
+export type ColumnProfile = ColumnProfileNumeric | ColumnProfileCategorical;
 
 export interface PopulationProfileResponse {
   id: string;
-  /** `profile` counts the rows; `households` the households they stand for, when the file says it. */
-  columns: Array<{ name: string; profile: ColumnProfile; households?: ColumnProfile | null }>;
-  /** Why only the rows are counted, when households cannot be. */
-  why_rows?: string | null;
+  /** `profile` counts the rows; `households` the households they stand for, except for the weight itself. */
+  columns: Array<{ name: string; profile: ColumnProfile; households: ColumnProfile | null }>;
 }
 
 export type CountOf = "rows" | "households";
@@ -514,42 +385,77 @@ export interface PopulationCrosstabResponse {
   truncated: boolean;
 }
 
-export interface PopulationUploadResponse {
+/** A population of the library. One that cannot be used gives its `problem`, and no rows. */
+export interface PopulationLibraryItem {
   id: string;
   name: string;
-  row_count: number;
-  column_count: number;
-  matched_columns: string[];
-  unrecognized_columns: string[];
-  missing_required: string[];
-  valid: boolean;
+  origin: "bundled" | "uploaded";
+  description: string;
+  years: number[];
+  rows: number | null;
+  /** What the rows stand for: the sum of their weights. */
+  households: number | null;
+  warnings: string[];
+  checks_passed: number;
+  checks_total: number;
+  problem: { what: string; why: string; fix: string } | null;
 }
 
-export interface PopulationLibraryItem extends PopulationItem {
-  // Legacy field preserved for UI behavior (edit/delete button visibility)
-  origin: "built-in" | "generated" | "uploaded";
-  // New canonical fields for evidence governance
-  canonical_origin: "open-official" | "synthetic-public";
-  access_mode: "bundled" | "fetched";
-  trust_status:
-    | "production-safe"
-    | "exploratory"
-    | "demo-only"
-    | "validation-pending"
-    | "not-for-public-inference";
-  column_count: number;
-  created_date: string | null;
-  /** What a population merged on screen assumes, one sentence per merge, with the rows left out. */
-  merge_assumptions?: string[];
-  // Computed field for easier UI filtering
-  is_synthetic?: boolean;
+export interface RecipeSource {
+  id: string;
+  title: string;
+  url: string;
+  file: string | null;
+  sha256: string | null;
+  published: string | null;
+  downloaded: string | null;
+  licence: string | null;
 }
 
-// ============================================================================
-// Execution matrix types
-// ============================================================================
+export interface RecipeStep {
+  method: string;
+  description: string;
+  seed: number | null;
+  counts: Record<string, unknown> | null;
+}
 
-// ============================================================================
-// Population comparison types
-// ============================================================================
+export interface RecipeAssumption {
+  name: string;
+  label: string;
+  value: unknown;
+  unit: string;
+  range: unknown;
+  source: string | null;
+  /** Why it had to be supposed, when no source gives it. */
+  assumption: string | null;
+}
 
+export interface RecipeCheck {
+  name: string;
+  obtained: number;
+  published: number;
+  unit: string;
+  source: string;
+  /** Largest gap accepted, as a share of the published figure. */
+  tolerance: number | null;
+  passed: boolean;
+  explanation: string;
+}
+
+/** A population and how it was made. A table that a user uploaded only has warnings. */
+export interface PopulationDetail extends PopulationLibraryItem {
+  sources: RecipeSource[];
+  steps: RecipeStep[];
+  assumptions: RecipeAssumption[];
+  checks: RecipeCheck[];
+}
+
+/** A column that the simulation reads in a table. */
+export interface TableColumn {
+  name: string;
+  label: string;
+  unit: string;
+  rule: string;
+  required: boolean;
+  energy: boolean;
+}

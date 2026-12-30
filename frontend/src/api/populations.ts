@@ -1,27 +1,34 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/** Population dataset listing and explorer API functions. */
+/** The library of populations: list, detail, tables of figures, upload and delete. */
 
 import { apiFetch } from "./client";
 import type {
   CountOf,
   InvestmentDecisions,
+  PopulationCrosstabResponse,
+  PopulationDetail,
   PopulationLibraryItem,
   PopulationPreviewResponse,
   PopulationProfileResponse,
-  PopulationCrosstabResponse,
-  PopulationUploadResponse,
+  TableColumn,
 } from "./types";
 
-/** List available population datasets.
-
-Returns PopulationLibraryItem[] with dual-field evidence classification.
-*/
 export async function listPopulations(): Promise<PopulationLibraryItem[]> {
   const result = await apiFetch<{ populations: PopulationLibraryItem[] }>(
     "/api/populations",
   );
   return result.populations;
+}
+
+/** Get a population with its sources, steps, assumptions and checks. */
+export async function getPopulation(id: string): Promise<PopulationDetail> {
+  return apiFetch<PopulationDetail>(`/api/populations/${id}`);
+}
+
+/** List the columns that a table must or can have, with their unit. */
+export async function getTableColumns(): Promise<TableColumn[]> {
+  return apiFetch<TableColumn[]>("/api/populations/columns");
 }
 
 /** Get a paginated preview of population rows (first N rows with sort/filter). */
@@ -59,17 +66,17 @@ export async function getPopulationCrosstab(
   return apiFetch<PopulationCrosstabResponse>(`/api/populations/${id}/crosstab?${query.toString()}`);
 }
 
-/** Upload a CSV or Parquet file as a new population dataset. */
-export async function uploadPopulation(file: File): Promise<PopulationUploadResponse> {
+/** Send a CSV or Parquet file. The server checks it, and refuses it with a reason or keeps it. */
+export async function uploadPopulation(file: File): Promise<PopulationLibraryItem> {
   const formData = new FormData();
   formData.append("file", file);
-  return apiFetch<PopulationUploadResponse>("/api/populations/upload", {
+  return apiFetch<PopulationLibraryItem>("/api/populations/upload", {
     method: "POST",
     body: formData,
   });
 }
 
-/** Delete a population dataset by ID. */
+/** Delete a population that a user uploaded. */
 export async function deletePopulation(id: string): Promise<void> {
   await apiFetch<void>(`/api/populations/${id}`, { method: "DELETE" });
 }

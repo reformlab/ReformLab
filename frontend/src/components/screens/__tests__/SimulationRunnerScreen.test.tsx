@@ -26,7 +26,7 @@ vi.mock("@/api/results", () => ({
     run_kind: "scenario",
     start_year: 2025,
     end_year: 2025,
-    population_id: "fr-synthetic-2024",
+    population_id: "made-up-100",
     seed: 42,
     row_count: 1000,
     status: "completed",
@@ -58,7 +58,7 @@ vi.mock("@/contexts/AppContext", () => ({
       baselineRef: null,
       portfolioName: "carbon-50",
       unsavedPolicies: state.unsavedPolicies,
-      populationIds: ["fr-synthetic-2024"],
+      populationIds: ["made-up-100"],
       engineConfig: {
         startYear: 2025,
         endYear: 2030,

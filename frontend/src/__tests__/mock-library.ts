@@ -1,39 +1,55 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/** Populations, policies and data sources for the tests of the screens. */
+/** Populations and policies for the tests of the screens. */
 
-import type { DataSource, MergeMethod, Population, Template } from "@/types/library";
+import type { PopulationDetail, PopulationLibraryItem } from "@/api/types";
+import type { Template } from "@/types/library";
 
-export const mockPopulations: Population[] = [
-  {
-    id: "quick-test-population",
-    name: "Quick Test Population",
-    households: 100,
-    source: "Built-in demo data",
-    year: 2026,
-  },
-  {
-    id: "fr-synthetic-2024",
-    name: "France Synthetic 2024",
-    households: 100_000,
-    source: "INSEE marginals",
-    year: 2024,
-  },
-  {
-    id: "fr-synthetic-2023",
-    name: "France Synthetic 2023",
-    households: 100_000,
-    source: "INSEE marginals",
-    year: 2023,
-  },
-  {
-    id: "eu-silc-2022",
-    name: "EU-SILC France Extract 2022",
-    households: 50_000,
-    source: "Eurostat EU-SILC",
-    year: 2022,
-  },
-];
+/** A population of the library, as the server describes it. */
+export function mockPopulation(overrides: Partial<PopulationLibraryItem> = {}): PopulationLibraryItem {
+  return {
+    id: "made-up-100",
+    name: "A hundred made-up households",
+    origin: "bundled",
+    description: "Invented for the tests.",
+    years: [2019],
+    rows: 100,
+    households: 5_000,
+    warnings: [],
+    checks_passed: 0,
+    checks_total: 0,
+    problem: null,
+    ...overrides,
+  };
+}
+
+/** The same with its recipe: one check passes, one fails. */
+export function mockPopulationDetail(overrides: Partial<PopulationDetail> = {}): PopulationDetail {
+  return {
+    ...mockPopulation({ checks_passed: 1, checks_total: 2, warnings: ["The years are mixed."] }),
+    sources: [{
+      id: "S1",
+      title: "Survey of the tests",
+      url: "https://example.org/survey",
+      file: "https://example.org/survey.csv",
+      sha256: "abc123",
+      published: "2020-01-02",
+      downloaded: "2026-12-30",
+      licence: "Open licence (https://example.org/licence)",
+    }],
+    steps: [{ method: "scale to a total", description: "Gas follows the surface.", seed: null, counts: { rows: 1680 } }],
+    assumptions: [
+      { name: "km", label: "Diesel cars drive more", value: 1.58, unit: "times", range: "1 to 1.58", source: "S1", assumption: "The same in every tenth." },
+      { name: "shares", label: "Fuel by car", value: { petrol: 6.7, diesel: 6.34 }, unit: "litres", range: [6, 6.9], source: null, assumption: null },
+      { name: "prices", label: "Prices", value: "the same", unit: "", range: null, source: "S1", assumption: null },
+    ],
+    checks: [
+      { name: "Tax on fuel", obtained: 2.9021, published: 3.13, unit: "bn EUR a year", source: "S1, table 3", tolerance: 0.1, passed: true, explanation: "" },
+      { name: "Tax at home", obtained: 1.8848, published: 2.1, unit: "bn EUR a year", source: "S1, part 2", tolerance: 0.1, passed: false, explanation: "Not explained." },
+    ],
+    ...overrides,
+  };
+}
 
 export const mockTemplates: Template[] = [
   {
@@ -139,129 +155,5 @@ export const mockTemplates: Template[] = [
     parameterGroups: ["income_ceiling", "rate_schedule", "eligible_categories", "household_size_multiplier"],
     runtime_availability: "live_ready",
     availability_reason: null,
-  },
-];
-
-export const mockDataSources: Record<string, DataSource[]> = {
-  insee: [
-    {
-      id: "filosofi_2021_commune",
-      provider: "insee",
-      name: "Filosofi 2021 Commune",
-      description: "Filosofi 2021 commune-level income data (deciles D1-D9, median, poverty rate)",
-      variable_count: 13,
-      record_count: null,
-      source_url: "https://www.insee.fr/fr/statistiques/6036907",
-    },
-    {
-      id: "filosofi_2021_iris_declared",
-      provider: "insee",
-      name: "Filosofi 2021 IRIS Declared",
-      description: "Filosofi 2021 IRIS-level declared income (quartiles/deciles)",
-      variable_count: 14,
-      record_count: null,
-      source_url: "https://www.insee.fr/fr/statistiques/6036907",
-    },
-    {
-      id: "filosofi_2021_iris_disposable",
-      provider: "insee",
-      name: "Filosofi 2021 IRIS Disposable",
-      description: "Filosofi 2021 IRIS-level disposable income (quartiles/deciles)",
-      variable_count: 14,
-      record_count: null,
-      source_url: "https://www.insee.fr/fr/statistiques/6036907",
-    },
-  ],
-  eurostat: [
-    {
-      id: "ilc_di01",
-      provider: "eurostat",
-      name: "ILC DI01 Income Distribution",
-      description: "Income distribution by quantile (EU-SILC deciles D1-D10, shares/EUR)",
-      variable_count: 8,
-      record_count: null,
-      source_url: "https://ec.europa.eu/eurostat/databrowser/view/ilc_di01",
-    },
-    {
-      id: "nrg_d_hhq",
-      provider: "eurostat",
-      name: "NRG D HHQ Energy Consumption",
-      description: "Disaggregated final energy consumption in households",
-      variable_count: 8,
-      record_count: null,
-      source_url: "https://ec.europa.eu/eurostat/databrowser/view/nrg_d_hhq",
-    },
-  ],
-  ademe: [
-    {
-      id: "base_carbone",
-      provider: "ademe",
-      name: "Base Carbone",
-      description: "Base Carbone V23.6 emission factors (CSV from data.gouv.fr)",
-      variable_count: 15,
-      record_count: null,
-      source_url: "https://www.data.gouv.fr/fr/datasets/base-carbone-v23-6/",
-    },
-  ],
-  sdes: [
-    {
-      id: "vehicle_fleet",
-      provider: "sdes",
-      name: "Vehicle Fleet",
-      description:
-        "Vehicle fleet composition by fuel type, age, Crit'Air, region (communal-level data from data.gouv.fr)",
-      variable_count: 8,
-      record_count: null,
-      source_url: "https://www.data.gouv.fr/fr/datasets/parc-de-vehicules-en-circulation/",
-    },
-  ],
-};
-
-export const mockMergeMethods: MergeMethod[] = [
-  {
-    id: "uniform",
-    name: "Uniform Distribution",
-    what_it_does:
-      "Matches each household from one source to a randomly chosen household from another source, with equal probability.",
-    assumption:
-      "Variables in the two sources are statistically independent — knowing a household's income tells you nothing about their vehicle type.",
-    when_appropriate:
-      "Quick baseline when no better information is available about correlations between sources.",
-    tradeoff:
-      "Fast and simple, but may produce unrealistic combinations (e.g., low-income household paired with luxury vehicle).",
-    parameters: [
-      {
-        name: "seed",
-        type: "int",
-        description: "Random seed for deterministic results (default: 42)",
-        required: false,
-      },
-    ],
-  },
-  {
-    id: "conditional",
-    name: "Conditional Sampling",
-    what_it_does:
-      "Groups households by a shared variable (e.g., income bracket), then matches randomly only within the same group.",
-    assumption:
-      "Given the grouping variable, remaining variables are independent — within the same income bracket, vehicle and heating choices are uncorrelated.",
-    when_appropriate:
-      "You know that some variable (like income or region) correlates with variables in both sources.",
-    tradeoff:
-      "Preserves known correlations through the grouping variable, but assumes independence within groups.",
-    parameters: [
-      {
-        name: "seed",
-        type: "int",
-        description: "Random seed for deterministic results (default: 42)",
-        required: false,
-      },
-      {
-        name: "strata_columns",
-        type: "list[str]",
-        description: "Shared column names to use for stratification",
-        required: false,
-      },
-    ],
   },
 ];

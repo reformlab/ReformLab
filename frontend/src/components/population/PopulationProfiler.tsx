@@ -23,13 +23,13 @@ import type { ColumnProfile, CountOf, PopulationProfileResponse, PopulationCross
 import { CHART_COLORS } from "@/components/simulation/chart-theme";
 import type { Dataset } from "@/hooks/useApi";
 import { formatNumber } from "@/utils/formatters";
+import { OTHER, toBars } from "./crosstab";
+import { DatasetView } from "./DatasetView";
 
 /** A statistic: with decimals when they matter, as for tonnes of CO2. */
 function figure(value: number): string {
   return formatNumber(value, { decimals: Number.isInteger(value) || Math.abs(value) >= 1000 ? 0 : 2 });
 }
-import { OTHER, toBars } from "./crosstab";
-import { DatasetView } from "./DatasetView";
 
 // ============================================================================
 // Types
@@ -37,9 +37,8 @@ import { DatasetView } from "./DatasetView";
 
 export interface PopulationProfilerProps {
   profile: PopulationProfileResponse;
-  crosstab?: Dataset<PopulationCrosstabResponse>;
-  /** Without it, columns cannot be crossed. */
-  onCrosstabRequest?: (colA: string, colB: string, count: CountOf) => void;
+  crosstab: Dataset<PopulationCrosstabResponse>;
+  onCrosstabRequest: (colA: string, colB: string, count: CountOf) => void;
 }
 
 /** Above this, a chart of one bar per value cannot be read. */
@@ -242,46 +241,6 @@ function CategoricalProfile({
 }
 
 // ============================================================================
-// Boolean profile panel
-// ============================================================================
-
-function BooleanProfile({ profile }: { profile: Extract<ColumnProfile, { type: "boolean" }> }) {
-  const trueRatio = profile.count > 0 ? profile.true_count / profile.count : 0;
-  const falseRatio = 1 - trueRatio;
-
-  return (
-    <div className="flex flex-col gap-4">
-      {/* Proportion bar */}
-      <div>
-        <p className="mb-2 text-xs font-semibold text-slate-700">Distribution</p>
-        <div className="flex h-6 w-full overflow-hidden rounded">
-          <div
-            className="flex items-center justify-center bg-blue-500 text-[10px] font-medium text-white"
-            style={{ width: `${trueRatio * 100}%` }}
-          >
-            {trueRatio > 0.1 ? `${(trueRatio * 100).toFixed(0)}%` : ""}
-          </div>
-          <div
-            className="flex items-center justify-center bg-slate-300 text-[10px] font-medium text-slate-700"
-            style={{ width: `${falseRatio * 100}%` }}
-          >
-            {falseRatio > 0.1 ? `${(falseRatio * 100).toFixed(0)}%` : ""}
-          </div>
-        </div>
-        <div className="mt-1 flex justify-between text-[10px] text-slate-400">
-          <span>True ({formatNumber(profile.true_count)})</span>
-          <span>False ({formatNumber(profile.false_count)})</span>
-        </div>
-      </div>
-      <div className="grid grid-cols-2 gap-1.5">
-        <StatCard label="count" value={profile.count} />
-        <StatCard label="nulls" value={`${profile.null_pct.toFixed(1)}%`} />
-      </div>
-    </div>
-  );
-}
-
-// ============================================================================
 // Cross-tab chart
 // ============================================================================
 
@@ -337,13 +296,12 @@ export function PopulationProfiler({
 
   const [counted, setCounted] = useState<CountOf>("households");
   const [crossedWith, setCrossedWith] = useState<string | null>(null);
-  const hasHouseholds = profile.columns.some((c) => c.households);
 
   const selectedEntry = profile.columns.find((c) => c.name === selectedCol);
   const shown = (counted === "households" && selectedEntry?.households) || selectedEntry?.profile;
-  const crossable = onCrosstabRequest
-    ? profile.columns.filter((c) => c.profile.type === "categorical" && c.profile.cardinality <= MAX_CROSSED_VALUES)
-    : [];
+  const crossable = profile.columns.filter(
+    (c) => c.profile.type === "categorical" && c.profile.cardinality <= MAX_CROSSED_VALUES,
+  );
   const canCross = crossable.some((c) => c.name === selectedCol);
   const others = canCross ? crossable.map((c) => c.name).filter((name) => name !== selectedCol) : [];
 
@@ -357,13 +315,6 @@ export function PopulationProfiler({
         <ScrollArea className="h-[calc(100%-2rem)]">
           <div className="flex flex-col gap-0.5 px-2 pb-4">
             {profile.columns.map((col) => {
-              const colProfile = col.profile;
-              const badge =
-                colProfile.type === "numeric"
-                  ? "num"
-                  : colProfile.type === "categorical"
-                  ? "cat"
-                  : "bool";
               return (
                 <button
                   key={col.name}
@@ -379,7 +330,7 @@ export function PopulationProfiler({
                   }}
                 >
                   <Badge variant="secondary" className="shrink-0 text-[9px] px-1 py-0">
-                    {badge}
+                    {col.profile.type === "numeric" ? "num" : "cat"}
                   </Badge>
                   <span className="truncate">{col.name}</span>
                 </button>
@@ -400,28 +351,23 @@ export function PopulationProfiler({
               </Badge>
             </div>
             <Separator className="mb-4" />
-            {!hasHouseholds && profile.why_rows ? (
-              <p className="mb-4 text-xs text-slate-600">Counted in rows, not in households. {profile.why_rows}.</p>
-            ) : null}
-            {hasHouseholds && (
-              <div className="mb-4 flex items-center gap-2 text-xs text-slate-600">
-                <label htmlFor="counted">Count</label>
-                <select
-                  id="counted"
-                  className="rounded border border-slate-200 bg-white px-2 py-1 text-slate-700"
-                  value={counted}
-                  onChange={(e) => {
-                    const count = e.target.value as CountOf;
-                    setCounted(count);
-                    if (crossedWith) onCrosstabRequest?.(selectedCol, crossedWith, count);
-                  }}
-                >
-                  <option value="households">Households (household_weight)</option>
-                  <option value="rows">Rows of the file</option>
-                </select>
-                {counted === "households" && !selectedEntry.households && <span>This column is counted in rows.</span>}
-              </div>
-            )}
+            <div className="mb-4 flex items-center gap-2 text-xs text-slate-600">
+              <label htmlFor="counted">Count</label>
+              <select
+                id="counted"
+                className="rounded border border-slate-200 bg-white px-2 py-1 text-slate-700"
+                value={counted}
+                onChange={(e) => {
+                  const count = e.target.value as CountOf;
+                  setCounted(count);
+                  if (crossedWith) onCrosstabRequest(selectedCol, crossedWith, count);
+                }}
+              >
+                <option value="households">Households (household_weight)</option>
+                <option value="rows">Rows of the file</option>
+              </select>
+              {counted === "households" && !selectedEntry.households && <span>This column is counted in rows.</span>}
+            </div>
 
             {shown?.type === "numeric" && <NumericProfile name={selectedEntry.name} profile={shown} />}
             {shown?.type === "categorical" && (
@@ -432,14 +378,13 @@ export function PopulationProfiler({
                 others={others}
                 onCrosstab={(colB) => {
                   setCrossedWith(colB);
-                  onCrosstabRequest?.(selectedCol, colB, hasHouseholds ? counted : "rows");
+                  onCrosstabRequest(selectedCol, colB, counted);
                 }}
               />
             )}
-            {shown?.type === "boolean" && <BooleanProfile profile={shown} />}
 
             {/* Cross-tab result */}
-            {canCross && crosstab && (crosstab.data === null || crosstab.data.col_a === selectedCol) && (
+            {canCross && (crosstab.data === null || crosstab.data.col_a === selectedCol) && (
               <DatasetView dataset={crosstab}>{(data) => <CrosstabChart crosstab={data} />}</DatasetView>
             )}
           </div>

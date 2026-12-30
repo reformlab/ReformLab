@@ -12,9 +12,9 @@ import { X, ArrowUp, ArrowDown, ArrowUpDown, ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { usePopulationPreview, type Dataset } from "@/hooks/useApi";
+import { usePopulationPreview } from "@/hooks/useApi";
 import { DatasetView } from "./DatasetView";
-import type { ColumnInfo, PopulationPreviewResponse } from "@/api/types";
+import type { ColumnInfo } from "@/api/types";
 
 // ============================================================================
 // Types
@@ -25,8 +25,6 @@ export interface PopulationQuickPreviewProps {
   populationName: string;
   onClose: () => void;
   onOpenFullView: (id: string) => void;
-  /** When provided, uses this data instead of fetching via usePopulationPreview. */
-  externalPreview?: Dataset<PopulationPreviewResponse>;
 }
 
 type SortDirection = "asc" | "desc" | null;
@@ -90,6 +88,7 @@ function ColHeader({ col, sortCol, sortDir, onSort }: ColHeaderProps) {
     <th
       className="cursor-pointer select-none whitespace-nowrap bg-slate-50 px-2 py-1.5 text-left text-xs font-semibold text-slate-700 first:pl-3"
       onClick={() => { onSort(col.name); }}
+      title={col.description}
     >
       <div className="flex items-center gap-1">
         {col.name}
@@ -108,10 +107,8 @@ export function PopulationQuickPreview({
   populationName,
   onClose,
   onOpenFullView,
-  externalPreview,
 }: PopulationQuickPreviewProps) {
-  const populationHook = usePopulationPreview(externalPreview ? null : populationId);
-  const dataset = externalPreview ?? populationHook;
+  const dataset = usePopulationPreview(populationId);
   const [sortCol, setSortCol] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<SortDirection>(null);
   const [filters, setFilters] = useState<Record<string, string>>({});

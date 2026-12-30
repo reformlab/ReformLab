@@ -18,11 +18,10 @@ import type { ComparisonPoint, CompositionEntry } from "@/api/types";
 export type StageKey = "policies" | "population" | "engine" | "results";
 
 export type SubView =
-  | "data-fusion"
   | "population-explorer"
   | "comparison"
   | "runner"
-  | "source"  // New Source sub-view for Population
+  | "source"
   | "inspect";
 
 export const POPULATION_SUB_STEPS = [
@@ -75,7 +74,7 @@ export interface WorkspaceScenario {
   portfolioName: string | null;      // references PortfolioListItem.name
   /** The policies as step 1 shows them, while they differ from the saved set. A run simulates them. */
   unsavedPolicies?: CompositionEntry[] | null;
-  populationIds: string[];           // references PopulationItem.id
+  populationIds: string[];           // references PopulationLibraryItem.id
   engineConfig: EngineConfig;
   policyType: string | null;
   lastRunId: string | null;
@@ -89,7 +88,7 @@ export interface WorkspaceScenario {
 // Import this in WorkflowNavRail, TopBar, and tests.
 export const STAGES: { key: StageKey; label: string; activeFor: (StageKey | SubView)[] }[] = [
   { key: "policies",   label: "Policy",    activeFor: ["policies"] },
-  { key: "population", label: "Population", activeFor: ["population", "data-fusion", "population-explorer", "source", "inspect"] }, // Added source, inspect
+  { key: "population", label: "Population", activeFor: ["population", "population-explorer", "source", "inspect"] },
   { key: "engine",     label: "Scenario",  activeFor: ["engine"] },
   { key: "results",    label: "Run / Results / Compare", activeFor: ["results", "comparison", "runner"] },
 ];
@@ -104,7 +103,6 @@ export function isValidStage(s: string): s is StageKey {
 }
 
 const VALID_SUBVIEWS = new Set<string>([
-  "data-fusion",
   "population-explorer",
   "comparison",
   "runner",

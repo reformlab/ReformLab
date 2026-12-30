@@ -32,6 +32,7 @@ beforeEach(() => {
 describe("PopulationProfiler", () => {
   const defaultProps = {
     profile: mockPopulationProfile,
+    crosstab: { data: null, loading: false, error: null },
     onCrosstabRequest: vi.fn(),
   };
 
@@ -84,13 +85,13 @@ describe("PopulationProfiler", () => {
     );
 
     // Income is selected first: one bar per amount could not be read, so it cannot be crossed
-    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: /cross-tab/i })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /region/i }));
     const selector = screen.getByRole("combobox", { name: /cross-tab column selector/i });
     expect(within(selector).queryByRole("option", { name: "income" })).not.toBeInTheDocument();
     await user.selectOptions(selector, "housing_type");
-    expect(onCrosstabRequest).toHaveBeenCalledWith("region", "housing_type", "rows");
+    expect(onCrosstabRequest).toHaveBeenCalledWith("region", "housing_type", "households");
   });
 
   it("counts the households, or the rows on request", async () => {
@@ -99,7 +100,7 @@ describe("PopulationProfiler", () => {
     const columns = defaultProps.profile.columns.map((column) =>
       column.name === "region" ? { ...column, households: { ...column.profile, count: 26_000_000 } } : column,
     );
-    render(<PopulationProfiler profile={{ id: "weighted", columns }} onCrosstabRequest={onCrosstabRequest} />);
+    render(<PopulationProfiler {...defaultProps} profile={{ id: "weighted", columns }} onCrosstabRequest={onCrosstabRequest} />);
     await user.click(screen.getByRole("button", { name: /region/i }));
     expect(screen.getByText("26,000,000")).toBeInTheDocument();
     await user.selectOptions(screen.getByRole("combobox", { name: /cross-tab/i }), "housing_type");

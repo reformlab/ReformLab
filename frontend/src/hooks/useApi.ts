@@ -6,17 +6,12 @@ import { useCallback, useEffect, useState } from "react";
 
 import {
   listPopulations,
+  getPopulation,
   getPopulationPreview,
   getPopulationProfile,
   getPopulationCrosstab,
 } from "@/api/populations";
 import { listTemplates } from "@/api/templates";
-import {
-  listDataSources,
-  listMergeMethods,
-  getDataSourcePreview,
-  getDataSourceProfile,
-} from "@/api/data-fusion";
 import { listPortfolios as apiListPortfolios } from "@/api/portfolios";
 import { listResults as apiListResults, deleteResult as apiDeleteResult } from "@/api/results";
 import { AuthError } from "@/api/client";
@@ -29,7 +24,7 @@ import type {
   PortfolioListItem,
   ResultListItem,
 } from "@/api/types";
-import type { Template, Parameter, DataSource, MergeMethod } from "@/types/library";
+import type { Template, Parameter } from "@/types/library";
 
 // ============================================================================
 // Populations
@@ -144,58 +139,6 @@ function inferGroup(key: string, groups: string[]): string {
 }
 
 // ============================================================================
-// Data sources (data fusion)
-// ============================================================================
-
-export function useDataSources() {
-  const [sources, setSources] = useState<Record<string, DataSource[]>>({});
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
-
-  const fetch = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await listDataSources();
-      setSources(data as unknown as Record<string, DataSource[]>);
-    } catch (err) {
-      if (err instanceof AuthError) throw err;
-      setError(err instanceof Error ? err : new Error(String(err)));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  return { sources, loading, error, refetch: fetch };
-}
-
-// ============================================================================
-// Merge methods (data fusion)
-// ============================================================================
-
-export function useMergeMethods() {
-  const [methods, setMethods] = useState<MergeMethod[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
-
-  const fetch = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await listMergeMethods();
-      setMethods(data as unknown as MergeMethod[]);
-    } catch (err) {
-      if (err instanceof AuthError) throw err;
-      setError(err instanceof Error ? err : new Error(String(err)));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  return { methods, loading, error, refetch: fetch };
-}
-
-// ============================================================================
 // Portfolios
 // ============================================================================
 
@@ -294,6 +237,10 @@ function useDataset<T>(load: (...ids: string[]) => Promise<T>, ...ids: (string |
     : { data: null, loading: true, error: null };
 }
 
+export function usePopulation(id: string | null) {
+  return useDataset(getPopulation, id);
+}
+
 const loadPopulationPreview = (id: string) => getPopulationPreview(id);
 
 export function usePopulationPreview(id: string | null) {
@@ -314,14 +261,4 @@ export function usePopulationCrosstab(
   count: CountOf = "rows",
 ) {
   return useDataset(loadCrosstab, id, colA, colB, count);
-}
-
-const loadDataSourcePreview = (provider: string, datasetId: string) => getDataSourcePreview(provider, datasetId);
-
-export function useDataSourcePreview(provider: string | null, datasetId: string | null) {
-  return useDataset(loadDataSourcePreview, provider, datasetId);
-}
-
-export function useDataSourceProfile(provider: string | null, datasetId: string | null) {
-  return useDataset(getDataSourceProfile, provider, datasetId);
 }

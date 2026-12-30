@@ -8,8 +8,7 @@
 
 import { checkMemory } from "@/api/runs";
 import type { WorkspaceScenario } from "@/types/workspace";
-import type { GenerationResult, InvestmentDecisions, PortfolioListItem } from "@/api/types";
-import type { Population } from "@/types/library";
+import type { InvestmentDecisions, PopulationLibraryItem, PortfolioListItem } from "@/api/types";
 import { whyNoInvestment } from "@/utils/investment";
 import { scenarioPolicy } from "@/utils/scenarioPolicy";
 
@@ -25,8 +24,7 @@ export interface ValidationCheckResult {
 
 export interface ValidationContext {
   scenario: WorkspaceScenario | null;
-  populations: Population[];
-  dataFusionResult: GenerationResult | null;
+  populations: PopulationLibraryItem[];
   portfolios: PortfolioListItem[];
   /** What the population says of its cars and heating systems, once known. */
   investment: InvestmentDecisions | null;

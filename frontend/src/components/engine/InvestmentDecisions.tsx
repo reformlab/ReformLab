@@ -3,8 +3,9 @@
 /** Let households buy cars and heating systems, and show every value behind it with its source. */
 
 import type { InvestmentDecisions as Description, InvestmentParameter } from "@/api/types";
+import { Source } from "@/components/population/Source";
 import { Badge } from "@/components/ui/badge";
-import { formatNumber } from "@/utils/formatters";
+import { formatExact } from "@/utils/formatters";
 import { whyNoInvestment } from "@/utils/investment";
 
 interface InvestmentDecisionsProps {
@@ -16,26 +17,10 @@ interface InvestmentDecisionsProps {
   onChange: (enabled: boolean) => void;
 }
 
-/** With the decimals of the source, no more. */
-const number = (value: number) => formatNumber(value, { decimals: String(value).split(".")[1]?.length ?? 0 });
-
 function valueText({ value }: InvestmentParameter): string {
-  if (typeof value === "number") return number(value);
-  if (Array.isArray(value)) return `by tenth: ${value.map(number).join(" · ")}`;
-  return Object.entries(value).map(([year, share]) => `${year}: ${number(share)}`).join(" · ");
-}
-
-/** A source in words, with its addresses as links. */
-function Source({ text }: { text: string }) {
-  return (
-    <span className="break-words">
-      {text.split(/(https?:\/\/[^\s,]+)/).map((part, i) => (
-        i % 2 === 1
-          ? <a key={part} href={part} target="_blank" rel="noreferrer" className="text-blue-700 underline">{new URL(part).hostname}</a>
-          : part
-      ))}
-    </span>
-  );
+  if (typeof value === "number") return formatExact(value);
+  if (Array.isArray(value)) return `by tenth: ${value.map(formatExact).join(" · ")}`;
+  return Object.entries(value).map(([year, share]) => `${year}: ${formatExact(share)}`).join(" · ");
 }
 
 function Parameter({ parameter }: { parameter: InvestmentParameter }) {
@@ -46,7 +31,7 @@ function Parameter({ parameter }: { parameter: InvestmentParameter }) {
         {label} {assumption ? <Badge variant="warning" className="text-xs">assumption</Badge> : null}
       </p>
       <p className="tabular-nums text-slate-900">{valueText(parameter)} <span className="text-slate-500">({unit})</span></p>
-      {tested ? <p className="tabular-nums text-slate-700">Range tested: from {number(tested[0])} to {number(tested[1])}</p> : null}
+      {tested ? <p className="tabular-nums text-slate-700">Range tested: from {formatExact(tested[0])} to {formatExact(tested[1])}</p> : null}
       {assumption && !tested ? <p className="text-slate-700">No range tested for this value.</p> : null}
       {assumption ? <p className="text-slate-700">{assumption}</p> : null}
       <p className="text-slate-500">Source: <Source text={source} /></p>

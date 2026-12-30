@@ -1,18 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/**
- * Unit tests for PopulationStageScreen.
- *
- * Tests:
- * - Default view renders PopulationLibraryScreen with population cards
- * - Quick Preview opens on Preview button click and shows rows
- * - Quick Preview closes on backdrop click and Escape
- * - Data Explorer opens on Explore button click with three tabs
- * - Upload overlay opens and shows drag-and-drop zone
- * - Select button updates activeScenario.populationIds and selectedPopulationId
- * - Delete clears selection when deleting selected population
- * - Population cards show correct origin tags
- */
+/** Step 2: the library, the preview, the upload and one population in detail. */
 
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -27,21 +15,18 @@ vi.mock("@/contexts/AppContext", () => ({
 }));
 
 vi.mock("@/api/populations", () => ({
-  getInvestmentDecisions: vi.fn().mockResolvedValue({ available: false, why: null, first_year: null, parameters: [], assumptions: [] }),
-  listPopulations: vi.fn(),
+  getPopulation: vi.fn(),
   getPopulationPreview: vi.fn(),
   getPopulationProfile: vi.fn(),
   getPopulationCrosstab: vi.fn(),
+  getTableColumns: vi.fn().mockResolvedValue([]),
   uploadPopulation: vi.fn(),
-  deletePopulation: vi.fn().mockResolvedValue(undefined),
+  deletePopulation: vi.fn(),
 }));
 
 vi.mock("sonner", () => ({
   toast: {
-    success: vi.fn(),
     error: vi.fn(),
-    warning: vi.fn(),
-    info: vi.fn(),
   },
 }));
 
@@ -51,12 +36,12 @@ vi.mock("sonner", () => ({
 
 import { useAppState } from "@/contexts/AppContext";
 import { PopulationStageScreen } from "@/components/screens/PopulationStageScreen";
-import { PopulationExplorer } from "@/components/population/PopulationExplorer";
-import { deletePopulation, getPopulationPreview } from "@/api/populations";
-import { mockPopulations } from "@/__tests__/mock-library";
+import { ApiError } from "@/api/client";
+import { deletePopulation, getPopulation, getPopulationPreview, uploadPopulation } from "@/api/populations";
+import { mockPopulation, mockPopulationDetail } from "@/__tests__/mock-library";
 import { mockPopulationPreview } from "@/__tests__/mock-population-explorer";
 import type { WorkspaceScenario } from "@/types/workspace";
-import type { GenerationResult } from "@/api/types";
+import { toast } from "sonner";
 
 // ============================================================================
 // Helpers
@@ -79,44 +64,13 @@ function makeScenario(overrides: Partial<WorkspaceScenario> = {}): WorkspaceScen
   };
 }
 
-/** A population made by merging sources, as the server lists it. */
-const MERGED = {
-  id: "merged-1",
-  name: "Merged: insee, sdes",
-  households: 5000,
-  source: "Merged sources",
-  year: 2021,
-  origin: "generated" as const,
-  canonical_origin: "synthetic-public" as const,
-  access_mode: "bundled" as const,
-  trust_status: "exploratory" as const,
-  is_synthetic: true,
-  column_count: 10,
-  created_date: "2026-12-30T00:00:00Z",
-};
+const SHIPPED = mockPopulation();
+const UPLOADED = mockPopulation({ id: "mine", name: "mine.csv", origin: "uploaded" });
 
 function makeDefaultAppState(overrides: Partial<ReturnType<typeof useAppState>> = {}) {
   return {
-    populations: mockPopulations.map((p) => ({
-      id: p.id,
-      name: p.name,
-      households: p.households,
-      source: p.source,
-      year: p.year,
-      // Add evidence fields for badge rendering
-      origin: "built-in" as const,
-      canonical_origin: "synthetic-public" as const,
-      access_mode: "bundled" as const,
-      trust_status: "production-safe" as const,
-      is_synthetic: true,
-      column_count: 10,
-      created_date: "2024-01-01T00:00:00Z",
-    })),
+    populations: [SHIPPED],
     populationsLoading: false,
-    dataFusionSources: {},
-    dataFusionMethods: [],
-    dataFusionResult: null as GenerationResult | null,
-    setDataFusionResult: vi.fn(),
     activeSubView: null,
     navigateTo: vi.fn(),
     activeScenario: makeScenario(),
@@ -161,6 +115,8 @@ function renderScreen(overrides: Partial<ReturnType<typeof useAppState>> = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(getPopulation).mockResolvedValue(mockPopulationDetail());
+  vi.mocked(deletePopulation).mockResolvedValue(undefined);
 });
 
 // ============================================================================
@@ -173,24 +129,7 @@ describe("PopulationStageScreen", () => {
       renderScreen();
       expect(screen.getByText("Population Library")).toBeInTheDocument();
       // Each mock population should appear as a card
-      expect(screen.getByText(mockPopulations[0].name)).toBeInTheDocument();
-    });
-
-    it("shows built-in origin tags on pre-loaded populations", () => {
-      renderScreen();
-      const builtInBadges = screen.getAllByText("[Built-in]");
-      expect(builtInBadges.length).toBeGreaterThanOrEqual(1);
-    });
-
-    it("renders Upload and Build New buttons in toolbar", () => {
-      renderScreen();
-      expect(screen.getByRole("button", { name: /upload/i })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /build new/i })).toBeInTheDocument();
-    });
-
-    it("renders DataFusionWorkbench when activeSubView is data-fusion", () => {
-      renderScreen({ activeSubView: "data-fusion" });
-      expect(screen.getByText("Data Fusion Workbench")).toBeInTheDocument();
+      expect(screen.getByText(SHIPPED.name)).toBeInTheDocument();
     });
 
     it("renders PopulationExplorer with empty state when activeSubView is population-explorer but no id set", () => {
@@ -203,7 +142,7 @@ describe("PopulationStageScreen", () => {
     it("opens Quick Preview on Preview button click", async () => {
       const user = userEvent.setup();
       renderScreen();
-      const previewButtons = screen.getAllByTitle(/quick preview/i);
+      const previewButtons = screen.getAllByRole("button", { name: "Preview" });
       await user.click(previewButtons[0]);
       await waitFor(() => {
         expect(screen.getByRole("dialog", { name: /quick preview/i })).toBeInTheDocument();
@@ -214,7 +153,7 @@ describe("PopulationStageScreen", () => {
       vi.mocked(getPopulationPreview).mockResolvedValue(mockPopulationPreview);
       const user = userEvent.setup();
       renderScreen();
-      const previewButtons = screen.getAllByTitle(/quick preview/i);
+      const previewButtons = screen.getAllByRole("button", { name: "Preview" });
       await user.click(previewButtons[0]);
       await waitFor(() => {
         expect(screen.getByText("household_id")).toBeInTheDocument();
@@ -224,7 +163,7 @@ describe("PopulationStageScreen", () => {
     it("Quick Preview closes on X button click", async () => {
       const user = userEvent.setup();
       renderScreen();
-      const previewButtons = screen.getAllByTitle(/quick preview/i);
+      const previewButtons = screen.getAllByRole("button", { name: "Preview" });
       await user.click(previewButtons[0]);
       await waitFor(() => {
         expect(screen.getByRole("dialog", { name: /quick preview/i })).toBeInTheDocument();
@@ -238,7 +177,7 @@ describe("PopulationStageScreen", () => {
     it("Quick Preview closes on Escape key", async () => {
       const user = userEvent.setup();
       renderScreen();
-      const previewButtons = screen.getAllByTitle(/quick preview/i);
+      const previewButtons = screen.getAllByRole("button", { name: "Preview" });
       await user.click(previewButtons[0]);
       await waitFor(() => {
         expect(screen.getByRole("dialog", { name: /quick preview/i })).toBeInTheDocument();
@@ -252,7 +191,7 @@ describe("PopulationStageScreen", () => {
     it("Quick Preview closes on backdrop click", async () => {
       const user = userEvent.setup();
       renderScreen();
-      const previewButtons = screen.getAllByTitle(/quick preview/i);
+      const previewButtons = screen.getAllByRole("button", { name: "Preview" });
       await user.click(previewButtons[0]);
       await waitFor(() => {
         expect(screen.getByRole("dialog", { name: /quick preview/i })).toBeInTheDocument();
@@ -266,31 +205,19 @@ describe("PopulationStageScreen", () => {
     });
   });
 
-  describe("Full Data Explorer opens with three tabs", () => {
-    it("opens PopulationExplorer on Explore button click", async () => {
-      const navigateTo = vi.fn();
+  describe("One population in detail", () => {
+    it("opens the rows with Explore, and the sources with Sources and checks", async () => {
       const user = userEvent.setup();
-      renderScreen({ navigateTo });
-      const exploreButtons = screen.getAllByTitle(/full data explorer/i);
-      await user.click(exploreButtons[0]);
-      // Explore button now navigates to "inspect" instead of "population-explorer"
+      const navigateTo = vi.fn();
+      const { rerender } = renderScreen({ navigateTo });
+      await user.click(screen.getByRole("button", { name: "Sources and checks" }));
       expect(navigateTo).toHaveBeenCalledWith("population", "inspect");
-    });
 
-    it("PopulationExplorer shows empty state when no population id is set (integration)", () => {
-      // With no effectiveSelectedId, the explorer shows the empty state message.
-      // The three-tabs contract is verified by the standalone PopulationExplorer test below.
-      renderScreen({ activeSubView: "population-explorer" });
-      expect(screen.getByText(/select a population to explore/i)).toBeInTheDocument();
-    });
-  });
-
-  describe("PopulationExplorer standalone — three tabs", () => {
-    it("renders Table, Profile, and Summary tabs when a populationId is provided", () => {
-      render(<PopulationExplorer populationId="fr-synthetic-2024" onBack={vi.fn()} />);
-      expect(screen.getByRole("tab", { name: /table/i })).toBeInTheDocument();
-      expect(screen.getByRole("tab", { name: /profile/i })).toBeInTheDocument();
-      expect(screen.getByRole("tab", { name: /summary/i })).toBeInTheDocument();
+      const inspect = { activeSubView: "inspect" as const, selectedPopulationId: SHIPPED.id };
+      vi.mocked(useAppState).mockReturnValue(makeDefaultAppState(inspect) as ReturnType<typeof useAppState>);
+      rerender(<PopulationStageScreen />);
+      expect(screen.getByRole("tab", { name: "Sources and checks" })).toHaveAttribute("aria-selected", "true");
+      expect(await screen.findByText("Survey of the tests")).toBeInTheDocument();
     });
   });
 
@@ -313,6 +240,21 @@ describe("PopulationStageScreen", () => {
       });
     });
 
+    it("uses the population just uploaded in the scenario", async () => {
+      vi.mocked(uploadPopulation).mockResolvedValue(UPLOADED);
+      const user = userEvent.setup();
+      const updateScenarioField = vi.fn();
+      const refetchPopulations = vi.fn().mockResolvedValue(undefined);
+      renderScreen({ updateScenarioField, refetchPopulations });
+      await user.click(screen.getByRole("button", { name: /upload/i }));
+      await user.upload(screen.getByLabelText("Table of households"), new File(["a"], "mine.csv"));
+      await user.click(await screen.findByRole("button", { name: "Use it in the scenario" }));
+
+      expect(refetchPopulations).toHaveBeenCalled();
+      expect(updateScenarioField).toHaveBeenCalledWith("populationIds", ["mine"]);
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
     it("Upload overlay closes on X button", async () => {
       const user = userEvent.setup();
       renderScreen();
@@ -333,10 +275,10 @@ describe("PopulationStageScreen", () => {
       const setSelectedPopulationId = vi.fn();
       const user = userEvent.setup();
       renderScreen({ updateScenarioField, setSelectedPopulationId });
-      const selectButtons = screen.getAllByTitle(/select for scenario/i);
+      const selectButtons = screen.getAllByRole("button", { name: "Select" });
       await user.click(selectButtons[0]);
-      expect(updateScenarioField).toHaveBeenCalledWith("populationIds", [mockPopulations[0].id]);
-      expect(setSelectedPopulationId).toHaveBeenCalledWith(mockPopulations[0].id);
+      expect(updateScenarioField).toHaveBeenCalledWith("populationIds", [SHIPPED.id]);
+      expect(setSelectedPopulationId).toHaveBeenCalledWith(SHIPPED.id);
     });
 
     it("clicking Select on already-selected population deselects it", async () => {
@@ -346,10 +288,10 @@ describe("PopulationStageScreen", () => {
       renderScreen({
         updateScenarioField,
         setSelectedPopulationId,
-        activeScenario: makeScenario({ populationIds: [mockPopulations[0].id] }),
+        activeScenario: makeScenario({ populationIds: [SHIPPED.id] }),
       });
       // The first population is selected — clicking Select should deselect
-      const selectedButtons = screen.getAllByTitle(/deselect population/i);
+      const selectedButtons = screen.getAllByRole("button", { name: "Selected" });
       await user.click(selectedButtons[0]);
       expect(updateScenarioField).toHaveBeenCalledWith("populationIds", []);
       expect(setSelectedPopulationId).toHaveBeenCalledWith("");
@@ -364,44 +306,41 @@ describe("PopulationStageScreen", () => {
         updateScenarioField,
         setSelectedPopulationId,
         refetchPopulations,
-        populations: [MERGED],
-        activeScenario: makeScenario({ populationIds: ["merged-1"] }),
+        populations: [UPLOADED],
+        activeScenario: makeScenario({ populationIds: ["mine"] }),
       });
 
-      await user.click(screen.getByTitle(/delete population/i));
+      await user.click(screen.getByRole("button", { name: "Delete" }));
 
-      expect(deletePopulation).toHaveBeenCalledWith("merged-1");
+      expect(deletePopulation).toHaveBeenCalledWith("mine");
       await waitFor(() => { expect(refetchPopulations).toHaveBeenCalled(); });
       expect(updateScenarioField).toHaveBeenCalledWith("populationIds", []);
       expect(setSelectedPopulationId).toHaveBeenCalledWith("");
     });
 
+    it("keeps the population and says why when it cannot be deleted", async () => {
+      vi.mocked(deletePopulation).mockRejectedValue(
+        new ApiError({ error: "x", what: "Not deleted", why: "The disk is full", fix: "Try later", status_code: 500 }),
+      );
+      const updateScenarioField = vi.fn();
+      renderScreen({ updateScenarioField, populations: [UPLOADED], activeScenario: makeScenario({ populationIds: ["mine"] }) });
+      await userEvent.setup().click(screen.getByRole("button", { name: "Delete" }));
+      await waitFor(() => { expect(toast.error).toHaveBeenCalledWith("Not deleted — The disk is full", { description: "Try later" }); });
+      expect(updateScenarioField).not.toHaveBeenCalled();
+    });
+
     it("shows selected population name in toolbar when one is selected", () => {
       renderScreen({
-        activeScenario: makeScenario({ populationIds: [mockPopulations[0].id] }),
-        selectedPopulationId: mockPopulations[0].id,
+        activeScenario: makeScenario({ populationIds: [SHIPPED.id] }),
+        selectedPopulationId: SHIPPED.id,
       });
       expect(screen.getByText(/selected:/i)).toBeInTheDocument();
-      expect(screen.getAllByText(mockPopulations[0].name).length).toBeGreaterThanOrEqual(1);
-    });
-  });
-
-  describe("Evidence placeholder tags", () => {
-    it("shows [Built-in] tag for pre-loaded populations", () => {
-      renderScreen();
-      const builtInTags = screen.getAllByText("[Built-in]");
-      // All mockPopulations are now built-in, so we should have at least 1 tag
-      expect(builtInTags.length).toBeGreaterThanOrEqual(1);
-    });
-
-    it("shows [Generated] tag for Data Fusion result", () => {
-      renderScreen({ populations: [MERGED] });
-      expect(screen.getByText("[Generated]")).toBeInTheDocument();
+      expect(screen.getAllByText(SHIPPED.name).length).toBeGreaterThanOrEqual(1);
     });
   });
 
   // ============================================================================
-  // New two-step flow (Source → Inspect)
+  // Two steps: Source, then Inspect
   // ============================================================================
 
   describe("Source → Inspect flow", () => {
@@ -413,32 +352,22 @@ describe("PopulationStageScreen", () => {
     it("renders PopulationExplorer when activeSubView is 'inspect' with selected population", () => {
       renderScreen({
         activeSubView: "inspect",
-        selectedPopulationId: mockPopulations[0].id,
+        selectedPopulationId: SHIPPED.id,
       });
       expect(screen.getByRole("tab", { name: /table/i })).toBeInTheDocument();
       expect(screen.getByRole("tab", { name: /profile/i })).toBeInTheDocument();
       expect(screen.getByRole("tab", { name: /summary/i })).toBeInTheDocument();
     });
 
-    it("opens the population just merged, not the one of the scenario, and says how it was made", async () => {
-      const sentence = "96 of the 34,929 rows of the first source are left out.";
-      const populations = [
-        ...makeDefaultAppState().populations,
-        { ...MERGED, merge_assumptions: [sentence] },
-      ];
-      const { unmount } = renderScreen({
+    it("opens the population explored last, not the one of the scenario", async () => {
+      renderScreen({
         activeSubView: "inspect",
-        activeScenario: makeScenario({ populationIds: [mockPopulations[0].id] }),
-        selectedPopulationId: MERGED.id,
-        populations,
+        activeScenario: makeScenario({ populationIds: [SHIPPED.id] }),
+        selectedPopulationId: UPLOADED.id,
+        populations: [SHIPPED, UPLOADED],
       });
-      expect(screen.getByText(sentence)).toBeInTheDocument();
-      await waitFor(() => { expect(getPopulationPreview).toHaveBeenCalledWith(MERGED.id, expect.anything()); });
-      unmount();
-
-      renderScreen({ populations });
-      expect(screen.getAllByText("How this population was made")).toHaveLength(1);
-      expect(screen.getByText(sentence)).toBeInTheDocument();
+      await waitFor(() => { expect(getPopulation).toHaveBeenCalledWith(UPLOADED.id); });
+      expect(getPopulation).not.toHaveBeenCalledWith(SHIPPED.id);
     });
 
     it("renders empty state when activeSubView is 'inspect' without selected population", () => {
@@ -455,20 +384,6 @@ describe("PopulationStageScreen", () => {
       expect(navigateTo).toHaveBeenCalledWith("population", "source");
     });
 
-    it("DataFusionWorkbench renders when activeSubView is 'data-fusion' (legacy support)", () => {
-      renderScreen({ activeSubView: "data-fusion" });
-      expect(screen.getByText("Data Fusion Workbench")).toBeInTheDocument();
-    });
-
-    // Tested via DataFusionWorkbench integration - handleDataFusionGenerated
-    // sets selectedPopulationId and navigates to 'inspect' when generation completes
-    it("Build New button navigates to 'data-fusion' sub-view", () => {
-      const navigateTo = vi.fn();
-      renderScreen({ navigateTo });
-      const buildNewButton = screen.getByRole("button", { name: /build new/i });
-      buildNewButton.click();
-      expect(navigateTo).toHaveBeenCalledWith("population", "data-fusion");
-    });
   });
 
   // ============================================================================
@@ -479,7 +394,7 @@ describe("PopulationStageScreen", () => {
     it("activeSubView 'inspect' renders PopulationExplorer when population selected", () => {
       renderScreen({
         activeSubView: "inspect",
-        selectedPopulationId: mockPopulations[0].id,
+        selectedPopulationId: SHIPPED.id,
       });
       expect(screen.getByRole("tab", { name: /table/i })).toBeInTheDocument();
     });
@@ -497,7 +412,7 @@ describe("PopulationStageScreen", () => {
     it("legacy 'population-explorer' sub-view renders PopulationExplorer", () => {
       renderScreen({
         activeSubView: "population-explorer",
-        selectedPopulationId: mockPopulations[0].id,
+        selectedPopulationId: SHIPPED.id,
       });
       expect(screen.getByRole("tab", { name: /table/i })).toBeInTheDocument();
     });
