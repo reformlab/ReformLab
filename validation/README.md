@@ -9,6 +9,7 @@ Every comparison between ReformLab and figures published by others, kept with it
 | Tomás et al. 2023: tax on diesel in Spain | A tax on a survey of real households, in another country: loss by tenth, revenue paid back, inequality | Yes | [Result](spain_diesel/result.md), checked by the same file, in `check.sh full` |
 | Sénat, report 140 of 2019-2020: French income tax cut of 2020 | A reform outside the environment, on tax households: cost, winners, gain by tenth, nine families | Yes, with OpenFisca | [Result](income_tax_2020/result.md), checked by `tests/computation/test_income_tax_reform.py`, in `check.sh full` |
 | DREES and Cour des comptes, 2022: French energy voucher of 2021 | An aid under ceilings of tax income: households entitled, cost, mean, bands of income, sizes, first tenths | Yes | [Result](energy_voucher_2021/result.md), checked by `tests/acceptance/test_open_studies.py` |
+| INE, household budget survey of Spain, 2019 | Households made from tables only: do they show what no table gave? | Yes, `population/pipeline/` | [Result](spain_households/result.md), checked by `tests/population/test_pipeline.py`, and the tables by `check.sh full` |
 
 Each folder holds `study.py`, which says where the study and its data are, and `result.md`, which it writes. To do one again:
 
@@ -73,3 +74,20 @@ Not compared:
 
 - **The money by tenth**: we found no official figure.
 - **The rule in force since 2025.** The official figure, 4.2 million, counts the vouchers sent. Ours, 5.1 million, counts the households entitled. Since 2025 a part of them must ask for it. Only the mean voucher can be compared: 149.5 against 151.4 EUR.
+
+## Gaps of the households of Spain made from tables
+
+A population made from tables has no line to compare with a real household, except where a survey is free for all. This study takes one, computes 20 small tables from it, makes 40,000 households from these tables alone, and looks at what no table gave. It judges the method, not a policy.
+
+Found again:
+
+- **Each table given**, with less than 0.2 % of the households in a wrong case.
+- **Income by number of persons**, within 3 %.
+- **Who heats with what by income, with the link**: 3.5 % of the households in a wrong case, against 13.2 % without it. Two halves of the survey differ by 4.1 %, so no method could do much better. The strength of 0.4 was chosen on this very table: this shows that one number is enough, not that 0.4 is right elsewhere.
+- **Heating by tenure**, not used to choose the strength: 3.6 % in a wrong case with the link, 5.6 % without.
+- **Spending on gas by tenth**, within 13 %. Without the link, it is 69 % too high in the first tenth and 35 % too low in the last.
+
+Missed:
+
+- **Motor fuel by number of persons**: 39 % too high for one person, 22 % too low for five or more. The tables say who buys fuel by number of persons, and how much by tenth, but not how much by number of persons. A pair that no table shows, and that no link gives, comes out too flat.
+- **A strength does not travel.** It is 0.4 in Spain, where gas is the heating of the towns and of the better off. In another country it is an assumption, with its range.
