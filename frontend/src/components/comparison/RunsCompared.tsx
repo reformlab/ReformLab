@@ -106,7 +106,7 @@ function exportCsv(runs: LoadedRun[], years: number[]) {
       }
     }
   }
-  const url = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
+  const url = URL.createObjectURL(new Blob(["\ufeff", lines.join("\n")], { type: "text/csv" }));
   const link = document.createElement("a");
   link.href = url;
   link.download = "comparison.csv";

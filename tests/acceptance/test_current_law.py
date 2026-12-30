@@ -126,6 +126,12 @@ def test_a_year_without_a_rate_is_refused_and_not_read_as_the_end_of_the_tax(api
     after = api.post("/api/runs", json={**request, "start_year": 2026, "policy": ended})
     assert "no rate for 2027, only for 2026" in after.json()["why"]
 
+    for rate in (None, "", "a lot"):
+        unreadable = {"rate_schedule": {"2026": 100.0, "2027": rate}}
+        run = api.post("/api/runs", json={**request, "start_year": 2026, "policy": unreadable})
+        assert run.status_code == 422, run.text
+        assert f"the rate for 2027 must be a number (0 for no tax), got {rate!r}" in run.text
+
     # The end of the tax can still be asked for: 44.6 euros per tonne less for households
     chosen = {"rate_schedule": {"2026": 44.6, "2027": 0.0}}
     run = api.post("/api/runs", json={**request, "start_year": 2026, "policy": chosen})

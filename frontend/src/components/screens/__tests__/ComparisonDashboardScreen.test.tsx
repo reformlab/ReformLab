@@ -118,7 +118,8 @@ describe("ComparisonDashboardScreen", () => {
       await compare("run-a", "run-b");
       await userEvent.click(await screen.findByRole("button", { name: "Export CSV" }));
       const [header, first] = written[0].split("\n");
-      expect(header).toBe("run,run_id,compared_with,year,line,value,low,high");
+      // The mark at the start tells Excel to read the euro sign as UTF-8
+      expect(header).toBe("\ufeffrun,run_id,compared_with,year,line,value,low,high");
       expect(first).toMatch(/^Policy A,run-a,today's law \(€44\.6 per tonne\),2026,/);
     } finally {
       click.mockRestore();

@@ -26,7 +26,7 @@ def download_file(url: str, *, source: str, columns: tuple[str, ...] = ()) -> by
     A failure of the network is an ``OSError``, for which ``CachedLoader`` can use an older copy. A
     request that the publisher refuses is a ``DataSourceValidationError`` with the publisher's answer.
     ``columns`` are the column names that the address asks for: an answer that lists the columns
-    allowed gives the names of those that are gone.
+    allowed, so holds at least half of them, gives the names of those that are gone.
     """
     try:
         with urllib.request.urlopen(url, timeout=_TIMEOUT_SECONDS) as response:  # noqa: S310
@@ -44,7 +44,7 @@ def _refused(exc: urllib.error.HTTPError, source: str, columns: tuple[str, ...])
     answer = _answer(exc)
     words = set(re.findall(r"\w+", answer))
     missing = [name for name in columns if name not in words]
-    if missing and len(missing) < len(columns):
+    if missing and 2 * len(missing) <= len(columns):
         return DataSourceValidationError(
             summary="The publisher changed the format of the file",
             reason=f"{source} has no column {', '.join(repr(name) for name in missing)}. "
@@ -64,7 +64,7 @@ def _answer(exc: urllib.error.HTTPError) -> str:
     """Return the text of an error answer, without the page around it: only JSON is read."""
     try:
         body = json.loads(exc.read())
-    except (OSError, ValueError, AttributeError, KeyError):
+    except (OSError, http.client.HTTPException, ValueError):
         return ""
     if not isinstance(body, dict):
         return ""

@@ -8,6 +8,7 @@ the server layer creates parallel Pydantic models for wire format translation.
 
 from __future__ import annotations
 
+import math
 import re
 from typing import Any, Literal, Self
 
@@ -71,6 +72,15 @@ class RunRequest(BaseModel):
     @classmethod
     def _validate_population_id(cls, value: str | None) -> str | None:
         return _validate_safe_identifier(value, "population_id")
+
+    @field_validator("policy")
+    @classmethod
+    def _validate_rates(cls, value: dict[str, Any]) -> dict[str, Any]:
+        rates = value.get("rate_schedule")
+        for year, rate in (rates.items() if isinstance(rates, dict) else ()):
+            if isinstance(rate, bool) or not isinstance(rate, int | float) or not math.isfinite(rate):
+                raise ValueError(f"the rate for {year} must be a number (0 for no tax), got {rate!r}")
+        return value
 
     @field_validator("start_year", "end_year")
     @classmethod

@@ -198,10 +198,10 @@ def rate_of_year(rate_schedule: Mapping[int, float], year: int) -> float:
         ValueError: If the schedule has no rate for the year.
     """
     if year not in rate_schedule:
-        known = ", ".join(str(known_year) for known_year in sorted(rate_schedule)) or "no year"
+        known = ", ".join(str(known_year) for known_year in sorted(rate_schedule))
         raise ValueError(
-            f"the carbon tax has no rate for {year}, only for {known}. Give a rate for {year} "
-            "(0 for no tax), or simulate other years"
+            f"the carbon tax has no rate for {year}{f', only for {known}' if known else ''}. "
+            f"Give a rate for {year} (0 for no tax), or simulate other years"
         )
     return float(rate_schedule[year])
 

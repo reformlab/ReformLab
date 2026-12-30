@@ -1259,6 +1259,17 @@ class TestPublicAPIImports:
 
         assert SimulationError is not None
 
+    def test_the_example_of_the_package_runs(self) -> None:
+        """What ``help(reformlab)`` shows can be pasted as it is."""
+        import doctest
+
+        import reformlab
+
+        failed, tried = doctest.testmod(reformlab, optionflags=doctest.ELLIPSIS)
+
+        assert tried > 0
+        assert failed == 0
+
     def test_all_exports_defined(self) -> None:
         """Package __all__ includes all public API symbols."""
         import reformlab

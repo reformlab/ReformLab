@@ -158,7 +158,6 @@ _DATASET_SCHEMAS: dict[str, pa.Schema] = {
 # INSEELoader
 # ====================================================================
 
-# Network-error types caught in _fetch and re-raised as OSError
 
 class INSEELoader(CachedLoader):
     """Concrete loader for INSEE institutional data sources.

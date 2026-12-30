@@ -265,7 +265,7 @@ class CachedLoader:
             raise DataSourceDownloadError(
                 summary="Download failed",
                 reason=f"network error for {config.provider}/{config.dataset_id}: {exc}",
-                fix="Check network connectivity and retry, "
+                fix="Check the network, and that the publisher's site still has the file, then retry, "
                 "or populate the cache manually",
             ) from exc
 

@@ -276,8 +276,8 @@ class OpenFiscaApiAdapter:
         except ValueError as exc:
             raise ApiMappingError(
                 summary="Carbon tax cannot be computed",
-                reason=str(exc),
-                fix="Correct the population file or the policy parameters.",
+                reason=f"{policy.name}: {exc}",
+                fix="Correct the policy parameters, the years simulated or the population file.",
                 invalid_names=(),
                 valid_names=(),
             ) from exc

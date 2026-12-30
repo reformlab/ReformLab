@@ -718,9 +718,9 @@ def run_scenario(
             >>> config = RunConfig(
             ...     scenario=ScenarioConfig(
             ...         template_name="carbon-tax",
-            ...         policy={"rate_schedule": {2025: 50.0}},
-            ...         start_year=2025,
-            ...         end_year=2030,
+            ...         policy={"rate_schedule": {2026: 50.0, 2027: 60.0}},
+            ...         start_year=2026,
+            ...         end_year=2027,
             ...     ),
             ...     seed=42,
             ... )
@@ -730,11 +730,11 @@ def run_scenario(
 
             >>> from reformlab.templates.schema import BaselineScenario, CarbonTaxParameters, YearSchedule
             >>> scenario = BaselineScenario(
-            ...     name="carbon-tax-2025",
-            ...     year_schedule=YearSchedule(2025, 2030),
-            ...     policy=CarbonTaxParameters(rate_schedule={2025: 44.60}),
+            ...     name="carbon-tax",
+            ...     year_schedule=YearSchedule(2026, 2027),
+            ...     policy=CarbonTaxParameters(rate_schedule={2026: 50.0, 2027: 60.0}),
             ... )
-            >>> population = load_population("data/population.csv")
+            >>> population = load_population("data/populations/demo-quickstart-100.csv")
             >>> result = run_scenario(scenario, population=population, adapter=adapter, seed=42)
     """
     from reformlab.interfaces.errors import ConfigurationError, SimulationError
@@ -2126,7 +2126,7 @@ def _resolve_openfisca_data_dir(run_config: RunConfig) -> Path:
     )
 
 
-def load_population(path: Path) -> PopulationData:
+def load_population(path: Path | str) -> PopulationData:
     """Load population data from a CSV or Parquet file.
 
     This is the public helper for loading population data for direct-scenario
@@ -2148,7 +2148,7 @@ def load_population(path: Path) -> PopulationData:
     """
     from reformlab.computation.types import PopulationData
 
-    result = _load_population_data(path)
+    result = _load_population_data(Path(path))
     if not isinstance(result, PopulationData):
         return PopulationData(tables={"default": result}, metadata={"source": str(path)})
     return result
@@ -2282,11 +2282,11 @@ def create_scenario(
         >>> from reformlab import create_scenario
         >>> from reformlab.templates.schema import BaselineScenario, CarbonTaxParameters, YearSchedule
         >>> scenario = BaselineScenario(
-        ...     name="carbon-tax-2025",
-        ...     year_schedule=YearSchedule(2025, 2030),
-        ...     policy=CarbonTaxParameters(rate_schedule={2025: 44.60}),
+        ...     name="carbon-tax",
+        ...     year_schedule=YearSchedule(2026, 2027),
+        ...     policy=CarbonTaxParameters(rate_schedule={2026: 50.0, 2027: 60.0}),
         ... )
-        >>> version_id = create_scenario(scenario, "carbon-tax-2025", register=True)
+        >>> version_id = create_scenario(scenario, "carbon-tax", register=True)
     """
     from reformlab.templates.registry import ScenarioRegistry
 

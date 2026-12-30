@@ -70,7 +70,7 @@ Un juge LLM partage les angles morts de l'auteur. Pour l'économie, l'arbitre fi
 
 ### Lot 1. Téléchargements de données publiques (fait)
 
-Les quatre sources sont lues comme elles sont publiées fin 2026, et `check.sh full` contrôle des chiffres publiés dans les vrais fichiers. Les colonnes à lire sont décrites dans chaque fichier de `src/reformlab/population/loaders/`. Si un producteur change encore son format, l'erreur nomme la colonne manquante, ou cite la réponse du producteur quand il refuse la demande (`http_download.py`). Une copie plus ancienne ne sert que si le réseau est en panne.
+Les quatre sources sont lues comme elles sont publiées fin 2026, et `check.sh full` contrôle des chiffres publiés dans les vrais fichiers. Les colonnes à lire sont décrites dans chaque fichier de `src/reformlab/population/loaders/`. Si un producteur change encore son format, l'erreur nomme la colonne manquante, ou cite la réponse du producteur quand il refuse la demande (`http_download.py`). Une copie plus ancienne sert si le réseau ou le serveur du producteur est en panne. L'INSEE répond « erreur 500 » pour un fichier retiré : ce cas ressemble à une panne, et l'ancienne copie sert aussi, avec un avertissement dans le journal du serveur.
 
 - Le lien du SDES porte le millésime (`millesime=2026-06` dans `sdes.py`) : le changer pour lire l'édition suivante. Je n'ai pas vérifié combien de temps un millésime reste en ligne.
 - Les effectifs de véhicules n'ont ni région ni âge : le fichier par commune ne les donne plus.
