@@ -47,14 +47,13 @@ cd frontend && npm ci && npm run typecheck && npm run lint && npm test && npm ru
 - Runs are reproducible, and each one records its policies, data and assumptions in a manifest.
 - Error answers say `what`, `why` and `fix`, in words a non-developer understands.
 - Nobody uses the product yet: simplify rather than keep compatibility.
-- A push on `master` deploys once the checks pass.
+- `master` is protected on GitHub: work on a branch and open a pull request. Merging it deploys once the checks pass.
 - The repository is public: no secret, personal data or weakness of the live server in it. Such notes go in a `*.local.md` file, which git ignores.
 - Error toasts only for something the user clicked; automatic loading fails silently.
 
 ## Cloud sessions
 
 - `.claude/cloud-setup.sh` installs the packages at the start of the session.
-- Work on a branch and open a pull request. Never push to `master` from the cloud.
 - The tests need no outside site. Public data does: `www.insee.fr`, `ec.europa.eu` and `www.data.gouv.fr` must be allowed in the environment.
 - Files that git ignores are not there: grant application, deployment secrets, `*.local.md`.
 

@@ -28,7 +28,8 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 - Le revenu vient de sources réelles. Les autres populations fournies ne sont que des données de test.
 - Tonnes de CO2 par an partout.
 - Les administrations d'abord.
-- Travail direct sur `master`, aucune compatibilité à préserver.
+- Travail sur une branche, puis pull request : `master` est protégé sur GitHub depuis le 30 décembre 2026.
+- Aucune compatibilité à préserver.
 
 ## Nettoyage
 
@@ -69,7 +70,7 @@ Restes locaux, hors de git : des fichiers BMAD dans `_bmad/`, `.agents/`, `.gemi
 
 ## Avant le premier déploiement
 
-Un push sur `master` déploie, une fois les tests passés.
+Fusionner une pull request dans `master` déploie, une fois les tests passés.
 
 - **L'image Docker n'a jamais été construite.** Docker était arrêté. Vérifier la construction en arm64, le démarrage, et que le serveur peut écrire dans `/home/appuser/.reformlab`.
 - `config/deploy.yml` ajoute un volume `reformlab-saved` pour les travaux enregistrés. Les populations déposées à la main dans `/data/reformlab` ne sont plus lues : l'image contient les siennes.
