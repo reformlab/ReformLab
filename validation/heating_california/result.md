@@ -1,6 +1,6 @@
 # Heating systems in California: ours against the published logit
 
-Written by `study.py`. Data: `heating.csv`, SHA-256 `29cbf77e2e1ed5e57608c159a5febcf2a783df4507777ec67ec3820de40c75b5`. Computed by `reformlab.investment.logit`.
+Written by `study.py`. Data: `heating.csv`, SHA-256 `29cbf77e2e1ed5e57608c159a5febcf2a783df4507777ec67ec3820de40c75b5`. Computed by `reformlab.investment.model`.
 
 | Figure | Published | Ours | Gap | Where the published one comes from |
 | --- | --- | --- | --- | --- |

@@ -26,7 +26,7 @@ beforeEach(() => {
   vi.mocked(getPopulationPreview).mockResolvedValue({
     id: "ten-rows",
     name: "Ten rows",
-    rows: [{ household_id: 1, income: 30_000 }],
+    rows: [{ household_id: 1, income: 624.9998779296875 }],
     columns: [
       { name: "household_id", type: "integer", description: null },
       { name: "income", type: "float", description: text("Disposable income before the policy, EUR per year") },
@@ -45,6 +45,7 @@ describe("PopulationExplorer", () => {
     expect(await screen.findByText("Ten rows")).toBeInTheDocument();
     expect(screen.getByText("10 rows for 26,800,000 households")).toBeInTheDocument();
     expect(screen.getByText("Disposable income before the policy, EUR per year")).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "625" })).toBeInTheDocument();
 
     await userEvent.setup().click(screen.getByRole("tab", { name: /summary/i }));
     expect(await screen.findByText("fuel")).toBeInTheDocument();
@@ -106,7 +107,7 @@ describe("Sources and checks", () => {
     expect(screen.getByText(/fingerprint \(SHA-256\) abc123/)).toBeInTheDocument();
     expect(screen.getByText(/licence: Open licence/)).toHaveTextContent("licence: Open licence (example.org)");
     expect(screen.getByRole("link", { name: "example.org" })).toHaveAttribute("href", "https://example.org/licence");
-    expect(screen.getByText("rows: 1,680")).toBeInTheDocument();
+    expect(screen.getByText("rows: 1,680 · SHA-256: 9fb8")).toBeInTheDocument();
     expect(screen.getByText("The years are mixed.")).toBeInTheDocument();
   });
 

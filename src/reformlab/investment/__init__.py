@@ -1,21 +1,29 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""Cars and heating systems that households buy over the years, with and without a change of tax.
+"""Decisions of households over the years: a car, a heating system, or anything that someone describes.
 
-- ``logit``: the model of a choice, and nothing else;
-- ``calibration``: every value used, with its source and its range;
-- ``purchases``: what is replaced each year, and what households then own;
-- ``run``: the two paths of a run, under its policies and under today's law, and their record.
+``decision.py`` reads a decision, written as a JSON file. ``model.py`` says how likely each option is, and
+what households own after some years; ``situations.py`` holds these households. ``run.py`` puts them in a
+simulation, under its policies and under the law.
 """
 
-from reformlab.investment.calibration import CALIBRATION_FILE, Calibration, load_calibration
-from reformlab.investment.run import InvestmentRun, recorded_investment, recorded_run
+from reformlab.investment.decision import (
+    ROLES,
+    Decision,
+    assumptions_of,
+    load_decisions,
+    read_decision,
+)
+from reformlab.investment.run import InvestmentRun, recorded_investment, recorded_run, values_of
 
 __all__ = [
-    "CALIBRATION_FILE",
-    "Calibration",
+    "ROLES",
+    "Decision",
     "InvestmentRun",
-    "load_calibration",
+    "assumptions_of",
+    "load_decisions",
+    "read_decision",
     "recorded_investment",
     "recorded_run",
+    "values_of",
 ]

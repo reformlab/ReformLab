@@ -171,3 +171,24 @@ B1 à B7 ne sont plus des tests. Nouveaux tableaux mis de côté :
 | N4 | taxe carbone par dixième, contre REF | 10 % |
 | N5 | dépense moyenne par catégorie sociale (TM103) | 10 % |
 | N6 | patrimoine brut moyen par âge (seuls les quantiles sont donnés) | 15 % |
+
+### 2.9 Force du lien voitures - niveau de vie
+Écart avec la feuille 1 de l'EMP (voitures x dixième), ménages à déplacer : force 0 : 5,91 % ; 0,1 : 5,52 ; 0,2 : 5,34 ; **0,3 : 5,15** ; 0,4 : 5,17 ; 0,5 : 6,21 ; 0,6 : 8,42. Retenu : 0,3, le plus petit, comme annoncé. Le minimum est plat entre 0,2 et 0,4.
+
+### 2.10 B2 jugée sur N1 à N6
+Construction : 140 s (dont 128 pour le niveau de vie, 96 ajustements), 1,35 Go, règles tenues (10 lignes citées comme rares, 0,1 % au plus). Tableaux donnés : 0 à 0,6 % à déplacer, sauf l'étiquette par période de construction, 3,0 %.
+| Id | Résultat | Verdict |
+|---|---|---|
+| N1 | 82 % des 96 départements à moins de 3 points (90 voulus), 90 % à moins de 5, écart moyen 2,1 points, corrélation 0,81. Les pires : Hautes-Alpes, Alpes-de-Haute-Provence, Lozère, Creuse, Ariège : le froid et l'altitude manquent | hors |
+| N2 | 15 taux de pauvreté sur 15 à moins de 0,7 point ; ensemble 14,5 contre 14,5 % | dedans |
+| N3 | part du carburant par type : +8, +10, -3, 0 % ; « autres ménages » (3 % des ménages) -43 % | dedans sauf « autres » |
+| N4 | -3,1 à +2,7 % pour les dixièmes 1 à 9 ; **+13,2 % pour le 10e** | hors pour le 10e |
+| N5 | dépenses par catégorie : de -23,5 % (cadres) à +22,5 % (agriculteurs) : le revenu n'est pas lié au métier, aucun tableau donné ne le dit | hors |
+| N6 | patrimoine moyen par âge : -4 à +5 %, sauf **moins de 30 ans +49 %** (la queue ouverte au-dessus du 9e décile) | hors pour un âge |
+
+### 2.11 Force du lien en Espagne, pour en faire une fourchette en France (écrit avant de lancer)
+Population C, sans aucun tableau de plus, forces de 0 à 1 par pas de 0,1 entre chauffage et niveau de vie. Mesure : ménages à déplacer sur chauffage x dixième (vérité de l'enquête). La force la plus proche de la vérité sert de borne haute plausible en France, 0 de borne basse. Une seule valeur, un seul pays : c'est un ordre de grandeur, pas une mesure.
+
+### 2.12 Résultat : une force de 0,4 reproduit l'Espagne au bruit près
+Ménages à déplacer sur chauffage x dixième : force 0 : 13,3 % ; 0,1 : 10,6 ; 0,2 : 8,0 ; 0,3 : 5,5 ; **0,4 : 4,0** ; 0,5 : 6,0 ; 0,6 : 8,6 ; 1 : 14,2. Les deux moitiés de l'enquête diffèrent de 4,2 %. Un seul nombre suffit donc à dire un lien croissant.
+France (A), fourchette de 0 à 0,4 : taxe du 1er dixième de 75 à 102 €, du 10e de 197 à 234 €, contre 51 à 171 et 124 à 307 € avec les deux extrêmes. À 0,2 la dépense de gaz va de 0,70 à 1,38 fois la moyenne ; Budget de famille 2017 donne 0,66 à 1,53. La valeur française est donc vraisemblablement entre 0,2 et 0,4, et **0 (ce que font les scripts d'aujourd'hui) est au bord de la fourchette**.

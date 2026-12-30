@@ -97,7 +97,7 @@ def fit(shares: np.ndarray, targets: list[Target], rounds: int = 2000) -> tuple[
             factor = np.divide(target.wanted, now, out=np.ones_like(now), where=(now > 0) & target.bound)
             shares = shares * factor[target.index]
             shares = shares / shares.sum(axis=1, keepdims=True)
-        if np.abs(shares - before).max() < 1e-7:
+        if np.abs(shares - before).max() < 1e-5:
             break
     return shares, turn
 

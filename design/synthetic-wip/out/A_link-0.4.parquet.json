@@ -1,0 +1,302 @@
+{
+ "log": [
+  {
+   "step": "add persons",
+   "kinds of households": 1,
+   "rounds": 2,
+   "gap with each table, % to move": {
+    "persons.csv": 0.0
+   },
+   "seconds": 0.01
+  },
+  {
+   "step": "band size",
+   "classes": 5,
+   "seconds": 0.0
+  },
+  {
+   "step": "amount people",
+   "rounds": 2,
+   "worst gap in the last round, %": 0.0,
+   "seconds": 0.02
+  },
+  {
+   "step": "amount consumption_units",
+   "rounds": 2,
+   "worst gap in the last round, %": 0.0,
+   "seconds": 0.01
+  },
+  {
+   "step": "add tenure",
+   "kinds of households": 6,
+   "rounds": 2,
+   "gap with each table, % to move": {
+    "persons_tenure.csv": 0.0
+   },
+   "seconds": 0.04
+  },
+  {
+   "step": "add living",
+   "kinds of households": 15,
+   "rounds": 574,
+   "gap with each table, % to move": {
+    "living_all.csv": 0.0,
+    "living_size.csv": 0.0,
+    "living_tenure.csv": 0.0
+   },
+   "seconds": 0.1
+  },
+  {
+   "step": "rank income_decile",
+   "groups": 10,
+   "seconds": 0.01
+  },
+  {
+   "step": "amount income",
+   "seconds": 0.0
+  },
+  {
+   "step": "add cars",
+   "kinds of households": 180,
+   "rounds": 18,
+   "gap with each table, % to move": {
+    "persons_cars.csv": 2.604,
+    "tenure_cars.csv": 2.605,
+    "tenth_cars.csv": 0.144
+   },
+   "seconds": 0.08
+  },
+  {
+   "step": "add dwelling",
+   "kinds of households": 72,
+   "rounds": 24,
+   "gap with each table, % to move": {
+    "persons_dwelling.csv": 0.024,
+    "cars_dwelling.csv": 0.273,
+    "tenure_dwelling.csv": 0.025
+   },
+   "seconds": 0.08
+  },
+  {
+   "step": "add surface_band",
+   "kinds of households": 36,
+   "rounds": 20,
+   "gap with each table, % to move": {
+    "persons_surface_band.csv": 0.014,
+    "tenure_surface_band.csv": 0.015,
+    "dwelling_surface_band.csv": 0.004
+   },
+   "seconds": 0.1
+  },
+  {
+   "step": "add heating",
+   "kinds of households": 42,
+   "rounds": 19,
+   "gap with each table, % to move": {
+    "surface_band_heating.csv": 3.006,
+    "tenure_heating.csv": 2.999,
+    "dwelling_heating.csv": 3.006,
+    "heating_2019.csv": 0.285
+   },
+   "seconds": 0.17
+  },
+  {
+   "step": "amount cars_counted",
+   "rounds": 2,
+   "worst gap in the last round, %": 0.0,
+   "seconds": 0.01
+  },
+  {
+   "step": "add km_per_car",
+   "kinds of households": 10,
+   "rounds": 2,
+   "gap with each table, % to move": {
+    "km_all.csv": 0.163,
+    "tenth_km.csv": 0.0
+   },
+   "seconds": 0.07
+  },
+  {
+   "step": "band km_band",
+   "classes": 4,
+   "seconds": 0.0
+  },
+  {
+   "step": "add car_fuel",
+   "kinds of households": 40,
+   "rounds": 9,
+   "gap with each table, % to move": {
+    "km_fuel.csv": 0.065,
+    "tenth_fuel.csv": 0.008
+   },
+   "seconds": 0.12
+  },
+  {
+   "step": "amount energy_transport_fuel",
+   "seconds": 0.0
+  },
+  {
+   "step": "amount energy_transport_diesel",
+   "seconds": 0.0
+  },
+  {
+   "step": "amount surface",
+   "rounds": 2,
+   "worst gap in the last round, %": 0.0,
+   "seconds": 0.03
+  },
+  {
+   "step": "amount energy_natural_gas",
+   "factor": 14.616262,
+   "seconds": 0.0
+  },
+  {
+   "step": "amount energy_heating_fuel",
+   "factor": 16.93089,
+   "seconds": 0.0
+  },
+  {
+   "step": "mix energy_spending",
+   "mean": 1858.515,
+   "seconds": 0.0
+  },
+  {
+   "step": "mix energy_share",
+   "mean": 0.0621,
+   "seconds": 0.0
+  }
+ ],
+ "checks": [
+  {
+   "rule": "no car, no motor fuel",
+   "concerned": 20092,
+   "broken": 0,
+   "share_pct": 0.0,
+   "tolerated_pct": 0,
+   "ok": true,
+   "examples": []
+  },
+  {
+   "rule": "gas burns only where the home is heated with gas",
+   "concerned": 64043,
+   "broken": 0,
+   "share_pct": 0.0,
+   "tolerated_pct": 0,
+   "ok": true,
+   "examples": []
+  },
+  {
+   "rule": "oil burns only where the home is heated with oil",
+   "concerned": 88237,
+   "broken": 0,
+   "share_pct": 0.0,
+   "tolerated_pct": 0,
+   "ok": true,
+   "examples": []
+  },
+  {
+   "rule": "a home heated with gas or oil burns some",
+   "concerned": 35957,
+   "broken": 0,
+   "share_pct": 0.0,
+   "tolerated_pct": 0,
+   "ok": true,
+   "examples": []
+  },
+  {
+   "rule": "consumption units between 1 and the number of persons",
+   "concerned": 100000,
+   "broken": 0,
+   "share_pct": 0.0,
+   "tolerated_pct": 0,
+   "ok": true,
+   "examples": []
+  },
+  {
+   "rule": "a living standard above 1,000 EUR a year",
+   "concerned": 100000,
+   "broken": 3,
+   "share_pct": 0.003,
+   "tolerated_pct": 0.5,
+   "ok": true,
+   "examples": [
+    3932,
+    42726,
+    75439
+   ]
+  },
+  {
+   "rule": "at least 9 m2, the legal minimum, for each of the first two persons",
+   "concerned": 62443,
+   "broken": 0,
+   "share_pct": 0.0,
+   "tolerated_pct": 0,
+   "ok": true,
+   "examples": []
+  },
+  {
+   "rule": "five persons or more in 30 m2 or more",
+   "concerned": 5533,
+   "broken": 19,
+   "share_pct": 0.019,
+   "tolerated_pct": 0.5,
+   "ok": true,
+   "examples": [
+    4686,
+    7503,
+    13069
+   ]
+  },
+  {
+   "rule": "energy costs less than half of the income",
+   "concerned": 100000,
+   "broken": 160,
+   "share_pct": 0.16,
+   "tolerated_pct": 0.5,
+   "ok": true,
+   "examples": [
+    1218,
+    1898,
+    2871
+   ]
+  }
+ ],
+ "links": {
+  "persons x tenure": "seen",
+  "persons x income_decile": "supposed",
+  "persons x cars": "seen",
+  "persons x dwelling": "seen",
+  "persons x surface_band": "seen",
+  "persons x heating": "supposed",
+  "persons x km_band": "supposed",
+  "persons x car_fuel": "supposed",
+  "tenure x income_decile": "supposed",
+  "tenure x cars": "seen",
+  "tenure x dwelling": "seen",
+  "tenure x surface_band": "seen",
+  "tenure x heating": "seen",
+  "tenure x km_band": "supposed",
+  "tenure x car_fuel": "supposed",
+  "income_decile x cars": "seen",
+  "income_decile x dwelling": "supposed",
+  "income_decile x surface_band": "supposed",
+  "income_decile x heating": "supposed",
+  "income_decile x km_band": "supposed",
+  "income_decile x car_fuel": "seen",
+  "cars x dwelling": "seen",
+  "cars x surface_band": "supposed",
+  "cars x heating": "supposed",
+  "cars x km_band": "supposed",
+  "cars x car_fuel": "supposed",
+  "dwelling x surface_band": "seen",
+  "dwelling x heating": "seen",
+  "dwelling x km_band": "supposed",
+  "dwelling x car_fuel": "supposed",
+  "surface_band x heating": "seen",
+  "surface_band x km_band": "supposed",
+  "surface_band x car_fuel": "supposed",
+  "heating x km_band": "supposed",
+  "heating x car_fuel": "supposed",
+  "km_band x car_fuel": "seen"
+ }
+}

@@ -42,6 +42,13 @@ router = APIRouter()
 
 
 _RUN_AGAIN = Text("Run the simulation again", "Relancez la simulation")
+_NO_EQUIPMENT = Text(
+    "No cars and heating systems for this run", "Pas de voitures ni de chauffages dans cette simulation"
+)
+_OLDER_VERSION = Text(
+    "An older version saved this run, and described the decisions of households in another way",
+    "Une version précédente a enregistré cette simulation, et décrivait autrement les décisions des ménages",
+)
 
 
 @router.post("/effects", response_model=IndicatorResponse)
@@ -126,17 +133,14 @@ def read_investment(
     store: ResultStore = Depends(get_result_store),
 ) -> IndicatorResponse:
     """Cars and heating systems of households each year, in %, with the policies and with today's law."""
-    from reformlab.investment import recorded_investment
+    from reformlab.investment import assumptions_of, read_decision, recorded_investment
 
     metadata_of(body.run_id, store)
     result = result_of(body.run_id, cache, store)
     recorded = recorded_investment(result.manifest.assumptions)
     if recorded is None:
         raise Refusal(
-            Text(
-                "No cars and heating systems for this run",
-                "Pas de voitures ni de chauffages dans cette simulation",
-            ),
+            _NO_EQUIPMENT,
             Text(
                 "Households bought nothing: it was run without these purchases",
                 "Les ménages n'ont rien acheté : elle a été lancée sans ces achats",
@@ -146,6 +150,8 @@ def read_investment(
                 "Activez les achats dans le scénario, puis relancez-la",
             ),
         )
+    if "decisions" not in recorded:
+        raise Refusal(_NO_EQUIPMENT, _OLDER_VERSION, _RUN_AGAIN)
     rows: list[dict[str, Any]] = []
     for year, equipment in recorded["equipment"].items():
         for name, shares in equipment.items():
@@ -159,7 +165,7 @@ def read_investment(
         data={key: [row[key] for row in rows] for key in rows[0]},
         metadata={
             "current_law_rate": recorded["current_law_rate"],
-            "assumptions": recorded["assumptions"],
+            "assumptions": assumptions_of([read_decision(written) for written in recorded["decisions"]]),
             "reading": "lowest and highest: one documented value changed at a time",
         },
         warnings=[],
@@ -261,14 +267,8 @@ def compute_sensitivity(
     law_rate = current_law_rate(result.manifest.assumptions)
     reference = [] if law_rate is None else [current_law(years, law_rate)]
     recorded_decisions = recorded_investment(result.manifest.assumptions)
-    if recorded_decisions and not all("role" in entry for entry in recorded_decisions["parameters"]):
-        raise unavailable(
-            Text(
-                "An older version saved this run, without all that the range needs",
-                "Une version précédente a enregistré cette simulation, sans tout ce qu'il faut pour la "
-                "fourchette",
-            )
-        )
+    if recorded_decisions and "decisions" not in recorded_decisions:
+        raise unavailable(_OLDER_VERSION)
     try:
         population = load_population(data_path).tables["default"]
         variants = load_variants(variants_path)

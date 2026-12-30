@@ -1,0 +1,312 @@
+{
+ "log": [
+  {
+   "step": "band size",
+   "classes": 5,
+   "seconds": 0.0
+  },
+  {
+   "step": "band age_group",
+   "classes": 6,
+   "seconds": 0.01
+  },
+  {
+   "step": "add living",
+   "kinds of households": 15657,
+   "rounds": 2000,
+   "gap with each table, % to move": {
+    "living_all.csv": 0.001,
+    "living_age.csv": 0.0,
+    "living_size.csv": 0.001,
+    "living_tenure.csv": 0.001,
+    "living_type.csv": 0.0
+   },
+   "seconds": 127.5
+  },
+  {
+   "step": "rank income_decile",
+   "groups": 10,
+   "seconds": 0.04
+  },
+  {
+   "step": "rank quintile",
+   "groups": 5,
+   "seconds": 0.04
+  },
+  {
+   "step": "amount income",
+   "seconds": 0.0
+  },
+  {
+   "step": "add building_year",
+   "kinds of households": 7,
+   "rounds": 2,
+   "gap with each table, % to move": {
+    "year_all.csv": 0.172,
+    "year_period.csv": 0.0
+   },
+   "seconds": 0.67
+  },
+  {
+   "step": "band built",
+   "classes": 7,
+   "seconds": 0.01
+  },
+  {
+   "step": "band surface_label",
+   "classes": 4,
+   "seconds": 0.03
+  },
+  {
+   "step": "band energy_label",
+   "classes": 4,
+   "seconds": 0.03
+  },
+  {
+   "step": "add label",
+   "kinds of households": 22343,
+   "rounds": 65,
+   "gap with each table, % to move": {
+    "label_dwelling.csv": 0.164,
+    "label_surface.csv": 0.436,
+    "label_built.csv": 2.997,
+    "label_energy.csv": 0.45,
+    "label_region.csv": 0.091,
+    "label_quintile.csv": 0.601,
+    "label_tenure.csv": 0.168
+   },
+   "seconds": 2.49
+  },
+  {
+   "step": "band age_band",
+   "classes": 3,
+   "seconds": 0.01
+  },
+  {
+   "step": "band paris",
+   "classes": 2,
+   "seconds": 0.02
+  },
+  {
+   "step": "match donors.parquet",
+   "households with 5 keys": 225686,
+   "households with 4 keys": 11015,
+   "households with 3 keys": 7283,
+   "households with 2 keys": 112,
+   "households with 1 keys": 0,
+   "households with 0 keys": 0,
+   "different donors": 11473,
+   "donors": 11532,
+   "seconds": 1.25
+  },
+  {
+   "step": "amount surface",
+   "rounds": 2,
+   "worst gap in the last round, %": 0.0,
+   "seconds": 0.12
+  },
+  {
+   "step": "amount energy_natural_gas",
+   "factor": 14.959057,
+   "seconds": 0.01
+  },
+  {
+   "step": "amount energy_heating_fuel",
+   "factor": 17.271867,
+   "seconds": 0.01
+  },
+  {
+   "step": "band household_type5",
+   "classes": 5,
+   "seconds": 0.05
+  },
+  {
+   "step": "band owns",
+   "classes": 2,
+   "seconds": 0.02
+  },
+  {
+   "step": "band age_spending",
+   "classes": 7,
+   "seconds": 0.01
+  },
+  {
+   "step": "amount spending",
+   "rounds": 50,
+   "worst gap in the last round, %": 1.507,
+   "seconds": 0.9
+  },
+  {
+   "step": "band age_wealth",
+   "classes": 6,
+   "seconds": 0.01
+  },
+  {
+   "step": "rank income_quarter",
+   "groups": 4,
+   "seconds": 0.06
+  },
+  {
+   "step": "amount owned_surface",
+   "seconds": 0.01
+  },
+  {
+   "step": "add wealth",
+   "kinds of households": 546,
+   "rounds": 195,
+   "gap with each table, % to move": {
+    "wealth_all.csv": 0.0,
+    "wealth_occupation.csv": 0.0,
+    "wealth_age.csv": 0.0,
+    "wealth_income.csv": 0.0
+   },
+   "seconds": 1.67
+  },
+  {
+   "step": "mix energy_spending",
+   "mean": 1830.7021,
+   "seconds": 0.01
+  },
+  {
+   "step": "mix energy_share",
+   "mean": 0.0569,
+   "seconds": 0.0
+  }
+ ],
+ "checks": [
+  {
+   "rule": "no car, no motor fuel",
+   "concerned": 55904,
+   "broken": 0,
+   "share_pct": 0.0,
+   "tolerated_pct": 0,
+   "ok": true,
+   "examples": []
+  },
+  {
+   "rule": "gas burns only where the home is heated with gas",
+   "concerned": 194819,
+   "broken": 0,
+   "share_pct": 0.0,
+   "tolerated_pct": 0,
+   "ok": true,
+   "examples": []
+  },
+  {
+   "rule": "oil burns only where the home is heated with oil",
+   "concerned": 265460,
+   "broken": 0,
+   "share_pct": 0.0,
+   "tolerated_pct": 0,
+   "ok": true,
+   "examples": []
+  },
+  {
+   "rule": "a tenant owns no part of the home",
+   "concerned": 127084,
+   "broken": 0,
+   "share_pct": 0.0,
+   "tolerated_pct": 0,
+   "ok": true,
+   "examples": []
+  },
+  {
+   "rule": "a person alone is one person",
+   "concerned": 112661,
+   "broken": 0,
+   "share_pct": 0.0,
+   "tolerated_pct": 0,
+   "ok": true,
+   "examples": []
+  },
+  {
+   "rule": "a couple is two persons or more",
+   "concerned": 181949,
+   "broken": 0,
+   "share_pct": 0.0,
+   "tolerated_pct": 0,
+   "ok": true,
+   "examples": []
+  },
+  {
+   "rule": "consumption units between 1 and the number of persons",
+   "concerned": 300000,
+   "broken": 0,
+   "share_pct": 0.0,
+   "tolerated_pct": 0,
+   "ok": true,
+   "examples": []
+  },
+  {
+   "rule": "a home built since 2013 is not labelled F or G",
+   "concerned": 20913,
+   "broken": 7,
+   "share_pct": 0.002,
+   "tolerated_pct": 0.1,
+   "ok": true,
+   "examples": [
+    112261,
+    168624,
+    197584
+   ]
+  },
+  {
+   "rule": "an owner has a wealth of 30,000 EUR or more",
+   "concerned": 172916,
+   "broken": 0,
+   "share_pct": 0.0,
+   "tolerated_pct": 0,
+   "ok": true,
+   "examples": []
+  },
+  {
+   "rule": "a living standard above 1,000 EUR a year",
+   "concerned": 300000,
+   "broken": 12,
+   "share_pct": 0.004,
+   "tolerated_pct": 0.5,
+   "ok": true,
+   "examples": [
+    68420,
+    94077,
+    98983
+   ]
+  },
+  {
+   "rule": "energy costs less than half of the income",
+   "concerned": 300000,
+   "broken": 291,
+   "share_pct": 0.097,
+   "tolerated_pct": 0.5,
+   "ok": true,
+   "examples": [
+    360,
+    407,
+    1670
+   ]
+  }
+ ],
+ "links": {
+  "persons x tenure": "seen",
+  "persons x income_decile": "supposed",
+  "persons x cars": "seen",
+  "persons x dwelling": "seen",
+  "persons x surface_band": "seen",
+  "persons x heating": "seen",
+  "tenure x income_decile": "supposed",
+  "tenure x cars": "seen",
+  "tenure x dwelling": "seen",
+  "tenure x surface_band": "seen",
+  "tenure x heating": "seen",
+  "income_decile x cars": "seen",
+  "income_decile x dwelling": "supposed",
+  "income_decile x surface_band": "supposed",
+  "income_decile x heating": "supposed",
+  "cars x dwelling": "seen",
+  "cars x surface_band": "seen",
+  "cars x heating": "seen",
+  "dwelling x surface_band": "seen",
+  "dwelling x heating": "seen",
+  "surface_band x heating": "seen"
+ }
+}
