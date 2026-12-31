@@ -106,7 +106,7 @@ export function RunViews({ runs, looking: [chosen, setChosen], years, year, rang
           <Safe chart>
             <Drawn choice={drawn} answers={answers} rangeOf={rangeOf} source={source} />
           </Safe>
-          {apart ? (
+          {apart && signed(apart.lowest) !== signed(apart.highest) ? (
             <p className="mt-2 text-xs text-slate-700">
               {textsOf(metadata.unit).views.dependsMore(columnOf(apart.column, metadata).name, signed(apart.lowest), signed(apart.highest))}{" "}
               <button type="button" className="font-medium text-blue-700 underline" onClick={() => { setChosen({ ...chosen, by: apart.column }); }}>{t.views.seeIt}</button>

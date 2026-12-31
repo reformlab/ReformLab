@@ -686,7 +686,7 @@ export const en = {
       "The figures of these groups are fragile, and the table tells which ones they are.",
     blackLine: "The black line is the range: from the lowest to the highest result when one assumption changes.",
     dependsMore: (column: string, lowest: string, highest: string) =>
-      `The effect depends more on "${column}" than on the tenth: from ${lowest} to ${highest} on average, depending on the group.`,
+      `The effect varies more with "${column}" than with the tenth: from ${lowest} to ${highest} on average, depending on the group.`,
     seeIt: "Show it",
     alone: "This population has a single row in each group: it cannot tell how much households of the same group differ.",
 

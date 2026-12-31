@@ -185,7 +185,7 @@ it("says how many groups rest on few rows, and on what the effect depends more t
   const { unmount } = show();
   expect(await screen.findByText(/Groups of fewer than 20 rows of the population: 1 of 2\. A row is one household/)).toBeInTheDocument();
   expect((await figures()).map((row) => row[1])).toEqual(["300", "12"]);
-  expect(screen.getByText(/depends more on "Owner or tenant" than on the tenth: from -€300 to \+€45 on average/)).toBeInTheDocument();
+  expect(screen.getByText(/varies more with "Owner or tenant" than with the tenth: from -€300 to \+€45 on average/)).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Show it" }));
   expect(screen.getByLabelText("By")).toHaveValue("tenure");
   unmount();
