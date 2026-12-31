@@ -22,6 +22,7 @@ from reformlab.population.table import PERSONS, columns_by_name
 from reformlab.templates.current_law import CURRENT_LAW_INCOME, UNCHANGED_INCOME
 from reformlab.templates.energy_voucher import ENTITLED, TAX_INCOME, TAX_UNITS
 from reformlab.templates.household_policies import POLICIES
+from reformlab.templates.purchase_aid import AID_RECEIVED
 from reformlab.text import Text, number
 
 # A column of the population with more values than this makes groups that nobody can read.
@@ -35,6 +36,7 @@ _NAMES_OF_THE_RUN = {
     "spending", "budget", "share_of_income", "unchanged", "effect", "sorted_by", "band", "from", "to",
     "share",
     *(name for one in POLICIES.values() for name in (one.collects, one.gives) if name),
+    *(name for names in AID_RECEIVED.values() for name in names),
 }  # fmt: skip
 
 # What the usual columns mean. Of another one, the screen can only show the name.
@@ -49,9 +51,7 @@ _MEANINGS = {
     "commune_density": Text("How dense the municipality is", "Densité de la commune"),
     "main_car_energy": Text("Fuel of the main car", "Énergie de la voiture principale"),
     "main_car_acquired": Text("Year when the main car was bought", "Année d'achat de la voiture principale"),
-    "income_decile": Text(
-        "Tenth of households in the source of the data", "Dixième de ménages dans la source des données"
-    ),
+    "income_decile": Text("Tenth given by the source of the data", "Dixième donné par la source des données"),
     "region": Text("Region", "Région"),
     "region_code": Text("Region", "Région"),
     "department": Text("Department", "Département"),

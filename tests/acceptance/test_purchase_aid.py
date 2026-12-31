@@ -48,11 +48,55 @@ def test_an_aid_and_a_voucher_are_added(api: TestClient) -> None:
     assert both["about"]["policy_types"] == ["energy_voucher", "purchase_aid"]
     assert both["revenue"] is None  # neither is a tax
 
+    # With a tax that gives everything back as well, each has its bar in the chart of the State
+    tax: dict[str, Any] = {"name": "Tax", "policy_type": "carbon_tax", "rate_schedule": {"2026": 80}}
+    tax |= {"covered_categories": ["natural_gas"], "extra_params": {"redistribution_type": "lump_sum"}}
+    of_all = _effects(api, _TYPES, aid, voucher, tax)
+    asked = {"run_id": of_all["run_id"], "view": "budget", "by": [], "year": 2026}
+    state = {name: values[0] for name, values in api.post("/api/views", json=asked).json()["data"].items()}
+    bars = {name: state[name] for name in ("received", "given_back", "already_paid", "aid")}
+    assert bars["received"] > 0 and max(bars["given_back"], bars["already_paid"], bars["aid"]) < -90e6
+    assert sum(bars.values()) == pytest.approx(state["change"]) == pytest.approx(of_all["budget"])
+    assert bars["aid"] == -of_all["aid_cost"]
+
     # The range of the aid is there. The other incomes, which decide who has a voucher, are left out
     ranges = api.post("/api/indicators/sensitivity", json={"run_id": both["run_id"]}).json()
     budgets = ranges["data"]["budget"]
     assert min(budgets) < both["budget"] < max(budgets)
     assert "who receives the energy voucher" in ranges["warnings"][0]["en"]
+
+
+@pytest.mark.parametrize("keep", ["households", "groups"])
+def test_who_receives_an_aid(api: TestClient, keep: str) -> None:
+    """By tenth and by a column kept, apart from the effect on incomes: an aid makes no winner."""
+    aid = _aid(small_aid=[1000] * 5 + [0] * 5, large_aid=0)
+    run = _effects(api, _HOMES, aid, keep=keep, group_by=["tenure"] if keep == "groups" else [])
+    assert run["aid_cost"] > 0 and (run["winners"], run["mean_effect"]) == (0, 0)
+    assert run["about"]["aid_paid_by"] == {"state": {"en": "the State", "fr": "l'État"}}
+
+    def received(by: str) -> dict[Any, dict[str, Any]]:
+        asked = {"run_id": run["run_id"], "view": "aid", "by": [by], "year": 2026}
+        answer = api.post("/api/views", json=asked)
+        assert answer.status_code == 200, answer.text
+        data = answer.json()["data"]
+        rows = [dict(zip(data, row, strict=True)) for row in zip(*data.values(), strict=True)]
+        assert sum(row["aid"] for row in rows) == pytest.approx(run["aid_cost"])
+        assert all(row["aid"] == row["aid_change"] and row["aid_by_law"] == 0 for row in rows)
+        assert all(row["mean_aid"] == (pytest.approx(1000) if row["aided"] else None) for row in rows)
+        return {row[by]: row for row in rows}
+
+    tenths = received("decile")
+    assert [tenth for tenth, row in tenths.items() if row["share"] > 0] == [1, 2, 3, 4, 5]
+    assert sum(row["share"] for row in tenths.values()) == pytest.approx(100)
+    assert {*received("tenure")} == {"owner", "private tenant", "social tenant"}
+
+
+def test_a_run_without_aid_says_that_nobody_receives_one(api: TestClient) -> None:
+    tax = {"name": "Tax", "policy_type": "carbon_tax", "rate_schedule": {"2026": 80}}
+    run = _effects(api, _HOMES, tax | {"covered_categories": ["natural_gas"]})
+    assert run["about"]["aid_paid_by"] == {}
+    answer = api.post("/api/views", json={"run_id": run["run_id"], "view": "aid", "by": ["decile"]})
+    assert "receive no aid" in answer.json()["why"]["en"]
 
 
 def test_the_ways_to_write_an_aid(api: TestClient) -> None:

@@ -70,6 +70,7 @@ from reformlab.server.reading import (
     english,
     equipment,
     read,
+    received,
     recipe_of,
 )
 from reformlab.server.routes.populations import list_populations
@@ -315,6 +316,8 @@ async def simulate(
     `cost_per_more`, the cost of each of these in EUR. Below 0, more is taken and the payer saves money. When
     `more_so_far` is below 0 too, it is what the payer saves for each one less. None: more is paid and
     nothing more is taken. It is higher over more years, when households would have bought later anyway.
+    `aid_share_by_tenth` says who receives the aid of each payer, in %, from the lowest incomes. An aid is
+    never in `mean_effect` nor in the winners: those who receive it spend much more on what they choose.
 
     The range changes the same input in every combination: two ranges can overlap when one combination is
     better than the other whatever the input. After five minutes, the rest is in `not_tried`: call again.
@@ -378,6 +381,10 @@ async def simulate(
                 row["equipment"] = equipment(run.id, last)
                 row["choices"] = choices(run.id, last).get(EVERYONE, {})
                 row["aid"] = aid(run.id, last)
+                row["aid_share_by_tenth"] = {
+                    payer: [group["share_pct"] for group in groups.values()]
+                    for payer, groups in (received(run.id, last) if run.about["aid_paid_by"] else {}).items()
+                }
             if "official_cost" in run.about:
                 row["official_cost"] = run.about["official_cost"]
             runs.append(tried | {"run_id": run.id} | row)
@@ -409,7 +416,9 @@ async def read_run(
     [result, lowest, highest].
 
     When households decide, `equipment`, `choices`, `aid` and the amounts named `aid_…` say the same as
-    in simulate. `choices` are by group for one column, and by tenth when several are crossed.
+    in simulate. `aid_received` says who receives the aid: for each payer and group, the amount and the
+    households, with the policies and the change. It and `choices` are by group for one column, and by tenth
+    when several are crossed.
     """
     run = await anyio.to_thread.run_sync(read, run_id, group_by, limiter=_ONE_BY_ONE)
     first, last = run.about["years"]
@@ -421,17 +430,18 @@ async def read_run(
         **run.about,
         f"all_{run.about['unit']}": {one: run.shown(one)[0] for one in range(first, last + 1)},
         "groups": {"year": year, "by": group_by, "results": run.shown(year)[1]},
-        **(_decided(run_id, year, group_by) if run.about["investment_decisions"] else {}),
+        **(_decided(run, year, group_by) if run.about["investment_decisions"] else {}),
         "limits": run.limits,
     }
 
 
-def _decided(run_id: str, year: int, columns: list[str]) -> Answer:
+def _decided(run: Reading, year: int, columns: list[str]) -> Answer:
     by = columns[0] if len(columns) == 1 else DECILE
     return {
-        "equipment": equipment(run_id, year),
-        "choices": choices(run_id, year, by),
-        "aid": aid(run_id, year),
+        "equipment": equipment(run.id, year),
+        "choices": choices(run.id, year, by),
+        "aid": aid(run.id, year),
+        "aid_received": received(run.id, year, by) if run.about["aid_paid_by"] else {},
     }
 
 

@@ -43,33 +43,30 @@ export interface Layout {
   /** Bars go from left to right. */
   lying: boolean;
   thickness: number;
-  /** Whether a figure fits at the end of each bar, and next to it. */
+  /** Whether a figure fits at the end of each bar. */
   labels: boolean;
-  aside: boolean;
+  /** Pixels kept for these figures beyond the longest bars. */
+  room: number;
 }
+
+/** Pixels of a bar that its range takes, along one of its edges: its figure stands in the rest. */
+export const LANE = { lying: 8, upright: 12 };
 
 /** The colour of a bar, or a pale one that hides what is behind it as well. */
 export const shadeOf = (color: Color, pale?: boolean) => (pale ? `color-mix(in srgb, ${color.fill} 45%, white)` : color.fill);
 
 /** Room for the texts at the end of the bars, on the sides where there are bars. */
-const PAD = { lying: 52, upright: 16 };
-function pads([low, high]: readonly [number, number], lying: boolean): [before: number, after: number] {
-  const size = lying ? PAD.lying : PAD.upright;
-  return [low < 0 ? size : 0, high > 0 ? size : 0];
-}
-export function padding(domain: [number, number], lying: boolean) {
-  const [before, after] = pads(domain, lying);
-  return lying ? { left: before, right: after } : { bottom: before, top: after };
-}
+export const padsOf = ([low, high]: readonly [number, number], room: number): [before: number, after: number] =>
+  [low < 0 ? room : 0, high > 0 ? room : 0];
 
 /** Where an amount is, in pixels, along its axis. For what a chart draws besides its bars. */
-export function usePlace(lying: boolean): ((amount: number) => number) | null {
+export function usePlace({ lying, room }: Layout): ((amount: number) => number) | null {
   const plot = usePlotArea();
   const across = useXAxisDomain();
   const up = useYAxisDomain();
   const ends = (lying ? across : up) as [number, number] | undefined;
   if (!plot || !ends) return null;
-  const [before, after] = pads(ends, lying);
+  const [before, after] = padsOf(ends, room);
   const share = (amount: number) => (amount - ends[0]) / (ends[1] - ends[0]);
   return lying
     ? (amount) => plot.x + before + share(amount) * (plot.width - before - after)

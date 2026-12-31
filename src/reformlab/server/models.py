@@ -19,6 +19,7 @@ from pydantic import (
     BeforeValidator,
     ConfigDict,
     Field,
+    FiniteFloat,
     field_validator,
     model_validator,
 )
@@ -196,11 +197,11 @@ class ViewRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     run_id: str
-    view: Literal["means", "spread", "distribution", "points", "budget"]
+    view: Literal["means", "spread", "distribution", "points", "aid", "budget"]
     by: list[str] = []
     year: int | None = None
-    # Width of the bands of a distribution: that of another run, to compare both
-    step: float | None = Field(default=None, gt=0)
+    # Limits of a distribution: the lowest, the highest and what separates two, to compare two runs
+    bands: tuple[FiniteFloat, FiniteFloat, Annotated[FiniteFloat, Field(gt=0)]] | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -477,7 +478,7 @@ class DecisionOption(BaseModel):
     way: Text | None  # the market, such as "New car", when the decision has several
     name: Written
     values: dict[str, str]  # by "share", "price" and "bill"
-    aid: dict[str, str]  # by payer: see PAYERS in investment/decision.py
+    aid: dict[str, str]  # by payer: see PAYERS in templates/purchase_aid.py
 
 
 class DecisionItem(BaseModel):

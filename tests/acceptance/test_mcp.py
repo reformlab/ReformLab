@@ -114,7 +114,7 @@ def test_an_aid_for_solar_panels_is_costed_and_tried_at_several_levels() -> None
     assert listed["can_change"]["small_aid"]["value"] == 0
 
     aid = {"policy": "aid-solar-panels", "name": "aid"}
-    study = {"population": "fr-types-2019", "start_year": 2026, "policies": [aid]}
+    study = {"population": "fr-types-2019", "start_year": 2026, "policies": [aid], "group_by": ["dwelling"]}
     aids = {f"aid.changes.{size}_aid": [0, 1000] for size in ("small", "large")}
     nothing, _, _, both = ask("simulate", **study, vary=aids)["runs"]
     assert nothing["aid_cost"] == [0, 0, 0] == nothing["budget"]
@@ -133,8 +133,16 @@ def test_an_aid_for_solar_panels_is_costed_and_tried_at_several_levels() -> None
     assert aid["more"] == aid["more_so_far"] == pytest.approx([more, *ends], abs=2)
     assert aid["state"]["cost"] == both["aid_cost"] == [107, 104, 111]
     assert aid["state"]["cost_per_more"] == [22561, 11875, 43928]
+    assert sum(both["aid_share_by_tenth"]["state"]) == pytest.approx(100, abs=0.1)
 
-    (policy,) = ask("read_run", run_id=both["run_id"])["policies"]
+    read = ask("read_run", run_id=both["run_id"], group_by=["dwelling"])
+    # Only those who live in a house can install some, and they pay much more than the aid: no gain of income
+    received = read["aid_received"]["state"]
+    assert received["house"]["share_pct"] == 100 and received["flat"]["households"] == 0
+    assert received["house"]["million_eur"] == received["house"]["change_million_eur"] == 107
+    assert received["house"]["households"] == pytest.approx(106_600, abs=50)
+    assert read["groups"]["results"]["house"]["winners_pct"] == 0
+    (policy,) = read["policies"]
     assert policy["parameters"]["changes"] == {"small_aid": 1000, "large_aid": 1000}
 
 

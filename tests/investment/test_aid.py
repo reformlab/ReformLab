@@ -192,3 +192,24 @@ def test_what_households_already_have_is_not_followed_as_if_they_had_bought_it()
     decision = read_decision(_purchase("pump", 10))
     with pytest.raises(Refusal, match="Say in 'shown' which shares of households to follow"):
         InvestmentRun((decision,), homes, (), range(_FIRST, _FIRST + 1))
+
+
+def test_who_receives_an_aid_and_from_whom() -> None:
+    """The State helps the lower half, and one buyer in two has a right to it. Suppliers help everybody."""
+    decision = _purchase("thermostat", 10, aid=[
+        {"paid_by": "state", "amount": "aid", "share": "with_a_right"},
+        {"paid_by": "energy_suppliers", "amount": "premium"},
+    ])  # fmt: skip
+    decision["values"] += [_value("premium", 100), _value("with_a_right", 50, "%", "owned")]
+    run = _run([decision], {"thermostat": {"aid": [1000] * 5 + [0] * 5}}, last=_FIRST)
+    received = {name: values.tolist() for name, values in run.aid_received().items()}
+    # Nobody knows who has the right: each buyer of the lower half counts on 500 EUR more
+    bought = [_with_aid(0.1, 500)] * 5 + [0.1] * 5
+    assert received["aided_state"] == pytest.approx([chance / 2 for chance in bought[:5]] + [0] * 5)
+    assert received["aid_state"] == pytest.approx([500 * chance for chance in bought[:5]] + [0] * 5)
+    assert received["aid_state_by_law"] == received["aided_state_by_law"] == [0] * 10
+    assert received["aided_energy_suppliers"] == pytest.approx(bought)
+    assert received["aid_energy_suppliers_by_law"] == pytest.approx([10] * 10)
+    # 100 households in each tenth
+    cost = 100 * sum(received["aid_state"])
+    assert _aid(run, None, _FIRST)["cost"] == pytest.approx(cost)

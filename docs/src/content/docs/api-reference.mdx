@@ -103,7 +103,7 @@ How to write the numbers:
 - The energies of the table have fixed units: `energy_natural_gas` in m³ a year, `energy_heating_fuel`, `energy_transport_fuel` and `energy_transport_diesel` in litres. A price is for one unit of its column. To write it for another unit, convert it with `times`: `{"value": "gas_price_per_mwh", "times": "mwh_in_a_m3"}`, where one m³ of gas gives about 0.01037 MWh. For any other column, such as `energy_electricity`, use the same unit in the table and in the prices.
 - A number can also be a `column`, and have factors (`times`), a divisor (`of`), an addition (`plus`), a subtraction (`minus`) and a ceiling (`at_most`).
 
-An `aid` is one of these numbers, paid by the State. When others pay a part of it, write a list: `"aid": [{"paid_by": "state", "amount": "bonus"}, {"paid_by": "energy_suppliers", "amount": "premium"}]`. Households count the sum, and the budget of the State its own part only.
+An `aid` is one of these numbers, paid by the State. When others pay a part of it, write a list: `"aid": [{"paid_by": "state", "amount": "bonus"}, {"paid_by": "energy_suppliers", "amount": "premium"}]`. Households count the sum, and the budget of the State its own part only. When a part only of those who take the option receives the aid, such as buyers of a car under a limit of weight, say which with `"share"`, beside the amount.
 
 [`heating.json`](https://github.com/reformlab/reformlab/blob/master/examples/populations/fr-households-2019/decisions/heating.json) uses all of them: four heating systems, aid by income class from the State and from energy suppliers, ceilings and barriers. The head of [`reader.py`](https://github.com/reformlab/reformlab/blob/master/src/reformlab/investment/reader.py) describes every field.
 
@@ -137,7 +137,7 @@ Every error says `what` happened, `why`, and how to `fix` it. A run saved by an 
 | `GET /api/results/{run_id}` | Gives one run, with the columns of its results and the identifier of its manifest |
 | `DELETE /api/results/{run_id}` | Deletes a run |
 | `GET /api/results/{run_id}/export/{file_format}` | Every row of a run, in `csv` or `parquet`, or its `replication` package: these rows and the manifest, to check the run or do it again |
-| `POST /api/views` | The table of one chart of a run: `view` is `means`, `spread`, `distribution`, `points` or `budget`; `by` takes `year`, `decile` or a column of the population, two at most; `year` |
+| `POST /api/views` | The table of one chart of a run: `view` is `means`, `spread`, `distribution`, `points` or `budget`; `by` takes `year`, `decile` or a column of the population, two at most; `year`; `bands` sets the amounts of `distribution`: lowest, highest and width |
 | `POST /api/indicators/effects` | Change in income by year and tenth, or by year and `group_by`, a column or a list of columns to cross, and change in the State budget |
 | `POST /api/indicators/sensitivity` | The same effects with each documented variant of the inputs, computed once then saved with the run |
 | `POST /api/indicators/investment` | What households own by year, for a run with investment decisions, and the `effect` of the policies with its range |

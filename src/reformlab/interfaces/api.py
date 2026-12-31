@@ -433,6 +433,8 @@ def run_with_decisions(
     need = Text("The effect of what households decide", "L'effet de ce que les ménages décident")
     panel, other = (run.households(need).table for run in (result, unchanged))
     panel = panel.append_column(UNCHANGED_INCOME, other.column("disposable_income"))
+    for name, values in investment.aid_received().items():
+        panel = panel.append_column(name, [values])
     assumptions = [*result.manifest.assumptions, entry]
     if compare_with == "none":
         assumptions.append(comparison_entry())

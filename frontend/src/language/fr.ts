@@ -656,15 +656,15 @@ export const fr: Texts = {
     winners: (under) => `Part des ménages dont le revenu baisse, ne change pas ou augmente, par rapport à leur revenu ${under}.`,
     losers: (under) => `Part des ménages dont le revenu baisse, par rapport à leur revenu ${under}. Le tableau des chiffres donne aussi ceux qui gagnent.`,
     spread:
-      "Variation du revenu, en euros par ménage et par an. Le trait couvre 80 % des ménages du groupe : 10 % sont au-dessous et 10 % au-dessus. " +
-      "Le rectangle couvre la moitié centrale, et le trait épais à l'intérieur est la médiane.",
+      "Variation du revenu, en euros par ménage et par an. Le trait couvre au moins 80 % des ménages du groupe : au plus 10 % sont au-dessous, " +
+      "et au plus 10 % au-dessus. Le rectangle couvre la moitié centrale, et le trait épais à l'intérieur est la médiane.",
     distribution: "Part des ménages, selon ce qu'ils gagnent ou perdent en un an.",
     points: (from) =>
       `Chaque point est une ligne de la population, et sa surface suit le nombre de ménages qu'elle représente. Au-dessus de zéro, le revenu augmente ; de gauche à droite, ${from}.`,
     from: { standard_of_living: "le niveau de vie s'élève", income: "les revenus s'élèvent", income_per_part: "le revenu par part s'élève" },
-    budget: (under, taxed, weighted) =>
-      `Totaux de chaque année. La variation du budget est mesurée par rapport à la situation ${under} : au-dessus de zéro, l'État gagne.` +
-      (taxed ? " L'État perçoit déjà un impôt dans cette situation : seule cette variation dit ce que les politiques rapportent ou coûtent." : "") +
+    budget: (under, weighted) =>
+      `Totaux de chaque année. La variation du budget est mesurée par rapport à la situation ${under} : au-dessus de zéro, l'État gagne. ` +
+      "Elle est la somme des autres barres. Ce que l'État rend, ou percevait déjà dans cette situation, est au-dessous de zéro." +
       (weighted ? "" : " La population n'a pas de poids : ce sont les totaux de ses lignes, et non ceux d'un pays."),
 
     whom: (year, by, then) => {
@@ -678,8 +678,14 @@ export const fr: Texts = {
     sampled: (drawn, rows) => `${drawn} lignes sur ${rows}, prises à intervalles réguliers de la plus basse à la plus élevée.`,
     outside: (share) => `Les cas les plus extrêmes, ${share} de l'ensemble, sont hors du cadre.`,
     noGroupRange: "Il n'y a pas de fourchette par groupe : elle n'est calculée que par dixième.",
+    fewRows: (most, few, all) =>
+      `Groupes de moins de ${most} lignes de la population : ${few} sur ${all}. Leurs chiffres sont fragiles, et le tableau dit lesquels.`,
+    furtherApart: (column, lowest, highest) =>
+      `L'écart entre ménages est plus grand selon « ${column} » que selon le dixième : de ${lowest} à ${highest} en moyenne.`,
+    seeIt: "Le voir",
     alone: "Cette population n'a qu'une ligne par groupe : elle ne permet pas de voir les écarts à l'intérieur d'un groupe.",
 
+    rows: "Lignes de la population",
     households: "Nombre de ménages",
     ofAll: "Part des ménages",
     lose: "Le revenu baisse",
@@ -689,20 +695,22 @@ export const fr: Texts = {
     gains: "Gain",
     lowest: "Bas de la fourchette",
     highest: "Haut de la fourchette",
-    below: (share) => `${share} sont au-dessous de`,
+    below: (share) => `Au plus ${share} sont au-dessous de`,
     half: "Médiane",
     sortedBy: { standard_of_living: "Niveau de vie, en € par an", income: "Revenu, en € par an", income_per_part: "Revenu par part, en € par an" },
     amount: "Variation du revenu",
     noChange: "Aucun changement",
-    losesMore: (amount) => `Perte de plus de ${amount}`,
+    losesMore: (amount) => `Perte de ${amount} ou plus`,
     gainsMore: (amount) => `Gain de ${amount} ou plus`,
     losesUpTo: (amount) => `Perte de moins de ${amount}`,
     gainsUpTo: (amount) => `Gain de moins de ${amount}`,
-    losesBetween: (low, high) => `Perte de ${low} à ${high}`,
-    gainsBetween: (low, high) => `Gain de ${low} à ${high}`,
+    losesBetween: (low, high) => `Perte de ${low} à moins de ${high}`,
+    gainsBetween: (low, high) => `Gain de ${low} à moins de ${high}`,
     received: "Payé par les ménages",
     givenBack: "Rendu aux ménages",
-    aid: "Aides ajoutées par l'État pour ce qu'ils choisissent",
+    alreadyPaid: (under) => `Déjà payé ${under}`,
+    alreadyGiven: (under) => `Déjà versé aux ménages ${under}`,
+    aid: "Aides de l'État pour ce qu'ils choisissent",
     change: "Variation du budget de l'État",
   },
 

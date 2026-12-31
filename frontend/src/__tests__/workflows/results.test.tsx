@@ -86,6 +86,13 @@ describe("the list of runs", () => {
     expect(screen.queryByText(/could not be shown/)).not.toBeInTheDocument();
   });
 
+  it("keeps what the reader looks at from one run to the next", async () => {
+    await openResults([{ run_id: "one" }, { run_id: "two", portfolio_name: "Other tax" }], "#results/one");
+    await userEvent.selectOptions(await screen.findByLabelText("Look at"), "Winners and losers");
+    await click(/^Other tax/);
+    expect(await screen.findByLabelText("Look at")).toHaveValue("winners");
+  });
+
   it("opens a run at its own address and at its top, and deletes one", async () => {
     await openResults([{ run_id: "one" }, { run_id: "two", portfolio_name: "Other tax" }]);
     expect(screen.getByRole("status")).toHaveTextContent("This scenario has not been run yet");

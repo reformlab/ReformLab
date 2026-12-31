@@ -26,13 +26,14 @@ from reformlab.server.dependencies import (
     metadata_of,
     result_of,
 )
-from reformlab.server.models import EffectsRequest, IndicatorRequest, IndicatorResponse
+from reformlab.server.models import EffectsRequest, IndicatorRequest, IndicatorResponse, ViewRequest
 from reformlab.server.routes.indicators import (
     compute_effects,
     compute_sensitivity,
     read_choices,
     read_investment,
 )
+from reformlab.server.routes.views import show_view
 from reformlab.templates.current_law import COMPARISON_POINT
 from reformlab.templates.sensitivity import CENTRAL
 from reformlab.text import Refusal, Text
@@ -136,6 +137,7 @@ def read(run_id: str, group_by: Sequence[str]) -> Reading:
         "tenths_by": told["tenths_by"],
         "compared_with": told["compared_with"],
         "investment_decisions": told["investment_decisions"],
+        "aid_paid_by": [*told["aid_paid_by"]],
     }
     if official := told["official_cost"]:
         about["official_cost"] = {
@@ -272,6 +274,25 @@ def aid(run_id: str, year: int) -> Answer:
                 paid["cost_per_more"] = _range(row["cost_per_more"])
             of_decision[row["paid_by"]] = paid
     return found
+
+
+def received(run_id: str, year: int, group_by: str = DECILE) -> Answer:
+    """Return who receives the aid for what households choose: for each payer, each group.
+
+    In million EUR and in number of households, with the policies and the change from today's law, and the
+    part of the aid of the year that goes to the group. It is no gain of income: the choice costs much more.
+    """
+    asked = ViewRequest(run_id=run_id, view="aid", by=[group_by], year=year)
+    groups: Answer = {}
+    for row in _rows(show_view(asked, get_result_cache(), get_result_store(), get_population_library())):
+        groups.setdefault(row["paid_by"], {})[str(row[group_by])] = {
+            "million_eur": _rounded(row["aid"] / 1e6),
+            "change_million_eur": _rounded(row["aid_change"] / 1e6),
+            "share_pct": None if row["share"] is None else _rounded(row["share"]),
+            "households": round(row["aided"]),
+            "change_households": round(row["aided_change"]),
+        }
+    return groups
 
 
 def _range(figure: Sequence[float | None] | None, unit: float = 1) -> list[float | None] | None:

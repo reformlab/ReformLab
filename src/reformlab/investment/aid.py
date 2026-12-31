@@ -23,8 +23,9 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from reformlab.investment.decision import PAYERS, STATE, Decision
+from reformlab.investment.decision import Decision
 from reformlab.investment.model import Change, Path, Taken
+from reformlab.templates.purchase_aid import PAYERS, STATE
 
 if TYPE_CHECKING:
     from reformlab.governance.manifest import AssumptionEntry
@@ -60,11 +61,11 @@ class TwoPaths:
 
     def cost(self, year: int, payer: str = STATE, decision: str | None = None) -> float:
         """Return what the policies add to the aid that one pays in a year, in EUR."""
-        given = [
-            (law.aid.get(payer, 0.0), policies.aid.get(payer, 0.0))
+        return sum(
+            float(self.weight @ (policies.aid[payer] - law.aid[payer]))
             for law, policies in self.taken(year, decision)
-        ]
-        return sum(after - before for before, after in given)
+            if payer in law.aid
+        )
 
     def windfall(self, year: int, payer: str = STATE, decision: str | None = None) -> float:
         """Return at most how much more goes to those who would take the same in the same year, in EUR."""
@@ -152,6 +153,11 @@ def recorded_investment(assumptions: Sequence[AssumptionEntry]) -> dict[str, Any
         if entry["key"] == INVESTMENT_DECISIONS:
             return dict(entry["value"])
     return None
+
+
+def aid_of_the_state(assumptions: Sequence[AssumptionEntry]) -> dict[int, float]:
+    """Return what the policies of a run add each year to the aid that the State pays, in EUR."""
+    return {year: row["cost"][0] for year, row in recorded_aid(assumptions).get(STATE, {}).items()}
 
 
 def recorded_aid(assumptions: Sequence[AssumptionEntry]) -> dict[str, dict[int, dict[str, Any]]]:

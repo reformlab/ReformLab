@@ -31,6 +31,7 @@ from reformlab.orchestrator.panel import kinds_of_household
 from reformlab.orchestrator.panel import values_of as values_of_column
 from reformlab.templates.carbon_tax.compute import ENERGY_COLUMN_TO_FACTOR
 from reformlab.templates.current_law import CURRENT_LAW_RATE, CURRENT_LAW_SOURCE, current_law
+from reformlab.templates.purchase_aid import AID_RECEIVED
 from reformlab.templates.schema import CarbonTaxParameters, PolicyParameters
 from reformlab.templates.sensitivity import (
     Variant,
@@ -305,6 +306,27 @@ class InvestmentRun:
                     replace(effect, budget=effect.budget - outcome.cost(year)) for effect in effects
                 ]
         return results
+
+    def aid_received(self) -> dict[str, np.ndarray]:
+        """Return what each household receives each year, one year after the other: see ``AID_RECEIVED``.
+
+        Only for those who pay something. It is what a household can expect: a chance of 1 % to receive
+        3,000 EUR is 30 EUR and 0.01 aid. One that chooses twice in a year can receive two.
+        """
+        central = self._central
+
+        def every_year(path: Path, what: str, payer: str) -> np.ndarray:
+            nothing = np.zeros(len(central.weight))
+            of_years = [[getattr(one, what).get(payer, nothing) for one in path.taken[y]] for y in self.years]
+            return np.concatenate([sum(markets, nothing)[central.kind] for markets in of_years])
+
+        received: dict[str, np.ndarray] = {}
+        for payer, names in AID_RECEIVED.items():
+            paths = (central.policies, central.law)
+            columns = [every_year(path, what, payer) for what in ("aid", "aided") for path in paths]
+            if any(column.any() for column in columns):
+                received |= dict(zip(names, columns, strict=True))
+        return received
 
     def offers(self) -> list[Offer]:
         """Say what each option costs those who choose in the first year, today and with the policies."""

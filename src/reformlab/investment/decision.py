@@ -57,11 +57,6 @@ LIMITS = {
     ),
 }
 BARRIERS = ("bills", "aid")  # what some households ignore
-STATE = "state"
-PAYERS = {  # who pays an aid
-    STATE: Text("the State", "l'État"),
-    "energy_suppliers": Text("energy suppliers", "les fournisseurs d'énergie"),
-}
 CHANGED_BY_A_POLICY = ("cost", "barrier")  # the others say what households own and like, whatever the policy
 
 
@@ -197,6 +192,21 @@ class ShareByYear:
 
 
 @dataclass(frozen=True)
+class Aid:
+    """What one payer gives, in EUR, to a ``share`` of those who take an option: all of them by default.
+
+    Nobody knows who is left out: each household counts on what it can expect.
+    """
+
+    amount: Number
+    share: Number = ONE
+
+    def read(self, situations: Situations) -> np.ndarray:
+        """Return what each row can expect."""
+        return np.asarray(self.amount.read(situations) * self.share.read(situations))
+
+
+@dataclass(frozen=True)
 class Option:
     """One of the choices.
 
@@ -204,7 +214,7 @@ class Option:
         share: Share of those who chose it, in the year observed. None: it takes the rest.
         by_year: The same share in the whole country, year after year.
         price: What it costs on the day of the choice, in EUR.
-        aid: What each payer gives back of this price, in EUR: see ``PAYERS``.
+        aid: What each payer gives back of this price: see ``PAYERS``.
         bill: What it adds to the bills of a year besides the energy, in EUR. Below 0: what it earns.
         energy: What the household burns in a year once it took the option, from what it burnt before.
         uses: Energy it uses in a year for its bill, when it is not what the household then burns: a new car
@@ -218,7 +228,7 @@ class Option:
     share: Number | None = None
     by_year: ShareByYear | None = None
     price: Number = ZERO
-    aid: Mapping[str, Number] = field(default_factory=dict)
+    aid: Mapping[str, Aid] = field(default_factory=dict)
     bill: Number = ZERO
     energy: Mapping[str, Number] = field(default_factory=dict)
     uses: Mapping[str, Number] | None = None

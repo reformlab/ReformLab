@@ -20,6 +20,7 @@ import {
 } from "@/components/simulation/effects";
 import { RunEquipment } from "@/components/simulation/RunEquipment";
 import { RunViews } from "@/components/simulation/RunViews";
+import { FIRST_CHOICE } from "@/components/simulation/views";
 import { Source } from "@/components/population/Source";
 import { Select } from "@/components/ui/select";
 import { say, t } from "@/language";
@@ -67,6 +68,7 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
   const [problem, setProblem] = useState<unknown>(null);
   const [noRange, setNoRange] = useState<unknown>(null);
   const [chosenYear, setChosenYear] = useState<number | null>(null);
+  const looking = useState(FIRST_CHOICE);
 
   useEffect(() => {
     let current = true;
@@ -219,7 +221,7 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
       ) : null}
 
       <div className="rounded-lg border border-slate-200 bg-white p-3">
-        <RunViews runs={[{ id: runId, label: "", metadata }]} years={years} year={year} source={source} rangeOf={(_, column, one) => rangeOf(sensitivity, column, one)} />
+        <RunViews looking={looking} runs={[{ id: runId, label: "", metadata }]} years={years} year={year} source={source} rangeOf={(_, column, one) => rangeOf(sensitivity, column, one)} />
       </div>
 
       <p className="text-xs text-slate-700">

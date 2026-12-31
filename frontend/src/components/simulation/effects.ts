@@ -5,7 +5,7 @@
 import type { AboutRun, EffectsResponse, Policy, SensitivityResponse } from "@/api/types";
 import { say, t, textsOf } from "@/language";
 import type { Tenths } from "@/language/en";
-import { formatCurrency, formatRate, formatTotal } from "@/utils/formatters";
+import { formatCurrency, formatPercent, formatRate, formatTotal } from "@/utils/formatters";
 import { FUELS, fuelsOf, fuelsText, kindsOf, listText, pointText } from "@/utils/policies";
 
 export type Range = [low: number, high: number];
@@ -68,6 +68,11 @@ export function signed(value: number): string {
 /** "+€6.8 bn" or "-5,5 Md€". */
 export function signedTotal(value: number): string {
   return `${value >= 0.5 ? "+" : ""}${formatTotal(value)}`;
+}
+
+/** 0.68 → "+0.68%" or "+0,68 %": a share given in %. */
+export function signedShare(value: number): string {
+  return `${value >= 0.005 ? "+" : ""}${formatPercent(value / 100, { decimals: 2 })}`;
 }
 
 /** Both ends in words, or null when they would print the same. The line can break between them, not after a sign. */
