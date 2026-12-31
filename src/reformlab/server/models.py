@@ -549,6 +549,9 @@ class PopulationLibraryItem(BaseModel):
     warnings: list[Written] = []
     checks_passed: int = 0
     checks_total: int = 0
+    can_be_changed: bool = (
+        False  # its description and its tables are on this server, see ``PopulationInputs``
+    )
     problem: Problem | None = None
 
 
@@ -608,6 +611,49 @@ class RecipeCheck(BaseModel):
     ours: bool = False  # ``published`` is then our own calculation: nobody published it
 
 
+class ComparedLine(BaseModel):
+    """A line of a table of a source, and what the households give: in %, or in the unit of a mean."""
+
+    case: Text
+    published: float
+    obtained: float | None
+    gap: float | None
+
+
+class ComparedTable(BaseModel):
+    """A table of a source next to the households. ``used``: it made them, and was not kept aside."""
+
+    table: str
+    about: Text
+    gives: Literal["count", "share", "mean"]
+    used: bool
+    lines: list[ComparedLine]
+
+
+class Closeness(BaseModel):
+    """How many figures of the tables the households give, within so many points, or % for a mean."""
+
+    used: bool
+    close: int
+    compared: int
+    within: float
+
+
+class LinkedPair(BaseModel):
+    """Two columns, and how it is known that they go together: ``apart`` when nothing says it."""
+
+    columns: tuple[str, str]
+    known: Literal["seen", "estimated", "assumed", "apart"]
+    strength: float | None
+
+
+class PopulationInputs(BaseModel):
+    """What makes a population, as the screen changes it: the description, and each table by its name."""
+
+    description: dict[str, Any]
+    tables: dict[str, str]
+
+
 class PopulationDetailResponse(PopulationLibraryItem):
     """A population and its recipe. A table that a user uploaded only has warnings."""
 
@@ -616,6 +662,10 @@ class PopulationDetailResponse(PopulationLibraryItem):
     assumptions: list[RecipeAssumption] = []
     checks: list[RecipeCheck] = []
     values: dict[str, dict[str, Text]] = {}  # the words for the values of a column
+    # Of a population made on this server
+    tables: list[ComparedTable] = []
+    closeness: list[Closeness] = []
+    pairs: list[LinkedPair] = []
 
 
 class TableColumn(BaseModel):
