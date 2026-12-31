@@ -101,7 +101,8 @@ def test_the_assistant_reads_the_figures_of_the_screen(api: TestClient) -> None:
 def test_the_answer_says_what_was_never_compared_and_asks_about_a_yearly_wage() -> None:
     parents = {"adults": [{"wage": 1867.02}, {"wage": 22400}], "rent": 700}
     answer = ask("example_families", families=[parents])
-    assert answer["not_verified"][0]["because"] == ["two wages", "a wage above the minimum wage"]
+    high = "a wage above 3,400 EUR"
+    assert answer["not_verified"][0]["because"] == ["two wages", "a wage above the minimum wage", high]
     assert {"net_wages", "activity_bonus", "income_tax"} < set(answer["not_verified"][0]["lines"])
     assert answer["remarks"][0].startswith("Family 1: is 22,400 EUR the income of a month?")
 
