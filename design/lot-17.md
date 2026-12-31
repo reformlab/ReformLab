@@ -18,7 +18,7 @@ Conception du 31 décembre 2026. **Première livraison faite** : juge, calcul, a
 
 ## 2. Ce qu'on peut changer
 
-- **Les montants déjà comparés aux textes officiels**, dans `templates/benefit_amounts.json` : 131, dont 13 de l'impôt. Une ligne par nombre : place dans OpenFisca, valeur à chaque date, texte officiel. Le test les compare tous. **117 ont un nom et peuvent être changés** ; les autres ne servent pas à ces familles (prime de naissance, congé parental, APL, Smic).
+- **Les montants déjà comparés aux textes officiels**, dans `templates/benefit_amounts.json` : 131, dont 13 de l'impôt. Une ligne par nombre : place dans OpenFisca, valeur à chaque date, texte officiel. Le test les compare tous. **116 ont un nom et peuvent être changés**, et un test vérifie que chacun change un chiffre. Les autres ne servent pas à ces familles (prime de naissance, congé parental, APL, Smic), ou OpenFisca ne les lit pas : il prend la moitié du taux plein de la Paje au lieu du taux partiel.
 - **Le reste vient d'OpenFisca** : valeur en vigueur et prestations touchées. Changer la base des prestations familiales en fait bouger plusieurs, et l'écran le montre.
 - Les **nombres de l'impôt** du lot 9 gardent leur nom et leur place, avec la valeur de 2026. La réduction pour revenus modestes n'existe plus : elle n'y est pas. Les deux plafonds du quotient familial s'ajoutent. `check_changes` et `with_changes` servent aux deux : un nom inconnu est refusé.
 - **Pourquoi pas tout OpenFisca** : pour quatre familles d'essai, il lit 542 nombres. Tous ont un nom français, 218 un nom anglais, souvent vague. En ouvrir un de plus : une ligne et son texte officiel. Un test refuse une ligne qui ne change aucun résultat.

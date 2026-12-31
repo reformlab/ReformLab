@@ -26,6 +26,7 @@ def test_a_rise_of_the_rsa_goes_to_those_who_receive_it(api: TestClient) -> None
     parents, alone = ({name: values[rank] for name, values in found["described"].items()} for rank in (0, 1))
 
     # By hand: 651.69 x 2.1 for four persons, less 16.5 % of the amount for three, less the family allowances
+    # before the CRDS
     for base, line in ((651.69, "rsa"), (716.859, "rsa_after")):
         assert parents[line] == pytest.approx(base * 2.1 - 0.165 * base * 1.8 - 153.01, abs=0.02)
     assert (parents["housing_aid"], parents["family_allowances"]) == (498, 152.24)
@@ -48,7 +49,7 @@ def test_a_rise_of_the_rsa_goes_to_those_who_receive_it(api: TestClient) -> None
 def test_the_assistant_reads_the_figures_of_the_screen(api: TestClient) -> None:
     form = api.get("/api/families").json()
     asked = ask("example_families")
-    assert len(form["parameters"]) == len(asked["changes"]) == 117
+    assert len(form["parameters"]) == len(asked["changes"]) == 116
     assert {one["name"]: one["in_force"] for one in form["parameters"]} == {
         one["name"]: one["in_force"] for one in asked["changes"]
     }

@@ -26,7 +26,7 @@ from reformlab.computation.example_families import (
     points_of,
     with_value,
 )
-from reformlab.templates.benefits import MONTH, benefit_parameters, monthly_minimum_wage
+from reformlab.templates.benefits import LINES, MONTH, benefit_parameters, monthly_minimum_wage
 from reformlab.templates.exceptions import PolicyError
 from reformlab.text import Refusal
 
@@ -94,7 +94,7 @@ def test_only_the_wage_the_rent_or_the_number_of_children_varies() -> None:
 def test_what_can_be_changed_has_its_value_its_text_and_both_languages() -> None:
     offered = benefit_parameters()
 
-    assert len(offered) == 117
+    assert len(offered) == 116
     assert "wage" not in " ".join(offered), "the minimum wage is not a benefit"
     assert (offered["rsa_base"].in_force, offered["first_rate"].in_force) == (651.69, 0.11)
     assert offered["housing_rent_zone_2_alone"].in_force == 293.68, "the scale of October, not of January"
@@ -191,9 +191,9 @@ def test_months_before_do_not_change_the_figures(today: Any, monkeypatch: pytest
     assert max(aid[usual["rsa"][:8] == 0]) < min(aid[usual["rsa"][:8] > 0])
 
 
-#: Small set where each number that can be changed changes a figure.
+#: Families among which each number that can be changed changes a figure.
 _ALL_KINDS = [
-    *(_one(wages, (), rent, zone) for zone in (1, 2, 3) for wages, rent in (((0,), 700), ((0, 0), 700))),
+    *(_one(wages, (), 700, zone) for zone in (1, 2, 3) for wages in ((0,), (0, 0))),
     *(_one((0,), children, 700, zone) for zone in (1, 2, 3) for children in ((5,), (5, 6))),
     *(
         _one((0,), (), rent, zone)
@@ -202,36 +202,40 @@ _ALL_KINDS = [
     *(_one((0.6,), (), rent) for rent in (100, 160, 250)),
     *(_one((wage,), (5,) * size, 900) for size, wage in enumerate((0.8, 1.2, 1.4, 1.8, 2, 2.2, 2.4, 2.6))),
     *(_one((wage, 0), (), 900) for wage in (0.8, 0.95)),
-    *(_lodged(*wages) for wages in ((0,), (0.5,), (0.8,), (1,), (0, 0), (0.8, 0))),
-    *(_lodged(*wages, children=(5,)) for wages in ((0, 0), (0.8, 0))),
+    *(_one((wage,)) for wage in (0.89, 0.9, 1.4, 1.5, 1.9, 2.6, 5, 9, 11.5)),
+    *(_lodged(*wages) for wages in ((0,), (0.38,), (0.5,), (0.8,), (1,), (0, 0), (0.8, 0))),
+    *(_lodged(*wages, children=(5,)) for wages in ((0, 0), (0.8, 0), (4, 1), (4,))),
     *(_lodged(wage, children=children) for wage in (0, 0.6) for children in ((1,), (1, 2))),
-    *(_lodged(wage, 0, children=(5, 8, 11)) for wage in (0, 1.5, 1.9)),
-    *(_one((wage, 0), (1,)) for wage in (1.6, 2, 2.4)),
-    *(_one((1.6, wage), (1,)) for wage in (0.7, 1.1)),
-    *(_one((wage, 0), (5, 7)) for wage in (4.1, 4.3, 5.6, 5.9)),
-    *(_one((wage, 0), (13, 15, 17)) for wage in (1.6, 1.8, 2.5, 2.7)),
-    _one((1.6, 1.3), (5, 8, 11)),
-    *(_one((wage, 0), (7,)) for wage in (1.6, 1.75)),
+    *(_lodged(*wages, children=(5, 8, 11)) for wages in ((0, 0), (1.5, 0), (1.9, 0), (2.3, 1))),
+    *(_lodged(*wages, children=(1,)) for wages in ((1.6, 0), (2, 0), (2.4, 0), (1.4, 1), (1.85, 1))),
+    *(_lodged(wage, 0, children=(5, 7)) for wage in (4.1, 4.3, 5.6, 5.9, 8)),
+    *(_lodged(wage, 0, children=(5, 7, 9, 11, 12, 13)) for wage in (6, 7.5)),
+    *(_lodged(wage, 0, children=(13, 15, 17)) for wage in (1.6, 1.8, 2.5, 2.7)),
+    *(_lodged(wage, 0, children=(7,)) for wage in (1.6, 1.75)),
     *(
         _aged(*adults)
         for adults in ((Adult(66),), (Adult(66), Adult(67)), (Adult(64),), (Adult(66), Adult(40)))
     ),
     _aged(Adult(disabled=True)),
-    *(_one((wage,)) for wage in (1.4, 1.5, 1.9, 2.6, 5, 9, 11.5)),
-    _one((1.6, 1.3)),
-    *(_one(wages, (5,)) for wages in ((4, 1), (4,))),
+    _lodged(1.6, 1.3),
 ]
 
 
 @pytest.mark.integration
-def test_every_number_offered_changes_a_figure(france: Any, today: Any) -> None:
-    """A number that changes nothing for these families would be a button without effect."""
+@pytest.mark.parametrize("line", [name for name in LINES if not name.startswith("net_")])
+def test_every_number_offered_changes_a_figure(france: Any, today: Any, line: str) -> None:
+    """OpenFisca does not read all its amounts: one that changes nothing would be a button without effect."""
     before = amounts(today, _ALL_KINDS, MONTH)
     idle = []
     for name, one in benefit_parameters().items():
-        # Far enough to be seen, and down: the old-age minimum income is the lowest of an amount and a ceiling
-        value = one.in_force * 0.7 if one.in_force else 30
-        after = amounts(lasting(france, MONTH, {one.path: value}), _ALL_KINDS, MONTH)
-        if all(after[line] == pytest.approx(before[line], abs=0.02) for line in before):
+        if one.group != LINES[line].label:
+            continue
+        # Down, because the old-age minimum income is the lowest of an amount and a ceiling. Then up, because
+        # few families are just above the smallest payment
+        for value in (one.in_force * 0.7 or 30, one.in_force * 2):
+            after = amounts(lasting(france, MONTH, {one.path: value}), _ALL_KINDS, MONTH)
+            if np.abs(after[line] - before[line]).max() > 0.02:
+                break
+        else:
             idle.append(name)
     assert idle == []
