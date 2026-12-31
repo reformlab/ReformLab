@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +23,7 @@ import pyarrow.parquet as pq
 from reformlab.data.emission_factors import KG_CO2_PER_UNIT
 from reformlab.data.weights import WEIGHT_COLUMN, household_tenths, household_weights, numbers
 from reformlab.templates.carbon_tax.compute import ENERGY_COLUMN_TO_FACTOR, tax_by_row
+from reformlab.templates.context import Choices, Context
 from reformlab.templates.energy_voucher import ENTITLED
 from reformlab.templates.household_policies import POLICIES, payment_keys
 from reformlab.templates.schema import CarbonTaxParameters, PolicyParameters
@@ -96,26 +97,6 @@ class VariantResult:
         """What households pay for all policies together."""
         return sum(self.collected.values())
 
-    def with_change(self, before: VariantResult, after: VariantResult) -> VariantResult:
-        """Return this result with what a variant changes in some policies, computed apart: before, after."""
-
-        def by_decile(name: str) -> tuple[float, ...]:
-            each = zip(*(getattr(one, name) for one in (self, before, after)), strict=True)
-            return tuple(own + new - old for own, old, new in each)
-
-        return replace(
-            self,
-            variant=after.variant,
-            collected={**self.collected, **after.collected},
-            mean_tax=self.mean_tax + after.mean_tax - before.mean_tax,
-            mean_tax_by_decile=by_decile("mean_tax_by_decile"),
-            budget=self.budget + after.budget - before.budget,
-            mean_effect=self.mean_effect + after.mean_effect - before.mean_effect,
-            mean_effect_by_decile=by_decile("mean_effect_by_decile"),
-            paid={**self.paid, **after.paid},
-            entitled_households=after.entitled_households,
-        )
-
 
 CENTRAL = Variant(
     "central",
@@ -179,15 +160,6 @@ def _kg_per_unit(column: str) -> float:
     return KG_CO2_PER_UNIT[ENERGY_COLUMN_TO_FACTOR[column]]
 
 
-def scale_energy(population: pa.Table, factors: Mapping[str, np.ndarray]) -> pa.Table:
-    """Multiply the energy columns that a population has, by one number or one per row."""
-    for column, factor in factors.items():
-        if column in population.column_names:
-            scaled = pa.array(numbers(population, column) * factor)
-            population = population.set_column(population.schema.get_field_index(column), column, scaled)
-    return population
-
-
 def rate_paid(
     population: pa.Table,
     policies: Sequence[CarbonTaxParameters],
@@ -233,7 +205,10 @@ def _apply(
         reaction = (1 + added_tax / response.price) ** response.elasticity
         factors[column] = factors.get(column, np.asarray(1.0)) * reaction
 
-    return scale_energy(population, factors)
+    for column in factors.keys() & {*population.column_names}:
+        scaled = pa.array(numbers(population, column) * factors[column])
+        population = population.set_column(population.schema.get_field_index(column), column, scaled)
+    return population
 
 
 @dataclass(frozen=True)
@@ -246,7 +221,9 @@ class _Amounts:
     entitled: np.ndarray | None  # to an energy voucher
 
 
-def _simulate(population: pa.Table, policies: Sequence[PolicyParameters], year: int) -> _Amounts:
+def _simulate(
+    population: pa.Table, policies: Sequence[PolicyParameters], year: int, choices: Choices | None
+) -> _Amounts:
     effect = np.zeros(population.num_rows)
     taxes: dict[str, np.ndarray] = {}
     given: dict[str, np.ndarray] = {}
@@ -256,7 +233,7 @@ def _simulate(population: pa.Table, policies: Sequence[PolicyParameters], year: 
         about = POLICIES[policy.policy_type]
         if about.formula is None:
             raise ValueError(f"{about.name} is not computed on a table of households")
-        households, _ = about.formula(population, policy, year)
+        households, _ = about.compute(population, policy, year, Context(choices))
         effect += numbers(households, "disposable_income") - numbers(households, "income")
         if about.collects in households.column_names:
             type_ = policy.policy_type
@@ -274,10 +251,7 @@ def concerning(variants: Sequence[Variant], policies: Sequence[PolicyParameters]
     Then come the other values that the policies themselves give to their assumptions.
     """
     inputs = {
-        name
-        for policy in policies
-        for name in POLICIES[policy.policy_type].depends_on
-        if policy.reads(name)
+        name for policy in policies for name in POLICIES[policy.policy_type].depends_on if policy.reads(name)
     }
     kept = [variant for variant in variants if ("incomes" if variant.data else "energy") in inputs]
     for i, policy in enumerate(policies):
@@ -295,31 +269,30 @@ def household_sensitivity(
     variants: Sequence[Variant],
     *,
     reference: Sequence[PolicyParameters] = (),
-    equipment: tuple[Mapping[str, np.ndarray], Mapping[str, np.ndarray]] = ({}, {}),
+    choices: tuple[Choices | None, Choices | None] = (None, None),
     made_again: Mapping[str, pa.Table] | None = None,
 ) -> dict[int, list[VariantResult]]:
     """Simulate each year of the policies with the central inputs, then each variant.
 
     Several policies add up, as in a run of a policy set. The effect is the difference with
     the policies of ``reference``, computed with the same variant; by default, none.
-    ``equipment`` multiplies energy columns, under the policies then under the reference: it
-    is how cars and heating systems bought over the years change what is taxed. ``made_again``
-    holds the populations that the variants name in ``data``.
+    ``choices`` are what households decided, under the policies then under the reference: the
+    cars and heating systems bought over the years change what is taxed. ``made_again`` holds
+    the populations that the variants name in ``data``.
     """
     results: dict[int, list[VariantResult]] = {year: [] for year in years}
     for variant in (CENTRAL, *variants):
         table = (made_again or {})[variant.data] if variant.data else population
         deciles, weights = household_tenths(table), household_weights(table)
         sides = []
-        for given, factors in zip((variant.policies or policies, reference), equipment, strict=True):
-            equipped = scale_energy(table, factors)
+        for given, made in zip((variant.policies or policies, reference), choices, strict=True):
             # A year only chooses the rates: two years with the same ones have the same results
             years_of: dict[tuple[float | None, ...], list[int]] = {}
             for year in years:
                 years_of.setdefault(tuple(one.of_year(year) for one in given), []).append(year)
             side = {}
             for first, *others in years_of.values():
-                side[first] = _simulate(_apply(equipped, variant, given, first, deciles), given, first)
+                side[first] = _simulate(_apply(table, variant, given, first, deciles), given, first, made)
                 side.update(dict.fromkeys(others, side[first]))
             sides.append(side)
         for year in years:

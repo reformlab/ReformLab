@@ -146,14 +146,17 @@ def test_a_house_that_took_an_option_burns_what_goes_with_it(heating: Decision, 
     """With 4.07 % of replacements in 2023: the gas of the houses in 2024, then no second gain in 2030."""
     years = range(2023, 2031)
     run = InvestmentRun((heating,), homes, (current_law(years, 100.0),), years)
-    burnt = {year: run._scale(run._central, "law", year) for year in (2024, 2030)}
+    burnt = {year: run._choices(run._central, "law", year).energies for year in (2024, 2030)}
     at = [i for i, h in enumerate(homes.to_pylist()) if h["dwelling"] == "house" and h["heating"] == "gas"]
     before, weight = (homes[c].to_numpy()[at] for c in ("energy_natural_gas", "household_weight"))
     in_2024 = np.average(burnt[2024]["energy_natural_gas"][at], weights=weight * before)
     kept = np.average(_chances(heating, homes)[:, 0], weights=weight * before)
     assert in_2024 == pytest.approx(1 - 0.0407 * (1 - kept * 0.84 / 1.06), rel=1e-9)
     last = burnt[2030]["energy_natural_gas"]
-    assert last[at].min() > (1 - 0.0407) ** 7 and set(np.delete(last, at)) == {1.0}
+    assert last[at].min() > (1 - 0.0407) ** 7
+    # The others keep what they burn: once what they burnt, or 0 when they burnt none
+    burns = homes["energy_natural_gas"].to_numpy() > 0
+    assert (np.delete(last, at) == np.delete(burns, at)).all()
 
 
 def test_houses_followed_as_one_choose_almost_as_if_alone(
@@ -176,7 +179,7 @@ def test_houses_followed_as_one_choose_almost_as_if_alone(
         run = InvestmentRun((replace(heating, variants=()),), many, taxed, years)
         rows = run.choices().filter((pc.field("option") == "gas") & (pc.field("year") == 2025))
         in_all, *by_tenth = rows["after"].to_pylist()
-        burnt = run._scale(run._central, "policies", 2025)["energy_natural_gas"]
+        burnt = run._choices(run._central, "policies", 2025).energies["energy_natural_gas"]
         return int(run._central[2025, 0].kind.max()), [np.array(one) for one in (in_all, by_tenth, burnt)]
 
     kinds, together = results()

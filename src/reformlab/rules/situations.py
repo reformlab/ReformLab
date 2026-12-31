@@ -70,6 +70,19 @@ class Situations:
         columns = {name: of[self.household] for name, of in households.columns.items()}
         return replace(self.with_columns(columns), words={**self.words, **households.words})
 
+    def split(self, kind: np.ndarray, kinds: Situations) -> Situations:
+        """Split each row between the situations of its kind, which change some of its columns or add them.
+
+        ``kind`` is the one of each household. Both are independent, so their chances multiply.
+        """
+        order, count = np.argsort(kinds.household, kind="stable"), np.bincount(kinds.household)
+        first, times = (np.cumsum(count) - count)[kind[self.household]], count[kind[self.household]]
+        rows = np.repeat(np.arange(len(self)), times)
+        rank = np.arange(len(rows)) - np.repeat(np.cumsum(times) - times, times)
+        split, given = self.where(rows), kinds.where(order[first[rows] + rank])
+        changed = split.with_columns(given.columns).with_chance(given.chance)
+        return replace(changed, words={**self.words, **kinds.words})
+
     def with_words(self, words: Iterable[tuple[str, str]]) -> Situations:
         """Let columns hold words that no row has yet."""
         known = dict(self.words)

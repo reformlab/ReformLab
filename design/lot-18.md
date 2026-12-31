@@ -41,6 +41,24 @@ Une politique ajoute une taxe, ou une aide de l'État, à l'option de n'importe 
 
 L'exemple `next_car` est inventé : trois voitures, avec des parts, des prix et une réaction déclarés comme hypothèses, chacun avec sa fourchette. Pour la France, `car` a deux marchés, sans dire le poids ni le CO2 des voitures : un malus sur ces critères attend des ventes par CO2 et par masse.
 
+## C. Ce qui dépend des autres ménages, des autres politiques et des choix
+
+Quatre mots de plus, dans la même langue. Ils valent partout où un nombre ou une colonne est attendu.
+
+| Ce qu'on veut dire | Comment on l'écrit |
+|---|---|
+| Ce que le ménage a choisi pendant la simulation | La colonne que la décision remplit : `who: {car: [electric]}`. `heating_at_first` garde ce qu'il avait au début : `who: {heating_at_first: [gas], heating: [heat pump]}`, ceux qui ont quitté le gaz |
+| Le tiers le plus pauvre, les premiers 5 % | `income_rank`, la place du ménage de 0 à 100, qui existe toujours comme `income_decile` : `who: {income_rank: {below: 5}}` |
+| 60 % du revenu médian | `median_of`, la médiane d'un nombre parmi tous les ménages : `{median_of: {column: income, of: {column: consumption_units}}, times: 0.6}` |
+| La moitié de la taxe carbone payée | `policy`, ce que le ménage paie ou reçoit pour une autre politique de l'ensemble : `amount: {policy: carbon_tax, times: 0.5}` |
+| Une enveloppe entièrement partagée | `budget`, en euros par an : `budget: 1000000000`. `amount` dit alors comment la partager : autant pour chacun si rien n'est écrit, `{column: persons}` pour autant par personne |
+| La taxe carbone rendue | Le même mot `policy` dans `budget` y est le total de tous les ménages : `budget: {policy: carbon_tax, times: 0.8}` |
+| Une enveloppe fermée | `budget: {at_most: 1000000000}` : chacun reçoit `amount` en euros, réduit pour tous dans la même proportion quand le total dépasse |
+
+**La date.** Une aide de l'année N se lit sur ce que le ménage possède et consomme au 1er janvier de N, donc après les choix de N-1, comme les colonnes `own_…` des résultats. Un ménage électrique à 30 % reçoit 30 % de l'aide, et il compte pour 30 % dans une enveloppe.
+
+**Ce que cela ne fait pas.** `policy` ne voit que les politiques placées avant elle dans l'ensemble, donc jamais deux politiques qui se paient l'une l'autre. Une enveloppe ne sert pas les premiers arrivés : elle réduit tout le monde. Une ligne du tableau est tout entière d'un côté d'un rang. Un ménage de deux voitures compte comme si elles étaient pareilles.
+
 ## Cinq exemples
 
 ```yaml
@@ -80,3 +98,11 @@ Une colonne absente (celles qui existent sont citées), un mot que la colonne ne
 ## Ce que le format ne dira pas
 
 Une règle qui dépend de tous les ménages à la fois (enveloppe fermée, bonus-malus équilibré, 60 % du revenu médian : l'assistant peut essayer plusieurs montants et lire le budget), d'une autre politique du même ensemble, de plusieurs années d'un même ménage, ou de chaque personne d'un ménage. Personne ne change son revenu ni son énergie à cause d'une aide annuelle.
+
+## Où reprendre
+
+- **Fait** : une aide se lit chaque année sur ce que le ménage possède et consomme, et sa fourchette aussi.
+- **À écrire** : `income_rank`, `median_of`, `policy` et `budget`, décrits en C. Le code n'en a encore aucun.
+- **À trancher avec un test chacun** : `policy: carbon_tax` est tout ce que la taxe prend, un autre mot dit ce qu'elle ajoute à la loi. La médiane dit si elle compte les ménages ou les personnes. Un rang met les revenus égaux du même côté. Une politique absente, placée après, ou qui ne rapporte rien une année est refusée ou signalée. L'enveloppe dit chaque année de combien elle réduit le montant.
+- **Où** : `orchestrator/steps.py` et `_simulate` de `templates/sensitivity.py` calculent les politiques une à une sans se passer leurs résultats. `Context` de `templates/context.py` est fait pour les porter.
+- **Ensuite** : le bonus que son malus finance, `electric.aid: {amount: 1, budget: {policy: purchase_aid}}`, cherché chaque année dans `investment/model.py`. Puis l'écran.

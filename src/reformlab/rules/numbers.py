@@ -16,6 +16,8 @@ from reformlab.text import Text, listed
 
 # Columns that the calculation adds to those of the population: the tenth of a household, the year simulated
 TENTH, YEAR = "income_decile", "year"
+# Ends the name of a column of the population for what it held before any choice, such as heating_at_first
+AT_FIRST = "_at_first"
 _FEW = 20  # names that a message can list
 
 

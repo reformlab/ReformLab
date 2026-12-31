@@ -113,6 +113,12 @@ The templates `aid-gas-homes`, `rebate-by-tenth`, `aid-falling-with-income`, `ai
 
 Nobody is drawn at random. When some do not claim an aid, each household counts for one part that receives it and one that does not: costs, winners and losers are right, and a table of households shows what each one can expect. With several such aids, those who do not claim one are supposed to be those who do not claim the others. It changes neither the cost nor the mean effect. It puts as many households as possible at both ends: those who receive nothing, and those who receive everything.
 
+When households also [decide](#a-decision-of-your-own), an aid or a levy is read each year on what they own and burn on 1 January, after the choices of the years before. An aid for homes heated with gas goes down as they leave gas, and `{"who": {"car": ["electric"]}}` works as soon as the decision `car` is on. A row with 3 chances in 10 to be electric receives 30% of the aid. The end `_at_first` reads what the population said before any choice. These are the homes that left gas for a heat pump:
+
+```json
+{"amount": 100, "who": {"heating_at_first": ["gas"], "heating": ["heat pump"]}}
+```
+
 What a rule cannot say:
 
 - something that depends on all households at once: a closed budget, a bonus that its malus pays exactly, a share of the median income. Try several amounts and read the budget;

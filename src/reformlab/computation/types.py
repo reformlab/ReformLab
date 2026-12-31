@@ -5,20 +5,23 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import pyarrow as pa
 
-if TYPE_CHECKING:
-    pass
+from reformlab.templates.context import Context
 
 
 @dataclass(frozen=True)
 class PopulationData:
-    """The households: a table named ``default`` with one row each, or tables of persons and groups."""
+    """The households: a table named ``default`` with one row each, or tables of persons and groups.
+
+    ``context``: what the policies can depend on besides this table.
+    """
 
     tables: dict[str, pa.Table]
     metadata: dict[str, Any] = field(default_factory=dict)
+    context: Context = Context()
 
     @classmethod
     def from_table(cls, table: pa.Table, entity_type: str = "default") -> PopulationData:
