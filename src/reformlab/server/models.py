@@ -24,6 +24,7 @@ from pydantic import (
     model_validator,
 )
 
+from reformlab.computation.example_families import Family, Varied
 from reformlab.templates.current_law import ComparisonPoint
 from reformlab.text import Refusal, Text, Written, said
 
@@ -63,6 +64,7 @@ _WRONG_FIELD_IN_FRENCH = {
     "list_type": "il faut une liste",
     "literal_error": "il faut {expected}",
     "string_type": "il faut un texte",
+    "unexpected_keyword_argument": "ce champ n'existe pas",
 }
 
 
@@ -263,6 +265,41 @@ class ParameterItem(BaseModel):
     lowest: float
     highest: float
     source: str
+
+
+class FamiliesRequest(BaseModel):
+    """Families to compute, with new values of the law by name."""
+
+    model_config = ConfigDict(extra="forbid")
+    families: list[Family]
+    changes: dict[str, float] = {}
+    vary: Varied | None = None
+
+
+class FamiliesResponse(BaseModel):
+    """Amounts in EUR per month, by column: see ``compare`` in ``computation/example_families.py``."""
+
+    month: str
+    described: dict[str, list[float | None]]
+    curve: dict[str, list[float | None]] | None
+    computed_by: str
+
+
+class FamilyLine(BaseModel):
+    """A benefit or a tax: see ``Line`` in ``templates/benefits.py``."""
+
+    model_config = {"from_attributes": True}
+    label: Text
+    gap: Text | None
+    verified: bool
+
+
+class FamiliesForm(BaseModel):
+    month: str
+    minimum_wage: float  # gross, EUR per month
+    lines: dict[str, FamilyLine]
+    parameters: list[ParameterItem]
+    limits: list[Text]
 
 
 class TemplateItem(BaseModel):

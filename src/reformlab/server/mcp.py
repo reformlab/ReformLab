@@ -31,16 +31,19 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from reformlab import __version__
+from reformlab.computation.example_families import Family, Varied
 from reformlab.interfaces.api import ScenarioConfig, resolve_policy
 from reformlab.investment import load_decisions, read_decision, values_of
 from reformlab.investment.run import INVESTMENT_DECISIONS
 from reformlab.server.dependencies import (
+    get_openfisca,
     get_population_library,
     get_result_cache,
     get_result_store,
     result_of,
 )
 from reformlab.server.models import (
+    FamiliesRequest,
     GroupBy,
     MemoryCheckRequest,
     PopulationLibraryItem,
@@ -60,6 +63,7 @@ from reformlab.server.reading import (
     read,
     recipe_of,
 )
+from reformlab.server.routes.families import compute_families, families_form
 from reformlab.server.routes.populations import list_populations
 from reformlab.server.routes.results import list_results
 from reformlab.server.routes.runs import group_columns, memory_check, simulate_and_save
@@ -103,7 +107,8 @@ mcp = _Server(
     instructions=(
         "ReformLab simulates what a public policy changes for French households and for the State, on public "
         "data. Start with list_policies_and_populations, then simulate: one call tries many combinations. "
-        "read_run and explain_run say more about one of them.\n"
+        "read_run and explain_run say more about one of them. example_families is apart: it computes the "
+        "benefits and the tax of families that you describe.\n"
         "Effects are the difference with the law in force, unless you choose otherwise, and the policies you "
         "give replace that law. A figure is [result, lowest, highest]: always give this range with the "
         "result. A single number has no range. Say the `limits` once in your answer. The results are orders "
@@ -389,6 +394,65 @@ async def list_runs(
     ]
     found = [run for run in runs if contains.lower() in run["title"].lower()]
     return {"runs": found[:limit], "not_shown": max(0, len(found) - limit)}
+
+
+@_tool("Compute example families")
+async def example_families(
+    families: Annotated[
+        list[Family], Field(description="1 to 4 families, computed side by side. Empty: what can be changed")
+    ] = [],  # noqa: B006
+    changes: Annotated[
+        dict[str, float], Field(description="New values of the law by name, such as {'rsa_base': 700}")
+    ] = {},  # noqa: B006
+    vary: Annotated[
+        Varied | None,
+        Field(description="A curve too: wage of the first adult, rent, or number of children, added at 10"),
+    ] = None,
+    show: Annotated[
+        list[str], Field(description="Lines of the curve, beside the disposable income. Each family is whole")
+    ] = [],  # noqa: B006
+) -> Answer:
+    """Compute what families that you describe receive and pay in a month, before and after a change of law.
+
+    Benefits and income tax, in EUR per month. This is about one family, never the cost of a reform nor its
+    effect on households: `simulate` does that. Without a family, the answer lists what can be changed, with
+    the value in the law (`in_force`), and says which lines are `verified`. A line is [before, after] if the
+    law changes; `income_tax` is what the family pays. In a curve, `kept` is what is left of one more euro of
+    net wage. Say the `limits` once.
+    """
+    form = await anyio.to_thread.run_sync(families_form)
+    lines = {name: line.model_dump(exclude_none=True) for name, line in form.lines.items()}
+    if not families:
+        left_out = {"percent", "source", "lowest", "highest"}
+        named = [one.model_dump(exclude=left_out) for one in form.parameters]
+        return {"month": form.month, "lines": lines, "changes": named, "limits": form.limits}
+    if unknown := [name for name in show if name not in lines]:
+        fix = f"Choose among {', '.join(lines)}"
+        raise _refusal(f"The curve cannot show '{unknown[0]}'", "No line has this name", fix)
+    request = FamiliesRequest(families=families, changes=changes, vary=vary)
+    compute = functools.partial(compute_families, request, get_openfisca())
+    found = await anyio.to_thread.run_sync(compute, limiter=_ONE_BY_ONE)
+    amounts = {
+        name: list(zip(values, found.described[f"{name}_after"], strict=True)) if changes else values
+        for name, values in found.described.items()
+        if name in lines or name == "disposable_income"
+    }
+    answer: Answer = {
+        "month": found.month,
+        "families": [
+            {name: values[rank] for name, values in amounts.items() if values[rank] not in (0, (0, 0))}
+            for rank in range(len(families))
+        ],
+        "gaps": {name: line["gap"] for name, line in lines.items() if "gap" in line},
+        "not_verified": [name for name, line in lines.items() if not line["verified"]],
+        "limits": form.limits,
+    }
+    if found.curve:
+        kept = ("family", vary, "disposable_income", "kept", *show)
+        answer["curve"] = {
+            name: values for name, values in found.curve.items() if name.removesuffix("_after") in kept
+        }
+    return answer
 
 
 def _unreadable(run: ResultListItem) -> Answer:

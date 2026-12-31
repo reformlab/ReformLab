@@ -33,9 +33,15 @@ class Line:
     """
 
     label: Text
-    verified: bool = True
     gap: Text | None = None
+    verified: bool = True
 
+
+_BEFORE_CRDS = Text(
+    "Too low by 0.5% of the family benefits, as we read the law: they are counted before the CRDS tax",
+    "Trop bas de 0,5 % des prestations familiales, selon notre lecture de la loi : elles sont comptées avant "
+    "la CRDS",
+)
 
 #: In the order a person reads them. ``income_tax`` is what the family pays, all others are what it receives.
 LINES = {
@@ -43,9 +49,9 @@ LINES = {
     "net_pensions": Line(Text("Net pensions", "Retraites nettes"), verified=False),
     "family_allowances": Line(
         Text("Family allowances", "Allocations familiales"),
-        gap=Text(
-            "Two children of 18 or 19 born in the same month: the law adds EUR 76.51 a month, not counted here",
-            "Deux enfants de 18 ou 19 ans nés le même mois : la loi ajoute 76,51 € par mois, non comptés ici",
+        Text(
+            "Two children of the same age, from 14: an increase of EUR 76.51 a month is missing",
+            "Deux enfants du même âge, à partir de 14 ans : il manque une majoration de 76,51 € par mois",
         ),
     ),
     "family_supplement": Line(Text("Family supplement", "Complément familial")),
@@ -54,30 +60,16 @@ LINES = {
     "single_parent_support": Line(Text("Single-parent support", "Allocation de soutien familial")),
     "housing_aid": Line(
         Text("Housing aid", "Aide au logement"),
-        gap=Text(
-            "An aid of 5 to 10 EUR a month is counted here. The law does not pay it",
-            "Une aide de 5 à 10 € par mois est comptée ici. La loi ne la verse pas",
+        Text(
+            "An aid of 5 to 10 EUR a month is counted. The law does not pay it",
+            "Une aide de 5 à 10 € par mois est comptée. La loi ne la verse pas",
         ),
     ),
-    "rsa": Line(
-        Text("Minimum income (RSA)", "RSA"),
-        gap=Text(
-            "With family allowances, up to EUR 1 a month too low: they are taken off before the CRDS tax",
-            "Avec des allocations familiales, jusqu'à 1 € par mois de trop peu : elles sont retirées avant la "
-            "CRDS",
-        ),
-    ),
-    "activity_bonus": Line(
-        Text("Activity bonus", "Prime d'activité"),
-        gap=Text(
-            "With family allowances, up to EUR 1 a month too low: they are taken off before the CRDS tax",
-            "Avec des allocations familiales, jusqu'à 1 € par mois de trop peu : elles sont retirées avant la "
-            "CRDS",
-        ),
-    ),
+    "rsa": Line(Text("Minimum income (RSA)", "RSA"), _BEFORE_CRDS),
+    "activity_bonus": Line(Text("Activity bonus", "Prime d'activité"), _BEFORE_CRDS),
     "old_age_minimum": Line(Text("Old-age minimum income (Aspa)", "Minimum vieillesse (Aspa)")),
     "disability_aid": Line(Text("Disability allowance (AAH)", "Allocation aux adultes handicapés (AAH)")),
-    "income_tax": Line(Text("Income tax", "Impôt sur le revenu"), verified=False),
+    "income_tax": Line(Text("Income tax", "Impôt sur le revenu")),
 }
 
 FILE = Path(__file__).with_name("benefit_amounts.json")
@@ -90,10 +82,10 @@ _UNITS = {
     "times": Text("times the highest rent counted", "fois le loyer plafond"),
 }
 WHY_NO_OTHER = Text(
-    "Only the amounts compared with an official text can be changed. A rule that is not a number, such as who "
-    "is entitled or which incomes count, cannot",
-    "Seuls les montants comparés à un texte officiel peuvent être changés. Une règle qui n'est pas un nombre, "
-    "comme qui a droit ou quels revenus comptent, ne le peut pas",
+    "Only the amounts compared with an official text can be changed. A rule that is not a number, such as "
+    "who is entitled or which incomes count, cannot",
+    "Seuls les montants comparés à un texte officiel peuvent être changés. Une règle qui n'est pas un "
+    "nombre, comme qui a droit ou quels revenus comptent, ne le peut pas",
 )
 
 

@@ -2,297 +2,24 @@
 # Copyright 2026 Lucas Vivier
 """The benefits of 2026 that OpenFisca holds, against the official texts: see ``design/benefits-2026.md``.
 
-A new version of OpenFisca that changes one of these amounts fails here. Every official value was read
-in the text named in ``SOURCES``. The family cases (``-m integration``) are computed by hand from the
-official scale, or printed by an official page; where OpenFisca differs, both figures are kept, with the
-reason. If a version corrects a gap, the case fails: correct the page with it.
+A new version of OpenFisca that changes one of these amounts fails here. Every official value was read in
+the text that ``templates/benefit_amounts.json`` names beside it. The family cases (``-m integration``) are
+computed by hand from the official scale, or printed by an official page; where OpenFisca differs, both
+figures are kept, with the reason. If a version corrects a gap, the case fails: correct the page with it.
 """
 
 from __future__ import annotations
 
-from functools import reduce
 from typing import Any, NamedTuple
 
 import pytest
 from openfisca_core.simulation_builder import SimulationBuilder
 from openfisca_france import FranceTaxBenefitSystem
 
+from reformlab.computation.tax_households import place_of
+from reformlab.templates.benefits import read_amounts
 
-class Source(NamedTuple):
-    title: str
-    date: str
-    address: str
-
-
-_LEGI = "https://echanges.dila.gouv.fr/OPENDATA/LEGI/"  # the codes in force on 8 November 2026
-_JORF = "https://echanges.dila.gouv.fr/OPENDATA/JORF/"  # the Journal officiel
 _SHEETS = "https://www.service-public.gouv.fr/particuliers/vosdroits/"
-_BULLETIN = "https://bulletins-officiels.social.gouv.fr/sites/textes-officiels/files/"
-SOURCES = {
-    "ceilings": Source(
-        "Instruction interministérielle n° DSS/2B/2025/177 relative à la revalorisation, au 1er janvier "
-        "2026, des plafonds de ressources d'attribution de certaines prestations familiales",
-        "2025-12-18",
-        f"{_BULLETIN}2025-12/SFHS2535630J_0.pdf",
-    ),
-    "family": Source(
-        "Instruction interministérielle n° DSS/2B/2026/46 relative à la revalorisation au 1er avril 2026 "
-        "des prestations familiales",
-        "2026-03-20",
-        f"{_BULLETIN}2026-03/SFHS2607952J.pdf",
-    ),
-    "increase": Source(
-        "Décret n° 2026-138 du 27 février 2026 portant à dix-huit ans l'âge de la majoration des allocations "
-        "familiales (JORFTEXT000053594174), for children who turn 14 from 1 March 2026",
-        "2026-02-28",
-        _JORF,
-    ),
-    "april": Source(
-        "Décrets n° 2026-220 (RSA, JORFTEXT000053733826), n° 2026-222 (prime d'activité, "
-        "JORFTEXT000053733855) and n° 2026-229 (AAH, JORFTEXT000053734356) of 30 March 2026; the amounts "
-        "before April are in the page of the ministry, solidarites.gouv.fr/"
-        "revalorisation-annuelle-des-prestations-sociales-au-1er-avril-2026",
-        "2026-03-31",
-        _JORF,
-    ),
-    "rsa": Source(
-        "Code de l'action sociale et des familles, articles R. 262-1 (LEGIARTI000031694448), "
-        "R. 262-9 (LEGIARTI000048841599), R. 262-10-1 (LEGIARTI000029006452), "
-        "R. 262-39 (LEGIARTI000020526072)",
-        "2023-12-31",
-        _LEGI,
-    ),
-    "activity": Source(
-        "Code de la sécurité sociale, articles D. 843-1 (LEGIARTI000031673885), D. 843-2 "
-        "(LEGIARTI000037873473, then LEGIARTI000053741714), D. 843-3 (LEGIARTI000051396704), "
-        "R. 844-3 (LEGIARTI000048841687)",
-        "2026-04-01",
-        _LEGI,
-    ),
-    "old age": Source(
-        "Circulaire Cnav 2025-29, Revalorisation à compter du 1er janvier 2026; age: code de la sécurité "
-        "sociale, article R. 815-1 (LEGIARTI000047633276)",
-        "2025-12-22",
-        "https://legislation.lassuranceretraite.fr/Pdf/circulaire_cnav_2025_29_22122025.pdf",
-    ),
-    "wage": Source(
-        "Salaire minimum interprofessionnel de croissance (Smic), Insee; décret n° 2025-1228 "
-        "(JORFTEXT000053042520), arrêté du 22 mai 2026 (JORFTEXT000054126589), décret n° 2026-1082 "
-        "(JORFTEXT000055143987)",
-        "2026-12-03",
-        "https://www.insee.fr/fr/statistiques/1375188",
-    ),
-    "housing": Source(
-        "Arrêté du 27 septembre 2019 relatif au calcul des aides personnelles au logement et de la prime de "
-        "déménagement, articles 6 to 16, versions of 10 September 2025 and 1 October 2026",
-        "2026-10-01",
-        _LEGI,
-    ),
-}
-
-_START, _APRIL, _JUNE, _OCTOBER, _END = "2026-01-01", "2026-04-01", "2026-06-01", "2026-10-01", "2026-12-30"
-_FAMILY = "prestations_sociales.prestations_familiales"
-_AF, _CF = f"{_FAMILY}.prestations_generales.af", f"{_FAMILY}.prestations_generales.cf"
-_ARS = f"{_FAMILY}.education_presence_parentale.ars"
-_ASF = f"{_FAMILY}.education_presence_parentale.asf"
-_PAJE = f"{_FAMILY}.petite_enfance.paje"
-_MINIMA = "prestations_sociales.solidarite_insertion.minima_sociaux"
-_RSA, _PPA = f"{_MINIMA}.rsa", f"{_MINIMA}.ppa"
-_ASPA = "prestations_sociales.solidarite_insertion.minimum_vieillesse.aspa"
-_AAH = "prestations_sociales.prestations_etat_de_sante.invalidite.aah"
-_RENT = "prestations_sociales.aides_logement.allocations_logement.locatif"
-
-
-def _always(values: dict[str, float], source: str) -> list[tuple[str, dict[str, float], str]]:
-    """The same official value from the first to the last day of the comparison."""
-    return [(path, {_START: value, _END: value}, source) for path, value in values.items()]
-
-
-def _october(path: str, before: float, after: float) -> tuple[str, dict[str, float], str]:
-    return (
-        f"{_RENT}.formule.{path}",
-        {_START: before, "2026-09-30": before, _OCTOBER: after, _END: after},
-        "housing",
-    )
-
-
-#: One line per amount: its place in OpenFisca, the official value at each date, its source.
-AMOUNTS: list[tuple[str, dict[str, float], str]] = [
-    (f"{_FAMILY}.bmaf.bmaf", {_START: 474.37, _APRIL: 478.16, _END: 478.16}, "family"),
-    *_always(
-        {
-            f"{_AF}.af_cm.taux.enf2": 0.32,
-            f"{_AF}.af_cm.taux.enf3": 0.41,
-            f"{_AF}.af_cm.modulation.taux_tranche_2": 0.5,
-            f"{_AF}.af_cm.modulation.taux_tranche_3": 0.25,
-            f"{_AF}.af_maj.maj_age_deux_enfants.taux1": 0.16,
-            f"{_AF}.af_maj.majoration_enfants.allocation_forfaitaire.taux": 0.20234,
-            f"{_CF}.cf_cm.complement_familial.taux_cf_base": 0.4165,
-            f"{_CF}.cf_cm.complement_familial.taux_cf_majore": 0.6248,
-            f"{_ARS}.ars_m.taux_primaire": 0.8972,
-            f"{_ARS}.ars_m.taux_college": 0.9467,
-            f"{_ARS}.ars_m.taux_lycee": 0.9795,
-            f"{_ASF}.montant_asf.orphelin_assimile_seul_parent": 0.422,
-            f"{_ASF}.montant_asf.orphelin_assimile_deux_parents": 0.5625,
-            f"{_PAJE}.paje_cm.montant.allocation_base_taux_plein.apres_2018.taux": 0.4165,
-            f"{_PAJE}.paje_cm.montant.allocation_base_taux_partiel": 0.20825,
-            f"{_PAJE}.paje_cm2.montant.prime_naissance": 2.2975,
-            f"{_PAJE}.paje_cm2.montant.prime_adoption": 4.595,
-            f"{_PAJE}.paje_prepare.prestation_partagee_education_enfant.taux_plein": 0.9662,
-            f"{_PAJE}.paje_prepare.prestation_partagee_education_enfant.taux_partiel_50": 0.6246,
-            f"{_PAJE}.paje_prepare.prestation_partagee_education_enfant.taux_partiel_entre_50_80": 0.3603,
-            f"{_PAJE}.paje_prepare.prepare_majoree.taux": 1.5793,
-        },
-        "family",
-    ),
-    (f"{_AF}.af_maj.maj_age_deux_enfants.age1", {_START: 14, "2026-03-01": 18, _END: 18}, "increase"),
-    *_always(
-        {
-            f"{_AF}.af_cond_ress.plafond_tranche_1_base": 66_652,
-            f"{_AF}.af_cond_ress.plafond_tranche_2_base": 93_276,
-            f"{_AF}.af_cond_ress.majoration_plafond_par_enfant_supplementaire": 6_664,
-            f"{_CF}.cf_plaf.plafond_ressources_0_enfant": 24_853,
-            f"{_CF}.cf_plaf.majoration.deux_premiers_enf": 0.25,
-            f"{_CF}.cf_plaf.majoration.troisieme_enf_et_plus": 0.3,
-            f"{_CF}.cf_plaf.majoration.biactifs_isoles": 9_989,
-            f"{_CF}.cf_plaf.plafond_ressources_majoration.couple_avec_1_revenu": 12_429,
-            f"{_CF}.cf_plaf.plafond_ressources_majoration.biactifs_isoles": 4_995,
-            f"{_ARS}.ars_plaf.plafond_ressources": 22_274,
-            f"{_ARS}.ars_plaf.majoration_par_enf_supp": 0.3,
-            f"{_PAJE}.paje_plaf.ne_adopte_apres_04_2018.taux_plein.plafond_ressources_0_enfant": 24_853,
-            f"{_PAJE}.paje_plaf.ne_adopte_apres_04_2018.taux_plein.biactifs_parents_isoles": 9_989,
-            f"{_PAJE}.paje_plaf.ne_adopte_apres_04_2018.taux_partiel.plafond_ressources_0_enfant": 29_694,
-            f"{_PAJE}.paje_plaf.ne_adopte_apres_04_2018.taux_partiel.biactifs_parents_isoles": 11_936,
-        },
-        "ceilings",
-    ),
-    (f"{_RSA}.rsa_m.montant_de_base_du_rsa", {_START: 646.52, _APRIL: 651.69, _END: 651.69}, "april"),
-    *_always(
-        {
-            f"{_RSA}.rsa_maj.maj_montant_max.couples_celibataire_avec_enfant": 0.5,
-            f"{_RSA}.rsa_maj.maj_montant_max.couple_1_enfant_ou_2e_enfant": 0.3,
-            f"{_RSA}.rsa_maj.maj_montant_max.par_enfant_supplementaire": 0.4,
-            f"{_RSA}.rsa_maj.majoration_isolement_en_base_rsa.femmes_enceintes": 1.28412,
-            f"{_RSA}.rsa_maj.majoration_isolement_en_base_rsa.par_enfant_a_charge": 0.42804,
-            f"{_RSA}.rsa_maj.forfait_asf.taux1": 0.3,
-            f"{_RSA}.rsa_maj.forfait_asf.taux2": 0.225,
-            f"{_RSA}.rsa_maj.montant_minimum_verse": 6,
-            f"{_RSA}.rsa_fl.forfait_logement.taux_1_personne": 0.12,
-            f"{_RSA}.rsa_fl.forfait_logement.taux_2_personnes": 0.16,
-            f"{_RSA}.rsa_fl.forfait_logement.taux_3_personnes_ou_plus": 0.165,
-        },
-        "rsa",
-    ),
-    (f"{_PPA}.pa_m.montant_de_base", {_START: 633.21, _APRIL: 638.28, _END: 638.28}, "april"),
-    (
-        f"{_PPA}.pa_m.bonification.taux_bonification_max",
-        {_START: 0.29101, _APRIL: 0.377, _END: 0.377},
-        "activity",
-    ),
-    (f"{_PPA}.pa_m.bonification.seuil_max_bonification", {_START: 120, _APRIL: 138, _END: 138}, "activity"),
-    *_always(
-        {
-            f"{_PPA}.pa_m.majoration_ressources_revenus_activite": 0.5985,
-            f"{_PPA}.pa_m.bonification.seuil_bonification": 59,
-            f"{_PPA}.pa_m.majoration_montant_maximal.couples_seul_avec_enfant": 0.5,
-            f"{_PPA}.pa_m.majoration_montant_maximal.couple_1_enfant_2e_enfant": 0.3,
-            f"{_PPA}.pa_m.majoration_montant_maximal.par_enfant_supplementaire": 0.4,
-            f"{_PPA}.pa_m.majoration_isolement.femmes_enceintes": 1.28412,
-            f"{_PPA}.pa_m.majoration_isolement.par_enfant_charge": 0.42804,
-            f"{_PPA}.pa_fl.taux_forfait_logement.foyer_1_personne": 0.12,
-            f"{_PPA}.pa_fl.taux_forfait_logement.foyer_2_personnes": 0.16,
-            f"{_PPA}.pa_fl.taux_forfait_logement.foyer_3_personnes": 0.165,
-        },
-        "activity",
-    ),
-    *_always(
-        {
-            f"{_ASPA}.montant_maximum_annuel.personnes_seules": 12_523.14,
-            f"{_ASPA}.montant_maximum_annuel.couples": 19_442.21,
-            f"{_ASPA}.plafond_ressources.personnes_seules": 12_523.14,
-            f"{_ASPA}.plafond_ressources.couples": 19_442.21,
-            f"{_ASPA}.age_min": 65,
-        },
-        "old age",
-    ),
-    (f"{_AAH}.montant", {_START: 1_033.32, _APRIL: 1_041.59, _END: 1_041.59}, "april"),
-    (
-        "marche_travail.salaire_minimum.smic.smic_b_horaire",
-        {
-            _START: 12.02,
-            "2026-05-31": 12.02,
-            _JUNE: 12.31,
-            "2026-11-30": 12.31,
-            "2026-12-01": 12.51,
-            _END: 12.51,
-        },
-        "wage",
-    ),
-    (
-        "marche_travail.salaire_minimum.smic.smic_b_mensuel",
-        {_START: 1_823.03, _JUNE: 1_867.02, "2026-12-01": 1_897.35},
-        "wage",
-    ),
-    *(
-        _october(f"l_plafonds_loyers.par_zone.zone_{zone}.{size}", before, after)
-        for zone, amounts in {
-            1: ((333.14, 336.97), (401.78, 406.40), (454.10, 459.32), (65.89, 66.65)),
-            2: ((290.34, 293.68), (355.38, 359.47), (399.89, 404.49), (58.21, 58.88)),
-            3: ((272.12, 275.25), (329.88, 333.67), (369.88, 374.13), (53.01, 53.62)),
-        }.items()
-        for size, (before, after) in zip(
-            ("personnes_seules", "couples", "un_enfant", "majoration_par_enf_supp"), amounts, strict=True
-        )
-    ),
-    _october("c_forfait_charges.cas_general.cas_general", 60.59, 61.29),
-    _october("c_forfait_charges.cas_general.majoration_par_enfant", 13.74, 13.90),
-    _october("pp_particip_perso.p0_particip_min.p0_forfait", 39.56, 40.01),
-    *_always(
-        {
-            f"{_RENT}.formule.pp_particip_perso.{path}": value
-            for path, value in {
-                "p0_particip_min.p0_taux": 0.085,
-                "tp_taux.tf_taille_famille.metropole.personnes_isolees": 0.0283,
-                "tp_taux.tf_taille_famille.metropole.couples_0_enfant": 0.0315,
-                "tp_taux.tf_taille_famille.metropole.avec_1_enfant": 0.0270,
-                "tp_taux.tf_taille_famille.metropole.avec_2_enfants": 0.0238,
-                "tp_taux.tf_taille_famille.metropole.avec_3_enfants": 0.0201,
-                "tp_taux.tf_taille_famille.metropole.avec_4_enfants": 0.0185,
-                "tp_taux.tf_taille_famille.metropole.avec_5_enfants": 0.0179,
-                "tp_taux.tf_taille_famille.metropole.avec_6_enfants": 0.0173,
-                "tp_taux.tf_taille_famille.metropole.maj_par_enf_supp": -0.0006,
-                "tp_taux.tl_loyer.taux.tl_taux_2": 0.0045,
-                "tp_taux.tl_loyer.taux.tl_taux_3": 0.0068,
-                "tp_taux.tl_loyer.seuils.seuil_1": 0.45,
-                "tp_taux.tl_loyer.seuils.seuil_2": 0.75,
-                "r0_abattement.cas_general.taux_seul": 5_235,
-                "r0_abattement.cas_general.taux_couple": 7_501,
-                "r0_abattement.cas_general.taux1pac": 8_947,
-                "r0_abattement.cas_general.taux2pac": 9_148,
-                "r0_abattement.cas_general.taux3pac": 9_498,
-                "r0_abattement.cas_general.taux4pac": 9_851,
-                "r0_abattement.cas_general.taux5pac": 10_202,
-                "r0_abattement.cas_general.taux6pac": 10_554,
-                "r0_abattement.cas_general.taux_pac_supp": 346,
-            }.items()
-        },
-        "housing",
-    ),
-    *_always(
-        {
-            f"{_RENT}.coefficients_degressivite_suppression.zone_1.degressivite": 3.4,
-            f"{_RENT}.coefficients_degressivite_suppression.zone_1.suppression": 4,
-            f"{_RENT}.coefficients_degressivite_suppression.zone_2.degressivite": 2.5,
-            f"{_RENT}.coefficients_degressivite_suppression.zone_2.suppression": 3.1,
-            f"{_RENT}.coefficients_degressivite_suppression.zone_3.degressivite": 2.5,
-            f"{_RENT}.coefficients_degressivite_suppression.zone_3.suppression": 3.1,
-            f"{_RENT}.seuils_minimum_versement.non_apl": 10,
-            f"{_RENT}.seuils_minimum_versement.apl": 0,
-            f"{_RENT}.minoration_forfaitaire": 5,
-        },
-        "housing",
-    ),
-]
 
 
 @pytest.fixture(scope="module")
@@ -300,13 +27,11 @@ def france() -> Any:
     return FranceTaxBenefitSystem()
 
 
-@pytest.mark.parametrize(("path", "official", "source"), AMOUNTS, ids=[line[0] for line in AMOUNTS])
-def test_openfisca_holds_the_official_amount(
-    france: Any, path: str, official: dict[str, float], source: str
-) -> None:
-    parameter = reduce(lambda node, name: node.children[name], path.split("."), france.parameters)
-    held = {date: parameter(date) for date in official}
-    assert held == pytest.approx(official), f"{SOURCES[source].title}, {SOURCES[source].address}"
+@pytest.mark.parametrize("line", read_amounts()["amounts"], ids=lambda line: line["path"])
+def test_openfisca_holds_the_official_amount(france: Any, line: dict[str, Any]) -> None:
+    parameter = place_of(france.parameters, line["path"])
+    held = {date: parameter(date) for date in line["official"]}
+    assert held == pytest.approx(line["official"]), read_amounts()["sources"][line["source"]]
 
 
 # Family cases. Mainland France, everyone French, no savings. Pay is the net social amount, the same
@@ -468,10 +193,11 @@ _TAXES = [
     ("couple, 2,800 before the discount", [24_327.27, 24_327.27], 0, 2584),
 ]
 CASES += [
-    # OpenFisca counts a tax as a negative amount
+    # OpenFisca counts a tax as a negative amount, in whole euros as the State asks for it. The page has cents
     Case(
         name, [_adult(taxable / 0.9 / 12, taxable / 0.9 / 12) for taxable in incomes], _TWO[:children],
-        _LODGED, "impot_revenu_restant_a_payer", -tax, -tax, published="F1419", period="2025",
+        _LODGED, "impot_revenu_restant_a_payer", -tax, -round(tax), "whole euros" if tax % 1 else "",
+        published="F1419", period="2025",
     )
     for name, incomes, children, tax in _TAXES
 ]  # fmt: skip
@@ -488,7 +214,13 @@ def test_a_family_case_is_the_one_of_the_law(france: Any, case: Case) -> None:
         {
             "individus": {**adults, **children},
             "familles": {"family": {"parents": names, "enfants": kids, **case.family}},
-            "foyers_fiscaux": {"tax": {"declarants": names, "personnes_a_charge": kids}},
+            "foyers_fiscaux": {
+                "tax": {
+                    "declarants": names,
+                    "personnes_a_charge": kids,
+                    "caseT": {"2025": len(names) == 1 and bool(kids)},  # lone parent
+                }
+            },
             "menages": {
                 "home": {
                     "personne_de_reference": names[:1],
@@ -501,7 +233,7 @@ def test_a_family_case_is_the_one_of_the_law(france: Any, case: Case) -> None:
     )
     result = float(simulation.calculate(case.variable, case.period)[0])
     assert result == pytest.approx(case.openfisca, abs=0.015), _SHEETS + case.published
-    assert bool(case.gap) == (abs(case.law - case.openfisca) > 0.015), "a gap is written with its reason"
+    assert bool(case.gap) == (abs(case.law - case.openfisca) > 0.005), "a gap is written with its reason"
 
 
 @pytest.mark.integration

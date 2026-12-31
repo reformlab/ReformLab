@@ -19,6 +19,7 @@ from reformlab.text import Refusal, Text
 
 if TYPE_CHECKING:
     from reformlab.computation.adapter import ComputationAdapter
+    from reformlab.computation.openfisca_api_adapter import OpenFiscaApiAdapter
     from reformlab.interfaces.result import SimulationResult
     from reformlab.population.library import PopulationLibrary
     from reformlab.server.result_store import ResultMetadata, ResultStore
@@ -215,6 +216,15 @@ def get_adapter() -> ComputationAdapter:
     if _adapter is None:
         _adapter = _create_adapter()
     return _adapter
+
+
+def get_openfisca() -> OpenFiscaApiAdapter:
+    """Return the same engine, for what only OpenFisca computes."""
+    from reformlab.computation.openfisca_api_adapter import OpenFiscaApiAdapter
+
+    adapter = get_adapter()
+    assert isinstance(adapter, OpenFiscaApiAdapter)
+    return adapter
 
 
 def _create_adapter() -> ComputationAdapter:
