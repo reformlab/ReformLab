@@ -46,6 +46,15 @@ def test_a_rise_of_the_rsa_goes_to_those_who_receive_it(api: TestClient) -> None
     assert api.get("/api/results").json() == [], "nothing is saved"
 
 
+def test_an_older_disabled_person_does_not_receive_two_minimum_incomes_in_full(api: TestClient) -> None:
+    """Article L. 821-1 of the social security code, then article D. 823-16 of the housing code."""
+    old, younger = ({"adults": [{"age": age, "disabled": True}], "rent": 900} for age in (70, 40))
+    described = api.post("/api/families", json={"families": [old, younger]}).json()["described"]
+    assert described["old_age_minimum"] == [1043.59, 0]
+    assert described["disability_aid"] == [0, 1041.59]
+    assert described["housing_aid"] == [13, 308]  # the aid only falls with the rent without the AAH
+
+
 def test_the_assistant_reads_the_figures_of_the_screen(api: TestClient) -> None:
     form = api.get("/api/families").json()
     asked = ask("example_families")

@@ -42,6 +42,8 @@ Hypothèses de la DREES reprises : loyer de 700 € en zone 2, au-dessus du plaf
 
 **Résultat : 237 chiffres sur 239 dans leur tolérance**, et les onze exemples de l'impôt, arrondis à l'euro. Les deux autres sont une coquille de la DREES (195 % imprimé à côté de 2 853 €, qui font 200 %) et le RSA de juin 2026 (− 3,69 €), où les allocations retirées ne sont pas celles des mêmes mois. Six lignes du juge étaient mal saisies : elles sont corrigées, à part. Tout est dans [`validation/README.md`](../validation/README.md).
 
+**Ce qu'aucun chiffre publié ne montre : les droits qui ne s'ajoutent pas.** Vingt familles calculées à la main avec le texte de loi : AAH avec une pension ou le minimum vieillesse, seul ou en couple, RSA avec l'AAH, Paje avec le complément familial, aide au logement avec un loyer élevé et l'AAH. OpenFisca en calculait mal trois sortes. Elles sont corrigées avant le calcul, par ses propres entrées : voir [`benefits-2026.md`](benefits-2026.md), section 3.
+
 **État de chaque prestation, à côté du chiffre.** « Vérifié » veut dire : sous la loi actuelle, pour les familles comparées ici. Une personne handicapée avec trois enfants, par exemple, n'a jamais été comparée. Le juge a parlé : tout est vérifié, **sauf la retraite nette**, que rien ne compare. Une réforme n'a pas de chiffre officiel : elle est toujours « non vérifiée ». Écarts connus, écrits avec la prestation :
 
 - deux enfants du même âge, à partir de 14 ans : − 76,51 € par mois ;
