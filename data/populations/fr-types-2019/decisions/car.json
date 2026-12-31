@@ -317,8 +317,8 @@
       "role": "cost",
       "label": {"en": "Highest income for the higher aid", "fr": "Revenu maximal pour l'aide la plus élevée"},
       "unit": {
-        "en": "EUR of reference tax income by tax part",
-        "fr": "euros de revenu fiscal de référence par part"
+        "en": "EUR of reference tax income by tax part, for all the tax households of the home",
+        "fr": "euros de revenu fiscal de référence par part, pour tous les foyers fiscaux du logement"
       },
       "value": 16880,
       "source": {
@@ -692,8 +692,8 @@
       "fr": "Ne sont pas comptés : la location sociale de voitures électriques, pour ceux qui roulent pour leur travail, qui ne se cumule pas avec cette aide ; la petite aide pour les voitures électriques d'occasion ; le malus sur les voitures neuves lourdes ou polluantes."
     },
     {
-      "en": "In a tenth, those who buy a new car have the same incomes as the others. So low incomes get too few aided cars: with the scale of 2024, 18.0% of them go to incomes under the median, against 23.2% published. An aid under an income ceiling is therefore too low here: by about a fifth in cost and a tenth in cars, for 3,000 EUR more in 2026. The range holds the case where low incomes buy the published part.",
-      "fr": "Dans un dixième, ceux qui achètent une voiture neuve ont les mêmes revenus que les autres. Les revenus modestes reçoivent donc trop peu de voitures aidées : avec le barème de 2024, 18,0 % d'entre elles vont aux revenus sous la médiane, contre 23,2 % publiés. Une aide sous un plafond de revenu est donc sous-estimée ici : d'environ un cinquième en coût et un dixième en voitures, pour 3 000 € de plus en 2026. La fourchette contient le cas où les revenus modestes achètent la part publiée."
+      "en": "In a tenth, those who buy a new car have the same incomes as the others. So low incomes get too few aided cars: with the scale of 2024, 21.0% of them go to incomes under the median, against 23.2% published. An aid under an income ceiling is therefore too low here: by about 8% in cost and 4% in cars, for 3,000 EUR more in 2026. The range holds the case where low incomes buy the published part.",
+      "fr": "Dans un dixième, ceux qui achètent une voiture neuve ont les mêmes revenus que les autres. Les revenus modestes reçoivent donc trop peu de voitures aidées : avec le barème de 2024, 21,0 % d'entre elles vont aux revenus sous la médiane, contre 23,2 % publiés. Une aide sous un plafond de revenu est donc sous-estimée ici : d'environ 8 % en coût et 4 % en voitures, pour 3 000 € de plus en 2026. La fourchette contient le cas où les revenus modestes achètent la part publiée."
     },
     {
       "en": "For the cars that an aid under the ceiling adds, the lowest value comes from buyers who react less to costs, as at the low end of another study. The reactions used here are those of each tenth: in tenths 2 to 6 they are stronger than all those of this other study, so even its highest value gives fewer cars.",

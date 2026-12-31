@@ -142,8 +142,8 @@ def test_an_aid_for_solar_panels_is_costed_and_tried_at_several_levels() -> None
     # Only those who live in a house can install some, and they pay much more than the aid: no gain of income
     received = read["aid_received"]["state"]
     assert received["house"]["share_pct"] == 100 and received["flat"]["households"] == 0
-    assert received["house"]["million_eur"] == received["house"]["change_million_eur"] == 107
-    assert received["house"]["households"] == pytest.approx(106_600, abs=50)
+    assert received["house"]["million_eur"] == received["house"]["change_million_eur"] == 108
+    assert received["house"]["households"] == pytest.approx(108_158, abs=50)
     assert read["groups"]["results"]["house"]["winners_pct"] == 0
     (policy,) = read["policies"]
     assert policy["parameters"]["changes"] == {"small_aid": 1000, "large_aid": 1000}

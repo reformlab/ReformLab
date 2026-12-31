@@ -14,7 +14,7 @@
 6. **Un seul tronc de population** (les logements du recensement, avec personnes et foyers), et des vues faites à partir de lui. On ajoute des colonnes à `fr-types-2019` et `fr-households-2019`, on ne crée pas une population par politique.
 7. `rebate`, `feebate`, `subsidy`, `vehicle_malus` et `energy_poverty_aid` disparaissent. Trois types les remplacent : `energy_voucher`, `car_purchase`, `renovation_aid`. Les prestations passent par `tax_benefit`.
 8. **Voitures** : le logit actuel, sans bonus, perd 17,7 % des électriques neuves (IPP : 18,9 %). Il ne peut pas calculer un malus : aucune donnée ouverte trouvée ne donne les ventes par CO2, masse et revenu. La seule source connue était en panne le 30 décembre.
-9. **Rénovation** : les aides par dixième et par type de travaux sont publiées. Un chiffrage à nombre de dossiers constant est honnête, pas une prévision de dossiers. Seuls 22,5 à 30 % des gestes aidés en 2024 le sont encore en 2026.
+9. **Rénovation** : les aides par dixième et par type de travaux sont publiées. Un chiffrage à nombre de dossiers constant est honnête, pas une prévision de dossiers. **L'État ne paie plus ces travaux un par un depuis le 10 décembre 2026** : les certificats d'économies d'énergie ont pris le relais pour les pompes à chaleur ([`lot-12.md`](lot-12.md)).
 10. **Prestations** : OpenFisca les calcule bien cas par cas. Sur la population, seules les prestations familiales sous forme annuelle tombent près des chiffres. RSA, prime d'activité et logement resteront « non vérifiés » tant qu'il n'y a ni mois, ni loyers, ni non-recours. Des loyers ouverts existent : voir [`data.md`](lot-10/data.md).
 
 ## 1. Les politiques, une par une
@@ -28,7 +28,7 @@ Essais faits avec OpenFisca-France 175.0.18, la version d'alors. Chaque cas a é
 | **Chèque énergie** | 2025 : revenu fiscal de référence (RFR) de N-2 par unité de consommation (UC) fiscale sous 11 000 € ; de 48 à 277 € ; un par logement [service-public F33667, vérifié 17/10/2025]. Jusqu'en 2024 : même calcul, au ménage | `cheque_energie` : 3 personnes, RFR 12 000, 2021 : 176 = 176. **Périmé** : seuils de 2021 (10 800), règle du ménage |
 | **Malus CO2 et masse** | 2026 : 50 € à 108 g, 2 205 € à 140 g, 22 380 € à 170 g, plafond 80 000 € [F35947, 21/02/2026] ; masse : 10 €/kg dès 1 500 kg, jusqu'à 30 €/kg dès 2 000 kg [F35950, 01/03/2026]. 2027 : dès 103 g, plafond 90 000 € | Aucune variable |
 | **Aide à l'achat d'une voiture** | Le bonus de l'État a **fini le 1er juillet 2025**. « Coup de pouce » payé par les certificats d'économie d'énergie : tranches de RFR par part, prix ≤ 47 000 €, **aucun montant fixé par la règle** [F39188, 20/11/2026]. Location sociale : RFR par part ≤ 16 880 €, 29 % du prix, 6 500 € au plus, 9 000 € si fabriquée en Europe [F39280, 31/07/2026] | Aucune variable |
-| **MaPrimeRénov'** | 2026 : plafonds par taille et région (1 personne hors Île-de-France : 17 363 / 22 259 / 31 185 €). Par geste, pompe air/eau 5 000 / 4 000 / 3 000 € ; géothermie 11 000 / 9 000 / 6 000 € ; réseau de chaleur 1 200 / 800 / 400 €. Ampleur : 80 / 60 / 45 / 10 % du HT, sur 30 000 ou 40 000 € au plus [F35083, 01/09/2026] | `eligibilite_anah` : plafonds de 2019 écrits en dur (14 360 / 18 409), aucun montant. **Périmé** |
+| **MaPrimeRénov'** | **Jusqu'au 10 décembre 2026** pour les gestes ; l'ampleur continue. Plafonds par taille et région (1 personne hors Île-de-France : 17 363 / 22 259 / 31 185 €). Par geste, pompe air/eau 5 000 / 4 000 / 3 000 € ; géothermie 11 000 / 9 000 / 6 000 € ; réseau de chaleur 1 200 / 800 / 400 €. Ampleur : 80 / 60 / 45 / 10 % du HT, sur 30 000 ou 40 000 € au plus [F35083, 01/09/2026 : page dépassée pour les gestes, voir [`lot-12.md`](lot-12.md)] | `eligibilite_anah` : plafonds de 2019 écrits en dur (14 360 / 18 409), aucun montant. **Périmé** |
 | **RSA** | Montant de base moins ressources des 3 derniers mois, forfait logement | `rsa`, mai 2024, seul, sans revenu : 635,71 = 635,71 ; avec aide au logement : 559,42 |
 | **Prime d'activité** | Trois mois de salaires, bonification par personne | `ppa`, mai 2024, 1 398,70 € net : 258,33 à la main, **234,76** dans OpenFisca, qui fait la moyenne de trois mois dont deux à l'ancien montant. Expliqué, pas vérifié dans un texte de la CAF |
 | **Aides au logement** | Loyer, zone, ressources, famille | `als`, seul, zone 2, loyer 400 : 291,98 = 291,98, avec les paramètres d'OpenFisca |
@@ -182,7 +182,7 @@ Repères pour MaPrimeRénov' par geste, 2024 (SDES, tableau 6 ; parts des dossie
 | MaPrimeRénov' : ce que coûterait un autre barème **pour les dossiers de 2024** | Le nombre de dossiers après réforme |
 | Qui a droit à MaPrimeRénov' (propriétaires sous les plafonds) | « X % des ménages y gagnent » : très peu en demandent une |
 
-MaPrimeRénov' par geste **change souvent** : la page de septembre 2026 ne liste plus, en métropole, que pompes à chaleur, réseau de chaleur, cuve à fioul et audit. Les dossiers de 2024 comptent aussi isolation, fenêtres et bois. **Ce qui existe encore : de 22,5 à 30 % des gestes de 2024 et 32 % des aides environ.** 22,5 % sont les pompes à chaleur (66 600 sur 295 500) ; 30 % est le plus haut possible, avec toute la ligne « Autres ». C'est un maximum pour les pompes air/eau, car les hybrides ne sont plus aidées. Barèmes des deux années dans [`data.md`](lot-10/data.md), partie 3.
+**MaPrimeRénov' par geste a pris fin le 10 décembre 2026.** Cette étude avait lu la page de septembre 2026, qui ne listait déjà plus, en métropole, que pompes à chaleur, réseau de chaleur, cuve à fioul et audit. Le barème de 2024 sert encore à juger le calcul : les pompes à chaleur y font 22,5 % des gestes (66 600 sur 295 500) et 32 % des aides environ. La règle en vigueur et sa source sont dans [`lot-12.md`](lot-12.md), les barèmes des deux années dans [`data.md`](lot-10/data.md), partie 3.
 
 ## 5. Premier lot, en détail : le chèque énergie (lot 10)
 
@@ -373,7 +373,7 @@ Soit **5 745 € sous le plafond et 3 535 € au-dessus**. Aucune règle ne fixe
 
 Le coefficient 15 ou 20 de ceux qui roulent beaucoup pour leur travail finit le 31 décembre 2026 : il n'est pas dans la décision. Pour 2027, aucun autre changement trouvé sur une page officielle. **À revoir avant de citer ces montants.**
 
-**Une part n'est pas une unité de consommation.** `tax_units` compte des unités ; le plafond de la voiture est par part. La nouvelle colonne les tire des personnes du recensement. Lire l'un pour l'autre donnerait 32 % des ménages sous le plafond au lieu de 41 %. Les revenus sont répartis dans chaque tranche : quand un plafond bouge de 500 à 2 000 €, la part des ménages change comme au recensement, à 1,6 point près.
+**Une part n'est pas une unité de consommation.** `tax_units` compte des unités ; le plafond de la voiture est par part. La colonne `tax_income_per_part` additionne les revenus de tous les foyers fiscaux du logement et les divise par toutes leurs parts, comme le demande [service-public.gouv.fr](https://www.service-public.gouv.fr/particuliers/vosdroits/F34014). Lire l'un pour l'autre donnerait 32 % des ménages sous le plafond au lieu de 42 %. Les revenus n'ont pas de paliers : 100 € de plafond en plus ajoutent 0,3 à 0,5 % des ménages, entre 14 900 et 18 900 €.
 
 **Habiter un appartement** réduit les chances de choisir l'électrique, à revenu, âge, famille et lieu égaux [SDES, acheteurs de 2022]. Tout cet écart est attribué à la recharge, avec une fourchette qui descend à 0. Dans le fichier, il est dans la formule du prix, divisé par la sensibilité au prix : le logit perd ainsi exactement 0,43, quel que soit le dixième.
 
@@ -381,17 +381,28 @@ Le coefficient 15 ou 20 de ceux qui roulent beaucoup pour leur travail finit le 
 
 | | Résultat | Fourchette |
 |---|---|---|
-| Voitures électriques neuves en plus | 5 700 | 1 400 à 6 900 |
-| Coût pour l'État | 122 M€ | 107 à 152 |
-| dont pour des ménages qui l'auraient achetée sans cette aide, au plus | 108 M€ | 94 à 134 |
-| Coût pour les fournisseurs d'énergie, à cause des voitures en plus | 27 M€ | 6 à 40 |
+| Voitures électriques neuves en plus | 6 600 | 1 600 à 8 100 |
+| Coût pour l'État | 143 M€ | 125 à 178 |
+| dont pour des ménages qui l'auraient achetée sans cette aide, au plus | 127 M€ | 110 à 154 |
+| Coût pour les fournisseurs d'énergie, à cause des voitures en plus | 31 M€ | 8 à 46 |
 
 Aucun chiffrage officiel de cette aide : résultat **non vérifié**, et **trop bas** pour deux raisons :
 
-- **Les revenus modestes.** Le modèle leur donne 18,0 % des voitures aidées de 2024, contre 23,2 % publiés. Un cas de la fourchette leur donne la part publiée : 149 M€ et 6 200 voitures. Il ne devient pas la valeur centrale, car il est réglé sur la réponse. Il ne donne que 22 % en 2026, parce que l'écart entre dixièmes se resserre quand l'électrique progresse.
+- **Les revenus modestes.** Le modèle leur donne 21,0 % des voitures aidées de 2024, contre 23,2 % publiés. Un cas de la fourchette leur donne la part publiée : 155 M€ et 6 900 voitures. Il ne devient pas la valeur centrale, car il est réglé sur la réponse.
 - **Les acheteurs venus de l'occasion** ne sont pas comptés : il manque des voitures et du coût, et le coût par voiture en plus est trop élevé.
 
 Ce qui fait les bornes : pour les voitures, des acheteurs qui réagissent moins (en bas) et l'aide donnée à toutes les voitures électriques (en haut) ; pour le coût, des revenus plus élevés de 5,6 % (en bas) et la même aide à toutes (en haut). Les réactions utilisées, par dixième, sont plus fortes dans les dixièmes 2 à 6 que toutes celles de l'autre étude : même sa valeur la plus haute donne moins de voitures.
+
+**Ce que la nouvelle population a changé**, sans toucher à la décision :
+
+| | 1 680 types | 200 000 ménages |
+|---|---|---|
+| Coût pour l'État | 122 M€ (107 à 152) | 143 M€ (125 à 178) |
+| Voitures en plus | 5 700 (1 400 à 6 900) | 6 600 (1 600 à 8 100) |
+| Ménages sous le plafond | 41 % | 42 % |
+| Voitures aidées de 2024 sous la médiane, 23,2 % publiés | 18,0 % | 21,0 % |
+
+Dans l'ancienne table, tous les types d'un dixième avaient les mêmes revenus fiscaux. Dans la nouvelle, chaque ménage a le sien, lié à son âge et à sa famille.
 
 Écarts avec les chiffres publiés, bons et mauvais : [`validation/README.md`](../validation/README.md).
 
@@ -402,7 +413,7 @@ Ce qui fait les bornes : pour les voitures, des acheteurs qui réagissent moins 
 | **10** | Chèque énergie, loi en vigueur de chaque politique, ménage des types | Voir 5.7 | Lots 8 bis et 9 fusionnés | **Faible.** Écrit (5.8) |
 | **11** | Aide à l'achat d'une voiture, revenu par part. Écrit (5.9), avec le type `purchase_aid` au lieu de `car_purchase` | Sans le bonus de 2022 : -18,9 % à 5 points près ; barème réel de 2022 : bonus moyen à 15 % de 5 375 €. Ne pas comparer les totaux : le SDES compte 125 000 électriques neuves, l'IPP 93 400 | 10. `investment.json` pour `fr-types-2019` (retire `fr-deciles-2017`) | **Moyen.** Sensibilités du simple au triple |
 | **11 bis** | Malus réel, CO2 et masse | Recette des ménages 2022 à 25 % de 101 M€ | Base européenne ouverte : service en panne les 30 et 31 décembre 2026, à réessayer | **Fort.** Sans elle, **ne pas le faire** : pas fait |
-| **12** | `renovation_aid`, à dossiers constants | Barème de 2024 : aide par dixième à 10 % du SDES, total à 10 % de 784,7 M€ | 10. Barème de 2024, à retrouver | **Moyen.** Règle instable |
+| **12** | Aide aux pompes à chaleur : une décision sur le chauffage, sans nouveau type. **Conçu, pas codé** : [`lot-12.md`](lot-12.md) | Cinq contrôles, tolérances écrites avant tout calcul (`validation/heating_aid_2024/`). Trois échouent dans un essai hors du dépôt | 11 | **Fort.** La règle a changé le 11 décembre 2026 |
 | **13** | Tronc complet : personnes, familles, foyers. OpenFisca par paquets | Impôt du lot 9 à l'identique de ses tolérances ; `fr-foyers-2019` retirée ; couverture D2 et D3 du chèque recalculée | 9, 10 | **Fort.** Le plus gros lot |
 | **14** | Prestations familiales, sauf ASF | AF, complément familial, rentrée : nombre et total à 10 % | 13 | **Faible** |
 | **15** | Aides au logement | Nombre et total à 15 % de 2019 ; part par dixième à 3 points | 13. Loyers trouvés : carte 2018 par commune et parc social 2019 ([`data.md`](lot-10/data.md), partie 2) | **Fort** |
