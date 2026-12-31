@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -11,7 +12,8 @@ import pyarrow as pa
 import pyarrow.compute as pc
 import pytest
 
-from reformlab.investment import InvestmentRun, read_decision
+from reformlab.interfaces.api import load_population
+from reformlab.investment import InvestmentRun, load_decisions, read_decision
 from reformlab.templates.schema import CarbonTaxParameters
 from tests.investment.test_aid import _purchase, _value, _with_aid
 
@@ -112,6 +114,21 @@ def test_nor_does_a_limit_cut_what_one_household_may_burn(houses: pa.Table) -> N
         without *= 1 - 0.1 * (gas * 0.7 ** np.arange(len(without))[:, None] <= 1400)
     owned = run.owned()["own_pump_yes_by_law"].reshape(len(_YEARS), -1)
     assert owned[-1] == pytest.approx(1 - without.sum(axis=0), rel=1e-9)
+
+
+def test_what_a_roof_saves_is_still_saved_after_the_next_boiler() -> None:
+    """Average homes that change their heating over the years. All have a new roof after the first one."""
+    folder = Path(__file__).parents[2] / "data" / "populations" / "fr-deciles-2017"
+    homes = load_population(folder / "data.csv").tables["default"]
+    (heating,) = (dict(one.written) for one in load_decisions(folder) if one.id == "heating")
+    roof, years = _saves_gas(_purchase("roof", 100), 0.7), range(2026, 2041)
+    alone, both = (_run(homes, *decisions, years=years) for decisions in ([heating], [heating, roof]))
+    without, with_it = (
+        np.array([run._scale(run._central, "law", year)["energy_natural_gas"] for year in years])
+        for run in (alone, both)
+    )
+    assert without[-1].max() < 0.8 and with_it[0] == pytest.approx(without[0])
+    assert with_it[1:] == pytest.approx(0.7 * without[1:])
 
 
 @pytest.mark.parametrize("seed", range(12))

@@ -206,7 +206,6 @@ class Model:
         limited = self._energies.union(*(owned.energies for owned in self.owned))
         limited &= read_exactly([*decisions, *changed])
         self._told_apart = sorted({column for option in options for column in option.sets} | limited)
-        self._if_burnt: dict[str, np.ndarray] = {}  # energy of a household that owns what burns it
         self._measured = set(energies)
         self.weight = households.weight
         # The class of each household before the policies: they can move its limits
@@ -282,7 +281,7 @@ class Model:
 
     def energy(self, situations: Situations) -> dict[str, np.ndarray]:
         """Return the energy that each household can expect to burn, for the columns that decisions change."""
-        changed = sorted(self._energies | self._if_burnt.keys())
+        changed = sorted(self._energies.union(*(owned.energies for owned in self.owned)))
         return {column: situations.by_household(situations.columns[column]) for column in changed}
 
     def choices(self, law: Year, policies: Year) -> Iterator[Choice]:
@@ -354,6 +353,7 @@ class Model:
         states = list(owned.states.values())
         shares = with_the_rest([state.share for state in states], situations)
         in_the_data = with_the_rest([state.in_the_data for state in states], situations)
+        if_burnt = {}
         for column in owned.energies:
             burners = in_the_data[:, [i for i, state in enumerate(states) if column in state.burns]]
             if not burners.sum(axis=1).all():
@@ -361,7 +361,8 @@ class Model:
                     f"In the data, nobody owns what burns '{column}'",
                     f"Dans les données, personne ne possède ce qui consomme « {column} »",
                 )
-            self._if_burnt[column] = situations.columns[column] / burners.sum(axis=1)
+            if_burnt[_if_burnt(column)] = situations.columns[column] / burners.sum(axis=1)
+        situations = situations.with_columns(if_burnt)
         parts = [
             self._own({owned.column: thing}, situations).with_chance(shares[:, i])
             for i, thing in enumerate(owned.states)
@@ -375,13 +376,20 @@ class Model:
             if owned.column in things:
                 burns = owned.states[things[owned.column]].burns
                 for column in owned.energies:
-                    amount = self._if_burnt[column][situations.household]
+                    amount = situations.columns[_if_burnt(column)]
                     changed[column] = amount if column in burns else np.zeros(len(situations))
         return situations.with_columns(changed)
 
     def _after(self, option: Option, rows: Situations) -> Situations:
         """Return the rows once they took an option: what they own, and the energy that they burn."""
         burnt = {column: energy.read(rows) for column, energy in option.energy.items()}
+        for owned in self.owned:
+            # What a new roof saves is still saved after the next boiler. An energy that stops with the thing
+            # that burnt it is not a saving
+            thing = option.sets.get(owned.column)
+            for column in option.energy.keys() & (owned.states[thing].burns if thing else owned.energies):
+                needed = rows.with_columns({column: rows.columns[_if_burnt(column)]})
+                burnt[_if_burnt(column)] = option.energy[column].read(needed)
         return self._own(option.sets, rows).with_columns(burnt)
 
     def _by_household(self, rows: Situations, amounts: np.ndarray) -> np.ndarray:
@@ -531,6 +539,11 @@ class Model:
             share = np.average(observed[these], axis=0, weights=weights)
             constants[str(name)] = calibrate(values[these], weights, share)
         return constants
+
+
+def _if_burnt(column: str) -> str:
+    """Name the column of what a household would burn of an energy if it owned what burns it."""
+    return f"{column} if burnt"
 
 
 def _check_numbers(decision: Decision, rows: Situations) -> None:
