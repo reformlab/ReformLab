@@ -19,12 +19,12 @@ import pyarrow.compute as pc
 import pyarrow.csv as pa_csv
 import pyarrow.parquet as pq
 
-from reformlab.data.weights import ROW_STANDS_FOR, TAX_PARTS, unit_of, weighted_median
+from reformlab.data.weights import ROW_STANDS_FOR, TAX_PARTS, Unit, unit_of, weighted_median
 from reformlab.templates.energy_voucher import TAX_INCOME, TAX_UNITS
 from reformlab.text import Refusal, Text, listed, number
 
 _USED_ONCE = Text("used once", "utilisé une seule fois")
-_ONE_OF = Text("one of", "au choix parmi")
+_ONE_OF = Text("one of these values", "l'une de ces valeurs")
 _A_NUMBER = Text("a number", "un nombre")
 _A_WHOLE_NUMBER = Text("a whole number", "un nombre entier, 0 ou plus")
 _ZERO_OR_MORE = Text("0 or more", "0 ou plus")
@@ -42,7 +42,7 @@ class Column:
     rule: Text
     required: bool = False
     energy: bool = False
-    choices: tuple[str | int, ...] = ()  # for "one of"
+    choices: tuple[str | int, ...] = ()  # for "one of these values": the label gives them
 
 
 PERSONS = Text("persons", "personnes")
@@ -184,10 +184,14 @@ _WHOLE_NUMBER = r"^-?(0|[1-9]\d*)$"
 _PLAIN_NUMBER = r"^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?$"
 
 
+def columns_for(unit: Unit) -> tuple[Column, ...]:
+    """Return the columns that a table can have when each row stands for this unit."""
+    return TAX_HOUSEHOLD_COLUMNS if unit == "tax_household" else COLUMNS
+
+
 def columns_by_name(names: Collection[str]) -> dict[str, Column]:
     """Return the columns that a table with these names can have: those of its unit."""
-    columns = TAX_HOUSEHOLD_COLUMNS if unit_of(names) == "tax_household" else COLUMNS
-    return {column.name: column for column in columns}
+    return {column.name: column for column in columns_for(unit_of(names))}
 
 
 class PopulationError(Refusal):
@@ -267,6 +271,14 @@ class _Lines:
         return Text(f"{self.word.en}{s} {some.en}", f"{self.word.fr}{s} {some.fr}")
 
 
+def column_names(path: Path) -> list[str]:
+    """Return the names of the columns of a table, without reading its rows."""
+    if extension_of(path.name) == ".parquet":
+        return list(pq.read_schema(path).names)
+    with pa_csv.open_csv(path) as reader:
+        return list(reader.schema.names)
+
+
 def _check_separator(path: Path) -> None:
     """Refuse a CSV file with other separators, before a decimal comma makes it unreadable."""
     with path.open(encoding="utf-8", errors="replace") as file:
@@ -290,8 +302,7 @@ def _check_separator(path: Path) -> None:
 
 def _read_csv(path: Path) -> pa.Table:
     """Read every cell as text first: a cell that is not a number is then found, with its line."""
-    with pa_csv.open_csv(path) as reader:
-        names = reader.schema.names
+    names = column_names(path)
     known = columns_by_name(names)
     text = pa_csv.ConvertOptions(column_types={name: pa.string() for name in names}, strings_can_be_null=True)
     table = pa_csv.read_csv(path, convert_options=text)

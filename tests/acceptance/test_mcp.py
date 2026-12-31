@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import csv
+import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -98,7 +99,7 @@ def test_every_way_to_pay_a_rise_back_is_tried_from_one_example() -> None:
 
 
 def test_the_effect_on_what_households_own_has_its_own_range() -> None:
-    study = _STUDY | {"population": "fr-deciles-2017", "end_year": 2036, "investment_decisions": True}
+    study = _STUDY | {"population": "fr-deciles-2017", "end_year": 2036, "decisions": ["car", "heating"]}
     answer = ask("simulate", **study, vary={"tax.rate_schedule": [44.6, 150]})
     law, high = (run["equipment"]["electric_cars"] for run in answer["runs"])
     assert law["effect"] == [0, 0, 0]
@@ -112,8 +113,9 @@ def test_an_aid_for_solar_panels_is_costed_and_tried_at_several_levels() -> None
     listed = ask("list_policies_and_populations")["decision_examples"]["solar_panels"]
     assert listed["can_change"]["small_aid"]["value"] == 0
 
-    study = {"population": "fr-types-2019", "start_year": 2026, "decisions": ["solar_panels"]}
-    aids = {f"solar_panels.{size}_aid": [0, 1000] for size in ("small", "large")}
+    aid = {"policy": "aid-solar-panels", "name": "aid"}
+    study = {"population": "fr-types-2019", "start_year": 2026, "policies": [aid], "group_by": ["dwelling"]}
+    aids = {f"aid.changes.{size}_aid": [0, 1000] for size in ("small", "large")}
     nothing, _, _, both = ask("simulate", **study, vary=aids)["runs"]
     assert nothing["aid_cost"] == [0, 0, 0] == nothing["budget"]
 
@@ -131,10 +133,17 @@ def test_an_aid_for_solar_panels_is_costed_and_tried_at_several_levels() -> None
     assert aid["more"] == aid["more_so_far"] == pytest.approx([more, *ends], abs=2)
     assert aid["state"]["cost"] == both["aid_cost"] == [107, 104, 111]
     assert aid["state"]["cost_per_more"] == [22561, 11875, 43928]
+    assert sum(both["aid_share_by_tenth"]["state"]) == pytest.approx(100, abs=0.1)
 
-    assert ask("read_run", run_id=both["run_id"])["decision_changes"] == {
-        "solar_panels": {"small_aid": 1000, "large_aid": 1000}
-    }
+    read = ask("read_run", run_id=both["run_id"], group_by=["dwelling"])
+    # Only those who live in a house can install some, and they pay much more than the aid: no gain of income
+    received = read["aid_received"]["state"]
+    assert received["house"]["share_pct"] == 100 and received["flat"]["households"] == 0
+    assert received["house"]["million_eur"] == received["house"]["change_million_eur"] == 107
+    assert received["house"]["households"] == pytest.approx(106_600, abs=50)
+    assert read["groups"]["results"]["house"]["winners_pct"] == 0
+    (policy,) = read["policies"]
+    assert policy["parameters"]["changes"] == {"small_aid": 1000, "large_aid": 1000}
 
 
 def test_an_assistant_writes_another_decision_from_the_example() -> None:
@@ -142,19 +151,26 @@ def test_an_assistant_writes_another_decision_from_the_example() -> None:
     assert "sales_if_10_percent_cheaper" in given["format"]
     mine = given["decision"] | {"id": "mine", "who": {"dwelling": ["flat"], "panels": ["none"]}}
     study = {"population": "fr-types-2019", "start_year": 2026, "decisions": [mine]}
-    run = ask("simulate", **study, decision_changes={"mine": {"small_aid": 1000}})["runs"][0]
+
+    def aid(amount: float) -> dict[str, Any]:
+        parameters = {"decision": "mine", "changes": {"small_aid": amount}}
+        return {"policies": [{"policy": "purchase_aid", "parameters": parameters}]}
+
+    run = ask("simulate", **study, **aid(1000))["runs"][0]
     assert run["choices"]["mine"]["options"]["small"]["more"][0] > 0
     by_size = ask("read_run", run_id=run["run_id"], group_by="surface_band")["choices"]
     assert "large" in by_size["120 m2 or more"]["mine"]["options"]
     assert by_size["30 to 39 m2"]["mine"]["options"]["large"]["after"] == 0
 
-    refused = ask("simulate", **study, decision_changes={"mine": {"small_aid": 20_000}})
+    refused = ask("simulate", **study, **aid(20_000))
     assert "more than its price, 9,000 EUR" in refused
     assert "There is no example with this name" in ask("describe_decision", decision="boat")
+
+
 def test_an_energy_voucher_is_tried_with_a_tax_and_says_who_is_entitled() -> None:
     law = ask("list_policies_and_populations")["law_in_force"]
-    assert law["rate_eur_per_tonne"] == 44.6
-    assert law["energy_voucher"]["scale"]["ceiling_4"] == 11000
+    assert [*law["carbon_tax"]["policy"]["rate_schedule"].values()] == [44.6]
+    assert law["energy_voucher"]["policy"]["changes"]["ceiling_4"] == 11000
 
     double = {"policy": "energy_voucher", "name": "voucher", "parameters": {"rate_schedule": 2}}
     vary = {"tax": [True, False], "voucher.changes.ceiling_4": [11000, 11100]}
@@ -166,7 +182,9 @@ def test_an_energy_voucher_is_tried_with_a_tax_and_says_who_is_entitled() -> Non
 
     read = ask("read_run", run_id=alone["run_id"], group_by=["decile", "heating"])
     everyone = read["all_households"]["2026"]
-    assert everyone["spending"] == 2 * 765 - 1  # every voucher, and not only what the policy adds
+    spending, lowest, highest = everyone["spending"]
+    assert spending == 2 * 765 - 1  # every voucher, and not only what the policy adds
+    assert lowest == pytest.approx(2 * 656, abs=2) and highest == pytest.approx(2 * 816, abs=2)
     assert everyone["revenue"] is None  # no policy of the run is a tax
     entitled = [group["entitled"] for group in read["groups"]["results"].values()]
     assert sum(entitled) == pytest.approx(5_115_368, abs=30)
@@ -174,6 +192,10 @@ def test_an_energy_voucher_is_tried_with_a_tax_and_says_who_is_entitled() -> Non
     assert "The State sent 4.2 million vouchers in 2025" in limits
     assert "do not conclude on who is entitled to it in these groups" in limits
     assert "73.4 here, 59.9 published" in limits
+    assert "28.6 here, 24.6 in another calculation of ours" in limits
+    for check in ask("explain_run", run_id=alone["run_id"])["checks"]:
+        ours = "our calculation" in check["source"]
+        assert ("our_other_calculation" in check, "published" in check) == (ours, not ours)
 
     tax = ask("simulate", **_STUDY)
     assert "entitled" not in tax["runs"][0]
@@ -270,9 +292,9 @@ def test_a_mistake_is_refused_with_its_reason_before_anything_runs() -> None:
         "There is no parameter with this name": {"policies": [misspelt]},
         "`vary` cannot try 'taxe.rate_schedule'": {"vary": {"taxe.rate_schedule": [1]}},
         "library (fr-deciles-2017, ": {"population": "fr-2050"},
-        "2017' (fr-deciles-2017), or run without": {
+        "solar_panels, or a population that describes it": {
             "population": "made-up-100",
-            "investment_decisions": True,
+            "decisions": ["car", "heating"],
         },
         "The table cannot be saved": {"save_table": "../../table"},
         "It has no argument 'compared_with'": {"compared_with": "none"},
@@ -296,6 +318,20 @@ def test_a_combination_that_cannot_be_computed_does_not_stop_the_others() -> Non
     assert "coal" in coal["refused"]
     assert usual["budget"][0] > 0
     assert [run["run_id"] for run in ask("list_runs")["runs"]] == [usual["run_id"]]  # no failed run is left
+
+
+def test_a_run_of_an_earlier_version_is_listed_and_says_to_run_it_again(tmp_path: Path) -> None:
+    old, new = (ask("simulate", **_STUDY)["runs"][0]["run_id"] for _ in range(2))
+    record = tmp_path / "results" / old / "metadata.json"
+    written = json.loads(record.read_text())
+    del written["version"]
+    record.write_text(json.dumps(written | {"compare_with": "no_carbon_tax"}))
+
+    listed = {run["run_id"]: run for run in ask("list_runs")["runs"]}
+    assert listed.keys() == {old, new} and "problem" not in listed[new]
+    assert listed[old]["problem"] == "Made with an earlier version: run it again"
+    assert listed[old]["title"] == listed[new]["title"]
+    assert "fix: Run the simulation again" in ask("read_run", run_id=old)
 
 
 def test_the_whole_table_goes_to_a_new_file() -> None:

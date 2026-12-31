@@ -39,12 +39,12 @@ from reformlab.investment.situations import Situations
 HERE = Path(__file__).resolve().parent
 POPULATION = HERE.parents[1] / "data" / "populations" / "fr-types-2019"
 PUBLISHED: dict[str, dict[str, Any]] = json.loads((HERE / "published.json").read_text(encoding="utf-8"))
-ONLY_THE_STATE = {"certificate_price": {"under the ceiling": 0, "above the ceiling": 0}}
+ONLY_THE_STATE = {"certificate_price": {"under_ceiling": 0, "above_ceiling": 0}}
 
 
 def bonus(under: float, above: float) -> dict[str, Any]:
     """Return the values of the decision for a bonus of the State, under the ceiling and above it."""
-    return {"state_aid": {"under the ceiling": under, "above the ceiling": above}}
+    return {"state_aid": {"under_ceiling": under, "above_ceiling": above}}
 
 
 def decision_on_cars() -> Decision:
@@ -97,7 +97,7 @@ def under_the_median(given: Mapping[str, Any] | None = None) -> float:
     scale, later = PUBLISHED["scale_of_2022"], PUBLISHED["aid_of_2024"]
     buyers = Buyers({**bonus(scale["most"], scale["most"]), **(given or {})}, later["median_in_2023"])
     bought = buyers.electric(bonus(later["under_the_median"], later["above_the_median"]))
-    return float(100 * buyers.share(bought, "aid_income", "under the ceiling") / bought.sum())
+    return float(100 * buyers.share(bought, "aid_income", "under_ceiling") / bought.sum())
 
 
 def more_for_low_incomes() -> list[int]:

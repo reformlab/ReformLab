@@ -41,10 +41,12 @@ def _purchase(name: str, share: float, aid: Any = "aid", given: float = 0, **mor
     }
 
 
-def _run(decisions: list[dict[str, Any]], changes: dict[str, Any], last: int = _LAST) -> InvestmentRun:
+def _run(
+    decisions: list[dict[str, Any]], changes: dict[str, Any], last: int = _LAST, homes: pa.Table = _HOMES
+) -> InvestmentRun:
     years = range(_FIRST, last + 1)
     read = tuple(read_decision(decision) for decision in decisions)
-    return InvestmentRun(read, _HOMES, (current_law(years, 44.6),), years, changes=changes)
+    return InvestmentRun(read, homes, (current_law(years, 44.6),), years, changes=changes)
 
 
 def _aid(run: InvestmentRun, decision: str | None, year: int, payer: str = "state") -> dict[str, float]:
@@ -70,6 +72,7 @@ def test_an_aid_kept_for_ten_years_mostly_brings_purchases_forward() -> None:
     run = _run([_purchase("thermostat", 10)], {"thermostat": {"aid": 200}})
     share, faster = 0.1, _with_aid(0.1, 200)
     spent = 0.0
+    for_all = ("cost", "windfall", "withdrawn")
     for since, year in enumerate(range(_FIRST, _LAST + 1)):
         law, policies = 1000 * share * (1 - share) ** since, 1000 * faster * (1 - faster) ** since
         have_one = [1000 * (1 - (1 - each) ** (since + 1)) for each in (share, faster)]
@@ -80,7 +83,7 @@ def test_an_aid_kept_for_ten_years_mostly_brings_purchases_forward() -> None:
         assert found["more"] == pytest.approx(policies - law) == _more(run, "thermostat", year)
         assert found["more_so_far"] == pytest.approx(have_one[1] - have_one[0])
         assert found["cost_per_more"] == pytest.approx(spent / (have_one[1] - have_one[0]))
-        assert _aid(run, None, year) == pytest.approx({key: found[key] for key in ("cost", "windfall")})
+        assert _aid(run, None, year) == pytest.approx({key: found[key] for key in for_all})
     # In the last year, those who would buy without the aid are more than those who still buy with it
     assert found["more"] < 0 < found["more_so_far"] and found["windfall"] == pytest.approx(found["cost"])
 
@@ -90,9 +93,50 @@ def test_an_aid_that_goes_down_is_taken_from_those_who_still_buy() -> None:
     fewer = _with_aid(0.1, -300)
     found = _aid(run, "pump", _FIRST)
     assert found["cost"] == pytest.approx(1000 * (fewer * 100 - 0.1 * 400))
-    assert found["windfall"] == pytest.approx(1000 * fewer * -300)
+    assert (found["windfall"], found["withdrawn"]) == pytest.approx((0, 1000 * fewer * 300))
     assert found["more"] == pytest.approx(1000 * (fewer - 0.1))
-    assert found["cost_per_more"] == pytest.approx(found["cost"] / found["more"])
+    assert found["cost_per_more"] == pytest.approx(found["cost"] / found["more"])  # saved for each one less
+
+
+def test_what_is_given_to_some_and_taken_from_others_is_never_netted() -> None:
+    """An aid of 300 EUR for all becomes 500 EUR for the five lowest tenths, and nothing for the others."""
+    run = _run([_purchase("pump", 10, given=300)], {"pump": {"aid": [500] * 5 + [0] * 5}}, _FIRST)
+    more, fewer = 500 * _with_aid(0.1, 200), 500 * _with_aid(0.1, -300)
+    found = _aid(run, "pump", _FIRST)
+    assert (found["windfall"], found["withdrawn"]) == pytest.approx((50 * 200, fewer * 300))
+    assert found["cost"] == pytest.approx(500 * more - 300 * 100)
+    # Less is paid, for more purchases: the cost of each is below zero
+    run = _run([_purchase("pump", 10, given=300)], {"pump": {"aid": 200, "price": 2500}}, _FIRST)
+    found = _aid(run, "pump", _FIRST)
+    bought = 1000 * _with_aid(0.1, 400)
+    assert found["cost_per_more"] == pytest.approx((200 * bought - 300 * 100) / (bought - 100))
+
+
+def test_what_an_aid_brought_is_still_counted_once_nobody_can_receive_it() -> None:
+    """The aid is for homes with an old roof, and every roof is new after a year."""
+    homes = _HOMES.append_column("roof", pa.array(["old"] * 10))
+    roof = _purchase("roof", 100, who={"roof": ["old"]})
+    roof["options"] = [roof["options"][1] | {"sets": {"roof": "new"}}]
+    del roof["start"]
+    pump = _purchase("pump", 10, {"value": "aid", "times": "eligible"})
+    pump["values"].append(_value("eligible", {"old": 1, "new": 0}, "times") | {"by": "roof"})
+    run = _run([pump, roof], {"pump": {"aid": 200}}, _FIRST + 1, homes)
+    faster = _with_aid(0.1, 200)
+    found = _aid(run, "pump", _FIRST + 1)
+    # In the second year, one home out of ten buys a pump, among those that have none
+    assert found["cost"] == 0 and found["more"] == pytest.approx(100 * (0.1 - faster))
+    assert found["more_so_far"] == pytest.approx(900 * (faster - 0.1))
+    assert found["cost_per_more"] == pytest.approx(200 * 1000 * faster / found["more_so_far"])
+
+
+def test_what_everybody_does_the_first_year_does_not_stop_the_next_ones() -> None:
+    """Compulsory works: nobody is left to choose from the second year."""
+    roof = _purchase("roof", 40)
+    roof["options"][0] = {"id": "thin", "name": "20 cm", "sets": {"roof": "thin"}}
+    run = _run([roof], {"roof": {"aid": 100}}, _FIRST + 2)
+    first, last = _aid(run, "roof", _FIRST), _aid(run, "roof", _FIRST + 2)
+    assert first["more"] == pytest.approx(1000 * (_with_aid(0.4, 100) - 0.4)) == last["more_so_far"]
+    assert last["cost"] == last["more"] == 0
 
 
 def test_an_aid_for_one_purchase_brings_the_next_one() -> None:
@@ -106,7 +150,7 @@ def test_an_aid_for_one_purchase_brings_the_next_one() -> None:
     for year, pumps in zip((_FIRST, _FIRST + 1), more, strict=True):
         assert _more(run, "pump", year) == pytest.approx(pumps)
         of_pumps = _aid(run, "pump", year)
-        assert of_pumps == pytest.approx({"cost": 500 * pumps, "windfall": 0})
+        assert of_pumps == pytest.approx({"cost": 500 * pumps, "windfall": 0, "withdrawn": 0})
         assert _aid(run, None, year)["cost"] == pytest.approx(500 * pumps + _aid(run, "roof", year)["cost"])
 
 
@@ -126,7 +170,9 @@ def test_each_payer_has_its_own_line_and_households_count_the_sum() -> None:
         for payer, before, after in (("state", 500, state), ("energy_suppliers", 300, suppliers)):
             found = _aid(run, "pump", _FIRST, payer)
             assert found["cost"] == pytest.approx(bought * after - 100 * before)
-            assert found["windfall"] == pytest.approx(100 * (after - before))
+            assert found["windfall"] == pytest.approx(100 * max(after - before, 0))
+            assert found["withdrawn"] == pytest.approx(100 * max(before - after, 0))
+            assert ("cost_per_more" in found) == (after != before)  # only for a payer whose aid changes
         assert run._central.cost(_FIRST) == pytest.approx(bought * state - 100 * 500)
 
 
@@ -146,3 +192,24 @@ def test_what_households_already_have_is_not_followed_as_if_they_had_bought_it()
     decision = read_decision(_purchase("pump", 10))
     with pytest.raises(Refusal, match="Say in 'shown' which shares of households to follow"):
         InvestmentRun((decision,), homes, (), range(_FIRST, _FIRST + 1))
+
+
+def test_who_receives_an_aid_and_from_whom() -> None:
+    """The State helps the lower half, and one buyer in two has a right to it. Suppliers help everybody."""
+    decision = _purchase("thermostat", 10, aid=[
+        {"paid_by": "state", "amount": "aid", "share": "with_a_right"},
+        {"paid_by": "energy_suppliers", "amount": "premium"},
+    ])  # fmt: skip
+    decision["values"] += [_value("premium", 100), _value("with_a_right", 50, "%", "owned")]
+    run = _run([decision], {"thermostat": {"aid": [1000] * 5 + [0] * 5}}, last=_FIRST)
+    received = {name: values.tolist() for name, values in run.aid_received().items()}
+    # Nobody knows who has the right: each buyer of the lower half counts on 500 EUR more
+    bought = [_with_aid(0.1, 500)] * 5 + [0.1] * 5
+    assert received["aided_state"] == pytest.approx([chance / 2 for chance in bought[:5]] + [0] * 5)
+    assert received["aid_state"] == pytest.approx([500 * chance for chance in bought[:5]] + [0] * 5)
+    assert received["aid_state_by_law"] == received["aided_state_by_law"] == [0] * 10
+    assert received["aided_energy_suppliers"] == pytest.approx(bought)
+    assert received["aid_energy_suppliers_by_law"] == pytest.approx([10] * 10)
+    # 100 households in each tenth
+    cost = 100 * sum(received["aid_state"])
+    assert _aid(run, None, _FIRST)["cost"] == pytest.approx(cost)

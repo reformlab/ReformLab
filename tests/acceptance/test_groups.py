@@ -281,7 +281,7 @@ def test_the_range_does_not_need_the_households(api: TestClient) -> None:
     full, groups = (_run(api, "fr-deciles-2017", keep=keep) for keep in ("households", "groups"))
     assert _ask(api, "sensitivity", full) == _ask(api, "sensitivity", groups)
     decided = [
-        _run(api, "fr-deciles-2017", keep=keep, investment_decisions=True)
+        _run(api, "fr-deciles-2017", keep=keep, decisions=["car", "heating"])
         for keep in ("households", "groups")
     ]
     for what in ("effects", "investment", "sensitivity"):

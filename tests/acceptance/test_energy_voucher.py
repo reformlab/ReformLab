@@ -119,8 +119,9 @@ def test_the_record_says_the_law_and_what_is_not_counted(api: TestClient, table:
     recorded = {entry["key"]: entry for entry in result.manifest.assumptions}
 
     law = recorded["comparison_point"]
-    assert law["value"]["rate_eur_per_tonne"] == 44.6
-    assert law["value"]["energy_voucher"]["scale"]["ceiling_4"] == 11000
+    tax, voucher = (law["value"]["laws"][type_]["policy"] for type_ in ("carbon_tax", "energy_voucher"))
+    assert tax["rate_schedule"]["2026"] == 44.6
+    assert (voucher["rate_schedule"]["2026"], voucher["changes"]["ceiling_4"]) == (1, 11000)
     assert "service-public.gouv.fr/particuliers/vosdroits/F33667" in law["source"]["fr"]
     assert "Every household entitled" in str(recorded["energy_voucher.take_up"]["value"])
 
@@ -169,6 +170,7 @@ def test_on_french_households_it_gives_the_cost_its_range_and_its_known_errors(a
     assert "4,2 millions de chèques en 2025" in about["take_up"]["text"]["fr"]
     assert about["take_up"]["source"].startswith("Sénat, rapport général n° 156")
     assert [check["obtained"] for check in about["failed_checks"]] == [73.4, 6.8, 28.6]
+    assert [check.get("ours", False) for check in about["failed_checks"]] == [False, False, True]
     assert about["failed_checks"][0]["source"]["fr"].startswith("Cour des comptes")
     assert all({"en", "fr"} <= set(check["explanation"]) for check in about["failed_checks"])
 
@@ -180,6 +182,7 @@ def test_on_french_households_it_gives_the_cost_its_range_and_its_known_errors(a
         max(ranges["entitled_households"]) / 1e6,
     ) == pytest.approx((4.30, 5.51), abs=0.01)
     assert (min(ranges["budget"]) / 1e6, max(ranges["budget"]) / 1e6) == pytest.approx((-816, -656), abs=1)
+    assert ranges["spending"] == [-value for value in ranges["budget"]]  # compared with no voucher
     assert len(ranges["variant"]) == 6  # those of the carbon tax change nothing here
 
 
@@ -189,6 +192,17 @@ def test_a_small_rise_of_a_ceiling_helps_the_households_just_above_it(api: TestC
     assert data["winners"][0] == pytest.approx(53_500, rel=0.02)
     assert data["budget"][0] == pytest.approx(-3.09e6, rel=0.02)
     assert data["losers"][0] == 0
+
+
+def test_the_results_say_what_a_move_of_a_ceiling_is_worth(api: TestClient) -> None:
+    def said(**changes: float) -> Any:
+        run = _run(api, "fr-types-2019", _voucher(**changes))
+        return _effects(api, run)["metadata"]["energy_voucher"]["precision"]
+
+    moved = said(ceiling_4=11_100)
+    assert moved["en"].startswith("Energy voucher: a ceiling moved by less than 50 EUR")
+    assert moved in api.get("/api/populations/fr-types-2019").json()["warnings"]
+    assert [said(amount_1_1=300), said(ceiling_4=11_000)] == [None, None]  # no ceiling moves
 
 
 def test_a_ceiling_above_what_the_population_tells_apart_is_refused(api: TestClient, table: str) -> None:
@@ -223,7 +237,7 @@ def test_each_line_of_the_results_says_what_decided_its_voucher(api: TestClient,
 def test_what_a_voucher_does_not_read_is_refused(api: TestClient, table: str) -> None:
     answer = _ask(api, table, {**_voucher(), "covered_categories": ["natural_gas"]})
     assert answer.status_code == 422, answer.text
-    assert answer.json()["what"]["fr"] == "Un chèque énergie n'a pas de covered_categories"
+    assert answer.json()["what"]["fr"] == "Un chèque énergie n'a pas de paramètre « covered_categories »"
 
 
 def test_the_range_of_a_voucher_on_ones_own_table_advises_a_population_that_has_one(

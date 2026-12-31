@@ -26,13 +26,14 @@ from reformlab.server.dependencies import (
     metadata_of,
     result_of,
 )
-from reformlab.server.models import EffectsRequest, IndicatorRequest, IndicatorResponse
+from reformlab.server.models import EffectsRequest, IndicatorRequest, IndicatorResponse, ViewRequest
 from reformlab.server.routes.indicators import (
     compute_effects,
     compute_sensitivity,
     read_choices,
     read_investment,
 )
+from reformlab.server.routes.views import show_view
 from reformlab.templates.current_law import COMPARISON_POINT
 from reformlab.templates.sensitivity import CENTRAL
 from reformlab.text import Refusal, Text
@@ -41,7 +42,8 @@ Answer = dict[str, Any]
 DECILE = "decile"
 EVERYONE = "all"
 # The columns of ``Reading.rows`` that are amounts, with the ends of their ranges
-_COUNTRY = ("revenue", "spending", "budget", "aid_cost", "aid_windfall")  # not for one household
+AID = ("aid_cost", "aid_windfall", "aid_withdrawn")
+_COUNTRY = ("revenue", "spending", "budget", *AID)  # not for one household
 _AMOUNTS = ("mean_income", "mean_effect", "mean_gain", "mean_loss", *_COUNTRY)
 IN_EUR = {f"{name}{end}" for name in _AMOUNTS for end in ("", "_lowest", "_highest")}
 # Sentences of a run that say how it is computed. The other ones say what it leaves out
@@ -114,7 +116,7 @@ def read(run_id: str, group_by: Sequence[str]) -> Reading:
     unit = f"{effects.metadata['unit']}s"
     rows = [{"group": row["group"], "year": row["year"], unit: row.pop("households")} | row for row in rows]
     for row in rows if variants else ():
-        columns = {"revenue": "revenue", "budget": "budget"}
+        columns = {name: name for name in ("revenue", "spending", "budget")}
         if row["group"] == EVERYONE or by_tenth:
             columns["mean_effect"] = f"mean_effect_d{row['group'].replace(EVERYONE, '0')}"
         if row["group"] == EVERYONE:
@@ -135,6 +137,7 @@ def read(run_id: str, group_by: Sequence[str]) -> Reading:
         "tenths_by": told["tenths_by"],
         "compared_with": told["compared_with"],
         "investment_decisions": told["investment_decisions"],
+        "aid_paid_by": [*told["aid_paid_by"]],
     }
     if official := told["official_cost"]:
         about["official_cost"] = {
@@ -148,8 +151,6 @@ def read(run_id: str, group_by: Sequence[str]) -> Reading:
             "very policies to cost."
         )
     manifest = result_of(run_id, cache, store).manifest
-    if decided := recorded_investment(manifest.assumptions):
-        about["decision_changes"] = decided["changes"]
     types = {policy["policy_type"] for policy in metadata.policies}
     limits += _limits(manifest, recipe_of(metadata.population_id), types)
     return Reading(run_id, about, rows, variants, limits)
@@ -165,8 +166,7 @@ def _limits(manifest: RunManifest, recipe: Answer, types: set[str]) -> list[str]
         and isinstance(english(entry["value"]), str)  # a table of values is for ``explain_run`` alone
     ]
     compared = next(entry["value"] for entry in manifest.assumptions if entry["key"] == COMPARISON_POINT)
-    parts = [compared, *compared.values()]
-    limits += [part["assumption"] for part in parts if isinstance(part, Mapping) and "assumption" in part]
+    limits += [law["assumption"] for law in compared.get("laws", {}).values()]
     if bought := recorded_investment(manifest.assumptions):
         decisions = [read_decision(written) for written in bought["decisions"]]
         limits += [text for one in decisions for text in (one.check, one.by_group) if text]
@@ -174,7 +174,8 @@ def _limits(manifest: RunManifest, recipe: Answer, types: set[str]) -> list[str]
     limits += manifest.warnings
     for check in recipe.get("checks", []):
         if not check["passed"] and check.get("policy") in (None, *types):
-            figures = f"{check['obtained']:.3g} here, {check['published']:.3g} published"
+            whose = "in another calculation of ours" if check.get("ours") else "published"
+            figures = f"{check['obtained']:.3g} here, {check['published']:.3g} {whose}"
             limits.append(f"{english(check['name'])}: {figures}, in {english(check['unit'])}.")
     return [*dict.fromkeys(english(limit) for limit in limits)]  # the population can say one of them too
 
@@ -258,8 +259,8 @@ def choices(run_id: str, year: int, group_by: str = DECILE) -> Answer:
 def aid(run_id: str, year: int) -> Answer:
     """Return what the policies change in the aid of each decision: what it costs, and what it brings.
 
-    For the State and for each other payer, in million EUR in the year: ``cost`` and ``windfall``. In EUR,
-    ``cost_per_more`` is the cost since the first year for each one ``more_so_far``.
+    For the State and for each other payer, in million EUR in the year: ``cost``, ``windfall`` and
+    ``withdrawn``. In EUR, ``cost_per_more`` is the cost since the first year for each one ``more_so_far``.
     """
     asked = IndicatorRequest(run_id=run_id)
     response = read_choices(asked, get_result_cache(), get_result_store(), get_population_library())
@@ -268,11 +269,30 @@ def aid(run_id: str, year: int) -> Answer:
         if row["year"] == year:
             of_decision = found.setdefault(row["decision"], {})
             of_decision |= {key: _range(row[key]) for key in ("more", "more_so_far") if key in row}
-            paid = {key: _range(row[key], 1e6) for key in ("cost", "windfall")}
+            paid = {key: _range(row[key], 1e6) for key in ("cost", "windfall", "withdrawn")}
             if "cost_per_more" in row:
                 paid["cost_per_more"] = _range(row["cost_per_more"])
             of_decision[row["paid_by"]] = paid
     return found
+
+
+def received(run_id: str, year: int, group_by: str = DECILE) -> Answer:
+    """Return who receives the aid for what households choose: for each payer, each group.
+
+    In million EUR and in number of households, with the policies and the change from today's law, and the
+    part of the aid of the year that goes to the group. It is no gain of income: the choice costs much more.
+    """
+    asked = ViewRequest(run_id=run_id, view="aid", by=[group_by], year=year)
+    groups: Answer = {}
+    for row in _rows(show_view(asked, get_result_cache(), get_result_store(), get_population_library())):
+        groups.setdefault(row["paid_by"], {})[str(row[group_by])] = {
+            "million_eur": _rounded(row["aid"] / 1e6),
+            "change_million_eur": _rounded(row["aid_change"] / 1e6),
+            "share_pct": None if row["share"] is None else _rounded(row["share"]),
+            "households": round(row["aided"]),
+            "change_households": round(row["aided_change"]),
+        }
+    return groups
 
 
 def _range(figure: Sequence[float | None] | None, unit: float = 1) -> list[float | None] | None:

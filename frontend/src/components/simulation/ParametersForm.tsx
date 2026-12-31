@@ -16,9 +16,11 @@ import { formatTyped, fromPercent, toPercent } from "@/utils/formatters";
 import { type Changes, figureText, isOutOfBounds, valueText } from "@/utils/policies";
 import { readRate } from "@/utils/read-rate";
 
-const read = ({ percent }: Parameter, text: string): number | string => {
-  const typed = readRate(text);
-  return typeof typed === "number" && percent ? fromPercent(typed) : typed;
+const unitOf = ({ percent }: Parameter) => (percent ? "%" : "€");
+
+const read = (parameter: Parameter, text: string): number | string => {
+  const typed = readRate(text, unitOf(parameter));
+  return typeof typed === "number" && parameter.percent ? fromPercent(typed) : typed;
 };
 
 /** Words mean that the text is not a number. */
@@ -44,7 +46,7 @@ export function ParametersForm({ parameters, changes, onChange }: ParametersForm
     const agrees = written !== undefined && kept(read(parameter, written)) === value;
     const text = agrees ? written : value === null ? "" : formatTyped(percent ? toPercent(value) : value);
     const [low, high] = [figureText(parameter, lowest), figureText(parameter, highest)];
-    const problem = value === null ? String(readRate(text)) : isOutOfBounds(parameter, value) ? t.policies.outOfBounds(low, high) : null;
+    const problem = value === null ? String(readRate(text, unitOf(parameter))) : isOutOfBounds(parameter, value) ? t.policies.outOfBounds(low, high) : null;
 
     const change = (next: string | null) => {
       const given = next === null ? in_force : read(parameter, next);

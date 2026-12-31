@@ -1435,6 +1435,7 @@
       "tolerance": 0.1,
       "explanation": null,
       "policy": "energy_voucher",
+      "ours": true,
       "passed": true
     },
     {
@@ -1455,6 +1456,7 @@
       "tolerance": 0.1,
       "explanation": null,
       "policy": "energy_voucher",
+      "ours": true,
       "passed": true
     },
     {
@@ -1581,6 +1583,7 @@
       "tolerance": 0.1,
       "explanation": null,
       "policy": "energy_voucher",
+      "ours": true,
       "passed": true
     },
     {
@@ -1604,6 +1607,7 @@
         "fr": "Erreur connue, non corrigée. Ici, tous les types de ménages d'un dixième ont les mêmes revenus fiscaux. fr-households-2019 les donne selon le nombre de personnes, le statut d'occupation et l'âge. La tolérance est de 3 points."
       },
       "policy": "energy_voucher",
+      "ours": true,
       "passed": false
     }
   ],
@@ -1629,8 +1633,8 @@
       "fr": "Chèque énergie : dans un dixième, tous les types de ménages ont les mêmes revenus fiscaux. Ne concluez pas sur ceux qui y ont droit selon la voiture, le logement ou le chauffage."
     },
     {
-      "en": "Energy voucher: a ceiling moved by less than 50 EUR by tax unit means nothing here. Compared with a calculation every 10 EUR, a change of the ceilings is right to within 20,000 households and 1.3 million EUR. This is on top of the range.",
-      "fr": "Chèque énergie : déplacer un plafond de moins de 50 € par unité ne veut rien dire ici. Par rapport à un calcul tous les 10 €, l'effet d'un changement de plafonds est juste à 20 000 ménages et 1,3 million d'euros près. Cette erreur s'ajoute à la fourchette."
+      "en": "Energy voucher: a ceiling moved by less than 50 EUR by tax unit means nothing here. Compared with a calculation every 10 EUR, the effect of a move of 50 to 250 EUR is right to within 20,000 households and 1.3 million EUR. This is on top of the range.",
+      "fr": "Chèque énergie : déplacer un plafond de moins de 50 € par unité ne veut rien dire ici. Par rapport à un calcul tous les 10 €, l'effet d'un déplacement de 50 à 250 € est juste à 20 000 ménages et 1,3 million d'euros près. Cette erreur s'ajoute à la fourchette."
     }
   ],
   "values": {
@@ -1696,7 +1700,11 @@
       "dwelling",
       "heating",
       "surface_band"
-    ]
+    ],
+    "precision": {
+      "en": "Energy voucher: a ceiling moved by less than 50 EUR by tax unit means nothing here. Compared with a calculation every 10 EUR, the effect of a move of 50 to 250 EUR is right to within 20,000 households and 1.3 million EUR. This is on top of the range.",
+      "fr": "Chèque énergie : déplacer un plafond de moins de 50 € par unité ne veut rien dire ici. Par rapport à un calcul tous les 10 €, l'effet d'un déplacement de 50 à 250 € est juste à 20 000 ménages et 1,3 million d'euros près. Cette erreur s'ajoute à la fourchette."
+    }
   },
   "output": {
     "file": "data.parquet",

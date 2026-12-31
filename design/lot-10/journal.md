@@ -22,7 +22,7 @@ Les prototypes `proto/` et leurs résultats, sauf ceux des prestations et du bon
 Même année de revenus que nos populations. Officiel : DREES 2022 fiche 35 (5 887 100 ménages, 148 EUR en moyenne, répartitions
 par UC et par tranche, France entière) ; série révisée DREES 2024 (5 939 000 avec réclamations).
 Champ du prototype : France métropolitaine (déciles Filosofi). Officiel ramené à la métropole en retirant
-35,3 % des ménages des DROM (DREES 2022, p. 282 texte ; ménages des DROM comptés dans le recensement 2020).
+35,3 % des ménages des DROM (DREES 2022, p. 281, texte ; ménages des DROM comptés dans le recensement 2020).
 Par dixième : Cour des comptes 2022, tableau 12 (modèle Prometheus du CGDD, chèque 2019, RFR 2017, plafond 10 700) : 99,0 / 59,9 / 19,6 %.
 Ce n'est pas la même année : c'est une seconde référence, moins solide.
 

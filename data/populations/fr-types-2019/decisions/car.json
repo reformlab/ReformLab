@@ -5,10 +5,10 @@
   "classes": {
     "aid_income": [
       {
-        "name": "under the ceiling",
+        "name": "under_ceiling",
         "who": {"tax_income_per_part": {"at_most": {"value": "aid_ceiling", "of": "income_ratio"}}}
       },
-      {"name": "above the ceiling"}
+      {"name": "above_ceiling"}
     ]
   },
   "ways": [
@@ -254,7 +254,7 @@
       },
       "unit": {"en": "EUR, by income", "fr": "euros, selon le revenu"},
       "by": "aid_income",
-      "value": {"under the ceiling": 0, "above the ceiling": 0},
+      "value": {"under_ceiling": 0, "above_ceiling": 0},
       "source": {
         "en": "None: the aid of energy suppliers replaced it on 1 July 2025, SDES, https://www.statistiques.developpement-durable.gouv.fr/media/9057/download?inline",
         "fr": "Aucune : celle des fournisseurs d'énergie l'a remplacée le 1er juillet 2025, SDES, https://www.statistiques.developpement-durable.gouv.fr/media/9057/download?inline"
@@ -302,7 +302,7 @@
       },
       "unit": {"en": "EUR per MWh cumac, by income", "fr": "euros par MWh cumac, selon le revenu"},
       "by": "aid_income",
-      "value": {"under the ceiling": 13, "above the ceiling": 8},
+      "value": {"under_ceiling": 13, "above_ceiling": 8},
       "source": {
         "en": "Ministry, press release of 26 November 2025, https://www.ecologie.gouv.fr/presse/bonus-ecologique-gouvernement-poursuit-soutien-lachat-voitures-particulieres-100-electriques",
         "fr": "Ministère, communiqué du 26 novembre 2025, https://www.ecologie.gouv.fr/presse/bonus-ecologique-gouvernement-poursuit-soutien-lachat-voitures-particulieres-100-electriques"
@@ -599,7 +599,7 @@
         "en": "Ministry, letter on certificates, November 2026, page 8, https://www.ecologie.gouv.fr/sites/default/files/documents/2026-11%20lettre%20d%27infos%20CEE%20vf.pdf: our calculation",
         "fr": "Ministère, lettre d'information CEE, novembre 2026, page 8, https://www.ecologie.gouv.fr/sites/default/files/documents/2026-11%20lettre%20d%27infos%20CEE%20vf.pdf : notre calcul"
       },
-      "set": {"certificate_price": {"under the ceiling": 9.1, "above the ceiling": 5.6}}
+      "set": {"certificate_price": {"under_ceiling": 9.1, "above_ceiling": 5.6}}
     },
     {
       "name": "aid_at_market_price",
@@ -611,7 +611,7 @@
         "en": "Ministry, note of 13 November 2026, https://www.ecologie.gouv.fr/sites/default/files/documents/2026-11-13%20Flash%20Info%20Indices%20de%20prix%20%C3%A0%20terme.pdf: certificates traded in October 2026, to be delivered in 2027",
         "fr": "Ministère, note du 13 novembre 2026, https://www.ecologie.gouv.fr/sites/default/files/documents/2026-11-13%20Flash%20Info%20Indices%20de%20prix%20%C3%A0%20terme.pdf : certificats échangés en octobre 2026, à livrer en 2027"
       },
-      "set": {"certificate_price": {"under the ceiling": 17.06, "above the ceiling": 8.92}}
+      "set": {"certificate_price": {"under_ceiling": 17.06, "above_ceiling": 8.92}}
     },
     {
       "name": "aid_every_car",
@@ -680,7 +680,7 @@
       "fr": "Sans politique, les ménages continuent d'acheter 33,7 % de voitures électriques parmi les voitures neuves, comme en 2026. Ce niveau n'est pas une prévision."
     },
     {
-      "en": "An aid changes which new car is bought, not how many. In real life it also brings buyers from used to new cars: without the bonus of 2022, 9,000 of the 17,700 buyers who give up an electric car no longer buy a new one (Institut des politiques publiques, June 2026, table 4.1, https://www.ipp.eu/wp-content/uploads/2026/06/chapitre_Bonus_malus_eco.pdf). This part is not counted: here, the number of electric cars that an aid adds and its cost are too low, and the cost of each one too high.",
+      "en": "An aid changes which new car is bought, not how many. In real life it also brings buyers from used to new cars: without the bonus of 2022, 9,000 of the 17,700 buyers who give up an electric car no longer buy a new one (IPP, a French institute for the study of policies, June 2026, table 4.1, https://www.ipp.eu/wp-content/uploads/2026/06/chapitre_Bonus_malus_eco.pdf). This part is not counted: here, the number of electric cars that an aid adds and its cost are too low, and the cost of each one too high.",
       "fr": "Une aide change la voiture neuve achetée, pas le nombre de voitures neuves. En réalité, elle amène aussi des acheteurs de l'occasion vers le neuf : sans le bonus de 2022, 9 000 des 17 700 acheteurs qui renoncent à une voiture électrique n'achètent plus de voiture neuve (Institut des politiques publiques, juin 2026, tableau 4.1, https://www.ipp.eu/wp-content/uploads/2026/06/chapitre_Bonus_malus_eco.pdf). Cette part n'est pas comptée : ici, le nombre de voitures électriques ajoutées par une aide et son coût sont donc trop bas, et le coût de chacune trop élevé."
     },
     {
@@ -701,7 +701,7 @@
     }
   ],
   "words": {
-    "under the ceiling": {"en": "income under the ceiling", "fr": "revenu sous le plafond"},
-    "above the ceiling": {"en": "income above the ceiling", "fr": "revenu au-dessus du plafond"}
+    "under_ceiling": {"en": "income under the ceiling", "fr": "revenu sous le plafond"},
+    "above_ceiling": {"en": "income above the ceiling", "fr": "revenu au-dessus du plafond"}
   }
 }

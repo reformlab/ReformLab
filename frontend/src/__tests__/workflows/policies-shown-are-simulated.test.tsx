@@ -91,10 +91,10 @@ describe("the policies of step 1", () => {
       name: "ceiling", group: text("Ceilings"), label: text("Highest price"), unit: text("EUR"), percent: false,
       in_force: 47_000, lowest: 0, highest: 100_000, source: "S1",
     }];
-    const aid = mockTemplate("Aid", { type: "new_aid", parameters, default_policy: { rate_schedule: { "2026": 1 }, changes: {} } });
+    const aid = mockTemplate("Aid", { type: "new_aid", type_name: text("new aid"), law_name: text("the aid of 2025"), parameters, default_policy: { rate_schedule: { "2026": 1 }, changes: {} } });
     answer({ "GET /api/templates": { templates: [mockTemplate("Tax A"), aid] } });
     await openApp("#policies");
-    await click("new_aid");
+    await click("New aid");
     await click("Add Aid");
     expect(button("Add Aid")).toBeDisabled();
     fireEvent.change(screen.getByLabelText("The same every year"), { target: { value: "1,5" } });
@@ -103,6 +103,9 @@ describe("the policies of step 1", () => {
     await click(/^Step 3/);
     expect(screen.getByText("Aid: amounts × 1.5")).toBeInTheDocument();
     expect(screen.getByText(/^Highest price: 35,000 instead of 47,000\sEUR$/)).toBeInTheDocument();
+    // Nothing here is about a carbon tax
+    const starts = within(screen.getByLabelText("Effects compared with")).getAllByRole("option").map((option) => option.textContent);
+    expect(starts).toEqual(["Today's law: the aid of 2025", "No new aid"]);
   });
 
   it("say when they add up, and only ask for it when there are several", async () => {
@@ -123,6 +126,8 @@ describe("the policies of step 1", () => {
     fireEvent.change(screen.getByLabelText("2026"), { target: { value: "60" } });
     await expectShown("Saved tax €60", "Saved set (modified)");
     expect(scenarioPolicies().getByText("Saved set (modified)")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("2026"), { target: { value: "50" } });
+    await expectShown("Saved tax €50", "Saved set");
   });
 
   it("stay when the set they come from is deleted, and are then saved nowhere", async () => {
@@ -218,7 +223,7 @@ describe("a scenario", () => {
     await click("Add Tax A");
     await click(/^Step 3/);
     fireEvent.change(screen.getByLabelText("Last year"), { target: { value: "2028" } });
-    await userEvent.selectOptions(screen.getByLabelText("Effects compared with"), "No carbon tax at all");
+    await userEvent.selectOptions(screen.getByLabelText("Effects compared with"), "No carbon tax");
     await saveAs("Mine");
     await scenarios("New scenario");
     expect(simulated()).toMatchObject({ end_year: 2030, compare_with: "current_law" });

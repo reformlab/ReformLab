@@ -60,8 +60,8 @@
      the first three for any two of them. Gains and losses keep their own two colours. */
   --chart-1: var(--color-blue-700);
   --chart-2: var(--color-teal-500);
-  --chart-3: var(--color-fuchsia-700);
-  --chart-4: var(--color-pink-400);
+  --chart-3: var(--color-fuchsia-800);
+  --chart-4: var(--color-purple-400);
   --chart-5: var(--color-amber-800);
   --chart-others: var(--color-slate-400);
   --chart-first: var(--color-blue-400);

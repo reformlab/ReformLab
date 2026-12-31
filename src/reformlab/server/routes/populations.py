@@ -5,9 +5,8 @@
 from __future__ import annotations
 
 import tempfile
-from collections.abc import Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal, cast
+from typing import Any, Literal, cast
 
 import numpy as np
 import pyarrow as pa
@@ -17,18 +16,16 @@ from pydantic import ValidationError
 
 from reformlab.computation.exceptions import ApiMappingError
 from reformlab.computation.types import PopulationData
-from reformlab.data.weights import WEIGHT_COLUMN, household_weights, unit_of, weighted_quantile
+from reformlab.data.weights import WEIGHT_COLUMN, Unit, household_weights, unit_of, weighted_quantile
 from reformlab.orchestrator.panel import meaning
 from reformlab.population.library import BUILD_AGAIN, RECIPE_FILE, Population, PopulationLibrary
-from reformlab.population.table import COLUMNS, PopulationError, columns_by_name, extension_of, read_table
+from reformlab.population.table import PopulationError, columns_by_name, columns_for, extension_of, read_table
 from reformlab.server.dependencies import get_adapter, get_population_library
 from reformlab.server.models import (
     ColumnProfile,
     ColumnProfileCategorical,
     ColumnProfileEntry,
     ColumnProfileNumeric,
-    InvestmentDecisionsResponse,
-    InvestmentParameter,
     PopulationCrosstabResponse,
     PopulationDetailResponse,
     PopulationLibraryItem,
@@ -42,9 +39,6 @@ from reformlab.server.models import (
 from reformlab.templates.schema import PolicyConfig, TaxBenefitParameters
 from reformlab.templates.tax_benefit import INCOME_YEAR
 from reformlab.text import Text, said
-
-if TYPE_CHECKING:
-    from reformlab.investment import Decision
 
 CROSSTAB_MAX_COMBINATIONS = 1000
 HISTOGRAM_BINS = 20
@@ -78,9 +72,9 @@ def list_populations(
 
 
 @router.get("/columns", response_model=list[TableColumn])
-def list_columns() -> list[TableColumn]:
-    """List the columns that a table can have, with their unit and rule."""
-    return [TableColumn.model_validate(column, from_attributes=True) for column in COLUMNS]
+def list_columns(unit: Unit = "household") -> list[TableColumn]:
+    """List the columns that a table of households or of tax households can have, with their unit and rule."""
+    return [TableColumn.model_validate(column, from_attributes=True) for column in columns_for(unit)]
 
 
 @router.post("/upload", response_model=PopulationLibraryItem)
@@ -209,42 +203,6 @@ def crosstab_population(
         ],
         truncated=counted.num_rows > CROSSTAB_MAX_COMBINATIONS,
     )
-
-
-@router.get("/{population_id}/investment-decisions", response_model=InvestmentDecisionsResponse)
-def describe_investment_decisions(
-    population_id: str, library: PopulationLibrary = Depends(get_population_library)
-) -> InvestmentDecisionsResponse:
-    """Say whether households can buy cars and heating systems, and with which values."""
-    from reformlab.investment import assumptions_of, load_decisions
-
-    decisions = load_decisions(library.find(population_id).data_path.parent)
-    if not decisions:
-        return InvestmentDecisionsResponse(
-            available=False,
-            why=Text(
-                "This population does not describe cars and heating systems.",
-                "Cette population ne décrit pas les voitures et les chauffages.",
-            ),
-        )
-    return InvestmentDecisionsResponse(
-        available=True,
-        first_year=max(decision.first_year or 0 for decision in decisions) or None,
-        parameters=parameters_of(decisions),
-        words={key: word for decision in decisions for key, word in decision.words.items()},
-        assumptions=[*(one.check for one in decisions if one.check), *assumptions_of(decisions)],
-    )
-
-
-def parameters_of(decisions: Sequence[Decision], *roles: str) -> list[InvestmentParameter]:
-    """Return the values behind some decisions, with their source and their range: all, or those of a role."""
-    from reformlab.investment import ROLES, values_of
-
-    return [
-        InvestmentParameter(**{**entry, "role": ROLES[entry["role"]]}, tested_range=tested)
-        for entry, tested in values_of(decisions)
-        if not roles or entry["role"] in roles
-    ]
 
 
 def _detail(population: Population) -> PopulationDetailResponse:

@@ -16,7 +16,7 @@ const FILE = new File(["household_id,income\n1,30000\n"], "mine.csv", { type: "t
 
 let answer: () => Response;
 const network = vi.fn<(path: string, options?: RequestInit) => Promise<Response>>(async (path) =>
-  path === "/api/populations/columns" ? Response.json(COLUMNS) : answer(),
+  path === "/api/populations/columns?unit=household" ? Response.json(COLUMNS) : answer(),
 );
 
 beforeEach(() => {
@@ -27,7 +27,7 @@ afterEach(() => { vi.unstubAllGlobals(); });
 
 function open() {
   const actions = { onClose: vi.fn(), onUploaded: vi.fn(), onSelect: vi.fn() };
-  render(<PopulationUploadZone {...actions} />);
+  render(<PopulationUploadZone unit="household" {...actions} />);
   return { ...actions, user: userEvent.setup() };
 }
 

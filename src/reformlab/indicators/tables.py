@@ -27,16 +27,15 @@ from reformlab.data.weights import (
     numbers,
     weighted_median,
 )
-from reformlab.indicators.groups import DECILE, amounts, put_together, years
+from reformlab.indicators.groups import DECILE, amounts, changes, income_without, put_together, years
 from reformlab.orchestrator.panel import is_kind
+from reformlab.templates.household_policies import state_columns
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
     from matplotlib.figure import Figure
 
 _STATISTICS = ("count", "mean", "median", "sum", "min", "max")
-_REVENUE_ENDINGS = ("_revenue", "_tax", "_levy", "_duty")
-_COST_ENDINGS = ("redistribution", "_voucher")  # what the State gives to households
 
 
 @dataclass(frozen=True)
@@ -110,12 +109,11 @@ def budget(
 ) -> IndicatorResult:
     """Revenue, cost and balance of the State each year, and their totals since the first year.
 
-    Without fields, taxes are revenue and what is given to households is a cost. The table of
-    groups gives the same amounts as the one of households.
+    Without fields, they are the columns that the policies of ``household_policies.py`` collect and give. The
+    table of groups gives the same amounts as the one of households.
     """
     if not revenue_fields and not cost_fields:
-        revenue_fields = [name for name in panel.column_names if name.endswith(_REVENUE_ENDINGS)]
-        cost_fields = [name for name in panel.column_names if name.endswith(_COST_ENDINGS)]
+        revenue_fields, cost_fields = state_columns(panel.column_names)
     if missing := [name for name in (*revenue_fields, *cost_fields) if name not in panel.column_names]:
         raise ValueError(f"The results have no column {missing}. They have {panel.column_names}")
 
@@ -134,6 +132,30 @@ def budget(
             for metric, value in metrics.items()
         ]
     return IndicatorResult(_table(figures, panel, ["year"]))
+
+
+def state_budget(groups: pa.Table, aid: Mapping[int, float]) -> pa.Table:
+    """Return what the State gains with the policies each year, and what adds up to it, in EUR.
+
+    Households pay what it ``received``. Two amounts are below zero: what is ``given_back`` to them, and
+    what they had ``already_paid`` in the situation that the run is compared with. The ``change`` of the
+    budget is all that households lose, less what the policies add each year to the ``aid`` for what they
+    choose: it is not in their incomes.
+    """
+    table = put_together(groups, "year")
+    figures = {(row["year"], row["metric"]): row["value"] for row in budget(groups).table.to_pylist()}
+    received, given_back = (
+        np.array([figures[year, metric] for year in table["year"].to_pylist()])
+        for metric in ("revenue", "cost")
+    )
+    paid = {
+        "received": received,
+        "given_back": 0.0 - given_back,
+        "already_paid": numbers(table, income_without(table)) - numbers(table, "income"),
+        "aid": np.array([0.0 - aid.get(year, 0.0) for year in table["year"].to_pylist()]),
+    }
+    change = paid["aid"] - numbers(changes(groups, "year"), "total_effect")
+    return pa.table({"year": table["year"], **paid, "change": change})
 
 
 def winners_and_losers(
