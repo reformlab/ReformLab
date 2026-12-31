@@ -34,8 +34,13 @@ from fr_households_tables import check_files, write_inputs
 from reformlab.population.pipeline import build, read_description
 
 DESCRIPTION = Path(__file__).with_name("fr-households-2019") / "description.yaml"
-# No table gives them with the tax income, so they say little about who is entitled to the voucher
-SAYS_LITTLE = (*types.SAYS_LITTLE, "occupation", "built", "energy_label", "main_car_energy")
+SAYS_LITTLE = {
+    # No table gives them with the tax income, which decides who is entitled to the voucher
+    "energy_voucher": (*types.SAYS_LITTLE["energy_voucher"],
+                       "occupation", "built", "energy_label", "main_car_energy", "parking"),
+    # The energy burnt was given without them: no insulation, no climate, no distance to work
+    "carbon_tax": ("energy_label", "built", "occupation", "department", "region"),
+}  # fmt: skip
 
 
 def complete_description() -> dict[str, Any]:

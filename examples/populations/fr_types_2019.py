@@ -62,7 +62,7 @@ HEATING_RANGE = {
     ),
 }
 # No table gives them with the tax income, so they say little about who is entitled to the voucher
-SAYS_LITTLE = ("cars", "dwelling", "heating", "surface_band")
+SAYS_LITTLE = {"energy_voucher": ("cars", "dwelling", "heating", "surface_band")}
 
 
 # --- From the published figures to the tables of the description ------------------------------------------
@@ -343,18 +343,27 @@ def voucher_ranges(folder: Path, inputs: Path = INPUTS) -> list[dict[str, Any]]:
 
 
 def write_all(
-    folder: Path, inputs: Path, built: Built, checks: Sequence[Check], says_little: Sequence[str], others: str
+    folder: Path,
+    inputs: Path,
+    built: Built,
+    checks: Sequence[Check],
+    says_little: Mapping[str, Sequence[str]],
+    others: str,
 ) -> None:
     """Write the households with their recipe, their checks and their range, then print the checks.
 
     The last warning of the description says what a move of a ceiling of the voucher is worth: the results
-    show it when a run moves one. ``others`` are the sources of the checks that the description does not name.
+    show it when a run moves one. ``says_little`` gives, by policy, the columns that say little about its
+    results: the screen warns who groups them this way. ``others`` are the sources of the checks that the
+    description does not name.
     """
     ranges = [*carbon_ranges(built.table, checks), *heating_ranges(built.table, inputs)]
     write_variants(folder, [*ranges, *voucher_ranges(folder, inputs)])
     complete: Built = replace(built, steps=(*built.steps, made_again(folder)))
-    voucher = {"not_by": says_little, "precision": complete.description.warnings[-1]}
-    complete.write(folder, checks, [*(SOURCES[name] for name in others.split()), *VOUCHER_SOURCES], voucher)
+    not_by = {policy: {"not_by": columns} for policy, columns in says_little.items()}
+    voucher = {**not_by["energy_voucher"], "precision": complete.description.warnings[-1]}
+    all_sources = [*(SOURCES[name] for name in others.split()), *VOUCHER_SOURCES]
+    complete.write(folder, checks, all_sources, voucher, not_by.get("carbon_tax"))
     print(f"{built.table.num_rows} households written to {folder}")
     for check in checks:
         gap = check.obtained / check.published - 1
