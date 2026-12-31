@@ -16,7 +16,8 @@ export interface RunRequest {
   end_year: number;
   population_id: string;
   compare_with: ComparisonPoint;
-  investment_decisions: boolean;
+  /** What households decide: the id of each decision. */
+  decisions: string[];
   keep: Keep;
   /** Columns of the population, three at most, that group the results besides the tenth. */
   group_by: string[];
@@ -26,7 +27,7 @@ export interface RunRequest {
 export type Keep = "households" | "groups";
 
 /** What the effects of a run are compared with: the carbon tax in force, or none. */
-export type ComparisonPoint = "current_law" | "no_carbon_tax";
+export type ComparisonPoint = "current_law" | "none";
 
 export type MemoryCheckRequest = Pick<RunRequest, "start_year" | "end_year" | "population_id">;
 
@@ -64,11 +65,39 @@ export interface MemoryCheckResponse {
   message: Written;
 }
 
-/** What the effects of a run start from: the choice of the user, or the income tax before a reform. */
-export type StartingPoint = ComparisonPoint | "tax_law";
+/** What the effects of a run start from: the choice of the user, or the law before a reform of its values. */
+export type StartingPoint = ComparisonPoint | "law_before";
 
-/** What sorts households into tenths: income by consumption unit, by part of the income tax, or income alone. */
-export type TenthsBy = "standard_of_living" | "income_per_part" | "income";
+/**
+ * What sorts households into tenths: income by consumption unit, by part of the income tax, the income that families
+ * declared two years before by consumption unit, or income alone.
+ */
+export type TenthsBy = "standard_of_living" | "income_per_part" | "declared_income" | "income";
+
+/** What the policies of a type pay to households, such as `paid_energy_voucher`. */
+export type PaidColumn = `paid_${string}`;
+/** The policies that pay households, one for each type. */
+export type Payments = { column: PaidColumn; name: Written }[];
+
+/** What the server says of a run next to its figures. */
+export interface AboutRun {
+  population_name: Written | null;
+  population_years: number[];
+  weighted: boolean;
+  unit: Unit;
+  policy_types: string[];
+  /** "carbon tax", one for each type, then what they replace in the law. */
+  policy_names: Written[];
+  law_names: Written[];
+  compared_with: StartingPoint;
+  /** EUR per tonne of CO2; null when the run is not compared with the carbon tax in force. */
+  current_law_rate: number | null;
+  /** Whether households buy cars and heating systems during the run. */
+  investment_decisions: boolean;
+  tenths_by: TenthsBy;
+  keep: Keep;
+  group_columns: GroupColumn[];
+}
 
 /** One entry per year and tenth of households; tenth 0 stands for all households. */
 export interface EffectsResponse {
@@ -83,45 +112,56 @@ export interface EffectsResponse {
     losers: number[];
     mean_gain: (number | null)[];
     mean_loss: (number | null)[];
+    /** The tax of the policies. Null without a tax among them. */
     revenue: (number | null)[];
+    /** What the policies pay to households, in all: null when none pays. Each has its own column, that `payments` names. */
+    spending: (number | null)[];
+    /** How many households are entitled to an energy voucher, when the run has one. */
+    entitled?: number[];
     /** What the State gains compared with the starting point. */
     budget: number[];
-  };
-  metadata: {
-    population_name: Written | null;
-    population_years: number[];
-    weighted: boolean;
-    unit: Unit;
-    compared_with: StartingPoint;
-    /** What the State expected the policy to cost, in EUR, and how far from it this run is. Null when no figure is known. */
-    official_cost: { amount: number; gap: number; source: string } | null;
-    /** EUR per tonne of CO2; null when the run is not compared with current law. */
-    current_law_rate: number | null;
-    /** Whether households buy cars and heating systems during the run. */
-    investment_decisions: boolean;
-    tenths_by: TenthsBy;
-    keep: Keep;
-    group_columns: GroupColumn[];
+    /** When households decide, what the policies change in the aid for what they choose, in EUR. At most, how much more
+     * goes to those who would choose the same the same year anyway, and how much less to those who choose the same all
+     * the same. `budget` counts the part of the State. */
+    aid_cost?: number[];
+    aid_cost_lowest?: number[];
+    aid_cost_highest?: number[];
+    aid_windfall?: number[];
+    aid_withdrawn?: number[];
+    aid_cost_energy_suppliers?: number[];
+    aid_cost_energy_suppliers_lowest?: number[];
+    aid_cost_energy_suppliers_highest?: number[];
+    aid_windfall_energy_suppliers?: number[];
+    aid_withdrawn_energy_suppliers?: number[];
+  } & Record<PaidColumn, number[]>;
+  metadata: AboutRun & {
+    payments: Payments;
+    /** Who gets the vouchers here and in real life, and what this population is known to get wrong. */
+    energy_voucher: {
+      take_up: { text: Text; source: string };
+      failed_checks: RecipeCheck[];
+      /** What a move of a ceiling is worth on this population. Null when the policies move none. */
+      precision: Text | null;
+    } | null;
+    /** What each benefit costs in a year with the law and with the reform, in EUR, and what is known to be wrong. */
+    family_benefits: {
+      benefits: { name: Text; by_law: number; with_policy: number }[];
+      known_errors: Text;
+      failed_checks: RecipeCheck[];
+    } | null;
+    /**
+     * What the State expected the policy to cost, in EUR, and how far from it this run is. Null when no figure is known.
+     * `losers` is what to know before reading how many lose, when this number misleads.
+     */
+    official_cost: { amount: number; gap: number; source: string; losers: Written | null } | null;
   };
 }
 
-/** One entry per year and value of a column, which has the name of this column. */
-export interface GroupEffectsResponse {
-  data: Record<string, (string | number | boolean | null)[]> & {
-    year: number[];
-    households: number[];
-    mean_income: number[];
-    mean_effect: number[];
-  };
-}
-
-export type Equipment = "electric_cars" | "gas_homes" | "oil_homes";
-
-/** Shares in %, one entry per year and equipment. `lowest` and `highest` are for the policies, `effect_*` for the
- * difference with the law, in points. */
+/** Shares in %, one entry per year and equipment, whose names are in `metadata`. `lowest` and `highest` are for the
+ * policies, `effect_*` for the difference with the law, in points. */
 export interface InvestmentResponse {
   data: {
-    equipment: Equipment[];
+    equipment: string[];
     year: number[];
     policies: number[];
     current_law: number[];
@@ -131,10 +171,17 @@ export interface InvestmentResponse {
     effect_lowest: number[];
     effect_highest: number[];
   } & Record<`policies_d${number}` | `current_law_d${number}`, number[]>;
-  metadata: { current_law_rate: number; assumptions: Text[] };
+  metadata: {
+    current_law_rate: number;
+    names: Record<string, Text>;
+    barriers: InvestmentParameter[]; // What some households leave out when they choose
+    checks: Text[]; // What to know before reading the results: what was predicted, and what was observed
+    by_group: Text[]; // The same for the results by tenth
+    assumptions: Text[];
+  };
 }
 
-/** A value behind what households buy: one for all, one per tenth, or one per year. */
+/** A value behind what households buy: one for all, one per tenth, or one per year or group. */
 export interface InvestmentParameter {
   name: string;
   role: Text; // What the value is for
@@ -151,6 +198,7 @@ export interface InvestmentDecisions {
   why: Text | null;
   first_year: number | null;
   parameters: InvestmentParameter[];
+  words: Record<string, Text>; // The groups of households that some values name
   assumptions: Text[];
 }
 
@@ -161,9 +209,12 @@ export interface SensitivityResponse {
     variant: string[];
     label: Text[];
     source: Text[];
-    revenue: number[];
+    revenue: (number | null)[];
     budget: number[];
-  } & Record<`mean_effect_d${number}`, number[]>;
+    /** What the policies pay to households, as in the effects. */
+    spending: (number | null)[];
+    entitled_households: (number | null)[];
+  } & Record<`mean_effect_d${number}` | PaidColumn, number[]>;
   metadata: { population_id: string | null };
 }
 
@@ -172,10 +223,10 @@ export interface Template {
   id: string;
   name: Written;
   type: string;
+  /** "carbon tax", and what it replaces in the law. Null for a policy that comes with its own comparison. */
+  type_name: Written;
+  law_name: Written | null;
   description: Written;
-  runtime_availability: "live_ready" | "live_unavailable";
-  /** Why a run cannot simulate it. */
-  availability_reason: Text | null;
   default_policy: { rate_schedule: Record<string, number> } & Record<string, unknown>;
   /** What a user changes one number at a time. Empty for a carbon tax, which has another form. */
   parameters: Parameter[];
@@ -259,8 +310,10 @@ export interface PortfolioDetailResponse extends PortfolioListItem {
 export interface ResultListItem {
   run_id: string;
   timestamp: string;
-  start_year: number;
-  end_year: number;
+  /** Why the run cannot be read, and what to do: it then has its name and its date, and nothing else. */
+  problem: Written | null;
+  start_year: number | null;
+  end_year: number | null;
   row_count: number;
   status: string;
   data_available: boolean;
@@ -268,6 +321,8 @@ export interface ResultListItem {
   portfolio_name: Written | null; // what the screen called the policies
   /** As they were computed, whatever the name says. */
   policies: Policy[];
+  /** "carbon tax", one for each type. */
+  policy_names: Written[];
   population_id: string | null;
   population_name: Written | null;
   /** Whether households bought cars and heating systems, and the starting point; null when it was not recorded. */
@@ -344,7 +399,7 @@ export interface PopulationCrosstabResponse {
 }
 
 /** What one line of a population stands for. */
-export type Unit = "household" | "tax_household";
+export type Unit = "household" | "tax_household" | "family";
 
 /** A population of the library. One that cannot be used gives its `problem`, and no rows. */
 export interface PopulationLibraryItem {
@@ -403,6 +458,8 @@ export interface RecipeCheck {
   name: Text;
   obtained: number;
   published: number;
+  /** Nobody published the figure to compare with: we calculated it. */
+  ours?: boolean;
   unit: Text;
   source: Text;
   /** Largest gap accepted, as a share of the published figure. */

@@ -32,7 +32,6 @@ def test_each_variable_asked_from_openfisca_gets_its_name() -> None:
         "direct_taxes",
         "income",
         "social_benefits",
-        "energy_poverty_aid",
     ]
     assert table.column("income").to_pylist() == [3.0]
 

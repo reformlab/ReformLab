@@ -46,7 +46,7 @@ def _run(
             "start_year": min(rates),
             "end_year": max(rates),
             "population_id": population,
-            "compare_with": "no_carbon_tax",
+            "compare_with": "none",
         },
     )
     assert response.status_code == 200, response.text
@@ -101,10 +101,10 @@ def test_gaps_with_the_published_amounts_are_the_documented_ones(
     ("covered", "published", "gap", "lowest", "highest"),
     [
         # The same publications. The range goes up to the official total, by construction. The other
-        # split between tenths keeps the total of all fuels, not the one of homes alone.
-        pytest.param(_FUELS, 3.1313e9, -0.073, -0.103, 0.0, id="motor fuels"),
-        pytest.param(_HOMES, 2.1e9, -0.102, -0.111, 0.0, id="homes"),
-        pytest.param([*_FUELS, *_HOMES], 176.0 * 29_253_125, -0.070, -0.089, 0.017, id="mean"),
+        # splits between tenths keep the total.
+        pytest.param(_FUELS, 3.1313e9, -0.070, -0.100, 0.0, id="motor fuels"),
+        pytest.param(_HOMES, 2.1e9, -0.102, -0.102, 0.0, id="homes"),
+        pytest.param([*_FUELS, *_HOMES], 176.0 * 29_253_120, -0.069, -0.087, 0.016, id="mean"),
     ],
 )
 def test_types_of_households_give_the_documented_gaps_and_range(
@@ -198,7 +198,7 @@ def test_a_reform_is_read_against_a_run_at_the_rate_in_force(api: TestClient) ->
     effects = {}
     for template in ("carbon-tax-flat-no-redistribution", "carbon-tax-progressive-no-redistribution"):
         body = {"template_name": template, "population_id": _POPULATION, "start_year": 2026, "end_year": 2026}
-        body["compare_with"] = "no_carbon_tax"
+        body["compare_with"] = "none"
         run_id = api.post("/api/runs", json=body).json()["run_id"]
         effects[template] = _indicator(api, "effects", run_id)["mean_effect"]
     in_force, reform = effects.values()
@@ -240,7 +240,7 @@ def test_range_is_refused_when_a_file_no_longer_fits(
 def test_effect_on_income_is_the_dividend_minus_the_tax(api: TestClient) -> None:
     template = "carbon-tax-flat-lump-sum-dividend"
     body = {"population_id": _POPULATION, "start_year": 2026, "end_year": 2027}
-    body["compare_with"] = "no_carbon_tax"
+    body["compare_with"] = "none"
     run_id = api.post("/api/runs", json={**body, "template_name": template}).json()["run_id"]
     effects = _indicator(api, "effects", run_id)
     shown = {

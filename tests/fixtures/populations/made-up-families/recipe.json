@@ -1,0 +1,18 @@
+{
+  "id": "made-up-families",
+  "title": {
+    "en": "6 made-up families",
+    "fr": "6 familles inventées"
+  },
+  "description": {
+    "en": "Invented for the tests: families with children, and nothing about real ones.",
+    "fr": "Inventées pour les tests : des familles avec enfants, et rien sur de vraies familles."
+  },
+  "output": {
+    "file": "data.csv",
+    "sha256": "e095fb0c6ed9d440cc67cd84cc21fbf7131dd2564c3d94789916bfa1531eb6b5",
+    "rows": 6,
+    "households": 6000,
+    "unit": "family"
+  }
+}

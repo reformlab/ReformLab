@@ -26,8 +26,6 @@ from reformlab.server.models import (
     ColumnProfileCategorical,
     ColumnProfileEntry,
     ColumnProfileNumeric,
-    InvestmentDecisionsResponse,
-    InvestmentParameter,
     PopulationCrosstabResponse,
     PopulationDetailResponse,
     PopulationLibraryItem,
@@ -75,7 +73,7 @@ def list_populations(
 
 @router.get("/columns", response_model=list[TableColumn])
 def list_columns(unit: Unit = "household") -> list[TableColumn]:
-    """List the columns that a table of households or of tax households can have, with their unit and rule."""
+    """List the columns that a table of households, tax households or families can have, and their rules."""
     return [TableColumn.model_validate(column, from_attributes=True) for column in columns_for(unit)]
 
 
@@ -207,33 +205,6 @@ def crosstab_population(
     )
 
 
-@router.get("/{population_id}/investment-decisions", response_model=InvestmentDecisionsResponse)
-def describe_investment_decisions(
-    population_id: str, library: PopulationLibrary = Depends(get_population_library)
-) -> InvestmentDecisionsResponse:
-    """Say whether households can buy cars and heating systems, and with which values."""
-    from reformlab.investment import ROLES, assumptions_of, load_decisions, values_of
-
-    decisions = load_decisions(library.find(population_id).data_path.parent)
-    if not decisions:
-        return InvestmentDecisionsResponse(
-            available=False,
-            why=Text(
-                "This population does not describe cars and heating systems.",
-                "Cette population ne décrit pas les voitures et les chauffages.",
-            ),
-        )
-    return InvestmentDecisionsResponse(
-        available=True,
-        first_year=max(decision.first_year or 0 for decision in decisions) or None,
-        parameters=[
-            InvestmentParameter(**{**entry, "role": ROLES[entry["role"]]}, tested_range=tested)
-            for entry, tested in values_of(decisions)
-        ],
-        assumptions=assumptions_of(decisions),
-    )
-
-
 def _detail(population: Population) -> PopulationDetailResponse:
     recipe = population.recipe
     checks = recipe.get("checks", [])
@@ -283,7 +254,7 @@ def _about(name: str, names: list[str]) -> Text | None:
     """Say what a column of a table with these names is, with its unit for one that the simulation reads."""
     column = columns_by_name(names).get(name)
     if column is None:
-        return meaning(name)
+        return meaning(name, unit_of(names))
     label, unit = column.label, column.unit
     return Text(f"{label.en}, {unit.en}", f"{label.fr}, {unit.fr}") if unit else label
 

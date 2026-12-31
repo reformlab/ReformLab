@@ -15,25 +15,36 @@ import pyarrow.csv as pa_csv
 import pyarrow.parquet as pq
 
 from reformlab.computation.result_normalizer import normalize_computation_result
-from reformlab.data.weights import CONSUMPTION_UNITS, WEIGHT_COLUMN
+from reformlab.data.weights import CONSUMPTION_UNITS, WEIGHT_COLUMN, Unit
 from reformlab.orchestrator.runner import YearState
 from reformlab.orchestrator.steps import COMPUTATION_RESULT_KEY
-from reformlab.population.table import PERSONS, columns_by_name
-from reformlab.templates.carbon_tax.current_law import CURRENT_LAW_INCOME
+from reformlab.population.table import columns_by_name
+from reformlab.templates.current_law import CURRENT_LAW_INCOME, UNCHANGED_INCOME, given_by_law
+from reformlab.templates.energy_voucher import ENTITLED, TAX_INCOME, TAX_UNITS
+from reformlab.templates.family_benefits import BENEFITS
+from reformlab.templates.household_policies import POLICIES
+from reformlab.templates.purchase_aid import AID_RECEIVED
 from reformlab.text import Text, number
 
 # A column of the population with more values than this makes groups that nobody can read.
 MAX_VALUES = 50
 
-# What a run computes or adds up, in the table of households, in the one of groups or in its effects.
+# What a run computes or adds up, in the table of households, in the one of groups or in its views.
 _NAMES_OF_THE_RUN = {
     "year", "decile", "rows", "households", "winners", "losers", "gains", "losses",
-    "carbon_tax", "income_tax", "redistribution", "disposable_income", CURRENT_LAW_INCOME,
-    "mean_income", "mean_effect", "total_effect", "mean_gain", "mean_loss", "revenue", "budget",
+    ENTITLED, "entitled", "disposable_income", CURRENT_LAW_INCOME, UNCHANGED_INCOME, "mean_effect_unchanged",
+    "mean_reaction", "mean_income", "mean_effect", "mean_gain", "mean_loss", "revenue", "spending", "budget",
+    "share_of_income", "unchanged", "effect", "sorted_by", "band", "from", "to", "share",
+    *(one.collects for one in POLICIES.values() if one.collects),
+    *(one.gives.column for one in POLICIES.values() if one.gives), *(f"paid_{type_}" for type_ in POLICIES),
+    *(given_by_law(type_) for type_ in POLICIES),
+    *(name for names in AID_RECEIVED.values() for name in names),
+    *(name for one in BENEFITS for name in (one.column, given_by_law(one.column))),
 }  # fmt: skip
 
 # What the usual columns mean. Of another one, the screen can only show the name.
 _MEANINGS = {
+    "family": Text("Kind of family", "Type de famille"),
     "tenure": Text("Owner or tenant", "Propriétaire ou locataire"),
     "cars": Text("Number of cars", "Nombre de voitures"),
     "persons": Text("Number of persons in the household", "Nombre de personnes du ménage"),
@@ -44,9 +55,7 @@ _MEANINGS = {
     "commune_density": Text("How dense the municipality is", "Densité de la commune"),
     "main_car_energy": Text("Fuel of the main car", "Énergie de la voiture principale"),
     "main_car_acquired": Text("Year when the main car was bought", "Année d'achat de la voiture principale"),
-    "income_decile": Text(
-        "Tenth of households in the source of the data", "Dixième de ménages dans la source des données"
-    ),
+    "income_decile": Text("Tenth given by the source of the data", "Dixième donné par la source des données"),
     "region": Text("Region", "Région"),
     "region_code": Text("Region", "Région"),
     "department": Text("Department", "Département"),
@@ -70,6 +79,20 @@ _MEANINGS = {
     ),
     "overseas_reduction": Text(
         "Lives overseas: 30 or 40% off the tax", "Réside outre-mer : 30 ou 40 % d'impôt en moins"
+    ),
+}
+# The same words for a table of families with children
+_OF_FAMILIES = {
+    "family_type": Text("Kind of family", "Type de famille"),
+    "children": Text("Number of children under 21", "Nombre d'enfants de moins de 21 ans"),
+    "persons": Text("Number of persons in the family", "Nombre de personnes de la famille"),
+    "work_1": Text(
+        "Job of parent 1: 0 none, 1 part time, 2 full time",
+        "Emploi du parent 1 : 0 aucun, 1 temps partiel, 2 temps complet",
+    ),
+    "work_2": Text(
+        "Job of parent 2: 0 none, 1 part time, 2 full time",
+        "Emploi du parent 2 : 0 aucun, 1 temps partiel, 2 temps complet",
     ),
 }
 
@@ -110,7 +133,7 @@ def kinds_of_household(population: pa.Table, taken: Collection[str] = ()) -> dic
 def _quantities(population: pa.Table) -> set[str]:
     """Return the identifiers and quantities of the calculation, which say nothing of a kind of household."""
     known = columns_by_name(population.column_names).values()
-    return {c.name for c in known if not c.choices and c.unit != PERSONS}
+    return {c.name for c in known if not c.groups}
 
 
 def why_not_a_kind(population: pa.Table, column: str) -> Text:
@@ -141,9 +164,9 @@ def _renamed(name: str, shown: str) -> Text:
     )
 
 
-def meaning(column: str) -> Text | None:
+def meaning(column: str, unit: Unit = "household") -> Text | None:
     """Say in words what a column of the population is, or nothing when it is not a usual one."""
-    return _MEANINGS.get(column)
+    return (_OF_FAMILIES if unit == "family" else {}).get(column) or _MEANINGS.get(column)
 
 
 def values_of(column: pa.ChunkedArray) -> list[Any]:
@@ -172,7 +195,8 @@ def _different_values(column: pa.ChunkedArray) -> int:
 def describe_households(panel: pa.Table, population: pa.Table) -> tuple[pa.Table, list[Text]]:
     """Add to the results what the population says of each household, and say which columns were renamed.
 
-    Added: the weight, the consumption units and the columns of ``kinds_of_household``. Results that
+    Added: the weight, the consumption units, what decides an energy voucher when the results have one, and
+    the columns of ``kinds_of_household``. Results that
     do not follow the households of the population, year after year, come back unchanged.
     """
     years = panel.num_rows // population.num_rows if population.num_rows else 0
@@ -180,7 +204,8 @@ def describe_households(panel: pa.Table, population: pa.Table) -> tuple[pa.Table
     if "household_id" not in given or not given["household_id"].equals(panel["household_id"]):
         return panel, []
 
-    for name in (WEIGHT_COLUMN, CONSUMPTION_UNITS):
+    of_vouchers = (TAX_INCOME, TAX_UNITS) if ENTITLED in panel.column_names else ()
+    for name in (WEIGHT_COLUMN, CONSUMPTION_UNITS, *of_vouchers):
         if name in given and name not in panel.column_names:
             panel = panel.append_column(name, given[name])
     # An engine may return the columns it received: they are not amounts that it computed.

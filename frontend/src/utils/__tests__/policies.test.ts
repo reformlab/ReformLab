@@ -2,7 +2,7 @@
 // Copyright 2026 Lucas Vivier
 import { expect, it } from "vitest";
 
-import { policyText } from "@/utils/policies";
+import { policyText, whyNotOn } from "@/utils/policies";
 
 const tax = (parameters: Record<string, unknown>) => ({ name: "Tax", policy_type: "carbon_tax", rate_schedule: {}, parameters });
 const TENTHS = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`decile_${i + 1}`, 2 - i / 10]));
@@ -29,4 +29,13 @@ it.each<[Record<string, unknown>, string[]]>([
   ],
 ])("tells what a tax does: %j", (parameters, lines) => {
   expect(policyText(tax(parameters))).toEqual(lines);
+});
+
+it("offers no policy on a population that only holds families with children, and says why", () => {
+  const reform = { name: "Reform", policy_type: "tax_benefit", rate_schedule: {}, parameters: { changes: {} } };
+
+  for (const policy of [tax({}), reform]) {
+    expect(whyNotOn({ unit: "family" }, [policy])).toMatch(/only holds families with children, not all households/);
+  }
+  expect(whyNotOn({ unit: "household" }, [tax({})])).toBeNull();
 });

@@ -23,7 +23,7 @@ import pyarrow as pa
 from reformlab.data.weights import household_weights, unit_of
 from reformlab.governance.hashing import hash_file
 from reformlab.population.table import EXTENSIONS, PopulationError, read_table
-from reformlab.text import Text, listed, said
+from reformlab.text import Text, listed, number, said
 
 RECIPE_FILE = "recipe.json"
 DATA_FILES = tuple(f"data{extension}" for extension in EXTENSIONS)
@@ -219,6 +219,38 @@ def read_recipe(folder: Path) -> dict[str, Any]:
             BUILD_AGAIN,
         ) from exc
     return recipe
+
+
+def refuse_policy(recipe: dict[str, Any], policy_type: str, policy: Text) -> None:
+    """Refuse a policy on a population that is too far from its published figures, whatever the reform.
+
+    Raises:
+        PopulationError: With each figure that decides and is out of tolerance, and its gap.
+    """
+    gaps = [
+        (check["name"], number(100 * (check["obtained"] / check["published"] - 1), "+.0f"))
+        for check in recipe.get("checks", [])
+        if check.get("policy") == policy_type and check.get("decides") and not check["passed"]
+    ]
+    if not gaps:
+        return
+    raise PopulationError(
+        Text(
+            f"This population is too far from the published figures: {policy.en}",
+            f"Cette population est trop loin des chiffres publiés : {policy.fr}",
+        ),
+        Text(
+            "With the law in force, before any reform, it gives: "
+            + "; ".join(f"{name['en']}, {gap.en}%" for name, gap in gaps),
+            "Avec la loi en vigueur, avant toute réforme, elle donne : "
+            + " ; ".join(f"{name['fr']}, {gap.fr} %" for name, gap in gaps),
+        ),
+        Text(
+            "Use your own table, or another population. This one says each gap under Sources and checks",
+            "Prenez votre propre tableau, ou une autre population. Celle-ci donne chaque écart dans "
+            "Sources et vérifications",
+        ),
+    )
 
 
 def recipe_of(data_path: Path, sha256: str) -> dict[str, Any] | None:

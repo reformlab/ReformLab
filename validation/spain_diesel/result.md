@@ -1,6 +1,6 @@
 # Tax on diesel in Spain: ours against the published figures
 
-Written by `study.py`. Data: `ine_epf_2019.zip`, SHA-256 `19e852490500a2f143c8cb0ef98df7d6a12c5abac7185113c6ad7b8db7778618`. Computed by ReformLab, `load_population`, `run_scenario` and `carbon_tax_sensitivity`.
+Written by `study.py`. Data: `ine_epf_2019.zip`, SHA-256 `19e852490500a2f143c8cb0ef98df7d6a12c5abac7185113c6ad7b8db7778618`. Computed by ReformLab, `load_population`, `run_scenario` and `household_sensitivity`.
 
 | Figure | Published | Ours | Gap | Where the published one comes from |
 | --- | --- | --- | --- | --- |

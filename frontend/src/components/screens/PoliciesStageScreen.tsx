@@ -14,9 +14,9 @@ import { Button } from "@/components/ui/button";
 import { useAppState } from "@/contexts/AppContext";
 import { say, t, type Written } from "@/language";
 import { toastError } from "@/utils/errors";
-import { canJoin, isTaxReform, listText, policiesRequest, policyFromTemplate, taxReformWith, yearsOf } from "@/utils/policies";
+import { capital, lawReformIn, lawReformOf, lawReformWith, policiesRequest, policyFromTemplate, whyNotWith, yearsOf } from "@/utils/policies";
 import { yearsText } from "@/utils/runs";
-import { changed, whatPoliciesLack, whereSaved } from "@/utils/scenario";
+import { changed, whatValuesLack, whereSaved } from "@/utils/scenario";
 
 const TYPING_MS = 500;
 
@@ -41,12 +41,13 @@ interface Start {
   policy: Policy;
 }
 
-/** The policies of one type to add: those of the server, and for the income tax the law itself, to be changed by hand. */
+/** The policies of one type to add: those of the server, and for a reform the law itself, to be changed by hand. */
 function startsOf(templates: Template[], policies: Policy[]): Start[] {
   const starts = templates.map((template): Start => ({ ...template, policy: policyFromTemplate(template, policies) }));
-  if (!isTaxReform(starts.map(({ policy }) => policy))) return starts;
-  const law = taxReformWith({}, templates);
-  return [...starts, { name: law.name, description: t.policies.fromLawText(templates[0].start_year), policy: law }];
+  const reform = lawReformOf(starts.map(({ policy }) => policy));
+  if (!reform) return starts;
+  const law = lawReformWith(reform, {}, templates);
+  return [...starts, { name: law.name, description: t.reforms[reform].fromLaw(templates[0].start_year), policy: law }];
 }
 
 export function PoliciesStageScreen() {
@@ -65,15 +66,13 @@ export function PoliciesStageScreen() {
     count.current = policies.length;
   }, [policies.length]);
 
-  const available = templates.filter((template) => template.runtime_availability === "live_ready");
-  const others = templates.filter((template) => template.runtime_availability !== "live_ready");
-  const types = [...new Set(available.map(({ type }) => type))];
+  const types = [...new Set(templates.map(({ type }) => type))];
   const kind = picked ?? policies.find(({ policy_type }) => types.includes(policy_type))?.policy_type ?? types[0] ?? "";
-  const ofKind = available.filter(({ type }) => type === kind);
-  const possible = canJoin(kind, policies);
-  const reform = isTaxReform(policies);
-  // The server keeps no reform that changes nothing, or with a value it cannot read
-  const cannotBeSaved = policies.length === 0 || (reform && whatPoliciesLack(scenario, templates).length > 0);
+  const ofKind = templates.filter(({ type }) => type === kind);
+  const refused = whyNotWith(kind, policies, templates);
+  const reform = lawReformOf(policies);
+  const kindOfReform = lawReformIn([kind]);
+  const cannotBeSaved = policies.length === 0 || policies.some((policy) => whatValuesLack(policy, templates).length > 0);
 
   async function openSet(name: string) {
     setOpening(true);
@@ -111,15 +110,15 @@ export function PoliciesStageScreen() {
             <div role="group" aria-label={t.policies.kind} className="flex flex-wrap gap-1.5">
               {types.map((one) => (
                 <Button key={one} size="sm" variant={one === kind ? "default" : "outline"} aria-pressed={one === kind} onClick={() => { setPicked(one); }}>
-                  {t.policies.kinds[one] ?? one}
+                  {capital(say(templates.find(({ type }) => type === one)?.type_name ?? one))}
                 </Button>
               ))}
             </div>
           ) : null}
-          {isTaxReform([{ policy_type: kind }]) ? (
-            <p className="text-xs text-slate-600">{t.policies.aboutTaxReform(ofKind[0].start_year)}</p>
+          {kindOfReform ? (
+            <p className="text-xs text-slate-600">{t.reforms[kindOfReform].about(ofKind[0].start_year)}</p>
           ) : null}
-          {possible ? null : <p className="text-xs text-amber-800">{t.policies.alone}</p>}
+          {refused ? <p className="text-xs text-amber-800">{refused}</p> : null}
           {startsOf(ofKind, policies).map(({ name, description, policy }) => (
             <article key={say(name)} aria-label={say(name)} className="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
               <div className="min-w-0 flex-1 space-y-1">
@@ -129,7 +128,7 @@ export function PoliciesStageScreen() {
               <Button
                 size="sm"
                 variant="outline"
-                disabled={!possible}
+                disabled={refused !== null}
                 aria-label={t.policies.addOne(say(name))}
                 onClick={() => { changeScenario({ policies: [...policies, policy] }); }}
               >
@@ -137,14 +136,6 @@ export function PoliciesStageScreen() {
               </Button>
             </article>
           ))}
-          {others.length > 0 ? (
-            <p className="text-xs text-slate-600">
-              {t.policies.notInList(
-                listText(others.map(({ name }) => say(name))),
-                [...new Set(others.map((template) => say(template.availability_reason ?? "")))].join(", "),
-              )}
-            </p>
-          ) : null}
         </section>
 
         <section ref={chosen} aria-label={t.policies.ofScenario} className="space-y-2">
@@ -160,7 +151,7 @@ export function PoliciesStageScreen() {
             </p>
           ) : (
             <p className="text-xs text-slate-600">
-              {reform ? t.policies.valuesFor(settings.startYear) : t.policies.ratesFor(yearsText(settings.startYear, settings.endYear))}
+              {reform ? t.reforms[reform].values(settings.startYear) : t.policies.valuesByYear(yearsText(settings.startYear, settings.endYear))}
             </p>
           )}
           {overlaps.length > 0 ? (
@@ -171,7 +162,7 @@ export function PoliciesStageScreen() {
           {policies.map((policy, index) => (
             <PolicyCard
               // The name of a reform follows its values: the form must stay while the user types
-              key={reform ? "reform" : `${index}-${typeof policy.name === "string" ? policy.name : policy.name.en}`}
+              key={reform ?? `${index}-${typeof policy.name === "string" ? policy.name : policy.name.en}`}
               policy={policy}
               years={yearsOf(settings)}
               onChange={(next) => { changeScenario({ policies: policies.map((other, i) => (i === index ? next : other)) }); }}

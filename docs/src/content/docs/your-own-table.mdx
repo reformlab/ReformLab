@@ -3,9 +3,9 @@ title: Your Own Table
 description: "How to prepare a table of households: columns, units, an example, and what is refused."
 ---
 
-ReformLab simulates a carbon tax on your own households. Prepare a CSV or Parquet file with **one line per household**, then use the upload box of the Population screen. From Python, `load_population(path)` applies the same rules.
+ReformLab simulates a carbon tax and an energy voucher (chèque énergie) on your own households. Prepare a CSV or Parquet file with **one line per household**, then use the upload box of the Population screen. From Python, `load_population(path)` applies the same rules.
 
-A reform of the French income tax needs another table, with [one line per tax household](#tax-households-for-the-income-tax).
+Reforms of the law need other tables: [one line per tax household](#tax-households-for-the-income-tax) for the French income tax, [one line per family with children](#families-for-family-benefits) for family benefits.
 
 ## Columns
 
@@ -20,8 +20,10 @@ A reform of the French income tax needs another table, with [one line per tax ho
 | `energy_heating_fuel` | litres per year | Heating oil, 0 or more |
 | `energy_natural_gas` | m³ per year | Natural gas, 0 or more |
 | `carbon_emissions` | tCO2 per year | Only if you do not know the energy: CO₂ from all fuels, 0 or more |
+| `tax_income` | EUR per year | For an energy voucher, 0 or more. The reference tax income (revenu fiscal de référence) of the tax household that holds the electricity contract |
+| `tax_units` | units | For an energy voucher, 1 or more. The size of this tax household: 1 for the first person, 0.5 for the second, 0.3 for each other one |
 
-At least one of the four energy columns is needed, or `carbon_emissions`. Spell the names exactly like this.
+A carbon tax needs at least one of the four energy columns, or `carbon_emissions`. An energy voucher needs `tax_income` and `tax_units`. Spell the names exactly like this.
 
 Any other column is kept: region, age, type of housing.
 
@@ -75,11 +77,34 @@ household_id,household_weight,income,tax_parts,situation,over_65,children,shared
 
 These three tax households are invented. The second one is a couple with two children.
 
+## Families, for family benefits
+
+A family is one or two parents and their children under 21. The column `born_1` tells ReformLab that the table holds families: its columns are then these. Such a table says nothing of households without children.
+
+ReformLab has no table of families to offer. The one that its scripts build from public data pays 10 to 29 % less than what families received in 2019, depending on the benefit, so a reform is refused on it: [each gap is published](https://github.com/reformlab/reformlab/blob/master/validation/family_benefits_2019/result.md). The amounts of the law are right for a given family. The totals are only as good as your table: compare them, before the reform, with those that the CNAF publishes.
+
+| Column | Unit | Rule |
+|---|---|---|
+| `household_id` | — | Required. A name or a number, used once |
+| `household_weight` | families | Required, above 0. How many real families the line stands for |
+| `income` | EUR per year | Required. Disposable income of 2019, benefits included |
+| `consumption_units` | units | Required, 1 or more |
+| `income_2017` | EUR per year | Required, 0 or more. Income that the parents declared for 2017: the benefits of 2019 depend on it. It is read as wages, before the allowance of 10% |
+| `part_1` | — | Required, from 0 to 1. Part of the income of the parents that parent 1 has. 1 with one parent |
+| `family_type` | — | Required: `married or PACS`, `unmarried couple` or `one parent` |
+| `age_1`, `age_2` | years | Required, whole numbers. 0 for `age_2` with one parent |
+| `children` | persons | Required, from 1 to 6. Children under 21 |
+| `born_1` to `born_6` | year | Required, whole numbers. Year of birth of each child, 0 without one |
+| `month_1` to `month_6` | month | Required, from 1 to 12. Month of birth of each child, 0 without one |
+| `child_work_1` to `child_work_6` | — | Required. Job of each child: 0 none, 1 with the right to family benefits, 2 paid too much for it |
+
+The benefits are those of 2019, the only year of these reforms. Any other column, such as a region, can group the results.
+
 ## What is refused
 
 The message names the first lines to correct. Nothing is kept until the table is right.
 
-- A required column is missing, or no column gives the energy.
+- A required column is missing, or no column gives what a policy needs: the energy, or the tax income with the tax units.
 - A cell of a column above is empty, or is not a number. An empty cell is never read as zero.
 - A weight is zero or negative, or a quantity of energy is negative.
 - Two lines have the same `household_id`. This often means one line per person: bring each household together on one line.

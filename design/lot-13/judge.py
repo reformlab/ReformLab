@@ -2,17 +2,17 @@
 # Copyright 2026 Lucas Vivier
 """Copy the figures of 2019 that will judge lot 14 from the open files of the CNAF: ``published.csv``.
 
-Run: ``python design/lot-13/judge.py FOLDER``. It downloads into FOLDER what is not there yet (170 MB).
+Run: ``python design/lot-13/judge.py FOLDER``. It downloads nothing: ``data.caf.fr`` closes its files to
+programs in its ``robots.txt``. FOLDER holds them (170 MB); the script names the one that lacks and its page.
 Metropolitan France is the sum of the departments whose code does not start with 97, 98, 99 or XX.
 """
 
 import csv
 import sys
-import urllib.request
 from collections import defaultdict
 from pathlib import Path
 
-URL = "https://data.caf.fr/api/explore/v2.1/catalog/datasets/{}/exports/csv?delimiter=%3B"
+PAGE = "https://data.caf.fr/explore/dataset/{}/"
 YEARLY = {  # file and line of the spending, then of the number of families
     "af": ("dep_tr_nat:437", "ben_tr_nat:493"),
     "cf": ("dep_tr_nat:1029", "ben_tr_nat:287"),
@@ -39,8 +39,7 @@ GROUPS = (  # file, benefit, column of the group, date
 def read(folder: Path, name: str) -> list[dict[str, str]]:
     path = folder / f"caf-{name}" / "data.csv"
     if not path.exists():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        urllib.request.urlretrieve(URL.format(name), path)
+        raise FileNotFoundError(f"put the CSV file of {PAGE.format(name)}, separated by ';', in {path}")
     with path.open(encoding="utf-8-sig", newline="") as file:
         return list(csv.DictReader(file, delimiter=";"))
 

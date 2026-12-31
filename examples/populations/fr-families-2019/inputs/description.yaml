@@ -1,0 +1,450 @@
+# French families with children in 2019. The words of this file are explained in
+# src/reformlab/population/pipeline/__init__.py, and examples/populations/fr_families_2019.py builds it.
+id: fr-families-2019
+title: {en: "French families with children, 2019", fr: "Familles françaises avec enfants, 2019"}
+description:
+  en: >-
+    100,000 families with a child under 21, in mainland France. One row is one family: its parents and its
+    children. It is not a table of households: those without children are not in it. The parents, the year of birth
+    of each child and the jobs are those of a family of the census of 2020, which INSEE publishes. The months of
+    birth, the incomes and what each parent earns are not known for these families: they are made so as to give
+    published tables. When this recipe says "household", it means one of these families.
+  fr: >-
+    100 000 familles avec un enfant de moins de 21 ans, en France métropolitaine. Une ligne est une famille : ses
+    parents et ses enfants. Ce n'est pas une table de ménages : ceux sans enfant n'y sont pas. Les parents, l'année
+    de naissance de chaque enfant et les emplois sont ceux d'une famille du recensement de 2020, que l'INSEE publie.
+    Les mois de naissance, les revenus et ce que gagne chaque parent ne sont pas connus pour ces familles : ils sont
+    faits pour redonner des tableaux publiés. Quand cette recette dit « ménage », il s'agit d'une de ces familles.
+years: [2019]
+
+sources:
+- id: G
+  title: INSEE, recensement de la population 2020, individus localisés au canton-ou-ville
+  url: https://www.insee.fr/fr/statistiques/7706119
+  published: "2023-10-24"
+  downloaded: "2026-12-30"
+  licence: Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)
+  file: "https://static.data.gouv.fr/resources/recensement-de-la-population-fichiers-detail-individus-\
+    localises-au-canton-ou-ville-2020-1/20231023-122841/fd-indcvi-2020.parquet"
+  sha256: f6f79f42b3d27b5e2fd94addafd5473354f6260c80e3829780737769a6fddc38
+  tables: [families_2020.parquet]
+- id: R
+  title: INSEE, Les naissances en 2019, fichier détail de l'état civil
+  url: https://www.insee.fr/fr/statistiques/4768335?sommaire=4768339
+  published: "2021-05-03"
+  downloaded: "2026-12-31"
+  licence: Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)
+  file: https://www.insee.fr/fr/statistiques/fichier/4768335/etatcivil2019_nais2019_csv.zip
+  sha256: 8ad2ddf2f9ce8108b870fb85cb30a049234b245e79081b1592186d4527256ee4
+  tables: [month_1.csv, month_2.csv, month_3.csv, month_4.csv, month_5.csv, month_6.csv]
+- id: H
+  title: INSEE, Filosofi 2019, déciles du revenu disponible par unité de consommation, France métropolitaine
+  url: https://www.insee.fr/fr/statistiques/6036907
+  published: "2022-01-17"
+  downloaded: "2026-12-30"
+  licence: Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)
+  file: https://www.insee.fr/fr/statistiques/fichier/6036907/indic-struct-distrib-revenu-2019-SUPRA_csv.zip
+  sha256: 8d22206f90f9d624e9402940d51fdfa2a6bbbe771b151fc276fe623219dca052
+  tables: [couple_2019.csv, couple_2019_size.csv, alone_2019.csv]
+- id: V
+  title: >-
+    INSEE, Niveau de vie et revenu annuel des individus en 2019, enquête Revenus fiscaux et sociaux, tableaux TI12
+    et TI13
+  url: https://www.insee.fr/fr/statistiques/5651302?sommaire=5651313
+  published: "2021-11-08"
+  downloaded: "2026-12-31"
+  licence: Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)
+  file: https://www.insee.fr/fr/statistiques/fichier/5651302/irsocerfs2019_dd2_excel.zip
+  sha256: 1a5cbf089b208918a7a2499daab0acb02170904946aa47dd34e4b26c74252c07
+  tables: [alone_2017.csv, alone_2019.csv]
+- id: S
+  title: INSEE, Filosofi 2017, déciles du revenu déclaré par unité de consommation, France métropolitaine
+  url: https://www.insee.fr/fr/statistiques/4291712
+  published: "2020-01-23"
+  downloaded: "2026-12-31"
+  licence: Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)
+  file: https://www.insee.fr/fr/statistiques/fichier/4291712/indic-struct-distrib-revenu-2017-SUPRA.zip
+  sha256: 04814280d2ee941d6dc2728c468a07494ce75358758f08957e891bc7a520dd56
+  tables: [couple_2017.csv, couple_2017_size.csv, alone_2017.csv]
+- id: T
+  title: "INSEE, Écarts de revenus au sein des couples, Insee Première 1492, données de 2011"
+  url: https://www.insee.fr/fr/statistiques/1281400
+  published: "2014-03-06"
+  downloaded: "2026-12-31"
+  licence: Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)
+  file: https://www.insee.fr/fr/statistiques/fichier/1281400/ip1492.xls
+  sha256: 213d8cb24268f559601632e7acad33d2eedf880b5062178e37046150cf89fc42
+  tables: [earners.csv, share_1.csv]
+
+assumptions:
+- name: jobs_and_income
+  label:
+    en: Strength of the link between the jobs of the parents and the declared income of 2017
+    fr: Force du lien entre l'emploi des parents et le revenu déclaré de 2017
+  value: 0.5
+  unit: {en: "from -1 to 1", fr: "de -1 à 1"}
+  range: {en: "0.3 to 0.7", fr: "de 0,3 à 0,7"}
+  assumption:
+    en: >-
+      No open file gives the income with the jobs of both parents and the age of the children. What counts is how
+      many parents have a job, at full time or not. The recipe compares the result with the living standards that
+      INSEE publishes by number of jobs.
+    fr: >-
+      Aucun fichier ouvert ne donne le revenu avec l'emploi des deux parents et l'âge des enfants. Ce qui compte est
+      le nombre de parents qui ont un emploi, à temps complet ou non. La recette compare le résultat aux niveaux de
+      vie que l'INSEE publie selon le nombre d'emplois.
+- name: two_years
+  label:
+    en: Strength of the link between the declared income of 2017 and the living standard of 2019
+    fr: Force du lien entre le revenu déclaré de 2017 et le niveau de vie de 2019
+  value: 0.8
+  unit: {en: "from -1 to 1", fr: "de -1 à 1"}
+  range: {en: "0.6 to 0.9", fr: "de 0,6 à 0,9"}
+  assumption:
+    en: >-
+      Family benefits of 2019 depend on the income of 2017. INSEE publishes the deciles of both years, but not the
+      two incomes of one family. The jobs known are those of January 2020: a parent may have had another one in 2017.
+    fr: >-
+      Les prestations familiales de 2019 dépendent du revenu de 2017. L'INSEE publie les déciles des deux années,
+      mais pas les deux revenus d'une même famille. Les emplois connus sont ceux de janvier 2020 : un parent a pu en
+      avoir un autre en 2017.
+- name: work_and_share
+  label:
+    en: Strength of the link between the jobs of two parents and what each one earns
+    fr: Force du lien entre l'emploi des deux parents et ce que gagne chacun
+  value: 0.5
+  unit: {en: "from -1 to 1", fr: "de -1 à 1"}
+  range: {en: "0.3 to 0.7", fr: "de 0,3 à 0,7"}
+  source:
+    en: >-
+      T, figure 1: a woman brings 44 % of the income of the couple when both work full time, 34 % when she works part
+      time, 13 % when only the man works. Of the strengths from 0 to 1 by 0.1, this one comes the closest
+    fr: >-
+      T, figure 1 : une femme apporte 44 % du revenu du couple quand les deux travaillent à temps complet, 34 % quand
+      elle est à temps partiel, 13 % quand seul l'homme travaille. Parmi les forces de 0 à 1 par pas de 0,1, c'est
+      celle qui s'en approche le plus
+  assumption:
+    en: The figures are those of 2011, for all couples of 20 to 59, with or without children.
+    fr: Les chiffres sont ceux de 2011, pour tous les couples de 20 à 59 ans, avec ou sans enfant.
+- name: parents_earn_all
+  label: {en: Who has the income of the family, fr: Qui a le revenu de la famille}
+  value: {en: its parents, fr: ses parents}
+  unit: null
+  range:
+    en: >-
+      Not tested. In the census, 6 % of these families have a child under 21 who works, and 4 % an older one at
+      home who works: their parents have less than this table says
+    fr: >-
+      Non testée. Dans le recensement, 6 % de ces familles ont un enfant de moins de 21 ans qui travaille, et 4 % un
+      enfant plus âgé, resté chez elles, qui travaille : leurs parents ont moins que ce que dit cette table
+  assumption:
+    en: The deciles of INSEE count the income of all the persons of a home, and do not say who has it.
+    fr: Les déciles de l'INSEE comptent le revenu de toutes les personnes d'un logement, sans dire qui l'a.
+- name: income_is_wages
+  label: {en: Where the income of the parents comes from, fr: D'où vient le revenu des parents}
+  value: {en: "all of it from wages", fr: "en totalité de salaires"}
+  unit: null
+  range:
+    en: Not tested. No table used here says what part of the income is wages
+    fr: Non testée. Aucun tableau utilisé ici ne dit quelle part du revenu est faite de salaires
+  assumption:
+    en: >-
+      The deciles do not say where the income comes from. A pension, an unemployment benefit or the profit of a
+      self-employed person is treated as a wage here. So the reduction of 10 % that wages have applies to all of it,
+      and each parent with enough income counts as working: the family then gets the higher income limit of two earners.
+    fr: >-
+      Les déciles ne disent pas d'où vient le revenu. Une pension, une allocation de chômage ou le bénéfice d'un
+      indépendant est donc traité ici comme un salaire. L'abattement de 10 % des salaires s'applique à tout, et
+      chaque parent qui a assez de revenu compte comme s'il travaillait : la famille a alors le plafond relevé pour
+      deux revenus.
+- name: gap_of_2017
+  label:
+    en: Gap between lone parents by number of children in the declared income of 2017, against that of 2019
+    fr: Écart entre parents seuls selon le nombre d'enfants dans le revenu déclaré de 2017, par rapport à 2019
+  value: {en: the same as in 2019, fr: le même qu'en 2019}
+  unit: null
+  range: {en: "no gap, or twice that of 2019", fr: "aucun écart, ou le double de celui de 2019"}
+  assumption:
+    en: >-
+      V, table TI12, gives the median living standard of 2019 of lone parents with 1, 2, 3, and 4 children or more:
+      1.02, 0.92, 0.79 and 0.65 times that of all lone parents in H. No table gives their declared income of 2017, so
+      its deciles are multiplied by the same numbers. This income has no benefits in it, so the true gap is probably
+      wider. Between other families whose two deciles are published, the gap is about 1.5 times as wide in the declared
+      income of 2017 as in the disposable income of 2019, at the median (S and H: couples of 5 persons or more against
+      4, lone parents against couples). So the truth is probably on the side of the double. The value was written before
+      any benefit was computed, and it stays.
+    fr: >-
+      V, tableau TI12, donne le niveau de vie médian de 2019 des parents seuls de 1, 2, 3, et 4 enfants ou plus : 1,02,
+      0,92, 0,79 et 0,65 fois celui de tous les parents seuls dans H. Aucun tableau ne donne leur revenu déclaré de
+      2017 : ses déciles sont donc multipliés par les mêmes nombres. Ce revenu ne comprend pas les prestations, donc
+      l'écart réel est sans doute plus grand. Entre d'autres familles dont les deux déciles sont publiés, l'écart est
+      environ 1,5 fois plus large dans le revenu déclaré de 2017 que dans le revenu disponible de 2019, à la médiane
+      (S et H : couples de 5 personnes ou plus face à 4, parents seuls face aux couples). La vérité est donc sans doute
+      du côté du double. La valeur a été écrite avant tout calcul de prestation, et elle reste.
+- name: spread_of_lone_parents
+  label:
+    en: How the incomes of lone parents spread around the median of their number of children
+    fr: Comment les revenus des parents seuls s'étalent autour de la médiane de leur nombre d'enfants
+  value: {en: "as for all lone parents", fr: "comme pour tous les parents seuls"}
+  unit: null
+  range:
+    en: >-
+      Not tested. In V, the mean is 1.12 times the median for all lone parents, and 1.11, 1.10, 1.08 and 1.08 times by
+      number of children: the largest families are a little closer to each other than here
+    fr: >-
+      Non testée. Dans V, la moyenne vaut 1,12 fois la médiane pour tous les parents seuls, et 1,11, 1,10, 1,08 et 1,08
+      fois selon le nombre d'enfants : les plus grandes familles se ressemblent un peu plus qu'ici
+  assumption:
+    en: V only gives medians and means by number of children, and not deciles.
+    fr: V ne donne que des médianes et des moyennes par nombre d'enfants, et pas de déciles.
+- name: children_at_work
+  label: {en: Children who work, fr: Enfants qui travaillent}
+  value:
+    en: apprentices and part time keep the right to family benefits, full time loses it
+    fr: les apprentis et les temps partiels gardent le droit aux prestations, les temps complets le perdent
+  unit: null
+  range: {en: "all of them keep it, or none", fr: "tous le gardent, ou aucun"}
+  assumption:
+    en: >-
+      A child paid more than 55 % of the minimum wage gives no right any more (articles L. 512-3 and R. 512-2 of the code
+      of social security). The census gives the contract and the time at work of January 2020, and not the pay.
+    fr: >-
+      Un enfant payé plus de 55 % du Smic n'ouvre plus de droit (articles L. 512-3 et R. 512-2 du code de la sécurité
+      sociale). Le recensement donne le contrat et le temps de travail de janvier 2020, pas le salaire.
+- name: responsible_parent
+  label: {en: Parent responsible for the file, fr: Parent responsable du dossier}
+  value:
+    en: "parent 1: the woman in a couple of a woman and a man, the reference person of the census otherwise"
+    fr: "le parent 1 : la femme dans un couple d'une femme et d'un homme, la personne de référence du recensement sinon"
+  unit: null
+  range:
+    en: Not tested. How many couples choose the man is not known. It only changes the results by age of the parent
+    fr: Non testée. On ne sait pas combien de couples choisissent l'homme. Cela ne change que les résultats par âge du parent
+  source:
+    en: >-
+      Article R. 513-1 of the French code of social security: when the couple does not choose, it is the wife or the
+      woman of the couple
+    fr: >-
+      Article R. 513-1 du code de la sécurité sociale : « Si ce droit d'option n'est pas exercé, l'allocataire est
+      l'épouse ou la concubine »
+  assumption:
+    en: All the couples are supposed not to have chosen.
+    fr: On suppose qu'aucun couple n'a fait de choix.
+- name: deciles_of_other_homes
+  label: {en: Homes that the deciles of couples are about, fr: Logements que décrivent les déciles des couples}
+  value:
+    en: "taken for those of the families of this table"
+    fr: "pris pour ceux des familles de cette table"
+  unit: null
+  range:
+    en: >-
+      Not tested. In V, couples with a dependent child have a mean living standard of about 25,200 euros, and 25,500
+      here: 1 % more
+    fr: >-
+      Non testée. Dans V, les couples avec un enfant à charge ont un niveau de vie moyen d'environ 25 200 euros, contre
+      25 500 ici : 1 % de plus
+  assumption:
+    en: >-
+      The deciles of INSEE seem to cover all the homes of couples with children, whatever the age of these. This table
+      only has the families with a child under 21. We did not find the definition of INSEE for these deciles: to verify.
+      For lone parents, only the medians of 2019 do without it: V gives those of parents who have a dependent child.
+      Their income of 2017, which decides the rights of 2019, and the spread of both years still come from the deciles
+      of all lone parents.
+    fr: >-
+      Les déciles de l'INSEE semblent couvrir tous les logements de couples avec enfants, quel que soit l'âge de ceux-ci.
+      Cette table n'a que les familles avec un enfant de moins de 21 ans. Nous n'avons pas trouvé la définition de
+      l'INSEE pour ces déciles : à vérifier. Pour les parents seuls, seules les médianes de 2019 s'en passent : V donne
+      celles des parents qui ont un enfant à charge. Leur revenu de 2017, qui décide des droits de 2019, et l'étalement
+      des deux années viennent encore des déciles de tous les parents seuls.
+- name: months_of_birth
+  label: {en: Months of birth, fr: Mois de naissance}
+  value: {en: "those of 2019, whatever the year of birth", fr: "ceux de 2019, quelle que soit l'année de naissance"}
+  unit: null
+  range:
+    en: Not tested. Each month has 7.3 to 9.0 % of the births
+    fr: Non testée. Chaque mois a entre 7,3 et 9,0 % des naissances
+  assumption:
+    en: >-
+      The census gives the year only. Two children of a family born in the same year are taken to be twins, so they
+      have the same month. Nothing keeps nine months between two other children.
+    fr: >-
+      Le recensement ne donne que l'année. Deux enfants d'une famille nés la même année sont supposés jumeaux : ils
+      ont le même mois. Rien n'impose neuf mois entre deux autres enfants.
+- name: one_home
+  label: {en: Children who live in turn with each parent, fr: Enfants en résidence alternée}
+  value: {en: counted in one home only, fr: comptés dans un seul logement}
+  unit: null
+  range:
+    en: Not tested. INSEE counts about 480,000 of them in 2020. Two families can have a right for the same child
+    fr: Non testée. L'INSEE en compte environ 480 000 en 2020. Deux familles peuvent avoir un droit pour le même enfant
+  source: {en: "INSEE Première 1841, 3 March 2021", fr: "INSEE Première 1841, 3 mars 2021"}
+  assumption:
+    en: The census counts a child where it lives most of the time, and does not say that it also lives elsewhere.
+    fr: Le recensement compte un enfant là où il vit le plus souvent, sans dire qu'il vit aussi ailleurs.
+
+warnings:
+- en: >-
+    One row is a family with children, not a household. Families without children under 21 are not in this table, so
+    it says nothing of all French households, of their tenths, or of a carbon tax.
+  fr: >-
+    Une ligne est une famille avec enfants, pas un ménage. Les familles sans enfant de moins de 21 ans ne sont pas dans
+    cette table : elle ne dit rien de l'ensemble des ménages français, de leurs dixièmes, ni d'une taxe carbone.
+- en: >-
+    The income of each row is made, not observed. This table says how many families have a given income, not which
+    ones.
+  fr: >-
+    Le revenu de chaque ligne est fabriqué, pas observé. Cette table dit combien de familles ont tel revenu, pas
+    lesquelles.
+- en: >-
+    No published figure judges the income of 2017 of lone parents, which decides their benefits of 2019. Read every
+    result of lone parents with its two ends: no gap between them by number of children in 2017 (gap_none), and twice
+    the gap of 2019 (gap_twice).
+  fr: >-
+    Aucun chiffre publié ne juge le revenu de 2017 des parents seuls, qui décide de leurs prestations de 2019. Lire
+    chaque résultat sur les parents seuls avec ses deux bouts : aucun écart entre eux en 2017 selon le nombre d'enfants
+    (gap_none), et le double de l'écart de 2019 (gap_twice).
+- en: >-
+    0.1 % of the families have more than six children under 21: only the six oldest are kept.
+  fr: >-
+    0,1 % des familles ont plus de six enfants de moins de 21 ans : seuls les six plus âgés sont gardés.
+
+names:
+  family_type: {en: Parents, fr: Parents}
+  work_1: {en: "Job of parent 1: 0 none, 1 part time, 2 full time", fr: "Emploi du parent 1 : 0 aucun, 1 temps partiel, 2 temps complet"}
+  work_2: {en: "Job of parent 2: 0 none, 1 part time, 2 full time", fr: "Emploi du parent 2 : 0 aucun, 1 temps partiel, 2 temps complet"}
+  jobs: {en: Parents with a job, fr: Parents qui ont un emploi}
+  work_gap: {en: Work of parent 1 less that of parent 2, fr: Travail du parent 1 moins celui du parent 2}
+  age_1: {en: "Age of parent 1, rounded down to 5 years", fr: "Âge du parent 1, arrondi aux 5 ans inférieurs"}
+  age_2: {en: "Age of parent 2, rounded down to 5 years, 0 without one", fr: "Âge du parent 2, arrondi aux 5 ans inférieurs, 0 sans deuxième parent"}
+  tenure: {en: Tenure, fr: Statut d'occupation}
+  persons: {en: Persons in the family, fr: Personnes de la famille}
+  size: {en: "Persons in the family, 5 for 5 or more", fr: "Personnes de la famille, 5 pour 5 ou plus"}
+  children: {en: Children under 21, fr: Enfants de moins de 21 ans}
+  children_4: {en: "Children under 21, 4 for 4 or more", fr: "Enfants de moins de 21 ans, 4 pour 4 ou plus"}
+  couple_2019: {en: Living standard of couples in 2019, fr: Niveau de vie des couples en 2019}
+  alone_2019: {en: Living standard of lone parents in 2019, fr: Niveau de vie des parents seuls en 2019}
+  living_2019: {en: Living standard in 2019, fr: Niveau de vie en 2019}
+  couple_2017: {en: Declared income of couples in 2017 by consumption unit, fr: Revenu déclaré des couples en 2017 par unité de consommation}
+  alone_2017: {en: Declared income of lone parents in 2017 by consumption unit, fr: Revenu déclaré des parents seuls en 2017 par unité de consommation}
+  declared_2017: {en: Declared income of 2017 by consumption unit, fr: Revenu déclaré de 2017 par unité de consommation}
+  income_2017: {en: Declared income of 2017, fr: Revenu déclaré de 2017}
+  earners: {en: "Who earns: 1 parent 2 only, 2 both, 3 parent 1 only", fr: "Qui gagne : 1 le parent 2 seul, 2 les deux, 3 le parent 1 seul"}
+  share_1: {en: Share of parent 1 when both earn, fr: Part du parent 1 quand les deux gagnent}
+  only_1: {en: Parent 1 earns all in a couple, fr: Le parent 1 gagne tout dans un couple}
+  alone: {en: Only one parent, fr: Un seul parent}
+  part_1: {en: "Part of the income that parent 1 has, from 0 to 1", fr: "Part du revenu qu'a le parent 1, de 0 à 1"}
+  born_1: {en: Year of birth of child 1, fr: Année de naissance de l'enfant 1}
+  born_2: {en: "Year of birth of child 2, 0 without one", fr: "Année de naissance de l'enfant 2, 0 s'il n'existe pas"}
+  born_3: {en: "Year of birth of child 3, 0 without one", fr: "Année de naissance de l'enfant 3, 0 s'il n'existe pas"}
+  born_4: {en: "Year of birth of child 4, 0 without one", fr: "Année de naissance de l'enfant 4, 0 s'il n'existe pas"}
+  born_5: {en: "Year of birth of child 5, 0 without one", fr: "Année de naissance de l'enfant 5, 0 s'il n'existe pas"}
+  born_6: {en: "Year of birth of child 6, 0 without one", fr: "Année de naissance de l'enfant 6, 0 s'il n'existe pas"}
+  month_1: {en: Month of birth of child 1, fr: Mois de naissance de l'enfant 1}
+  month_2: {en: Month of birth of child 2, fr: Mois de naissance de l'enfant 2}
+  month_3: {en: Month of birth of child 3, fr: Mois de naissance de l'enfant 3}
+  month_4: {en: Month of birth of child 4, fr: Mois de naissance de l'enfant 4}
+  month_5: {en: Month of birth of child 5, fr: Mois de naissance de l'enfant 5}
+  month_6: {en: Month of birth of child 6, fr: Mois de naissance de l'enfant 6}
+  child_work_1: {en: "Job of child 1: 0 none, 1 with the right to benefits, 2 paid too much for it", fr: "Emploi de l'enfant 1 : 0 aucun, 1 avec le droit aux prestations, 2 trop payé pour l'avoir"}
+  child_work_2: {en: "Job of child 2: 0 none, 1 with the right to benefits, 2 paid too much for it", fr: "Emploi de l'enfant 2 : 0 aucun, 1 avec le droit aux prestations, 2 trop payé pour l'avoir"}
+  child_work_3: {en: "Job of child 3: 0 none, 1 with the right to benefits, 2 paid too much for it", fr: "Emploi de l'enfant 3 : 0 aucun, 1 avec le droit aux prestations, 2 trop payé pour l'avoir"}
+  child_work_4: {en: "Job of child 4: 0 none, 1 with the right to benefits, 2 paid too much for it", fr: "Emploi de l'enfant 4 : 0 aucun, 1 avec le droit aux prestations, 2 trop payé pour l'avoir"}
+  child_work_5: {en: "Job of child 5: 0 none, 1 with the right to benefits, 2 paid too much for it", fr: "Emploi de l'enfant 5 : 0 aucun, 1 avec le droit aux prestations, 2 trop payé pour l'avoir"}
+  child_work_6: {en: "Job of child 6: 0 none, 1 with the right to benefits, 2 paid too much for it", fr: "Emploi de l'enfant 6 : 0 aucun, 1 avec le droit aux prestations, 2 trop payé pour l'avoir"}
+values:
+  family_type:
+    married or PACS: {en: couple married or with a PACS, fr: couple marié ou pacsé}
+    unmarried couple: {en: couple neither married nor with a PACS, fr: couple ni marié ni pacsé}
+    one parent: {en: one parent, fr: parent seul}
+  tenure:
+    owner: {en: owner, fr: propriétaire}
+    social tenant: {en: social tenant, fr: locataire du parc social}
+    private tenant: {en: private tenant, fr: locataire du parc privé}
+    free of charge: {en: free of charge, fr: logé gratuitement}
+
+start:
+  file: families_2020.parquet
+  weight: weight
+  rows: 100000
+  sorted_by: [family_type, children, work_1, work_2, born_1, born_2, born_3, age_1]
+steps:
+# When each child was born
+- {add: month_1, tables: [month_1.csv]}
+- {add: month_2, when: {children: {min: 2}}, tables: [month_2.csv]}
+- {add: month_3, when: {children: {min: 3}}, tables: [month_3.csv]}
+- {add: month_4, when: {children: {min: 4}}, tables: [month_4.csv]}
+- {add: month_5, when: {children: {min: 5}}, tables: [month_5.csv]}
+- {add: month_6, when: {children: {min: 6}}, tables: [month_6.csv]}
+# The deciles of INSEE count persons. Those by size also count other homes: from four persons, most are couples
+# with children, so they are used for couples only
+- {band: size, of: persons, classes: {1: 1, 2: 2, 3: 3, 4: 4, 5: 5}}
+# For lone parents, each number of children has the deciles of all of them, brought to its own median
+- {band: children_4, of: children, classes: {1: 1, 2: 2, 3: 3, 4: 4}}
+# The income that the rights of 2019 depend on
+- add: couple_2017
+  when: {family_type: [married or PACS, unmarried couple]}
+  tables: [couple_2017.csv, couple_2017_size.csv]
+  partial: [couple_2017_size.csv]
+  counted: persons
+  shape: logistic
+  link: {to: jobs, strength: jobs_and_income}
+- add: alone_2017
+  when: {family_type: one parent}
+  tables: [alone_2017.csv]
+  separately_by: children_4
+  counted: persons
+  shape: logistic
+  link: {to: jobs, strength: jobs_and_income}
+- {mix: declared_2017, of: {couple_2017: 1, alone_2017: 1}}
+- {amount: income_2017, multiply: [declared_2017, consumption_units]}
+# The income that says how well off a family is in 2019
+- add: couple_2019
+  when: {family_type: [married or PACS, unmarried couple]}
+  tables: [couple_2019.csv, couple_2019_size.csv]
+  partial: [couple_2019_size.csv]
+  counted: persons
+  shape: logistic
+  link: {to: declared_2017, strength: two_years}
+- add: alone_2019
+  when: {family_type: one parent}
+  tables: [alone_2019.csv]
+  separately_by: children_4
+  counted: persons
+  shape: logistic
+  link: {to: declared_2017, strength: two_years}
+- {mix: living_2019, of: {couple_2019: 1, alone_2019: 1}}
+- {amount: income, multiply: [living_2019, consumption_units]}
+# Who earns it: in most couples parent 1 is the woman
+- {mix: work_gap, of: {work_1: 1, work_2: -1}}
+- add: earners
+  when: {family_type: [married or PACS, unmarried couple]}
+  tables: [earners.csv]
+  link: {to: work_gap, strength: work_and_share}
+- add: share_1
+  when: {earners: 2}
+  tables: [share_1.csv]
+  link: {to: work_gap, strength: work_and_share}
+- {amount: only_1, when: {earners: 3}}
+- {amount: alone, when: {family_type: one parent}}
+- {mix: part_1, of: {share_1: 1, only_1: 1, alone: 1}}
+
+rules:
+- name: {en: "Children 1 and 2 of the same year are twins", fr: "Les enfants 1 et 2 de la même année sont jumeaux"}
+  when: {children: {min: 2}, born_2: {min: born_1, max: born_1}}
+  must: {month_2: {min: month_1, max: month_1}}
+- name: {en: "Children 2 and 3 of the same year are twins", fr: "Les enfants 2 et 3 de la même année sont jumeaux"}
+  when: {children: {min: 3}, born_3: {min: born_2, max: born_2}}
+  must: {month_3: {min: month_2, max: month_2}}
+- name: {en: "Children 3 and 4 of the same year are twins", fr: "Les enfants 3 et 4 de la même année sont jumeaux"}
+  when: {children: {min: 4}, born_4: {min: born_3, max: born_3}}
+  must: {month_4: {min: month_3, max: month_3}}
+- name: {en: "Children 4 and 5 of the same year are twins", fr: "Les enfants 4 et 5 de la même année sont jumeaux"}
+  when: {children: {min: 5}, born_5: {min: born_4, max: born_4}}
+  must: {month_5: {min: month_4, max: month_4}}
+- name: {en: "Children 5 and 6 of the same year are twins", fr: "Les enfants 5 et 6 de la même année sont jumeaux"}
+  when: {children: {min: 6}, born_6: {min: born_5, max: born_5}}
+  must: {month_6: {min: month_5, max: month_5}}
+
+columns: [income, consumption_units, income_2017, part_1, family_type, age_1, age_2, work_1, work_2, tenure, persons,
+  children, born_1, born_2, born_3, born_4, born_5, born_6, month_1, month_2, month_3, month_4, month_5, month_6,
+  child_work_1, child_work_2, child_work_3, child_work_4, child_work_5, child_work_6]

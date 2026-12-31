@@ -36,6 +36,7 @@ from reformlab.templates.packs import load_template
 from reformlab.templates.portfolios.portfolio import PolicyPortfolio
 from reformlab.templates.schema import CarbonTaxParameters, PolicyConfig, TaxBenefitParameters
 from reformlab.templates.tax_benefit import TAX_PARAMETERS
+from reformlab.text import Refusal
 from tests.acceptance.test_screen_answers import FIXTURES, check_recorded_answers
 from tests.assistant import ask
 from tests.tax_households import STUDY, tax_households
@@ -56,7 +57,7 @@ def _compute(
     [
         (_HOUSEHOLDS, _CUT, 2019, "Choose a population of tax households"),
         (tax_households(), CarbonTaxParameters(rate_schedule={2019: 44.6}), 2019, "not the fuels they burn"),
-        (tax_households(), _CUT, 2026, "The income tax of 2026 is not simulated"),
+        (tax_households(), _CUT, 2026, "income tax is not simulated in 2026"),
         (tax_households(situation=["divorced"] * 9), _CUT, 2019, "'divorced'.*single, couple, widowed"),
     ],
 )
@@ -87,7 +88,7 @@ def test_a_reform_is_not_put_with_another_policy() -> None:
     tax = PolicyConfig(policy=CarbonTaxParameters(rate_schedule={2019: 44.6}), name="tax")
     cut = PolicyConfig(policy=_CUT, name="cut")
     assert PolicyPortfolio("alone", (cut,)).policy_count == 1
-    with pytest.raises(PolicyError, match="their effects do not add up"):
+    with pytest.raises(Refusal, match="do not add up"):
         PolicyPortfolio("both", (cut, tax))
 
 
@@ -233,10 +234,11 @@ def test_a_user_simulates_the_cut_of_2020_and_reads_its_effects(api: TestClient)
     assert (about["unit"], about["tenths_by"], about["compared_with"]) == (
         "tax_household",
         "income_per_part",
-        "tax_law",
+        "law_before",
     )
     cost, winners = -data["budget"][0], data["winners"][0]
     assert about["official_cost"]["amount"] == 5_040e6
+    assert about["official_cost"]["losers"]["en"].startswith("Not real")
     assert about["official_cost"]["gap"] == pytest.approx(cost / 5_040e6 - 1)
     assert cost == pytest.approx(5_040e6 * 1.094, rel=0.001)  # 9.4 % above the report
     assert winners == pytest.approx(16.877e6, rel=0.10)

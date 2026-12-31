@@ -6,12 +6,15 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it } from "vitest";
 
+import type { TenthsBy } from "@/api/types";
 import App from "@/App";
 import { AppProvider } from "@/contexts/AppContext";
 import type { Language } from "@/language";
 import { en } from "@/language/en";
+import benefitsAnswers from "../fixtures/benefits-answers.json";
 import reformAnswers from "../fixtures/reform-answers.json";
 import answers from "../fixtures/server-answers.json";
+import voucherAnswers from "../fixtures/voucher-answers.json";
 import { answer, click, openApp } from "../open-app";
 
 /** Words that only one of the two languages has. */
@@ -66,6 +69,7 @@ const chooseFirst = async () => {
   await userEvent.click((await screen.findAllByRole("button", { name: en.populations.choose }))[0]);
   await go("#run");
 };
+const TENTHS_BY = answers["POST /api/indicators/effects"].metadata.tenths_by as TenthsBy;
 const PAGES: Record<string, () => Promise<unknown>> = {
   "the login page": async () => { render(<AppProvider><App /></AppProvider>); },
   "the first page": () => openApp(),
@@ -75,8 +79,24 @@ const PAGES: Record<string, () => Promise<unknown>> = {
   },
   "the values of a reform": async () => {
     await openApp("#policies");
-    await click(en.policies.kinds.tax_benefit);
+    await click("Income tax");
     await click("Add Income tax cut of 2020 (France)");
+  },
+  "the values of a reform of family benefits": async () => {
+    await openApp("#policies");
+    await click("Family benefits");
+    await click("Add Reform of family benefits");
+  },
+  "the values of an energy voucher": async () => {
+    await openApp("#policies");
+    await click("Energy voucher");
+    await click("Add Energy voucher (chèque énergie)");
+    openAll();
+    fireEvent.change(screen.getByLabelText("4th ceiling"), { target: { value: "12000" } });
+  },
+  "the choices of a run with an energy voucher": async () => {
+    await PAGES["the values of an energy voucher"]();
+    await go("#run");
   },
   "the choices of a run on tax households": async () => {
     await PAGES["the values of a reform"]();
@@ -115,8 +135,31 @@ const PAGES: Record<string, () => Promise<unknown>> = {
     await screen.findByText(en.equipment.leftOut);
     await screen.findByText(en.details.started);
   },
+  ...Object.fromEntries((["effect", "winners", "share", "spread", "distribution", "points", "budget"] as const).map((look) => [
+    `the view "${en.views.looks[look]}" of a run`,
+    async () => {
+      await openApp("#results/run-1");
+      await userEvent.selectOptions(await screen.findByLabelText(en.views.look), en.views.looks[look]);
+      await screen.findByRole("heading", { name: en.views.questions[look](false, TENTHS_BY) });
+      await click(en.charts.figures);
+    },
+  ])),
   "the results of a reform": async () => {
     answer(reformAnswers);
+    await openApp("#results/run-1");
+    await screen.findByText(en.effects.whereRange);
+    openAll();
+    await screen.findByText(en.details.started);
+  },
+  "the results of a reform of family benefits": async () => {
+    answer(benefitsAnswers);
+    await openApp("#results/run-1");
+    await screen.findByText(en.effects.whereRange);
+    openAll();
+    await screen.findByText(en.details.started);
+  },
+  "the results of an energy voucher": async () => {
+    answer(voucherAnswers);
     await openApp("#results/run-1");
     await screen.findByText(en.effects.whereRange);
     openAll();

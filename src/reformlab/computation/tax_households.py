@@ -4,24 +4,22 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from dataclasses import asdict
 from typing import Any
 
 import numpy as np
 import pyarrow as pa
 
 from reformlab.computation.exceptions import ApiMappingError
+from reformlab.computation.law_reforms import comparison
 from reformlab.computation.types import PopulationData
 from reformlab.data.weights import TAX_PARTS, numbers
-from reformlab.templates.carbon_tax.current_law import COMPARISON_POINT
-from reformlab.templates.tax_benefit import INCOME_YEAR, TAX_PARAMETERS
+from reformlab.templates.schema import LawReform
+from reformlab.templates.tax_benefit import INCOME_YEAR
 from reformlab.text import Text, number
 
 _SITUATIONS = {"single": "celibataire", "couple": "marie", "widowed": "veuf"}
 _BOXES = ("L", "P", "S", "T", "W")
 _OPTIONAL = {"gifts": "f7uf", "care_home": "f7cd", "school_reduction": "reduction_enfants_scolarises"}
-_SHOWN = ("name", "label", "unit", "in_force")
 # What the words mean on a table of tax households: for the manifest of a run and the recipe of a population
 TAX_HOUSEHOLD = Text(
     "Results are in tax households, the persons on one tax declaration, not in households: two partners who "
@@ -39,6 +37,27 @@ REFERENCE_INCOME = Text(
 )
 # The law only looks at which side of 18 and 65 an age is
 _CHILD, _ADULT_CHILD, _DECLARANT, _RETIRED = 10, 20, 45, 75
+
+
+def refuse_rows(name: Text) -> ApiMappingError:
+    """Say why the reform *name* cannot be shown on rows that are not tax households."""
+    return ApiMappingError(
+        Text(
+            "This population cannot show a reform of the income tax",
+            "Cette population ne permet pas de simuler une réforme de l'impôt sur le revenu",
+        ),
+        Text(
+            f"'{name.en}' changes what each tax declaration pays, and the rows of this population are "
+            "households: nothing says who declares with whom, nor their wages and pensions",
+            f"« {name.fr} » change ce que paie chaque déclaration de revenus, et les lignes de cette "
+            "population sont des ménages : rien ne dit qui déclare avec qui, ni les salaires et les "
+            "pensions",
+        ),
+        Text(
+            "Choose a population of tax households, or a carbon tax",
+            "Choisissez une population de foyers fiscaux, ou une taxe carbone",
+        ),
+    )
 
 
 def as_openfisca_reads_it(households: pa.Table, year: int) -> PopulationData:
@@ -135,43 +154,16 @@ def check_income_and_parts(households: pa.Table, computed: pa.Table) -> None:
             )
 
 
-def with_changes(law: Any, changes: Mapping[str, float], year: int) -> Any:
-    """Return the same law with other values of some parameters for the year."""
-    from openfisca_core.periods import period
-    from openfisca_core.reforms import Reform
-
-    def change(parameters: Any) -> Any:
-        for name, value in changes.items():
-            node = parameters
-            for part in TAX_PARAMETERS[name].path.split("."):
-                key, _, rank = part.partition("[")
-                node = getattr(node, key)
-                node = node.brackets[int(rank[:-1])] if rank else node
-            node.update(period=period(year), value=value)
-        return parameters
-
-    class Changed(Reform):  # type: ignore[misc]
-        def apply(self) -> None:
-            self.modify_parameters(modifier_function=change)
-
-    return Changed(law)
-
-
-def assumptions(changes: Mapping[str, float]) -> dict[str, Any]:
+def assumptions(reform: LawReform) -> dict[str, Any]:
     """Return what the manifest must say of a reform: the comparison, and what the words mean here."""
     return {
-        COMPARISON_POINT: {
-            "point": "tax_law",
-            "law": Text(
+        **comparison(
+            reform,
+            Text(
                 f"French income tax on the incomes of {INCOME_YEAR}, on the same tax households",
                 f"Impôt sur le revenu de {INCOME_YEAR}, pour les mêmes foyers fiscaux",
             ),
-            "changes": [
-                {key: value for key, value in asdict(TAX_PARAMETERS[name]).items() if key in _SHOWN}
-                | {"new_value": value}
-                for name, value in changes.items()
-            ],
-        },
+        ),
         "tax_reform.unit": TAX_HOUSEHOLD,
         "tax_reform.income": REFERENCE_INCOME,
         "tax_reform.tax": Text(

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""Public Python API: run a carbon tax, a reform of the income tax, or several policies together.
+"""Public Python API: run one policy, or several together.
 
 ``run_scenario`` and ``run_policy_set`` end in the same function, ``_simulate``, which runs
 the orchestrator year by year and writes the manifest.
@@ -12,7 +12,7 @@ import logging
 import os
 import uuid
 import warnings
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, fields, replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -29,7 +29,9 @@ if TYPE_CHECKING:
     from reformlab.governance.manifest import AssumptionEntry
     from reformlab.governance.memory import MemoryEstimate
     from reformlab.interfaces.errors import SimulationError
+    from reformlab.investment import InvestmentRun
     from reformlab.orchestrator.runner import Step, StepError, YearState
+    from reformlab.templates.current_law import ComparisonPoint
     from reformlab.templates.portfolios.portfolio import PolicyPortfolio
     from reformlab.templates.schema import PolicyParameters, Scenario
 
@@ -224,6 +226,7 @@ def run_scenario(
     if policy.policy_type:
         recorded["policy_type"] = policy.policy_type
     population = population or _load_population_data(scenario.population_path)
+    _check_population([policy], population)
     check_group_by(population.tables.get("default"), group_by)
     adapter = adapter or create_adapter()
     computation = policy_step(adapter, population, PolicyConfig(policy=policy, name=scenario.template_name))
@@ -277,6 +280,7 @@ def run_policy_set(
     )
     memory_warnings = _check_before_run(scenario, skip_memory_check)
     population = _load_population_data(population_path)
+    _check_population([config.policy for config in portfolio.policies], population)
     check_group_by(population.tables.get("default"), group_by)
     computation = policy_set_step(adapter, population, portfolio)
     found = [*memory_warnings, *population.metadata.get("warnings", [])]
@@ -328,50 +332,52 @@ def compare_with_current_law(
     *,
     population_path: Path | None,
     seed: int | None = None,
-    rate: float | None = None,
+    laws: Sequence[PolicyParameters] = (),
 ) -> SimulationResult:
-    """Add to a run of carbon taxes what the same households have under current law.
+    """Add to a run what the same households have under current law.
 
-    Current law is simulated for the same years and the same population. The panel gets
-    a column, the disposable income under current law, and the manifest says that the
+    Current law is simulated for the same types of policy, the same years and the same population.
+    The panel gets a column, the disposable income under current law, and the manifest says that the
     effects are compared with it. A run without the income of households before and after
     the policy has no effect to compare: it comes back unchanged. So does a reform of the income
     tax: it is always compared with the law of its year.
 
-    ``rate`` is the one in force, in EUR per tonne of CO2, unless an earlier run is reproduced.
+    ``laws`` are those in force, unless an earlier run is reproduced with its own.
     """
+    import pyarrow.compute as pc
+
     from reformlab.interfaces.errors import SimulationError
     from reformlab.orchestrator.panel import PanelOutput
-    from reformlab.templates.carbon_tax.current_law import (
+    from reformlab.templates.current_law import (
         CURRENT_LAW_INCOME,
-        CURRENT_LAW_RATE,
         comparison_entry,
         comparison_point,
-        current_law,
+        given_by_law,
+        law_in_force,
     )
-    from reformlab.templates.policy_format import policy_to_dict
+    from reformlab.templates.portfolios.portfolio import PolicyPortfolio
+    from reformlab.templates.schema import PolicyConfig
 
     keys = ("household_id", "year")
-    if result.kept is None or comparison_point(result.manifest.assumptions) == "tax_law":
+    if result.kept is None or comparison_point(result.manifest.assumptions) == "law_before":
         return result
     need = Text("The comparison with current law", "La comparaison avec la loi actuelle")
     panel = result.households(need).table
     if not {*keys, "income", "disposable_income"} <= set(panel.column_names):
         return result
 
-    rate = CURRENT_LAW_RATE if rate is None else rate
     years = sorted(result.yearly_states)
-    law = run_scenario(
-        ScenarioConfig(
-            template_name="current-law",
-            policy=policy_to_dict(current_law(years, rate)),
-            policy_type="carbon_tax",
-            start_year=years[0],
-            end_year=years[-1],
-            population_path=population_path,
-            seed=seed,
-        ),
-        adapter=adapter,
+    policy = result.manifest.policy
+    types = [recorded.get("policy_type", "") for recorded in policy.get("policies", [policy])]
+    laws = laws or law_in_force(types, years)
+    in_force = tuple(PolicyConfig(law, f"{law.policy_type} in force") for law in laws)
+    law = run_policy_set(
+        PolicyPortfolio("current-law", in_force),
+        adapter or create_adapter(),
+        start_year=years[0],
+        end_year=years[-1],
+        population_path=population_path,
+        seed=seed,
         skip_memory_check=True,
     )
     law_panel = law.panel_output.table if law.panel_output else None
@@ -386,19 +392,68 @@ def compare_with_current_law(
                 "Elle n'a pas pu être calculée pour les mêmes ménages",
             ),
             Text(
-                "Run the simulation again, or compare with no carbon tax",
-                "Relancez la simulation, ou comparez avec l'absence de taxe carbone",
+                "Run the simulation again, or compare with the absence of these policies",
+                "Relancez la simulation, ou comparez avec l'absence de ces politiques",
             ),
             status_code=500,
         )
     panel = panel.append_column(CURRENT_LAW_INCOME, law_panel.column("disposable_income"))
-    assumptions = [*result.manifest.assumptions, comparison_entry("current_law", rate)]
+    for one in laws:  # what each gives, below zero for a tax. Several laws each have their own income
+        alone = f"{one.policy_type}_disposable_income" if len(laws) > 1 else "disposable_income"
+        given = pc.subtract(law_panel[alone], law_panel["income"])
+        panel = panel.append_column(given_by_law(one.policy_type), given)
+    assumptions = [*result.manifest.assumptions, comparison_entry(laws)]
     return replace(
         result,
         panel_output=PanelOutput(panel),
         manifest=replace(result.manifest, assumptions=assumptions),
         groups=None,  # they were made without this income
     )
+
+
+def run_with_decisions(
+    simulate: Callable[[ComputationAdapter], SimulationResult],
+    investment: InvestmentRun,
+    adapter: ComputationAdapter,
+    *,
+    population_path: Path | None,
+    seed: int | None = None,
+    compare_with: ComparisonPoint = "current_law",
+    laws: Sequence[PolicyParameters] = (),
+) -> SimulationResult:
+    """Run policies while households decide what they buy, and say what their reaction changes.
+
+    The policies are simulated twice: with what households then decide, and as if they still decided as under
+    current law. The effect is the sum of the two parts, see ``indicators.effects``.
+
+    Args:
+        simulate: Runs the policies with the adapter that it receives: ``run_policy_set``, for example.
+        investment: The decisions, with the policies, the households and the years of ``simulate``.
+        laws: See ``compare_with_current_law``.
+    """
+    from reformlab.orchestrator.panel import PanelOutput
+    from reformlab.templates.current_law import UNCHANGED_INCOME, comparison_entry
+
+    entry = investment.entry  # a decision that cannot be used stops here, before the run
+    after, before = investment.adapters(adapter)
+    result, unchanged = simulate(after), simulate(before)
+    need = Text("The effect of what households decide", "L'effet de ce que les ménages décident")
+    panel, other = (run.households(need).table for run in (result, unchanged))
+    panel = panel.append_column(UNCHANGED_INCOME, other.column("disposable_income"))
+    for name, values in investment.aid_received().items():
+        panel = panel.append_column(name, [values])
+    assumptions = [*result.manifest.assumptions, entry]
+    if compare_with == "none":
+        assumptions.append(comparison_entry())
+    result = replace(
+        result,
+        panel_output=PanelOutput(panel),
+        manifest=replace(result.manifest, assumptions=assumptions),
+        groups=None,
+    )
+    if compare_with == "none":
+        return result
+    return compare_with_current_law(result, before, population_path=population_path, seed=seed, laws=laws)
 
 
 def _simulate(
@@ -693,6 +748,24 @@ def load_population(path: Path | str) -> PopulationData:
         tables={"default": table.households},
         metadata={"source": str(path), "warnings": list(table.warnings)},
     )
+
+
+def _check_population(policies: Sequence[PolicyParameters], population: PopulationData) -> None:
+    """Refuse what the recipe of the population says that it cannot answer about these policies."""
+    from reformlab.population.library import DATA_FILES, RECIPE_FILE, read_recipe, refuse_policy
+    from reformlab.templates.energy_voucher import check_population
+    from reformlab.templates.household_policies import POLICIES
+    from reformlab.templates.schema import EnergyVoucherParameters
+
+    data = Path(str(population.metadata.get("source", "")))
+    if data.name not in DATA_FILES or not (data.parent / RECIPE_FILE).is_file():
+        return
+    recipe = read_recipe(data.parent)
+    for policy in policies:
+        if policy.policy_type in POLICIES:
+            refuse_policy(recipe, policy.policy_type, POLICIES[policy.policy_type].name)
+        if isinstance(policy, EnergyVoucherParameters):
+            check_population(policy.changes, recipe)
 
 
 def _load_population_data(path: Path | None) -> PopulationData:

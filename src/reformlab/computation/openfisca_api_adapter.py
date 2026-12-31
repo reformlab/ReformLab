@@ -1,13 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""The computation engine: carbon taxes on households, taxes and benefits with OpenFisca.
+"""The computation engine: formulas on households, taxes and benefits with OpenFisca.
 
-Three kinds of population:
+Four kinds of population:
 
-- **one row per household**, under the name ``default``: a carbon tax is computed by
-  ``templates/carbon_tax/compute.py``, without OpenFisca.
+- **one row per household**, under the name ``default``: a formula of
+  ``templates/household_policies.py`` computes the policy, without OpenFisca.
 - **one row per tax household**, under the same name and with ``tax_parts``: OpenFisca computes
   the income tax twice, with the law in force and with the changes of a reform.
+- **one row per family with children**, under the same name and with ``born_1``: OpenFisca computes
+  four family benefits twice, in the same way.
 - **persons**, in a table named after the persons of OpenFisca (``individu``): OpenFisca
   computes current law. The columns ``famille_id`` and ``famille_role``, and the same for
   ``foyer_fiscal`` and ``menage``, say who belongs together; without any of them, each
@@ -22,27 +24,26 @@ from __future__ import annotations
 import difflib
 import gc
 import importlib.metadata
-from collections.abc import Collection, Mapping
+from collections.abc import Collection
 from concurrent.futures import ThreadPoolExecutor
+from functools import reduce
 from typing import Any
 
 import numpy as np
 import pyarrow as pa
 import pyarrow.compute as pc
 
+from reformlab.computation import families as of_families
+from reformlab.computation import tax_households as of_tax_households
 from reformlab.computation.exceptions import ApiMappingError, EngineNotInstalledError
-from reformlab.computation.tax_households import (
-    as_openfisca_reads_it,
-    assumptions,
-    check_income_and_parts,
-    with_changes,
-)
+from reformlab.computation.law_reforms import refuse_year, with_changes
 from reformlab.computation.types import ComputationResult, PopulationData
-from reformlab.data.weights import TAX_PARTS, unit_of
+from reformlab.data.weights import DECLARED_INCOME, TAX_PARTS, unit_of
 from reformlab.population.table import check_table
-from reformlab.templates.carbon_tax.current_law import CURRENT_LAW_INCOME
-from reformlab.templates.schema import PolicyConfig, TaxBenefitParameters
-from reformlab.templates.tax_benefit import INCOME_YEAR
+from reformlab.templates.current_law import CURRENT_LAW_INCOME, given_by_law
+from reformlab.templates.family_benefits import BENEFITS
+from reformlab.templates.household_policies import POLICIES
+from reformlab.templates.schema import FamilyBenefitsParameters, LawReform, PolicyConfig, TaxBenefitParameters
 from reformlab.text import Text, Written, in_both, listed, said
 
 # OpenFisca adds up these periods to give the amount of a year.
@@ -50,8 +51,8 @@ _SHORTER_THAN_A_YEAR = ("month", "week", "weekday", "day")
 # The income tax of France takes about 1 GB, which the system keeps for the thread that used it. A server
 # answers each request in its own thread: computed there, two ranges asked together held 2.6 GB, not 1.6
 _ONE_AT_A_TIME = ThreadPoolExecutor(1, "openfisca")
-CANNOT_BE_COMPUTED = Text("The carbon tax cannot be computed", "La taxe carbone ne peut pas être calculée")
-KEEP_CARBON_TAXES = Text("Keep only carbon taxes", "Ne gardez que des taxes carbone")
+_FAMILIES_AT_ONCE = 25_000  # about 1 GB. OpenFisca holds twelve months of each variable
+CANNOT_BE_COMPUTED = Text("A policy cannot be computed", "Une politique ne peut pas être calculée")
 
 
 class OpenFiscaApiAdapter:
@@ -97,18 +98,17 @@ class OpenFiscaApiAdapter:
                 Text("Give a year such as 2026", "Donnez une année comme 2026"),
             )
         households = population.tables.get("default")
-        if households is not None and isinstance(policy.policy, TaxBenefitParameters):
-            return self._tax_reform(households, policy.name, policy.policy, period)
+        if households is not None and isinstance(policy.policy, LawReform):
+            return self._law_reform(households, policy.name, policy.policy, period)
+        if households is not None and unit_of(households.column_names) == "family":
+            raise of_families.refuse_policy(in_both(policy.name))
         if households is not None:
-            return self._carbon_tax(households, policy, period)
+            return self._on_households(households, policy, period)
         return self._current_law(population, policy, period)
 
-    def _carbon_tax(self, households: pa.Table, policy: PolicyConfig, year: int) -> ComputationResult:
-        from reformlab.templates.carbon_tax import simulate_household_carbon_tax
-        from reformlab.templates.schema import CarbonTaxParameters
-
-        name = in_both(policy.name)
-        if unit_of(households.column_names) == "tax_household":
+    def _on_households(self, households: pa.Table, policy: PolicyConfig, year: int) -> ComputationResult:
+        type_, name = policy.policy.policy_type, in_both(policy.name)
+        if type_ == "carbon_tax" and unit_of(households.column_names) == "tax_household":
             raise ApiMappingError(
                 Text(
                     "This population cannot pay a carbon tax",
@@ -125,17 +125,19 @@ class OpenFiscaApiAdapter:
                     "Choisissez une population de ménages, ou une réforme de l'impôt sur le revenu",
                 ),
             )
-        if not isinstance(policy.policy, CarbonTaxParameters):
+        formula = POLICIES[type_].formula if type_ in POLICIES else None
+        if formula is None:
+            computed = listed([about.name for about in POLICIES.values() if about.formula])
             raise ApiMappingError(
                 Text(f"'{name.en}' cannot be simulated", f"« {name.fr} » ne peut pas être simulée"),
                 Text(
-                    "Only the carbon tax is computed on a population with one row per household",
-                    "Seule la taxe carbone est calculée sur une population avec une ligne par ménage",
+                    f"On a population with one row per household, ReformLab computes: {computed.en}",
+                    f"Sur une population avec une ligne par ménage, ReformLab calcule : {computed.fr}",
                 ),
-                KEEP_CARBON_TAXES,
+                Text("Keep only these policies", "Ne gardez que ces politiques"),
             )
         try:
-            output, assumptions = simulate_household_carbon_tax(households, policy.policy, year)
+            output, assumptions = formula(households, policy.policy, year)
         except ValueError as exc:
             why = said(exc)
             raise ApiMappingError(
@@ -157,88 +159,107 @@ class OpenFiscaApiAdapter:
             },
         )
 
-    def _tax_reform(
-        self, households: pa.Table, name: Written, reform: TaxBenefitParameters, year: int
+    def _law_reform(
+        self, households: pa.Table, name: Written, reform: LawReform, year: int
     ) -> ComputationResult:
-        """Compute the income tax with the law in force, then with the changes, on the same incomes."""
-        if unit_of(households.column_names) != "tax_household":
-            raise ApiMappingError(
-                Text(
-                    "This population cannot show a reform of the income tax",
-                    "Cette population ne permet pas de simuler une réforme de l'impôt sur le revenu",
-                ),
-                Text(
-                    f"'{in_both(name).en}' changes what each tax declaration pays, and the rows of this "
-                    "population are households: nothing says who declares with whom, nor their wages and "
-                    "pensions",
-                    f"« {in_both(name).fr} » change ce que paie chaque déclaration de revenus, et les lignes "
-                    "de cette population sont des ménages : rien ne dit qui déclare avec qui, ni les "
-                    "salaires et les pensions",
-                ),
-                Text(
-                    "Choose a population of tax households, or a carbon tax",
-                    "Choisissez une population de foyers fiscaux, ou une taxe carbone",
-                ),
-            )
-        if year != INCOME_YEAR:
-            raise ApiMappingError(
-                Text(
-                    f"The income tax of {year} is not simulated",
-                    f"L'impôt sur le revenu de {year} n'est pas simulé",
-                ),
-                Text(
-                    f"The incomes and the law are those of {INCOME_YEAR}, and nothing says how they change "
-                    "in other years",
-                    f"Les revenus et la loi sont ceux de {INCOME_YEAR}, et rien ne dit comment ils changent "
-                    "les autres années",
-                ),
-                Text(
-                    f"Simulate {INCOME_YEAR} alone: it is the first year and the last one",
-                    f"Ne simulez que {INCOME_YEAR} : c'est la première année et la dernière",
-                ),
-            )
+        """Compute the law in force, then the one with the changes, on the same rows."""
+        unit = unit_of(households.column_names)
+        benefits = isinstance(reform, FamilyBenefitsParameters)
+        kind = of_families if benefits else of_tax_households
+        if unit == "family" and not benefits:
+            raise of_families.refuse_policy(in_both(name))
+        if unit != ("family" if benefits else "tax_household"):
+            raise kind.refuse_rows(in_both(name))
+        if year != reform.year:
+            raise refuse_year(reform, year)
         households = check_table(households).households  # a table in memory was not read from a file
-        today = self.income_tax(households)
-        check_income_and_parts(households, today)
-        income, tax = today["income"], self.income_tax(households, reform.changes)["income_tax"]
+        compute = self._change_benefits if benefits else self._change_income_tax
         return ComputationResult(
-            output_fields=pa.table(
-                {
-                    "household_id": households["household_id"],
-                    "income": income,
-                    TAX_PARTS: today[TAX_PARTS],
-                    "income_tax": tax,
-                    "disposable_income": pc.subtract(income, tax),
-                    CURRENT_LAW_INCOME: pc.subtract(income, today["income_tax"]),
-                }
-            ),
+            output_fields=compute(households, reform),
             adapter_version=self._version,
             period=year,
-            metadata={"source": "api", "policy_name": str(name), "assumptions": assumptions(reform.changes)},
+            metadata={"source": "api", "policy_name": str(name), "assumptions": kind.assumptions(reform)},
         )
 
-    def income_tax(self, households: pa.Table, changes: Mapping[str, float] | None = None) -> pa.Table:
+    def _change_income_tax(self, households: pa.Table, reform: LawReform) -> pa.Table:
+        today = self.income_tax(households)
+        of_tax_households.check_income_and_parts(households, today)
+        income, tax = today["income"], self.income_tax(households, reform)["income_tax"]
+        return pa.table(
+            {
+                "household_id": households["household_id"],
+                "income": income,
+                TAX_PARTS: today[TAX_PARTS],
+                "income_tax": tax,
+                "disposable_income": pc.subtract(income, tax),
+                CURRENT_LAW_INCOME: pc.subtract(income, today["income_tax"]),
+                given_by_law(reform.policy_type): pc.negate(today["income_tax"]),
+            }
+        )
+
+    def _change_benefits(self, families: pa.Table, reform: LawReform) -> pa.Table:
+        """The income of a family already holds its benefits: it only moves by what the reform changes."""
+        today, after = self.family_benefits(families), self.family_benefits(families, reform)
+        total, before = (reduce(pc.add, table.columns) for table in (after, today))
+        income = pc.cast(families["income"], pa.float64())
+        return pa.table(
+            {
+                "household_id": families["household_id"],
+                "income": income,
+                DECLARED_INCOME: pc.cast(families[DECLARED_INCOME], pa.float64()),
+                reform.policy_type: total,
+                **{name: after[name] for name in after.column_names},
+                "disposable_income": pc.add(income, pc.subtract(total, before)),
+                CURRENT_LAW_INCOME: income,
+                given_by_law(reform.policy_type): before,
+                **{given_by_law(name): today[name] for name in today.column_names},
+            }
+        )
+
+    def income_tax(self, households: pa.Table, reform: LawReform | None = None) -> pa.Table:
         """Return the reference tax income, the parts and the tax of each tax household.
 
-        With the law of ``INCOME_YEAR``, or with other values of some of its parameters. The program computes
-        one at a time: a second request waits.
+        With the law of the year of these reforms, or with the values of one. The program computes one at a
+        time: a second request waits.
         """
-        return _ONE_AT_A_TIME.submit(self._income_tax, households, changes).result()
+        return _ONE_AT_A_TIME.submit(self._income_tax, households, reform).result()
 
-    def _income_tax(self, households: pa.Table, changes: Mapping[str, float] | None) -> pa.Table:
-        law = self._system()
-        if changes:
-            law = with_changes(law, changes, INCOME_YEAR)
+    def _income_tax(self, households: pa.Table, reform: LawReform | None) -> pa.Table:
+        law, year = self._law_with(reform), TaxBenefitParameters.year
         due = "impot_revenu_restant_a_payer"  # nothing is asked for when the tax is under 61 EUR
-        persons = as_openfisca_reads_it(households, INCOME_YEAR)
+        persons = of_tax_households.as_openfisca_reads_it(households, year)
         # The contribution on high incomes can be smoothed over three years, if the tax household asks for
         # it. Nobody does here, but OpenFisca would compute the two years before: 20 times longer, 7 GB
-        not_used = [("rfr", INCOME_YEAR - 1), ("rfr", INCOME_YEAR - 2)]
-        result = _calculate(law, persons, ("rfr", "nbptr", due), INCOME_YEAR, not_used)["foyers_fiscaux"]
+        not_used = [("rfr", year - 1), ("rfr", year - 2)]
+        result = _calculate(law, persons, ("rfr", "nbptr", due), year, not_used)["foyers_fiscaux"]
         gc.collect()  # a simulation of OpenFisca refers to itself: 500 MB would stay until Python looks
         # OpenFisca counts what people receive: a tax is negative, and minus zero is zero
         tax = pc.add(pc.negate(result[due]), 0.0)
         return pa.table({"income": result["rfr"], TAX_PARTS: result["nbptr"], "income_tax": tax})
+
+    def family_benefits(self, families: pa.Table, reform: LawReform | None = None) -> pa.Table:
+        """Return what each family receives of each benefit in the year, before the CRDS: one column each.
+
+        With the law of the year of these reforms, or with the values of one. The rows must follow the rules
+        of ``population/table.py``. One at a time, as ``income_tax``.
+        """
+        return _ONE_AT_A_TIME.submit(self._family_benefits, families, reform).result()
+
+    def _family_benefits(self, families: pa.Table, reform: LawReform | None) -> pa.Table:
+        law, year = self._law_with(reform), FamilyBenefitsParameters.year
+        variables = tuple(benefit.variable for benefit in BENEFITS)
+        blocks = []
+        for start in range(0, families.num_rows, _FAMILIES_AT_ONCE):
+            persons = of_families.as_openfisca_reads_it(families.slice(start, _FAMILIES_AT_ONCE), year)
+            result = _calculate(law, persons, variables, year)["familles"]
+            columns = {one.column: pc.cast(result[one.variable], pa.float64()) for one in BENEFITS}
+            blocks.append(pa.table(columns))
+            gc.collect()
+        return pa.concat_tables(blocks).combine_chunks()
+
+    def _law_with(self, reform: LawReform | None) -> Any:
+        law = self._system()
+        return with_changes(law, reform) if reform and reform.changes else law
 
     def _current_law(self, population: PopulationData, policy: PolicyConfig, year: int) -> ComputationResult:
         from reformlab.templates.schema import PolicyParameters
@@ -345,7 +366,7 @@ def _calculate(
 
 
 def _simulation(population: PopulationData, system: Any, year: str) -> Any:
-    """Give the population to OpenFisca, one column at a time."""
+    """Give the population to OpenFisca, one column at a time: ``salaire_imposable:2017`` is for 2017."""
     from openfisca_core.simulation_builder import SimulationBuilder
 
     persons, tables = _tables(population, system)
@@ -379,10 +400,12 @@ def _simulation(population: PopulationData, system: Any, year: str) -> Any:
             inputs.append(_in_order(tables[group.key], group, known))
     simulation = builder.build(system)
     for table in inputs:
-        for name in table.column_names:
-            values = np.asarray(table[name])
+        for column in table.column_names:
+            name, _, other_year = column.partition(":")
+            values = np.asarray(table[column])
             kinds = getattr(system.get_variable(name), "possible_values", None)
-            simulation.set_input(name, year, kinds.encode(values.astype(str)) if kinds else values)
+            values = kinds.encode(values.astype(str)) if kinds else values
+            simulation.set_input(name, other_year or year, values)
     return simulation
 
 

@@ -140,7 +140,7 @@ Pour 2027, OpenFisca prolonge les valeurs de 2026. Les plafonds de 2027 sont dé
 
 « Prêt » porte sur la règle et les montants. Aucun total national n'a été comparé ici : c'est le travail des lots 14 à 16.
 
-**Net ou brut.** Les fiches publiques et les Caf donnent les montants **après** CRDS (0,5 %) : 152,25 € pour deux enfants, et non 153,01. Comparer avec `af_nettes_crds`, `cf_net_crds`, `ars_nette_crds`, `asf_nette_crds`, `ppa_nette_crds`. Le RSA, l'AAH et le minimum vieillesse n'ont pas cet écart dans les fiches.
+**Net ou brut.** Les totaux nationaux de la CNAF sont **avant** CRDS (`lot-13.md`, section 1) : les comparer à `af`, `cf`, `ars`, `paje_base`. Les fiches publiques et les Caf donnent les montants **après** CRDS (0,5 %) : 152,25 € pour deux enfants, et non 153,01. Comparer avec `af_nettes_crds`, `cf_net_crds`, `ars_nette_crds`, `asf_nette_crds`, `ppa_nette_crds`. Le RSA, l'AAH et le minimum vieillesse n'ont pas cet écart dans les fiches.
 
 ## 6. Les sources, ouvertes le 30 décembre 2026
 

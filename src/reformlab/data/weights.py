@@ -12,6 +12,9 @@ divided by their consumption units. Without a ``consumption_units`` column, by i
 
 A row can also be a tax household, the persons on one tax declaration: two partners who are not
 married are two of them. The column ``tax_parts`` says so, and tenths then sort by income per part.
+Or it is a family with children, where the column ``born_1`` gives the year of birth of the first one:
+such a table leaves out the homes without children, so it says nothing of all households. Its tenths are
+those of these families, sorted by the income that their benefits depend on, divided by consumption units.
 """
 
 from __future__ import annotations
@@ -29,14 +32,22 @@ WEIGHT_COLUMN = "household_weight"
 CONSUMPTION_UNITS = "consumption_units"
 
 TAX_PARTS = "tax_parts"
+FIRST_CHILD = "born_1"
+# In the results, families have no children: the benefits that they had by law say what they are
+BENEFITS_BY_LAW = "current_law_family_benefits"
+# What the parents of a family declared two years before, that the family benefits of 2019 depend on
+DECLARED_INCOME = "income_2017"
+# What says how many a row stands for, and its tenth
+SORTING = {WEIGHT_COLUMN, CONSUMPTION_UNITS, TAX_PARTS, BENEFITS_BY_LAW, DECLARED_INCOME}
 
-TenthsBy = Literal["standard_of_living", "income_per_part", "income"]
-Unit = Literal["household", "tax_household"]
+TenthsBy = Literal["standard_of_living", "income_per_part", "declared_income", "income"]
+Unit = Literal["household", "tax_household", "family"]
 
-# What a row stands for: one, several. Tax households are never called households
+# What a row stands for: one, several. Tax households and families are never called households
 ROW_STANDS_FOR: dict[Unit, tuple[Text, Text]] = {
     "household": (Text("household", "ménage"), Text("households", "ménages")),
     "tax_household": (Text("tax household", "foyer fiscal"), Text("tax households", "foyers fiscaux")),
+    "family": (Text("family", "famille"), Text("families with children", "familles avec enfants")),
 }
 
 # What the income is divided by before sorting, and what this gives
@@ -121,12 +132,41 @@ def weighted_deciles(incomes: np.ndarray, weights: np.ndarray) -> np.ndarray:
 
 def unit_of(columns: Collection[str]) -> Unit:
     """Say what a row of a table with these columns is. Nothing else in ReformLab decides it."""
-    return "tax_household" if TAX_PARTS in columns else "household"
+    if TAX_PARTS in columns:
+        return "tax_household"
+    return "family" if FIRST_CHILD in columns or BENEFITS_BY_LAW in columns else "household"
 
 
 def tenths_by(columns: Collection[str]) -> TenthsBy:
     """Say what sorts the households of a table with these columns, from the first tenth to the last."""
+    if unit_of(columns) == "family":
+        return "declared_income"
     return next((order for name, order in _DIVIDED_BY.items() if name in columns), "income")
+
+
+def sorted_by(table: pa.Table, income: str = "income") -> np.ndarray:
+    """Return what sorts households into tenths: their income by consumption unit or by part, or alone.
+
+    For families, the column "income" gives way to what their benefits depend on.
+
+    Raises:
+        ValueError: If the consumption units, or the parts, are not above 0 in every row.
+    """
+    if income == "income" and unit_of(table.column_names) == "family":
+        income = DECLARED_INCOME
+    incomes = numbers(table, income)
+    divider = next((name for name in _DIVIDED_BY if name in table.column_names), None)
+    if divider is None:
+        return incomes
+    units = numbers(table, divider)
+    if not np.all(np.isfinite(units)) or units.min(initial=1) <= 0:
+        raise ValueError(
+            Text(
+                f"{divider} must be a number above 0 in every row",
+                f"{divider} doit être un nombre supérieur à 0 à chaque ligne",
+            )
+        )
+    return np.asarray(incomes / units)
 
 
 def household_tenths(table: pa.Table, income: str = "income") -> np.ndarray:
@@ -137,18 +177,7 @@ def household_tenths(table: pa.Table, income: str = "income") -> np.ndarray:
     """
     if not table.num_rows:
         return np.array([], dtype=np.int64)
-    incomes = numbers(table, income)
-    if divider := next((name for name in _DIVIDED_BY if name in table.column_names), None):
-        units = numbers(table, divider)
-        if not np.all(np.isfinite(units)) or units.min() <= 0:
-            raise ValueError(
-                Text(
-                    f"{divider} must be a number above 0 in every row",
-                    f"{divider} doit être un nombre supérieur à 0 à chaque ligne",
-                )
-            )
-        incomes = incomes / units
-    return weighted_deciles(incomes, household_weights(table))
+    return weighted_deciles(sorted_by(table, income), household_weights(table))
 
 
 def aggregate_field(table: pa.Table, group_keys: list[str], field: str) -> pa.Table:

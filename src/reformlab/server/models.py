@@ -10,16 +10,23 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Annotated, Any, Literal, Self
 
-from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    FiniteFloat,
+    field_validator,
+    model_validator,
+)
 
-from reformlab.templates.carbon_tax.current_law import ComparisonPoint
+from reformlab.data.weights import Unit
+from reformlab.templates.current_law import ComparisonPoint
 from reformlab.text import Refusal, Text, Written, said
-
-# Runtime availability literal type
-RuntimeAvailability = Literal["live_ready", "live_unavailable"]
 
 _SAFE_IDENTIFIER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
 _MIN_RUN_YEAR = 1900
@@ -105,8 +112,9 @@ class RunRequest(BaseModel):
     # The policies as composed on screen, saved or not. portfolio_name is then only their name.
     policies: list[PortfolioPolicyRequest] | None = None
     policy_type: str | None = None  # for metadata recording
-    # Households buy cars and heating systems over the years, and the policies change what they buy
-    investment_decisions: bool = False
+    # What households decide over the years: the id of a decision of the population or of an example, or one
+    # that the user wrote, as JSON: see investment/reader.py. Those that a policy changes are added
+    decisions: list[str | dict[str, Any]] = []
     # What the effects are compared with.
     compare_with: ComparisonPoint = "current_law"
     # Every household, or only the results by year, tenth of households and these columns
@@ -184,6 +192,19 @@ class IndicatorRequest(BaseModel):
     by_year: bool = False
 
 
+class ViewRequest(BaseModel):
+    """A chart of a run: what it shows, and the groups of households, two at most."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    run_id: str
+    view: Literal["means", "spread", "distribution", "points", "aid", "budget"]
+    by: list[str] = []
+    year: int | None = None
+    # Limits of a distribution: the lowest, the highest and what separates two, to compare two runs
+    bands: tuple[FiniteFloat, FiniteFloat, Annotated[FiniteFloat, Field(gt=0)]] | None = None
+
+
 # ---------------------------------------------------------------------------
 # Response models
 # ---------------------------------------------------------------------------
@@ -228,7 +249,7 @@ class IndicatorResponse(BaseModel):
     indicator_type: str
     data: dict[str, list[Any]]
     metadata: dict[str, Any]
-    warnings: list[str]
+    warnings: Sequence[Written]
 
 
 class ParameterItem(BaseModel):
@@ -250,9 +271,9 @@ class TemplateItem(BaseModel):
     id: str
     name: Written
     type: str
+    type_name: Written
+    law_name: Written | None  # None for a policy that comes with its own comparison
     description: Written
-    runtime_availability: RuntimeAvailability = "live_unavailable"
-    availability_reason: Text | None = None
     default_policy: dict[str, Any]
     parameters: list[ParameterItem]
     start_year: int
@@ -348,9 +369,12 @@ class ResultListItem(BaseModel):
     model_config = {"from_attributes": True}
     run_id: str
     timestamp: str
+    # Why the run cannot be read. All that follows is then empty, except its name in portfolio_name, and its
+    # policies when its record still gives them
+    problem: Written | None = None
     run_kind: str  # "scenario" | "portfolio"
-    start_year: int
-    end_year: int
+    start_year: int | None
+    end_year: int | None
     population_id: str | None
     row_count: int  # of the table that the run kept
     status: str
@@ -360,6 +384,7 @@ class ResultListItem(BaseModel):
     policy_type: str | None = None  # scenario runs only
     portfolio_name: Written | None = None  # portfolio runs only
     policies: list[PortfolioPolicyItem]  # as they were computed, whatever the name says
+    policy_names: list[Written]  # of their types, such as "carbon tax", each one once
     population_name: Written | None
     # None when an older version saved the run without them
     investment_decisions: bool | None
@@ -430,20 +455,72 @@ class InvestmentParameter(BaseModel):
     role: Text  # what the value is for
     label: Text
     unit: Text
-    value: float | list[float] | dict[str, float]  # for all, by tenth, or by year
+    value: float | list[float] | dict[str, float]  # for all, by tenth, or by year or group
     source: Text
+    by: str = ""  # the column whose groups have their own number
+    percent_of: str | None = None  # the value that it is a share of
+    can_change: bool = False  # by a policy
     assumption: Text | None = None  # what the source does not measure
     tested_range: tuple[float, float] | None = None
 
 
-class InvestmentDecisionsResponse(BaseModel):
-    """What a population says about the cars and heating systems of its households."""
+class DecisionRequest(BaseModel):
+    """A decision that a user wrote, as JSON, and those that households take before it, by id or as JSON."""
 
-    available: bool
-    why: Text | None = None
-    first_year: int | None = None
-    parameters: list[InvestmentParameter] = []
-    assumptions: list[Text] = []
+    model_config = ConfigDict(extra="forbid")
+
+    written: dict[str, Any]
+    before: list[str | dict[str, Any]] = []
+
+
+class DecisionOption(BaseModel):
+    """One of the choices. ``values`` and ``aid`` name the documented values behind what it costs."""
+
+    id: str
+    way: Text | None  # the market, such as "New car", when the decision has several
+    name: Written
+    values: dict[str, str]  # by "share", "price" and "bill"
+    aid: dict[str, str]  # by payer: see PAYERS in templates/purchase_aid.py
+
+
+class DecisionItem(BaseModel):
+    """What households can decide, with every value behind it and who can take it."""
+
+    id: str
+    name: Written
+    population: str | None  # the one that describes it. None: an example, or the decision of a user
+    who: Text
+    first_year: int | None  # None: the first year simulated
+    options: list[DecisionOption]
+    parameters: list[InvestmentParameter]
+    classes: dict[str, list[str]]  # the groups that some values name, by column
+    words: dict[str, Text]  # how to say them
+    assumptions: list[Text]
+    populations: list[str]  # those that can take it
+    problems: dict[str, Text]  # why each other one cannot
+    written: dict[str, Any]
+
+
+class OptionCost(BaseModel):
+    """What an option costs, in EUR: its price, the aid of each payer and the bills of a year."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    price: float | None  # None: the decision does not give it
+    aid: dict[str, float]
+    bill: float | None
+
+
+class OptionItem(BaseModel):
+    """What an option is for those who choose in the first year: means over those who can take it."""
+
+    decision: str
+    way: str
+    option: str
+    deciders: float  # how many choose in the year
+    share: float  # of them take it today
+    today: OptionCost | None  # None: nobody can take it
+    with_policies: OptionCost | None
 
 
 # ---------------------------------------------------------------------------
@@ -469,7 +546,7 @@ class PopulationLibraryItem(BaseModel):
     years: list[int] = []
     rows: int | None = None
     households: int | None = None  # the rows, each counted for the households it stands for
-    unit: Literal["household", "tax_household"] = "household"  # what ``households`` counts
+    unit: Unit = "household"  # what ``households`` counts
     warnings: list[Written] = []
     checks_passed: int = 0
     checks_total: int = 0
@@ -528,6 +605,8 @@ class RecipeCheck(BaseModel):
     tolerance: float | None = None
     passed: bool
     explanation: Text | None = None
+    policy: str = ""  # the type of the only policy that this check is about
+    ours: bool = False  # ``published`` is then our own calculation: nobody published it
 
 
 class PopulationDetailResponse(PopulationLibraryItem):

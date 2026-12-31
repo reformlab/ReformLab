@@ -1,0 +1,370 @@
+{
+  "id": "heating",
+  "name": {
+    "en": "Heating system of houses on gas, 2019",
+    "fr": "Chauffage des maisons au gaz, 2019"
+  },
+  "start": {"energy_electricity": 0, "energy_wood": 0},
+  "rate": "gas_replaced",
+  "prices": {
+    "energy_natural_gas": {"value": "gas_price", "times": "gas_heat"},
+    "energy_electricity": "electricity_price",
+    "energy_wood": "wood_price"
+  },
+  "options": [
+    {
+      "id": "gas",
+      "name": {"en": "gas boiler again", "fr": "chaudière au gaz de nouveau"},
+      "price": "gas_boiler_price",
+      "aid": {
+        "value": "tax_credit",
+        "times": "tax_credit_gas_ceiling",
+        "plus": "gas_certificates"
+      },
+      "energy": {
+        "energy_natural_gas": {
+          "column": "energy_natural_gas",
+          "times": "boiler_efficiency",
+          "of": "new_boiler_efficiency"
+        }
+      },
+      "sets": {"heating": "new gas"}
+    },
+    {
+      "id": "heat_pump",
+      "name": {"en": "heat pump", "fr": "pompe à chaleur"},
+      "share": "heat_pump_chosen",
+      "price": "heat_pump_price",
+      "aid": {
+        "value": "tax_credit",
+        "times": {"value": "heat_pump_price", "at_most": "tax_credit_ceiling"},
+        "plus": "heat_pump_certificates"
+      },
+      "energy": {
+        "energy_natural_gas": 0,
+        "energy_electricity": {
+          "column": "energy_electricity",
+          "plus": {
+            "column": "energy_natural_gas",
+            "times": ["boiler_efficiency", "gas_heat"],
+            "of": "heat_pump_efficiency"
+          }
+        }
+      },
+      "sets": {"heating": "heat pump"}
+    },
+    {
+      "id": "wood",
+      "name": {"en": "wood", "fr": "bois"},
+      "share": "wood_chosen",
+      "price": "wood_stove_price",
+      "aid": {"value": "tax_credit", "times": "wood_stove_price"},
+      "energy": {
+        "energy_natural_gas": 0,
+        "energy_wood": {
+          "column": "energy_wood",
+          "plus": {
+            "column": "energy_natural_gas",
+            "times": ["boiler_efficiency", "gas_heat"],
+            "of": "wood_efficiency"
+          }
+        }
+      },
+      "sets": {"heating": "wood"}
+    },
+    {
+      "id": "electric",
+      "name": {"en": "electric heaters", "fr": "radiateurs électriques"},
+      "share": "electric_chosen",
+      "price": "electric_heaters_price",
+      "energy": {
+        "energy_natural_gas": 0,
+        "energy_electricity": {
+          "column": "energy_electricity",
+          "plus": {"column": "energy_natural_gas", "times": ["boiler_efficiency", "gas_heat"]}
+        }
+      },
+      "sets": {"heating": "electric"}
+    }
+  ],
+  "sensitivity": "heating_sensitivity",
+  "interest": "heating_interest_rate",
+  "years": "heating_years",
+  "values_of_2022_2023": [
+    "gas_replaced", "very_modest_ceiling", "modest_ceiling", "intermediate_ceiling",
+    "very_modest_ceiling_paris", "modest_ceiling_paris", "intermediate_ceiling_paris",
+    "boiler_efficiency", "new_boiler_efficiency", "heat_pump_efficiency", "wood_efficiency", "gas_heat",
+    "heating_sensitivity", "heating_interest_rate", "heating_years"
+  ],
+  "values": [
+    {
+      "name": "heat_pump_chosen",
+      "role": "chosen",
+      "label": {
+        "en": "Owners who replace a gas boiler by a heat pump",
+        "fr": "Propriétaires qui remplacent une chaudière au gaz par une pompe à chaleur"
+      },
+      "unit": {"en": "% of replacements", "fr": "% des remplacements"},
+      "value": 7.53,
+      "source": {
+        "en": "SDES, survey Tremi 2020, public file, https://www.statistiques.developpement-durable.gouv.fr/media/4899/download?inline, our own tabulation, houses, works of 2019",
+        "fr": "SDES, enquête Tremi 2020, fichier public, https://www.statistiques.developpement-durable.gouv.fr/media/4899/download?inline, notre calcul, maisons, travaux de 2019"
+      },
+      "assumption": {
+        "en": "7.3 of 96.9, leaving out other systems and those who do not say. The same share for all incomes, homes and tenures.",
+        "fr": "7.3 sur 96.9, sans les autres chauffages ni les réponses manquantes. La même part pour tous les revenus, logements et statuts d'occupation."
+      }
+    },
+    {
+      "name": "wood_chosen",
+      "role": "chosen",
+      "label": {
+        "en": "Owners who replace a gas boiler by a wood stove",
+        "fr": "Propriétaires qui remplacent une chaudière au gaz par un poêle à bois"
+      },
+      "unit": {"en": "% of replacements", "fr": "% des remplacements"},
+      "value": 6.09,
+      "source": {
+        "en": "SDES, survey Tremi 2020, public file, https://www.statistiques.developpement-durable.gouv.fr/media/4899/download?inline, our own tabulation, houses, works of 2019",
+        "fr": "SDES, enquête Tremi 2020, fichier public, https://www.statistiques.developpement-durable.gouv.fr/media/4899/download?inline, notre calcul, maisons, travaux de 2019"
+      },
+      "assumption": {
+        "en": "5.9 of 96.9, leaving out other systems and those who do not say. The same share for all incomes, homes and tenures.",
+        "fr": "5.9 sur 96.9, sans les autres chauffages ni les réponses manquantes. La même part pour tous les revenus, logements et statuts d'occupation."
+      }
+    },
+    {
+      "name": "electric_chosen",
+      "role": "chosen",
+      "label": {
+        "en": "Owners who replace a gas boiler by electric heaters",
+        "fr": "Propriétaires qui remplacent une chaudière au gaz par des radiateurs électriques"
+      },
+      "unit": {"en": "% of replacements", "fr": "% des remplacements"},
+      "value": 2.27,
+      "source": {
+        "en": "SDES, survey Tremi 2020, public file, https://www.statistiques.developpement-durable.gouv.fr/media/4899/download?inline, our own tabulation, houses, works of 2019",
+        "fr": "SDES, enquête Tremi 2020, fichier public, https://www.statistiques.developpement-durable.gouv.fr/media/4899/download?inline, notre calcul, maisons, travaux de 2019"
+      },
+      "assumption": {
+        "en": "2.2 of 96.9, leaving out other systems and those who do not say. The same share for all incomes, homes and tenures.",
+        "fr": "2.2 sur 96.9, sans les autres chauffages ni les réponses manquantes. La même part pour tous les revenus, logements et statuts d'occupation."
+      }
+    },
+    {
+      "name": "gas_boiler_price",
+      "role": "cost",
+      "label": {
+        "en": "Price of a gas boiler, work included",
+        "fr": "Prix d'une chaudière au gaz, pose comprise"
+      },
+      "unit": {"en": "EUR", "fr": "euros"},
+      "value": 4863,
+      "source": {
+        "en": "SDES, survey Tremi 2020, public file, https://www.statistiques.developpement-durable.gouv.fr/media/4899/download?inline, our own tabulation, houses, works of 2019",
+        "fr": "SDES, enquête Tremi 2020, fichier public, https://www.statistiques.developpement-durable.gouv.fr/media/4899/download?inline, notre calcul, maisons, travaux de 2019"
+      },
+      "assumption": {
+        "en": "The median price, for every home.",
+        "fr": "Le prix médian, pour chaque logement."
+      }
+    },
+    {
+      "name": "heat_pump_price",
+      "role": "cost",
+      "label": {
+        "en": "Price of an air to water heat pump, work included",
+        "fr": "Prix d'une pompe à chaleur air-eau, pose comprise"
+      },
+      "unit": {"en": "EUR", "fr": "euros"},
+      "value": 14315,
+      "source": {
+        "en": "SDES, survey Tremi 2020, public file, https://www.statistiques.developpement-durable.gouv.fr/media/4899/download?inline, our own tabulation, houses, works of 2019",
+        "fr": "SDES, enquête Tremi 2020, fichier public, https://www.statistiques.developpement-durable.gouv.fr/media/4899/download?inline, notre calcul, maisons, travaux de 2019"
+      },
+      "assumption": {
+        "en": "The median price, for every home.",
+        "fr": "Le prix médian, pour chaque logement."
+      }
+    },
+    {
+      "name": "wood_stove_price",
+      "role": "cost",
+      "label": {
+        "en": "Price of a wood stove or boiler, work included",
+        "fr": "Prix d'un poêle ou d'une chaudière à bois, pose comprise"
+      },
+      "unit": {"en": "EUR", "fr": "euros"},
+      "value": 5350,
+      "source": {
+        "en": "SDES, survey Tremi 2020, public file, https://www.statistiques.developpement-durable.gouv.fr/media/4899/download?inline, our own tabulation, houses, works of 2019",
+        "fr": "SDES, enquête Tremi 2020, fichier public, https://www.statistiques.developpement-durable.gouv.fr/media/4899/download?inline, notre calcul, maisons, travaux de 2019"
+      },
+      "assumption": {
+        "en": "The median price, for every home.",
+        "fr": "Le prix médian, pour chaque logement."
+      }
+    },
+    {
+      "name": "electric_heaters_price",
+      "role": "cost",
+      "label": {
+        "en": "Price of electric heaters, work included",
+        "fr": "Prix de radiateurs électriques, pose comprise"
+      },
+      "unit": {"en": "EUR", "fr": "euros"},
+      "value": 2000,
+      "source": {
+        "en": "SDES, survey Tremi 2020, public file, https://www.statistiques.developpement-durable.gouv.fr/media/4899/download?inline, our own tabulation, houses, works of 2019",
+        "fr": "SDES, enquête Tremi 2020, fichier public, https://www.statistiques.developpement-durable.gouv.fr/media/4899/download?inline, notre calcul, maisons, travaux de 2019"
+      },
+      "assumption": {
+        "en": "The median price, for every home.",
+        "fr": "Le prix médian, pour chaque logement."
+      }
+    },
+    {
+      "name": "tax_credit",
+      "role": "cost",
+      "label": {"en": "Tax credit (CITE)", "fr": "Crédit d'impôt (CITE)"},
+      "unit": {"en": "% of the price", "fr": "% du prix"},
+      "value": 30,
+      "source": {
+        "en": "ADEME, Aides financières 2019, July 2019, https://www.hauts-de-france.developpement-durable.gouv.fr/IMG/pdf/guide-pratique-aides-financieres-renovation-habitat-2019-juillet.pdf",
+        "fr": "ADEME, Aides financières 2019, juillet 2019, https://www.hauts-de-france.developpement-durable.gouv.fr/IMG/pdf/guide-pratique-aides-financieres-renovation-habitat-2019-juillet.pdf"
+      },
+      "assumption": {
+        "en": "On the whole price, work included.",
+        "fr": "Sur tout le prix, pose comprise."
+      }
+    },
+    {
+      "name": "tax_credit_ceiling",
+      "role": "cost",
+      "label": {
+        "en": "Highest price counted for the tax credit",
+        "fr": "Dépense maximale retenue pour le crédit d'impôt"
+      },
+      "unit": {"en": "EUR, by number of persons", "fr": "euros, par nombre de personnes"},
+      "by": "persons",
+      "value": {
+        "1": 8000,
+        "2": 16000,
+        "3": 16000,
+        "4": 16000,
+        "5": 16000,
+        "6": 16000,
+        "7": 16000,
+        "8": 16000,
+        "9": 16000,
+        "10": 16000
+      },
+      "source": {
+        "en": "ADEME, Aides financières 2019, July 2019, https://www.hauts-de-france.developpement-durable.gouv.fr/IMG/pdf/guide-pratique-aides-financieres-renovation-habitat-2019-juillet.pdf",
+        "fr": "ADEME, Aides financières 2019, juillet 2019, https://www.hauts-de-france.developpement-durable.gouv.fr/IMG/pdf/guide-pratique-aides-financieres-renovation-habitat-2019-juillet.pdf"
+      },
+      "assumption": {
+        "en": "Two persons or more are a couple.",
+        "fr": "Deux personnes ou plus forment un couple."
+      }
+    },
+    {
+      "name": "tax_credit_gas_ceiling",
+      "role": "cost",
+      "label": {
+        "en": "Highest price counted for the tax credit of a gas boiler",
+        "fr": "Dépense maximale retenue pour le crédit d'impôt d'une chaudière au gaz"
+      },
+      "unit": {"en": "EUR", "fr": "euros"},
+      "value": 3350,
+      "source": {
+        "en": "ADEME, Aides financières 2019, July 2019, https://www.hauts-de-france.developpement-durable.gouv.fr/IMG/pdf/guide-pratique-aides-financieres-renovation-habitat-2019-juillet.pdf",
+        "fr": "ADEME, Aides financières 2019, juillet 2019, https://www.hauts-de-france.developpement-durable.gouv.fr/IMG/pdf/guide-pratique-aides-financieres-renovation-habitat-2019-juillet.pdf"
+      }
+    },
+    {
+      "name": "heat_pump_certificates",
+      "role": "cost",
+      "label": {
+        "en": "Energy savings certificates for a heat pump",
+        "fr": "Certificats d'économies d'énergie pour une pompe à chaleur"
+      },
+      "unit": {
+        "en": "EUR, by income class of the aid",
+        "fr": "euros, par catégorie de revenu de l'aide"
+      },
+      "by": "aid_class",
+      "value": {"very modest": 4000, "modest": 4000, "intermediate": 2500, "higher": 2500},
+      "source": {
+        "en": "ADEME, Aides financières 2019, July 2019, https://www.hauts-de-france.developpement-durable.gouv.fr/IMG/pdf/guide-pratique-aides-financieres-renovation-habitat-2019-juillet.pdf",
+        "fr": "ADEME, Aides financières 2019, juillet 2019, https://www.hauts-de-france.developpement-durable.gouv.fr/IMG/pdf/guide-pratique-aides-financieres-renovation-habitat-2019-juillet.pdf"
+      }
+    },
+    {
+      "name": "gas_certificates",
+      "role": "cost",
+      "label": {
+        "en": "Energy savings certificates for a gas boiler",
+        "fr": "Certificats d'économies d'énergie pour une chaudière au gaz"
+      },
+      "unit": {
+        "en": "EUR, by income class of the aid",
+        "fr": "euros, par catégorie de revenu de l'aide"
+      },
+      "by": "aid_class",
+      "value": {"very modest": 1200, "modest": 1200, "intermediate": 600, "higher": 600},
+      "source": {
+        "en": "ADEME, Aides financières 2019, July 2019, https://www.hauts-de-france.developpement-durable.gouv.fr/IMG/pdf/guide-pratique-aides-financieres-renovation-habitat-2019-juillet.pdf",
+        "fr": "ADEME, Aides financières 2019, juillet 2019, https://www.hauts-de-france.developpement-durable.gouv.fr/IMG/pdf/guide-pratique-aides-financieres-renovation-habitat-2019-juillet.pdf"
+      }
+    },
+    {
+      "name": "gas_price",
+      "role": "cost",
+      "label": {"en": "Price of gas for households", "fr": "Prix du gaz pour les ménages"},
+      "unit": {"en": "EUR per MWh, net", "fr": "euros par MWh PCI"},
+      "value": 91.086,
+      "source": {
+        "en": "SDES, Chiffres clés de l'énergie 2026, https://www.statistiques.developpement-durable.gouv.fr/media/9748/download?inline, sheet P1-18, 2019, all taxes included",
+        "fr": "SDES, Chiffres clés de l'énergie 2026, https://www.statistiques.developpement-durable.gouv.fr/media/9748/download?inline, feuille P1-18, 2019, toutes taxes comprises"
+      },
+      "assumption": {
+        "en": "The mean price with the standing charge, the same each year.",
+        "fr": "Le prix moyen avec l'abonnement, identique chaque année."
+      }
+    },
+    {
+      "name": "electricity_price",
+      "role": "cost",
+      "label": {
+        "en": "Price of electricity for households",
+        "fr": "Prix de l'électricité pour les ménages"
+      },
+      "unit": {"en": "EUR per MWh, net", "fr": "euros par MWh PCI"},
+      "value": 177.89,
+      "source": {
+        "en": "SDES, Chiffres clés de l'énergie 2026, https://www.statistiques.developpement-durable.gouv.fr/media/9748/download?inline, sheet P1-18, 2019, all taxes included",
+        "fr": "SDES, Chiffres clés de l'énergie 2026, https://www.statistiques.developpement-durable.gouv.fr/media/9748/download?inline, feuille P1-18, 2019, toutes taxes comprises"
+      },
+      "assumption": {
+        "en": "The mean price with the standing charge, the same each year.",
+        "fr": "Le prix moyen avec l'abonnement, identique chaque année."
+      }
+    },
+    {
+      "name": "wood_price",
+      "role": "cost",
+      "label": {"en": "Price of wood pellets", "fr": "Prix des granulés de bois"},
+      "unit": {"en": "EUR per MWh, net", "fr": "euros par MWh PCI"},
+      "value": 72,
+      "source": {
+        "en": "ADEME, Prix des combustibles bois pour le chauffage domestique, https://data.ademe.fr/datasets/cs96hfhstex57-iurc8jdqu5, autumn 2019",
+        "fr": "ADEME, Prix des combustibles bois pour le chauffage domestique, https://data.ademe.fr/datasets/cs96hfhstex57-iurc8jdqu5, automne 2019"
+      },
+      "assumption": {
+        "en": "In bags, delivered. Logs are cheaper.",
+        "fr": "En sacs, livrés. Les bûches sont moins chères."
+      }
+    }
+  ]
+}

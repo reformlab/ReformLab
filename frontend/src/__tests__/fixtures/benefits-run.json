@@ -1,0 +1,32 @@
+{
+  "portfolio_name": {
+    "en": "Reform of family benefits",
+    "fr": "Réforme des prestations familiales"
+  },
+  "policies": [
+    {
+      "name": {
+        "en": "Reform of family benefits",
+        "fr": "Réforme des prestations familiales"
+      },
+      "policy_type": "family_benefits",
+      "rate_schedule": {},
+      "exemptions": [],
+      "thresholds": [],
+      "covered_categories": [],
+      "extra_params": {
+        "changes": {
+          "allowance_two_children": 0.4,
+          "baby": 0.2
+        }
+      }
+    }
+  ],
+  "start_year": 2019,
+  "end_year": 2019,
+  "population_id": "made-up-families",
+  "compare_with": "current_law",
+  "decisions": [],
+  "keep": "households",
+  "group_by": []
+}

@@ -4,12 +4,11 @@ import { describe, expect, it } from "vitest";
 
 import { text } from "@/__tests__/mock-library";
 import type { SensitivityResponse } from "@/api/types";
-import { fromZero } from "@/components/simulation/chart-theme";
-import { rangeOfDifference, signedTotal, whoPays } from "@/components/simulation/effects";
+import { rangeOf, rangeOfDifference, signedTotal, whoPays } from "@/components/simulation/effects";
 import { setLanguage } from "@/language";
 import { formatTotal } from "@/utils/formatters";
 
-const run = (revenue: Record<string, number>, population = "p"): SensitivityResponse => ({
+const run = (revenue: Record<string, number | null>, population = "p"): SensitivityResponse => ({
   data: {
     year: Object.keys(revenue).map(() => 2030),
     variant: Object.keys(revenue),
@@ -38,6 +37,11 @@ describe("rangeOfDifference", () => {
   });
 });
 
+it("a run without a tax has no range of revenue, rather than one of zero", () => {
+  expect(rangeOf(run({ central: 10, survey: 8 }), "revenue", 2030)).toEqual([8, 10]);
+  expect(rangeOf(run({ central: null, survey: null }), "revenue", 2030)).toBeNull();
+});
+
 describe("amounts", () => {
   it("writes no sign before an amount that rounds to zero", () => {
     expect([formatTotal(-1e-6), signedTotal(-1e-6), signedTotal(1e-6)]).toEqual(["€0", "€0", "€0"]);
@@ -49,17 +53,9 @@ describe("amounts", () => {
   });
 });
 
-describe("fromZero", () => {
-  it("keeps zero on the axis, whatever the sign of the bars", () => {
-    expect(fromZero([-110, -230])).toEqual(["auto", 0]);
-    expect(fromZero([110, 230])).toEqual([0, "auto"]);
-    expect(fromZero([-110, 230])).toEqual([0, "auto"]);
-  });
-});
-
 describe("whoPays", () => {
   const tenths = (effects: number[], ranges: Record<number, [number, number]> = {}) =>
-    effects.map((effect, i) => ({ group: String(i + 1), effect, range: ranges[i + 1] ?? null }));
+    effects.map((effect, i) => ({ group: i + 1, effect, range: ranges[i + 1] ?? null }));
 
   it.each<[string, number[], number | null, string]>([
     ["some gain and some lose", [73, 49, 25, 7, -6, -12, -33, -33, -39, -30], 0, "tenths 5 to 10 lose income and tenths 1 to 4 gain some"],

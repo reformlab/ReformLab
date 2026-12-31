@@ -14,6 +14,7 @@ from __future__ import annotations
 import logging
 import os
 from dataclasses import asdict
+from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -24,6 +25,7 @@ import reformlab
 from reformlab.server.auth import AuthMiddleware
 from reformlab.server.auth import router as auth_router
 from reformlab.server.models import wrong_fields
+from reformlab.server.routes.decisions import router as decisions_router
 from reformlab.server.routes.indicators import comparison_router
 from reformlab.server.routes.indicators import router as indicators_router
 from reformlab.server.routes.populations import router as populations_router
@@ -31,6 +33,7 @@ from reformlab.server.routes.portfolios import router as portfolios_router
 from reformlab.server.routes.results import router as results_router
 from reformlab.server.routes.runs import router as runs_router
 from reformlab.server.routes.templates import router as templates_router
+from reformlab.server.routes.views import router as views_router
 from reformlab.text import Refusal
 
 logger = logging.getLogger(__name__)
@@ -88,8 +91,10 @@ def create_app() -> FastAPI:
     app.include_router(runs_router, prefix="/api/runs")
     app.include_router(indicators_router, prefix="/api/indicators")
     app.include_router(comparison_router, prefix="/api/comparison")
+    app.include_router(views_router, prefix="/api/views")
     app.include_router(templates_router, prefix="/api/templates")
     app.include_router(populations_router, prefix="/api/populations")
+    app.include_router(decisions_router, prefix="/api/decisions")
     app.include_router(portfolios_router, prefix="/api/portfolios", tags=["portfolios"])
     app.include_router(results_router, prefix="/api/results", tags=["results"])
 
@@ -104,7 +109,9 @@ def create_app() -> FastAPI:
 async def _refusal(request: Request, exc: Exception) -> JSONResponse:
     """Send what a refusal says, in both languages."""
     assert isinstance(exc, Refusal)
-    content = {name: asdict(getattr(exc, name)) for name in ("what", "why", "fix")}
+    content: dict[str, Any] = {name: asdict(getattr(exc, name)) for name in ("what", "why", "fix")}
+    if exc.where:
+        content["where"] = exc.where
     return JSONResponse(status_code=exc.status_code, content=content)
 
 

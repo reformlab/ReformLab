@@ -9,7 +9,7 @@ households that rows stand for (see ``data/weights.py``).
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -19,8 +19,7 @@ import pyarrow as pa
 import pyarrow.compute as pc
 
 from reformlab.data.weights import (
-    CONSUMPTION_UNITS,
-    WEIGHT_COLUMN,
+    SORTING,
     aggregate_field,
     household_tenths,
     household_weights,
@@ -29,14 +28,13 @@ from reformlab.data.weights import (
 )
 from reformlab.indicators.groups import DECILE, amounts, put_together, years
 from reformlab.orchestrator.panel import is_kind
+from reformlab.templates.household_policies import POLICIES, columns_by_law, state_columns
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
     from matplotlib.figure import Figure
 
 _STATISTICS = ("count", "mean", "median", "sum", "min", "max")
-_REVENUE_ENDINGS = ("_revenue", "_tax", "_levy", "_duty")
-_COST_ENDINGS = ("redistribution",)  # what the State gives back to households
 
 
 @dataclass(frozen=True)
@@ -110,22 +108,21 @@ def budget(
 ) -> IndicatorResult:
     """Revenue, cost and balance of the State each year, and their totals since the first year.
 
-    Without fields, taxes are revenue and what is given back to households is a cost. The table of
-    groups gives the same amounts as the one of households.
+    Without fields, they are the columns that the policies of ``household_policies.py`` collect and give. The
+    table of groups gives the same amounts as the one of households.
     """
     if not revenue_fields and not cost_fields:
-        revenue_fields = [name for name in panel.column_names if name.endswith(_REVENUE_ENDINGS)]
-        cost_fields = [name for name in panel.column_names if name.endswith(_COST_ENDINGS)]
+        revenue_fields, cost_fields = (
+            [name for names in columns.values() for name in names]
+            for columns in state_columns(panel.column_names)
+        )
     if missing := [name for name in (*revenue_fields, *cost_fields) if name not in panel.column_names]:
         raise ValueError(f"The results have no column {missing}. They have {panel.column_names}")
-
-    def total(rows: pa.Table, names: Sequence[str]) -> float:
-        return sum(float(np.nansum(numbers(rows, name) * household_weights(rows))) for name in names)
 
     figures: list[dict[str, Any]] = []
     so_far = {"revenue": 0.0, "cost": 0.0, "balance": 0.0}
     for year, rows in years(panel):
-        revenue, cost = total(rows, revenue_fields), total(rows, cost_fields)
+        revenue, cost = _total(rows, revenue_fields), _total(rows, cost_fields)
         of_year = {"revenue": revenue, "cost": cost, "balance": revenue - cost}
         so_far = {name: so_far[name] + value for name, value in of_year.items()}
         metrics = of_year | {f"cumulative_{name}": value for name, value in so_far.items()}
@@ -134,6 +131,62 @@ def budget(
             for metric, value in metrics.items()
         ]
     return IndicatorResult(_table(figures, panel, ["year"]))
+
+
+def payments(table: pa.Table, asked: Collection[str] | None = None) -> pa.Table:
+    """Return what each type of policy pays to households, in EUR: one line by year, one column by type.
+
+    A tax that gives nothing back pays nobody: it has no column. Neither has a type that the user has not
+    ``asked`` for: see ``state_budget``.
+    """
+    paid = state_columns(table.column_names)[1]
+    paid = {type_: names for type_, names in paid.items() if asked is None or type_ in asked}
+    of_years = [*years(table)]
+    amounts = {type_: [_total(rows, names) for _, rows in of_years] for type_, names in paid.items()}
+    pay = {type_: given for type_, given in amounts.items() if any(given) or not POLICIES[type_].collects}
+    return pa.table({"year": [year for year, _ in of_years], **pay})
+
+
+def _total(rows: pa.Table, names: Sequence[str]) -> float:
+    return sum(float(np.nansum(numbers(rows, name) * household_weights(rows))) for name in names)
+
+
+def state_budget(groups: pa.Table, asked: Collection[str] | None = None) -> pa.Table:
+    """Return what the State gains with the policies each year, and what adds up to it, in EUR.
+
+    Households pay what it ``received``. What each type of policy pays to them has its own column,
+    ``paid_<type>``, below zero. So has what it replaces in the law that the run is compared with,
+    ``replaced_<type>``: below zero for a tax already in force, above zero for an aid. The ``change`` of the
+    budget is the sum of them all: all that households lose, less what the policies add to the aid for what
+    they choose, which is not in their incomes.
+
+    ``asked`` is the types of policy that the user asked for, None for all those of the run. When households
+    choose, the law of another type can still take or give something else, though nothing replaces it: a tax
+    on fuel takes less from those who leave gas. This difference is ``moved_<type>``, in place of the others.
+    """
+    table = put_together(groups, "year")
+    income = numbers(table, "income")
+    fiscal = budget(groups).table.to_pylist()
+    received = np.array([row["value"] for row in fiscal if row["metric"] == "revenue"])
+    paid = payments(groups)
+    given = {type_: 0.0 - numbers(paid, type_) for type_ in paid.column_names[1:]}  # never -0
+    replaced = {type_: numbers(table, name) for type_, name in columns_by_law(table.column_names).items()}
+    moved = {}
+    for type_ in [] if asked is None else [type_ for type_ in replaced if type_ not in asked]:
+        moved[type_] = replaced.pop(type_) + given.pop(type_, 0.0)
+        if POLICIES[type_].collects:  # a run has one type of tax
+            moved[type_], received = moved[type_] + received, np.zeros(len(received))
+    flows = {
+        "received": received,
+        **{f"paid_{type_}": amounts for type_, amounts in given.items()},
+        **{f"replaced_{type_}": amounts for type_, amounts in replaced.items()},
+        **{f"moved_{type_}": amounts for type_, amounts in moved.items()},
+    }
+    flows["change"] = np.sum([*flows.values()], axis=0)
+    # Added up over a whole country, incomes lose their last digits: what is left of nothing is not an amount
+    lost = 1e-12 * np.abs(income)
+    flows = {name: np.where(np.abs(values) <= lost, 0.0, values) for name, values in flows.items()}
+    return pa.table({"year": table["year"], **flows, "change": flows["change"].round(2) + 0.0})
 
 
 def winners_and_losers(
@@ -159,7 +212,7 @@ def winners_and_losers(
             raise ValueError(f"The {name} run has no column {missing}")
         if panel.select(keys).group_by(keys).aggregate([]).num_rows < panel.num_rows:
             raise ValueError(f"The {name} run has the same household_id several times in a year")
-    kept |= {WEIGHT_COLUMN, CONSUMPTION_UNITS} & set(before.column_names)
+    kept |= SORTING & set(before.column_names)
     new = after.select([*keys, welfare_field]).rename_columns([*keys, "_after"])
     both = before.select(sorted(kept)).join(new, keys=keys, join_type="inner", use_threads=False)
     warnings = []

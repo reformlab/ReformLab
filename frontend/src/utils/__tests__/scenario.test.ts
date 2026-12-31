@@ -17,14 +17,14 @@ describe("whyNoRun", () => {
     ["nothing", READY, []],
     ["nothing for a single year", settings({ startYear: 2026, endYear: 2026 }), []],
     ["the steps to do", newScenario(), ["Choose a policy in step 1.", "Choose a population in step 2."]],
-    ["the tax and its years", settings({ endYear: 2033 }), ['"Tax A" has no rate for 2032 and 2033: give one in step 1.']],
+    ["the tax and its years", settings({ endYear: 2033 }), ['"Tax A" has no value for 2032 and 2033: give one in step 1.']],
     ["years in the wrong order", settings({ startYear: 2030, endYear: 2026 }), ["The last year comes before the first one."]],
   ])("gives %s", (_what, scenario, problems) => {
     expect(whyNoRun(scenario, NOTHING_KNOWN)).toEqual(problems);
   });
 
   it("gives what the server says of the population", () => {
-    const investment = { available: false, why: text("This population does not describe cars."), first_year: null, parameters: [], assumptions: [] };
+    const investment = { available: false, why: text("This population does not describe cars."), first_year: null, parameters: [], words: {}, assumptions: [] };
     expect(whyNoRun(settings({ investmentDecisions: true }), { ...NOTHING_KNOWN, investment })).toEqual([investment.why.en]);
     const groupColumns = { available: true, why: null, columns: [], rows: 10 };
     expect(whyNoRun(settings({ keep: "groups", groupBy: ["zone"] }), { ...NOTHING_KNOWN, groupColumns }))

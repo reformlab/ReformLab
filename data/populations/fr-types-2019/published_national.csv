@@ -31,3 +31,12 @@ consumption_units_tenth_7,1.509,consumption units per household,2019,A column CO
 consumption_units_tenth_8,1.554,consumption units per household,2019,A column COEFFUC weighted mean of the tenth
 consumption_units_tenth_9,1.524,consumption units per household,2019,A column COEFFUC weighted mean of the tenth
 consumption_units_tenth_10,1.491,consumption units per household,2019,A column COEFFUC weighted mean of the tenth
+consumer_prices_2019,104.2325,index (2015 = 100) mean of the twelve months,2019,J series 001759970
+consumer_prices_2023,117.4725,index (2015 = 100) mean of the twelve months,2023,J series 001759970
+losers_tenth_1_households,24.6,% of the households of tenth 1 (tax of 100 EUR/tCO2 and voucher doubled),2019,fr_households_2019.py column tax_income with the draw of the script
+km_per_car_30000_or_more,41323.2,km a year (cars of households driven 30 000 km or more),2019,B table 4.1
+gini_living_standard,0.292,Gini index (mainland France),2019,H file FILO2019_DISP_METROPOLE.csv column GI19
+s80_s20_living_standard,4.4,sum of the top fifth over the bottom fifth (mainland France),2019,H file FILO2019_DISP_METROPOLE.csv column S80S2019
+mean_living_standard,25190,EUR a year (mainland France),2019,R fig. 1
+top_fifth_of_living_standards,37.9,% of all living standards (mainland France),2019,R fig. 1
+living_standard_of_top_tenth_2018,61080,2018 EUR a year (mainland France),2018,S7 fig. 1

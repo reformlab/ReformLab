@@ -1,0 +1,22 @@
+name:
+  en: "The same family allowances at every income (France)"
+  fr: "Les mêmes allocations familiales pour tous les revenus"
+description:
+  en: >
+    With two children, the law halves the allocations familiales over 68,217 EUR of income a year, and divides
+    them by four over 90,926 EUR. This example pays them in full to all. An illustration: no official text
+    or costing goes with it.
+  fr: >
+    Avec deux enfants, la loi divise par deux les allocations familiales au-dessus de 68 217 € de revenu par
+    an, et par quatre au-dessus de 90 926 €. Cet exemple les verse en entier à tous. C'est une illustration :
+    ni texte officiel ni chiffrage ne l'accompagne.
+policy_type: family_benefits
+
+year_schedule:
+  start_year: 2019
+  end_year: 2019
+
+policy:
+  changes:
+    allowance_over_1: 1
+    allowance_over_2: 1

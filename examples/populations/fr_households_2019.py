@@ -4,11 +4,13 @@
 
 Each of the 13,825 households of the survey, with its real cars and kilometres, is split
 between the homes and heatings observed in the census among households like it: about
-485,000 lines for 29 million households. The steps after the cars are those of
+485,000 lines for 29 million households. Each line then gets one tax income, drawn among homes
+like it, for the energy voucher. The steps after the cars are those of
 ``fr_types_2019.py``, and so are the sources, the limits and the assumptions: see
 ``data/populations/fr-types-2019/_sources.md``.
 
-The result is not in the repository, because it follows a survey line by line.
+The result is not in the repository, because it follows a survey line by line. The choice of a heating system,
+in ``fr-households-2019/decisions``, goes with it.
 
 Run: ``uv run python examples/populations/fr_households_2019.py FOLDER [DOWNLOADS]``
 
@@ -17,10 +19,12 @@ It downloads 555 MB the first time, into ``~/.reformlab/downloads`` unless DOWNL
 
 from __future__ import annotations
 
+import shutil
 import sys
 import zipfile
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -28,7 +32,9 @@ import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.csv as pa_csv
 import pyarrow.parquet as pq
-from fr_types_2019 import (
+from energy_voucher_recipe import POLICY, entitled, in_a_cell, with_the_voucher
+from fr_households_steps import FOLDER as TYPES
+from fr_households_steps import (
     FUEL_NAMES,
     FUELS,
     RANGE_OF_LITRES,
@@ -42,14 +48,16 @@ from fr_types_2019 import (
     shared_variants,
     shared_warnings,
 )
-from french_figures import SOURCES, carbon_tax_checks, write_variants
+from french_figures import SOURCES, carbon_tax_checks
+from tax_income_of_homes import draw_tax_income
 
 from reformlab.data.weights import WEIGHT_COLUMN
 from reformlab.population.download import download
-from reformlab.population.synthesis import Assumption, Figure, Recipe, Source, Step, write_population
+from reformlab.population.synthesis import Assumption, Check, Figure, Recipe, Source, Step
 from reformlab.text import Text
 
 ID = "fr-households-2019"
+SEED = 2026  # of the only random draw: the tax income of each line
 DOWNLOADS = Path.home() / ".reformlab" / "downloads"
 # What makes a household of the census like one of the survey, the most important first.
 # Cars and persons are capped, so that the groups are not too small.
@@ -290,9 +298,7 @@ def read_census(path: Path) -> tuple[pa.Table, Step]:
         ),
         [
             Figure(Text("census lines", "lignes du recensement"), file.metadata.num_rows),
-            Figure(
-                Text("main homes read", "résidences principales lues"), pc.sum(counted["rows"]).as_py()
-            ),
+            Figure(Text("main homes read", "résidences principales lues"), pc.sum(counted["rows"]).as_py()),
             Figure(
                 Text("main homes, weighted", "résidences principales, pondérées"),
                 round(pc.sum(counted["count"]).as_py()),
@@ -397,6 +403,57 @@ def recipe_of(
     )
 
 
+def about_the_voucher(table: pa.Table) -> tuple[Step, list[Check], list[Text], Text]:
+    """Say how each line got a tax income, and what the result is worth."""
+    step = Step(
+        Text("Draw a tax income for each line", "Tirage d'un revenu fiscal pour chaque ligne"),
+        in_a_cell(
+            Text(
+                "Each line gets the cell of tax income and the size of the tax household of one home of the "
+                "census, drawn among those of the same tenth, number of persons (up to 5), tenure and age of "
+                "the reference person.",
+                "Chaque ligne reçoit la tranche de revenu fiscal et la taille du foyer fiscal d'un logement "
+                "du recensement, tiré parmi ceux du même dixième, nombre de personnes (jusqu'à 5), statut "
+                "d'occupation et âge de la personne de référence.",
+            )
+        ),
+        [Figure(Text("lines", "lignes"), table.num_rows)],
+        seed=SEED,
+    )
+    here, there = (
+        entitled(households)[1].sum() for households in (table, pq.read_table(TYPES / "data.parquet"))
+    )
+    join = Check(
+        Text(
+            "Households entitled to the energy voucher in 2025",
+            "Ménages ayant droit au chèque énergie en 2025",
+        ),
+        round(float(here) / 1e3, 1),
+        round(float(there) / 1e3, 1),
+        Text("thousand households", "milliers de ménages"),
+        Text("our calculation on fr-types-2019", "notre calcul sur fr-types-2019"),
+        0.02,
+        Text(
+            "Known error, not corrected. The households of the survey do not have quite the sizes, tenures "
+            "and ages of the homes of the census. Four draws gave 1.8 to 2.8 % fewer households.",
+            "Erreur connue, non corrigée. Les ménages de l'enquête n'ont pas tout à fait les tailles, "
+            "statuts d'occupation et âges des logements du recensement. Quatre tirages ont donné de 1,8 à "
+            "2,8 % de ménages en moins.",
+        ),
+        POLICY,
+        ours=True,
+    )
+    precision = Text(
+        "Energy voucher: a ceiling moved by less than 50 EUR by tax unit means nothing here. Compared "
+        "with a calculation every 10 EUR, the effect of a move of 50 to 250 EUR is right to within 35,000 "
+        "households and 4 million EUR. This is on top of the range.",
+        "Chèque énergie : déplacer un plafond de moins de 50 € par unité ne veut rien dire ici. Par "
+        "rapport à un calcul tous les 10 €, l'effet d'un déplacement de 50 à 250 € est juste à "
+        "35\u00a0000 ménages et 4 millions d'euros près. Cette erreur s'ajoute à la fourchette.",
+    )
+    return step, [join], [], precision
+
+
 def main(folder: Path, downloads: Path = DOWNLOADS) -> None:
     files = {"A": downloads / "emp_2019.zip", "C": downloads / "RP2023_logemt.parquet"}
     sources, warnings = {name: SOURCES[name] for name in "ABCDE"}, []
@@ -415,12 +472,16 @@ def main(folder: Path, downloads: Path = DOWNLOADS) -> None:
         sources[name] = replace(known, sha256=found.sha256, downloaded=found.downloaded)
     built = build(files["A"], files["C"])
     recipe = recipe_of(built.table, built.steps, list(sources.values()), warnings)
-    write_population(folder, built.table, recipe)
-    write_variants(
-        folder, shared_variants(built.table, recipe.checks, built.households, built.homes, KEYS)
+    with_the_voucher(
+        folder,
+        recipe,
+        shared_variants(built.table, recipe.checks, built.households, built.homes, KEYS),
+        partial(draw_tax_income, built.table, SEED),
+        about_the_voucher,
     )
     # The national shares that fr_types_2019.py starts from: this is how its table was made.
     pa_csv.write_csv(built.national_shares, folder / "census_2023.csv")
+    shutil.copytree(Path(__file__).parent / ID / "decisions", folder / "decisions", dirs_exist_ok=True)
     print(f"{built.table.num_rows} lines written to {folder}")
 
 

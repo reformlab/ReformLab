@@ -73,6 +73,8 @@ logs/
 /data/*
 !/data/populations/
 !/data/populations/**
+# Built by examples/populations/fr_families_2019.py from rows of the census, one by one: not published
+/data/populations/fr-families-2019/
 !frontend/src/data/
 !frontend/src/data/*.ts
 

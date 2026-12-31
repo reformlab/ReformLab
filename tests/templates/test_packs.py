@@ -8,17 +8,14 @@ from typing import Any
 
 import pytest
 
-from reformlab.templates.exceptions import TemplateError
 from reformlab.templates.packs import find_template, list_templates, load_template
 from reformlab.templates.schema import (
     CarbonTaxParameters,
-    EnergyPovertyAidParameters,
-    FeebateParameters,
+    EnergyVoucherParameters,
+    FamilyBenefitsParameters,
     PolicyParameters,
-    RebateParameters,
-    SubsidyParameters,
+    PurchaseAidParameters,
     TaxBenefitParameters,
-    VehicleMalusParameters,
 )
 
 _SHIPPED: dict[str, tuple[str, type[PolicyParameters], dict[str, Any]]] = {
@@ -43,24 +40,20 @@ _SHIPPED: dict[str, tuple[str, type[PolicyParameters], dict[str, Any]]] = {
         CarbonTaxParameters,
         {"redistribution_type": "progressive_dividend"},
     ),
-    "subsidy-energy-retrofit": ("subsidy", SubsidyParameters, {}),
-    "rebate-progressive-income": ("rebate", RebateParameters, {"rebate_type": "progressive_dividend"}),
-    "feebate-vehicle-emissions": ("feebate", FeebateParameters, {}),
-    "vehicle-malus-french-2026": ("vehicle_malus", VehicleMalusParameters, {"emission_threshold": 108.0}),
-    "vehicle-malus-flat-rate": (
-        "vehicle_malus",
-        VehicleMalusParameters,
-        {"emission_threshold": 120.0, "malus_rate_per_gkm": 50.0},
+    "aid-solar-panels": (
+        "purchase_aid",
+        PurchaseAidParameters,
+        {"decision": "solar_panels", "changes": {"small_aid": 1000, "large_aid": 1000}},
     ),
-    "energy-poverty-cheque-energie": (
-        "energy_poverty_aid",
-        EnergyPovertyAidParameters,
-        {"income_ceiling": 11000.0, "energy_share_threshold": 0.08, "base_aid_amount": 150.0},
+    "energy-voucher-france": (
+        "energy_voucher",
+        EnergyVoucherParameters,
+        {"rate_schedule": dict.fromkeys(range(2026, 2037), 1.0), "changes": {}},
     ),
-    "energy-poverty-generous": (
-        "energy_poverty_aid",
-        EnergyPovertyAidParameters,
-        {"income_ceiling": 15000.0, "energy_share_threshold": 0.10, "base_aid_amount": 300.0},
+    "family-allowances-same-for-all": (
+        "family_benefits",
+        FamilyBenefitsParameters,
+        {"changes": {"allowance_over_1": 1, "allowance_over_2": 1}},
     ),
     "income-tax-cut-2020": (
         "tax_benefit",
@@ -93,7 +86,8 @@ def test_a_shipped_template(name: str) -> None:
     assert type(template.policy) is parameters
     assert template.policy.policy_type == policy_type
     years = template.year_schedule.end_year - template.year_schedule.start_year
-    assert years == 0 if policy_type == "tax_benefit" else years >= 9  # incomes are those of one year
+    # The incomes behind a reform of the law are those of one year
+    assert years == 0 if policy_type in ("tax_benefit", "family_benefits") else years >= 9
     assert {field: getattr(template.policy, field) for field in values} == values
 
 
@@ -112,10 +106,3 @@ def test_an_unknown_name() -> None:
     assert find_template("nothing") is None
     with pytest.raises(FileNotFoundError, match="'nothing' not found. Available: .*carbon-tax-flat"):
         load_template("nothing")
-
-
-@pytest.mark.parametrize("field", ["income_ceiling", "energy_share_threshold", "max_energy_factor"])
-@pytest.mark.parametrize("value", [0.0, -1.0])
-def test_an_energy_aid_refuses_a_ceiling_or_threshold_that_is_not_positive(field: str, value: float) -> None:
-    with pytest.raises(TemplateError, match=field):
-        EnergyPovertyAidParameters(rate_schedule={}, **{field: value})

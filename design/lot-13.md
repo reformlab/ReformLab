@@ -1,17 +1,18 @@
 # Lots 13 et 14 : la table des familles, et ce qui la jugera
 
-Étude du 31 décembre 2026. Les chiffres du juge et les tolérances ont été enregistrés (`18c742a`) avant de compter les familles du recensement et avant les essais des sections 3 à 5. Depuis, aucune tolérance n'a changé. Aucune prestation n'a encore été calculée sur une vraie table.
+Étude du 31 décembre 2026. Les chiffres du juge et les tolérances ont été enregistrés (`18c742a`) avant de compter les familles du recensement et avant les essais des sections 3 à 5. Depuis, aucune tolérance n'a changé. **La table est construite** (`fr-families-2019`, section 4). Elle n'est pas dans le dépôt, qui n'a que de quoi la refaire. **Les quatre prestations ont été calculées une fois, et les huit totaux, familles et dépense, sont hors tolérance** (section 6) : une réforme y est refusée.
 
-**En huit lignes**
+**En neuf lignes**
 
 1. **Année : 2019.** Tout existe pour cette année : prestations, recensement, revenus de 2017 et de 2019.
 2. **Le juge** : 102 chiffres de la CNAF, par prestation, type de famille, nombre d'enfants, âge du parent et plafond.
 3. **Les familles existent déjà** dans un fichier ouvert, le recensement : parents, enfants avec leur année de naissance, emploi de chacun. Rien à inventer pour cela.
 4. **Il manque trois choses** : le mois de naissance, le revenu, son partage entre les parents. Des tableaux donnent les deux premières, à part.
-5. **La recette marche** avec le constructeur de populations : 100 000 familles en 2 s. Il ne sait pas passer de la famille aux personnes : une fonction à écrire, juste avant OpenFisca.
+5. **La table est faite** : 100 000 familles, 14 contrôles sur 23 dans leur tolérance. Quatre autres ont servi à construire. Les couples les plus pauvres n'y sont pas assez pauvres.
 6. **Le calcul est léger** : 24 s et 1,1 Go pour 100 000 familles et l'année entière.
-7. **Le premier contrôle passe de peu** : 4,0 % de familles de deux enfants ou plus en moins que d'allocataires, pour 5 % permis.
+7. **Le premier contrôle passe de peu** : 4,6 % de familles de deux enfants ou plus en moins que d'allocataires, pour 5 % permis. Il dépend d'une hypothèse sur les enfants qui travaillent.
 8. **Deux corrections pour le lot 14** : comparer avant CRDS et non après ; OpenFisca paie 4,31 € de trop par mois à une partie des bébés de 2019.
+9. **Verdict du lot 14** : il manque 10 à 29 % de la dépense, selon la prestation. Rien n'a été ajusté.
 
 ## 1. Le juge : les chiffres publiés de 2019
 
@@ -29,7 +30,7 @@ Deux sortes de chiffres, tous de la CNAF, sur data.caf.fr, sous Licence Ouverte 
 | Rentrée scolaire (ARS), effectif de décembre | 2 956,8 | 1 930,5 | l. 288, l. 438 |
 | Allocation de base de la Paje | 1 555,1 | 3 235,6 | l. 90, l. 1033 |
 
-Colonnes `ben_ts_regimes_metro` et `dep_ts_regimes_metro`. Le nombre annuel semble être une moyenne des mois : l'écart avec cette moyenne est de 0,2 à 0,3 %. La source ne le dit pas.
+Colonnes `ben_ts_regimes_metro` et `dep_ts_regimes_metro`. **Le nombre annuel est celui de juin**, et non une moyenne comme je l'avais écrit : pour les AF, le CF et la base de la Paje, il est égal à celui de juin dans la série mensuelle, à la famille près, en 2019, 2020 et 2021 (`s_ben_nat`, CAF, France entière : 4 937 037, 875 606 et 1 573 733 en juin 2019). La source ne le dit pas.
 
 | Part des familles, % | AF | CF | ARS | Base Paje |
 |---|---|---|---|---|
@@ -43,7 +44,7 @@ Colonnes `ben_ts_regimes_metro` et `dep_ts_regimes_metro`. Le nombre annuel semb
 | **Selon le plafond** | tranche 1 : 90,0 ; 2 : 5,1 ; 3 : 4,9 | majoré : 55,1 ; simple : 42,5 ; différentiel : 2,3 | différentiel : 1,7 | plein : 88,3 ; partiel : 11,7 |
 | **Selon l'âge des enfants** | un enfant de 14 ans ou plus (majoration) : 25,6 | | | |
 
-[`lot-13/published.csv`](lot-13/published.csv) donne les 102 chiffres avec leur fichier, leurs lignes et leurs colonnes ; [`lot-13/judge.py`](lot-13/judge.py) le refait. Les parts laissent de côté les cas que notre table ne peut pas contenir : familles « sans enfant à charge » (1,0 % des AF), ressources ou tranche inconnues.
+[`lot-13/published.csv`](lot-13/published.csv) donne les 102 chiffres avec leur fichier, leurs lignes et leurs colonnes ; [`lot-13/judge.py`](lot-13/judge.py) le refait à partir de fichiers déjà là : `data.caf.fr` les ferme aux programmes. Les parts laissent de côté les cas que notre table ne peut pas contenir : familles « sans enfant à charge » (1,0 % des AF), ressources ou tranche inconnues.
 
 **Ces montants sont avant CRDS.** Preuve : les cases du fichier qui ne comptent qu'une à trois familles. Pour la rentrée scolaire, 828 cases sur 848 ne s'expliquent que par le montant avant CRDS, aucune par le seul montant après. Même constat pour la Paje (186 € et non 185) et les AF. Je n'ai pas pu le vérifier pour le CF. **Le lot 14 compare donc `af`, `cf`, `ars` et `paje_base`.** `HANDOVER.md` demande les variables nettes de CRDS : c'était mon conseil, il est faux.
 
@@ -67,7 +68,7 @@ Honnêteté : le prototype du lot 10 était connu (AF 10,8 Md€, CF 2,35, ARS 2
 
 ### Ce qui ne sera pas conclu
 
-- **Le recours.** On suppose que tous ceux qui ont droit demandent. Je n'ai pas trouvé de mesure vérifiée pour ces quatre prestations. Une étude de la CNAF de 2014 existe (dossier d'étude n° 173) ; son site était en maintenance, je ne l'ai pas lue.
+- **Le recours.** On suppose que tous ceux qui ont droit demandent. Je n'ai pas trouvé de mesure pour ces quatre prestations. L'étude de la CNAF de 2014 [10], qui rassemble les travaux connus, n'en donne pas non plus, d'après sa section 1.3 et une recherche par mots : elle parle de l'allocation de soutien familial, de l'ancienne allocation parentale d'éducation, des aides au logement et des minima sociaux.
 - **L'outre-mer**, où les règles diffèrent, et tout détail par département.
 - **L'effet pour une famille proche d'un plafond.** On saura combien de familles le passent, pas lesquelles.
 - **Les jumeaux** : 111 500 familles de deux enfants les ont eus la même année, dont 36 700 avec 14 ans ou plus. Les compter et le dire.
@@ -80,7 +81,7 @@ Honnêteté : le prototype du lot 10 était connu (AF 10,8 Md€, CF 2,35, ARS 2
 | [2] Naissances de 2019, 753 383 lignes | Mois x âge et emploi des parents x jumeaux | Rang de l'enfant, revenu |
 | [3] Filosofi **2017**, revenu déclaré | Déciles par type de famille ; à part, par taille du ménage | Les deux ensemble, l'emploi |
 | [4] Filosofi 2019 | Idem | Idem |
-| [5] Revenus fiscaux et sociaux 2019 | Niveau de vie médian par type x nombre d'enfants (TI12), par type x personnes en emploi (TI13) | Revenu déclaré. **À garder comme contrôle** |
+| [5] Revenus fiscaux et sociaux 2019 | Niveau de vie médian par type x nombre d'enfants (TI12), par type x personnes en emploi (TI13) | Revenu déclaré. Contrôle, sauf les parents seuls de TI12 (décision 1) |
 | [7] Revenus dans les couples, 2011 | Revenu de l'homme x revenu de la femme, 5 tranches | Enfants, année récente |
 
 **Les ressources d'il y a deux ans ne sont pas à deviner** : les droits de 2019 lisent les revenus de 2017, et l'INSEE publie leurs déciles. De 2017 à 2019, ils montent de 3 à 5 % pour les couples avec enfants, de 2 à 3 % pour les parents seuls (sauf le premier décile, qui baisse). Le revenu de 2019 ne sert qu'à classer les familles en dixièmes.
@@ -92,41 +93,91 @@ Honnêteté : le prototype du lot 10 était connu (AF 10,8 Md€, CF 2,35, ARS 2
 - revenu de 2017 x revenu de 2019 d'une même famille : l'INSEE donne une variation sur un an, en 2012-2013, et la dit peu fiable en niveau [8] ;
 - mois de naissance x frères et sœurs, résidence alternée x revenu, emploi et famille en 2017, âge des enfants des allocataires.
 
-## 4. La recette
+## 4. La table construite
 
-Essayée avec le constructeur de `design/synthetic.md` (`1b5eb10`), sur 100 000 familles tirées du vrai fichier : 2 s, 0,6 Go, fichier de 1,7 Mo. Le revenu médian est juste à 0,2 % près pour les couples, 1,2 % pour les parents seuls.
+La recette est dans [`inputs/description.yaml`](../examples/populations/fr-families-2019/inputs/description.yaml), la comparaison complète dans [`_sources.md`](../examples/populations/fr-families-2019/_sources.md). Ordre des étapes : mois de naissance, revenu de 2017 lié aux emplois, revenu de 2019 lié à celui de 2017, puis part de chaque parent.
 
-```yaml
-start: {file: families.parquet, rows: 100000, sorted_by: [home, jobs, children, born_1, born_2, parent_age]}
-steps:
-- {add: month_1, tables: [births_by_month.csv]}                       # une table par enfant, jusqu'à 6
-- {add: month_2, when: {children: {min: 2}}, tables: [births_by_month_2.csv]}
-- {band: size, of: persons, classes: {2: 2, 3: 3, 4: 4, 5: 5}}
-- add: couple_2017                                                     # revenu déclaré par unité
-  when: {home: couple with children}
-  tables: [couple_2017.csv, size_2017.csv]
-  partial: [size_2017.csv]                                             # 4 et 5 personnes seulement
-  counted: persons
-  shape: logistic
-  link: {to: jobs, strength: jobs_and_income}                          # supposé, 0,3 à 0,7
-- {add: alone_2017, when: {home: one parent}, tables: [alone_2017.csv], counted: persons, shape: logistic,
-   link: {to: jobs, strength: jobs_and_income}}
-- {mix: living_2017, of: {couple_2017: 1, alone_2017: 1}}
-- {amount: income_2017, multiply: [living_2017, consumption_units]}
-rules:
-- name: {en: Two children of the same year are twins, fr: Deux enfants de la même année sont jumeaux}
-  when: {children: {min: 2}, born_2: {min: born_1, max: born_1}}
-  must: {month_2: {min: month_1, max: month_1}}
-```
+**Les 27 contrôles et leurs tolérances ont été enregistrés (`184d9b3`, à 1 h 37 le 31 décembre) avant la première construction.** Un essai de la recette sur 100 000 vraies familles avait eu lieu à 1 h 17, vingt minutes plus tôt : il affichait le revenu médian de 2017 selon le nombre d'emplois et d'enfants. Le premier contrôle (-4,0 %) était connu aussi. Six constructions ont suivi. La recette retenue est celle qui était écrite ici, et son score est le plus bas :
 
-[`lot-13/census.py`](lot-13/census.py) écrit `families.parquet`. **Ces étapes suffisent pour une ligne par famille.** Ce qui manque :
+| Construction | Dans la tolérance | Ce qu'elle a de différent |
+|---|---|---|
+| 1 | 17 | Un temps partiel compte pour un demi-emploi ; revenu de 2019 d'abord. C'était un écart à cette note, corrigé par principe |
+| 2 | 17 | Nombre d'emplois ; revenu de 2017 d'abord |
+| 3 | 16 | Part de chaque parent avant les revenus |
+| 4 | 16 | L'ordre écrit ci-dessus |
+| 5 | 15 | La même, avec un constructeur corrigé (`d89f5ac`) : les déciles comptent des personnes, et il comptait des familles. Le premier décile des parents seuls était trop bas de 7 % |
+| **6, retenue** | **14 sur 23** | Les trois décisions ci-dessous. La cinquième en réussit 14 aussi sur ces 23, les mêmes |
 
-1. **Passer aux personnes.** Le constructeur garde une ligne par famille, et son auteur ne prévoit pas de table par personne. Une fonction du projet lit la ligne et crée les parents et les enfants ; [`lot-13/size.py`](lot-13/size.py) montre l'assemblage. Un couple ni marié ni pacsé fait deux foyers fiscaux.
-2. **Le partage du revenu entre les parents** : une étape `add` de plus, avec [7] ou une hypothèse.
-3. **Un écart minimal entre deux naissances** : 2,0 % des familles de deux enfants ou plus ont moins de neuf mois entre les deux premiers. Une règle ne sait pas additionner des mois. Sans effet visible sur les totaux : le laisser et le dire.
-4. **La force du lien entre 2017 et 2019** : avec 0,9, 11 % des familles gagnent 10 % ou plus ; avec 0,8, 28 %. L'INSEE trouve environ un quart des personnes en un an [8]. Prendre 0,8, avec une fourchette de 0,6 à 0,9 : c'est une hypothèse.
+**Un chiffre publié était mal lu**, et le juge l'a trouvé : 915 100 enfants de parents seuls sans emploi, et non 870 500. Les scores des constructions 1 à 5, sur 27, sont corrigés, tous d'un point. Les tolérances n'ont pas changé. Le programme qui lit ce fichier est maintenant dans le dépôt (`children_by_jobs`, dans `fr_families_2019_inputs.py`).
 
-**Pour les lots 15 et 16**, le recensement donne déjà le statut du logement et le département. Le loyer, l'épargne et les revenus de chaque mois n'y sont pas, et il faudra ajouter les logements sans enfant.
+L'ordre des étapes déplace les médianes d'environ 3 %. Les écarts, eux, restent :
+
+- **Trop de revenu pour les couples sans emploi** (+43 %), et un peu pour les parents seuls sans emploi (+10,04 %, pour 10 % permis).
+- **Trop peu quand seul l'homme travaille** (-18 %). Aucune force entre 0,3 et 0,7 ne corrige les deux à la fois.
+- **Trop de revenu pour les femmes de trois enfants ou plus** (+21 %).
+- **Il manque 6 % des enfants de parents sans emploi**, dans les couples comme chez les parents seuls.
+
+### Trois décisions, prises avant la sixième construction
+
+Écrites le 31 décembre 2026 à 4 h 50 (UTC), avant de relire le recensement, de reconstruire la table et de calculer une prestation. Il y aura **une construction et un résultat**, gardé tel quel.
+
+**1. Le niveau de vie des parents seuls selon leur nombre d'enfants (TI12 [5], ligne 25) sert à construire.** Aucun autre tableau ouvert connu ne donne ce lien, et les prestations sous plafond en dépendent.
+
+- **2019.** Pour un parent seul de 1, 2, 3, ou 4 enfants ou plus, les neuf déciles sont ceux de Filosofi pour tous les parents seuls, multipliés par un même nombre : la médiane de TI12 pour ce nombre d'enfants, divisée par la médiane de Filosofi (16 990 €). Soit 1,022, 0,918, 0,792 et 0,648. La médiane devient donc celle de TI12, et l'étalement autour d'elle reste celui de tous les parents seuls.
+- **L'étalement est une hypothèse.** TI12 permet de la regarder : moyenne et médiane y sont dans un rapport de 1,12 pour tous les parents seuls, et de 1,11, 1,10, 1,08 et 1,08 selon le nombre d'enfants. Les grandes familles sont donc un peu moins dispersées que ce que la table supposera. Autre différence : TI12 compte les enfants à charge pour l'impôt, la table ceux de moins de 21 ans qui vivent là.
+- **2017**, l'année qui compte pour les droits de 2019. Aucun tableau ne donne le revenu déclaré par nombre d'enfants. Les déciles de 2017 sont multipliés par les mêmes quatre nombres. Le revenu déclaré ne comprend pas les prestations, donc l'écart réel est sans doute plus grand. **Fourchette : aucun écart en 2017, ou un écart double** (les mêmes nombres, au carré).
+- **Les déciles de Filosofi ne sont plus respectés pour l'ensemble des parents seuls**, en 2017 et en 2019 : 18 des 72. C'est voulu : ils semblent couvrir aussi des parents seuls dont les enfants sont plus âgés et qui sont plus aisés.
+- **Les quatre contrôles de TI12 sur les parents seuls quittent la liste des juges.** Il en reste **23**. La page le dira, avec les quatre écarts d'avant (-0,9, +10,1, +22,3 et +41,5 %). Sur ces 23, la table actuelle en réussit 14.
+- **Restent juges** : TI13, les couples de TI12 et tout le reste. TI13 sur les parents seuls n'est plus qu'à moitié indépendant : il vient de la même enquête.
+- **Quand y renoncer** : si la construction ne redonne pas les quatre médianes à 1 % près. Si un autre contrôle se dégrade, le dire, et ne garder TI12 que si la raison ci-dessus tient encore.
+
+**2. Les enfants qui travaillent.** Un enfant n'ouvre plus de droit quand sa rémunération dépasse 55 % du Smic (articles L. 512-3 et R. 512-2 du code de la sécurité sociale [11]). Le recensement ne donne pas les salaires, mais le contrat (`EMPL`) et le temps de travail (`TP`). **Un apprenti (`EMPL` 11, qui compte aussi les contrats de professionnalisation) et un temps partiel gardent le droit. Un autre temps complet le perd.** C'est une hypothèse, avec ses deux bouts pour fourchette : tous le gardent, ou aucun de ceux qui travaillent. Pour une partie des contrats de professionnalisation, elle est fausse : avant 21 ans, leur salaire minimum est de 55 % du Smic, ce qui garde le droit, mais de 65 % avec un baccalauréat professionnel ou un diplôme de même niveau, ce qui le fait perdre [12]. Le recensement ne les distingue pas des apprentis, et la fourchette couvre ce cas.
+
+- La table dira, pour chaque enfant : sans emploi, emploi qui garde le droit, emploi qui le fait perdre.
+- Le premier contrôle compte alors les familles de deux enfants ou plus de moins de 20 ans **qui ont le droit**. On sait déjà qu'il sera entre -4,0 % (tous) et -6,7 % (aucun). La tolérance reste de 5 %.
+
+**3. Le responsable du dossier est le parent 1** : la femme dans un couple d'un homme et d'une femme, la personne de référence sinon. L'article R. 513-1 du même code [11] laisse le couple choisir l'allocataire, puis dit : « Si ce droit d'option n'est pas exercé, l'allocataire est l'épouse ou la concubine. » La version en vigueur en 2019 a la même phrase. On ne sait pas combien de couples choisissent l'homme. Si l'âge du parent 1 ne correspond pas aux âges publiés par la CNAF, ce contrôle sera « non vérifié ». Les parents ne seront pas échangés après coup.
+
+**Ce que la sixième construction a donné**, en une fois, sans rien ajuster :
+
+| | Avant | Après |
+|---|---|---|
+| Médianes de TI12, parents seuls de 1, 2, 3, 4 enfants ou plus | -0,9, +10,1, +22,3, +41,5 % | 0 % : à 1 € près, au lieu du 1 % exigé |
+| Parents seuls, niveau de vie moyen (TI12, avec un enfant à charge) | +9 % | +1,5 % |
+| TI13, parent seul sans emploi | +22,8 % | +10,04 %, encore hors tolérance |
+| TI13, parent seul avec un emploi | +5,4 % | -0,9 % |
+| Familles de deux enfants ou plus qui ont le droit | -4,0 % | -4,6 %, pour 5 % permis |
+| Les 20 autres contrôles | | environ 1 point de différence au plus |
+
+- **TI12 est gardé** : aucun contrôle n'a changé de côté, et la raison de l'utiliser tient toujours.
+- **Le revenu de 2017 des parents seuls n'est jugé par rien.** Les fichiers `gap_none` et `gap_twice` donnent les deux bouts. Dire l'effet de cette fourchette à côté de chaque montant des parents seuls, dans le lot 14.
+- **Si aucun enfant qui travaille ne gardait le droit, le premier contrôle échouerait** : -6,6 %.
+
+### Ce que le lot 14 pourra conclure, écrit avant le calcul
+
+Tableau du juge de la table, recopié avant de calculer une prestation.
+
+**Pour les quatre.** Un total dans la tolérance dit que les données publiques et la loi donnent le bon ordre de grandeur. Il ne dit pas que les revenus sont justes. On suppose que tous demandent : un excédent ne s'explique pas par le non-recours, qui n'est pas mesuré. Un résultat se donne avec sa fourchette ; si un bout sort de la tolérance, le dire à côté. Rien sur les familles proches d'un plafond, ni sur un plafond déplacé de moins de 210 € (couples) ou 450 € (parents seuls) par unité de consommation. Âge du parent : « non vérifié » s'il échoue, sans échanger les parents.
+
+| | On peut conclure | On ne peut pas |
+|---|---|---|
+| **AF** | L'ordre de grandeur des familles et de la dépense ; le partage par type et nombre d'enfants ; l'effet d'un changement de montants | Que les revenus sont justes : ils ne comptent presque pas ici. Qu'un succès ou un échec dise beaucoup : il reste 0,35 point de marge, et l'hypothèse sur les enfants qui travaillent en décide seule. La tranche 3 commence au-dessus du dernier décile publié, où la table n'a qu'une courbe supposée |
+| **CF** | L'ordre de grandeur, si le total **et** le partage majoré / simple sont dans la tolérance | Qu'un total juste soit juste : les erreurs se compensent (couples de 4 enfants ou plus trop aisés, de 3 trop pauvres ; trop pauvres quand seul l'homme travaille ; mères de 3 enfants ou plus trop souvent avec un revenu, ce qui relève leur plafond). Non séparés : au-dessus du plafond, Paje à la place, pas de demande. Rien sur le plafond de deux revenus, ni sur le taux majoré des parents seuls sans `gap_*` |
+| **ARS** | Le total de décembre ; l'effet d'un changement de montants ; le partage entre couples et parents seuls s'il est dans la tolérance | L'effet d'un plafond déplacé pour les parents seuls de 2 enfants ou plus sans `gap_*`, ni pour les couples sans `jobs_*` : les couples sans emploi sont trop aisés de 43 %, donc une partie des plus pauvres peut manquer |
+| **Base Paje** | Le nombre de familles avec un enfant de moins de 3 ans qui la touchent ; la dépense | Le partage plein / partiel : un accord serait en partie de la chance, car rien ne lie le revenu à l'âge du plus jeune, et les emplois sont de janvier 2020 avec des revenus de 2017. Les mois de naissance sont fabriqués : rien par mois, ni sur le changement de règle des naissances d'avril 2018 |
+
+**Ordre de lecture** : le total, puis le partage par plafond, puis les bouts de la fourchette. Un total juste avec un partage faux est une compensation, et se dit ainsi.
+
+**Le seul chiffre jugé que l'hypothèse sur les parents seuls pourrait faire basculer** est le partage majoré / simple du CF : 4 à 6 points d'un bout à l'autre, pour 4 permis. C'est une estimation par raisonnement, sans calcul. L'écart probable entre parents seuls en 2017 est d'environ 1,5 fois celui de 2019, donc du côté de `gap_twice`.
+
+**À fixer encore avant le lot 14, sans regarder de résultat :**
+
+1. **Le rang des familles.** Les classer selon les seuils nationaux de niveau de vie, pas entre elles : la table n'a pas les ménages sans enfant. *Fait autrement* : un dixième est un dixième des familles avec enfants, selon leur revenu déclaré par unité de consommation, et l'écran le dit. Des seuils nationaux du revenu déclaré demanderaient une source de plus.
+2. **Le jour de naissance.** Le 15, dans la fonction qui crée les personnes. Les droits commencent alors le mois suivant, comme dans la loi, mais finissent un mois trop tard.
+
+**Des familles aux personnes** : `src/reformlab/computation/families.py`. Un couple ni marié ni pacsé fait deux foyers fiscaux.
+
+**Pour les lots 15 et 16**, la table a le statut du logement. Le département est dans le recensement, mais il n'est pas repris : il aiderait à reconnaître une famille. Le loyer, l'épargne et les revenus de chaque mois n'y sont pas, et il faudra ajouter les logements sans enfant.
 
 ## 5. La taille
 
@@ -142,9 +193,66 @@ Un processus. Doubler le temps pour comparer une réforme à la loi. Vider la m�
 
 **OpenFisca en 2019, allocation de base de la Paje.** Pour un enfant né avant avril 2018, il donne 189,85 € en décembre 2019. L'instruction officielle donne **185,54 €**, montant gelé [9], et les fichiers de la CNAF aussi. J'estime l'excès à 1 ou 2 % de la dépense de l'année, à mesurer sur la table. À annoncer ou à corriger dans le lot 14. Sans effet en 2026.
 
-## 6. Sources
+## 6. Les quatre prestations, calculées une fois
 
-Toutes ouvertes le 31 décembre 2026. CNAF et INSEE : Licence Ouverte 2.0.
+Le 31 décembre 2026, avec `validation/family_benefits_2019/study.py`, enregistré avant le calcul (`470d15e`). Les 54 chiffres sont dans [`result.md`](../validation/family_benefits_2019/result.md) : 33 dans leur tolérance, 21 en dehors. **Les huit totaux sont en dehors. La règle de la section 2 s'applique : les quatre prestations restent refusées sur cette table.** Rien n'a été ajusté, ni avant ni après.
+
+| 2019, métropole, avant CRDS | Familles, milliers | Écart | Dépense, M€ | Écart | Permis | Bouts de la fourchette, dépense |
+|---|---|---|---|---|---|---|
+| Allocations familiales | 4 511,7 pour 4 798,8 | -6,0 % | 10 923 pour 12 186 | **-10,4 %** | 5 % | 10 592 à 11 077 |
+| Complément familial | 642,6 pour 870,8 | -26,2 % | 1 609 pour 2 254 | **-28,6 %** | 10 % | 1 534 à 1 657 |
+| Rentrée scolaire | 2 294,8 pour 2 956,8 | -22,4 % | 1 510 pour 1 930 | **-21,8 %** | 10 % | 1 463 à 1 543 |
+| Base de la Paje | 1 384,6 pour 1 555,1 | -11,0 % | 2 715 pour 3 236 | **-16,1 %** | 10 % | 2 680 à 2 754 |
+
+Aucun bout de la fourchette ne ramène une dépense dans sa tolérance. L'hypothèse sur les parents seuls (`gap_*`) ne décide donc de rien.
+
+**Le calcul n'est pas en cause, autant que je peux le voir.** Les allocations familiales comptées à la main dans la table, sans OpenFisca, donnent 4 508 milliers de familles et 10 888 M€. Les montants de la loi sont vérifiés sur huit familles écrites à la main (`tests/computation/test_family_benefits.py`).
+
+### D'où vient l'écart
+
+Quatre causes possibles, regardées après le calcul et sans changer un résultat. **Le partage entre elles n'est pas mesuré.**
+
+**1. Le champ est le même. La date, non.** Les deux comptent la métropole et tous les régimes, MSA comprise : avec l'outre-mer, la CNAF en compte 5 101,2 milliers, et 4 639,4 avec les seules CAF de métropole. Mais :
+
+- le chiffre annuel de la CNAF est celui de juin (section 1). Le nôtre est la moyenne des douze mois ;
+- notre table décrit le 1er janvier 2020. Un enfant parti de chez ses parents en 2019 y manque dès janvier 2019. Nos familles montent donc de 4 452 milliers en janvier à 4 565 en décembre, quand celles de la CNAF restent stables (4 920 et 4 909, CAF, France entière). C'est une limite de la table.
+
+| Allocations familiales, à la même date | La table | CNAF | Écart |
+|---|---|---|---|
+| Comme jugé : moyenne de l'année contre chiffre annuel | 4 511,7 | 4 798,8 | -6,0 % |
+| Juin contre juin | @JUNE@ | 4 798,8 | @JUNEGAP@ |
+| Décembre contre décembre, estimé | @DEC@ | environ 4 771 | @DECGAP@ |
+| Dépense de décembre, estimée, M€ | @DECEUR@ | environ 1 014 | @DECEURGAP@ |
+
+La CNAF ne publie décembre que pour les CAF : je l'ai relevé au total des régimes par le rapport des deux totaux de l'année. **En décembre, le nombre de familles serait dans la tolérance, la dépense non.** Le verdict ne change pas, et le tableau du juge n'est pas corrigé ici.
+
+**2. Les parents séparés : c'est là que manquent les familles des AF.** En décembre, même estimation (`study.py` l'affiche) :
+
+| Familles qui touchent les AF, milliers | La table | CNAF | Écart |
+|---|---|---|---|
+| Couple, 2 enfants | @C2@ | @C2P@ | @C2G@ |
+| Couple, 3 enfants ou plus | @C3@ | @C3P@ | @C3G@ |
+| Parent seul, 2 enfants | @A2@ | @A2P@ | @A2G@ |
+| Parent seul, 3 enfants ou plus | @A3@ | @A3P@ | @A3G@ |
+| Moins de 2 enfants à charge, d'après la CNAF | @F@ | @FP@ | |
+
+Les couples sont presque justes, à cette date. Il manque des parents seuls. La source ne dit pas qui sont les familles de moins de deux enfants à charge : des parents qui se partagent des enfants peuvent en faire partie. Le recensement met un enfant en résidence alternée dans un seul logement. La CNAF compte ses deux parents quand ils partagent les AF : **119 800 familles et 239 000 enfants fin 2017**, CAF, France entière, en hausse d'environ 11 % par an depuis 2015 [13]. Je n'ai pas trouvé le chiffre de 2019. Il manquerait donc à la table jusqu'à une famille sur deux de celles-là, soit 60 000 en 2017, un peu plus de 1 % des AF. Cela touche peu la dépense : chaque parent ne reçoit que sa part.
+
+**3. Les familles de deux enfants : la table a bien le nombre du recensement.** L'INSEE publie 3 541 400 familles de deux enfants de moins de 25 ans en métropole en 2019, et 1 620 300 de trois ou plus [14]. Le fichier de 2020 dont vient la table, compté de la même façon, en a 3 519 700 et 1 602 900, soit 0,6 et 1,1 % de moins un an plus tard (`census_2020.csv`). La table garde ce nombre : 4 605 100 familles de deux enfants ou plus de moins de 20 ans, dans le fichier comme dans la table. **L'écart est donc dans ce que chacun appelle une famille, et non dans la construction.** Autre différence de définition : le recensement compte un étudiant majeur là où il loge [15], alors qu'il peut rester à charge pour la CNAF, avant 20 ans, tant qu'il n'est pas lui-même allocataire [16]. Le recensement a @AWAY@ étudiants de 18 et 19 ans qui vivent sans parent. On ne sait pas combien ouvrent encore un droit.
+
+**4. Les revenus.** La dépense manque plus que les familles : par famille, les AF sont trop basses d'environ 4 %, car trop de familles dépassent un plafond (14,0 % pour 10,0 %) et trop peu ont un enfant de 14 ans. Pour les trois prestations sous plafond, c'est l'inverse : trop peu de familles sont en dessous. Le haut et le bas sont donc tous deux trop aisés, ce que les contrôles de la table disaient déjà pour les couples sans emploi (+43 %). Une règle y ajoute, qu'OpenFisca n'applique pas : après une séparation, la CNAF ne compte plus le revenu du parent parti, et elle réduit de 30 % ou ignore les salaires d'un chômeur [17]. L'effet n'est pas mesuré.
+
+**Un excédent ou un manque ne dit rien du non-recours**, qui n'est pas mesuré : ici, tous demandent, et il manque quand même des familles.
+
+### Ce qui reste utilisable
+
+Le calcul existe pour un tableau de familles que l'utilisateur apporte. Il est alors marqué « non vérifié », avec l'écart trouvé sur les données publiques. Deux erreurs connues d'OpenFisca sont affichées ; sur cette table, elles pèsent peu : 32 M€ de trop pour les bébés nés avant avril 2018 (537 000 familles en décembre), 30 M€ de moins pour 40 000 familles de deux enfants jumeaux de 14 ans ou plus.
+
+**Pour rouvrir la question**, il faudrait : les familles à la date jugée ; les deux parents d'un enfant en résidence alternée ; les étudiants avec leurs parents ; des revenus plus bas pour les couples sans emploi. Avec de nouvelles tolérances, fixées avant.
+
+## 7. Sources
+
+Toutes ouvertes le 31 décembre 2026. CNAF et INSEE : Licence Ouverte 2.0. Leurs fichiers sont fermés aux programmes (`robots.txt`) : une personne les télécharge.
 
 | | Source | Publiée | SHA-256 |
 |---|---|---|---|
@@ -158,3 +266,11 @@ Toutes ouvertes le 31 décembre 2026. CNAF et INSEE : Licence Ouverte 2.0.
 | [7] | [INSEE Première 1492](https://www.insee.fr/fr/statistiques/1281400), figure 5 | 06/03/2014 | |
 | [8] | [INSEE, la mobilité des niveaux de vie](https://www.insee.fr/fr/statistiques/fichier/2017610/REVPMEN16e_D3_mobilite.pdf), p. 72, figure 1 | édition 2016 | |
 | [9] | Instruction DSS/SD2B/2019/65 du 25 mars 2019. L'adresse du ministère répond 404 ; lue dans [une copie syndicale](https://www.cfdt-ufetam.org/wp-content/uploads/2019/03/cir_25-03-19_revalorisation_prest_famille_metropole.pdf) | 25/03/2019 | |
+| [10] | [CNAF, dossier d'étude n° 173](https://caf.fr/sites/default/files/medias/cnaf/Nous_connaitre/Recherche_et_statistiques/Dossiers_d_etudes/2014_DE_173_Non-recours_branche_famille_CNAF.pdf), section 1.3 | 2014 | `4772580bb311` |
+| [11] | Code de la sécurité sociale, [données ouvertes LEGI](https://echanges.dila.gouv.fr/OPENDATA/LEGI/), état du 8 novembre 2026 : L. 512-3 et R. 512-2 ; R. 513-1, version en vigueur depuis le 1er décembre 2025 (`LEGIARTI000051720804`) et version de 2007 à 2025 (`LEGIARTI000006750594`) | | |
+| [12] | [Service-Public.fr, contrat de professionnalisation](https://www.service-public.gouv.fr/particuliers/vosdroits/F15478), qui renvoie aux articles D. 6325-14 à D. 6325-18 du code du travail. Règle de décembre 2026 : je n'ai pas lu celle de 2020 | 30/12/2026 | |
+| [13] | [CNAF, l'e-ssentiel n° 184](https://caf.fr/sites/default/files/medias/cnaf/Nous_connaitre/Recherche_et_statistiques/Essentiel/184_2019_ESSENTIEL_Residence_alternee_CNAF.pdf), dix ans de partage des allocations familiales en résidence alternée, 2007-2017 | 2019 | `e1f515184007` |
+| [14] | [INSEE, recensement 2019, tableau FAM3](https://www.insee.fr/fr/statistiques/6454122?sommaire=6454128), métropole | 27/06/2022 | |
+| [15] | [INSEE, définition de la population comptée à part](https://www.insee.fr/fr/metadonnees/definition/c1650) : un étudiant majeur est compté dans la commune où il loge, et « à part » dans celle de ses parents | | |
+| [16] | [CAF, enfant à charge : quel impact sur les aides](https://caf.fr/allocataires/vies-de-famille/articles/enfant-charge-quel-impact-sur-les-aides-de-la-caf). Page de 2026 : je n'ai pas lu celle de 2019 | | |
+| [17] | Code de la sécurité sociale, LEGI, comme [11] : R. 532-4, en vigueur depuis 2004 (`LEGIARTI000006750907`), et R. 532-7, version en vigueur depuis le 1er janvier 2020 (`LEGIARTI000041419439`). Je n'ai pas lu la version de 2019 | | |

@@ -4,12 +4,12 @@
 
 import { useAppState } from "@/contexts/AppContext";
 import { t } from "@/language";
-import { isTaxReform } from "@/utils/policies";
+import { lawReformOf } from "@/utils/policies";
 
 export function HelpPanel() {
   const { stage, detail, scenario } = useAppState();
   const { summary, tips, words } = t.help[stage === null ? "welcome" : stage === "population" && detail ? "onePopulation" : stage];
-  const about = stage === "run" && !isTaxReform(scenario.policies) ? [t.help.purchases, ...tips] : tips;
+  const about = stage === "run" && !lawReformOf(scenario.policies) ? [t.help.purchases, ...tips] : tips;
   return (
     <div className="space-y-3 text-xs text-slate-700">
       <p>{summary}</p>

@@ -39,9 +39,7 @@ const dialog = () => within(screen.getByRole("dialog"));
 
 beforeEach(() => {
   answer({
-    "GET /api/templates": { templates: [mockTemplate("Tax A"), mockTemplate("Tax B"), mockTemplate("Aid", {
-      type: "vehicle_malus", runtime_availability: "live_unavailable", availability_reason: text("only carbon taxes are computed"),
-    })] },
+    "GET /api/templates": { templates: [mockTemplate("Tax A"), mockTemplate("Tax B")] },
     "GET /api/portfolios": [SAVED],
     "GET /api/portfolios/Saved%20set": SAVED,
     "PUT /api/portfolios/Saved%20set": SAVED,
@@ -88,11 +86,26 @@ describe("the policies of step 1", () => {
     expect(shown.mock.calls).toEqual([["Tax A"], ["Tax B"]]);
   });
 
-  it("only offer what is computed, and say why the rest is not", async () => {
+  it("get their form from what the server says of them, whatever their type", async () => {
+    const parameters = [{
+      name: "ceiling", group: text("Ceilings"), label: text("Highest price"), unit: text("EUR"), percent: false,
+      in_force: 47_000, lowest: 0, highest: 100_000, source: "S1",
+    }];
+    const aid = mockTemplate("Aid", { type: "new_aid", type_name: text("new aid"), law_name: text("the aid of 2025"), parameters, default_policy: { rate_schedule: { "2026": 1 }, changes: {} } });
+    answer({ "GET /api/templates": { templates: [mockTemplate("Tax A"), aid] } });
     await openApp("#policies");
-    await screen.findByRole("button", { name: "Add Tax A" });
-    expect(screen.queryByRole("button", { name: "Add Aid" })).not.toBeInTheDocument();
-    expect(screen.getByText("Not in this list: Aid (only carbon taxes are computed).")).toBeInTheDocument();
+    await click("New aid");
+    await click("Add Aid");
+    expect(button("Add Aid")).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("The same every year"), { target: { value: "1,5" } });
+    fireEvent.change(screen.getByLabelText("Highest price"), { target: { value: "35000" } });
+    expect(simulated().policies[0]).toMatchObject({ policy_type: "new_aid", rate_schedule: { 2026: 1.5 }, extra_params: { changes: { ceiling: 35_000 } } });
+    await click(/^Step 3/);
+    expect(screen.getByText("Aid: amounts × 1.5")).toBeInTheDocument();
+    expect(screen.getByText(/^Highest price: 35,000 instead of 47,000\sEUR$/)).toBeInTheDocument();
+    // Nothing here is about a carbon tax
+    const starts = within(screen.getByLabelText("Effects compared with")).getAllByRole("option").map((option) => option.textContent);
+    expect(starts).toEqual(["Today's law: the aid of 2025", "No new aid"]);
   });
 
   it("say when they add up, and only ask for it when there are several", async () => {
@@ -210,12 +223,12 @@ describe("a scenario", () => {
     await click("Add Tax A");
     await click(/^Step 3/);
     fireEvent.change(screen.getByLabelText("Last year"), { target: { value: "2028" } });
-    await userEvent.selectOptions(screen.getByLabelText("Effects compared with"), "No carbon tax at all");
+    await userEvent.selectOptions(screen.getByLabelText("Effects compared with"), "No carbon tax");
     await saveAs("Mine");
     await scenarios("New scenario");
     expect(simulated()).toMatchObject({ end_year: 2030, compare_with: "current_law" });
     await scenarios(/^Mine/);
-    expect(simulated()).toMatchObject({ portfolio_name: "Mine", end_year: 2028, compare_with: "no_carbon_tax" });
+    expect(simulated()).toMatchObject({ portfolio_name: "Mine", end_year: 2028, compare_with: "none" });
   });
 
   it("is deleted alone, after a question", async () => {

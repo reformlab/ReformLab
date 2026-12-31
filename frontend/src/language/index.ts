@@ -35,10 +35,19 @@ function rewrite<T>(texts: T, write: (text: string) => string): T {
 
 const TEXTS = { en, fr: rewrite(fr, typeset) };
 
-const OF_TAX_HOUSEHOLDS = {
-  en: rewrite(en, (text) => text.replace(/(?<![Tt]ax )household(?!_)/g, "tax household").replaceAll("Household", "Tax household")),
-  fr: rewrite(TEXTS.fr, (text) => text
-    .replace(/(m)énage(s?)/gi, (_, first: string, many: string) => `${first === "M" ? "F" : "f"}oyer${many} ${many ? "fiscaux" : "fiscal"}`)),
+const OF_UNIT: Record<Exclude<Unit, "household">, Record<Language, typeof en>> = {
+  tax_household: {
+    en: rewrite(en, (text) => text.replace(/(?<![Tt]ax )household(?!_)/g, "tax household").replaceAll("Household", "Tax household")),
+    fr: rewrite(TEXTS.fr, (text) => text
+      .replace(/(m)énage(s?)/gi, (_, first: string, many: string) => `${first === "M" ? "F" : "f"}oyer${many} ${many ? "fiscaux" : "fiscal"}`)),
+  },
+  // A family is feminine in French: the texts that use these words must not agree with "ménages"
+  family: {
+    en: rewrite(en, (text) => text.replace(/(h)ousehold(s?)(?!_)/gi, (_, first: string, many: string) => `${first === "H" ? "F" : "f"}amil${many ? "ies" : "y"}`)),
+    fr: rewrite(TEXTS.fr, (text) => text
+      .replace(/\bun ménage/g, "une famille")
+      .replace(/(m)énage/gi, (_, first: string) => `${first === "M" ? "F" : "f"}amille`)),
+  },
 };
 
 export let language: Language = loadLanguage() ?? (navigator.language.toLowerCase().startsWith("fr") ? "fr" : "en");
@@ -66,8 +75,8 @@ export function setLanguage(next: Language): void {
 export const useLanguage = (): Language =>
   useSyncExternalStore((listener) => { listeners.add(listener); return () => { listeners.delete(listener); }; }, () => language);
 
-/** The same texts when the population counts tax households, which are never called households. */
-export const textsOf = (unit: Unit): typeof t => (unit === "tax_household" ? OF_TAX_HOUSEHOLDS[language] : t);
+/** The same texts when the population counts tax households or families, which are never called households. */
+export const textsOf = (unit: Unit): typeof t => (unit === "household" ? t : OF_UNIT[unit][language]);
 
 /** The words to show. */
 export const say = (text: Written): string =>

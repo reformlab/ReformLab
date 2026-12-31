@@ -86,6 +86,8 @@ RECIPE: dict[str, Any] = {
             "tolerance": 0.05,
             "passed": not i,
             "explanation": _both("Not explained") if i else None,
+            "policy": "",
+            "ours": False,
         }
         for i in range(2)
     ],
@@ -250,9 +252,7 @@ class TestWeightedPopulation:
         assert "'age'" in answer.json()["what"]["en"] and "surface" in answer.json()["why"]["en"]
 
 
-@pytest.mark.parametrize(
-    "address", ["", "/preview", "/profile", "/crosstab?col_a=a&col_b=b", "/investment-decisions"]
-)
+@pytest.mark.parametrize("address", ["", "/preview", "/profile", "/crosstab?col_a=a&col_b=b"])
 def test_an_unknown_population_is_named_everywhere(api: TestClient, address: str) -> None:
     answer = api.get(f"/api/populations/missing{address}")
     assert answer.status_code == 404

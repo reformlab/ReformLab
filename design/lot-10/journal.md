@@ -1,5 +1,7 @@
 # Journal, étude du lot 10
 
+Les prototypes `proto/` et leurs résultats, sauf ceux des prestations et du bonus, ont été supprimés quand le code du produit les a remplacés. Ils sont dans le commit `7acd04a`.
+
 ## 30 décembre 2026
 - Lu : CLAUDE.md, HANDOVER.md, design/architecture.md, design/lot-6.md, _sources.md des populations, investment.json, src/reformlab/investment/, templates/schema.py et packs/, lot 9 (lot9wt).
 - Ouvert (dl/index.tsv donne adresse et SHA-256) : DREES Minima sociaux 2022 fiche 35 et 2024 fiche 36 ; Cour des comptes, Le chèque énergie, février 2022 (143 p.) et ses données (zip, ODbL) dont la note CGDD du 8 mars 2021 (Prometheus). Assemblée nationale (rapport 2932, 2026) en maintenance le 30/12. vie-publique.fr demande JavaScript : non contourné.
@@ -20,7 +22,7 @@
 Même année de revenus que nos populations. Officiel : DREES 2022 fiche 35 (5 887 100 ménages, 148 EUR en moyenne, répartitions
 par UC et par tranche, France entière) ; série révisée DREES 2024 (5 939 000 avec réclamations).
 Champ du prototype : France métropolitaine (déciles Filosofi). Officiel ramené à la métropole en retirant
-35,3 % des ménages des DROM (DREES 2022, p. 282 texte ; ménages des DROM comptés dans le recensement 2020).
+35,3 % des ménages des DROM (DREES 2022, p. 281, texte ; ménages des DROM comptés dans le recensement 2020).
 Par dixième : Cour des comptes 2022, tableau 12 (modèle Prometheus du CGDD, chèque 2019, RFR 2017, plafond 10 700) : 99,0 / 59,9 / 19,6 %.
 Ce n'est pas la même année : c'est une seconde référence, moins solide.
 

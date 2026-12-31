@@ -5,6 +5,7 @@
 ``frontend/src/__tests__/workflows/both-languages.test.tsx`` opens the screen on answers recorded here. Their
 words and figures may change without a new recording, not their form: a field added, removed or that is no
 longer a text in two languages. To record them again: ``REFORMLAB_RECORD=1 uv run pytest`` with this file.
+The name of a request ends with what the screen asks about the run, when it asks something.
 The answers on a reform of the income tax need the real OpenFisca: the same with
 ``-m integration tests/computation/test_income_tax_reform.py -k reads_its_effects``.
 """
@@ -39,8 +40,9 @@ def check_recorded_answers(api: TestClient, name: str, run: str) -> None:
     recorded = json.loads(file.read_text(encoding="utf-8"))
     answers = {}
     for request in recorded:
-        method, address = request.split(" ", 1)
-        body = {"json": {"run_id": run}} if method == "POST" else {}
+        method, address, *asked = request.split(" ", 2)
+        about_run = {"run_id": run, **(json.loads(asked[0]) if asked else {})}
+        body = {"json": about_run} if method == "POST" else {}
         answer = api.request(method, address.replace(_RUN_ID, run), **body)
         assert answer.status_code == 200, (request, answer.text)
         answers[request] = json.loads(answer.text.replace(run, _RUN_ID))
@@ -59,7 +61,8 @@ def test_the_screen_is_tested_on_what_the_server_answers(api: TestClient) -> Non
     tax = {
         "name": template["name"],
         "policy_type": template["type"],
-        **{name: policy[name] for name in ("rate_schedule", "covered_categories")},
+        "covered_categories": policy["covered_categories"],
+        "rate_schedule": {"2026": 100.0, "2027": 100.0},  # more than today, so that the charts have amounts
     }
     run = api.post(
         "/api/runs",
@@ -69,8 +72,34 @@ def test_the_screen_is_tested_on_what_the_server_answers(api: TestClient) -> Non
             "start_year": 2026,
             "end_year": 2027,
             "population_id": "fr-deciles-2017",
-            "investment_decisions": True,
+            "decisions": ["car", "heating"],
         },
     ).json()["run_id"]
 
     check_recorded_answers(api, "server-answers.json", run)
+
+
+def test_the_screen_is_tested_on_what_the_server_answers_of_an_energy_voucher(api: TestClient) -> None:
+    """The run is what the screen sends: see ``energy-voucher.test.tsx``."""
+    sent = json.loads((FIXTURES / "voucher-run.json").read_text(encoding="utf-8"))
+
+    answer = api.post("/api/runs", json=sent)
+
+    check_recorded_answers(api, "voucher-answers.json", answer.json()["run_id"])
+
+
+def test_the_screen_is_tested_on_a_tax_paid_back_with_and_without_an_energy_voucher(api: TestClient) -> None:
+    """A tax of 100 EUR given back equally pays households too: what the vouchers cost has its own line."""
+    tax = {
+        "name": "Carbon tax",
+        "policy_type": "carbon_tax",
+        "rate_schedule": {"2026": 100},
+        "covered_categories": ["transport_fuel", "heating_fuel", "natural_gas"],
+        "extra_params": {"redistribution_type": "lump_sum"},
+    }
+    voucher = {"name": "Voucher", "policy_type": "energy_voucher", "rate_schedule": {"2026": 1}}
+    for name, policies in (("tax-paid-back", [tax]), ("tax-paid-back-and-voucher", [tax, voucher])):
+        years = {"start_year": 2026, "end_year": 2026}
+        answer = api.post("/api/runs", json={"policies": policies, "population_id": "fr-types-2019", **years})
+
+        check_recorded_answers(api, f"{name}-answers.json", answer.json()["run_id"])

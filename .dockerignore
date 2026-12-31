@@ -9,3 +9,5 @@ frontend/dist
 !uv.lock
 !README.md
 !data/
+# Rows of the census, for whoever built them here: never in an image
+data/populations/fr-families-2019

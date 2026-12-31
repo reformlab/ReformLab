@@ -21,6 +21,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from reformlab.computation.tax_households import assumptions
+from reformlab.server.dependencies import get_result_cache
+from reformlab.templates.schema import TaxBenefitParameters
 from tests.tax_households import tax_households
 
 _ENGLISH = {
@@ -40,7 +42,7 @@ _ENGLISH = {
 }
 _FRENCH = {"le", "la", "les", "des", "du", "et", "ménages", "par", "une", "est", "pour", "avec", "sur"}
 _AS_WRITTEN = {"title", "source", "licence", "published", "file", "url"}  # as their author wrote them
-_DATA = {"values", "rows"}  # what the table holds: the words for its values come next to them
+_DATA = {"values", "rows", "only_if"}  # what the table holds: the words for its values come next to them
 _TEMPLATE = "carbon-tax-flat-lump-sum-dividend"
 _TAX = {
     "name": "mine",
@@ -48,6 +50,7 @@ _TAX = {
     "rate_schedule": {"2026": 50.0, "2027": 50.0},
     "covered_categories": ["transport_fuel", "heating_fuel", "natural_gas"],
 }
+_VOUCHER = {"name": "voucher", "policy_type": "energy_voucher", "rate_schedule": {"2026": 2.0}}
 _RUN = {"policies": [_TAX], "start_year": 2026, "end_year": 2026, "population_id": "fr-deciles-2017"}
 
 
@@ -86,16 +89,16 @@ def _check(content: Any) -> int:
 @pytest.mark.parametrize(
     ("address", "at_least"),
     [
-        ("/api/templates", 30),
+        ("/api/templates", 14),
         ("/api/populations", 8),
         ("/api/populations/columns", 20),
         ("/api/populations/columns?unit=tax_household", 40),
+        ("/api/populations/columns?unit=family", 20),
         ("/api/populations/fr-deciles-2017", 90),
         ("/api/populations/fr-types-2019", 100),
         ("/api/populations/fr-foyers-2019", 80),
         ("/api/populations/fr-foyers-2019/preview", 15),
-        ("/api/populations/made-up-100/investment-decisions", 1),
-        ("/api/populations/fr-deciles-2017/investment-decisions", 70),
+        ("/api/decisions", 150),
         ("/api/populations/fr-types-2019/preview", 10),
         ("/api/runs/group-columns?population_id=fr-types-2019", 15),
         ("/api/runs/group-columns?population_id=fr-foyers-2019", 15),
@@ -110,7 +113,7 @@ def test_what_describes_policies_and_populations(api: TestClient, address: str, 
 def test_what_a_run_says(api: TestClient) -> None:
     """Its results, their range, and the assumptions that its manifest keeps."""
     name = {"en": "Carbon tax of 50 €", "fr": "Taxe carbone de 50 €"}
-    run = api.post("/api/runs", json={**_RUN, "portfolio_name": name, "investment_decisions": True}).json()
+    run = api.post("/api/runs", json={**_RUN, "portfolio_name": name, "decisions": ["car", "heating"]}).json()
 
     (listed,) = api.get("/api/results").json()
     assert listed["portfolio_name"] == name
@@ -124,8 +127,24 @@ def test_what_a_run_says(api: TestClient) -> None:
     assert _check(api.post("/api/portfolios/validate", json=same).json()) == 1
 
 
+def test_what_a_run_says_of_an_energy_voucher(api: TestClient) -> None:
+    given = {**_RUN, "policies": [_TAX, _VOUCHER], "population_id": "fr-types-2019"}
+    run = api.post("/api/runs", json=given).json()["run_id"]
+    for kind, at_least in (("effects", 10), ("sensitivity", 24)):
+        answer = api.post(f"/api/indicators/{kind}", json={"run_id": run}).json()
+        for sentence in ("reading", "source"):
+            answer["metadata"].pop(sentence, None)
+        assert _check(answer) >= at_least, kind
+    result = get_result_cache().get(run)
+    assert result is not None
+    # Not the emission factors: the title of their source is in French
+    kept = [entry for entry in result.manifest.assumptions if "emission_factors" not in entry["key"]]
+    assert _check(json.loads(json.dumps(kept, default=asdict))) >= 10
+
+
 def test_what_the_manifest_says_of_a_reform_of_the_income_tax() -> None:
-    said = json.loads(json.dumps(assumptions({"first_rate": 0.11}), default=asdict))
+    reform = TaxBenefitParameters(changes={"first_rate": 0.11})
+    said = json.loads(json.dumps(assumptions(reform), default=asdict))
     assert _check(said) == 7
 
 
@@ -143,6 +162,10 @@ def _declarations(**columns: list[Any]) -> str:
     return table.getvalue().decode()
 
 
+def _voucher(**values: Any) -> dict[str, Any]:
+    return {**_RUN, "policies": [{**_VOUCHER, **values}]}
+
+
 _NOT_A_TABLE = "household_id,household_weight,income\n1,1,20000\n"
 _REFUSED: dict[str, tuple[str, dict[str, Any]]] = {
     "no rate": ("/api/runs", {**_RUN, "end_year": 2030}),
@@ -152,16 +175,37 @@ _REFUSED: dict[str, tuple[str, dict[str, Any]]] = {
         {**_RUN, "policies": [{"name": "Aid", "policy_type": "subsidy", "rate_schedule": {"2026": 1}}]},
     ),
     "no policy": ("/api/runs", {**_RUN, "policies": []}),
+    "a voucher for a population without tax incomes": ("/api/runs", {**_RUN, "policies": [_VOUCHER]}),
+    "two vouchers": ("/api/runs", {**_RUN, "policies": [_VOUCHER, _VOUCHER]}),
+    "a voucher of 150 times the law": ("/api/runs", _voucher(rate_schedule={"2026": 150})),
+    "an amount out of its bounds": (
+        "/api/runs",
+        _voucher(extra_params={"changes": {"amount_2_3": -1}}),
+    ),
+    "ceilings in the wrong order": (
+        "/api/runs",
+        _voucher(extra_params={"changes": {"ceiling_1": 7000}}),
+    ),
+    "a voucher with an income tax": (
+        "/api/runs",
+        {
+            **_RUN,
+            "policies": [
+                _VOUCHER,
+                {"name": "cut", "policy_type": "tax_benefit", "extra_params": _CUT["policy"]},
+            ],
+        },
+    ),
     "years in the wrong order": ("/api/runs", {**_RUN, "start_year": 2030}),
     "no such population": ("/api/runs", {**_RUN, "population_id": "missing"}),
     "no groups": ("/api/runs", {**_RUN, "group_by": ["colour"]}),
     "purchases too early": (
         "/api/runs",
-        {**_RUN, "start_year": 2019, "investment_decisions": True},
+        {**_RUN, "start_year": 2019, "decisions": ["car", "heating"]},
     ),
     "purchases without cars": (
         "/api/runs",
-        {**_RUN, "population_id": "fr-types-2019", "investment_decisions": True},
+        {**_RUN, "population_id": "made-up-100", "decisions": ["car", "heating"]},
     ),
     "no such run": ("/api/indicators/effects", {"run_id": "missing"}),
     "one run to compare": ("/api/comparison", {"run_ids": ["missing"]}),
@@ -170,10 +214,15 @@ _REFUSED: dict[str, tuple[str, dict[str, Any]]] = {
         "/api/populations/upload",
         {"mine.csv": _NOT_A_TABLE.replace("income", "income,carbon_emissions").replace("0000", "0000,much")},
     ),
+    "tax incomes without their units": (
+        "/api/populations/upload",
+        {"mine.csv": _NOT_A_TABLE.replace("income", "income,tax_income").replace("0000", "0000,9000")},
+    ),
     "another file": ("/api/populations/upload", {"mine.xlsx": "x"}),
     "a wrong password": ("/api/auth/login", {"password": "wrong"}),
     "a reform of the income tax for households": ("/api/runs", {**_CUT, "population_id": "fr-types-2019"}),
     "a carbon tax for tax households": ("/api/runs", {**_RUN, "population_id": "fr-foyers-2019"}),
+    "a carbon tax for families": ("/api/runs", {**_RUN, "population_id": "made-up-families"}),
     "a reform of another year": ("/api/runs", {**_CUT, "start_year": 2026, "end_year": 2026}),
     "a reform of a benefit": ("/api/runs", _changes(rsa=600)),
     "a rate above 1": ("/api/runs", _changes(first_rate=11)),

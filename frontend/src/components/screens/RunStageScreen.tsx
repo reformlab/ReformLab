@@ -18,12 +18,12 @@ import { useAppState } from "@/contexts/AppContext";
 import { say, t } from "@/language";
 import { useAboutPopulation } from "@/hooks/useAboutPopulation";
 import type { RunSettings, StageKey } from "@/types/workspace";
-import { fuelsOf, fuelsText, isTaxReform, policyText, rateText } from "@/utils/policies";
+import { capital, fuelsOf, fuelsText, hasYearlyValues, lawReformOf, listText, namesOf, pointText, policyText, rateText } from "@/utils/policies";
 import { sizeOf } from "@/utils/population";
 import { scenarioTitle, whyNoRun } from "@/utils/scenario";
 
 const YEARS = [{ field: "startYear", name: "firstYear" }, { field: "endYear", name: "lastYear" }] as const;
-const POINTS: ComparisonPoint[] = ["current_law", "no_carbon_tax"];
+const POINTS: ComparisonPoint[] = ["current_law", "none"];
 
 function Change({ step }: { step: StageKey }) {
   const { navigateTo } = useAppState();
@@ -42,7 +42,11 @@ export function RunStageScreen() {
   const change = (some: Partial<RunSettings>) => { changeScenario({ settings: { ...settings, ...some } }); };
   const population = populations.find(({ id }) => id === populationId);
   const problems = whyNoRun(scenario, { populations, investment, groupColumns, templates });
-  const reform = isTaxReform(policies);
+  const reform = lawReformOf(policies);
+  const pointsText: Record<ComparisonPoint, string> = {
+    current_law: t.run.todaysLaw(listText(namesOf(policies, templates, "law_name").map(say))),
+    none: capital(pointText("none", namesOf(policies, templates, "type_name"))),
+  };
 
   return (
     <div className="space-y-4">
@@ -74,13 +78,13 @@ export function RunStageScreen() {
             <h2 className="text-sm font-semibold text-slate-700">
               {reform ? t.run.comparedWith : <label htmlFor="compare-with">{t.run.comparedWith}</label>}
             </h2>
-            {reform ? <p className="text-sm text-slate-900">{t.run.comparedWithLaw(settings.startYear)}</p> : (
+            {reform ? <p className="text-sm text-slate-900">{t.reforms[reform].without(settings.startYear)}</p> : (
               <Select
                 id="compare-with"
                 value={settings.compareWith}
                 onChange={(event) => { change({ compareWith: event.target.value as ComparisonPoint }); }}
               >
-                {POINTS.map((point) => <option key={point} value={point}>{t.run.compareWith[point]}</option>)}
+                {POINTS.map((point) => <option key={point} value={point}>{pointsText[point]}</option>)}
               </Select>
             )}
           </section>
@@ -119,7 +123,9 @@ export function RunStageScreen() {
             {policies.map((policy) => (
               <div key={say(policy.name)}>
                 <p className="text-slate-900">
-                  {reform ? say(policy.name) : t.run.policyLine(say(policy.name), rateText(policy, settings), fuelsText(fuelsOf([policy])))}
+                  {!hasYearlyValues(policy, templates) ? say(policy.name) : t.run.policyLine(
+                    say(policy.name), rateText(policy, settings), policy.policy_type === "carbon_tax" ? fuelsText(fuelsOf([policy])) : null,
+                  )}
                 </p>
                 <ul className="space-y-0.5 text-xs text-slate-600">
                   {policyText(policy, templates).map((line) => <li key={line}>{line}</li>)}

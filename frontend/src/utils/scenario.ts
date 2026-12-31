@@ -2,13 +2,13 @@
 // Copyright 2026 Lucas Vivier
 /** How a scenario starts, changes, is called and is sent to the server. */
 
-import type { GroupColumnsResponse, InvestmentDecisions, PopulationLibraryItem, Policy, RunRequest, Template } from "@/api/types";
+import type { GroupColumnsResponse, InvestmentDecisions, Policy, PopulationLibraryItem, RunRequest, Template } from "@/api/types";
 import { example } from "@/data/example";
 import { both, say, t, type Written } from "@/language";
 import type { RunSettings, Scenario } from "@/types/workspace";
 import { whyNoInvestment } from "@/utils/investment";
 import {
-  changesOf, fuelsOf, isOutOfBounds, isTaxReform, listText, missingRates, parametersOf, policiesRequest, policiesText, whyNotOn,
+  changesOf, fuelsOf, hasYearlyValues, lawReformOf, listText, missingRates, policiesRequest, policiesText, whyNotOn, wrongValues,
 } from "@/utils/policies";
 import { missingColumns } from "@/utils/results-kept";
 
@@ -56,13 +56,13 @@ export type ScenarioChange = Partial<Pick<Scenario, "policies" | "populationId" 
 /**
  * The scenario after a change of the user: its last run no longer shows it. A name that the screen made
  * described what it was, so it goes too. A name that the user wrote stays. Going from a carbon tax to a reform of the
- * income tax, or back, changes the years that can be simulated: step 3 starts again with those of the `templates`.
+ * law, or back, changes the years that can be simulated: step 3 starts again with those of the `templates`.
  */
 export function changed(scenario: Scenario, change: ScenarioChange, templates: Template[]): Scenario {
   const { policies } = change;
-  const reform = isTaxReform(policies ?? scenario.policies);
-  const years = reform ? templates.find(({ type }) => isTaxReform([{ policy_type: type }])) : undefined;
-  const settings = reform === isTaxReform(scenario.policies)
+  const reform = lawReformOf(policies ?? scenario.policies);
+  const years = reform ? templates.find(({ type }) => type === reform) : undefined;
+  const settings = reform === lawReformOf(scenario.policies)
     ? scenario.settings
     : { ...newSettings(), ...(years ? { startYear: years.start_year, endYear: years.end_year } : {}) };
   return {
@@ -114,7 +114,8 @@ export function runRequest(scenario: Scenario): RunRequest {
     end_year: settings.endYear,
     population_id: populationId,
     compare_with: settings.compareWith,
-    investment_decisions: settings.investmentDecisions,
+    // Those that fr-deciles-2017 describes, in this order
+    decisions: settings.investmentDecisions ? ["car", "heating"] : [],
     keep: settings.keep,
     group_by: settings.keep === "groups" ? settings.groupBy : [],
   };
@@ -128,19 +129,18 @@ interface Known {
   templates: Template[];
 }
 
+/** What the values changed by a policy lack: the server neither runs nor keeps such a policy. */
+export const whatValuesLack = (policy: Policy, templates: Template[]): string[] =>
+  !hasYearlyValues(policy, templates) && Object.keys(changesOf(policy)).length === 0
+    ? [t.whyNoRun.noChange]
+    : wrongValues(policy, templates).map(({ label }) => t.whyNoRun.wrongValue(say(label)));
+
 /** What the policies lack to be simulated. */
 export const whatPoliciesLack = ({ policies, settings }: Scenario, templates: Template[]): string[] =>
   policies.flatMap((policy) => {
-    if (isTaxReform([policy])) {
-      const changes = changesOf(policy);
-      const wrong = parametersOf(policy, templates).filter((parameter) => {
-        const value = changes[parameter.name];
-        return value === null || (value !== undefined && isOutOfBounds(parameter, value));
-      });
-      return Object.keys(changes).length === 0 ? [t.whyNoRun.noChange] : wrong.map(({ label }) => t.whyNoRun.wrongValue(say(label)));
-    }
-    const years = missingRates(policy, settings);
+    const years = hasYearlyValues(policy, templates) ? missingRates(policy, settings) : [];
     return [
+      ...whatValuesLack(policy, templates),
       ...(years.length > 0 ? [t.whyNoRun.noRate(say(policy.name), listText(years))] : []),
       ...(policy.policy_type === "carbon_tax" && fuelsOf([policy]).length === 0 ? [t.whyNoRun.noFuel(say(policy.name))] : []),
     ];
