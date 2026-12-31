@@ -602,10 +602,10 @@
         },
         {
           "label": {
-            "en": "% of households with 16,880 EUR by part or less, the ceiling of the fifth decile of incomes in Q",
-            "fr": "% des ménages à 16 880 € par part au plus, le plafond du 5e décile de revenus dans Q"
+            "en": "% of households with 16,880 EUR by part or less, the ceiling of the fifth decile of incomes in Q, once incomes are brought to 2024",
+            "fr": "% des ménages à 16 880 € par part au plus, le plafond du 5e décile de revenus dans Q, revenus portés à 2024"
           },
-          "value": 43.5
+          "value": 41.0
         }
       ],
       "seed": null

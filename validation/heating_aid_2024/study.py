@@ -62,13 +62,14 @@ class Homes:
 
     def __init__(self, ceilings: dict[str, dict[str, int]] | None = None) -> None:
         """Put each home in a tenth and an income class. ``ceilings``: None for those outside Paris."""
-        (decision,) = (one for one in load_decisions(POPULATION) if one.id == "heating")
-        self.decision = with_variant(decision, {"set": values_of(ceilings or SCALE["highest_income"])})
+        heating = next(one for one in load_decisions(POPULATION) if one.id == "heating")
+        self.decision = with_variant(heating, {"set": values_of(ceilings or SCALE["highest_income"])})
         table = pq.read_table(POPULATION / "data.parquet")
         self.weights = table["household_weight"].to_numpy()
         self.rows = Situations.of(columns_read(table, [self.decision]), self.weights)
         self.tenth = np.asarray(household_tenths(table))
-        self.entitled = (self.rows.columns["tenure"] == "owner") & (self.rows.columns["aid_class"] != "higher")
+        columns = self.rows.columns
+        self.entitled = (columns["tenure"] == "owner") & (columns["aid_class"] != "higher")
 
     def by_tenth(self, counted: np.ndarray) -> np.ndarray:
         """Return the sum of ``counted`` over the homes of each tenth."""
@@ -96,44 +97,62 @@ class Homes:
         return bought * self.entitled
 
 
-def figures(ceilings: dict[str, dict[str, int]] | None = None) -> list[tuple[str, float, float, int]]:
-    """Return each figure: its label, the published value, ours, and the decimals."""
+def obtained(ceilings: dict[str, dict[str, int]] | None = None) -> dict[str, np.ndarray]:
+    """Return what ReformLab gives for each figure of ``published.json``: one value, or one by tenth."""
     homes = Homes(ceilings)
     files = np.array(PUBLISHED["files_by_tenth"]["value"]) / 100
     number = np.array([work["number"] for work in SCALE["works"].values()])
     aid = homes.mean_aid()
     by_work, by_file = files @ aid, aid @ number / number.sum()
     pumps = homes.by_tenth(homes.heat_pumps())
-    one = {
-        "heat_pump_aid": (by_work[list(SCALE["works"]).index(HEAT_PUMP)], 0),
-        "heating_works": (by_work @ number / 1e6, 1),
-        "heat_pumps_a_year": (pumps.sum(), 0),
+    return {
+        "heat_pump_aid": by_work[list(SCALE["works"]).index(HEAT_PUMP)],
+        "heating_works": by_work @ number / 1e6,
+        "heat_pumps_a_year": pumps.sum(),
+        "aid_by_tenth": by_file / (files @ by_file),
+        "files_by_tenth": 100 * pumps / pumps.sum(),
     }
-    ten = {
-        "aid_by_tenth": (by_file / (files @ by_file), 2),
-        "files_by_tenth": (100 * pumps / pumps.sum(), 1),
+
+
+def missed(ours: dict[str, np.ndarray]) -> dict[str, float]:
+    """Return the gap of each check out of its tolerance: 1.5 is half as much again as what is allowed."""
+    gaps = {
+        name: np.abs(value - np.array(PUBLISHED[name]["value"])) / PUBLISHED[name]["tolerance"]
+        for name, value in ours.items()
+        if name != "aid_by_tenth"
     }
-    return [
-        (PUBLISHED[name]["label"], PUBLISHED[name]["value"], float(ours), decimals)
-        for name, (ours, decimals) in one.items()
-    ] + [
-        (f"{PUBLISHED[name]['label']}, tenth {i}", published, float(ours), decimals)
-        for name, (all_ours, decimals) in ten.items()
-        for i, (published, ours) in enumerate(zip(PUBLISHED[name]["value"], all_ours, strict=True), 1)
-    ]
+    gaps["files_by_tenth"] = gaps["files_by_tenth"].mean()
+    profile = np.array(PUBLISHED["aid_by_tenth"]["value"])
+    in_each = np.abs(ours["aid_by_tenth"] / profile - 1) / PUBLISHED["aid_by_tenth"]["tolerance"]
+    gaps |= {f"aid_by_tenth, tenth {i}": gap for i, gap in enumerate(in_each, 1)}
+    return {name: float(gap) for name, gap in gaps.items() if gap > 1}
+
+
+def figures(ours: dict[str, np.ndarray]) -> list[tuple[str, float, float, int]]:
+    """Return one line for each figure: its label, the published value, ours, and the decimals."""
+    decimals = {"heat_pump_aid": 0, "heat_pumps_a_year": 0, "heating_works": 1, "aid_by_tenth": 2}
+    lines = []
+    for name, values in ours.items():
+        label, published = PUBLISHED[name]["label"], np.atleast_1d(PUBLISHED[name]["value"])
+        for i, (theirs, value) in enumerate(zip(published, np.atleast_1d(values), strict=True), 1):
+            of_a_tenth = f", tenth {i}" if len(published) > 1 else ""
+            lines.append((label + of_a_tenth, float(theirs), float(value), decimals.get(name, 1)))
+    return lines
 
 
 if __name__ == "__main__":
     sys.path.insert(0, str(HERE.parent))
     from report import Figure, write
 
+    central = obtained()
     write(
         HERE / "result.md",
         "Aid of the State for heating works in France in 2024: ours against published figures",
         HERE / "published.json",
         "`reformlab.investment.model`, on `fr-types-2019`",
-        [Figure(*figure, how="see `published.json`") for figure in figures()],
+        [Figure(*line, how="see `published.json`") for line in figures(central)],
     )
-    print("With the ceilings of the Paris region for all:")
-    for label, published, ours, decimals in figures(SCALE["highest_income_paris_region"]):
-        print(f"  {label}: {ours:.{decimals}f}, published {published}")
+    everywhere = obtained(SCALE["highest_income_paris_region"])
+    for name, ours in (("Ceilings outside Paris", central), ("Ceilings of Paris for all", everywhere)):
+        print(name, "- gap over tolerance:", missed(ours))
+        print({key: np.round(value, 2).tolist() for key, value in ours.items()})

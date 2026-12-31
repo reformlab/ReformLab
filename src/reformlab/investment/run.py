@@ -81,9 +81,9 @@ LEFT_OUT = (
     ),
     Text(
         "The public budget counts the tax and the aid that the State pays. Everyone who takes an option "
-        "receives its aid.",
+        "receives its aid, or the mean when the decision aids only a part of them.",
         "Le budget public compte la taxe et les aides que verse l'État. Tous ceux qui prennent une option "
-        "reçoivent ses aides.",
+        "reçoivent ses aides, ou leur moyenne quand la décision n'en aide qu'une partie.",
     ),
 )
 

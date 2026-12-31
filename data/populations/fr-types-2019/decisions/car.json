@@ -508,8 +508,8 @@
     {
       "name": "car_buyers_low",
       "label": {
-        "en": "New car buyers react less to costs, the same in every tenth",
-        "fr": "Les acheteurs de voitures neuves réagissent moins aux coûts, de la même façon dans chaque dixième"
+        "en": "Buyers of new cars react as in another study, at its lowest value",
+        "fr": "Les acheteurs de voitures neuves réagissent comme dans une autre étude, à sa valeur la plus basse"
       },
       "source": {
         "en": "Malgouyres, Mayer and Nolden, The Trade-Off Between Decarbonization and Reshoring, preliminary draft, October 2026, table C.3.1, https://events.bse.eu/live/files/6489-t-mayerpdf, lower bound at 95%",
@@ -520,8 +520,8 @@
     {
       "name": "car_buyers_same",
       "label": {
-        "en": "New car buyers of every tenth react alike",
-        "fr": "Les acheteurs de voitures neuves réagissent de la même façon dans chaque dixième"
+        "en": "Buyers of new cars react as in another study, at its central value",
+        "fr": "Les acheteurs de voitures neuves réagissent comme dans une autre étude, à sa valeur centrale"
       },
       "source": {
         "en": "Malgouyres, Mayer and Nolden, The Trade-Off Between Decarbonization and Reshoring, preliminary draft, October 2026, table C.3.1, https://events.bse.eu/live/files/6489-t-mayerpdf",
@@ -532,8 +532,8 @@
     {
       "name": "car_buyers_high",
       "label": {
-        "en": "New car buyers react more to costs, the same in every tenth",
-        "fr": "Les acheteurs de voitures neuves réagissent plus aux coûts, de la même façon dans chaque dixième"
+        "en": "Buyers of new cars react as in another study, at its highest value",
+        "fr": "Les acheteurs de voitures neuves réagissent comme dans une autre étude, à sa valeur la plus haute"
       },
       "source": {
         "en": "Malgouyres, Mayer and Nolden, The Trade-Off Between Decarbonization and Reshoring, preliminary draft, October 2026, table C.3.1, https://events.bse.eu/live/files/6489-t-mayerpdf, upper bound at 95%",
@@ -626,6 +626,18 @@
       "set": {"aided_cars": 100}
     },
     {
+      "name": "low_incomes_buy_more",
+      "label": {
+        "en": "Low incomes buy the part of the aided electric cars published for 2024, 23% instead of 18%",
+        "fr": "Les revenus modestes achètent la part des voitures électriques aidées publiée pour 2024, 23 % au lieu de 18 %"
+      },
+      "source": {
+        "en": "Our calculation, validation/electric_cars_2022/study.py, from SDES, aid to buy a car in 2024, https://www.statistiques.developpement-durable.gouv.fr/media/9058/download?inline: one factor for tenths 1 to 5, another for the others, for the same total",
+        "fr": "Notre calcul, validation/electric_cars_2022/study.py, à partir du SDES, aides à l'achat d'une voiture en 2024, https://www.statistiques.developpement-durable.gouv.fr/media/9058/download?inline : un facteur pour les dixièmes 1 à 5, un autre pour les autres, pour le même total"
+      },
+      "set": {"new_electric_cars_2022": [3782, 4238, 6509, 8630, 11321, 10211, 13513, 16356, 21299, 29629]}
+    },
+    {
       "name": "aid_lower_incomes",
       "label": {
         "en": "Reference tax incomes are 5.6% lower: 85% of the declared incomes",
@@ -668,20 +680,24 @@
       "fr": "Sans politique, les ménages continuent d'acheter 33,7 % de voitures électriques parmi les voitures neuves, comme en 2026. Ce niveau n'est pas une prévision."
     },
     {
-      "en": "An aid changes which new car is bought, not how many. In real life it also brings buyers from used to new cars: without the bonus of 2022, 9,000 of the 17,700 buyers who give up an electric car no longer buy a new one (Institut des politiques publiques, June 2026, table 4.1, https://www.ipp.eu/wp-content/uploads/2026/06/chapitre_Bonus_malus_eco.pdf). This part is not counted: the cost of an aid is too low here.",
-      "fr": "Une aide change la voiture neuve achetée, pas le nombre de voitures neuves. En réalité, elle amène aussi des acheteurs de l'occasion vers le neuf : sans le bonus de 2022, 9 000 des 17 700 acheteurs qui renoncent à une voiture électrique n'achètent plus de voiture neuve (Institut des politiques publiques, juin 2026, tableau 4.1, https://www.ipp.eu/wp-content/uploads/2026/06/chapitre_Bonus_malus_eco.pdf). Cette part n'est pas comptée : le coût d'une aide est donc sous-estimé ici."
+      "en": "An aid changes which new car is bought, not how many. In real life it also brings buyers from used to new cars: without the bonus of 2022, 9,000 of the 17,700 buyers who give up an electric car no longer buy a new one (Institut des politiques publiques, June 2026, table 4.1, https://www.ipp.eu/wp-content/uploads/2026/06/chapitre_Bonus_malus_eco.pdf). This part is not counted: here, the number of electric cars that an aid adds and its cost are too low, and the cost of each one too high.",
+      "fr": "Une aide change la voiture neuve achetée, pas le nombre de voitures neuves. En réalité, elle amène aussi des acheteurs de l'occasion vers le neuf : sans le bonus de 2022, 9 000 des 17 700 acheteurs qui renoncent à une voiture électrique n'achètent plus de voiture neuve (Institut des politiques publiques, juin 2026, tableau 4.1, https://www.ipp.eu/wp-content/uploads/2026/06/chapitre_Bonus_malus_eco.pdf). Cette part n'est pas comptée : ici, le nombre de voitures électriques ajoutées par une aide et son coût sont donc trop bas, et le coût de chacune trop élevé."
     },
     {
-      "en": "The aid of energy suppliers is that of the end of 2026, in every simulated year. The page of service-public.gouv.fr gives it for cars ordered up to 31 August 2029: check what applies when you read this. Suppliers pass its cost on to energy prices, which is not counted.",
-      "fr": "L'aide des fournisseurs d'énergie est celle de la fin de 2026, pour chaque année simulée. La page de service-public.gouv.fr la donne pour les voitures commandées jusqu'au 31 août 2029 : vérifiez ce qui s'applique quand vous lisez ces lignes. Les fournisseurs en reportent le coût sur le prix de l'énergie, ce qui n'est pas compté."
+      "en": "The aid of energy suppliers is that of the end of 2026, in every simulated year. The page of service-public.gouv.fr gives it for cars ordered up to 31 August 2029: check what applies when you read this. Incomes stay those of 2024 in every year, when the aid of 2027 looks at those of 2025. Suppliers pass its cost on to energy prices, which is not counted.",
+      "fr": "L'aide des fournisseurs d'énergie est celle de la fin de 2026, pour chaque année simulée. La page de service-public.gouv.fr la donne pour les voitures commandées jusqu'au 31 août 2029 : vérifiez ce qui s'applique quand vous lisez ces lignes. Les revenus restent ceux de 2024 chaque année, alors que l'aide de 2027 regarde ceux de 2025. Les fournisseurs en reportent le coût sur le prix de l'énergie, ce qui n'est pas compté."
     },
     {
       "en": "Left out: the social leasing of electric cars, for those who drive to work, which cannot be added to this aid; the small aid for used electric cars; the tax on heavy or polluting new cars.",
       "fr": "Ne sont pas comptés : la location sociale de voitures électriques, pour ceux qui roulent pour leur travail, qui ne se cumule pas avec cette aide ; la petite aide pour les voitures électriques d'occasion ; le malus sur les voitures neuves lourdes ou polluantes."
     },
     {
-      "en": "In a tenth, those who buy a new car have the same incomes as the others.",
-      "fr": "Dans un dixième, ceux qui achètent une voiture neuve ont les mêmes revenus que les autres."
+      "en": "In a tenth, those who buy a new car have the same incomes as the others. So low incomes get too few aided cars: with the scale of 2024, 18.0% of them go to incomes under the median, against 23.2% published. An aid under an income ceiling is therefore too low here: by about a fifth in cost and a tenth in cars, for 3,000 EUR more in 2026. The range holds the case where low incomes buy the published part.",
+      "fr": "Dans un dixième, ceux qui achètent une voiture neuve ont les mêmes revenus que les autres. Les revenus modestes reçoivent donc trop peu de voitures aidées : avec le barème de 2024, 18,0 % d'entre elles vont aux revenus sous la médiane, contre 23,2 % publiés. Une aide sous un plafond de revenu est donc sous-estimée ici : d'environ un cinquième en coût et un dixième en voitures, pour 3 000 € de plus en 2026. La fourchette contient le cas où les revenus modestes achètent la part publiée."
+    },
+    {
+      "en": "For the cars that an aid under the ceiling adds, the lowest value comes from buyers who react less to costs, as at the low end of another study. The reactions used here are those of each tenth: in tenths 2 to 6 they are stronger than all those of this other study, so even its highest value gives fewer cars.",
+      "fr": "Pour les voitures qu'une aide sous le plafond ajoute, la valeur la plus basse vient d'acheteurs qui réagissent moins aux coûts, comme au bas d'une autre étude. Les réactions utilisées ici sont celles de chaque dixième : dans les dixièmes 2 à 6, elles sont plus fortes que toutes celles de cette autre étude, dont même la valeur la plus haute donne donc moins de voitures."
     }
   ],
   "words": {

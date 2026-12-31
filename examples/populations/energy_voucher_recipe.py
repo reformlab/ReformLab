@@ -49,7 +49,8 @@ from reformlab.text import Text, number
 STUDY = POPULATIONS.parents[1] / "validation" / "energy_voucher_2021" / "study.py"
 POLICY = "energy_voucher"
 YEAR = 2026
-FIFTH_DECILE = 16_880  # EUR by part, source Q
+FIFTH_DECILE = 16_880  # EUR by part, source Q, on the incomes of 2024
+TO_2024 = 1.036  # from the incomes of 2023: income_ratio of the decision on cars
 
 _READ = "2026-12-30"
 _QUOTED = Text("not given: the figures are quoted", "non donnée : les chiffres sont cités")
@@ -459,7 +460,7 @@ def _homes_steps() -> list[Step]:
 
 def _by_part(table: pa.Table) -> Step:
     """Say how each line got a tax income by part, and what it is worth."""
-    under = household_weights(table) @ (table[TAX_INCOME_PER_PART].to_numpy() <= FIFTH_DECILE)
+    under = household_weights(table) @ (table[TAX_INCOME_PER_PART].to_numpy() * TO_2024 <= FIFTH_DECILE)
     return Step(
         Text("Add the tax income by part", "Ajout du revenu fiscal par part"),
         Text(
@@ -481,9 +482,9 @@ def _by_part(table: pa.Table) -> Step:
             Figure(
                 Text(
                     f"% of households with {FIFTH_DECILE:,} EUR by part or less, the ceiling of the fifth "
-                    "decile of incomes in Q",
+                    "decile of incomes in Q, once incomes are brought to 2024",
                     f"% des ménages à {number(FIFTH_DECILE, ',.0f').fr} € par part au plus, le plafond du 5e "
-                    "décile de revenus dans Q",
+                    "décile de revenus dans Q, revenus portés à 2024",
                 ),
                 round(100 * float(under / household_weights(table).sum()), 1),
             ),
