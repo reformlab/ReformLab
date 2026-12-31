@@ -356,6 +356,23 @@ def test_each_decision_starts_in_its_own_year(api: TestClient) -> None:
         assert share == pytest.approx(100 - 100 * (1 - 0.2 * 0.4) ** (years[name] + year - 2026)), name
 
 
+@pytest.mark.parametrize("keep", ["households", "groups"])
+def test_the_budget_counts_the_aid_of_the_years_left_out(api: TestClient, keep: str) -> None:
+    given = {"policies": [_aid("solar_panels", small_aid=1000)], "decisions": [_solar_panels()]}
+    runs = [_run(api, _HOMES, (2026, 2032), **given, step_years=step, keep=keep) for step in (1, 5)]
+    every, some = (
+        {(row["year"], row["metric"]): row["value"] for row in _rows(api, "fiscal", run_id)}
+        for run_id in runs
+    )
+    assert {year for year, _ in some} == {2026, 2031, 2032}
+    assert some == pytest.approx({key: every[key] for key in some})
+    assert some[2032, "cumulative_cost"] > 6 * some[2032, "cost"] > 0
+    deps.get_result_cache().delete(runs[1])  # as when the server starts again
+    assert {(row["year"], row["metric"]): row["value"] for row in _rows(api, "fiscal", runs[1])} == some
+    compared = api.post("/api/comparison", json={"run_ids": runs})
+    assert compared.status_code == 200, compared.text
+
+
 @pytest.mark.parametrize("step", [1, 5])
 def test_a_run_with_such_a_decision_is_done_again_from_its_package(
     api: TestClient, tmp_path: Path, step: int
