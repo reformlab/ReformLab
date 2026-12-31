@@ -414,7 +414,9 @@ async def read_run(
     In million EUR a year, `revenue` is what the taxes collect, `spending` what all the policies pay to
     households, what a carbon tax gives back included, and `budget` what the State gains, compared with the
     law. `spending_by_policy` says what each of them pays: for the aid, all that the State pays with the
-    policies, that of the law included. Other amounts are in EUR a year for one household, or tax household.
+    policies, that of the law included. `budget_by_new_choices`, when there is one, is the part of `budget`
+    that comes from a law that no policy replaces: homes that leave gas pay less of the tax in force. Other
+    amounts are in EUR a year for one household, or tax household.
     Winners and losers are those who gain or lose more than one cent a year. `entitled`: those who have a
     right to an energy voucher. A figure is [result, lowest, highest].
 

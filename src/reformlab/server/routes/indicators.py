@@ -88,7 +88,7 @@ def compute_effects(
     from reformlab.indicators import effects, payments, state_budget
     from reformlab.investment import STATE, recorded_aid
     from reformlab.server.routes.views import about_run, not_by, recipe_of
-    from reformlab.templates.household_policies import POLICIES, name_payments
+    from reformlab.templates.household_policies import POLICIES, name_laws, name_payments
 
     metadata = metadata_of(body.run_id, store)
     result = result_of(body.run_id, cache, store)
@@ -110,11 +110,17 @@ def compute_effects(
             for i, end in enumerate(("", "_lowest", "_highest")):
                 column = f"aid_{name}{end}" if payer == STATE else f"aid_{name}_{payer}{end}"
                 aid[column] = [of_year[row["year"]][name][i] for row in rows]
-    state = {row["year"]: row for row in state_budget(groups).to_pylist()}
-    paid = {row.pop("year"): row for row in payments(groups).to_pylist()}
+    asked = {policy["policy_type"] for policy in metadata.policies}
+    state = {row["year"]: row for row in state_budget(groups, asked).to_pylist()}
+    moved = [
+        name
+        for name in state[rows[0]["year"]]
+        if name.startswith("moved_") and any(of_year[name] for of_year in state.values())
+    ]
+    paid = {row.pop("year"): row for row in payments(groups, asked).to_pylist()}
     payers = [*paid[rows[0]["year"]]]
     # Without a tax among the policies, there is no revenue: this is not a tax of 0
-    taxed = any(POLICIES[policy["policy_type"]].collects for policy in metadata.policies)
+    taxed = any(POLICIES[type_].collects for type_ in asked)
     return IndicatorResponse(
         indicator_type="effects",
         data={
@@ -122,12 +128,14 @@ def compute_effects(
             "revenue": [state[row["year"]]["received"] if taxed else None for row in rows],
             **_spending([paid[row["year"]] for row in rows], payers),
             "budget": [state[row["year"]]["change"] for row in rows],
+            **{name: [state[row["year"]][name] for row in rows] for name in moved},
             **aid,
         },
         metadata={
             **about_run(result, metadata, library),
             "group_by": body.group_by,
             "payments": name_payments(payers),
+            "moved": name_laws(moved),
             "official_cost": _official_cost(metadata, -state[rows[0]["year"]]["change"]),
             "energy_voucher": _about_vouchers(recipe_of(metadata, library), metadata)
             if "entitled" in rows[0]
@@ -450,7 +458,8 @@ def compute_sensitivity(
             )
 
     # The policies that pay are those of the run itself: a tax that gives nothing back is not one of them
-    payers = payments(result.by_group()).column_names[1:]
+    asked = {policy["policy_type"] for policy in metadata.policies}
+    payers = payments(result.by_group(), asked).column_names[1:]
     paid = [outcome.paid for year in years for outcome in outcomes[year]]
     warnings = [] if documented else [_ONLY_THE_DECISIONS]
     if recorded_decisions and any("incomes" in POLICIES[one.policy_type].depends_on for one in policies):

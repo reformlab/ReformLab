@@ -287,7 +287,7 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
                     {say(sensitivity.data.label[i])} <span className="text-slate-500">(<Source text={say(sensitivity.data.source[i])} />)</span>
                   </span>
                   <span className="shrink-0 tabular-nums">{
-                    tax ? formatTotal(sensitivity.data.revenue[i])
+                    tax ? formatTotal(sensitivity.data.revenue[i] ?? 0)
                       : reform ? formatTotal(-sensitivity.data.budget[i])
                         : voucher ? formatCount(sensitivity.data.entitled_households[i] ?? 0) : signedTotal(sensitivity.data.budget[i])
                   }</span>

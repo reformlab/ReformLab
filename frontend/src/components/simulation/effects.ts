@@ -129,7 +129,9 @@ function byVariant(sensitivity: SensitivityResponse, column: RangeColumn, year: 
 const ends = (values: number[]): Range | null => (values.length > 0 ? [Math.min(...values), Math.max(...values)] : null);
 
 export function rangeOf(sensitivity: SensitivityResponse | null, column: RangeColumn, year: number): Range | null {
-  return sensitivity ? ends([...byVariant(sensitivity, column, year).values()]) : null;
+  // Without a tax among its policies, a run has no revenue: this is not a tax of 0
+  if (!sensitivity || (column === "revenue" && sensitivity.data.revenue.includes(null))) return null;
+  return ends([...byVariant(sensitivity, column, year).values()]);
 }
 
 /** The documented inputs that give each end of a range: several when they give the same amount. */

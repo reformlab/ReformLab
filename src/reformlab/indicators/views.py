@@ -18,7 +18,7 @@ is the income with the policy minus the income without it, in EUR per year. Shar
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import partial
 from typing import TYPE_CHECKING, Any
@@ -46,11 +46,8 @@ from reformlab.indicators.groups import (
 )
 from reformlab.indicators.tables import payments, state_budget
 from reformlab.interfaces.errors import GroupingRefused
-from reformlab.templates.current_law import UNCHANGED_INCOME, recorded_law
-from reformlab.templates.household_policies import name_payments, name_replaced
-from reformlab.templates.policy_format import policy_from_dict
+from reformlab.templates.household_policies import name_laws, name_payments
 from reformlab.templates.purchase_aid import AID_RECEIVED
-from reformlab.templates.schema import CarbonTaxParameters
 from reformlab.text import Text, listed
 
 if TYPE_CHECKING:
@@ -87,13 +84,15 @@ def view_of(
     by: Sequence[str] = (),
     year: int | None = None,
     bands: Bands | None = None,
+    asked: Collection[str] | None = None,
 ) -> View:
     """Return a view of a run by at most two groups, for one year: the first one if none is given.
 
     By ``year``, or for the ``budget``, it has every year. The second group of ``means`` and
     ``spread``, and the only one of ``distribution`` and ``points``, gives the colours: the values
     that few households have are put together. ``bands`` gives the amounts of ``distribution``: two runs
-    can only be compared with the same ones. Default: round ones.
+    can only be compared with the same ones. Default: round ones. ``asked`` is for the ``budget``: the types
+    of policy that the user asked for, see ``state_budget``.
 
     Raises:
         GroupingRefused: If the view cannot be read by these groups.
@@ -104,7 +103,7 @@ def view_of(
     if name == "distribution":
         draw = partial(_distribution, bands=bands)
     if name == "budget":
-        draw = partial(_budget, tax_stays=_tax_stays(result))
+        draw = partial(_budget, asked=asked)
     by = tuple(by) or ((YEAR,) if name in ("means", "spread", "aid") else ())
     _check_groups(result, name, by, most_groups)
     whole = _table_of(result)
@@ -145,16 +144,6 @@ def _check_groups(result: SimulationResult, name: str, by: Sequence[str], most: 
             ),
             Text("Choose other groups", "Choisissez d'autres groupes"),
         )
-
-
-def _tax_stays(result: SimulationResult) -> bool:
-    """Say whether the carbon tax in force is only there for households that choose: no policy replaces it."""
-    if UNCHANGED_INCOME not in _table_of(result).column_names:
-        return False
-    given = result.manifest.policy.get("policies", ())
-    policies = [policy_from_dict(one["policy"], one["policy_type"]) for one in given]
-    taxes = [policy for policy in policies if isinstance(policy, CarbonTaxParameters)]
-    return bool(taxes) and all(tax in recorded_law(result.manifest.assumptions) for tax in taxes)
 
 
 def _table_of(result: SimulationResult) -> pa.Table:
@@ -399,11 +388,10 @@ def _over(amounts: np.ndarray, counts: np.ndarray) -> pa.Array:
     return pa.array(np.divide(amounts, counts, out=none, where=counts > 0), from_pandas=True)
 
 
-def _budget(groups: pa.Table, by: Sequence[str], tax_stays: bool) -> View:
-    table = state_budget(groups, tax_stays)
-    replaced = [name.removeprefix("replaced_") for name in table.column_names if name.startswith("replaced_")]
-    paid = payments(groups).column_names[1:]
-    return View(table, {"payments": name_payments(paid), "replaced": name_replaced(replaced)})
+def _budget(groups: pa.Table, by: Sequence[str], asked: Collection[str] | None) -> View:
+    table = state_budget(groups, asked)
+    paid = payments(groups, asked).column_names[1:]
+    return View(table, {"payments": name_payments(paid), "law": name_laws(table.column_names)})
 
 
 # How each view is made, how many groups it takes, and what it is called if it needs every household

@@ -700,6 +700,8 @@ export const en = {
       `Totals of each year. The change in the budget is compared with the situation ${under}: above zero, the State gains. ` +
       "The other bars add up to it. What the State pays, or already received in that situation, is below zero. What it already paid is above." +
       (weighted ? "" : " The population has no weights: these are the totals of its rows, not of a country."),
+    newChoices:
+      "“Effect of new choices” is what changes in a law that no policy modifies, because households choose something else: with more electric cars, less tax on fuel.",
 
     whom: (year: number | null, by: string | null, then: string | null) => {
       const groups = [by, then].filter(Boolean).join(", then by ");

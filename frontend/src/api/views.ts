@@ -41,8 +41,8 @@ export interface ViewResponse {
     depends_more_on?: { column: string; lowest: number; highest: number };
     /** The columns of the State budget that policies pay to households. */
     payments?: Payments;
-    /** Those of what they replace in today's law. */
-    replaced?: { column: string; name: Written }[];
+    /** Those that come from today's law: what the policies replace, and what new choices change in the rest. */
+    law?: { column: string; name: Written; tax: boolean }[];
   };
   /** What these groups cannot say. */
   warnings: Written[];
