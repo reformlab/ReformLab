@@ -33,11 +33,32 @@ export function holdsFigures(table: PublishedTable, place: number): boolean {
 }
 
 /** The columns of figures. When all of them look like numbers of persons, the last one holds the figures. */
-export function figuresIn(table: PublishedTable): number[] {
-  const places = table.headings.map((_, i) => i).slice(1);
+export function figuresIn(table: PublishedTable & { hasYears?: boolean }): number[] {
+  const places = table.headings.map((_, i) => i).slice(table.hasYears ? 0 : 1);
   const found = places.filter((i) => holdsFigures(table, i));
   const last = places.at(-1);
   return found.length > 0 || last === undefined || !under(table, last).some((cell) => numberOf(cell) !== null) ? found : [last];
+}
+
+// --- The parts --------------------------------------------------------------------------------------------
+
+export interface Part { words: string; lines: Line[] }
+
+/**
+ * The parts of a table that is about one characteristic, then another one: "Type of home", its lines, "Tenure", its
+ * lines. The heading of each part has no figure, or 100 in each column. None when the same words come back under each
+ * one: these headings are cases, such as "Men" and "Women" above the same ages.
+ */
+export function partsOf({ lines, empty }: PublishedTable): Part[] {
+  const isWhole = ({ cells }: Line) => !isTotal(cells[0]) && cells.slice(1).every((cell) => numberOf(cell) === 100);
+  const headings = [...empty, ...lines.filter(isWhole).map(({ line, cells }) => ({ line, words: cells[0] }))].sort((one, other) => one.line - other.line);
+  const parts = headings.map(({ line, words }, i) => ({ words, lines: lines.filter((one) => one.line > line && one.line < (headings[i + 1]?.line ?? Infinity)) }));
+  const words = parts.flatMap((part) => part.lines.map(({ cells }) => cells[0]).filter((cell) => !isTotal(cell)));
+  const totals = lines.filter(({ cells }) => isTotal(cells[0]));
+  const isBefore = (line: Line) => line.line < headings[0].line && !totals.includes(line);
+  if (parts.length < 2 || parts.some((part) => part.lines.length < 2) || new Set(words).size < words.length || lines.some(isBefore)) return [];
+  // One total for all of them is that of each one
+  return parts.map((part) => (totals.length === 1 && !part.lines.includes(totals[0]) ? { ...part, lines: [...part.lines, totals[0]] } : part));
 }
 
 // --- The years, and the numbers or their % ----------------------------------------------------------------
@@ -79,7 +100,7 @@ export function versionsOf(table: PublishedTable): Versions {
 }
 
 /** The table for one year, with its numbers or its %. `percent` gives the % of each line, when the table says it. */
-export function versionOf(table: PublishedTable, year: string | undefined, inPercent: boolean): PublishedTable & { percent: Map<number, number> } {
+export function versionOf(table: PublishedTable, year: string | undefined, inPercent: boolean): PublishedTable & { percent: Map<number, number>; hasYears: boolean } {
   const { headings, lines } = table;
   const [years, twins, ofYears] = [yearsOf(table), percents(table), headings.findIndex((heading) => YEARS.test(heading))];
   const numbers = twins.map((i) => i - 1);
@@ -89,6 +110,7 @@ export function versionOf(table: PublishedTable, year: string | undefined, inPer
   const ofYear = lines.filter(({ cells }) => ofYears < 0 || year === undefined || cells[ofYears] === year);
   return {
     ...table,
+    hasYears: ofYears === 0, // the first column was that of the years: no other one is only words
     headings: read.map((i) => (inPercent && twins.includes(i) && /^\W*(en )?%\W*$/i.test(headings[i]) ? `${headings[i - 1]}, %` : headings[i])),
     lines: ofYear.map((line) => ({ ...line, cells: read.map((i) => line.cells[i]) })),
     percent: new Map(twin.length === 1 ? ofYear.flatMap(({ line, cells }) => { const share = numberOf(cells[twin[0]]); return share === null ? [] : [[line, share]]; }) : []),
@@ -142,7 +164,7 @@ export function sortLines(table: PublishedTable & { percent?: Map<number, number
   const ends = keys.length === 1 && figures.length > 0 && addsUp && lines.length > 3 && !lines.some(({ cells }) => isTotal(cells[keys[0]])) ? [lines[0], lines.at(-1)!] : [];
   const sums = ends.filter((line) => { const others = lines.filter((other) => other !== line && other.indent === line.indent); return value(line) > 0 && others.length > 2 && near(add(others), value(line), others.length); });
   const isSum = (line: Line) => sums.includes(line) || keys.some((i) => isTotal(line.cells[i]));
-  const words = ({ cells }: Line) => keys.map((i) => cells[i]).join(", ");
+  const words = ({ cells }: Line) => keys.map((i) => cells[i]).filter(Boolean).join(", ");
 
   const parents = new Map<Line, Line>(); // each line that details another one
   const edge = Math.min(...lines.map(({ indent }) => indent));
@@ -185,11 +207,12 @@ export function sortLines(table: PublishedTable & { percent?: Map<number, number
   const leftOut = table.lines.filter((line) => !read.includes(line)).map((line) => ({ line: line.line, words: words(line), why: why(line) }));
 
   const wrong = figures.length === 0 || !addsUp ? undefined : lines.filter((line) => isSum(line) && !read.includes(line)).flatMap((line) => {
-    const same = read.filter(({ cells }) => keys.every((i) => isTotal(line.cells[i]) || cells[i] === line.cells[i]));
-    return same.length === 0 || value(line) === 0 || near(add(same), value(line), same.length) ? [] : [{ line: line.line, words: words(line), said: value(line), sum: add(same) }];
+    const same = read.filter(({ cells }) => keys.every((i) => isTotal(line.cells[i]) || ["", cells[i]].includes(line.cells[i])));
+    const isNear = near(add(same), value(line), same.length) || Math.abs(add(same) - value(line)) < 0.001 * value(line);
+    return same.length === 0 || value(line) === 0 || isNear ? [] : [{ line: line.line, words: words(line), said: value(line), sum: add(same) }];
   })[0];
   const shares = read.map((line) => table.percent?.get(line.line) ?? (inPercent ? value(line) : NaN));
   const sum = sumOf(shares);
   const share = sum > 0 && sum <= 1.02 ? 100 * sum : sum;
-  return { read, leftOut, wrongTotal: wrong ?? null, wrongWhole: keys.length === 1 && figures.length === 1 && !wrong && Math.abs(share - 100) > 1.5 ? share : null };
+  return { read, leftOut, wrongTotal: wrong ?? null, wrongWhole: addsUp && keys.length === 1 && figures.length === 1 && !wrong && Math.abs(share - 100) > 1.5 ? share : null };
 }

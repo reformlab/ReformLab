@@ -8,7 +8,7 @@
 import type { LinkedPair, PopulationInputs, TableColumn } from "@/api/types";
 import { both, say, t, type Written } from "@/language";
 import type { Column } from "./columns";
-import { type Cells, columnLimits, type Figures, headingsOf, numberOf, readCsv, wholeNumbers, writeCsv } from "./read-table";
+import { type Cells, columnLimits, type Figures, headingsOf, isMissing, numberOf, readCsv, wholeNumbers, writeCsv } from "./read-table";
 import type { Reading } from "./table-reading";
 import type { Condition } from "./written-decision";
 
@@ -322,7 +322,7 @@ export function guess(cells: Cells, figures: number, kind: Figures | null, input
     const isStandard = /niveau de vie|standard of living|living standard/i.test(heading);
     if (/d[ée]cile|dixi[èe]me|quintile|quartile|tenth|fifth|cinqui[èe]me/i.test(heading) || values.every((value) => /^[DQ]\d+$/.test(value))) return `groups:${INCOME}`;
     // "Number of persons: 1, 2, 3" is a characteristic. Other figures are not read
-    if (values.every((value) => numberOf(value) !== null) && !wholeNumbers(values)) return "skip";
+    if (values.every((value) => numberOf(value) !== null || isMissing(value)) && !wholeNumbers(values)) return "skip";
     return (isIncome || isStandard) && columnLimits(values) ? (isStandard ? "limits:" : `limits:${INCOME}`) : "new";
   });
   if (figures >= 0) roles[figures] = figureRole(cells, roles, figures, kind, energyIn(headings[figures], columns), amount);
