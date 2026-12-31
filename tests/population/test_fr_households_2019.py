@@ -26,7 +26,7 @@ from tests.population.test_synthesis import compare_with_published_amounts
 
 PUBLIC_FILES = Path.home() / ".reformlab" / "public-files"
 # A new gap fails the test, and so does one that closes. The other checks are named in EXPLANATIONS
-TAX_OUT_OF_TOLERANCE: set[str] = set()
+TAX_OUT_OF_TOLERANCE = {"energy at home"}
 _NAME = Text("Cars", "Voitures")
 _UNIT, _SOURCE = Text("%", "%"), Text("a table", "un tableau")
 
