@@ -132,8 +132,8 @@ Une variante à la fois (`sensitivity.json`, écrit par le script). C'est une pl
 
 ## Méthode en bref
 
-1. **Les ménages du recensement (G).** 13 859 types de logements selon la famille, l'âge, le statut d'occupation, les personnes, et le foyer fiscal de la personne de référence : c'est lui qui est supposé avoir le contrat d'électricité. 200 000 ménages y sont pris à intervalle régulier. Ils représentent 146 ménages chacun.
-2. **Niveau de vie, revenu déclaré de 2019, revenu déclaré de 2023 (H, I, J).** Chacun suit les déciles publiés de tous les ménages, de leur famille, de leur âge, de leur statut et de leur taille à la fois. Le revenu fiscal du foyer du contrat en découle.
+1. **Les ménages du recensement (G).** 20 950 types de logements selon la famille, l'âge, le statut d'occupation, les personnes, les parts fiscales du logement, et le foyer fiscal de la personne de référence : c'est lui qui est supposé avoir le contrat d'électricité. 200 000 ménages y sont pris à intervalle régulier. Ils représentent 146 ménages chacun.
+2. **Niveau de vie, revenu déclaré de 2019, revenu déclaré de 2023 (H, I, J).** Chacun suit les déciles publiés de tous les ménages, de leur famille, de leur âge, de leur statut et de leur taille à la fois. Le revenu fiscal du foyer du contrat en découle, puis celui de tout le logement, et ce dernier divisé par toutes ses parts : des aides en dépendent.
 3. **Voitures, type de logement, surface, chauffage (G, B, D).** Chaque caractéristique redonne les tableaux du recensement deux à deux, puis le nombre de voitures par dixième (B) et les logements par énergie de chauffage en 2019 (D). Le chauffage est lié au niveau de vie avec une force de 0,2.
 4. **Gaz et fioul.** Proportionnels à la surface des logements chauffés avec cette énergie, puis calés sur la consommation du résidentiel en 2019, en climat réel (D).
 5. **Kilomètres et énergie des voitures (B).** Selon le dixième et la tranche de kilométrage. Les litres aux 100 km, 6,70 et 6,34, sont des moyennes de A : aucun tableau publié ne les donne.
