@@ -83,11 +83,11 @@ LINES = {
     "disability_aid": Line(
         Text("Disability allowance (AAH)", "Allocation aux adultes handicapés (AAH)"),
         Text(
-            "With a wage: too low, as we read the law. The 10% deduction for work expenses is not taken off: "
-            "8 EUR a month for a gross wage of 500, 44 for 900, 74 for 1,500",
-            "Avec un salaire : trop bas, selon notre lecture de la loi. La déduction de 10 % pour frais "
-            "professionnels n'est pas retirée : 8 € par mois pour un salaire brut de 500, 44 pour 900, 74 "
-            "pour 1 500",
+            "Not checked with a wage, nor with a pension and a wage together: we found no published amount. "
+            "Both are counted after the 10% deduction for costs, as we read the law",
+            "Non vérifié avec un salaire, ni avec une pension et un salaire ensemble : nous n'avons trouvé "
+            "aucun montant publié. Les deux sont comptés après la déduction de 10 % pour frais, selon notre "
+            "lecture de la loi",
         ),
     ),
     "income_tax": Line(Text("Income tax", "Impôt sur le revenu")),

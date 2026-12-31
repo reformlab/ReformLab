@@ -42,7 +42,7 @@ Hypothèses de la DREES reprises : loyer de 700 € en zone 2, au-dessus du plaf
 
 **Résultat : 165 des 167 chiffres qui disent quelque chose sont dans leur tolérance**, et les onze exemples de l'impôt, arrondis à l'euro. Pour les 72 autres, zéro est attendu et zéro est obtenu. Hors tolérance : une coquille de la DREES (195 % imprimé à côté de 2 853 €, qui font 200 %) et le RSA de juin 2026 (− 3,69 €), dont la moitié seulement est expliquée. Tout est dans [`validation/README.md`](../validation/README.md).
 
-**Ce qu'aucun chiffre publié ne montre : les droits qui ne s'ajoutent pas.** Trente familles calculées à la main avec le texte de loi : AAH avec une pension ou le minimum vieillesse, seul ou en couple, RSA avec l'AAH, Paje avec le complément familial, jumeaux, âges au bord d'un droit, aide au logement avec un loyer élevé et l'AAH. OpenFisca en calculait mal quatre sortes. Les règles de l'AAH sont corrigées par ses propres entrées, celles des enfants dans `computation/openfisca_corrections.py`, pour tous les calculs : voir [`benefits-2026.md`](benefits-2026.md), section 3.
+**Ce qu'aucun chiffre publié ne montre : les droits qui ne s'ajoutent pas.** Quarante-trois familles calculées à la main avec le texte de loi : AAH avec un salaire, une pension ou le minimum vieillesse, seul ou en couple, RSA avec l'AAH, Paje avec le complément familial, jumeaux, âges au bord d'un droit, aide au logement avec un loyer élevé et l'AAH. OpenFisca en calculait mal six sortes. Les règles de l'AAH sont corrigées par ses propres entrées, celles des enfants dans `computation/openfisca_corrections.py`, pour tous les calculs : voir [`benefits-2026.md`](benefits-2026.md), section 3.
 
 **Vérifié ou non, famille par famille.** « Vérifié » veut dire : avec la loi en vigueur, pour une famille d'une sorte comparée ici. Pour chaque famille, la réponse donne les montants jamais comparés à un chiffre publié, et ce qui en est la cause : deux salaires, une retraite, un handicap avec un revenu ou un enfant, plus de trois enfants, des jumeaux de moins de 3 ans, un loyer hors de 400 à 700 € en zone 2. Un test compare cette liste à `published.csv`. Une réforme n'a pas de chiffre officiel : après elle, rien n'est vérifié.
 
@@ -54,7 +54,8 @@ Hypothèses de la DREES reprises : loyer de 700 € en zone 2, au-dessus du plaf
 - RSA et prime d'activité : trop bas de 0,5 % des prestations familiales, soit 0,76 € avec deux enfants ;
 - la rentrée scolaire suit l'âge donné : un anniversaire en fin d'année peut donner droit à plus ;
 - une aide au logement de 5 à 10 €, que la loi ne verse pas ;
-- avec un salaire : AAH trop basse, de 8 € par mois pour 500 € bruts à 74 € pour 1 500 €, selon notre lecture ; minimum vieillesse trop haut de 13 € au plus, 22 € pour un couple.
+- avec un salaire : minimum vieillesse trop haut de 13 € au plus, 22 € pour un couple ;
+- AAH avec un salaire : non vérifiée, aucun montant publié. Avec une retraite et un salaire, la réponse donne aussi le montant de l'autre lecture de la loi.
 
 ## 5. Où cela va
 

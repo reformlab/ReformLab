@@ -11,6 +11,8 @@ from __future__ import annotations
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 
+import pyarrow as pa
+
 from reformlab.computation.example_families import Family
 from reformlab.templates.benefits import LINES, benefit_parameters, monthly_minimum_wage
 from reformlab.text import Text, number
@@ -156,6 +158,28 @@ def _kinds(family: Family) -> Iterator[tuple[Text, bool, set[str]]]:
 def remarks(families: Sequence[Family], changes: Mapping[str, float]) -> list[Text]:
     """Say what looks like a typing mistake, and what a reader may take for one."""
     return [*_on_families(families), *_on_changes(changes)]
+
+
+def ranges_of_disability_aid(described: pa.Table) -> Iterator[Text]:
+    """Give the range of the AAH with a pension and a wage, which comes from two readings of the law."""
+    ends = [end for end in ("", "_after") if f"disability_aid{end}" in described.column_names]
+    for rank in range(described.num_rows):
+        ranges = [
+            [described[f"disability_aid{one}{end}"][rank].as_py() for one in ("_lowest", "")] for end in ends
+        ]
+        if all(highest - lowest < 0.01 for lowest, highest in ranges):
+            continue
+        shown = [[number(value, ",.2f") for value in one] for one in ranges]
+        en = ", then after the change ".join(f"{low.en} to {high.en}" for low, high in shown)
+        fr = ", puis après le changement ".join(f"{low.fr} à {high.fr}" for low, high in shown)
+        yield Text(
+            f"Family {rank + 1}: the disability allowance is {en} EUR a month. It is not checked with a "
+            "pension and a wage together. The law takes 20% off some pensions, and we are not certain that "
+            "a retirement pension is one of them: the amounts of the answer take these 20% off",
+            f"Famille {rank + 1} : l'AAH est de {fr} € par mois. Elle n'est pas vérifiée avec une pension et "
+            "un salaire ensemble. La loi retire 20 % à certaines pensions, et nous ne sommes pas certains "
+            "que la retraite en fasse partie : les montants de la réponse retirent ces 20 %",
+        )
 
 
 def _on_families(families: Sequence[Family]) -> Iterator[Text]:

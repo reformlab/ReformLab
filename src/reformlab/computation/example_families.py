@@ -241,7 +241,10 @@ def lasting(law: Any, month: str, changes: Mapping[str, float]) -> Any:
 
 
 def amounts(law: Any, families: Sequence[Family], month: str) -> dict[str, np.ndarray]:
-    """Return the lines of ``LINES`` and the disposable income of each family, with the scale of a month."""
+    """Return the lines of ``LINES`` and the disposable income of each family, with the scale of a month.
+
+    ``disability_aid_lowest`` is the AAH with the other reading that ``_counted_for_disability_aid`` gives.
+    """
     year = int(month[:4])
     simulation, of_person = _simulation(law, families, year)
 
@@ -251,7 +254,7 @@ def amounts(law: Any, families: Sequence[Family], month: str) -> dict[str, np.nd
             return np.bincount(of_person, weights=values, minlength=len(families))
         return values
 
-    _correct_disability_aid(simulation, of_person, month)
+    lowest_disability_aid = _correct_disability_aid(simulation, of_person, month)
     # Housing aid counts the income of a family unless it received the RSA the month before, and the RSA
     # counts the housing aid. OpenFisca only finds both if it starts with the first months
     for before in range(_MONTHS_BEFORE, 0, -1):
@@ -265,7 +268,10 @@ def amounts(law: Any, families: Sequence[Family], month: str) -> dict[str, np.nd
     found["income_tax"] = 0.0 - of_families("impot_revenu_restant_a_payer", str(year - 1)) / 12
     received = np.sum([values for name, values in found.items() if name != "income_tax"], axis=0)
     gc.collect()  # a simulation of OpenFisca refers to itself
-    return {name: found[name] for name in LINES} | {"disposable_income": received - found["income_tax"]}
+    return {name: found[name] for name in LINES} | {
+        "disposable_income": received - found["income_tax"],
+        "disability_aid_lowest": np.bincount(of_person, lowest_disability_aid, len(families)),
+    }
 
 
 def _simulation(law: Any, families: Sequence[Family], year: int) -> tuple[Any, np.ndarray]:
@@ -327,17 +333,61 @@ def _set_every_month(simulation: Any, year: int, inputs: Mapping[str, np.ndarray
                 simulation.set_input(name, f"{one}-{month:02d}", values)
 
 
-def _correct_disability_aid(simulation: Any, of_person: np.ndarray, month: str) -> None:
-    """Apply two rules on the AAH: OpenFisca leaves one out, and does not link the other to the AAH."""
+def _correct_disability_aid(simulation: Any, of_person: np.ndarray, month: str) -> np.ndarray:
+    """Apply three rules on the AAH that OpenFisca leaves out, or does not link to the AAH.
+
+    Return what each person would receive with the other reading of the law.
+    """
     year = int(month[:4])
+    counted, all_counted = _counted_for_disability_aid(simulation, month)
+    _set_every_month(simulation, year, {"aah_base_ressources_deconjugalisee": counted})
     # With a pension and the Aspa, it cannot exceed its own amount (article L. 821-1 of the social security
     # code). A couple that receives the Aspa for two receives half of it each (article D. 815-1)
     old = simulation.calculate("aspa_eligibilite", month)
     sharing = np.maximum(1, np.bincount(of_person, weights=old))[of_person]
     old_age = simulation.calculate("aspa", month)[of_person] * old / sharing
     pensions = simulation.calculate("retraite_brute", month)
-    for name in ("aah_base_non_cumulable", "aah_base", "aah"):  # what OpenFisca used to find the Aspa
-        simulation.delete_arrays(name)
+    simulation.delete_arrays("aah_base_non_cumulable")
     _set_every_month(simulation, year, {"aah_base_non_cumulable": pensions + old_age})
+
+    def with_income(income: np.ndarray) -> np.ndarray:
+        for name in (
+            "aah_base_ressources_deconjugalisee",
+            "aah_base",
+            "aah",
+        ):  # what the Aspa made it compute
+            simulation.delete_arrays(name)
+        _set_every_month(simulation, year, {"aah_base_ressources_deconjugalisee": income})
+        received: np.ndarray = simulation.calculate("aah", month)
+        return received
+
+    lowest = with_income(all_counted)
     # Housing aid does not fall with a high rent if one adult receives it (article D. 823-16, housing code)
-    _set_every_month(simulation, year, {"handicap": simulation.calculate("aah", month) > 0})
+    _set_every_month(simulation, year, {"handicap": with_income(counted) > 0})
+    return lowest
+
+
+def _counted_for_disability_aid(simulation: Any, month: str) -> tuple[np.ndarray, np.ndarray]:
+    """Return what the ceiling of the AAH counts of the income of each person, a month.
+
+    It is the income that is taxed, after 10 % of costs (article R. 532-3 of the social security code), then
+    part of the wage (D. 821-9) and 80 % of the pension (R. 821-4). OpenFisca forgets the 10 and the 20 %, and
+    takes 30 % off the wage of a pensioner, which R. 532-5 gives to a person who has just stopped working.
+
+    Whether these 80 % hold for a retirement pension is not certain: the second array counts all of it.
+    """
+    law = simulation.tax_benefit_system.get_parameters_at_instant(month)
+    costs = law.impot_revenu.calcul_revenus_imposables.deductions
+
+    def after_costs(variable: str, rule: Any) -> np.ndarray:
+        income = 12 * simulation.calculate(variable, month)
+        left: np.ndarray = np.maximum(0, income - np.clip(rule.taux * income, rule.min, rule.max)) / 12
+        return left
+
+    wage = after_costs("salaire_imposable", costs.abatpro)
+    pension = after_costs("retraite_imposable", costs.abatpen)
+    hourly = law.marche_travail.salaire_minimum.smic
+    rule = law.prestations_sociales.prestations_etat_de_sante.invalidite.aah.travail_ordinaire
+    low = np.minimum(wage, rule.tranche_smic * hourly.smic_b_horaire * hourly.nb_heures_travail_mensuel)
+    counted = (1 - rule.abattement_30) * low + (1 - rule.abattement_sup) * (wage - low)
+    return counted + 0.8 * pension, counted + pension

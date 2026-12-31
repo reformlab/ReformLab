@@ -57,6 +57,17 @@ def test_an_older_disabled_person_does_not_receive_two_minimum_incomes_in_full(a
     assert described["housing_aid"] == [13, 308]  # the aid only falls with the rent without the AAH
 
 
+def test_a_disabled_pensioner_who_works_has_the_range_of_the_two_readings_of_the_law(api: TestClient) -> None:
+    """Articles R. 532-3, R. 821-4 and D. 821-9: by hand in ``tests/computation/test_example_families.py``."""
+    worker = {"age": 62, "disabled": True, "pension": 600, "wage": 900}
+    family = {"adults": [worker], "home": "lodged"}
+    found = api.post("/api/families", json={"families": [family]}).json()
+    assert found["described"]["disability_aid"] == [435.07]
+    (said,) = found["remarks"]
+    assert "327.07 to 435.07 EUR a month. It is not checked with a pension and a wage" in said["en"]
+    assert "disability_aid" in found["not_compared"][0]["lines"]
+
+
 def test_the_assistant_reads_the_figures_of_the_screen(api: TestClient) -> None:
     form = api.get("/api/families").json()
     asked = ask("example_families")

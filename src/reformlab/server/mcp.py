@@ -525,7 +525,7 @@ async def example_families(
     the value in the law (`in_force`). A line is [before, after] if the law changes; `income_tax` is what the
     family pays. In a curve, `kept` is what is left of one more euro of net wage. `not_verified` has an entry
     per family: the lines never compared with a published figure, and why. After a change of the law, no line
-    is verified. Ask the user about each of the `remarks`. Say the `limits` once.
+    is verified. Tell the user each of the `remarks`: some are questions. Say the `limits` once.
     """
     form = await anyio.to_thread.run_sync(families_form)
     lines = {name: line.model_dump(exclude_none=True) for name, line in form.lines.items()}
