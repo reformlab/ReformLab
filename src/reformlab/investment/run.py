@@ -18,7 +18,7 @@ from reformlab.data.emission_factors import KG_CO2_PER_UNIT
 from reformlab.data.weights import household_tenths, household_weights
 from reformlab.indicators.groups import DECILE, check_group_by
 from reformlab.investment.aid import INVESTMENT_DECISIONS, Added, AddedByYear, added, aid_by_year
-from reformlab.investment.decision import ONE, Condition, Decision, named, names_of, refusal
+from reformlab.investment.decision import ONE, Decision, named, names_of, read_exactly, refusal
 from reformlab.investment.model import Model, Offer, Policies, Year
 from reformlab.investment.reader import (
     DECISIONS_FOLDER,
@@ -423,9 +423,9 @@ class InvestmentRun:
         """Prepare the households to follow.
 
         Those that the decisions cannot tell apart are followed as one, with the sum of their weights and
-        the mean of their energy: see ``_about``. Two households on each side of a limit on an energy are
-        never one. The carbon tax cannot tell them apart either: what it adds to a price depends on the
-        tenth only.
+        the mean of their energy: see ``_about``. An energy that has a limit is read exactly: a choice can
+        change the energy, or the limit, and nobody knows beforehand which households this separates. The
+        carbon tax cannot tell them apart either: what it adds to a price depends on the tenth only.
         """
         changed = self._changed(decisions)
         columns, after = (households_read(self.population, some) for some in (decisions, changed))
@@ -433,11 +433,9 @@ class InvestmentRun:
         made = {name for decision in changed for name in decision.classes}
         classes = after.only({name for name in after.columns if name in made or name not in columns.columns})
         energies = [name for name in self.population.column_names if name.startswith("energy_")]
-        about = {name: _about(of) if name in energies else of for name, of in columns.columns.items()}
-        asked = [one.accepted for decision in (*decisions, *changed) for one in decision.conditions]
-        limits = [Condition({name: of}) for one in asked for name, of in one.items() if name in energies]
-        told_apart = [of[name] for of in (about, classes.columns) for name in sorted(of)]
-        first, kind = alike([*told_apart, *(limit.met(columns.with_columns_of(after)) for limit in limits)])
+        rounded = {*energies} - read_exactly([*decisions, *changed])
+        about = {name: _about(of) if name in rounded else of for name, of in columns.columns.items()}
+        first, kind = alike([of[name] for of in (about, classes.columns) for name in sorted(of)])
         weight = np.bincount(kind, columns.weight)
         burnt = {}
         for name in (name for name in energies if name in columns.columns):
@@ -445,7 +443,7 @@ class InvestmentRun:
             gap = np.bincount(kind, columns.weight * (columns.columns[name] - one[kind]))
             burnt[name] = one + gap / np.where(weight > 0, weight, 1)
         of_each_kind = replace(columns.where(first), household=np.arange(len(first)), weight=weight)
-        model = Model(decisions, of_each_kind.with_columns(burnt), energies)
+        model = Model(decisions, of_each_kind.with_columns(burnt), energies, changed)
         added = {
             year: {column: price[first] for column, price in prices.items()}
             for year, prices in self._added_prices.items()
