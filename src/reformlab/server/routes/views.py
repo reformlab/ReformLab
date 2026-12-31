@@ -18,7 +18,7 @@ from reformlab.server.dependencies import (
     result_of,
 )
 from reformlab.server.models import IndicatorResponse, ViewRequest
-from reformlab.text import Refusal, Text, said
+from reformlab.text import Refusal, Text, Written, said
 
 if TYPE_CHECKING:
     from reformlab.interfaces.result import SimulationResult
@@ -53,9 +53,40 @@ def show_view(
     return IndicatorResponse(
         indicator_type=body.view,
         data=view.table.to_pydict(),
-        metadata={**about_run(result, metadata, library), **view.about, "by": body.by},
+        metadata={
+            **about_run(result, metadata, library),
+            **view.about,
+            **({"things": _things(result)} if body.view == "owned" else {}),
+            "by": body.by,
+        },
         warnings=not_by(metadata, library, body.by),
     )
+
+
+def _things(result: SimulationResult) -> dict[str, Written]:
+    """Return the name of each thing that the decisions of a run follow, such as electric cars."""
+    from reformlab.investment import names_of_things, read_decision, recorded_investment
+
+    recorded = recorded_investment(result.manifest.assumptions) or {"decisions": []}
+    return names_of_things([read_decision(written) for written in recorded["decisions"]])
+
+
+# By policy, what a result by a column of the list ``not_by`` of the population cannot say
+_SAYS_LITTLE = {
+    "energy_voucher": Text(
+        "Energy voucher: do not conclude on who is entitled to it in these groups. No table that made this "
+        "population gives their tax incomes.",
+        "Chèque énergie : ne concluez pas sur ceux qui y ont droit dans ces groupes. Aucun des tableaux qui"
+        " ont fait cette population ne donne leurs revenus fiscaux.",
+    ),
+    "carbon_tax": Text(
+        "Carbon tax: do not conclude on what these groups pay. This population was given its energy without"
+        " looking at them, so a group that burns more in real life may not do so here.",
+        "Taxe carbone : ne concluez pas sur ce que paient ces groupes. L'énergie de cette population a été "
+        "attribuée sans en tenir compte : un groupe qui consomme plus en réalité ne le fait pas forcément "
+        "ici.",
+    ),
+}
 
 
 def recipe_of(metadata: ResultMetadata, library: PopulationLibrary) -> dict[str, Any]:
@@ -69,18 +100,12 @@ def recipe_of(metadata: ResultMetadata, library: PopulationLibrary) -> dict[str,
 
 
 def not_by(metadata: ResultMetadata, library: PopulationLibrary, columns: list[str]) -> list[Text]:
-    """Warn when a run has vouchers, and these columns say nothing about who is entitled to one."""
-    if all(policy["policy_type"] != "energy_voucher" for policy in metadata.policies):
-        return []
-    if not {*columns} & {*recipe_of(metadata, library).get("energy_voucher", {}).get("not_by", [])}:
-        return []
+    """Warn when these columns say little about a policy of the run, as the recipe of the population says."""
+    recipe, asked = recipe_of(metadata, library), {policy["policy_type"] for policy in metadata.policies}
     return [
-        Text(
-            "Energy voucher: do not conclude on who is entitled to it in these groups. No table that made "
-            "this population gives their tax incomes.",
-            "Chèque énergie : ne concluez pas sur ceux qui y ont droit dans ces groupes. Aucun des tableaux "
-            "qui ont fait cette population ne donne leurs revenus fiscaux.",
-        )
+        warning
+        for policy, warning in _SAYS_LITTLE.items()
+        if policy in asked and {*columns} & {*recipe.get(policy, {}).get("not_by", [])}
     ]
 
 

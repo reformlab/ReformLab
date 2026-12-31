@@ -227,7 +227,7 @@ Par ordre de valeur pour l'effort. « Fait » : dans B.
 **Ce que l'écran ne montre pas, et garde** : partir d'une enquête, `match`, `mix`, `rules`, `counted`, `partial`, `separately_by`, `mean_at_top`, `highest`, `threshold_by`. Il le dit, et nomme ceux qu'un fichier contient. Les commentaires du YAML, eux, sont perdus dès que l'écran change quelque chose.
 
 ## 10. Le changement de code
-Lignes estimées, avec les textes en deux langues.
+Lignes estimées avant de l'écrire, avec les textes en deux langues.
 
 | Fichier | + | - |
 |---|---|---|

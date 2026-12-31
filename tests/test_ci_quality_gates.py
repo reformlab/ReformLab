@@ -10,6 +10,8 @@ from pathlib import Path
 
 import yaml
 
+from reformlab.server.routes.populations import MAX_UPLOAD_SIZE
+
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 CI_WORKFLOW_PATH = PROJECT_ROOT / ".github" / "workflows" / "ci.yml"
 DEPLOY_WORKFLOW_PATH = PROJECT_ROOT / ".github" / "workflows" / "deploy.yml"
@@ -137,6 +139,16 @@ def test_nothing_is_deployed_before_the_checks_pass() -> None:
         return "checks" in parents or any(waits_for_checks(parent) for parent in parents)
 
     assert all(waits_for_checks(name) for name in jobs if name != "checks")
+
+
+def test_the_way_to_the_server_lets_through_what_the_server_accepts() -> None:
+    """A table of 100 MB, and a run of several minutes: by default 1 MB, 60 seconds and 30 seconds."""
+    nginx = (PROJECT_ROOT / "frontend/nginx.conf").read_text(encoding="utf-8")
+    (megabytes,) = re.findall(r"client_max_body_size (\d+)m;", nginx)
+    assert int(megabytes) * 1024**2 > MAX_UPLOAD_SIZE
+    (seconds,) = re.findall(r"proxy_read_timeout (\d+)s;", nginx)
+    kamal = (PROJECT_ROOT / "config/deploy.yml").read_text(encoding="utf-8")
+    assert re.findall(r"response_timeout: (\d+)", kamal) == [seconds, seconds]  # the server, and the screen
 
 
 def test_pyproject_coverage_threshold_is_configured() -> None:

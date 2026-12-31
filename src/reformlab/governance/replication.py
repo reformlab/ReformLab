@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import io
 import zipfile
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -34,6 +35,7 @@ if TYPE_CHECKING:
     from reformlab.investment import InvestmentRun
     from reformlab.orchestrator.runner import Step
     from reformlab.templates.portfolios.portfolio import PolicyPortfolio
+    from reformlab.templates.schema import PolicyParameters
 
 _MANIFEST = "manifest.json"
 _PANEL = "panel.parquet"
@@ -86,7 +88,10 @@ def import_replication_package(path: Path) -> ReplicationPackage:
     except (OSError, KeyError, ValueError, zipfile.BadZipFile) as exc:
         raise ReplicationPackageError(f"{path} is not a replication package: {exc}") from exc
     except (ManifestValidationError, ManifestIntegrityError) as exc:
-        raise ReplicationPackageError(f"The manifest in {path} cannot be trusted: {exc}") from exc
+        raise ReplicationPackageError(
+            f"{path} cannot be used: somebody changed the record of the run, or an older version of "
+            f"ReformLab wrote it. Simulate the run again and export it with this version ({exc})"
+        ) from exc
     if hash_bytes(panel) != manifest.output_hashes.get(_PANEL):
         raise ReplicationPackageError(f"The results in {path} were changed after the export")
     return ReplicationPackage(manifest, pq.read_table(io.BytesIO(panel)))
@@ -150,6 +155,7 @@ def _run_again(
                 adapter,
                 start_year=years[0],
                 end_year=years[-1],
+                step_years=manifest.step_years,
                 seed=seed,
                 population_path=population_path,
                 skip_memory_check=True,
@@ -160,21 +166,15 @@ def _run_again(
             policy_type=policy.get("policy_type"),
             start_year=years[0],
             end_year=years[-1],
+            step_years=manifest.step_years,
             seed=seed,
             population_path=population_path,
         )
         return run_scenario(scenario, adapter, steps=steps, skip_memory_check=True)
 
     if decisions := recorded_investment(manifest.assumptions):
-        return run_with_decisions(
-            simulate,
-            recorded_purchases(decisions, policy, population_path, range(years[0], years[-1] + 1)),
-            adapter,
-            population_path=population_path,
-            seed=seed,
-            compare_with="current_law" if laws else "none",
-            laws=laws,
-        )
+        investment = _recorded_purchases(decisions, policy, population_path, years, laws)
+        return run_with_decisions(simulate, investment, adapter, population_path=population_path, seed=seed)
     result = simulate(adapter)
     if not laws:
         return result
@@ -200,8 +200,12 @@ def _recorded_policy_set(recorded: dict[str, Any]) -> PolicyPortfolio:
     )
 
 
-def recorded_purchases(
-    decisions: dict[str, Any], policy: dict[str, Any], population_path: Path | None, years: range
+def _recorded_purchases(
+    decisions: dict[str, Any],
+    policy: dict[str, Any],
+    population_path: Path | None,
+    years: Sequence[int],
+    laws: Sequence[PolicyParameters],
 ) -> InvestmentRun:
     """Rebuild what households bought during the run, from the values in its manifest."""
     from reformlab.interfaces.api import load_population
@@ -212,7 +216,8 @@ def recorded_purchases(
         raise ValueError("this run has investment decisions: give the population file it used")
     entries = policy.get("policies") or [{"policy": policy, "policy_type": policy.get("policy_type")}]
     policies = [policy_from_dict(entry["policy"], entry["policy_type"]) for entry in entries]
-    return recorded_run(decisions, load_population(population_path).tables["default"], policies, years)
+    households = load_population(population_path).tables["default"]
+    return recorded_run(decisions, households, policies, years, laws)
 
 
 def _differences(original: pa.Table, again: pa.Table, tolerance: float) -> list[str]:

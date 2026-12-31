@@ -51,7 +51,7 @@ A `Scenario` is a policy and its years. A `PolicyPortfolio` is several policies 
 
 ## Orchestrator
 
-It runs the simulation year by year. Each year starts from what the previous one left. When investment decisions are on, households buy cars and heating systems from one year to the next.
+It runs the simulation year by year. Each year starts from what the previous one left. When investment decisions are on, households buy cars and heating systems from one year to the next. The results can keep one year in 2, 5 or 10: every year is simulated all the same.
 
 <details>
 <summary>In the code</summary>
@@ -93,6 +93,7 @@ One row per household and per year, or only sums by group: year, tenth of househ
 ├── metadata.json     # status, policies, years, number of rows
 ├── groups.parquet    # sums by year, tenth of households and columns chosen
 ├── panel.parquet     # one row per household and year, unless only groups are kept
+├── left_out.parquet  # sums of the years that the results do not keep, when there are some
 ├── range.json        # the results with each other value of the inputs, once asked for
 └── manifest.json     # policies, data, versions, assumptions
 ```

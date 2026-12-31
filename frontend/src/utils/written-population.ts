@@ -31,12 +31,15 @@ export interface WrittenSource extends Record<string, unknown> {
   tables?: string[];
 }
 
+/** What a characteristic rises with. `order`: its words, from the lowest to the highest. */
+export interface WrittenLink { to: string; strength: string; order?: string[] }
+
 /** One step: its first word, with the column that it gives, then its options. */
 export interface WrittenStep extends Record<string, unknown> {
   tables?: string[];
   means?: string[];
   when?: Condition;
-  link?: { to: string; strength: string; order?: string[] };
+  link?: WrittenLink | WrittenLink[];
   multiply?: string[];
   by?: string;
   total?: string;
@@ -82,6 +85,12 @@ const wordOf = (step: WrittenStep): string => Object.keys(step)[0];
 const givenBy = (step: WrittenStep): string => String(step[wordOf(step)]);
 const readBy = (step: WrittenStep): string[] => step.tables ?? step.means ?? [];
 const isStep = (step: WrittenStep, word: string, column: string) => wordOf(step) === word && givenBy(step) === column;
+const linksOf = ({ link = [] }: WrittenStep): WrittenLink[] => [link].flat();
+/** The order of the words is said once, in the first link. */
+function withLinks(step: WrittenStep, links: WrittenLink[], order = linksOf(step)[0]?.order): WrittenStep {
+  const said = links.map(({ to, strength }, i) => ({ to, strength, ...(i === 0 && order ? { order } : {}) }));
+  return { ...step, link: said.length > 1 ? said : said.at(0) };
+}
 
 /** Letters without accents, digits and "_": "Type de logement" becomes "type_de_logement". */
 function idOf(words: string, taken: string[]): string {
@@ -155,9 +164,9 @@ export const conditionColumns = (inputs: Inputs, columns: TableColumn[]): Column
 
 /** What a step needs to be there before it, and the table that needs it. A check needs the column that it is about. */
 function neededBy({ tables }: Inputs, step: WrittenStep): { name: string; file?: string }[] {
-  const { of, link, when = {}, multiply = [], counted, separately_by, per } = step;
+  const { of, when = {}, multiply = [], counted, separately_by, per } = step;
   const named = [
-    ...Object.keys(when), ...multiply, ...(link ? [link.to] : []), ...(typeof of === "string" ? [of] : of ? Object.keys(of) : []),
+    ...Object.keys(when), ...multiply, ...linksOf(step).map(({ to }) => to), ...(typeof of === "string" ? [of] : of ? Object.keys(of) : []),
     ...[counted, separately_by, per].filter((name) => typeof name === "string"),
   ];
   const read = readBy(step).flatMap((file) => headingsOf(tables[file] ?? "").map((name) => ({ name, file })));
@@ -546,7 +555,7 @@ export function withoutTable(inputs: Inputs, file: string): Inputs {
     description: {
       ...next.description,
       sources: next.description.sources.filter(({ tables }) => tables === undefined || tables.length > 0),
-      steps: steps.map((step) => (step.link && !given.includes(step.link.to) ? { ...step, link: undefined } : step)),
+      steps: steps.map((step) => withLinks(step, linksOf(step).filter(({ to }) => given.includes(to)))),
     },
   });
 }
@@ -608,37 +617,40 @@ export function linkOf(inputs: Inputs, { columns: [one, other] }: LinkedPair): {
   const { steps } = inputs.description;
   const can = (column: string, to: string) => {
     const step = steps.find((some) => isStep(some, "add", column));
-    if (!step || !isNumber(inputs, to) || (step.link && step.link.to !== to)) return false;
+    if (!step || !isNumber(inputs, to)) return false;
     // Not when the other one is made from this one
-    const linked = inOrder(withDescription(inputs, { steps: steps.map((some) => (some === step ? { ...some, link: { to, strength: "" } } : some)) }));
+    const linked = inOrder(withDescription(inputs, { steps: steps.map((some) => (some === step ? withLinks(some, [...linksOf(some), { to, strength: "" }]) : some)) }));
     const order = columnsOf(linked.description);
     return order.indexOf(to) < order.indexOf(column);
   };
-  return can(other, one) ? { column: other, to: one } : can(one, other) ? { column: one, to: other } : null;
+  const ways = [{ column: other, to: one }, { column: one, to: other }];
+  return ways.find((way) => linkIn(inputs.description, way)) ?? ways.find(({ column, to }) => can(column, to)) ?? null;
 }
 
-export const linkIn = ({ steps }: WrittenPopulation, column: string) => steps.find((step) => isStep(step, "add", column))?.link;
+const linksIn = ({ steps }: WrittenPopulation, column: string) => steps.filter((step) => isStep(step, "add", column)).flatMap(linksOf);
+export const linkIn = (description: WrittenPopulation, { column, to }: { column: string; to: string }) => linksIn(description, column).find((link) => link.to === to);
+/** The words of a characteristic, from the lowest to the highest. */
+export const orderIn = (description: WrittenPopulation, column: string) => linksIn(description, column)[0]?.order;
 
 /** The same description with a link of this strength between two characteristics, or without any. */
 export function withLink(inputs: Inputs, { column, to }: { column: string; to: string }, strength: { value: number; range: [number, number] } | null, columns: TableColumn[]): Inputs {
   const { description } = inputs;
   const name = `link_${to}_${column}`;
-  const old = linkIn(description, column);
-  const words = isNumber(inputs, column) ? undefined : old?.order ?? wordsOf(inputs, column);
-  const link = strength ? { to, strength: old?.strength ?? name, ...(words ? { order: words } : {}) } : undefined;
-  const next = withDescription(inputs, { steps: description.steps.map((step) => (isStep(step, "add", column) ? { ...step, link } : step)) });
+  const [old, others] = [linkIn(description, { column, to }), linksIn(description, column).filter((one) => one.to !== to)];
+  const words = isNumber(inputs, column) ? undefined : orderIn(description, column) ?? wordsOf(inputs, column);
+  const link = strength ? { to, strength: old?.strength ?? name } : undefined;
+  const next = withDescription(inputs, { steps: description.steps.map((step) => (isStep(step, "add", column) ? withLinks(step, [...others, ...(link ? [link] : [])], words) : step)) });
   if (!link || !strength) return tidy(next);
   const label = both(() => t.maker.linkBetween(nameOf(description, to, columns), nameOf(description, column, columns)));
   const number: WrittenNumber = numberNamed(description, link.strength)
     ?? { name: link.strength, label, value: null, unit: both(() => t.maker.strengthUnit), range: [undefined, undefined], assumption: both(() => t.editor.noSource) };
   // The source of the old number does not hold for the new one
   const changed = { ...number, value: strength.value, range: strength.range, source: undefined, assumption: number.assumption ?? both(() => t.editor.noSource) };
-  const others = description.assumptions?.filter((one) => one.name !== link.strength) ?? [];
-  return inOrder(withDescription(next, { assumptions: [...others, changed] }));
+  return inOrder(withDescription(next, { assumptions: [...(description.assumptions?.filter((one) => one.name !== link.strength) ?? []), changed] }));
 }
 
 export const withOrder = (inputs: Inputs, column: string, order: string[]): Inputs => withDescription(inputs, {
-  steps: inputs.description.steps.map((step) => (isStep(step, "add", column) && step.link ? { ...step, link: { ...step.link, order } } : step)),
+  steps: inputs.description.steps.map((step) => (isStep(step, "add", column) ? withLinks(step, linksOf(step), order) : step)),
 });
 
 /** The files of tables, each with the source that it comes from and what it gives. */

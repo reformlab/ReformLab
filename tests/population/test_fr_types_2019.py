@@ -13,7 +13,7 @@ import pyarrow as pa
 import pyarrow.csv as pa_csv
 import pyarrow.parquet as pq
 import pytest
-from census_2020_tax_households import homes, read_persons
+from census_2020_tax_households import count_homes, read_homes, read_persons
 from energy_voucher_recipe import RANGE
 
 from reformlab.data.weights import household_tenths
@@ -51,7 +51,8 @@ def test_the_census_says_which_tax_household_has_the_contract_and_what_homes_are
         persons = persons.append_column(name, pa.array([value] * len(_PERSONS)))
     pq.write_table(persons, tmp_path / "census.parquet")
 
-    counted, tables = homes(tmp_path / "census.parquet", read_persons(tmp_path / "census.parquet"))
+    census = tmp_path / "census.parquet"
+    counted, tables = count_homes(census, read_homes(census, read_persons(census)))
 
     found = {line["age"]: line for line in counted.to_pylist()}
     assert sorted(found) == ["30 to 39", "40 to 49", "65 to 74"]
@@ -175,7 +176,7 @@ def test_the_checks_that_fail_are_known_with_their_value() -> None:
         "Households of tenth 2 entitled to the energy voucher in 2021": (74.5, 59.9),
         "Households of tenth 3 entitled to the energy voucher in 2021": (6.8, 19.6),
     }
-    assert len(checks) == 27
+    assert len(checks) == 26
     for check in failed.values():
         assert check["explanation"]["en"].startswith(("Not explained", "Known error", "Known gap"))
         assert check["explanation"]["fr"].startswith(("Écart", "Erreur connue"))

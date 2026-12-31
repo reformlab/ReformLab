@@ -14,6 +14,7 @@ export interface RunRequest {
   policies: PortfolioPolicyRequest[];
   start_year: number;
   end_year: number;
+  step_years: number;
   population_id: string;
   compare_with: ComparisonPoint;
   /** What households decide: the id of a decision that the server knows, or one that the user wrote. */
@@ -29,7 +30,6 @@ export type Keep = "households" | "groups";
 /** What the effects of a run are compared with: the carbon tax in force, or none. */
 export type ComparisonPoint = "current_law" | "none";
 
-export type MemoryCheckRequest = Pick<RunRequest, "start_year" | "end_year" | "population_id">;
 
 // ============================================================================
 // Response types

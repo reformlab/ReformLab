@@ -98,12 +98,15 @@ class MemoryWarning(UserWarning):
         rows, years = number(estimate.population_size), estimate.projection_years
         needed = number(estimate.estimated_gb, ".1f")
         possible = number(min(estimate.available_gb, estimate.threshold_gb), ".1f")
+        choices = Text(", with what households choose,", ", avec ce que les ménages choisissent,")
+        if not estimate.households_choose:
+            choices = Text("", "")
         self.estimate = estimate
         self.text = Text(
-            f"{rows.en} rows over {years} years need about {needed.en} GB of memory, more than "
+            f"{rows.en} rows over {years} years{choices.en} need about {needed.en} GB of memory, more than "
             f"the {possible.en} GB that a run can take on this computer",
-            f"{rows.fr} lignes sur {years} ans demandent environ {needed.fr} Go de mémoire, plus que "
-            f"les {possible.fr} Go qu'une simulation peut occuper sur cette machine",
+            f"{rows.fr} lignes sur {years} ans{choices.fr} demandent environ {needed.fr} Go de mémoire, plus "
+            f"que les {possible.fr} Go qu'une simulation peut occuper sur cette machine",
         )
         # The estimate, not the text: Python rebuilds an exception from these arguments when it
         # passes from one process to another.

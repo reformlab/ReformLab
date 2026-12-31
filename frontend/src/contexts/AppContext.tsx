@@ -193,9 +193,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setRunProblem(null);
     try {
       const request = runRequest(scenario, templates, decisions);
-      const { start_year, end_year, population_id } = request;
       // When the server cannot say, the run itself does
-      const memory = await checkMemory({ start_year, end_year, population_id }).catch(() => null);
+      const memory = await checkMemory(request).catch(() => null);
       if (memory?.should_warn) {
         setRunProblem({
           what: both(() => t.run.noMemory),

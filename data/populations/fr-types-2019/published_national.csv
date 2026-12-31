@@ -1,6 +1,4 @@
 key,value,unit,year,source
-km_per_petrol_car,8200.6,km a year (cars of households),2019,B table 4.3
-km_per_diesel_car,12990.3,km a year (cars of households),2019,B table 4.3
 litres_per_100km_petrol,6.70,litres per 100 km (cars of households),2019,A column KVCONS weighted mean of the answers from 3 to 15
 litres_per_100km_diesel,6.34,litres per 100 km (cars of households),2019,A column KVCONS weighted mean of the answers from 3 to 15
 traffic_litres_per_100km_petrol,6.9,litres per 100 km (all French cars),2019,E table G3.b
@@ -9,31 +7,9 @@ price_petrol,1.507,EUR per litre incl. VAT (SP95),2019,F line N178
 price_diesel,1.440,EUR per litre incl. VAT,2019,F line N175
 price_heating_oil,0.931,EUR per litre incl. VAT (2 to 5 m3),2019,F line N179
 price_gas,77.98,EUR per MWh GCV incl. VAT (residential),2019,F line CO061
-residential_gas,132.7058,TWh NCV (mainland France),2019,D sheet Conso_usage
-residential_heating_oil,49.7445,TWh NCV (mainland France),2019,D sheet Conso_usage
-residential_lpg,8.9405,TWh NCV (mainland France),2019,D sheet Conso_usage
-homes_gas_2019,10580.1,thousand main homes (mainland France),2019,D sheet parc_residences
-homes_oil_2019,2985.1,thousand main homes (mainland France),2019,D sheet parc_residences
-homes_lpg_2019,432.0,thousand main homes (mainland France),2019,D sheet parc_residences
-homes_all_2019,29382.9,thousand main homes (mainland France),2019,D sheet parc_residences
-homes_gas_2023,10882.5,thousand main homes (mainland France),2023,D sheet parc_residences
-homes_oil_2023,2250.8,thousand main homes (mainland France),2023,D sheet parc_residences
-homes_lpg_2023,411.7,thousand main homes (mainland France),2023,D sheet parc_residences
-homes_all_2023,30406.1,thousand main homes (mainland France),2023,D sheet parc_residences
 mean_disposable_income,37670,2018 EUR per household (mainland France),2018,S6 fig. 2
-consumption_units_tenth_1,1.557,consumption units per household,2019,A column COEFFUC weighted mean of the tenth
-consumption_units_tenth_2,1.518,consumption units per household,2019,A column COEFFUC weighted mean of the tenth
-consumption_units_tenth_3,1.468,consumption units per household,2019,A column COEFFUC weighted mean of the tenth
-consumption_units_tenth_4,1.549,consumption units per household,2019,A column COEFFUC weighted mean of the tenth
-consumption_units_tenth_5,1.497,consumption units per household,2019,A column COEFFUC weighted mean of the tenth
-consumption_units_tenth_6,1.516,consumption units per household,2019,A column COEFFUC weighted mean of the tenth
-consumption_units_tenth_7,1.509,consumption units per household,2019,A column COEFFUC weighted mean of the tenth
-consumption_units_tenth_8,1.554,consumption units per household,2019,A column COEFFUC weighted mean of the tenth
-consumption_units_tenth_9,1.524,consumption units per household,2019,A column COEFFUC weighted mean of the tenth
-consumption_units_tenth_10,1.491,consumption units per household,2019,A column COEFFUC weighted mean of the tenth
 consumer_prices_2019,104.2325,index (2015 = 100) mean of the twelve months,2019,J series 001759970
 consumer_prices_2023,117.4725,index (2015 = 100) mean of the twelve months,2023,J series 001759970
-losers_tenth_1_households,24.6,% of the households of tenth 1 (tax of 100 EUR/tCO2 and voucher doubled),2019,fr_households_2019.py column tax_income with the draw of the script
 km_per_car_30000_or_more,41323.2,km a year (cars of households driven 30 000 km or more),2019,B table 4.1
 gini_living_standard,0.292,Gini index (mainland France),2019,H file FILO2019_DISP_METROPOLE.csv column GI19
 s80_s20_living_standard,4.4,sum of the top fifth over the bottom fifth (mainland France),2019,H file FILO2019_DISP_METROPOLE.csv column S80S2019

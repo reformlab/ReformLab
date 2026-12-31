@@ -12,7 +12,7 @@ Trelo 2023, figure 3. The decision of each period holds its prices and aid, with
 2019 only holds what differs: homes, classes of income and reactions are those of 2022-2023.
 The tolerances, 4 points over time and 3 points by income, were set before any calculation.
 
-    uv run python examples/populations/fr_households_2019.py FOLDER
+    uv run python examples/populations/fr_households_2019.py FOLDER FILES
     uv run python validation/heating_france/homes.py FOLDER
     uv run python validation/heating_france/study.py    # downloads 40 MB the first time
 """
@@ -32,9 +32,7 @@ import pyarrow.csv as pa_csv
 
 from reformlab.investment import Decision, read_decision, with_variant
 from reformlab.investment.model import Model, Year
-from reformlab.investment.model import Path as Years
-from reformlab.investment.run import columns_read
-from reformlab.investment.situations import Situations
+from reformlab.investment.run import households_read
 from reformlab.population.download import download
 
 HERE = Path(__file__).resolve().parent
@@ -116,9 +114,9 @@ def decision_of(data: Mapping[str, Any], shares: np.ndarray | None = None) -> De
 
 def predicted(known: Decision, asked: Decision, homes: pa.Table) -> np.ndarray:
     """Return the chance of each option, in %, when ``asked`` meets the constants of ``known``."""
-    model = Model((known,), columns_read(homes, [known]), homes["household_weight"].to_numpy())
-    rows = Situations.of(columns_read(homes, [asked]), homes["household_weight"].to_numpy())
-    return 100 * model.chances(asked, asked.ways[0], rows, Year(2023, rows, Years()))
+    model = Model((known,), households_read(homes, [known]))
+    rows = households_read(homes, [asked])
+    return 100 * model.chances(asked, asked.ways[0], rows, Year(2023, rows))
 
 
 def figures(seen: Mapping[str, np.ndarray] = IN_2019) -> list[tuple[str, float, float, int]]:
