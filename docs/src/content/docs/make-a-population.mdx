@@ -5,16 +5,30 @@ description: "From published tables, or from a survey, to a table of households 
 
 You have no file of households, only tables that a statistics office publishes? ReformLab can make the households. Each one gets its persons, home, income and energy, so that together they give your tables back.
 
-Two cases, both below:
+Three cases, all below:
 
-- **[You only have tables](#from-tables)**: the households are made from nothing else.
+- **[On the screen](#on-the-screen)**: you only have tables, and you write no code.
+- **[From files](#from-files)**: the same with one file that says everything, for more tables, for the options that the screen does not show, or to make the population again later.
 - **[You also have a survey](#from-a-survey-and-tables)**: its real households are kept, and corrected with the tables.
 
 The figures of this page are invented. `data/populations/fr-types-2019/inputs/` holds a real case, with 36 tables.
 
-## From tables
+## On the screen
 
-Make a folder, here `my-region/`, inside the folder where you have [installed ReformLab](/getting-started/). It holds one CSV file for each table, and one file that says what to do with them.
+On the Population screen, click **Make a population**. **Make the example** makes an invented region in about a second: look at it first, then change it, or start again from your own tables.
+
+1. **The tables.** Copy the cells of a table from its publication and paste them, title and notes included. Spaces, commas, euros, totals and ranges such as "10,000 to 20,000" are understood. The page proposes what each column is: correct it if it is wrong. Give its source.
+2. **The households.** How many there are in reality, and how many rows the file has.
+3. **What they burn.** Who burns each energy, and how much: the mean of each group in a table, a total to share out, or so much for each household or each car.
+4. **What goes with what.** Once the households are made, the page lists the pairs that no table shows together. If you know that two of them go together, say how much: it is an assumption, with its range.
+
+The top of the page then says how many figures of your tables the households give back, and each table opens to show the others. Three tables are enough: the incomes, a kind of household such as the type of home, and how much energy it burns. A table [kept aside](#keep-a-table-aside) says more on the quality than those that made the households.
+
+**Download** gives a ZIP with the file and the tables of the next part, which this page, the command line and an [assistant](/mcp/) can open again. The screen says what it does not show of a file, and keeps it. It does not keep your comments: once you change something there, the file is written again.
+
+## From files
+
+Make a folder, here `my-region/`, inside the folder where you have [installed ReformLab](/getting-started/). It holds one CSV file for each table, and one file that says what to do with them. These are the files of the example of the screen.
 
 ### 1. The tables
 
@@ -75,7 +89,7 @@ tenant,oil,10
 tenant,electricity,40
 ```
 
-And the cars, by fifth of income:
+The cars, by fifth of income:
 
 ```csv title="my-region/cars.csv"
 income_fifth,cars,share
@@ -96,91 +110,142 @@ income_fifth,cars,share
 5,2,62
 ```
 
+The gas burnt in a year, in m³, on average for the households that heat with gas:
+
+```csv title="my-region/gas.csv"
+persons,mean
+1,900
+2,1200
+3,1500
+```
+
+And a table that will not make the households, only check them:
+
+```csv title="my-region/persons_heating.csv"
+persons,heating,share
+1,gas,46
+1,oil,16
+1,electricity,38
+2,gas,47
+2,oil,21
+2,electricity,32
+3,gas,48
+3,oil,20
+3,electricity,32
+```
+
 ### 2. The description
 
 ```yaml title="my-region/description.yaml"
 id: my-region
-title: My region, 2024
-description: Households made from five invented tables.
+title: {en: "An invented region, 2024", fr: "Une région inventée, 2024"}
+description:
+  en: An example, with invented figures. Its households are made from six tables, and a seventh one checks them.
+  fr: Un exemple, aux chiffres inventés. Ses ménages sont faits à partir de six tableaux, et un septième les contrôle.
 years: [2024]
 
 # Each table is listed under the source that it comes from
 sources:
 - id: A
-  title: Statistics office, households in 2024
+  title: {en: "Invented figures: households in 2024", fr: "Chiffres inventés : les ménages en 2024"}
   url: https://example.org/households
-  published: "2025-03-01"
-  downloaded: "2026-12-31"
+  published: 2025-03-01
+  downloaded: 2026-12-31
   licence: CC BY 4.0
-  tables: [persons.csv, tenure.csv, income.csv, heating.csv, cars.csv]
+  tables: [persons.csv, tenure.csv, income.csv, heating.csv, cars.csv, gas.csv, persons_heating.csv]
 
 # Each number that the steps use, with its source, or the reason why it is supposed
 assumptions:
 - name: all_households
-  label: Households of the region
+  label: {en: Households of the region, fr: Ménages de la région}
   value: 1800000
-  unit: households
-  range: none, it is counted
-  source: A, table 1
-- name: gas_burnt
-  label: Gas burnt at home
-  value: 900000000
-  unit: m³ a year
-  range: 850 to 950 million
-  source: A, table 7
+  unit: {en: households, fr: ménages}
+  range: {en: "none, it is counted", fr: "aucune, c'est un comptage"}
+  source: {en: "A, table 1", fr: "A, tableau 1"}
+- name: income_and_heating
+  label: {en: "Link between income and heating", fr: "Lien entre le revenu et le chauffage"}
+  value: 0.2
+  unit: {en: from -1 to 1, fr: de -1 à 1}
+  range: [0, 0.4]
+  assumption:
+    en: No table shows both. Gas is supposed to be more frequent among the higher incomes.
+    fr: Aucun tableau ne montre les deux. On suppose le gaz plus fréquent chez les ménages aux revenus élevés.
 - name: oil_burnt
-  label: Heating oil burnt at home
+  label: {en: Heating oil burnt at home, fr: Fioul brûlé dans les logements}
   value: 480000000
-  unit: litres a year
-  range: 450 to 500 million
-  source: A, table 7
-- name: diesel_by_car
-  label: Diesel burnt by car
-  value: 800
-  unit: litres a year
-  range: 700 to 900
-  assumption: The tables do not give it. All the cars are supposed to run on diesel.
+  unit: {en: litres per year, fr: litres par an}
+  range: [450000000, 500000000]
+  source: {en: "A, table 7", fr: "A, tableau 7"}
+- name: petrol_by_car
+  label: {en: Petrol burnt by car, fr: Essence brûlée par voiture}
+  value: 700
+  unit: {en: litres per year, fr: litres par an}
+  range: [600, 800]
+  assumption:
+    en: The tables do not give it. All the cars are supposed to run on petrol.
+    fr: Les tableaux ne le donnent pas. On suppose que toutes les voitures roulent à l'essence.
 
-start: {households: all_households, rows: 20000}
+start: {households: all_households, rows: 10000}
 
 steps:
 - {add: persons, tables: [persons.csv]}
 - {add: tenure, tables: [tenure.csv]}
 - {add: income, tables: [income.csv], shape: logistic}
 - {rank: income_fifth, of: income, into: 5}
-- {add: heating, tables: [heating.csv]}
+- add: heating
+  tables: [heating.csv]
+  link: {to: income, strength: income_and_heating, order: [electricity, oil, gas]}
 - {add: cars, tables: [cars.csv]}
-- {amount: energy_natural_gas, when: {heating: gas}, total: gas_burnt}
+- {amount: energy_natural_gas, when: {heating: gas}, means: [gas.csv]}
 - {amount: energy_heating_fuel, when: {heating: oil}, total: oil_burnt}
-- {amount: energy_transport_diesel, multiply: [cars], by: diesel_by_car}
-
-columns: [income, energy_transport_diesel, energy_heating_fuel, energy_natural_gas, persons, tenure, heating, cars]
+- {amount: energy_transport_fuel, multiply: [cars], by: petrol_by_car}
+- {check: heating, tables: [persons_heating.csv]}
 
 # What a person reads instead of the names of the columns, and of their words
-names: {persons: Persons in the home, tenure: Owner or tenant}
-values: {tenure: {owner: Owns the home, tenant: Rents the home}}
+names:
+  persons: {en: Persons in the home, fr: Personnes du logement}
+  tenure: {en: Owner or tenant, fr: Propriétaire ou locataire}
+  income_fifth: {en: Fifth of income, fr: Cinquième de revenu}
+  heating: {en: Heating, fr: Chauffage}
+  cars: {en: Cars, fr: Voitures}
+values:
+  persons: {3: {en: 3 or more, fr: 3 ou plus}}
+  cars: {2: {en: 2 or more, fr: 2 ou plus}}
+  tenure: {owner: {en: owner, fr: propriétaire}, tenant: {en: tenant, fr: locataire}}
+  heating: {gas: {en: gas, fr: gaz}, oil: {en: oil, fr: fioul}, electricity: {en: electricity, fr: électricité}}
 ```
 
 The steps are done in order. A table can only use columns that the households already have: `income_fifth` is made before `cars.csv` reads it. The names of the columns that a carbon tax or a voucher needs are on the page [Your Own Table](/your-own-table/).
 
-A text shown on the screen can be written in two languages: `title: {en: "My region", fr: "Ma région"}`.
+A table of `count` with several new characteristics, such as households by type of home and income, goes in the `tables` of each of them: `{add: home, tables: [homes_income.csv]}`, then `{add: income, tables: [homes_income.csv]}`.
+
+A range written with two numbers, as `[600, 800]`, is tested: the population is made again with each of the two, and every result then has its range. A range in words is only shown. A text can be in one language only: `title: My region, 2024`.
 
 ### 3. The households
 
-Write this in a file, here `make.py`, in the folder of ReformLab, and run it from there: `uv run python make.py`.
+From the folder of ReformLab:
+
+```bash title="make.sh"
+uv run python -m reformlab.population.pipeline my-region/description.yaml data/populations/my-region
+```
+
+The folder `data/populations/my-region` now holds `data.parquet`, 10,000 households that stand for 180 real ones each, and `recipe.json`, which says each step and how far the households are from each table. The Population screen of your server shows both.
+
+From Python, to try another value of an assumption:
 
 ```python title="make.py"
 from pathlib import Path
 
 from reformlab.population.pipeline import build, read_description
 
-built = build(read_description(Path("my-region/description.yaml")))
-built.write(Path("data/populations/my-region"))
+description = read_description(Path("my-region/description.yaml"))
+built = build(description, {"petrol_by_car": 650})
+built.write(Path("data/populations/my-region-650"))
 ```
 
-The folder `data/populations/my-region` now holds `data.parquet`, 20,000 households that stand for 90 real ones each, and `recipe.json`, which says each step and how far the households are from each table. The Population screen of your server shows both.
+### Keep a table aside
 
-To try another value of an assumption: `build(description, {"gas_burnt": 850_000_000})`.
+The tables that made the households are given back: this says little on what no table shows. So keep one aside, with `check` in place of `add` or `amount`. It changes nothing, and the recipe compares each of its lines with the households. In the example, the heating by number of persons is found within 2 points for 8 figures out of 9: heating was only given by tenure, and by its link with income.
 
 ## From a survey and tables
 
@@ -320,6 +385,7 @@ persons,count
 | `rank` | Sorts the households, and cuts them into equal groups | `of`, `into` |
 | `band` | Puts a column into classes | `of`, `classes` |
 | `mix` | Adds columns up, each multiplied by a number, and divides the sum by another one (`per`) | `of`, `per` |
+| `check` | Compares the households with tables that did not make them. It changes nothing | `tables`, `when`, `counted` |
 
 `amount` also spreads the incomes near the ceilings of a policy: with `threshold_by`, a ceiling moved a little concerns the right number of households.
 

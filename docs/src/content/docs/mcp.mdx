@@ -89,13 +89,15 @@ claude mcp add --scope user reformlab -- uv run --directory /path/to/ReformLab-m
 - "With a carbon tax of 100 euros per tonne, by how much must the energy voucher rise so that the poorest tenth does not lose on average?"
 - "What would the income tax cut of 2020 have cost with a first rate of 10% instead of 11%, and who would have gained?"
 
-The assistant has six tools:
+The assistant has eight tools:
 
 | Tool | What it does |
 | --- | --- |
 | `list_policies_and_populations` | What can be simulated, the values that each policy takes, and the law in force |
 | `describe_decision` | A decision of households in full, such as installing solar panels, and how to write another one |
 | `simulate` | One policy, or up to 60 combinations, in a table to compare. After five minutes, it says which ones are left. It can also save the whole table as a CSV file, with amounts in euros |
+| `describe_population` | The description and the tables that make a population: an example, or one made on this computer |
+| `make_population` | [Makes households from published tables](/make-a-population/), compares each figure of the tables with them, and puts them in the library if you agree |
 | `read_run` | One run, year by year and by group of households, or of tax households. Groups can cross the tenths and up to three columns, such as heating and dwelling |
 | `explain_run` | What is behind a run: assumptions, sources, causes of the range, checks of the population against other figures |
 | `list_runs` | The runs on this computer |
@@ -108,9 +110,15 @@ A decision says who chooses between what, at what cost, and how a cost changes t
 
 The result is worth what these numbers are worth. Ask the assistant which ones have a source, and which ones are its assumptions.
 
+## Households from tables
+
+No population describes your region, your country or your year? Give the assistant two or three tables that a statistics office publishes, with their source, and ask for a population. It writes the same file as the screen, tries it, and says how many figures of the tables the households give back. Open it then on the Population screen to check it and change it.
+
+Give the tables yourself, or check those that the assistant found: it can misread a figure, and ReformLab only checks that the households give the tables back, not that the tables are true.
+
 ## What it cannot do
 
 - Simulate a policy that is not on the list. The assistant then has to say so.
-- Delete a run, add a population or open a file of yours. It writes only its runs, and its tables in `~/.reformlab/tables`.
+- Delete a run or a population, or open a file of yours. It writes only its runs, the populations that it makes, and its tables in `~/.reformlab/tables`.
 - Work from another computer: there is no remote access yet.
 - Keep your questions on your computer: what you ask and what the tools answer go to the company that runs the assistant. For a table that you uploaded, this means the names of its columns, the values that can form groups, and the results by group, but never its lines.

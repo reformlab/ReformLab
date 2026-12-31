@@ -4,7 +4,7 @@
 
 import { SourcedValue } from "@/components/decisions/SourcedValue";
 import { NumberInput } from "@/components/ui/number-input";
-import { say, t } from "@/language";
+import { both, say, t } from "@/language";
 import { formatExact } from "@/utils/formatters";
 import type { End } from "@/utils/written-decision";
 import type { WrittenNumber } from "@/utils/written-population";
@@ -31,7 +31,7 @@ export function NumberField({ number, signed, onChange }: NumberFieldProps) {
       source={assumption ?? source ?? ""}
       needsRange={assumption !== undefined && low === undefined && high === undefined}
       onSource={(words) => { onChange(assumption !== undefined && words !== "" ? { assumption: words } : { source: words, assumption: undefined }); }}
-      onNoSource={() => { onChange({ source: undefined, assumption: t.editor.noSource }); }}
+      onNoSource={() => { onChange({ source: undefined, assumption: both(() => t.editor.noSource) }); }}
     >
       <span className="flex flex-wrap items-center gap-1">
         {/* The source of the old number does not hold for the new one */}

@@ -5,11 +5,15 @@
 from __future__ import annotations
 
 import re
+import shlex
+import subprocess
+import sys
 from dataclasses import fields
 from pathlib import Path
 
 import numpy as np
 import pyarrow as pa
+import pyarrow.compute as pc
 import pyarrow.parquet as pq
 import pytest
 
@@ -20,6 +24,7 @@ from reformlab.population.pipeline.description import WORDS
 from reformlab.population.table import PopulationError
 
 _ROOT = Path(__file__).resolve().parents[2]
+_PACKAGE = _ROOT / "src/reformlab/population/pipeline"
 _PAGE = (_ROOT / "docs/src/content/docs/make-a-population.mdx").read_text(encoding="utf-8")
 _FILES = dict(re.findall(r'(?s)```\w+ title="([^"]+)"\n(.*?)```', _PAGE))
 
@@ -40,15 +45,25 @@ def _share(table: pa.Table, **values: object) -> float:
     return float(100 * np.logical_and.reduce(met).mean())
 
 
-def test_five_tables_make_a_population_that_the_library_shows_and_a_policy_can_use(folder: Path) -> None:
-    exec(compile(_FILES["make.py"], "make.py", "exec"), {})
+def test_the_page_shows_the_files_of_the_example_of_the_screen() -> None:
+    of_screen = {
+        file.name: file.read_text("utf-8") for file in (_PACKAGE / "example").iterdir() if file.is_file()
+    }
+    assert {
+        name.removeprefix("my-region/"): text for name, text in _FILES.items() if "my-region/" in name
+    } == of_screen
+
+
+def test_the_tables_make_a_population_that_the_library_shows_and_a_policy_can_use(folder: Path) -> None:
+    command = shlex.split(_FILES["make.sh"].removeprefix("uv run python"))
+    subprocess.run([sys.executable, *command], check=True, timeout=100)
 
     (folder / "uploaded").mkdir()
     library = PopulationLibrary(folder / "data" / "populations", folder / "uploaded")
     data = library.find("my-region").data_path
     table = pq.read_table(data)
-    assert table.num_rows == 20_000
-    assert table["household_weight"].to_pylist() == [90.0] * 20_000
+    assert table.num_rows == 10_000
+    assert table["household_weight"].to_pylist() == [180.0] * 10_000
     assert _share(table, persons=1) == pytest.approx(100 * 620 / 1_800, abs=0.01)
     owners = _share(table, persons=2, tenure="owner") / _share(table, persons=2)
     assert owners == pytest.approx(0.70, abs=0.001)
@@ -56,17 +71,27 @@ def test_five_tables_make_a_population_that_the_library_shows_and_a_policy_can_u
     owner = _share(table, tenure="owner")
     assert _share(table, heating="gas") == pytest.approx(0.45 * owner + 0.50 * (100 - owner), abs=0.05)
     recipe = library.find("my-region").recipe
-    assert recipe["values"]["tenure"]["owner"] == {"en": "Owns the home", "fr": "Owns the home"}
+    assert recipe["values"]["tenure"]["owner"] == {"en": "owner", "fr": "propriétaire"}
+    # "within 2 points for 8 figures out of 9"
+    assert [(one["used"], one["close"], one["compared"]) for one in recipe["closeness"]] == [
+        (True, 38, 38),
+        (False, 8, 9),
+    ]
     assert "Add 'Owner or tenant'" in [step["method"]["en"] for step in recipe["steps"]]
-    burnt = 90 * np.sum(table["energy_natural_gas"].to_numpy())
-    assert burnt == pytest.approx(900e6, rel=1e-4)  # whole m³ for each household
+    alone = pc.and_(pc.equal(table["persons"], 1), pc.equal(table["heating"], "gas"))
+    assert set(table.filter(alone)["energy_natural_gas"].to_pylist()) == {900}
+    burnt = 180 * np.sum(table["energy_natural_gas"].to_numpy())
     policy = {"rate_schedule": {2024: 100}, "covered_categories": ["natural_gas"]}
     scenario = {"template_name": "carbon-tax-flat-no-redistribution", "policy": policy}
     years = {"start_year": 2024, "end_year": 2024}
     result = run_scenario(scenario | years, population=data)
     assert result.panel_output is not None
-    paid = 90 * np.sum(result.panel_output.table["carbon_tax"].to_numpy())
+    paid = 180 * np.sum(result.panel_output.table["carbon_tax"].to_numpy())
     assert paid == pytest.approx(burnt * 2.086e-3 * 100, rel=0.01)
+
+    exec(compile(_FILES["make.py"], "make.py", "exec"), {})
+    other = pq.read_table(library.find("my-region-650").data_path)
+    assert pc.max(other["energy_transport_fuel"]).as_py() == 2 * 650
 
 
 def test_a_survey_is_corrected_on_the_published_tables_and_keeps_its_links(folder: Path) -> None:

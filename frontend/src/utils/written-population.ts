@@ -113,6 +113,7 @@ function cellsUnder({ tables }: Inputs, files: string[], heading: string): strin
 /** What a characteristic can be for a household, in the order of its first table. */
 export function wordsOf(inputs: Inputs, column: string): string[] {
   const steps = inputs.description.steps.filter((step) => givenBy(step) === column && wordOf(step) !== "check");
+  if (steps.length === 0) return cellsUnder(inputs, Object.keys(inputs.tables), column); // tables read it, and its own is to come
   return steps.flatMap((step) => (
     wordOf(step) === "band" ? Object.keys(step.classes ?? {})
       : wordOf(step) === "rank" ? Array.from({ length: Number(step.into) }, (_, i) => String(i + 1))
@@ -156,6 +157,9 @@ export const lacking = (inputs: Inputs): string[] => {
   const needed = inputs.description.steps.flatMap((step) => neededBy(inputs, step)).map(({ name }) => name);
   return [...new Set(needed)].filter((name) => !given.includes(name));
 };
+
+/** The characteristics that a table can be about: those of the households, and those that wait for their own table. */
+export const known = (inputs: Inputs): string[] => [...columnsOf(inputs.description), ...lacking(inputs)];
 
 /** The same steps, each one after those that it reads. A good order does not change. */
 function inOrder(inputs: Inputs): Inputs {
@@ -259,7 +263,6 @@ const under = (cells: Cells, place: number): string[] => [...new Set(cells.slice
 /** What each column most probably is. The user sees it, and corrects it. */
 export function guess(cells: Cells, inputs: Inputs, columns: TableColumn[], file?: string): Role[] {
   const { description } = inputs;
-  const known = columnsOf(description);
   const reader = description.steps.find((step) => file !== undefined && readBy(step).includes(file) && (step.means || LIMITS.every((name) => cells[0].includes(name))))
     ?? description.steps.find((step) => file !== undefined && readBy(step).includes(file));
   const roles = (cells[0] ?? []).map((heading, i): Role => {
@@ -267,7 +270,7 @@ export function guess(cells: Cells, inputs: Inputs, columns: TableColumn[], file
     const lower = heading.toLowerCase();
     if (LIMITS.includes(lower)) return `${lower as "from" | "to"}:${reader ? givenBy(reader) : INCOME}`;
     if (lower === "proportion") return "proportion";
-    const same = known.find((name) => name === heading || nameOf(description, name, columns).toLowerCase() === lower);
+    const same = known(inputs).find((name) => name === heading || nameOf(description, name, columns).toLowerCase() === lower);
     if (same) return columnLimits(values) && !values.some((value) => wordsOf(inputs, same).includes(value)) ? `limits:${same}` : `is:${same}`;
     const isIncome = /revenu|income|niveau de vie|living standard/i.test(heading);
     if (/d[ée]cile|dixi[èe]me|quintile|quartile|tenth|fifth|cinqui[èe]me/i.test(heading) || values.every((value) => /^[DQ]\d+$/.test(value))) return `groups:${INCOME}`;
@@ -281,11 +284,14 @@ export function guess(cells: Cells, inputs: Inputs, columns: TableColumn[], file
   // The last column holds the figures, whatever it is called
   const last = roles.length - 1;
   const isFigure = (role: Role) => ["count", "share", "proportion"].includes(role) || role.startsWith("mean:");
-  if (!roles.some(isFigure) && under(cells, last).every((value) => numberOf(value) !== null)) {
+  const [figures, words] = [under(cells, last).filter((value) => numberOf(value) !== null), under(cells, last).filter((value) => numberOf(value) === null)];
+  if (!roles.some(isFigure) && figures.length > words.length) {
     const energy = energyIn(cells[0][last], columns);
     roles[last] = energy ? `mean:${energy}` : splitIn(cells, roles, last) === null ? "count" : "share";
   }
-  return roles.map((role, i) => (isFigure(role) && roles.findIndex(isFigure) < i ? "skip" : role)); // one figure is read
+  // One column of figures is read, the last one. "Number of persons: 1, 2, 3" before it is a characteristic
+  const read = roles.map(isFigure).lastIndexOf(true);
+  return roles.map((role, i) => (!isFigure(role) || i === read ? role : wholeNumbers(under(cells, i)) ? "new" : "skip"));
 }
 
 /** The energy that a heading names. */
@@ -436,7 +442,8 @@ export function withTable(inputs: Inputs, read: TableRead, columns: TableColumn[
     }
   }
   const listed = description.sources.some(({ id }) => id === source.id) ? description.sources : [...description.sources, { ...source, tables: [] }];
-  const sources = listed.map((one) => (one.id === source.id ? { ...source, tables: [...(one.tables ?? []), file] } : one));
+  const before = inputs.description.sources.find(({ id }) => id === source.id)?.tables ?? [];
+  const sources = listed.map((one) => (one.id === source.id ? { ...source, tables: before.includes(file) ? before : [...(one.tables ?? []), file] } : one));
   const used = sources.filter(({ tables }) => tables === undefined || tables.length > 0);
   const next = { description: { ...description, sources: used, steps: steps.filter(isKept), names, values }, tables: { ...base.tables, [file]: table } };
   const total = roles[figures] === "count" ? rows.reduce((sum, row) => sum + (numberOf(row[figures] ?? "") ?? 0), 0) : 0;

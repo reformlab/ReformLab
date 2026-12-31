@@ -1,0 +1,151 @@
+{
+ "description": {
+  "id": "my-region-2024",
+  "title": "My region, 2024",
+  "description": {
+   "en": "Made from published tables, on the screen of ReformLab.",
+   "fr": "Faite à partir de tableaux publiés, sur l'écran de ReformLab."
+  },
+  "years": [
+   2025
+  ],
+  "sources": [
+   {
+    "id": "A",
+    "title": "Invented figures: homes in 2024",
+    "url": "https://example.org/homes",
+    "published": {
+     "en": "not given",
+     "fr": "non précisé"
+    },
+    "downloaded": "2026-12-31",
+    "licence": {
+     "en": "not given",
+     "fr": "non précisé"
+    },
+    "tables": [
+     "income_by_type_of_home.csv",
+     "surface_by_type_of_home.csv",
+     "energy_natural_gas_by_surface.csv"
+    ]
+   }
+  ],
+  "assumptions": [
+   {
+    "name": "all_households",
+    "label": {
+     "en": "Households in reality",
+     "fr": "Ménages en réalité"
+    },
+    "value": 1000000,
+    "unit": {
+     "en": "households",
+     "fr": "ménages"
+    },
+    "range": {
+     "en": "not given",
+     "fr": "non précisé"
+    },
+    "source": {
+     "en": "Invented figures: homes in 2024: total of income_by_type_of_home.csv",
+     "fr": "Invented figures: homes in 2024 : total de income_by_type_of_home.csv"
+    }
+   },
+   {
+    "name": "energy_transport_fuel_each",
+    "label": {
+     "en": "Petrol of each household",
+     "fr": "Essence de chaque ménage"
+    },
+    "value": 600,
+    "unit": {
+     "en": "litres per year",
+     "fr": "litres par an"
+    },
+    "range": [
+     500,
+     700
+    ],
+    "assumption": {
+     "en": "No source: an assumption.",
+     "fr": "Pas de source : une hypothèse."
+    }
+   },
+   {
+    "name": "link_income_surface",
+    "label": {
+     "en": "Link between: Disposable income before the policy, Surface",
+     "fr": "Lien entre : Revenu disponible avant la politique, Surface"
+    },
+    "value": 0.2,
+    "unit": {
+     "en": "from -1 to 1",
+     "fr": "de -1 à 1"
+    },
+    "range": [
+     0,
+     0.4
+    ],
+    "assumption": {
+     "en": "No source: an assumption.",
+     "fr": "Pas de source : une hypothèse."
+    }
+   }
+  ],
+  "start": {
+   "households": "all_households",
+   "rows": 10000
+  },
+  "steps": [
+   {
+    "add": "type_of_home",
+    "tables": [
+     "income_by_type_of_home.csv"
+    ]
+   },
+   {
+    "add": "income",
+    "tables": [
+     "income_by_type_of_home.csv"
+    ],
+    "shape": "logistic"
+   },
+   {
+    "add": "surface",
+    "tables": [
+     "surface_by_type_of_home.csv"
+    ],
+    "link": {
+     "to": "income",
+     "strength": "link_income_surface",
+     "order": [
+      "under 40 m²",
+      "40 to 79 m²",
+      "80 m² or more"
+     ]
+    }
+   },
+   {
+    "amount": "energy_natural_gas",
+    "means": [
+     "energy_natural_gas_by_surface.csv"
+    ]
+   },
+   {
+    "amount": "energy_transport_fuel",
+    "by": "energy_transport_fuel_each"
+   }
+  ],
+  "names": {
+   "type_of_home": "Type of home",
+   "surface": "Surface"
+  },
+  "values": {}
+ },
+ "tables": {
+  "income_by_type_of_home.csv": "from,to,type_of_home,count\n,15000,Flat,120000\n,15000,House,60000\n15000,25000,Flat,150000\n15000,25000,House,110000\n25000,40000,Flat,100000\n25000,40000,House,170000\n40000,,Flat,60000\n40000,,House,230000\n",
+  "surface_by_type_of_home.csv": "type_of_home,surface,share\nFlat,under 40 m²,30.5\nFlat,40 to 79 m²,49.5\nFlat,80 m² or more,20\nHouse,under 40 m²,2\nHouse,40 to 79 m²,28\nHouse,80 m² or more,70\n",
+  "energy_natural_gas_by_surface.csv": "surface,mean\nunder 40 m²,500\n40 to 79 m²,900\n80 m² or more,1400\n"
+ },
+ "keep": "false"
+}

@@ -15,12 +15,15 @@ from pathlib import Path
 from typing import Any
 
 import psutil
+import pyarrow.parquet as pq
 import pytest
 from fastapi.testclient import TestClient
 
+from reformlab.server import dependencies as deps
 from reformlab.server import making
 
 Inputs = dict[str, Any]
+_FIXTURES = Path(__file__).resolve().parents[2] / "frontend/src/__tests__/fixtures"
 
 
 @pytest.fixture(autouse=True)
@@ -126,6 +129,26 @@ def test_a_population_kept_answers_a_policy_with_the_range_of_its_own_numbers(
     assert revenue["petrol_by_car_800"] / revenue["central"] == pytest.approx(8 / 7, rel=0.001)
     # A link that no table shows moves the energy between tenths, and hardly the whole
     assert revenue["income_and_heating_0"] == pytest.approx(revenue["central"], rel=0.02)
+
+
+def test_what_the_screen_writes_from_pasted_tables_becomes_the_households_of_these_tables(
+    api: TestClient,
+) -> None:
+    """The very files that ``make-a-population.test.tsx`` checks: three tables, an energy and a link."""
+    sent = json.loads((_FIXTURES / "making-sent.json").read_text(encoding="utf-8"))
+    made = send_population(api, sent, keep=True).json()
+
+    assert [(one["used"], one["close"], one["compared"]) for one in made["closeness"]] == [(True, 17, 17)]
+    assert {tuple(one["columns"]): one["strength"] for one in made["pairs"]}["income", "surface"] == 0.2
+    lines = pq.read_table(deps.get_population_library().find(made["id"]).data_path).to_pylist()
+    flats = [line for line in lines if line["type_of_home"] == "Flat"]
+    assert sum(line["household_weight"] for line in lines) == pytest.approx(1_000_000)
+    assert sum(line["household_weight"] for line in flats) == pytest.approx(430_000, rel=0.001)
+    # 28 % of the flats are under 15,000 EUR a year, and none is just on a limit: 120 of 430 thousand
+    assert sum(line["income"] < 15_000 for line in flats) / len(flats) == pytest.approx(120 / 430, abs=0.001)
+    small = [line["energy_natural_gas"] for line in lines if line["surface"] == "under 40 m²"]
+    assert sum(small) / len(small) == pytest.approx(500, rel=1e-4)
+    assert {line["energy_transport_fuel"] for line in lines} == {600}
 
 
 def test_what_made_a_population_can_be_changed_downloaded_and_sent_again(
