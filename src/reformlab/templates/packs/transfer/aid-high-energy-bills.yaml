@@ -24,17 +24,17 @@ policy:
   values:
     - name: oil_price
       label: {en: "Price of heating oil in 2019", fr: "Prix du fioul domestique en 2019"}
-      unit: EUR/L
+      unit: {en: EUR per litre, fr: € par litre}
       value: 0.931
       source: SDES, Bilan énergétique de la France pour 2019, séries longues
     - name: gas_price
       label: {en: "Price of heating gas in 2019", fr: "Prix du gaz de chauffage en 2019"}
-      unit: EUR/m3
+      unit: {en: EUR per m³, fr: € par m³}
       value: 0.8981
       source: SDES, Bilan énergétique de la France pour 2019, séries longues
     - name: bill
       label: {en: "Bill of gas and heating oil", fr: "Facture de gaz et de fioul"}
-      unit: EUR a year
+      unit: {en: EUR a year, fr: € par an}
       column: energy_heating_fuel
       times: oil_price
       plus: {column: energy_natural_gas, times: gas_price}
@@ -42,18 +42,18 @@ policy:
       label:
         en: "Share of income above which a bill is too high"
         fr: "Part du revenu au-delà de laquelle une facture est trop lourde"
-      unit: "% of income"
+      unit: {en: "% of income", fr: "% du revenu"}
       value: 8
     - name: too_much
       label: {en: "What the bill takes above this share", fr: "Ce que la facture prend au-delà de cette part"}
-      unit: EUR a year
+      unit: {en: EUR a year, fr: € par an}
       value: bill
       minus: {column: income, times: reasonable_share}
     - name: claims
       label:
         en: "Share of those entitled who claim the aid"
         fr: "Part de ceux qui y ont droit et demandent l'aide"
-      unit: "% of those entitled"
+      unit: {en: "% of those entitled", fr: "% de ceux qui y ont droit"}
       value: 75
   who: {income_decile: {at_most: 3}, too_much: {above: 0}}
   amount: {value: 0.5, times: too_much, at_most: 500}

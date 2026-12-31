@@ -24,7 +24,7 @@ from reformlab.data.weights import WEIGHT_COLUMN, household_tenths, household_we
 from reformlab.rules.numbers import TENTH, Classes, Condition, Number, class_of, is_a_number, wrong
 from reformlab.rules.reader import Reader, once, one_of
 from reformlab.templates.exceptions import PolicyError
-from reformlab.text import Text, listed, number, said
+from reformlab.text import Text, in_both, listed, number, read_written, said
 
 if TYPE_CHECKING:
     from reformlab.investment.situations import Situations
@@ -130,7 +130,7 @@ class _Reader(Reader):
         self._known(entry, (*self.ABOUT, *self.NUMBER))
         read = self._number({key: entry[key] for key in entry if key in self.NUMBER})
         whole = [self._look_up(entry["percent_of"])] if entry.get("percent_of") else []
-        if whole or str(entry.get("unit", "")).startswith("%"):
+        if whole or in_both(read_written(entry.get("unit", ""), "unit")).en.startswith("%"):
             return Number(read, times=tuple(whole), of=Number(100.0))
         return read
 
