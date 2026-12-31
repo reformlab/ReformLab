@@ -37,6 +37,7 @@ from reformlab.computation import families as of_families
 from reformlab.computation import tax_households as of_tax_households
 from reformlab.computation.exceptions import ApiMappingError, EngineNotInstalledError
 from reformlab.computation.law_reforms import refuse_year, with_changes
+from reformlab.computation.openfisca_corrections import corrected
 from reformlab.computation.types import ComputationResult, PopulationData
 from reformlab.data.weights import DECLARED_INCOME, TAX_PARTS, unit_of
 from reformlab.population.table import check_table
@@ -302,7 +303,8 @@ class OpenFiscaApiAdapter:
                 package = importlib.import_module(self._country_package)
             except ImportError as exc:
                 raise EngineNotInstalledError(self._country_package) from exc
-            self._loaded_system = package.CountryTaxBenefitSystem()
+            system = package.CountryTaxBenefitSystem()
+            self._loaded_system = corrected(system) if self._country_package == "openfisca_france" else system
         return self._loaded_system
 
     def _check_outputs(self, system: Any) -> None:
