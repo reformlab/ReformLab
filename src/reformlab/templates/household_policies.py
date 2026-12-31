@@ -157,12 +157,7 @@ POLICIES: dict[str, HouseholdPolicy] = {
         replaces=Text("the rules that it replaces", "les règles qu'elle remplace"),
         apart=True,
         counts=(
-            Column(
-                CONCERNED,
-                Text(
-                    "Who have a right to the aid, or owe the levy", "Qui ont droit à l'aide, ou doivent payer"
-                ),
-            ),
+            Column(CONCERNED, Text("With an amount above 0", "Avec un montant supérieur à 0")),
             Column(RECEIVERS, Text("Who claim the aid or pay the levy", "Qui demandent l'aide ou paient")),
         ),
         depends_on=("energy", "incomes"),

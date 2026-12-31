@@ -270,7 +270,9 @@ def _households(population: pa.Table, rules: Rules, year: int, choices: Choices 
     if missing := sorted(name for name in needed if before.get(name, name) not in has):
         raise _no_column(missing, has, choices or Choices())
     columns = {name: _as_read(population[before.get(name, name)]) for name in needed}
-    columns |= {TENTH: household_tenths(population), YEAR: np.full(population.num_rows, float(year))}
+    columns[YEAR] = np.full(population.num_rows, float(year))
+    if TENTH in rules.columns:
+        columns[TENTH] = household_tenths(population)
     households = Situations.of(columns, household_weights(population))
     for one in became:
         read = one.situations.only(rules.columns)

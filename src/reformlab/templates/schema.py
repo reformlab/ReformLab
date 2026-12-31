@@ -236,6 +236,8 @@ class TransferParameters(PolicyParameters, policy_type="transfer"):
     ``source``: the public text that gives these rules, if there is one.
 
     The column "year" is the year simulated: {"value": {"2026": 100, "2027": 150}, "by": "year"}.
+    When households decide, their columns say what they own and burn on 1 January of each year, and a decision
+    can add some: {"car": ["electric"]}. "heating_at_first" is what "heating" was before any choice.
     200 EUR for the first three tenths heated with gas: {"who": {"income_decile": {"at_most": 3}, "heating":
     ["gas"]}, "amount": 200}.
     """

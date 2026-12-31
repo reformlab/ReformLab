@@ -55,6 +55,7 @@ React, in `frontend/src`. Everything the user chooses is one object, the `Scenar
 | `templates/` | Policies: one class of values per type, their files, the sets saved by a user. Those computed on households are listed in `household_policies.py`, their law in force is in `current_law.py` and the range of their results in `sensitivity.py` | `schema.py`, `policy_format.py`, `household_policies.py` |
 | `templates/carbon_tax/`, `templates/energy_voucher.py` | Formula of the carbon taxes, and scale and formula of the energy voucher | `compute.py` |
 | `templates/transfer.py` | A targeted aid or levy: any rule on any column | |
+| `templates/context.py` | What a policy can read besides the table: what households have become by their choices | |
 | `rules/` | The language of numbers, conditions and classes, for a targeted aid and for the decisions of households | `reader.py`, `numbers.py` |
 | `templates/purchase_aid.py` | The aids and the taxes on what households buy, put together by decision for `investment/` | |
 | `templates/parameters.py`, `tax_benefit.py` | What a user can change in a policy, one number at a time, and the list of the income tax | |

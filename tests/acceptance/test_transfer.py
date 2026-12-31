@@ -74,8 +74,8 @@ def test_an_aid_and_a_levy_are_counted_by_hand(api: TestClient) -> None:
     assert data["losers"][0] == pytest.approx(2 * _TENTH, rel=1e-6)
     # Each one has its own line, with its name
     assert [column["name"]["en"] for column in about["counts"]] == [
-        "Who have a right to the aid, or owe the levy: Low incomes",
-        "Who have a right to the aid, or owe the levy: Large users",
+        "With an amount above 0: Low incomes",
+        "With an amount above 0: Large users",
         "Who claim the aid or pay the levy: Low incomes",
         "Who claim the aid or pay the levy: Large users",
     ]
@@ -464,5 +464,5 @@ def test_an_assistant_writes_a_rule_and_tries_it() -> None:
     assert any("no range" in limit and "how far they could be wrong" in limit for limit in answer["limits"])
     concerned = runs[100, 50]["concerned"]
     assert concerned["Who claim the aid or pay the levy"] == pytest.approx(
-        concerned["Who have a right to the aid, or owe the levy"] / 2
+        concerned["With an amount above 0"] / 2
     )

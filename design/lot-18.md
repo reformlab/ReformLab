@@ -55,6 +55,8 @@ Quatre mots de plus, dans la même langue. Ils valent partout où un nombre ou u
 | La taxe carbone rendue | Le même mot `policy` dans `budget` y est le total de tous les ménages : `budget: {policy: carbon_tax, times: 0.8}` |
 | Une enveloppe fermée | `budget: {at_most: 1000000000}` : chacun reçoit `amount` en euros, réduit pour tous dans la même proportion quand le total dépasse |
 
+**La date.** Une aide de l'année N se lit sur ce que le ménage possède et consomme au 1er janvier de N, donc après les choix de N-1, comme les colonnes `own_…` des résultats. Un ménage électrique à 30 % reçoit 30 % de l'aide, et il compte pour 30 % dans une enveloppe.
+
 **Ce que cela ne fait pas.** `policy` ne voit que les politiques placées avant elle dans l'ensemble, donc jamais deux politiques qui se paient l'une l'autre. Une enveloppe ne sert pas les premiers arrivés : elle réduit tout le monde. Une ligne du tableau est tout entière d'un côté d'un rang. Un ménage de deux voitures compte comme si elles étaient pareilles.
 
 ## Cinq exemples
