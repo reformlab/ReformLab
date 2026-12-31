@@ -92,19 +92,45 @@ def without_the_bonus(given: Mapping[str, Any] | None = None) -> float:
     return float(100 * (buyers.electric(bonus(0, 0)).sum() / buyers.electric({}).sum() - 1))
 
 
+def under_the_median(given: Mapping[str, Any] | None = None) -> float:
+    """Return the part of the electric cars aided in 2024 that goes to incomes under the median, in %."""
+    scale, later = PUBLISHED["scale_of_2022"], PUBLISHED["aid_of_2024"]
+    buyers = Buyers({**bonus(scale["most"], scale["most"]), **(given or {})}, later["median_in_2023"])
+    bought = buyers.electric(bonus(later["under_the_median"], later["above_the_median"]))
+    return float(100 * buyers.share(bought, "aid_income", "under the ceiling") / bought.sum())
+
+
+def more_for_low_incomes() -> list[int]:
+    """Return the electric cars of 2022 by tenth that give low incomes their published part of 2024.
+
+    The same factor in tenths 1 to 5, and another one in the others, for the same total. The decision keeps
+    this list as an end of its range, never as its central value: it would be set on the answer.
+    """
+    name = "new_electric_cars_2022"
+    cars = np.array(next(v["value"] for v in decision_on_cars().values if v["name"] == name), dtype=float)
+    half = cars[:5].sum(), cars[5:].sum()
+
+    def moved(factor: float) -> np.ndarray:
+        return cars * np.repeat([factor, 1 - (factor - 1) * half[0] / half[1]], 5)
+
+    low, high = 1.0, 2.0
+    for _ in range(20):
+        middle = (low + high) / 2
+        enough = under_the_median({name: moved(middle).tolist()}) > PUBLISHED["under_the_median"]["value"]
+        low, high = (low, middle) if enough else (middle, high)
+    return [round(number) for number in moved(low)]
+
+
 def figures() -> list[tuple[str, float, float, int]]:
     """Return each figure: its name in ``published.json``, the published value, ours, and the decimals."""
-    scale, later = PUBLISHED["scale_of_2022"], PUBLISHED["aid_of_2024"]
-    buyers = Buyers(bonus(scale["most"], scale["most"]), later["median_in_2023"])
+    scale = PUBLISHED["scale_of_2022"]
+    buyers = Buyers(bonus(scale["most"], scale["most"]))
     price = next(v["value"] for v in buyers.decision.values if v["name"] == "electric_car_price")
-    in_2024 = buyers.electric(bonus(later["under_the_median"], later["above_the_median"]))
     bought = buyers.electric({})
     ours = {
         "without_the_bonus": without_the_bonus(),
         "mean_bonus": min(scale["share_of_the_price"] * price, scale["most"]),
-        "under_the_median": 100
-        * buyers.share(in_2024, "aid_income", "under the ceiling")
-        / in_2024.sum(),
+        "under_the_median": under_the_median(),
         **{
             f"electric_in_{kind}s": 100
             * buyers.share(bought, "dwelling", kind)
@@ -118,6 +144,12 @@ def figures() -> list[tuple[str, float, float, int]]:
     ]
 
 
+def how(name: str) -> str:
+    """Say where a published figure comes from, and that the two with a tolerance prove little."""
+    weak = "**weak check**, see `validation/README.md` and " if "tolerance" in PUBLISHED[name] else "see "
+    return f"{weak}`published.json`"
+
+
 if __name__ == "__main__":
     sys.path.insert(0, str(HERE.parent))
     from report import Figure, write
@@ -128,10 +160,11 @@ if __name__ == "__main__":
         HERE / "published.json",
         "`reformlab.investment.model`, on `fr-types-2019`",
         [
-            Figure(PUBLISHED[name]["label"], *figure, how="see `published.json`")
+            Figure(PUBLISHED[name]["label"], *figure, how=how(name))
             for name, *figure in figures()
         ],
     )
     for variant in ("car_buyers_low", "car_buyers_same", "car_buyers_high"):
         given = next(v["set"] for v in decision_on_cars().variants if v["name"] == variant)
         print(f"{variant}: {without_the_bonus(given):+.1f} % of electric cars without the bonus")
+    print("Electric cars of 2022 by tenth, with low incomes as published in 2024:", more_for_low_incomes())

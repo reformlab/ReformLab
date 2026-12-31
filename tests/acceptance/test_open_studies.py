@@ -175,3 +175,14 @@ def test_the_model_gives_too_few_electric_cars_to_low_incomes(
     """A known gap, without a tolerance: it is written in validation/README.md and must not grow unseen."""
     published, ours = electric_cars_in_france
     assert ours["under_the_median"] - published["under_the_median"]["value"] == pytest.approx(-5.2, abs=0.3)
+
+
+def test_the_range_holds_the_case_where_low_incomes_buy_as_published() -> None:
+    """23.2 % of the aided cars of 2024 under the median, for as many electric cars as in the central case."""
+    study = runpy.run_path(str(_STUDIES / "electric_cars_2022" / "study.py"))
+    decision = study["decision_on_cars"]()
+    given = next(variant["set"] for variant in decision.variants if variant["name"] == "low_incomes_buy_more")
+    cars = next(value["value"] for value in decision.values if value["name"] == "new_electric_cars_2022")
+    assert sum(given["new_electric_cars_2022"]) == pytest.approx(sum(cars), abs=5)
+    published = study["PUBLISHED"]["under_the_median"]["value"]
+    assert study["under_the_median"](given) == pytest.approx(published, abs=0.05)

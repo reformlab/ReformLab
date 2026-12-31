@@ -365,13 +365,13 @@ Une décision, `data/populations/fr-types-2019/decisions/car.json`, une colonne,
 | Certificats par voiture | 49,1 MWh cumac | Fiche TRA-EQ-117, version A83-6, du 1er juin 2026 |
 | Coefficient | 9, ou 12 si la voiture et sa batterie sont européennes | service-public.gouv.fr F39188, vérifié le 20 novembre 2026, jusqu'au 31 août 2029 |
 | Plafond | 16 880 € par part : déciles 1 à 5 | Arrêté du 5 novembre 2026, en vigueur le 16 novembre |
-| Prix d'un certificat | 13 €/MWh cumac sous le plafond, 8 au-dessus | Ministère, communiqué du 26 novembre 2025 |
+| Prix d'un certificat | 13 €/MWh cumac sous le plafond, 8 au-dessus. **Un seul prix pour tout l'outil**, avec une seule fourchette : de 9,1 et 5,6 à 17,06 et 8,92 | Ministère, communiqué du 26 novembre 2025 ; haut de la fourchette : note du 13 novembre 2026, prix à terme pour 2027 |
 
-Soit **5 745 € sous le plafond et 3 535 € au-dessus**. Aucune règle ne fixe ce montant : la fourchette va de 30 % de moins, ce que les fournisseurs avaient versé fin octobre 2026, à un tiers de plus, si toutes les voitures étaient européennes. Ce ne sont pas des dépenses de l'État.
+Soit **5 745 € sous le plafond et 3 535 € au-dessus**. Aucune règle ne fixe ce montant : la fourchette va de 30 % de moins, ce que les fournisseurs avaient versé fin octobre 2026, à un tiers de plus, si toutes les voitures étaient européennes. Le prix à terme de 2027 donne 7 540 et 3 940 € : il est dans cette fourchette. Ce ne sont pas des dépenses de l'État.
 
 Le coefficient 15 ou 20 de ceux qui roulent beaucoup pour leur travail finit le 31 décembre 2026 : il n'est pas dans la décision. Pour 2027, aucun autre changement trouvé sur une page officielle. **À revoir avant de citer ces montants.**
 
-**Une part n'est pas une unité de consommation.** `tax_units` compte des unités ; le plafond de la voiture est par part. La nouvelle colonne les tire des personnes du recensement. Lire l'un pour l'autre donnerait 34 % des ménages sous le plafond au lieu de 44 %. Les revenus sont répartis dans chaque tranche : quand un plafond bouge de 500 à 2 000 €, la part des ménages change comme au recensement, à 1,6 point près.
+**Une part n'est pas une unité de consommation.** `tax_units` compte des unités ; le plafond de la voiture est par part. La nouvelle colonne les tire des personnes du recensement. Lire l'un pour l'autre donnerait 32 % des ménages sous le plafond au lieu de 41 %. Les revenus sont répartis dans chaque tranche : quand un plafond bouge de 500 à 2 000 €, la part des ménages change comme au recensement, à 1,6 point près.
 
 **Habiter un appartement** réduit les chances de choisir l'électrique, à revenu, âge, famille et lieu égaux [SDES, acheteurs de 2022]. Tout cet écart est attribué à la recharge, avec une fourchette qui descend à 0. Dans le fichier, il est dans la formule du prix, divisé par la sensibilité au prix : le logit perd ainsi exactement 0,43, quel que soit le dixième.
 
@@ -381,10 +381,15 @@ Le coefficient 15 ou 20 de ceux qui roulent beaucoup pour leur travail finit le 
 |---|---|---|
 | Voitures électriques neuves en plus | 5 700 | 1 400 à 6 900 |
 | Coût pour l'État | 122 M€ | 107 à 152 |
-| dont pour des ménages qui l'auraient achetée sans cette aide, au plus | 108 M€ | 94 à 132 |
+| dont pour des ménages qui l'auraient achetée sans cette aide, au plus | 108 M€ | 94 à 134 |
 | Coût pour les fournisseurs d'énergie, à cause des voitures en plus | 27 M€ | 6 à 40 |
 
-Aucun chiffrage officiel de cette aide : résultat **non vérifié**. Le coût ne compte pas les acheteurs venus de l'occasion.
+Aucun chiffrage officiel de cette aide : résultat **non vérifié**, et **trop bas** pour deux raisons :
+
+- **Les revenus modestes.** Le modèle leur donne 18,0 % des voitures aidées de 2024, contre 23,2 % publiés. Un cas de la fourchette leur donne la part publiée : 149 M€ et 6 200 voitures. Il ne devient pas la valeur centrale, car il est réglé sur la réponse. Il ne donne que 22 % en 2026, parce que l'écart entre dixièmes se resserre quand l'électrique progresse.
+- **Les acheteurs venus de l'occasion** ne sont pas comptés : il manque des voitures et du coût, et le coût par voiture en plus est trop élevé.
+
+Ce qui fait les bornes : pour les voitures, des acheteurs qui réagissent moins (en bas) et l'aide donnée à toutes les voitures électriques (en haut) ; pour le coût, des revenus plus élevés de 5,6 % (en bas) et la même aide à toutes (en haut). Les réactions utilisées, par dixième, sont plus fortes dans les dixièmes 2 à 6 que toutes celles de l'autre étude : même sa valeur la plus haute donne moins de voitures.
 
 Écarts avec les chiffres publiés, bons et mauvais : [`validation/README.md`](../validation/README.md).
 

@@ -94,7 +94,7 @@ The two checks were chosen in `design/lot-10.md`, with tolerances of 5 points an
 
 What the model misses, without a tolerance:
 
-- **Too few electric cars under the median income: 18.0 % of the aided cars of 2024, against 23.2 %.** So the cost of an aid under an income ceiling is too low, by about a fifth on this figure. Ours starts from the buyers of 2022, by tenth of standard of living. We count the 3,000 EUR more that the bonus of 2024 gave under the median, but not the scrapping aid, which was also for low incomes.
+- **Too few electric cars under the median income: 18.0 % of the aided cars of 2024, against 23.2 %.** So an aid under an income ceiling is too low, in cost and in cars. The range has a case, never the central one, where low incomes buy the published part: 3,000 EUR more then cost 149 million EUR instead of 122, for 6,200 cars instead of 5,700. Ours starts from the buyers of 2022, by tenth of standard of living. We count the 3,000 EUR more that the bonus of 2024 gave under the median, but not the scrapping aid, which was also for low incomes.
 - **This figure was wrong at first, 15.6 %.** The median of 15,400 EUR is for the incomes of 2022, and the population has those of 2023. It is now compared with the ceiling that followed, 16,300 EUR. We read it as the median of 2023, and no page we opened says so.
 - **Flats: 13.9 % of the new cars bought are electric, against 12.1 %. Houses: 20.1 %, against 20.7 %.** The model takes from the survey the effect of a flat at the same age, income, family and place. The raw gap between the two is wider than that.
 
