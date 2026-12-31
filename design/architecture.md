@@ -56,7 +56,7 @@ React, in `frontend/src`. Everything the user chooses is one object, the `Scenar
 | `templates/carbon_tax/`, `templates/energy_voucher.py` | Formula of the carbon taxes, and scale and formula of the energy voucher | `compute.py` |
 | `templates/transfer.py` | A targeted aid or levy: any rule on any column | |
 | `rules/` | The language of numbers, conditions and classes, for a targeted aid and for the decisions of households | `reader.py`, `numbers.py` |
-| `templates/purchase_aid.py` | The aids for what households buy, put together by decision for `investment/` | |
+| `templates/purchase_aid.py` | The aids and the taxes on what households buy, put together by decision for `investment/` | |
 | `templates/parameters.py`, `tax_benefit.py` | What a user can change in a policy, one number at a time, and the list of the income tax | |
 | `computation/` | Engines. `openfisca_api_adapter.py` applies the formula of a policy to a table of households, and calls OpenFisca for the income tax. `tax_households.py` turns a table of tax households into what OpenFisca reads, `tax_sensitivity.py` gives the range | `adapter.py`, `types.py` |
 | `orchestrator/` | The loop over the years and the panel | `runner.py`, `steps.py`, `panel.py` |
@@ -89,7 +89,7 @@ A decision is a JSON object: who decides, at what rate each year, between which 
 
 ```
 chance of an option = exp(value) / sum of exp(values), with value = constant + sensitivity × cost
-cost = price − aid + bills of the years to come, discounted
+cost = price + tax − aid + bills of the years to come, discounted
 ```
 
 What else holds a household back, such as a flat where a car is hard to charge, is written in `hurdle`, in euros: it is added to this cost, and the screen never shows it as a price.
@@ -110,11 +110,11 @@ Each household is split between its possible situations (`situations.py`): nobod
 
 Memory does not grow with the variants, and little with the years. The model gives one year at a time and forgets it, decisions that cannot change each other are followed one after the other, and of each variant only sums by group are kept: the effects, the choices and what households own. They are computed in one pass and saved with the run (`range.json`, `choices.parquet`), for every column that can group the results: a page of results never follows households again. A run that keeps every household also has, for each one and each year, what it can expect to own on 1 January, with the policies and under the law (`own_…`, see `orchestrator/panel.py`). `governance/memory.py` counts this pass before a run.
 
-Two kinds of policy change what is chosen: a carbon tax, through the price of energy, and a `purchase_aid`, which gives new values to a `cost` or to a `barrier` of one decision: an aid, a price, better informed households. The route of runs takes the aids out of the set and gives them to `InvestmentRun`; the other policies are computed on the table of households, with the energy that these then burn. Without a carbon tax among them, the one in force stays on both sides. A decision is off unless the user turns it on or an aid changes it.
+Two kinds of policy change what is chosen: a carbon tax, through the price of energy, and a `purchase_aid`, which gives new values to a `cost` or to a `barrier` of one decision: an aid, a price, better informed households. It can also add an aid of the State or a tax to an option, with rules in the language of targeted aids: `Option.aid` and `Option.tax` are both a `Paid`, the amount of the decision then what policies add. The route of runs takes the aids out of the set and gives them to `InvestmentRun`; the other policies are computed on the table of households, with the energy that these then burn. Without a carbon tax among them, the one in force stays on both sides. A decision is off unless the user turns it on or an aid changes it.
 
 On screen, an aid is a card of step 1 and a decision a line of step 3. Both use the same table, one block by option, which `POST /api/runs/options` fills with today's amounts. `DecisionEditor.tsx` writes the JSON object itself, and `POST /api/decisions` reads it at each change: the screen has no rule of its own, and shows each refusal beside its field. It leaves out the energy used after each option, several markets and barriers: a copy keeps them, a file can hold them.
 
-What the policies add to the aid is counted in `aid.py`, by payer: the State, or energy suppliers with their certificates. It is what those who take an option receive, minus the same under the law, each on its own path: after some years, those who choose are not the same on both. The manifest keeps it for each decision, with its range, and with three figures: how much goes at most to households that would take the same the same year anyway, how many more take the option in the year and since the first year, and the cost of each of these. `budget` counts the part of the State beside the tax. The effect on incomes does not: it says neither the price of what is chosen, nor the aid.
+What the policies add to the aid is counted in `aid.py`, by payer: the State, or energy suppliers with their certificates. A tax on an option is counted in the same way: `Option.paid` gives it one more payer, the buyers, and the State receives it. It is what those who take an option receive, minus the same under the law, each on its own path: after some years, those who choose are not the same on both. The manifest keeps it for each decision, with its range, and with three figures: how much goes at most to households that would take the same the same year anyway, how many more take the option in the year and since the first year, and the cost of each of these. `budget` counts the part of the State, and the tax on a purchase, beside the carbon tax. The effect on incomes does not: it says neither the price of what is chosen, nor the aid, nor the tax on it.
 
 ## How to add something
 

@@ -33,7 +33,13 @@ amount: 200
 
 ## B. Un achat taxé
 
-`purchase_aid` sait changer un prix, mais l'État ne reçoit rien. Une aide négative serait fausse : ceux qui ignorent l'aide ignoreraient le malus. Une option de décision reçoit donc un coût de plus, `tax`, payé à l'achat, compté en entier par l'acheteur et reçu par l'État. La politique l'ajoute à l'option de n'importe quelle décision, comme une aide, avec `options`.
+`purchase_aid` savait changer un prix, mais l'État ne recevait rien. Une aide négative serait fausse : ceux qui ignorent l'aide ignoreraient le malus. Une option de décision a donc un coût de plus, `tax`, payé à l'achat, compté en entier par l'acheteur et reçu par l'État.
+
+Une politique ajoute une taxe, ou une aide de l'État, à l'option de n'importe quelle décision, dans le `changes` qui existait déjà : `<option>.tax`, `<option>.aid`, et `<marché>.<option>.tax` quand la décision a plusieurs marchés, comme le neuf et l'occasion. Rien n'est à prévoir dans la décision. Le montant est un nombre de la même langue. Avec `who`, il ne vaut que pour certains. Plusieurs règles s'ajoutent, et chacune peut changer avec `year`.
+
+**Dans les résultats**, la taxe est comptée comme une aide, avec un payeur de plus, les acheteurs : `purchase_tax`, avec sa fourchette, ce que chaque groupe paie, ce qui est pris à ceux qui achètent la même chose quand même. Elle est dans la recette et le budget de l'État. Elle n'est pas dans l'effet sur les revenus, comme le prix et l'aide n'y sont pas : l'écran le dit. Le coût pour l'État d'un achat de plus compte l'aide moins la taxe de la même décision.
+
+L'exemple `next_car` est inventé : trois voitures, avec des parts, des prix et une réaction déclarés comme hypothèses, chacun avec sa fourchette. Pour la France, `car` a deux marchés, sans dire le poids ni le CO2 des voitures : un malus sur ces critères attend des ventes par CO2 et par masse.
 
 ## Cinq exemples
 
@@ -62,7 +68,9 @@ amount: {by: year, value: {2026: 100, 2027: 150}}
 # 5. Un bonus et un malus à l'achat d'une voiture (partie B)
 policy_type: purchase_aid
 decision: next_car
-options: {electric: {aid: 3000}, petrol: {tax: 1000}}
+changes:
+  electric.aid: {amount: 4000, who: {income_decile: {at_most: 5}}}
+  heavy.tax: {by: year, value: {2026: 1000, 2027: 2000}}
 ```
 
 ## Ce qui est refusé
