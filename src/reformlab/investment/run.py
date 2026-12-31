@@ -27,7 +27,7 @@ from reformlab.investment.reader import (
     with_policy,
     with_variant,
 )
-from reformlab.investment.situations import TENTH, Situations, alike
+from reformlab.investment.situations import TENTH, Situations, about, alike
 from reformlab.orchestrator.panel import groups_of, kinds_of_household, own_columns
 from reformlab.templates.carbon_tax.compute import ENERGY_COLUMN_TO_FACTOR
 from reformlab.templates.current_law import CURRENT_LAW_RATE, CURRENT_LAW_SOURCE, current_law
@@ -443,7 +443,7 @@ class InvestmentRun:
             gap = np.bincount(kind, columns.weight * (columns.columns[name] - one[kind]))
             burnt[name] = one + gap / np.where(weight > 0, weight, 1)
         of_each_kind = replace(columns.where(first), household=np.arange(len(first)), weight=weight)
-        model = Model(decisions, of_each_kind.with_columns(burnt), energies, changed)
+        model = Model(decisions, of_each_kind.with_columns(burnt), energies)
         added = {
             year: {column: price[first] for column, price in prices.items()}
             for year, prices in self._added_prices.items()
@@ -684,8 +684,7 @@ def _about(burnt: np.ndarray) -> np.ndarray:
     bill, as for heating, they are close: a total moves by less than 0.01 %, a tenth by 0.2 %, and the chance
     of one household by up to 2 points (``tests/investment/test_heating.py``).
     """
-    unit = 10.0 ** (np.floor(np.log10(np.where(burnt > 0, burnt, 1))) - 1)
-    return np.asarray(np.round(burnt / unit) * unit)
+    return about(burnt, 2)
 
 
 def households_read(population: pa.Table, decisions: Sequence[Decision]) -> Situations:
