@@ -1,26 +1,28 @@
 # Lot 12 : l'aide aux pompes à chaleur
 
-Écrit le 31 décembre 2026. Rien n'est codé dans le dépôt. Le juge est écrit et déposé (`validation/heating_aid_2024/published.json`, commit `35eeb27`). Un essai a ensuite été fait hors du dépôt : ses chiffres sont en 5, à refaire quand le lot sera codé.
+Écrit puis codé le 31 décembre 2026. Le juge a été écrit et déposé avant tout calcul (`validation/heating_aid_2024/published.json`, commit `35eeb27`), et n'a pas bougé. La partie 8 dit où est chaque chose.
 
 **But.** Dire ce que coûte une aide à remplacer une chaudière au gaz ou au fioul par une pompe à chaleur, combien de pompes elle ajoute, et combien va à ceux qui l'auraient achetée de toute façon.
 
-**À savoir avant de lire la suite.** La règle a changé il y a trois semaines : l'État a payé cette aide jusqu'au 10 décembre 2026, les fournisseurs d'énergie la paient depuis. Et trois des cinq contrôles échouent dans l'essai.
+**À savoir avant de lire la suite.** La règle a changé il y a trois semaines : l'État a payé cette aide jusqu'au 10 décembre 2026, les fournisseurs d'énergie la paient depuis. Et trois des cinq contrôles échouent : l'aide est ouverte quand même, « non vérifiée », avec ses écarts à côté du résultat (décision 13 de `HANDOVER.md`).
 
 ## 1. Les règles, avec leur date
+
+Pages et textes relus le 31 décembre 2026. Legifrance refuse les programmes : les arrêtés sont lus dans les données ouvertes de la DILA.
 
 | Terme | Valeur | En vigueur | Source |
 |---|---|---|---|
 | Aide de l'État (MaPrimeRénov'), travaux un par un | **0 €** : plus aucun dossier | depuis le 11 décembre 2026 | [Ministère, note du 10 décembre 2026](https://www.ecologie.gouv.fr/sites/default/files/documents/2026-12-10%20Bonification%20PAC%20et%20recencement%20des%20engagements%20vf.pdf) |
 | Certificats pour une pompe air-eau à la place d'une chaudière au gaz, au fioul ou au charbon | Fiche x 5 / 3 / 5 / 5, plus 358 / 358 / 690 / 0 MWh cumac. Au plus 800 pour les deux premières catégories | depuis le 11 décembre 2026 | Arrêté du 8 décembre 2026, NOR ECOR2633054A, [données ouvertes de la DILA](https://echanges.dila.gouv.fr/OPENDATA/JORF/JORF_20261210-013632.tar.gz) ; mêmes chiffres sur la [page du ministère](https://www.ecologie.gouv.fr/politiques-publiques/coup-pouce-chauffage) |
 | Les mêmes, avant | Fiche x 5 / 3 / 5 / 5, sans part fixe | jusqu'au 10 décembre 2026 | Arrêté du 5 novembre 2026, [mêmes données](https://echanges.dila.gouv.fr/OPENDATA/JORF/JORF_20261110-002231.tar.gz) |
-| Fiche | 90,9 ou 109,2 MWh cumac selon l'efficacité, x 0,5 à 1 pour la surface, x 0,7 à 1,2 pour le climat | depuis le 1er janvier 2026 | [BAR-TH-171, version A78.4](https://www.ecologie.gouv.fr/sites/default/files/documents/BAR-TH-171%20vA78.4%20%C3%A0%20compter%20du%2001-01-2026_1.pdf) |
+| Fiche | 90,9 ou 109,2 MWh cumac selon l'efficacité, x 0,5 à 1 pour la surface, x 0,7 à 1,2 pour le climat | depuis le 1er janvier 2026 | [BAR-TH-171, version A78.4](https://www.ecologie.gouv.fr/sites/default/files/documents/BAR-TH-171%20vA78.4%20%C3%A0%20compter%20du%2001-01-2026_1.pdf). Une nouvelle version s'applique au 1er février 2027, avec les mêmes nombres : arrêté du 28 décembre 2026, NOR ECOR2633969A |
 | Plafonds, une personne hors Île-de-France | 17 363 / 22 259 / 31 185 €, sur les revenus de 2024 | 2026 | [Anah, guide de septembre 2026](https://www.anah.gouv.fr/document/guide-des-aides-financieres-0226) |
 | Les mêmes en 2027 | 17 898 / 22 945 / 32 146 €, soit 3,1 % de plus | opérations engagées à partir du 1er janvier 2027 (article 3 ; la notice dit le 2) | Arrêté du 17 décembre 2026, NOR ECOR2632298A, [mêmes données](https://echanges.dila.gouv.fr/OPENDATA/JORF/JORF_20261227-004758.tar.gz) |
 | Prix d'un certificat | 13 € pour les revenus très modestes et modestes, 8 € pour les autres. Fourchette : 9,1 et 5,6 à 17,06 et 8,92 | novembre 2025 | **Le même que pour la voiture** ([lot 11](lot-10.md), 5.9) : une seule source, une seule fourchette |
 
 Les quatre nombres d'une case sont pour les revenus très modestes, modestes, intermédiaires et supérieurs.
 
-La décision garde les plafonds de 2026 et les revenus de 2024 pour toutes les années : les mêmes ménages passent dessous en 2027 si les revenus ont augmenté d'autant. Aucun texte trouvé ne rétablit l'aide de l'État en 2027. **À revoir avant de citer ces montants.**
+La décision garde les plafonds de 2026 et les revenus de 2024 pour toutes les années : les mêmes ménages passent dessous en 2027 si les revenus ont augmenté d'autant. Aucun texte trouvé ne rétablit l'aide de l'État en 2027, journaux officiels du 27 au 31 décembre compris. **À revoir avant de citer ces montants.**
 
 **À l'écran**, « aujourd'hui » porte sa date : « Règles en vigueur le 11 décembre 2026, page du ministère consultée le 31 décembre 2026. L'État payait cette aide jusqu'au 10 décembre ; les fournisseurs d'énergie la paient depuis. »
 
@@ -38,7 +40,7 @@ L'État donnait 5 000, 4 000 et 3 000 €. Les deux aides ensemble étaient limi
 
 ## 3. La décision
 
-Un fichier, `data/populations/fr-types-2019/decisions/heating.json`. Aucune ligne de moteur, aucun nouveau type : la politique `purchase_aid` change les valeurs. Le format sait déjà tout écrire : l'essai l'a montré.
+Un fichier, `data/populations/fr-types-2019/decisions/heating.json`. Aucune ligne de moteur, aucun nouveau type : la politique `purchase_aid` change les valeurs.
 
 - **Qui choisit** : les maisons chauffées au gaz ou au fioul dont la chaudière est remplacée, 4,07 % par an. Leurs choix de départ sont ceux de 2022 et 2023, pris dans l'enquête Trelo du SDES, comme dans `fr-households-2019`.
 - **Quatre options** : chaudière de nouveau, pompe à chaleur, bois, radiateurs électriques.
@@ -64,11 +66,11 @@ Pour (a) à (c), les dossiers par dixième sont donnés au modèle : ils jugent 
 
 Les travaux de (c) font 80 % de l'aide par geste. L'isolation et les fenêtres sont payées au m² ou à l'unité, que le SDES ne publie pas.
 
-## 5. Ce que donne l'essai
+## 5. Ce que donnent les contrôles
 
-Fait hors du dépôt après l'écriture du juge, puis refait sur la population de `ad8e376`. Aucune valeur n'a été changée pour s'approcher d'un chiffre publié.
+Un essai a été fait hors du dépôt après l'écriture du juge. Refait avec le fichier du dépôt, il donne les mêmes chiffres. Aucune valeur n'a été changée pour s'approcher d'un chiffre publié.
 
-| | Publié | Essai | |
+| | Publié | Nous | |
 |---|---|---|---|
 | a | 3 600 € | 3 694 € | Dans la tolérance |
 | b | | 1,14 au lieu de 0,77 dans le dixième 10 ; 0,75 au lieu de 0,83 dans le 6 | **Échoue** dans deux dixièmes |
@@ -84,7 +86,7 @@ Fait hors du dépôt après l'écriture du juge, puis refait sur la population d
 
 ## 6. « Et si l'État payait de nouveau ? »
 
-C'est la question qu'un agent posera. Barème de septembre 2026, 5 000 / 4 000 / 3 000 €, le même qu'en février 2024. Première année, 2027. **Non vérifié.** La réponse dépend de ce que deviennent les certificats, et l'écran doit donner les deux :
+C'est la question qu'un agent posera. Barème de septembre 2026, 5 000 / 4 000 / 3 000 €, le même qu'en février 2024. Première année, 2027. **Non vérifié.** La réponse dépend de ce que deviennent les certificats. L'étape 1 propose donc deux exemples, « Pompes à chaleur : l'État paie de nouveau » et « Pompes à chaleur : retour aux aides d'avant le 11 décembre 2026 » :
 
 | | Certificats d'aujourd'hui gardés | Certificats d'avant le 11 décembre |
 |---|---|---|
@@ -106,14 +108,13 @@ C'est la question qu'un agent posera. Barème de septembre 2026, 5 000 / 4 000 /
 - Les choix de départ sont ceux de 2022 et 2023, lus avec l'aide d'aujourd'hui. Partir de l'aide de ces années ajouterait 3,1 points à la part des pompes.
 - Le contrôle dans le temps de `validation/heating_france/` échoue toujours, 8,8 % prédits et 18,7 % observés. Il reste affiché.
 
-## 8. Fini quand
+## 8. Où est chaque chose
 
-1. Le fichier de la décision et son ordre, après la voiture, avec chaque valeur, sa source ou sa fourchette.
-2. L'étude `validation/heating_aid_2024/study.py` refait le tableau de la partie 5. Un test garde les écarts connus : un écart qui grandit se voit.
-3. Un test par le serveur, sans imitation : l'État paie de nouveau, dans les deux cas de la partie 6, avec les contrôles qui échouent dans la réponse.
-4. L'assistant et l'écran montrent la date des règles et les deux payeurs, en français et en anglais.
-5. Le lot 11 ne bouge pas quand les deux décisions sont dans la même population.
+1. **La décision** : `data/populations/fr-types-2019/decisions/heating.json`, après la voiture dans `order.json`. Une simulation avec la voiture seule donne exactement les mêmes chiffres qu'avant.
+2. **Les deux exemples** de la partie 6 : `src/reformlab/templates/packs/purchase_aid/`. Quand une décision a plusieurs exemples, l'étape 1 les montre chacun sous son nom, après l'aide où l'on écrit ses propres montants.
+3. **Les cinq contrôles** : `validation/heating_aid_2024/study.py` et `result.md`, expliqués dans `validation/README.md`. `tests/acceptance/test_open_studies.py` garde les écarts connus : un écart qui bouge se voit.
+4. **Les tests** : `tests/acceptance/test_heat_pump_aid.py`, par le vrai serveur, avec ce que paie l'État pour une maison refait à la main ; `tests/investment/test_heat_pump_aid.py` pour les montants de la partie 2 et le prix commun des certificats.
 
-## 9. À décider avant de coder
+**Trouvé en regardant l'écran** : l'exemple ne pouvait pas être lancé. L'écran exigeait que chaque valeur de la décision connaisse tous les chauffages de la population, alors que les prix des chaudières ne concernent que le gaz et le fioul. Il ne le demande plus que pour ce que la politique change.
 
-**Ouvrir une décision dont trois contrôles sur cinq échouent ?** Proposition : oui, avec les totaux seulement et les échecs à côté. L'aide par pompe et la limite commune, qui font la réponse de la partie 6, ne dépendent pas des contrôles qui échouent. Sinon, attendre que le revenu fiscal soit moins lié au niveau de vie dans la population : cela corrigerait aussi le chèque énergie.
+**Reste ouvert** : la réponse par dixième. Il faudrait que le revenu fiscal soit moins lié au niveau de vie dans la population, ce qui corrigerait aussi le chèque énergie.
