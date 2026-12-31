@@ -201,7 +201,7 @@ def read_investment(
     store: ResultStore = Depends(get_result_store),
 ) -> IndicatorResponse:
     """Cars and heating systems of households each year, in %, with the policies and with today's law."""
-    from reformlab.investment import assumptions_of, read_decision, recorded_investment
+    from reformlab.investment import assumptions_of, names_of_things, read_decision, recorded_investment
 
     metadata_of(body.run_id, store)
     result = result_of(body.run_id, cache, store)
@@ -222,7 +222,7 @@ def read_investment(
         data={key: [row[key] for row in rows] for key in (rows[0] if rows else ())},
         metadata={
             "current_law_rate": recorded["current_law_rate"],
-            "names": {key: share.name for decision in decisions for key, share in decision.shown.items()},
+            "names": names_of_things(decisions),
             "barriers": parameters_of(decisions, "barrier"),
             "checks": [decision.check for decision in decisions if decision.check],
             "by_group": [decision.by_group for decision in decisions if decision.by_group],

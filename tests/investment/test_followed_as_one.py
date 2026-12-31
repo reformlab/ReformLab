@@ -13,7 +13,7 @@ import pytest
 
 from reformlab.investment import InvestmentRun, read_decision
 from reformlab.templates.schema import CarbonTaxParameters
-from tests.investment.test_aid import _purchase, _value
+from tests.investment.test_aid import _purchase, _value, _with_aid
 
 _YEARS = range(2026, 2031)
 _LIMIT = 2000.0
@@ -51,6 +51,19 @@ def test_a_limit_on_an_energy_never_cuts_households_followed_as_one(houses: pa.T
     ours = [row["before"] * row["weight"] for row in rows.to_pylist() if row["group"]]
     weight = houses["household_weight"].to_numpy()
     assert ours == pytest.approx(0.1 * np.bincount(run._tenths, weight * under, 11)[1:])
+
+
+def test_what_each_household_can_expect_to_own_year_after_year(houses: pa.Table) -> None:
+    """One house in ten without a pump buys one each year, more with an aid. Others are not insulated."""
+    pump = _purchase("pump", 10)
+    pump["who"] |= {"insulated": [1]}
+    owned = _run(houses, pump, pump={"aid": 300}).owned()
+    assert [*owned] == ["own_pump_yes", "own_pump_yes_by_law"]
+    insulated = houses["insulated"].to_numpy() == 1
+    for column, rate in zip(owned.values(), (_with_aid(0.1, 300), 0.1), strict=True):
+        for year, of_all in enumerate(column.reshape(len(_YEARS), -1)):  # bought in a year, owned the next
+            assert of_all[insulated] == pytest.approx(1 - (1 - rate) ** year)
+            assert not of_all[~insulated].any()
 
 
 def test_a_household_that_stands_for_nobody_changes_nothing(houses: pa.Table) -> None:

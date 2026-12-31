@@ -39,7 +39,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 # Raise it when what is saved of a run changes: those saved before then have to be run again
-VERSION = 4
+VERSION = 5
 
 
 class ResultStoreError(Exception):

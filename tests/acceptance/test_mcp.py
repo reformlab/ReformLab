@@ -109,6 +109,9 @@ def test_the_effect_on_what_households_own_has_its_own_range() -> None:
     assert high["with_policies"] == [9.11, 8.79, 18.9] and high["with_current_law"] == 8.79
     assert high["effect"] == [0.322, 0.131, 0.415]
     assert sum("20.8% of electric cars" in limit for limit in answer["limits"]) == 1
+    read = ask("read_run", run_id=answer["runs"][1]["run_id"])["equipment_by_group"]["electric_cars"]
+    assert [*read] == [str(tenth) for tenth in range(1, 11)]
+    assert read["10"]["with_policies"] > 2 * read["1"]["with_policies"] and read["1"]["effect"] > 0
 
 
 def test_an_aid_for_solar_panels_is_costed_and_tried_at_several_levels() -> None:

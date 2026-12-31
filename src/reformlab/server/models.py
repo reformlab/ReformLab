@@ -191,7 +191,7 @@ class ViewRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     run_id: str
-    view: Literal["means", "spread", "distribution", "points", "aid", "budget"]
+    view: Literal["means", "spread", "distribution", "points", "aid", "owned", "budget"]
     by: list[str] = []
     year: int | None = None
     # Limits of a distribution: the lowest, the highest and what separates two, to compare two runs

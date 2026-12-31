@@ -254,6 +254,20 @@ def equipment(run_id: str, year: int) -> Answer:
     }
 
 
+def equipment_by_group(run_id: str, year: int, group_by: str = DECILE) -> Answer:
+    """Return what the households of each group own on 1 January, in %, and the change in points."""
+    asked = ViewRequest(run_id=run_id, view="owned", by=[group_by], year=year)
+    groups: Answer = {}
+    for row in _rows(show_view(asked, get_result_cache(), get_result_store(), get_population_library())):
+        if row["out_of"]:
+            groups.setdefault(row["thing"], {})[str(row[group_by])] = {
+                "with_policies": _rounded(row["share"]),
+                "with_current_law": _rounded(row["share_by_law"]),
+                "effect": _rounded(row["share_change"]),
+            }
+    return groups
+
+
 def choices(run_id: str, year: int, group_by: str = DECILE) -> Answer:
     """Return, for each group, how many choose in the year, and the chances of each option, in %.
 
