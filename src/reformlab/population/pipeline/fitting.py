@@ -101,16 +101,20 @@ def even_places(kind: np.ndarray, others: Sequence[np.ndarray]) -> np.ndarray:
     return places
 
 
-def linked_places(kind: np.ndarray, even: np.ndarray, other: np.ndarray, strength: float) -> np.ndarray:
+def linked_places(
+    kind: np.ndarray, even: np.ndarray, other: np.ndarray, strength: float, counts: np.ndarray
+) -> np.ndarray:
     """Place the households of each kind so that their place rises with another characteristic.
 
     With a ``strength`` of 1, they are in the order of the other characteristic. With 0, in the order of
-    ``even``, and with -1 in the opposite order. The shares of each kind do not change.
+    ``even``, and with -1 in the opposite order. The shares of each kind do not change: a household takes as
+    much room as it counts for in the tables. If a table counts persons, a tenth of a kind is a tenth of its
+    persons, even when the link puts the large households at the bottom.
     """
     rank = _rank_in_kind(kind, other, even)
     mixed = strength * rank + (1 - abs(strength)) * even
     # In a small kind, the first household is not always at the same place, or a rare case would be lost
-    return _rank_in_kind(kind, mixed, even, _evenly(kind.max() + 1)[kind])
+    return _rank_in_kind(kind, mixed, even, _evenly(kind.max() + 1)[kind], counts)
 
 
 def pick(shares: np.ndarray, kind: np.ndarray, places: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -147,15 +151,23 @@ def _evenly(count: int) -> np.ndarray:
 
 
 def _rank_in_kind(
-    kind: np.ndarray, values: np.ndarray, ties: np.ndarray, first: np.ndarray | float = 0.5
+    kind: np.ndarray,
+    values: np.ndarray,
+    ties: np.ndarray,
+    first: np.ndarray | float = 0.5,
+    counts: np.ndarray | None = None,
 ) -> np.ndarray:
-    """Return the rank of each household in its kind by rising value, between 0 and 1."""
+    """Return the rank of each household in its kind by rising value, between 0 and 1.
+
+    A household takes the room of its ``counts``, and ``first`` says where it is inside.
+    """
+    counts = np.ones(len(kind)) if counts is None else counts
     order = np.lexsort([ties, values, kind])
-    sizes = np.bincount(kind)
-    starts = np.cumsum(sizes) - sizes
-    rank = np.empty(len(kind))
-    rank[order] = np.arange(len(kind)) - starts[kind[order]]
-    return np.asarray((rank + first) / sizes[kind])
+    totals = np.bincount(kind, counts)
+    before = np.empty(len(kind))
+    before[order] = np.cumsum(counts[order]) - counts[order]
+    before -= (np.cumsum(totals) - totals)[kind]
+    return np.asarray((before + first * counts) / totals[kind])
 
 
 # --- 3. Amounts between published limits --------------------------------------------------------------

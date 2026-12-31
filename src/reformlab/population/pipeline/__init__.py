@@ -26,8 +26,8 @@ mix        adds columns up                                                      
 rules      forbid a case before it is given, then check each household                     ``build.py``
 =========  =============================================================================  ================
 
-All the households have the same weight. Nothing is drawn at random. Literature, tests and limits of the
-method: ``design/synthetic.md``.
+All the households have the same weight. Nothing is drawn at random. How to make a population, step by step:
+``docs/src/content/docs/make-a-population.mdx``. Literature, tests and limits: ``design/synthetic.md``.
 
     built = build(read_description(Path("my-region/description.yaml")))
     built.write(Path("data/populations/my-region"))

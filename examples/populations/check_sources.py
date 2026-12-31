@@ -6,6 +6,9 @@
 GitHub runs it each week (``.github/workflows/sources.yml``). It reads the sources in the recipes of
 ``data/populations/`` and in the descriptions of populations, and changes nothing.
 
+It first asks for the headers alone. A file is then downloaded, unless its date says that it is older than the
+day it was read.
+
 A site can close its addresses to automated readers, in its ``robots.txt`` or by refusing the request. The
 source is then "not controlled", and nothing else is tried.
 
@@ -22,7 +25,7 @@ import urllib.request
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
-from email.utils import format_datetime
+from email.utils import format_datetime, parsedate_to_datetime
 from http.client import HTTPException
 from pathlib import Path
 from typing import Any
@@ -37,6 +40,7 @@ READER = "weekly-source-check"  # the name given to the sites
 TIMEOUT_SECONDS = 120
 TRIES = 3
 REFUSED = (401, 403, 405, 406, 429, 451)
+NO_HEADERS_ALONE = (405, 501)  # what a site says when it only knows how to send the whole file
 
 
 @dataclass(frozen=True)
@@ -140,8 +144,9 @@ class Control:
             return CLOSED
         for left in reversed(range(TRIES)):
             try:
-                sha256 = self._read(source)
-                return SAME if sha256 == source.sha256 else ANSWERS if source.sha256 is None else CHANGED
+                if self._is_as_read(source):
+                    return SAME if source.sha256 else ANSWERS
+                return SAME if self._read(source) == source.sha256 else CHANGED
             except (OSError, HTTPException) as exc:
                 code = exc.code if isinstance(exc, urllib.error.HTTPError) else 0
                 if code == 304:  # not modified since the day it was read
@@ -172,6 +177,24 @@ class Control:
             return UNKNOWN
         return rules
 
+    def _is_as_read(self, source: Source) -> bool:
+        """Say if the headers are enough: a page read by a person, or a file older than its reading."""
+        try:
+            with _ask(source.address, source.read_on, method="HEAD") as answer:
+                modified = answer.headers.get("Last-Modified")
+        except urllib.error.HTTPError as exc:
+            if exc.code in NO_HEADERS_ALONE:
+                return False
+            raise
+        if not source.sha256:
+            return True
+        try:
+            return (
+                bool(modified and source.read_on) and parsedate_to_datetime(modified).date() < source.read_on
+            )
+        except ValueError:  # not a date
+            return False
+
     def _read(self, source: Source) -> str:
         """Return the SHA-256 of what is at an address, without keeping it."""
         digest, size = hashlib.sha256(), 0
@@ -185,13 +208,14 @@ class Control:
         return digest.hexdigest()
 
 
-def _ask(address: str, since: date | None = None) -> Any:
+def _ask(address: str, since: date | None = None, method: str = "GET") -> Any:
     headers = {"User-Agent": READER}
     if since:  # a site that knows the date of its file then sends nothing
         headers["If-Modified-Since"] = format_datetime(
             datetime(since.year, since.month, since.day, tzinfo=UTC), usegmt=True
         )
-    return urllib.request.urlopen(urllib.request.Request(address, headers=headers), timeout=TIMEOUT_SECONDS)
+    request = urllib.request.Request(address, headers=headers, method=method)
+    return urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS)
 
 
 def report(verdicts: list[tuple[Source, Verdict]]) -> Text:

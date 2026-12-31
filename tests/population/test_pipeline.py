@@ -264,6 +264,21 @@ def test_amounts_added_in_a_row_go_together_only_as_the_link_says(
     assert found[0, 2] == pytest.approx(0, abs=0.05)
 
 
+@pytest.mark.parametrize("strength", [-1, -0.4, 0, 0.7])
+def test_a_table_of_persons_holds_by_person_even_when_large_households_are_poorer(
+    strength: float, tmp_path: Path
+) -> None:
+    """No table tells apart households of one and two persons. The link does, and the table still counts."""
+    link = {"link": {"to": "persons", "strength": "together"}, "counted": "persons"}
+    change = _both(_step(2, **link), _number("together", strength))
+    homes = _columns(build(read_description(_region(tmp_path, change))))
+    persons = homes["persons"]
+    for limit, share in ((15_000, 0.25), (30_000, 0.75)):
+        assert persons[homes["income"] < limit].sum() / persons.sum() == pytest.approx(share, abs=0.001)
+    poorest_are_large = (persons[homes["income"] < 15_000] == 2).mean() - (persons == 2).mean()
+    assert np.sign(round(poorest_are_large, 2)) == -np.sign(strength)
+
+
 def test_a_rule_limits_an_amount_before_it_is_given(tmp_path: Path) -> None:
     """Nobody under 9,000: the quarter under 15,000 is spread from 9,000, and the table still holds."""
     change = _rule(must={"income": {"min": 9_000}})
@@ -281,7 +296,7 @@ def test_the_highest_amounts_have_the_published_mean(tmp_path: Path) -> None:
     assert (income < 30_000).mean() == pytest.approx(0.75, abs=0.001)
     assert np.quantile(income, 0.99) > 100_000
     said = next(step for step in built.steps if "income.csv" in step.description.en)
-    assert "Pareto curve that gives 'top'" in said.description.en
+    assert "Pareto curve that gives 'Made up'" in said.description.en
     # The curve between two limits is supposed, and the recipe has it with the other assumptions
     assert "logistic_between_limits" in {one.name for one in built.assumptions}
 
@@ -291,6 +306,42 @@ def test_an_open_interval_ends_where_the_assumption_says(tmp_path: Path) -> None
     income = build(read_description(_region(tmp_path, change))).table["income"].to_numpy()
     assert 49_900 < income.max() <= 50_000
     assert income[income >= 30_000].mean() == pytest.approx(40_000, rel=0.001)
+
+
+def test_the_curve_between_limits_takes_the_range_that_the_description_gives(tmp_path: Path) -> None:
+    built = build(read_description(_region(tmp_path, _number("logistic_between_limits", 1))))
+    (curve,) = (one for one in built.assumptions if one.name == "logistic_between_limits")
+    assert curve.range.en == "Made up"
+
+
+def test_a_threshold_moved_a_little_concerns_the_right_number_of_households(tmp_path: Path) -> None:
+    """An amount that no table gives: income times one of 40 sizes. Against a table 25 times finer."""
+
+    def taxed(rows: int, threshold_by: str | None) -> tuple[np.ndarray, np.ndarray]:
+        def change(description: dict[str, Any], tables: dict[str, str]) -> None:
+            tables["size.csv"] = "size,count\n" + "".join(f"{1 + size / 40},1\n" for size in range(40))
+            description["sources"][0]["tables"].append("size.csv")
+            amount = {"amount": "taxed", "multiply": ["income", "size"], "threshold_by": threshold_by}
+            description["steps"] += [{"add": "size", "tables": ["size.csv"]}, amount]
+            description["start"]["rows"] = rows
+
+        homes = build(read_description(_region(tmp_path, change))).table
+        return homes["taxed"].to_numpy(), homes["persons"].to_numpy()
+
+    finer = taxed(200_000, "persons")
+
+    def most_missed(homes: tuple[np.ndarray, np.ndarray]) -> float:
+        """In households out of 8,000, for the worst of 96 moves."""
+
+        def passing(persons: int, threshold: int, move: int, of: tuple[np.ndarray, np.ndarray]) -> float:
+            amounts, by = of
+            return 8_000 * np.mean((by == persons) & (amounts >= threshold) & (amounts < threshold + move))
+
+        moves = [(p, t, move) for p in (1, 2) for t in range(16_000, 40_000, 1_000) for move in (200, 500)]
+        return max(abs(passing(*one, homes) - passing(*one, finer)) for one in moves)
+
+    assert most_missed(taxed(8_000, None)) > 10
+    assert most_missed(taxed(8_000, "persons")) < 2
 
 
 # --- What is refused, and what the person reads ---
@@ -456,6 +507,10 @@ REFUSED = {
     "an end under the last limit": (
         _both(_step(2, highest="end"), _number("end", 20_000)),
         ("income.csv", "20000", "30000"),
+    ),
+    "a count that is not one": (
+        _step(2, counted="tenure"),
+        ("'counted' needs a number above 0", "tenure"),
     ),
     "a condition that nobody meets": (
         _step(4, when={"heating": "coal"}),

@@ -1,0 +1,352 @@
+---
+title: Make a Population
+description: "From published tables, or from a survey, to a table of households that ReformLab can simulate."
+---
+
+You have no file of households, only tables that a statistics office publishes? ReformLab can make the households. Each one gets its persons, home, income and energy, so that together they give your tables back.
+
+Two cases, both below:
+
+- **[You only have tables](#from-tables)**: the households are made from nothing else.
+- **[You also have a survey](#from-a-survey-and-tables)**: its real households are kept, and corrected with the tables.
+
+The figures of this page are invented. `data/populations/fr-types-2019/inputs/` holds a real case, with 36 tables.
+
+## From tables
+
+Make a folder, here `my-region/`. It holds one CSV file for each table, and one file that says what to do with them.
+
+### 1. The tables
+
+One line for each case, a comma between the columns, a point for decimals. The last column has one of these names:
+
+| Last column | What it says |
+|---|---|
+| `count` | How many households are in each case. So also how large each group is. Any unit does: thousands, or parts of all the households |
+| `share` | How each group is split. The shares of a group add up to 1, or to 100 |
+| `proportion` | The same, when a case is left out on purpose, such as "unknown" |
+| `mean` | The mean amount of each group |
+
+How many households have one person, two, or three and more, in thousands:
+
+```csv title="my-region/persons.csv"
+persons,count
+1,620
+2,680
+3,500
+```
+
+Who owns the home. Here each size of household is a group, and its two shares add up to 100:
+
+```csv title="my-region/tenure.csv"
+persons,tenure,share
+1,owner,48
+1,tenant,52
+2,owner,70
+2,tenant,30
+3,owner,68
+3,tenant,32
+```
+
+The incomes. For an amount, two columns `from` and `to` replace its name. An empty `from` is 0, an empty `to` has no limit:
+
+```csv title="my-region/income.csv"
+from,to,share
+,16000,20
+16000,24000,20
+24000,34000,20
+34000,50000,20
+50000,,20
+```
+
+The heating of owners and tenants:
+
+```csv title="my-region/heating.csv"
+tenure,heating,share
+owner,gas,45
+owner,oil,25
+owner,electricity,30
+tenant,gas,50
+tenant,oil,10
+tenant,electricity,40
+```
+
+And the cars, by fifth of income:
+
+```csv title="my-region/cars.csv"
+income_fifth,cars,share
+1,0,45
+1,1,45
+1,2,10
+2,0,22
+2,1,58
+2,2,20
+3,0,10
+3,1,57
+3,2,33
+4,0,5
+4,1,45
+4,2,50
+5,0,3
+5,1,35
+5,2,62
+```
+
+### 2. The description
+
+```yaml title="my-region/description.yaml"
+id: my-region
+title: My region, 2024
+description: Households made from five invented tables.
+years: [2024]
+
+# Each table is listed under the source that it comes from
+sources:
+- id: A
+  title: Statistics office, households in 2024
+  url: https://example.org/households
+  published: "2025-03-01"
+  downloaded: "2026-12-31"
+  licence: CC BY 4.0
+  tables: [persons.csv, tenure.csv, income.csv, heating.csv, cars.csv]
+
+# Each number that the steps use, with its source, or the reason why it is supposed
+assumptions:
+- name: all_households
+  label: Households of the region
+  value: 1800000
+  unit: households
+  range: none, it is counted
+  source: A, table 1
+- name: gas_burnt
+  label: Gas burnt at home
+  value: 900000000
+  unit: m³ a year
+  range: 850 to 950 million
+  source: A, table 7
+- name: oil_burnt
+  label: Heating oil burnt at home
+  value: 480000000
+  unit: litres a year
+  range: 450 to 500 million
+  source: A, table 7
+- name: diesel_by_car
+  label: Diesel burnt by car
+  value: 800
+  unit: litres a year
+  range: 700 to 900
+  assumption: The tables do not give it. All the cars are supposed to run on diesel.
+
+start: {households: all_households, rows: 20000}
+
+steps:
+- {add: persons, tables: [persons.csv]}
+- {add: tenure, tables: [tenure.csv]}
+- {add: income, tables: [income.csv], shape: logistic}
+- {rank: income_fifth, of: income, into: 5}
+- {add: heating, tables: [heating.csv]}
+- {add: cars, tables: [cars.csv]}
+- {amount: energy_natural_gas, when: {heating: gas}, total: gas_burnt}
+- {amount: energy_heating_fuel, when: {heating: oil}, total: oil_burnt}
+- {amount: energy_transport_diesel, multiply: [cars], by: diesel_by_car}
+
+columns: [income, energy_transport_diesel, energy_heating_fuel, energy_natural_gas, persons, tenure, heating, cars]
+```
+
+The steps are done in order. A table can only use columns that the households already have: `income_fifth` is made before `cars.csv` reads it. The names of the columns that a carbon tax or a voucher needs are on the page [Your Own Table](/your-own-table/).
+
+A text shown on the screen can be written in two languages: `title: {en: "My region", fr: "Ma région"}`.
+
+### 3. The households
+
+```python
+from pathlib import Path
+
+from reformlab.population.pipeline import build, read_description
+
+built = build(read_description(Path("my-region/description.yaml")))
+built.write(Path("data/populations/my-region"))
+```
+
+The folder `data/populations/my-region` now holds `data.parquet`, 20,000 households that stand for 90 real ones each, and `recipe.json`, which says each step and how far the households are from each table. The Population screen of your server shows both.
+
+To try another value of an assumption: `build(description, {"gas_burnt": 850_000_000})`.
+
+## From a survey and tables
+
+A survey has real households, with links that no table shows: here, between income and heating. But it has few of them, and some kinds answer less than others. Published tables correct this.
+
+The survey is a CSV or Parquet file with one line for each household. The column `weight` says how many households each line stands for. This one is far too small for real use:
+
+```csv title="my-survey/survey.csv"
+persons,tenure,heating,income,energy_natural_gas,weight
+1,owner,gas,24000,900,1400
+1,owner,electricity,31000,0,900
+1,tenant,gas,17000,600,1500
+1,tenant,electricity,15000,0,2100
+1,tenant,gas,22000,700,1100
+2,owner,gas,45000,1200,1700
+2,owner,electricity,38000,0,1600
+2,owner,gas,61000,1500,800
+2,tenant,electricity,27000,0,1200
+2,tenant,gas,33000,800,900
+3,owner,gas,72000,1600,700
+3,tenant,electricity,41000,0,600
+```
+
+### Correct the survey: `margins`
+
+Use it when the tables are about columns that the survey has. The weights change as little as possible, until the survey gives all the tables. These must count households: a table with groups needs the column `count`.
+
+```csv title="my-survey/persons_tenure.csv"
+persons,tenure,count
+1,owner,298
+1,tenant,322
+2,owner,476
+2,tenant,204
+3,owner,340
+3,tenant,160
+```
+
+```csv title="my-survey/heating.csv"
+heating,share
+gas,55
+electricity,45
+```
+
+```yaml title="my-survey/description.yaml"
+id: my-survey
+title: My survey, corrected
+description: An invented survey, brought to two invented tables.
+years: [2024]
+sources:
+- id: A
+  title: Statistics office, households in 2024
+  url: https://example.org/households
+  published: "2025-03-01"
+  downloaded: "2026-12-31"
+  licence: CC BY 4.0
+  tables: [persons_tenure.csv, heating.csv]
+- id: B
+  title: Statistics office, survey on homes
+  url: https://example.org/survey
+  published: "2025-06-01"
+  downloaded: "2026-12-31"
+  licence: CC BY 4.0
+  tables: [survey.csv]
+assumptions:
+- name: all_households
+  label: Households of the region
+  value: 1800000
+  unit: households
+  range: none, it is counted
+  source: A, table 1
+start:
+  file: survey.csv
+  margins:
+    tenure: [persons_tenure.csv]
+    heating: [heating.csv]
+  households: all_households
+  rows: 20000
+steps: []
+```
+
+`start` then takes 20,000 households from the corrected survey. The recipe gives the smallest and the largest correction of a weight: if they are far from 1, the survey is a poor picture of the region. Other steps can follow, such as `add` for what the survey does not have.
+
+### Copy from the survey: `match`
+
+Use it when the households come from tables, more detailed than the survey, and a few columns are only in the survey. Each household gets them, all together, from a household of the survey that is alike:
+
+```yaml title="my-survey/matched.yaml"
+id: my-matched-region
+title: My region, with the heating of a survey
+description: Households made from an invented table, with the income and the heating of an invented survey.
+years: [2024]
+sources:
+- id: A
+  title: Statistics office, households in 2024
+  url: https://example.org/households
+  published: "2025-03-01"
+  downloaded: "2026-12-31"
+  licence: CC BY 4.0
+  tables: [persons.csv, persons_tenure.csv]
+- id: B
+  title: Statistics office, survey on homes
+  url: https://example.org/survey
+  published: "2025-06-01"
+  downloaded: "2026-12-31"
+  licence: CC BY 4.0
+  tables: [survey.csv]
+assumptions:
+- name: all_households
+  label: Households of the region
+  value: 1800000
+  unit: households
+  range: none, it is counted
+  source: A, table 1
+start: {households: all_households, rows: 20000}
+steps:
+- {add: persons, tables: [persons.csv]}
+- {add: tenure, tables: [persons_tenure.csv]}
+- {match: survey.csv, keys: [tenure, persons], copy: [income, heating, energy_natural_gas]}
+```
+
+```csv title="my-survey/persons.csv"
+persons,count
+1,620
+2,680
+3,500
+```
+
+`keys` says what makes two households alike, the most important first. When fewer than 5 households of the survey are alike, the last key is dropped.
+
+## All the words
+
+| Step | What it does | Options |
+|---|---|---|
+| `add` | Gives one more characteristic, with the shares that all its tables agree on. The last table is given exactly, the others as closely as possible | `tables`, `when`, `counted`, `shape`, `highest`, `mean_at_top`, `link`, `partial`, `separately_by` |
+| `match` | Copies columns from a household of a survey | `keys`, `copy`, `when`, `weight` |
+| `amount` | Computes an amount from other columns | `multiply`, `by`, `total`, `means`, `when`, `threshold_by` |
+| `rank` | Sorts the households, and cuts them into equal groups | `of`, `into` |
+| `band` | Puts a column into classes | `of`, `classes` |
+| `mix` | Adds columns up, each multiplied by a number, and divides the sum by another one (`per`) | `of`, `per` |
+
+`amount` also spreads the incomes near the ceilings of a policy: with `threshold_by`, a ceiling moved a little concerns the right number of households.
+
+Four cases that you will meet with `add`:
+
+- **An amount whose last interval is open.** `shape: logistic` draws a smooth curve, without a highest amount: it suits incomes. `mean_at_top` then names the mean of those above the last limit, when it is published. For other amounts, `highest` names the number where the last interval ends.
+- **A table of persons, not of households.** `counted: persons` says so. The deciles of incomes often count persons.
+- **A characteristic that only some have.** `when: {cars: {min: 1}}` limits the step to the households with a car.
+- **Two characteristics that no table shows together.** They are then linked only through the others. If you know better, `link: {to: income, strength: my_number}` makes one rise with the other. The strength goes from -1 to 1, and it is an assumption, with its range.
+
+`rules` lists what must be true of each household. A case that a rule forbids is never given:
+
+```yaml
+rules:
+- name: No gas in a home heated with electricity
+  when: {heating: electricity}
+  must: {energy_natural_gas: 0}
+```
+
+## What is refused
+
+The message names the file, the line, and what to correct.
+
+- A table without a source, or a number without a range.
+- An empty cell, a negative number, a case written twice, a hole between two limits.
+- A line of totals. It would count as one more case.
+- A word written in two ways, such as "Gas" and "gas".
+- Shares that do not add up to 1 or 100. If a case is left out on purpose, name the column `proportion`.
+- A group of households that a table does not have.
+- Two tables that contradict each other for more than 5 % of the households.
+- Too few `rows` to give the tables.
+- A column that the survey already has, in `add`: name the table in `margins`.
+
+## What the recipe says by itself
+
+- **How far the households are from each table**, in % of the households.
+- **What goes with what**: how many pairs of characteristics a table shows, and which ones no table shows with income. Do not read a result by such a pair.
+- **What the method supposes**, such as the curve of incomes between two limits.
+
+Nothing is drawn at random: the same files give the same households.

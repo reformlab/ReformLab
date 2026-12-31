@@ -344,11 +344,11 @@ def _check_shares(table: PublishedTable) -> None:
             Text(f"{why.en} ({where.en})", f"{why.fr} ({where.fr})"),
             Text(
                 "Correct the wrong line, or add the one that is missing. If a case is left out on purpose, "
-                "such as 'unknown', name the column 'proportion'. If they are numbers of households, or parts "
-                "of all the households, name it 'count'",
+                "such as 'unknown', name the column 'proportion'. If they are numbers of households, or "
+                "parts of all the households, name it 'count'",
                 "Corrigez la ligne fausse, ou ajoutez celle qui manque. Si un cas est laissé de côté exprès, "
-                "comme « inconnu », nommez la colonne « proportion ». Si ce sont des nombres de ménages, ou "
-                "des parts de tous les ménages, nommez-la « count »",
+                "comme « inconnu », nommez la colonne « proportion ». Si ce sont des nombres de ménages, "
+                "ou des parts de tous les ménages, nommez-la « count »",
             ),
         )
 

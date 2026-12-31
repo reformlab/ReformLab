@@ -25,8 +25,8 @@
       "fr": "S9, tableau 3 pour les carburants et partie 2.1 pour les logements"
     },
     "scale": {
-      "energy_transport_fuel": 1.0757,
-      "energy_transport_diesel": 1.0757,
+      "energy_transport_fuel": 1.0758,
+      "energy_transport_diesel": 1.0758,
       "energy_heating_fuel": 1.1142,
       "energy_natural_gas": 1.1142
     }
@@ -45,8 +45,8 @@
       "energy_transport_fuel": [
         0.9892,
         1.0162,
-        0.9505,
-        0.9314,
+        0.9506,
+        0.9315,
         0.9449,
         1.0258,
         0.9355,
@@ -57,8 +57,8 @@
       "energy_transport_diesel": [
         0.9892,
         1.0162,
-        0.9505,
-        0.9314,
+        0.9506,
+        0.9315,
         0.9449,
         1.0258,
         0.9355,
@@ -69,8 +69,8 @@
       "energy_heating_fuel": [
         0.9892,
         1.0162,
-        0.9505,
-        0.9314,
+        0.9506,
+        0.9315,
         0.9449,
         1.0258,
         0.9355,
@@ -81,8 +81,8 @@
       "energy_natural_gas": [
         0.9892,
         1.0162,
-        0.9505,
-        0.9314,
+        0.9506,
+        0.9315,
         0.9449,
         1.0258,
         0.9355,

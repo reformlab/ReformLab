@@ -159,17 +159,48 @@ def known_gaps() -> dict[str, Text]:
     }
 
 
+def living_standards(table: pa.Table) -> tuple[float, float, float]:
+    """Return the mean living standard, the % of the total of the top fifth, and the mean of the top tenth."""
+    living = table["income"].to_numpy() / table["consumption_units"].to_numpy()
+    order = np.argsort(living)
+    living, persons = living[order], (household_weights(table) * table["persons"].to_numpy())[order]
+    above = 1 - (np.cumsum(persons) - persons / 2) / persons.sum()
+    total = living * persons
+    top_fifth, top_tenth = above < 0.2, above < 0.1
+    return (
+        float(total.sum() / persons.sum()),
+        float(100 * total[top_fifth].sum() / total.sum()),
+        float(total[top_tenth].sum() / persons[top_tenth].sum()),
+    )
+
+
 def checks_of(table: pa.Table) -> list[Check]:
     """Compare the households with published figures that they were not made from."""
     weights = household_weights(table)
     income = float(np.average(table["income"].to_numpy(), weights=weights))
+    euros, survey = Text("EUR a year", "€ par an"), Text("R, figure 1, 2019", "R, figure 1, 2019")
+    mean, top_fifth, top_tenth = living_standards(table)
     return [
         Check(
             Text("Mean disposable income", "Revenu disponible moyen"),
             round(income),
             NATIONAL["mean_disposable_income"],
-            Text("EUR a year", "€ par an"),
+            euros,
             Text("S6, figure 2, 2018", "S6, figure 2, 2018"),
+            0.10,
+        ),
+        Check(
+            Text("Mean living standard of all persons", "Niveau de vie moyen de toutes les personnes"),
+            *(round(mean), NATIONAL["mean_living_standard"], euros, survey, 0.10),
+        ),
+        Check(
+            Text("Part of the total that the top fifth has", "Part du total qu'a le cinquième le plus aisé"),
+            *(round(top_fifth, 1), NATIONAL["top_fifth_of_living_standards"], Text("%", "%"), survey, 0.10),
+        ),
+        Check(
+            Text("Mean living standard of the top tenth", "Niveau de vie moyen du dixième le plus aisé"),
+            *(round(top_tenth), NATIONAL["living_standard_of_top_tenth_2018"], euros),
+            Text("S7, figure 1, 2018: not published for 2019", "S7, figure 1, 2018 : non publié pour 2019"),
             0.10,
         ),
         *carbon_tax_checks(table, table["income_decile"].to_numpy(), known_gaps()),
@@ -301,7 +332,7 @@ def main(folder: Path = FOLDER) -> None:
     checks = checks_of(built.table)
     write_variants(folder, [*carbon_ranges(built.table, checks), *heating_ranges(built.table), *ranges])
     complete: Built = replace(built, steps=(*built.steps, made_again(folder)))
-    shared = [SOURCES[name] for name in ("E", "F", "S5", "S6", "S9", "S10", "S12")]
+    shared = [SOURCES[name] for name in ("E", "F", "S5", "S6", "S7", "S9", "S10", "S12")]
     asked = [source for source in VOUCHER_SOURCES if source.id in ("K", "L", "M", "N", "P")]
     complete.write(folder, checks, [*shared, *asked], {"not_by": SAYS_LITTLE})
     print(f"{built.table.num_rows} households written to {folder}")

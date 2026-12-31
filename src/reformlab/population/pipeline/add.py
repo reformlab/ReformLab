@@ -201,7 +201,7 @@ class _Fit:
         self.columns = {name: values[rows] for name, values in homes.columns.items()}
         self.counts = np.ones(self.size)
         if step.counted:
-            self.counts = self.columns[step.counted].astype(float)
+            self.counts = self._counts(step.counted)
         if len({table.has_limits for table in tables}) > 1:
             _refuse_two_sorts(homes, step.name)
         self.rules = self._usable_rules(tables[0].has_limits)
@@ -217,6 +217,25 @@ class _Fit:
         first = np.unique(self.kind, return_index=True)[1]
         self.kinds = {key: self.columns[key][first] for key in sorted(keys)}
         self.kind_count = len(first)
+
+    def _counts(self, counted: str) -> np.ndarray:
+        """Return what each household counts for in the tables. All of them must count."""
+        values = self.columns[counted]
+        if not np.issubdtype(values.dtype, np.number) or values.min() <= 0:
+            self.homes.refuse(
+                Text(
+                    f"'counted' needs a number above 0 for each household, and {counted} is not one",
+                    f"« counted » demande un nombre au-dessus de 0 pour chaque ménage, et {counted} n'en est "
+                    "pas toujours un",
+                ),
+                Text(
+                    "Name a column such as the persons. If some have none, such as cars, leave these out "
+                    "with 'when'",
+                    "Nommez une colonne comme les personnes. Si certains ménages n'en ont pas, comme les "
+                    "voitures, écartez-les avec « when »",
+                ),
+            )
+        return np.asarray(values, dtype=float)
 
     def _usable_rules(self, is_amount: bool) -> list[Rule]:
         """Return the parts of the rules that can forbid a case before a household gets it.
@@ -243,7 +262,7 @@ class _Fit:
                     ),
                     Text("Give a number from -1 to 1", "Donnez un nombre de -1 à 1"),
                 )
-            places = linked_places(self.kind, places, self.columns[link.to], strength)
+            places = linked_places(self.kind, places, self.columns[link.to], strength, self.counts)
         case, inside = pick(shares, self.kind, places)
         if self.step.mean_at_top and isinstance(self.cases, _Intervals):
             mean = self.homes.number(self.step.mean_at_top)
@@ -514,8 +533,11 @@ class _Intervals:
                     f"« {step.shape} »",
                 ),
                 Text(
-                    "Give the last 'to', or write 'shape: logistic' with two limits or more",
-                    "Donnez le dernier « to », ou écrivez « shape: logistic » avec deux limites ou plus",
+                    "Write 'shape: logistic' with two limits or more: this curve has no highest amount. Or "
+                    "give the end of the last interval in 'assumptions', and its name in 'highest'",
+                    "Écrivez « shape: logistic » avec deux limites ou plus : cette courbe n'a pas de montant "
+                    "le plus haut. Ou donnez la fin du dernier intervalle dans « assumptions », et son nom "
+                    "dans « highest »",
                 ),
             )
         return Curve(amounts, shares, step.shape)

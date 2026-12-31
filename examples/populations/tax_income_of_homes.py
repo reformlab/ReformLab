@@ -72,7 +72,6 @@ def incomes_between(limits: np.ndarray) -> np.ndarray:
 # cells of 10 EUR, to within 20,000 households and 1.3 million EUR. See design/lot-10.md
 STEP = 250
 LIMITS = limits_every(STEP)
-RARE = 1e-4  # a smaller share of the homes of a tenth is left to the others
 # The sizes that the scale tells apart, with the units taken for each: 1, between 1 and 2, 2 or more
 UNITS = np.array([1.0, 1.5, 2.1])
 
@@ -281,31 +280,6 @@ def homes_by_tax_income(
         )
         counted += np.bincount(place.ravel(), number.ravel(), len(counted))
     return counted.reshape(shape) / len(versions)
-
-
-def split_by_tax_income(types: pa.Table, choices: Choices = Choices()) -> pa.Table:
-    """Split each type of household between the tax incomes and sizes of the homes of its tenth.
-
-    The number of households of a type does not change, nor what they burn. Two types of the same tenth
-    get the same shares: no open file says more.
-    """
-    homes = homes_by_tax_income(choices)[0]
-    shares = homes / homes.sum(axis=(1, 2), keepdims=True)
-    tenth = types["income_decile"].to_numpy() - 1
-    row, size, cell = np.nonzero(shares[tenth] > RARE)
-    part = shares[tenth[row], size, cell]
-    part /= np.bincount(row, part)[row]
-    # In tenths of a household, for a file five times smaller. The heaviest line gets what is left
-    whole = types[WEIGHT_COLUMN].to_numpy()
-    weights = np.round(whole[row] * part, 1)
-    row, size, cell, weights = (column[weights > 0] for column in (row, size, cell, weights))
-    heaviest = np.lexsort((-weights, row))[np.unique(row, return_index=True)[1]]
-    weights[heaviest] += whole - np.bincount(row, weights)
-
-    split = types.take(row)
-    for name, values in {"household_id": np.arange(1, len(row) + 1), WEIGHT_COLUMN: weights}.items():
-        split = split.set_column(split.column_names.index(name), name, pa.array(values))
-    return _with_columns(split, size, cell)
 
 
 def draw_tax_income(households: pa.Table, seed: int, choices: Choices = Choices()) -> pa.Table:

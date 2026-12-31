@@ -55,10 +55,10 @@ def test_the_census_says_which_tax_household_has_the_contract_and_what_homes_are
 
     found = {line["age"]: line for line in counted.to_pylist()}
     assert sorted(found) == ["30 to 39", "40 to 49", "65 to 74"]
-    names = ("family", "consumption_units", "tax_units", "others_part")
-    assert [found["40 to 49"][name] for name in names] == ["couple with children", 1.8, 1.8, 0]
-    assert [found["30 to 39"][name] for name in names] == ["couple with children", 1.8, 1.5, 0.5]
-    assert [found["65 to 74"][name] for name in names] == ["other", 1.5, 1, 0.5]
+    names = ("family", "consumption_units", "tax_units", "tax_parts", "others_part")
+    assert [found["40 to 49"][name] for name in names] == ["couple with children", 1.8, 1.8, 2.5, 0]
+    assert [found["30 to 39"][name] for name in names] == ["couple with children", 1.8, 1.5, 1.5, 0.5]
+    assert [found["65 to 74"][name] for name in names] == ["other", 1.5, 1, 1, 0.5]
     assert all(line["homes"] == 100 and line["tenure"] == "owner" for line in found.values())
     # The same three homes, without that of the student
     assert tables["size_cars"].to_pylist() == [
@@ -87,8 +87,8 @@ def test_the_tables_are_those_that_the_script_writes(tmp_path: Path) -> None:
     }
 
 
-@pytest.mark.parametrize(("file", "precision"), [("data", 0.05), ("voucher_other_ranks", 0.10)])
-def test_a_small_move_of_the_ceilings_gives_the_change_of_a_larger_table(file: str, precision: float) -> None:
+@pytest.mark.parametrize("file", ["data", "voucher_other_ranks"])
+def test_a_small_move_of_the_ceilings_gives_the_change_of_a_larger_table(file: str) -> None:
     """The results show a change, not a level. Tested on the table and the least precise file of its range."""
     change = {} if file == "data" else RANGE[file][0]
     table = pq.read_table(FOLDER / "data.parquet", columns=["household_weight", "tax_units"])
@@ -96,10 +96,11 @@ def test_a_small_move_of_the_ceilings_gives_the_change_of_a_larger_table(file: s
     larger = fr_types_2019.made_again_up_to("tax_income", change, 800_000)
 
     law = np.array(CEILINGS)
-    rises = [[0, 0, 0, 100], [0, 0, 0, -100], [0, 0, 0, 150], [0, 0, 0, 500], 0.01 * law, 0.1 * law]
+    last = [[0, 0, 0, move] for move in (50, -50, 100, -100, 150, 500)]
+    rises = [*last, 0.01 * law, 0.1 * law]
     in_force, *moved = both(table, larger, [law, *(law + rise for rise in rises)])
     for rise, (ours, exact) in zip(rises, moved - in_force, strict=True):
-        assert ours == pytest.approx(exact, rel=precision), rise
+        assert ours == pytest.approx(exact, rel=0.05), rise
 
     # The four ceilings together, by steps of 50 EUR
     levels = both(table, larger, [law + shift for shift in range(-2000, 9001, 50)])
@@ -125,6 +126,21 @@ def entitled_and_spending(table: pa.Table, scales: list[np.ndarray]) -> np.ndarr
     )
     found = np.c_[rows.sum(axis=(1, 2)), (rows * np.array(AMOUNTS)).sum(axis=(1, 2))]
     return np.asarray(found * table["household_weight"][0].as_py())  # the same for every row
+
+
+def test_the_living_standards_have_the_published_deciles_and_inequality() -> None:
+    """H gives the deciles and the Gini index: the mean of the top tenth is the only number chosen."""
+    table = pq.read_table(FOLDER / "data.parquet")
+    living = table["income"].to_numpy() / table["consumption_units"].to_numpy()
+    order = np.argsort(living)
+    living, persons = living[order], table["persons"].to_numpy()[order].astype(float)
+    share, below = persons / persons.sum(), np.cumsum(persons) / persons.sum()
+
+    limits = pa_csv.read_csv(fr_types_2019.INPUTS / "living_2019_all.csv")["from"].to_pylist()[1:]
+    assert below[np.searchsorted(living, limits) - 1] == pytest.approx(np.arange(1, 10) / 10, abs=0.001)
+    received = np.cumsum(share * living) / np.sum(share * living)
+    gini = 1 - np.sum(share * (received + np.r_[0, received[:-1]]))
+    assert gini == pytest.approx(fr_types_2019.NATIONAL["gini_living_standard"], abs=0.0005)
 
 
 def test_the_files_are_those_that_the_script_writes(tmp_path: Path) -> None:

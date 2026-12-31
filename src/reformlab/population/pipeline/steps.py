@@ -14,7 +14,6 @@ from typing import Any, Protocol
 
 import numpy as np
 import pyarrow as pa
-import pyarrow.parquet as pq
 
 from reformlab.population.pipeline.add import smallest_move
 from reformlab.population.pipeline.conditions import EVERYONE, Condition
@@ -37,7 +36,7 @@ from reformlab.population.pipeline.published import (
     read_published,
 )
 from reformlab.population.synthesis import Figure, Step, scale_to_total
-from reformlab.population.table import IN_A_CSV
+from reformlab.population.table import IN_A_CSV, read_cells
 from reformlab.text import Text, in_both, listed, number
 
 # A group of a survey with fewer households is not used: rule of the French model Prometheus (CGDD, 2025)
@@ -62,8 +61,8 @@ class Start:
     Attributes:
         rows: How many rows the population has.
         households: Name of the number of real households. Without it, that of the file.
-        file: Parquet file of homes, with their ``weight``. The rows are taken at even distance once the homes
-            are ``sorted_by`` these columns, so each group keeps its share.
+        file: CSV or Parquet file of homes, with their ``weight``. The rows are taken at even distance once
+            the homes are ``sorted_by`` these columns, so each group keeps its share.
         margins: For each column of the file to correct, the published tables about it. They count households.
             The weights of the file change as little as possible so that it gives them all.
     """
@@ -228,7 +227,7 @@ class Match:
     """Copy columns from a household of a survey that is alike.
 
     Attributes:
-        name: Parquet file of the survey, next to the description.
+        name: CSV or Parquet file of the survey, next to the description.
         keys: What makes two households alike, the most important first. The last one is dropped while fewer
             than ``FEWEST_DONORS`` households of the survey are alike.
         copy: Columns to copy, all from the same household.
@@ -317,7 +316,7 @@ def _at(places: np.ndarray, group_of_donor: np.ndarray, weights: np.ndarray) -> 
 
 
 def _read(homes: Households, file: str, needed: Sequence[str]) -> pa.Table:
-    """Read a Parquet file next to the description, with these columns and no empty cell."""
+    """Read a survey next to the description, in CSV or Parquet, with these columns and no empty cell."""
     path = homes.folder / file
     if not path.is_file():
         homes.refuse(
@@ -327,7 +326,7 @@ def _read(homes: Households, file: str, needed: Sequence[str]) -> pa.Table:
             ),
             ADD_THE_FILE,
         )
-    table = pq.read_table(path)
+    table = read_cells(path)
     if absent := [name for name in needed if name not in table.column_names]:
         homes.refuse(
             Text(

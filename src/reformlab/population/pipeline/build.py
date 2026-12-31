@@ -131,7 +131,9 @@ def build(description: Description, change: Mapping[str, float] | None = None) -
             **{name: _rounded(homes.columns[name]) for name in kept},
         }
     )
-    assumptions = (*description.assumptions, *homes.assumed.values())
+    written = {one.name for one in description.assumptions}  # what a step supposes, with a better range
+    supposed = [one for one in homes.assumed.values() if one.name not in written]
+    assumptions = (*description.assumptions, *supposed)
     return Built(description, table, tuple(steps), assumptions, tuple(pairs))
 
 
