@@ -820,6 +820,8 @@ export const fr: Texts = {
       `Totaux de chaque année. La variation du budget est mesurée par rapport à la situation ${under} : au-dessus de zéro, l'État gagne. ` +
       "Elle est la somme des autres barres. Ce que l'État verse, ou percevait déjà dans cette situation, est au-dessous de zéro. Ce qu'il versait déjà est au-dessus." +
       (weighted ? "" : " La population n'a pas de poids : ce sont les totaux de ses lignes, et non ceux d'un pays."),
+    newChoices:
+      "« Effet des nouveaux choix » : ce qui change dans une loi qu'aucune politique ne modifie, parce que des ménages choisissent autre chose. Avec plus de voitures électriques, par exemple, moins de taxe sur les carburants.",
 
     whom: (year, by, then) => {
       const groups = [by, then].filter(Boolean).join(", puis par ");

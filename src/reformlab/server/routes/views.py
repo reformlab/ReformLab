@@ -39,7 +39,8 @@ def show_view(
     metadata = metadata_of(body.run_id, store)
     result = result_of(body.run_id, cache, store)
     try:
-        view = result.view(body.view, body.by, body.year, body.bands)
+        asked = {policy["policy_type"] for policy in metadata.policies}
+        view = result.view(body.view, body.by, body.year, body.bands, asked)
     except ValueError as exc:
         raise Refusal(
             Text("This view cannot be drawn", "Cette vue ne peut pas être tracée"),

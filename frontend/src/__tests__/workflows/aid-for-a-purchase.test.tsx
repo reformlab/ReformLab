@@ -26,7 +26,7 @@ const add = async () => {
 };
 const chooseTypes = async () => {
   await click(/^Step 2/);
-  await userEvent.click(within(screen.getByRole("article", { name: /1,680 types/ })).getByRole("button", { name: "Choose" }));
+  await userEvent.click(within(screen.getByRole("article", { name: /from published tables/ })).getByRole("button", { name: "Choose" }));
 };
 /** The run as it was sent last. */
 const run = () => sentTo("POST /api/runs").at(-1) as { decisions: (string | WrittenDecision)[]; policies: { extra_params: { changes: unknown } }[] };
@@ -67,10 +67,10 @@ it("a user gives 1,000 euros for solar panels, and reads what it costs, what it 
   await click("Run the simulation");
   expect(run()).toEqual(aidRun);
 
-  await waitFor(() => { expect(main()).toHaveTextContent("Cost for the State in 2026€107 Mfrom €104 M to €111 M"); });
-  expect(main()).toHaveTextContent("More purchases in 2026+4,700from +2,400 to +9,400");
-  expect(main()).toHaveTextContent("at most €102 M");
-  expect(main()).toHaveTextContent("Cost for the State of each one more€22,561");
+  await waitFor(() => { expect(main()).toHaveTextContent("Cost for the State in 2026€108 Mfrom €106 M to €113 M"); });
+  expect(main()).toHaveTextContent("More purchases in 2026+4,800from +2,400 to +9,500");
+  expect(main()).toHaveTextContent("at most €103 M");
+  expect(main()).toHaveTextContent("Cost for the State of each one more€22,566");
   expect(main()).toHaveTextContent("Not verified: ReformLab has no official costing to compare this result with.");
   // An aid makes no winner: nothing is said of incomes
   expect(main().textContent?.match(/gains? income|loses? income|On average in 2026/g)).toBeNull();
@@ -102,7 +102,7 @@ it("a decision that the population cannot take is shown with its reason, and wit
   await add();
   await click(/^Step 2/);
   await userEvent.click(within(screen.getByRole("article", { name: /by standard of living/ })).getByRole("button", { name: "Choose" }));
-  expect(main()).toHaveTextContent(/“Solar panels” is not possible with this population\. .*Possible with: French households in 1,680 types/);
+  expect(main()).toHaveTextContent(/“Solar panels” is not possible with this population\. .*Possible with: French households from published tables/);
   await click(/^Step 3/);
   expect(button("Run the simulation")).toBeDisabled();
 });
@@ -137,7 +137,7 @@ it("a user writes a decision from a copy: a value, an option and a condition, th
   await userEvent.selectOptions(kit.getByLabelText("Add a condition: Balcony kit"), "Surface");
   expect(kit.getByRole("alert")).toHaveTextContent("Tick at least one value.");
   await userEvent.click(kit.getByLabelText("under 60 m²"));
-  await waitFor(() => { expect(editor.getByRole("status")).toHaveTextContent(/^This decision can be used with: French households in 1,680 types/); });
+  await waitFor(() => { expect(editor.getByRole("status")).toHaveTextContent(/^This decision can be used with: French households from published tables/); });
   await userEvent.click(editor.getByRole("button", { name: "Keep this decision" }));
 
   // A copy takes the place of its original
@@ -188,5 +188,5 @@ it("two runs with different aids are read side by side", async () => {
   await openApp("#results");
   for (const box of await screen.findAllByRole("checkbox")) await userEvent.click(box);
   const line = (await screen.findByRole("rowheader", { name: "Cost for the State in 2026" })).closest("tr")!;
-  expect(within(line).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(Array(2).fill("€107 Mfrom €104 Mto €111 M"));
+  expect(within(line).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(Array(2).fill("€108 Mfrom €106 Mto €113 M"));
 });

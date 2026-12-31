@@ -151,7 +151,7 @@ def test_what_each_policy_pays_to_households_is_told_apart(api: TestClient, tabl
         bars = {name: amount for name, (amount,) in chart["data"].items() if name != "year"}
         assert {name: -bars[name] for name in named} == pytest.approx(payments)
         change = bars.pop("change")
-        assert change == data["budget"][0] and chart["metadata"]["replaced"] == []
+        assert change == data["budget"][0] and chart["metadata"]["law"] == []
         assert sum(bars.values()) == pytest.approx(change, abs=0.01)
 
 

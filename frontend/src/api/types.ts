@@ -283,7 +283,7 @@ export interface SensitivityResponse {
     variant: string[];
     label: Text[];
     source: Text[];
-    revenue: number[];
+    revenue: (number | null)[];
     budget: number[];
     /** What the policies pay to households, as in the effects. */
     spending: (number | null)[];
