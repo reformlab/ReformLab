@@ -40,6 +40,7 @@ from reformlab.text import Text
 POPULATIONS = Path(__file__).resolve().parents[2] / "data" / "populations"
 _TEXT = Text.same("words")
 OUT_OF_TOLERANCE = {"energy at home", "tenth 10"}
+OUT_WITHOUT_A_LINK = OUT_OF_TOLERANCE | {"tenth 9"}  # between income and heating: fr-households-2019
 
 # 3 census lines of owners in the north and 1 of tenants there; none in the south for tenants.
 OBSERVED = pa.table(
@@ -207,7 +208,7 @@ def test_real_households_are_rebuilt_from_the_public_files(tmp_path: Path) -> No
     recipe = _read_recipe(tmp_path)
     assert not [warning for warning in recipe["warnings"] if "changed" in warning]
     assert recipe["output"]["rows"] == 485_602
-    _compare_with_published_amounts(tmp_path)
+    _compare_with_published_amounts(tmp_path, OUT_WITHOUT_A_LINK)
 
     # What fr-types-2019 takes from the same two files.
     shipped = POPULATIONS / "fr-types-2019"
@@ -224,10 +225,10 @@ def test_real_households_are_rebuilt_from_the_public_files(tmp_path: Path) -> No
         assert means[f"mean litres per 100 km, {fuel}"] == used[f"litres_per_100km_{fuel}"]
     assert losers_of_tenth_1(table) == pytest.approx(used["losers_tenth_1_households"], abs=0.05)
 
-    # A known error: fewer households entitled to the energy voucher than in fr-types-2019, by 2.8 %
+    # A known error: fewer households entitled to the energy voucher than in fr-types-2019, by 2.6 %
     joined = [check for check in recipe["checks"] if "policy" in check]
     assert [(check["obtained"], check["published"], check["passed"]) for check in joined] == [
-        (4974.5, 5115.4, False)
+        (4974.5, 5107.2, False)
     ]
 
 
@@ -237,7 +238,7 @@ def test_a_figure_that_we_calculated_is_never_called_published(name: str) -> Non
         assert check.get("ours", False) == ("our calculation" in check["source"]["en"]), check["name"]["en"]
 
 
-def _compare_with_published_amounts(folder: Path) -> None:
+def _compare_with_published_amounts(folder: Path, known: set[str] = OUT_OF_TOLERANCE) -> None:
     """Run the real engine at 44.6 EUR/tCO2 and compare what households pay, VAT excluded."""
     table = pq.read_table(folder / "data.parquet")
     weights = table["household_weight"].to_numpy()
@@ -264,7 +265,7 @@ def _compare_with_published_amounts(folder: Path) -> None:
     heating = np.array(table["heating"].to_pylist())
     for name, energy, published in (("with gas", "gas", 10.58), ("with oil or bottled gas", "oil", 3.42)):
         gaps[name] = abs(weights[heating == energy].sum() / 1e6 / published - 1) / 0.10
-    assert {name for name, gap in gaps.items() if gap > 1} == OUT_OF_TOLERANCE
+    assert {name for name, gap in gaps.items() if gap > 1} == known
 
     checks = {
         name.split(maxsplit=3 if name.startswith("Tax") else 2)[-1]: check
@@ -273,8 +274,8 @@ def _compare_with_published_amounts(folder: Path) -> None:
         if (name := check["name"]["en"]) and "policy" not in check
     }
     assert set(national) | {f"tenth {tenth}" for tenth in range(1, 11)} <= set(checks)
-    assert {name for name, check in checks.items() if not check["passed"]} == OUT_OF_TOLERANCE
-    assert all(checks[name]["explanation"] for name in OUT_OF_TOLERANCE)
+    assert {name for name, check in checks.items() if not check["passed"]} == known
+    assert all(checks[name]["explanation"] for name in known)
     for tenth, obtained in enumerate(paid, start=1):
         assert checks[f"tenth {tenth}"]["obtained"] == pytest.approx(obtained, abs=1e-3)
 

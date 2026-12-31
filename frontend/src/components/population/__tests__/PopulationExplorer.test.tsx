@@ -16,7 +16,7 @@ vi.mock("@/api/populations", () => ({
 import { mockPopulationDetail, text } from "@/__tests__/mock-library";
 import { ApiError } from "@/api/client";
 import { getPopulation, getPopulationPreview, getPopulationProfile } from "@/api/populations";
-import { OTHER, toBars } from "@/components/population/crosstab";
+import { crossed, OTHER } from "@/components/population/crosstab";
 import { PopulationExplorer } from "@/components/population/PopulationExplorer";
 
 const FUEL = { type: "categorical" as const, count: 10, nulls: 1, null_pct: 10, cardinality: 2, value_counts: [] };
@@ -126,7 +126,7 @@ describe("Sources and checks", () => {
   });
 });
 
-describe("toBars", () => {
+describe("crossed", () => {
   const pair = (region: string | null, fuel: string, region_count: number) => ({ region, fuel, region_count });
   const crossing = {
     col_a: "region",
@@ -135,21 +135,18 @@ describe("toBars", () => {
     truncated: false,
   };
 
-  it("keeps every row, whatever the number of groups with a name", () => {
+  it("keeps every row, whatever the number of groups with a colour", () => {
     for (const named of [1, 2, 5]) {
-      const { bars, groups } = toBars(crossing, named);
-      const total = bars.flatMap((bar) => groups.map((group) => Number(bar[`n:${group}`] ?? 0)));
-      expect(total.reduce((sum, n) => sum + n, 0)).toBe(11);
+      expect(crossed(crossing, named).reduce((sum, line) => sum + Number(line.count), 0)).toBe(11);
     }
   });
 
-  it("names the largest groups first and adds the others together", () => {
-    const { bars, groups } = toBars(crossing, 1);
-    expect(groups).toEqual(["gas", OTHER]);
-    expect(bars).toEqual([
-      { value: "North", "n:gas": 5, [`n:${OTHER}`]: 1 },
-      { value: "South", "n:gas": 2 },
-      { value: "(missing)", [`n:${OTHER}`]: 3 },
+  it("starts with the largest groups and adds the others together", () => {
+    expect(crossed(crossing, 2)).toEqual([
+      { value: "North", group: "gas", count: 5 },
+      { value: "North", group: OTHER, count: 1 },
+      { value: "South", group: "gas", count: 2 },
+      { value: null, group: OTHER, count: 3 },
     ]);
   });
 });

@@ -46,13 +46,21 @@ class Law:
 
 
 @dataclass(frozen=True)
+class Payment:
+    """What a policy pays to households: a column of its results, and its name in a list of amounts."""
+
+    column: str
+    name: Text
+
+
+@dataclass(frozen=True)
 class HouseholdPolicy:
     """A type of policy.
 
     ``name`` has no article and no capital: sentences are composed from it.
     ``formula`` and ``law`` go together. Without them, the policy is computed elsewhere, with the law it is
     compared with: by OpenFisca for the income tax, or from what households choose.
-    ``collects`` and ``gives`` are the columns of the results that the State receives and pays.
+    ``collects`` is the column of the results that the State receives, ``gives`` what it pays.
     ``depends_on`` says which inputs of a ``sensitivity.json`` change its results: the energy that households
     use, or their incomes.
     """
@@ -61,7 +69,7 @@ class HouseholdPolicy:
     formula: Formula | None = None
     law: Law | None = None
     collects: str = ""
-    gives: str = ""
+    gives: Payment | None = None
     depends_on: tuple[Literal["energy", "incomes"], ...] = ()
 
     def __post_init__(self) -> None:
@@ -80,7 +88,10 @@ POLICIES: dict[str, HouseholdPolicy] = {
             CURRENT_LAW_ASSUMPTION,
         ),
         collects="carbon_tax",
-        gives="redistribution",
+        gives=Payment(
+            "redistribution",
+            Text("Carbon tax given back to households", "Taxe carbone rendue aux ménages"),
+        ),
         depends_on=("energy",),
     ),
     "energy_voucher": HouseholdPolicy(
@@ -92,23 +103,32 @@ POLICIES: dict[str, HouseholdPolicy] = {
             Text.same(LAW_SOURCE),
             LAW_YEARS,
         ),
-        gives="energy_voucher",
+        gives=Payment("energy_voucher", Text("Cost of the vouchers", "Coût des chèques")),
         depends_on=("incomes",),
     ),
     "tax_benefit": HouseholdPolicy(Text("income tax", "impôt sur le revenu"), collects="income_tax"),
 }
 
 
-def state_columns(names: Iterable[str]) -> tuple[list[str], list[str]]:
-    """Return the columns of a table of results that the State receives, then those that it pays.
+def state_columns(names: Iterable[str]) -> tuple[dict[str, list[str]], dict[str, list[str]]]:
+    """Return the columns of a table of results that the State receives, then those that it pays, by type.
 
     In a set of policies, ``add_up`` writes the type of the policy before the name of a column, and its rank
     when the set has two policies of the type.
     """
     names = [*names]
-    received: list[str] = []
-    paid: list[str] = []
+    received: dict[str, list[str]] = {}
+    paid: dict[str, list[str]] = {}
     for type_, about in POLICIES.items():
-        for column, found in ((about.collects, received), (about.gives, paid)):
-            found += [name for name in names if column and re.fullmatch(rf"({type_}_(\d+_)?)?{column}", name)]
+        for column, found in ((about.collects, received), (about.gives and about.gives.column, paid)):
+            pattern = rf"({type_}_(\d+_)?)?{column}"
+            if columns := [name for name in names if column and re.fullmatch(pattern, name)]:
+                found[type_] = columns
     return received, paid
+
+
+def name_payments(types: Iterable[str]) -> list[dict[str, Any]]:
+    """Say what these types of policy pay to households: the column of the answers, and its name."""
+    return [
+        {"column": f"paid_{type_}", "name": gives.name} for type_ in types if (gives := POLICIES[type_].gives)
+    ]

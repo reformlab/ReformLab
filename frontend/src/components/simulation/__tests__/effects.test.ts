@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 
 import { text } from "@/__tests__/mock-library";
 import type { SensitivityResponse } from "@/api/types";
-import { fromZero } from "@/components/simulation/chart-theme";
 import { rangeOfDifference, signedTotal, whoPays } from "@/components/simulation/effects";
 import { setLanguage } from "@/language";
 import { formatTotal } from "@/utils/formatters";
@@ -49,17 +48,9 @@ describe("amounts", () => {
   });
 });
 
-describe("fromZero", () => {
-  it("keeps zero on the axis, whatever the sign of the bars", () => {
-    expect(fromZero([-110, -230])).toEqual(["auto", 0]);
-    expect(fromZero([110, 230])).toEqual([0, "auto"]);
-    expect(fromZero([-110, 230])).toEqual([0, "auto"]);
-  });
-});
-
 describe("whoPays", () => {
   const tenths = (effects: number[], ranges: Record<number, [number, number]> = {}) =>
-    effects.map((effect, i) => ({ group: String(i + 1), effect, range: ranges[i + 1] ?? null }));
+    effects.map((effect, i) => ({ group: i + 1, effect, range: ranges[i + 1] ?? null }));
 
   it.each<[string, number[], number | null, string]>([
     ["some gain and some lose", [73, 49, 25, 7, -6, -12, -33, -33, -39, -30], 0, "tenths 5 to 10 lose income and tenths 1 to 4 gain some"],

@@ -480,9 +480,13 @@ async def memory_check(body: MemoryCheckRequest) -> MemoryCheckResponse:
     population_path = None
     if body.population_id:
         try:
-            population_path = get_population_library().find(body.population_id).data_path
+            population = get_population_library().find(body.population_id)
         except PopulationError:
             pass  # The run itself will say why; the estimate then takes the default size
+        else:
+            # Before the size: fewer years would not make this one possible
+            _check_first_year(body.start_year, population)
+            population_path = population.data_path
 
     scenario_config = ScenarioConfig(
         template_name="",  # The policy does not change the size of a run

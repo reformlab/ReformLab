@@ -15,6 +15,7 @@ import { PopulationStageScreen } from "@/components/screens/PopulationStageScree
 import { ResultsStageScreen } from "@/components/screens/ResultsStageScreen";
 import { RunStageScreen } from "@/components/screens/RunStageScreen";
 import { WelcomeScreen } from "@/components/screens/WelcomeScreen";
+import { Safe } from "@/components/ui/safe";
 import { Toaster } from "@/components/ui/sonner";
 import { useAppState } from "@/contexts/AppContext";
 import { useLanguage } from "@/language";
@@ -68,7 +69,7 @@ function Workspace() {
             <StageNav layout={leftFolded ? "compact" : "full"} />
           </LeftPanel>
         }
-        mainPanel={<MainContent><Screen /></MainContent>}
+        mainPanel={<MainContent><Safe><Screen /></Safe></MainContent>}
         rightPanel={
           <RightPanel collapsed={rightFolded} onToggle={toggleRight}>
             <HelpPanel />

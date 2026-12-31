@@ -34,8 +34,9 @@ export const isTaxReform = (policies: Pick<Policy, "policy_type">[]): boolean =>
   policies.some(({ policy_type }) => policy_type === TAX_REFORM);
 
 /** Which results of its own a run has: the tax that households pay, those who are entitled to a voucher. */
-export const kindsOf = (types: string[]): { tax: boolean; voucher: boolean } => ({
+export const kindsOf = (types: string[]): { tax: boolean; onlyTax: boolean; voucher: boolean } => ({
   tax: types.includes("carbon_tax"),
+  onlyTax: types.every((type) => type === "carbon_tax"),
   voucher: types.includes("energy_voucher"),
 });
 
@@ -153,10 +154,10 @@ export const missingRates = (policy: Policy, years: Years): number[] =>
 
 /**
  * "€44.6 per tonne", or "€44.6 to €65 per tonne" when this changes over the years simulated. "amounts × 2" for a policy
- * whose amounts are in its parameters.
+ * whose amounts are in its parameters. Without years, it is about all those of the policy.
  */
-export function rateText(policy: Policy, years: Years): string {
-  const rates = yearsOf(years).flatMap((year) => policy.rate_schedule[year] ?? []);
+export function rateText(policy: Policy, years: Years | null): string {
+  const rates = years ? yearsOf(years).flatMap((year) => policy.rate_schedule[year] ?? []) : Object.values(policy.rate_schedule);
   if (rates.length === 0) return t.policies.noRate;
   const tax = policy.policy_type === "carbon_tax";
   const [low, high] = [Math.min(...rates), Math.max(...rates)].map((rate) => (tax ? formatRate(rate) : formatExact(rate)));
@@ -173,20 +174,25 @@ export const fuelsOf = (policies: Policy[], taxed = true): Fuel[] =>
 export const fuelsText = (fuels: readonly Fuel[]): string => listText(fuels.map((fuel) => t.theFuels[fuel])) || t.noFuel;
 
 /**
- * "Carbon tax, €80 per tonne on motor fuels" or "Energy voucher, amounts × 2". Fuels are only named when some are left
- * out. The values changed in the law are named when `templates` say what they are.
+/**
+ * One text per policy: "Carbon tax, €80 per tonne on motor fuels" or "Energy voucher, amounts × 2". Fuels are only named
+ * when some are left out. The values changed in the law are named when `templates` say what they are. A reform of the
+ * income tax gives them one by one: a list is easier to read.
  */
-export const policiesText = (policies: Policy[], years: Years, templates: Template[] = []): string =>
-  policies.map((policy) => {
+export const policiesValues = (policies: Policy[], years: Years | null, templates: Template[] = []): string[] =>
+  policies.flatMap((policy) => {
     const values = changesText(policy, parametersOf(policy, templates));
-    if (!hasYearlyValues(policy, templates)) return values.join(" · ") || say(policy.name);
+    if (!hasYearlyValues(policy, templates)) return values.length > 0 ? values : [say(policy.name)];
     const only = policy.policy_type === "carbon_tax" && fuelsOf([policy], false).length > 0;
     const unnamed = values.length === 0 && Object.keys(changesOf(policy)).length > 0;
-    return [
+    return [[
       t.policies.withRate(say(policy.name), rateText(policy, years), only ? fuelsText(fuelsOf([policy])) : null),
       ...(unnamed ? [t.policies.otherValues] : values),
-    ].join(" · ");
-  }).join(" + ");
+    ].join(" · ")];
+  });
+
+export const policiesText = (policies: Policy[], years: Years | null, templates: Template[] = []): string =>
+  policiesValues(policies, years, templates).join(isTaxReform(policies) ? " · " : " + ");
 
 /** "Carbon tax" from "carbon tax". */
 export const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);

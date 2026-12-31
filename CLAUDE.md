@@ -12,6 +12,7 @@ Turnkey microsimulation of environmental policies on public data: "given today's
 - Everything else (subsidy, rebate, feebate, vehicle malus, energy aid) is refused with a reason.
 - **Populations** are folders with `data.*` and `recipe.json`: sources, steps, assumptions, checks against published figures. `fr-deciles-2017` (ten average households) and `fr-types-2019` (1,680 types) are compared with published amounts, gaps included (`tests/acceptance/test_published_figures.py`). `fr-foyers-2019` holds 153,761 types of tax households. A script builds `fr-households-2019`, 485,602 lines, outside the repository. A user can also upload a table: `population/table.py` holds its columns, units and refusals. Small tables for tests are in `tests/fixtures/populations/`.
 - **Results** in full or by group: a run keeps every household, or only sums by tenth and up to three columns of the population.
+- **Charts**: seven views of one run, alone or beside others, each with its question in the title, its range, a CSV and an image (`design/charts.md`).
 - **An assistant** such as Claude tries up to 60 combinations of policies in one call, through a local MCP server. Same functions, figures and runs as the screen. How to connect it: `docs/src/content/docs/mcp.mdx`.
 
 ## Where things are
@@ -24,7 +25,7 @@ src/reformlab/
   templates/     policies (carbon_tax/ and tax_benefit.py are simulated), portfolios, sets saved by a user; parameters.py: what a user can change in a policy, one number at a time
   investment/    decisions of households: model.py is the logit over the years, decision.py reads the JSON files
   orchestrator/  year by year run (the core)
-  indicators/    results by group of households: effects, revenue, welfare
+  indicators/    results by group of households: effects, revenue, welfare; views.py makes the table of each chart
   governance/    manifest of each run
   interfaces/    Python API
   server/        FastAPI; mcp.py holds the tools of an assistant, reading.py what they say of a run

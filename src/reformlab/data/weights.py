@@ -129,6 +129,27 @@ def tenths_by(columns: Collection[str]) -> TenthsBy:
     return next((order for name, order in _DIVIDED_BY.items() if name in columns), "income")
 
 
+def sorted_by(table: pa.Table, income: str = "income") -> np.ndarray:
+    """Return what sorts households into tenths: their income by consumption unit or by part, or alone.
+
+    Raises:
+        ValueError: If the consumption units, or the parts, are not above 0 in every row.
+    """
+    incomes = numbers(table, income)
+    divider = next((name for name in _DIVIDED_BY if name in table.column_names), None)
+    if divider is None:
+        return incomes
+    units = numbers(table, divider)
+    if not np.all(np.isfinite(units)) or units.min(initial=1) <= 0:
+        raise ValueError(
+            Text(
+                f"{divider} must be a number above 0 in every row",
+                f"{divider} doit être un nombre supérieur à 0 à chaque ligne",
+            )
+        )
+    return np.asarray(incomes / units)
+
+
 def household_tenths(table: pa.Table, income: str = "income") -> np.ndarray:
     """Return the tenth (1-10) of each household, 1 for the lowest standard of living.
 
@@ -137,18 +158,7 @@ def household_tenths(table: pa.Table, income: str = "income") -> np.ndarray:
     """
     if not table.num_rows:
         return np.array([], dtype=np.int64)
-    incomes = numbers(table, income)
-    if divider := next((name for name in _DIVIDED_BY if name in table.column_names), None):
-        units = numbers(table, divider)
-        if not np.all(np.isfinite(units)) or units.min() <= 0:
-            raise ValueError(
-                Text(
-                    f"{divider} must be a number above 0 in every row",
-                    f"{divider} doit être un nombre supérieur à 0 à chaque ligne",
-                )
-            )
-        incomes = incomes / units
-    return weighted_deciles(incomes, household_weights(table))
+    return weighted_deciles(sorted_by(table, income), household_weights(table))
 
 
 def aggregate_field(table: pa.Table, group_keys: list[str], field: str) -> pa.Table:

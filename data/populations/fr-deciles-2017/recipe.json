@@ -666,6 +666,7 @@
     }
   ],
   "values": {},
+  "averages": true,
   "output": {
     "file": "data.csv",
     "sha256": "a5676a1952ceeae68cd9fa4b1127280915f7b0a80667c27ae5f97005af11cfe9",

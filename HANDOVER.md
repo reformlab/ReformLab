@@ -22,18 +22,18 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 8 | Un écran clair pour une administration | Fait |
 | 8 bis | L'écran en français et en anglais, avec un bouton | Fait |
 | 9 | Une réforme fiscale hors environnement, pour valider la plateforme | Fait |
-| 10 | Chèque énergie, seul ou avec une taxe carbone | Calcul, écran et assistant écrits ; correction des plafonds à rejuger |
-| 10 bis | Un seul cadre de décision : options, barrières, préférences | Étape 1 faite ; étapes 2 et 3 corrigées, à rejuger ; écran en cours |
-| 10 ter | Fabriquer des ménages synthétiques à partir de tableaux agrégés | Étude faite ; chaîne écrite et prouvée sur l'Espagne ; France en cours |
-| 10 quater | Plusieurs graphiques clairs pour un même résultat | Sept vues écrites, à juger |
+| 10 | Chèque énergie, seul ou avec une taxe carbone | Calcul juste ; à l'écran, « coût des chèques » compte aussi le remboursement de la taxe : en correction |
+| 10 bis | Un seul cadre de décision : options, barrières, préférences | Moteur, décisions de l'utilisateur et coût des aides acceptés ; écran et aide à un achat en cours |
+| 10 ter | Fabriquer des ménages synthétiques à partir de tableaux agrégés | Chaîne écrite, prouvée sur l'Espagne ; France refaite (200 000 ménages), refusée pour des hypothèses non dites : en correction |
+| 10 quater | Plusieurs graphiques clairs pour un même résultat | Fait : sept vues, acceptées par le juge |
 | 10 quinquies | Serveur MCP, pour essayer beaucoup de combinaisons | Fait |
-| 11 | Aide à l'achat d'une voiture | En cours |
-| 11 bis | Malus automobile | À faire, selon les données |
-| 12 | Aide à la rénovation (MaPrimeRénov') | À faire |
-| 13 | Une population avec personnes, familles et foyers fiscaux | À faire |
-| 14 | Prestations familiales | À faire |
-| 15 | Aides au logement | À faire |
-| 16 | RSA, puis prime d'activité | À faire |
+| 11 | Aide à l'achat d'une voiture | Acceptée par le juge ; attend le 10 bis pour être intégrée |
+| 11 bis | Malus automobile | Bloqué : le service de l'Agence européenne pour l'environnement était en panne les 30 et 31 décembre 2026. À réessayer |
+| 12 | Aide au chauffage. L'État ne paie plus les pompes à chaleur par MaPrimeRénov' depuis le 10 décembre 2026 : les certificats des fournisseurs d'énergie les remplacent | Juge écrit, calcul en cours |
+| 13 | Une population avec personnes, familles et foyers fiscaux | Table des familles construite, chez le juge ; sa publication est à décider par Lucas |
+| 14 | Prestations familiales | Juge et tolérances fixés avant le calcul (`design/lot-13.md`), à coder après le 13 |
+| 15 | Aides au logement | Chiffres du juge en préparation |
+| 16 | RSA, puis prime d'activité | Chiffres du juge en préparation ; dire si les données ouvertes suffisent |
 
 Un lot à la fois, dans cet ordre. Un lot marqué « Fait » l'est quand cette ligne est dans `master`.
 
@@ -84,7 +84,7 @@ Lucas demande au moins 12 heures de travail sans lui : « si jamais tu es bloqu�
 | Travail | Attend |
 | --- | --- |
 | 8 bis, écran en deux langues ; 9, écran de l'impôt sur le revenu | Faits |
-| OpenFisca version de décembre 2026 (177.1.10) | Fait. Ses montants 2026 sont à comparer aux textes officiels avant le lot 14 |
+| OpenFisca version de décembre 2026 (177.1.10) | Fait. Montants 2026 des prestations comparés aux textes officiels : 118 paramètres, aucun écart (`design/benefits-2026.md`). Un test échoue si une nouvelle version en change un |
 | 10, chèque énergie : calcul | Rien. Son écran attend 8 bis |
 | 10 bis, modèle de décision : étude, puis code | Rien. Son écran attend 10 quater |
 | 10 ter, ménages synthétiques : étude, puis code | 10, qui change les mêmes scripts |
@@ -96,7 +96,11 @@ Lucas demande au moins 12 heures de travail sans lui : « si jamais tu es bloqu�
 
 Un travail bloqué : écrire ici pourquoi, puis passer à un autre de la liste.
 
+**Téléchargements.** Le fichier `robots.txt` de l'INSEE ferme aux programmes ses `.xls`, `.xlsx`, `.csv` et `.zip` ; ceux de data.caf.fr et de data.drees.solidarites-sante.gouv.fr ferment `/api/` et `/explore/dataset/*/download` (lus le 31 décembre 2026). Des agents en ont téléchargé avant de lire cette règle. Depuis, aucun agent n'en prend de nouveau : utiliser les copies déjà là, avec leur date et leur empreinte, ou celles que data.gouv.fr sert lui-même. **À décider par Lucas** : `examples/populations/fr_foyers_2019.py` et `design/lot-13/judge.py` peuvent-ils garder ces téléchargements, quand une personne les lance à la main ?
+
 Le travail en cours de chaque agent est sauvegardé toutes les 20 minutes dans une branche `claude/wip-…` (accord de Lucas). Elles se fusionnent dans la branche de travail quand leur lot est fini. Le cloud n'a pas le droit de supprimer une branche (refus 403) : celles qui ne servent plus restent, à supprimer par Lucas sur GitHub : d'abord `claude/wip-decisions-code`, puis `claude/wip-openfisca`, `claude/wip-decisions`, `claude/wip-corrections-8bis`, `claude/wip-synthetic`. Aucun fichier de données tiré de `fr-households-2019`, même en moyennes, ne part dans le dépôt : ni commit, ni sauvegarde. Ne pas en ouvrir de pull request vers `master`.
+
+**À décider par Lucas : publier `fr-families-2019` ?** Chaque ligne suit une famille du fichier du recensement que l'INSEE publie sous Licence Ouverte 2.0, sans aucun lieu, avec l'âge des parents par tranche de 5 ans, et avec un revenu fabriqué. La licence semble le permettre, mais `fr-households-2019`, semblable, n'est pas publiée. En attendant : script seulement, et la table reste hors du dépôt. **Erreur** : la sauvegarde automatique l'a envoyée le 31 décembre à 02:24 dans `claude/wip-lot-13`, branche publique. Elle n'y est plus depuis 04:30, mais reste dans l'historique de la branche : si la réponse est non, supprimer cette branche.
 
 ### Le juge
 
@@ -108,6 +112,8 @@ Un sous-agent qui n'a pas vu le travail se faire. Lui donner le lot tel qu'écri
 - répondre « accepté » ou « refusé », avec pour chaque défaut le fichier, la ligne et le moyen de le reproduire.
 
 Il ne refuse que pour un chiffre faux, un travail perdu ou une action courante cassée, dans un usage normal. Tout le reste (cas rares, réponses artificiellement lentes, formulations) est une remarque : la corriger si c'est court, sinon la noter ici.
+
+**Écart à la règle des trois refus, le 31 décembre 2026** : les décisions (10 bis) ont eu trois refus, puis ont été acceptées ; le chèque (10) en a eu trois et reste en correction. À chaque fois, une cause nouvelle et courte, corrigée ensuite. Un quatrième refus du chèque : le mettre de côté.
 
 Un juge LLM partage les angles morts de l'auteur. Pour l'économie, l'arbitre final est `tests/acceptance/test_published_figures.py`, pas son avis.
 
@@ -278,6 +284,10 @@ Demande de Lucas du 30 décembre 2026 : « Il faut l'ensemble des politiques pub
 - **Chèque énergie** : deux contrôles échouent sur le prototype (2e et 3e dixièmes). Ils restent écrits comme échecs connus et se lisent à l'écran. Ne pas régler le modèle pour les faire passer.
 - **Malus** : l'ouvrir « non vérifié » (décision 8), dès qu'une donnée ouverte donne les ventes par CO2 et masse. Sans elle, dire à l'écran pourquoi il manque, et ne rien inventer.
 - **Mémoire** : aucune étape au-dessus de 5 Go.
+- **Lot 13, ce que la population doit porter** : mois et année de naissance des enfants (la majoration des allocations familiales passe de 14 à 18 ans pour ceux nés depuis le 1er mars 2012), nombre de personnes qui travaillent, parent isolé, ressources de N-2. Prévoir la place, pour les lots 15 et 16, du loyer, de la zone, du statut du logement, de l'épargne et des revenus de chaque mois.
+- **Lot 14, prêts** : allocations familiales, complément familial, rentrée scolaire, allocation de base de la Paje. Comparer aux totaux de la CNAF **avant** CRDS (`af`, `cf`, `ars`, `paje_base`) : ses fichiers comptent ainsi. Les fiches publiques et les virements aux familles sont après CRDS. En 2019, OpenFisca paie 4,31 € de trop par mois pour les enfants nés avant avril 2018 (Paje) : à corriger ou à annoncer. Compter et annoncer les familles de deux enfants jumeaux : OpenFisca semble leur retirer 76,51 € par mois à tort (lecture de l'article L. 521-3, à confirmer par la Cnaf). Soutien familial hors du lot : la pension alimentaire manque.
+- **Lots 15 et 16** : simuler un mois à partir de juillet 2026, et mettre `departement_experimentation_rsa` à vrai pour tous (la loi lit les revenus d'il y a 4, 3 et 2 mois). Sans cela, la prime d'activité peut être fausse de 25 € par mois.
+- **Année 2027** : ne pas la simuler avant d'avoir lu les deux lois promulguées (budget et sécurité sociale, jugées par le Conseil constitutionnel le 30 décembre 2026). OpenFisca prolonge 2026.
 
 **Fini quand**, pour chaque politique : elle se lance de l'écran, un test sans mock compare le résultat à un chiffre officiel, ou elle est marquée « non vérifiée ».
 
@@ -333,9 +343,9 @@ Choix faits en l'absence de Lucas, à revoir s'il le souhaite :
 
 ### Lot 10 quater. Des graphiques clairs
 
-**Aujourd'hui** : un seul graphique par résultat, l'effet moyen par groupe.
+**Fait** : 8 202 valeurs recalculées par le juge, aucune différence. Jamais essayé : Firefox, Safari, un lecteur d'écran.
 
-**Fini quand** : un même résultat se lit de plusieurs façons : effet moyen en euros ou en part du revenu, gagnants et perdants, dispersion dans un groupe, évolution par année, recettes et dépenses de l'État, deux dimensions croisées. Formes : barres groupées et empilées, nuage de points (un point par ménage ou par type, taille selon le poids), distributions et déciles. Chaque vue répond à une question écrite en titre, dans les deux langues, et se télécharge en image et en CSV.
+**Demandé** : un même résultat se lit de plusieurs façons : effet moyen en euros ou en part du revenu, gagnants et perdants, dispersion dans un groupe, évolution par année, recettes et dépenses de l'État, deux dimensions croisées. Formes : barres groupées et empilées, nuage de points (un point par ménage ou par type, taille selon le poids), distributions et déciles. Chaque vue répond à une question écrite en titre, dans les deux langues, et se télécharge en image et en CSV.
 
 ### Lot 10 quinquies. Serveur MCP
 

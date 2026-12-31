@@ -34,7 +34,7 @@ Essais faits avec OpenFisca-France 175.0.18, la version d'alors. Chaque cas a é
 | **Aides au logement** | Loyer, zone, ressources, famille | `als`, seul, zone 2, loyer 400 : 291,98 = 291,98, avec les paramètres d'OpenFisca |
 | **Prestations familiales** | Nombre et âge des enfants, revenu de N-2 | `af`, 2 enfants : 149,26 ; `ars`, 6-10 ans, 2024 : 418,49 ; `asf`, 2 enfants : 393,68 brut (391,72 net à la main). Justes |
 
-Derniers paramètres présents : avril 2025 pour le RSA, la prime d'activité et la base des allocations familiales. Les montants et réformes de 2026 sont dans [`data.md`](lot-10/data.md), partie 4. La version 177.1.10 d'OpenFisca-France, celle du projet désormais, en a presque tout. Le budget de 2027 a été adopté le 18 décembre 2026, sa promulgation n'a pas été trouvée au 30 : revérifier avant chaque lot.
+Derniers paramètres présents : avril 2025 pour le RSA, la prime d'activité et la base des allocations familiales. Les montants et réformes de 2026 sont dans [`data.md`](lot-10/data.md), partie 4. La version 177.1.10 d'OpenFisca-France, celle du projet désormais, en a presque tout : voir [`benefits-2026.md`](benefits-2026.md). Le budget de 2027 a été adopté le 18 décembre 2026, sa promulgation n'a pas été trouvée au 30 : revérifier avant chaque lot.
 
 ### 1.2 Population, chiffre à comparer, réaction, limites
 

@@ -28,6 +28,7 @@ from reformlab.server.dependencies import (
 from reformlab.server.models import EffectsRequest, IndicatorRequest, IndicatorResponse
 from reformlab.server.routes.indicators import compute_effects, compute_sensitivity, read_investment
 from reformlab.templates.current_law import COMPARISON_POINT
+from reformlab.templates.household_policies import POLICIES
 from reformlab.templates.sensitivity import CENTRAL
 from reformlab.text import Refusal, Text
 
@@ -35,7 +36,8 @@ Answer = dict[str, Any]
 DECILE = "decile"
 EVERYONE = "all"
 # The columns of ``Reading.rows`` that are amounts, with the ends of their ranges
-_AMOUNTS = ("mean_income", "mean_effect", "mean_gain", "mean_loss", "revenue", "spending", "budget")
+_AMOUNTS = ("mean_income", "mean_effect", "mean_gain", "mean_loss", "revenue", "spending", "budget",
+            *(f"paid_{type_}" for type_ in POLICIES))  # fmt: skip
 IN_EUR = {f"{name}{end}" for name in _AMOUNTS for end in ("", "_lowest", "_highest")}
 # Sentences of a run that say how it is computed. The other ones say what it leaves out
 _HOW_IT_IS_COMPUTED = {"emission_factors_source", "household_weights", "income_concept", "tenths"}
@@ -53,12 +55,19 @@ class Reading:
     rows: list[Answer]
     variants: list[Answer]  # one row for each year and value of the inputs, none without a range
     limits: list[str]
+    payments: Mapping[
+        str, str
+    ]  # the columns of what each type of policy pays to households, with their names
 
     def shown(self, year: int) -> tuple[Answer, dict[str, Answer]]:
         """Return the rounded figures of a year: those of the whole country, then those of each group."""
         rows = {row["group"]: row for row in self.rows if row["year"] == year}
         figures = {group: self._figures(row) for group, row in rows.items()}
-        money = {name: _figure(rows[EVERYONE], name, 1e6) for name in ("revenue", "spending", "budget")}
+        whole = rows[EVERYONE]
+        money: Answer = {name: _figure(whole, name, 1e6) for name in ("revenue", "spending", "budget")}
+        if self.payments:
+            each = {name: _figure(whole, column, 1e6) for column, name in self.payments.items()}
+            money["spending_by_policy"] = each
         return figures.pop(EVERYONE) | money, figures
 
     def _figures(self, row: Answer) -> Answer:
@@ -104,8 +113,9 @@ def read(run_id: str, group_by: Sequence[str]) -> Reading:
     limits += [] if by_tenth else english(asked.warnings)
     unit = f"{effects.metadata['unit']}s"
     rows = [{"group": row["group"], "year": row["year"], unit: row.pop("households")} | row for row in rows]
+    payments = {payment["column"]: english(payment["name"]) for payment in effects.metadata["payments"]}
     for row in rows if variants else ():
-        columns = {name: name for name in ("revenue", "spending", "budget")}
+        columns = {name: name for name in ("revenue", "spending", "budget", *payments)}
         if row["group"] == EVERYONE or by_tenth:
             columns["mean_effect"] = f"mean_effect_d{row['group'].replace(EVERYONE, '0')}"
         if row["group"] == EVERYONE:
@@ -140,7 +150,7 @@ def read(run_id: str, group_by: Sequence[str]) -> Reading:
         )
     types = {policy["policy_type"] for policy in metadata.policies}
     limits += _limits(result_of(run_id, cache, store).manifest, recipe_of(metadata.population_id), types)
-    return Reading(run_id, about, rows, variants, limits)
+    return Reading(run_id, about, rows, variants, limits, payments)
 
 
 def _limits(manifest: RunManifest, recipe: Answer, types: set[str]) -> list[str]:
