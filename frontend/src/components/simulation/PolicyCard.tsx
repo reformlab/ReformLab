@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useAppState } from "@/contexts/AppContext";
 import { say, t } from "@/language";
-import { type AidChanges, whyNotDecided } from "@/utils/decisions";
+import { type AidChanges, whyNotAided, whyNotDecided } from "@/utils/decisions";
 import { changesOf, decisionIn, type Fuel, FUELS, fuelsOf, hasYearlyValues, parametersOf, policyText, withChanges } from "@/utils/policies";
 
 interface PolicyCardProps {
@@ -25,7 +25,7 @@ interface PolicyCardProps {
 }
 
 export function PolicyCard({ policy, years, onChange, onRemove }: PolicyCardProps) {
-  const { templates, populations, scenario } = useAppState();
+  const { templates, decisions, populations, scenario } = useAppState();
   // Once, so that the list does not close while the user puts back the last value
   const [startsOpen] = useState(() => Object.keys(changesOf(policy)).length > 0);
   const name = say(policy.name);
@@ -37,7 +37,8 @@ export function PolicyCard({ policy, years, onChange, onRemove }: PolicyCardProp
   const isTax = policy.policy_type === "carbon_tax";
   const parameters = parametersOf(policy, templates);
   const decision = decisionIn(policy, templates);
-  const impossible = decision && whyNotDecided(decision, scenario.populationId, populations);
+  const impossible = decision
+    && (whyNotDecided(decision, scenario.populationId, populations) ?? whyNotAided(decision, changesOf(policy) as AidChanges, decisions, populations));
   const form = parameters.length > 0 ? (
     <ParametersForm
       parameters={parameters}
