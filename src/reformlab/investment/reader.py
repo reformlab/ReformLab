@@ -46,6 +46,7 @@ source and its assumption. Only 0, 1 and conversions of units go without a sourc
 
 - A value whose unit starts with % is read as a share: write 19.2 for 19.2 %.
 - A value that is a share of another one, such as an aid of 30 % of the price, names it in ``percent_of``.
+  A policy that gives euros instead writes ``null`` there.
 - Ten numbers are for the ten tenths of households, from the lowest incomes. One number for each value of a
   column, or for each class, is written ``{"owner": 1000, "tenant": 0}``, with this column in ``by``.
 - An energy is in the unit of its column: ``energy_natural_gas`` in m³ a year, ``energy_heating_fuel``,
@@ -588,7 +589,8 @@ class _Reader:
         self.used.add(name)
         reading, self.place = self.place, ["values", [*self.values].index(name), "value"]
         entry = self.values[name]
-        in_percent = entry["unit"].en.startswith("%") or entry.get("percent_of")
+        # A policy that turns a share of the price into euros says ``percent_of: null``: the unit stays in %
+        in_percent = entry["percent_of"] if "percent_of" in entry else entry["unit"].en.startswith("%")
         value, unit = entry["value"], 100 if in_percent else 1
         if isinstance(value, list):
             value = {str(tenth): amount for tenth, amount in enumerate(value, start=1)}

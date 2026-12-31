@@ -11,7 +11,7 @@ import pyarrow as pa
 import pyarrow.compute as pc
 import pytest
 
-from reformlab.investment import InvestmentRun, read_decision
+from reformlab.investment import InvestmentRun, assumptions_of, read_decision
 from reformlab.templates.current_law import current_law
 from reformlab.text import Refusal
 
@@ -112,6 +112,13 @@ def test_what_is_given_to_some_and_taken_from_others_is_never_netted() -> None:
     assert found["cost_per_more"] == pytest.approx((200 * bought - 300 * 100) / (bought - 100))
 
 
+def test_a_policy_can_give_euros_where_the_law_gives_a_share_of_the_price() -> None:
+    pump = _purchase("pump", 10)
+    pump["values"][-1] |= {"value": 10, "unit": "% of the price", "percent_of": "price"}
+    run = _run([pump], {"pump": {"aid": {"value": 500, "percent_of": None}}}, _FIRST)
+    assert _aid(run, "pump", _FIRST)["cost"] == pytest.approx(1000 * _with_aid(0.1, 200) * 500 - 100 * 300)
+
+
 def test_what_an_aid_brought_is_still_counted_once_nobody_can_receive_it() -> None:
     """The aid is for homes with an old roof, and every roof is new after a year."""
     homes = _HOMES.append_column("roof", pa.array(["old"] * 10))
@@ -137,6 +144,55 @@ def test_what_everybody_does_the_first_year_does_not_stop_the_next_ones() -> Non
     first, last = _aid(run, "roof", _FIRST), _aid(run, "roof", _FIRST + 2)
     assert first["more"] == pytest.approx(1000 * (_with_aid(0.4, 100) - 0.4)) == last["more_so_far"]
     assert last["cost"] == last["more"] == 0
+
+
+def test_an_average_household_only_counts_the_part_of_it_whose_aid_changes() -> None:
+    """Each row is an average home, 30 % with oil and 70 % with gas. The aid becomes 3,000 EUR with oil."""
+    boilers = {
+        "oil": {"share": "oil_homes", "in_the_data": "oil_homes", "burns": []},
+        "pump": {"share": "pump_homes", "in_the_data": "pump_homes", "burns": []},
+        "gas": {"burns": []},
+    }
+    who = {"boiler": ["oil", "gas"]}
+    pump = _purchase("pump", 10, who=who, owned={"column": "boiler", "states": boilers})
+    del pump["start"]
+    pump["options"][1]["sets"] = {"boiler": "pump"}
+    pump["values"] += [_value("oil_homes", 30, "%", "owned"), _value("pump_homes", 0, "%", "owned")]
+    aid = next(one for one in pump["values"] if one["name"] == "aid")
+    with_oil, with_gas = 300, 700
+    # (aid with oil, aid with gas), under the law. A pump is bought by 100 homes out of 1,000
+    for law, by_law in (((0, 0), (0.1, 0.1)), ((0, 1000), _same_mean(0.1, 0.3, 1000))):
+        aid |= {"value": {"oil": law[0], "gas": law[1]}, "by": "boiler"}
+        run = _run([pump], {"pump": {"aid": {"oil": 3000, "gas": 0}}}, _FIRST)
+        found = _aid(run, "pump", _FIRST)
+        oil, gas = _with_aid(by_law[0], 3000), _with_aid(by_law[1], -law[1])
+        assert found["cost"] == pytest.approx(with_oil * oil * 3000 - with_gas * by_law[1] * law[1])
+        assert found["windfall"] == pytest.approx(with_oil * by_law[0] * 3000)
+        assert found["withdrawn"] == pytest.approx(with_gas * gas * law[1])
+
+
+def _same_mean(mean: float, part: float, amount: float) -> tuple[float, float]:
+    """Return the shares of a ``part`` without an aid and of the others with it, from their mean."""
+    low, high = 0.0, mean
+    for _ in range(100):
+        without = (low + high) / 2
+        found = part * without + (1 - part) * _with_aid(without, amount)
+        low, high = (without, high) if found < mean else (low, without)
+    return without, _with_aid(without, amount)
+
+
+def test_a_larger_aid_that_another_purchase_opens_is_in_the_cost_and_the_answer_says_so() -> None:
+    """The aid for a pump is 100 EUR, or 400 EUR with a new roof: no policy changes it. One helps roofs."""
+    pump = _purchase("pump", 20, given=100)
+    aid = next(one for one in pump["values"] if one["name"] == "aid")
+    aid |= {"value": {"no": 100, "yes": 400}, "by": "roof"}
+    roof = _purchase("roof", 10)
+    run = _run([roof, pump], {"roof": {"aid": 1000}}, _FIRST)
+    found = _aid(run, "pump", _FIRST)
+    assert found["cost"] > 0 == found["windfall"] == found["withdrawn"]
+    said = "Quand un achat aidé par une politique, comme un toit neuf, ouvre une aide plus forte"
+    assert any(said in text.fr for text in assumptions_of(run.decisions))
+    assert not any(said in text.fr for text in assumptions_of(run.decisions[:1]))
 
 
 def test_an_aid_for_one_purchase_brings_the_next_one() -> None:

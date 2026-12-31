@@ -334,7 +334,9 @@ def main(folder: Path = FOLDER) -> None:
     complete: Built = replace(built, steps=(*built.steps, made_again(folder)))
     shared = [SOURCES[name] for name in ("E", "F", "S5", "S6", "S7", "S9", "S10", "S12")]
     asked = [source for source in VOUCHER_SOURCES if source.id in ("K", "L", "M", "N", "P")]
-    complete.write(folder, checks, [*shared, *asked], {"not_by": SAYS_LITTLE})
+    # The last warning says what a move of a ceiling is worth: the results show it when a run moves one
+    voucher = {"not_by": SAYS_LITTLE, "precision": complete.description.warnings[-1]}
+    complete.write(folder, checks, [*shared, *asked], voucher)
     print(f"{built.table.num_rows} households written to {folder}")
     for check in json.loads((folder / RECIPE_FILE).read_text(encoding="utf-8"))["checks"]:
         name, gap = check["name"]["en"], check["obtained"] / check["published"] - 1

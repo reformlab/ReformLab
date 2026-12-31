@@ -442,8 +442,8 @@ REFUSED = {
         _also(3, "national.csv", "heating,count\ngas,80\nelectricity,20\n"),
         (
             "national.csv",
-            "contradicts national.csv: 32.8 % of the households",
-            "30 % here, 67.7 % with the rest",
+            "contradicts national.csv: 32.8% of the households",
+            "30% here, 67.7% with the rest",
             "keep the best one only",
         ),
     ),
@@ -498,7 +498,7 @@ REFUSED = {
         _table(
             "tenure_heating.csv", "tenure,heating,count\nowner,gas,60\ntenant,gas,10\ntenant,electricity,30\n"
         ),
-        ("tenure_heating.csv", "groups are not as large", "10 % of the households"),
+        ("tenure_heating.csv", "groups are not as large", "10% of the households"),
     ),
     "a mean at the top under the last limit": (
         _both(_step(2, mean_at_top="top"), _number("top", 29_000)),

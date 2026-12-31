@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import copy
 import csv
 import json
 import sys
@@ -17,6 +18,7 @@ from mcp import Client, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 import reformlab.server.mcp as server
+from reformlab.server import reading
 from reformlab.server.mcp import MAX_COMBINATIONS, mcp
 from tests.assistant import ask
 
@@ -176,23 +178,22 @@ def test_an_energy_voucher_is_tried_with_a_tax_and_says_who_is_entitled() -> Non
     vary = {"tax": [True, False], "voucher.changes.ceiling_4": [11000, 11100]}
     study = _STUDY | {"policies": [_TAX, double], "vary": vary, "group_by": ["decile", "heating"]}
     both, _, alone, higher = ask("simulate", **study)["runs"]
-    assert both["entitled"] == alone["entitled"] == [5_115_368, 4_294_753, 5_512_963]
-    assert higher["entitled"][0] - alone["entitled"][0] == pytest.approx(53_000, rel=0.01)
-    assert (both["budget"][0], alone["budget"][0]) == (5182, -765)
+    assert both["entitled"] == alone["entitled"] == [5_107_156, 4_277_537, 5_518_894]
+    assert higher["entitled"][0] - alone["entitled"][0] == pytest.approx(55_500, rel=0.01)
+    assert (both["budget"][0], alone["budget"][0]) == (5202, -755)
 
     read = ask("read_run", run_id=alone["run_id"], group_by=["decile", "heating"])
     everyone = read["all_households"]["2026"]
     spending, lowest, highest = everyone["spending"]
-    assert spending == 2 * 765 - 1  # every voucher, and not only what the policy adds
-    assert lowest == pytest.approx(2 * 656, abs=2) and highest == pytest.approx(2 * 816, abs=2)
+    assert spending == 2 * 755  # every voucher, and not only what the policy adds
+    assert lowest == pytest.approx(2 * 644, abs=2) and highest == pytest.approx(2 * 809, abs=2)
     assert everyone["revenue"] is None  # no policy of the run is a tax
     entitled = [group["entitled"] for group in read["groups"]["results"].values()]
-    assert sum(entitled) == pytest.approx(5_115_368, abs=30)
+    assert sum(entitled) == pytest.approx(5_107_156, abs=30)
     limits = " ".join(read["limits"])
     assert "The State sent 4.2 million vouchers in 2025" in limits
     assert "do not conclude on who is entitled to it in these groups" in limits
-    assert "73.4 here, 59.9 published" in limits
-    assert "28.6 here, 24.6 in another calculation of ours" in limits
+    assert "74.5 here, 59.9 published" in limits
     for check in ask("explain_run", run_id=alone["run_id"])["checks"]:
         ours = "our calculation" in check["source"]
         assert ("our_other_calculation" in check, "published" in check) == (ours, not ours)
@@ -202,11 +203,24 @@ def test_an_energy_voucher_is_tried_with_a_tax_and_says_who_is_entitled() -> Non
     assert not any("entitled to the energy voucher in 2021" in limit for limit in tax["limits"])
 
 
+def test_a_gap_with_another_calculation_of_ours_is_not_called_published(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    recipe = copy.deepcopy(reading.recipe_of("fr-types-2019"))
+    for check in recipe["checks"]:
+        check["passed"] = False
+    monkeypatch.setattr(reading, "recipe_of", lambda _: recipe)
+    double = {"policy": "energy_voucher", "parameters": {"rate_schedule": 2}}
+    limits = " ".join(ask("simulate", **_STUDY | {"policies": [double]})["limits"])
+    assert "21.8 here, 24.6 in another calculation of ours" in limits
+    assert "74.5 here, 59.9 published" in limits
+
+
 def test_two_columns_are_crossed_and_each_says_the_same_as_alone() -> None:
     run = ask("simulate", **_STUDY)["runs"][0]["run_id"]
     crossed = ask("read_run", run_id=run, group_by=["decile", "heating"])["groups"]["results"]
     alone = ask("read_run", run_id=run, group_by="heating")["groups"]["results"]
-    assert len(crossed) == 30
+    assert len(crossed) == 50
     for heating, group in alone.items():
         parts = [part for name, part in crossed.items() if name.endswith(f", {heating}")]
         households = sum(part["households"] for part in parts)
@@ -300,7 +314,7 @@ def test_a_mistake_is_refused_with_its_reason_before_anything_runs() -> None:
         "It has no argument 'compared_with'": {"compared_with": "none"},
         "start_year: Input should be a valid integer": {"start_year": "soon"},
         "tenths.0: Input should be greater than or equal to 1": {"tenths": [0]},
-        "Start in 2019 or later": {"start_year": 1990, "end_year": 2026},
+        "Start in 2019 or later": {"start_year": 2018, "end_year": 2026},
         "Use one of: carbon_tax, tax_benefit, energy_voucher": {"policies": [{"policy": "vat"}]},
         "Give changes.first_rate": {"policies": [cut]},
         'Write it as {"2026": 44.6}': {"policies": [wrong_rate]},

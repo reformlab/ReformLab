@@ -169,7 +169,7 @@ def test_on_french_households_it_gives_the_cost_its_range_and_its_known_errors(a
     assert spending / entitled == pytest.approx(151.43, rel=0.05)
     assert "4,2 millions de chèques en 2025" in about["take_up"]["text"]["fr"]
     assert about["take_up"]["source"].startswith("Sénat, rapport général n° 156")
-    assert [check["obtained"] for check in about["failed_checks"]] == [74.5, 6.7, 21.2]
+    assert [check["obtained"] for check in about["failed_checks"]] == [74.5, 6.8]
     assert about["failed_checks"][0]["source"]["fr"].startswith("Cour des comptes")
     assert all({"en", "fr"} <= set(check["explanation"]) for check in about["failed_checks"])
 
@@ -181,6 +181,7 @@ def test_on_french_households_it_gives_the_cost_its_range_and_its_known_errors(a
         max(ranges["entitled_households"]) / 1e6,
     ) == pytest.approx((4.28, 5.52), abs=0.01)
     assert (min(ranges["budget"]) / 1e6, max(ranges["budget"]) / 1e6) == pytest.approx((-809, -644), abs=1)
+    assert ranges["spending"] == [-value for value in ranges["budget"]]  # compared with no voucher
     assert len(ranges["variant"]) == 5  # those of the carbon tax change nothing here
 
 
@@ -190,6 +191,17 @@ def test_a_small_rise_of_a_ceiling_helps_the_households_just_above_it(api: TestC
     assert data["winners"][0] == pytest.approx(55_500, rel=0.02)
     assert data["budget"][0] == pytest.approx(-3.21e6, rel=0.02)
     assert data["losers"][0] == 0
+
+
+def test_the_results_say_what_a_move_of_a_ceiling_is_worth(api: TestClient) -> None:
+    def said(**changes: float) -> Any:
+        run = _run(api, "fr-types-2019", _voucher(**changes))
+        return _effects(api, run)["metadata"]["energy_voucher"]["precision"]
+
+    moved = said(ceiling_4=11_100)
+    assert moved["en"].startswith("Energy voucher: a ceiling moved by less than 50 EUR")
+    assert moved in api.get("/api/populations/fr-types-2019").json()["warnings"]
+    assert [said(amount_1_1=300), said(ceiling_4=11_000)] == [None, None]  # no ceiling moves
 
 
 def test_a_ceiling_can_be_raised_far_above_the_law(api: TestClient, table: str) -> None:
@@ -243,4 +255,4 @@ def test_a_tax_at_100_euros_and_doubled_vouchers_on_french_households(api: TestC
     # The tax comes back to the State, less what the vouchers cost more than today
     tax_alone = _effects(api, _run(api, "fr-types-2019", _tax(100)))["data"]["budget"][0]
     assert data["budget"][0] == pytest.approx(tax_alone - 754.9e6, rel=1e-3)
-    assert data["losers"][1] / data["households"][1] == pytest.approx(0.212, abs=0.001)
+    assert data["losers"][1] / data["households"][1] == pytest.approx(0.218, abs=0.001)

@@ -132,12 +132,14 @@ describe("RunEffects", () => {
     render(page());
     expect(await screen.findByText(
       "Aid from the State for what households choose: +€107 M in 2026, from +€104 M to +€111 M. " +
-      "Up to €102 M more goes to households that would choose the same in the same year without this policy.",
+      "Up to €102 M more goes to households that would choose the same in the same year without this policy. " +
+      "The rest of the cost comes from households whose choice changes.",
     )).toBeInTheDocument();
     expect(screen.getByText(
       "Aid from energy suppliers, outside the State budget, for what households choose: -€12 M in 2026, from -€15 M to -€9 M. " +
       "Up to €21 M more goes to households that would choose the same in the same year without this policy. " +
-      "Up to €34 M is taken from households that still choose the same in the same year.",
+      "Up to €34 M is taken from households that still choose the same in the same year. " +
+      "The rest of the cost comes from households whose choice changes.",
     )).toBeInTheDocument();
   });
 

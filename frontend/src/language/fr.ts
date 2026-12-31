@@ -475,6 +475,7 @@ export const fr: Texts = {
     windfall: (amount) =>
       `Jusqu'à ${amount} supplémentaires vont à des ménages qui feraient le même choix la même année sans cette politique.`,
     withdrawn: (amount) => `Jusqu'à ${amount} sont retirés à des ménages qui font malgré tout le même choix la même année.`,
+    changedMind: "Le reste du coût vient des ménages dont le choix change.",
     everyone: "Ensemble des ménages, en moyenne",
     oneTenth: (number, which) => `${ordinal(number)} dixième${which === null ? "" : ` (${which})`}`,
 
