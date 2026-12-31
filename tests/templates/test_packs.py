@@ -45,6 +45,11 @@ _SHIPPED: dict[str, tuple[str, type[PolicyParameters], dict[str, Any]]] = {
         PurchaseAidParameters,
         {"decision": "solar_panels", "changes": {"small_aid": 1000, "large_aid": 1000}},
     ),
+    "bonus-malus-next-car": (
+        "purchase_aid",
+        PurchaseAidParameters,
+        {"decision": "next_car"},
+    ),
     "energy-voucher-france": (
         "energy_voucher",
         EnergyVoucherParameters,
