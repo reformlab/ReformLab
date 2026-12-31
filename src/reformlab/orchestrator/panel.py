@@ -95,6 +95,13 @@ _MEANINGS = {
         "Box of the tax declaration that gives a half part",
         "Case de la déclaration de revenus qui donne une demi-part",
     ),
+    "tax_income_of_home": Text(
+        "Reference tax income of all the persons of the home",
+        "Revenu fiscal de référence de toutes les personnes du logement",
+    ),
+    "tax_income_per_part": Text(
+        "Reference tax income of the home by tax part", "Revenu fiscal de référence du logement par part"
+    ),
     "overseas_reduction": Text(
         "Lives overseas: 30 or 40% off the tax", "Réside outre-mer : 30 ou 40 % d'impôt en moins"
     ),

@@ -14,11 +14,11 @@ import { getGroupColumns } from "@/api/runs";
 import type { Decision, InvestmentParameter, Problem } from "@/api/types";
 import { Conditions } from "@/components/decisions/Conditions";
 import { ValueInput } from "@/components/decisions/ValueInput";
+import { RangeInputs } from "@/components/rules/RangeInputs";
 import { ErrorAlert } from "@/components/simulation/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { NumberInput } from "@/components/ui/number-input";
 import { Question } from "@/components/ui/question";
 import { Select } from "@/components/ui/select";
 import { useAppState } from "@/contexts/AppContext";
@@ -30,8 +30,8 @@ import { askedFirst, eachDecision } from "@/utils/decisions";
 import { describeError } from "@/utils/errors";
 import { withDraft } from "@/utils/scenario";
 import {
-  behind, copyOf, type Draft, emptyDecision, type End, type Field, FIELDS, type Form, formKey, isComplete, newId, ownColumns, rangeEnd,
-  readFile, sent, type Start, takenBefore, withField, withNamedOption, withOption, withoutOption, withRangeEnd, withValue,
+  behind, copyOf, type Draft, emptyDecision, type Field, FIELDS, type Form, formKey, isComplete, newId, ownColumns, rangeEnd,
+  readFile, sent, type Start, takenBefore, withField, withNamedOption, withOption, withoutOption, withValue,
   type WrittenValue,
 } from "@/utils/written-decision";
 
@@ -278,10 +278,6 @@ function ValueFields({ draft, value, columns, opened, label, signed, onChange }:
   const both = typeof value.unit === "string" ? { en: value.unit, fr: value.unit } : value.unit;
   const parameter = { ...value, unit: both } as unknown as InvestmentParameter;
   const single = value.value === null || typeof value.value === "number";
-  const end = (which: End, title: string) => (
-    <NumberInput label={t.editor.range(label, title)} optional signed={signed} className="w-16" value={rangeEnd(draft, name, which)}
-      onChange={(number) => { onChange(withRangeEnd(draft, name, which, number)); }} />
-  );
   return (
     <div className="grid grid-cols-1 gap-x-3 gap-y-1 sm:grid-cols-[12rem_minmax(0,1fr)]">
       <p className="pt-1 font-medium text-slate-900">{label}</p>
@@ -293,11 +289,7 @@ function ValueFields({ draft, value, columns, opened, label, signed, onChange }:
               const source = value.source === opened?.source && say(value.source) !== t.editor.noSource ? "" : value.source;
               onChange(withValue(draft, name, { value: amount.value, source, by: amount.by || undefined }));
             }} />
-          {single ? (
-            <span className="flex flex-wrap items-center gap-1 text-slate-600">
-              {t.editor.rangeFrom} {end("low", t.editor.lowest)} {t.editor.rangeTo} {end("high", t.editor.highest)}
-            </span>
-          ) : null}
+          {single ? <RangeInputs of={draft} name={name} label={label} signed={signed} onChange={onChange} /> : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Input aria-label={t.editor.sourceOf(label)} placeholder={t.editor.source} aria-invalid={say(value.source) === ""} value={say(value.source)}

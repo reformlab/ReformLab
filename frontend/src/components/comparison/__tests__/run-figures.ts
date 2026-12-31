@@ -52,6 +52,7 @@ export function effectsOf({
       policy_types: comparedWith === "tax_law" ? ["tax_benefit"] : policyTypes,
       policy_names: policyTypes.map((type) => type.replace("_", " ")),
       payments: [],
+      counts: [],
       law_names: policyTypes.map((type) => `the ${type.replace("_", " ")} of today`),
       compared_with: comparedWith,
       energy_voucher: null,

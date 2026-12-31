@@ -40,8 +40,14 @@ interface Variant {
   set: Record<string, Numbers>;
 }
 
-/** Whose values are accepted in each column. Another condition than a list is only kept. */
+/** For each column, the values accepted or limits. */
 export type Condition = Record<string, unknown>;
+
+/** What has numbers with a name, and other possible values for them: a decision, or the rules of a policy. */
+export interface Ranged {
+  values?: { name: string; label?: Written; source?: Written; value?: unknown }[];
+  variants?: Variant[];
+}
 
 export interface Draft extends WrittenDecision {
   who?: Condition;
@@ -200,7 +206,7 @@ export const withValue = (draft: Draft, name: string, change: Partial<WrittenVal
 export type End = "low" | "high";
 
 /** The variant that only changes this value, below or above. */
-function variantOf({ values, variants = [] }: Draft, name: string, end: End): Variant | undefined {
+function variantOf({ values = [], variants = [] }: Ranged, name: string, end: End): Variant | undefined {
   const central = values.find((value) => value.name === name)?.value;
   return variants.find((variant) => {
     const other = variant.set[name];
@@ -211,14 +217,14 @@ function variantOf({ values, variants = [] }: Draft, name: string, end: End): Va
 }
 
 /** The lowest or the highest number of the range. Undefined when there is none. */
-export const rangeEnd = (draft: Draft, name: string, end: End): number | null | undefined =>
+export const rangeEnd = (draft: Ranged, name: string, end: End): number | null | undefined =>
   variantOf(draft, name, end)?.set[name] as number | null | undefined;
 
-export function withRangeEnd(draft: Draft, name: string, end: End, number: number | null | undefined): Draft {
+export function withRangeEnd<Some extends Ranged>(draft: Some, name: string, end: End, number: number | null | undefined): Some {
   const variants = draft.variants ?? [];
   const known = variantOf(draft, name, end);
-  const value = draft.values.find((one) => one.name === name)!;
-  const label = (end === "low" ? t.editor.lowerValue : t.editor.higherValue)(say(value.label));
+  const value = (draft.values ?? []).find((one) => one.name === name)!;
+  const label = (end === "low" ? t.editor.lowerValue : t.editor.higherValue)(say(value.label ?? name));
   const made = { ...(known ?? { name: `${name}_${end}`, label, source: value.source || t.editor.noSource }), set: { [name]: number ?? null } };
   const others = variants.filter((variant) => variant !== known);
   return { ...draft, variants: number === undefined ? others : known ? variants.map((variant) => (variant === known ? made : variant)) : [...others, made] };

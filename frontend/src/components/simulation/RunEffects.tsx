@@ -25,7 +25,8 @@ import { RunViews } from "@/components/simulation/RunViews";
 import { FIRST_CHOICE } from "@/components/simulation/views";
 import { Source } from "@/components/population/Source";
 import { Select } from "@/components/ui/select";
-import { say, t } from "@/language";
+import { say, t, textsOf } from "@/language";
+import { uncapital } from "@/utils/decisions";
 import { reasonOf } from "@/utils/errors";
 import { formatCount, formatExact, formatNumber, formatPercent, formatTotal } from "@/utils/formatters";
 import { kindsOf, onlyAids } from "@/utils/policies";
@@ -95,6 +96,10 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
   const households = data.households[first];
   const [revenue, entitled] = [data.revenue[first], data.entitled?.[first] ?? null];
   const budget = metadata.compared_with !== "none" && metadata.weighted ? data.budget[first] : null;
+  /** Those who claim an aid are not said when they are all of those who can. */
+  const counted = metadata.counts
+    .map(({ column, name }) => ({ column, name, value: (data as Record<string, (number | null)[]>)[column][first] ?? 0 }))
+    .filter(({ value }, i, all) => i === 0 || value !== all[i - 1].value);
   const average: KeyFigure[] = everyone
     ? [{ label: words.everyone, column: "mean_effect_d0", value: everyone.effect, format: signed }]
     : [];
@@ -114,6 +119,10 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
     ...(budget === null ? [] : [{
       label: words.budget, column: "budget" as const, value: budget, format: signedTotal,
     }]),
+    ...counted.map(({ column, name, value }) => ({
+      label: `${textsOf(metadata.unit).rules.households} ${uncapital(say(name))}`,
+      column: column as RangeColumn, value, format: formatCount,
+    })),
     ...(entitled === null ? [] : [{
       label: t.voucher.entitled, column: "entitled_households" as const, value: entitled, format: formatCount,
     }]),

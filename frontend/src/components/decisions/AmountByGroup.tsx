@@ -8,8 +8,8 @@
 import type { ReactNode } from "react";
 
 import type { Numbers } from "@/api/types";
+import { type Choice, Choices } from "@/components/decisions/Choices";
 import { NumberInput } from "@/components/ui/number-input";
-import { Select } from "@/components/ui/select";
 import { t } from "@/language";
 import type { Column } from "@/utils/columns";
 import { mapped, uncapital } from "@/utils/decisions";
@@ -28,13 +28,18 @@ interface AmountByGroupProps {
   /** A sign that can be typed with the number. */
   sign?: "€" | "%";
   signed?: boolean;
+  /** What it can be instead of a number typed here, such as a column that holds numbers. */
+  more?: Choice[];
+  onMore?: (key: string) => void;
+  /** Whether the list of forms is only an arrow while the number is the same for all. */
+  narrow?: boolean;
   onChange: (value: Numbers, by: string) => void;
 }
 
 const firstOf = (value: Numbers): number | null =>
   (value !== null && typeof value === "object" ? Object.values(value)[0] ?? null : value);
 
-export function AmountByGroup({ label, value, by, columns, unit, sign, signed, onChange }: AmountByGroupProps) {
+export function AmountByGroup({ label, value, by, columns, unit, sign, signed, more = [], onMore, narrow, onChange }: AmountByGroupProps) {
   const groups = value !== null && typeof value === "object" && !Array.isArray(value) ? Object.keys(value) : null;
   const form = Array.isArray(value) ? TENTHS : groups ? by || YEARS : ALL;
   const column = columns.find(({ name }) => name === form);
@@ -48,7 +53,8 @@ export function AmountByGroup({ label, value, by, columns, unit, sign, signed, o
   ];
   const changeForm = (next: string) => {
     const first = firstOf(value);
-    if (next === ALL) onChange(first, "");
+    if (more.some(({ key }) => key === next)) onMore?.(next);
+    else if (next === ALL) onChange(first, "");
     else if (next === TENTHS) onChange(Array.from({ length: 10 }, () => first), "");
     else onChange(Object.fromEntries(columns.find(({ name }) => name === next)!.values.map((group) => [String(group.value), first])), next);
   };
@@ -56,14 +62,9 @@ export function AmountByGroup({ label, value, by, columns, unit, sign, signed, o
     <NumberInput label={name} value={number} unit={sign} signed={signed} className="w-20" onChange={(next = null) => { change(next); }} />
   );
   const forWhom = (
-    <Select
-      className="h-7 w-auto max-w-full px-1 text-xs"
-      aria-label={t.decisions.whoGets(label)}
-      value={form}
-      onChange={(event) => { changeForm(event.target.value); }}
-    >
-      {forms.map(({ key, name }) => <option key={key} value={key}>{name}</option>)}
-    </Select>
+    <Choices label={t.decisions.whoGets(label)} value={form} choices={[...forms, ...more]} narrow={narrow && form === ALL} onChange={changeForm}
+      // The longest of the other choices would make it too wide to stay beside the number
+      className={more.length > 0 ? "max-w-44" : undefined} />
   );
 
   if (value === null || typeof value === "number") {

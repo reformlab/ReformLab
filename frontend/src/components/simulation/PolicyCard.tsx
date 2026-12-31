@@ -8,13 +8,16 @@ import { Trash2 } from "lucide-react";
 import type { Policy } from "@/api/types";
 import { Source } from "@/components/population/Source";
 import { DecisionTable } from "@/components/decisions/DecisionTable";
+import { TransferForm } from "@/components/rules/TransferForm";
 import { ParametersForm } from "@/components/simulation/ParametersForm";
 import { RateEditor } from "@/components/simulation/RateEditor";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { useAppState } from "@/contexts/AppContext";
 import { say, t } from "@/language";
 import { type AidChanges, whyNotAided, whyNotDecided } from "@/utils/decisions";
+import { isTransfer } from "@/utils/rules";
 import { changesOf, decisionIn, type Fuel, FUELS, fuelsOf, hasYearlyValues, parametersOf, policyText, withChanges } from "@/utils/policies";
 import { whyNoDecision } from "@/utils/scenario";
 
@@ -41,7 +44,8 @@ export function PolicyCard({ policy, years, onChange, onRemove }: PolicyCardProp
   const noDecision = whyNoDecision(policy, scenario, decisions);
   const impossible = decision
     && (whyNotDecided(decision, scenario.populationId, populations) ?? whyNotAided(decision, changesOf(policy) as AidChanges, decisions, populations));
-  const form = parameters.length > 0 ? (
+  const written = isTransfer(policy);
+  const form = written ? <TransferForm policy={policy} years={years} onChange={onChange} /> : parameters.length > 0 ? (
     <ParametersForm
       parameters={parameters}
       changes={changesOf(policy)}
@@ -60,7 +64,10 @@ export function PolicyCard({ policy, years, onChange, onRemove }: PolicyCardProp
   return (
     <article aria-label={name} className="space-y-3 rounded-lg border border-slate-200 bg-white p-3">
       <div className="flex items-start justify-between gap-2">
-        <h3 className="text-sm font-semibold text-slate-900">{name}</h3>
+        {written ? (
+          // Its rules are the user's own: the name of the example would soon be wrong
+          <Input aria-label={t.rules.name} className="h-7 font-semibold" value={name} onChange={(event) => { onChange({ ...policy, name: event.target.value }); }} />
+        ) : <h3 className="text-sm font-semibold text-slate-900">{name}</h3>}
         <Button variant="ghost" size="sm" className="-my-1.5" aria-label={t.policies.removeOne(name)} title={t.policies.remove} onClick={onRemove}>
           <Trash2 className="h-3.5 w-3.5 text-red-600" />
         </Button>
