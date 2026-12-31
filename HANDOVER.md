@@ -22,9 +22,9 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 8 | Un écran clair pour une administration | Fait |
 | 8 bis | L'écran en français et en anglais, avec un bouton | Fait |
 | 9 | Une réforme fiscale hors environnement, pour valider la plateforme | Fait |
-| 10 | Chèque énergie, seul ou avec une taxe carbone | Calcul juste ; à l'écran, « coût des chèques » compte aussi le remboursement de la taxe : en correction |
-| 10 bis | Un seul cadre de décision : options, barrières, préférences | Moteur, décisions de l'utilisateur et coût des aides acceptés ; écran et aide à un achat en cours |
-| 10 ter | Fabriquer des ménages synthétiques à partir de tableaux agrégés | Chaîne écrite, prouvée sur l'Espagne ; France refaite (200 000 ménages), refusée pour des hypothèses non dites : en correction |
+| 10 | Chèque énergie, seul ou avec une taxe carbone | Corrigé : ce que chaque politique verse a sa ligne. Dernière lecture du juge en cours |
+| 10 bis | Un seul cadre de décision : options, barrières, préférences | Moteur accepté, avec l'aide à un achat comme politique et qui la reçoit ; écran en cours |
+| 10 ter | Fabriquer des ménages synthétiques à partir de tableaux agrégés | Chaîne, page d'aide et `fr-types-2019` refaite (200 000 ménages) acceptées. En cours : la France détaillée, script seulement. Reste : la fabriquer depuis l'écran |
 | 10 quater | Plusieurs graphiques clairs pour un même résultat | Fait : sept vues, acceptées par le juge |
 | 10 quinquies | Serveur MCP, pour essayer beaucoup de combinaisons | Fait |
 | 11 | Aide à l'achat d'une voiture | Acceptée par le juge ; attend le 10 bis pour être intégrée |
@@ -32,8 +32,9 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 12 | Aide au chauffage. L'État ne paie plus les pompes à chaleur par MaPrimeRénov' depuis le 10 décembre 2026 : les certificats des fournisseurs d'énergie les remplacent | Juge écrit, calcul en cours |
 | 13 | Une population avec personnes, familles et foyers fiscaux | Table des familles refusée au premier tour pour un chiffre de l'INSEE mal lu (la table est saine), en correction ; sa publication est à décider par Lucas |
 | 14 | Prestations familiales | Juge et tolérances fixés avant le calcul (`design/lot-13.md`), à coder après le 13 |
-| 15 | Aides au logement | Chiffres du juge en préparation |
-| 16 | RSA, puis prime d'activité | Chiffres du juge en préparation ; dire si les données ouvertes suffisent |
+| 15 | Aides au logement | Étudié (`design/lot-15.md`) : à tenter quand la population a tous les ménages, le statut du logement et assez de ménages pauvres |
+| 16 | RSA, puis prime d'activité | Étudié (`design/lot-15.md`) : les données ouvertes ne suffisent pas pour un total. À la place, le lot 17 |
+| 17 | Familles types : l'utilisateur décrit une famille et lit ses droits avant et après une réforme, pour toutes les prestations d'OpenFisca. Aucune population à fabriquer | À concevoir, puis à coder |
 
 Un lot à la fois, dans cet ordre. Un lot marqué « Fait » l'est quand cette ligne est dans `master`.
 
@@ -96,7 +97,7 @@ Lucas demande au moins 12 heures de travail sans lui : « si jamais tu es bloqu�
 
 Un travail bloqué : écrire ici pourquoi, puis passer à un autre de la liste.
 
-**Téléchargements.** Le fichier `robots.txt` de l'INSEE ferme aux programmes ses `.xls`, `.xlsx`, `.csv` et `.zip` ; ceux de data.caf.fr et de data.drees.solidarites-sante.gouv.fr ferment `/api/` et `/explore/dataset/*/download` ; celui de static.data.gouv.fr ferme `/resources`, donc aussi les copies que data.gouv.fr sert lui-même (lus le 31 décembre 2026). Des agents en ont téléchargé avant de lire cette règle. Depuis, aucun agent n'en prend de nouveau : utiliser les copies déjà là, avec leur date et leur empreinte. Le contrôle hebdomadaire des sources lit ces règles et s'y tient. **À décider par Lucas** : `examples/populations/fr_foyers_2019.py`, `census_2020_tax_households.py` et `design/lot-13/judge.py` peuvent-ils garder ces téléchargements, quand une personne les lance à la main ?
+**Téléchargements.** Le fichier `robots.txt` de l'INSEE ferme aux programmes ses `.xls`, `.xlsx`, `.csv` et `.zip` ; ceux de data.caf.fr et de data.drees.solidarites-sante.gouv.fr ferment `/api/` et `/explore/dataset/*/download` ; celui de static.data.gouv.fr ferme `/resources`, donc aussi les copies que data.gouv.fr sert lui-même (lus le 31 décembre 2026). Des agents en ont téléchargé avant de lire cette règle. Depuis, aucun agent n'en prend de nouveau : utiliser les copies déjà là, avec leur date et leur empreinte. Le contrôle hebdomadaire des sources lit ces règles et s'y tient. **À décider par Lucas** : `examples/populations/fr_foyers_2019.py`, `census_2020_tax_households.py`, `design/lot-13/judge.py` et `design/lot-15/judge.py` (option `--download`) peuvent-ils garder ces téléchargements, quand une personne les lance à la main ? Et une personne peut-elle télécharger la *Base tous salariés* 2019 de l'INSEE (55 Mo, un `.zip`) ? Elle donnerait les mois sans salaire qu'il faut pour le RSA.
 
 Le travail en cours de chaque agent est sauvegardé toutes les 20 minutes dans une branche `claude/wip-…` (accord de Lucas). Elles se fusionnent dans la branche de travail quand leur lot est fini. Le cloud n'a pas le droit de supprimer une branche (refus 403) : celles qui ne servent plus restent, à supprimer par Lucas sur GitHub : d'abord `claude/wip-decisions-code`, puis `claude/wip-openfisca`, `claude/wip-decisions`, `claude/wip-corrections-8bis`, `claude/wip-synthetic`. Aucun fichier de données tiré de `fr-households-2019`, même en moyennes, ne part dans le dépôt : ni commit, ni sauvegarde. Ne pas en ouvrir de pull request vers `master`.
 
