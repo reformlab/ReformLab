@@ -1,23 +1,23 @@
 # Lots 10 et suivants : toutes les politiques publiques, l'environnement d'abord
 
-Étude du 30 décembre 2026. Aucun code du produit n'est écrit. Les prototypes tournent sur de vrais fichiers et se relancent (section 7). [`lot-10/`](lot-10/) les garde, avec leurs résultats, le journal (ordre des choix, des tolérances et des résultats) et la liste des fichiers ouverts. Ce sont des essais, pas du code du produit : chaque lot supprime ceux qu'il remplace.
+Étude du 30 décembre 2026. **Le lot 10 est écrit, écran compris** : la section 5.8 dit ce qui a été fait et ce qui diffère de l'étude. Les autres lots sont à faire. [`lot-10/`](lot-10/) garde les essais que le produit n'a pas encore remplacés, le journal (ordre des choix, des tolérances et des résultats), les [données trouvées pour les lots suivants](lot-10/data.md) et la liste des fichiers ouverts.
 
 **En dix lignes**
 
 1. Le premier lot est le **chèque énergie** : règle simple, chiffres officiels solides, aucune réaction à supposer, et il complète la taxe carbone.
-2. Le prototype trouve **5,20 M de ménages et 783 M€** pour la campagne 2021 en métropole ; l'officiel donne environ 5,62 M et 831 M€. Nombre, total, moyenne, tranches et tailles : dans les tolérances fixées avant.
+2. Le modèle trouve **5,20 M de ménages et 783 M€** pour la campagne 2021 en métropole ; l'officiel donne environ 5,62 M et 831 M€. Nombre, total, moyenne, tranches et tailles : dans les tolérances fixées avant.
 3. **Deux contrôles échouent** : la part couverte des 2e et 3e dixièmes (73 % contre 60 %, 7 % contre 20 %). La cause probable est connue, elle n'est pas corrigée.
 4. **La règle a changé en 2025** : le droit se juge au foyer fiscal du titulaire du contrat, plus au ménage. OpenFisca ne le sait pas. Le projet calcule donc le chèque lui-même.
 5. Une taxe carbone et un chèque s'additionnent **déjà** avec le code actuel. Il manque une chose : comparer à la loi en vigueur de chaque politique, pas seulement de la taxe carbone.
 6. **Un seul tronc de population** (les logements du recensement, avec personnes et foyers), et des vues faites à partir de lui. On ajoute des colonnes à `fr-types-2019` et `fr-households-2019`, on ne crée pas une population par politique.
 7. `rebate`, `feebate`, `subsidy`, `vehicle_malus` et `energy_poverty_aid` disparaissent. Trois types les remplacent : `energy_voucher`, `car_purchase`, `renovation_aid`. Les prestations passent par `tax_benefit`.
-8. **Voitures** : le logit actuel, sans bonus, perd 17,7 % des électriques neuves (IPP : 18,9 %). Il ne peut pas calculer un malus : aucune donnée ouverte trouvée ne donne les ventes par CO2, masse et revenu.
-9. **Rénovation** : les aides par dixième et par type de travaux sont publiées. Un chiffrage à nombre de dossiers constant est honnête, pas une prévision de dossiers.
-10. **Prestations** : OpenFisca les calcule bien cas par cas. Sur la population, seules les prestations familiales sous forme annuelle tombent près des chiffres. RSA, prime d'activité et logement resteront « non vérifiés » tant qu'il n'y a ni mois, ni loyers, ni non-recours.
+8. **Voitures** : le logit actuel, sans bonus, perd 17,7 % des électriques neuves (IPP : 18,9 %). Il ne peut pas calculer un malus : aucune donnée ouverte trouvée ne donne les ventes par CO2, masse et revenu. La seule source connue était en panne le 30 décembre.
+9. **Rénovation** : les aides par dixième et par type de travaux sont publiées. Un chiffrage à nombre de dossiers constant est honnête, pas une prévision de dossiers. Seuls 22,5 à 30 % des gestes aidés en 2024 le sont encore en 2026.
+10. **Prestations** : OpenFisca les calcule bien cas par cas. Sur la population, seules les prestations familiales sous forme annuelle tombent près des chiffres. RSA, prime d'activité et logement resteront « non vérifiés » tant qu'il n'y a ni mois, ni loyers, ni non-recours. Des loyers ouverts existent : voir [`data.md`](lot-10/data.md).
 
 ## 1. Les politiques, une par une
 
-OpenFisca-France 175.0.18, installé dans la copie du lot 9. Chaque cas a été calculé à la main **avant** l'appel (`proto/of_cases.py`).
+Essais faits avec OpenFisca-France 175.0.18, la version d'alors. Chaque cas a été calculé à la main **avant** l'appel (`lot-10/of_cases.py`).
 
 ### 1.1 Règle et moteur
 
@@ -32,7 +32,7 @@ OpenFisca-France 175.0.18, installé dans la copie du lot 9. Chaque cas a été 
 | **Aides au logement** | Loyer, zone, ressources, famille | `als`, seul, zone 2, loyer 400 : 291,98 = 291,98, avec les paramètres d'OpenFisca |
 | **Prestations familiales** | Nombre et âge des enfants, revenu de N-2 | `af`, 2 enfants : 149,26 ; `ars`, 6-10 ans, 2024 : 418,49 ; `asf`, 2 enfants : 393,68 brut (391,72 net à la main). Justes |
 
-Derniers paramètres présents : avril 2025 pour le RSA, la prime d'activité et la base des allocations familiales. **Les montants d'avril 2026 et les réformes de 2026 n'y sont pas** ; je n'ai pas cherché lesquelles ont été votées. À vérifier avant ces lots.
+Derniers paramètres présents : avril 2025 pour le RSA, la prime d'activité et la base des allocations familiales. Les montants et réformes de 2026 sont dans [`data.md`](lot-10/data.md), partie 4. La version 177.1.10 d'OpenFisca-France, celle du projet désormais, en a presque tout. Le budget de 2027 a été adopté le 18 décembre 2026, sa promulgation n'a pas été trouvée au 30 : revérifier avant chaque lot.
 
 ### 1.2 Population, chiffre à comparer, réaction, limites
 
@@ -65,7 +65,7 @@ Leurs montants sont inventés et le serveur les refuse. **Les supprimer tous les
 
 **Réponse : un tronc commun, et des vues de ce tronc.**
 
-Le tronc est la table des **logements du recensement 2020** : type de famille, âge, occupation, personnes, UC, nombre de foyers fiscaux, personnes du foyer de référence, actifs, voitures. Le prototype la construit : **60 456 types, 29,45 M de logements en métropole, 50 s, 3,9 Go**, à partir d'un fichier de 533 Mo que chacun télécharge. Les revenus viennent des neuf déciles Filosofi de chaque type, âge, occupation et taille : calage à 0,07 point près.
+Le tronc est la table des **logements du recensement 2020** : type de famille, âge, occupation, personnes, UC, nombre de foyers fiscaux, personnes du foyer de référence, actifs, voitures. `census_2020_tax_households.py` la construit : **22 962 lignes, 28,85 M de logements en métropole sans les étudiants seuls, 28 s, 3,4 Go**, à partir d'un fichier de 533 Mo que chacun télécharge. Elle est dans le dépôt, 76 Ko, sans les voitures ni les étudiants seuls. Les revenus viennent des neuf déciles Filosofi de chaque type, âge, occupation et taille : calage à 0,07 point près.
 
 | Vue | Contenu | Dans le dépôt | Sert à |
 |---|---|---|---|
@@ -76,7 +76,7 @@ Le tronc est la table des **logements du recensement 2020** : type de famille, �
 
 ### Essai de l'assemblage
 
-Droit au chèque rattaché à l'énergie, règle de 2021, revenus de 2019. Tolérance fixée avant : 2 % du calcul direct.
+**Ces essais sont ceux de l'étude. Les chiffres du produit sont en 5.8.** Droit au chèque rattaché à l'énergie, règle de 2021, revenus de 2019. Tolérance fixée avant : 2 % du calcul direct.
 
 | Façon | Lignes | Ménages aidés contre calcul direct | Taxe carbone | Perdants, D1 / D2 |
 |---|---|---|---|---|
@@ -108,7 +108,7 @@ Un script commun au recensement (il remplace la moitié de `census_2020_tax_hous
 
 **Règle unique** : l'effet d'un ensemble de politiques est la somme, pour chaque ménage, de (revenu avec la politique) moins (revenu avec la loi en vigueur **du même type de politique**). Une politique absente de l'ensemble ne change pas, donc ne compte pas.
 
-`policy_set_step` et `add_up` (`orchestrator/steps.py`) le font déjà. Vérifié sans toucher au code (`proto/together.py`) sur les 485 602 lignes : l'écart entre l'effet total et la somme des deux effets est de 3 × 10⁻¹¹ €, en 0,5 s.
+`policy_set_step` et `add_up` (`orchestrator/steps.py`) le font déjà. Vérifié sans toucher au code sur les 485 602 lignes : l'écart entre l'effet total et la somme des deux effets est de 3 × 10⁻¹¹ €, en 0,5 s.
 
 **Illustration** : taxe carbone de 44,6 à 100 €/t et chèque doublé, sans réaction des ménages, règle de 2021. Ce n'est pas une prévision.
 
@@ -144,7 +144,7 @@ Tant que le lot 13 n'est pas fait, l'étape 1 et l'étape 2 ne vivent pas sur la
 
 Par dixième, sans tirage : la part des voitures neuves ou d'occasion qui sont électriques, et la part des logements au gaz qui le quittent. Un coût déplace cette part selon une sensibilité par dixième (`investment.json`). **Un bonus est un coût en moins : le modèle sait déjà le lire.**
 
-Essai (`proto/bonus.py`), tolérance de 5 points fixée avant : supprimer le bonus moyen de 2022 (502 M€ / 93 400 = 5 375 €).
+Essai (`lot-10/bonus.py`), tolérance de 5 points fixée avant : supprimer le bonus moyen de 2022 (502 M€ / 93 400 = 5 375 €).
 
 | | IPP 2026 | Modèle actuel | Avec les sensibilités de Malgouyres et al. |
 |---|---|---|---|
@@ -156,7 +156,7 @@ Contrôle **en partie circulaire** : les sensibilités viennent du même chapitr
 
 | Manque | Source ouverte ? |
 |---|---|
-| Ventes de voitures neuves par CO2 **et** masse | Base de l'Agence européenne pour l'environnement : **site en panne le 30/12/2026, non ouvert**. À réessayer d'abord : elle décide du lot |
+| Ventes de voitures neuves par CO2 **et** masse | Base de l'Agence européenne pour l'environnement : page ouverte, **données en panne le 30/12/2026** (503, deux essais), sans copie officielle trouvée. À réessayer d'abord : elle décide du lot |
 | Ventes par CO2 **et** revenu | Rien trouvé. L'IPP utilise des données non publiques |
 | Prix, CO2, masse par modèle | Oui : ADEME Car Labelling, 3 604 modèles, licence ouverte |
 | Travaux par type, coût, aide | Oui : SDES 2024, tableau 7. Pompe air/eau : 64 800 gestes, 14 900 € de travaux, 3 600 € d'aide |
@@ -180,7 +180,7 @@ Repères pour MaPrimeRénov' par geste, 2024 (SDES, tableau 6 ; parts des dossie
 | MaPrimeRénov' : ce que coûterait un autre barème **pour les dossiers de 2024** | Le nombre de dossiers après réforme |
 | Qui a droit à MaPrimeRénov' (propriétaires sous les plafonds) | « X % des ménages y gagnent » : très peu en demandent une |
 
-MaPrimeRénov' par geste **change souvent** : la page de septembre 2026 ne liste plus, en métropole, que pompes à chaleur, réseau de chaleur, cuve à fioul et audit. Les dossiers de 2024 comptent aussi isolation, fenêtres et bois. Le lot doit dire quelle part du total de 2024 existe encore.
+MaPrimeRénov' par geste **change souvent** : la page de septembre 2026 ne liste plus, en métropole, que pompes à chaleur, réseau de chaleur, cuve à fioul et audit. Les dossiers de 2024 comptent aussi isolation, fenêtres et bois. **Ce qui existe encore : de 22,5 à 30 % des gestes de 2024 et 32 % des aides environ.** 22,5 % sont les pompes à chaleur (66 600 sur 295 500) ; 30 % est le plus haut possible, avec toute la ligne « Autres ». C'est un maximum pour les pompes air/eau, car les hybrides ne sont plus aidées. Barèmes des deux années dans [`data.md`](lot-10/data.md), partie 3.
 
 ## 5. Premier lot, en détail : le chèque énergie (lot 10)
 
@@ -217,11 +217,11 @@ Source : service-public F33667, vérifié le 17/10/2025. En 2021 : mêmes montan
 | Revenus et barème après 2025 | Inchangés | - | À dire à l'écran |
 | Tous ceux qui ont droit au chèque le reçoivent | Oui | - | Faux : voir 5.4 |
 
-### 5.3 Prototype contre officiel, campagne 2021, métropole
+### 5.3 Modèle contre officiel, campagne 2021, métropole
 
 Tolérances fixées le 30/12 à 20 h 10 UTC, avant tout calcul. Officiel ramené à la métropole : 5 887 100 moins 35,3 % des ménages des DROM (mon calcul, moyenne supposée la même).
 
-| | Officiel | Prototype | Écart | Tolérance | |
+| | Officiel | Modèle | Écart | Tolérance | |
 |---|---|---|---|---|---|
 | Ménages | environ 5 616 000 | 5 197 000 | -7,5 % | 10 % | oui |
 | Total | environ 831 M€ | 783 M€ | -5,7 % | 10 % | oui |
@@ -229,10 +229,10 @@ Tolérances fixées le 30/12 à 20 h 10 UTC, avant tout calcul. Officiel ramené
 | Part par tranche de RFR, % | 45 / 9 / 9 / 36 | 46,0 / 9,1 / 10,2 / 34,6 | ≤ 1,4 pt | 5 pt | oui |
 | Part par classe d'UC, % | 46 / 34 / 20 | 44,9 / 35,2 / 19,9 | ≤ 1,2 pt | 5 pt | oui |
 | 1er dixième couvert | 99,0 % | 100,0 % | +1 % | 15 % | oui |
-| 2e dixième | 59,9 % | 73,4 % | **+22 %** | 15 % | **non** |
+| 2e dixième | 59,9 % | 73,4 % | **+23 %** | 15 % | **non** |
 | 3e dixième | 19,6 % | 6,8 % | **-65 %** | 15 % | **non** |
 
-Par dixième, l'officiel est lui-même un modèle (Prometheus, ministère de l'Écologie), pour le chèque **2019** [Cour des comptes 2022, tableau 12, p. 63]. Montant par dixième du prototype : **586 / 185 / 12,5 M€**, puis presque rien. **Je n'ai trouvé aucun montant officiel par dixième.**
+Par dixième, l'officiel est lui-même un modèle (Prometheus, ministère de l'Écologie), pour le chèque **2019** [Cour des comptes 2022, tableau 12, p. 63]. Montant par dixième du modèle : **586 / 185 / 12,5 M€**, puis presque rien. **Je n'ai trouvé aucun montant officiel par dixième.**
 
 Une première version donnait 5 212 000 ménages et 717 M€, moyenne 137,6 €, hors tolérance. Elle s'écartait de 8,8 points de déciles publiés, faute de place sous le premier décile. La méthode de calage a été corrigée pour cette raison ; les tolérances n'ont pas bougé.
 
@@ -243,12 +243,16 @@ Variantes, en milliers de ménages : RFR à 0,85 : 5 676 ; à 0,95 : 4 751 ; ét
 | | Chèques | Total | Moyenne |
 |---|---|---|---|
 | Envoyés en 2025, France [Sénat, PLF 2027] | 4,2 M, soit environ 3,93 en métropole (mon calcul) | 632 M€ | 151 € |
-| Prototype, **droits** | 5,05 M | 754 M€ | 149 € |
-| Fourchette du prototype | 4,23 à 5,44 M | 647 à 806 M€ | 148 à 153 € |
+| Logements du recensement, **droits** | 5,05 M | 754 M€ | 149 € |
+| Leur fourchette | 4,23 à 5,44 M | 647 à 806 M€ | 148 à 153 € |
+| **`fr-types-2019`, ce que l'écran montrera** | 5,12 M | 764 M€ | 149 € |
+| Sa fourchette | 4,30 à 5,51 M | 656 à 816 M€ | 148 à 153 € |
 
-Le prototype compte les droits, l'officiel les chèques envoyés. Le Sénat écrit que l'envoi automatique ne touche plus tous les éligibles depuis 2025. **L'écart de 1,1 M mêle donc ce non-recours et l'erreur du modèle ; je ne sais pas les séparer.** L'écran montre les droits et cite le nombre envoyé à côté. Ne pas inventer de taux de recours.
+`fr-types-2019` a 29,25 M de ménages, le recensement 28,85 M sans les étudiants seuls : c'est tout l'écart entre ces lignes. Le modèle compte les droits, l'officiel les chèques envoyés. Le Sénat écrit que l'envoi automatique ne touche plus tous les éligibles depuis 2025. **L'écart de 1,1 à 1,2 M mêle donc ce non-recours et l'erreur du modèle.** Un repère : le même rapport compte environ 5,5 M de ménages y ayant droit, soit 5,23 M sans l'outre-mer (mon calcul), et 1,3 M d'entre eux sans chèque en 2025. `fr-types-2019` est à 2 % de ce nombre. Réserve : ce sont les chèques envoyés avant 2025, avec l'ancienne règle. L'écran montre les droits et cite le nombre envoyé à côté. Ne pas inventer de taux de recours.
 
 ### 5.5 Fichiers à changer
+
+Fait, sauf `frontend/`. Voir 5.8 pour ce qui a changé en route.
 
 | Fichier | Changement |
 |---|---|
@@ -258,7 +262,7 @@ Le prototype compte les droits, l'officiel les chèques envoyés. Le Sénat écr
 | `computation/openfisca_api_adapter.py` | Un aiguillage de plus. Table sans `tax_income` : refus avec quoi, pourquoi, comment |
 | `population/table.py` | `tax_income` (€ par an) et `tax_units` (UC), facultatives. L'une sans l'autre : refus |
 | `examples/populations/` | Script commun du recensement ; `fr_types_2019.py` et `fr_households_2019.py` l'utilisent |
-| `data/populations/fr-types-2019/` | Table refaite (60 984 lignes au lieu de 1 680), recette, sources, une table par variante comme `fr-foyers-2019` |
+| `data/populations/fr-types-2019/` | Table refaite (168 284 lignes au lieu de 1 680), recette, sources, une table par variante comme `fr-foyers-2019` |
 | `server/routes/templates.py`, `categories.py`, `server/models.py` | `LIVE_READY_TYPES`, catégories |
 | `frontend/` : `typeConstants.ts`, `policyTypes.ts`, `naming.ts`, `effects.ts`, `api/types.ts` | Nouveau type, textes en deux langues, anciens types retirés |
 | `validation/energy_voucher_2021/` | L'étude 5.3, avec la règle du ménage, par **la même fonction** |
@@ -278,20 +282,86 @@ Les tests qui citent les cinq types supprimés sont à revoir : au plus 11 fichi
 
 - **Choisir** : « Chèque énergie », un nombre par année (« 1 = montants d'aujourd'hui »), les seuils et montants repliés.
 - **Lire** : ménages aidés, coût, gain moyen par dixième, perdants. Une phrase : « Ce sont les ménages qui ont droit au chèque. En 2025, 4,2 millions l'ont reçu. »
-- **Douter** : la fourchette 4,2 à 5,4 M, et « La part aidée du 2e et du 3e dixième s'écarte des chiffres publiés ».
+- **Douter** : la fourchette 4,3 à 5,5 M, et « La part aidée du 2e et du 3e dixième s'écarte des chiffres publiés ».
 - **Fini quand** : quelqu'un choisit à l'écran une taxe à 100 €/t et un chèque doublé, lit l'effet par dixième, le coût, la fourchette et les écarts ; les tests de 5.6 passent ; le juge accepte.
+
+### 5.8 Ce qui est écrit (30 décembre 2026)
+
+**Changer un plafond de 100 €.** Le premier juge a refusé le lot pour une erreur ici : chaque ménage était au milieu de sa tranche de 250 €, et relever le dernier plafond de 100 €, comme la loi en 2021, donnait zéro sans un mot. Les revenus sont maintenant répartis dans la tranche, selon le poids. La loi ne bouge pas : 5 115 368 ménages et 764,5 M€. Effet par rapport à la loi, `fr-types-2019`, ménages puis M€ :
+
+| Plafonds | Avant | Maintenant | Calcul tous les 10 € |
+|---|---|---|---|
+| Dernier +50 € | 0 ; 0 | 26 700 ; 1,54 | 26 800 ; 1,55 |
+| Dernier +100 € | 0 ; 0 | 53 000 ; 3,06 | 53 500 ; 3,09 |
+| Dernier +150 € | 132 000 ; 7,6 | 79 700 ; 4,60 | 80 200 ; 4,63 |
+| Dernier -100 € | -112 000 ; -6,5 | -56 100 ; -3,24 | -54 700 ; -3,16 |
+| Tous +1 % | 0 ; 4,9 | 58 200 ; 8,28 | 58 900 ; 8,45 |
+| Tous +2 % | 132 000 ; 17,3 | 116 500 ; 16,52 | 117 000 ; 16,69 |
+| Dernier +500 € | 292 000 ; 16,8 | 291 600 ; 16,82 | 292 400 ; 16,88 |
+| Dernier +1 000 € | 663 000 ; 37,8 | 663 000 ; 37,80 | 664 500 ; 37,90 |
+
+Quand les quatre plafonds bougent ensemble, de -2 000 à +9 000 €, l'erreur sur un changement de 50, 100 ou 250 € ne dépasse pas 20 000 ménages et 1,3 M€, dans la table et ses cinq variantes ; sur le niveau, 0,5 %. En dessous de 50 €, elle peut atteindre près de la moitié de l'effet : la recette dit que le résultat ne veut rien dire. Un test le refait pour les six tables.
+
+Dans `fr-households-2019`, reconstruite le même jour, la loi n'a pas bougé non plus (4 974 000 ménages, 759,8 M€). L'erreur y est plus grande, parce que chaque ligne n'a qu'un revenu, tiré au sort : 47 000 ménages et 2,76 M€ pour le dernier plafond +100, contre 53 500 et 3,09 M€. Pour 50 à 250 €, elle ne dépasse pas 35 000 ménages et 4 M€, dans les six tables. Sa recette le dit.
+
+Le même défaut a été cherché ailleurs. Les cinq variantes de la fourchette l'avaient : corrigées. Les tailles de foyer n'ont que trois valeurs, et l'utilisateur ne peut pas changer leurs bornes. L'impôt sur le revenu change de façon continue autour d'un seuil : un pas de 250 € n'y crée pas de saut (raisonnement, pas un nouveau calcul). Sur son propre tableau, l'utilisateur a les revenus qu'il donne : un tableau de peu de lignes a le même défaut, que l'outil ne peut pas corriger.
+
+**La taille de la table a été choisie sur la précision quand on change les plafonds, avant toute nouvelle comparaison avec un chiffre officiel.** L'étude coupait les revenus tous les 500 €, et aux plafonds de la loi : juste pour la loi, faux dès que l'utilisateur les change. Écart au calcul tous les 25 €, avec chaque ménage au milieu de sa tranche, quand les quatre plafonds bougent ensemble de -2 000 à +9 000 € :
+
+| Pas de revenu par unité | Nombre de ménages, au pire | Coût, au pire |
+|---|---|---|
+| 1 000 € | 6,5 % | 5,5 % |
+| 500 € | 3,3 % | 1,8 % |
+| **250 €, retenu** | **1,4 %** | **0,9 %** |
+| 125 € | 0,9 % | 0,4 % |
+
+La table a **168 284 lignes**. L'estimation de 107 352, donnée avant l'écriture, valait pour la règle de 2021 et les revenus de 2019 : avec le foyer du contrat et les revenus de 2023, il y a plus de cas différents. Elle pèse 0,7 Mo, et ses cinq variantes 3,6 Mo : c'était 0,3 et 1,6 avant de répartir les revenus dans chaque tranche.
+
+| Temps mesuré, taxe et chèque, machine partagée | 1 an | 10 ans |
+|---|---|---|
+| Simulation | 0,4 à 0,8 s | 1,4 à 2,4 s |
+| Fourchette (13 calculs par an) | 1,1 à 2,5 s | 1,8 s, ou 4 s si le taux change chaque année |
+
+Mémoire : 0,6 Go. Deux années aux mêmes taux ne sont calculées qu'une fois dans la fourchette, qui prenait 8 à 10 s avant.
+
+**Quatre erreurs connues.** Aucune tolérance n'a bougé, rien n'a été réglé. Où chacune est écrite : les 2e et 3e dixièmes dans la recette, `validation/` et la réponse du serveur ; les perdants dans la recette et la réponse ; l'écart de `fr-households-2019` dans sa propre recette et dans `_sources.md` seulement.
+
+| Contrôle | Publié ou autre calcul | Obtenu | Tolérance |
+|---|---|---|---|
+| 2e dixième ayant le chèque, 2021 | 59,9 % | 73,4 % | 15 % |
+| 3e dixième, 2021 | 19,6 % | 6,8 % | 15 % |
+| `fr-households-2019` contre `fr-types-2019`, ménages ayant droit au chèque | 5 115 000 | 4 975 000 (-2,8 %) | 2 % |
+| Perdants du 1er dixième, taxe à 100 €/t et chèque doublé, `fr-types-2019` contre `fr-households-2019` | 24,6 % | 28,6 % | 3 points |
+
+**Taxe à 100 €/t et chèque doublé, `fr-types-2019`, règle de 2025** (remplace l'illustration de la section 3) :
+
+| Dixième | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Effet moyen, € par ménage | +64 | -98 | -171 | -194 | -209 | -215 | -236 | -236 | -242 | -233 |
+| Perdants, % | 29 | 72 | 85 | 89 | 91 | 92 | 95 | 94 | 95 | 93 |
+
+L'État gagne 5,18 Md€ de plus qu'avec la loi : 5,95 de taxe, moins 0,76 de chèque.
+
+**Ce qui diffère de l'étude.**
+
+- Les revenus au-dessus de 20 000 € par unité sont ensemble. Un plafond plus haut est donc refusé sur ces populations, avec la raison, et accepté sur le tableau d'un utilisateur.
+- Dans `fr-households-2019`, le revenu fiscal est tiré parmi les logements du même dixième, nombre de personnes, statut d'occupation et âge. L'étude ne regardait que le dixième et les personnes.
+- Deux chèques dans un même ensemble : refus, et l'écran n'en propose pas de second.
+- L'écran laisse choisir une population sans revenu fiscal, comme `fr-deciles-2017` : le refus vient au lancement, avec la population à prendre.
+- Les plafonds et les montants valent pour toutes les années : seul le multiplicateur change d'une année à l'autre. Des plafonds par année demanderaient une autre forme de paramètre, à l'écran comme dans l'impôt sur le revenu.
+- Par voiture, logement ou chauffage, la réponse du serveur prévient de ne pas conclure sur ceux qui ont droit au chèque.
 
 ## 6. L'ordre des lots
 
 | Lot | Contenu | Fini quand | Dépend de | Risque |
 |---|---|---|---|---|
-| **10** | Chèque énergie, loi en vigueur de chaque politique, ménage des types | Voir 5.7 | Lots 8 bis et 9 fusionnés | **Faible.** `fr-types-2019` passe de 1 680 à 61 000 lignes : revoir les temps |
+| **10** | Chèque énergie, loi en vigueur de chaque politique, ménage des types | Voir 5.7 | Lots 8 bis et 9 fusionnés | **Faible.** Écrit (5.8) |
 | **11** | `car_purchase` : aide à l'achat, revenu par part, montant saisi par l'utilisateur | Sans le bonus de 2022 : -18,9 % à 5 points près ; barème réel de 2022 : bonus moyen à 15 % de 5 375 €. Ne pas comparer les totaux : le SDES compte 125 000 électriques neuves, l'IPP 93 400 | 10. `investment.json` pour `fr-types-2019` (retire `fr-deciles-2017`) | **Moyen.** Sensibilités du simple au triple |
 | **11 bis** | Malus réel, CO2 et masse | Recette des ménages 2022 à 25 % de 101 M€ | Base européenne ouverte | **Fort.** Sans elle, **ne pas le faire** et l'écrire |
 | **12** | `renovation_aid`, à dossiers constants | Barème de 2024 : aide par dixième à 10 % du SDES, total à 10 % de 784,7 M€ | 10. Barème de 2024, à retrouver | **Moyen.** Règle instable |
 | **13** | Tronc complet : personnes, familles, foyers. OpenFisca par paquets | Impôt du lot 9 à l'identique de ses tolérances ; `fr-foyers-2019` retirée ; couverture D2 et D3 du chèque recalculée | 9, 10 | **Fort.** Le plus gros lot |
 | **14** | Prestations familiales, sauf ASF | AF, complément familial, rentrée : nombre et total à 10 % | 13 | **Faible** |
-| **15** | Aides au logement | Nombre et total à 15 % de 2019 ; part par dixième à 3 points | 13, loyers par zone. **Source de loyers non ouverte** | **Fort** |
+| **15** | Aides au logement | Nombre et total à 15 % de 2019 ; part par dixième à 3 points | 13. Loyers trouvés : carte 2018 par commune et parc social 2019 ([`data.md`](lot-10/data.md), partie 2) | **Fort** |
 | **16** | RSA, puis prime d'activité | Éligibles au RSA à 15 % de 1,76 M (2018) ; à la prime, dans 6,6 à 7,1 M (2021) | 13, revenus mensuels, non-recours | **Fort.** « Non vérifié » probable |
 
 Les tolérances des lots 11 bis, 12 et 13 sont fixées avant tout calcul. Celles des lots 11, 14, 15 et 16 le sont **après** les essais grossiers de cette étude : le dire dans ces lots.
@@ -324,7 +394,7 @@ Quatre minutes, **7,8 Go** : trop pour un utilisateur. Calculer par paquets de 2
 
 | Source | Année | Licence | SHA-256 (début) |
 |---|---|---|---|
-| INSEE, recensement, fichier détail Individus (`fd-indcvi-2020.parquet`) | 2020 | Conditions de l'INSEE, à relire avant de publier une table dérivée | `f6f79f42b3d2` |
+| INSEE, recensement, fichier détail Individus (`fd-indcvi-2020.parquet`) | 2020 | [Licence Ouverte 2.0](https://www.insee.fr/fr/information/2008466), page [7706119](https://www.insee.fr/fr/statistiques/7706119). La copie de data.gouv.fr, que le script lit, dit « licence non spécifiée » : citer la page de l'INSEE | `f6f79f42b3d2` |
 | INSEE, Filosofi, déciles déclarés et disponibles, métropole | 2019 | Idem | `1390b5b278a2`, `9728ef815f2a` |
 | INSEE, Insee Première 2063, données | 2023 | Idem | `0dea3c4c1836` |
 | INSEE, prix, série 001759970 | 2019-2025 | Idem | `0c1652f99ce4` |
@@ -341,14 +411,10 @@ Quatre minutes, **7,8 Go** : trop pour un utilisateur. Calculer par paquets de 2
 
 **Non ouverts**, sans contourner : Légifrance (403), budget.gouv.fr (page de protection), rapport 2932 de l'Assemblée nationale sur le chèque énergie (« en maintenance », deux essais le 30/12), base CO2 de l'Agence européenne (panne), bilan 2019 des aides au logement (404). La loi 2025-127 (art. 173) n'est connue que par le Sénat et service-public.
 
-**Relancer**, avec `ulimit -v 6000000`. Les chemins sont ceux de la machine de l'étude : `proto` est aujourd'hui `design/lot-10`, `../lot9wt` la racine du dépôt, `../lot9/data` et `../hh2019b` les fichiers téléchargés et `fr-households-2019`. `P=../lot9wt/.venv/bin/python`, `D="$PWD/proto proto/homes.parquet ../lot9/data/filosofi2019"`, puis
+**Relancer.** Le chèque : `examples/populations/census_2020_tax_households.py` (une fois, 532 Mo à télécharger, 3,4 Go de mémoire), `fr_types_2019.py`, `fr_households_2019.py`, puis `validation/energy_voucher_2021/study.py`. Le bonus :
 
 ```
-$P -I proto/census_homes.py ../lot9/data/rp2020/fd-indcvi-2020.parquet proto/homes.parquet   # 50 s, 3,9 Go
-$P -I proto/cheque.py $D       # 5.3         $P -I proto/variants.py $D    # variantes
-$P -I proto/rule_2025.py $D    # 5.4         $P -I proto/benefits.py $D    # section 6, 7,8 Go : sans la limite
-$P -I proto/types.py $D ../lot9wt/data/populations/fr-types-2019/data.parquet $PWD/../lot9wt/src   # section 2
-$P -I proto/combined.py $D ../hh2019b/data.parquet $PWD/../lot9wt/src                              # sections 2 et 3
-$P -I proto/together.py $D ../hh2019b/data.parquet $PWD/../lot9wt/src                              # section 3
-$P -I proto/bonus.py $PWD/../lot9wt/src ../lot9wt/data/populations/fr-deciles-2017/investment.json # section 4
+.venv/bin/python -I design/lot-10/bonus.py src data/populations/fr-deciles-2017/investment.json
 ```
+
+`of_cases.py` demande OpenFisca. `benefits.py` (7,8 Go) lit des prototypes supprimés : ils sont dans le commit `7acd04a`.

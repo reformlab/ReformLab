@@ -72,10 +72,10 @@ from reformlab.server.routes.populations import list_populations
 from reformlab.server.routes.results import list_results
 from reformlab.server.routes.runs import group_columns, memory_check, simulate_and_save
 from reformlab.server.routes.templates import list_templates
-from reformlab.templates.carbon_tax.current_law import ComparisonPoint, comparison_entry
-from reformlab.templates.carbon_tax.sensitivity import SENSITIVITY_FILE
+from reformlab.templates.current_law import ComparisonPoint, comparison_entry, law_in_force
 from reformlab.templates.policy_format import policy_to_dict
 from reformlab.templates.schema import parameters_class
+from reformlab.templates.sensitivity import SENSITIVITY_FILE
 from reformlab.text import Refusal, Text
 
 MAX_COMBINATIONS = 60
@@ -173,12 +173,7 @@ async def list_policies_and_populations() -> Answer:
     the columns they read.
     """
     policies: dict[str, Answer] = {}
-    not_simulated: dict[str, list[str]] = {}
     for item in (await list_templates())["templates"]:
-        if item.availability_reason:
-            others = not_simulated.setdefault(item.availability_reason.en, [])
-            others += [item.type] if item.type not in others else []
-            continue
         about = inspect.getdoc(parameters_class(item.type)) or ""
         policy: Answer = {"about": about.replace("``", "`"), "examples": []}
         if item.parameters:
@@ -188,12 +183,11 @@ async def list_policies_and_populations() -> Answer:
         given = {name: value for name, value in item.default_policy.items() if value not in ((), [], {}, "")}
         example = {"id": item.id, "about": item.description, "years": [item.start_year, item.end_year]}
         policies.setdefault(item.type, policy)["examples"].append(example | {"parameters": given})
-    law = comparison_entry("current_law")
+    law = comparison_entry(law_in_force(policies, [0]))  # the same for every year
     library = get_population_library()
     return {
         "policies": policies,
         "law_in_force": {**law["value"], "source": law["source"]},
-        "not_simulated": not_simulated,
         "populations": [await _population(item) for item in list_populations(library)["populations"]],
         "decision_examples": _decisions([read_decision(load_example(name)) for name in list_examples()]),
     }
@@ -312,8 +306,9 @@ async def simulate(
     One row per combination. `budget`: what the State gains in a year, in million EUR, net of what it pays
     back and of the taxes that the policies replace. `mean_effect` and `effects`: what a household, or a tax
     household, gains (+) or loses (-) in a year, in EUR, on average and by group. `winners_pct` and
-    `losers_pct`: those who gain and those who lose more than one cent a year, in %. A figure is [result,
-    lowest, highest]. `official_cost`: what the State expected this very policy to cost.
+    `losers_pct`: those who gain and those who lose more than one cent a year, in %. `entitled`: households
+    that have a right to an energy voucher. A figure is [result, lowest, highest]. `official_cost`: what the
+    State expected this very policy to cost.
 
     When households decide: `equipment` is what they own on 1 January, such as electric cars, in %, and the
     `effect` of the policies on it, in points. `choices` is what those who choose in the year do, in %, before
@@ -379,8 +374,8 @@ async def simulate(
             runs.append(tried | {"refused": _words(exc)})
         else:
             everyone, groups = run.shown(last)
-            shown = ("budget", "aid_cost", "aid_windfall", "mean_effect", "winners_pct", "losers_pct")
-            row = {key: everyone[key] for key in shown if key in everyone}
+            told = ("budget", "aid_cost", "aid_windfall", "mean_effect", "winners_pct", "losers_pct")
+            row = {key: everyone[key] for key in (*told, "entitled") if key in everyone}
             row["effects"] = {
                 name: group["mean_effect"]
                 for name, group in groups.items()
@@ -413,9 +408,11 @@ async def read_run(
 ) -> Answer:
     """Read the results of a run, made here or on the screen: totals of each year, and groups of one year.
 
-    `revenue` is what the policies collect, and `budget` what the State gains, both in million EUR a year.
-    Other amounts are in EUR a year for one household, or tax household. Winners and losers are those who gain
-    or lose more than one cent a year. A figure is [result, lowest, highest].
+    In million EUR a year, `revenue` is what the taxes collect, `spending` what the policies give to
+    households, energy vouchers included, and `budget` what the State gains, compared with the law. Other
+    amounts are in EUR a year for one household, or tax household. Winners and losers are those who gain or
+    lose more than one cent a year. `entitled`: those who have a right to an energy voucher. A figure is
+    [result, lowest, highest].
 
     When households decide, `equipment`, `choices`, `aid_cost` and `aid_windfall` say the same as in simulate.
     `choices` are by group for one column, and by tenth when several are crossed.

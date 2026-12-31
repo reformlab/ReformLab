@@ -45,7 +45,7 @@ def _run(api: TestClient, population_id: str, rate: float = 100.0) -> Any:
             "start_year": 2026,
             "end_year": 2026,
             "population_id": population_id,
-            "compare_with": "no_carbon_tax",
+            "compare_with": "none",
         },
     )
 

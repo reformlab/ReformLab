@@ -10,6 +10,7 @@ import {
 import { type Range, type RangeColumn, signed, signedTotal, wordsOf } from "@/components/simulation/effects";
 import { t, textsOf } from "@/language";
 import { formatCurrency, formatNumber, formatPercent, formatTotal } from "@/utils/formatters";
+import { pointOf } from "@/utils/policies";
 import { labelOf } from "@/utils/population";
 import { columnLabel } from "@/utils/results-kept";
 
@@ -76,7 +77,8 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
   const [by, then] = groupsOf(choice);
   const { metadata } = answers[0].view;
   const [several, words] = [answers.length > 1, textsOf(metadata.unit).views];
-  const under = t.under[metadata.compared_with];
+  const types = answers.flatMap(({ view }) => view.metadata.policy_types);
+  const under = t.under[pointOf(metadata.compared_with, types)];
   // The range is known by tenth, for all, and for the State
   const ranged = look === "budget" || (look === "effect" && [by, then].every((name) => name === undefined || name === YEAR || name === TENTH));
 
@@ -116,6 +118,10 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
     { key: "unchanged", name: words.same, text: share, color: SAME },
     { key: "winners", name: words.gain, text: share, color: GAIN },
   ];
+  // An average hides those who gain a voucher and those who lose
+  const entitled: Column[] = lines.some((line) => line.entitled !== undefined)
+    ? [{ key: "entitled", name: t.voucher.haveRight, text: share }, losers]
+    : [];
   // An amount written as zero is neither a gain nor a loss
   const signs = (of: (line: Line) => number | null, smallest = 0) => (parts ? {} : {
     tones: { of: (line: Line) => (Math.abs(of(line) ?? 0) <= smallest ? SAME : of(line)! < 0 ? LOSS : GAIN), legend: [{ name: words.loses, color: LOSS }, { name: words.gains, color: GAIN }] },
@@ -126,7 +132,7 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
     effect: () => ({
       note: words.effect(under),
       drawing: { form: "bars", by: across!, values: [{ ...effect, ...range("effect", effect.text) }], parts, ...signs((line) => line.mean_effect as number, 0.5) },
-      more: [households, income],
+      more: [households, income, ...entitled],
     }),
     winners: () => (parts
       ? { note: words.losers(under), drawing: { form: "bars", by: across!, values: [losers], parts }, more: [households, winners, unchanged] }
@@ -164,7 +170,7 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
       },
     }),
     budget: () => ({
-      note: words.budget(under, metadata.compared_with !== "no_carbon_tax", metadata.weighted),
+      note: words.budget(under, metadata.compared_with !== "none", metadata.weighted),
       drawing: {
         form: "bars",
         by: columnOf(YEAR, metadata),

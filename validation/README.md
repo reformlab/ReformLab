@@ -9,6 +9,7 @@ Every comparison between ReformLab and figures published by others, kept with it
 | SDES, surveys Tremi 2020 and Trelo 2023: heating systems in French houses on gas | The logit on choices that it did not see: from 2019 to 2022-2023, then by income. **Both checks fail** | Yes, with the decision of `fr-households-2019` | [Result](heating_france/result.md), checked by the same file as expected failures |
 | Tomás et al. 2023: tax on diesel in Spain | A tax on a survey of real households, in another country: loss by tenth, revenue paid back, inequality | Yes | [Result](spain_diesel/result.md), checked by the same file, in `check.sh full` |
 | Sénat, report 140 of 2019-2020: French income tax cut of 2020 | A reform outside the environment, on tax households: cost, winners, gain by tenth, nine families | Yes, with OpenFisca | [Result](income_tax_2020/result.md), checked by `tests/computation/test_income_tax_reform.py`, in `check.sh full` |
+| DREES and Cour des comptes, 2022: French energy voucher of 2021 | An aid under ceilings of tax income: households entitled, cost, mean, bands of income, sizes, first tenths | Yes | [Result](energy_voucher_2021/result.md), checked by `tests/acceptance/test_open_studies.py` |
 
 Each folder holds `study.py`, which says where the study and its data are, and `result.md`, which it writes. To do one again:
 
@@ -66,3 +67,19 @@ Not explained:
 - The year of the incomes used by the Government: the report does not give it in what was read.
 
 Not compared: the effect by tenth of standard of living, published by INSEE. It needs households.
+
+## Gaps of the French energy voucher of 2021
+
+The scale is the exact one: four households computed by hand are found again to the euro, at each ceiling too. Tax incomes are rebuilt from the census and the deciles of INSEE: see the [population](../data/populations/fr-types-2019/_sources.md). They give the right number of households, cost, mean voucher, bands of income and sizes. They do not give the right tenths.
+
+The tolerances were set before any calculation and have not moved. No published figure on the voucher was used to make the population.
+
+- **Households 7.5 % lower, cost 5.7 % lower: within the tolerance of 10 %.** The published number is brought to mainland France by our own calculation.
+- **Tenth 2, 73 % of the households instead of 60 %, and tenth 3, 7 % instead of 20 %: out of the tolerance of 15 %. Known errors, not corrected.** In a kind of home, ours have the same order by declared and by disposable income. In real life, benefits change it. With a correlation of 0.95 between the two orders, tenths 2 and 3 would be at 62 and 19 %. We do not choose this value: it would set the model on the answer. The results show a correlation of 0.9 as a part of the range.
+- **The published tenths come from a model too**, Prometheus of the ministry, for the voucher of 2019. It is not a count.
+- **A first version was out of the tolerance**, with a mean voucher of 138 EUR. It was 8.8 points away from published deciles of income, for lack of room under the first one. The fit of the deciles was corrected for this reason. It is now within 0.07 point.
+
+Not compared:
+
+- **The money by tenth**: we found no official figure.
+- **The rule in force since 2025.** The official figure, 4.2 million, counts the vouchers sent. Ours, 5.1 million, counts the households entitled. Since 2025 a part of them must ask for it. Only the mean voucher can be compared: 149.5 against 151.4 EUR.

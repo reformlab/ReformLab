@@ -43,6 +43,7 @@ from reformlab.indicators.groups import (
 )
 from reformlab.indicators.tables import budget
 from reformlab.interfaces.errors import GroupingRefused
+from reformlab.templates.energy_voucher import ENTITLED
 from reformlab.text import Text, listed
 
 if TYPE_CHECKING:
@@ -176,6 +177,8 @@ def _means(groups: pa.Table, by: Sequence[str]) -> View:
         "unchanged": (100 - winners - losers).round(9),
         "winners": winners,
     }
+    if ENTITLED in table.column_names:
+        figures["entitled"] = 100 * numbers(table, ENTITLED) / households
     return View(_table(table.select(list(by)), figures), about)
 
 

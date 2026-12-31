@@ -18,8 +18,8 @@ _TAX = {
     "covered_categories": ["transport_fuel"],
     "extra_params": {"redistribution_type": "lump_sum"},
 }
-_SUBSIDY = {"name": "Subsidy", "policy_type": "subsidy", "rate_schedule": {"2025": 5000.0}}
-_BODY = {"name": "my-set", "description": "Two policies", "policies": [_TAX, _SUBSIDY]}
+_VOUCHER = {"name": "Voucher", "policy_type": "energy_voucher", "rate_schedule": {"2025": 2}}
+_BODY = {"name": "my-set", "description": "Two policies", "policies": [_TAX, _VOUCHER]}
 
 
 @pytest.fixture()
@@ -41,7 +41,7 @@ def test_a_saved_set_comes_back_as_the_screen_sent_it(api: TestClient) -> None:
     assert created.status_code == 201
 
     detail = api.get("/api/portfolios/my-set").json()
-    tax, subsidy = detail.pop("policies")
+    tax, voucher = detail.pop("policies")
     assert detail == {
         "name": "my-set",
         "description": "Two policies",
@@ -54,7 +54,8 @@ def test_a_saved_set_comes_back_as_the_screen_sent_it(api: TestClient) -> None:
         "rate_schedule": {"2025": 50.0, "2026": 60.5},
         "parameters": {"covered_categories": ["transport_fuel"], "redistribution_type": "lump_sum"},
     }
-    assert (subsidy["policy_type"], subsidy["parameters"]) == ("subsidy", {})
+    assert (voucher["policy_type"], voucher["rate_schedule"]) == ("energy_voucher", {"2025": 2.0})
+    assert voucher["parameters"] == {}  # nothing changed: the scale of the law
     assert api.get("/api/portfolios").json() == [detail]
 
 
@@ -122,7 +123,7 @@ def test_an_invalid_name(api: TestClient, name: str) -> None:
     ("policies", "why"),
     [
         ([], "nothing to simulate"),
-        ([_SUBSIDY, {**_TAX, "policy_type": "window_tax"}], "window_tax"),
+        ([_VOUCHER, {**_TAX, "policy_type": "window_tax"}], "window_tax"),
         ([{**_TAX, "rate_schedule": {"next year": 50}}], "'next year' is not a whole number"),
         ([{**_TAX, "extra_params": {"income_weights": "equal"}}], "'equal'"),
     ],
@@ -140,30 +141,17 @@ def test_policies_that_cannot_be_read(api: TestClient, policies: list[dict[str, 
         assert response.json()["what"]["en"] and response.json()["fix"]["en"]
 
 
-@pytest.mark.parametrize(
-    ("policy_type", "parameters"),
-    [
-        ("vehicle_malus", {"emission_threshold": 100.0, "threshold_schedule": {"2026": 90.0}}),
-        ("energy_poverty_aid", {"income_ceiling": 12000.0, "base_aid_amount": 200.0}),
-    ],
-)
-def test_a_policy_that_is_not_simulated_can_be_saved(
-    api: TestClient, policy_type: str, parameters: dict[str, Any]
-) -> None:
-    policy = {
-        "name": "Other",
-        "policy_type": policy_type,
-        "rate_schedule": {"2025": 1},
-        "extra_params": parameters,
-    }
+def test_the_scale_written_by_the_user_is_saved(api: TestClient) -> None:
+    given = {"changes": {"ceiling_4": 12000.0, "amount_1_1": 200.0}}
+    policy = {**_VOUCHER, "extra_params": given}
     assert api.post("/api/portfolios", json={**_BODY, "policies": [policy]}).status_code == 201
 
     saved = api.get("/api/portfolios/my-set").json()["policies"][0]["parameters"]
-    assert parameters.items() <= saved.items()
+    assert saved == given
 
 
 def test_two_taxes_on_the_same_thing_are_pointed_out(api: TestClient) -> None:
-    answer = api.post("/api/portfolios/validate", json={"policies": [_TAX, _SUBSIDY]})
+    answer = api.post("/api/portfolios/validate", json={"policies": [_TAX, _VOUCHER]})
     assert answer.json() == {"overlaps": []}
 
     (overlap,) = api.post("/api/portfolios/validate", json={"policies": [_TAX, _TAX]}).json()["overlaps"]

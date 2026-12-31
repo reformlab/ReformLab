@@ -68,18 +68,18 @@ def add_up(tables: Sequence[pa.Table], types: Sequence[str]) -> pa.Table:
     """Put the results of several policies on the same households in one table.
 
     The columns of the first policy keep their names; those of the others start with their type,
-    as in ``subsidy_amount``. When a type is there twice, all start with their type and rank, as
-    in ``carbon_tax_1_carbon_tax``. ``disposable_income`` is the income plus what every policy
-    gives, minus what it takes; the one of each policy alone also starts with its type.
+    as in ``carbon_tax_redistribution``. The columns of a type that is there twice start with
+    its rank too, as in ``carbon_tax_1_carbon_tax``. ``disposable_income`` is the income plus what
+    every policy gives, minus what it takes; the one of each policy alone also starts with its type.
     """
     first = tables[0]
-    numbered = len(set(types)) < len(types)
     several = len(tables) > 1 and all(
         {"income", "disposable_income"} <= set(table.column_names) for table in tables
     )
     columns: dict[str, pa.ChunkedArray] = {}
     effects = []
     for rank, (table, type_) in enumerate(zip(tables, types, strict=True)):
+        numbered = types.count(type_) > 1
         prefix = f"{type_}_{rank}_" if numbered else f"{type_}_" if rank else ""
         for name in table.column_names:
             values = table[name]
@@ -90,7 +90,7 @@ def add_up(tables: Sequence[pa.Table], types: Sequence[str]) -> pa.Table:
                 columns[f"{prefix or f'{type_}_'}{name}"] = values
                 effects.append(pc.subtract(values, table["income"]))
             else:
-                columns[f"{prefix}{name}"] = values
+                columns[name if name.startswith(type_) and not numbered else f"{prefix}{name}"] = values
     if several:
         total = first["income"]
         for effect in effects:

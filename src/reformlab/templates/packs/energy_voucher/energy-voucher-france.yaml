@@ -1,0 +1,35 @@
+name:
+  en: "Energy voucher (chèque énergie)"
+  fr: "Chèque énergie"
+description:
+  en: >
+    An amount sent each year to households with a low income: from 48 to 277 EUR under the scale in force since
+    2025. The number of each year multiplies the amounts: 1 is the law in force, 2 doubles every voucher, 0
+    removes them. The ceilings of income and the amounts can also be changed. A ceiling is an income divided by
+    consumption units: 1 for the first person, 0.5 for the second, 0.3 for each other one.
+  fr: >
+    Un montant envoyé chaque année aux ménages à faible revenu : de 48 à 277 € selon le barème en
+    vigueur depuis 2025. Le nombre de chaque année multiplie les montants : 1 est la loi en vigueur, 2 double
+    chaque chèque, 0 les supprime. Les plafonds de revenu et les montants peuvent aussi être changés. Un
+    plafond est un revenu divisé par des unités de consommation : 1 pour la première personne, 0,5 pour la
+    deuxième, 0,3 pour chaque autre.
+policy_type: energy_voucher
+
+year_schedule:
+  start_year: 2026
+  end_year: 2036
+
+policy:
+  # Times the amounts in force, which are in `templates/energy_voucher.py` with their source
+  rate_schedule:
+    2026: 1
+    2027: 1
+    2028: 1
+    2029: 1
+    2030: 1
+    2031: 1
+    2032: 1
+    2033: 1
+    2034: 1
+    2035: 1
+    2036: 1

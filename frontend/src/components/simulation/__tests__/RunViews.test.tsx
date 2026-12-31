@@ -141,7 +141,7 @@ it("keeps the chart in hand until the next answer, from one column to another", 
   expect((await figures()).map(([name]) => name)).toEqual(["owner", "tenant"]);
   const data: Record<string, unknown> = { ...ofTenure.data, zone: ["north", "south"] };
   delete data.tenure;
-  answer(Response.json({ data, metadata: both }));
+  answer(Response.json({ data, metadata: both, warnings: [] }));
   await waitFor(async () => { expect((await figures()).map(([name, , , effect]) => [name, effect])).toEqual([["north", "-€200"], ["south", "+€133"]]); });
 });
 
