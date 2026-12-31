@@ -177,6 +177,7 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
         values: [
           { key: "received", name: words.received, text: number((value) => formatTotal(value)), tick: (value) => formatTotal(value, 0), ...range("received", number((value) => formatTotal(value))) },
           ...(lines.some((line) => (line.given_back as number) > 0) ? [{ key: "given_back", name: words.givenBack, text: number((value) => formatTotal(value)) }] : []),
+          ...(lines.some((line) => line.aid) ? [{ key: "aid", name: words.aid, text: number(signedTotal) }] : []),
           { key: "change", name: words.change, text: number(signedTotal), ...range("change", number(signedTotal)) },
         ],
       },

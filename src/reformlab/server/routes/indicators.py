@@ -63,6 +63,14 @@ _NOTHING_DECIDED = Refusal(
 )
 
 
+_ONLY_THE_DECISIONS = Text(
+    "The range comes from the decisions of households only: this population documents no other value of its "
+    "own data.",
+    "La fourchette vient des seules décisions des ménages : cette population ne documente aucune autre "
+    "valeur de ses propres données.",
+)
+
+
 @router.post("/effects", response_model=IndicatorResponse)
 def compute_effects(
     body: EffectsRequest,
@@ -75,7 +83,7 @@ def compute_effects(
     Tenth 0 stands for all households.
     """
     from reformlab.indicators import budget, effects
-    from reformlab.investment import recorded_investment
+    from reformlab.investment import STATE, recorded_aid
     from reformlab.server.routes.views import about_run, not_by, recipe_of
 
     metadata = metadata_of(body.run_id, store)
@@ -107,13 +115,15 @@ def compute_effects(
         if row.get("decile") != 0:  # it stands for the others together
             balance[row["year"]] -= effect
     recipe = recipe_of(metadata, library)
-    decided = recorded_investment(result.manifest.assumptions)
-    aid = {}
-    if decided:  # what the policies add to the aid of the State is not in the results of households
-        for name in ("cost", "cost_lowest", "cost_highest", "windfall"):
-            aid[f"aid_{name}"] = [decided["aid"][str(row["year"])][name] for row in rows]
-        for year in balance:
-            balance[year] -= decided["aid"][str(year)]["cost"]
+    aid: dict[str, list[float]] = {}
+    for payer, of_year in recorded_aid(result.manifest.assumptions).items():
+        for name in ("cost", "windfall"):
+            for i, end in enumerate(("", "_lowest", "_highest")):
+                column = f"aid_{name}{end}" if payer == STATE else f"aid_{name}_{payer}{end}"
+                aid[column] = [of_year[row["year"]][name][i] for row in rows]
+        if payer == STATE:  # it is not in the results of households
+            for year in balance:
+                balance[year] -= of_year[year]["cost"][0]
     return IndicatorResponse(
         indicator_type="effects",
         data={
@@ -246,10 +256,11 @@ def read_choices(
     """How likely each option of each decision is, by group: before the policies, and after.
 
     One entry for each year, decision, way, option and group, with ``weight``, the number of those who choose
-    in the year. The tenth 0 stands for all.
+    in the year, and ``more``, how many more take the option. The tenth 0 stands for all. ``aid`` in the
+    metadata says what the policies add to the aid of each decision, and what each one more costs.
     """
     from reformlab.governance.replication import recorded_purchases
-    from reformlab.investment import assumptions_of, recorded_investment
+    from reformlab.investment import PAYERS, assumptions_of, recorded_investment
 
     metadata = metadata_of(body.run_id, store)
     result = result_of(body.run_id, cache, store)
@@ -280,6 +291,8 @@ def read_choices(
                 for decision in run.decisions
             },
             "changes": recorded["changes"],
+            "aid": [row for row in recorded["aid"] if row["decision"]],
+            "payers": PAYERS,
             "barriers": parameters_of(run.decisions, "barrier"),
             "assumptions": assumptions_of(run.decisions),
         },
@@ -337,7 +350,10 @@ def compute_sensitivity(
     reforms = [policy for policy in given if isinstance(policy, TaxBenefitParameters)]
     data_path = _population_of(metadata, result, library, unavailable)
     variants_path = data_path.parent / SENSITIVITY_FILE
-    if not variants_path.exists():
+    recorded_decisions = recorded_investment(result.manifest.assumptions)
+    documented = variants_path.exists()
+    decided = recorded_decisions["decisions"] if recorded_decisions else []
+    if not documented and not any(decision.get("variants") for decision in decided):
         voucher = any(policy.policy_type == "energy_voucher" for policy in policies)
         advised = POPULATION if voucher else BEST_DOCUMENTED
         raise unavailable(
@@ -353,10 +369,9 @@ def compute_sensitivity(
 
     years = range(metadata.start_year, metadata.end_year + 1)
     reference = recorded_law(result.manifest.assumptions, years)
-    recorded_decisions = recorded_investment(result.manifest.assumptions)
     try:
         population = load_population(data_path).tables["default"]
-        variants = load_variants(variants_path)
+        variants = load_variants(variants_path) if documented else ()
         if reforms:  # always alone
             reform = PolicyConfig(reforms[0], metadata.template_name or "")
             groups = put_together(result.by_group(), "year", DECILE)
@@ -421,7 +436,7 @@ def compute_sensitivity(
             "compared_with": comparison_point(result.manifest.assumptions),
             "reading": "range of sensitivity to documented inputs, not a confidence interval",
         },
-        warnings=[],
+        warnings=[] if documented else [_ONLY_THE_DECISIONS],
     )
     try:
         store.save_range(body.run_id, answer.model_dump_json())

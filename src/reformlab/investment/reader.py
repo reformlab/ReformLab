@@ -15,8 +15,8 @@ and barriers.
   ``bill``, any other amount paid or earned each year. A cost left out is part of what the share says, as long
   as no policy changes it.
 - An ``aid`` is a number, that the State pays, or a list with each payer: ``{"paid_by": "energy_suppliers",
-  "amount": 500}`` and ``{"paid_by": "state", "amount": 300}``. Households count the sum, and the budget of the
-  State its own part only.
+  "amount": "premium"}`` and ``{"paid_by": "state", "amount": "bonus"}``. Households count the sum, and the
+  budget of the State its own part only.
 - ``only_if``: the households that can take an option, when some cannot.
 - ``sales_if_10_percent_cheaper``: how much more is sold when all options cost 10 % less. Or ``sensitivity``:
   how a cost of 1,000 euros changes the choice, in log-odds.
@@ -307,7 +307,7 @@ class _Reader:
             start={key: value if isinstance(value, str) else float(value) for key, value in start.items()},
             first_year=self._if_given(self._year, data, "first_year"),
             owned=owned,
-            shown=self._each(self._shown, data["shown"]) if "shown" in data else _taken(ways),
+            shown=self._each(self._shown, data["shown"]) if "shown" in data else self._taken(ways),
             values=tuple(self.values.values()),
             variants=variants,
             assumptions=tuple(in_both(read_written(text)) for text in data.get("assumptions", ())),
@@ -423,6 +423,16 @@ class _Reader:
     def _shown(self, data: Mapping[str, Any]) -> Shown:
         self._known(data, ("name", "who"))
         return Shown(read_written(data["name"]), self._condition(data["who"]))
+
+    def _taken(self, ways: Sequence[Way]) -> dict[str, Shown]:
+        """Return the shares to follow by default: those who own what each option gives, "yes" for some."""
+        taken = {}
+        for option in (option for way in ways for option in way.options if option.sets):
+            decision, thing = in_both(self.name), in_both(option.name)
+            name = Text(f"{decision.en}: {thing.en}", f"{decision.fr} : {thing.fr}")
+            owners = Condition({column: (thing,) for column, thing in option.sets.items()})
+            taken[f"{self._id(self.data)}_{option.id}"] = Shown(name, owners)
+        return taken
 
     def _owned(self, data: Mapping[str, Any]) -> Owned:
         self._known(data, ("column", "count", "states"))
@@ -592,16 +602,6 @@ class _Reader:
     def _id(data: Mapping[str, Any]) -> str:
         """Return the short name that the rest of the file uses: the name itself if none is given."""
         return str(data.get("id") or read_written(data["name"]))
-
-
-def _taken(ways: Sequence[Way]) -> dict[str, Shown]:
-    """Return the shares of households to follow by default: those who own what each option gives."""
-    return {
-        option.id: Shown(option.name, Condition({column: (thing,) for column, thing in option.sets.items()}))
-        for way in ways
-        for option in way.options
-        if option.sets
-    }
 
 
 def _once(word: str, names: Iterable[str]) -> None:

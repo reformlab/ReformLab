@@ -81,9 +81,10 @@ def wrong(en: str, fr: str) -> ValueError:
 
 @dataclass(frozen=True)
 class Number:
-    """A number of a decision, for each household: ``value * times / of + plus - minus``, ``at_most`` a ceiling.
+    """A number of a decision, for each household: ``value * times / of + plus - minus``, up to ``at_most``.
 
     ``value`` is the same for all, or one for each value of the column ``by``. None: that of ``column``.
+    A ceiling below 0 is 0: nothing is left for this aid once the others have reached the most allowed.
     """
 
     value: float | Mapping[str, float] | None
@@ -106,7 +107,9 @@ class Number:
             result = result + term.read(situations)
         for term in self.minus:
             result = result - term.read(situations)
-        return np.minimum(result, self.at_most.read(situations)) if self.at_most else result
+        if self.at_most:
+            result = np.minimum(result, np.maximum(self.at_most.read(situations), 0))
+        return result
 
     def _alone(self, situations: Situations) -> np.ndarray:
         if self.value is None:

@@ -60,10 +60,16 @@
       "id": "gas",
       "name": {"en": "gas boiler again", "fr": "chaudière au gaz de nouveau"},
       "price": "gas_boiler_price",
-      "aid": {
-        "value": "gas_boiler_aid",
-        "at_most": {"value": "aid_ceiling", "times": "gas_boiler_price"}
-      },
+      "aid": [
+        {
+          "paid_by": "state",
+          "amount": {
+            "value": "gas_boiler_aid",
+            "at_most": {"value": "aid_ceiling", "times": "gas_boiler_price", "minus": "gas_boiler_certificates"}
+          }
+        },
+        {"paid_by": "energy_suppliers", "amount": "gas_boiler_certificates"}
+      ],
       "energy": {
         "energy_natural_gas": {
           "column": "energy_natural_gas",
@@ -78,10 +84,16 @@
       "name": {"en": "heat pump", "fr": "pompe à chaleur"},
       "share": "heat_pump_chosen",
       "price": "heat_pump_price",
-      "aid": {
-        "value": "heat_pump_aid",
-        "at_most": {"value": "aid_ceiling", "times": "heat_pump_price"}
-      },
+      "aid": [
+        {
+          "paid_by": "state",
+          "amount": {
+            "value": "heat_pump_aid",
+            "at_most": {"value": "aid_ceiling", "times": "heat_pump_price", "minus": "heat_pump_certificates"}
+          }
+        },
+        {"paid_by": "energy_suppliers", "amount": "heat_pump_certificates"}
+      ],
       "energy": {
         "energy_natural_gas": 0,
         "energy_electricity": {
@@ -100,10 +112,16 @@
       "name": {"en": "wood", "fr": "bois"},
       "share": "wood_chosen",
       "price": "wood_stove_price",
-      "aid": {
-        "value": "wood_stove_aid",
-        "at_most": {"value": "aid_ceiling", "times": "wood_stove_price"}
-      },
+      "aid": [
+        {
+          "paid_by": "state",
+          "amount": {
+            "value": "wood_stove_aid",
+            "at_most": {"value": "aid_ceiling", "times": "wood_stove_price", "minus": "wood_stove_certificates"}
+          }
+        },
+        {"paid_by": "energy_suppliers", "amount": "wood_stove_certificates"}
+      ],
       "energy": {
         "energy_natural_gas": 0,
         "energy_wood": {
@@ -298,18 +316,40 @@
       "name": "gas_boiler_aid",
       "role": "cost",
       "label": {
-        "en": "Public aid for a gas boiler",
-        "fr": "Aides publiques pour une chaudière au gaz"
+        "en": "MaPrimeRénov' for a gas boiler, paid by the State",
+        "fr": "MaPrimeRénov' pour une chaudière au gaz, payée par l'État"
       },
       "unit": {
         "en": "EUR, by income class of the aid",
         "fr": "euros, par catégorie de revenu de l'aide"
       },
       "by": "aid_class",
-      "value": {"very modest": 1400, "modest": 1000, "intermediate": 200, "higher": 204},
+      "value": {"very modest": 1200, "modest": 800, "intermediate": 0, "higher": 0},
       "source": {
-        "en": "Ministry in charge of energy, guide MaPrimeRénov', April 2022, https://www.ecologie.gouv.fr/sites/default/files/Guide%20MaPrimeR%C3%A9nov%27%20(Avril%202022).pdf: aid 1,200, 800, 0, 0, plus certificates 200, 200, 200, 204",
-        "fr": "Ministère chargé de l'énergie, guide MaPrimeRénov', avril 2022, https://www.ecologie.gouv.fr/sites/default/files/Guide%20MaPrimeR%C3%A9nov%27%20(Avril%202022).pdf : prime 1,200, 800, 0, 0, plus certificats 200, 200, 200, 204"
+        "en": "Ministry in charge of energy, guide MaPrimeRénov', April 2022, https://www.ecologie.gouv.fr/sites/default/files/Guide%20MaPrimeR%C3%A9nov%27%20(Avril%202022).pdf",
+        "fr": "Ministère chargé de l'énergie, guide MaPrimeRénov', avril 2022, https://www.ecologie.gouv.fr/sites/default/files/Guide%20MaPrimeR%C3%A9nov%27%20(Avril%202022).pdf"
+      },
+      "assumption": {
+        "en": "The amounts of the example of the guide. The same each year.",
+        "fr": "Les montants donnés en exemple par le guide. Les mêmes chaque année."
+      }
+    },
+    {
+      "name": "gas_boiler_certificates",
+      "role": "cost",
+      "label": {
+        "en": "Premium of energy suppliers for a gas boiler (energy saving certificates)",
+        "fr": "Prime des fournisseurs d'énergie pour une chaudière au gaz (certificats d'économies d'énergie)"
+      },
+      "unit": {
+        "en": "EUR, by income class of the aid",
+        "fr": "euros, par catégorie de revenu de l'aide"
+      },
+      "by": "aid_class",
+      "value": {"very modest": 200, "modest": 200, "intermediate": 200, "higher": 204},
+      "source": {
+        "en": "Ministry in charge of energy, guide MaPrimeRénov', April 2022, https://www.ecologie.gouv.fr/sites/default/files/Guide%20MaPrimeR%C3%A9nov%27%20(Avril%202022).pdf",
+        "fr": "Ministère chargé de l'énergie, guide MaPrimeRénov', avril 2022, https://www.ecologie.gouv.fr/sites/default/files/Guide%20MaPrimeR%C3%A9nov%27%20(Avril%202022).pdf"
       },
       "assumption": {
         "en": "The amounts of the example of the guide. The same each year.",
@@ -320,18 +360,40 @@
       "name": "heat_pump_aid",
       "role": "cost",
       "label": {
-        "en": "Public aid for an air to water heat pump",
-        "fr": "Aides publiques pour une pompe à chaleur air-eau"
+        "en": "MaPrimeRénov' for an air to water heat pump, paid by the State",
+        "fr": "MaPrimeRénov' pour une pompe à chaleur air-eau, payée par l'État"
       },
       "unit": {
         "en": "EUR, by income class of the aid",
         "fr": "euros, par catégorie de revenu de l'aide"
       },
       "by": "aid_class",
-      "value": {"very modest": 9360, "modest": 8360, "intermediate": 5730, "higher": 2730},
+      "value": {"very modest": 5000, "modest": 4000, "intermediate": 3000, "higher": 0},
       "source": {
-        "en": "Ministry in charge of energy, guide MaPrimeRénov', April 2022, https://www.ecologie.gouv.fr/sites/default/files/Guide%20MaPrimeR%C3%A9nov%27%20(Avril%202022).pdf: aid 5,000, 4,000, 3,000, 0, plus certificates 4,360, 4,360, 2,730, 2,730",
-        "fr": "Ministère chargé de l'énergie, guide MaPrimeRénov', avril 2022, https://www.ecologie.gouv.fr/sites/default/files/Guide%20MaPrimeR%C3%A9nov%27%20(Avril%202022).pdf : prime 5,000, 4,000, 3,000, 0, plus certificats 4,360, 4,360, 2,730, 2,730"
+        "en": "Ministry in charge of energy, guide MaPrimeRénov', April 2022, https://www.ecologie.gouv.fr/sites/default/files/Guide%20MaPrimeR%C3%A9nov%27%20(Avril%202022).pdf",
+        "fr": "Ministère chargé de l'énergie, guide MaPrimeRénov', avril 2022, https://www.ecologie.gouv.fr/sites/default/files/Guide%20MaPrimeR%C3%A9nov%27%20(Avril%202022).pdf"
+      },
+      "assumption": {
+        "en": "The amounts of the example of the guide. The same each year.",
+        "fr": "Les montants donnés en exemple par le guide. Les mêmes chaque année."
+      }
+    },
+    {
+      "name": "heat_pump_certificates",
+      "role": "cost",
+      "label": {
+        "en": "Premium of energy suppliers for an air to water heat pump (energy saving certificates)",
+        "fr": "Prime des fournisseurs d'énergie pour une pompe à chaleur air-eau (certificats d'économies d'énergie)"
+      },
+      "unit": {
+        "en": "EUR, by income class of the aid",
+        "fr": "euros, par catégorie de revenu de l'aide"
+      },
+      "by": "aid_class",
+      "value": {"very modest": 4360, "modest": 4360, "intermediate": 2730, "higher": 2730},
+      "source": {
+        "en": "Ministry in charge of energy, guide MaPrimeRénov', April 2022, https://www.ecologie.gouv.fr/sites/default/files/Guide%20MaPrimeR%C3%A9nov%27%20(Avril%202022).pdf",
+        "fr": "Ministère chargé de l'énergie, guide MaPrimeRénov', avril 2022, https://www.ecologie.gouv.fr/sites/default/files/Guide%20MaPrimeR%C3%A9nov%27%20(Avril%202022).pdf"
       },
       "assumption": {
         "en": "The amounts of the example of the guide. The same each year.",
@@ -342,18 +404,40 @@
       "name": "wood_stove_aid",
       "role": "cost",
       "label": {
-        "en": "Public aid for a pellet stove",
-        "fr": "Aides publiques pour un poêle à granulés"
+        "en": "MaPrimeRénov' for a pellet stove, paid by the State",
+        "fr": "MaPrimeRénov' pour un poêle à granulés, payée par l'État"
       },
       "unit": {
         "en": "EUR, by income class of the aid",
         "fr": "euros, par catégorie de revenu de l'aide"
       },
       "by": "aid_class",
-      "value": {"very modest": 3870, "modest": 3370, "intermediate": 2050, "higher": 550},
+      "value": {"very modest": 3000, "modest": 2500, "intermediate": 1500, "higher": 0},
       "source": {
-        "en": "Ministry in charge of energy, guide MaPrimeRénov', April 2022, https://www.ecologie.gouv.fr/sites/default/files/Guide%20MaPrimeR%C3%A9nov%27%20(Avril%202022).pdf: aid 3,000, 2,500, 1,500, 0, plus certificates 870, 870, 550, 550",
-        "fr": "Ministère chargé de l'énergie, guide MaPrimeRénov', avril 2022, https://www.ecologie.gouv.fr/sites/default/files/Guide%20MaPrimeR%C3%A9nov%27%20(Avril%202022).pdf : prime 3,000, 2,500, 1,500, 0, plus certificats 870, 870, 550, 550"
+        "en": "Ministry in charge of energy, guide MaPrimeRénov', April 2022, https://www.ecologie.gouv.fr/sites/default/files/Guide%20MaPrimeR%C3%A9nov%27%20(Avril%202022).pdf",
+        "fr": "Ministère chargé de l'énergie, guide MaPrimeRénov', avril 2022, https://www.ecologie.gouv.fr/sites/default/files/Guide%20MaPrimeR%C3%A9nov%27%20(Avril%202022).pdf"
+      },
+      "assumption": {
+        "en": "The amounts of the example of the guide. The same each year.",
+        "fr": "Les montants donnés en exemple par le guide. Les mêmes chaque année."
+      }
+    },
+    {
+      "name": "wood_stove_certificates",
+      "role": "cost",
+      "label": {
+        "en": "Premium of energy suppliers for a pellet stove (energy saving certificates)",
+        "fr": "Prime des fournisseurs d'énergie pour un poêle à granulés (certificats d'économies d'énergie)"
+      },
+      "unit": {
+        "en": "EUR, by income class of the aid",
+        "fr": "euros, par catégorie de revenu de l'aide"
+      },
+      "by": "aid_class",
+      "value": {"very modest": 870, "modest": 870, "intermediate": 550, "higher": 550},
+      "source": {
+        "en": "Ministry in charge of energy, guide MaPrimeRénov', April 2022, https://www.ecologie.gouv.fr/sites/default/files/Guide%20MaPrimeR%C3%A9nov%27%20(Avril%202022).pdf",
+        "fr": "Ministère chargé de l'énergie, guide MaPrimeRénov', avril 2022, https://www.ecologie.gouv.fr/sites/default/files/Guide%20MaPrimeR%C3%A9nov%27%20(Avril%202022).pdf"
       },
       "assumption": {
         "en": "The amounts of the example of the guide. The same each year.",
@@ -364,8 +448,8 @@
       "name": "aid_ceiling",
       "role": "cost",
       "label": {
-        "en": "Highest part of the price that public aid can pay",
-        "fr": "Part maximale du prix payée par les aides publiques"
+        "en": "Highest part of the price that all aid together can pay: above it, MaPrimeRénov' is cut",
+        "fr": "Part maximale du prix payée par toutes les aides ensemble : au-delà, MaPrimeRénov' est réduite"
       },
       "unit": {
         "en": "% of the price, by income class of the aid",
@@ -887,10 +971,6 @@
     {
       "en": "The prices, the aid and the tastes of 2022 and 2023 stay the same each year.",
       "fr": "Les prix, les aides et les goûts de 2022 et 2023 restent les mêmes chaque année."
-    },
-    {
-      "en": "The aid includes certificates that energy sellers pay. The budget counts them as if the State did.",
-      "fr": "L'aide comprend des certificats que paient les vendeurs d'énergie. Le budget les compte comme si l'État les payait."
     }
   ],
   "check": {

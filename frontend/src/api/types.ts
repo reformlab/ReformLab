@@ -108,12 +108,16 @@ export interface EffectsResponse {
     entitled?: number[];
     /** What the State gains compared with the starting point. */
     budget: number[];
-    /** When households decide, what the policies add to the aid that the State pays them, in EUR, and the part of
-     * it for those who would choose the same without the policies. `budget` counts it. */
+    /** When households decide, what the policies add to the aid for what they choose, in EUR, and how much of it goes,
+     * at most, to those who would choose the same the same year anyway. `budget` counts the part of the State. */
     aid_cost?: number[];
     aid_cost_lowest?: number[];
     aid_cost_highest?: number[];
     aid_windfall?: number[];
+    aid_cost_energy_suppliers?: number[];
+    aid_cost_energy_suppliers_lowest?: number[];
+    aid_cost_energy_suppliers_highest?: number[];
+    aid_windfall_energy_suppliers?: number[];
   };
   metadata: AboutRun & {
     /** Who gets the vouchers here and in real life, and what this population is known to get wrong. */
