@@ -86,9 +86,10 @@ def test_the_answer_and_the_manifest_say_what_the_reform_is_compared_with(api: T
 
     law = _stated(by_default)
     assert law["is_default"] is True
-    assert (law["value"]["point"], law["value"]["rate_eur_per_tonne"]) == ("current_law", 44.6)
+    tax = law["value"]["laws"]["carbon_tax"]
+    assert (law["value"]["point"], tax["policy"]["rate_schedule"]["2026"]) == ("current_law", 44.6)
     assert "Guide 2026" in law["source"]["en"]
-    assert "heating gas" in law["value"]["assumption"]["en"]
+    assert "heating gas" in tax["assumption"]["en"]
     assert (_stated(chosen)["value"], _stated(chosen)["is_default"]) == ({"point": "none"}, False)
 
     for run_id, point, rate in ((by_default, "current_law", 44.6), (chosen, "none", None)):

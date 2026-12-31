@@ -5,6 +5,8 @@ description: "How to prepare a table of households: columns, units, an example, 
 
 ReformLab simulates a carbon tax and an energy voucher (chèque énergie) on your own households. Prepare a CSV or Parquet file with **one line per household**, then use the upload box of the Population screen. From Python, `load_population(path)` applies the same rules.
 
+A reform of the French income tax needs another table, with [one line per tax household](#tax-households-for-the-income-tax).
+
 ## Columns
 
 | Column | Unit | Rule |
@@ -37,6 +39,43 @@ household_id,household_weight,income,energy_transport_fuel,energy_transport_dies
 These three households are invented. The first one stands for 1,000 households, drives on petrol and heats with gas.
 
 In a spreadsheet, choose "CSV UTF-8" when you save. The columns must be separated by commas, and decimals written with a point: `1234.5`.
+
+## Tax households, for the income tax
+
+A tax household is the persons on one tax declaration. Two partners who are neither married nor in a civil partnership (PACS) make two. The column `tax_parts` tells ReformLab that the table holds tax households: its columns are then these, and those above no longer apply.
+
+| Column | Unit | Rule |
+|---|---|---|
+| `household_id` | — | Required. A name or a number, used once |
+| `household_weight` | tax households | Required, above 0. How many real tax households the line stands for |
+| `income` | EUR per year | Required, 0 or more. Reference tax income (*revenu fiscal de référence*), before the tax, after the allowances on wages and pensions |
+| `tax_parts` | parts | Required, above 0. The parts that divide the income (*quotient familial*) |
+| `situation` | — | Required: `single`, `couple` (married or PACS) or `widowed` |
+| `over_65` | persons | Required, a whole number. Declarants aged over 65 |
+| `children` | persons | Required, a whole number. Children under 18, not in shared custody |
+| `shared_children` | persons | Required, a whole number. Children under 18 in shared custody |
+| `adult_children` | persons | Required, a whole number. Adult children on the declaration |
+| `half_part_box` | — | Required. The box of the declaration that gives a half part: `L`, `P`, `S`, `T`, `W` or `none` |
+| `wages` | EUR per year | Required, 0 or more. Wages declared, by the couple or the person |
+| `pensions` | EUR per year | Required, 0 or more. Pensions declared |
+| `flat_tax_income` | EUR per year | Required, 0 or more. Capital income at the flat tax |
+| `gifts` | EUR per year | Gifts that reduce the tax by 66% (box 7UF), 0 or more |
+| `care_home` | EUR per year | Cost of a care home (box 7CD), 0 or more |
+| `school_reduction` | EUR per year | Tax reduction for children who study, 0 or more |
+| `overseas_reduction` | % | Tax reduction overseas: 0, 30 or 40 |
+
+The last four can be left out. The incomes are those of 2019, the only year of these reforms.
+
+`income` and `tax_parts` must follow from the other columns with the law of 2019, which ReformLab checks: a table where they do not is refused, with the amount that the law gives.
+
+```csv
+household_id,household_weight,income,tax_parts,situation,over_65,children,shared_children,adult_children,half_part_box,wages,pensions,flat_tax_income
+1,1000,18000,1,single,0,0,0,0,none,20000,0,0
+2,2000,54000,3,couple,0,2,0,0,none,60000,0,0
+3,500,27000,1,widowed,1,0,0,0,none,0,30000,0
+```
+
+These three tax households are invented. The second one is a couple with two children.
 
 ## What is refused
 

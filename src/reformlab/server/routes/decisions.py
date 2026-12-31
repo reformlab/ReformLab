@@ -1,0 +1,236 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright 2026 Lucas Vivier
+"""The decisions that households can take: those of the populations, the examples, those of a user."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+from fastapi import APIRouter, Depends
+
+from reformlab.computation.openfisca_api_adapter import CANNOT_BE_COMPUTED
+from reformlab.investment import (
+    Decision,
+    InvestmentRun,
+    assumptions_of,
+    check_together,
+    decisions_taken,
+    list_examples,
+    load_decisions,
+    read_decision,
+    values_of,
+)
+from reformlab.investment.decision import CHANGED_BY_A_POLICY, ROLES, STATE
+from reformlab.investment.situations import TENTH
+from reformlab.orchestrator.panel import meaning
+from reformlab.population.library import PopulationLibrary
+from reformlab.population.table import PopulationError, column_names
+from reformlab.server.dependencies import get_population_library
+from reformlab.server.models import DecisionItem, DecisionOption, DecisionRequest, InvestmentParameter
+from reformlab.templates.household_policies import POLICIES
+from reformlab.text import Refusal, Text, in_both, listed, said
+
+if TYPE_CHECKING:
+    from reformlab.templates.schema import PolicyParameters
+
+router = APIRouter()
+
+
+@dataclass(frozen=True)
+class _Known:
+    """What a population says: the columns of its table, how to say their values, and its decisions."""
+
+    id: str
+    columns: list[str]
+    words: Mapping[str, Mapping[str, Any]]
+    decisions: tuple[Decision, ...]
+
+
+def _known(library: PopulationLibrary) -> list[_Known]:
+    """Read what every population says. One that cannot be used says so in the list of populations."""
+    known = []
+    for name in library.ids():
+        try:
+            found = library.find(name)
+            columns, decisions = column_names(found.data_path), load_decisions(found.data_path.parent)
+        except (PopulationError, OSError):
+            continue
+        known.append(_Known(name, columns, found.recipe.get("values", {}), decisions))
+    return known
+
+
+@router.get("", response_model=dict[str, list[DecisionItem]])
+def list_decisions(
+    library: PopulationLibrary = Depends(get_population_library),
+) -> dict[str, list[DecisionItem]]:
+    """List every decision, with the populations that can take it, and why the others cannot.
+
+    Two populations can describe the same one, each with its own values: it is there twice.
+    """
+    known = _known(library)
+    items = []
+    for one in known:
+        for i, decision in enumerate(one.decisions):
+            asked = [before.id for before in one.decisions[: i + 1]]  # it can follow those before it
+            items.append(_described(decision, asked, known, one.id))
+    for name in list_examples():
+        (decision,) = decisions_taken([name], ())
+        items.append(_described(decision, [name], known))
+    return {"decisions": items}
+
+
+@router.post("", response_model=DecisionItem)
+def check_decision(
+    body: DecisionRequest, library: PopulationLibrary = Depends(get_population_library)
+) -> DecisionItem:
+    """Read a decision that a user wrote, or refuse it with what to correct.
+
+    ``before``: the decisions that households take before this one, when it depends on them.
+    """
+    return _described(read_decision(body.written), [*body.before, body.written], _known(library))
+
+
+def _described(
+    decision: Decision,
+    asked: Sequence[str | Mapping[str, Any]],
+    populations: Sequence[_Known],
+    of: str | None = None,
+) -> DecisionItem:
+    """Describe a decision for the screen, and check it with each population, or with the one it is ``of``."""
+    problems = {}
+    checked = [one for one in populations if of in (None, one.id)]
+    for one in checked:
+        try:
+            check_together(decisions_taken(asked, one.decisions), (), [*one.columns, TENTH])
+        except Refusal as exc:
+            problems[one.id] = exc.why
+    written = decision.written
+    ways = written.get("ways", [written])
+    return DecisionItem(
+        id=decision.id,
+        name=decision.name,
+        population=of,
+        who=_who(decision, populations),
+        first_year=decision.first_year,
+        options=[
+            DecisionOption(
+                id=option.id,
+                way=in_both(way.name) if len(decision.ways) > 1 else None,
+                name=option.name,
+                values={
+                    key: name for key in ("share", "price", "bill") if (name := _value_behind(given.get(key)))
+                },
+                aid=_values_of_aid(given.get("aid", [])),
+            )
+            for way, its_own in zip(decision.ways, ways, strict=True)
+            for option, given in zip(way.options, its_own["options"], strict=True)
+        ],
+        parameters=parameters_of([decision]),
+        classes={name: [label for label, _ in rules] for name, rules in decision.classes.items()},
+        words=dict(decision.words),
+        assumptions=[*([decision.check] if decision.check else []), *assumptions_of([decision])],
+        populations=[one.id for one in checked if one.id not in problems],
+        problems=problems,
+        written=dict(written),
+    )
+
+
+def _value_behind(number: Any) -> str | None:
+    """Return the name of the documented value that a number of a decision starts from."""
+    name = number.get("value") if isinstance(number, Mapping) else number
+    return name if isinstance(name, str) else None
+
+
+def _values_of_aid(aid: Any) -> dict[str, str]:
+    """Return the value behind what each payer gives."""
+    parts = aid if isinstance(aid, list) else [{"paid_by": STATE, "amount": aid}]
+    return {part["paid_by"]: name for part in parts if (name := _value_behind(part["amount"]))}
+
+
+def _who(decision: Decision, populations: Sequence[_Known]) -> Text:
+    """Say which households decide: "Type of dwelling: house; Heating: gas"."""
+    said_so = []
+    for column, accepted in decision.who.accepted.items():
+        name = decision.words.get(column) or meaning(column) or Text.same(column)
+        if not isinstance(accepted, tuple):
+            said_so.append(Text(f"{name.en}: below a limit", f"{name.fr} : sous une limite"))
+            continue
+        labels: dict[str, Text] = {}
+        for one in populations:
+            labels |= {key: Text(**word) for key, word in one.words.get(column, {}).items()}
+        labels |= decision.words
+        values = listed([labels.get(str(value), str(value)) for value in accepted])
+        said_so.append(Text(f"{name.en}: {values.en}", f"{name.fr} : {values.fr}"))
+    if not said_so:
+        return Text("All households", "Tous les ménages")
+    return Text("; ".join(text.en for text in said_so), " ; ".join(text.fr for text in said_so))
+
+
+def parameters_of(decisions: Sequence[Decision], *roles: str) -> list[InvestmentParameter]:
+    """Return the values behind some decisions, with their source and their range: all, or those of a role."""
+    return [
+        InvestmentParameter(
+            **{**entry, "role": ROLES[entry["role"]]},
+            can_change=entry["role"] in CHANGED_BY_A_POLICY,
+            tested_range=tested,
+        )
+        for entry, tested in values_of(decisions)
+        if not roles or entry["role"] in roles
+    ]
+
+
+def investment_run(
+    asked: Sequence[str | Mapping[str, Any]],
+    changes: Mapping[str, Mapping[str, Any]],
+    policies: Sequence[PolicyParameters],
+    population_path: Path | None,
+    years: range,
+) -> InvestmentRun:
+    """Prepare what households decide during a run, or refuse it with the reason.
+
+    Args:
+        asked: See ``decisions_taken``. A decision that a policy changes is taken too.
+        changes: What the policies change in each decision.
+        policies: Those computed on the table of households.
+    """
+    from reformlab.interfaces.api import load_population
+
+    if population_path is None:
+        raise Refusal(
+            Text(
+                "The investment decisions of households cannot be simulated",
+                "Les décisions d'investissement des ménages ne peuvent pas être simulées",
+            ),
+            Text("No population was chosen", "Aucune population n'a été choisie"),
+            Text("Choose a population", "Choisissez une population"),
+        )
+    if others := [policy for policy in policies if not POLICIES[policy.policy_type].formula]:
+        name = POLICIES[others[0].policy_type].name
+        possible = listed([about.name for about in POLICIES.values() if about.formula])
+        raise Refusal(
+            Text("These policies cannot be simulated together", "Ces politiques ne se simulent pas ensemble"),
+            Text(
+                f"Households cannot take decisions during a run about this policy: {name.en}",
+                f"Les ménages ne peuvent pas décider pendant une simulation de cette politique : {name.fr}",
+            ),
+            Text(
+                f"Simulate it without decisions, or keep among the policies: {possible.en}",
+                f"Simulez-la sans décisions, ou gardez parmi les politiques : {possible.fr}",
+            ),
+        )
+    own = load_decisions(population_path.parent)
+    written = {read_decision(one).id for one in asked if isinstance(one, Mapping)}
+    decisions = decisions_taken([*asked, *(name for name in changes if name not in written)], own)
+    households = load_population(population_path).tables["default"]
+    run = InvestmentRun(decisions, households, tuple(policies), years, changes=changes)
+    try:
+        run.entry  # noqa: B018 - computed here, it is kept: what is wrong is refused before the run starts
+    except ValueError as exc:  # a year without a rate: the same answer as without these decisions
+        fix = Text(
+            "Correct the policy or the years simulated", "Corrigez la politique ou les années simulées"
+        )
+        raise Refusal(CANNOT_BE_COMPUTED, said(exc), fix) from exc
+    return run

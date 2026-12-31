@@ -11,6 +11,8 @@ difference costs.
 from reformlab.investment.aid import INVESTMENT_DECISIONS, recorded_aid, recorded_investment
 from reformlab.investment.decision import PAYERS, ROLES, STATE, Decision
 from reformlab.investment.reader import (
+    check_together,
+    decisions_taken,
     list_examples,
     load_decisions,
     load_example,
@@ -32,6 +34,8 @@ __all__ = [
     "Decision",
     "InvestmentRun",
     "assumptions_of",
+    "check_together",
+    "decisions_taken",
     "list_examples",
     "load_decisions",
     "load_example",

@@ -195,7 +195,7 @@ export const en = {
   rateProblems: {
     missing: "Value required",
     negative: "Must be 0 or more",
-    unclear: "Unclear: write 1000 for a thousand, 1.0 for one",
+    unclear: (thousands: string, decimal: string) => `Unclear: write ${thousands} or ${decimal}`,
     noNumber: "Must be a number",
   },
 
@@ -778,6 +778,8 @@ export const en = {
 
   help: {
     title: "Help",
+    /** Added to step 3 when households can buy: not for a reform of the income tax. */
+    purchases: "Investment decisions let households buy cars and heating systems over the years. The values used and their sources are listed below the box",
     welcome: {
       summary: "A study takes four steps, in the panel on the left. You can go back to any of them.",
       tips: [
@@ -811,15 +813,14 @@ export const en = {
         "You can delete the tables that were uploaded, not the built-in populations",
       ],
       words: [
-        { word: "Row", meaning: "One row can stand for many households that are alike. Its weight (household_weight) says how many." },
+        { word: "Row", meaning: "One row can stand for many households, or tax households, that are alike. Its weight (household_weight) says how many." },
         { word: "Check", meaning: "A total computed on the population, next to the figure that a public institution published. It fails when the gap is larger than the tolerance." },
       ],
     } as HelpEntry,
     run: {
       summary: "Each year is computed twice: with the policies, and with what you compare them with.",
       tips: [
-        "Investment decisions let households buy cars and heating systems over the years. The values used and their sources are listed below the box",
-        "Results kept on the server: keep only groups to save space. The effects are the same, but the households can no longer be downloaded",
+        "Results kept on the server: keep only groups to save space. The effects are the same, but the rows of the population can no longer be downloaded",
       ],
       words: [],
     } as HelpEntry,

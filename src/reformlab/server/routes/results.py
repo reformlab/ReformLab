@@ -38,6 +38,7 @@ from reformlab.server.dependencies import (
 from reformlab.server.models import PortfolioPolicyItem, ResultDetailResponse, ResultListItem
 from reformlab.server.result_store import ResultMetadata, ResultStore
 from reformlab.templates.current_law import ComparisonPoint
+from reformlab.templates.household_policies import POLICIES
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +55,7 @@ def _metadata_to_list_item(
     meta: ResultMetadata,
     data_available: bool,
 ) -> ResultListItem:
+    types = sorted({policy["policy_type"] for policy in meta.policies})
     return ResultListItem(
         run_id=meta.run_id,
         timestamp=meta.timestamp,
@@ -69,6 +71,7 @@ def _metadata_to_list_item(
         policy_type=meta.policy_type,
         portfolio_name=meta.portfolio_name,
         policies=[PortfolioPolicyItem(**policy) for policy in meta.policies],
+        policy_names=[POLICIES[type_].name for type_ in types],
         population_name=meta.population_name,
         investment_decisions=meta.investment_decisions,
         compare_with=cast("ComparisonPoint | None", meta.compare_with),

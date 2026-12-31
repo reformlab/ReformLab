@@ -77,6 +77,7 @@ def about_run(
     from reformlab.investment import recorded_investment
     from reformlab.orchestrator.panel import PanelOutput, meaning
     from reformlab.templates.current_law import comparison_point, current_law_rate
+    from reformlab.templates.household_policies import POLICIES
 
     assert result.kept is not None
     recipe = recipe_of(metadata, library)
@@ -89,6 +90,7 @@ def about_run(
             "household_weight" in columns and pc.any(pc.not_equal(table["household_weight"], 1)).as_py()
         )
     assumptions = result.manifest.assumptions
+    types = sorted({policy["policy_type"] for policy in metadata.policies})
     return {
         "population_name": metadata.population_name or metadata.population_id,
         "population_years": recipe.get("years") or [],
@@ -101,7 +103,9 @@ def about_run(
             for name in group_columns(table.schema)
         ],
         "keep": "groups" if result.panel_output is None else "households",
-        "policy_types": sorted({policy["policy_type"] for policy in metadata.policies}),
+        "policy_types": types,
+        "policy_names": [POLICIES[type_].name for type_ in types],
+        "law_names": [law.name for type_ in types if (law := POLICIES[type_].law)],
         "compared_with": comparison_point(assumptions),
         "current_law_rate": current_law_rate(assumptions),
         "investment_decisions": recorded_investment(assumptions) is not None,

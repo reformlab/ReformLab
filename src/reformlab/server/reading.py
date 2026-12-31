@@ -148,8 +148,6 @@ def read(run_id: str, group_by: Sequence[str]) -> Reading:
             "very policies to cost."
         )
     manifest = result_of(run_id, cache, store).manifest
-    if decided := recorded_investment(manifest.assumptions):
-        about["decision_changes"] = decided["changes"]
     types = {policy["policy_type"] for policy in metadata.policies}
     limits += _limits(manifest, recipe_of(metadata.population_id), types)
     return Reading(run_id, about, rows, variants, limits)
@@ -165,8 +163,7 @@ def _limits(manifest: RunManifest, recipe: Answer, types: set[str]) -> list[str]
         and isinstance(english(entry["value"]), str)  # a table of values is for ``explain_run`` alone
     ]
     compared = next(entry["value"] for entry in manifest.assumptions if entry["key"] == COMPARISON_POINT)
-    parts = [compared, *compared.values()]
-    limits += [part["assumption"] for part in parts if isinstance(part, Mapping) and "assumption" in part]
+    limits += [law["assumption"] for law in compared.get("laws", {}).values()]
     if bought := recorded_investment(manifest.assumptions):
         decisions = [read_decision(written) for written in bought["decisions"]]
         limits += [text for one in decisions for text in (one.check, one.by_group) if text]

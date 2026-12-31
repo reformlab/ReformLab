@@ -19,6 +19,7 @@ import math
 import re
 import sys
 from collections.abc import Awaitable, Callable, Iterable
+from datetime import date
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -117,7 +118,7 @@ mcp = _Server(
         "give replace that law. A figure is [result, lowest, highest]: always give this range with the "
         "result. A single number has no range. Say the `limits` once in your answer. The results are orders "
         "of magnitude, not a forecast. Never fill a gap with a figure of your own: say what is missing.\n"
-        "An aid for something that households buy is not one of the policies: it changes a value of a "
+        "An aid for something that households buy is the policy purchase_aid: it changes a value of a "
         "decision, such as solar_panels. describe_decision shows how to write another decision.\n"
         "`unit` says what a population counts: households, or tax_households, the persons on one tax "
         "declaration. Say it in your answer, never one for the other. `tenths_by` says what sorts them.\n"
@@ -169,9 +170,8 @@ async def list_policies_and_populations() -> Answer:
     A policy says what its parameters mean, their units and possible values, and gives examples to start
     from. `changes` lists the values that a reform can change by name, with the one of the law (`in_force`).
     A population says whom it describes, and the columns that can group its results (`group_by`). `decisions`
-    are what its households decide with `investment_decisions`. `can_change` lists what `decision_changes` can
-    change in a decision, with its value today. `decision_examples` can be used with a population that has
-    the columns they read.
+    are what its households can decide. `can_change` lists what a `purchase_aid` can change in a decision,
+    with its value today. `decision_examples` can be used with a population that has the columns they read.
     """
     policies: dict[str, Answer] = {}
     for item in (await list_templates())["templates"]:
@@ -184,11 +184,11 @@ async def list_policies_and_populations() -> Answer:
         given = {name: value for name, value in item.default_policy.items() if value not in ((), [], {}, "")}
         example = {"id": item.id, "about": item.description, "years": [item.start_year, item.end_year]}
         policies.setdefault(item.type, policy)["examples"].append(example | {"parameters": given})
-    law = comparison_entry(law_in_force(policies, [0]))  # the same for every year
+    law = comparison_entry(law_in_force(policies, [date.today().year]))
     library = get_population_library()
     return {
         "policies": policies,
-        "law_in_force": {**law["value"], "source": law["source"]},
+        "law_in_force": {**law["value"]["laws"], "source": law["source"]},
         "populations": [await _population(item) for item in list_populations(library)["populations"]],
         "decision_examples": _decisions([read_decision(load_example(name)) for name in list_examples()]),
     }
@@ -253,8 +253,8 @@ async def simulate(
     policies: Annotated[
         list[Policy],
         Field(
-            description="Simulated together: their amounts add up. None: the law stays, and only "
-            "`decision_changes` change something"
+            description="Simulated together: their amounts add up. None: the law stays, and `decisions` say "
+            "what households then do"
         ),
     ] = [],  # noqa: B006
     end_year: Annotated[int | None, Field(description="By default, the first year only")] = None,
@@ -263,8 +263,8 @@ async def simulate(
         Field(
             description="Values to try, in every combination. A key is `name.parameter`, with the names of "
             "`parameters`, or `name` alone with [true, false], to try with and without it beside another "
-            "policy. For `decision_changes`, `name` is the id of a decision. Example: {'tax.rate_schedule': "
-            "[60, 80], 'cut.changes.first_rate': [0.1, 0.11], 'solar_panels.small_aid': [0, 1000]}"
+            "policy. Example: {'tax.rate_schedule': [60, 80], 'cut.changes.first_rate': [0.1, 0.11], "
+            "'aid.changes.small_aid': [0, 1000]}"
         ),
     ] = {},  # noqa: B006
     title: Annotated[str, Field(description="What is tried, for the list of runs on screen")] = "Assistant",
@@ -280,23 +280,14 @@ async def simulate(
         Field(description="Tenths shown, 1 has the lowest incomes"),
     ] = [1, 5, 10],  # noqa: B006
     compare_with: ComparisonPoint = "current_law",
-    investment_decisions: Annotated[
-        bool, Field(description="Households also take the `decisions` of the population, such as a car")
-    ] = False,
     decisions: Annotated[
         list[str | dict[str, Any]],
         Field(
-            description="Other decisions that households take, after those of the population: ids of "
-            "`decision_examples`, or decisions that you write as describe_decision shows"
+            description="What households decide during the years: ids of the `decisions` of the population "
+            "or of `decision_examples`, or decisions that you write as describe_decision shows. Those that a "
+            "`purchase_aid` changes are added"
         ),
     ] = [],  # noqa: B006
-    decision_changes: Annotated[
-        dict[str, dict[str, Any]],
-        Field(
-            description="What the policies change in the decisions, such as an aid: the new value of what is "
-            "in `can_change`. Example: {'solar_panels': {'small_aid': 1000, 'large_aid': 1000}}"
-        ),
-    ] = {},  # noqa: B006
     save_table: Annotated[
         str,
         Field(description="Name of a new CSV file, to keep every year, group and range. Amounts are in EUR"),
@@ -326,14 +317,9 @@ async def simulate(
     found = get_population_library().find(population)
     last = start_year if end_year is None else end_year
     years = range(start_year, last + 1)
-    written = [load_example(one) if isinstance(one, str) else one for one in decisions]
-    taken = [read_decision(one) for one in written]
-    if investment_decisions:
-        taken += load_decisions(found.data_path.parent)
     names = [policy.name or policy.policy for policy in policies]
-    changed = {**dict.fromkeys((one.id for one in taken), {}), **decision_changes}
     parameters = [(name, policy.parameters) for name, policy in zip(names, policies, strict=True)]
-    combinations = _combinations([*parameters, *changed.items()], vary)
+    combinations = _combinations(parameters, vary)
     rows = int(found.recipe["output"]["rows"]) * len(years) * len(combinations)
     asked = [
         (
@@ -349,9 +335,7 @@ async def simulate(
                 start_year=start_year,
                 end_year=last,
                 compare_with=compare_with,
-                investment_decisions=investment_decisions,
-                decisions=written,
-                decision_changes={name: kept[name] for name in changed if kept.get(name)},
+                decisions=decisions,
                 keep="households" if rows <= MAX_ROWS_KEPT else "groups",
                 group_by=[column for column in group_by if column != DECILE],
             ),
@@ -494,7 +478,7 @@ async def list_runs(
 def _combinations(given: list[tuple[str, Answer]], vary: dict[str, list[Any]]) -> list[tuple[Answer, Answer]]:
     """Return the values tried in each combination, and the parameters that each policy then has.
 
-    ``given`` has the name and the parameters of each policy, then of each decision that policies can change.
+    ``given`` has the name and the parameters of each policy.
     """
     names = [name for name, _ in given]
     if len(set(names)) < len(names):

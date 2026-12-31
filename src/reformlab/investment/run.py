@@ -18,7 +18,7 @@ from reformlab.data.weights import household_tenths, household_weights
 from reformlab.indicators.groups import DECILE, check_group_by
 from reformlab.investment.aid import INVESTMENT_DECISIONS, TwoPaths, aid_by_year
 from reformlab.investment.decision import Condition, Decision, named, refusal
-from reformlab.investment.model import Model, Path, Policies
+from reformlab.investment.model import Model, Offer, Path, Policies
 from reformlab.investment.reader import (
     DECISIONS_FOLDER,
     check_together,
@@ -130,19 +130,21 @@ class Outcome(TwoPaths):
 class InvestmentRun:
     """The decisions of households during one run, under its policies and under today's law.
 
-    ``policies`` are the carbon taxes. ``changes`` are the other policies: for each decision, the new value of
-    some of its costs or barriers, such as an aid, in all the years simulated.
+    ``policies`` are those computed on the table of households, such as a carbon tax. ``changes`` are what the
+    others do, those of ``purchase_aid``: for each decision, the new value of some of its costs or barriers,
+    in all the years.
     """
 
     decisions: tuple[Decision, ...]
     population: pa.Table
-    policies: tuple[CarbonTaxParameters, ...]
+    policies: tuple[PolicyParameters, ...]
     years: range
     law_rate: float = CURRENT_LAW_RATE
     changes: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         check_together(self.decisions, self.changes, [*self.population.column_names, TENTH])
+        check_together(self._changed(self.decisions), (), [*self.population.column_names, TENTH])
         for decision in self.decisions:
             first, start = decision.first_year or self.years[0], self.years[0]
             if start < first:
@@ -189,6 +191,10 @@ class InvestmentRun:
                     ),
                 )
 
+    def _changed(self, decisions: Sequence[Decision]) -> list[Decision]:
+        """Return the same decisions as the policies make them."""
+        return [with_policy(decision, self.changes.get(decision.id, {})) for decision in decisions]
+
     @cached_property
     def _tenths(self) -> np.ndarray:
         return household_tenths(self.population)
@@ -201,9 +207,10 @@ class InvestmentRun:
 
     def _added_price(self, year: int, column: str) -> np.ndarray:
         """Return the change of the carbon tax on one unit of energy, with its VAT, in EUR."""
+        taxes = [policy for policy in self.policies if isinstance(policy, CarbonTaxParameters)]
         paid, in_force = (
-            rate_paid(self.population, taxes, year, self._tenths, column)
-            for taxes in (self.policies, [current_law([year], self.law_rate)])
+            rate_paid(self.population, some, year, self._tenths, column)
+            for some in (taxes, [current_law([year], self.law_rate)])
         )
         tonnes = KG_CO2_PER_UNIT[ENERGY_COLUMN_TO_FACTOR[column]] / 1000
         return np.asarray((paid - in_force) * tonnes * (1 + VAT["value"] / 100))
@@ -218,9 +225,11 @@ class InvestmentRun:
         Those that the decisions cannot tell apart are followed as one, with the sum of their weights. The
         carbon tax cannot tell them apart either: what it adds to a price depends on the tenth only.
         """
-        changed = [with_policy(decision, self.changes.get(decision.id, {})) for decision in decisions]
+        changed = self._changed(decisions)
         columns, after = (columns_read(self.population, some) for some in (decisions, changed))
-        classes = {name: after[name] for decision in changed for name in decision.classes if name in after}
+        # Policies can move the limits of a class, or make an aid depend on another column
+        made = {name for decision in changed for name in decision.classes}
+        classes = {name: of for name, of in after.items() if name in made or name not in columns}
         first, kind = alike([of[name] for of in (columns, classes) for name in sorted(of)])
         weight = np.bincount(kind, household_weights(self.population))
         energies = [name for name in self.population.column_names if name.startswith("energy_")]
@@ -296,6 +305,11 @@ class InvestmentRun:
                     replace(effect, budget=effect.budget - outcome.cost(year)) for effect in effects
                 ]
         return results
+
+    def offers(self) -> list[Offer]:
+        """Say what each option costs those who choose in the first year, today and with the policies."""
+        central = self._central
+        return list(central.model.offers(self.years[0], central.law, central.changed))
 
     def choices(self, by: str = DECILE) -> pa.Table:
         """Return how likely each option is in each group of households, before the policies and after.
@@ -483,7 +497,7 @@ def _by_tenth(share: Callable[[Situations], float], situations: Situations) -> l
 def recorded_run(
     recorded: Mapping[str, Any],
     population: pa.Table,
-    policies: Sequence[CarbonTaxParameters],
+    policies: Sequence[PolicyParameters],
     years: range,
 ) -> InvestmentRun:
     """Rebuild the decisions of a run from its manifest: a run keeps the values it was made with."""

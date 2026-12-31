@@ -48,7 +48,7 @@
   "end_year": 2030,
   "population_id": "fr-types-2019",
   "compare_with": "current_law",
-  "investment_decisions": false,
+  "decisions": [],
   "keep": "households",
   "group_by": []
 }

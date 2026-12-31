@@ -29,14 +29,13 @@ from reformlab.data.weights import (
 )
 from reformlab.indicators.groups import DECILE, amounts, put_together, years
 from reformlab.orchestrator.panel import is_kind
+from reformlab.templates.household_policies import state_columns
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
     from matplotlib.figure import Figure
 
 _STATISTICS = ("count", "mean", "median", "sum", "min", "max")
-_REVENUE_ENDINGS = ("_revenue", "_tax", "_levy", "_duty")
-_COST_ENDINGS = ("redistribution", "_voucher")  # what the State gives to households
 
 
 @dataclass(frozen=True)
@@ -110,12 +109,11 @@ def budget(
 ) -> IndicatorResult:
     """Revenue, cost and balance of the State each year, and their totals since the first year.
 
-    Without fields, taxes are revenue and what is given to households is a cost. The table of
-    groups gives the same amounts as the one of households.
+    Without fields, they are the columns that the policies of ``household_policies.py`` collect and give. The
+    table of groups gives the same amounts as the one of households.
     """
     if not revenue_fields and not cost_fields:
-        revenue_fields = [name for name in panel.column_names if name.endswith(_REVENUE_ENDINGS)]
-        cost_fields = [name for name in panel.column_names if name.endswith(_COST_ENDINGS)]
+        revenue_fields, cost_fields = state_columns(panel.column_names)
     if missing := [name for name in (*revenue_fields, *cost_fields) if name not in panel.column_names]:
         raise ValueError(f"The results have no column {missing}. They have {panel.column_names}")
 

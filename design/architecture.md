@@ -54,6 +54,7 @@ React, in `frontend/src`. Everything the user chooses is one object, the `Scenar
 |---|---|---|
 | `templates/` | Policies: one class of values per type, their files, the sets saved by a user. Those computed on households are listed in `household_policies.py`, their law in force is in `current_law.py` and the range of their results in `sensitivity.py` | `schema.py`, `policy_format.py`, `household_policies.py` |
 | `templates/carbon_tax/`, `templates/energy_voucher.py` | Formula of the carbon taxes, and scale and formula of the energy voucher | `compute.py` |
+| `templates/purchase_aid.py` | The aids for what households buy, put together by decision for `investment/` | |
 | `templates/parameters.py`, `tax_benefit.py` | What a user can change in a policy, one number at a time, and the list of the income tax | |
 | `computation/` | Engines. `openfisca_api_adapter.py` applies the formula of a policy to a table of households, and calls OpenFisca for the income tax. `tax_households.py` turns a table of tax households into what OpenFisca reads, `tax_sensitivity.py` gives the range | `adapter.py`, `types.py` |
 | `orchestrator/` | The loop over the years and the panel | `runner.py`, `steps.py`, `panel.py` |
@@ -101,7 +102,7 @@ Constants are read on observed shares, among those who decide when each decision
 | `tax` | What the tax adds to the cost of a car or of heating |
 | `later` | What comes after the last year observed |
 
-Each household is split between its possible situations (`situations.py`): nobody is drawn at random. Decisions are taken in the order of `order.json`, then those of the user: each one sees what the ones before it changed. `run.py` follows the same years under the law, then under the policies, and gives the range from the variants of each file. The policies are carbon taxes, and new values of a `cost` or of a `barrier`: an aid, a price, better informed households. The decisions of the population are off unless the user turns them on.
+Each household is split between its possible situations (`situations.py`): nobody is drawn at random. Decisions are taken in the order of `order.json`, then those of the user: each one sees what the ones before it changed. `run.py` follows the same years under the law, then under the policies, and gives the range from the variants of each file. Two kinds of policy change what is chosen: a carbon tax, through the price of energy, and a `purchase_aid`, which gives new values to a `cost` or to a `barrier` of one decision: an aid, a price, better informed households. The route of runs takes the aids out of the set and gives them to `InvestmentRun`; the other policies are computed on the table of households, with the energy that these then burn. Without a carbon tax among them, the one in force stays on both sides. A decision is off unless the user turns it on or an aid changes it.
 
 What the policies add to the aid is counted in `aid.py`, by payer: the State, or energy suppliers with their certificates. It is what those who take an option receive, minus the same under the law, each on its own path: after some years, those who choose are not the same on both. The manifest keeps it for each decision, with its range, and with three figures: how much goes at most to households that would take the same the same year anyway, how many more take the option in the year and since the first year, and the cost of each of these. `budget` counts the part of the State beside the tax. The effect on incomes does not: it says neither the price of what is chosen, nor the aid.
 
@@ -110,13 +111,12 @@ What the policies add to the aid is counted in `aid.py`, by payer: the State, or
 **A type of policy.** `templates/energy_voucher.py` is the example to follow. Each amount needs a source.
 
 1. A class with its values and its name in `templates/schema.py`. Files, saved sets and manifests then know it.
-2. Its formula, a function `(households, policy, year) -> (results, assumptions)`, in the list of `templates/household_policies.py`.
+2. Its record in `POLICIES` of `templates/household_policies.py`: its name, its formula, the law in force with its source, the columns that the State receives and pays, and the inputs that change its results. The comparison with the law, the budget, the range, the refusals and the sentences of the screen read this record: none has the name of a type in it. A formula is a function `(households, policy, year) -> (results, assumptions)`. A policy computed elsewhere has neither formula nor law here: it comes with its own comparison, as the reform of the income tax and the aid for a purchase do. A type without a record is refused.
 3. The text of the class says the unit, the bounds and the possible values of each value: an assistant reads it to use the policy.
-4. The law in force, in `law_in_force` of `templates/current_law.py`: without it, the policy is compared with nothing.
-5. The columns it needs from a population, in `population/table.py`.
-6. An example in `templates/packs/`: the catalogue of the screen shows it.
-7. What a user can change: `can_change`, a list of `Parameter` (`templates/parameters.py`), and `changes`, the new values by name, in the class. The form on screen needs no more code: `/api/templates` gives the list and `ParametersForm.tsx` draws it.
-8. On screen, only words: the kind of policy (`t.policies.kinds`), and what its effects are compared with (`kindsOf` in `utils/policies.ts`, `t.run.compareWith`, `t.points`, `t.under`). Without them, the screen speaks of a carbon tax.
+4. The columns it needs from a population, in `population/table.py`.
+5. An example in `templates/packs/`: the catalogue of the screen shows it.
+6. What a user can change: `can_change`, a list of `Parameter` (`templates/parameters.py`), and `changes`, the new values by name, in the class. The form on screen needs no more code: `/api/templates` gives the list and `ParametersForm.tsx` draws it.
+7. On screen, nothing: the names come from the record, and the sentences are composed from them.
 
 ```python
 @dataclass(frozen=True)
