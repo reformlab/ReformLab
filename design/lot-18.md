@@ -98,3 +98,11 @@ Une colonne absente (celles qui existent sont citées), un mot que la colonne ne
 ## Ce que le format ne dira pas
 
 Une règle qui dépend de tous les ménages à la fois (enveloppe fermée, bonus-malus équilibré, 60 % du revenu médian : l'assistant peut essayer plusieurs montants et lire le budget), d'une autre politique du même ensemble, de plusieurs années d'un même ménage, ou de chaque personne d'un ménage. Personne ne change son revenu ni son énergie à cause d'une aide annuelle.
+
+## Où reprendre
+
+- **Fait** : une aide se lit chaque année sur ce que le ménage possède et consomme, et sa fourchette aussi.
+- **À écrire** : `income_rank`, `median_of`, `policy` et `budget`, décrits en C. Le code n'en a encore aucun.
+- **À trancher avec un test chacun** : `policy: carbon_tax` est tout ce que la taxe prend, un autre mot dit ce qu'elle ajoute à la loi. La médiane dit si elle compte les ménages ou les personnes. Un rang met les revenus égaux du même côté. Une politique absente, placée après, ou qui ne rapporte rien une année est refusée ou signalée. L'enveloppe dit chaque année de combien elle réduit le montant.
+- **Où** : `orchestrator/steps.py` et `_simulate` de `templates/sensitivity.py` calculent les politiques une à une sans se passer leurs résultats. `Context` de `templates/context.py` est fait pour les porter.
+- **Ensuite** : le bonus que son malus finance, `electric.aid: {amount: 1, budget: {policy: purchase_aid}}`, cherché chaque année dans `investment/model.py`. Puis l'écran.

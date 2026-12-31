@@ -480,7 +480,7 @@ def test_the_examples_of_the_documentation_are_read() -> None:
     page = (Path(__file__).resolve().parents[2] / "docs/src/content/docs/api-reference.mdx").read_text()
     section = page.split("## A targeted aid or levy")[1].split("\n## ")[0]
     examples = [json.loads(block.split("```")[0]) for block in section.split("```json")[1:]]
-    assert len(examples) == 5
+    assert len(examples) == 6
     for example in examples:
         given = example["policies"][0]["extra_params"] if "policies" in example else example
         assert isinstance(policy_from_dict(given, "transfer"), TransferParameters)

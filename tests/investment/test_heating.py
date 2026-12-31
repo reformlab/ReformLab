@@ -153,7 +153,10 @@ def test_a_house_that_took_an_option_burns_what_goes_with_it(heating: Decision, 
     kept = np.average(_chances(heating, homes)[:, 0], weights=weight * before)
     assert in_2024 == pytest.approx(1 - 0.0407 * (1 - kept * 0.84 / 1.06), rel=1e-9)
     last = burnt[2030]["energy_natural_gas"]
-    assert last[at].min() > (1 - 0.0407) ** 7 and set(np.delete(last, at)) == {1.0}
+    assert last[at].min() > (1 - 0.0407) ** 7
+    # The others keep what they burn: once what they burnt, or 0 when they burnt none
+    burns = homes["energy_natural_gas"].to_numpy() > 0
+    assert (np.delete(last, at) == np.delete(burns, at)).all()
 
 
 def test_houses_followed_as_one_choose_almost_as_if_alone(
