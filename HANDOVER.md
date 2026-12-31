@@ -35,7 +35,7 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 15 | Aides au logement | Étudié (`design/lot-15.md`) : à tenter quand la population a tous les ménages, le statut du logement et assez de ménages pauvres |
 | 16 | RSA, puis prime d'activité | Étudié (`design/lot-15.md`) : les données ouvertes ne suffisent pas pour un total. À la place, le lot 17 |
 | 17 | Familles types : l'utilisateur décrit une famille et lit ses droits avant et après une réforme, pour toutes les prestations d'OpenFisca. Aucune population à fabriquer | Conçu (`design/lot-17.md`), en cours : le calcul, puis l'écran |
-| 18 | **Aide ciblée générale** : qui, combien, quand, sur n'importe quelle colonne ; à recevoir ou à payer, chaque année ou à l'achat. Remplace subvention, remise, bonus-malus, malus et aide à la précarité, encore refusés | **Prioritaire**, en cours |
+| 18 | **Aide ciblée générale** : qui, combien, quand, sur n'importe quelle colonne ; à recevoir ou à payer, chaque année ou à l'achat. Remplace subvention, remise, bonus-malus, malus et aide à la précarité, encore refusés | **Prioritaire**, en cours. Aides et prélèvements de chaque année : codés, à juger (`design/lot-18.md`). Restent la taxe à l'achat, puis l'écran |
 
 Un lot à la fois, dans cet ordre. Un lot marqué « Fait » l'est quand cette ligne est dans `master`.
 
