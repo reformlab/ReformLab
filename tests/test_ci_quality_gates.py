@@ -112,7 +112,9 @@ def test_what_each_push_leaves_out_runs_each_night() -> None:
 
     assert left_out == {"integration", "scale", "nightly", "network"}
     assert all(name in asked for name in left_out - {"network"})
-    assert "schedule" in triggers and "src/**" in triggers["pull_request"]["paths"]
+    assert "schedule" in triggers
+    # An out-of-date answer recorded for the screen breaks a test with the real OpenFisca, and no other
+    assert {"src/**", "frontend/src/__tests__/fixtures/**"} <= set(triggers["pull_request"]["paths"])
 
 
 def test_the_weekly_control_of_the_sources_fails_when_the_script_does() -> None:

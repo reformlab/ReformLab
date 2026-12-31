@@ -84,7 +84,7 @@ L'agent décide seul de tout ce qui est réversible et le note ici. Il ne s'arr�
 4. Pendant l'écriture, lancer les tests des fichiers modifiés. À la fin du lot, la suite complète une fois : pousser, et GitHub la lance (ou `bash .claude/check.sh` ici). Une réponse enregistrée périmée ne se voit qu'avec le vrai OpenFisca : `slow-tests.yml` le lance dans chaque pull request qui change le code. Pousser après chaque commit : la machine cloud est effacée à la fin.
 5. Faire juger par un agent neuf (règles ci-dessous). Corriger, rejuger. Après trois refus : laisser la branche poussée sans la fusionner, noter ici ce qui bloque par une pull request séparée, et passer au lot suivant.
 6. Ouvrir la pull request, avec le verdict du juge dans sa description et le tableau des lots à jour dans ses fichiers. `gh pr` est refusé dans le cloud : passer par `gh api repos/reformlab/ReformLab/pulls`.
-7. Avant de fusionner : `check`, `frontend`, `images` et les deux `slow` verts sur GitHub, verdict « accepté », et aucun `push` parmi les déclencheurs de `deploy.yml` et `docs.yml` sur la branche. Sinon, fusionner mettrait en ligne. `tests/test_ci_quality_gates.py` le contrôle pour tous les workflows.
+7. Avant de fusionner : `check`, `frontend`, `images` et les deux `slow` verts sur GitHub (les `slow` ne partent pas quand seuls des textes changent ; GitHub n'exige que `check` et `frontend`, le reste est à vérifier par celui qui fusionne), verdict « accepté », et aucun `push` parmi les déclencheurs de `deploy.yml` et `docs.yml` sur la branche. Sinon, fusionner mettrait en ligne. `tests/test_ci_quality_gates.py` le contrôle pour tous les workflows.
 
 ### Travail en autonomie du 30 au 31 décembre 2026
 

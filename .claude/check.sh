@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs the checks side by side. One line per check, and the end of the log of those that fail.
-#   bash .claude/check.sh         what a change must pass before each push
+#   bash .claude/check.sh         once, at the end of a lot; GitHub runs the same at each push
 #   bash .claude/check.sh full    also the real OpenFisca, large populations and public downloads
 case "$1" in
   "" | full) ;;

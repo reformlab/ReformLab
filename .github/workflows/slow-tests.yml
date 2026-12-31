@@ -7,7 +7,16 @@ on:
   schedule:
     - cron: "41 2 * * *"
   pull_request:
-    paths: ["src/**", "tests/**", "examples/**", "data/**", "uv.lock"]
+    paths: # all that these tests read: a recorded answer of the screen counts as much as the code
+      - "src/**"
+      - "tests/**"
+      - "examples/**"
+      - "data/**"
+      - "validation/**"
+      - "frontend/src/__tests__/fixtures/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/slow-tests.yml"
   workflow_dispatch:
 
 permissions:
