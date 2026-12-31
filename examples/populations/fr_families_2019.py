@@ -8,7 +8,8 @@ that they were not made from, and makes them again for the range of the results.
 last, from ``validation/family_benefits_2019``: they judge the table, and never make it.
 What a person must know: ``fr-families-2019/_sources.md``.
 
-The result is not in the repository, because it follows the census line by line. To build it:
+The result is not in the repository, because it follows the census line by line. Only this script is
+published. To build it:
 
     uv run python examples/populations/fr_families_2019_inputs.py FOLDER
     uv run python examples/populations/fr_families_2019.py

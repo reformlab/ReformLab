@@ -8,13 +8,15 @@ description:
     children. It is not a table of households: those without children are not in it. The parents, the year of birth
     of each child and the jobs are those of a family of the census of 2020, which INSEE publishes. The months of
     birth, the incomes and what each parent earns are not known for these families: they are made so as to give
-    published tables. When this recipe says "household", it means one of these families.
+    published tables. When this recipe says "household", it means one of these families. The table follows the
+    census line by line, so it is not published: only the script that builds it is.
   fr: >-
     100 000 familles avec un enfant de moins de 21 ans, en France métropolitaine. Une ligne est une famille : ses
     parents et ses enfants. Ce n'est pas une table de ménages : ceux sans enfant n'y sont pas. Les parents, l'année
     de naissance de chaque enfant et les emplois sont ceux d'une famille du recensement de 2020, que l'INSEE publie.
     Les mois de naissance, les revenus et ce que gagne chaque parent ne sont pas connus pour ces familles : ils sont
     faits pour redonner des tableaux publiés. Quand cette recette dit « ménage », il s'agit d'une de ces familles.
+    La table suit le recensement ligne à ligne, elle n'est donc pas publiée : seul le script qui la construit l'est.
 years: [2019]
 
 sources:

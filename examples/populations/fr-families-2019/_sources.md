@@ -5,7 +5,7 @@
 - **Ce n'est pas une table de ménages.** Les logements sans enfant n'y sont pas. Une taxe carbone, un chèque énergie ou une réforme de l'impôt y sont refusés, avec la raison. Le mot « ménage » de `recipe.json` y veut dire « famille ».
 - **Une réforme des prestations y est refusée aussi.** Avec la loi de 2019, la table donne 10 à 29 % de dépense en moins que la CNAF, selon la prestation. Les huit totaux, familles et dépense, sont hors des tolérances fixées d'avance, et rien n'a été ajusté. Voir plus bas.
 - La méthode est dans un seul fichier, [`inputs/description.yaml`](inputs/description.yaml) : sources, hypothèses avec leur fourchette, étapes.
-- **La table n'est pas dans le dépôt : il faut la construire.** Une personne met trois fichiers de l'INSEE dans un dossier, car l'INSEE les ferme aux programmes : le recensement (532 Mo), les naissances (10 Mo) et un tableau par commune qui sert de contrôle (11 Mo). `uv run python examples/populations/fr_families_2019_inputs.py DOSSIER` dit lequel manque et où le trouver, et les lit une fois (une minute, 3 Go). Puis `uv run python examples/populations/fr_families_2019.py` écrit `data/populations/fr-families-2019/`, prestations comprises, en moins d'une minute (1,5 Go).
+- **La table n'est pas publiée : seul le script l'est. Il faut la construire.** Une personne met trois fichiers de l'INSEE dans un dossier, car l'INSEE les ferme aux programmes : le recensement (532 Mo), les naissances (10 Mo) et un tableau par commune qui sert de contrôle (11 Mo). `uv run python examples/populations/fr_families_2019_inputs.py DOSSIER` dit lequel manque et où le trouver, et les lit une fois (une minute, 3 Go). Puis `uv run python examples/populations/fr_families_2019.py` écrit `data/populations/fr-families-2019/`, prestations comprises, en moins d'une minute (1,5 Go).
 
 Données consultées les 30 et 31 décembre 2026.
 
@@ -21,12 +21,12 @@ Données consultées les 30 et 31 décembre 2026.
 
 Le parent 1 est la femme dans un couple d'un homme et d'une femme, la personne de référence sinon. **C'est lui le responsable du dossier** : c'est la règle de l'article R. 513-1 du code de la sécurité sociale quand le couple n'a pas choisi. On suppose qu'aucun couple n'a choisi.
 
-## Pourquoi elle n'est pas dans le dépôt
+## Pourquoi elle n'est pas publiée
 
-**Elle suit le recensement ligne à ligne : la publier est une décision du propriétaire du projet, qui n'est pas prise.** git ignore la table et les lignes du recensement dont elle part. Le dépôt garde le programme, la description et des tableaux de l'INSEE et de la CNAF. Le projet a fait le même choix pour `fr-households-2019`.
+**Elle suit le recensement ligne à ligne et l'historique git ne s'efface pas : elle n'est donc pas publiée. Le script suffit.** C'est décidé, comme pour `fr-households-2019`. git ignore la table et les lignes du recensement dont elle part. Le dépôt garde le programme, la description et des tableaux de l'INSEE et de la CNAF.
 
-- **La licence le permettrait.** L'INSEE met ce fichier sous [Licence Ouverte 2.0](https://www.insee.fr/fr/information/2008466) : le réutiliser et le rediffuser est permis, en citant « Source : Insee » et la date, sans déformer le sens. C'est une lecture du texte, pas l'avis d'un juriste.
-- **Ce que la table dirait de quelqu'un.** Rien de vrai qui ne soit déjà dans le fichier public, qui donne en plus le lieu et l'âge exact. Mais 13 162 lignes sur 100 000 n'y correspondent qu'à une seule famille (12 777 avant d'ajouter l'emploi de chaque enfant) : on pourrait retrouver sa ligne, et prendre le revenu fabriqué ici pour le sien. Si la table est publiée un jour, dire à côté du téléchargement que les revenus sont fabriqués.
+- **Ce n'est pas la licence qui l'empêche.** L'INSEE met ce fichier sous [Licence Ouverte 2.0](https://www.insee.fr/fr/information/2008466) : le réutiliser et le rediffuser est permis, en citant « Source : Insee » et la date, sans déformer le sens. C'est une lecture du texte, pas l'avis d'un juriste.
+- **Ce que la table dirait de quelqu'un.** Rien de vrai qui ne soit déjà dans le fichier public, qui donne en plus le lieu et l'âge exact. Mais 13 162 lignes sur 100 000 n'y correspondent qu'à une seule famille (12 777 avant d'ajouter l'emploi de chaque enfant) : on pourrait retrouver sa ligne, et prendre le revenu fabriqué ici pour le sien. Qui la construit et la montre doit dire que les revenus sont fabriqués.
 - Précautions déjà prises : aucun lieu, âge des parents par tranche de 5 ans (de 15 à 70), environ une famille du fichier sur 25.
 
 ## Comparaison avec les chiffres publiés

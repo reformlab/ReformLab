@@ -6,7 +6,7 @@ The census counts the persons living in France on 1 January 2020, one line per p
 each one belongs to: its parents, and its children of any age who live with them. This script brings the
 persons of a family back together, keeps the families with a child under 21 and sorts them. It then takes
 100,000 of them at even distance, so nothing is drawn at random and each row stands for as many families.
-These rows are not in the repository: whether to publish them is for its owner to decide.
+These rows are not in the repository: they follow the census line by line, so only the scripts are published.
 
 What it leaves out on purpose: where the family lives, and the exact age of the parents.
 

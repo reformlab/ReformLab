@@ -1,6 +1,6 @@
 # Lots 13 et 14 : la table des familles, et ce qui la jugera
 
-Étude du 31 décembre 2026. Les chiffres du juge et les tolérances ont été enregistrés (`18c742a`) avant de compter les familles du recensement et avant les essais des sections 3 à 5. Depuis, aucune tolérance n'a changé. **La table est construite** (`fr-families-2019`, section 4). Elle n'est pas dans le dépôt, qui n'a que de quoi la refaire. **Les quatre prestations ont été calculées une fois, et les huit totaux, familles et dépense, sont hors tolérance** (section 6) : une réforme y est refusée.
+Étude du 31 décembre 2026. Les chiffres du juge et les tolérances ont été enregistrés (`18c742a`) avant de compter les familles du recensement et avant les essais des sections 3 à 5. Depuis, aucune tolérance n'a changé. **La table est construite** (`fr-families-2019`, section 4). Elle suit le recensement ligne à ligne et l'historique git ne s'efface pas : elle n'est donc pas publiée. Le script suffit. **Les quatre prestations ont été calculées une fois, et les huit totaux, familles et dépense, sont hors tolérance** (section 6) : une réforme y est refusée.
 
 **En neuf lignes**
 
