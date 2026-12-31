@@ -6,9 +6,11 @@ from __future__ import annotations
 
 import json
 import shutil
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 
+import pyarrow.csv as pa_csv
 import pytest
 from fastapi.testclient import TestClient
 
@@ -81,6 +83,40 @@ def test_a_higher_tax_leads_to_more_electric_cars_and_fewer_homes_on_gas(api: Te
     # Oil boilers are barred: the tax has nothing left to change
     oil = owned["oil_homes", 2035]
     assert oil["policies"] == pytest.approx(oil["current_law"])
+
+
+@pytest.mark.parametrize("keep", ["households", "groups"])
+def test_what_each_household_owns_is_in_the_results(api: TestClient, keep: str) -> None:
+    """In the file to download, an amount for each household and year. By group, the shares of the country."""
+    run_id = _run(api, 100.0, 2026, 2028, decisions=["car", "heating"], keep=keep)
+    shares = _equipment(api, run_id)
+
+    def view(by: str) -> list[dict[str, Any]]:
+        answer = api.post("/api/views", json={"run_id": run_id, "view": "owned", "by": [by], "year": 2028})
+        assert answer.status_code == 200, answer.text
+        assert answer.json()["metadata"]["things"]["gas_homes"]["fr"] == "Logements chauffés au gaz"
+        data = answer.json()["data"]
+        return [dict(zip(data, row, strict=True)) for row in zip(*data.values(), strict=True)]
+
+    for by in ("year", "decile"):
+        for row in view(by):
+            year, tenth = (row[by], "") if by == "year" else (2028, f"_d{row[by]}")
+            share = shares[row["thing"], year]
+            assert row["share"] == pytest.approx(share[f"policies{tenth}"], rel=1e-9)
+            assert row["share_by_law"] == pytest.approx(share[f"current_law{tenth}"], rel=1e-9)
+            assert row["share"] == pytest.approx(100 * row["own"] / row["out_of"])
+
+    file = api.get(f"/api/results/{run_id}/export/csv")
+    if keep == "groups":
+        assert file.status_code == 409
+        return
+    rows = pa_csv.read_csv(BytesIO(file.content))
+    assert rows.num_rows == 30  # ten average households, over three years
+    ends = ("", "_by_law", "_out_of")
+    electric, by_law, cars = (rows[f"own_electric_cars{end}"].to_numpy() for end in ends)
+    assert (electric[:10] == by_law[:10]).all() and (electric[10:] > by_law[10:]).all()
+    assert (electric < cars).all() and 0.3 < cars.min() < cars.max() < 2
+    assert "own_gas_homes" in rows.column_names and "own_gas_homes_out_of" not in rows.column_names
 
 
 def test_the_effect_has_its_own_range(api: TestClient) -> None:

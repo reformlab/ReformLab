@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.csv as pa_csv
@@ -39,6 +40,25 @@ _NAMES_OF_THE_RUN = {
     *(given_by_law(type_) for type_ in POLICIES),
     *(name for names in AID_RECEIVED.values() for name in names),
 }  # fmt: skip
+
+# What each household can expect to own on 1 January, for each thing that the decisions follow: 0.1 electric
+# cars out of 2, or a chance of 0.03 to be heated with a heat pump.
+_OWN = "own_"
+
+
+def own_columns(thing: str) -> tuple[str, str, str]:
+    """Return the columns about a thing: how many of them with the policies, then under today's law.
+
+    And out of how many, a column that is only there when this is not one for each household.
+    """
+    return f"{_OWN}{thing}", f"{_OWN}{thing}_by_law", f"{_OWN}{thing}_out_of"
+
+
+def things_owned(columns: Collection[str]) -> list[str]:
+    """Return the things that the results follow, in the order of the columns."""
+    things = [name.removeprefix(_OWN) for name in columns if name.startswith(_OWN)]
+    return [thing for thing in things if own_columns(thing)[1] in columns]
+
 
 # What the usual columns mean. Of another one, the screen can only show the name.
 _MEANINGS = {
@@ -108,7 +128,9 @@ def kinds_of_household(population: pa.Table, taken: Collection[str] = ()) -> dic
         if name in quantities or not 0 < _different_values(population[name]) <= MAX_VALUES:
             continue
         shown = name
-        while shown in taken or (shown != name and shown in population.column_names):
+        while (
+            shown in taken or shown.startswith(_OWN) or (shown != name and shown in population.column_names)
+        ):
             shown = f"population_{shown}"
         kept[shown] = name
     return kept
@@ -159,20 +181,31 @@ def values_of(column: pa.ChunkedArray) -> list[Any]:
     return sorted(values.drop_null().to_pylist()) + [None] * values.null_count
 
 
+_BYTES = (pa.types.is_binary, pa.types.is_large_binary, pa.types.is_fixed_size_binary)
+
+
+def groups_of(column: pa.ChunkedArray) -> tuple[list[Any], np.ndarray]:
+    """Return the different values of a column, in order, and the place among them of the one of each row."""
+    values, plain = values_of(column), _plain(column)
+    return values, pc.index_in(plain, pa.array(values, plain.type)).to_numpy()
+
+
 def _plain(column: pa.ChunkedArray) -> pa.ChunkedArray:
-    """Return the values themselves, with one way only to be empty."""
-    if pa.types.is_dictionary(column.type):
-        return column.cast(column.type.value_type)
+    """Return the values themselves, with one way only to be empty. Bytes are read as words."""
+    if pa.types.is_dictionary(column.type):  # categories of pandas, factors of R
+        column = column.cast(column.type.value_type)
+    if any(bytes_(column.type) for bytes_ in _BYTES):
+        return column.cast(pa.string())
     if pa.types.is_floating(column.type):
         return pc.if_else(pc.is_nan(column), pa.scalar(None, column.type), column)
     return column
 
 
 def _different_values(column: pa.ChunkedArray) -> int:
-    """Count the values of a column, 0 when they cannot be compared, as lists."""
+    """Count the values of a column, 0 when they cannot be compared, as lists or bytes that are no words."""
     try:
         return int(pc.count_distinct(_plain(column)).as_py())
-    except pa.ArrowNotImplementedError:
+    except (pa.ArrowNotImplementedError, pa.ArrowInvalid):
         return 0
 
 

@@ -630,8 +630,8 @@
         "fr": "Les revenus modestes achètent la part des voitures électriques aidées publiée pour 2024, 23 % au lieu de 21 %"
       },
       "source": {
-        "en": "Our calculation, validation/electric_cars_2022/study.py, from SDES, aid to buy a car in 2024, https://www.statistiques.developpement-durable.gouv.fr/media/9058/download?inline: one factor for tenths 1 to 5, another for the others, for the same total",
-        "fr": "Notre calcul, validation/electric_cars_2022/study.py, à partir du SDES, aides à l'achat d'une voiture en 2024, https://www.statistiques.developpement-durable.gouv.fr/media/9058/download?inline : un facteur pour les dixièmes 1 à 5, un autre pour les autres, pour le même total"
+        "en": "Our calculation, validation/electric_cars_2022/study.py, from SDES, aid to buy a car in 2024, https://www.statistiques.developpement-durable.gouv.fr/media/9058/download?inline: one factor for tenths 1 to 5, another for the others, for the same total. Chosen to reach the published 23.2%: a case inside the range, never an end of it",
+        "fr": "Notre calcul, validation/electric_cars_2022/study.py, à partir du SDES, aides à l'achat d'une voiture en 2024, https://www.statistiques.developpement-durable.gouv.fr/media/9058/download?inline : un facteur pour les dixièmes 1 à 5, un autre pour les autres, pour le même total. Choisi pour atteindre les 23,2 % publiés : un cas à l'intérieur de la fourchette, jamais un de ses bouts"
       },
       "set": {"new_electric_cars_2022": [3177, 3560, 5468, 7249, 9510, 10830, 14332, 17348, 22590, 31425]}
     },

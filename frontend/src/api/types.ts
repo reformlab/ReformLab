@@ -29,7 +29,6 @@ export type Keep = "households" | "groups";
 /** What the effects of a run are compared with: the carbon tax in force, or none. */
 export type ComparisonPoint = "current_law" | "none";
 
-export type MemoryCheckRequest = Pick<RunRequest, "start_year" | "end_year" | "population_id">;
 
 // ============================================================================
 // Response types

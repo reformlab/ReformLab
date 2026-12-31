@@ -50,7 +50,6 @@ from reformlab.server.dependencies import (
 )
 from reformlab.server.models import (
     GroupBy,
-    MemoryCheckRequest,
     PopulationLibraryItem,
     PortfolioPolicyRequest,
     ResultListItem,
@@ -69,6 +68,7 @@ from reformlab.server.reading import (
     choices,
     english,
     equipment,
+    equipment_by_group,
     read,
     received,
     recipe_of,
@@ -352,7 +352,7 @@ async def simulate(
         )
         for tried, kept in combinations
     ]
-    size = await memory_check(MemoryCheckRequest.model_validate(asked[0][1], from_attributes=True))
+    size = await memory_check(asked[0][1])
     if size.should_warn:
         raise _refusal("There is not enough memory", str(size.message), "Simulate fewer years")
     path = _table_path(save_table) if save_table else None
@@ -422,7 +422,8 @@ async def read_run(
 
     When households decide, `equipment`, `choices`, `aid` and the amounts named `aid_…` say the same as
     in simulate. `aid_received` says who receives the aid: for each payer and group, the amount and the
-    households, with the policies and the change. It and `choices` are by group for one column, and by tenth
+    households, with the policies and the change. `equipment_by_group` says what each group owns, in %, and
+    the change in points, without a range. These two and `choices` are by group for one column, and by tenth
     when several are crossed.
     """
     run = await anyio.to_thread.run_sync(read, run_id, group_by, limiter=_ONE_BY_ONE)
@@ -444,6 +445,7 @@ def _decided(run: Reading, year: int, columns: list[str]) -> Answer:
     by = columns[0] if len(columns) == 1 else DECILE
     return {
         "equipment": equipment(run.id, year),
+        "equipment_by_group": equipment_by_group(run.id, year, by),
         "choices": choices(run.id, year, by),
         "aid": aid(run.id, year),
         "aid_received": received(run.id, year, by) if run.about["aid_paid_by"] else {},

@@ -23,6 +23,15 @@ def test_400_bytes_per_household_and_year_doubled() -> None:
     assert estimate.threshold_gb == 12
 
 
+def test_what_households_choose_takes_memory_once_and_a_little_each_year() -> None:
+    more = [
+        estimate_memory_usage(1000, years, households_choose=True).estimated_bytes
+        - estimate_memory_usage(1000, years).estimated_bytes
+        for years in (1, 11)
+    ]
+    assert more == [1000 * (1250 + 50) * 2, 1000 * (1250 + 11 * 50) * 2]
+
+
 @pytest.mark.parametrize(
     ("households", "available", "too_much"),
     [
