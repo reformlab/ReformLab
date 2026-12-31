@@ -125,8 +125,8 @@ export function DecisionEditor({ start, onKeep, onClose }: DecisionEditorProps) 
     ) : null;
   };
 
-  // The columns are those of the population chosen, or else of the first one that can take the decision copied
-  const possibleWith = known.find(({ id }) => id === from)?.populations ?? (scenario.populationId ? [] : known.flatMap((one) => one.populations));
+  // The columns are those of the population chosen, or else of the first one that can take the decision copied or changed
+  const possibleWith = known.find(({ id }) => id === (start && "own" in start ? start.own.id : from))?.populations ?? (scenario.populationId ? [] : known.flatMap((one) => one.populations));
   const ofPopulation = columnsOf(useAboutPopulation(possibleWith.includes(scenario.populationId) ? scenario.populationId : possibleWith[0] ?? scenario.populationId, getGroupColumns));
   const columns = [...filledBy(others), ...ofPopulation];
   const own = ownColumns(draft);
