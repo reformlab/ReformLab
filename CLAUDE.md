@@ -44,8 +44,9 @@ branding/        colours and logos, used by the frontend build
 ## Commands
 
 ```bash
-bash .claude/check.sh                             # before each push, about 4 minutes; GitHub adds the build, coverage and the Docker images
-bash .claude/check.sh full                        # also real OpenFisca, large populations, downloads
+uv run pytest tests/investment/test_car_aid.py    # while you write: the tests of the files you change, and no others
+bash .claude/check.sh                             # once, at the end of a lot; or push, and GitHub runs the same, with the build, coverage and the Docker images
+bash .claude/check.sh full                        # also real OpenFisca, large populations, downloads. GitHub runs them, except the downloads, each night and in each pull request that changes code or data (slow-tests.yml)
 
 uv sync --locked --all-extras --dev
 uv run pytest -n auto                             # default suite on every core; drop -n for a single file
@@ -76,7 +77,7 @@ cd frontend && npm ci && npm run typecheck && npm run lint && npm test && npm ru
 
 - `.claude/cloud-setup.sh` installs the packages at the start of the session.
 - Choose the environment named ReformLab: it reaches the whole internet. Default blocks INSEE, Eurostat and data.gouv.fr, which only `check.sh full` needs.
-- Push after each commit: the machine is erased at the end. One agent at a time runs `check.sh`, which uses all 4 cores.
+- Push after each commit: the machine is erased at the end. The full suite runs on GitHub, whose machines are free: here, `check.sh` uses all 4 cores, so one agent at a time.
 - Files that git ignores are not there: grant application, deployment secrets, `*.local.md`.
 
 ## Frontend traps
