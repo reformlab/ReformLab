@@ -1,5 +1,7 @@
 # Journal : cadre de décision
 
+`proto/` et `files/`, cités ici, sont retirés : `git show f39ca73:design/decisions/<chemin>`.
+
 Date : 30 décembre 2026. Tout ce qui est écrit ici avant « Résultats » l'a été avant de lancer le calcul.
 Adresses, dates, codes de réponse et empreintes des fichiers téléchargés : `sources/index.tsv`.
 

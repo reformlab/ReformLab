@@ -1,8 +1,47 @@
 # Handover ReformLab
 
-État au 30 décembre 2026. Ce fichier est la mémoire du projet entre deux sessions : un agent qui arrive doit pouvoir reprendre avec `CLAUDE.md` et lui, sans lire de conversation. À supprimer après le premier déploiement réussi, une fois les lots finis.
+État au 31 décembre 2026, 11 h UTC : travail arrêté à la demande de Lucas, près de la limite de tokens. Ce fichier est la mémoire du projet entre deux sessions : un agent qui arrive doit pouvoir reprendre avec `CLAUDE.md` et lui, sans lire de conversation. À supprimer après le premier déploiement réussi, une fois les lots finis.
 
 `design/architecture.md` décrit le code tel qu'il est. **Pour le reste de `design/`, ce fichier prime** : exigences, epics et UX décrivent plus que ce qui marche.
+
+## Reprendre ici
+
+Aucun agent ne tourne, aucun rappel n'est programmé. `master` contient tout jusqu'à la pull request 18. Le reste est dans des branches `claude/wip-…`, une par lot. Leur historique est fait de sauvegardes : **les intégrer toujours en un seul commit** (`git merge --squash origin/claude/wip-…`), depuis `master` à jour, puis enregistrer de nouveau `server-answers.json` au lieu de résoudre son conflit à la main (`REFORMLAB_RECORD=1`, `tests/acceptance/test_screen_answers.py` et `test_views.py`), en comparant champ par champ.
+
+Dans cet ordre, une pull request chacun :
+
+| Lot | Branche | Où il en est | Reste |
+| --- | --- | --- | --- |
+| 17, familles types | `claude/wip-next` | Calcul accepté par le juge. Écran fini, dans les deux langues. Déjà réuni avec la pull request 18 | Suite complète et OpenFisca réel sur GitHub (pas encore lancés sur la version réunie), puis le juge lit l'écran |
+| 14, années et mémoire, suite | `claude/wip-lot-9` (graphique), `claude/wip-memory-check` | Graphique de ce que possèdent les ménages : complet, tests à relancer. Contrôle de mémoire avant une simulation : à moitié | Voir « Suite des années » plus bas |
+| 12, pompes à chaleur | `claude/wip-heating-aid` | Codé, deux exemples à l'écran. Trois contrôles sur cinq échouent contre le SDES (58 000 pompes aidées par an au lieu de 137 100), c'est écrit à côté du résultat | Relancer `validation/heating_aid_2024/study.py` avec le moteur corrigé, mettre à jour les chiffres qui bougent, puis le juge |
+| 18, aide ciblée | `claude/wip-targeted-aid`, puis `claude/wip-targeted-aid-screen` | Aide ou prélèvement annuel, taxe à l'achat : les huit défauts du juge sont corrigés | Le juge ; puis budget fermé, part d'une autre politique, rang de revenu, part de la médiane, et le bonus payé par son malus (`design/lot-18.md`, « Où reprendre ») ; puis l'écran. Conflits dans `investment/run.py` ; `situations.py` passe dans `rules/` |
+| 13 et 14, prestations familiales | `claude/wip-families` | Huit points du juge corrigés. Dépenses de 10 à 26 % sous celles de la Cnaf : 34 chiffres sur 54 dans la tolérance, aucun des 8 totaux | Lancer les tests Python de la fusion, vérifier l'article L. 552-1 ou ne citer que service-public, puis le juge. **Un seul commit obligatoire**, puis supprimer la branche |
+| Population depuis l'écran | `claude/wip-population-screen` | Dix points du juge corrigés | Coller cinq tableaux dans un vrai navigateur, mettre à jour `make-a-population.mdx`, `api-reference.mdx`, `mcp.mdx` et `design/synthetic.md`, puis le juge |
+| 15 et 16, ressources minimales | aucune | Étudié (`design/lot-15.md`) | Aides au logement, RSA et prime d'activité dans un seul type, après 17, 13 et 14 |
+
+**Suite des années** (`investment/`) :
+
+- Contrôle de mémoire : `InvestmentRun.size()` suit d'abord 100 types de ménages. Deux tests de `tests/interfaces/test_memory_warning.py` échouent, car leur simulation tient maintenant dans 2 Go : l'agrandir. Conflit dans quatre fichiers avec `master` : `Model` n'a plus `changed` ni `limited`, prendre les énergies de `read_exactly`.
+- Comparer deux simulations de pas différents : trier les années, dire celles qui manquent, comparer les mêmes. La page de résultats et le CSV ne disent pas que des années manquent.
+- `api-reference.mdx` : dire que `own_electric_cars` compte ceux qui remplissent `{"car": ["electric"]}`, et que `fiscal` compte l'aide de l'État.
+- Avec `owned`, un logement au fioul qui choisit d'un coup « chaudière à gaz, 10 % de gaz en moins » ne consomme aucun gaz. Aucune décision livrée ne le fait.
+- Refuser une fourchette à l'envers par dixième ou par groupe, et un prix absurde.
+- Mesurer la simulation des voitures avec 1, 2 et 4 fils de calcul (`OPENBLAS_NUM_THREADS`), puis fixer le nombre dans l'image et les tests.
+- Depuis Python ou l'assistant, deux décisions sur le même achat comptent toutes les deux.
+
+**Vérifier d'abord** : la première nuit des tests lents (1er janvier, 2 h 41 UTC) dans l'onglet Actions ; et les barèmes, qui changent le 1er janvier et le 1er avril 2027 (prestations, plafonds de l'Anah).
+
+**Questions pour Lucas**, aucune ne bloque :
+
+1. Les scripts qui téléchargent des fichiers fermés aux programmes par `robots.txt` peuvent-ils le faire quand une personne les lance ?
+2. Une personne peut-elle télécharger la « Base tous salariés 2019 » de l'INSEE ?
+3. Des moyennes de l'ancienne table détaillée sont dans `design/lot-10.md`, `validation/README.md` et `validation/heating_france/result.md` : les garder ? L'agent propose que oui.
+4. Le lien de 0,2 entre revenu et chauffage au gaz (fourchette de 0 à 0,4) et les 19 % de ménages qui ne connaissent pas l'aide conviennent-ils ?
+5. Relire ce que le site public promet, avant toute mise en ligne.
+6. Le ménage des branches et du dépôt, avec ce qui reste à son choix : `design/clean-up.md`.
+
+Les rapports complets des juges ne sont pas dans le dépôt, car ils citent des chiffres de tables non publiées. Lucas les a reçus dans la conversation du 31 décembre.
 
 ## Où en est le projet
 
@@ -24,18 +63,18 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 9 | Une réforme fiscale hors environnement, pour valider la plateforme | Fait |
 | 10 | Chèque énergie, seul ou avec une taxe carbone | Fait, avec une barre par loi remplacée dans le budget de l'État |
 | 10 bis | Un seul cadre de décision : options, barrières, préférences | Fait, moteur et écran : écrire une décision, lui donner une aide, lire qui la reçoit |
-| 10 ter | Fabriquer des ménages synthétiques à partir de tableaux agrégés | Chaîne, page d'aide, `fr-types-2019` refaite (200 000 ménages) et France détaillée, script seulement : fait. En cours : la fabrication depuis l'écran, qui modifie la même description que la ligne de commande |
+| 10 ter | Fabriquer des ménages synthétiques à partir de tableaux agrégés | Chaîne, page d'aide, `fr-types-2019` refaite (200 000 ménages) et France détaillée, script seulement : fait. Fabrication depuis l'écran : voir « Reprendre ici » |
 | 10 quater | Plusieurs graphiques clairs pour un même résultat | Fait : huit vues, acceptées par le juge |
 | 10 quinquies | Serveur MCP, pour essayer beaucoup de combinaisons | Fait |
 | 11 | Aide à l'achat d'une voiture | Fait, acceptée par le juge : 143 M€ par an pour l'État, pour 3 000 € sous le plafond (non vérifié : pas de chiffrage officiel) |
 | 11 bis | Malus automobile | À modéliser sans attendre les données (décision 13), par le lot 18. Pour des chiffres français : le service de l'Agence européenne pour l'environnement était en panne les 30 et 31 décembre 2026. À réessayer |
-| 12 | Aide au chauffage. L'État ne paie plus les pompes à chaleur par MaPrimeRénov' depuis le 10 décembre 2026 : les certificats des fournisseurs d'énergie les remplacent | Conçu (`design/lot-12.md`), pas codé. Dans l'essai, trois contrôles sur cinq échouent, dont le nombre de pompes, 57 % trop bas. À refaire sur la France détaillée avant de l'ouvrir. Brouillon : branche `claude/wip-lot-12` |
+| 12 | Aide au chauffage. L'État ne paie plus les pompes à chaleur par MaPrimeRénov' depuis le 10 décembre 2026 : les certificats des fournisseurs d'énergie les remplacent | Codé, pas encore jugé : voir « Reprendre ici » |
 | 13 | Une population avec personnes, familles et foyers fiscaux | Script seulement : `fr-families-2019` n'est pas publiée (décision de Lucas). S'intègre avec le 14, en un seul commit, car les premiers commits de l'agent contiennent la table |
-| 14 | Prestations familiales | Calcul fait. Quatre dépenses sont de 10 à 29 % sous celles de la Cnaf en 2019 : ouvertes quand même, écart écrit une fois à côté du résultat (décision 13). En cours de finition |
+| 14 | Prestations familiales | Codé, à rejuger : voir « Reprendre ici » |
 | 15 | Aides au logement | Étudié (`design/lot-15.md`). Avec le RSA et la prime d'activité, dans un seul type « ressources minimales », après le 14 et le 17 |
 | 16 | RSA, puis prime d'activité | Étudié (`design/lot-15.md`). Avec le 15 ; l'écart aux chiffres officiels sera affiché. Une famille à la fois : lot 17 |
-| 17 | Familles types : l'utilisateur décrit une famille et lit ses droits avant et après une réforme, pour toutes les prestations d'OpenFisca. Aucune population à fabriquer | Conçu (`design/lot-17.md`), en cours : le calcul, puis l'écran |
-| 18 | **Aide ciblée générale** : qui, combien, quand, sur n'importe quelle colonne ; à recevoir ou à payer, chaque année ou à l'achat. Remplace subvention, remise, bonus-malus, malus et aide à la précarité, encore refusés | **Prioritaire**, en cours |
+| 17 | Familles types : l'utilisateur décrit une famille et lit ses droits avant et après une réforme, pour toutes les prestations d'OpenFisca. Aucune population à fabriquer | Calcul accepté, écran à juger : voir « Reprendre ici » |
+| 18 | **Aide ciblée générale** : qui, combien, quand, sur n'importe quelle colonne ; à recevoir ou à payer, chaque année ou à l'achat. Remplace subvention, remise, bonus-malus, malus et aide à la précarité, encore refusés | **Prioritaire.** Aide annuelle et taxe à l'achat codées, à rejuger : voir « Reprendre ici » |
 
 Un lot marqué « Fait » l'est quand cette ligne est dans `master`.
 
@@ -86,32 +125,13 @@ L'agent décide seul de tout ce qui est réversible et le note ici. Il ne s'arr�
 6. Ouvrir la pull request, avec le verdict du juge dans sa description et le tableau des lots à jour dans ses fichiers. `gh pr` est refusé dans le cloud : passer par `gh api repos/reformlab/ReformLab/pulls`.
 7. Avant de fusionner : `check`, `frontend`, `images` et les deux `slow` verts sur GitHub (les `slow` ne partent pas quand seuls des textes changent ; GitHub n'exige que `check` et `frontend`, le reste est à vérifier par celui qui fusionne), verdict « accepté », et aucun `push` parmi les déclencheurs de `deploy.yml` et `docs.yml` sur la branche. Sinon, fusionner mettrait en ligne. `tests/test_ci_quality_gates.py` le contrôle pour tous les workflows.
 
-### Travail en autonomie du 30 au 31 décembre 2026
-
-Lucas demande au moins 12 heures de travail sans lui : « si jamais tu es bloqué sur une étape, continue sur une autre ». Ce qui peut avancer en même temps, et ce que chaque travail attend :
-
-| Travail | Attend |
-| --- | --- |
-| 8 bis, écran en deux langues ; 9, écran de l'impôt sur le revenu | Faits |
-| OpenFisca version de décembre 2026 (177.1.10) | Fait. Montants 2026 des prestations comparés aux textes officiels : 118 paramètres, aucun écart (`design/benefits-2026.md`). Un test échoue si une nouvelle version en change un |
-| 10, chèque énergie : calcul | Rien. Son écran attend 8 bis |
-| 10 bis, modèle de décision : étude, puis code | Rien. Son écran attend 10 quater |
-| 10 ter, ménages synthétiques : étude, puis code | 10, qui change les mêmes scripts |
-| 10 quater, graphiques | 8 bis |
-| 10 quinquies, serveur MCP | Fait |
-| 11 et 12, voiture et rénovation | 10 et 10 bis |
-| 13, personnes et familles | 9, 10 et 10 ter |
-| 14, prestations familiales | 13 et OpenFisca |
-
-Un travail bloqué : écrire ici pourquoi, puis passer à un autre de la liste.
+### Règles apprises en route
 
 **Téléchargements.** Le fichier `robots.txt` de l'INSEE ferme aux programmes ses `.xls`, `.xlsx`, `.csv` et `.zip` ; ceux de data.caf.fr et de data.drees.solidarites-sante.gouv.fr ferment `/api/` et `/explore/dataset/*/download` ; celui de static.data.gouv.fr ferme `/resources`, donc aussi les copies que data.gouv.fr sert lui-même (lus le 31 décembre 2026). Des agents en ont téléchargé avant de lire cette règle. Depuis, aucun agent n'en prend de nouveau : utiliser les copies déjà là, avec leur date et leur empreinte. Le contrôle hebdomadaire des sources lit ces règles et s'y tient. **À décider par Lucas** : `examples/populations/fr_foyers_2019.py`, `census_2020_tax_households.py`, `design/lot-13/judge.py` et `design/lot-15/judge.py` (option `--download`) peuvent-ils garder ces téléchargements, quand une personne les lance à la main ? Et une personne peut-elle télécharger la *Base tous salariés* 2019 de l'INSEE (55 Mo, un `.zip`) ? Elle donnerait les mois sans salaire qu'il faut pour le RSA.
 
-Le travail en cours de chaque agent est sauvegardé toutes les 20 minutes dans une branche `claude/wip-…` (accord de Lucas). Elles se fusionnent dans la branche de travail quand leur lot est fini. Le cloud n'a pas le droit de supprimer une branche (refus 403) : celles qui ne servent plus se suppriment depuis l'ordinateur de Lucas, comme le dit `design/clean-branches.md`. Aucun fichier de données tiré de `fr-households-2019`, même en moyennes, ne part dans le dépôt : ni commit, ni sauvegarde. Ne pas en ouvrir de pull request vers `master`.
+Le travail en cours de chaque agent se sauvegarde dans une branche `claude/wip-…` (accord de Lucas). Le cloud n'a pas le droit de supprimer une branche (refus 403) : celles qui ne servent plus se suppriment depuis l'ordinateur de Lucas, comme le dit `design/clean-up.md`. Aucun fichier de données tiré de `fr-households-2019`, même en moyennes, ne part dans le dépôt : ni commit, ni sauvegarde. Ne pas en ouvrir de pull request vers `master`.
 
 **`fr-families-2019` n'est pas publiée : script seulement** (Lucas, 31 décembre 2026). Chaque ligne suit une famille du fichier du recensement de l'INSEE, avec un revenu fabriqué ; d'après le juge, 12 777 lignes sur 100 000 ne correspondent qu'à une seule famille de ce fichier, et on pourrait prendre le revenu inventé pour le vrai. Même règle que `fr-households-2019` : aucune table, ni extrait, ni moyenne, dans un commit ou une sauvegarde. La sauvegarde automatique l'avait envoyée par erreur le 31 décembre à 02:24 dans la branche publique `claude/wip-lot-13` : Lucas l'a supprimée le jour même. La table reste dans les premiers commits de la branche locale du lot 13. **Ce lot s'intègre donc en un seul commit** (`git merge --squash`), jamais avec son historique ; ses sauvegardes vont dans `claude/wip-families`.
-
-**Ordre des fusions** (essayé le 31 décembre 2026 : plus de onze fichiers en conflit sinon) : écran des décisions, puis mémoire et années (`investment/`), puis aide ciblée (lot 18), puis prestations familiales. Les familles types et la France détaillée entrent quand elles sont prêtes.
 
 **Une simulation faite par une version antérieure doit être relancée.** Quand ce qu'une simulation garde change de forme, augmenter `VERSION` dans `server/result_store.py` : l'écran le dit alors à l'utilisateur au lieu de lire de travers.
 
@@ -317,7 +337,7 @@ Demande de Lucas du 30 décembre 2026 : « Il faut l'ensemble des politiques pub
 5. Qu'est-ce qui l'arrête ? (crédit, copropriété, recharge, aide mal connue)
 6. Que préfère-t-il, et à quel point le coût compte-t-il ?
 
-**Étude faite** (`design/decisions.md`, prototype dans `design/decisions/`). Une décision est un fichier JSON : une liste d'options, qui, quand, combien, et `only_if` pour toutes les conditions. Des panneaux solaires ont été ajoutés sans ligne de modèle. Les deux choix actuels redonnent leurs chiffres à 1e-15 près. Deux contrôles sur trois échouent, et restent des échecs visibles.
+**Étude faite** (`design/decisions.md`, essais dans `design/decisions/journal.md`). Une décision est un fichier JSON : une liste d'options, qui, quand, combien, et `only_if` pour toutes les conditions. Des panneaux solaires ont été ajoutés sans ligne de modèle. Les deux choix actuels redonnent leurs chiffres à 1e-15 près. Deux contrôles sur trois échouent, et restent des échecs visibles.
 
 Code, une demande par étape :
 
@@ -399,7 +419,6 @@ Fait : BMAD, ses copies pour les autres assistants, les fiches de stories et le 
 - **`_bmad-output/grant-applications/`** : dossier NLnet, ignoré par git. Le Mac de Lucas en a peut-être la seule copie. Ne jamais supprimer `_bmad-output/` en entier.
 - `_bmad-output/{strategy,communication,presentations}/`, `ideas.md` et `project-context.md` : à garder ou non, au choix de Lucas.
 - Le site public (`website/`) promet plus que l'outil ne fait : suivi des équipements par âge, aides à l'énergie, aides sociales, balayage de paramètres. Lucas veut que l'outil rattrape le site (décision 1). Son texte reste à revoir par Lucas avant la mise en ligne.
-- `scripts/check_ai_usage.py` ne concerne pas le projet : à garder ou non, au choix de Lucas.
 
 ## Pièges
 

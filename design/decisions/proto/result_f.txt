@@ -1,4 +1,0 @@
-shares % [9.41607e+01 5.00000e+00 8.00000e-01 3.93000e-02] constants [ 0.     -2.749  -5.1261 -7.8752]
-no link between bills: gap with two separate logits 6.938893903907228e-18 1.734723475976807e-18 7.589415207398531e-19
-bills link them: value of both minus the sum of the two, home 0: -0.08761200425721516 = sensitivity x what is not saved twice, EUR 909
-  by hand: 909

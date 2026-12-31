@@ -1,6 +1,6 @@
 # Un seul cadre pour les décisions des ménages
 
-Étude du 30 décembre 2026, avec un prototype (`proto/`, `files/`, `journal.md`). Aucun code du produit n'est écrit. Prix, aides et lois sont datés : à relire avant de coder.
+Étude du 30 décembre 2026, avec un prototype. Son journal est dans `decisions/journal.md` ; son code est retiré, lisible avec `git show f39ca73:design/decisions/proto/<fichier>`. Aucun code du produit n'est écrit. Prix, aides et lois sont datés : à relire avant de coder.
 
 **En dix lignes**
 
@@ -151,7 +151,7 @@ Un fichier par décision, dans `decisions/` de la population. **Le strict néces
  "sources": {"share": "SDES, solaire, 3e trimestre 2026", "energy": "Hypothèse : 40 % puis 30 % consommés sur place"}}
 ```
 
-Les deux choix d'aujourd'hui (complets : `files/car.json`, `files/gas_boiler.json`) et le troisième (`files/roof.json`) :
+Les deux choix d'aujourd'hui et le troisième :
 ```json
 {"name": "gas boiler to replace", "who": {"heating": ["gas"]}, "rate": 0.0407,
  "options": [{"name": "gas again", "share": 0.686, "sets": {"heating": "gas"}},
