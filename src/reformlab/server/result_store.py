@@ -80,16 +80,6 @@ class ResultMetadata:
     version: int = VERSION
 
 
-@dataclass(frozen=True)
-class UnreadableRun:
-    """What the list still shows of a run that cannot be read, so that it can be run again or deleted."""
-
-    run_id: str
-    timestamp: str  # the date of its folder, when its record does not say it
-    name: Written | None
-    older: bool  # an older version made it. Otherwise its files are damaged
-
-
 class SavedPanel(PanelOutput):
     """The households of a saved run. They stay on disk until they are read, each time they are."""
 
@@ -111,6 +101,16 @@ class SavedPanel(PanelOutput):
     def shape(self) -> tuple[int, int]:
         about = pq.read_metadata(self._path)
         return (about.num_rows, about.num_columns)
+
+
+@dataclass(frozen=True)
+class UnreadableRun:
+    """What the list still shows of a run that cannot be read, so that it can be run again or deleted."""
+
+    run_id: str
+    timestamp: str  # the date of its folder, when its record does not say it
+    name: Written | None
+    older: bool  # an older version made it. Otherwise its files are damaged
 
 
 class ResultStore:
@@ -246,11 +246,11 @@ class ResultStore:
 
 def _read_metadata(path: Path) -> ResultMetadata:
     data = {"version": 0, **json.loads(path.read_text(encoding="utf-8"))}
-    data["run_id"] = path.parent.name
     known = {one.name for one in fields(ResultMetadata)}  # older runs have more
     for name in ("portfolio_name", "population_name"):
         if data.get(name) is not None:
             data[name] = read_written(data[name])
+    data["run_id"] = path.parent.name
     return ResultMetadata(**{name: value for name, value in data.items() if name in known})
 
 

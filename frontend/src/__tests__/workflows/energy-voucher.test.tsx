@@ -10,7 +10,7 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it } from "vitest";
 
-import { mockPolicy } from "../mock-library";
+import { mockPolicy, mockRun, text } from "../mock-library";
 import serverAnswers from "../fixtures/server-answers.json";
 import voucherAnswers from "../fixtures/voucher-answers.json";
 import voucherRun from "../fixtures/voucher-run.json";
@@ -61,6 +61,15 @@ it("a user doubles the voucher and reads who is entitled, what it costs, and wha
   expect(shares).toEqual([["Entitled to the voucher", "Lose income"], ["99%", "0%"], ["61%", "0%"], ["11%", "0%"]]);
   // The words of a carbon tax: this run has none
   expect(said.textContent?.match(/VAT|€0 per tonne|Tax paid/gi)).toBeNull();
+});
+
+it("the results say what a move of a ceiling is worth, when the run moves one", async () => {
+  const effects = voucherAnswers["POST /api/indicators/effects"];
+  const about = { ...effects.metadata.energy_voucher, precision: text("A move of less than 50 EUR means nothing.") };
+  const moved = { ...effects, metadata: { ...effects.metadata, energy_voucher: about } };
+  answer({ ...voucherAnswers, "GET /api/results": [mockRun()], "POST /api/indicators/effects": moved });
+  await openApp("#results/run-1");
+  expect(await screen.findByText("A move of less than 50 EUR means nothing.")).toBeInTheDocument();
 });
 
 it("a ceiling is changed by hand, is told in words, and one click puts back the law", async () => {
