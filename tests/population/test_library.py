@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 import json
-from dataclasses import asdict
 from pathlib import Path
 
 import pytest
@@ -51,7 +50,7 @@ def test_shipped_and_uploaded_populations_are_found(library: PopulationLibrary, 
 def test_the_populations_that_refusals_advise_have_this_name(name: str, advised: Text) -> None:
     shipped = Path(__file__).resolve().parents[2] / "data" / "populations" / name
     title = json.loads((shipped / "recipe.json").read_text(encoding="utf-8"))["title"]
-    assert title == asdict(advised)
+    assert advised == Text(f"'{title['en']}' ({name})", f"« {title['fr']} » ({name})")
 
 
 def test_another_table_in_the_folder_changes_nothing(library: PopulationLibrary, tmp_path: Path) -> None:

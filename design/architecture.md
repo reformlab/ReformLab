@@ -63,7 +63,7 @@ React, in `frontend/src`. Everything the user chooses is one object, the `Scenar
 | `data/` | Weights of households, emission factors | `weights.py`, `emission_factors.py` |
 | `population/` | Columns and units of a table, what is refused, the folder of each population, methods to build one | `table.py`, `library.py`, `synthesis.py` |
 | `interfaces/` | Python API | `api.py`, `result.py` |
-| `server/` | HTTP routes over the Python API, saved runs, uploaded populations | `app.py`, `routes/` |
+| `server/` | HTTP routes over the Python API, saved runs, uploaded populations, and the tools of an assistant, which call the functions of the routes | `app.py`, `routes/`, `mcp.py` |
 | `visualization/` | Charts and tables for notebooks | `plotting.py` |
 
 ## Choices that hold everything together
@@ -105,11 +105,12 @@ Each household is split between its possible situations (`situations.py`): nobod
 **A type of policy.** `templates/energy_voucher.py` is the example to follow. Each amount needs a source.
 
 1. A class with its values and its name in `templates/schema.py`. Files, saved sets and manifests then know it.
-2. Its formula, a function `(households, policy, year) -> (results, assumptions)`, in the list of `templates/household_policies.py`.
-3. The law in force, in `law_in_force` of `templates/current_law.py`: without it, the policy is compared with nothing.
+2. Its record in `POLICIES` of `templates/household_policies.py`: its name, its formula, the law in force with its source, the columns that the State receives and pays, and the inputs that change its results. The comparison with the law, the budget, the range, the refusals and the sentences of the screen read this record: none has the name of a type in it. A formula is a function `(households, policy, year) -> (results, assumptions)`. A policy computed elsewhere has neither formula nor law here: it comes with its own comparison, as the reform of the income tax does. A type without a record is refused.
+3. The text of the class says the unit, the bounds and the possible values of each value: an assistant reads it to use the policy.
 4. The columns it needs from a population, in `population/table.py`.
 5. An example in `templates/packs/`: the catalogue of the screen shows it.
 6. What a user can change: `can_change`, a list of `Parameter` (`templates/parameters.py`), and `changes`, the new values by name, in the class. The form on screen needs no more code: `/api/templates` gives the list and `ParametersForm.tsx` draws it.
+7. On screen, nothing: the names come from the record, and the sentences are composed from them.
 
 ```python
 @dataclass(frozen=True)
@@ -117,7 +118,7 @@ class ParkingLevyParameters(PolicyParameters, policy_type="parking_levy"):
     levy: float = 50.0
 ```
 
-**A population.** A folder in `data/populations/` with `data.csv` or `data.parquet`, and `recipe.json`: title, years, sources, steps, assumptions, comparison with published figures. `energy_voucher` in the recipe gives the highest ceiling that the table can answer, and the columns that say nothing about who is entitled. The screen shows the recipe, and the manifest of a run copies its assumptions and its SHA-256. `population/table.py` is the only list of columns, units and refusals, for shipped and uploaded tables alike. `sensitivity.json` gives other values of its uncertain inputs, as one factor or one per tenth, or names another file of the folder where the whole population is made with another assumption: this is the range on screen. `decisions/` allows investment decisions. A script in `examples/populations/` writes these files, with the methods of `population/synthesis.py` (split by shares, scale to a total, calibrate on several totals) and `population/download.py`: `fr_types_2019.py` is the example to follow, with the `_sources.md` of its population, and `fr_foyers_2019.py` for tax households. Three files are shared: `census_2020_tax_households.py` reads the census once, `tax_income_of_homes.py` gives each home the tax income that decides on an energy voucher, and `energy_voucher_recipe.py` holds the words and the checks. A check that says something about one policy only has its type in `policy`: when it fails, the results of this policy show it. If `recipe.json` gives the SHA-256 of the data, a table changed since is refused: build the recipe again.
+**A population.** A folder in `data/populations/` with `data.csv` or `data.parquet`, and `recipe.json`: title, years, sources, steps, assumptions, comparison with published figures. `energy_voucher` in the recipe gives the highest ceiling that the table can answer, the columns that say nothing about who is entitled, and what a small move of a ceiling is worth. The screen shows the recipe, and the manifest of a run copies its assumptions and its SHA-256. `population/table.py` is the only list of columns, units and refusals, for shipped and uploaded tables alike. `sensitivity.json` gives other values of its uncertain inputs, as one factor or one per tenth, or names another file of the folder where the whole population is made with another assumption: this is the range on screen. `decisions/` allows investment decisions. A script in `examples/populations/` writes these files, with the methods of `population/synthesis.py` (split by shares, scale to a total, calibrate on several totals) and `population/download.py`: `fr_types_2019.py` is the example to follow, with the `_sources.md` of its population, and `fr_foyers_2019.py` for tax households. Three files are shared: `census_2020_tax_households.py` reads the census once, `tax_income_of_homes.py` gives each home the tax income that decides on an energy voucher, and `energy_voucher_recipe.py` holds the words and the checks. A check that says something about one policy only has its type in `policy`: when it fails, the results of this policy show it. A check against a figure that we calculated has `ours`: nothing then calls this figure published. If `recipe.json` gives the SHA-256 of the data, a table changed since is refused: build the recipe again.
 
 **A step of the yearly loop.** A function `(year, state) -> state`, given to `run_scenario(steps=...)`. It runs after the computation.
 
@@ -141,4 +142,4 @@ class ParkingLevyParameters(PolicyParameters, policy_type="parking_levy"):
 
 1. Read `what`, `why` and `fix` in the answer of the server: they name the column, the year or the value refused.
 2. If the message is "An internal error occurred", the log of the server has the trace.
-3. A run saved is in `~/.reformlab/results/<run_id>/`: `metadata.json` has its status, its policies and the name of its population, `manifest.json` its inputs, `groups.parquet` its results by group, `panel.parquet` its rows if the run kept them.
+3. A run saved is in `~/.reformlab/results/<run_id>/`: `metadata.json` has its status, its policies and the name of its population, `manifest.json` its inputs, `groups.parquet` its results by group, `panel.parquet` its rows if the run kept them, `range.json` its range once somebody has asked for it. A run that is refused leaves nothing there. `metadata.json` also has the `version` of this format. A run of an older version, or with damaged files, stays in the list with its name and its date: it can only be run again or deleted, and it never hides the others.

@@ -45,7 +45,7 @@ class ScenarioConfig:
 
     Attributes:
         template_name: Name of the policy. That of a shipped template gives its parameters.
-        policy: Parameters of the policy. They replace those of the template.
+        policy: Parameters of the policy. They replace those of the template: see ``resolve_policy``.
         start_year: First year simulated.
         end_year: Last year simulated.
         population_path: File of the population, CSV or Parquet.
@@ -296,6 +296,7 @@ def keep_groups(
     Raises:
         SimulationError: If the results cannot be grouped.
     """
+    from reformlab.data.weights import ROW_STANDS_FOR, unit_of
     from reformlab.indicators.groups import group_households
     from reformlab.interfaces.errors import SimulationError
     from reformlab.orchestrator.steps import COMPUTATION_RESULT_KEY
@@ -304,13 +305,14 @@ def keep_groups(
         households = result.households(Text("Grouping the results", "Regrouper les résultats"))
         groups = group_households(households.table, group_by)
     except ValueError as exc:
+        columns = result.panel_output.table.column_names if result.panel_output else []
+        one, _ = ROW_STANDS_FOR[unit_of(columns)]
         raise SimulationError(
             Text("The results cannot be put in groups", "Les résultats ne peuvent pas être regroupés"),
             said(exc),
             Text(
-                "Keep every household, or run a carbon tax on a population with one row per household",
-                "Conservez chaque ménage, ou simulez une taxe carbone sur une population avec une ligne par "
-                "ménage",
+                f"Keep every {one.en}, or choose a population that gives incomes",
+                f"Conservez chaque {one.fr}, ou choisissez une population qui donne les revenus",
             ),
         ) from exc
     if keep == "households":
@@ -385,8 +387,8 @@ def compare_with_current_law(
                 "Elle n'a pas pu être calculée pour les mêmes ménages",
             ),
             Text(
-                "Run the simulation again, or compare with no carbon tax",
-                "Relancez la simulation, ou comparez avec l'absence de taxe carbone",
+                "Run the simulation again, or compare with the absence of these policies",
+                "Relancez la simulation, ou comparez avec l'absence de ces politiques",
             ),
             status_code=500,
         )
@@ -592,17 +594,32 @@ def _check_before_run(scenario: ScenarioConfig, skip_memory_check: bool) -> list
 
 
 def resolve_policy(scenario: ScenarioConfig) -> PolicyParameters:
-    """Build the typed policy: the template's parameters, then the scenario's."""
+    """Build the typed policy: the template's parameters, then the scenario's.
+
+    ``changes.first_rate`` gives one value inside ``changes``, and the others stay. A single number as
+    ``rate_schedule`` is the rate of every year simulated.
+    """
     from reformlab.templates.packs import find_template
     from reformlab.templates.policy_format import policy_from_dict, policy_to_dict
 
     template = find_template(scenario.template_name)
-    if template is None:
-        return policy_from_dict(scenario.policy, scenario.policy_type)
-    given = policy_to_dict(template.policy)
-    if "changes" in scenario.policy:
-        given.pop("source", None)  # the one of the template is about its own values
-    return policy_from_dict({**given, **scenario.policy}, template.policy.policy_type)
+    usual = policy_to_dict(template.policy) if template else {}
+    given = dict(scenario.policy)
+    rate = given.get("rate_schedule")
+    if isinstance(rate, int | float) and not isinstance(rate, bool):
+        given["rate_schedule"] = dict.fromkeys(range(scenario.start_year, scenario.end_year + 1), rate)
+    for key in [key for key in given if "." in key]:
+        inside, _, name = key.partition(".")
+        others = given.get(inside, usual.get(inside, {}))
+        if isinstance(others, Mapping):
+            given[inside] = {**others, name: given.pop(key)}
+    # Two values of a template are only about the others: they go when these change
+    if "changes" in given:
+        usual.pop("source", None)
+    if given.get("redistribution_type", "progressive_dividend") != "progressive_dividend":
+        usual.pop("income_weights", None)
+    policy_type = template.policy.policy_type if template else scenario.policy_type
+    return policy_from_dict({**usual, **given}, policy_type)
 
 
 def _computed_assumptions(states: dict[int, YearState]) -> list[AssumptionEntry]:

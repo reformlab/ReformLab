@@ -24,8 +24,8 @@ from reformlab.data.emission_factors import KG_CO2_PER_UNIT
 from reformlab.data.weights import WEIGHT_COLUMN, household_tenths, household_weights, numbers
 from reformlab.templates.carbon_tax.compute import ENERGY_COLUMN_TO_FACTOR, tax_by_row
 from reformlab.templates.energy_voucher import ENTITLED
-from reformlab.templates.household_policies import FORMULAS
-from reformlab.templates.schema import CarbonTaxParameters, EnergyVoucherParameters, PolicyParameters
+from reformlab.templates.household_policies import POLICIES
+from reformlab.templates.schema import CarbonTaxParameters, PolicyParameters
 from reformlab.text import Text, read_text, said
 
 SENSITIVITY_FILE = "sensitivity.json"
@@ -86,6 +86,7 @@ class VariantResult:
     # Income with the policies minus income under the reference
     mean_effect: float
     mean_effect_by_decile: tuple[float, ...]
+    spending: float | None = None  # what the policies give to households, None when they do not say it
     entitled_households: float | None = None  # to the energy voucher, None without one
 
 
@@ -208,28 +209,36 @@ def _apply(
     return scale_energy(population, factors)
 
 
-def _simulate(
-    population: pa.Table, policies: Sequence[PolicyParameters], year: int
-) -> tuple[np.ndarray, np.ndarray, np.ndarray | None]:
-    """Return the tax paid by each row, its income after the policies minus before, and who has a voucher."""
-    tax = np.zeros(population.num_rows)
-    effect = np.zeros(population.num_rows)
+@dataclass(frozen=True)
+class _Amounts:
+    """What policies do to each row in a year: the tax it pays, what it receives, the change in its income."""
+
+    tax: np.ndarray
+    given: np.ndarray
+    effect: np.ndarray
+    entitled: np.ndarray | None  # to an energy voucher
+
+
+def _simulate(population: pa.Table, policies: Sequence[PolicyParameters], year: int) -> _Amounts:
+    tax, given, effect = (np.zeros(population.num_rows) for _ in range(3))
     entitled = None
     for policy in policies:
-        households, _ = FORMULAS[policy.policy_type](population, policy, year)
+        about = POLICIES[policy.policy_type]
+        if about.formula is None:
+            raise ValueError(f"{about.name} is not computed on a table of households")
+        households, _ = about.formula(population, policy, year)
         effect += numbers(households, "disposable_income") - numbers(households, "income")
-        if isinstance(policy, EnergyVoucherParameters):
+        tax += numbers(households, about.collects) if about.collects else 0.0
+        given += numbers(households, about.gives) if about.gives else 0.0
+        if ENTITLED in households.column_names:
             entitled = numbers(households, ENTITLED)
-        else:
-            tax += numbers(households, "carbon_tax")
-    return tax, effect, entitled
+    return _Amounts(tax, given, effect, entitled)
 
 
 def concerning(variants: Sequence[Variant], policies: Sequence[PolicyParameters]) -> tuple[Variant, ...]:
-    """Keep the variants that change something: the energy for a tax, who is entitled for a voucher."""
-    taxed = any(isinstance(policy, CarbonTaxParameters) for policy in policies)
-    given = any(isinstance(policy, EnergyVoucherParameters) for policy in policies)
-    return tuple(variant for variant in variants if (given if variant.data else taxed))
+    """Keep the variants that change the results of one of the policies, such as the energy for a tax."""
+    inputs = {name for policy in policies for name in POLICIES[policy.policy_type].depends_on}
+    return tuple(variant for variant in variants if ("incomes" if variant.data else "energy") in inputs)
 
 
 def household_sensitivity(
@@ -267,8 +276,11 @@ def household_sensitivity(
                 side.update(dict.fromkeys(others, side[first]))
             sides.append(side)
         for year in years:
-            (tax, effect, entitled), (_, before, _) = (side[year] for side in sides)
-            results[year].append(outcome(variant, tax, effect - before, weights, deciles, entitled))
+            after, before = (side[year] for side in sides)
+            effect = after.effect - before.effect
+            results[year].append(
+                outcome(variant, after.tax, effect, weights, deciles, after.entitled, after.given)
+            )
     return results
 
 
@@ -279,8 +291,9 @@ def outcome(
     weights: np.ndarray,
     deciles: np.ndarray,
     entitled: np.ndarray | None = None,
+    given: np.ndarray | None = None,
 ) -> VariantResult:
-    """Add up what each row pays, what the policy changes for it, and who is entitled to a voucher."""
+    """Add up what each row pays and receives, what the policy changes for it, and who has a voucher."""
     households = np.bincount(deciles, weights, 11)[1:]
 
     def by_decile(amounts: np.ndarray) -> tuple[float, ...]:
@@ -295,5 +308,6 @@ def outcome(
         budget=-float(effect @ weights),
         mean_effect=float(np.average(effect, weights=weights)),
         mean_effect_by_decile=by_decile(effect),
+        spending=None if given is None else float(given @ weights),
         entitled_households=None if entitled is None else float(entitled @ weights),
     )

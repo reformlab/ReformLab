@@ -6,7 +6,7 @@ Published:
 
 - DREES, Minima sociaux et prestations sociales 2022, sheet 35, page 280: 5,887,100 households, 148 EUR on
   average, shares by income and by size. Ours are those of mainland France: the published number loses
-  271,500 vouchers, 35.3 % (page 282) of the 769,000 homes overseas of the census of 2020. This is our
+  271,500 vouchers, 35.3 % (page 281) of the 769,000 homes overseas of the census of 2020. This is our
   calculation, with the same mean voucher.
 - Cour des comptes, Le chèque énergie, February 2022, table 12, page 63: the share of each tenth with a
   voucher. It is not a count but the result of another model, Prometheus, for the voucher of 2019.

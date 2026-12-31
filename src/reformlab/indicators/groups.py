@@ -83,8 +83,8 @@ def check_group_by(population: pa.Table | None, columns: Sequence[str]) -> None:
                 f"Un regroupement accepte au plus {MAX_COLUMNS} colonnes, chacune une seule fois",
             ),
             Text(
-                f"Give {MAX_COLUMNS} columns or fewer: the tenth of households is always there",
-                f"Donnez {MAX_COLUMNS} colonnes ou moins : le dixième de ménages est toujours là",
+                f"Give {MAX_COLUMNS} columns or fewer: the tenth is always there",
+                f"Donnez {MAX_COLUMNS} colonnes ou moins : le dixième est toujours là",
             ),
         )
     population = pa.table({}) if population is None else population
@@ -95,12 +95,12 @@ def check_group_by(population: pa.Table | None, columns: Sequence[str]) -> None:
                 _not_by([column]),
                 why_not_a_kind(population, column),
                 Text(
-                    f"Choose among {', '.join(possible)}, or give none to group by tenth of households only",
+                    f"Choose among {', '.join(possible)}, or give none to group by tenth only",
                     f"Choisissez parmi {', '.join(possible)}, ou aucune pour regrouper par dixième seulement",
                 )
                 if possible
                 else Text(
-                    "Give no column: the results are then grouped by tenth of households only",
+                    "Give no column: the results are then grouped by tenth only",
                     "Ne donnez aucune colonne : les résultats sont alors regroupés par dixième seulement",
                 ),
             )
@@ -129,7 +129,8 @@ def group_households(panel: pa.Table, columns: Sequence[str] = ()) -> pa.Table:
     possible = group_columns(panel.schema)
     for column in columns:
         if column not in possible:
-            raise ValueError(_not_by([column]))
+            no, kept = _not_by([column]), listed([DECILE, *possible])
+            raise ValueError(Text(f"{no.en}, only by {kept.en}", f"{no.fr}, seulement par {kept.fr}"))
         if len(pc.unique(panel[column])) > MAX_VALUES:
             raise ValueError(
                 Text(
@@ -143,7 +144,7 @@ def group_households(panel: pa.Table, columns: Sequence[str] = ()) -> pa.Table:
         weights = household_weights(rows)
         change = numbers(rows, "disposable_income") - numbers(rows, _income_without(rows))
         if not (np.all(np.isfinite(change)) and np.all(np.isfinite(numbers(rows, "income")))):
-            raise ValueError(Text("Some households have no income", "Des ménages n'ont pas de revenu"))
+            raise ValueError(Text("Some rows have no income", "Des lignes n'ont pas de revenu"))
         figures = {
             "rows": np.ones(rows.num_rows, dtype=np.int64),
             "households": weights,
@@ -185,8 +186,10 @@ def put_together(groups: pa.Table, *keys: str) -> pa.Table:
     return _sum(groups.drop_columns(others), keys)
 
 
-def effects(groups: pa.Table, column: str = DECILE) -> pa.Table:
+def effects(groups: pa.Table, *columns: str) -> pa.Table:
     """Return what the policy changes for households, in EUR per year, by year and group.
+
+    Without ``columns``, groups are tenths. With several, they are all their combinations.
 
     Income without the policy is the income under current law when the run computed it,
     else the income without any of its policies. Tenths are the same in both cases: households
@@ -194,8 +197,9 @@ def effects(groups: pa.Table, column: str = DECILE) -> pa.Table:
     households has no row, and the mean gain of nobody has no value. With an energy voucher,
     ``entitled`` counts the households that have it.
     """
-    table = put_together(groups, "year", column)
-    if column == DECILE:
+    columns = columns or (DECILE,)
+    table = put_together(groups, "year", *columns)
+    if columns == (DECILE,):
         everyone = put_together(groups, "year")
         everyone = everyone.add_column(1, DECILE, pa.array([0] * everyone.num_rows))
         table = pa.concat_tables([everyone, table]).sort_by([("year", "ascending"), (DECILE, "ascending")])
@@ -213,7 +217,7 @@ def effects(groups: pa.Table, column: str = DECILE) -> pa.Table:
     }
     if ENTITLED in table.column_names:
         figures["entitled"] = numbers(table, ENTITLED).round().astype(np.int64)
-    answer = table.select(["year", column])
+    answer = table.select(["year", *columns])
     for name, values in figures.items():
         answer = answer.append_column(name, pa.array(values, from_pandas=True))  # nan: no value
     return answer

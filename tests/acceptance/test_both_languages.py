@@ -91,6 +91,7 @@ def _check(content: Any) -> int:
         ("/api/templates", 14),
         ("/api/populations", 8),
         ("/api/populations/columns", 20),
+        ("/api/populations/columns?unit=tax_household", 40),
         ("/api/populations/fr-deciles-2017", 90),
         ("/api/populations/fr-types-2019", 100),
         ("/api/populations/fr-foyers-2019", 80),
@@ -142,7 +143,7 @@ def test_what_a_run_says_of_an_energy_voucher(api: TestClient) -> None:
 
 def test_what_the_manifest_says_of_a_reform_of_the_income_tax() -> None:
     said = json.loads(json.dumps(assumptions({"first_rate": 0.11}), default=asdict))
-    assert _check(said) == 6
+    assert _check(said) == 7
 
 
 _CUT = {"policy_type": "tax_benefit", "policy": {"changes": {"first_rate": 0.11}}, "start_year": 2019,

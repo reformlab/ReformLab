@@ -23,6 +23,7 @@ import difflib
 import gc
 import importlib.metadata
 from collections.abc import Collection, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import numpy as np
@@ -40,14 +41,17 @@ from reformlab.computation.types import ComputationResult, PopulationData
 from reformlab.data.weights import TAX_PARTS, unit_of
 from reformlab.population.table import check_table
 from reformlab.templates.current_law import CURRENT_LAW_INCOME
-from reformlab.templates.household_policies import FORMULAS
+from reformlab.templates.household_policies import POLICIES
 from reformlab.templates.schema import PolicyConfig, TaxBenefitParameters
 from reformlab.templates.tax_benefit import INCOME_YEAR
 from reformlab.text import Text, Written, in_both, listed, said
 
 # OpenFisca adds up these periods to give the amount of a year.
 _SHORTER_THAN_A_YEAR = ("month", "week", "weekday", "day")
-CANNOT_BE_COMPUTED = Text("The carbon tax cannot be computed", "La taxe carbone ne peut pas être calculée")
+# The income tax of France takes about 1 GB, which the system keeps for the thread that used it. A server
+# answers each request in its own thread: computed there, two ranges asked together held 2.6 GB, not 1.6
+_ONE_AT_A_TIME = ThreadPoolExecutor(1, "openfisca")
+CANNOT_BE_COMPUTED = Text("A policy cannot be computed", "Une politique ne peut pas être calculée")
 KEEP_CARBON_TAXES = Text("Keep only carbon taxes", "Ne gardez que des taxes carbone")
 
 
@@ -119,22 +123,19 @@ class OpenFiscaApiAdapter:
                     "Choisissez une population de ménages, ou une réforme de l'impôt sur le revenu",
                 ),
             )
-        if type_ not in FORMULAS:
+        formula = POLICIES[type_].formula if type_ in POLICIES else None
+        if formula is None:
+            computed = listed([about.name for about in POLICIES.values() if about.formula])
             raise ApiMappingError(
                 Text(f"'{name.en}' cannot be simulated", f"« {name.fr} » ne peut pas être simulée"),
                 Text(
-                    "Only the carbon tax and the energy voucher are computed on a population with one row "
-                    "per household",
-                    "Seuls la taxe carbone et le chèque énergie sont calculés sur une population avec une "
-                    "ligne par ménage",
+                    f"On a population with one row per household, ReformLab computes: {computed.en}",
+                    f"Sur une population avec une ligne par ménage, ReformLab calcule : {computed.fr}",
                 ),
-                Text(
-                    "Keep only carbon taxes and an energy voucher",
-                    "Ne gardez que des taxes carbone et un chèque énergie",
-                ),
+                Text("Keep only these policies", "Ne gardez que ces politiques"),
             )
         try:
-            output, assumptions = FORMULAS[type_](households, policy.policy, year)
+            output, assumptions = formula(households, policy.policy, year)
         except ValueError as exc:
             why = said(exc)
             raise ApiMappingError(
@@ -219,8 +220,12 @@ class OpenFiscaApiAdapter:
     def income_tax(self, households: pa.Table, changes: Mapping[str, float] | None = None) -> pa.Table:
         """Return the reference tax income, the parts and the tax of each tax household.
 
-        With the law of ``INCOME_YEAR``, or with other values of some of its parameters.
+        With the law of ``INCOME_YEAR``, or with other values of some of its parameters. The program computes
+        one at a time: a second request waits.
         """
+        return _ONE_AT_A_TIME.submit(self._income_tax, households, changes).result()
+
+    def _income_tax(self, households: pa.Table, changes: Mapping[str, float] | None) -> pa.Table:
         law = self._system()
         if changes:
             law = with_changes(law, changes, INCOME_YEAR)

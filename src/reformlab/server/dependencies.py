@@ -14,7 +14,7 @@ from collections import OrderedDict
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from reformlab.server.result_store import ResultStoreError
+from reformlab.server.result_store import ResultNotFound, ResultStoreError
 from reformlab.text import Refusal, Text
 
 if TYPE_CHECKING:
@@ -86,24 +86,64 @@ class ResultCache:
 
 
 def metadata_of(run_id: str, store: ResultStore) -> ResultMetadata:
-    """Return what is stored about a run, or answer 404."""
+    """Return what is stored about a run, or answer 404, or 409 when it cannot be read."""
     try:
         return store.get_metadata(run_id)
+    except ResultNotFound as exc:
+        raise no_run(run_id) from exc
     except ResultStoreError as exc:
-        raise Refusal(
-            Text(f"There is no run '{run_id}'", f"Il n'y a pas de simulation « {run_id} »"),
-            Text(
-                "It was deleted, or this server never had it",
-                "Elle a été supprimée, ou ce serveur ne l'a jamais eue",
-            ),
-            Text("Choose another run in the list", "Choisissez une autre simulation dans la liste"),
-            status_code=404,
-        ) from exc
+        raise unreadable() from exc
+
+
+def unreadable() -> Refusal:
+    """Say that what is stored about a run makes no sense for this version."""
+    from reformlab.interfaces.errors import RUN_AGAIN
+
+    return Refusal(
+        Text(
+            "The results of this run cannot be used",
+            "Les résultats de cette simulation ne peuvent pas être utilisés",
+        ),
+        Text(
+            "Its files are damaged, or an older version of ReformLab made them",
+            "Ses fichiers sont abîmés, ou faits par une version plus ancienne de ReformLab",
+        ),
+        RUN_AGAIN,
+        status_code=409,
+    )
+
+
+def no_run(run_id: str) -> Refusal:
+    """Say that no saved run has this identifier."""
+    return Refusal(
+        Text(f"There is no run '{run_id}'", f"Il n'y a pas de simulation « {run_id} »"),
+        Text(
+            "It was deleted, or this server never had it",
+            "Elle a été supprimée, ou ce serveur ne l'a jamais eue",
+        ),
+        Text("Choose another run in the list", "Choisissez une autre simulation dans la liste"),
+        status_code=404,
+    )
 
 
 def result_of(run_id: str, cache: ResultCache, store: ResultStore) -> SimulationResult:
-    """Return the results of a run, or answer 409 when it has none."""
-    metadata_of(run_id, store)
+    """Return the results of a run, or answer 409 when it has none, or when an older version saved them."""
+    from reformlab.interfaces.errors import RUN_AGAIN
+    from reformlab.server.result_store import VERSION
+
+    if metadata_of(run_id, store).version != VERSION:
+        raise Refusal(
+            Text(
+                "The results of this run cannot be used",
+                "Les résultats de cette simulation ne peuvent pas être utilisés",
+            ),
+            Text(
+                "It was made with an older version of ReformLab",
+                "Elle a été faite avec une version plus ancienne de ReformLab",
+            ),
+            RUN_AGAIN,
+            status_code=409,
+        )
     result = cache.get_or_load(run_id, store)
     if result is None or result.kept is None:
         raise Refusal(

@@ -279,7 +279,7 @@ class _Fit:
         if (gap := 100 * placed.misplaced(ones)) > MOST_MISPLACED:
             self.homes.refuse(
                 Text(
-                    f"With {self.size} rows, {gap:.3g} % of the households are not in the case that "
+                    f"With {self.size} rows, {gap:.3g}% of the households are not in the case that "
                     f"{table.name} gives",
                     f"Avec {self.size} lignes, {gap:.3g} % des ménages ne sont pas dans le cas que donne "
                     f"{table.name}",
@@ -298,7 +298,7 @@ class _Fit:
                 raise table.refusal(
                     Text(
                         "Its groups are not as large as those of the households already made: "
-                        f"{gap:.3g} % of the households are in another case",
+                        f"{gap:.3g}% of the households are in another case",
                         "Ses groupes n'ont pas la taille de ceux des ménages déjà faits : "
                         f"{gap:.3g} % des ménages sont dans un autre cas",
                     ),
@@ -361,7 +361,7 @@ class _Fit:
         return table.refusal(
             Text(
                 f"It counts nobody for some of the households already made: {cases.en}. They are "
-                f"{share.en} % of those concerned",
+                f"{share.en}% of those concerned",
                 f"Il ne compte personne pour certains des ménages déjà faits : {cases.fr}. Ils sont "
                 f"{share.fr} % de ceux concernés",
             ),
@@ -402,8 +402,8 @@ class _Fit:
         moved, others = number(100 * target.misplaced(shares), ".3g"), self._sources(without=table.name)
         return table.refusal(
             Text(
-                f"It contradicts {others.en}: {moved.en} % of the households are in another case. "
-                f"The largest gap is for {in_words(case)}: {given.en} % here, {found.en} % with the rest",
+                f"It contradicts {others.en}: {moved.en}% of the households are in another case. "
+                f"The largest gap is for {in_words(case)}: {given.en}% here, {found.en}% with the rest",
                 f"Il contredit {others.fr} : {moved.fr} % des ménages sont dans un autre cas. Le plus grand "
                 f"écart est pour {in_words(case)} : {given.fr} % dans ce tableau, {found.fr} % avec le reste",
             ),

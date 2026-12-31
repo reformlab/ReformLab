@@ -33,7 +33,7 @@ The first page offers two ways in: an example, a higher carbon tax paid back in 
 
 ## What works today
 
-Carbon taxes are simulated, alone or several together, with or without a dividend, on French households. From Python and the server, not yet from the screen, so are the energy voucher (chèque énergie), with its amounts and its ceilings, and a reform of the French income tax on the tax households of 2019. Results show the revenue, the change in household income by tenth of households, and how far they move when a documented input changes. Nothing else is simulated: no subsidy for homes or cars, no vehicle malus.
+Carbon taxes are simulated, alone or several together, with or without a dividend, on French households. So are the energy voucher (chèque énergie), alone or with carbon taxes, with its amounts and its ceilings, and a reform of the French income tax, alone, on the tax households of 2019. Results show the revenue, the change in household income by tenth of households, and how far they move when a documented input changes. Nothing else is simulated: no subsidy for homes or cars, no vehicle malus.
 
 Households can also buy electric cars and leave gas and oil over the years, a little faster with a higher tax. This option is off by default, and each of its values has its source or its range.
 
@@ -44,6 +44,7 @@ You can also use [your own table of households](docs/src/content/docs/your-own-t
 - **On screen**, in four steps: policy, population, run, results.
 - **From Python**: [`notebooks/quickstart.ipynb`](notebooks/quickstart.ipynb) goes from a policy to a result that someone else can check.
 - **Over HTTP**: the screen calls a FastAPI server that other programs can call too. See [the API reference](docs/src/content/docs/api-reference.mdx).
+- **With an assistant**: Claude, or another one that speaks MCP, tries up to 60 combinations of policies in one call on your computer, and explains the results with their range and their limits. See [how to connect it](docs/src/content/docs/mcp.mdx).
 
 ## Read the code
 

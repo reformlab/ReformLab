@@ -12,11 +12,13 @@ from fastapi import APIRouter
 from reformlab.server.models import ParameterItem, TemplateItem
 from reformlab.templates import packs
 from reformlab.templates.exceptions import PolicyError, TemplateError
+from reformlab.templates.household_policies import POLICIES
 from reformlab.text import Refusal, Text
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
 
 def _describe(name: str) -> TemplateItem | None:
     """Describe a shipped template, or return None if it does not exist or cannot be read."""
@@ -27,10 +29,13 @@ def _describe(name: str) -> TemplateItem | None:
         return None
     if template is None:
         return None
+    kind = POLICIES[template.policy.policy_type]
     return TemplateItem(
         id=name,
         name=template.name,
         type=template.policy.policy_type,
+        type_name=kind.name,
+        law_name=kind.law.name if kind.law else None,
         description=template.description,
         default_policy=asdict(template.policy),
         parameters=[ParameterItem.model_validate(one) for one in template.policy.can_change],

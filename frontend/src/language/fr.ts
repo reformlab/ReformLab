@@ -74,7 +74,7 @@ export const fr: Texts = {
   },
 
   welcome: {
-    title: "ReformLab estime qui gagne et qui perd avec une taxe carbone ou une réforme de l'impôt sur le revenu en France, et à quel point ces chiffres sont sûrs.",
+    title: "ReformLab estime qui gagne et qui perd avec une taxe carbone, un chèque énergie ou une réforme de l'impôt sur le revenu en France, et à quel point ces chiffres sont sûrs.",
     example: (name) => `${name}. Tout est déjà choisi : il ne reste qu'à lancer la simulation.`,
     start: "Partir de ma propre politique",
     startText: "Choisissez une politique et ses valeurs, puis une population, et lancez la simulation.",
@@ -124,16 +124,15 @@ export const fr: Texts = {
     save: "Enregistrer ces politiques",
     toAdd: "Politiques à ajouter",
     kind: "Type de politique",
-    kinds: { carbon_tax: "Taxe carbone", tax_benefit: "Impôt sur le revenu" },
     aboutTaxReform: (year) => `Se simule seule, pour ${year} uniquement, avec une population de foyers fiscaux.`,
     alone: "Une réforme de l'impôt sur le revenu se simule seule : retirez d'abord ce que contient ce scénario.",
+    already: "Ce scénario contient déjà cette politique : changez ses valeurs, ou retirez-la d'abord.",
     fromLaw: "Réforme de l'impôt sur le revenu",
     fromLawText: (year) => `Partez de la loi appliquée aux revenus de ${year}, et changez vous-même ses valeurs.`,
     addOne: (name) => `Ajouter ${name}`,
-    notInList: (names) => `Pas encore sur cet écran, simulé depuis Python et le serveur : ${names}.`,
     ofScenario: "Politiques de ce scénario",
     none: "Ajoutez une politique de la liste : vous pourrez ensuite changer ses valeurs.",
-    ratesFor: (years) => `Taux pour ${years}, les années à simuler, que vous pouvez changer à l'étape 3.`,
+    valuesByYear: (years) => `Valeurs pour ${years}, les années à simuler, que vous pouvez changer à l'étape 3.`,
     valuesFor: (year) => `Changez les valeurs que vous voulez. « En vigueur » désigne la loi appliquée aux revenus de ${year}.`,
     addFirst: "Ajoutez d'abord une politique.",
     notOpened: (name) => `« ${name} » n'a pas été ouvert`,
@@ -143,6 +142,8 @@ export const fr: Texts = {
     fuelsTaxed: "Énergies taxées",
     tickFuel: "Cochez au moins une énergie",
     rate: "Taux, en € par tonne de CO2",
+    multiplier: "Montants multipliés par : 1 les laisse tels quels, 2 les double, 0 les supprime",
+    scale: "Changer ses valeurs une à une",
     everyYear: "Le même chaque année",
     orByYear: "ou par an :",
 
@@ -156,7 +157,9 @@ export const fr: Texts = {
     aboutLimits: "Les limites ne servent qu'à repérer les fautes de frappe : elles n'ont pas de source.",
     changed: (label, now, before) => `${label} : ${now} au lieu de ${before}`,
 
-    noRate: "sans taux",
+    noRate: "sans valeur",
+    times: (values) => `montants × ${values}`,
+    otherValues: "avec d'autres valeurs que la loi",
     perTonne: (rate) => `${rate} par tonne`,
     withRate: (name, rate, fuels) => `${name}, ${rate}${fuels === null ? "" : ` sur ${fuels}`}`,
     lower: (share, fuel) => `Le taux est réduit de ${share} sur ${fuel}.`,
@@ -167,13 +170,12 @@ export const fr: Texts = {
       "Toute la recette de la taxe est rendue aux ménages, davantage à certains dixièmes qu'à d'autres. " +
       `Parts, du 1er au 10e dixième : ${shares}.`,
     unknownUse: (name) => `Usage inconnu de la recette : ${name}.`,
-    noForm: "Cet écran ne permet pas encore de modifier cette politique : elle est simulée telle qu'elle a été enregistrée.",
   },
 
   rateProblems: {
     missing: "Valeur obligatoire",
     negative: "Doit être positif ou nul",
-    unclear: "Ambigu : écrivez 1000 pour mille, 1,0 pour un",
+    unclear: (thousands, decimal) => `Ambigu : écrivez ${thousands} ou ${decimal}`,
     noNumber: "Doit être un nombre",
   },
 
@@ -215,7 +217,7 @@ export const fr: Texts = {
     beforeUse: "Avant de l'utiliser",
     wrongUnit: {
       household: "Cette population compte des ménages, or une réforme de l'impôt sur le revenu porte sur des foyers fiscaux.",
-      tax_household: "Cette population compte des foyers fiscaux, sans leurs consommations d'énergie, or une taxe carbone porte sur des ménages.",
+      tax_household: "Cette population compte des foyers fiscaux, sans leurs consommations d'énergie : seule une réforme de l'impôt sur le revenu peut l'utiliser.",
     },
     table: "Tableau",
     profile: "Colonnes",
@@ -306,13 +308,14 @@ export const fr: Texts = {
 
   recipe: {
     uploaded: "Ce fichier a été envoyé par un utilisateur. ReformLab a vérifié son format, mais ne sait pas d'où viennent ses chiffres.",
-    checks: "Comparaison avec les chiffres publiés",
+    checks: "Comparaison avec d'autres chiffres",
     noChecks: "Cette population n'a été comparée à aucun chiffre publié.",
     pass: (passed, total) => `${passed} vérifications réussies sur ${total}.`,
     doNotRely: "N'utilisez pas cette population pour les chiffres dont la vérification échoue.",
     figure: "Chiffre",
     obtained: "Cette population",
-    published: "Publié",
+    comparedWith: "Comparé à",
+    ours: "notre calcul",
     unit: "Unité",
     gap: "Écart",
     accepted: "Accepté",
@@ -342,15 +345,12 @@ export const fr: Texts = {
     lastYear: "Dernière année",
     onlyYear: (year) => `${year} uniquement : la population a les revenus de cette année-là.`,
     comparedWith: "Effets mesurés par rapport à",
-    compareWith: {
-      current_law: "La loi actuelle : la taxe carbone déjà comprise dans les prix",
-      no_carbon_tax: "L'absence de toute taxe carbone",
-    },
+    todaysLaw: (laws) => `La loi actuelle${laws && ` : ${laws}`}`,
     comparedWithLaw: (year) => `La loi appliquée aux revenus de ${year}, sans la réforme`,
     keptOnServer: "Résultats conservés sur le serveur",
     what: "Ce qui sera simulé",
     policy: (count) => (count > 1 ? "Politiques" : "Politique"),
-    policyLine: (name, rate, fuels) => `${name} : ${rate} sur ${fuels}`,
+    policyLine: (name, rate, fuels) => `${name} : ${rate}${fuels === null ? "" : ` sur ${fuels}`}`,
     population: "Population",
     change: "Modifier",
     running: "Simulation en cours…",
@@ -361,7 +361,7 @@ export const fr: Texts = {
   },
 
   whyNoRun: {
-    noRate: (name, years) => `« ${name} » n'a pas de taux pour ${years} : donnez-en un à l'étape 1.`,
+    noRate: (name, years) => `« ${name} » n'a pas de valeur pour ${years} : donnez-en une à l'étape 1.`,
     noFuel: (name) => `« ${name} » ne taxe aucune énergie : cochez-en une à l'étape 1.`,
     noChange: "La réforme ne change encore rien : donnez une nouvelle valeur à l'étape 1.",
     wrongValue: (label) => `« ${label} » : corrigez cette valeur à l'étape 1.`,
@@ -417,7 +417,7 @@ export const fr: Texts = {
     noName: "Simulation sans nom",
     noPopulation: "Population non notée",
     purchases: "avec achats de voitures et de chauffages",
-    noTax: "par rapport à l'absence de taxe carbone",
+    comparedWith: (point) => `par rapport à ${point}`,
     onlyGroups: "groupes seulement",
     notFinished: "non terminée",
     gone: "résultats supprimés du serveur",
@@ -433,8 +433,9 @@ export const fr: Texts = {
     goToRun: "Aller à l'étape 3",
   },
 
-  points: { current_law: "la loi actuelle", no_carbon_tax: "l'absence de taxe carbone", tax_law: "la loi avant la réforme" },
-  under: { current_law: "avec la loi actuelle", no_carbon_tax: "sans taxe carbone", tax_law: "avant la réforme" },
+  points: { current_law: "la loi actuelle", tax_law: "la loi avant la réforme", none: (missing) => `une situation sans ${missing}` },
+  under: { current_law: "avec la loi actuelle", tax_law: "avant la réforme", none: (missing) => `sans ${missing}` },
+  missing: { one: (name) => `${name}`, between: " ni ", any: "ces politiques" },
   sorted: {
     standard_of_living: {
       lowest: "niveau de vie le plus bas",
@@ -484,11 +485,11 @@ export const fr: Texts = {
     gain: (some) => `le revenu augmente ${inTenths(some)}`,
     loseAndGain: (lose, gain) => `le revenu baisse ${inTenths(lose)} et augmente ${inTenths(gain)}`,
 
-    noTaxStart: "Effets mesurés par rapport à l'absence de toute taxe carbone, et non à la loi actuelle : en France, les prix de l'énergie comprennent déjà une taxe carbone.",
-    todayStart: (rate, fuels) =>
-      `Effets mesurés par rapport à la loi actuelle, comptée pour chaque année simulée comme une taxe carbone de ${rate} par tonne sur ${fuels}, dont rien n'est rendu aux ménages.`,
-    replaced: "Les politiques remplacent cette taxe.",
-    replacedEverywhere: "Les politiques remplacent cette taxe, y compris sur les énergies qu'elles ne taxent pas.",
+    noneStart: (none, laws) => `Effets mesurés par rapport à ${none}, et non à la loi actuelle${laws && ` : ${laws}`}.`,
+    todayStart: (laws) => `Effets mesurés par rapport à la loi actuelle, la même chaque année simulée${laws && ` : ${laws}. Les politiques la remplacent`}.`,
+    eachReplaces: "Chaque simulation ne remplace que la partie de la loi que ses politiques changent.",
+    taxToday: (rate, fuels) => `La taxe carbone actuelle est de ${rate} par tonne sur ${fuels}, et rien n'en est rendu aux ménages.`,
+    replacedEverywhere: "Une taxe carbone remplace aussi l'actuelle sur les énergies qu'elle ne taxe pas.",
     onlyTax: (fuels) => `Les politiques ne taxent que ${fuels}.`,
     onlyTaxNow: (fuels, others) => `Les politiques ne taxent que ${fuels} : il n'y a plus de taxe sur ${others}.`,
     laterRises: "Les hausses ultérieures de l'accise sur les énergies de chauffage ne sont pas comptées.",
@@ -529,6 +530,28 @@ export const fr: Texts = {
     notVerified: "Non vérifié : ReformLab n'a pas de chiffrage officiel auquel comparer ce résultat.",
   },
 
+  voucher: {
+    effects: {
+      allGain: (statePays) => `le revenu augmente dans tous les dixièmes de ménages${statePays ? " : l'État paie" : ""}`,
+    },
+    alone: {
+      title: "Qui gagne, qui perd ?",
+      budget: "Variation du budget de l'État",
+      leftOut: "Ni les impôts ni les autres aides ne changent.",
+      taxByInput: "Ménages qui ont droit au chèque selon chaque hypothèse",
+      estimates: (years) =>
+        `La population décrit ${years}, quelle que soit l'année simulée : la fourchette ne tient pas compte de ce qui a changé depuis.`,
+    },
+    cost: "Coût des chèques",
+    entitled: "Ménages qui ont droit au chèque",
+    haveRight: "Ont droit au chèque",
+    lose: "Perdent du revenu",
+    knownErrors: "Erreurs connues sur le chèque énergie, expliquées à l'étape 2, sous « Sources et vérifications » :",
+    knownError: (name, here, other, unit) => `${name} : ${here} ici, ${other} (${unit})`,
+    published: (figure) => `${figure} publié`,
+    calculated: (figure) => `${figure} selon un autre de nos calculs`,
+  },
+
   taxReform: {
     effects: {
       title: "Qui gagne, qui perd ?",
@@ -559,9 +582,10 @@ export const fr: Texts = {
     share: "Part",
     today: "Loi actuelle",
     policy: "Cette politique",
+    effect: "Effet, en points",
     text: (rate) =>
       `La loi actuelle est une taxe carbone de ${rate} par tonne. Ce qui est acheté une année compte à partir du 1er janvier suivant. ` +
-      "La fourchette est celle de la politique, quand une seule valeur documentée change à la fois.",
+      "Dans chaque fourchette, une seule valeur documentée change à la fois. Une valeur qui déplace autant les deux parts laisse l'effet inchangé.",
     everyYear: "Chaque année",
     year: "Année",
     byTenth: "Par dixième de ménages",
@@ -623,10 +647,11 @@ export const fr: Texts = {
 
   help: {
     title: "Aide",
+    purchases: "Achats de voitures et de chauffages : les ménages remplacent les leurs au fil des années. Les valeurs utilisées et leurs sources figurent sous la case à cocher",
     welcome: {
       summary: "Une étude se fait en quatre étapes, dans le panneau de gauche. Vous pouvez revenir à chacune.",
       tips: [
-        "Politique : les taxes carbone ou la réforme de l'impôt sur le revenu à simuler, et leurs valeurs",
+        "Politique : les taxes carbone, le chèque énergie ou la réforme de l'impôt sur le revenu à simuler, et leurs valeurs",
         "Population : les ménages ou les foyers fiscaux auxquels elles s'appliquent",
         "Simulation : les années, et la situation à laquelle on compare",
         "Résultats : qui paie, qui gagne, et la fourchette des chiffres",
@@ -634,10 +659,11 @@ export const fr: Texts = {
       words: [],
     },
     policies: {
-      summary: "Choisissez ce qu'il faut simuler : des taxes carbone, ou une réforme de l'impôt sur le revenu.",
+      summary: "Choisissez ce qu'il faut simuler : des taxes carbone, un chèque énergie, ou une réforme de l'impôt sur le revenu.",
       tips: [
         "Plusieurs taxes s'additionnent : l'écran le dit quand elles portent sur les mêmes énergies",
         "Les taxes que vous choisissez remplacent celle qui est en vigueur. Pour l'augmenter, choisissez une taxe au nouveau taux total, ou ajoutez une seconde taxe à une taxe de 44,6 €",
+        "Le chèque énergie que vous choisissez remplace celui qui est en vigueur. Il se simule seul, ou avec des taxes carbone : multipliez ses montants, ou changez un à un ses plafonds et ses montants",
         "Une réforme de l'impôt sur le revenu part de la baisse de 2020, ou de la loi : changez les valeurs que vous voulez, un clic les rétablit",
         "Il n'est pas nécessaire d'enregistrer pour simuler. Enregistrez pour retrouver les politiques, ou pour les partager",
       ],
@@ -648,29 +674,28 @@ export const fr: Texts = {
       ],
     },
     population: {
-      summary: "Choisissez une population construite à partir de statistiques publiques, ou votre propre tableau. Une taxe carbone porte sur des ménages, une réforme de l'impôt sur le revenu sur des foyers fiscaux.",
+      summary: "Choisissez une population construite à partir de statistiques publiques, ou votre propre tableau. Une taxe carbone porte sur des ménages, un chèque énergie sur des ménages dont le revenu fiscal est connu, une réforme de l'impôt sur le revenu sur des foyers fiscaux.",
       tips: [
         "« Sources et vérifications » montre d'où viennent les chiffres, ce qui a été supposé, et l'écart entre les totaux et les chiffres publiés",
         "Un tableau que vous envoyez est d'abord vérifié. S'il est refusé, l'écran dit pourquoi",
         "Vous pouvez supprimer les tableaux envoyés, pas les populations fournies",
       ],
       words: [
-        { word: "Ligne", meaning: "Une ligne peut représenter de nombreux ménages semblables. Son poids (household_weight) dit combien." },
-        { word: "Vérification", meaning: "Un total calculé sur la population, à côté du chiffre publié par une institution publique. Elle échoue quand l'écart dépasse la tolérance." },
+        { word: "Ligne", meaning: "Une ligne peut représenter de nombreux ménages ou foyers fiscaux semblables. Son poids (household_weight) dit combien." },
+        { word: "Vérification", meaning: "Un total calculé sur la population, à côté du chiffre publié par une institution publique, ou que nous avons calculé autrement : la mention « notre calcul » le dit alors. Elle échoue quand l'écart dépasse la tolérance." },
       ],
     },
     run: {
       summary: "Chaque année est calculée deux fois : avec les politiques, et sans elles, dans la situation à laquelle on compare.",
       tips: [
-        "Achats de voitures et de chauffages : les ménages remplacent les leurs au fil des années. Les valeurs utilisées et leurs sources figurent sous la case à cocher",
-        "Résultats conservés sur le serveur : ne conservez que des groupes pour gagner de la place. Les effets sont les mêmes, mais les ménages ne peuvent plus être téléchargés",
+        "Résultats conservés sur le serveur : ne conservez que des groupes pour gagner de la place. Les effets sont les mêmes, mais les lignes de la population ne peuvent plus être téléchargées",
       ],
       words: [],
     },
     results: {
       summary: "Au-dessus de zéro, le revenu augmente. Au-dessous, il baisse.",
       tips: [
-        "Changez l'année au-dessus du graphique. Si la population en dit plus sur ses ménages, groupez-les aussi par logement ou par chauffage",
+        "Changez l'année au-dessus du graphique. Si la population en dit plus, groupez aussi les résultats par une autre de ses colonnes",
         "Chaque simulation est conservée : retrouvez-la dans la liste, et cochez-en plusieurs pour les comparer",
       ],
       words: [

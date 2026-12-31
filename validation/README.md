@@ -48,7 +48,7 @@ The tolerances were set before any calculation and have not moved. The published
 - **The estimate of the Government is below our whole range**, 5,194 to 5,585 million EUR.
 - **Income tax of 2019, 25 % higher: out of the tolerance.** Ours is before tax credits, the published one after them. Of the gap of 18.9 billion EUR, 9.1 come from incomes above 100,000 EUR: credits would have to be about 10,000 EUR for each, which nothing proves. Ours also has about 1.0 billion of the contribution on high incomes in it. We do not know if the published one has it.
 - **Number of tax households that pay: right in total, by two errors that offset each other.** Under 15,000 EUR, 1.34 million pay and none in ours. From 30,000 to 50,000 EUR, 5.66 million pay and 7.07 in ours.
-- **The 82,000 tax households that lose are an artefact**, not an effect of the reform. `fr_foyers_2019.py` gives some capital income at the flat tax to every tax household of a bracket of income, when only some have any. Without this income, nobody loses more than 1 EUR, and INSEE finds nobody who loses.
+- **The 82,000 tax households that lose with this cut, as it was voted, are an artefact**, not an effect of the reform. With another reform, losers can be real. `fr_foyers_2019.py` gives some capital income at the flat tax to every tax household of a bracket of income, when only some have any. Without this income, nobody loses more than 1 EUR, and INSEE finds nobody who loses.
 - **INSEE counts households of metropolitan France**, not tax households, with incomes brought to 2021. Its cost, 5,390 million EUR, is 7 % above that of the Government: this gap mixes the year and who is counted.
 - **The grid of incomes was made finer after a first result.** With steps of 500 EUR, the gain of tenth 3 was 21 % above the published one, out of the tolerance of 20 %. With 250 or 125 EUR, it is 6 % above: the grid was too coarse. The cost did not move, and the gap on the winners grew from 4.8 to 6.1 %. These are the figures of the choice. With OpenFisca-France 177.1.10, now used, the gaps are 19.6 % with 500 EUR, 5.6 % with 250 and 9.1 % with 125.
 
@@ -65,15 +65,15 @@ The scale is the exact one: four households computed by hand are found again to 
 
 The tolerances were set before any calculation and have not moved. No published figure on the voucher was used to make the population.
 
-- **Households 5.6 % lower, cost 5.2 % lower: within the tolerance of 10 %.** The published number is brought to mainland France by our own calculation.
-- **Tenth 2, 74 % of the households instead of 60 %, and tenth 3, 7 % instead of 20 %: out of the tolerance of 15 %. Known errors, not corrected.** Among households alike, ours have the same order by declared and by disposable income. In real life, benefits change it. With a correlation of 0.9 between the two orders, tenths 2 and 3 would be at 55 and 27 %: a value in between would give the published ones. We do not choose it: it would set the model on the answer. The results show the correlation of 0.9 as a part of the range.
+- **Households 5.6 % lower, cost 5.1 % lower: within the tolerance of 10 %.** The published number is brought to mainland France by our own calculation.
+- **Tenth 2, 75 % of the households instead of 60 %, and tenth 3, 7 % instead of 20 %: out of the tolerance of 15 %. Known errors, not corrected.** Among households alike, ours have the same order by declared and by disposable income. In real life, benefits change it. With a correlation of 0.9 between the two orders, tenths 2 and 3 would be at 59 and 30 %: a value in between would give the published ones. We do not choose it: it would set the model on the answer. The results show the correlation of 0.9 as a part of the range.
 - **The published tenths come from a model too**, Prometheus of the ministry, for the voucher of 2019. It is not a count.
 - **A first version was out of the tolerance**, with a mean voucher of 138 EUR. It was 8.8 points away from published deciles of income, for lack of room under the first one. The fit of the deciles was corrected for this reason. Less than 0.1 % of the households are now on the wrong side of a decile.
 
 Not compared:
 
 - **The money by tenth**: we found no official figure.
-- **The rule in force since 2025.** The official figure, 4.2 million, counts the vouchers sent. Ours, 5.1 million, counts the households entitled. Since 2025 a part of them must ask for it. Only the mean voucher can be compared: 147.9 against 151.4 EUR.
+- **The rule in force since 2025.** The official figure, 4.2 million, counts the vouchers sent. Ours, 5.1 million, counts the households entitled. Since 2025 a part of them must ask for it. Only the mean voucher can be compared: 147.8 against 151.4 EUR.
 
 ## Gaps of the households of Spain made from tables
 

@@ -57,11 +57,13 @@ def _population(repeat: bool) -> pa.Table:
 
 def _panel(repeat: bool, rate: float, redistribution: str) -> pa.Table:
     population = _population(repeat)
+    by_tenth = {f"decile_{d}": 2.0 - d / 10 for d in range(1, 11)}
     policy = CarbonTaxParameters(
         rate_schedule={2026: rate},
         covered_categories=("transport_fuel", "heating_fuel", "natural_gas"),
+        thresholds=({"name": "progressive_rate_multipliers"} | by_tenth,),
         redistribution_type=redistribution,
-        income_weights={f"decile_{d}": 2.0 - d / 10 for d in range(1, 11)},
+        income_weights=by_tenth if redistribution == "progressive_dividend" else {},
     )
     households, _ = simulate_household_carbon_tax(population, policy, 2026)
     households = households.append_column("region_code", population.column("region_code"))
@@ -158,7 +160,9 @@ def test_two_taxes_on_the_same_households_add_up() -> None:
 @pytest.mark.parametrize(
     "policy",
     [
-        CarbonTaxParameters(rate_schedule={2026: 50.0}, income_weights={"decile_1": 0.5}),
+        CarbonTaxParameters(
+            {2026: 50.0}, redistribution_type="progressive_dividend", income_weights={"decile_1": 0.5}
+        ),
         CarbonTaxParameters(
             rate_schedule={2026: 50.0},
             thresholds=({"name": "progressive_rate_multipliers", "decile_1": 0.5},),

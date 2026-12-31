@@ -31,6 +31,7 @@ const effects: EffectsResponse = {
     mean_effect: [0, 80, -80, 0, 160, -160],
     ...nobody(6),
     revenue: [5.5e9, 5.5e9, 5.5e9, 11e9, 11e9, 11e9],
+    spending: Array.from({ length: 6 }, () => null),
     budget: [-2.1e9, -2.1e9, -2.1e9, 3.2e9, 3.2e9, 3.2e9],
   },
   metadata: {
@@ -39,7 +40,11 @@ const effects: EffectsResponse = {
     weighted: true,
     unit: "household",
     official_cost: null,
+    policy_types: ["carbon_tax"],
+    policy_names: ["carbon tax"],
+    law_names: ["the carbon tax already in fuel prices"],
     compared_with: "current_law",
+    energy_voucher: null,
     current_law_rate: 44.6,
     investment_decisions: false,
     tenths_by: "income",
@@ -55,6 +60,8 @@ const sensitivity: SensitivityResponse = {
     source: ["population file", "S1", "population file", "S1"].map((source) => text(source)),
     revenue: [5.5e9, 4.6e9, 11e9, 9.2e9],
     budget: [-2.1e9, -1.7e9, 3.2e9, 2.6e9],
+    spending: [null, null, null, null],
+    entitled_households: [null, null, null, null],
     mean_effect_d0: [0, 0, 0, 0],
     mean_effect_d1: [80, 65, 160, 130],
     mean_effect_d2: [-80, -65, -160, -130],
@@ -96,7 +103,7 @@ describe("RunEffects", () => {
 
   it("says that it starts from today's law, and what the State gains or loses", async () => {
     render(<RunEffects runId="run-1" policies={[mockPolicy("Carbon tax", 80)]} />);
-    expect(await screen.findByText(/Compared with today's law, counted as a carbon tax of €44.6 per tonne/)).toBeInTheDocument();
+    expect(await screen.findByText(/Compared with today's law, the same .*: the carbon tax already in fuel prices\..* Today's carbon tax is €44.6 per tonne/)).toBeInTheDocument();
     expect(screen.getByText(/minus income under today's law/)).toBeInTheDocument();
     expect(screen.getByText("Income under today's law")).toBeInTheDocument();
     expect(await screen.findByText("from -€2.1 bn to -€1.7 bn")).toBeInTheDocument();
@@ -105,11 +112,11 @@ describe("RunEffects", () => {
   });
 
   it("says when it starts from no carbon tax", async () => {
-    const metadata = { ...effects.metadata, compared_with: "no_carbon_tax" as const, current_law_rate: null };
+    const metadata = { ...effects.metadata, compared_with: "none" as const, current_law_rate: null };
     vi.mocked(getEffects).mockResolvedValue({ ...effects, metadata });
     render(<RunEffects runId="run-1" policies={[mockPolicy("Carbon tax", 80)]} />);
-    expect(await screen.findByText(/Compared with no carbon tax at all, not with today's law/)).toBeInTheDocument();
-    expect(screen.getByText("Income without a carbon tax")).toBeInTheDocument();
+    expect(await screen.findByText(/Compared with no carbon tax, not with today's law: the carbon tax already in fuel prices/)).toBeInTheDocument();
+    expect(screen.getByText("Income with no carbon tax")).toBeInTheDocument();
     expect(screen.queryByText(/State budget/)).not.toBeInTheDocument();
   });
 
@@ -155,6 +162,7 @@ describe("RunEffects", () => {
         mean_effect: groups.map(() => -80),
         ...nobody(11),
         revenue: groups.map(() => 8_000),
+        spending: groups.map(() => null),
         budget: groups.map(() => 8_000),
       },
     });
@@ -179,6 +187,7 @@ describe("RunEffects", () => {
         mean_income: [35_000, 22_000, 35_000, 22_000],
         mean_effect: [-120, 180, -240, 360],
       },
+      warnings: [text("Do not conclude by tenure")],
     });
     render(<RunEffects runId="run-1" policies={[mockPolicy("Carbon tax", 80)]} />);
     expect(await screen.findByText("Tenth 1 (lowest standard of living)", { selector: "p" })).toBeInTheDocument();
@@ -191,8 +200,19 @@ describe("RunEffects", () => {
     expect(screen.getByRole("cell", { name: "not known" })).toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: "Range" })).not.toBeInTheDocument();
     expect(screen.getByText(/no range by group/)).toBeInTheDocument();
+    expect(screen.getByText("Do not conclude by tenure")).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText("Year shown"), "2027");
     expect(screen.getByRole("cell", { name: "+€360" })).toBeInTheDocument();
+
+    // From one column to another: the page waits for the answer, it does not read the former one
+    vi.mocked(getEffectsByColumn).mockResolvedValue({
+      data: { year: [2027], zone: ["north"], households: [20_000_000], mean_income: [30_000], mean_effect: [-55] },
+      warnings: [],
+    });
+    await userEvent.selectOptions(screen.getByLabelText("By"), "zone");
+    expect(await screen.findByRole("cell", { name: "north" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "-€55" })).toBeInTheDocument();
+    expect(screen.queryByText("Do not conclude by tenure")).not.toBeInTheDocument();
   });
 
   it("offers no choice of groups when the run has only tenths, and says how they are sorted", async () => {

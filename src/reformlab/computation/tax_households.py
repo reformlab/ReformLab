@@ -22,6 +22,21 @@ _SITUATIONS = {"single": "celibataire", "couple": "marie", "widowed": "veuf"}
 _BOXES = ("L", "P", "S", "T", "W")
 _OPTIONAL = {"gifts": "f7uf", "care_home": "f7cd", "school_reduction": "reduction_enfants_scolarises"}
 _SHOWN = ("name", "label", "unit", "in_force")
+# What the words mean on a table of tax households: for the manifest of a run and the recipe of a population
+TAX_HOUSEHOLD = Text(
+    "Results are in tax households, the persons on one tax declaration, not in households: two partners who "
+    "are neither married nor in a PACS count twice, an adult child on the declaration of their parents does "
+    "not count.",
+    "Les résultats sont en foyers fiscaux, c'est-à-dire les personnes d'une même déclaration de revenus, et "
+    "non en ménages : deux partenaires ni mariés ni pacsés comptent pour deux, un enfant majeur rattaché à "
+    "ses parents ne compte pas.",
+)
+REFERENCE_INCOME = Text(
+    "The column income holds the reference tax income (revenu fiscal de référence). Benefits and tax credits "
+    "are not counted.",
+    "La colonne income contient le revenu fiscal de référence. Les prestations et les crédits d'impôt ne "
+    "sont pas comptés.",
+)
 # The law only looks at which side of 18 and 65 an age is
 _CHILD, _ADULT_CHILD, _DECLARANT, _RETIRED = 10, 20, 45, 75
 
@@ -157,23 +172,15 @@ def assumptions(changes: Mapping[str, float]) -> dict[str, Any]:
                 for name, value in changes.items()
             ],
         },
-        "tax_reform.unit": Text(
-            "Results are in tax households, the persons on one tax declaration, not in households: two "
-            "partners who are neither married nor in a PACS count twice, an adult child on the "
-            "declaration of their parents does not count.",
-            "Les résultats sont en foyers fiscaux, c'est-à-dire les personnes d'une même déclaration de "
-            "revenus, et non en ménages : deux partenaires ni mariés ni pacsés comptent pour deux, un "
-            "enfant majeur rattaché à ses parents ne compte pas.",
-        ),
-        "tax_reform.income": Text(
-            "The column income holds the reference tax income (revenu fiscal de référence). "
-            "disposable_income is this income minus the income tax: benefits, social contributions and "
-            "tax credits are not counted. income_tax includes the flat tax of 12.8 % on capital income, "
-            "and the contribution on high incomes.",
-            "La colonne income contient le revenu fiscal de référence. disposable_income est ce revenu "
-            "moins l'impôt sur le revenu : les prestations, les cotisations sociales et les crédits "
-            "d'impôt ne sont pas comptés. income_tax comprend le prélèvement forfaitaire de 12,8 % sur "
-            "les revenus du capital et la contribution exceptionnelle sur les hauts revenus.",
+        "tax_reform.unit": TAX_HOUSEHOLD,
+        "tax_reform.income": REFERENCE_INCOME,
+        "tax_reform.tax": Text(
+            "The column disposable_income holds the column income minus the income tax. The column "
+            "income_tax includes the flat tax of 12.8% on capital income, and the contribution on high "
+            "incomes.",
+            "La colonne disposable_income contient la colonne income moins l'impôt sur le revenu. La "
+            "colonne income_tax comprend le prélèvement forfaitaire de 12,8 % sur les revenus du capital et "
+            "la contribution exceptionnelle sur les hauts revenus.",
         ),
         "tax_reform.behaviour": Text(
             "Nobody works, declares or gives more or less because of the reform.",

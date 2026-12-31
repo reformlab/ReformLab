@@ -12,6 +12,7 @@ import type { Language } from "@/language";
 import { en } from "@/language/en";
 import reformAnswers from "../fixtures/reform-answers.json";
 import answers from "../fixtures/server-answers.json";
+import voucherAnswers from "../fixtures/voucher-answers.json";
 import { answer, click, openApp } from "../open-app";
 
 /** Words that only one of the two languages has. */
@@ -75,8 +76,19 @@ const PAGES: Record<string, () => Promise<unknown>> = {
   },
   "the values of a reform": async () => {
     await openApp("#policies");
-    await click(en.policies.kinds.tax_benefit);
+    await click("Income tax");
     await click("Add Income tax cut of 2020 (France)");
+  },
+  "the values of an energy voucher": async () => {
+    await openApp("#policies");
+    await click("Energy voucher");
+    await click("Add Energy voucher (chèque énergie)");
+    openAll();
+    fireEvent.change(screen.getByLabelText("4th ceiling"), { target: { value: "12000" } });
+  },
+  "the choices of a run with an energy voucher": async () => {
+    await PAGES["the values of an energy voucher"]();
+    await go("#run");
   },
   "the choices of a run on tax households": async () => {
     await PAGES["the values of a reform"]();
@@ -117,6 +129,13 @@ const PAGES: Record<string, () => Promise<unknown>> = {
   },
   "the results of a reform": async () => {
     answer(reformAnswers);
+    await openApp("#results/run-1");
+    await screen.findByText(en.effects.whereRange);
+    openAll();
+    await screen.findByText(en.details.started);
+  },
+  "the results of an energy voucher": async () => {
+    answer(voucherAnswers);
     await openApp("#results/run-1");
     await screen.findByText(en.effects.whereRange);
     openAll();

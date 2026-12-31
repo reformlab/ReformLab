@@ -2,13 +2,13 @@
 // Copyright 2026 Lucas Vivier
 /** How a scenario starts, changes, is called and is sent to the server. */
 
-import type { GroupColumnsResponse, InvestmentDecisions, PopulationLibraryItem, RunRequest, Template } from "@/api/types";
+import type { GroupColumnsResponse, InvestmentDecisions, Policy, PopulationLibraryItem, RunRequest, Template } from "@/api/types";
 import { example } from "@/data/example";
 import { both, say, t, type Written } from "@/language";
 import type { RunSettings, Scenario } from "@/types/workspace";
 import { whyNoInvestment } from "@/utils/investment";
 import {
-  changesOf, fuelsOf, isOutOfBounds, isTaxReform, listText, missingRates, parametersOf, policiesRequest, policiesText, whyNotOn,
+  changesOf, fuelsOf, hasYearlyValues, isTaxReform, listText, missingRates, policiesRequest, policiesText, whyNotOn, wrongValues,
 } from "@/utils/policies";
 import { missingColumns } from "@/utils/results-kept";
 
@@ -37,6 +37,20 @@ export function newScenario(): Scenario {
 
 export const exampleScenario = (): Scenario => ({ ...newScenario(), ...example() });
 
+const isEmpty = (value: unknown) => value === "" || (value instanceof Object && Object.keys(value).length === 0);
+
+/**
+ * Whether two lists hold the same policies with the same values, whatever the order in which they were typed. A
+ * template gives its empty parameters, a saved set does not.
+ */
+const samePolicies = (a: Policy[], b: Policy[]): boolean => {
+  const [one, other] = [a, b].map((policies) => JSON.stringify(policies, (_, value: unknown) =>
+    (value instanceof Object && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).filter(([, inside]) => !isEmpty(inside)).sort())
+      : value)));
+  return one === other;
+};
+
 export type ScenarioChange = Partial<Pick<Scenario, "policies" | "populationId" | "settings">>;
 
 /**
@@ -58,7 +72,9 @@ export function changed(scenario: Scenario, change: ScenarioChange, templates: T
     name: typeof scenario.name === "string" ? scenario.name : "",
     // Without any policy left, there is nothing to save in the set
     savedSet: policies?.length === 0 ? null : scenario.savedSet,
-    policiesChanged: policies ? policies.length > 0 : scenario.policiesChanged,
+    policiesChanged: policies
+      ? policies.length > 0 && (scenario.savedSet === null || !samePolicies(policies, scenario.savedSet.policies))
+      : scenario.policiesChanged,
     lastRunId: null,
   };
 }
@@ -81,8 +97,7 @@ export const keptTitle = (scenario: Scenario): Written => both(() => scenarioTit
 /** Where the policies are saved: in a set, with a scenario or nowhere. Opening something else then loses them. */
 export function whereSaved(scenario: Scenario, saved: Scenario[]): { text: string | null; nowhere: boolean } {
   const { policies, policiesChanged } = scenario;
-  const same = JSON.stringify(policies);
-  const withScenario = saved.find((other) => JSON.stringify(other.policies) === same);
+  const withScenario = saved.find((other) => samePolicies(other.policies, policies));
   const nowhere = policiesChanged && !withScenario;
   return {
     nowhere,
@@ -113,19 +128,18 @@ interface Known {
   templates: Template[];
 }
 
+/** What the values changed by a policy lack: the server neither runs nor keeps such a policy. */
+export const whatValuesLack = (policy: Policy, templates: Template[]): string[] =>
+  !hasYearlyValues(policy, templates) && Object.keys(changesOf(policy)).length === 0
+    ? [t.whyNoRun.noChange]
+    : wrongValues(policy, templates).map(({ label }) => t.whyNoRun.wrongValue(say(label)));
+
 /** What the policies lack to be simulated. */
 export const whatPoliciesLack = ({ policies, settings }: Scenario, templates: Template[]): string[] =>
   policies.flatMap((policy) => {
-    if (isTaxReform([policy])) {
-      const changes = changesOf(policy);
-      const wrong = parametersOf(policy, templates).filter((parameter) => {
-        const value = changes[parameter.name];
-        return value === null || (value !== undefined && isOutOfBounds(parameter, value));
-      });
-      return Object.keys(changes).length === 0 ? [t.whyNoRun.noChange] : wrong.map(({ label }) => t.whyNoRun.wrongValue(say(label)));
-    }
-    const years = missingRates(policy, settings);
+    const years = hasYearlyValues(policy, templates) ? missingRates(policy, settings) : [];
     return [
+      ...whatValuesLack(policy, templates),
       ...(years.length > 0 ? [t.whyNoRun.noRate(say(policy.name), listText(years))] : []),
       ...(policy.policy_type === "carbon_tax" && fuelsOf([policy]).length === 0 ? [t.whyNoRun.noFuel(say(policy.name))] : []),
     ];

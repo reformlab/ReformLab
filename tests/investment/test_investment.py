@@ -117,8 +117,8 @@ def test_the_results_are_those_of_the_first_version(
             },
         }
         expected, found = dict(_figures(before[name])), dict(_figures(now))
-        assert found.keys() == expected.keys()
-        assert found == pytest.approx(expected, rel=1e-9, abs=1e-9)
+        same = {key: found[key] for key in expected}  # the range of the effect came later
+        assert same == pytest.approx(expected, rel=1e-9, abs=1e-9)
 
 
 def test_every_value_says_what_it_is_and_where_it_comes_from(decisions: tuple[Decision, ...]) -> None:
@@ -178,7 +178,7 @@ def test_the_choices_follow_the_tax(decisions: tuple[Decision, ...], population:
         owned = _run(decisions, population, rate).equipment()
         electric.append(owned["2035"]["electric_cars"]["policies"])
         gas.append(owned["2035"]["gas_homes"]["policies"])
-        assert all(0 <= share <= 1 for _, share in _figures(owned))
+        assert all(0 <= share <= 1 for name, share in _figures(owned) if "effect" not in str(name))
     assert electric == sorted(electric) and len(set(electric)) == 5
     assert gas == sorted(gas, reverse=True) and len(set(gas)) == 5
 

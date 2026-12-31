@@ -1,0 +1,292 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright 2026 Lucas Vivier
+"""An assistant tries policies through the MCP server: a real client, the real server, no mock."""
+
+from __future__ import annotations
+
+import csv
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+import anyio
+import pytest
+from fastapi.testclient import TestClient
+from mcp import Client, StdioServerParameters
+from mcp.client.stdio import stdio_client
+
+import reformlab.server.mcp as server
+from reformlab.server.mcp import MAX_COMBINATIONS, mcp
+from tests.assistant import ask
+
+pytestmark = pytest.mark.usefixtures("api")
+
+_FUELS = ["transport_fuel", "heating_fuel", "natural_gas"]
+_PARAMETERS = {"covered_categories": _FUELS, "rate_schedule": 100}
+_TAX = {"policy": "carbon_tax", "name": "tax", "parameters": _PARAMETERS}
+_STUDY = {"population": "fr-types-2019", "policies": [_TAX], "start_year": 2026}
+
+
+def test_the_figures_are_those_of_the_screen_and_both_see_the_same_runs(api: TestClient) -> None:
+    row = ask("simulate", **_STUDY)["runs"][0]
+    ours = ask("read_run", run_id=row["run_id"], group_by="heating")
+
+    policy = {"name": "tax", "policy_type": "carbon_tax"} | _PARAMETERS | {"rate_schedule": {"2026": 100}}
+    request = {"portfolio_name": "On screen", "policies": [policy], "population_id": "fr-types-2019"}
+    run = api.post("/api/runs", json=request | {"start_year": 2026, "end_year": 2026}).json()["run_id"]
+    effects = api.post("/api/indicators/effects", json={"run_id": run}).json()["data"]
+    heating = api.post("/api/indicators/effects", json={"run_id": run, "group_by": "heating"}).json()["data"]
+    variants = api.post("/api/indicators/sensitivity", json={"run_id": run}).json()["data"]
+
+    budgets = [effects["budget"][0], min(variants["budget"]), max(variants["budget"])]
+    poorest = [effects["mean_effect"][1], min(variants["mean_effect_d1"]), max(variants["mean_effect_d1"])]
+    assert row["budget"] == [round(value / 1e6) for value in budgets]
+    assert row["effects"]["1"] == [round(value) for value in poorest]
+    assert {name: group["mean_effect"] for name, group in ours["groups"]["results"].items()} == {
+        name: round(value) for name, value in zip(heating["heating"], heating["mean_effect"], strict=True)
+    }
+
+    assert {run, row["run_id"]} == {one["run_id"] for one in ask("list_runs")["runs"]}
+    assert {run, row["run_id"]} == {one["run_id"] for one in api.get("/api/results").json()}
+
+
+def test_one_call_tries_every_combination_and_reports_what_is_done() -> None:
+    done = []
+
+    async def sweep() -> Any:
+        async def progress(number: float, total: float | None, message: str | None) -> None:
+            done.append((number, total))
+
+        async with Client(mcp) as client:
+            vary = {"tax.rate_schedule": [60, 100], "tax.redistribution_type": ["", "lump_sum"]}
+            arguments = _STUDY | {"vary": vary, "tenths": [1]}
+            return await client.call_tool("simulate", arguments, progress_callback=progress)
+
+    answer = anyio.run(sweep).structured_content
+    runs = {(run["tax.rate_schedule"], run["tax.redistribution_type"]): run for run in answer["runs"]}
+
+    assert done == [(1, 4), (2, 4), (3, 4), (4, 4)]
+    # What the State keeps goes with the rise above 44.6 EUR. Paid back, it keeps nothing at any rate.
+    assert runs[100, ""]["budget"][0] / runs[60, ""]["budget"][0] == pytest.approx(55.4 / 15.4, rel=0.01)
+    assert runs[100, "lump_sum"]["budget"] == runs[60, "lump_sum"]["budget"]
+    assert runs[100, "lump_sum"]["effects"]["1"][0] > 0 > runs[100, ""]["effects"]["1"][0]
+    assert sum("not a confidence interval" in limit for limit in answer["limits"]) == 1
+
+
+def test_a_policy_can_be_left_out_of_some_combinations() -> None:
+    law = _TAX | {"name": "law", "parameters": _PARAMETERS | {"rate_schedule": 44.6}}
+    vary = {"tax": [True, False], "tax.rate_schedule": [10, 20]}
+    runs = ask("simulate", **_STUDY | {"policies": [law, _TAX], "vary": vary})["runs"]
+    tried = [(run["tax"], run.get("tax.rate_schedule")) for run in runs]
+    assert tried == [(True, 10), (True, 20), (False, None)]  # without the tax, its rate changes nothing
+    assert runs[2]["budget"] == [0, 0, 0]
+
+
+def test_every_way_to_pay_a_rise_back_is_tried_from_one_example() -> None:
+    """The weights of the example go with its own way: the two others do not need to give them up."""
+    law = _TAX | {"name": "law", "parameters": _PARAMETERS | {"rate_schedule": 44.6}}
+    rise = {"policy": "carbon-tax-flat-progressive-dividend", "name": "rise"}
+    rise |= {"parameters": {"rate_schedule": 35.4}}
+    ways = {"rise.redistribution_type": ["", "lump_sum", "progressive_dividend"]}
+    study = _STUDY | {"policies": [law, rise], "vary": ways}
+    kept, equal, by_tenth = ask("simulate", **study)["runs"]
+
+    assert kept["budget"][0] > 0 > kept["effects"]["1"][0]
+    assert by_tenth["effects"]["1"][0] > equal["effects"]["1"][0] > 0
+    # All is paid back: the State gains nothing, and the rounding of the computer is not shown
+    assert equal["budget"][0] == by_tenth["budget"][0] == 0
+
+
+def test_the_effect_on_what_households_own_has_its_own_range() -> None:
+    study = _STUDY | {"population": "fr-deciles-2017", "end_year": 2036, "investment_decisions": True}
+    answer = ask("simulate", **study, vary={"tax.rate_schedule": [44.6, 150]})
+    law, high = (run["equipment"]["electric_cars"] for run in answer["runs"])
+    assert law["effect"] == [0, 0, 0]
+    assert high == {"with_policies": [9.1, 8.8, 18.9], "with_current_law": 8.8, "effect": [0.3, 0.1, 0.4]}
+    assert sum("20.8% of electric cars" in limit for limit in answer["limits"]) == 1
+
+
+def test_an_energy_voucher_is_tried_with_a_tax_and_says_who_is_entitled() -> None:
+    law = ask("list_policies_and_populations")["law_in_force"]
+    assert [*law["carbon_tax"]["policy"]["rate_schedule"].values()] == [44.6]
+    assert law["energy_voucher"]["policy"]["changes"]["ceiling_4"] == 11000
+
+    double = {"policy": "energy_voucher", "name": "voucher", "parameters": {"rate_schedule": 2}}
+    vary = {"tax": [True, False], "voucher.changes.ceiling_4": [11000, 11100]}
+    study = _STUDY | {"policies": [_TAX, double], "vary": vary, "group_by": ["decile", "heating"]}
+    both, _, alone, higher = ask("simulate", **study)["runs"]
+    assert both["entitled"] == alone["entitled"] == [5_105_693, 4_277_537, 5_517_138]
+    assert higher["entitled"][0] - alone["entitled"][0] == pytest.approx(55_500, rel=0.01)
+    assert (both["budget"][0], alone["budget"][0]) == (5202, -755)
+
+    read = ask("read_run", run_id=alone["run_id"], group_by=["decile", "heating"])
+    everyone = read["all_households"]["2026"]
+    spending, lowest, highest = everyone["spending"]
+    assert spending == 2 * 755 - 1  # every voucher, and not only what the policy adds
+    assert lowest == pytest.approx(2 * 644, abs=2) and highest == pytest.approx(2 * 809, abs=2)
+    assert everyone["revenue"] is None  # no policy of the run is a tax
+    entitled = [group["entitled"] for group in read["groups"]["results"].values()]
+    assert sum(entitled) == pytest.approx(5_105_693, abs=30)
+    limits = " ".join(read["limits"])
+    assert "The State sent 4.2 million vouchers in 2025" in limits
+    assert "do not conclude on who is entitled to it in these groups" in limits
+    assert "74.5 here, 59.9 published" in limits
+    assert "21.2 here, 24.6 in another calculation of ours" in limits
+    for check in ask("explain_run", run_id=alone["run_id"])["checks"]:
+        ours = "our calculation" in check["source"]
+        assert ("our_other_calculation" in check, "published" in check) == (ours, not ours)
+
+    tax = ask("simulate", **_STUDY)
+    assert "entitled" not in tax["runs"][0]
+    assert not any("entitled to the energy voucher in 2021" in limit for limit in tax["limits"])
+
+
+def test_two_columns_are_crossed_and_each_says_the_same_as_alone() -> None:
+    run = ask("simulate", **_STUDY)["runs"][0]["run_id"]
+    crossed = ask("read_run", run_id=run, group_by=["decile", "heating"])["groups"]["results"]
+    alone = ask("read_run", run_id=run, group_by="heating")["groups"]["results"]
+    assert len(crossed) == 50
+    for heating, group in alone.items():
+        parts = [part for name, part in crossed.items() if name.endswith(f", {heating}")]
+        households = sum(part["households"] for part in parts)
+        assert households == pytest.approx(group["households"], abs=10)
+        mean = sum(part["mean_effect"] * part["households"] for part in parts) / households
+        assert mean == pytest.approx(group["mean_effect"], abs=1)
+
+
+def test_a_run_says_which_columns_can_group_it() -> None:
+    run = ask("simulate", **_STUDY)["runs"][0]["run_id"]
+    answer = ask("read_run", run_id=run, group_by="region")
+    assert "cannot be grouped by region, only by decile, " in answer and "heating" in answer
+
+
+def test_the_range_is_computed_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    run = ask("simulate", **_STUDY)["runs"][0]
+    monkeypatch.setattr("reformlab.templates.sensitivity.household_sensitivity", None)
+    assert ask("read_run", run_id=run["run_id"])["all_households"]["2026"]["budget"] == run["budget"]
+
+
+def test_a_sweep_that_lasts_too_long_says_what_it_did_not_try(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(server, "MAX_SECONDS", 0)
+    answer = ask("simulate", **_STUDY, vary={"tax.rate_schedule": [60, 80, 100]})
+    assert [run["tax.rate_schedule"] for run in answer["runs"]] == [60]
+    assert answer["not_tried"] == [{"tax.rate_schedule": 80}, {"tax.rate_schedule": 100}]
+
+
+def test_a_sweep_can_be_stopped_and_keeps_what_is_done() -> None:
+    async def stop_after_the_first() -> None:
+        async with Client(mcp) as client:
+            with anyio.CancelScope() as scope:
+
+                async def progress(number: float, total: float | None, message: str | None) -> None:
+                    scope.cancel()
+
+                arguments = _STUDY | {"vary": {"tax.rate_schedule": list(range(40, 90))}}
+                await client.call_tool("simulate", arguments, progress_callback=progress)
+            await anyio.sleep(0.5)
+
+    anyio.run(stop_after_the_first)
+    assert 1 <= len(ask("list_runs", limit=100)["runs"]) < 10
+
+
+def test_one_value_inside_others_can_be_tried_and_the_others_stay() -> None:
+    by_tenth = {"policy": "carbon-tax-flat-progressive-dividend", "name": "tax"}
+    study = _STUDY | {"policies": [by_tenth], "vary": {"tax.income_weights.decile_10": [0, 3]}}
+    nothing, much = ask("simulate", **study)["runs"]
+
+    assert nothing["effects"]["1"][0] > much["effects"]["1"][0] > 0
+    assert nothing["effects"]["10"][0] < much["effects"]["10"][0]
+    weights = ask("read_run", run_id=much["run_id"])["policies"][0]["parameters"]["income_weights"]
+    assert (weights["decile_1"], weights["decile_10"]) == (1.5, 3)  # the one of the example, and the new one
+
+
+def test_a_reform_of_the_income_tax_is_listed_as_the_screen_shows_it(api: TestClient) -> None:
+    """The server says what each type of policy is: nothing here is written for one of them."""
+    shipped = api.get("/api/templates").json()["templates"]
+    answer = ask("list_policies_and_populations")
+    assert set(answer["policies"]) == {one["type"] for one in shipped}
+
+    cut = next(one for one in shipped if one["id"] == "income-tax-cut-2020")
+    listed = {one["name"]: one for one in answer["policies"]["tax_benefit"]["changes"]}
+    assert listed["first_rate"] == {
+        "name": "first_rate",
+        "label": cut["parameters"][1]["label"]["en"],
+        "unit": cut["parameters"][1]["unit"]["en"],
+        "in_force": 0.14,
+        "lowest": 0,
+        "highest": 1,
+    }
+    assert list(listed) == [one["name"] for one in cut["parameters"]]
+    assert "tax_households" in next(one for one in answer["populations"] if one["id"] == "fr-foyers-2019")
+
+
+def test_a_mistake_is_refused_with_its_reason_before_anything_runs() -> None:
+    too_many = {"tax.rate_schedule": list(range(MAX_COMBINATIONS + 1))}
+    misspelt = _TAX | {"parameters": {"covered_category": _FUELS}}
+    wrong_rate = _TAX | {"parameters": _PARAMETERS | {"rate_schedule": "abc"}}
+    cut = {"policy": "tax_benefit", "parameters": {"first_rate": 0.11}}
+    refused = {
+        "Its arguments are population, policies": {"varry": {}},
+        "61 combinations are too many": {"vary": too_many},
+        "There is no parameter with this name": {"policies": [misspelt]},
+        "`vary` cannot try 'taxe.rate_schedule'": {"vary": {"taxe.rate_schedule": [1]}},
+        "library (fr-deciles-2017, ": {"population": "fr-2050"},
+        "2017' (fr-deciles-2017), or run without": {"investment_decisions": True},
+        "The table cannot be saved": {"save_table": "../../table"},
+        "It has no argument 'compared_with'": {"compared_with": "none"},
+        "start_year: Input should be a valid integer": {"start_year": "soon"},
+        "tenths.0: Input should be greater than or equal to 1": {"tenths": [0]},
+        "Start in 2019 or later": {"start_year": 1990, "end_year": 2026},
+        "Use one of: carbon_tax, tax_benefit, energy_voucher": {"policies": [{"policy": "vat"}]},
+        "Give changes.first_rate": {"policies": [cut]},
+        'Write it as {"2026": 44.6}': {"policies": [wrong_rate]},
+    }
+    for words, change in refused.items():
+        answer = ask("simulate", **_STUDY | change)
+        assert words in answer
+        assert all(part in answer for part in ("what: ", "why: ", "fix: "))
+    assert ask("list_runs")["runs"] == []
+
+
+def test_a_combination_that_cannot_be_computed_does_not_stop_the_others() -> None:
+    fuels = {"tax.covered_categories": [["coal"], _FUELS]}
+    coal, usual = ask("simulate", **_STUDY, vary=fuels)["runs"]
+    assert "coal" in coal["refused"]
+    assert usual["budget"][0] > 0
+    assert [run["run_id"] for run in ask("list_runs")["runs"]] == [usual["run_id"]]  # no failed run is left
+
+
+def test_a_run_of_an_earlier_version_is_listed_and_says_to_run_it_again(tmp_path: Path) -> None:
+    old, new = (ask("simulate", **_STUDY)["runs"][0]["run_id"] for _ in range(2))
+    record = tmp_path / "results" / old / "metadata.json"
+    written = json.loads(record.read_text())
+    del written["version"]
+    record.write_text(json.dumps(written | {"compare_with": "no_carbon_tax"}))
+
+    listed = {run["run_id"]: run for run in ask("list_runs")["runs"]}
+    assert listed.keys() == {old, new} and "problem" not in listed[new]
+    assert listed[old]["problem"] == "Made with an earlier version: run it again"
+    assert listed[old]["title"] == listed[new]["title"]
+    assert "fix: Run the simulation again" in ask("read_run", run_id=old)
+
+
+def test_the_whole_table_goes_to_a_new_file() -> None:
+    study = _STUDY | {"end_year": 2027, "vary": {"tax.rate_schedule": [60, 100]}, "save_table": "rates"}
+    path = Path(ask("simulate", **study)["table"])
+    with path.open(encoding="utf-8") as file:
+        rows = list(csv.DictReader(file))
+    assert len(rows) == 2 * 2 * 11  # rates, years, all households and ten tenths
+    low, budget, high = (float(rows[0][f"budget{end}_eur"]) for end in ("_lowest", "", "_highest"))
+    assert low < budget < high and budget > 1e6  # in EUR, not in million as in the answer
+    assert "cannot be saved" in ask("simulate", **study)
+
+
+def test_the_command_talks_to_the_program_that_starts_it(tmp_path: Path) -> None:
+    """Nothing else than the protocol may be printed: one stray line would break the connection."""
+    root = Path(__file__).resolve().parents[2]
+    command = StdioServerParameters(
+        command=sys.executable, args=["-m", "reformlab.server.mcp"], cwd=root, env={"HOME": str(tmp_path)}
+    )
+    assert ask("simulate", stdio_client(command), **_STUDY)["runs"][0]["budget"][0] > 0
+    assert list((tmp_path / ".reformlab/results").iterdir())

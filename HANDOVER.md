@@ -20,14 +20,14 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 6 | Données de chacun, populations synthétiques détaillées et tracées, résultats complets ou agrégés | Fait |
 | 7 | Refaire des études à données ouvertes | Fait |
 | 8 | Un écran clair pour une administration | Fait |
-| 8 bis | L'écran en français et en anglais, avec un bouton | Écrit, juge en cours |
-| 9 | Une réforme fiscale hors environnement, pour valider la plateforme | Calcul accepté ; écran fait, à juger |
-| 10 | Chèque énergie, seul ou avec une taxe carbone | Calcul écrit, écran à faire |
-| 10 bis | Un seul cadre de décision : options, barrières, préférences | Étape 1 faite, étapes 2 et 3 en cours |
-| 10 ter | Fabriquer des ménages synthétiques à partir de tableaux agrégés | Étude faite, code en cours |
-| 10 quater | Plusieurs graphiques clairs pour un même résultat | À faire |
-| 10 quinquies | Serveur MCP, pour essayer beaucoup de combinaisons | Écrit, corrections puis juge |
-| 11 | Aide à l'achat d'une voiture | À faire |
+| 8 bis | L'écran en français et en anglais, avec un bouton | Fait |
+| 9 | Une réforme fiscale hors environnement, pour valider la plateforme | Fait |
+| 10 | Chèque énergie, seul ou avec une taxe carbone | Calcul, écran et assistant écrits ; correction des plafonds à rejuger |
+| 10 bis | Un seul cadre de décision : options, barrières, préférences | Étape 1 faite ; étapes 2 et 3 corrigées, à rejuger ; écran en cours |
+| 10 ter | Fabriquer des ménages synthétiques à partir de tableaux agrégés | Étude faite ; chaîne écrite et prouvée sur l'Espagne ; France en cours |
+| 10 quater | Plusieurs graphiques clairs pour un même résultat | Sept vues écrites, à juger |
+| 10 quinquies | Serveur MCP, pour essayer beaucoup de combinaisons | Fait |
+| 11 | Aide à l'achat d'une voiture | En cours |
 | 11 bis | Malus automobile | À faire, selon les données |
 | 12 | Aide à la rénovation (MaPrimeRénov') | À faire |
 | 13 | Une population avec personnes, familles et foyers fiscaux | À faire |
@@ -72,7 +72,7 @@ L'agent décide seul de tout ce qui est réversible et le note ici. Il ne s'arr�
 1. Lire `CLAUDE.md`, puis ce fichier. Prendre le premier lot qui n'est pas fait.
 2. Partir de `master` à jour. Si le lot est gros, le couper en pull requests qui passent chacune les tests.
 3. Écrire d'abord le test qui prouve le « Fini quand » du lot, sans mock. Puis coder.
-4. Lancer `bash .claude/check.sh`. Pousser après chaque commit : la machine cloud est effacée à la fin.
+4. Lancer `bash .claude/check.sh`. Si une réponse du serveur ou l'impôt change, lancer aussi les tests avec le vrai OpenFisca (`-m integration tests/computation`, un processus par test) : ni `check.sh` ni GitHub ne les lancent, et une réponse enregistrée périmée est passée inaperçue ainsi. Pousser après chaque commit : la machine cloud est effacée à la fin.
 5. Faire juger par un agent neuf (règles ci-dessous). Corriger, rejuger. Après trois refus : laisser la branche poussée sans la fusionner, noter ici ce qui bloque par une pull request séparée, et passer au lot suivant.
 6. Ouvrir la pull request, avec le verdict du juge dans sa description et le tableau des lots à jour dans ses fichiers. `gh pr` est refusé dans le cloud : passer par `gh api repos/reformlab/ReformLab/pulls`.
 7. Avant de fusionner : `check`, `frontend` et `images` verts sur GitHub, verdict « accepté », et aucun `push` parmi les déclencheurs de `deploy.yml` et `docs.yml` sur la branche. Sinon, fusionner mettrait en ligne. `tests/test_ci_quality_gates.py` le contrôle pour tous les workflows.
@@ -83,14 +83,13 @@ Lucas demande au moins 12 heures de travail sans lui : « si jamais tu es bloqu�
 
 | Travail | Attend |
 | --- | --- |
-| 8 bis, écran en deux langues | Rien |
-| 9, écran de l'impôt sur le revenu | 8 bis |
+| 8 bis, écran en deux langues ; 9, écran de l'impôt sur le revenu | Faits |
 | OpenFisca version de décembre 2026 (177.1.10) | Fait. Ses montants 2026 sont à comparer aux textes officiels avant le lot 14 |
 | 10, chèque énergie : calcul | Rien. Son écran attend 8 bis |
 | 10 bis, modèle de décision : étude, puis code | Rien. Son écran attend 10 quater |
 | 10 ter, ménages synthétiques : étude, puis code | 10, qui change les mêmes scripts |
 | 10 quater, graphiques | 8 bis |
-| 10 quinquies, serveur MCP | Rien |
+| 10 quinquies, serveur MCP | Fait |
 | 11 et 12, voiture et rénovation | 10 et 10 bis |
 | 13, personnes et familles | 9, 10 et 10 ter |
 | 14, prestations familiales | 13 et OpenFisca |
@@ -260,12 +259,12 @@ L'enquête espagnole (170 Mo) se télécharge : son test ne tourne que dans `che
 
 ### Lot 9. Une réforme fiscale hors environnement
 
-Demande de Lucas : montrer que la plateforme n'est pas liée au carbone. **Le calcul est fait et accepté par un juge ; l'écran est écrit dans les deux langues, reste à le juger avec un vrai calcul lancé depuis le navigateur.** Méthode : `design/lot-9.md`.
+Demande de Lucas : montrer que la plateforme n'est pas liée au carbone. **Fait : le calcul et l'écran sont acceptés par deux juges, avec de vrais calculs lancés depuis le navigateur** (coût en 8 à 12 s, fourchette environ 30 s plus tard). Méthode : `design/lot-9.md`.
 
 - **La réforme** : baisse de l'impôt sur le revenu de 2020, calculée par OpenFisca sur `fr-foyers-2019` (153 761 types de foyers fiscaux faits de données ouvertes).
 - **La loi est exacte** : les neuf familles du rapport du Sénat sont retrouvées à un euro près.
 - **Le chiffrage est approché** : coût de 5 513 M€ pour 5 040 publiés (+9,4 %, tolérance 10 %), gagnants +6,3 %, gain moyen +1,5 %. Écrire « comparé à un chiffrage officiel, écart de 9 % », jamais « validé ».
-- **Ne pas conclure** sur le niveau de l'impôt (+25 %), les hauts revenus ni les familles nombreuses. Les quelques foyers perdants sont un artefact de la population.
+- **Ne pas conclure** sur le niveau de l'impôt (+25 %), les hauts revenus ni les familles nombreuses. Les 82 000 perdants de la baisse de 2020, telle qu'elle a été votée, sont un artefact de la population. Avec une autre réforme, les perdants peuvent être réels : 27,5 % des foyers fiscaux perdent si le premier taux est de 12 % au lieu de 11 %.
 
 `reform-run.json` et `reform-answers.json`, que lisent les tests de l'écran, se réenregistrent avec `REFORMLAB_RECORD=1` et le test d'intégration `reads_its_effects`.
 
@@ -342,7 +341,7 @@ Choix faits en l'absence de Lucas, à revoir s'il le souhaite :
 
 Brancher un assistant sur l'outil : lister les populations et les politiques, lancer une ou plusieurs combinaisons, lire les effets, leur fourchette et leurs limites, comparer. Il utilise l'API Python sur la machine de l'utilisateur : il n'attend pas la mise en ligne. L'accès à distance, lui, demande d'abord un accès par utilisateur.
 
-**Fini quand** : un assistant qui ne connaît pas l'outil trouve seul, parmi une vingtaine de combinaisons, celle qui répond à une question, et cite les limites.
+**Fait** : un assistant neuf a répondu juste à neuf questions, dont une parmi 22 combinaisons, avec les fourchettes et les limites. Taxe carbone : 20 combinaisons en 2 s environ. Impôt sur le revenu : 35 s chacune, parce que la loi en vigueur est recalculée à chaque fois. Jamais essayé dans Claude Desktop, sur un Mac ni sous Windows : à Lucas de suivre une fois `docs/src/content/docs/mcp.mdx` sur son ordinateur. Piste pour les administrations : un fichier `.mcpb`, qui s'installe en un clic selon le guide de Claude, reste à étudier.
 
 ## Avant la première mise en ligne, avec Lucas
 
@@ -350,6 +349,11 @@ Brancher un assistant sur l'outil : lister les populations et les politiques, la
 - Points de sécurité : dans `SECURITE.local.md`, sur l'ordinateur de Lucas seulement, parce que le dépôt est public. Un agent cloud ne les voit pas.
 - `config/deploy.yml` ajoute un volume `reformlab-saved` pour les travaux enregistrés. Les populations déposées à la main dans `/data/reformlab` ne sont plus lues : l'image contient les siennes.
 - Jamais vérifiés : Kamal, les secrets, le serveur en ligne, l'accessibilité avec un lecteur d'écran.
+- **Promesses du site public** (`website/src/`, relues le 31 décembre 2026), à trancher par Lucas :
+  - Fausses : licence « MIT » (`Footer.astro:35`, c'est AGPL-3.0) ; résultats par région (`UseCases:23`, `HowItWorks:22`, `Features:38`) ; suivi du parc par âge et isolation (`UseCases:34`, `HowItWorks:30`, `Features:22`, `Comparison:5`, `FAQ:46`, `FAQ:80`) ; optimiseur (`HowItWorks:30`, `BeforeAfter:7`) ; résumés pour décideurs (`HowItWorks:22`) ; comparer deux empreintes de manifeste (`UseCases:39`) ; relancer un manifeste (`FAQ:71`, possible en Python seulement).
+  - Trop larges : l'Europe (`Closing:21`, `Footer:17`, `Comparison:8`, `FAQ:8`, `FAQ:80`, `Layout.astro:8`), quand seule la France a des populations ; « Bring your own models » (`Comparison:9`), en écrivant du Python ; « 9 scenario combinations » (`Features:30`) : l'écran en compare 5, l'assistant 60.
+  - Non vérifiées : ce qui est dit de PolicyEngine et d'EUROMOD, « Nothing like this exists in Europe » (`Comparison`), la vitesse et la mémoire (`FAQ:54`, `FAQ:58`).
+  - Avec le lot 10, les textes sur les politiques simulées sont corrigés.
 
 ## Limites connues de l'économie
 

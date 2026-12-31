@@ -1,0 +1,108 @@
+---
+title: Ask an Assistant
+description: Connect Claude or another assistant to ReformLab on your computer, and let it try combinations of policies.
+---
+
+ReformLab has an [MCP](https://modelcontextprotocol.io) server. An assistant such as Claude connects to it, tries many combinations of policies in one call, and explains the results with their range and their limits. It runs on your computer, with the same figures as the screen and the same folder of runs: what the assistant simulates appears in the list on screen, and it can read what you simulated there.
+
+## Install
+
+You do not need to know Python. You type a few lines in a terminal: Terminal on a Mac, PowerShell on Windows.
+
+1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/), which brings Python and the rest. Then close the terminal and open a new one.
+
+   ```bash
+   # Mac or Linux
+   curl -LsSf https://astral.sh/uv/install.sh | sh
+   ```
+
+   ```powershell
+   # Windows
+   powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+   ```
+
+2. Download [the code](https://github.com/reformlab/ReformLab/archive/refs/heads/master.zip) and unzip it where it will stay, such as your home folder. With git, `git clone https://github.com/reformlab/ReformLab.git` does the same.
+3. In the terminal, type `cd`, a space, then drag the unzipped folder onto the window and press Enter. Then type:
+
+   ```bash
+   uv sync --extra mcp
+   ```
+
+   This installs what the server needs, about 600 MB, in this folder.
+
+4. Note two full paths, that of uv and that of the folder:
+
+   ```bash
+   # Mac or Linux
+   which uv
+   pwd
+   ```
+
+   ```powershell
+   # Windows
+   where.exe uv
+   (pwd).Path
+   ```
+
+The assistant starts the server itself. You do not need to open the app.
+
+## Connect Claude Desktop
+
+1. In the **Claude** menu, choose **Settings…**, then **Developer**, and click **Edit Config**. On a Mac, this menu is at the top of the screen, not in the window. This shows the file `claude_desktop_config.json`. If your version has no such page, the file is in `~/Library/Application Support/Claude/` on a Mac, `%APPDATA%\Claude\` on Windows and `~/.config/Claude/` on Linux.
+2. Open the file with a text editor and paste this, with your two paths in place of `/Users/you/.local/bin/uv` and `/Users/you/ReformLab-master`. If the file already has lines, keep them: add only the part from `"mcpServers"` to its closing `}` after the first `{`, then a comma.
+
+   ```json
+   {
+     "mcpServers": {
+       "reformlab": {
+         "command": "/Users/you/.local/bin/uv",
+         "args": ["run", "--directory", "/Users/you/ReformLab-master", "--extra", "mcp", "reformlab-mcp"]
+       }
+     }
+   }
+   ```
+
+   On Windows, write each `\` of a path twice: `"C:\\Users\\you\\.local\\bin\\uv.exe"`.
+3. Save, quit Claude completely, not only its window, and open it again.
+4. Click **+** under the box where you write, then **Connectors**: `reformlab` is in the list. Ask a question, and accept when Claude asks to use a tool.
+
+If `reformlab` is missing or in error, **Settings > Developer** gives the reason. Most of the time, one of the two paths is wrong, or a comma or a quotation mark is missing.
+
+**What we tried.** On Linux, from a new copy of the code: these settings, with a test program that starts the server from another folder and without the settings of a terminal, as an application does. Claude Code accepts the command below, but we did not ask it a question. Not tried: the Claude Desktop application itself, a Mac and Windows. The steps in the application come from the guides of [MCP](https://modelcontextprotocol.io/docs/develop/connect-local-servers) and of [Claude](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop), read in December 2026. Trust them if a menu has changed.
+
+## Connect another assistant
+
+**Claude Code**: in a terminal, with the path of your folder. `--scope user` makes it available in all your projects. Then start `claude` and type `/mcp` to see that it is connected.
+
+```bash
+claude mcp add --scope user reformlab -- uv run --directory /path/to/ReformLab-master --extra mcp reformlab-mcp
+```
+
+**Another one**: give it the same command and the same arguments as above. Its own guide says where. The server talks through standard input and output (`stdio`).
+
+## Ask
+
+- "The carbon tax must bring the State one billion euros more a year, and the poorest tenth must not lose. Which rise, and how much of it should be paid back?"
+- "At 80 euros per tonne, what changes if heating oil and gas are exempted, for each type of heating?"
+- "Would a tax of 150 euros per tonne change how many cars are electric in 2035?"
+- "With a carbon tax of 100 euros per tonne, by how much must the energy voucher rise so that the poorest tenth does not lose on average?"
+- "What would the income tax cut of 2020 have cost with a first rate of 10% instead of 11%, and who would have gained?"
+
+The assistant has five tools:
+
+| Tool | What it does |
+| --- | --- |
+| `list_policies_and_populations` | What can be simulated, the values that each policy takes, and the law in force |
+| `simulate` | One policy, or up to 60 combinations, in a table to compare. After five minutes, it says which ones are left. It can also save the whole table as a CSV file, with amounts in euros |
+| `read_run` | One run, year by year and by group of households, or of tax households. Groups can cross the tenths and up to three columns, such as heating and dwelling |
+| `explain_run` | What is behind a run: assumptions, sources, causes of the range, checks of the population against other figures |
+| `list_runs` | The runs on this computer |
+
+An amount comes with its range: the lowest and the highest result when one documented input changes at a time. Ask for it if the assistant leaves it out, and check an important figure on screen: an assistant can misread a table.
+
+## What it cannot do
+
+- Simulate a policy that is not on the list. The assistant then has to say so.
+- Delete a run, add a population or open a file of yours. It writes only its runs, and its tables in `~/.reformlab/tables`.
+- Work from another computer: there is no remote access yet.
+- Keep your questions on your computer: what you ask and what the tools answer go to the company that runs the assistant. For a table that you uploaded, this means the names of its columns, the values that can form groups, and the results by group, but never its lines.

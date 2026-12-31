@@ -146,14 +146,14 @@ RANGE: dict[str, tuple[dict[str, float], Text]] = {
     "voucher_taxed_85": (
         {"taxed": 0.85},
         Text(
-            "The reference tax income is 85 % of the declared income, instead of 90 %",
+            "The reference tax income is 85% of the declared income, instead of 90%",
             "Le revenu fiscal de référence est de 85 % du revenu déclaré, au lieu de 90 %",
         ),
     ),
     "voucher_taxed_95": (
         {"taxed": 0.95},
         Text(
-            "The reference tax income is 95 % of the declared income, instead of 90 %",
+            "The reference tax income is 95% of the declared income, instead of 90%",
             "Le revenu fiscal de référence est de 95 % du revenu déclaré, au lieu de 90 %",
         ),
     ),
@@ -189,14 +189,14 @@ VARIANTS = {
     "voucher_taxed_85": (
         Choices(taxed=0.85),
         Text(
-            "The reference tax income is 85 % of the declared income, instead of 90 %",
+            "The reference tax income is 85% of the declared income, instead of 90%",
             "Le revenu fiscal de référence est de 85 % du revenu déclaré, au lieu de 90 %",
         ),
     ),
     "voucher_taxed_95": (
         Choices(taxed=0.95),
         Text(
-            "The reference tax income is 95 % of the declared income, instead of 90 %",
+            "The reference tax income is 95% of the declared income, instead of 90%",
             "Le revenu fiscal de référence est de 95 % du revenu déclaré, au lieu de 90 %",
         ),
     ),
@@ -224,7 +224,7 @@ ASSUMPTIONS = [
             "0,85 à 0,95 : variantes voucher_taxed_85 et voucher_taxed_95",
         ),
         assumption=Text(
-            "Wages and pensions lose the usual allowance of 10 %. Other incomes and the highest allowance "
+            "Wages and pensions lose the usual allowance of 10%. Other incomes and the highest allowance "
             "are not counted.",
             "Les salaires et les pensions ont l'abattement habituel de 10 %. Les autres revenus et le "
             "plafond de l'abattement ne sont pas comptés.",
@@ -338,14 +338,14 @@ def with_the_voucher(
     recipe: Recipe,
     variants: Sequence[Mapping[str, Any]],
     make: Callable[[Choices], pa.Table],
-    describe: Callable[[pa.Table], tuple[Step, Sequence[Check], Sequence[Text]]],
+    describe: Callable[[pa.Table], tuple[Step, Sequence[Check], Sequence[Text], Text]],
     not_by: Sequence[str] = (),
 ) -> pa.Table:
     """Write a population with the columns of the energy voucher, its range and its recipe.
 
     ``recipe`` and ``variants`` are those of the population without them. ``make`` adds the columns, and
-    ``describe`` says how, what the checks give, and what to know. ``not_by`` names the columns that say
-    nothing about who is entitled to the voucher.
+    ``describe`` says how, what the checks give, what to know, and what a move of a ceiling is worth.
+    ``not_by`` names the columns that say nothing about who is entitled to the voucher.
     """
     folder.mkdir(parents=True, exist_ok=True)
     table = make(Choices())
@@ -363,7 +363,7 @@ def with_the_voucher(
             ),
         ],
     )
-    step, checks, warnings = describe(table)
+    step, checks, warnings, precision = describe(table)
     again = Step(
         Text("Make the population again for the range", "Population refaite pour la fourchette"),
         Text(
@@ -378,8 +378,8 @@ def with_the_voucher(
         steps=[*recipe.steps, *_homes_steps(), step, again],
         assumptions=[*recipe.assumptions, *ASSUMPTIONS],
         checks=[*recipe.checks, *checks],
-        warnings=[*recipe.warnings, *warnings],
-        energy_voucher={"highest_ceiling": HIGHEST_CEILING, "not_by": [*not_by]},
+        warnings=[*recipe.warnings, *warnings, precision],
+        energy_voucher={"highest_ceiling": HIGHEST_CEILING, "not_by": [*not_by], "precision": precision},
     )
     write_recipe(folder, complete, DATA_FILE)
     return table
@@ -510,7 +510,7 @@ def checks_with_published_figures(households: pa.Table) -> list[Check]:
         return Text(
             "Known error, not corrected. In a kind of home, the declared and the disposable incomes give "
             "the same order here. In real life benefits change it, so that vouchers go beyond tenth 2. "
-            f"With a correlation of 0.9 between the two orders, this figure would be {value.en} %. The "
+            f"With a correlation of 0.9 between the two orders, this figure would be {value.en}%. The "
             "published one is itself the result of a model.",
             "Erreur connue, non corrigée. Dans un type de logement, le revenu déclaré et le revenu "
             "disponible donnent ici le même ordre. En réalité, les prestations le changent, et des chèques "
@@ -567,6 +567,7 @@ def checks_with_published_figures(households: pa.Table) -> list[Check]:
                 float(published[key]["tolerance"]),
                 explanation,
                 POLICY,
+                ours=source == mainland,
             )
             for key, (name, unit, source, explanation) in campaign.items()
         ),
@@ -595,6 +596,7 @@ def checks_with_published_figures(households: pa.Table) -> list[Check]:
             ),
             float(published["households"]["tolerance"]),
             policy=POLICY,
+            ours=True,
         ),
         Check(
             Text(
@@ -608,7 +610,7 @@ def checks_with_published_figures(households: pa.Table) -> list[Check]:
             3 / losers,  # 3 points
             Text(
                 "Known gap: fr-households-2019 has no link between income and heating. With the link chosen "
-                "here, fewer homes of tenth 1 have gas, so fewer lose. Without it, it would be 24 %. "
+                "here, fewer homes of tenth 1 have gas, so fewer lose. Without it, it would be 24%. "
                 "No published figure says which one is right. The tolerance is 3 points.",
                 "Écart connu : fr-households-2019 n'a pas de lien entre le revenu et le chauffage. Avec le "
                 "lien choisi ici, moins de ménages du 1er dixième ont le gaz, donc moins sont perdants. Sans "
@@ -616,5 +618,6 @@ def checks_with_published_figures(households: pa.Table) -> list[Check]:
                 "est de 3 points.",
             ),
             policy=POLICY,
+            ours=True,
         ),
     ]

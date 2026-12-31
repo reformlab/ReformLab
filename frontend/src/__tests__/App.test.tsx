@@ -37,7 +37,7 @@ it("a newcomer logs in, reads what the tool does, runs the example and reads who
   render(<AppProvider><App /></AppProvider>);
   await userEvent.type(screen.getByLabelText("Password"), "secret");
   await click(/enter/i);
-  expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/who gains and who loses with a carbon tax or a reform of the income tax/);
+  expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/who gains and who loses with a carbon tax, an energy voucher or a reform of the income tax/);
 
   await click("Try the example");
   expect(screen.getByRole("note")).toHaveTextContent(t.example.note);
@@ -83,12 +83,12 @@ describe("step 3", () => {
     }
   });
 
-  it("says which tax has no rate for which years", async () => {
+  it("says which tax has no value for which years", async () => {
     await openRun();
     await userEvent.clear(screen.getByLabelText("Last year"));
     await userEvent.type(screen.getByLabelText("Last year"), "2032");
-    expect(screen.getByRole("alert")).toHaveTextContent('"Carbon tax in force today" has no rate for 2031 and 2032: give one in step 1.');
-    expect(screen.getByRole("alert")).toHaveTextContent('"Extra carbon tax, paid back equally" has no rate for 2031 and 2032');
+    expect(screen.getByRole("alert")).toHaveTextContent('"Carbon tax in force today" has no value for 2031 and 2032: give one in step 1.');
+    expect(screen.getByRole("alert")).toHaveTextContent('"Extra carbon tax, paid back equally" has no value for 2031 and 2032');
     expect(button("Run the simulation")).toBeDisabled();
   });
 
@@ -101,7 +101,7 @@ describe("step 3", () => {
     for (const [label, year] of [["First year", "2027"], ["Last year", "2029"]]) {
       fireEvent.change(screen.getByLabelText(label), { target: { value: year } });
     }
-    await userEvent.selectOptions(screen.getByLabelText("Effects compared with"), "No carbon tax at all");
+    await userEvent.selectOptions(screen.getByLabelText("Effects compared with"), "No carbon tax");
     await userEvent.click(await screen.findByRole("checkbox", { name: /Let households buy cars/ }));
     await userEvent.click(screen.getByLabelText("Keep groups only"));
     await userEvent.click(await screen.findByLabelText("House or flat"));
@@ -109,7 +109,7 @@ describe("step 3", () => {
     expect(sentTo("POST /api/runs")).toEqual([{
       ...exampleRun,
       portfolio_name: { en: expect.stringMatching(/^Carbon tax in force today/), fr: expect.stringMatching(/^Taxe carbone en vigueur/) },
-      start_year: 2027, end_year: 2029, compare_with: "no_carbon_tax", investment_decisions: true, keep: "groups", group_by: ["dwelling"],
+      start_year: 2027, end_year: 2029, compare_with: "none", investment_decisions: true, keep: "groups", group_by: ["dwelling"],
     }]);
   });
 
@@ -118,7 +118,7 @@ describe("step 3", () => {
     await openRun();
     await click("Run the simulation");
     expect(await screen.findByRole("alert")).toHaveTextContent("The disk is full");
-    await userEvent.selectOptions(screen.getByLabelText("Effects compared with"), "No carbon tax at all");
+    await userEvent.selectOptions(screen.getByLabelText("Effects compared with"), "No carbon tax");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 

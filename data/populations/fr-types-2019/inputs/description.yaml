@@ -117,7 +117,7 @@ assumptions:
   unit: {en: EUR a year, fr: € par an}
   range:
     en: >-
-      60,400 to 62,300. The survey of INSEE (R) gives 60,400: our calculation from the part of the top fifth, 37.9 %.
+      60,400 to 62,300. The survey of INSEE (R) gives 60,400: our calculation from the part of the top fifth, 37.9%.
       The ratio of the top fifth to the bottom fifth in H, 4.4, gives 62,300. It changes neither the tax by tenth
       nor who is entitled to the voucher
     fr: >-
@@ -137,12 +137,12 @@ assumptions:
   range:
     en: >-
       Tested with a log-normal curve, and with declared incomes spread evenly. The tax by tenth moves by 1 EUR at
-      most at 100 EUR/tCO2, the households entitled to the voucher by 0.1 %, and the effect of a ceiling moved by 50
-      to 500 EUR by about 2 % at most
+      most at 100 EUR/tCO2, the households entitled to the voucher by 0.1%, and the effect of a ceiling moved by 50
+      to 500 EUR by about 3% at most
     fr: >-
       Testée avec une courbe log-normale, et avec des revenus déclarés répartis également. La taxe par dixième bouge
       de 1 € au plus à 100 €/tCO2, les ménages ayant droit au chèque de 0,1 %, et l'effet d'un plafond déplacé de 50
-      à 500 € d'environ 2 % au plus
+      à 500 € d'environ 3 % au plus
   assumption:
     en: >-
       The sources give deciles, and not how the households are spread between them. The curve also goes under the
@@ -155,7 +155,7 @@ assumptions:
   value: {en: the last one given is respected exactly, fr: le dernier donné est respecté exactement}
   unit: null
   range:
-    en: "With the tables of cars, homes or heating in another order, tenth 1 pays up to 4 % more, the others up to 3 %"
+    en: "With the tables of cars, homes or heating in another order, tenth 1 pays up to 4% more, the others up to 3%"
     fr: "Avec les tableaux des voitures, logements ou chauffages dans un autre ordre, le 1er dixième paie jusqu'à 4 % de plus, les autres jusqu'à 3 %"
   assumption:
     en: >-
@@ -183,7 +183,7 @@ assumptions:
   value: {en: like the others of the same tenth, fr: comme les autres du même dixième}
   unit: null
   range:
-    en: "Not tested. In a tenth, 0.3 to 2.2 % of the cars for the kilometres, 1.4 to 3.7 % for the fuel"
+    en: "Not tested. In a tenth, 0.3 to 2.2% of the cars for the kilometres, 1.4 to 3.7% for the fuel"
     fr: "Non testée. Dans un dixième, de 0,3 à 2,2 % des voitures pour les kilomètres, de 1,4 à 3,7 % pour l'énergie"
   source: {en: "B, tables 2 and 4.2, column 'Inconnu'", fr: "B, tableaux 2 et 4.2, colonne « Inconnu »"}
   assumption: {en: The households did not answer., fr: Les ménages n'ont pas répondu.}
@@ -229,7 +229,7 @@ assumptions:
   range: {en: 0.85 to 0.95, fr: "de 0,85 à 0,95"}
   assumption:
     en: >-
-      Wages and pensions lose the usual allowance of 10 %. Other incomes and the highest allowance are not
+      Wages and pensions lose the usual allowance of 10%. Other incomes and the highest allowance are not
       counted.
     fr: >-
       Les salaires et les pensions ont l'abattement habituel de 10 %. Les autres revenus et le plafond de
@@ -301,7 +301,7 @@ assumptions:
   label: {en: Natural gas burnt at home in 2019, fr: Gaz naturel consommé dans les logements en 2019}
   value: 12802438707.6
   unit: {en: m³ a year, fr: m³ par an}
-  range: {en: "None: it is the published total. The official estimate of the tax is 11 % higher (S9)", fr: "Aucune : c'est le total publié. L'estimation officielle de la taxe est plus élevée de 11 % (S9)"}
+  range: {en: "None: it is the published total. The official estimate of the tax is 11% higher (S9)", fr: "Aucune : c'est le total publié. L'estimation officielle de la taxe est plus élevée de 11 % (S9)"}
   source:
     en: "D, sheet Conso_usage: 132.7 TWh, at 37.3164 MJ by m³ (S5, table 2)"
     fr: "D, feuille Conso_usage : 132,7 TWh, à 37,3164 MJ par m³ (S5, tableau 2)"
@@ -317,7 +317,7 @@ assumptions:
   value: 5869625597.3
   unit: {en: litres of heating oil a year, fr: litres de fioul par an}
   range:
-    en: "0 to 11 % less CO2 from these homes for the part that is bottled or tank gas"
+    en: "0 to 11% less CO2 from these homes for the part that is bottled or tank gas"
     fr: "de 0 à 11 % de CO2 en moins pour ces logements, sur la part qui est du gaz en bouteille ou en citerne"
   source:
     en: "D, sheet Conso_usage: 49.7 TWh of oil and 8.9 TWh of bottled gas, at 35.9931 MJ by litre of oil (S5, table 1)"
@@ -382,12 +382,15 @@ warnings:
     chauffage. Ne concluez pas sur ceux qui y ont droit selon l'un d'eux.
 - en: >-
     Energy voucher: a ceiling moved by less than 50 EUR by tax unit means nothing here. Compared with a table four
-    times larger, a change of the ceilings is right to within 20,000 households and 1.3 million EUR. This is on top
-    of the range.
+    times larger, the effect of a move of 50 to 250 EUR is right to within 3,000 households and 0.3 million EUR.
+    That is the calculation alone: with another reasonable way to spread incomes between the published deciles, the
+    same moves concern 1 to 6% fewer households. This is on top of the range.
   fr: >-
     Chèque énergie : déplacer un plafond de moins de 50 € par unité ne veut rien dire ici. Par rapport à une table
-    quatre fois plus grande, l'effet d'un changement de plafonds est juste à 20 000 ménages et 1,3 million d'euros
-    près. Cette erreur s'ajoute à la fourchette.
+    quatre fois plus grande, l'effet d'un déplacement de 50 à 250 € est juste à 3 000 ménages et 0,3 million
+    d'euros près. C'est la précision du calcul seul : avec une autre façon raisonnable de répartir les revenus entre
+    les déciles publiés, les mêmes déplacements concernent 1 à 6 % de ménages en moins. Cette erreur s'ajoute à la
+    fourchette.
 
 names:
   age: {en: Age of the reference person, fr: Âge de la personne de référence}
@@ -408,6 +411,7 @@ names:
   km_per_car: {en: Kilometres of each car, fr: Kilomètres de chaque voiture}
   living: {en: Living standard, fr: Niveau de vie}
   tax_income_of_home: {en: Reference tax income of all the persons of the home, fr: Revenu fiscal de référence de toutes les personnes du logement}
+  tax_income_of_others: {en: Reference tax income of the other tax households of the home, fr: Revenu fiscal de référence des autres foyers fiscaux du logement}
   tax_income_per_part: {en: Reference tax income by tax part of the contract holder, fr: Revenu fiscal de référence par part du titulaire du contrat}
   tax_parts: {en: Tax parts of the contract holder, fr: Parts fiscales du titulaire du contrat}
   others: {en: Part of the income that other tax households have, fr: Part du revenu qu'ont d'autres foyers fiscaux}
@@ -496,7 +500,8 @@ steps:
 - {amount: tax_income, multiply: [declared_2023, consumption_units, holder_part], by: taxed, threshold_by: tax_units}
 # The aid to buy a car depends on it by tax part. The aid to renovate a home depends on that of the whole home
 - {mix: tax_income_per_part, of: {tax_income: 1}, per: tax_parts}
-- {amount: tax_income_of_home, multiply: [declared_2023, consumption_units], by: taxed, threshold_by: persons}
+- {amount: tax_income_of_others, multiply: [declared_2023, consumption_units, others], by: taxed}
+- {mix: tax_income_of_home, of: {tax_income: 1, tax_income_of_others: 1}}
 # The home and its heating
 - {add: cars, tables: [size_cars.csv, tenure_cars.csv, tenth_cars.csv]}
 - {add: dwelling, tables: [size_dwelling.csv, tenure_dwelling.csv, cars_dwelling.csv]}

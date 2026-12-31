@@ -3,10 +3,11 @@
 /** Every run kept on the server: open one, tick several to compare them, or delete one. */
 
 import { deleteResult } from "@/api/results";
+import type { ResultListItem } from "@/api/types";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { useAppState } from "@/contexts/AppContext";
-import { t } from "@/language";
+import { say, t } from "@/language";
 import { cn } from "@/lib/utils";
 import { toastError } from "@/utils/errors";
 import { aboutRun, runTitle, underTitle } from "@/utils/runs";
@@ -19,6 +20,9 @@ interface RunsListProps {
   compared: string[];
   onCompare: (runIds: string[]) => void;
 }
+
+const whyNotUsable = ({ problem, status }: ResultListItem): string =>
+  (problem ? say(problem) : status === "completed" ? t.runs.gone : t.runs.notFinished);
 
 export function RunsList({ shownId, compared, onCompare }: RunsListProps) {
   const { templates, results, refetchResults, setScenario, navigateTo } = useAppState();
@@ -57,7 +61,7 @@ export function RunsList({ shownId, compared, onCompare }: RunsListProps) {
                 <span className="block sm:truncate text-sm text-slate-900">{title}</span>
                 {computed ? <span className="line-clamp-3 sm:line-clamp-1 text-xs text-slate-900">{computed}</span> : null}
                 <span className="block sm:truncate text-xs text-slate-600">
-                  {about}{run.status !== "completed" ? ` · ${t.runs.notFinished}` : usable ? "" : ` · ${t.runs.gone}`}
+                  {[about, ...(usable ? [] : [whyNotUsable(run)])].join(" · ")}
                 </span>
               </button>
               <DeleteButton shared name={`${title}, ${about}`} onDelete={() => void remove(id)} />

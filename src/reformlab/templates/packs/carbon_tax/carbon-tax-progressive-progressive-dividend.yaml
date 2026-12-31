@@ -59,11 +59,7 @@ policy:
       decile_9: 0.5
       decile_10: 0.2   # Top 10% income - lowest share
 
-  # Rate multipliers for progressive taxation (applied during computation)
-  # Note: This is a secondary income_weights structure for tax rate adjustment
-  # In this variant, both mechanisms are active:
-  # 1. Tax rate multipliers make higher earners pay more tax
-  # 2. Redistribution weights give lower earners more dividend
+  # What multiplies the rate of each tenth
   thresholds:
     # Illustrative multipliers, not an official or proposed scale.
     - name: "progressive_rate_multipliers"

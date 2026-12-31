@@ -628,34 +628,40 @@
     },
     {
       "method": {
-        "en": "Compute 'Reference tax income of all the persons of the home'",
-        "fr": "Calculer « Revenu fiscal de référence de toutes les personnes du logement »"
+        "en": "Compute 'Reference tax income of the other tax households of the home'",
+        "fr": "Calculer « Revenu fiscal de référence des autres foyers fiscaux du logement »"
       },
       "description": {
-        "en": "'Reference tax income of all the persons of the home' = 'Declared income of 2023 by consumption unit' x 'Consumption units of the household' x 'Reference tax income over declared income'. Among households with the same 'Persons, 8 for 8 or more', each one keeps its rank and gets the amount that the tables expect there: no lump of households is left just above a threshold.",
-        "fr": "« Revenu fiscal de référence de toutes les personnes du logement » = « Revenu déclaré de 2023 par unité de consommation » x « Unités de consommation du ménage » x « Revenu fiscal de référence rapporté au revenu déclaré ». Parmi les ménages de même « Personnes, 8 pour 8 ou plus », chacun garde son rang et reçoit le montant que les tableaux y attendent : il ne reste pas de paquet de ménages juste au-dessus d'un seuil."
+        "en": "'Reference tax income of the other tax households of the home' = 'Declared income of 2023 by consumption unit' x 'Consumption units of the household' x 'Part of the income that other tax households have' x 'Reference tax income over declared income'.",
+        "fr": "« Revenu fiscal de référence des autres foyers fiscaux du logement » = « Revenu déclaré de 2023 par unité de consommation » x « Unités de consommation du ménage » x « Part du revenu qu'ont d'autres foyers fiscaux » x « Revenu fiscal de référence rapporté au revenu déclaré »."
       },
       "counts": [
-        {
-          "label": {
-            "en": "change made by this, for half of the households at most",
-            "fr": "changement ainsi fait, pour la moitié des ménages au plus"
-          },
-          "value": 2.7
-        },
-        {
-          "label": {
-            "en": "smallest move of a threshold that this table can answer, between the first and last deciles",
-            "fr": "plus petit déplacement d'un seuil auquel ce tableau répond, entre premier et dernier déciles"
-          },
-          "value": 150.0
-        },
         {
           "label": {
             "en": "mean",
             "fr": "moyenne"
           },
-          "value": 39333.6
+          "value": 3851.3
+        }
+      ],
+      "seed": null
+    },
+    {
+      "method": {
+        "en": "Compute 'Reference tax income of all the persons of the home'",
+        "fr": "Calculer « Revenu fiscal de référence de toutes les personnes du logement »"
+      },
+      "description": {
+        "en": "'Reference tax income of all the persons of the home' = 'Reference tax income of the tax household with the electricity contract' + 'Reference tax income of the other tax households of the home'.",
+        "fr": "« Revenu fiscal de référence de toutes les personnes du logement » = « Revenu fiscal de référence du foyer fiscal qui a le contrat d'électricité » + « Revenu fiscal de référence des autres foyers fiscaux du logement »."
+      },
+      "counts": [
+        {
+          "label": {
+            "en": "mean",
+            "fr": "moyenne"
+          },
+          "value": 39332.2
         }
       ],
       "seed": null
@@ -1243,7 +1249,7 @@
         "fr": "€ par an"
       },
       "range": {
-        "en": "60,400 to 62,300. The survey of INSEE (R) gives 60,400: our calculation from the part of the top fifth, 37.9 %. The ratio of the top fifth to the bottom fifth in H, 4.4, gives 62,300. It changes neither the tax by tenth nor who is entitled to the voucher",
+        "en": "60,400 to 62,300. The survey of INSEE (R) gives 60,400: our calculation from the part of the top fifth, 37.9%. The ratio of the top fifth to the bottom fifth in H, 4.4, gives 62,300. It changes neither the tax by tenth nor who is entitled to the voucher",
         "fr": "de 60 400 à 62 300. L'enquête de l'INSEE (R) donne 60 400 : notre calcul, d'après la part du cinquième le plus aisé, 37,9 %. Le rapport entre le cinquième le plus aisé et le plus modeste dans H, 4,4, donne 62 300. Cela ne change ni la taxe par dixième, ni qui a droit au chèque"
       },
       "source": {
@@ -1267,8 +1273,8 @@
       },
       "unit": null,
       "range": {
-        "en": "Tested with a log-normal curve, and with declared incomes spread evenly. The tax by tenth moves by 1 EUR at most at 100 EUR/tCO2, the households entitled to the voucher by 0.1 %, and the effect of a ceiling moved by 50 to 500 EUR by about 2 % at most",
-        "fr": "Testée avec une courbe log-normale, et avec des revenus déclarés répartis également. La taxe par dixième bouge de 1 € au plus à 100 €/tCO2, les ménages ayant droit au chèque de 0,1 %, et l'effet d'un plafond déplacé de 50 à 500 € d'environ 2 % au plus"
+        "en": "Tested with a log-normal curve, and with declared incomes spread evenly. The tax by tenth moves by 1 EUR at most at 100 EUR/tCO2, the households entitled to the voucher by 0.1%, and the effect of a ceiling moved by 50 to 500 EUR by about 3% at most",
+        "fr": "Testée avec une courbe log-normale, et avec des revenus déclarés répartis également. La taxe par dixième bouge de 1 € au plus à 100 €/tCO2, les ménages ayant droit au chèque de 0,1 %, et l'effet d'un plafond déplacé de 50 à 500 € d'environ 3 % au plus"
       },
       "source": null,
       "assumption": {
@@ -1288,7 +1294,7 @@
       },
       "unit": null,
       "range": {
-        "en": "With the tables of cars, homes or heating in another order, tenth 1 pays up to 4 % more, the others up to 3 %",
+        "en": "With the tables of cars, homes or heating in another order, tenth 1 pays up to 4% more, the others up to 3%",
         "fr": "Avec les tableaux des voitures, logements ou chauffages dans un autre ordre, le 1er dixième paie jusqu'à 4 % de plus, les autres jusqu'à 3 %"
       },
       "source": null,
@@ -1333,7 +1339,7 @@
       },
       "unit": null,
       "range": {
-        "en": "Not tested. In a tenth, 0.3 to 2.2 % of the cars for the kilometres, 1.4 to 3.7 % for the fuel",
+        "en": "Not tested. In a tenth, 0.3 to 2.2% of the cars for the kilometres, 1.4 to 3.7% for the fuel",
         "fr": "Non testée. Dans un dixième, de 0,3 à 2,2 % des voitures pour les kilomètres, de 1,4 à 3,7 % pour l'énergie"
       },
       "source": {
@@ -1401,7 +1407,7 @@
       },
       "source": null,
       "assumption": {
-        "en": "Wages and pensions lose the usual allowance of 10 %. Other incomes and the highest allowance are not counted.",
+        "en": "Wages and pensions lose the usual allowance of 10%. Other incomes and the highest allowance are not counted.",
         "fr": "Les salaires et les pensions ont l'abattement habituel de 10 %. Les autres revenus et le plafond de l'abattement ne sont pas comptés."
       }
     },
@@ -1528,7 +1534,7 @@
         "fr": "m³ par an"
       },
       "range": {
-        "en": "None: it is the published total. The official estimate of the tax is 11 % higher (S9)",
+        "en": "None: it is the published total. The official estimate of the tax is 11% higher (S9)",
         "fr": "Aucune : c'est le total publié. L'estimation officielle de la taxe est plus élevée de 11 % (S9)"
       },
       "source": {
@@ -1552,7 +1558,7 @@
         "fr": "litres de fioul par an"
       },
       "range": {
-        "en": "0 to 11 % less CO2 from these homes for the part that is bottled or tank gas",
+        "en": "0 to 11% less CO2 from these homes for the part that is bottled or tank gas",
         "fr": "de 0 à 11 % de CO2 en moins pour ces logements, sur la part qui est du gaz en bouteille ou en citerne"
       },
       "source": {
@@ -2009,6 +2015,7 @@
       "tolerance": 0.1,
       "explanation": null,
       "policy": "energy_voucher",
+      "ours": true,
       "passed": true
     },
     {
@@ -2029,6 +2036,7 @@
       "tolerance": 0.1,
       "explanation": null,
       "policy": "energy_voucher",
+      "ours": true,
       "passed": true
     },
     {
@@ -2088,7 +2096,7 @@
       },
       "tolerance": 0.15,
       "explanation": {
-        "en": "Known error, not corrected. In a kind of home, the declared and the disposable incomes give the same order here. In real life benefits change it, so that vouchers go beyond tenth 2. With a correlation of 0.9 between the two orders, this figure would be 59 %. The published one is itself the result of a model.",
+        "en": "Known error, not corrected. In a kind of home, the declared and the disposable incomes give the same order here. In real life benefits change it, so that vouchers go beyond tenth 2. With a correlation of 0.9 between the two orders, this figure would be 59%. The published one is itself the result of a model.",
         "fr": "Erreur connue, non corrigée. Dans un type de logement, le revenu déclaré et le revenu disponible donnent ici le même ordre. En réalité, les prestations le changent, et des chèques vont au-delà du 2e dixième. Avec une corrélation de 0,9 entre les deux ordres, ce chiffre serait de 59 %. Le chiffre publié est lui-même le résultat d'un modèle."
       },
       "policy": "energy_voucher",
@@ -2111,7 +2119,7 @@
       },
       "tolerance": 0.15,
       "explanation": {
-        "en": "Known error, not corrected. In a kind of home, the declared and the disposable incomes give the same order here. In real life benefits change it, so that vouchers go beyond tenth 2. With a correlation of 0.9 between the two orders, this figure would be 30 %. The published one is itself the result of a model.",
+        "en": "Known error, not corrected. In a kind of home, the declared and the disposable incomes give the same order here. In real life benefits change it, so that vouchers go beyond tenth 2. With a correlation of 0.9 between the two orders, this figure would be 30%. The published one is itself the result of a model.",
         "fr": "Erreur connue, non corrigée. Dans un type de logement, le revenu déclaré et le revenu disponible donnent ici le même ordre. En réalité, les prestations le changent, et des chèques vont au-delà du 2e dixième. Avec une corrélation de 0,9 entre les deux ordres, ce chiffre serait de 30 %. Le chiffre publié est lui-même le résultat d'un modèle."
       },
       "policy": "energy_voucher",
@@ -2155,6 +2163,7 @@
       "tolerance": 0.1,
       "explanation": null,
       "policy": "energy_voucher",
+      "ours": true,
       "passed": true
     },
     {
@@ -2174,10 +2183,11 @@
       },
       "tolerance": 0.12195121951219512,
       "explanation": {
-        "en": "Known gap: fr-households-2019 has no link between income and heating. With the link chosen here, fewer homes of tenth 1 have gas, so fewer lose. Without it, it would be 24 %. No published figure says which one is right. The tolerance is 3 points.",
+        "en": "Known gap: fr-households-2019 has no link between income and heating. With the link chosen here, fewer homes of tenth 1 have gas, so fewer lose. Without it, it would be 24%. No published figure says which one is right. The tolerance is 3 points.",
         "fr": "Écart connu : fr-households-2019 n'a pas de lien entre le revenu et le chauffage. Avec le lien choisi ici, moins de ménages du 1er dixième ont le gaz, donc moins sont perdants. Sans lui, ce chiffre serait de 24 %. Aucun chiffre publié ne dit lequel est juste. La tolérance est de 3 points."
       },
       "policy": "energy_voucher",
+      "ours": true,
       "passed": false
     }
   ],
@@ -2203,8 +2213,8 @@
       "fr": "Chèque énergie : aucun tableau ne donne le revenu fiscal d'un ménage avec sa voiture, son logement ou son chauffage. Ne concluez pas sur ceux qui y ont droit selon l'un d'eux."
     },
     {
-      "en": "Energy voucher: a ceiling moved by less than 50 EUR by tax unit means nothing here. Compared with a table four times larger, a change of the ceilings is right to within 20,000 households and 1.3 million EUR. This is on top of the range.",
-      "fr": "Chèque énergie : déplacer un plafond de moins de 50 € par unité ne veut rien dire ici. Par rapport à une table quatre fois plus grande, l'effet d'un changement de plafonds est juste à 20 000 ménages et 1,3 million d'euros près. Cette erreur s'ajoute à la fourchette."
+      "en": "Energy voucher: a ceiling moved by less than 50 EUR by tax unit means nothing here. Compared with a table four times larger, the effect of a move of 50 to 250 EUR is right to within 3,000 households and 0.3 million EUR. That is the calculation alone: with another reasonable way to spread incomes between the published deciles, the same moves concern 1 to 6% fewer households. This is on top of the range.",
+      "fr": "Chèque énergie : déplacer un plafond de moins de 50 € par unité ne veut rien dire ici. Par rapport à une table quatre fois plus grande, l'effet d'un déplacement de 50 à 250 € est juste à 3 000 ménages et 0,3 million d'euros près. C'est la précision du calcul seul : avec une autre façon raisonnable de répartir les revenus entre les déciles publiés, les mêmes déplacements concernent 1 à 6 % de ménages en moins. Cette erreur s'ajoute à la fourchette."
     }
   ],
   "values": {
@@ -2347,11 +2357,15 @@
       "dwelling",
       "heating",
       "surface_band"
-    ]
+    ],
+    "precision": {
+      "en": "Energy voucher: a ceiling moved by less than 50 EUR by tax unit means nothing here. Compared with a table four times larger, the effect of a move of 50 to 250 EUR is right to within 3,000 households and 0.3 million EUR. That is the calculation alone: with another reasonable way to spread incomes between the published deciles, the same moves concern 1 to 6% fewer households. This is on top of the range.",
+      "fr": "Chèque énergie : déplacer un plafond de moins de 50 € par unité ne veut rien dire ici. Par rapport à une table quatre fois plus grande, l'effet d'un déplacement de 50 à 250 € est juste à 3 000 ménages et 0,3 million d'euros près. C'est la précision du calcul seul : avec une autre façon raisonnable de répartir les revenus entre les déciles publiés, les mêmes déplacements concernent 1 à 6 % de ménages en moins. Cette erreur s'ajoute à la fourchette."
+    }
   },
   "output": {
     "file": "data.parquet",
-    "sha256": "b307b52730d9e8f657dc0acf682a49a22a82a271b9c91f0320b04cb0ca011c08",
+    "sha256": "fde0a535c69e88a7c6074750d79403c6ccc10295212e9206e9e6f98e39d0b6e8",
     "rows": 200000,
     "households": 29253120,
     "unit": "household"

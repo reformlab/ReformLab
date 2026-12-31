@@ -15,7 +15,7 @@ function edit(start: Rates, years = [2026, 2027]) {
   function Parent() {
     const [rates, setRates] = useState(start);
     replace = setRates;
-    return <RateEditor rates={rates} years={years} onChange={(next) => { setRates(next); onChange(next); }} />;
+    return <RateEditor label="Rate" rates={rates} years={years} onChange={(next) => { setRates(next); onChange(next); }} />;
   }
   const { rerender } = render(<Parent />);
   return { onChange, open: (rates: Rates) => { replace(rates); rerender(<Parent />); } };
@@ -60,12 +60,22 @@ describe("RateEditor", () => {
     const { onChange } = edit({ 2026: 44.6, 2027: 44.6, 2031: 70 });
     type(EVERY, "1");
     type(EVERY, "1,000");
-    expect(screen.getByRole("alert")).toHaveTextContent("Unclear");
+    expect(screen.getByRole("alert")).toHaveTextContent("Unclear: write 1000 or 1");
     expect(onChange).toHaveBeenLastCalledWith({ 2031: 1 });
     expect(screen.queryByText("Value required")).not.toBeInTheDocument();
     type(EVERY, "1000");
     expect(onChange).toHaveBeenLastCalledWith({ 2026: 1000, 2027: 1000, 2031: 1000 });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("reads a rate with its unit, and does not choose between a thousand and one", () => {
+    const { onChange } = edit({ 2026: 44.6, 2027: 44.6 });
+    type(2026, "1 044,6 €");
+    expect(onChange).toHaveBeenLastCalledWith({ 2026: 1044.6, 2027: 44.6 });
+    expect(field(2026)).toHaveValue("1 044,6 €");
+    type(2026, "1.208");
+    expect(onChange).toHaveBeenLastCalledWith({ 2027: 44.6 });
+    expect(field(2026)).toHaveAccessibleDescription("Unclear: write 1208 or 1.2080");
   });
 
   it("keeps the rates of each year when the common one is cleared to write them", () => {

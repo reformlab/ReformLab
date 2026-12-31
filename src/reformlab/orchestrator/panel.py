@@ -21,6 +21,7 @@ from reformlab.orchestrator.steps import COMPUTATION_RESULT_KEY
 from reformlab.population.table import PERSONS, columns_by_name
 from reformlab.templates.current_law import CURRENT_LAW_INCOME
 from reformlab.templates.energy_voucher import ENTITLED, TAX_INCOME, TAX_UNITS
+from reformlab.templates.household_policies import POLICIES
 from reformlab.text import Text, number
 
 # A column of the population with more values than this makes groups that nobody can read.
@@ -29,9 +30,9 @@ MAX_VALUES = 50
 # What a run computes or adds up, in the table of households, in the one of groups or in its effects.
 _NAMES_OF_THE_RUN = {
     "year", "decile", "rows", "households", "winners", "losers", "gains", "losses",
-    "carbon_tax", "income_tax", "redistribution", "energy_voucher", ENTITLED, "entitled",
-    "disposable_income", CURRENT_LAW_INCOME, "mean_income", "mean_effect", "total_effect",
-    "mean_gain", "mean_loss", "revenue", "spending", "budget",
+    ENTITLED, "entitled", "disposable_income", CURRENT_LAW_INCOME, "mean_income", "mean_effect",
+    "total_effect", "mean_gain", "mean_loss", "revenue", "spending", "budget",
+    *(name for one in POLICIES.values() for name in (one.collects, one.gives) if name),
 }  # fmt: skip
 
 # What the usual columns mean. Of another one, the screen can only show the name.
@@ -72,7 +73,7 @@ _MEANINGS = {
         "Case de la déclaration de revenus qui donne une demi-part",
     ),
     "overseas_reduction": Text(
-        "Lives overseas: 30 or 40 % off the tax", "Réside outre-mer : 30 ou 40 % d'impôt en moins"
+        "Lives overseas: 30 or 40% off the tax", "Réside outre-mer : 30 ou 40 % d'impôt en moins"
     ),
 }
 
@@ -122,8 +123,8 @@ def why_not_a_kind(population: pa.Table, column: str) -> Text:
         return Text("The population has no such column", "La population n'a pas cette colonne")
     if column in _quantities(population):
         return Text(
-            "It is an amount or an identifier, not a kind of household",
-            "C'est un montant ou un identifiant, pas un type de ménage",
+            "It is an amount or an identifier: it does not make groups",
+            "C'est un montant ou un identifiant : il ne forme pas de groupes",
         )
     for shown, name in kinds_of_household(population).items():
         if name == column:

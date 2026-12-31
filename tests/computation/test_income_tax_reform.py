@@ -11,6 +11,9 @@ from __future__ import annotations
 import io
 import json
 import runpy
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +25,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import reformlab.server.dependencies as deps
+from reformlab.computation import openfisca_api_adapter
 from reformlab.computation.exceptions import ApiMappingError
 from reformlab.computation.openfisca_api_adapter import OpenFiscaApiAdapter
 from reformlab.computation.types import ComputationResult, PopulationData
@@ -34,6 +38,7 @@ from reformlab.templates.schema import CarbonTaxParameters, PolicyConfig, TaxBen
 from reformlab.templates.tax_benefit import TAX_PARAMETERS
 from reformlab.text import Refusal
 from tests.acceptance.test_screen_answers import FIXTURES, check_recorded_answers
+from tests.assistant import ask
 from tests.tax_households import STUDY, tax_households
 
 _ROOT = Path(__file__).resolve().parents[2]
@@ -113,6 +118,24 @@ def test_the_cut_of_2020_gives_the_published_gain_of_each_family(france: OpenFis
     assert (round(before), round(result["income_tax"][1].as_py())) == (4137, 3251)
 
 
+def test_the_losers_of_another_reform_are_real(france: OpenFiscaApiAdapter) -> None:
+    """The recipe of fr-foyers-2019 says so: 12 % instead of 11 % in the cut of 2020 is enough."""
+    one = {name: values[:1] for name, values in tax_households().to_pydict().items()}
+    alone = pa.table(one | {"wages": [36000.0], "income": [32400.0], "tax_parts": [1.0]})
+
+    def gain(first_rate: float) -> float:
+        reform = TaxBenefitParameters(changes={**_CUT.changes, "first_rate": first_rate})
+        result = _compute(france, alone, reform).output_fields
+        with_reform, without = result["disposable_income"], result["current_law_disposable_income"]
+        return float(with_reform[0].as_py() - without[0].as_py())
+
+    # Less on the first band, and 30 % from 25,659 EUR instead of 27,794
+    for first_rate, expected in ((0.11, 126), (0.12, -30)):
+        saved = 0.14 * (27794 - 10064) - first_rate * (25659 - 10064) - 0.30 * (27794 - 25659)
+        assert saved == pytest.approx(expected, abs=1)
+        assert gain(first_rate) == pytest.approx(saved, abs=1)
+
+
 @pytest.mark.integration
 def test_each_column_of_a_tax_household_changes_its_tax_as_the_law_says(france: OpenFiscaApiAdapter) -> None:
     """One person with 36,000 EUR of wages, and one thing more on each line.
@@ -159,6 +182,28 @@ def test_the_values_in_force_are_those_of_the_law(france: OpenFiscaApiAdapter) -
     assert [parameter.in_force for parameter in TAX_PARAMETERS.values()] == pytest.approx(
         [*bands, *discount, others.reduction_ss_condition_revenus.taux]
     )
+
+
+def test_two_requests_at_the_same_time_are_computed_one_after_the_other(
+    france: OpenFiscaApiAdapter, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """In the same thread, which uses the same memory again. The real calculation, only watched."""
+    compute, running, seen = openfisca_api_adapter._calculate, [], []
+
+    def watched(*arguments: Any) -> Any:
+        running.append(1)
+        seen.append((len(running), threading.current_thread().name))
+        time.sleep(0.2)  # longer than the other request needs to get here
+        result = compute(*arguments)
+        running.pop()
+        return result
+
+    monkeypatch.setattr(openfisca_api_adapter, "_calculate", watched)
+    with ThreadPoolExecutor(2) as requests:
+        first, second = requests.map(france.income_tax, [tax_households()] * 2)
+    assert seen == [(1, "openfisca_0")] * 2
+    assert first == second
+    assert round(first["income_tax"][1].as_py()) == 4137
 
 
 @pytest.mark.integration
@@ -214,6 +259,32 @@ def test_a_user_simulates_the_cut_of_2020_and_reads_its_effects(api: TestClient)
 
 
 @pytest.mark.integration
+def test_an_assistant_tries_the_cut_of_2020_and_compares_it_with_the_official_cost(api: TestClient) -> None:
+    cut = {"policy": "income-tax-cut-2020", "name": "cut"}
+    tried = {"cut.changes.first_rate": [0.11, 0.12], "cut.changes.second_threshold": [25659]}
+    study = {"population": "fr-foyers-2019", "policies": [cut], "start_year": 2019, "vary": tried}
+    answer = ask("simulate", **study)
+
+    voted, other = answer["runs"]
+    cost, lowest, highest = (-amount for amount in voted["budget"])
+    assert cost == pytest.approx(5_040 * 1.094, rel=0.001)  # million EUR, 9.4 % above the report
+    assert highest < cost < lowest
+    assert voted["official_cost"]["million_eur"] == 5_040
+    assert voted["official_cost"]["gap_of_our_result"] == "+9%"
+    assert -other["budget"][0] < cost and "official_cost" not in other
+
+    # Tax households are never called households
+    assert (answer["unit"], answer["tenths_by"]) == ("tax_households", "income_per_part")
+    everyone = ask("read_run", run_id=voted["run_id"])["all_tax_households"]["2019"]
+    assert everyone["tax_households"] == pytest.approx(39.3e6, rel=0.01)
+    assert everyone["mean_gain"] == pytest.approx(303, rel=0.10)
+    explained = ask("explain_run", run_id=voted["run_id"])
+    assert all(isinstance(limit, str) for limit in answer["limits"] + explained["limits"])
+    assert all(len({*said["limits"]}) == len(said["limits"]) for said in (answer, explained))
+    assert explained["assumptions"]["comparison_point"]["changes"][0]["in_force"] == 0.14
+
+
+@pytest.mark.integration
 def test_a_reform_saved_by_a_user_runs_on_their_own_table(api: TestClient) -> None:
     """The nine families, sent as a file, gain the published amounts together."""
     table = io.BytesIO()
@@ -245,6 +316,16 @@ def test_an_income_that_does_not_follow_from_the_declaration_is_refused_at_uploa
         answer = api.post("/api/populations/upload", files={"file": ("mine.csv", table.getvalue())})
         assert answer.status_code == 422, answer.text
         assert f"give {right} with the law of 2019" in answer.json()["why"]["en"]
+
+
+def test_the_example_of_the_page_about_tables_agrees_with_the_law(
+    api: TestClient, france: OpenFiscaApiAdapter, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(deps, "_adapter", france)
+    page = Path(__file__).resolve().parents[2] / "docs/src/content/docs/your-own-table.mdx"
+    example = page.read_text(encoding="utf-8").split("```csv\n")[2].split("```")[0]
+    answer = api.post("/api/populations/upload", files={"file": ("mine.csv", example)})
+    assert (answer.status_code, answer.json().get("warnings")) == (200, []), answer.text
 
 
 @pytest.mark.integration

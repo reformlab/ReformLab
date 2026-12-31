@@ -11,12 +11,12 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Any, Literal, Self
+from typing import Annotated, Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, field_validator, model_validator
 
 from reformlab.templates.current_law import ComparisonPoint
-from reformlab.text import Text, Written, said
+from reformlab.text import Refusal, Text, Written, said
 
 _SAFE_IDENTIFIER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
 _MIN_RUN_YEAR = 1900
@@ -70,6 +70,15 @@ def why_wrong(errors: Iterable[Mapping[str, Any]]) -> Text:
     return Text("; ".join(one.en for one in problems), " ; ".join(one.fr for one in problems))
 
 
+def wrong_fields(errors: Iterable[Mapping[str, Any]]) -> Refusal:
+    """Refuse a request, and name the fields that are wrong."""
+    return Refusal(
+        Text("The server does not accept this request", "Le serveur n'accepte pas cette demande"),
+        why_wrong(errors),
+        Text("Correct the fields named above", "Corrigez les champs nommés ci-dessus"),
+    )
+
+
 # ---------------------------------------------------------------------------
 # Request models
 # ---------------------------------------------------------------------------
@@ -110,7 +119,7 @@ class RunRequest(BaseModel):
     @classmethod
     def _validate_rates(cls, value: dict[str, Any]) -> dict[str, Any]:
         rates = value.get("rate_schedule")
-        for year, rate in (rates.items() if isinstance(rates, dict) else ()):
+        for year, rate in rates.items() if isinstance(rates, dict) else ():
             if isinstance(rate, bool) or not isinstance(rate, int | float) or not math.isfinite(rate):
                 raise ValueError(
                     Text(
@@ -148,6 +157,21 @@ class MemoryCheckRequest(BaseModel):
     start_year: int
     end_year: int
     population_id: str | None = None
+
+
+# Tenths of households ("decile"), a column of the results, or several to cross them, each once
+GroupBy = Annotated[
+    list[str],
+    BeforeValidator(
+        lambda given: [given] if isinstance(given, str) else given, json_schema_input_type=str | list[str]
+    ),
+    AfterValidator(lambda columns: [*dict.fromkeys(columns)] or ["decile"]),
+]
+
+
+class EffectsRequest(BaseModel):
+    run_id: str
+    group_by: GroupBy = ["decile"]
 
 
 class IndicatorRequest(BaseModel):
@@ -223,6 +247,8 @@ class TemplateItem(BaseModel):
     id: str
     name: Written
     type: str
+    type_name: Written
+    law_name: Written | None  # None for a policy that comes with its own comparison
     description: Written
     default_policy: dict[str, Any]
     parameters: list[ParameterItem]
@@ -319,9 +345,11 @@ class ResultListItem(BaseModel):
     model_config = {"from_attributes": True}
     run_id: str
     timestamp: str
+    # Why the run cannot be read. All that follows is then empty, except its name in portfolio_name
+    problem: Written | None = None
     run_kind: str  # "scenario" | "portfolio"
-    start_year: int
-    end_year: int
+    start_year: int | None
+    end_year: int | None
     population_id: str | None
     row_count: int  # of the table that the run kept
     status: str
@@ -331,6 +359,7 @@ class ResultListItem(BaseModel):
     policy_type: str | None = None  # scenario runs only
     portfolio_name: Written | None = None  # portfolio runs only
     policies: list[PortfolioPolicyItem]  # as they were computed, whatever the name says
+    policy_names: list[Written]  # of their types, such as "carbon tax", each one once
     population_name: Written | None
     # None when an older version saved the run without them
     investment_decisions: bool | None
@@ -500,6 +529,7 @@ class RecipeCheck(BaseModel):
     passed: bool
     explanation: Text | None = None
     policy: str = ""  # the type of the only policy that this check is about
+    ours: bool = False  # ``published`` is then our own calculation: nobody published it
 
 
 class PopulationDetailResponse(PopulationLibraryItem):

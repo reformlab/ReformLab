@@ -32,9 +32,10 @@ BUILD_AGAIN = Text(
     "Build this population again, or upload its table on the screen",
     "Reconstruisez cette population, ou envoyez son tableau depuis l'écran",
 )
-# The name of fr-deciles-2017, advised by the refusals of what few populations document
+# Advised by the refusals of what few populations document. Its id is for those who have no screen
 BEST_DOCUMENTED = Text(
-    "French households by standard of living, 2017", "Ménages français par niveau de vie, 2017"
+    "'French households by standard of living, 2017' (fr-deciles-2017)",
+    "« Ménages français par niveau de vie, 2017 » (fr-deciles-2017)",
 )
 Origin = Literal["bundled", "uploaded"]
 
@@ -79,6 +80,7 @@ class PopulationLibrary:
                 return "bundled"
             if (self._uploaded / population_id).is_dir():
                 return "uploaded"
+        known = ", ".join(self.ids())
         raise PopulationError(
             Text(
                 f"There is no population called '{population_id}'",
@@ -89,8 +91,8 @@ class PopulationLibrary:
                 "Cette population a été supprimée, ou n'a jamais été sur ce serveur",
             ),
             Text(
-                "Choose a population of the library, or upload your table",
-                "Choisissez une population de la liste, ou envoyez votre tableau",
+                f"Choose a population of the library ({known}), or upload your table",
+                f"Choisissez une population de la liste ({known}), ou envoyez votre tableau",
             ),
             status_code=404,
         )
@@ -108,8 +110,8 @@ class PopulationLibrary:
         if data.name not in DATA_FILES or not data.is_file():
             raise PopulationError(
                 Text(
-                    f"The households of '{population_id}' are missing",
-                    f"Les ménages de « {population_id} » sont absents",
+                    f"The table of '{population_id}' is missing",
+                    f"Le tableau de « {population_id} » est absent",
                 ),
                 Text(f"Its folder has no file {data.name}", f"Son dossier n'a pas de fichier {data.name}"),
                 BUILD_AGAIN,
@@ -233,8 +235,8 @@ def recipe_of(data_path: Path, sha256: str) -> dict[str, Any] | None:
     if recipe["output"]["sha256"] != sha256:
         raise PopulationError(
             Text(
-                f"The households of '{data_path.parent.name}' are not those that its description gives",
-                f"Les ménages de « {data_path.parent.name} » ne sont pas ceux que sa description annonce",
+                f"The table of '{data_path.parent.name}' is not the one that its description gives",
+                f"Le tableau de « {data_path.parent.name} » n'est pas celui que sa description annonce",
             ),
             Text(
                 f"{data_path.name} changed after {RECIPE_FILE} was written",
