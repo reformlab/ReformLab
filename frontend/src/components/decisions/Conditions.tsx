@@ -3,9 +3,10 @@
 /** Which households: some values of some columns, of the population or of another decision. */
 
 import { Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Select } from "@/components/ui/select";
 import { t } from "@/language";
 import type { Column } from "@/utils/columns";
 import type { Condition } from "@/utils/written-decision";
@@ -27,8 +28,19 @@ export function Conditions({ condition = {}, columns, own, label, empty, onChang
     const next = values === null ? Object.entries(condition).filter(([name]) => name !== column) : Object.entries({ ...condition, [column]: values });
     onChange(next.length > 0 ? Object.fromEntries(next) : undefined);
   };
+  // The focus goes to the first value of the condition added, then back to the list when it is removed
+  const [added, setAdded] = useState<{ column: string } | null>(null);
+  const all = useRef<HTMLDivElement>(null);
+  const more = useRef<HTMLDetailsElement>(null);
+  useEffect(() => { if (added) all.current?.querySelector<HTMLElement>("fieldset:last-of-type input")?.focus(); }, [added]);
+  const add = (column: string) => {
+    if (more.current) more.current.open = false;
+    change(column, []);
+    setAdded({ column });
+  };
+  const addable = columns.filter(({ name }) => !(name in condition) && !own.includes(name));
   return (
-    <div className="space-y-2">
+    <div ref={all} className="space-y-2">
       {shown.map((column) => {
         const known = columns.find(({ name }) => name === column);
         const accepted = Array.isArray(condition[column]) ? (condition[column] as unknown[]) : null;
@@ -38,7 +50,7 @@ export function Conditions({ condition = {}, columns, own, label, empty, onChang
           <fieldset key={column} className="rounded border border-slate-200 px-3 pb-2">
             <legend className="flex items-center gap-1 px-1 font-medium">
               {title}
-              <button type="button" aria-label={t.editor.removeCondition(title)} onClick={() => { change(column, null); }}><Trash2 className="h-3 w-3 text-red-600" /></button>
+              <button type="button" aria-label={t.editor.removeCondition(title)} onClick={() => { more.current?.querySelector("summary")?.focus(); change(column, null); }}><Trash2 className="h-3 w-3 text-red-600" /></button>
             </legend>
             <div className="flex flex-wrap gap-x-4 gap-y-1">
               {accepted ? values.map(({ value, title: said }) => (
@@ -53,15 +65,16 @@ export function Conditions({ condition = {}, columns, own, label, empty, onChang
           </fieldset>
         );
       })}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        {shown.length === 0 ? <span>{empty}</span> : null}
-        {columns.length > 0 ? (
-          <Select aria-label={`${t.editor.addCondition}${t.colon}${label}`} className="h-7 w-auto max-w-full text-xs" value="" onChange={(event) => { change(event.target.value, []); }}>
-            <option value="">{t.editor.addCondition}…</option>
-            {columns.filter(({ name }) => !(name in condition) && !own.includes(name)).map(({ name, title }) => <option key={name} value={name}>{title}</option>)}
-          </Select>
-        ) : null}
-      </div>
+      {shown.length === 0 ? <p>{empty}</p> : null}
+      {/* Not a list to choose in: with the arrows of the keyboard, each step would add a condition */}
+      {addable.length > 0 ? (
+        <details ref={more}>
+          <summary aria-label={`${t.editor.addCondition}${t.colon}${label}`} className="w-fit cursor-pointer text-blue-700">{t.editor.addCondition}</summary>
+          <div className="mt-1 flex flex-wrap gap-1">
+            {addable.map(({ name, title }) => <Button key={name} size="sm" variant="outline" className="h-auto min-h-7 whitespace-normal text-left" onClick={() => { add(name); }}>{title}</Button>)}
+          </div>
+        </details>
+      ) : null}
     </div>
   );
 }

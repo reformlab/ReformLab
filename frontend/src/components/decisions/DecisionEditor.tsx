@@ -304,7 +304,10 @@ function ValueFields({ draft, value, columns, opened, label, signed, onChange }:
             className={cn("h-7 min-w-40 flex-1 text-xs", say(value.source) === "" && "border-red-400")}
             onChange={(event) => { onChange(withValue(draft, name, { source: event.target.value })); }} />
           {say(value.source) === "" ? (
-            <button type="button" className="text-blue-700 underline" onClick={() => { onChange(withValue(draft, name, { source: t.editor.noSource })); }}>{t.editor.noSource}</button>
+            <button type="button" className="text-blue-700 underline" onClick={(event) => {
+              event.currentTarget.parentElement?.querySelector("input")?.focus(); // this button goes away
+              onChange(withValue(draft, name, { source: t.editor.noSource }));
+            }}>{t.editor.noSource}</button>
           ) : null}
         </div>
         {say(value.source) === t.editor.noSource && single && value.value && (["low", "high"] as const).some((which) => rangeEnd(draft, name, which) === undefined) ? (
