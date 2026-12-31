@@ -340,6 +340,9 @@ def _typed(text: pa.ChunkedArray) -> pa.ChunkedArray:
     return text
 
 
+NOTHING_BELOW = Text(
+    "It has names of columns and nothing below", "Il a des noms de colonnes et rien en dessous"
+)
 _ROW = Text("row", "rangée")
 IN_A_CSV = Lines(Text("line", "ligne"), 2)  # a spreadsheet numbers lines from 1, and names come first
 
@@ -352,7 +355,7 @@ def check_table(table: pa.Table, lines: Lines = Lines(_ROW, 1)) -> HouseholdTabl
     if not table.num_rows:
         raise PopulationError(
             Text(f"The table has no {one.en}", f"Le tableau n'a aucun {one.fr}"),
-            Text("It has names of columns and nothing below", "Il a des noms de colonnes et rien en dessous"),
+            NOTHING_BELOW,
             Text(f"Add one line per {one.en}", f"Ajoutez une ligne par {one.fr}"),
         )
     _check_identifiers(table.column("household_id"), one, lines)

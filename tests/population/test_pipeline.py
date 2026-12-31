@@ -359,7 +359,7 @@ REFUSED = {
             "national.csv",
             "contradicts national.csv: 32.8 % of the households",
             "30 % here, 67.7 % with the rest",
-            "'tolerated'",
+            "keep the best one only",
         ),
     ),
     "a rule that leaves no case": (
@@ -401,13 +401,3 @@ def test_a_mistake_is_refused_with_what_to_correct(mistake: str, tmp_path: Path)
     for part in (error.what, error.why, error.fix):
         assert part.en.strip() and part.fr.strip()
         assert part.en != part.fr
-
-
-def test_a_gap_accepted_by_the_author_stays_written_in_the_recipe(tmp_path: Path) -> None:
-    accepted = {"tolerated": 40, "why": {"en": "Two surveys, two dates", "fr": "Deux enquêtes, deux dates"}}
-    change, _ = REFUSED["tables that contradict each other"]
-    built = build(read_description(_region(tmp_path, _both(change, _step(3, **accepted)))))
-    step = next(step for step in built.steps if step.method.en.startswith("Add 'heating"))
-    assert "Two surveys, two dates" in step.description.en
-    assert "Deux enquêtes, deux dates" in step.description.fr
-    assert max(figure.value for figure in step.counts) == pytest.approx(32.8, abs=0.1)
