@@ -54,10 +54,16 @@ def _running(image: str, port: int, *options: str) -> Iterator[tuple[str, str]]:
         subprocess.run(["docker", "rm", "-f", name], check=False, stdout=subprocess.DEVNULL)
 
 
-def _get(address: str, *, body: Any = None, token: str = "") -> bytes:
+def _get(address: str, *, body: Any = None, files: dict[str, str] | None = None, token: str = "") -> bytes:
     """Return the answer of an address; wait up to a minute for a server that is starting."""
-    request = urllib.request.Request(address, data=None if body is None else json.dumps(body).encode())
-    request.add_header("Content-Type", "application/json")
+    data, kind = None if body is None else json.dumps(body).encode(), "application/json"
+    if files:
+        line = uuid.uuid4().hex
+        part = f'--{line}\r\nContent-Disposition: form-data; name="files"; filename='
+        parts = [f'{part}"{name}"\r\n\r\n{text}\r\n' for name, text in files.items()]
+        data, kind = f"{''.join(parts)}--{line}--\r\n".encode(), f"multipart/form-data; boundary={line}"
+    request = urllib.request.Request(address, data=data)
+    request.add_header("Content-Type", kind)
     request.add_header("Authorization", f"Bearer {token}")
     for attempt in range(60):
         try:
@@ -108,6 +114,7 @@ def check_server(arch: str | None) -> None:
             answer = _get(f"{address}/api/indicators/effects", body={"run_id": run_id}, token=token)
             revenue = json.loads(answer)["data"]["revenue"][-1]
             assert abs(revenue / 5.51e9 - 1) < 0.002, f"revenue of {revenue}"
+            check_made_population(address, token)
             assert _docker("exec", name, "whoami") == "appuser"
             assert run_id in _docker("exec", name, "ls", f"{_SAVED}/results")
             _wait_until_healthy(name)
@@ -116,6 +123,15 @@ def check_server(arch: str | None) -> None:
             assert saved["status"] == "completed"
     finally:
         subprocess.run(["docker", "volume", "rm", "-f", volume], check=False, stdout=subprocess.DEVNULL)
+
+
+def check_made_population(address: str, token: str) -> None:
+    """The server starts another process, with a limit of memory, and keeps the population that it makes."""
+    example = json.loads(_get(f"{address}/api/populations/example", token=token))
+    files = {"description.json": json.dumps(example["description"]), **example["tables"]}
+    made = json.loads(_get(f"{address}/api/populations/build", files=files, token=token))
+    assert made["rows"] == 10_000, made
+    assert made["closeness"][0]["close"] == made["closeness"][0]["compared"], made["closeness"]
 
 
 def check_screen(arch: str | None) -> None:
