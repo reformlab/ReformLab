@@ -90,6 +90,8 @@ chance of an option = exp(value) / sum of exp(values), with value = constant + s
 cost = price − aid + bills of the years to come, discounted
 ```
 
+What else holds a household back, such as a flat where a car is hard to charge, is written in `hurdle`, in euros: it is added to this cost, and the screen never shows it as a price.
+
 Constants are read on observed shares, among those who decide when each decision before it has been taken once: a battery is for those who have panels. They then stay as they are. All the rest is calibration: each value of the file has its source or its range, and one of the seven roles that `decision.py` names:
 
 | Role | What the values say |
