@@ -63,7 +63,9 @@ TAKE_UP = Text(
     "envoyé 4,5 millions avant toute demande, pour 682 millions d'euros.",
 )
 # The name of fr-types-2019, advised by the refusals
-POPULATION = Text("French households in 1,680 types, 2019", "Ménages français en 1\u00a0680 types, 2019")
+POPULATION = Text(
+    "French households from published tables, 2019", "Ménages français d'après des tableaux publiés, 2019"
+)
 TAKE_UP_SOURCE = (
     "Sénat, rapport général n° 156 (2026-2027), tome III, annexe 11, volume 1, "
     "https://www.senat.fr/rap/l26-156-311-1/l26-156-311-1_mono.html"

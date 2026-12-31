@@ -65,15 +65,15 @@ The scale is the exact one: four households computed by hand are found again to 
 
 The tolerances were set before any calculation and have not moved. No published figure on the voucher was used to make the population.
 
-- **Households 7.5 % lower, cost 5.7 % lower: within the tolerance of 10 %.** The published number is brought to mainland France by our own calculation.
-- **Tenth 2, 73 % of the households instead of 60 %, and tenth 3, 7 % instead of 20 %: out of the tolerance of 15 %. Known errors, not corrected.** In a kind of home, ours have the same order by declared and by disposable income. In real life, benefits change it. With a correlation of 0.95 between the two orders, tenths 2 and 3 would be at 62 and 19 %. We do not choose this value: it would set the model on the answer. The results show a correlation of 0.9 as a part of the range.
+- **Households 5.6 % lower, cost 5.2 % lower: within the tolerance of 10 %.** The published number is brought to mainland France by our own calculation.
+- **Tenth 2, 74 % of the households instead of 60 %, and tenth 3, 7 % instead of 20 %: out of the tolerance of 15 %. Known errors, not corrected.** Among households alike, ours have the same order by declared and by disposable income. In real life, benefits change it. With a correlation of 0.9 between the two orders, tenths 2 and 3 would be at 55 and 27 %: a value in between would give the published ones. We do not choose it: it would set the model on the answer. The results show the correlation of 0.9 as a part of the range.
 - **The published tenths come from a model too**, Prometheus of the ministry, for the voucher of 2019. It is not a count.
-- **A first version was out of the tolerance**, with a mean voucher of 138 EUR. It was 8.8 points away from published deciles of income, for lack of room under the first one. The fit of the deciles was corrected for this reason. It is now within 0.07 point.
+- **A first version was out of the tolerance**, with a mean voucher of 138 EUR. It was 8.8 points away from published deciles of income, for lack of room under the first one. The fit of the deciles was corrected for this reason. Less than 0.1 % of the households are now on the wrong side of a decile.
 
 Not compared:
 
 - **The money by tenth**: we found no official figure.
-- **The rule in force since 2025.** The official figure, 4.2 million, counts the vouchers sent. Ours, 5.1 million, counts the households entitled. Since 2025 a part of them must ask for it. Only the mean voucher can be compared: 149.5 against 151.4 EUR.
+- **The rule in force since 2025.** The official figure, 4.2 million, counts the vouchers sent. Ours, 5.1 million, counts the households entitled. Since 2025 a part of them must ask for it. Only the mean voucher can be compared: 147.9 against 151.4 EUR.
 
 ## Gaps of the households of Spain made from tables
 
