@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import shutil
 from collections.abc import Callable, Iterator
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -105,7 +106,7 @@ def test_the_results_are_those_of_the_first_version(
         "two_taxes_from_2023": InvestmentRun(decisions, population, two_taxes, years),
     }
     for name, run in runs.items():
-        effects = run.sensitivity((), [current_law(run.years)])[run.years[-1]]
+        effects = replace(run, reference=(current_law(run.years),)).sensitivity(())[run.years[-1]]
         now = {
             "equipment": run.equipment(),
             "range": {
@@ -235,8 +236,7 @@ def test_households_of_a_tenth_share_its_equipment(
 
     one, two = (_run(decisions, table, 100.0) for table in (population, halves))
     np.testing.assert_allclose(_by_tenth(one, 2035, "gas_homes"), _by_tenth(two, 2035, "gas_homes"))
-    law = [current_law(_YEARS)]
-    revenues = [run.sensitivity((), law)[2035][0].revenue for run in (one, two)]
+    revenues = [run.sensitivity(())[2035][0].revenue for run in (one, two)]
     assert revenues[0] == pytest.approx(revenues[1])
 
 
@@ -244,7 +244,7 @@ def test_a_run_is_rebuilt_from_its_manifest(decisions: tuple[Decision, ...], pop
     run = _run(decisions, population, 100.0)
     recorded = recorded_investment([run.entry])
     assert recorded is not None
-    again = recorded_run(recorded, population, run.policies, run.years)
+    again = recorded_run(recorded, population, run.policies, run.years, run.reference)
     assert again.entry == run.entry
     assert recorded_investment([]) is None
 

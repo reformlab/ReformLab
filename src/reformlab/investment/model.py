@@ -89,16 +89,16 @@ class Policies:
         prices: What they add to the price of energy, each year.
         decisions: The same decisions, with the costs and the barriers that the policies set.
         classes: What these decisions read of each household and the others do not: a policy can move the
-            limits of a class, or give an aid by the values of another column.
+            limits of a class, or give an aid by the values of another column. One row for each household.
     """
 
     prices: Mapping[int, Prices]
     decisions: Sequence[Decision]
-    classes: Mapping[str, np.ndarray]
+    classes: Situations
 
     def applied(self, situations: Situations) -> Situations:
         """Put each household in its class."""
-        return situations.with_columns({k: of[situations.household] for k, of in self.classes.items()})
+        return situations.with_columns_of(self.classes)
 
 
 @dataclass(frozen=True)
@@ -175,8 +175,7 @@ class Model:
     def __init__(
         self,
         decisions: Sequence[Decision],
-        columns: Mapping[str, np.ndarray],
-        weight: np.ndarray,
+        households: Situations,
         energies: Collection[str] = (),
     ) -> None:
         """Split average households between what they own, then read the constants of each choice.
@@ -186,8 +185,8 @@ class Model:
 
         Args:
             decisions: The decisions as they are without the policies.
-            columns: The columns that they read, except those of what average households own.
-            weight: Number of households that each row stands for.
+            households: One row for each, with the columns that they read, except those of what average
+                households own: see ``households_read``.
             energies: Energy columns of the population. The others only count what changes: they can be
                 below 0.
 
@@ -201,10 +200,10 @@ class Model:
         self._energies = {column for option in options for column in option.energy}
         self._if_burnt: dict[str, np.ndarray] = {}  # energy of a household that owns what burns it
         self._measured = set(energies)
-        self.weight = np.asarray(weight, dtype=float)
+        self.weight = households.weight
         # The class of each household before the policies: they can move its limits
-        self._classes = {name: columns[name] for decision in decisions for name in decision.classes}
-        self.start = Situations.of(columns, weight)
+        self._classes = households.only({name for decision in decisions for name in decision.classes})
+        self.start = households
         for decision in decisions:
             if decision.owned:
                 with named(decision):
@@ -363,7 +362,7 @@ class Model:
 
     def _own(self, things: Mapping[str, str], situations: Situations) -> Situations:
         """Change what households own, and the energy that they burn with it."""
-        changed = {column: np.full(len(situations), thing) for column, thing in things.items()}
+        changed = {of[0]: np.full(len(situations), situations.position(*of)) for of in things.items()}
         for owned in self.owned:
             if owned.column in things:
                 burns = owned.states[things[owned.column]].burns
@@ -429,7 +428,7 @@ class Model:
             for decisions in (self.decisions, policies.decisions)
         )
         with_them = policies.applied(rows)
-        without = rows.with_columns({name: of[rows.household] for name, of in self._classes.items()})
+        without = rows.with_columns_of(self._classes)
         return {
             (payer, i): new.aid[payer].read(with_them) - old.aid[payer].read(without)
             for i, (old, new) in enumerate(zip(before.options, after.options, strict=True))
@@ -455,7 +454,7 @@ class Model:
 
     def chances(self, decision: Decision, way: Way, rows: Situations, now: Year) -> np.ndarray:
         """Return the chance of each option (columns) for each row, when it decides in this year."""
-        names, group = np.unique(_groups(way, rows), return_inverse=True)
+        names, group = _groups(way, rows)
         known = self.constants[decision.id, way.id]
         of_groups = np.array([known[str(name)] for name in names]).reshape(-1, len(way.options))
         constants = of_groups[group] + _moved(decision, way, now)
@@ -515,10 +514,11 @@ class Model:
         values = np.concatenate([self._values(decision, way, rows, {}, ignored) for _, ignored in kinds])
         deciders = np.concatenate([_deciders(decision, way, rows) * part for part, _ in kinds])
         observed = np.tile(with_the_rest([option.share for option in way.options], rows), (len(kinds), 1))
-        groups = np.tile(_groups(way, rows), len(kinds))
+        names, group = _groups(way, rows)
+        groups = np.tile(group, len(kinds))
         constants = {}
-        for name in np.unique(groups):
-            these = groups == name
+        for i, name in enumerate(names):
+            these = groups == i
             weights = deciders[these] if deciders[these].any() else np.ones(these.sum())
             share = np.average(observed[these], axis=0, weights=weights)
             constants[str(name)] = calibrate(values[these], weights, share)
@@ -559,7 +559,7 @@ def _nobody_decides(decision: Decision, households: Situations) -> ValueError:
     held = [
         Text(f"'{column}' holds {listed(values).en}", f"« {column} » contient {listed(values).fr}")
         for column in decision.who.accepted
-        if len(values := names_of(np.unique(households.columns[column]))) <= _FEW
+        if len(values := names_of(households.values(column)[0].tolist())) <= _FEW
     ]
     return wrong(
         "Nobody decides in the first year: no household meets 'who', or 'rate' is 0. "
@@ -608,9 +608,9 @@ def _by_barrier(decision: Decision, rows: Situations) -> list[tuple[np.ndarray, 
     return kinds
 
 
-def _groups(way: Way, rows: Situations) -> np.ndarray:
-    """Return the group of each row. Each group has its own constants."""
-    return rows.columns[way.group] if way.group else np.full(len(rows), "all")
+def _groups(way: Way, rows: Situations) -> tuple[np.ndarray, np.ndarray]:
+    """Return the names of the groups, then the group of each row. Each group has its own constants."""
+    return rows.values(way.group) if way.group else (np.array(["all"]), np.zeros(len(rows), dtype=int))
 
 
 def _moved(decision: Decision, way: Way, now: Year) -> np.ndarray:
@@ -655,9 +655,9 @@ def _other_changes(owned: Owned, law: Situations, year: int) -> dict[str, float]
 
     It brings those of the path under the law to their published number of the next year, ``year``.
     """
-    things, count = law.columns[owned.column], owned.count.read(law)
+    count = owned.count.read(law)
     return {
-        thing: state.by_year.in_year(year) / law.share(things == thing, count)
+        thing: state.by_year.in_year(year) / law.share(Condition({owned.column: (thing,)}).met(law), count)
         for thing, state in owned.states.items()
         if state.by_year
     }
@@ -669,8 +669,8 @@ def _multiplied(owned: Owned, situations: Situations, factors: Mapping[str, floa
         return situations
     things, factor = situations.columns[owned.column], np.ones(len(situations))
     for thing, multiplied in factors.items():
-        factor[things == thing] = multiplied
-    rest = ~np.isin(things, list(factors))
+        factor[things == situations.position(owned.column, thing)] = multiplied
+    rest = ~Condition({owned.column: tuple(factors)}).met(situations)
     left = 1 - situations.by_household(np.where(rest, 0, factor))
     factor[rest] = (left / situations.by_household(rest))[situations.household[rest]]
     return situations.with_chance(factor)

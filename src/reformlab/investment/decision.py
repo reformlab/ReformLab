@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from math import inf, isfinite
@@ -114,28 +114,31 @@ class Number:
 
     def _alone(self, situations: Situations) -> np.ndarray:
         if self.value is None:
-            found = situations.columns[self.column]
-            if found.dtype.kind == "U":
-                raise wrong(f"'{self.column}' holds words", f"« {self.column} » contient des mots")
-            return found
+            return _numbers(self.column, situations)
         if not isinstance(self.value, Mapping):
             return np.full(len(situations), self.value)
-        found, group = np.unique(situations.columns[self.by], return_inverse=True)
-        names = names_of(found)
+        found, group = situations.values(self.by)
+        names = names_of(found.tolist())
         if missing := [name for name in names if name not in self.value]:
             raise wrong(
                 f"No number is given for {self.by} = {listed(missing).en}",
                 f"Aucun nombre n'est donné pour {self.by} = {listed(missing).fr}",
             )
-        return np.array([self.value[name] for name in names])[group]
+        return np.asarray(np.array([self.value[name] for name in names])[group])
 
 
 ZERO, ONE = Number(0.0), Number(1.0)
 
 
-def names_of(values: np.ndarray) -> list[str]:
+def _numbers(column: str, situations: Situations) -> np.ndarray:
+    if column in situations.words:
+        raise wrong(f"'{column}' holds words", f"« {column} » contient des mots")
+    return situations.columns[column]
+
+
+def names_of(values: Iterable[str | float]) -> list[str]:
     """Write the values of a column as the files do: 2 and not 2.0."""
-    return [value if isinstance(value, str) else f"{value:g}" for value in values.tolist()]
+    return [value if isinstance(value, str) else f"{value:g}" for value in values]
 
 
 @dataclass(frozen=True)
@@ -148,13 +151,13 @@ class Condition:
         """Say of each row whether it meets the condition."""
         met = np.ones(len(situations), dtype=bool)
         for column, accepted in self.accepted.items():
-            found = situations.columns[column]
             if isinstance(accepted, Number):
-                met &= found <= accepted.read(situations)
-            elif found.dtype.kind == "U":
-                met &= np.isin(found, [str(value) for value in accepted])
-            else:
-                met &= np.isin(found, [float(value) for value in accepted if _is_a_number(value)])
+                met &= _numbers(column, situations) <= accepted.read(situations)
+                continue
+            known = [float(value) for value in accepted if _is_a_number(value)]
+            if column in situations.words:
+                known = np.flatnonzero(np.isin(situations.words[column], names_of(accepted))).tolist()
+            met &= np.isin(situations.columns[column], known)
         return met
 
 

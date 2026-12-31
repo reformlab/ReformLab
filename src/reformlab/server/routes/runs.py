@@ -26,7 +26,6 @@ from reformlab.server.dependencies import (
 from reformlab.server.models import (
     GroupColumn,
     GroupColumnsResponse,
-    MemoryCheckRequest,
     MemoryCheckResponse,
     OptionCost,
     OptionItem,
@@ -121,7 +120,6 @@ def simulate_and_save(body: RunRequest, cache: ResultCache, store: ResultStore) 
                 adapter,
                 population_path=population_path,
                 seed=body.seed,
-                compare_with=body.compare_with,
             )
         else:
             result = _with_comparison(simulate(adapter), body, adapter, population_path)
@@ -146,6 +144,9 @@ def simulate_and_save(body: RunRequest, cache: ResultCache, store: ResultStore) 
                 prepared=prepared,
                 population=population,
             )
+
+    if investment and result:
+        _save_what_households_decide(run_id, result, investment, store)
 
     if result is None:
         # Re-raise will have already propagated; this branch is unreachable
@@ -347,6 +348,21 @@ def _persist_run_outputs(
             logger.exception("event=manifest_save_failed run_id=%s", run_id)
 
 
+def _save_what_households_decide(
+    run_id: str, result: SimulationResult, investment: InvestmentRun, store: ResultStore
+) -> None:
+    """Save the choices and the range with the run: later, each of them would follow every household again."""
+    from reformlab.server.routes.indicators import save_range
+
+    try:
+        store.save_choices(run_id, investment.choices_by_group())
+        save_range(store.get_metadata(run_id), result, store, get_population_library(), investment)
+    except Refusal as exc:  # nothing gives a range: the screen says why when somebody asks for it
+        logger.info("event=no_range run_id=%s why=%s", run_id, exc)
+    except Exception:
+        logger.exception("event=choices_save_failed run_id=%s", run_id)
+
+
 def _build_run_response(
     run_id: str,
     result: SimulationResult,
@@ -405,7 +421,7 @@ def _prepare(body: RunRequest, population_path: Path | None, with_range: bool = 
     When households decide, their energy changes what the carbon tax takes: without one among the policies,
     the tax in force stays, with and without the policies.
     """
-    from reformlab.templates.current_law import current_law
+    from reformlab.templates.current_law import current_law, law_in_force
     from reformlab.templates.portfolios.portfolio import PolicyPortfolio
     from reformlab.templates.purchase_aid import changes_by_decision
     from reformlab.templates.schema import CarbonTaxParameters, PolicyConfig, PurchaseAidParameters
@@ -436,8 +452,11 @@ def _prepare(body: RunRequest, population_path: Path | None, with_range: bool = 
         policy_set = PolicyPortfolio(_name_of(policies), tuple(computed))
     elif policy_set:
         policy_set = replace(policy_set, policies=tuple(computed))
+    simulated = [config.policy for config in computed]
+    laws = law_in_force([policy.policy_type for policy in simulated], years)
+    reference = laws if body.compare_with == "current_law" else ()
     investment = investment_run(
-        body.decisions, changes, [config.policy for config in computed], population_path, years, with_range
+        body.decisions, changes, simulated, population_path, years, reference, with_range
     )
     return _Prepared(policies, policy_set, investment)
 
@@ -487,10 +506,11 @@ async def group_columns(population_id: str) -> GroupColumnsResponse:
 
 
 @router.post("/memory-check", response_model=MemoryCheckResponse)
-async def memory_check(body: MemoryCheckRequest) -> MemoryCheckResponse:
-    """Pre-flight memory estimation for a simulation configuration."""
+async def memory_check(body: RunRequest) -> MemoryCheckResponse:
+    """Say whether a run would need more memory than the server has. Nothing is simulated."""
     from reformlab.interfaces.api import ScenarioConfig, check_memory_requirements
     from reformlab.population.table import PopulationError
+    from reformlab.templates.purchase_aid import changes_by_decision
 
     # Resolve population path from population_id so memory estimate uses
     # the actual row count instead of the 100k default.
@@ -513,7 +533,9 @@ async def memory_check(body: MemoryCheckRequest) -> MemoryCheckResponse:
         population_path=population_path,
     )
 
-    result = check_memory_requirements(scenario_config)
+    policy_set = _requested_policy_set(body)
+    aid = changes_by_decision(config.policy for config in policy_set.policies) if policy_set else {}
+    result = check_memory_requirements(scenario_config, households_choose=bool(body.decisions or aid))
 
     return MemoryCheckResponse(
         should_warn=result.should_warn,

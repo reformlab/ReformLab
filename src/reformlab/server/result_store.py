@@ -9,7 +9,9 @@
 - ``groups.parquet``: the results by group of households, see ``indicators/groups.py``. Runs saved
   before it existed do not have it: it is computed from the households;
 - ``panel.parquet``: one row per household and year, unless the run only kept the groups;
-- ``range.json``: the results with each other value of the inputs, once somebody has asked for them.
+- ``range.json``: the results with each other value of the inputs. When households decide, it comes with the
+  run. Otherwise, once somebody has asked for it;
+- ``choices.parquet``: when households decide, what they choose, by group.
 """
 
 from __future__ import annotations
@@ -18,7 +20,7 @@ import json
 import logging
 import os
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field, fields
 from datetime import UTC, datetime
 from pathlib import Path
@@ -140,6 +142,24 @@ class ResultStore:
     def load_range(self, run_id: str) -> str | None:
         path = self._folder(run_id) / "range.json"
         return path.read_text(encoding="utf-8") if path.exists() else None
+
+    def save_choices(self, run_id: str, tables: Mapping[str, pa.Table]) -> None:
+        """Save the same table made with several kinds of groups, by name."""
+        parts = []
+        for by, table in tables.items():
+            groups = pa.array([json.dumps(group) for group in table["group"].to_pylist()])  # words or numbers
+            table = table.set_column(table.schema.get_field_index("group"), "group", groups)
+            parts.append(table.append_column("by", pa.array([by] * table.num_rows)))
+        self._write(run_id, "choices.parquet", lambda path: pq.write_table(pa.concat_tables(parts), path))
+
+    def load_choices(self, run_id: str) -> dict[str, pa.Table]:
+        """Return what ``save_choices`` saved: nothing for a run in which households decide nothing."""
+        path, found = self._folder(run_id) / "choices.parquet", {}
+        for of in pq.read_table(path).group_by("by").aggregate([]).to_pylist() if path.exists() else ():
+            table = pq.read_table(path, filters=[("by", "=", of["by"])]).drop(["by"])
+            groups = pa.array([json.loads(group) for group in table["group"].to_pylist()])
+            found[of["by"]] = table.set_column(table.schema.get_field_index("group"), "group", groups)
+        return found
 
     def get_metadata(self, run_id: str) -> ResultMetadata:
         folder = self._folder(run_id)

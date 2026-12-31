@@ -147,6 +147,11 @@ def test_an_aid_for_solar_panels_is_costed_and_tried_at_several_levels() -> None
     assert read["groups"]["results"]["house"]["winners_pct"] == 0
     (policy,) = read["policies"]
     assert policy["parameters"]["changes"] == {"small_aid": 1000, "large_aid": 1000}
+    # What gives each end of the range of the installations, not only of the budget
+    causes = ask("explain_run", run_id=both["run_id"])["range"]["more"]["solar_panels"]
+    half, twice = (f"Buyers of solar panels react {how} as much" for how in ("half", "twice"))
+    assert causes["small"] == causes["large"] == {"lowest_with": half, "highest_with": twice}
+    assert causes["nothing"] == {"lowest_with": twice, "highest_with": half}
 
 
 def test_an_assistant_writes_another_decision_from_the_example() -> None:

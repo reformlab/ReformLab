@@ -232,6 +232,11 @@ def causes_of_range(run: Reading) -> Answer:
     for name, column in {"budget": "budget", "mean_effect": "mean_effect_d0"}.items():
         ordered = sorted(rows, key=lambda row: row[column])
         causes[name] = {"lowest_with": ordered[0]["label"], "highest_with": ordered[-1]["label"]}
+    labels = {row["variant"]: row["label"] for row in rows}
+    for row in _choices(run.id) if run.about["investment_decisions"] else ():
+        if row["year"] == rows[0]["year"] and row["group"] == 0 and row["more_lowest"] < row["more_highest"]:
+            ends = {f"{end}_with": labels[row[f"more_{end}_with"]] for end in ("lowest", "highest")}
+            causes.setdefault("more", {}).setdefault(_market(row), {})[row["option"]] = ends
     return causes
 
 
@@ -255,21 +260,27 @@ def choices(run_id: str, year: int, group_by: str = DECILE) -> Answer:
     They are ``before`` the policies and ``after``, among those who choose under the law. ``more`` is how many
     more take the option in the year, with its range.
     """
-    asked = IndicatorRequest(run_id=run_id, group_by=group_by)
-    response = read_choices(asked, get_result_cache(), get_result_store(), get_population_library())
     groups: Answer = {}
-    for row in _rows(response):
+    for row in _choices(run_id, group_by):
         if row["year"] == year:
             everyone = group_by == DECILE and row["group"] == 0
             group = groups.setdefault(EVERYONE if everyone else str(row["group"]), {})
-            alone = row["way"] == row["decision"]
-            market = row["decision"] if alone else f"{row['decision']}, {row['way']}"
-            chosen = group.setdefault(market, {"choosing": round(row["weight"]), "options": {}})
+            chosen = group.setdefault(_market(row), {"choosing": round(row["weight"]), "options": {}})
             chosen["options"][row["option"]] = {
                 **{name: _rounded(100 * row[name]) for name in ("before", "after")},
                 "more": _figure(row, "more"),
             }
     return groups
+
+
+def _choices(run_id: str, group_by: str = DECILE) -> list[Answer]:
+    asked = IndicatorRequest(run_id=run_id, group_by=group_by)
+    return _rows(read_choices(asked, get_result_cache(), get_result_store()))
+
+
+def _market(row: Answer) -> str:
+    alone = row["way"] == row["decision"]
+    return row["decision"] if alone else f"{row['decision']}, {row['way']}"
 
 
 def aid(run_id: str, year: int) -> Answer:
@@ -279,7 +290,7 @@ def aid(run_id: str, year: int) -> Answer:
     ``withdrawn``. In EUR, ``cost_per_more`` is the cost since the first year for each one ``more_so_far``.
     """
     asked = IndicatorRequest(run_id=run_id)
-    response = read_choices(asked, get_result_cache(), get_result_store(), get_population_library())
+    response = read_choices(asked, get_result_cache(), get_result_store())
     found: Answer = {}
     for row in response.metadata["aid"]:
         if row["year"] == year:

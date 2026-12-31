@@ -50,7 +50,6 @@ from reformlab.server.dependencies import (
 )
 from reformlab.server.models import (
     GroupBy,
-    MemoryCheckRequest,
     PopulationLibraryItem,
     PortfolioPolicyRequest,
     ResultListItem,
@@ -352,7 +351,7 @@ async def simulate(
         )
         for tried, kept in combinations
     ]
-    size = await memory_check(MemoryCheckRequest.model_validate(asked[0][1], from_attributes=True))
+    size = await memory_check(asked[0][1])
     if size.should_warn:
         raise _refusal("There is not enough memory", str(size.message), "Simulate fewer years")
     path = _table_path(save_table) if save_table else None
