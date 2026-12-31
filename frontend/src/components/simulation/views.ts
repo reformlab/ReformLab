@@ -2,7 +2,7 @@
 // Copyright 2026 Lucas Vivier
 /** The questions that the results of a run answer: for each, what to ask the server and what to draw. */
 
-import type { AboutRun, Payer } from "@/api/types";
+import type { AboutRun, WhoPays } from "@/api/types";
 import { OTHER_VALUES, type ViewRequest, type ViewResponse } from "@/api/views";
 import type { ChartProps } from "@/components/charts/Chart";
 import {
@@ -140,7 +140,7 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
 
   // An aid is told apart by who pays it, when several do
   const payers = look === "aid" && new Set(lines.map((line) => line.paid_by)).size > 1
-    ? partsOf({ key: "paid_by", name: t.views.paidBy, text: (payer) => say(metadata.aid_paid_by[payer as Payer] ?? String(payer)) }, lines)
+    ? partsOf({ key: "paid_by", name: t.views.paidBy, text: (payer) => say(metadata.aid_paid_by[payer as WhoPays] ?? String(payer)) }, lines)
     : undefined;
   const colours = second === undefined ? payers : partsOf(columnOf(second, metadata), lines, known);
   const runs: Parts | undefined = several ? partsOf({ key: "run", name: words.run, text }, lines) : undefined;
@@ -217,8 +217,12 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
       const byLaw: Measure = { key: "aid_by_law", name: t.views.aidByLaw, text: number(formatTotal), color: COLORS[3], pale: true };
       // Side by side, runs share the law: their colours are for the policies of each
       const law = !together && lines.some((line) => line.aid_by_law !== 0);
+      const aiding = Object.entries(metadata.aid_paid_by).filter(([payer]) => payer !== "buyers").map(([, name]) => say(name));
       return {
-        note: t.views.aidNote(listText(Object.values(metadata.aid_paid_by).map(say)), law),
+        note: [
+          ...(aiding.length > 0 ? [t.views.aidNote(listText(aiding), law)] : []),
+          ...(metadata.aid_paid_by.buyers ? [t.views.taxNote(law && aiding.length === 0)] : []),
+        ].join(" "),
         drawing: { form: "bars", by: across!, parts, values: law ? [byLaw, aid] : [aid], ...(payers ? { stacked: "parts" } : {}) },
         more: [
           ...(law ? [{ key: "aid_change", name: t.views.aidChange, text: total }] : [byLaw]),
@@ -259,7 +263,7 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
   const lined = drawing.drawing.form === "bars" && drawing.drawing.values.some(({ range: ends, text: write }) =>
     ends && lines.some((line) => write(line[ends[0].key]) !== write(line[ends[1].key])));
   return {
-    title: words.questions[look](by === YEAR, metadata.tenths_by),
+    title: words.questions[look](by === YEAR, metadata.tenths_by, "buyers" in metadata.aid_paid_by),
     note: [note, whom(choice, lines, metadata, across, colours), ...(lined ? [words.blackLine] : []), ...remarks(answers, lines, look, colours), ...(look === "effect" && !ranged && rangeOf(answers[0].id, "mean_effect_d0", year) ? [words.noGroupRange] : [])].filter(Boolean).join(" "),
     lines,
     ...drawing,

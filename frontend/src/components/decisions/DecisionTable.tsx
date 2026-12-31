@@ -1,23 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * One decision, option by option: how many choose it today, what it costs, and the same with the policies. An aid is
- * changed here in step 1, and only read in step 3. The figures come from the server.
+ * One decision, option by option: how many choose it today, what it costs, and the same with the policies. An aid or a
+ * tax is changed or added here in step 1, and only read in step 3. The figures come from the server.
  */
 
 import type { ReactNode } from "react";
 
-import { getGroupColumns } from "@/api/runs";
 import type { Decision, DecisionOption, InvestmentParameter, Offer, OptionCost } from "@/api/types";
+import { AddedRules } from "@/components/decisions/AddedRules";
 import { useOffers } from "@/components/decisions/useOffers";
 import { ValueInput } from "@/components/decisions/ValueInput";
+import { useTerms } from "@/components/rules/useTerms";
 import { useAppState } from "@/contexts/AppContext";
-import { useAboutPopulation } from "@/hooks/useAboutPopulation";
 import { say, t } from "@/language";
 import { cn } from "@/lib/utils";
 import { columnsOf } from "@/utils/columns";
-import { type AidChanges, amountBehind, amountIn, amountText, changeable, hasOtherGroups, optionText, PAYERS, withAmount } from "@/utils/decisions";
+import {
+  ADDED, addedIn, type AidChanges, amountBehind, amountIn, amountText, changeable, hasOtherGroups, optionText, PAYERS, withAdded, withAmount,
+} from "@/utils/decisions";
 import { formatCount, formatCurrency, formatPercent } from "@/utils/formatters";
+import { yearsOf } from "@/utils/policies";
+import { ruleText } from "@/utils/rules";
 
 interface DecisionTableProps {
   decision: Decision;
@@ -26,7 +30,7 @@ interface DecisionTableProps {
   onChange?: (changes: AidChanges) => void;
 }
 
-/** A line of the table: a cost of an option, on average for those who can take it. For an aid, the value to change. */
+/** A line of the table: a cost of an option, on average for those who can take it. For an aid or a tax, the value to change. */
 interface CostLine {
   name: string;
   costOf: (cost: OptionCost) => number | null | undefined;
@@ -36,10 +40,11 @@ interface CostLine {
 }
 
 export function DecisionTable({ decision, changes, onChange }: DecisionTableProps) {
-  const { populations } = useAppState();
+  const { populations, scenario } = useAppState();
   const { offers, populationId } = useOffers(decision);
   const population = populations.find(({ id }) => id === populationId);
-  const about = useAboutPopulation(onChange ? populationId : "", getGroupColumns);
+  const { about, terms, columns } = useTerms({}, onChange ? populationId : "", yearsOf(scenario.settings));
+  const added = addedIn(decision, changes);
 
   function rowsOf({ values, aid }: DecisionOption, offer: Offer | undefined): CostLine[] {
     const today = offer?.today;
@@ -47,6 +52,7 @@ export function DecisionTable({ decision, changes, onChange }: DecisionTableProp
     return [
       ...(today?.price ? [{ name: t.decisions.price, costOf: (cost: OptionCost) => cost.price, parameter: amountBehind(values.price, decision) }] : []),
       ...payers.map((payer): CostLine => ({ name: t.decisions.aidOf[payer], costOf: (cost) => cost.aid[payer], parameter: amountBehind(aid[payer], decision), aid: true })),
+      ...(values.tax || today?.tax ? [{ name: t.decisions.tax, costOf: (cost: OptionCost) => cost.tax, parameter: amountBehind(values.tax, decision), aid: true }] : []),
       // Below zero, it is what is spared: a reader does not have to guess it
       ...(today?.bill ? [today.bill < 0
         ? { name: t.decisions.spared, costOf: (cost: OptionCost) => (cost.bill == null ? null : -cost.bill) }
@@ -55,7 +61,7 @@ export function DecisionTable({ decision, changes, onChange }: DecisionTableProp
   }
 
   // The aid is what a policy most often changes: the rest is apart, so that it does not hide it
-  const inTable = new Set(decision.options.flatMap(({ aid }) => Object.values(aid)).filter((name) => amountBehind(name, decision)));
+  const inTable = new Set(decision.options.flatMap(({ aid, values }) => [...Object.values(aid), ...(values.tax ? [values.tax] : [])]).filter((name) => amountBehind(name, decision)));
   const prices = new Set(decision.options.map(({ values }) => values.price));
   const others = changeable(decision).filter(({ name }) => !inTable.has(name) && (onChange || name in changes));
 
@@ -102,6 +108,29 @@ export function DecisionTable({ decision, changes, onChange }: DecisionTableProp
                     then={aid && parameter && onChange ? input(parameter, `${name}, ${cost}`, { price: amountBehind(option.values.price, decision) }) : <span className="tabular-nums">{then}</span>} />
                 );
               })}
+              {added.filter((one) => one.option === option).map((one, rule, rules) => {
+                const label = t.decisions.added[one.kind];
+                // Several rules for one option come from a file: they are kept, and only read here
+                const several = rules.filter(({ kind }) => kind === one.kind).length > 1;
+                return (
+                  <Row key={rule} label={label} today={formatCurrency(0)} changed
+                    then={onChange && !several ? (
+                      <AddedRules label={`${name}, ${label}`} rule={one} terms={terms} columns={columns} onChange={(next) => { onChange(withAdded(changes, one.name, next)); }} />
+                    ) : ruleText(one, about)} />
+                );
+              })}
+              {onChange ? (
+                <tr>
+                  <td colSpan={3} className="space-x-3 pb-1.5">
+                    {ADDED.filter((kind) => !(`${option.key}.${kind}` in changes) && !amountBehind(kind === "tax" ? option.values.tax : option.aid.state, decision)).map((kind) => (
+                      <button key={kind} type="button" className="text-blue-700 underline" aria-label={`${t.decisions.addOne[kind]}${t.colon}${name}`}
+                        onClick={() => { onChange(withAdded(changes, `${option.key}.${kind}`, { amount: null })); }}>
+                        {t.decisions.addOne[kind]}
+                      </button>
+                    ))}
+                  </td>
+                </tr>
+              ) : null}
             </tbody>
           );
         })}

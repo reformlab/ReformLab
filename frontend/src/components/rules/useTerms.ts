@@ -3,7 +3,7 @@
 /** What the rules of a policy can name: the columns of a population, the numbers with a name and the groups. */
 
 import { getGroupColumns } from "@/api/runs";
-import type { PopulationLibraryItem } from "@/api/types";
+import type { GroupColumnsResponse, PopulationLibraryItem } from "@/api/types";
 import type { Terms } from "@/components/rules/NumberEditor";
 import { useAboutPopulation } from "@/hooks/useAboutPopulation";
 import { say, t } from "@/language";
@@ -18,7 +18,7 @@ export function describedBy(populationId: string, populations: PopulationLibrary
     ?? usable.sort((one, other) => (other.rows ?? 0) - (one.rows ?? 0))[0];
 }
 
-export function useTerms(rules: Rules, populationId: string, years: number[]): { terms: Terms; columns: Column[] } {
+export function useTerms(rules: Rules, populationId: string, years: number[]): { about: GroupColumnsResponse | null; terms: Terms; columns: Column[] } {
   const about = useAboutPopulation(populationId, getGroupColumns);
   const { values = [] } = rules;
   const own = Object.entries(groupsOf(rules, years)).map(([name, groups]): Column =>
@@ -26,6 +26,7 @@ export function useTerms(rules: Rules, populationId: string, years: number[]): {
   const described = columnsOf(about).filter(({ name }) => name !== TENTH);
   const numbers = (about?.numbers ?? []).filter(({ name }) => name !== TENTH);
   return {
+    about,
     columns: [
       { name: TENTH, title: t.rules.tenth, values: Array.from({ length: 10 }, (_, i) => ({ value: i + 1, title: String(i + 1) })) },
       ...described,

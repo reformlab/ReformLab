@@ -458,14 +458,13 @@ export const fr: Texts = {
   },
 
   decisions: {
-    aidFor: (name) => `Aide : ${name}`,
+    aidFor: (name) => `Aide ou taxe : ${name}`,
     about: (who, options) => `Qui choisit : ${who}. Entre : ${options}.`,
     who: (who) => `Qui choisit : ${who}`,
     between: (options) => `Entre : ${options}`,
     notDescribed: "Elle est écrite pour une autre",
     cannot: (name, why, able) => `« ${name} » n'est pas possible avec cette population. ${why}.${able ? ` Possible avec : ${able}.` : ""}`,
     otherAmounts: "Elle n'y dit pas ce que cette politique change",
-    noCost: "Cette décision ne donne ni prix ni aide : une politique ne peut donc rien y changer. Copiez-la à l'étape 3 pour lui en donner.",
     other: "Un autre achat, ou d'autres travaux ?",
     writeOne: "Écrivez la décision à l'étape 3",
 
@@ -475,6 +474,10 @@ export const fr: Texts = {
     choose: (share) => `${share} la choisissent aujourd'hui`,
     price: "Prix",
     aidOf: { state: "Aide de l'État", energy_suppliers: "Aide des fournisseurs d'énergie (certificats)" },
+    tax: "Taxe",
+    added: { aid: "Aide ajoutée", tax: "Taxe ajoutée" },
+    addOne: { aid: "Ajouter une aide de l'État", tax: "Ajouter une taxe" },
+    forAllBuyers: "Pour tous ceux qui choisissent cette option, sauf si vous ajoutez une condition.",
     bill: "Facture d'énergie par an",
     spared: "Économies d'énergie par an",
     asToday: (label) => `Rétablir la valeur d'aujourd'hui : ${label}`,
@@ -587,11 +590,13 @@ export const fr: Texts = {
     title: (name) => `${name} : ce que choisissent les ménages`,
     loading: "Calcul de ce que choisissent les ménages : quelques secondes, ou jusqu'à deux minutes pour une grande population…",
     notAvailable: (why) => `Ce que choisissent les ménages n'est pas disponible : ${why}.`,
-    cost: { state: (year) => `Coût pour l'État en ${year}`, energy_suppliers: (year) => `Coût pour les fournisseurs d'énergie en ${year}` },
+    cost: { state: (year) => `Coût pour l'État en ${year}`, energy_suppliers: (year) => `Coût pour les fournisseurs d'énergie en ${year}`, buyers: (year) => `Taxe payée par les acheteurs en ${year}` },
     notState: "Certificats : ce n'est pas de l'argent de l'État",
     more: (first, last) => (first === last ? `Achats en plus en ${first}` : `Achats en plus de ${first} à ${last}`),
+    moreTaxed: (first, last) => (first === last ? `Achats taxés en plus en ${first}` : `Achats taxés en plus de ${first} à ${last}`),
     moreInYear: (year, count) => `dont ${count} pour la seule année ${year}`,
     moreOf: "Compte les options dont la politique change l'aide. Un ménage qui en aurait pris une autre y est donc compté aussi.",
+    moreOfTaxed: "Compte les options dont la politique change la taxe. Au-dessous de zéro, ce sont des achats en moins.",
     perMore: { state: "Coût pour l'État de chaque achat en plus", energy_suppliers: "Coût pour les fournisseurs d'énergie de chaque achat en plus" },
     perLess: { state: "Économie de l'État pour chaque achat en moins", energy_suppliers: "Économie des fournisseurs d'énergie pour chaque achat en moins" },
     since: (first) => `tous les coûts depuis ${first}`,
@@ -600,11 +605,13 @@ export const fr: Texts = {
     windfallFrom: {
       state: "Versé par l'État à ceux qui auraient fait le même achat",
       energy_suppliers: "Versé par les fournisseurs d'énergie à ceux qui auraient fait le même achat",
+      buyers: "Taxe payée par ceux qui font le même achat malgré elle",
     },
     atMost: (amount) => `au plus ${amount}`,
     withdrawn: {
       state: (amount) => `L'État verse au plus ${amount} de moins à ceux qui font malgré tout le même choix.`,
       energy_suppliers: (amount) => `Les fournisseurs d'énergie versent au plus ${amount} de moins à ceux qui font malgré tout le même choix.`,
+      buyers: (amount) => `Ceux qui font le même choix paient au plus ${amount} de taxe en moins.`,
     },
     changedMind: "Le reste du coût vient des ménages dont le choix change.",
     range: "Les fourchettes donnent les résultats le plus bas et le plus élevé quand une seule valeur documentée change à la fois.",
@@ -621,7 +628,7 @@ export const fr: Texts = {
       taxByInput: "Coût pour l'État selon chaque hypothèse qui le change",
       listed: "Les autres valeurs et leurs sources figurent à l'étape 3, sous la décision.",
     },
-    ofAids: (year) => `Ce que l'aide change en ${year}`,
+    ofAids: (year, taxed) => `Ce que l'aide${taxed ? " ou la taxe" : ""} change en ${year}`,
     notIncome:
       "Une aide n'est pas un gain de revenu : ceux qui la reçoivent dépensent davantage pour ce qu'ils choisissent. Elle ne figure donc ni dans l'effet sur les revenus, " +
       "ni parmi les gagnants. « Qui reçoit l'aide ? » dit à qui elle va.",
@@ -886,7 +893,9 @@ export const fr: Texts = {
       spread: () => "Dans un même groupe, l'effet est-il le même pour tous ?",
       distribution: () => "Combien gagnent ou perdent chaque montant ?",
       points: (_, sorted) => `À ${{ standard_of_living: "niveau de vie", income: "revenu", income_per_part: "revenu par part" }[sorted]} égal, l'effet est-il le même ?`,
-      aid: (byYear) => (byYear ? "L'aide versée change-t-elle au fil des années ?" : "Qui reçoit l'aide ?"),
+      aid: (byYear, _, taxed) => (taxed
+        ? byYear ? "L'aide ou la taxe à l'achat change-t-elle au fil des années ?" : "Qui reçoit l'aide ou paie la taxe à l'achat ?"
+        : byYear ? "L'aide versée change-t-elle au fil des années ?" : "Qui reçoit l'aide ?"),
       budget: () => "Que reçoit l'État, et que gagne-t-il ou perd-il ?",
     },
 
@@ -932,6 +941,7 @@ export const fr: Texts = {
     households: "Nombre de ménages",
     paidBy: "Versée par",
     aidNote: (payers, law) => `Aide versée par ${payers}${law ? " : avec la loi actuelle (en pâle) et avec les politiques" : ""}.`,
+    taxNote: (law) => `Au-dessous de zéro : la taxe payée à l'achat${law ? ", avec la loi actuelle (en pâle) et avec les politiques" : ""}.`,
     aidByLaw: "Avec la loi actuelle",
     aidWithPolicies: "Avec les politiques",
     aided: "Ménages qui la reçoivent",

@@ -175,7 +175,7 @@ const PAGES: Record<string, () => Promise<unknown>> = {
     await openApp("#results/run-1");
     await screen.findByText(en.effects.whereRange);
     openAll();
-    await screen.findByRole("heading", { name: en.views.questions.aid(false) });
+    await screen.findByRole("heading", { name: en.views.questions.aid(false, null, false) });
   },
   "runs side by side": async () => {
     answer({ "GET /api/results": [...answers["GET /api/results"], { ...answers["GET /api/results"][0], run_id: "run-2" }] });
