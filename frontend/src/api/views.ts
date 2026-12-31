@@ -3,9 +3,9 @@
 /** The table behind each chart of a run. */
 
 import type { Value } from "@/components/charts/table";
-import { apiFetch } from "./client";
 import type { Written } from "@/language";
-import type { AboutRun } from "./types";
+import { apiFetch } from "./client";
+import type { AboutRun, Payments } from "./types";
 
 /** The amounts between which a distribution counts: the lowest limit, the highest, and what separates two of them. */
 type Bands = [low: number, high: number, step: number];
@@ -34,12 +34,17 @@ export interface ViewResponse {
     bands?: Bands | null;
     /** The values that have a colour, the same in all the views of the run. */
     colours?: Value[];
-    /** A group of fewer rows says little. */
+    /** A group of fewer rows says little, unless each row is the average of many households. */
     few_rows?: number;
     /** Why these figures have no range. */
     no_range?: Written;
-    /** The column whose groups differ more than the tenths do, and their lowest and highest mean effects. */
-    further_apart?: { column: string; lowest: number; highest: number };
+    averages?: boolean;
+    /** The column on which the effect depends more than on the tenth, and the lowest and highest means of its groups. */
+    depends_more_on?: { column: string; lowest: number; highest: number };
+    /** The columns of the State budget that policies pay to households. */
+    payments?: Payments;
+    /** Those of what they replace in today's law. */
+    replaced?: { column: string; name: Written }[];
   };
   /** What these groups cannot say. */
   warnings: Written[];

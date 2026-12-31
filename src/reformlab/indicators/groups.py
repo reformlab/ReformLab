@@ -192,7 +192,7 @@ def changes(groups: pa.Table, *keys: str) -> pa.Table:
 
     Income without the policy is the income under current law when the run computed it, else the income
     without any of its policies. The mean gain of nobody has no value. With an energy voucher, ``entitled``
-    counts the households that have it.
+    counts the households that have a right to it.
 
     When households decide what they buy, ``mean_effect`` is the sum of ``mean_effect_unchanged``, if they
     decided as under current law, and ``mean_reaction``, what their new decisions change.
@@ -206,7 +206,6 @@ def changes(groups: pa.Table, *keys: str) -> pa.Table:
         "households": households,
         "mean_income": before / households,
         "mean_effect": total / households,
-        "total_effect": total,
         "winners": numbers(table, "winners"),
         "losers": numbers(table, "losers"),
         "mean_gain": _mean(table, "gains", "winners"),
@@ -239,7 +238,7 @@ def effects(groups: pa.Table, *columns: str) -> pa.Table:
     for name in {"households", "winners", "losers", ENTITLED} & {*table.column_names}:
         whole = pa.array(numbers(table, name).round().astype(np.int64))
         table = table.set_column(table.column_names.index(name), name, whole)
-    return table.drop_columns(["rows", "total_effect"])
+    return table.drop_columns(["rows"])
 
 
 def _mean(table: pa.Table, amount: str, among: str) -> np.ndarray:

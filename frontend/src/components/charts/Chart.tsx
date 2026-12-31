@@ -130,20 +130,20 @@ function Drawn({ drawing, ...rest }: { drawing: Drawing; lines: Line[]; panels: 
 /** The lines that the chart draws, in words. `groups` are the columns that name a line. */
 function Figures({ lines, groups, figures }: { lines: Line[]; groups: Column[]; figures: Column[] }) {
   const columns = [...groups, ...figures];
-  const side = (i: number) => (i < groups.length ? "pr-3 text-left" : "whitespace-nowrap pl-3");
+  const side = (i: number) => (i < groups.length ? "pr-3 text-left" : "pl-3");
   return (
     <div className="text-xs">
       <div className="max-h-96 overflow-auto">
         <table className="w-full text-right tabular-nums">
           <thead className="align-bottom text-slate-500">
             <tr>
-              {columns.map(({ key, name }, i) => <th key={key} className={`${side(i)} whitespace-normal font-medium`}>{name}</th>)}
+              {columns.map(({ key, name }, i) => <th key={key} className={`${side(i)} font-medium`}>{name}</th>)}
             </tr>
           </thead>
           <tbody>
             {lines.slice(0, MOST_LINES).map((line, row) => (
               <tr key={row} className="border-t border-slate-100">
-                {columns.map(({ key, text }, i) => <td key={key} className={side(i)}>{text(line[key], line)}</td>)}
+                {columns.map(({ key, text }, i) => <td key={key} className={`${side(i)} ${i < groups.length ? "" : "whitespace-nowrap"}`}>{text(line[key], line)}</td>)}
               </tr>
             ))}
           </tbody>

@@ -21,7 +21,7 @@ interface Offers {
 }
 
 export function useOffers(decision: Decision): Offers {
-  const { scenario, templates } = useAppState();
+  const { scenario, templates, decisions } = useAppState();
   const [offers, setOffers] = useState<Offer[]>([]);
   const { policies, settings } = scenario;
   const populationId = decision.populations.includes(scenario.populationId) ? scenario.populationId : decision.populations[0] ?? "";
@@ -33,7 +33,7 @@ export function useOffers(decision: Decision): Offers {
     populationId,
     policies: counted,
     settings: { ...settings, endYear: settings.startYear, compareWith: "current_law", decisions: [decision.id], keep: "households" },
-  }, templates));
+  }, templates, decisions));
 
   useEffect(() => {
     if (asked === null) return undefined;

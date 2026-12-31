@@ -19,7 +19,7 @@ from reformlab.data.weights import CONSUMPTION_UNITS, WEIGHT_COLUMN
 from reformlab.orchestrator.runner import YearState
 from reformlab.orchestrator.steps import COMPUTATION_RESULT_KEY
 from reformlab.population.table import PERSONS, columns_by_name
-from reformlab.templates.current_law import CURRENT_LAW_INCOME, UNCHANGED_INCOME
+from reformlab.templates.current_law import CURRENT_LAW_INCOME, UNCHANGED_INCOME, given_by_law
 from reformlab.templates.energy_voucher import ENTITLED, TAX_INCOME, TAX_UNITS
 from reformlab.templates.household_policies import POLICIES
 from reformlab.templates.purchase_aid import AID_RECEIVED
@@ -32,10 +32,11 @@ MAX_VALUES = 50
 _NAMES_OF_THE_RUN = {
     "year", "decile", "rows", "households", "winners", "losers", "gains", "losses",
     ENTITLED, "entitled", "disposable_income", CURRENT_LAW_INCOME, UNCHANGED_INCOME, "mean_effect_unchanged",
-    "mean_reaction", "mean_income", "mean_effect", "total_effect", "mean_gain", "mean_loss", "revenue",
-    "spending", "budget", "share_of_income", "unchanged", "effect", "sorted_by", "band", "from", "to",
-    "share",
-    *(name for one in POLICIES.values() for name in (one.collects, one.gives) if name),
+    "mean_reaction", "mean_income", "mean_effect", "mean_gain", "mean_loss", "revenue", "spending", "budget",
+    "share_of_income", "unchanged", "effect", "sorted_by", "band", "from", "to", "share",
+    *(one.collects for one in POLICIES.values() if one.collects),
+    *(one.gives.column for one in POLICIES.values() if one.gives), *(f"paid_{type_}" for type_ in POLICIES),
+    *(given_by_law(type_) for type_ in POLICIES),
     *(name for names in AID_RECEIVED.values() for name in names),
 }  # fmt: skip
 

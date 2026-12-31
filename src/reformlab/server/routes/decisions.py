@@ -102,10 +102,13 @@ def _described(
 ) -> DecisionItem:
     """Describe a decision for the screen, and check it with each population, or with the one it is ``of``."""
     problems = {}
+    words: dict[str, Text] = {}  # of this decision, and of those before it: it can read their columns
     checked = [one for one in populations if of in (None, one.id)]
     for one in checked:
         try:
-            check_together(decisions_taken(asked, one.decisions), (), [*one.columns, TENTH])
+            taken = decisions_taken(asked, one.decisions)
+            words |= {name: word for other in taken for name, word in other.words.items()}
+            check_together(taken, (), [*one.columns, TENTH])
         except Refusal as exc:
             problems[one.id] = exc.why
     written = decision.written
@@ -114,7 +117,7 @@ def _described(
         id=decision.id,
         name=decision.name,
         population=of,
-        who=_who(decision, populations),
+        who=_who(decision, words, populations),
         first_year=decision.first_year,
         options=[
             DecisionOption(
@@ -151,18 +154,18 @@ def _values_of_aid(aid: Any) -> dict[str, str]:
     return {part["paid_by"]: name for part in parts if (name := _value_behind(part["amount"]))}
 
 
-def _who(decision: Decision, populations: Sequence[_Known]) -> Text:
+def _who(decision: Decision, words: Mapping[str, Text], populations: Sequence[_Known]) -> Text:
     """Say which households decide: "Households with “Type of dwelling” = house and “Heating” = gas"."""
     said_so = []
     for column, accepted in decision.who.accepted.items():
-        name = decision.words.get(column) or meaning(column) or Text.same(column)
+        name = words.get(column) or meaning(column) or Text.same(column)
         if not isinstance(accepted, tuple):
             said_so.append(Text(f"“{name.en}” below a limit", f"« {name.fr} » sous une limite"))
             continue
         labels: dict[str, Text] = {}
         for one in populations:
             labels |= {key: Text(**word) for key, word in one.words.get(column, {}).items()}
-        labels |= decision.words
+        labels |= words
         values = listed([labels.get(str(value), str(value)) for value in accepted])
         said_so.append(Text(f"“{name.en}” = {values.en}", f"« {name.fr} » = {values.fr}"))
     if not said_so:

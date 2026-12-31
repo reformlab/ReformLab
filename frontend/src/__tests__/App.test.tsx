@@ -11,6 +11,7 @@ import { effectsOf } from "@/components/comparison/__tests__/run-figures";
 import { AppProvider } from "@/contexts/AppContext";
 import { t } from "@/language";
 import exampleRun from "./fixtures/example-run.json";
+import serverAnswers from "./fixtures/server-answers.json";
 import { mockPopulation, mockRun, mockTemplate, text } from "./mock-library";
 import { answer, button, click, late, openApp, refused, sent, sentTo } from "./open-app";
 
@@ -37,7 +38,7 @@ it("a newcomer logs in, reads what the tool does, runs the example and reads who
   render(<AppProvider><App /></AppProvider>);
   await userEvent.type(screen.getByLabelText("Password"), "secret");
   await click(/enter/i);
-  expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/who gains and who loses with a carbon tax, an energy voucher or a reform of the income tax/);
+  expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/what a carbon tax, an energy voucher, an aid to buy something or a reform of the income tax changes in France/);
 
   await click("Try the example");
   expect(screen.getByRole("note")).toHaveTextContent(t.example.note);
@@ -94,7 +95,7 @@ describe("step 3", () => {
 
   it("sends every choice it offers", async () => {
     answer({
-      "GET /api/populations/fr-types-2019/investment-decisions": { available: true, why: null, first_year: 2020, parameters: [], words: {}, assumptions: [] },
+      "GET /api/decisions": serverAnswers["GET /api/decisions"],
       "GET /api/runs/group-columns?population_id=fr-types-2019": { rows: 100, columns: [{ name: "dwelling", meaning: text("House or flat"), values: ["flat", "house"], labels: {} }] },
     });
     await openRun();
@@ -102,14 +103,14 @@ describe("step 3", () => {
       fireEvent.change(screen.getByLabelText(label), { target: { value: year } });
     }
     await userEvent.selectOptions(screen.getByLabelText("Effects compared with"), "No carbon tax");
-    await userEvent.click(await screen.findByRole("checkbox", { name: /Let households buy cars/ }));
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Solar panels" }));
     await userEvent.click(screen.getByLabelText("Keep groups only"));
     await userEvent.click(await screen.findByLabelText("House or flat"));
     await click("Run the simulation");
     expect(sentTo("POST /api/runs")).toEqual([{
       ...exampleRun,
       portfolio_name: { en: expect.stringMatching(/^Carbon tax in force today/), fr: expect.stringMatching(/^Taxe carbone en vigueur/) },
-      start_year: 2027, end_year: 2029, compare_with: "none", investment_decisions: true, keep: "groups", group_by: ["dwelling"],
+      start_year: 2027, end_year: 2029, compare_with: "none", decisions: ["solar_panels"], keep: "groups", group_by: ["dwelling"],
     }]);
   });
 

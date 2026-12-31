@@ -270,7 +270,7 @@ export const fr: Texts = {
     same: (value) => `La valeur est la même partout : ${value}.`,
     histogram: (column) => `Répartition de ${column}`,
     percentiles: "Centiles",
-    box: "Le trait couvre 80 % des cas : 10 % sont au-dessous et 10 % au-dessus. Le rectangle couvre la moitié centrale, et le trait épais à l'intérieur est la médiane.",
+    box: "Le trait couvre au moins 80 % des cas : au plus 10 % sont au-dessous, et au plus 10 % au-dessus. Le rectangle couvre la moitié centrale, et le trait épais à l'intérieur est la médiane.",
     column: "Colonne",
     number: "nombre",
     min: "min",
@@ -426,6 +426,7 @@ export const fr: Texts = {
       "Un ménage garde ce qu'il a, sauf si vous le laissez choisir. Une taxe ou une aide rend alors chaque option plus ou moins " +
       "probable : elle ne décide pas à la place des ménages.",
     byAnAid: "Activée par une aide de l'étape 1",
+    followedBy: (name) => `Activée parce que « ${name} » vient après elle.`,
     addAid: "Lui donner une aide à l'étape 1",
     aidIt: (name) => `Donner une aide : ${name}`,
     changeInStep1: "Changer ces valeurs à l'étape 1",
@@ -624,6 +625,7 @@ export const fr: Texts = {
     year: "Année affichée",
     tax: "Taxe payée par les ménages, hors TVA",
     taxOfFile: "Taxe payée par les ménages du fichier, hors TVA",
+    paid: "Versé aux ménages",
     budget: "Variation du budget de l'État, hors TVA",
     everyone: "Ensemble des ménages, en moyenne",
     oneTenth: (number, which) => `${ordinal(number)} dixième${which === null ? "" : ` (${which})`}`,
@@ -676,19 +678,22 @@ export const fr: Texts = {
     notVerified: "Non vérifié : ReformLab n'a pas de chiffrage officiel auquel comparer ce résultat.",
   },
 
-  voucher: {
-    effects: {
+  otherPolicies: {
+    beside: {
       allGain: (statePays) => `le revenu augmente dans tous les dixièmes de ménages${statePays ? " : l'État paie" : ""}`,
     },
     alone: {
       title: "Qui gagne, qui perd ?",
       budget: "Variation du budget de l'État",
       leftOut: "Ni les impôts ni les autres aides ne changent.",
-      taxByInput: "Ménages qui ont droit au chèque selon chaque hypothèse",
+      taxByInput: "Variation du budget de l'État selon chaque hypothèse",
       estimates: (years) =>
         `La population décrit ${years}, quelle que soit l'année simulée : la fourchette ne tient pas compte de ce qui a changé depuis.`,
     },
-    cost: "Coût des chèques",
+  },
+
+  voucher: {
+    byInput: "Ménages qui ont droit au chèque selon chaque hypothèse",
     entitled: "Ménages qui ont droit au chèque",
     haveRight: "Ont droit au chèque",
     lose: "Perdent du revenu",
@@ -817,7 +822,7 @@ export const fr: Texts = {
     from: { standard_of_living: "le niveau de vie s'élève", income: "les revenus s'élèvent", income_per_part: "le revenu par part s'élève" },
     budget: (under, weighted) =>
       `Totaux de chaque année. La variation du budget est mesurée par rapport à la situation ${under} : au-dessus de zéro, l'État gagne. ` +
-      "Elle est la somme des autres barres. Ce que l'État rend, ou percevait déjà dans cette situation, est au-dessous de zéro." +
+      "Elle est la somme des autres barres. Ce que l'État verse, ou percevait déjà dans cette situation, est au-dessous de zéro. Ce qu'il versait déjà est au-dessus." +
       (weighted ? "" : " La population n'a pas de poids : ce sont les totaux de ses lignes, et non ceux d'un pays."),
 
     whom: (year, by, then) => {
@@ -832,9 +837,11 @@ export const fr: Texts = {
     outside: (share) => `Les cas les plus extrêmes, ${share} de l'ensemble, sont hors du cadre.`,
     noGroupRange: "Il n'y a pas de fourchette par groupe : elle n'est calculée que par dixième.",
     fewRows: (most, few, all) =>
-      `Groupes de moins de ${most} lignes de la population : ${few} sur ${all}. Leurs chiffres sont fragiles, et le tableau dit lesquels.`,
-    furtherApart: (column, lowest, highest) =>
-      `L'écart entre ménages est plus grand selon « ${column} » que selon le dixième : de ${lowest} à ${highest} en moyenne.`,
+      `Groupes de moins de ${most} lignes de la population : ${few} sur ${all}. Une ligne est un ménage, ou plusieurs ménages semblables. ` +
+      "Les chiffres de ces groupes sont fragiles, et le tableau dit lesquels.",
+    blackLine: "Le trait noir est la fourchette : du résultat le plus bas au plus élevé quand une hypothèse change.",
+    dependsMore: (column, lowest, highest) =>
+      `L'effet varie davantage selon « ${column} » que selon le dixième : de ${lowest} à ${highest} en moyenne.`,
     seeIt: "Le voir",
     alone: "Cette population n'a qu'une ligne par groupe : elle ne permet pas de voir les écarts à l'intérieur d'un groupe.",
 
@@ -850,6 +857,8 @@ export const fr: Texts = {
     aidChange: "Variation",
     aidShare: "Part de l'aide de l'année",
     ofAll: "Part des ménages",
+    losing: "Ménages dont le revenu baisse",
+    many: (count) => `${count} ménages`,
     lose: "Le revenu baisse",
     same: "Le revenu ne change pas",
     gain: "Le revenu augmente",
@@ -869,10 +878,6 @@ export const fr: Texts = {
     losesBetween: (low, high) => `Perte de ${low} à moins de ${high}`,
     gainsBetween: (low, high) => `Gain de ${low} à moins de ${high}`,
     received: "Payé par les ménages",
-    givenBack: "Rendu aux ménages",
-    alreadyPaid: (under) => `Déjà payé ${under}`,
-    alreadyGiven: (under) => `Déjà versé aux ménages ${under}`,
-    aid: "Aides de l'État pour ce qu'ils choisissent",
     change: "Variation du budget de l'État",
   },
 
@@ -881,7 +886,7 @@ export const fr: Texts = {
     table: "Écart avec la première simulation",
     notPossible: (why) => `Ces simulations ne peuvent pas être comparées. ${why}.`,
     otherStart: (starts) =>
-      `Ces simulations n'ont pas le même point de départ : leurs effets ne peuvent pas être comparés. ${starts}. Relancez-les avec le même.`,
+      `Ces simulations n'ont pas le même point de départ : leurs effets ne peuvent pas être comparés. ${starts}. Relancez-les par rapport à la loi actuelle.`,
     start: (run, point) => `${run} est mesurée par rapport à ${point}`,
     point: (point, rate) => `${point} (${rate} par tonne)`,
     otherUnits: "Une réforme de l'impôt sur le revenu et une taxe carbone ne se comparent pas : l'une porte sur des foyers fiscaux, l'autre sur des ménages.",

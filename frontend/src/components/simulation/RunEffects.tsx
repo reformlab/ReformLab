@@ -7,6 +7,7 @@ import { getEffects, getSensitivity } from "@/api/indicators";
 import type { EffectsResponse, Policy, SensitivityResponse } from "@/api/types";
 import {
   endsOf,
+  paymentsText,
   type RangeColumn,
   rangeOf,
   rangeText,
@@ -27,14 +28,12 @@ import { Select } from "@/components/ui/select";
 import { say, t } from "@/language";
 import { reasonOf } from "@/utils/errors";
 import { formatCount, formatExact, formatNumber, formatPercent, formatTotal } from "@/utils/formatters";
-import { isAid } from "@/utils/decisions";
 import { kindsOf, onlyAids } from "@/utils/policies";
 
 /** One of the figures at the top. */
 interface KeyFigure {
   label: string;
-  /** What gives its range, or null when it has none. */
-  column: RangeColumn | null;
+  column: RangeColumn;
   value: number;
   format: (value: number) => string;
 }
@@ -81,8 +80,8 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
   const { data, metadata } = effects;
   const words = wordsOf(metadata);
   const reform = metadata.compared_with === "tax_law";
-  const { tax, voucher } = kindsOf(metadata.policy_types);
   const aids = onlyAids([metadata]);
+  const { tax, onlyTax, voucher } = kindsOf(metadata.policy_types);
   const takeUp = metadata.energy_voucher?.take_up;
   const years = [...new Set(data.year)];
   const year = chosenYear !== null && years.includes(chosenYear) ? chosenYear : years[0];
@@ -94,8 +93,7 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
   const tenths = ofYear.filter((row) => row.group !== 0);
   const sorted = t.sorted[metadata.tenths_by];
   const households = data.households[first];
-  const [revenue, spending, entitled] = [data.revenue[first], data.spending[first], data.entitled?.[first] ?? null];
-  const rangeAt = (name: RangeColumn | null) => (name === null ? null : rangeOf(sensitivity, name, year));
+  const [revenue, entitled] = [data.revenue[first], data.entitled?.[first] ?? null];
   const budget = metadata.compared_with !== "none" && metadata.weighted ? data.budget[first] : null;
   const average: KeyFigure[] = everyone
     ? [{ label: words.everyone, column: "mean_effect_d0", value: everyone.effect, format: signed }]
@@ -112,7 +110,7 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
       label: metadata.weighted ? words.tax : words.taxOfFile,
       column: "revenue" as const, value: revenue, format: formatTotal,
     }]),
-    ...(voucher && spending !== null ? [{ label: t.voucher.cost, column: "spending" as const, value: spending, format: formatTotal }] : []),
+    ...paymentsText(metadata.payments).map((line) => ({ ...line, value: data[line.column][first] ?? 0, format: formatTotal })),
     ...(budget === null ? [] : [{
       label: words.budget, column: "budget" as const, value: budget, format: signedTotal,
     }]),
@@ -166,7 +164,7 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
             key={label}
             label={label}
             value={format(value)}
-            about={i === 0 && !sensitivity && !noRange ? words.loadingRange : rangeText(rangeAt(name), format)}
+            about={i === 0 && !sensitivity && !noRange ? words.loadingRange : rangeText(rangeOf(sensitivity, name, year), format)}
           />
         ))}
         {reform ? ([
@@ -188,7 +186,7 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
           {words.official(formatTotal(official.amount, 2), formatPercent(Math.abs(official.gap)), official.gap > 0, outside)}{" "}
           <Source text={official.source} />
         </p>
-      ) : reform || voucher || metadata.policy_types.some((policy_type) => isAid({ policy_type })) ? <p className="text-xs font-medium text-amber-800">{words.notVerified}</p> : null}
+      ) : onlyTax ? null : <p className="text-xs font-medium text-amber-800">{words.notVerified}</p>}
       {takeUp ? (
         <p className="text-xs text-slate-700">{say(takeUp.text)} (<Source text={takeUp.source} />)</p>
       ) : null}
@@ -251,8 +249,8 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
             </thead>
             <tbody>
               {ranged.map(({ label, column: name, format }) => {
-                const range = rangeAt(name);
-                const inputs = name && endsOf(sensitivity, name, year);
+                const range = rangeOf(sensitivity, name, year);
+                const inputs = endsOf(sensitivity, name, year);
                 return range && inputs ? (
                   <tr key={label} className="border-t border-slate-100 align-top text-slate-700">
                     <th className="py-1 font-normal">{label}</th>
@@ -274,9 +272,11 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
                   <span className="text-slate-700">
                     {say(sensitivity.data.label[i])} <span className="text-slate-500">(<Source text={say(sensitivity.data.source[i])} />)</span>
                   </span>
-                  <span className="shrink-0 tabular-nums">{tax || reform || aids
-                    ? formatTotal(tax ? sensitivity.data.revenue[i] : -sensitivity.data.budget[i])
-                    : formatCount(sensitivity.data.entitled_households[i] ?? 0)}</span>
+                  <span className="shrink-0 tabular-nums">{
+                    tax ? formatTotal(sensitivity.data.revenue[i])
+                      : reform || aids ? formatTotal(-sensitivity.data.budget[i])
+                        : voucher ? formatCount(sensitivity.data.entitled_households[i] ?? 0) : signedTotal(sensitivity.data.budget[i])
+                  }</span>
                 </li>
               ) : null
             ))}

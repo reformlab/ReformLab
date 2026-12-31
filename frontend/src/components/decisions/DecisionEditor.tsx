@@ -25,7 +25,7 @@ import { cn } from "@/lib/utils";
 import { eachDecision } from "@/utils/decisions";
 import { describeError } from "@/utils/errors";
 import {
-  behind, copyOf, type Draft, emptyDecision, type End, type Field, FIELDS, followedBy, freeId, isComplete, ownColumns, rangeEnd,
+  behind, copyOf, type Draft, emptyDecision, type End, type Field, FIELDS, freeId, isComplete, ownColumns, rangeEnd, takenBefore,
   readDecision, sent, withField, withNamedOption, withOption, withoutOption, withRangeEnd, withValue, type WrittenValue,
 } from "@/utils/written-decision";
 
@@ -69,7 +69,7 @@ export function DecisionEditor({ start, onKeep, onClose }: DecisionEditorProps) 
     start === null ? emptyDecision(newId) : "own" in start ? start.own : copyOf(start.copy, freeId(start.copy.id, decisions))
   ));
   const [notAFile, setNotAFile] = useState(false);
-  const before = followedBy(draft, others).map(({ id }) => scenario.ownDecisions.find((own) => own.id === id) as Draft | undefined ?? id);
+  const before = takenBefore(draft, others.map(({ written }) => written)).map((id) => scenario.ownDecisions.find((own) => own.id === id) as Draft | undefined ?? id);
   const { read, problem, checking } = useCheck(draft, before);
 
   function startFrom(next: string) {

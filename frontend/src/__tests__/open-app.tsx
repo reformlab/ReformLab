@@ -16,8 +16,8 @@ import { loadScenario } from "@/utils/storage";
 import { mockPopulation, text } from "./mock-library";
 
 /**
- * What the server answers to "GET /api/results": a value, or a function when it changes or comes late. The name of a
- * request can end with what it asks about a run: `POST /api/views {"view":"budget","by":[],"year":2026}`.
+ * What the server answers to "GET /api/results": a value, or a function of what is sent when it changes or comes late.
+ * The name of a request can end with what it asks about a run: `POST /api/views {"view":"budget","by":[],"year":2026}`.
  */
 type Answers = Record<string, unknown>;
 
@@ -50,6 +50,7 @@ beforeEach(() => {
   answers = {
     "GET /api/health": {},
     "GET /api/templates": { templates: [] },
+    "GET /api/decisions": { decisions: [] },
     "GET /api/populations": { populations: [mockPopulation()] },
     "GET /api/portfolios": [],
     "GET /api/results": [],
@@ -66,7 +67,7 @@ beforeEach(() => {
     // What the test forgot gets a 404, as an old server would give
     if (!(name in answers)) return Response.json({ detail: "None" }, { status: 404 });
     const value: unknown = answers[name];
-    const answered: unknown = typeof value === "function" ? await value() : value;
+    const answered: unknown = typeof value === "function" ? await value(body) : value;
     return answered instanceof Response ? answered : Response.json(answered ?? null);
   }));
 });
@@ -86,7 +87,7 @@ export const click = async (name: string | RegExp) => { await userEvent.click(aw
 export const sentTo = (request: string) => sent.filter((one) => one.request === request).map((one) => one.body);
 
 /** What a run would send to the server now. */
-export const simulated = () => runRequest(loadScenario()!);
+export const simulated = () => runRequest(loadScenario()!, [], []);
 /** "Tax A €44.6, Tax B €50" in the first year simulated. */
 export const ratesOf = (policies: Pick<Policy, "name" | "rate_schedule">[]) =>
   policies.map(({ name, rate_schedule }) => `${say(name)} €${rate_schedule[2026]}`).join(", ");

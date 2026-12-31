@@ -99,8 +99,8 @@ export function scenarioTitle(scenario: Scenario, templates: Template[]): string
 export const keptTitle = (scenario: Scenario, templates: Template[]): Written => both(() => scenarioTitle(scenario, templates));
 
 /** The decisions of a run as the server receives them: the user's own ones in full. */
-export function decisionsRequest({ policies, ownDecisions, settings }: Scenario): (string | WrittenDecision)[] {
-  return decidedIn(policies, settings.decisions).map((id) => ownDecisions.find((own) => own.id === id) ?? id);
+function decisionsRequest({ policies, ownDecisions, settings }: Scenario, decisions: Decision[]): (string | WrittenDecision)[] {
+  return decidedIn(policies, settings.decisions, decisions).map((id) => ownDecisions.find((own) => own.id === id) ?? id);
 }
 
 /** Where the policies are saved: in a set, with a scenario or nowhere. Opening something else then loses them. */
@@ -114,7 +114,7 @@ export function whereSaved(scenario: Scenario, saved: Scenario[]): { text: strin
   };
 }
 
-export function runRequest(scenario: Scenario, templates: Template[]): RunRequest {
+export function runRequest(scenario: Scenario, templates: Template[], decisions: Decision[]): RunRequest {
   const { policies, populationId, settings } = scenario;
   return {
     portfolio_name: keptTitle(scenario, templates),
@@ -123,7 +123,7 @@ export function runRequest(scenario: Scenario, templates: Template[]): RunReques
     end_year: settings.endYear,
     population_id: populationId,
     compare_with: settings.compareWith,
-    decisions: decisionsRequest(scenario),
+    decisions: decisionsRequest(scenario, decisions),
     keep: settings.keep,
     group_by: settings.keep === "groups" ? settings.groupBy : [],
   };
@@ -165,7 +165,7 @@ export function whyNotThisPopulation(
 ): string | null {
   const population = populations.find(({ id }) => id === populationId);
   if (!population) return null;
-  return whyNotOn(population, policies) ?? whyNotTaken(decidedIn(policies, []), populationId, populations, decisions);
+  return whyNotOn(population, policies) ?? whyNotTaken(decidedIn(policies, [], decisions), populationId, populations, decisions);
 }
 
 /** Why households of this population cannot take one of these decisions, or null. */
@@ -182,7 +182,7 @@ function whyNotTaken(ids: string[], populationId: string, populations: Populatio
 export function whyNoRun(scenario: Scenario, known: Known): string[] {
   const { policies, populationId, settings } = scenario;
   const { startYear, endYear, compareWith, keep, groupBy } = settings;
-  const taken = decidedIn(policies, settings.decisions);
+  const taken = decidedIn(policies, settings.decisions, known.decisions);
   const late = taken.map((id) => findDecision(id, known.decisions, populationId))
     .filter((decision) => decision && decision.first_year !== null && startYear < decision.first_year);
   const unsuited = whyNotThisPopulation(policies, populationId, known.populations, known.decisions);

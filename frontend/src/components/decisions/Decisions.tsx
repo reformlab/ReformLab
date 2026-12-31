@@ -20,7 +20,7 @@ import { say, t } from "@/language";
 import { type AidChanges, changeable, decidedIn, decisionOf, eachDecision, isAid, optionText, uncapital, whyNotDecided } from "@/utils/decisions";
 import { changesOf, policyFromTemplate } from "@/utils/policies";
 import { saveFile } from "@/utils/save-file";
-import type { Draft } from "@/utils/written-decision";
+import { type Draft, takenBefore } from "@/utils/written-decision";
 
 export function Decisions() {
   const { scenario, decisions, populations, changeScenario } = useAppState();
@@ -28,6 +28,8 @@ export function Decisions() {
   const [writing, setWriting] = useState<{ start: { own: Draft } | { copy: Decision } | null } | null>(null);
 
   const known = eachDecision(decisions, populationId);
+  const taken = decidedIn(policies, settings.decisions, decisions);
+  const all = known.map(({ written }) => written);
   const able = (decision: Decision) => whyNotDecided(decision, populationId, populations) === null;
   const turnOn = (id: string, on: boolean) => {
     changeScenario({ settings: { ...settings, decisions: on ? [...settings.decisions, id] : settings.decisions.filter((other) => other !== id) } });
@@ -61,7 +63,8 @@ export function Decisions() {
                 settings: { ...settings, decisions: settings.decisions.filter((id) => id !== decision.id) },
               });
             }}
-            taken={decidedIn(policies, settings.decisions).includes(decision.id)}
+            taken={taken.includes(decision.id)}
+            follower={known.find(({ id, written }) => taken.includes(id) && takenBefore(written, all).includes(decision.id))}
             aid={policies.find((policy) => isAid(policy) && decisionOf(policy) === decision.id)}
           />
         ))}
@@ -80,16 +83,17 @@ interface DecisionLineProps {
   decision: Decision;
   /** What the user wrote, when it is theirs. */
   own: Draft | undefined;
-  /** Whether the user turned it on, and whether it is on: an aid also does it. */
+  /** Whether the user turned it on, and whether it is on: an aid also does it, and a decision that follows it. */
   on: boolean;
   taken: boolean;
   aid: Policy | undefined;
+  follower: Decision | undefined;
   onTurn: (on: boolean) => void;
   onWrite: (start: { own: Draft } | { copy: Decision }) => void;
   onDelete: () => void;
 }
 
-function DecisionLine({ decision, own, on, taken, aid, onTurn, onWrite, onDelete }: DecisionLineProps) {
+function DecisionLine({ decision, own, on, taken, aid, follower, onTurn, onWrite, onDelete }: DecisionLineProps) {
   const { scenario: { policies, populationId }, templates, populations, changeScenario, navigateTo } = useAppState();
   const start = templates.find((template) => template.decision?.id === decision.id);
   const name = say(decision.name);
@@ -98,13 +102,14 @@ function DecisionLine({ decision, own, on, taken, aid, onTurn, onWrite, onDelete
   return (
     <li className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 text-xs">
       <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
-        <Checkbox id={box} className="mt-0.5" checked={taken} disabled={aid !== undefined || (impossible !== null && !on)} aria-describedby={`${box}-text`}
+        <Checkbox id={box} className="mt-0.5" checked={taken} disabled={aid !== undefined || follower !== undefined || (impossible !== null && !on)} aria-describedby={`${box}-text`}
           onChange={(event) => { onTurn(event.target.checked); }} />
         <div id={`${box}-text`} className="min-w-0 flex-1 space-y-0.5 text-slate-600">
           <label htmlFor={box} className="text-sm font-medium text-slate-900">{name}</label>
           <p>{t.decisions.who(uncapital(say(decision.who)))}</p>
           <p>{t.decisions.between(decision.options.map(optionText).join(" / "))}</p>
           {impossible ? <p className="text-amber-800">{impossible}</p> : null}
+          {follower ? <p className="text-slate-900">{t.decisions.followedBy(say(follower.name))}</p> : null}
           {aid ? (
             <p className="text-slate-900">
               {t.decisions.byAnAid}.{" "}

@@ -35,8 +35,9 @@ export const isTaxReform = (policies: Pick<Policy, "policy_type">[]): boolean =>
   policies.some(({ policy_type }) => policy_type === TAX_REFORM);
 
 /** Which results of its own a run has: the tax that households pay, those who are entitled to a voucher. */
-export const kindsOf = (types: string[]): { tax: boolean; voucher: boolean } => ({
+export const kindsOf = (types: string[]): { tax: boolean; onlyTax: boolean; voucher: boolean } => ({
   tax: types.includes("carbon_tax"),
+  onlyTax: types.every((type) => type === "carbon_tax"),
   voucher: types.includes("energy_voucher"),
 });
 
@@ -166,10 +167,10 @@ export const missingRates = (policy: Policy, years: Years): number[] =>
 
 /**
  * "€44.6 per tonne", or "€44.6 to €65 per tonne" when this changes over the years simulated. "amounts × 2" for a policy
- * whose amounts are in its parameters.
+ * whose amounts are in its parameters. Without years, it is about all those of the policy.
  */
-export function rateText(policy: Policy, years: Years): string {
-  const rates = yearsOf(years).flatMap((year) => policy.rate_schedule[year] ?? []);
+export function rateText(policy: Policy, years: Years | null): string {
+  const rates = years ? yearsOf(years).flatMap((year) => policy.rate_schedule[year] ?? []) : Object.values(policy.rate_schedule);
   if (rates.length === 0) return t.policies.noRate;
   const tax = policy.policy_type === "carbon_tax";
   const [low, high] = [Math.min(...rates), Math.max(...rates)].map((rate) => (tax ? formatRate(rate) : formatExact(rate)));
@@ -190,7 +191,7 @@ export const fuelsText = (fuels: readonly Fuel[]): string => listText(fuels.map(
  * €1,000". Fuels are only named when some are left out. The values changed in the law, or in a decision, are named when
  * `templates` say what they are: a reform of the income tax is these values, one by one.
  */
-export const policiesValues = (policies: Policy[], years: Years, templates: Template[] = []): string[] =>
+export const policiesValues = (policies: Policy[], years: Years | null, templates: Template[] = []): string[] =>
   policies.flatMap((policy) => {
     if (isAid(policy)) {
       const decision = decisionIn(policy, templates);
@@ -207,7 +208,7 @@ export const policiesValues = (policies: Policy[], years: Years, templates: Temp
     ].join(" · ")];
   });
 
-export const policiesText = (policies: Policy[], years: Years, templates: Template[] = []): string =>
+export const policiesText = (policies: Policy[], years: Years | null, templates: Template[] = []): string =>
   policiesValues(policies, years, templates).join(isTaxReform(policies) ? " · " : " + ");
 
 /** "Carbon tax" from "carbon tax". */

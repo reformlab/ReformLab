@@ -12,6 +12,8 @@ import { beforeEach, expect, it } from "vitest";
 
 import { mockPolicy, mockRun, text } from "../mock-library";
 import serverAnswers from "../fixtures/server-answers.json";
+import paidBackAnswers from "../fixtures/tax-paid-back-answers.json";
+import paidBackAndVoucherAnswers from "../fixtures/tax-paid-back-and-voucher-answers.json";
 import voucherAnswers from "../fixtures/voucher-answers.json";
 import voucherRun from "../fixtures/voucher-run.json";
 import { answer, button, click, openApp, sentTo, simulated } from "../open-app";
@@ -25,6 +27,17 @@ const add = async () => {
   await openApp("#policies");
   await click("Energy voucher");
   await click(`Add ${VOUCHER}`);
+};
+
+const look = async (view: string) => { await userEvent.selectOptions(screen.getByLabelText("Look at"), view); };
+/** The lines of the table under the chart. */
+const figures = () => within(screen.getByRole("figure")).getAllByRole("row").slice(1).map((row) => [...row.children].map((cell) => cell.textContent));
+/** The bars of the State budget and their amounts, without their ranges. */
+const bars = async () => {
+  await screen.findByRole("heading", { name: /^What does the State receive/ });
+  if (screen.queryByRole("button", { name: "Show the figures" })) await click("Show the figures");
+  const names = within(screen.getByRole("figure")).getAllByRole("columnheader").map((cell) => cell.textContent ?? "");
+  return names.flatMap((name, i) => (/^(Year|Lowest|Highest)/.test(name) ? [] : [[name, figures()[0][i]]]));
 };
 
 beforeEach(() => { answer({ ...serverAnswers, "GET /api/results": [] }); });
@@ -48,7 +61,6 @@ it("a user doubles the voucher and reads who is entitled, what it costs, and wha
   expect(said).toHaveTextContent("Compared with today's law, the same in every year simulated: the energy voucher of 2025. The policies replace it.");
   expect(said).toHaveTextContent("Cost of the vouchers€1.5 bnfrom €1.3 bn to €1.6 bn");
   expect(said).toHaveTextContent("Change in the State budget-€765 M");
-  expect(said).toHaveTextContent("Households entitled to the voucher5.1 million");
   expect(said).toHaveTextContent("Not verified: ReformLab has no official costing to compare this result with.");
   expect(said).toHaveTextContent("The State sent 4.2 million vouchers in 2025, for 632 million EUR");
   expect(said).toHaveTextContent("Households of tenth 2 entitled to the energy voucher in 2021: 73.4 here, 59.9 published");
@@ -56,10 +68,12 @@ it("a user doubles the voucher and reads who is entitled, what it costs, and wha
   expect(said).not.toHaveTextContent("24.6 published");
   // Who is entitled and who loses, that an average hides
   await click("Show the figures");
-  const [names, ...tenths] = within(screen.getAllByRole("table")[0]).getAllByRole("row").slice(0, 4).map((row) =>
-    [...row.children].map((cell) => cell.textContent));
-  const shares = ["Entitled to the voucher", "Income falls"].map((name) => names.indexOf(name));
-  expect(tenths.map((row) => shares.map((i) => row[i]))).toEqual([["99%", "0%"], ["61%", "0%"], ["11%", "0%"]]);
+  const columns = screen.getAllByRole("columnheader").map((cell) => cell.textContent);
+  const shares = ["Entitled to the voucher", "Lose income"].map((name) => figures().slice(0, 3).map((row) => row[columns.indexOf(name)]));
+  expect(shares).toEqual([["99%", "61%", "11%"], ["0%", "0%", "0%"]]);
+  // Today's vouchers are what the State stops paying
+  await look("State budget");
+  expect(await bars()).toEqual([["Cost of the vouchers", "-€1.5 bn"], ["Replaced: the energy voucher of 2025", "+€765 M"], ["Change in the State budget", "-€765 M"]]);
   // The words of a carbon tax: this run has none
   expect(said.textContent?.match(/VAT|€0 per tonne|Tax paid/gi)).toBeNull();
 });
@@ -71,6 +85,64 @@ it("the results say what a move of a ceiling is worth, when the run moves one", 
   answer({ ...voucherAnswers, "GET /api/results": [mockRun()], "POST /api/indicators/effects": moved });
   await openApp("#results/run-1");
   expect(await screen.findByText("A move of less than 50 EUR means nothing.")).toBeInTheDocument();
+});
+
+const [EFFECTS, RANGE] = ["POST /api/indicators/effects", "POST /api/indicators/sensitivity"] as const;
+/** The figures at the top of a run, by name. */
+const figure = (name: string) => screen.getAllByText(name)[0].parentElement?.textContent;
+
+it("what a tax gives back is not in the cost of the vouchers", async () => {
+  // The screen asks for the range of a run once: each run of these tests has its own number
+  answer({ ...paidBackAndVoucherAnswers, "GET /api/results": [mockRun({ run_id: "both" })] });
+  const { unmount } = await openApp("#results/both");
+  await waitFor(() => { expect(figure("Cost of the vouchers")).toMatch(/^Cost of the vouchers€765 M\s*from €656 M\s+to €816 M$/); });
+  expect(figure("Carbon tax given back to households")).toMatch(/€10\.7 bnfrom €10\.\d bn\s+to €11\.\d bn$/);
+  expect(figure("Paid to households")).toMatch(/€11\.5 bnfrom €11\.\d bn\s+to €12\.\d bn$/);
+  // One bar for each flow, and they add up: 10.7 - 10.7 - 0.8 - 4.0 = -4.8
+  await look("State budget");
+  expect(await bars()).toEqual([
+    ["Paid by households", "+€10.7 bn"], ["Carbon tax given back to households", "-€10.7 bn"], ["Cost of the vouchers", "-€765 M"],
+    ["Replaced: the carbon tax already in fuel prices", "-€4.8 bn"], ["Replaced: the energy voucher of 2025", "+€765 M"], ["Change in the State budget", "-€4.8 bn"],
+  ]);
+  expect(figures()[0]).toEqual(expect.arrayContaining(["-€816 M", "-€656 M"]));
+  unmount();
+
+  // One policy pays: its line says it all
+  answer({ ...paidBackAnswers, "GET /api/results": [mockRun({ run_id: "tax" })] });
+  await openApp("#results/tax");
+  expect((await screen.findAllByText("Carbon tax given back to households")).length).toBeGreaterThan(0);
+  expect(screen.queryByText("Paid to households")).not.toBeInTheDocument();
+  await look("State budget");
+  expect((await bars()).map(([name]) => name)).toEqual(["Paid by households", "Carbon tax given back to households", "Replaced: the carbon tax already in fuel prices", "Change in the State budget"]);
+  expect(screen.queryByText("Cost of the vouchers")).not.toBeInTheDocument();
+});
+
+it("the chart warns that who is entitled by heating is not a result", async () => {
+  answer({ ...voucherAnswers, "GET /api/results": [mockRun()] });
+  await openApp("#results/run-1");
+  const warning = /do not conclude on who is entitled to it in these groups/;
+  await screen.findByRole("heading", { name: /^Who gains/ });
+  expect(screen.queryByText(warning)).not.toBeInTheDocument();
+  await userEvent.selectOptions(screen.getByLabelText("By"), "Fuel of the heating");
+  expect(await screen.findByText(warning)).toBeInTheDocument();
+});
+
+it("a tax paid back with and without a voucher: only one of them pays for vouchers", async () => {
+  const of = (request: typeof EFFECTS | typeof RANGE) => (body: { run_id: string }) =>
+    (body.run_id === "without" ? paidBackAnswers : paidBackAndVoucherAnswers)[request];
+  answer({
+    "GET /api/results": [mockRun({ run_id: "without", portfolio_name: "Without" }), mockRun({ run_id: "with", portfolio_name: "With" })],
+    [EFFECTS]: of(EFFECTS), [RANGE]: of(RANGE),
+  });
+  await openApp("#results");
+  for (const box of await screen.findAllByRole("checkbox")) await userEvent.click(box);
+  const line = (name: string) => within(screen.getByRole("cell", { name }).closest("tr")!).getAllByRole("cell").slice(1, 3).map((cell) => cell.textContent?.replace("\n", " "));
+  expect((await screen.findAllByRole("cell", { name: "Cost of the vouchers" })).length).toBe(1);
+  expect(line("Cost of the vouchers")).toEqual(["—", "€765 Mfrom €656 M to €816 M"]);
+  const [without, both] = line("Carbon tax given back to households");
+  expect(without).toMatch(/^€10\.7 bn/);
+  expect(both).toBe(without);
+  expect(line("Paid to households").map((text) => text?.slice(0, 8))).toEqual(["€10.7 bn", "€11.5 bn"]);
 });
 
 it("a ceiling is changed by hand, is told in words, and one click puts back the law", async () => {

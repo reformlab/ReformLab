@@ -57,9 +57,7 @@ class ResultCache:
         with self._lock:
             self._cache.pop(run_id, None)
 
-    def get_or_load(
-        self, run_id: str, store: ResultStore
-    ) -> SimulationResult | None:
+    def get_or_load(self, run_id: str, store: ResultStore) -> SimulationResult | None:
         """Return cached result or load from disk on cache miss.
 
         Checks cache first. On miss, calls store.load_from_disk(), stores the
@@ -130,8 +128,10 @@ def result_of(run_id: str, cache: ResultCache, store: ResultStore) -> Simulation
     """Return the results of a run, or answer 409 when it has none, or when an older version saved them."""
     from reformlab.interfaces.errors import RUN_AGAIN
     from reformlab.server.result_store import VERSION
+    from reformlab.templates.household_policies import POLICIES
 
-    if metadata_of(run_id, store).version != VERSION:
+    metadata = metadata_of(run_id, store)
+    if metadata.version != VERSION:
         raise Refusal(
             Text(
                 "The results of this run cannot be used",
@@ -144,6 +144,12 @@ def result_of(run_id: str, cache: ResultCache, store: ResultStore) -> Simulation
             RUN_AGAIN,
             status_code=409,
         )
+    try:
+        known = {policy["policy_type"] for policy in metadata.policies} <= POLICIES.keys()
+    except (TypeError, KeyError):  # a damaged record
+        known = False
+    if not known:  # such as a type of policy that this version no longer has
+        raise unreadable()
     result = cache.get_or_load(run_id, store)
     if result is None or result.kept is None:
         raise Refusal(

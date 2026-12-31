@@ -50,10 +50,12 @@ const effects: EffectsResponse = {
     policy_types: ["carbon_tax"],
     policy_names: ["carbon tax"],
     law_names: ["the carbon tax already in fuel prices"],
+    payments: [],
     compared_with: "current_law",
     energy_voucher: null,
     current_law_rate: 44.6,
     investment_decisions: false,
+    aid_paid_by: {},
     tenths_by: "income",
     keep: "households",
     group_columns: [],
@@ -120,27 +122,19 @@ describe("RunEffects", () => {
     expect(screen.getByText("+€3.2 bn", { selector: "p" })).toBeInTheDocument();
   });
 
-  it("says what an aid costs, who pays it, and what is given and taken without changing a choice", async () => {
-    const all = (value: number) => effects.data.year.map(() => value);
-    const aid = { aid_cost: all(107e6), aid_cost_lowest: all(104e6), aid_cost_highest: all(111e6), aid_windfall: all(102e6) };
-    const others = {
-      aid_cost_energy_suppliers: all(-12e6), aid_cost_energy_suppliers_lowest: all(-15e6),
-      aid_cost_energy_suppliers_highest: all(-9e6), aid_windfall_energy_suppliers: all(21e6),
-      aid_withdrawn: all(0), aid_withdrawn_energy_suppliers: all(34e6),
+  it("says what a policy that nobody foresaw pays, without a word of the carbon tax", async () => {
+    const payments = [{ column: "paid_rent_aid" as const, name: text("Rent aid paid") }];
+    const metadata = {
+      ...effects.metadata, policy_types: ["rent_aid"], policy_names: ["rent aid"], law_names: ["the rent aid of today"], payments, current_law_rate: null,
     };
-    vi.mocked(getEffects).mockResolvedValue({ ...effects, data: { ...effects.data, ...aid, ...others } });
-    render(page());
-    expect(await screen.findByText(
-      "Aid from the State for what households choose: +€107 M in 2026, from +€104 M to +€111 M. " +
-      "Up to €102 M more goes to households that would choose the same in the same year without this policy. " +
-      "The rest of the cost comes from households whose choice changes.",
-    )).toBeInTheDocument();
-    expect(screen.getByText(
-      "Aid from energy suppliers, outside the State budget, for what households choose: -€12 M in 2026, from -€15 M to -€9 M. " +
-      "Up to €21 M more goes to households that would choose the same in the same year without this policy. " +
-      "Up to €34 M is taken from households that still choose the same in the same year. " +
-      "The rest of the cost comes from households whose choice changes.",
-    )).toBeInTheDocument();
+    const none = effects.data.year.map(() => null);
+    vi.mocked(getEffects).mockResolvedValue({ data: { ...effects.data, revenue: none, paid_rent_aid: none.map(() => 2.1e9) }, metadata });
+    vi.mocked(getSensitivity).mockResolvedValue({ ...sensitivity, data: { ...sensitivity.data, paid_rent_aid: [2.1e9, 1.7e9, 2.1e9, 1.7e9] } });
+    const { container } = render(<RunEffects runId="run-1" policies={[]} source="" limited={false} />);
+    await waitFor(async () => { expect(await figure("Rent aid paid")).toHaveTextContent("Rent aid paid€2.1 bnfrom €1.7 bn to €2.1 bn"); });
+    expect(screen.getByText("Change in the State budget with each input")).toBeInTheDocument();
+    expect(screen.getByText(/^Not verified/)).toBeInTheDocument();
+    expect(container.textContent?.match(/VAT|who pays|carbon|tax paid|voucher|paid to households/gi)).toBeNull();
   });
 
   it("says when it starts from no carbon tax", async () => {
@@ -166,7 +160,7 @@ describe("RunEffects", () => {
     const { losers, ...others } = { ...effects.data, losers: effects.data.losers.map(() => 82_000), mean_loss: effects.data.losers.map(() => 44) };
     const reform = {
       data: { ...others, losers },
-      metadata: { ...effects.metadata, compared_with: "tax_law" as const, unit: "tax_household" as const, current_law_rate: null },
+      metadata: { ...effects.metadata, policy_types: ["tax_benefit"], compared_with: "tax_law" as const, unit: "tax_household" as const, current_law_rate: null },
     };
     vi.mocked(getEffects).mockResolvedValue(reform);
     const { unmount } = render(page());
