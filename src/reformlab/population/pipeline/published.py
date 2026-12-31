@@ -156,7 +156,9 @@ def meant(name: str, known: Collection[str]) -> Text:
     return Text(f". Did you mean '{close[0]}'?", f". Est-ce « {close[0]} » ?") if close else Text.same("")
 
 
-def read_published(path: Path, adds: str, known: Collection[str], *, mean: bool = False) -> PublishedTable:
+def read_published(
+    path: Path, adds: str, known: Collection[str], *, mean: bool = False, later: Collection[str] = ()
+) -> PublishedTable:
     """Read a table that gives ``adds`` to households whose columns are ``known``.
 
     Args:
@@ -164,13 +166,23 @@ def read_published(path: Path, adds: str, known: Collection[str], *, mean: bool 
         adds: Name of the characteristic or amount that the table is read for.
         known: Columns that the households have so far.
         mean: Whether the table gives means, and not how many households are in each case.
+        later: What later steps give with this same table. If it counts, it is first read as a whole: homes by
+            income and by type gives the types alone, then the incomes of each type.
 
     Raises:
         PopulationError: If the table cannot be used. It says what to correct.
     """
     cells = _read(path)
-    number = _check_names(path.name, cells.column_names, adds, known, mean)
+    later = later if COUNT in cells.column_names else ()
+    alone = adds in cells.column_names and any(name not in cells.column_names for name in later)
+    left_out = {*later, *((LOW, HIGH) if alone else ())} & {*cells.column_names}
+    names = [name for name in cells.column_names if name not in left_out]
+    number = _check_names(path.name, names, adds, known, mean)
     _check_cells(path.name, cells, number)
+    if left_out:
+        kept = [name for name in names if name != number]
+        summed = cells.group_by(kept, use_threads=False).aggregate([(number, "sum")])
+        cells = summed.rename_columns([*kept, number])
     columns = {name: as_array(cells[name]) for name in cells.column_names}
     _check_words(path.name, columns)
     keys = {name: values for name, values in columns.items() if name not in (adds, number, LOW, HIGH)}

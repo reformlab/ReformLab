@@ -14,6 +14,7 @@ import numpy as np
 import pyarrow as pa
 
 from reformlab.data.weights import WEIGHT_COLUMN
+from reformlab.population.pipeline.add import Add
 from reformlab.population.pipeline.compare import Compared, closeness, compare
 from reformlab.population.pipeline.conditions import ALWAYS, Rule
 from reformlab.population.pipeline.description import Description
@@ -122,7 +123,11 @@ def build(
     words = {**description.names, **{one.name: one.label for one in description.assumptions}}
     homes = Households(description.folder, numbers | dict(change), words, (*ALWAYS, *description.rules))
     steps = []
+    given = [(step.name, step.tables) for _, step in description.steps if isinstance(step, Add)]
     for homes.now, step in (("start", description.start), *description.steps):
+        if isinstance(step, Add):
+            given.pop(0)
+            homes.later = {one: [name for name, some in given if one in some] for one in step.tables}
         try:
             steps.append(step.run(homes))
         except ValueError as exc:  # a condition that a column cannot meet

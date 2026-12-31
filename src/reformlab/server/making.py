@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import io
 import json
+import logging
 import os
 import subprocess
 import sys
@@ -25,9 +26,11 @@ from typing import Any
 
 import yaml
 
+from reformlab.population import pipeline
+from reformlab.population.library import Population
 from reformlab.population.pipeline.__main__ import REFUSED
 from reformlab.population.table import PopulationError
-from reformlab.text import Refusal, Text, number
+from reformlab.text import Text, number
 
 DESCRIPTION = "description.yaml"
 INPUTS = "inputs"  # beside the data of a population that was made here: its description and its tables
@@ -40,6 +43,7 @@ MOST_MEGABYTES = 2_000
 _DESCRIPTIONS = (".yaml", ".yml", ".json")
 
 _one_at_a_time = threading.Lock()
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -82,8 +86,8 @@ def read_sent(files: Iterable[tuple[str, bytes]]) -> Sent:
                      f"« {name} » n'est ni un tableau ni une description"),
                 Text("Send tables in CSV and one description in YAML. A survey in Parquet is read by the "
                      "command line only: here, save it as CSV",
-                     "Envoyez des tableaux en CSV et une description en YAML. Une enquête en Parquet n'est lue "
-                     "que par la ligne de commande : ici, enregistrez-la en CSV"),
+                     "Envoyez des tableaux en CSV et une description en YAML. Une enquête en Parquet n'est "
+                     "lue que par la ligne de commande : ici, enregistrez-la en CSV"),
             )  # fmt: skip
         held = tables if extension == ".csv" else descriptions
         if name in held:
@@ -114,8 +118,32 @@ def read_sent(files: Iterable[tuple[str, bytes]]) -> Sent:
     return Sent(text, description, tables)
 
 
-def read_folder(folder: Path) -> Sent:
-    """Read again the files that made a population of this server, or an example."""
+def example() -> Sent:
+    """Return the example that the screen, the assistant and the page of the documentation start from."""
+    return _read_folder(Path(pipeline.__file__).parent / "example")
+
+
+def has_inputs(population: Population) -> bool:
+    """Say whether a population was made here, so that it can be changed."""
+    return (population.data_path.parent / INPUTS / DESCRIPTION).is_file()
+
+
+def inputs_of(population: Population) -> Sent:
+    """Return the files that made a population of this server."""
+    if not has_inputs(population):
+        raise PopulationError(
+            Text(f"'{population.id}' cannot be changed here",
+                 f"« {population.id} » ne peut pas être modifiée ici"),
+            Text("It was not made from tables on this server",
+                 "Elle n'a pas été faite à partir de tableaux sur ce serveur"),
+            Text("Make a new population, or start from the example",
+                 "Fabriquez une nouvelle population, ou partez de l'exemple"),
+            status_code=404,
+        )  # fmt: skip
+    return _read_folder(population.data_path.parent / INPUTS)
+
+
+def _read_folder(folder: Path) -> Sent:
     return read_sent((path.name, path.read_bytes()) for path in sorted(folder.iterdir()) if path.is_file())
 
 
@@ -136,9 +164,9 @@ def _unzipped(name: str, content: bytes) -> Iterator[tuple[str, bytes]]:
         with zipfile.ZipFile(io.BytesIO(content)) as archive:
             left = MOST_BYTES
             for entry in archive.infolist():
-                path = PurePosixPath(entry.filename)
                 # What a computer adds by itself, such as __MACOSX/._persons.csv
-                if entry.is_dir() or any(part.startswith((".", "__")) for part in path.parts):
+                parts = [part for part in PurePosixPath(entry.filename).parts if part != ".."]
+                if entry.is_dir() or any(part.startswith((".", "__")) for part in parts):
                     continue
                 with archive.open(entry) as file:
                     held = file.read(left + 1)  # what the ZIP says of its size can be false
@@ -164,13 +192,15 @@ def _too_large() -> PopulationError:
     )  # fmt: skip
 
 
-class _Plain(yaml.SafeLoader):
+class _Plain(yaml.SafeLoader):  # type: ignore[misc]
     """Reads values and nothing else. A date stays as it is written."""
 
     def compose_node(self, parent: Any, index: Any) -> Any:
         if self.check_event(yaml.AliasEvent):  # a few of them can hold billions of values
             raise ValueError(
-                Text("it uses an alias, a word that starts with *", "il emploie un alias, un mot précédé de *")
+                Text(
+                    "it uses an alias, a word that starts with *", "il emploie un alias, un mot précédé de *"
+                )
             )
         return super().compose_node(parent, index)
 
@@ -235,7 +265,16 @@ def _check_rows(description: Mapping[str, Any]) -> None:
 
 def _run(description: Path, folder: Path, with_ranges: bool) -> None:
     """Start the command line, one at a time on this server. It gets none of the settings of the server."""
-    asked = ["-X", "utf8", "-P", "-m", "reformlab.population.pipeline", str(description), str(folder), "--json"]
+    asked = [
+        "-X",
+        "utf8",
+        "-P",
+        "-m",
+        "reformlab.population.pipeline",
+        str(description),
+        str(folder),
+        "--json",
+    ]
     if not with_ranges:
         asked.append("--without-ranges")
     if sys.platform == "linux":
@@ -271,19 +310,22 @@ def _run(description: Path, folder: Path, with_ranges: bool) -> None:
         _one_at_a_time.release()
     if done.returncode == REFUSED:
         words = json.loads(done.stderr.splitlines()[-1])
-        raise PopulationError(*(Text(**words[name]) for name in ("what", "why", "fix")))
+        what, why, fix = (Text(**words[name]) for name in ("what", "why", "fix"))
+        raise PopulationError(what, why, fix)
     if done.returncode:
-        reason = done.stderr.decode("utf-8", "replace").strip().splitlines()[-1:]
-        raise _Broken(" ".join(reason))
-
-
-class _Broken(RuntimeError):
-    """A mistake of ours, or a process that the system stopped: the log keeps the reason."""
+        said = done.stderr.decode("utf-8", "replace").strip()
+        logger.error("event=population_broken code=%s\n%s", done.returncode, said)
+        reason = Text.same((said.splitlines() or [f"code {done.returncode}"])[-1][:200])
+        raise PopulationError(
+            Text("This population could not be made", "Cette population n'a pas pu être faite"),
+            Text(f"ReformLab did not expect this: {reason.en}",
+                 f"ReformLab n'avait pas prévu ce cas : {reason.fr}"),
+            Text("Undo what you changed last, or make it with the command line, which says more",
+                 "Revenez sur votre dernier changement, ou employez la ligne de commande, qui en dit plus"),
+            status_code=500,
+        )  # fmt: skip
 
 
 def _wrong(why: Text, fix: Text, status_code: int = 422) -> PopulationError:
     what = Text("These files cannot make a population", "Ces fichiers ne peuvent pas faire une population")
     return PopulationError(what, why, fix, status_code)
-
-
-__all__ = ["DESCRIPTION", "INPUTS", "Refusal", "Sent", "made", "read_folder", "read_sent", "read_yaml"]

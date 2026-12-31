@@ -503,8 +503,12 @@ class _Intervals:
 
     @staticmethod
     def _curve(homes: Households, step: Add, whole: PublishedTable) -> Curve:
-        """Return the curve of all households, from the first table."""
-        if whole.keys:
+        """Return the curve of all households, from the first table. If it counts, its groups are added up."""
+        low, high, numbers = whole.low, whole.high, whole.numbers
+        if whole.counts:
+            (low, high), alike = np.unique(np.stack([low, high]), axis=1, return_inverse=True)
+            numbers = np.bincount(alike.ravel(), numbers)
+        if whole.keys and (not whole.counts or (low[1:] != high[:-1]).any()):
             groups = listed(list(whole.keys))
             homes.refuse(
                 Text(
@@ -518,8 +522,8 @@ class _Intervals:
                     "les limites",
                 ),
             )
-        order = np.argsort(whole.low)
-        low, high, under = whole.low[order], whole.high[order], np.cumsum(whole.numbers[order])
+        order = np.argsort(low)
+        low, high, under = low[order], high[order], np.cumsum(numbers[order])
         under = under / under[-1]
         amounts, shares = np.append(low[0], high), np.append(0.0, under)
         if step.shape == "logistic":  # it finds the two ends by itself

@@ -1,0 +1,76 @@
+id: my-region
+title: {en: "An invented region, 2024", fr: "Une région inventée, 2024"}
+description:
+  en: An example, with invented figures. Its households are made from six tables, and a seventh one checks them.
+  fr: Un exemple, aux chiffres inventés. Ses ménages sont faits à partir de six tableaux, et un septième les contrôle.
+years: [2024]
+
+# Each table is listed under the source that it comes from
+sources:
+- id: A
+  title: {en: "Invented figures: households in 2024", fr: "Chiffres inventés : les ménages en 2024"}
+  url: https://example.org/households
+  published: 2025-03-01
+  downloaded: 2026-12-31
+  licence: CC BY 4.0
+  tables: [persons.csv, tenure.csv, income.csv, heating.csv, cars.csv, gas.csv, persons_heating.csv]
+
+# Each number that the steps use, with its source, or the reason why it is supposed
+assumptions:
+- name: all_households
+  label: {en: Households of the region, fr: Ménages de la région}
+  value: 1800000
+  unit: {en: households, fr: ménages}
+  range: {en: "none, it is counted", fr: "aucune, c'est un comptage"}
+  source: {en: "A, table 1", fr: "A, tableau 1"}
+- name: income_and_heating
+  label: {en: "Link between income and heating", fr: "Lien entre le revenu et le chauffage"}
+  value: 0.2
+  unit: {en: from -1 to 1, fr: de -1 à 1}
+  range: [0, 0.4]
+  assumption:
+    en: No table shows both. Gas is supposed to be more frequent among the higher incomes.
+    fr: Aucun tableau ne montre les deux. On suppose le gaz plus fréquent chez les ménages aux revenus élevés.
+- name: oil_burnt
+  label: {en: Heating oil burnt at home, fr: Fioul brûlé dans les logements}
+  value: 480000000
+  unit: {en: litres per year, fr: litres par an}
+  range: [450000000, 500000000]
+  source: {en: "A, table 7", fr: "A, tableau 7"}
+- name: petrol_by_car
+  label: {en: Petrol burnt by car, fr: Essence brûlée par voiture}
+  value: 700
+  unit: {en: litres per year, fr: litres par an}
+  range: [600, 800]
+  assumption:
+    en: The tables do not give it. All the cars are supposed to run on petrol.
+    fr: Les tableaux ne le donnent pas. On suppose que toutes les voitures roulent à l'essence.
+
+start: {households: all_households, rows: 10000}
+
+steps:
+- {add: persons, tables: [persons.csv]}
+- {add: tenure, tables: [tenure.csv]}
+- {add: income, tables: [income.csv], shape: logistic}
+- {rank: income_fifth, of: income, into: 5}
+- add: heating
+  tables: [heating.csv]
+  link: {to: income, strength: income_and_heating, order: [electricity, oil, gas]}
+- {add: cars, tables: [cars.csv]}
+- {amount: energy_natural_gas, when: {heating: gas}, means: [gas.csv]}
+- {amount: energy_heating_fuel, when: {heating: oil}, total: oil_burnt}
+- {amount: energy_transport_fuel, multiply: [cars], by: petrol_by_car}
+- {check: heating, tables: [persons_heating.csv]}
+
+# What a person reads instead of the names of the columns, and of their words
+names:
+  persons: {en: Persons in the home, fr: Personnes du logement}
+  tenure: {en: Owner or tenant, fr: Propriétaire ou locataire}
+  income_fifth: {en: Fifth of income, fr: Cinquième de revenu}
+  heating: {en: Heating, fr: Chauffage}
+  cars: {en: Cars, fr: Voitures}
+values:
+  persons: {3: {en: 3 or more, fr: 3 ou plus}}
+  cars: {2: {en: 2 or more, fr: 2 ou plus}}
+  tenure: {owner: {en: owner, fr: propriétaire}, tenant: {en: tenant, fr: locataire}}
+  heating: {gas: {en: gas, fr: gaz}, oil: {en: oil, fr: fioul}, electricity: {en: electricity, fr: électricité}}

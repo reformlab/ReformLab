@@ -21,6 +21,7 @@ from reformlab.orchestrator.panel import meaning
 from reformlab.population.library import BUILD_AGAIN, RECIPE_FILE, Population, PopulationLibrary
 from reformlab.population.table import PopulationError, columns_by_name, columns_for, extension_of, read_table
 from reformlab.server.dependencies import get_adapter, get_population_library
+from reformlab.server.making import has_inputs
 from reformlab.server.models import (
     ColumnProfile,
     ColumnProfileCategorical,
@@ -58,7 +59,7 @@ def list_populations(
     items: list[PopulationLibraryItem] = []
     for population_id in library.ids():
         try:
-            items.append(_detail(library.find(population_id)))
+            items.append(detail(library.find(population_id)))
         except PopulationError as exc:
             items.append(
                 PopulationLibraryItem(
@@ -100,7 +101,7 @@ def upload_population(
                         status_code=413,
                     )
                 copy.write(chunk)
-        return _detail(library.add(path, name, check=_check_tax_households))
+        return detail(library.add(path, name, check=_check_tax_households))
 
 
 def _check_tax_households(households: pa.Table) -> None:
@@ -118,7 +119,7 @@ def describe_population(
     population_id: str, library: PopulationLibrary = Depends(get_population_library)
 ) -> PopulationDetailResponse:
     """Say where a population comes from: sources, steps, assumptions, checks and warnings."""
-    return _detail(library.find(population_id))
+    return detail(library.find(population_id))
 
 
 @router.delete("/{population_id}", status_code=204)
@@ -205,7 +206,8 @@ def crosstab_population(
     )
 
 
-def _detail(population: Population) -> PopulationDetailResponse:
+def detail(population: Population) -> PopulationDetailResponse:
+    """Say what a population is, with its whole recipe."""
     recipe = population.recipe
     checks = recipe.get("checks", [])
     try:
@@ -220,6 +222,7 @@ def _detail(population: Population) -> PopulationDetailResponse:
                 "unit": recipe["output"].get("unit", "household"),
                 "checks_passed": sum(1 for check in checks if check.get("passed")),
                 "checks_total": len(checks),
+                "can_be_changed": population.origin == "uploaded" and has_inputs(population),
             }
         )
     except (ValidationError, AttributeError, TypeError) as exc:
