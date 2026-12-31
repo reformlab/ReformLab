@@ -28,13 +28,14 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 10 quater | Plusieurs graphiques clairs pour un même résultat | Fait : sept vues, acceptées par le juge |
 | 10 quinquies | Serveur MCP, pour essayer beaucoup de combinaisons | Fait |
 | 11 | Aide à l'achat d'une voiture | Acceptée par le juge, puis recalculée sur la nouvelle population : 143 M€ par an pour l'État au lieu de 122, pour 3 000 € sous le plafond. À relire, puis à intégrer |
-| 11 bis | Malus automobile | Bloqué : le service de l'Agence européenne pour l'environnement était en panne les 30 et 31 décembre 2026. À réessayer |
+| 11 bis | Malus automobile | À modéliser sans attendre les données (décision 13), par le lot 18. Pour des chiffres français : le service de l'Agence européenne pour l'environnement était en panne les 30 et 31 décembre 2026. À réessayer |
 | 12 | Aide au chauffage. L'État ne paie plus les pompes à chaleur par MaPrimeRénov' depuis le 10 décembre 2026 : les certificats des fournisseurs d'énergie les remplacent | Conçu (`design/lot-12.md`), pas codé. Dans l'essai, trois contrôles sur cinq échouent, dont le nombre de pompes, 57 % trop bas. À refaire sur la France détaillée avant de l'ouvrir. Brouillon : branche `claude/wip-lot-12` |
 | 13 | Une population avec personnes, familles et foyers fiscaux | Table des familles refusée au premier tour pour un chiffre de l'INSEE mal lu (la table est saine), en correction ; sa publication est à décider par Lucas |
 | 14 | Prestations familiales | Juge et tolérances fixés avant le calcul (`design/lot-13.md`), à coder après le 13 |
 | 15 | Aides au logement | Étudié (`design/lot-15.md`) : à tenter quand la population a tous les ménages, le statut du logement et assez de ménages pauvres |
 | 16 | RSA, puis prime d'activité | Étudié (`design/lot-15.md`) : les données ouvertes ne suffisent pas pour un total. À la place, le lot 17 |
 | 17 | Familles types : l'utilisateur décrit une famille et lit ses droits avant et après une réforme, pour toutes les prestations d'OpenFisca. Aucune population à fabriquer | Conçu (`design/lot-17.md`), en cours : le calcul, puis l'écran |
+| 18 | **Aide ciblée générale** : qui, combien, quand, sur n'importe quelle colonne ; à recevoir ou à payer, chaque année ou à l'achat. Remplace subvention, remise, bonus-malus, malus et aide à la précarité, encore refusés | **Prioritaire**, en cours |
 
 Un lot à la fois, dans cet ordre. Un lot marqué « Fait » l'est quand cette ligne est dans `master`.
 
@@ -58,6 +59,11 @@ Prises le 30 décembre 2026. Elles ne sont plus à redemander.
     - **Données synthétiques** : le plus important est que les chaînes de fabrication marchent. À partir de tableaux agrégés et de quelques données, reconstituer des ménages un par un, cohérents.
     - **Limites des données** : l'outil donne des ordres de grandeur, et c'est assumé. Dire les limites une fois, à un endroit, avec une fourchette à côté du résultat. Ne pas les répéter partout. Chercher d'abord ce que les données publiques permettent déjà, et partir de la littérature.
     - **Graphiques** : nuages de points, barres groupées et empilées, distributions, tout ce qui aide à analyser.
+13. **Pouvoir tout modéliser** (Lucas, 31 décembre 2026 : « pouvoir simuler des subventions ciblées qui fonctionnent, et pas forcément d'avoir les données disponibles pour toutes les politiques »). Le mécanisme passe avant les données :
+    - une politique se définit par qui la reçoit, combien et quand, sur n'importe quelle colonne de la population ;
+    - l'absence de données ouvertes, ou un écart avec un chiffre officiel, **ne ferme plus une politique**. Elle tourne, et l'écart connu est écrit une fois à côté du résultat ;
+    - ne sont refusés que les calculs impossibles : une colonne absente, des règles qui se contredisent, un nombre qui n'a pas de sens. Le refus dit quoi ajouter ;
+    - remplace la règle fixée au lot 13 (« une prestation hors tolérance reste refusée ») et l'attente de données pour les lots 11 bis et 12.
 
 Plus anciennes :
 
