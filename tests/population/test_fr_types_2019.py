@@ -143,6 +143,7 @@ def test_the_living_standards_have_the_published_deciles_and_inequality() -> Non
     assert gini == pytest.approx(fr_types_2019.NATIONAL["gini_living_standard"], abs=0.0005)
 
 
+@pytest.mark.nightly
 def test_the_files_are_those_that_the_script_writes(tmp_path: Path) -> None:
     fr_types_2019.main(tmp_path)
 

@@ -2,30 +2,36 @@
 // Copyright 2026 Lucas Vivier
 /**
  * The window where a user writes a decision, from a copy, a file or nothing: who chooses, the options, and each value
- * with its source and its range. The server checks it while the user types, and says where a mistake is.
+ * with its source and its range. The server checks it while the user types, and says where a mistake is. The scenario
+ * holds what is typed: closing the window loses nothing.
  */
 
 import { Plus, Trash2 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { checkDecision } from "@/api/decisions";
+import { getGroupColumns } from "@/api/runs";
 import type { Decision, InvestmentParameter, Problem } from "@/api/types";
 import { Conditions } from "@/components/decisions/Conditions";
 import { SourcedValue } from "@/components/decisions/SourcedValue";
-import { useConditionColumns } from "@/components/decisions/useConditionColumns";
 import { ValueInput } from "@/components/decisions/ValueInput";
 import { ErrorAlert } from "@/components/simulation/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Question } from "@/components/ui/question";
 import { Select } from "@/components/ui/select";
 import { useAppState } from "@/contexts/AppContext";
-import { say, t } from "@/language";
+import { useAboutPopulation } from "@/hooks/useAboutPopulation";
+import { both, say, t } from "@/language";
+import { type Column, columnsOf, filledBy } from "@/utils/columns";
 import { askedFirst, eachDecision } from "@/utils/decisions";
 import { describeError } from "@/utils/errors";
+import { withDraft } from "@/utils/scenario";
 import {
-  behind, copyOf, type Draft, emptyDecision, type End, type Field, FIELDS, freeId, isComplete, ownColumns, rangeEnd, takenBefore,
-  readDecision, sent, withField, withNamedOption, withOption, withoutOption, withRangeEnd, withValue, type WrittenValue,
+  behind, copyOf, type Draft, emptyDecision, type End, type Field, FIELDS, type Form, formKey, isComplete, newId, ownColumns, rangeEnd,
+  readFile, sent, type Start, takenBefore, withField, withNamedOption, withOption, withoutOption, withRangeEnd, withValue,
+  type WrittenValue,
 } from "@/utils/written-decision";
 
 const TYPING_MS = 500;
@@ -33,8 +39,7 @@ const EMPTY = "";
 const FILE = " file";
 
 interface DecisionEditorProps {
-  /** A decision of the user to change, one to copy, or null for an empty one. */
-  start: { own: Draft } | { copy: Decision } | null;
+  start: Start;
   onKeep: (draft: Draft) => void;
   onClose: () => void;
 }
@@ -59,33 +64,50 @@ function useCheck(draft: Draft, before: (string | Draft)[]): { read: Decision | 
 }
 
 export function DecisionEditor({ start, onKeep, onClose }: DecisionEditorProps) {
-  const { decisions, populations, scenario } = useAppState();
+  const { decisions, populations, scenario, setScenario } = useAppState();
   const known = askedFirst(scenario.policies, scenario.settings.decisions, eachDecision(decisions, scenario.populationId));
   const others = known.filter(({ id }) => !start || !("own" in start) || id !== start.own.id);
-  const newId = freeId("my_decision", decisions);
-  const [from, setFrom] = useState(start && "copy" in start ? start.copy.id : EMPTY);
-  const [draft, setDraft] = useState<Draft>(() => (
-    start === null ? emptyDecision(newId) : "own" in start ? start.own : copyOf(start.copy, freeId(start.copy.id, decisions))
-  ));
-  const [opened, setOpened] = useState(draft); // before the user changed anything
-  const [notAFile, setNotAFile] = useState(false);
+  const begun = (from: string, opened: Draft): Form => ({ from, opened, draft: opened });
+  const key = formKey(start);
+  const [found] = useState(scenario.drafts?.[key]);
+  const [form, setForm] = useState(() => found
+    ?? (start === null ? begun(EMPTY, emptyDecision()) : "own" in start ? begun(EMPTY, start.own) : begun(start.copy.id, copyOf(start.copy))));
+  const { from, opened, draft } = form;
+  const setDraft = (next: Draft) => { setForm({ ...form, draft: next }); };
+  useEffect(() => { setScenario((now) => withDraft(now, key, form.draft === form.opened ? null : form)); }, [setScenario, key, form]);
+  const [losing, setLosing] = useState<(() => void) | null>(null); // what waits for an answer: it replaces what is typed
+  const [reading, setReading] = useState(false);
+  const [wrongFile, setWrongFile] = useState<Problem | null>(null);
   const before = takenBefore(draft, others.map(({ written }) => written)).map((id) => scenario.ownDecisions.find((own) => own.id === id) as Draft | undefined ?? id);
   const { read, problem, checking } = useCheck(draft, before);
 
-  function begin(next: Draft) {
-    setDraft(next);
-    setOpened(next);
-  }
+  /** Replace what is typed, after a question if there is anything. */
+  const replace = (action: () => void) => {
+    if (draft === opened) action();
+    else setLosing(() => action);
+  };
   function startFrom(next: string) {
-    setFrom(next);
+    setWrongFile(null);
     const copied = known.find(({ id }) => id === next);
-    if (copied) begin(copyOf(copied, freeId(copied.id, decisions)));
-    else if (next === EMPTY) begin(emptyDecision(newId));
+    if (next === FILE) setForm({ ...form, from: FILE });
+    else replace(() => { setForm(begun(next, copied ? copyOf(copied) : emptyDecision())); });
   }
-  async function open(file: File | undefined) {
-    const found = file ? readDecision(await file.text()) : null;
-    setNotAFile(found === null);
-    if (found) begin({ ...found, id: freeId(found.id, decisions) });
+  async function open(file: File) {
+    setReading(true);
+    setWrongFile(null);
+    try {
+      const inFile = readFile(await file.text());
+      if (inFile) {
+        const { written } = await checkDecision(inFile);
+        // The same decision can come back from its file: it is then a copy
+        const taken = !("id" in inFile) || [...decisions, ...scenario.ownDecisions].some(({ id }) => id === written.id);
+        setForm(begun(FILE, { ...(written as Draft), id: taken ? newId() : written.id }));
+      } else setWrongFile({ what: both(() => t.editor.notRead), why: both(() => t.editor.notAFile), fix: both(() => t.editor.seeOne) });
+    } catch (error) {
+      setWrongFile(describeError(error, both(() => t.editor.notRead)));
+    } finally {
+      setReading(false);
+    }
   }
   /** The refusal, beside the field that it is about. */
   const at = (...places: string[]) => (problem?.where && places.some((place) => problem.where === place || problem.where!.startsWith(`${place}.`)) ? problem : null);
@@ -96,15 +118,16 @@ export function DecisionEditor({ start, onKeep, onClose }: DecisionEditorProps) 
     const value = draft.values.find((one) => one.name === name);
     return value ? (
       <>
-        <ValueFields draft={draft} value={value} label={label} opened={opened.values.find((one) => one.name === name)} onChange={setDraft} {...more} />
+        <ValueFields draft={draft} value={value} columns={ofPopulation} label={label} opened={opened.values.find((one) => one.name === name)} onChange={setDraft} {...more} />
         <Refusal of={at(valueAt(name))} />
       </>
     ) : null;
   };
 
-  // The conditions are those of the population chosen, or else of the first one that can take the decision copied
-  const possibleWith = known.find(({ id }) => id === from)?.populations ?? (scenario.populationId ? [] : known.flatMap((one) => one.populations));
-  const columns = useConditionColumns(others, possibleWith.includes(scenario.populationId) ? scenario.populationId : possibleWith[0] ?? scenario.populationId);
+  // The columns are those of the population chosen, or else of the first one that can take the decision copied or changed
+  const possibleWith = known.find(({ id }) => id === (start && "own" in start ? start.own.id : from))?.populations ?? (scenario.populationId ? [] : known.flatMap((one) => one.populations));
+  const ofPopulation = columnsOf(useAboutPopulation(possibleWith.includes(scenario.populationId) ? scenario.populationId : possibleWith[0] ?? scenario.populationId, getGroupColumns));
+  const columns = [...filledBy(others), ...ofPopulation];
   const own = ownColumns(draft);
   const options = draft.options ?? [];
   const inOptions = new Set(options.flatMap((option) => FIELDS.flatMap((field) => behind(option[field]) ?? [])));
@@ -112,12 +135,12 @@ export function DecisionEditor({ start, onKeep, onClose }: DecisionEditorProps) 
   const rest = draft.values.filter(({ name }) => !inOptions.has(name) && name !== reaction);
   const possible = read ? populations.filter(({ id }) => read.populations.includes(id)).map(({ name }) => say(name)) : [];
   const where = problem?.where ?? "";
-  const shownBeside = ["who", "values"].some((place) => where.startsWith(place)) || (where.startsWith("options") && options.length > 0);
+  const shownBeside = ["name", "who", "values"].some((place) => where.startsWith(place)) || (where.startsWith("options") && options.length > 0);
 
   return (
     <Dialog form title={t.editor.title} onClose={onClose} className="max-w-3xl">
-      <div className="space-y-5 text-xs text-slate-700">
-        {start && "own" in start ? null : (
+      <fieldset disabled={reading} aria-busy={reading} className="min-w-0 space-y-5 text-xs text-slate-700">
+        {start === null ? (
           <div className="flex flex-wrap items-center gap-2">
             <label htmlFor="editor-start" className="font-medium">{t.editor.startFrom}</label>
             <Select id="editor-start" className="h-7 w-auto text-xs" value={from} onChange={(event) => { startFrom(event.target.value); }}>
@@ -126,16 +149,27 @@ export function DecisionEditor({ start, onKeep, onClose }: DecisionEditorProps) 
               <option value={FILE}>{t.editor.import}</option>
             </Select>
             {from === FILE ? (
-              <input type="file" accept=".json,application/json" aria-label={t.editor.import} onChange={(event) => void open(event.target.files?.[0])} />
+              <input type="file" accept=".json,application/json" aria-label={t.editor.import} onChange={({ target }) => {
+                const file = target.files?.[0];
+                if (file) replace(() => void open(file));
+                target.value = ""; // the same file can be sent again, once corrected
+              }} />
             ) : null}
-            {from === FILE && notAFile ? <p role="alert" className="text-red-600">{t.editor.notAFile}</p> : null}
+            {wrongFile ? <ErrorAlert {...wrongFile} why={both(() => `${say(wrongFile.why)}${placeIn(wrongFile.where)}`)} className="w-full" /> : null}
           </div>
-        )}
+        ) : null}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-600">
+          <p>{form === found ? t.editor.found : t.editor.remembered}</p>
+          <button type="button" className="text-blue-700 underline disabled:text-slate-500 disabled:no-underline" disabled={draft === opened}
+            onClick={() => { replace(() => { setForm(begun(from, opened)); }); }}>{t.editor.startAgain}</button>
+        </div>
+        {losing ? <Question text={t.editor.replace} label={t.editor.replace} yes={t.editor.replaceIt} onKeep={() => { setLosing(null); }} onYes={() => { setLosing(null); losing(); }} /> : null}
 
         <label className="block space-y-1 font-medium">
           {t.editor.name}
           <Input data-first value={say(draft.name)} onChange={(event) => { setDraft({ ...draft, name: event.target.value }); }} />
         </label>
+        <Refusal of={at("name")} />
 
         <Section title={t.editor.whoChooses}>
           <Conditions condition={draft.who} columns={columns} own={own} label={t.editor.whoChooses} empty={t.editor.everybody} onChange={(who = {}) => { setDraft({ ...draft, who }); }} />
@@ -147,7 +181,7 @@ export function DecisionEditor({ start, onKeep, onClose }: DecisionEditorProps) 
           {options.map((option, i) => {
             const name = say(option.name);
             return (
-              <fieldset key={option.id} className="space-y-2 rounded border border-slate-200 p-3">
+              <fieldset key={option.id} className="min-w-0 space-y-2 rounded border border-slate-200 p-3">
                 <legend className="sr-only">{name}</legend>
                 <div className="flex items-center gap-2">
                   <Input aria-label={t.editor.optionName} className="h-7 text-xs font-medium" value={name} onChange={(event) => { setDraft(withNamedOption(draft, i, event.target.value)); }} />
@@ -171,7 +205,7 @@ export function DecisionEditor({ start, onKeep, onClose }: DecisionEditorProps) 
                   ) : null;
                 })}
                 {(columns.length > 0 && option.share !== undefined) || option.only_if ? (
-                  <div className="grid gap-x-3 gap-y-1 sm:grid-cols-[12rem_minmax(0,1fr)]">
+                  <div className="grid grid-cols-1 gap-x-3 gap-y-1 sm:grid-cols-[12rem_minmax(0,1fr)]">
                     <p className="pt-1 font-medium text-slate-900">{t.editor.onlyFor}</p>
                     <Conditions condition={option.only_if} columns={columns} own={own} label={name} empty={t.editor.allWhoChoose}
                       onChange={(only_if) => { setDraft({ ...draft, options: options.map((other) => (other === option ? { ...option, only_if } : other)) }); }} />
@@ -204,15 +238,19 @@ export function DecisionEditor({ start, onKeep, onClose }: DecisionEditorProps) 
         <p className="text-slate-600">{t.editor.advanced}</p>
         {problem && !shownBeside ? <ErrorAlert {...problem} /> : null}
         <div className="flex flex-wrap items-center gap-3 border-t border-slate-200 pt-3">
-          <Button disabled={!read} onClick={() => { onKeep(sent(draft)); }}>{t.editor.keep}</Button>
+          <Button disabled={!read} onClick={() => { setScenario((now) => withDraft(now, key, null)); onKeep(sent(draft)); }}>{t.editor.keep}</Button>
           <p role="status" className={read && possible.length === 0 ? "text-amber-800" : "text-slate-600"}>
             {!isComplete(draft) ? t.editor.incomplete : checking ? t.editor.checking : read ? (possible.length > 0 ? t.editor.readyWith(possible.join(", ")) : t.editor.nowhere) : null}
           </p>
         </div>
-      </div>
+      </fieldset>
     </Dialog>
   );
 }
+
+/** " (options, no. 2, price)" from "options.1.price": where a mistake is in a file. */
+const placeIn = (where = ""): string =>
+  (where ? ` (${where.split(".").map((part) => (/^\d+$/.test(part) ? t.editor.nth(Number(part) + 1) : part)).join(", ")})` : "");
 
 const FIELD_NAMES: Record<Field, () => string> = {
   share: () => t.editor.share, price: () => t.editor.priceOf, aid: () => t.editor.aidOf, bill: () => t.editor.billOf,
@@ -226,8 +264,9 @@ const Section = ({ title, children }: { title: string; children: ReactNode }) =>
 );
 
 /** One value: its number or numbers, where it comes from, and its lowest and highest when it is the same for all. */
-function ValueFields({ draft, value, opened, label, signed, onChange }: {
+function ValueFields({ draft, value, columns, opened, label, signed, onChange }: {
   draft: Draft;
+  columns: Column[];
   value: WrittenValue;
   opened: WrittenValue | undefined;
   label: string;
@@ -246,11 +285,11 @@ function ValueFields({ draft, value, opened, label, signed, onChange }: {
     <SourcedValue label={label} range={single ? range : undefined} source={value.source}
       needsRange={say(value.source) === t.editor.noSource && single && Boolean(value.value) && (["low", "high"] as const).some((end) => range.of(end) === undefined)}
       onSource={(source) => { onChange(withValue(draft, name, { source })); }} onNoSource={() => { onChange(withValue(draft, name, { source: t.editor.noSource })); }}>
-      <ValueInput label={label} parameter={parameter} amount={{ value: value.value, by, percent_of }} decision={{ classes: {}, words: draft.words as Decision["words"] ?? {} }} signed={signed}
+      <ValueInput label={label} parameter={parameter} amount={{ value: value.value, by, percent_of }} decision={{ classes: {}, words: draft.words as Decision["words"] ?? {} }} columns={columns} signed={signed}
         onChange={(amount) => {
           // The source of the old number does not hold for the new one
           const source = value.source === opened?.source && say(value.source) !== t.editor.noSource ? "" : value.source;
-          onChange(withValue(draft, name, { value: amount.value, source, ...(amount.by ? { by: amount.by } : {}) }));
+          onChange(withValue(draft, name, { value: amount.value, source, by: amount.by || undefined }));
         }} />
     </SourcedValue>
   );

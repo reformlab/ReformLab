@@ -13,12 +13,12 @@ import { Input } from "@/components/ui/input";
 import { useAppState } from "@/contexts/AppContext";
 import { say, t } from "@/language";
 import type { Scenario } from "@/types/workspace";
-import { policiesText } from "@/utils/policies";
+import { listText, policiesText } from "@/utils/policies";
 import { yearsText } from "@/utils/runs";
 import { exampleScenario, keptTitle, newScenario, scenarioTitle } from "@/utils/scenario";
 
 export function ScenariosDialog({ onClose }: { onClose: () => void }) {
-  const { scenario, templates, setScenario, savedScenarios, saveScenarios, replacePolicies, navigateTo } = useAppState();
+  const { scenario, templates, setScenario, savedScenarios, saveScenario, deleteScenario, replace, navigateTo } = useAppState();
   const [name, setName] = useState(scenarioTitle(scenario, templates));
   const trimmed = name.trim();
   const taken = savedScenarios.some((saved) => say(saved.name) === trimmed);
@@ -27,7 +27,7 @@ export function ScenariosDialog({ onClose }: { onClose: () => void }) {
     event.preventDefault();
     // The name proposed stays the one of the screen: it follows the language, and a change of the policies forgets it
     const named = { ...scenario, name: trimmed === scenarioTitle(scenario, templates) ? keptTitle(scenario, templates) : trimmed };
-    if (!saveScenarios([named, ...savedScenarios.filter((saved) => say(saved.name) !== trimmed)])) {
+    if (!saveScenario(named)) {
       toast.error(t.scenarios.noRoom, { description: t.scenarios.makeRoom });
       return;
     }
@@ -38,7 +38,7 @@ export function ScenariosDialog({ onClose }: { onClose: () => void }) {
 
   function open(next: Scenario, step: "policies" | "run") {
     onClose();
-    replacePolicies(() => {
+    replace(() => {
       setScenario(next);
       navigateTo(step);
     });
@@ -50,7 +50,7 @@ export function ScenariosDialog({ onClose }: { onClose: () => void }) {
         <label htmlFor="scenario-name" className="font-medium text-slate-700">{t.scenarios.name}</label>
         <div className="flex gap-2">
           <Input id="scenario-name" value={name} onChange={(event) => { setName(event.target.value); }} />
-          <Button type="submit" size="sm" disabled={!trimmed || scenario.policies.length === 0}>{taken ? t.scenarios.replace : t.save}</Button>
+          <Button type="submit" size="sm" disabled={!trimmed || (scenario.policies.length === 0 && scenario.ownDecisions.length === 0 && !scenario.drafts)}>{taken ? t.scenarios.replace : t.save}</Button>
         </div>
         <p className="text-slate-600">{t.scenarios.what}</p>
       </form>
@@ -64,10 +64,14 @@ export function ScenariosDialog({ onClose }: { onClose: () => void }) {
                 <button type="button" className="min-w-0 flex-1 p-2 text-left hover:bg-slate-50" onClick={() => { open(saved, "policies"); }}>
                   <span className="block sm:truncate text-sm text-slate-900">{say(saved.name)}</span>
                   <span className="block sm:truncate text-xs text-slate-600">
-                    {yearsText(saved.settings.startYear, saved.settings.endYear)} · {policiesText(saved.policies, saved.settings, templates.filter(({ decision }) => decision))}
+                    {[
+                      yearsText(saved.settings.startYear, saved.settings.endYear),
+                      policiesText(saved.policies, saved.settings, templates.filter(({ decision }) => decision)),
+                      ...saved.ownDecisions.map((own) => say(own.name)),
+                    ].filter(Boolean).join(" · ")}
                   </span>
                 </button>
-                <DeleteButton name={say(saved.name)} onDelete={() => { saveScenarios(savedScenarios.filter((other) => other !== saved)); }} />
+                <DeleteButton name={say(saved.name)} onDelete={() => { deleteScenario(saved.name); }} />
               </li>
             ))}
           </ul>
@@ -86,16 +90,16 @@ export function ScenariosDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Asked once, when the policies on screen are saved nowhere. */
-export function ReplacePoliciesDialog() {
+/** Asked once, when what the user made is saved nowhere. */
+export function ReplaceDialog() {
   const { replacing, setReplacing } = useAppState();
   if (!replacing) return null;
   const close = () => { setReplacing(null); };
   return (
     <Dialog title={t.scenarios.lose} onClose={close}>
-      <p className="text-sm text-slate-700">{t.scenarios.loseText}</p>
+      <p className="text-sm text-slate-700">{t.scenarios.loseText(listText(replacing.lost.map((made) => t.scenarios.made[made])))}</p>
       <div className="flex justify-end gap-2">
-        <Button variant="destructive" size="sm" onClick={() => { close(); replacing(); }}>{t.scenarios.loseThem}</Button>
+        <Button variant="destructive" size="sm" onClick={() => { close(); replacing.action(); }}>{t.scenarios.loseThem}</Button>
         <Button data-first size="sm" onClick={close}>{t.scenarios.keepThem}</Button>
       </div>
     </Dialog>

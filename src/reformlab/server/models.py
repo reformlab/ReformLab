@@ -492,8 +492,9 @@ class DecisionItem(BaseModel):
     first_year: int | None  # None: the first year simulated
     options: list[DecisionOption]
     parameters: list[InvestmentParameter]
-    classes: dict[str, list[str]]  # the groups that some values name, by column
-    words: dict[str, Text]  # how to say them
+    classes: dict[str, list[str]]  # the groups that it makes of households, by column
+    words: dict[str, Text]  # how it says them, its options and its columns
+    columns: dict[str, dict[str, Text]]  # the words for each column of the populations, and for its values
     assumptions: list[Text]
     populations: list[str]  # those that can take it
     problems: dict[str, Text]  # why each other one cannot

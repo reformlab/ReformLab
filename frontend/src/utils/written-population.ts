@@ -6,8 +6,8 @@
  */
 
 import type { LinkedPair, PopulationInputs, TableColumn } from "@/api/types";
-import type { ConditionColumn } from "@/components/decisions/useConditionColumns";
 import { both, say, t, type Written } from "@/language";
+import type { Column } from "./columns";
 import { type Cells, columnLimits, figuresOf, headingsOf, numberOf, readCells, wholeNumbers, writeCsv } from "./read-table";
 import type { Condition } from "./written-decision";
 
@@ -128,7 +128,7 @@ export function isNumber(inputs: Inputs, column: string): boolean {
 }
 
 /** What a condition can ask: the characteristics that have a few values. */
-export const conditionColumns = (inputs: Inputs, columns: TableColumn[]): ConditionColumn[] =>
+export const conditionColumns = (inputs: Inputs, columns: TableColumn[]): Column[] =>
   columnsOf(inputs.description).flatMap((name) => {
     const words = wordsOf(inputs, name);
     const said = inputs.description.values?.[name] ?? {};
