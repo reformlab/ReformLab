@@ -64,8 +64,8 @@ TAKE_UP = Text(
 )
 # Advised by the refusals. Its id is for those who have no screen
 POPULATION = Text(
-    "'French households in 1,680 types, 2019' (fr-types-2019)",
-    "« Ménages français en 1\u00a0680 types, 2019 » (fr-types-2019)",
+    "'French households from published tables, 2019' (fr-types-2019)",
+    "« Ménages français d'après des tableaux publiés, 2019 » (fr-types-2019)",
 )
 TAKE_UP_SOURCE = (
     "Sénat, rapport général n° 156 (2026-2027), tome III, annexe 11, volume 1, "

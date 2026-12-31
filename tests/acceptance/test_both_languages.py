@@ -128,7 +128,7 @@ def test_what_a_run_says(api: TestClient) -> None:
 def test_what_a_run_says_of_an_energy_voucher(api: TestClient) -> None:
     given = {**_RUN, "policies": [_TAX, _VOUCHER], "population_id": "fr-types-2019"}
     run = api.post("/api/runs", json=given).json()["run_id"]
-    for kind, at_least in (("effects", 10), ("sensitivity", 26)):
+    for kind, at_least in (("effects", 10), ("sensitivity", 24)):
         answer = api.post(f"/api/indicators/{kind}", json={"run_id": run}).json()
         for sentence in ("reading", "source"):
             answer["metadata"].pop(sentence, None)

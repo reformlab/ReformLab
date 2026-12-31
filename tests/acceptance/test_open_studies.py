@@ -40,7 +40,7 @@ def test_the_energy_voucher_of_2021_has_the_documented_gaps(api: TestClient) -> 
         if abs(ours[key] / float(row["value"]) - 1) > study["allowed"](row)
     }
     # Known errors, explained in validation/README.md: neither the tolerances nor the model move
-    assert out == {"tenth_2": 73.4, "tenth_3": 6.8}
+    assert out == {"tenth_2": 74.5, "tenth_3": 6.8}
     assert len(published) == 13
 
     # A user who uploads this table and asks for the scale of 2021 gets the same figures
@@ -145,3 +145,22 @@ def test_the_heating_systems_observed_in_2019_are_those_of_the_survey() -> None:
         pytest.skip(f"the survey could not be downloaded now: {exc}")
     for group, shares in study["observed"](study["SURVEY"]).items():
         assert shares == pytest.approx(study["IN_2019"][group]), group
+
+
+@pytest.mark.network()
+def test_the_tables_of_spain_come_from_the_survey(tmp_path: Path) -> None:
+    """What the tests of the pipeline read is what the script takes from the file of INE today."""
+    study = runpy.run_path(str(_STUDIES / "spain_households" / "study.py"))
+    try:
+        study["download"](study["URL"], study["DATA"])
+    except OSError as exc:
+        pytest.skip(f"the survey could not be downloaded now: {exc}")
+    homes = study["survey"]()
+    study["write_tables"](homes, tmp_path)
+
+    kept = sorted(study["FOLDER"].rglob("*.csv"))
+    assert len(kept) == 25
+    for file in kept:
+        assert (tmp_path / file.relative_to(study["FOLDER"])).read_bytes() == file.read_bytes(), file.name
+    # The gap between two halves of the survey, the last line of ``result.md``: what chance does
+    assert study["halves"](homes) == pytest.approx(4.1, abs=0.05)

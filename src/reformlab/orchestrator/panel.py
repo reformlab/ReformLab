@@ -42,6 +42,7 @@ _NAMES_OF_THE_RUN = {
 
 # What the usual columns mean. Of another one, the screen can only show the name.
 _MEANINGS = {
+    "family": Text("Kind of family", "Type de famille"),
     "tenure": Text("Owner or tenant", "Propriétaire ou locataire"),
     "cars": Text("Number of cars", "Nombre de voitures"),
     "persons": Text("Number of persons in the household", "Nombre de personnes du ménage"),
