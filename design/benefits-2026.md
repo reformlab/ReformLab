@@ -75,7 +75,8 @@ Métropole, novembre 2026, sans épargne. « Loi » : calcul à la main avec le 
 | 3 enfants, 87 000 € de ressources en 2024 | allocations familiales, nettes | **317,65** | 317,82 | **+ 0,17** |
 | 3 enfants, 24 300 € en 2024 | complément familial, net | **198,16** | 198,15 | − 0,01 |
 | Enfants de 7 et 12 ans, 20 000 € en 2024 | rentrée scolaire, nette, par an | **877,28** | 877,28 | 0 |
-| Bébé, 22 000 € en 2024 | Paje, allocation de base | **199,15** | 199,15 | 0 |
+| Bébé, 22 000 € en 2024 | Paje, allocation de base, après CRDS | **198,16** | 198,16 | 0 |
+| Bébé, 35 000 € en 2024 | la même, à taux partiel | **99,08** | 99,08 | 0 |
 | Retraité, pension 800 € | minimum vieillesse | **243,59** | 243,59 | 0 |
 | Couple retraité, pension 1 000 € | minimum vieillesse | **620,18** | 620,18 | 0 |
 | Personne handicapée sans revenu | AAH | **1 041,59** | 1 041,59 | 0 |

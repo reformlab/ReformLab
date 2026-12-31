@@ -1,6 +1,6 @@
 # Lot 17 : familles types
 
-Conception du 31 décembre 2026, avant tout code. L'utilisateur décrit une famille, change une politique, et lit ce qu'elle reçoit et paie avant et après.
+Conception du 31 décembre 2026. **Première livraison faite** : juge, calcul, adresse, outil de l'assistant. L'écran vient ensuite. L'utilisateur décrit une famille, change une politique, et lit ce qu'elle reçoit et paie avant et après.
 
 **Première ligne de l'écran, et seule fois où c'est dit** : « Une famille que vous décrivez, qui demande tout ce à quoi elle a droit. Ce n'est ni un coût, ni la moyenne des familles. »
 
@@ -18,15 +18,15 @@ Conception du 31 décembre 2026, avant tout code. L'utilisateur décrit une fami
 
 ## 2. Ce qu'on peut changer
 
-- **Les montants déjà comparés aux textes officiels** : 118 dans `test_benefit_amounts.py`, moins ceux que ces familles n'utilisent pas. La liste quitte le test pour un fichier de données, que le test et le formulaire lisent. Une ligne par nombre : place dans OpenFisca, nom en deux langues, valeur et texte officiels.
+- **Les montants déjà comparés aux textes officiels**, dans `templates/benefit_amounts.json` : 131, dont 13 de l'impôt. Une ligne par nombre : place dans OpenFisca, valeur à chaque date, texte officiel. Le test les compare tous. **116 ont un nom et peuvent être changés**, et un test vérifie que chacun change un chiffre. Les autres ne servent pas à ces familles (prime de naissance, congé parental, APL, Smic), ou OpenFisca ne les lit pas : il prend la moitié du taux plein de la Paje au lieu du taux partiel.
 - **Le reste vient d'OpenFisca** : valeur en vigueur et prestations touchées. Changer la base des prestations familiales en fait bouger plusieurs, et l'écran le montre.
-- Les **12 nombres de l'impôt** du lot 9 gardent leur nom et leur place. Leur valeur devient celle de l'année. `check_changes` et `with_changes` servent aux deux : un nom inconnu est refusé.
+- Les **nombres de l'impôt** du lot 9 gardent leur nom et leur place, avec la valeur de 2026. La réduction pour revenus modestes n'existe plus : elle n'y est pas. Les deux plafonds du quotient familial s'ajoutent. `check_changes` et `with_changes` servent aux deux : un nom inconnu est refusé.
 - **Pourquoi pas tout OpenFisca** : pour quatre familles d'essai, il lit 542 nombres. Tous ont un nom français, 218 un nom anglais, souvent vague. En ouvrir un de plus : une ligne et son texte officiel. Un test refuse une ligne qui ne change aucun résultat.
 - **On ne peut pas changer** une règle qui n'est pas un nombre (qui a droit, quels revenus comptent), créer une prestation, ni le Smic.
 
 ## 3. L'année
 
-**Barème de novembre 2026**, celui des cas vérifiés ; impôt payé en 2026 sur les revenus de 2025. L'année est douze fois ce mois, et la rentrée scolaire et l'impôt sont divisés par douze dans le mois. Les barèmes changent le 1er janvier et le 1er avril 2027 : l'écran donne la date.
+**Barème de novembre 2026**, celui des cas vérifiés, appliqué à tous les mois d'avant, comme si les prestations l'avaient toujours eu ; impôt payé en 2026 sur les revenus de 2025. L'année est douze fois ce mois, et la rentrée scolaire et l'impôt sont divisés par douze dans le mois. Les barèmes changent le 1er janvier et le 1er avril 2027 : l'écran donne la date.
 
 ## 4. Comment c'est jugé
 
@@ -40,22 +40,28 @@ Les 239 chiffres et leurs tolérances sont dans [`published.csv`](../validation/
 
 Hypothèses de la DREES reprises : loyer de 700 € en zone 2, au-dessus du plafond et sous le seuil où l'aide baisse ; enfants de 12 et 13 ans, pour la rentrée scolaire du collège ; un seul salaire par couple.
 
-**État de chaque prestation, à côté du chiffre.** « Vérifié » veut dire : sous la loi actuelle, pour les familles comparées ici. Une personne handicapée avec trois enfants, par exemple, n'a jamais été comparée. Vérifiées : allocations familiales, complément familial, rentrée scolaire, Paje de base, RSA, prime d'activité, aide au logement, minimum vieillesse, AAH. Non vérifiés tant que le juge n'a pas parlé : soutien familial, impôt. Une réforme n'a pas de chiffre officiel : elle est toujours « non vérifiée ». Écarts connus, écrits avec la prestation : jumeaux de 18 ans (− 76,51 € par mois), RSA et prime avec deux enfants (− 0,76 €), très petite aide au logement (6 € au lieu de 0).
+**Résultat : 237 chiffres sur 239 dans leur tolérance**, et les onze exemples de l'impôt, arrondis à l'euro. Les deux autres sont une coquille de la DREES (195 % imprimé à côté de 2 853 €, qui font 200 %) et le RSA de juin 2026 (− 3,69 €), où les allocations retirées ne sont pas celles des mêmes mois. Six lignes du juge étaient mal saisies : elles sont corrigées, à part. Tout est dans [`validation/README.md`](../validation/README.md).
+
+**État de chaque prestation, à côté du chiffre.** « Vérifié » veut dire : sous la loi actuelle, pour les familles comparées ici. Une personne handicapée avec trois enfants, par exemple, n'a jamais été comparée. Le juge a parlé : tout est vérifié, **sauf la retraite nette**, que rien ne compare. Une réforme n'a pas de chiffre officiel : elle est toujours « non vérifiée ». Écarts connus, écrits avec la prestation :
+
+- deux enfants du même âge, à partir de 14 ans : − 76,51 € par mois ;
+- RSA et prime d'activité : trop bas de 0,5 % des prestations familiales, soit 0,76 € avec deux enfants ;
+- une aide au logement de 5 à 10 €, que la loi ne verse pas.
 
 ## 5. Où cela va
 
-| Morceau | Lignes, environ |
+| Morceau | Lignes |
 |---|---|
-| `computation/example_families.py` : familles, calcul, état des prestations | 200 |
-| Données des 118 nombres (− 170 lignes dans le test), et leur lecture | 118 + 50 |
+| `computation/example_families.py` : familles, refus, calcul, limites | 357 |
+| `templates/benefit_amounts.json` et `benefits.py` : 131 nombres, leur lecture, état des prestations (− 268 lignes dans le test) | 147 + 132 |
 | Une adresse, `/api/families` : lire le formulaire, calculer | 90 |
-| Un outil de l'assistant, qui appelle cette adresse | 35 |
-| Un écran, à côté des quatre étapes : formulaire, tableau avant et après, une courbe ; textes en deux langues | 320 |
-| Tests sans imitation, juge compris | 250 |
+| Un outil de l'assistant, `example_families`, qui appelle cette adresse | 65 |
+| Tests sans imitation, juge compris | 490 |
+| **À faire** : un écran, à côté des quatre étapes : formulaire, tableau avant et après, une courbe ; textes en deux langues | 320, environ |
 
 - **Réutilisé** : `Parameter`, `ParametersForm`, `with_changes`, le chargement d'OpenFisca et sa file d'attente, `Chart`. La courbe est `Points`, avec une option de 4 lignes qui relie les points : salaire en bas ; en haut, au choix, le revenu disponible, une prestation, ou ce qui reste d'un euro net gagné en plus.
 - **Pas fait** : aucune sauvegarde sur le serveur (le CSV porte la famille, la réforme et les versions), aucun total, aucune population, aucun choix de l'année, ni bourses, ni prime de Noël, ni chèque énergie : leur barème de 2026 n'est pas comparé.
 
 ## 6. Temps et mémoire, mesurés
 
-OpenFisca-France 177.1.10, un cœur. Une courbe de 61 points : **2,9 s et 222 Mo** pour une loi. Quatre familles de tailles différentes calculées ensemble, avant et après : **9,8 s et 288 Mo**, dont 0,8 s pour changer la loi. Le temps vient du nombre de mois et de variables, peu du nombre de points (301 points : 3,7 s). Le premier appel charge OpenFisca : 3 s de plus.
+OpenFisca-France 177.1.10, un cœur, sur une machine occupée. Quatre familles et leur courbe de 61 salaires, avant et après : **10 à 13 s et 400 Mo**, stables après huit appels. Le temps vient du nombre de mois et de variables, peu du nombre de points. Un seul calcul à la fois : une seconde demande attend. Le premier appel charge OpenFisca : 3 s de plus.

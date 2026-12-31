@@ -9,6 +9,7 @@ Every comparison between ReformLab and figures published by others, kept with it
 | Tomás et al. 2023: tax on diesel in Spain | A tax on a survey of real households, in another country: loss by tenth, revenue paid back, inequality | Yes | [Result](spain_diesel/result.md), checked by the same file, in `check.sh full` |
 | Sénat, report 140 of 2019-2020: French income tax cut of 2020 | A reform outside the environment, on tax households: cost, winners, gain by tenth, nine families | Yes, with OpenFisca | [Result](income_tax_2020/result.md), checked by `tests/computation/test_income_tax_reform.py`, in `check.sh full` |
 | DREES and Cour des comptes, 2022: French energy voucher of 2021 | An aid under ceilings of tax income: households entitled, cost, mean, bands of income, sizes, first tenths | Yes | [Result](energy_voucher_2021/result.md), checked by `tests/acceptance/test_open_studies.py` |
+| DREES and service-public.gouv.fr: example families under French law | Benefits and income tax of families that a user describes, by law and with a reform: 239 figures | Yes, with OpenFisca | [Result](example_families/result.md), checked by `tests/computation/test_example_families.py`, in `check.sh full` |
 
 Each folder holds `study.py`, which says where the study and its data are, and `result.md`, which it writes. To do one again:
 
@@ -73,3 +74,26 @@ Not compared:
 
 - **The money by tenth**: we found no official figure.
 - **The rule in force since 2025.** The official figure, 4.2 million, counts the vouchers sent. Ours, 5.1 million, counts the households entitled. Since 2025 a part of them must ask for it. Only the mean voucher can be compared: 149.5 against 151.4 EUR.
+
+## Gaps of the example families
+
+237 figures out of 239 are within their tolerance: 2 EUR a month for a benefit, 4 for a disposable income, one step of 2.5 % of the minimum wage where a benefit stops, 1 EUR for what is computed by hand. The tolerances were set before any calculation and have not moved.
+
+The figures come from the example families of the DREES, [*Minima sociaux et prestations de solidarité*, 2025, sheet 04](https://www.drees.solidarites-sante.gouv.fr/sites/default/files/2025-12/Drees-Pano-MS%202025.pdf), from the pages of its model Edifis for July 2025 and June 2026, and from service-public.gouv.fr (F1419 and F2300). 23 others, for November 2026, nobody published as they are: nine cases of `tests/computation/test_benefit_amounts.py`, and fourteen reforms computed by hand from the law. That file also holds eleven examples of the income tax, from F1419 and F34328. Edifis computes with its own programs in R. Whether sheet 04 comes from Edifis is not checked.
+
+Out of the tolerance:
+
+- **Activity bonus of a couple, stops at 200 % of the minimum wage instead of 195 %: a misprint of the DREES.** Its table 2 prints 195.0 % and 2,853 EUR. The minimum wage is 1,426 EUR: 2,853 is 200.0 %.
+- **RSA of a lone parent of two in June 2026, 3.69 EUR lower: what is taken off, and when.** As we read the law, the RSA takes off the family benefits paid two to four months before, so partly at the scale before April, and after the CRDS tax. OpenFisca takes those of the month, before the tax, and ReformLab applies one scale to all months. By hand, with this rule, we find 615.08 EUR, and the DREES prints 615. About half of the gap comes from OpenFisca (1.84 EUR). The other half ends once the scale has not changed for four months, as in November.
+
+Mistakes of ours, corrected after the first calculation:
+
+- **Six lines of the judge.** Couples at half the minimum wage (four lines) still receive the RSA, so the DREES counts the Christmas bonus for them: we had not taken it off. The same for the fall of the income when the RSA stops. The tax with a first rate of 10 % forgot the discount on low taxes. Commit `92c2281` gives the values before and after.
+- **The order of the months.** The housing aid ignores a wage if the family received the RSA the month before, and the RSA counts the housing aid. Asked for one month, OpenFisca gave up on this loop: a person alone at 40 % of the minimum wage had 301 EUR a month instead of 265. ReformLab now computes the three months before first.
+- **The scale of the months before.** The activity bonus of January counted the housing aid of the autumn before at its old scale: 485.44 EUR a month for a couple at the minimum wage, and the DREES prints 483. It is now 483.45. ReformLab now applies one scale to every month, as the DREES does.
+
+Within the tolerance, but always on the same side: the income at half the minimum wage is 1 to 3 EUR a month higher for each consumption unit, in the eight families. Not explained. The housing aid stops one step later in four families, after a last aid of 6 or 8 EUR: the law pays nothing under 10 EUR once 5 EUR are taken off, and OpenFisca checks it before. The activity bonus of a lone parent of three does too: we pay 15.18 EUR there, and it is paid from 15. The housing aid of June 2026 is 492 EUR, and 490 on the page of Edifis: not explained.
+
+Not compared: an income tax with a pension or a disability, two wages, an owner, zones 1 and 3 beyond the amounts of the scale, more than three children. The screen says "verified" for a benefit, not for every family.
+
+One amount that OpenFisca holds cannot be changed: the partial rate of the young child allowance. OpenFisca does not read it and takes half of the full rate, which is the law today. A test checks that every number offered changes a figure.

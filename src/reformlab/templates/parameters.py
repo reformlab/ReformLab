@@ -37,6 +37,13 @@ class Parameter:
         return self.unit is SHARE
 
 
+@dataclass(frozen=True)
+class LawParameter(Parameter):
+    """An amount or a rate of the law that OpenFisca computes. ``path`` is its place in OpenFisca-France."""
+
+    path: str
+
+
 def check_changes(changes: Mapping[str, float], parameters: Iterable[Parameter], why_no_other: Text) -> None:
     """Refuse a name that is not among the parameters, or a value out of its bounds.
 
