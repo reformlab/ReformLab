@@ -74,6 +74,60 @@ it("the cut of 2020 keeps its name and its source as long as it has its own valu
   expect(simulated().policies[0]).toMatchObject({ name: { en: CUT }, extra_params: { source } });
 });
 
+it("values are typed with their unit, and a separator that can be read two ways is refused with both readings", async () => {
+  await openApp("#policies");
+  await add(OWN);
+  type(RATE, "12 %");
+  type(THRESHOLD, "10 500 €");
+  expect(changes()).toEqual({ first_rate: 0.12, first_threshold: 10_500 });
+  expect(field(THRESHOLD)).toHaveValue("10 500 €");
+  type(THRESHOLD, "10.500");
+  expect(screen.getByRole("alert")).toHaveTextContent("Unclear: write 10500 or 10.5");
+  expect(changes()).toEqual({ first_rate: 0.12, first_threshold: null });
+});
+
+const cut = serverAnswers["GET /api/templates"].templates.find(({ name }) => name.en === CUT);
+it.each([
+  ["of the user", { en: OWN, fr: "Réforme de l'impôt sur le revenu" }, { changes: { first_rate: 0.12, first_threshold: 10_500 }, source: "" }, "12"],
+  ["of a template", cut?.name, { changes: cut?.default_policy.changes, source: cut?.default_policy.source }, "11"],
+])("a saved reform %s is marked as modified only while a value differs", async (_whose, name, parameters, rate) => {
+  // As the server gives back a saved set: without the empty parameters of the template
+  const policy = { name, policy_type: "tax_benefit", rate_schedule: {}, parameters };
+  const set = { name: "First band", description: "", policy_count: 1, policies: [policy] };
+  answer({ "GET /api/portfolios": [set], "GET /api/portfolios/First%20band": set });
+  const title = () => screen.getByRole("button", { name: /^Step 1/ }).textContent;
+  await openApp("#policies");
+  await click("Open saved policies");
+  await click(/^First band/);
+  await screen.findByLabelText(RATE);
+  type(RATE, "13");
+  expect(title()).toContain("First band (modified)");
+  type(RATE, rate);
+  expect(title()).toContain("First band");
+  expect(title()).not.toContain("modified");
+});
+
+it("the help and the columns of a table to send are those of tax households", async () => {
+  const help = () => screen.getByText("Help").closest("aside")?.textContent;
+  await openApp("#policies");
+  await add(TAX, "Carbon tax");
+  await click(/^Step 3/);
+  expect(help()).toMatch(/heating/);
+  await click(/^Step 1/);
+  await click(`Remove ${TAX}`);
+  await add(CUT);
+  await click(/^Step 3/);
+  expect(help()).toMatch(/Results kept on the server/);
+  expect(help()).not.toMatch(/cars|heating/);
+
+  await click(/^Step 2/);
+  await click("Upload your own table");
+  const dialog = within(screen.getByRole("dialog"));
+  expect(await dialog.findByRole("table", { name: "One row per tax household, with these columns:" })).toBeInTheDocument();
+  expect(dialog.getByRole("row", { name: /^situation/ })).toHaveTextContent("Who declares: single, couple or widowed, one of these valuesRequired");
+  expect(dialog.queryByRole("row", { name: /^energy_/ })).toBeNull();
+});
+
 it.each([
   ["nothing changed", "14", "The reform changes nothing yet: give a new value in step 1."],
   ["a value that cannot be read", "abc", `"${RATE}": correct this value in step 1.`],
