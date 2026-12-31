@@ -170,7 +170,11 @@ def _limits(manifest: RunManifest, recipe: Answer, types: set[str]) -> list[str]
     for check in recipe.get("checks", []):
         if not check["passed"] and check.get("policy") in (None, *types):
             whose = "in another calculation of ours" if check.get("ours") else "published"
-            figures = f"{check['obtained']:.3g} here, {check['published']:.3g} {whose}"
+            here, there = (
+                f"{value:,.0f}" if abs(value) >= 1000 else f"{value:.3g}"
+                for value in (check["obtained"], check["published"])
+            )
+            figures = f"{here} here, {there} {whose}"
             limits.append(f"{english(check['name'])}: {figures}, in {english(check['unit'])}.")
     return [*dict.fromkeys(english(limit) for limit in limits)]  # the population can say one of them too
 
