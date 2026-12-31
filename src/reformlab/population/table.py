@@ -8,7 +8,7 @@ corrected or converted: it is refused with the lines concerned, or read as it is
 
 from __future__ import annotations
 
-from collections.abc import Collection, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -231,10 +231,19 @@ def read_table(path: Path) -> HouseholdTable:
         PopulationError: If the file cannot be read, or breaks the rule of a column.
     """
     is_csv = extension_of(path.name) == ".csv"
-    if is_csv:
-        _check_separator(path)
+    table = _read(path, _read_csv if is_csv else pq.read_table)
+    return check_table(table, IN_A_CSV if is_csv else Lines(_ROW, 1))
+
+
+def read_cells(path: Path) -> pa.Table:
+    """Read a CSV or Parquet file of any columns, or refuse it. A code such as 01 stays text."""
+    is_csv = extension_of(path.name) == ".csv"
+    return _read(path, _read_any_csv if is_csv else pq.read_table)
+
+
+def _read(path: Path, reader: Callable[[Path], pa.Table]) -> pa.Table:
     try:
-        table = _read_csv(path) if is_csv else pq.read_table(path)
+        return reader(path)
     except (pa.ArrowException, OSError, UnicodeDecodeError) as exc:
         reason = str(exc).splitlines()[0]
         raise PopulationError(
@@ -249,12 +258,10 @@ def read_table(path: Path) -> HouseholdTable:
                 "point pour les décimales",
             ),
         ) from exc
-    # A spreadsheet numbers its lines from 1, and the first one holds the names of the columns
-    return check_table(table, _Lines(_LINE, 2) if is_csv else _Lines(_ROW, 1))
 
 
 @dataclass(frozen=True)
-class _Lines:
+class Lines:
     """How to name rows to a person who opens the file."""
 
     word: Text
@@ -269,6 +276,14 @@ class _Lines:
             shown.append(Text(f"{more.en} more", f"{more.fr} autres"))
         some, s = listed(shown), "s" if len(numbers) > 1 else ""
         return Text(f"{self.word.en}{s} {some.en}", f"{self.word.fr}{s} {some.fr}")
+
+
+def column_names(path: Path) -> list[str]:
+    """Return the names of the columns of a table, without reading its rows."""
+    if extension_of(path.name) == ".parquet":
+        return list(pq.read_schema(path).names)
+    with pa_csv.open_csv(path) as reader:
+        return list(reader.schema.names)
 
 
 def _check_separator(path: Path) -> None:
@@ -293,17 +308,28 @@ def _check_separator(path: Path) -> None:
 
 
 def _read_csv(path: Path) -> pa.Table:
-    """Read every cell as text first: a cell that is not a number is then found, with its line."""
-    with pa_csv.open_csv(path) as reader:
-        names = reader.schema.names
-    known = columns_by_name(names)
-    text = pa_csv.ConvertOptions(column_types={name: pa.string() for name in names}, strings_can_be_null=True)
-    table = pa_csv.read_csv(path, convert_options=text)
+    """Read a table of households. A usual column stays text: a cell that is not a number is then found."""
+    table = _read_text(path)
+    known = columns_by_name(table.column_names)
     columns = [
         column if name in known and _holds_numbers(known[name]) else _typed(column)
         for name, column in zip(table.column_names, table.columns, strict=True)
     ]
     return pa.table(columns, names=table.column_names)
+
+
+def _read_any_csv(path: Path) -> pa.Table:
+    table = _read_text(path)
+    return pa.table([_typed(column) for column in table.columns], names=table.column_names)
+
+
+def _read_text(path: Path) -> pa.Table:
+    """Read every cell as text, and an empty one as nothing."""
+    _check_separator(path)
+    with pa_csv.open_csv(path) as reader:
+        names = reader.schema.names
+    text = pa_csv.ConvertOptions(column_types={name: pa.string() for name in names}, strings_can_be_null=True)
+    return pa_csv.read_csv(path, convert_options=text)
 
 
 def _holds_numbers(column: Column) -> bool:
@@ -322,10 +348,14 @@ def _typed(text: pa.ChunkedArray) -> pa.ChunkedArray:
     return text
 
 
-_LINE, _ROW = Text("line", "ligne"), Text("row", "rangée")
+NOTHING_BELOW = Text(
+    "It has names of columns and nothing below", "Il a des noms de colonnes et rien en dessous"
+)
+_ROW = Text("row", "rangée")
+IN_A_CSV = Lines(Text("line", "ligne"), 2)  # a spreadsheet numbers lines from 1, and names come first
 
 
-def check_table(table: pa.Table, lines: _Lines = _Lines(_ROW, 1)) -> HouseholdTable:
+def check_table(table: pa.Table, lines: Lines = Lines(_ROW, 1)) -> HouseholdTable:
     """Return the households of a table that follows the rules of its columns, or refuse it."""
     names = table.column_names
     one, _ = ROW_STANDS_FOR[unit_of(names)]
@@ -333,7 +363,7 @@ def check_table(table: pa.Table, lines: _Lines = _Lines(_ROW, 1)) -> HouseholdTa
     if not table.num_rows:
         raise PopulationError(
             Text(f"The table has no {one.en}", f"Le tableau n'a aucun {one.fr}"),
-            Text("It has names of columns and nothing below", "Il a des noms de colonnes et rien en dessous"),
+            NOTHING_BELOW,
             Text(f"Add one line per {one.en}", f"Ajoutez une ligne par {one.fr}"),
         )
     _check_identifiers(table.column("household_id"), one, lines)
@@ -444,7 +474,7 @@ def _described(column: Column) -> Text:
     )
 
 
-def _check_identifiers(identifiers: pa.ChunkedArray, one: Text, lines: _Lines) -> None:
+def _check_identifiers(identifiers: pa.ChunkedArray, one: Text, lines: Lines) -> None:
     empty = pc.is_null(identifiers, nan_is_null=True).to_numpy()
     if empty.any():
         where = lines.named(empty)
@@ -481,7 +511,7 @@ def _check_identifiers(identifiers: pa.ChunkedArray, one: Text, lines: _Lines) -
         )
 
 
-def _numbers(values: pa.ChunkedArray, column: Column, lines: _Lines) -> pa.ChunkedArray:
+def _numbers(values: pa.ChunkedArray, column: Column, lines: Lines) -> pa.ChunkedArray:
     """Return a column as numbers that follow its rule, or refuse it."""
     if pa.types.is_dictionary(values.type):
         values = values.cast(values.type.value_type)
@@ -548,7 +578,7 @@ def _numbers(values: pa.ChunkedArray, column: Column, lines: _Lines) -> pa.Chunk
     return numbers
 
 
-def _check_choices(values: Sequence[Any] | np.ndarray, column: Column, lines: _Lines) -> None:
+def _check_choices(values: Sequence[Any] | np.ndarray, column: Column, lines: Lines) -> None:
     """Refuse a cell that is not one of the words or numbers that the simulation knows."""
     wrong = np.array([value not in column.choices for value in values])
     if wrong.any():
@@ -563,7 +593,7 @@ def _check_choices(values: Sequence[Any] | np.ndarray, column: Column, lines: _L
         )
 
 
-def _check_declarants(table: pa.Table, lines: _Lines) -> None:
+def _check_declarants(table: pa.Table, lines: Lines) -> None:
     """Refuse more declarants over 65 than declarants."""
     over_65 = table["over_65"].to_numpy()
     wrong = over_65 > np.where(pc.equal(table["situation"], "couple").to_numpy(), 2, 1)
@@ -585,7 +615,7 @@ def _check_declarants(table: pa.Table, lines: _Lines) -> None:
         )
 
 
-def _warnings(table: pa.Table, lines: _Lines) -> list[Text]:
+def _warnings(table: pa.Table, lines: Lines) -> list[Text]:
     """Return what may be a mistake. The numbers are used as they are."""
     found = []
     names = table.column_names

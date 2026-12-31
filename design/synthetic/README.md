@@ -1,8 +1,6 @@
-# Prototype de l'étude sur les ménages synthétiques
+# Étude sur les ménages synthétiques : le journal et les comparaisons
 
-Les scripts tels qu'ils ont tourné le 30 décembre 2026, pour refaire ou contredire les chiffres de `../synthetic.md`. Ce n'est pas du code du produit.
+- [`journal.md`](journal.md) : les sources avec leurs adresses et leurs empreintes, les choix fixés avant les calculs, les essais dans l'ordre, ratés compris.
+- `out/` : les comparaisons entières dont viennent les chiffres de [`../synthetic.md`](../synthetic.md), réussies et manquées.
 
-- `src/pipeline.py` : les fonctions génériques. `src/tables_*.py` : un tableau par fichier public. `src/judge_*.py` : les comparaisons.
-- `descriptions/` : la France avec des tableaux seuls, la France riche, l'Espagne.
-- `out/` : les comparaisons complètes, réussies et manquées.
-- `WORK` est le dossier de travail de cette session : les fichiers téléchargés n'y sont plus. Leurs adresses et leurs empreintes sont dans `journal.md`.
+**Refaire.** Le produit refait l'Espagne ([`validation/spain_households`](../../validation/spain_households/result.md)) et la France faite de tableaux ([`fr-types-2019`](../../data/populations/fr-types-2019/_sources.md)). Le code du prototype, 1 114 lignes, est dans l'historique : `git checkout b20d359 -- design/synthetic/src design/synthetic/descriptions`.

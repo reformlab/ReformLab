@@ -151,8 +151,11 @@ def test_what_each_policy_pays_to_households_is_told_apart(api: TestClient, tabl
         bars = {name: amount for name, (amount,) in chart["data"].items() if name != "year"}
         assert {name: -bars[name] for name in named} == pytest.approx(payments)
         change = bars.pop("change")
-        assert (change, bars["replaced"]) == (data["budget"][0], 0)
+        assert change == data["budget"][0] and chart["metadata"]["law"] == []
         assert sum(bars.values()) == pytest.approx(change, abs=0.01)
+
+
+_TAX_TODAY, _VOUCHER_TODAY = {"replaced_carbon_tax": -4.79}, {"replaced_energy_voucher": 0.76}
 
 
 def test_the_chart_of_the_state_budget_sets_a_tax_and_a_voucher_against_those_of_today(
@@ -161,11 +164,11 @@ def test_the_chart_of_the_state_budget_sets_a_tax_and_a_voucher_against_those_of
     """In billions of EUR: 4.79 of tax that the State already receives, and 0.76 of vouchers that it pays."""
     given = _tax(100) | _PAID_BACK
     for policies, expected in (
-        ((given, _voucher()), {"received": 10.73, "paid_carbon_tax": -10.73, "paid_energy_voucher": -0.76,
-                               "replaced": -4.79 + 0.76, "change": -4.79}),
-        ((given,), {"received": 10.73, "paid_carbon_tax": -10.73, "replaced": -4.79, "change": -4.79}),
-        ((_voucher(),), {"received": 0, "paid_energy_voucher": -0.76, "replaced": 0.76, "change": 0}),
-        ((_voucher(2),), {"received": 0, "paid_energy_voucher": -1.53, "replaced": 0.76, "change": -0.76}),
+        ((given, _voucher()), {"received": 10.75, "paid_carbon_tax": -10.75, "paid_energy_voucher": -0.76,
+                               **_TAX_TODAY, **_VOUCHER_TODAY, "change": -4.79}),
+        ((given,), {"received": 10.75, "paid_carbon_tax": -10.75, **_TAX_TODAY, "change": -4.79}),
+        ((_voucher(),), {"received": 0, "paid_energy_voucher": -0.76, **_VOUCHER_TODAY, "change": 0}),
+        ((_voucher(2),), {"received": 0, "paid_energy_voucher": -1.51, **_VOUCHER_TODAY, "change": -0.76}),
     ):  # fmt: skip
         data = _view(api, _run(api, "fr-types-2019", *policies), "budget")["data"]
         bars = {name: amount / 1e9 for name, (amount,) in data.items() if name != "year"}
@@ -203,7 +206,7 @@ def test_a_population_that_does_not_say_who_is_entitled_is_refused(api: TestClie
 
     assert answer.status_code == 422, answer.text
     assert "tax_income" in answer.json()["why"]["en"] and "tax_income" in answer.json()["why"]["fr"]
-    assert "Ménages français en 1\u00a0680 types, 2019" in answer.json()["fix"]["fr"]
+    assert "Ménages français d'après des tableaux publiés, 2019" in answer.json()["fix"]["fr"]
 
 
 def test_an_income_tax_and_a_voucher_are_not_simulated_together(api: TestClient) -> None:
@@ -235,14 +238,13 @@ def test_on_french_households_it_gives_the_cost_its_range_and_its_known_errors(a
 
     data, about = effects["data"], effects["metadata"]["energy_voucher"]
     entitled, spending = data["entitled"][0], data["spending"][0]
-    assert entitled == pytest.approx(5.115e6, rel=1e-3)
-    assert spending == pytest.approx(764.5e6, rel=1e-3)
+    assert entitled == pytest.approx(5.105e6, rel=1e-3)
+    assert spending == pytest.approx(754.9e6, rel=1e-3)
     # The mean voucher is near the one of those sent in 2025, the number is not: some must ask for it
     assert spending / entitled == pytest.approx(151.43, rel=0.05)
     assert "4,2 millions de chèques en 2025" in about["take_up"]["text"]["fr"]
     assert about["take_up"]["source"].startswith("Sénat, rapport général n° 156")
-    assert [check["obtained"] for check in about["failed_checks"]] == [73.4, 6.8, 28.6]
-    assert [check.get("ours", False) for check in about["failed_checks"]] == [False, False, True]
+    assert [check["obtained"] for check in about["failed_checks"]] == [74.5, 6.8]
     assert about["failed_checks"][0]["source"]["fr"].startswith("Cour des comptes")
     assert all({"en", "fr"} <= set(check["explanation"]) for check in about["failed_checks"])
 
@@ -252,10 +254,10 @@ def test_on_french_households_it_gives_the_cost_its_range_and_its_known_errors(a
     assert (
         min(ranges["entitled_households"]) / 1e6,
         max(ranges["entitled_households"]) / 1e6,
-    ) == pytest.approx((4.30, 5.51), abs=0.01)
-    assert (min(ranges["budget"]) / 1e6, max(ranges["budget"]) / 1e6) == pytest.approx((-816, -656), abs=1)
+    ) == pytest.approx((4.28, 5.52), abs=0.01)
+    assert (min(ranges["budget"]) / 1e6, max(ranges["budget"]) / 1e6) == pytest.approx((-809, -644), abs=1)
     assert ranges["spending"] == [-value for value in ranges["budget"]]  # compared with no voucher
-    assert len(ranges["variant"]) == 6  # those of the carbon tax change nothing here
+    assert len(ranges["variant"]) == 5  # those of the carbon tax change nothing here
 
 
 def test_a_tax_paid_back_is_not_counted_in_the_cost_of_the_vouchers(api: TestClient) -> None:
@@ -275,7 +277,7 @@ def test_a_tax_paid_back_is_not_counted_in_the_cost_of_the_vouchers(api: TestCli
         }
 
     both, tax_alone, voucher_alone = paid(tax, _voucher()), paid(tax), paid(_voucher())
-    assert both["Coût des chèques"] == pytest.approx((0.7645, 0.6562, 0.8164), abs=1e-4)
+    assert both["Coût des chèques"] == pytest.approx((0.7552, 0.6444, 0.8090), abs=1e-4)
     assert both["Coût des chèques"] == voucher_alone["Coût des chèques"] == voucher_alone["Versé aux ménages"]
     assert both["Taxe carbone rendue aux ménages"] == tax_alone["Taxe carbone rendue aux ménages"]
     assert [*tax_alone] == ["Versé aux ménages", "Taxe carbone rendue aux ménages"]
@@ -286,10 +288,10 @@ def test_a_tax_paid_back_is_not_counted_in_the_cost_of_the_vouchers(api: TestCli
 
 
 def test_a_small_rise_of_a_ceiling_helps_the_households_just_above_it(api: TestClient) -> None:
-    """As in 2021. A calculation every 10 EUR gives 53,500 households more, and 3.09 million EUR."""
+    """As in 2021. A table four times larger gives 55,500 households more, and 3.21 million EUR."""
     data = _effects(api, _run(api, "fr-types-2019", _voucher(ceiling_4=11_100)))["data"]
-    assert data["winners"][0] == pytest.approx(53_500, rel=0.02)
-    assert data["budget"][0] == pytest.approx(-3.09e6, rel=0.02)
+    assert data["winners"][0] == pytest.approx(55_500, rel=0.02)
+    assert data["budget"][0] == pytest.approx(-3.21e6, rel=0.02)
     assert data["losers"][0] == 0
 
 
@@ -316,12 +318,12 @@ def test_a_ceiling_of_another_policy_says_nothing_of_the_vouchers() -> None:
     assert said("rent_aid") is None
 
 
-def test_a_ceiling_above_what_the_population_tells_apart_is_refused(api: TestClient, table: str) -> None:
+def test_a_ceiling_can_be_raised_far_above_the_law(api: TestClient, table: str) -> None:
     raised = _voucher(ceiling_4=40_000)
-    answer = _ask(api, "fr-types-2019", raised)
-    assert answer.status_code == 422, answer.text
-    assert "20,000 EUR" in answer.json()["why"]["en"] and "20\u00a0000 €" in answer.json()["why"]["fr"]
-    # A table of one's own has each income: 46,667 EUR by unit for the last household
+    data = _effects(api, _run(api, "fr-types-2019", raised))["data"]
+    # The ceiling is 44,444 EUR declared by unit: 80 % of the persons are under 39,063, and 90 % under 50,192
+    assert 0.80 < data["entitled"][0] / data["households"][0] < 0.90
+    # 46,667 EUR by unit for the last household of this table
     assert _changes(_run(api, table, raised)) == [0, 0, 0, 0]
     assert _changes(_run(api, table, _voucher(ceiling_4=50_000))) == [0, 0, 0, 63]
 
@@ -359,7 +361,7 @@ def test_the_range_of_a_voucher_on_ones_own_table_advises_a_population_that_has_
     api: TestClient, table: str
 ) -> None:
     answer = api.post("/api/indicators/sensitivity", json={"run_id": _run(api, table, _voucher())})
-    assert "French households in 1,680 types, 2019" in answer.json()["fix"]["en"]
+    assert "French households from published tables, 2019" in answer.json()["fix"]["en"]
 
 
 def test_a_tax_at_100_euros_and_doubled_vouchers_on_french_households(api: TestClient) -> None:
@@ -370,5 +372,5 @@ def test_a_tax_at_100_euros_and_doubled_vouchers_on_french_households(api: TestC
     assert first > 0 > second and max(others) < 0
     # The tax comes back to the State, less what the vouchers cost more than today
     tax_alone = _effects(api, _run(api, "fr-types-2019", _tax(100)))["data"]["budget"][0]
-    assert data["budget"][0] == pytest.approx(tax_alone - 764.5e6, rel=1e-3)
-    assert data["losers"][1] / data["households"][1] == pytest.approx(0.286, abs=0.001)
+    assert data["budget"][0] == pytest.approx(tax_alone - 754.9e6, rel=1e-3)
+    assert data["losers"][1] / data["households"][1] == pytest.approx(0.218, abs=0.001)

@@ -19,9 +19,10 @@ from reformlab.data.weights import CONSUMPTION_UNITS, WEIGHT_COLUMN
 from reformlab.orchestrator.runner import YearState
 from reformlab.orchestrator.steps import COMPUTATION_RESULT_KEY
 from reformlab.population.table import PERSONS, columns_by_name
-from reformlab.templates.current_law import CURRENT_LAW_INCOME
+from reformlab.templates.current_law import CURRENT_LAW_INCOME, UNCHANGED_INCOME, given_by_law
 from reformlab.templates.energy_voucher import ENTITLED, TAX_INCOME, TAX_UNITS
 from reformlab.templates.household_policies import POLICIES
+from reformlab.templates.purchase_aid import AID_RECEIVED
 from reformlab.text import Text, number
 
 # A column of the population with more values than this makes groups that nobody can read.
@@ -30,15 +31,18 @@ MAX_VALUES = 50
 # What a run computes or adds up, in the table of households, in the one of groups or in its views.
 _NAMES_OF_THE_RUN = {
     "year", "decile", "rows", "households", "winners", "losers", "gains", "losses",
-    ENTITLED, "entitled", "disposable_income", CURRENT_LAW_INCOME, "mean_income", "mean_effect",
-    "mean_gain", "mean_loss", "revenue", "spending", "budget",
+    ENTITLED, "entitled", "disposable_income", CURRENT_LAW_INCOME, UNCHANGED_INCOME, "mean_effect_unchanged",
+    "mean_reaction", "mean_income", "mean_effect", "mean_gain", "mean_loss", "revenue", "spending", "budget",
     "share_of_income", "unchanged", "effect", "sorted_by", "band", "from", "to", "share",
     *(one.collects for one in POLICIES.values() if one.collects),
     *(one.gives.column for one in POLICIES.values() if one.gives), *(f"paid_{type_}" for type_ in POLICIES),
+    *(given_by_law(type_) for type_ in POLICIES),
+    *(name for names in AID_RECEIVED.values() for name in names),
 }  # fmt: skip
 
 # What the usual columns mean. Of another one, the screen can only show the name.
 _MEANINGS = {
+    "family": Text("Kind of family", "Type de famille"),
     "tenure": Text("Owner or tenant", "Propriétaire ou locataire"),
     "cars": Text("Number of cars", "Nombre de voitures"),
     "persons": Text("Number of persons in the household", "Nombre de personnes du ménage"),

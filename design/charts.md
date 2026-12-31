@@ -18,7 +18,7 @@ Un choix « Regarder », dans l'ordre où les questions viennent. Le titre du gr
 | Dispersion | Dans un même groupe, l'effet est-il le même pour tous ? | Trait d'au moins 80 % des ménages, rectangle de 50 %, médiane | `spread` |
 | Répartition des montants | Combien gagnent ou perdent chaque montant ? | Une barre couchée par tranche de montant | `distribution` |
 | Un point par ligne | À niveau de vie égal, l'effet est-il le même ? | Nuage de points, taille selon le poids | `points` |
-| Budget de l'État | Que reçoit l'État, et que gagne-t-il ou perd-il ? | Payé par les ménages, une barre pour ce que verse chaque politique, ce que la loi remplacée rapportait déjà, et la variation, qui est leur somme | `budget` |
+| Budget de l'État | Que reçoit l'État, et que gagne-t-il ou perd-il ? | Payé par les ménages, une barre pour ce que verse chaque politique, une barre pour chaque loi remplacée (pâle : au-dessous de zéro, un impôt que l'État percevait déjà ; au-dessus, une aide qu'il versait déjà), et la variation, qui est leur somme | `budget` |
 
 **« Par »** : dixième, année, puis chaque colonne de la population. **« Puis par »** croise avec une seconde dimension : barres groupées, ou rectangles côte à côte. L'année et le croisement sont donc des choix, pas des graphiques de plus. Pour la répartition des montants et le nuage, une colonne donne la couleur.
 

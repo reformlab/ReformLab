@@ -12,7 +12,7 @@ import logging
 import os
 import uuid
 import warnings
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, fields, replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -29,7 +29,9 @@ if TYPE_CHECKING:
     from reformlab.governance.manifest import AssumptionEntry
     from reformlab.governance.memory import MemoryEstimate
     from reformlab.interfaces.errors import SimulationError
+    from reformlab.investment import InvestmentRun
     from reformlab.orchestrator.runner import Step, StepError, YearState
+    from reformlab.templates.current_law import ComparisonPoint
     from reformlab.templates.portfolios.portfolio import PolicyPortfolio
     from reformlab.templates.schema import PolicyParameters, Scenario
 
@@ -342,12 +344,15 @@ def compare_with_current_law(
 
     ``laws`` are those in force, unless an earlier run is reproduced with its own.
     """
+    import pyarrow.compute as pc
+
     from reformlab.interfaces.errors import SimulationError
     from reformlab.orchestrator.panel import PanelOutput
     from reformlab.templates.current_law import (
         CURRENT_LAW_INCOME,
         comparison_entry,
         comparison_point,
+        given_by_law,
         law_in_force,
     )
     from reformlab.templates.portfolios.portfolio import PolicyPortfolio
@@ -393,6 +398,10 @@ def compare_with_current_law(
             status_code=500,
         )
     panel = panel.append_column(CURRENT_LAW_INCOME, law_panel.column("disposable_income"))
+    for one in laws:  # what each gives, below zero for a tax. Several laws each have their own income
+        alone = f"{one.policy_type}_disposable_income" if len(laws) > 1 else "disposable_income"
+        given = pc.subtract(law_panel[alone], law_panel["income"])
+        panel = panel.append_column(given_by_law(one.policy_type), given)
     assumptions = [*result.manifest.assumptions, comparison_entry(laws)]
     return replace(
         result,
@@ -400,6 +409,51 @@ def compare_with_current_law(
         manifest=replace(result.manifest, assumptions=assumptions),
         groups=None,  # they were made without this income
     )
+
+
+def run_with_decisions(
+    simulate: Callable[[ComputationAdapter], SimulationResult],
+    investment: InvestmentRun,
+    adapter: ComputationAdapter,
+    *,
+    population_path: Path | None,
+    seed: int | None = None,
+    compare_with: ComparisonPoint = "current_law",
+    laws: Sequence[PolicyParameters] = (),
+) -> SimulationResult:
+    """Run policies while households decide what they buy, and say what their reaction changes.
+
+    The policies are simulated twice: with what households then decide, and as if they still decided as under
+    current law. The effect is the sum of the two parts, see ``indicators.effects``.
+
+    Args:
+        simulate: Runs the policies with the adapter that it receives: ``run_policy_set``, for example.
+        investment: The decisions, with the policies, the households and the years of ``simulate``.
+        laws: See ``compare_with_current_law``.
+    """
+    from reformlab.orchestrator.panel import PanelOutput
+    from reformlab.templates.current_law import UNCHANGED_INCOME, comparison_entry
+
+    entry = investment.entry  # a decision that cannot be used stops here, before the run
+    after, before = investment.adapters(adapter)
+    result, unchanged = simulate(after), simulate(before)
+    need = Text("The effect of what households decide", "L'effet de ce que les ménages décident")
+    panel, other = (run.households(need).table for run in (result, unchanged))
+    panel = panel.append_column(UNCHANGED_INCOME, other.column("disposable_income"))
+    for name, values in investment.aid_received().items():
+        panel = panel.append_column(name, [values])
+    assumptions = [*result.manifest.assumptions, entry]
+    if compare_with == "none":
+        assumptions.append(comparison_entry())
+    result = replace(
+        result,
+        panel_output=PanelOutput(panel),
+        manifest=replace(result.manifest, assumptions=assumptions),
+        groups=None,
+    )
+    if compare_with == "none":
+        return result
+    return compare_with_current_law(result, before, population_path=population_path, seed=seed, laws=laws)
 
 
 def _simulate(

@@ -41,7 +41,8 @@ export const kindsOf = (types: string[]): { tax: boolean; onlyTax: boolean; vouc
 });
 
 /** "no carbon tax and no energy voucher", or "taxe carbone ni chèque énergie" after the French for "without". */
-const missing = (names: Written[]): string => names.map((name) => t.missing.one(say(name))).join(t.missing.between) || t.missing.any;
+const missing = (names: Written[]): string =>
+  [...new Set(names.map((name) => t.missing.one(say(name))))].join(t.missing.between) || t.missing.any;
 
 /** What the effects of a run start from: "today's law", or "no carbon tax and no energy voucher" from the names of its policies. */
 export const pointText = (compared: StartingPoint, names: Written[]): string =>

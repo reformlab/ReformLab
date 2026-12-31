@@ -14,6 +14,7 @@ from __future__ import annotations
 import logging
 import os
 from dataclasses import asdict
+from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -24,6 +25,7 @@ import reformlab
 from reformlab.server.auth import AuthMiddleware
 from reformlab.server.auth import router as auth_router
 from reformlab.server.models import wrong_fields
+from reformlab.server.routes.decisions import router as decisions_router
 from reformlab.server.routes.families import router as families_router
 from reformlab.server.routes.indicators import comparison_router
 from reformlab.server.routes.indicators import router as indicators_router
@@ -94,6 +96,7 @@ def create_app() -> FastAPI:
     app.include_router(templates_router, prefix="/api/templates")
     app.include_router(families_router, prefix="/api/families")
     app.include_router(populations_router, prefix="/api/populations")
+    app.include_router(decisions_router, prefix="/api/decisions")
     app.include_router(portfolios_router, prefix="/api/portfolios", tags=["portfolios"])
     app.include_router(results_router, prefix="/api/results", tags=["results"])
 
@@ -108,7 +111,9 @@ def create_app() -> FastAPI:
 async def _refusal(request: Request, exc: Exception) -> JSONResponse:
     """Send what a refusal says, in both languages."""
     assert isinstance(exc, Refusal)
-    content = {name: asdict(getattr(exc, name)) for name in ("what", "why", "fix")}
+    content: dict[str, Any] = {name: asdict(getattr(exc, name)) for name in ("what", "why", "fix")}
+    if exc.where:
+        content["where"] = exc.where
     return JSONResponse(status_code=exc.status_code, content=content)
 
 

@@ -113,8 +113,9 @@ class RunRequest(BaseModel):
     # The policies as composed on screen, saved or not. portfolio_name is then only their name.
     policies: list[PortfolioPolicyRequest] | None = None
     policy_type: str | None = None  # for metadata recording
-    # Households buy cars and heating systems over the years, and the policies change what they buy
-    investment_decisions: bool = False
+    # What households decide over the years: the id of a decision of the population or of an example, or one
+    # that the user wrote, as JSON: see investment/reader.py. Those that a policy changes are added
+    decisions: list[str | dict[str, Any]] = []
     # What the effects are compared with.
     compare_with: ComparisonPoint = "current_law"
     # Every household, or only the results by year, tenth of households and these columns
@@ -198,7 +199,7 @@ class ViewRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     run_id: str
-    view: Literal["means", "spread", "distribution", "points", "budget"]
+    view: Literal["means", "spread", "distribution", "points", "aid", "budget"]
     by: list[str] = []
     year: int | None = None
     # Limits of a distribution: the lowest, the highest and what separates two, to compare two runs
@@ -490,20 +491,72 @@ class InvestmentParameter(BaseModel):
     role: Text  # what the value is for
     label: Text
     unit: Text
-    value: float | list[float] | dict[str, float]  # for all, by tenth, or by year
+    value: float | list[float] | dict[str, float]  # for all, by tenth, or by year or group
     source: Text
+    by: str = ""  # the column whose groups have their own number
+    percent_of: str | None = None  # the value that it is a share of
+    can_change: bool = False  # by a policy
     assumption: Text | None = None  # what the source does not measure
     tested_range: tuple[float, float] | None = None
 
 
-class InvestmentDecisionsResponse(BaseModel):
-    """What a population says about the cars and heating systems of its households."""
+class DecisionRequest(BaseModel):
+    """A decision that a user wrote, as JSON, and those that households take before it, by id or as JSON."""
 
-    available: bool
-    why: Text | None = None
-    first_year: int | None = None
-    parameters: list[InvestmentParameter] = []
-    assumptions: list[Text] = []
+    model_config = ConfigDict(extra="forbid")
+
+    written: dict[str, Any]
+    before: list[str | dict[str, Any]] = []
+
+
+class DecisionOption(BaseModel):
+    """One of the choices. ``values`` and ``aid`` name the documented values behind what it costs."""
+
+    id: str
+    way: Text | None  # the market, such as "New car", when the decision has several
+    name: Written
+    values: dict[str, str]  # by "share", "price" and "bill"
+    aid: dict[str, str]  # by payer: see PAYERS in templates/purchase_aid.py
+
+
+class DecisionItem(BaseModel):
+    """What households can decide, with every value behind it and who can take it."""
+
+    id: str
+    name: Written
+    population: str | None  # the one that describes it. None: an example, or the decision of a user
+    who: Text
+    first_year: int | None  # None: the first year simulated
+    options: list[DecisionOption]
+    parameters: list[InvestmentParameter]
+    classes: dict[str, list[str]]  # the groups that some values name, by column
+    words: dict[str, Text]  # how to say them
+    assumptions: list[Text]
+    populations: list[str]  # those that can take it
+    problems: dict[str, Text]  # why each other one cannot
+    written: dict[str, Any]
+
+
+class OptionCost(BaseModel):
+    """What an option costs, in EUR: its price, the aid of each payer and the bills of a year."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    price: float | None  # None: the decision does not give it
+    aid: dict[str, float]
+    bill: float | None
+
+
+class OptionItem(BaseModel):
+    """What an option is for those who choose in the first year: means over those who can take it."""
+
+    decision: str
+    way: str
+    option: str
+    deciders: float  # how many choose in the year
+    share: float  # of them take it today
+    today: OptionCost | None  # None: nobody can take it
+    with_policies: OptionCost | None
 
 
 # ---------------------------------------------------------------------------

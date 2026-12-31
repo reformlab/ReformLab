@@ -26,7 +26,9 @@ const description: Description = {
     { name: "km_per_car", role: text("What the tax adds"), label: text("Distance driven"), unit: text("km"), value: 11000, source: text("SDES"), assumption: text("A new car is driven as much."), tested_range: null },
     { name: "vat", role: text("What the tax adds"), label: text("VAT paid on the carbon tax"), unit: text("%"), value: 20, source: text("SDES"), assumption: null, tested_range: null },
     { name: "gas_homes", role: text("What households own"), label: text("Homes heated with gas"), unit: text("%"), value: { "2023": 35.79, "2024": 35.14 }, source: text("CEREN"), assumption: null, tested_range: null },
+    { name: "aid", role: text("What each option costs"), label: text("Aid"), unit: text("EUR"), value: { modest: 8360, "2023": 2730 }, source: text("Guide"), assumption: null, tested_range: null },
   ],
+  words: { modest: text("modest incomes") },
   assumptions: [text("The effect on income counts the carbon tax only.")],
 };
 
@@ -52,13 +54,14 @@ describe("InvestmentDecisions", () => {
     expect(within(reaction).getAllByRole("listitem")).toHaveLength(1);
     expect(screen.getByRole("link", { name: "www.ipp.eu" })).toHaveAttribute("href", "https://www.ipp.eu/chapter.pdf");
     expect(screen.getByText(/2023: 35.79 · 2024: 35.14/)).toBeInTheDocument();
+    expect(screen.getByText(/2023: 2,730 · modest incomes: 8,360/)).toBeInTheDocument();
     expect(screen.getByText("The effect on income counts the carbon tax only.")).toBeInTheDocument();
   });
 
   it("says why they are not possible, and lets the user turn them off", async () => {
     const onChange = show({
       enabled: true,
-      description: { available: false, why: text("This population does not describe cars."), first_year: null, parameters: [], assumptions: [] },
+      description: { available: false, why: text("This population does not describe cars."), first_year: null, parameters: [], words: {}, assumptions: [] },
     });
     expect(screen.getByRole("alert")).toHaveTextContent("This population does not describe cars.");
     await userEvent.click(choice());

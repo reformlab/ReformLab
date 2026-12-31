@@ -3,14 +3,15 @@
 """What a run says, in few words and figures: its effects, their range and their limits, for the MCP server.
 
 The figures come from the functions behind the routes, those of the screen. Here they are only put together
-and rounded to whole numbers, in million EUR for the country and in EUR for a household. Below 1, one decimal
-is kept.
+and rounded, in million EUR for the country and in EUR for a household: to whole numbers, and below 100 to
+three digits.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from math import floor, log10
 from typing import Any
 
 from pydantic import BaseModel
@@ -25,8 +26,14 @@ from reformlab.server.dependencies import (
     metadata_of,
     result_of,
 )
-from reformlab.server.models import EffectsRequest, IndicatorRequest, IndicatorResponse
-from reformlab.server.routes.indicators import compute_effects, compute_sensitivity, read_investment
+from reformlab.server.models import EffectsRequest, IndicatorRequest, IndicatorResponse, ViewRequest
+from reformlab.server.routes.indicators import (
+    compute_effects,
+    compute_sensitivity,
+    read_choices,
+    read_investment,
+)
+from reformlab.server.routes.views import show_view
 from reformlab.templates.current_law import COMPARISON_POINT
 from reformlab.templates.household_policies import POLICIES
 from reformlab.templates.sensitivity import CENTRAL
@@ -36,8 +43,10 @@ Answer = dict[str, Any]
 DECILE = "decile"
 EVERYONE = "all"
 # The columns of ``Reading.rows`` that are amounts, with the ends of their ranges
-_AMOUNTS = ("mean_income", "mean_effect", "mean_gain", "mean_loss", "revenue", "spending", "budget",
-            *(f"paid_{type_}" for type_ in POLICIES))  # fmt: skip
+AID = ("aid_cost", "aid_windfall", "aid_withdrawn")
+_COUNTRY = ("revenue", "spending", "budget", *AID)  # not for one household
+_AMOUNTS = ("mean_income", "mean_effect", "mean_gain", "mean_loss", *_COUNTRY,
+            *(f"{what}_{type_}" for what in ("paid", "moved") for type_ in POLICIES))  # fmt: skip
 IN_EUR = {f"{name}{end}" for name in _AMOUNTS for end in ("", "_lowest", "_highest")}
 # Sentences of a run that say how it is computed. The other ones say what it leaves out
 _HOW_IT_IS_COMPUTED = {"emission_factors_source", "household_weights", "income_concept", "tenths"}
@@ -55,19 +64,22 @@ class Reading:
     rows: list[Answer]
     variants: list[Answer]  # one row for each year and value of the inputs, none without a range
     limits: list[str]
-    payments: Mapping[
-        str, str
-    ]  # the columns of what each type of policy pays to households, with their names
+    payments: Mapping[str, str]  # what each type of policy pays to households: its column, and its name
+    moved: Mapping[str, str]  # what new choices change in the law that no policy replaces, in the same way
 
     def shown(self, year: int) -> tuple[Answer, dict[str, Answer]]:
         """Return the rounded figures of a year: those of the whole country, then those of each group."""
         rows = {row["group"]: row for row in self.rows if row["year"] == year}
         figures = {group: self._figures(row) for group, row in rows.items()}
         whole = rows[EVERYONE]
-        money: Answer = {name: _figure(whole, name, 1e6) for name in ("revenue", "spending", "budget")}
+        money: Answer = {name: _figure(whole, name, 1e6) for name in _COUNTRY if name in whole}
         if self.payments:
             each = {name: _figure(whole, column, 1e6) for column, name in self.payments.items()}
             money["spending_by_policy"] = each
+        if self.moved:
+            money["budget_by_new_choices"] = {
+                name: _figure(whole, column, 1e6) for column, name in self.moved.items()
+            }
         return figures.pop(EVERYONE) | money, figures
 
     def _figures(self, row: Answer) -> Answer:
@@ -102,10 +114,12 @@ def read(run_id: str, group_by: Sequence[str]) -> Reading:
         rows += [{"group": ", ".join(str(row.pop(name)) for name in group_by)} | row for row in _rows(asked)]
     variants: list[Answer] = []
     try:
-        variants = _rows(compute_sensitivity(IndicatorRequest(run_id=run_id), cache, store, library))
+        ranges = compute_sensitivity(IndicatorRequest(run_id=run_id), cache, store, library)
+        variants = _rows(ranges)
         limits = [
             "The range is the lowest and the highest result when one documented input changes at a time. "
-            "It is not a confidence interval."
+            "It is not a confidence interval.",
+            *english(ranges.warnings),
         ]
         limits += [] if by_tenth else ["Groups other than tenths have no range."]
     except Refusal as exc:
@@ -113,7 +127,10 @@ def read(run_id: str, group_by: Sequence[str]) -> Reading:
     limits += [] if by_tenth else english(asked.warnings)
     unit = f"{effects.metadata['unit']}s"
     rows = [{"group": row["group"], "year": row["year"], unit: row.pop("households")} | row for row in rows]
-    payments = {payment["column"]: english(payment["name"]) for payment in effects.metadata["payments"]}
+    payments, moved = (
+        {amount["column"]: english(amount["name"]) for amount in effects.metadata[key]}
+        for key in ("payments", "moved")
+    )
     for row in rows if variants else ():
         columns = {name: name for name in ("revenue", "spending", "budget", *payments)}
         if row["group"] == EVERYONE or by_tenth:
@@ -136,6 +153,7 @@ def read(run_id: str, group_by: Sequence[str]) -> Reading:
         "tenths_by": told["tenths_by"],
         "compared_with": told["compared_with"],
         "investment_decisions": told["investment_decisions"],
+        "aid_paid_by": [*told["aid_paid_by"]],
     }
     if official := told["official_cost"]:
         about["official_cost"] = {
@@ -148,9 +166,10 @@ def read(run_id: str, group_by: Sequence[str]) -> Reading:
             "Without `official_cost`, a result is not verified: no source says what the State expected these "
             "very policies to cost."
         )
+    manifest = result_of(run_id, cache, store).manifest
     types = {policy["policy_type"] for policy in metadata.policies}
-    limits += _limits(result_of(run_id, cache, store).manifest, recipe_of(metadata.population_id), types)
-    return Reading(run_id, about, rows, variants, limits, payments)
+    limits += _limits(manifest, recipe_of(metadata.population_id), types)
+    return Reading(run_id, about, rows, variants, limits, payments, moved)
 
 
 def _limits(manifest: RunManifest, recipe: Answer, types: set[str]) -> list[str]:
@@ -165,7 +184,9 @@ def _limits(manifest: RunManifest, recipe: Answer, types: set[str]) -> list[str]
     compared = next(entry["value"] for entry in manifest.assumptions if entry["key"] == COMPARISON_POINT)
     limits += [law["assumption"] for law in compared.get("laws", {}).values()]
     if bought := recorded_investment(manifest.assumptions):
-        limits += assumptions_of([read_decision(written) for written in bought["decisions"]])
+        decisions = [read_decision(written) for written in bought["decisions"]]
+        limits += [text for one in decisions for text in (one.check, one.by_group) if text]
+        limits += assumptions_of(decisions, bought["changes"])
     limits += manifest.warnings
     for check in recipe.get("checks", []):
         if not check["passed"] and check.get("policy") in (None, *types):
@@ -194,7 +215,11 @@ def _figure(row: Answer, name: str, unit: float = 1) -> Any:
 
 
 def _rounded(value: float) -> float:
-    return round(value) if abs(value) >= 1 else round(value, 1) or 0
+    """Keep three digits or all those before the decimal point, but not the rounding of the computer."""
+    if round(value, 4) == 0:
+        return 0
+    decimals = min(2 - floor(log10(abs(value))), 4)
+    return round(value, decimals) if decimals > 0 else round(value)
 
 
 def causes_of_range(run: Reading) -> Answer:
@@ -215,13 +240,79 @@ def equipment(run_id: str, year: int) -> Answer:
     response = read_investment(IndicatorRequest(run_id=run_id), get_result_cache(), get_result_store())
     return {
         row["equipment"]: {
-            "with_policies": [round(row[key], 1) for key in ("policies", "lowest", "highest")],
-            "with_current_law": round(row["current_law"], 1),
-            "effect": [round(row[key], 1) or 0 for key in ("effect", "effect_lowest", "effect_highest")],
+            "with_policies": [_rounded(row[key]) for key in ("policies", "lowest", "highest")],
+            "with_current_law": _rounded(row["current_law"]),
+            "effect": _figure(row, "effect"),
         }
         for row in _rows(response)
         if row["year"] == year
     }
+
+
+def choices(run_id: str, year: int, group_by: str = DECILE) -> Answer:
+    """Return, for each group, how many choose in the year, and the chances of each option, in %.
+
+    They are ``before`` the policies and ``after``, among those who choose under the law. ``more`` is how many
+    more take the option in the year, with its range.
+    """
+    asked = IndicatorRequest(run_id=run_id, group_by=group_by)
+    response = read_choices(asked, get_result_cache(), get_result_store(), get_population_library())
+    groups: Answer = {}
+    for row in _rows(response):
+        if row["year"] == year:
+            everyone = group_by == DECILE and row["group"] == 0
+            group = groups.setdefault(EVERYONE if everyone else str(row["group"]), {})
+            alone = row["way"] == row["decision"]
+            market = row["decision"] if alone else f"{row['decision']}, {row['way']}"
+            chosen = group.setdefault(market, {"choosing": round(row["weight"]), "options": {}})
+            chosen["options"][row["option"]] = {
+                **{name: _rounded(100 * row[name]) for name in ("before", "after")},
+                "more": _figure(row, "more"),
+            }
+    return groups
+
+
+def aid(run_id: str, year: int) -> Answer:
+    """Return what the policies change in the aid of each decision: what it costs, and what it brings.
+
+    For the State and for each other payer, in million EUR in the year: ``cost``, ``windfall`` and
+    ``withdrawn``. In EUR, ``cost_per_more`` is the cost since the first year for each one ``more_so_far``.
+    """
+    asked = IndicatorRequest(run_id=run_id)
+    response = read_choices(asked, get_result_cache(), get_result_store(), get_population_library())
+    found: Answer = {}
+    for row in response.metadata["aid"]:
+        if row["year"] == year:
+            of_decision = found.setdefault(row["decision"], {})
+            of_decision |= {key: _range(row[key]) for key in ("more", "more_so_far") if key in row}
+            paid = {key: _range(row[key], 1e6) for key in ("cost", "windfall", "withdrawn")}
+            if "cost_per_more" in row:
+                paid["cost_per_more"] = _range(row["cost_per_more"])
+            of_decision[row["paid_by"]] = paid
+    return found
+
+
+def received(run_id: str, year: int, group_by: str = DECILE) -> Answer:
+    """Return who receives the aid for what households choose: for each payer, each group.
+
+    In million EUR and in number of households, with the policies and the change from today's law, and the
+    part of the aid of the year that goes to the group. It is no gain of income: the choice costs much more.
+    """
+    asked = ViewRequest(run_id=run_id, view="aid", by=[group_by], year=year)
+    groups: Answer = {}
+    for row in _rows(show_view(asked, get_result_cache(), get_result_store(), get_population_library())):
+        groups.setdefault(row["paid_by"], {})[str(row[group_by])] = {
+            "million_eur": _rounded(row["aid"] / 1e6),
+            "change_million_eur": _rounded(row["aid_change"] / 1e6),
+            "share_pct": None if row["share"] is None else _rounded(row["share"]),
+            "households": round(row["aided"]),
+            "change_households": round(row["aided_change"]),
+        }
+    return groups
+
+
+def _range(figure: Sequence[float | None] | None, unit: float = 1) -> list[float | None] | None:
+    return [None if end is None else _rounded(end / unit) for end in figure] if figure else None
 
 
 def english(value: Any) -> Any:

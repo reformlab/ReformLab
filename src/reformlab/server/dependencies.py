@@ -29,18 +29,24 @@ logger = logging.getLogger(__name__)
 
 
 class ResultCache:
-    """In-memory LRU cache for SimulationResult objects. Several requests read it at the same time."""
+    """The runs read last, in memory. Several requests read it at the same time.
 
-    def __init__(self, max_size: int = 10) -> None:
+    When they take more than ``max_bytes`` together, those not read for the longest time leave: 200,000
+    households over five years take 130 MB, and are read again from the disk in a fraction of a second. The
+    last one always stays.
+    """
+
+    def __init__(self, max_bytes: int = 500_000_000) -> None:
         self._cache: OrderedDict[str, SimulationResult] = OrderedDict()
-        self._max_size = max_size
+        self._max_bytes = max_bytes
         self._lock = threading.Lock()
 
     def store(self, run_id: str, result: SimulationResult) -> None:
         with self._lock:
-            if run_id not in self._cache and len(self._cache) >= self._max_size:
-                self._cache.popitem(last=False)  # Evict oldest
             self._cache[run_id] = result
+            self._cache.move_to_end(run_id)
+            while len(self._cache) > 1 and sum(map(_bytes_of, self._cache.values())) > self._max_bytes:
+                self._cache.popitem(last=False)
 
     def get(self, run_id: str) -> SimulationResult | None:
         with self._lock:
@@ -82,6 +88,11 @@ class ResultCache:
         else:
             logger.debug("event=disk_load_miss run_id=%s", run_id)
         return disk_result
+
+
+def _bytes_of(result: SimulationResult) -> int:
+    panel = 0 if result.panel_output is None else result.panel_output.table.nbytes
+    return panel + (0 if result.groups is None else result.groups.nbytes)
 
 
 def metadata_of(run_id: str, store: ResultStore) -> ResultMetadata:
@@ -172,7 +183,7 @@ def result_of(run_id: str, cache: ResultCache, store: ResultStore) -> Simulation
 
 
 # Global singletons
-_result_cache = ResultCache(max_size=10)
+_result_cache = ResultCache()
 _adapter: ComputationAdapter | None = None
 _result_store: ResultStore | None = None
 
