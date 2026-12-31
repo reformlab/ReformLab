@@ -28,6 +28,7 @@ from reformlab.server.models import (
     GroupColumnsResponse,
     MemoryCheckRequest,
     MemoryCheckResponse,
+    NumberColumn,
     OptionCost,
     OptionItem,
     RunRequest,
@@ -399,7 +400,7 @@ class _Prepared:
     investment: InvestmentRun | None = None
 
 
-def _prepare(body: RunRequest, population_path: Path | None) -> _Prepared:
+def _prepare(body: RunRequest, population_path: Path | None, with_range: bool = True) -> _Prepared:
     """Read the policies of a request, and leave to ``investment/`` those that change what households choose.
 
     When households decide, their energy changes what the carbon tax takes: without one among the policies,
@@ -437,7 +438,7 @@ def _prepare(body: RunRequest, population_path: Path | None) -> _Prepared:
     elif policy_set:
         policy_set = replace(policy_set, policies=tuple(computed))
     investment = investment_run(
-        body.decisions, changes, [config.policy for config in computed], population_path, years
+        body.decisions, changes, [config.policy for config in computed], population_path, years, with_range
     )
     return _Prepared(policies, policy_set, investment)
 
@@ -453,7 +454,8 @@ def compare_options(body: RunRequest) -> list[OptionItem]:
     Today, and with the policies: a price, an aid, a bill that a carbon tax raises. Nothing is simulated.
     """
     path = get_population_library().find(body.population_id).data_path if body.population_id else None
-    investment = _prepare(body.model_copy(update={"end_year": body.start_year}), path).investment
+    first_year = body.model_copy(update={"end_year": body.start_year})
+    investment = _prepare(first_year, path, with_range=False).investment
     return [
         OptionItem(
             decision=offer.decision.id,
@@ -470,8 +472,8 @@ def compare_options(body: RunRequest) -> list[OptionItem]:
 
 @router.get("/group-columns", response_model=GroupColumnsResponse)
 async def group_columns(population_id: str) -> GroupColumnsResponse:
-    """List the columns of a population that can group the results of a run."""
-    from reformlab.orchestrator.panel import kinds_of_household, meaning, values_of
+    """List the columns of a population that can group the results of a run, and those that hold numbers."""
+    from reformlab.orchestrator.panel import kinds_of_household, meaning, numbers_of, values_of
 
     found = get_population_library().find(population_id)
     population, words = _households(found.data_path), found.recipe.get("values", {})
@@ -482,7 +484,11 @@ async def group_columns(population_id: str) -> GroupColumnsResponse:
         )
         for shown, name in kinds_of_household(population).items()
     ]
-    return GroupColumnsResponse(rows=population.num_rows, columns=columns)
+    numbers = [
+        NumberColumn(name=name, meaning=about, unit=unit)
+        for name, (about, unit) in numbers_of(population).items()
+    ]
+    return GroupColumnsResponse(rows=population.num_rows, columns=columns, numbers=numbers)
 
 
 @router.post("/memory-check", response_model=MemoryCheckResponse)

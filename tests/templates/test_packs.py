@@ -15,6 +15,7 @@ from reformlab.templates.schema import (
     PolicyParameters,
     PurchaseAidParameters,
     TaxBenefitParameters,
+    TransferParameters,
 )
 
 _SHIPPED: dict[str, tuple[str, type[PolicyParameters], dict[str, Any]]] = {
@@ -49,6 +50,15 @@ _SHIPPED: dict[str, tuple[str, type[PolicyParameters], dict[str, Any]]] = {
         EnergyVoucherParameters,
         {"rate_schedule": dict.fromkeys(range(2026, 2037), 1.0), "changes": {}},
     ),
+    "aid-gas-homes": (
+        "transfer",
+        TransferParameters,
+        {"who": {"income_decile": {"at_most": 3}, "heating": ["gas"]}, "amount": 200},
+    ),
+    "rebate-by-tenth": ("transfer", TransferParameters, {"amount": [*range(200, 0, -20)]}),
+    "aid-falling-with-income": ("transfer", TransferParameters, {"who": {"income_by_unit": {"below": 13000}}}),
+    "aid-high-energy-bills": ("transfer", TransferParameters, {"take_up": "claims"}),
+    "levy-second-car": ("transfer", TransferParameters, {"paid_by": "households"}),
     "income-tax-cut-2020": (
         "tax_benefit",
         TaxBenefitParameters,

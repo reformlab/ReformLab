@@ -15,8 +15,8 @@ from typing import Any
 
 import numpy as np
 
+from reformlab.investment.situations import Situations
 from reformlab.rules.numbers import ONE, ZERO, Condition, Number, wrong
-from reformlab.rules.situations import Situations
 from reformlab.text import Refusal, Text, Written, in_both, said
 
 # What each documented value is for. Only ``chosen`` calibrates the logit model: it sets its constants.
@@ -130,6 +130,7 @@ class Option:
         share: Share of those who chose it, in the year observed. None: it takes the rest.
         by_year: The same share in the whole country, year after year.
         price: What it costs on the day of the choice, in EUR.
+        hurdle: What else holds households back, as if the option cost that much more. Nobody pays it.
         aid: What each payer gives back of this price: see ``PAYERS``.
         bill: What it adds to the bills of a year besides the energy, in EUR. Below 0: what it earns.
         energy: What the household burns in a year once it took the option, from what it burnt before.
@@ -144,6 +145,7 @@ class Option:
     share: Number | None = None
     by_year: ShareByYear | None = None
     price: Number = ZERO
+    hurdle: Number = ZERO
     aid: Mapping[str, Aid] = field(default_factory=dict)
     bill: Number = ZERO
     energy: Mapping[str, Number] = field(default_factory=dict)

@@ -39,8 +39,7 @@ def show_view(
     metadata = metadata_of(body.run_id, store)
     result = result_of(body.run_id, cache, store)
     try:
-        asked = {policy["policy_type"] for policy in metadata.policies}
-        view = result.view(body.view, body.by, body.year, body.bands, asked)
+        view = result.view(body.view, body.by, body.year, body.bands, metadata.policies)
     except ValueError as exc:
         raise Refusal(
             Text("This view cannot be drawn", "Cette vue ne peut pas être tracée"),
@@ -69,19 +68,32 @@ def recipe_of(metadata: ResultMetadata, library: PopulationLibrary) -> dict[str,
 
 
 def not_by(metadata: ResultMetadata, library: PopulationLibrary, columns: list[str]) -> list[Text]:
-    """Warn when a run has vouchers, and these columns say nothing about who is entitled to one."""
-    if all(policy["policy_type"] != "energy_voucher" for policy in metadata.policies):
+    """Warn when tax incomes decide who has an aid, and these columns say nothing about them."""
+    if "energy_voucher" not in checked_types(metadata):
         return []
     if not {*columns} & {*recipe_of(metadata, library).get("energy_voucher", {}).get("not_by", [])}:
         return []
     return [
         Text(
-            "Energy voucher: do not conclude on who is entitled to it in these groups. No table that made "
-            "this population gives their tax incomes.",
-            "Chèque énergie : ne concluez pas sur ceux qui y ont droit dans ces groupes. Aucun des tableaux "
-            "qui ont fait cette population ne donne leurs revenus fiscaux.",
+            "Do not conclude on who has a right to the voucher, or to an aid that depends on tax incomes, in "
+            "these groups. No table that made this population gives their tax incomes.",
+            "Ne concluez pas sur ceux qui ont droit au chèque, ou à une aide qui dépend des revenus fiscaux, "
+            "dans ces groupes. Aucun des tableaux qui ont fait cette population ne donne leurs revenus "
+            "fiscaux.",
         )
     ]
+
+
+def checked_types(metadata: ResultMetadata) -> set[str]:
+    """Return the types of policy whose checks concern a run.
+
+    Those of the energy voucher also concern a targeted aid that depends on tax incomes.
+    """
+    from reformlab.templates.policy_format import policy_from_dict
+
+    types = {policy["policy_type"] for policy in metadata.policies}
+    policies = [policy_from_dict(one["parameters"], one["policy_type"]) for one in metadata.policies]
+    return types | ({"energy_voucher"} if any(policy.reads("tax_incomes") for policy in policies) else set())
 
 
 def about_run(
@@ -93,7 +105,7 @@ def about_run(
     from reformlab.investment import recorded_investment
     from reformlab.orchestrator.panel import PanelOutput, meaning
     from reformlab.templates.current_law import comparison_point, current_law_rate
-    from reformlab.templates.household_policies import POLICIES
+    from reformlab.templates.household_policies import POLICIES, types_asked
     from reformlab.templates.purchase_aid import AID_RECEIVED, PAYERS
 
     assert result.kept is not None
@@ -108,6 +120,7 @@ def about_run(
         )
     assumptions = result.manifest.assumptions
     types = sorted({policy["policy_type"] for policy in metadata.policies})
+    asked = types_asked(metadata.policies)
     kinds = [POLICIES[type_] for type_ in types]
     return {
         "population_name": metadata.population_name or metadata.population_id,
@@ -125,7 +138,7 @@ def about_run(
         "keep": "groups" if result.panel_output is None else "households",
         "policy_types": types,
         "policy_names": [kind.name for kind in kinds],
-        "law_names": [kind.law.name for kind in kinds if kind.law],
+        "law_names": [law.name for type_ in sorted(asked) if (law := POLICIES[type_].law)],
         "compared_with": comparison_point(assumptions),
         "current_law_rate": current_law_rate(assumptions),
         "investment_decisions": recorded_investment(assumptions) is not None,

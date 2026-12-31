@@ -1,0 +1,30 @@
+name:
+  en: "Levy on a second car"
+  fr: "Prélèvement sur une deuxième voiture"
+description:
+  en: >
+    Households pay it each year: 50 EUR for each car after the first one, except the first two tenths. It goes
+    up to 100 EUR from 2030. It needs a population that counts cars, such as fr-types-2019, where a household
+    has three at most.
+  fr: >
+    Les ménages le paient chaque année : 50 € par voiture après la première, sauf les deux premiers dixièmes.
+    Il passe à 100 € à partir de 2030. Il demande une population qui compte les voitures, comme fr-types-2019,
+    où un ménage en a trois au plus.
+policy_type: transfer
+
+year_schedule:
+  start_year: 2026
+  end_year: 2036
+
+# An illustration: no official text gives these amounts
+policy:
+  paid_by: households
+  classes:
+    period:
+      - {name: before 2030, who: {year: {below: 2030}}}
+      - {name: from 2030}
+  who: {cars: {at_least: 2}, income_decile: {at_least: 3}}
+  amount:
+    by: period
+    value: {before 2030: 50, from 2030: 100}
+    times: {column: cars, minus: 1}

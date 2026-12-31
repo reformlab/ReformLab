@@ -19,7 +19,7 @@ changes who takes what, and how a policy moves them.
 constants and the sensitivity stay those read before them.
 
 **The years.** Each year, those who can decide do so at a given rate. The others keep what they have. Nobody
-is drawn at random: each household is split between its situations, see ``rules/situations.py``.
+is drawn at random: each household is split between its situations, see ``situations.py``.
 
 **The two paths.** The same years are followed under the law, then under the policies. What the country did,
 or will do, without the policies is given by published series: the path under the law goes through them, and
@@ -41,9 +41,9 @@ from reformlab.investment.decision import (
     Way,
     named,
 )
+from reformlab.investment.situations import Situations, joined
 from reformlab.population.table import columns_by_name
 from reformlab.rules.numbers import ZERO, Condition, Number, names_of, wrong
-from reformlab.rules.situations import Situations, joined
 from reformlab.text import Text, in_both, listed, number
 
 _FEW = 20  # values of a column that a refusal can list
@@ -474,7 +474,7 @@ class Model:
                 "Des ménages ne peuvent prendre aucune option : laissez-en une sans « only_if »",
             )
         for i, option in enumerate(way.options):
-            costs[:, i] = option.price.read(rows)
+            costs[:, i] = option.price.read(rows) + option.hurdle.read(rows)
             if "aid" not in ignored:
                 costs[:, i] -= way.aid_weight.read(rows) * option.all_aid(rows)
             if "bills" not in ignored:

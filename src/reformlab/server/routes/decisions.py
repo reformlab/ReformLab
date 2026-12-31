@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -27,7 +27,7 @@ from reformlab.investment.decision import CHANGED_BY_A_POLICY, ROLES
 from reformlab.orchestrator.panel import meaning
 from reformlab.population.library import PopulationLibrary
 from reformlab.population.table import PopulationError, column_names
-from reformlab.rules.situations import TENTH
+from reformlab.rules.numbers import TENTH
 from reformlab.server.dependencies import get_population_library
 from reformlab.server.models import DecisionItem, DecisionOption, DecisionRequest, InvestmentParameter
 from reformlab.templates.household_policies import POLICIES
@@ -102,19 +102,24 @@ def _described(
 ) -> DecisionItem:
     """Describe a decision for the screen, and check it with each population, or with the one it is ``of``."""
     problems = {}
+    words: dict[str, Text] = {}  # of this decision, and of those before it: it can read their columns
     checked = [one for one in populations if of in (None, one.id)]
     for one in checked:
         try:
-            check_together(decisions_taken(asked, one.decisions), (), [*one.columns, TENTH])
+            taken = decisions_taken(asked, one.decisions)
+            words |= {name: word for other in taken for name, word in other.words.items()}
+            check_together(taken, (), [*one.columns, TENTH])
         except Refusal as exc:
             problems[one.id] = exc.why
-    written = decision.written
+    written, parameters = decision.written, parameters_of([decision])
+    groups = {word for one in parameters if isinstance(one.value, dict) for word in (one.by, *one.value)}
+    known = _words({one.by for one in parameters if one.by}, {}, populations)
     ways = written.get("ways", [written])
     return DecisionItem(
         id=decision.id,
         name=decision.name,
         population=of,
-        who=_who(decision, populations),
+        who=_who(decision, words, populations),
         first_year=decision.first_year,
         options=[
             DecisionOption(
@@ -129,9 +134,9 @@ def _described(
             for way, its_own in zip(decision.ways, ways, strict=True)
             for option, given in zip(way.options, its_own["options"], strict=True)
         ],
-        parameters=parameters_of([decision]),
+        parameters=parameters,
         classes={name: [label for label, _ in rules] for name, rules in decision.classes.items()},
-        words=dict(decision.words),
+        words={word: said_so for word, said_so in known.items() if word in groups} | dict(decision.words),
         assumptions=[*([decision.check] if decision.check else []), *assumptions_of([decision])],
         populations=[one.id for one in checked if one.id not in problems],
         problems=problems,
@@ -151,18 +156,26 @@ def _values_of_aid(aid: Any) -> dict[str, str]:
     return {part["paid_by"]: name for part in parts if (name := _value_behind(part["amount"]))}
 
 
-def _who(decision: Decision, populations: Sequence[_Known]) -> Text:
+def _words(
+    columns: Collection[str], own: Mapping[str, Text], populations: Sequence[_Known]
+) -> dict[str, Text]:
+    """Say columns and what they hold, in the words of the decisions, else in those of the populations."""
+    words = {column: name for column in columns if (name := meaning(column))}
+    for column in columns:
+        for one in populations:
+            words |= {value: Text(**word) for value, word in one.words.get(column, {}).items()}
+    return words | dict(own)
+
+
+def _who(decision: Decision, words: Mapping[str, Text], populations: Sequence[_Known]) -> Text:
     """Say which households decide: "Households with “Type of dwelling” = house and “Heating” = gas"."""
     said_so = []
     for column, accepted in decision.who.accepted.items():
-        name = decision.words.get(column) or meaning(column) or Text.same(column)
+        labels = _words([column], words, populations)
+        name = labels.get(column, Text.same(column))
         if not isinstance(accepted, tuple):
-            said_so.append(Text(f"“{name.en}” below a limit", f"« {name.fr} » sous une limite"))
+            said_so.append(Text(f"“{name.en}” within limits", f"« {name.fr} » entre des limites"))
             continue
-        labels: dict[str, Text] = {}
-        for one in populations:
-            labels |= {key: Text(**word) for key, word in one.words.get(column, {}).items()}
-        labels |= decision.words
         values = listed([labels.get(str(value), str(value)) for value in accepted])
         said_so.append(Text(f"“{name.en}” = {values.en}", f"« {name.fr} » = {values.fr}"))
     if not said_so:
@@ -190,6 +203,7 @@ def investment_run(
     policies: Sequence[PolicyParameters],
     population_path: Path | None,
     years: range,
+    with_range: bool = True,
 ) -> InvestmentRun:
     """Prepare what households decide during a run, or refuse it with the reason.
 
@@ -197,6 +211,7 @@ def investment_run(
         asked: See ``decisions_taken``. A decision that a policy changes is taken too.
         changes: What the policies change in each decision.
         policies: Those computed on the table of households.
+        with_range: Whether every documented variant is needed: one calculation for each.
     """
     from reformlab.interfaces.api import load_population
 
@@ -229,7 +244,8 @@ def investment_run(
     households = load_population(population_path).tables["default"]
     run = InvestmentRun(decisions, households, tuple(policies), years, changes=changes)
     try:
-        run.entry  # noqa: B018 - computed here, it is kept: what is wrong is refused before the run starts
+        # Computed here, it is kept: what is wrong is refused before the run starts
+        run.entry if with_range else run.offers()
     except ValueError as exc:  # a year without a rate: the same answer as without these decisions
         fix = Text(
             "Correct the policy or the years simulated", "Corrigez la politique ou les années simulées"

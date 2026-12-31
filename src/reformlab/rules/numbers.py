@@ -7,11 +7,16 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from math import isfinite
+from typing import TYPE_CHECKING
 
 import numpy as np
 
-from reformlab.rules.situations import Situations
 from reformlab.text import Text, listed
+
+if TYPE_CHECKING:
+    from reformlab.investment.situations import Situations
+
+TENTH = "income_decile"  # the column of the tenths of households, that the calculation always has
 
 
 def wrong(en: str, fr: str) -> ValueError:
@@ -21,7 +26,7 @@ def wrong(en: str, fr: str) -> ValueError:
 
 @dataclass(frozen=True)
 class Number:
-    """A number for each household: ``value * times / of + plus - minus``, from ``at_least`` up to ``at_most``.
+    """A number for each household: ``value * times / of + plus - minus``, from ``at_least`` to ``at_most``.
 
     ``value`` is the same for all, or one for each value of the column ``by``. None: that of ``column``.
     Each of them can be computed too. The ceiling comes last, so it wins over the floor. Below 0, it is 0:
@@ -139,7 +144,7 @@ class Limits:
 class Condition:
     """Which households: the values accepted in each column named, or its limits. All of them must be met.
 
-    A name can also be the one of a number in ``computed``, such as an income divided by the number of persons.
+    A name can also be the one of a number in ``computed``, such as an income by person.
     """
 
     accepted: Mapping[str, tuple[str | float, ...] | Limits]
@@ -165,7 +170,7 @@ class Condition:
             if found.dtype.kind == "U":
                 met &= np.isin(found, [str(value) for value in accepted])
             else:
-                met &= np.isin(found, [float(value) for value in accepted if _is_a_number(value)])
+                met &= np.isin(found, [float(value) for value in accepted if is_a_number(value)])
         return met
 
 
@@ -176,10 +181,11 @@ Classes = Sequence[tuple[str, Condition]]
 def class_of(classes: Classes, situations: Situations) -> np.ndarray:
     """Return the class of each row: the first one whose condition is met."""
     met = np.stack([who.met(situations) for _, who in classes])
-    return np.array([name for name, _ in classes])[met.argmax(axis=0)]
+    return np.asarray(np.array([name for name, _ in classes])[met.argmax(axis=0)])
 
 
-def _is_a_number(value: str | float) -> bool:
+def is_a_number(value: str | float) -> bool:
+    """Say whether a value of a list is a number, written as one or as a word."""
     try:
         return isfinite(float(value))
     except ValueError:

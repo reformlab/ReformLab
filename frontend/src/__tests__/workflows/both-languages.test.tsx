@@ -11,6 +11,7 @@ import App from "@/App";
 import { AppProvider } from "@/contexts/AppContext";
 import type { Language } from "@/language";
 import { en } from "@/language/en";
+import aidAnswers from "../fixtures/aid-answers.json";
 import reformAnswers from "../fixtures/reform-answers.json";
 import answers from "../fixtures/server-answers.json";
 import voucherAnswers from "../fixtures/voucher-answers.json";
@@ -88,6 +89,22 @@ const PAGES: Record<string, () => Promise<unknown>> = {
     openAll();
     fireEvent.change(screen.getByLabelText("4th ceiling"), { target: { value: "12000" } });
   },
+  "the values of an aid for a purchase": async () => {
+    await openApp("#policies");
+    await click("Aid for a purchase");
+    await click("Add Aid: solar panels");
+    openAll();
+  },
+  "the choices of a run with an aid": async () => {
+    await PAGES["the values of an aid for a purchase"]();
+    await go("#run");
+    openAll();
+  },
+  "the window to write a decision": async () => {
+    await PAGES["the choices of a run with an aid"]();
+    await click(en.decisions.write);
+    await click(en.editor.addOption);
+  },
   "the choices of a run with an energy voucher": async () => {
     await PAGES["the values of an energy voucher"]();
     await go("#run");
@@ -112,7 +129,8 @@ const PAGES: Record<string, () => Promise<unknown>> = {
     await PAGES["the populations"]();
     await chooseFirst();
     await userEvent.click(await screen.findByLabelText(en.kept.groups));
-    await screen.findByText(/^Values used and their sources/);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Car" }));
+    openAll();
   },
   "a refusal": async () => {
     answer({ "POST /api/runs": () => Response.json(REFUSAL, { status: 422 }) });
@@ -151,6 +169,13 @@ const PAGES: Record<string, () => Promise<unknown>> = {
     await screen.findByText(en.effects.whereRange);
     openAll();
     await screen.findByText(en.details.started);
+  },
+  "the results of an aid for a purchase": async () => {
+    answer(aidAnswers);
+    await openApp("#results/run-1");
+    await screen.findByText(en.effects.whereRange);
+    openAll();
+    await screen.findByRole("heading", { name: en.views.questions.aid(false) });
   },
   "runs side by side": async () => {
     answer({ "GET /api/results": [...answers["GET /api/results"], { ...answers["GET /api/results"][0], run_id: "run-2" }] });

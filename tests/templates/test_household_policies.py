@@ -14,7 +14,7 @@ import pytest
 
 from reformlab import run_scenario
 from reformlab.interfaces.api import ScenarioConfig, SimulationResult, compare_with_current_law
-from reformlab.templates.household_policies import POLICIES, HouseholdPolicy, Law, Payment, state_columns
+from reformlab.templates.household_policies import POLICIES, Column, HouseholdPolicy, Law, state_columns
 from reformlab.templates.schema import CarbonTaxParameters, EnergyVoucherParameters, PolicyParameters
 from reformlab.templates.sensitivity import Variant, concerning, household_sensitivity
 from reformlab.text import Refusal, Text
@@ -35,7 +35,7 @@ def _aid(households: pa.Table, policy: HomeAid, year: int) -> tuple[pa.Table, di
 
 
 _LAW = Law(_WORDS, lambda years: HomeAid(dict.fromkeys(years, 20.0)), _WORDS, _WORDS)
-_RECORD = HouseholdPolicy(_WORDS, _aid, _LAW, gives=Payment("home_aid", _WORDS), depends_on=("incomes",))
+_RECORD = HouseholdPolicy(_WORDS, _aid, _LAW, gives=Column("home_aid", _WORDS), depends_on=("incomes",))
 
 
 @pytest.fixture()
@@ -87,7 +87,7 @@ def test_its_range_is_not_the_one_of_a_tax(monkeypatch: pytest.MonkeyPatch) -> N
 def test_a_type_without_a_record_is_refused_and_never_taken_for_a_carbon_tax(population: Path) -> None:
     from reformlab.templates.current_law import law_in_force
 
-    with pytest.raises(Refusal, match="carbon tax and energy voucher"):
+    with pytest.raises(Refusal, match="carbon tax, energy voucher and targeted aid"):
         _run(population)
     with pytest.raises(Refusal, match="does not know the law in force .* 'test_home_aid'"):
         law_in_force(["carbon_tax", "test_home_aid"], [2026])

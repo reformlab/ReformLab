@@ -46,15 +46,15 @@ describe("formatters", () => {
 
   it("follow the language of the screen", () => {
     const written = () => [
-      formatNumber(1234.56, { decimals: 1 }), formatRate(44.6), formatTyped(44.6), formatCurrency(-1234), formatTotal(5.2e9), formatTotal(-197e6),
+      formatNumber(1234.56, { decimals: 1 }), formatRate(44.6), formatTyped(44.6), formatCurrency(-1234), formatTotal(5.2e9), formatTotal(-197e6), formatTotal(792_624),
       formatPercent(0.444, { decimals: 1 }), formatFileSize(1.2e9), formatDate("2026-05-01"), formatDate("2026-05"), formatDate("not given"),
     ].map((text) => text.replaceAll("\u202f", "'").replaceAll("\u00a0", "~"));
     expect(written()).toEqual([
-      "1,234.6", "€44.6", "44.6", "-€1,234", "€5.2 bn", "-€197 M", "44.4%", "1.2 GB", "May 1, 2026", "May 2026", "not given",
+      "1,234.6", "€44.6", "44.6", "-€1,234", "€5.2 bn", "-€197 M", "€790,000", "44.4%", "1.2 GB", "May 1, 2026", "May 2026", "not given",
     ]);
     setLanguage("fr");
     expect(written()).toEqual([
-      "1'234,6", "44,6~€", "44,6", "-1'234~€", "5,2~Md€", "-197~M€", "44,4~%", "1,2~Go", "1 mai 2026", "mai 2026", "not given",
+      "1'234,6", "44,6~€", "44,6", "-1'234~€", "5,2~Md€", "-197~M€", "790'000~€", "44,4~%", "1,2~Go", "1 mai 2026", "mai 2026", "not given",
     ]);
   });
 

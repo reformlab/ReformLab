@@ -24,6 +24,8 @@ from reformlab.interfaces.result import SimulationResult
 from reformlab.text import Refusal, Text, Written, read_written, said
 
 if TYPE_CHECKING:
+    import pyarrow as pa
+
     from reformlab.computation.adapter import ComputationAdapter
     from reformlab.computation.types import PopulationData
     from reformlab.governance.manifest import AssumptionEntry
@@ -222,7 +224,8 @@ def run_scenario(
 
     memory_warnings = _check_before_run(scenario, skip_memory_check)
     # Without a type, the policy does not know the other names given by the caller: they are recorded too
-    recorded = {**scenario.policy, **policy_to_dict(policy)}
+    recorded = {name: value for name, value in scenario.policy.items() if "." not in name}
+    recorded |= policy_to_dict(policy)
     if policy.policy_type:
         recorded["policy_type"] = policy.policy_type
     population = population or _load_population_data(scenario.population_path)
@@ -336,7 +339,8 @@ def compare_with_current_law(
 ) -> SimulationResult:
     """Add to a run what the same households have under current law.
 
-    Current law is simulated for the same types of policy, the same years and the same population.
+    Current law is simulated for the same types of policy, the same years and the same population. For a
+    targeted aid, it is what the aid says that it replaces, and nothing by default.
     The panel gets a column, the disposable income under current law, and the manifest says that the
     effects are compared with it. A run without the income of households before and after
     the policy has no effect to compare: it comes back unchanged. So does a reform of the income
@@ -347,16 +351,15 @@ def compare_with_current_law(
     import pyarrow.compute as pc
 
     from reformlab.interfaces.errors import SimulationError
-    from reformlab.orchestrator.panel import PanelOutput
+    from reformlab.orchestrator.steps import starts_of_columns
     from reformlab.templates.current_law import (
         CURRENT_LAW_INCOME,
-        comparison_entry,
         comparison_point,
-        given_by_law,
-        law_in_force,
+        law_replaced,
     )
     from reformlab.templates.portfolios.portfolio import PolicyPortfolio
     from reformlab.templates.schema import PolicyConfig
+    from reformlab.templates.transfer import LAW, RECEIVERS
 
     keys = ("household_id", "year")
     if result.kept is None or comparison_point(result.manifest.assumptions) == "tax_law":
@@ -368,8 +371,10 @@ def compare_with_current_law(
 
     years = sorted(result.yearly_states)
     policy = result.manifest.policy
-    types = [recorded.get("policy_type", "") for recorded in policy.get("policies", [policy])]
-    laws = laws or law_in_force(types, years)
+    alone = [{"policy_type": policy.get("policy_type", ""), "policy": policy}]
+    laws = laws or law_replaced(policy.get("policies", alone), years)
+    if not laws:
+        return _compared(result, panel.append_column(CURRENT_LAW_INCOME, panel["income"]), laws)
     in_force = tuple(PolicyConfig(law, f"{law.policy_type} in force") for law in laws)
     law = run_policy_set(
         PolicyPortfolio("current-law", in_force),
@@ -398,17 +403,45 @@ def compare_with_current_law(
             status_code=500,
         )
     panel = panel.append_column(CURRENT_LAW_INCOME, law_panel.column("disposable_income"))
-    for one in laws:  # what each gives, below zero for a tax. Several laws each have their own income
-        alone = f"{one.policy_type}_disposable_income" if len(laws) > 1 else "disposable_income"
-        given = pc.subtract(law_panel[alone], law_panel["income"])
-        panel = panel.append_column(given_by_law(one.policy_type), given)
-    assumptions = [*result.manifest.assumptions, comparison_entry(laws)]
+    # What each gives, below zero for a tax, and how many claim it. Several laws each have their own income
+    types = [one.policy_type for one in laws]
+    for type_, start in zip(types, starts_of_columns(types), strict=True):
+        income = f"{start or f'{type_}_'}disposable_income" if len(laws) > 1 else "disposable_income"
+        own = start if types.count(type_) > 1 else ""
+        given = pc.subtract(law_panel[income], law_panel["income"])
+        panel = panel.append_column(f"{LAW}{own}{type_}", given)
+        if (receivers := f"{own}{RECEIVERS}") in law_panel.column_names:
+            panel = panel.append_column(f"{LAW}{receivers}", law_panel[receivers])
+    return _compared(result, panel, laws)
+
+
+def _compared(
+    result: SimulationResult, panel: pa.Table, laws: Sequence[PolicyParameters]
+) -> SimulationResult:
+    """Return a run with its new table, that has what the law gives, and with this law in its manifest."""
+    from reformlab.orchestrator.panel import PanelOutput
+    from reformlab.templates.current_law import comparison_entry
+
+    assumptions = _same_households([*result.manifest.assumptions, comparison_entry(laws)], panel)
     return replace(
         result,
         panel_output=PanelOutput(panel),
         manifest=replace(result.manifest, assumptions=assumptions),
         groups=None,  # they were made without this income
     )
+
+
+def _same_households(assumptions: list[AssumptionEntry], panel: pa.Table) -> list[AssumptionEntry]:
+    """Add to the assumptions that the same households claim nothing, when this changes a result.
+
+    One aid alone needs no such assumption: some of its households receive it, the others do not.
+    """
+    from reformlab.templates.transfer import SAME_HOUSEHOLDS, not_all_claimed
+
+    key = "transfer.same_households"
+    if len(not_all_claimed(panel)) < 2 or any(entry["key"] == key for entry in assumptions):
+        return assumptions
+    return [*assumptions, _computed(key, SAME_HOUSEHOLDS)]
 
 
 def run_with_decisions(
@@ -508,7 +541,9 @@ def _simulate(
         adapter_version=adapter.version(),
         policy=scenario.policy,
         seeds={"master": scenario.seed} if scenario.seed is not None else {},
-        assumptions=[*_computed_assumptions(states), *_population_assumptions(recipe)],
+        assumptions=_same_households(
+            [*_computed_assumptions(states), *_population_assumptions(recipe)], panel
+        ),
         warnings=[
             *warnings,
             *long_horizon_warning(scenario.end_year - scenario.start_year + 1),
@@ -650,11 +685,13 @@ def _check_before_run(scenario: ScenarioConfig, skip_memory_check: bool) -> list
 def resolve_policy(scenario: ScenarioConfig) -> PolicyParameters:
     """Build the typed policy: the template's parameters, then the scenario's.
 
-    ``changes.first_rate`` gives one value inside ``changes``, and the others stay. A single number as
-    ``rate_schedule`` is the rate of every year simulated.
+    ``changes.first_rate`` gives one value inside ``changes``, and the others stay. So does ``values.claims``
+    for the number named "claims" of a targeted aid. A single number as ``rate_schedule`` is the rate of every
+    year simulated.
     """
     from reformlab.templates.packs import find_template
     from reformlab.templates.policy_format import policy_from_dict, policy_to_dict
+    from reformlab.templates.schema import with_values
 
     template = find_template(scenario.template_name)
     usual = policy_to_dict(template.policy) if template else {}
@@ -667,8 +704,10 @@ def resolve_policy(scenario: ScenarioConfig) -> PolicyParameters:
         others = given.get(inside, usual.get(inside, {}))
         if isinstance(others, Mapping):
             given[inside] = {**others, name: given.pop(key)}
+        elif inside == "values":
+            given[inside] = with_values(others, {name: given.pop(key)})
     # Two values of a template are only about the others: they go when these change
-    if "changes" in given:
+    if given:
         usual.pop("source", None)
     if given.get("redistribution_type", "progressive_dividend") != "progressive_dividend":
         usual.pop("income_weights", None)
@@ -683,10 +722,11 @@ def _computed_assumptions(states: dict[int, YearState]) -> list[AssumptionEntry]
     collected: dict[str, Any] = {}
     for _, state in sorted(states.items()):
         collected |= state.data[COMPUTATION_RESULT_KEY].metadata.get("assumptions") or {}
-    return [
-        {"key": key, "value": value, "source": "computation", "is_default": True}
-        for key, value in sorted(collected.items())
-    ]
+    return [_computed(key, value) for key, value in sorted(collected.items())]
+
+
+def _computed(key: str, value: Any) -> AssumptionEntry:
+    return {"key": key, "value": value, "source": "computation", "is_default": True}
 
 
 def _population_assumptions(recipe: dict[str, Any] | None) -> list[AssumptionEntry]:

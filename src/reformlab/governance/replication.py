@@ -136,12 +136,12 @@ def _run_again(
         run_with_decisions,
     )
     from reformlab.investment import recorded_investment
-    from reformlab.templates.current_law import recorded_law
+    from reformlab.templates.current_law import comparison_point, recorded_law
 
     manifest, policy = package.manifest, package.manifest.policy
     years = sorted(set(package.panel["year"].to_pylist()))
     seed = manifest.seeds.get("master")
-    laws = recorded_law(manifest.assumptions)
+    laws, compared = recorded_law(manifest.assumptions), comparison_point(manifest.assumptions)
 
     def simulate(adapter: ComputationAdapter) -> SimulationResult:
         if "policies" in policy:
@@ -172,11 +172,11 @@ def _run_again(
             adapter,
             population_path=population_path,
             seed=seed,
-            compare_with="current_law" if laws else "none",
+            compare_with="current_law" if compared == "current_law" else "none",
             laws=laws,
         )
     result = simulate(adapter)
-    if not laws:
+    if compared != "current_law":
         return result
     return compare_with_current_law(
         result, adapter, population_path=population_path, seed=seed, laws=laws

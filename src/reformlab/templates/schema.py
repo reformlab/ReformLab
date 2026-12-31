@@ -14,8 +14,9 @@ the possible values of each parameter there.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
-from dataclasses import dataclass, field
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
+from functools import cached_property
 from typing import Any, ClassVar
 
 from reformlab.templates.energy_voucher import VOUCHER_PARAMETERS, check_scale
@@ -23,7 +24,8 @@ from reformlab.templates.energy_voucher import WHY_NO_OTHER as ONLY_THE_SCALE
 from reformlab.templates.exceptions import PolicyError, TemplateError
 from reformlab.templates.parameters import Parameter, check_changes
 from reformlab.templates.tax_benefit import TAX_PARAMETERS, WHY_NO_OTHER
-from reformlab.text import Text, Written
+from reformlab.templates.transfer import HOUSEHOLDS, STATE, YEAR, Rules, read_rules
+from reformlab.text import Text, Written, listed
 
 _CLASSES: dict[str, type[PolicyParameters]] = {}
 
@@ -36,7 +38,7 @@ class PolicyParameters:
     # What a user changes one number at a time. Empty for a type that has another form, such as a carbon tax
     can_change: ClassVar[tuple[Parameter, ...]] = ()
 
-    rate_schedule: dict[int, float]
+    rate_schedule: dict[int, float] = field(default_factory=dict)
     exemptions: tuple[dict[str, Any], ...] = ()
     thresholds: tuple[dict[str, Any], ...] = ()
     covered_categories: tuple[str, ...] = ()
@@ -50,6 +52,22 @@ class PolicyParameters:
             raise TemplateError(f"The policy type {policy_type!r} is already the one of {known.__name__}.")
         cls.policy_type = policy_type
         _CLASSES[policy_type] = cls
+
+    @property
+    def with_variants(self) -> Sequence[tuple[Mapping[str, Any], PolicyParameters]]:
+        """The policy with each other value of its own assumptions, for the range, and what is said of it."""
+        return ()
+
+    def of_year(self, year: int) -> float | None:
+        """Return what changes from one year to another: two years with the same have the same results."""
+        return self.rate_schedule.get(year)
+
+    def reads(self, given: str) -> bool:
+        """Say whether it needs the "energy", the "incomes" or the "tax_incomes" of households.
+
+        Of the first two, only for those that ``depends_on`` gives to its type.
+        """
+        return given != "tax_incomes"
 
 
 def policy_types() -> list[str]:
@@ -114,7 +132,6 @@ class TaxBenefitParameters(PolicyParameters, policy_type="tax_benefit"):
 
     can_change: ClassVar[tuple[Parameter, ...]] = tuple(TAX_PARAMETERS.values())
 
-    rate_schedule: dict[int, float] = field(default_factory=dict)  # not used: a reform is of one year
     changes: dict[str, float] = field(default_factory=dict)
     source: str = ""
 
@@ -167,7 +184,6 @@ class PurchaseAidParameters(PolicyParameters, policy_type="purchase_aid"):
     is 30 % of another value.
     """
 
-    rate_schedule: dict[int, float] = field(default_factory=dict)  # not used: the same for all years
     decision: str = ""
     changes: dict[str, Any] = field(default_factory=dict)
 
@@ -189,6 +205,167 @@ class PurchaseAidParameters(PolicyParameters, policy_type="purchase_aid"):
                     ),
                     invalid_fields=(f"policy.{name}",),
                 )
+
+
+@dataclass(frozen=True)
+class TransferParameters(PolicyParameters, policy_type="transfer"):
+    """A targeted aid that households receive each year, or a levy that they pay. Any rule on any column.
+
+    ``amount``: how much, in EUR per year for each household, 0 or more. The only parameter needed.
+    ``who``: the condition to meet. None: all households.
+    ``take_up``: the share of those entitled who claim the aid, or pay the levy, from 0 to 1. 1 by default.
+    ``paid_by``: "state" for an aid, "households" for a levy.
+    ``values``: numbers with a name, to write each one once: [{"name": "bill", "column": "energy_natural_gas",
+    "times": 0.9}]. An amount, a share or a limit takes one by its name. A condition can be about one of them.
+    Each can have a ``label``, a ``unit`` and a ``source``. In "%", 19.2 is a share of 0.192.
+    ``classes``: groups made from conditions, such as bands of income.
+    ``replaces``: what it replaces: "energy_voucher" or "carbon_tax", as in force, or other rules in the same
+    format, such as {"amount": 100}. By default, nothing: it adds to the law.
+    ``variants``: other possible values of an assumption, for the range: [{"name": "few", "label": "Half of
+    them claim it", "source": "assumption", "set": {"claims": 0.5}}], for a value named "claims".
+    ``source``: the public text that gives these rules, if there is one.
+
+    The column "year" is the year simulated: {"value": {"2026": 100, "2027": 150}, "by": "year"}.
+    200 EUR for the first three tenths heated with gas: {"who": {"income_decile": {"at_most": 3}, "heating":
+    ["gas"]}, "amount": 200}.
+    """
+
+    amount: Any = None
+    who: dict[str, Any] = field(default_factory=dict)
+    take_up: Any = 1
+    paid_by: str = STATE
+    values: tuple[dict[str, Any], ...] = ()
+    classes: dict[str, Any] = field(default_factory=dict)
+    replaces: Any = ""
+    variants: tuple[dict[str, Any], ...] = ()
+    source: str = ""
+
+    def __post_init__(self) -> None:
+        _refuse_unread(
+            self,
+            ("rate_schedule", "exemptions", "thresholds", "covered_categories"),
+            Text("A targeted aid or levy", "Une aide ou un prélèvement ciblé"),
+            Text("Say who and how much: who and amount", "Dites qui et combien : who et amount"),
+        )
+        if self.paid_by not in (STATE, HOUSEHOLDS):
+            raise _wrong_field(
+                "paid_by",
+                Text(f"'{self.paid_by}' does not pay", f"« {self.paid_by} » ne paie pas"),
+                Text(
+                    f"Write {STATE} for an aid, {HOUSEHOLDS} for a levy",
+                    f"Écrivez {STATE} pour une aide, {HOUSEHOLDS} pour un prélèvement",
+                ),
+            )
+        # Read here, they are kept: what is wrong is refused at once
+        _ = self.rules, self.replaced, self.with_variants
+
+    @cached_property
+    def rules(self) -> Rules:
+        """The rules, once read."""
+        return read_rules(self)
+
+    @cached_property
+    def replaced(self) -> PolicyParameters | str:
+        """What it replaces: other rules, or the type of policy whose law in force is no more. "": nothing."""
+        from reformlab.templates.household_policies import POLICIES  # it reads this class
+        from reformlab.templates.policy_format import policy_from_dict
+
+        if isinstance(self.replaces, Mapping):
+            for name in {"replaces", "variants"} & self.replaces.keys():
+                raise _wrong_field(
+                    "replaces",
+                    Text(f"What it replaces has no '{name}'", f"Ce qu'elle remplace n'a pas de « {name} »"),
+                    Text("Leave it out", "Retirez-le"),
+                )
+            try:
+                return policy_from_dict({"paid_by": self.paid_by, **self.replaces}, self.policy_type)
+            except PolicyError as exc:
+                raise PolicyError(
+                    Text(
+                        "What this policy replaces cannot be read",
+                        "Ce que cette politique remplace est illisible",
+                    ),
+                    exc.why,
+                    exc.fix,
+                    ("policy.replaces",),
+                ) from exc
+        known = [type_ for type_, about in POLICIES.items() if about.law]
+        if self.replaces and self.replaces not in known:
+            names = listed(known)
+            raise _wrong_field(
+                "replaces",
+                Text(
+                    f"The law in force is not known for {self.replaces!r}",
+                    f"La loi en vigueur n'est pas connue pour {self.replaces!r}",
+                ),
+                Text(
+                    f'Write {names.en}, or rules, such as {{"amount": 100}}',
+                    f'Écrivez {names.fr}, ou des règles, comme {{"amount": 100}}',
+                ),
+            )
+        return str(self.replaces)
+
+    @cached_property
+    def with_variants(self) -> Sequence[tuple[Mapping[str, Any], PolicyParameters]]:
+        """Each of the variants, with the same policy once its values are changed."""
+        changed = []
+        for i, variant in enumerate(self.variants):
+            if missing := [key for key in ("name", "label", "source", "set") if not variant.get(key)]:
+                names = listed(missing)
+                raise _wrong_field(
+                    f"variants.{i}",
+                    Text(f"It has no {names.en}", f"Il lui manque {names.fr}"),
+                    Text("Complete it", "Complétez-la"),
+                )
+            values = with_values(self.values, variant["set"], f"variants.{i}.set")
+            changed.append((variant, replace(self, values=values, variants=())))
+        return changed
+
+    def of_year(self, year: int) -> float | None:
+        return year if YEAR in self.rules.columns else None
+
+    def reads(self, given: str) -> bool:
+        if given == "incomes":  # the tenths depend on them, whatever the rules read
+            return True
+        start = {"energy": "energy_", "tax_incomes": "tax_"}[given]
+        return any(column.startswith(start) for column in self.rules.columns)
+
+
+def with_values(
+    values: Iterable[Mapping[str, Any]], new: Mapping[str, Any], where: str = "values"
+) -> tuple[dict[str, Any], ...]:
+    """Give other numbers to some of the ``values`` of a policy, by name. They lose the source of the others.
+
+    Raises:
+        PolicyError: If one has a name that no value has.
+    """
+    entries = [dict(entry) for entry in values]
+    known = [str(entry.get("name")) for entry in entries]
+    if unknown := [name for name in new if name not in known]:
+        names, possible = listed(unknown), listed(known)
+        raise _wrong_field(
+            f"{where}.{unknown[0]}",
+            Text(f"No value is named {names.en}", f"Aucune valeur ne s'appelle {names.fr}"),
+            Text(f"There are {possible.en}", f"Il y a {possible.fr}")
+            if known
+            else Text("Give names to the numbers in 'values'", "Nommez les nombres dans « values »"),
+        )
+    kept = ("name", "label", "unit", "percent_of", "by")
+    return tuple(
+        entry
+        if entry["name"] not in new
+        else {key: entry[key] for key in kept if key in entry} | _as_number(new[entry["name"]])
+        for entry in entries
+    )
+
+
+def _as_number(given: Any) -> dict[str, Any]:
+    return dict(given) if isinstance(given, Mapping) else {"value": given}
+
+
+def _wrong_field(name: str, why: Text, fix: Text) -> PolicyError:
+    what = Text(f"'{name}' cannot be read", f"« {name} » est illisible")
+    return PolicyError(what, why, fix, invalid_fields=(f"policy.{name}",))
 
 
 @dataclass(frozen=True)

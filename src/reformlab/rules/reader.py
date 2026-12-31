@@ -32,9 +32,8 @@ from contextlib import contextmanager
 from math import isfinite
 from typing import Any
 
-from reformlab.rules.numbers import Condition, Limits, Number, wrong
-from reformlab.rules.situations import TENTH
-from reformlab.text import Text, Written, in_both, listed, read_written
+from reformlab.rules.numbers import TENTH, Condition, Limits, Number, wrong
+from reformlab.text import Text, Written, in_both, listed, read_written, said
 
 _WITHOUT_A_SOURCE = {0, 1, 0.001, 0.01, 0.1, 10, 100, 1000}
 
@@ -56,6 +55,19 @@ class Reader:
         self.values: dict[str, dict[str, Any]] = {}
         self.used: set[str] = set()
         self.columns: set[str] = set()
+
+    def in_words[T](self, read: Callable[[], T]) -> T:
+        """Read, and say what is wrong for the person who wrote it, as a ``ValueError``."""
+        try:
+            return read()
+        except KeyError as exc:
+            raise wrong(f"It does not say {exc}", f"Il manque {exc}") from exc
+        except (TypeError, AttributeError, IndexError) as exc:
+            words = said(exc)
+            raise wrong(
+                f"A part does not have the form expected: {words.en}",
+                f"Une partie n'a pas la forme prévue : {words.fr}",
+            ) from exc
 
     @contextmanager
     def _at(self, *place: str | int) -> Iterator[None]:
@@ -313,6 +325,11 @@ def once(word: str, names: Iterable[str]) -> None:
 
 
 def one_of(word: str, given: Any, possible: Collection[str]) -> None:
+    if not possible:
+        raise wrong(
+            f"'{word}' is {given!r}, which is not a number, and 'values' names none",
+            f"« {word} » vaut {given!r}, qui n'est pas un nombre, et « values » n'en nomme aucun",
+        )
     if given not in possible:
         names = listed(list(possible))
         raise wrong(

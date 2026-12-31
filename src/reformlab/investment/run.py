@@ -27,12 +27,13 @@ from reformlab.investment.reader import (
     with_policy,
     with_variant,
 )
+from reformlab.investment.situations import TENTH, Situations, alike
 from reformlab.orchestrator.panel import kinds_of_household
 from reformlab.orchestrator.panel import values_of as values_of_column
-from reformlab.rules.numbers import Condition, class_of
-from reformlab.rules.situations import TENTH, Situations, alike, households_of
+from reformlab.rules.numbers import Condition
 from reformlab.templates.carbon_tax.compute import ENERGY_COLUMN_TO_FACTOR
 from reformlab.templates.current_law import CURRENT_LAW_RATE, CURRENT_LAW_SOURCE, current_law
+from reformlab.templates.household_policies import POLICIES
 from reformlab.templates.purchase_aid import AID_RECEIVED
 from reformlab.templates.schema import CarbonTaxParameters, PolicyParameters
 from reformlab.templates.sensitivity import (
@@ -297,9 +298,18 @@ class InvestmentRun:
         )
 
     def sensitivity(
-        self, variants: Sequence[Variant], reference: Sequence[PolicyParameters]
+        self,
+        variants: Sequence[Variant],
+        reference: Sequence[PolicyParameters],
+        made_again: Mapping[str, pa.Table] = MappingProxyType({}),
     ) -> dict[int, list[VariantResult]]:
-        """Compute the effects of each year with every variant of the data, then of the decisions."""
+        """Compute the effects of each year with every variant of the data, then of the decisions.
+
+        Another file of incomes, in ``made_again``, has other households. It only changes the vouchers,
+        which change no choice: they are computed apart.
+        """
+        incomes = [variant for variant in variants if variant.data]
+        variants = [variant for variant in variants if not variant.data]
         results: dict[int, list[VariantResult]] = {year: [] for year in self.years}
         for entry, outcome in [(None, self._central), *self._variants]:
             policies, law = (self._scales(outcome, path) for path in (outcome.policies, outcome.law))
@@ -320,6 +330,16 @@ class InvestmentRun:
                     replace(effect, budget=effect.budget - outcome.cost(year), paid={**effect.paid, **paid})
                     for effect in effects
                 ]
+
+        vouchers, in_force = (
+            [one for one in given if "incomes" in POLICIES[one.policy_type].depends_on]
+            for given in (self.policies, reference)
+        )
+        apart = household_sensitivity(
+            self.population, vouchers, self.years, incomes, reference=in_force, made_again=made_again
+        )
+        for year, (before, *others) in apart.items():
+            results[year] += [results[year][0].with_change(before, after) for after in others]
         return results
 
     def aid_received(self) -> dict[str, np.ndarray]:
@@ -487,13 +507,22 @@ def _about(burnt: np.ndarray) -> np.ndarray:
 def columns_read(population: pa.Table, decisions: Sequence[Decision]) -> dict[str, np.ndarray]:
     """Return what the choices read of each household: columns of the population, then those that they add."""
     read: set[str] = set().union(*(decision.columns | decision.for_classes for decision in decisions))
-    households = households_of(population, [name for name in population.column_names if name in read])
+    columns = {
+        name: _as_numbers_or_words(population.column(name).to_numpy())
+        for name in population.column_names
+        if name in read
+    }
+    households = Situations.of(
+        {**columns, TENTH: household_tenths(population)}, household_weights(population)
+    )
     for decision in decisions:
         absent = {name: value for name, value in decision.start.items() if name not in households.columns}
         households = households.with_columns({k: np.full(len(households), v) for k, v in absent.items()})
         for name, rules in decision.classes.items():
             with named(decision):
-                households = households.with_columns({name: class_of(rules, households)})
+                met = np.stack([who.met(households) for _, who in rules])
+            classes = np.array([label for label, _ in rules])
+            households = households.with_columns({name: classes[met.argmax(axis=0)]})  # the first one met
     chosen_on = {TENTH}.union(*(decision.columns for decision in decisions))
     return {name: column for name, column in households.columns.items() if name in chosen_on}
 
@@ -524,6 +553,10 @@ def values_of(decisions: Sequence[Decision]) -> list[tuple[Mapping[str, Any], tu
         (entry, decision.tested_range(entry["name"])) for decision in decisions for entry in decision.values
     ]
     return [*values, (VAT, None)]
+
+
+def _as_numbers_or_words(column: np.ndarray) -> np.ndarray:
+    return column.astype(str if column.dtype == object else float)
 
 
 def _share(decision: Decision, condition: Condition) -> Callable[[Situations], float]:
