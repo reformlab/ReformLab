@@ -238,6 +238,7 @@ def test_a_user_simulates_the_cut_of_2020_and_reads_its_effects(api: TestClient)
     )
     cost, winners = -data["budget"][0], data["winners"][0]
     assert about["official_cost"]["amount"] == 5_040e6
+    assert about["official_cost"]["losers"]["en"].startswith("Not real")
     assert about["official_cost"]["gap"] == pytest.approx(cost / 5_040e6 - 1)
     assert cost == pytest.approx(5_040e6 * 1.094, rel=0.001)  # 9.4 % above the report
     assert winners == pytest.approx(16.877e6, rel=0.10)

@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from types import SimpleNamespace
 from typing import Any
 
@@ -45,6 +46,12 @@ def _ask(api: TestClient, population: str, *policies: dict[str, Any], **request:
     years = {"start_year": 2026, "end_year": 2026}
     body = {"policies": list(policies), "population_id": population, **years, **request}
     return api.post("/api/runs", json=body)
+
+
+def _view(api: TestClient, run_id: str, view: str, by: Sequence[str] = ()) -> dict[str, Any]:
+    answer = api.post("/api/views", json={"run_id": run_id, "view": view, "by": [*by]})
+    assert answer.status_code == 200, answer.text
+    return dict(answer.json())
 
 
 def _run(api: TestClient, population: str, *policies: dict[str, Any], **request: Any) -> str:
@@ -138,6 +145,44 @@ def test_what_each_policy_pays_to_households_is_told_apart(api: TestClient, tabl
         # Compared with none of them, the State gains what it collects minus what it pays
         balance = (data["revenue"][0] or 0) - sum(payments.values())
         assert data["budget"][0] == pytest.approx(balance, abs=0.01)
+        # The chart of the State budget has one bar for each, and they add up
+        chart = _view(api, run_id, "budget")
+        assert chart["metadata"]["payments"] == effects["metadata"]["payments"]
+        bars = {name: amount for name, (amount,) in chart["data"].items() if name != "year"}
+        assert {name: -bars[name] for name in named} == pytest.approx(payments)
+        change = bars.pop("change")
+        assert (change, bars["replaced"]) == (data["budget"][0], 0)
+        assert sum(bars.values()) == pytest.approx(change, abs=0.01)
+
+
+def test_the_chart_of_the_state_budget_sets_a_tax_and_a_voucher_against_those_of_today(
+    api: TestClient,
+) -> None:
+    """In billions of EUR: 4.79 of tax that the State already receives, and 0.76 of vouchers that it pays."""
+    given = _tax(100) | _PAID_BACK
+    for policies, expected in (
+        ((given, _voucher()), {"received": 10.73, "paid_carbon_tax": -10.73, "paid_energy_voucher": -0.76,
+                               "replaced": -4.79 + 0.76, "change": -4.79}),
+        ((given,), {"received": 10.73, "paid_carbon_tax": -10.73, "replaced": -4.79, "change": -4.79}),
+        ((_voucher(),), {"received": 0, "paid_energy_voucher": -0.76, "replaced": 0.76, "change": 0}),
+        ((_voucher(2),), {"received": 0, "paid_energy_voucher": -1.53, "replaced": 0.76, "change": -0.76}),
+    ):  # fmt: skip
+        data = _view(api, _run(api, "fr-types-2019", *policies), "budget")["data"]
+        bars = {name: amount / 1e9 for name, (amount,) in data.items() if name != "year"}
+        assert bars == pytest.approx(expected, abs=0.01)
+        assert sum(bars.values()) == pytest.approx(2 * bars["change"], abs=1e-9)
+
+
+def test_the_table_under_the_chart_says_how_many_are_entitled_and_how_many_lose(
+    api: TestClient, table: str
+) -> None:
+    run_id = _run(api, table, _voucher(0.5))
+    everyone = _effects(api, run_id)["data"]
+    assert everyone["entitled"][0] == 9000
+    by_year = _view(api, run_id, "means", by=["year"])["data"]
+    assert by_year["entitled"] == pytest.approx([100 * 9000 / everyone["households"][0]])
+    assert by_year["losers"] == by_year["entitled"]  # half a voucher: all those who have one lose
+    assert "entitled" not in _view(api, _run(api, table, _tax(100)), "means", by=["year"])["data"]
 
 
 def test_the_record_says_the_law_and_what_is_not_counted(api: TestClient, table: str) -> None:
@@ -290,6 +335,10 @@ def test_who_is_entitled_by_heating_is_not_a_result(api: TestClient) -> None:
 
     assert "do not conclude on who is entitled" in warnings("heating")[0]["en"]
     assert warnings("decile") == []
+    # The charts say it too, whatever they show
+    for view, by in (("means", ["decile", "heating"]), ("distribution", ["heating"])):
+        assert _view(api, run_id, view, by)["warnings"] == warnings("heating")
+    assert _view(api, run_id, "means", ["decile"])["warnings"] == []
 
 
 def test_each_line_of_the_results_says_what_decided_its_voucher(api: TestClient, table: str) -> None:

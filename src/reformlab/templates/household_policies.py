@@ -125,3 +125,10 @@ def state_columns(names: Iterable[str]) -> tuple[dict[str, list[str]], dict[str,
             if columns := [name for name in names if column and re.fullmatch(pattern, name)]:
                 found[type_] = columns
     return received, paid
+
+
+def name_payments(types: Iterable[str]) -> list[dict[str, Any]]:
+    """Say what these types of policy pay to households: the column of the answers, and its name."""
+    return [
+        {"column": f"paid_{type_}", "name": gives.name} for type_ in types if (gives := POLICIES[type_].gives)
+    ]

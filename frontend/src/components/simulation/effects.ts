@@ -2,18 +2,32 @@
 // Copyright 2026 Lucas Vivier
 /** How the effects of a run, and their range, are read and written on screen. */
 
-import type { EffectsResponse, PaidColumn, Policy, SensitivityResponse } from "@/api/types";
+import type { AboutRun, PaidColumn, Payments, Policy, SensitivityResponse } from "@/api/types";
 import { say, t, textsOf } from "@/language";
 import type { Tenths } from "@/language/en";
-import { formatCurrency, formatRate, formatTotal } from "@/utils/formatters";
+import { formatCurrency, formatPercent, formatRate, formatTotal } from "@/utils/formatters";
 import { FUELS, fuelsOf, fuelsText, kindsOf, listText, pointText } from "@/utils/policies";
 
 export type Range = [low: number, high: number];
 /** The cost is the budget seen from the other side. */
 export type RangeColumn = "revenue" | "spending" | PaidColumn | "budget" | "cost" | "entitled_households" | `mean_effect_d${number}`;
 
+/** What several runs of the same kind say together: the policies of all of them, and what these replace in the law. */
+export function together(runs: AboutRun[]): AboutRun {
+  const once = (names: "policy_names" | "law_names") =>
+    [...new Map(runs.flatMap((run) => run[names]).map((name) => [say(name), name])).values()];
+  return {
+    ...runs[0],
+    policy_types: [...new Set(runs.flatMap((run) => run.policy_types))],
+    policy_names: once("policy_names"),
+    law_names: once("law_names"),
+    // A run without a carbon tax has no rate: the tax in force is the same for all
+    current_law_rate: runs.find((run) => run.current_law_rate !== null)?.current_law_rate ?? null,
+  };
+}
+
 /** The words for the effects of one or several runs. Those of a carbon tax are only for runs that have one. */
-export function wordsOf({ unit, compared_with, policy_types }: Pick<EffectsResponse["metadata"], "unit" | "compared_with" | "policy_types">): typeof t.effects {
+export function wordsOf({ unit, compared_with, policy_types }: AboutRun): typeof t.effects {
   const words = textsOf(unit).effects;
   if (compared_with === "tax_law") return { ...words, ...t.taxReform.effects };
   const { tax, onlyTax, voucher } = kindsOf(policy_types);
@@ -26,7 +40,7 @@ export function wordsOf({ unit, compared_with, policy_types }: Pick<EffectsRespo
 }
 
 /** What each type of policy pays to households, then all of them when several do. */
-export function paymentsText(payments: EffectsResponse["metadata"]["payments"]): { label: string; column: PaidColumn | "spending" }[] {
+export function paymentsText(payments: Payments): { label: string; column: PaidColumn | "spending" }[] {
   const each = payments.map(({ column, name }) => ({ label: say(name), column }));
   return each.length > 1 ? [...each, { label: t.effects.paid, column: "spending" }] : each;
 }
@@ -36,12 +50,7 @@ export function paymentsText(payments: EffectsResponse["metadata"]["payments"]):
  * true of a carbon tax: its rate today, and the fuels that `policies` tax when it is not all of them. Without policies
  * (several runs), the text holds for any.
  */
-export function startingPoint(
-  { compared_with, current_law_rate, policy_types, policy_names, law_names }: Pick<
-    EffectsResponse["metadata"], "compared_with" | "current_law_rate" | "policy_types" | "policy_names" | "law_names"
-  >,
-  policies: Policy[] = [],
-): string {
+export function startingPoint({ compared_with, current_law_rate, policy_types, policy_names, law_names }: AboutRun, policies: Policy[] = []): string {
   if (compared_with === "tax_law") return t.taxReform.start;
   const known = policies.length > 0;
   const { tax } = kindsOf(policy_types);
@@ -79,6 +88,11 @@ export function signed(value: number): string {
 /** "+€6.8 bn" or "-5,5 Md€". */
 export function signedTotal(value: number): string {
   return `${value >= 0.5 ? "+" : ""}${formatTotal(value)}`;
+}
+
+/** 0.68 → "+0.68%" or "+0,68 %": a share given in %. */
+export function signedShare(value: number): string {
+  return `${value >= 0.005 ? "+" : ""}${formatPercent(value / 100, { decimals: 2 })}`;
 }
 
 /** Both ends in words, or null when they would print the same. The line can break between them, not after a sign. */
@@ -149,11 +163,11 @@ function tenthsOf(tenths: number[]): Tenths {
  */
 export function whoPays(
   year: number,
-  tenths: { group: string; effect: number; range: Range | null }[],
+  tenths: { group: number; effect: number; range: Range | null }[],
   budget: number | null,
   words = t.effects,
 ): string {
-  const which = (test: (row: (typeof tenths)[number]) => boolean) => tenths.filter(test).map((row) => Number(row.group));
+  const which = (test: (row: (typeof tenths)[number]) => boolean) => tenths.filter(test).map((row) => row.group);
   const gain = which((row) => Math.round(row.effect) > 0);
   const lose = which((row) => Math.round(row.effect) < 0);
   const unsure = which(({ range }) => range !== null && Math.round(range[0]) < 0 && Math.round(range[1]) > 0);
