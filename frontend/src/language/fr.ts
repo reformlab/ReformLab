@@ -484,10 +484,9 @@ export const fr: Texts = {
     aid: (payer, year, cost, range) =>
       `${payer === "state" ? "Aides de l'État" : "Aides des fournisseurs d'énergie, hors budget de l'État,"} ` +
       `pour ce que les ménages choisissent : ${cost} en ${year}, ${range}.`,
-    windfall: (amount, less) =>
-      (less
-        ? `Au plus ${amount} sont retirés à des ménages qui font le même choix dans les deux cas.`
-        : `Au plus ${amount} vont à des ménages qui feraient le même choix la même année sans cette politique.`),
+    windfall: (amount) =>
+      `Jusqu'à ${amount} supplémentaires vont à des ménages qui feraient le même choix la même année sans cette politique.`,
+    withdrawn: (amount) => `Jusqu'à ${amount} sont retirés à des ménages qui font malgré tout le même choix la même année.`,
     everyone: "Ensemble des ménages, en moyenne",
     oneTenth: (number, which) => `${ordinal(number)} dixième${which === null ? "" : ` (${which})`}`,
 

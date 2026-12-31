@@ -188,10 +188,11 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
         )) : null}
       </div>
 
-      {aidOf(data, first).map(({ payer, cost, lowest, highest, windfall }) => (
+      {aidOf(data, first).map(({ payer, cost, lowest, highest, windfall, withdrawn }) => (
         <p key={payer} className="text-xs text-slate-700">
           {words.aid(payer, year, signedTotal(cost), t.range(signedTotal(lowest), signedTotal(highest)))}
-          {windfall ? ` ${words.windfall(formatTotal(Math.abs(windfall)), windfall < 0)}` : null}
+          {windfall ? ` ${words.windfall(formatTotal(windfall))}` : null}
+          {withdrawn ? ` ${words.withdrawn(formatTotal(withdrawn))}` : null}
         </p>
       ))}
 

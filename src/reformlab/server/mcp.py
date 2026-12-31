@@ -56,6 +56,7 @@ from reformlab.server.models import (
     wrong_fields,
 )
 from reformlab.server.reading import (
+    AID,
     DECILE,
     EVERYONE,
     IN_EUR,
@@ -314,11 +315,14 @@ async def simulate(
     When households decide: `equipment` is what they own on 1 January, such as electric cars, in %, and the
     `effect` of the policies on it, in points. `choices` is what those who choose in the year do, in %, before
     the policies and after, and how many `more` take each option in the year. `aid_cost` is what the State
-    pays more for the aid of these choices, already in `budget`, and `aid_windfall` the part of it, at most,
-    for those who would take the same option the same year anyway. `aid` gives both for each decision, with
+    pays more for the aid of these choices, already in `budget`. `aid_windfall` is how much more, at most,
+    goes to those who would take the same option the same year anyway, and `aid_withdrawn` how much less goes
+    to those who take the same all the same: a policy can do both. `aid` gives them for each decision, with
     what others such as energy suppliers pay, which is not public money. `more` goes down once a policy has
     only brought forward what would have come later: read `more_so_far`, since the first year, and
-    `cost_per_more`, the cost of each of these in EUR. None there: nothing more is taken for this money.
+    `cost_per_more`, the cost of each of these in EUR. Below 0, more is taken and the payer saves money. When
+    `more_so_far` is below 0 too, it is what the payer saves for each one less. None: more is paid and
+    nothing more is taken. It is higher over more years, when households would have bought later anyway.
 
     The range changes the same input in every combination: two ranges can overlap when one combination is
     better than the other whatever the input. After five minutes, the rest is in `not_tried`: call again.
@@ -378,7 +382,7 @@ async def simulate(
             runs.append(tried | {"refused": _words(exc)})
         else:
             everyone, groups = run.shown(last)
-            told = ("budget", "aid_cost", "aid_windfall", "mean_effect", "winners_pct", "losers_pct")
+            told = ("budget", *AID, "mean_effect", "winners_pct", "losers_pct")
             row = {key: everyone[key] for key in (*told, "entitled") if key in everyone}
             row["effects"] = {
                 name: group["mean_effect"]
@@ -419,9 +423,8 @@ async def read_run(
     lose more than one cent a year. `entitled`: those who have a right to an energy voucher. A figure is
     [result, lowest, highest].
 
-    When households decide, `equipment`, `choices`, `aid_cost`, `aid_windfall` and `aid` say the same as in
-    simulate.
-    `choices` are by group for one column, and by tenth when several are crossed.
+    When households decide, `equipment`, `choices`, `aid` and the amounts named `aid_…` say the same as
+    in simulate. `choices` are by group for one column, and by tenth when several are crossed.
     """
     run = await anyio.to_thread.run_sync(read, run_id, group_by, limiter=_ONE_BY_ONE)
     first, last = run.about["years"]

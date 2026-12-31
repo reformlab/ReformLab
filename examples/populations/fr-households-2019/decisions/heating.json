@@ -460,6 +460,10 @@
       "source": {
         "en": "Ministry in charge of energy, guide MaPrimeRénov', April 2022, https://www.ecologie.gouv.fr/sites/default/files/Guide%20MaPrimeR%C3%A9nov%27%20(Avril%202022).pdf",
         "fr": "Ministère chargé de l'énergie, guide MaPrimeRénov', avril 2022, https://www.ecologie.gouv.fr/sites/default/files/Guide%20MaPrimeR%C3%A9nov%27%20(Avril%202022).pdf"
+      },
+      "assumption": {
+        "en": "The guide applies this share to the eligible spending, which can be lower than the price. No official amount of it was found: the whole price is used here, so MaPrimeRénov' may be cut less often than it was.",
+        "fr": "Le guide applique cette part à la dépense éligible, qui peut être inférieure au prix. Nous n'en avons trouvé aucun montant officiel : le prix entier est utilisé ici, donc MaPrimeRénov' est peut-être réduite moins souvent qu'elle ne l'a été."
       }
     },
     {
