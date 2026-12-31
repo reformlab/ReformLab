@@ -411,7 +411,7 @@ def _budget(groups: pa.Table, by: Sequence[str], policies: Sequence[Mapping[str,
     table = state_budget(groups, asked)
     names = name_payments(groups.column_names, policies or ())
     paid = {key: names[key] for key in payments(groups, asked).column_names[1:]}
-    return View(table, {"payments": as_columns(paid, "paid_"), "law": name_laws(table.column_names)})
+    return View(table, {"payments": as_columns(paid, "paid_"), "law": name_laws(table.to_pydict())})
 
 
 # How each view is made, how many groups it takes, and what it is called if it needs every household

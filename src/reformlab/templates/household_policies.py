@@ -256,11 +256,17 @@ def columns_by_law(names: Iterable[str]) -> dict[str, list[str]]:
     return found
 
 
-def name_laws(columns: Iterable[str]) -> list[dict[str, Any]]:
+def name_laws(columns: Mapping[str, Sequence[float]]) -> list[dict[str, Any]]:
     """Name what comes from today's law in ``state_budget``, and say whether it is a tax.
 
     ``replaced_<type>`` is what the policies replace, ``moved_<type>`` what new choices change in the rest.
+    ``columns`` has the amounts of each year. For a type that can give or take, their sign says what it does.
     """
+
+    def is_a_tax(type_: str, amounts: Sequence[float]) -> bool:
+        about = POLICIES[type_]
+        return bool(about.collects) and (bool(about.law) or not about.gives or sum(amounts) < 0)
+
     laws = {type_: about.law.name if about.law else about.replaces for type_, about in POLICIES.items()}
     words = {
         "replaced_": Text("Replaced", "Remplacé"),
@@ -270,9 +276,9 @@ def name_laws(columns: Iterable[str]) -> list[dict[str, Any]]:
         {
             "column": column,
             "name": Text(f"{word.en}: {law.en}", f"{word.fr} : {law.fr}"),
-            "tax": bool(POLICIES[column.removeprefix(start)].collects),
+            "tax": is_a_tax(column.removeprefix(start), amounts),
         }
-        for column in columns
+        for column, amounts in columns.items()
         for start, word in words.items()
         if column.startswith(start) and (law := laws[column.removeprefix(start)])
     ]

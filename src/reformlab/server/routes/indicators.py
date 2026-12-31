@@ -142,7 +142,7 @@ def compute_effects(
             "group_by": body.group_by,
             "payments": as_columns({key: named[key] for key in payers}, "paid_"),
             "counts": as_columns(name_counts(groups.column_names, metadata.policies)),
-            "moved": name_laws(moved),
+            "moved": name_laws({name: [of_year[name] for of_year in state.values()] for name in moved}),
             "official_cost": _official_cost(metadata, -state[rows[0]["year"]]["change"]),
             "energy_voucher": _about_vouchers(recipe_of(metadata, library), metadata)
             if "entitled" in rows[0]
