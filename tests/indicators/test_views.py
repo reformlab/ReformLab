@@ -148,9 +148,9 @@ def test_nobody_whose_income_changes() -> None:
 
 def test_state_each_year() -> None:
     first, second = _RESULT.view("budget").table.to_pylist()
-    none = {"paid_carbon_tax": -1000.0, "replaced": 0.0}
-    assert first == {"year": 2026, "received": 1720.0, **none, "change": 720.0}
-    assert second == {"year": 2027, "received": 3440.0, **none, "change": 2440.0}
+    paid = {"paid_carbon_tax": -1000.0}
+    assert first == {"year": 2026, "received": 1720.0, **paid, "change": 720.0}
+    assert second == {"year": 2027, "received": 3440.0, **paid, "change": 2440.0}
     # The amounts add up, even for a mean effect of less than one cent, which counts as none
     tiny = _result(pa.table(_LINES), [100.001] * 5)
     (state,) = tiny.view("budget").table.to_pylist()

@@ -72,7 +72,7 @@ def test_the_screen_is_tested_on_what_the_server_answers(api: TestClient) -> Non
             "start_year": 2026,
             "end_year": 2027,
             "population_id": "fr-deciles-2017",
-            "investment_decisions": True,
+            "decisions": ["car", "heating"],
         },
     ).json()["run_id"]
 

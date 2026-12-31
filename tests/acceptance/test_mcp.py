@@ -44,9 +44,10 @@ def test_the_figures_are_those_of_the_screen_and_both_see_the_same_runs(api: Tes
     budgets = [effects["budget"][0], min(variants["budget"]), max(variants["budget"])]
     poorest = [effects["mean_effect"][1], min(variants["mean_effect_d1"]), max(variants["mean_effect_d1"])]
     assert row["budget"] == [round(value / 1e6) for value in budgets]
-    assert row["effects"]["1"] == [round(value) for value in poorest]
+    assert row["effects"]["1"] == [float(f"{value:.3g}") for value in poorest]
+    means = zip(heating["heating"], heating["mean_effect"], strict=True)
     assert {name: group["mean_effect"] for name, group in ours["groups"]["results"].items()} == {
-        name: round(value) for name, value in zip(heating["heating"], heating["mean_effect"], strict=True)
+        name: float(f"{value:.3g}") for name, value in means
     }
 
     assert {run, row["run_id"]} == {one["run_id"] for one in ask("list_runs")["runs"]}
@@ -101,12 +102,72 @@ def test_every_way_to_pay_a_rise_back_is_tried_from_one_example() -> None:
 
 
 def test_the_effect_on_what_households_own_has_its_own_range() -> None:
-    study = _STUDY | {"population": "fr-deciles-2017", "end_year": 2036, "investment_decisions": True}
+    study = _STUDY | {"population": "fr-deciles-2017", "end_year": 2036, "decisions": ["car", "heating"]}
     answer = ask("simulate", **study, vary={"tax.rate_schedule": [44.6, 150]})
     law, high = (run["equipment"]["electric_cars"] for run in answer["runs"])
     assert law["effect"] == [0, 0, 0]
-    assert high == {"with_policies": [9.1, 8.8, 18.9], "with_current_law": 8.8, "effect": [0.3, 0.1, 0.4]}
+    assert high["with_policies"] == [9.11, 8.79, 18.9] and high["with_current_law"] == 8.79
+    assert high["effect"] == [0.322, 0.131, 0.415]
     assert sum("20.8% of electric cars" in limit for limit in answer["limits"]) == 1
+
+
+def test_an_aid_for_solar_panels_is_costed_and_tried_at_several_levels() -> None:
+    """What does an aid of 1,000 euros for solar panels cost, and how many more are installed?"""
+    listed = ask("list_policies_and_populations")["decision_examples"]["solar_panels"]
+    assert listed["can_change"]["small_aid"]["value"] == 0
+
+    aid = {"policy": "aid-solar-panels", "name": "aid"}
+    study = {"population": "fr-types-2019", "start_year": 2026, "policies": [aid], "group_by": ["dwelling"]}
+    aids = {f"aid.changes.{size}_aid": [0, 1000] for size in ("small", "large")}
+    nothing, _, _, both = ask("simulate", **study, vary=aids)["runs"]
+    assert nothing["aid_cost"] == [0, 0, 0] == nothing["budget"]
+
+    # 0.192 % and 0.433 % of 16.5 million houses take one each year without the aid. All of them receive it
+    houses, options = both["choices"]["solar_panels"]["choosing"], both["choices"]["solar_panels"]["options"]
+    assert houses == pytest.approx(16.54e6, rel=0.001)
+    assert (options["small"]["before"], options["large"]["before"]) == (0.192, 0.433)
+    assert both["aid_windfall"] == [round(houses * 0.00625 * 1000 / 1e6)] * 3
+    more, *ends = (sum(options[size]["more"][i] for size in ("small", "large")) for i in range(3))
+    assert more == pytest.approx(houses * 0.00625 * 0.046, rel=0.02)  # 4.6 % more, for 7.2 % of the price
+    assert both["aid_cost"] == [round(houses * 0.00625 / 1e3 + n / 1e3) for n in (more, *ends)]
+    assert both["budget"] == [-both["aid_cost"][i] for i in (0, 2, 1)]
+    # What one more costs the State: 108 M EUR for 4,793 installations
+    aid = both["aid"]["solar_panels"]
+    assert aid["more"] == aid["more_so_far"] == pytest.approx([more, *ends], abs=2)
+    assert aid["state"]["cost"] == both["aid_cost"] == [108, 106, 113]
+    assert aid["state"]["cost_per_more"] == [22566, 11878, 43939]
+    assert sum(both["aid_share_by_tenth"]["state"]) == pytest.approx(100, abs=0.1)
+
+    read = ask("read_run", run_id=both["run_id"], group_by=["dwelling"])
+    # Only those who live in a house can install some, and they pay much more than the aid: no gain of income
+    received = read["aid_received"]["state"]
+    assert received["house"]["share_pct"] == 100 and received["flat"]["households"] == 0
+    assert received["house"]["million_eur"] == received["house"]["change_million_eur"] == 108
+    assert received["house"]["households"] == pytest.approx(108_158, abs=50)
+    assert read["groups"]["results"]["house"]["winners_pct"] == 0
+    (policy,) = read["policies"]
+    assert policy["parameters"]["changes"] == {"small_aid": 1000, "large_aid": 1000}
+
+
+def test_an_assistant_writes_another_decision_from_the_example() -> None:
+    given = ask("describe_decision", decision="solar_panels")
+    assert "sales_if_10_percent_cheaper" in given["format"]
+    mine = given["decision"] | {"id": "mine", "who": {"dwelling": ["flat"], "panels": ["none"]}}
+    study = {"population": "fr-types-2019", "start_year": 2026, "decisions": [mine]}
+
+    def aid(amount: float) -> dict[str, Any]:
+        parameters = {"decision": "mine", "changes": {"small_aid": amount}}
+        return {"policies": [{"policy": "purchase_aid", "parameters": parameters}]}
+
+    run = ask("simulate", **study, **aid(1000))["runs"][0]
+    assert run["choices"]["mine"]["options"]["small"]["more"][0] > 0
+    by_size = ask("read_run", run_id=run["run_id"], group_by="surface_band")["choices"]
+    assert "large" in by_size["120 m2 or more"]["mine"]["options"]
+    assert by_size["30 to 39 m2"]["mine"]["options"]["large"]["after"] == 0
+
+    refused = ask("simulate", **study, **aid(20_000))
+    assert "more than its price, 9,000 EUR" in refused
+    assert "There is no example with this name" in ask("describe_decision", decision="boat")
 
 
 def test_an_energy_voucher_is_tried_with_a_tax_and_says_who_is_entitled() -> None:
@@ -250,12 +311,15 @@ def test_a_mistake_is_refused_with_its_reason_before_anything_runs() -> None:
     wrong_rate = _TAX | {"parameters": _PARAMETERS | {"rate_schedule": "abc"}}
     cut = {"policy": "tax_benefit", "parameters": {"first_rate": 0.11}}
     refused = {
-        "Its arguments are population, policies": {"varry": {}},
+        "Its arguments are population, start_year, policies": {"varry": {}},
         "61 combinations are too many": {"vary": too_many},
         "There is no parameter with this name": {"policies": [misspelt]},
         "`vary` cannot try 'taxe.rate_schedule'": {"vary": {"taxe.rate_schedule": [1]}},
         "library (fr-deciles-2017, ": {"population": "fr-2050"},
-        "2017' (fr-deciles-2017), or run without": {"investment_decisions": True},
+        "solar_panels, or a population that describes it": {
+            "population": "made-up-100",
+            "decisions": ["car", "heating"],
+        },
         "The table cannot be saved": {"save_table": "../../table"},
         "It has no argument 'compared_with'": {"compared_with": "none"},
         "start_year: Input should be a valid integer": {"start_year": "soon"},

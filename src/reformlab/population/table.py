@@ -278,6 +278,14 @@ class Lines:
         return Text(f"{self.word.en}{s} {some.en}", f"{self.word.fr}{s} {some.fr}")
 
 
+def column_names(path: Path) -> list[str]:
+    """Return the names of the columns of a table, without reading its rows."""
+    if extension_of(path.name) == ".parquet":
+        return list(pq.read_schema(path).names)
+    with pa_csv.open_csv(path) as reader:
+        return list(reader.schema.names)
+
+
 def _check_separator(path: Path) -> None:
     """Refuse a CSV file with other separators, before a decimal comma makes it unreadable."""
     with path.open(encoding="utf-8", errors="replace") as file:

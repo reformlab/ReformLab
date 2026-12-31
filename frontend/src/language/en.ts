@@ -5,7 +5,7 @@
  * A sentence with values is a function, so that each language keeps its own order of words.
  */
 
-import type { Equipment, TenthsBy, Unit } from "@/api/types";
+import type { TenthsBy, Unit } from "@/api/types";
 import type { StageKey } from "@/types/workspace";
 import type { Fuel } from "@/utils/policies";
 
@@ -491,6 +491,13 @@ export const en = {
     taxOfFile: "Tax paid by the households of the file, before VAT",
     paid: "Paid to households",
     budget: "Change in the State budget, before VAT",
+    aid: (payer: "state" | "energy_suppliers", year: number, cost: string, range: string) =>
+      `${payer === "state" ? "Aid from the State" : "Aid from energy suppliers, outside the State budget,"} ` +
+      `for what households choose: ${cost} in ${year}, ${range}.`,
+    windfall: (amount: string) =>
+      `Up to ${amount} more goes to households that would choose the same in the same year without this policy.`,
+    withdrawn: (amount: string) => `Up to ${amount} is taken from households that still choose the same in the same year.`,
+    changedMind: "The rest of the cost comes from households whose choice changes.",
     everyone: "All households, on average",
     oneTenth: (number: number, which: string | null) => `Tenth ${number}${which === null ? "" : ` (${which})`}`,
 
@@ -593,11 +600,6 @@ export const en = {
   },
 
   equipment: {
-    names: {
-      electric_cars: "Electric cars, among cars owned",
-      gas_homes: "Homes heated with gas",
-      oil_homes: "Homes heated with oil or bottled gas",
-    } as Record<Equipment, string>,
     title: (year: number) => `Cars and heating systems on 1 January ${year}`,
     notAvailable: (why: string) => `Cars and heating systems are not available: ${why}.`,
     loading: "Loading cars and heating systems…",
@@ -694,11 +696,12 @@ export const en = {
     points: (from: string) =>
       `Each point is a row of the population, and its area follows the number of households that it stands for. Above zero, income rises; from left to right, ${from}.`,
     from: { standard_of_living: "the standard of living rises", income: "incomes rise", income_per_part: "the income per part rises" } as Record<TenthsBy, string>,
-    budget: (under: string, weighted: boolean, severalLaws: boolean) =>
+    budget: (under: string, weighted: boolean) =>
       `Totals of each year. The change in the budget is compared with the situation ${under}: above zero, the State gains. ` +
       "The other bars add up to it. What the State pays, or already received in that situation, is below zero. What it already paid is above." +
-      (severalLaws ? " What the policies replace is a single bar, all together." : "") +
       (weighted ? "" : " The population has no weights: these are the totals of its rows, not of a country."),
+    newChoices:
+      "“Effect of new choices” is what changes in a law that no policy modifies, because households choose something else: with more electric cars, less tax on fuel.",
 
     whom: (year: number | null, by: string | null, then: string | null) => {
       const groups = [by, then].filter(Boolean).join(", then by ");
@@ -744,8 +747,6 @@ export const en = {
     losesBetween: (low: string, high: string) => `Loss of ${low} to less than ${high}`,
     gainsBetween: (low: string, high: string) => `Gain of ${low} to less than ${high}`,
     received: "Paid by households",
-    /** What the policies replace in the law. A reform of the income tax starts from this same tax. */
-    replaced: (laws: string) => (laws ? `Replaced: ${laws}` : "Already paid before the reform"),
     change: "Change in the State budget",
   },
 
@@ -754,7 +755,7 @@ export const en = {
     table: "Difference from the first run",
     notPossible: (why: string) => `These runs cannot be compared. ${why}.`,
     otherStart: (starts: string) =>
-      `These runs do not have the same starting point, so their effects cannot be compared: ${starts}. Run them again with the same one.`,
+      `These runs do not have the same starting point, so their effects cannot be compared: ${starts}. Run them again against today's law.`,
     start: (run: string, point: string) => `${run} is compared with ${point}`,
     point: (point: string, rate: string) => `${point} (${rate} per tonne)`,
     otherUnits: "A reform of the income tax and a carbon tax cannot be compared: one counts tax households, the other households.",

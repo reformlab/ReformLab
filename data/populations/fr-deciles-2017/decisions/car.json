@@ -4,7 +4,7 @@
   "first_year": 2023,
   "owned": {
     "column": "car",
-    "count": "cars_2023",
+    "count": {"value": "cars_2023", "of": "households_by_tenth"},
     "states": {
       "electric": {
         "share": {"value": "electric_cars_2023", "of": "cars_2023"},
@@ -53,6 +53,7 @@
       "rate": {"value": "used_cars_2022", "of": "cars_2023"},
       "group": "income_decile",
       "observed_in": 2022,
+      "sensitivity": 0,
       "options": [
         {
           "id": "electric",
@@ -69,7 +70,15 @@
       ]
     }
   ],
-  "shown": {"electric_cars": {"car": ["electric"]}},
+  "shown": {
+    "electric_cars": {
+      "name": {
+        "en": "Electric cars, among cars owned",
+        "fr": "Voitures électriques, parmi les voitures des ménages"
+      },
+      "who": {"car": ["electric"]}
+    }
+  },
   "values": [
     {
       "name": "cars_2023",
@@ -83,6 +92,21 @@
       "source": {
         "en": "SDES, cars on the road on 1 January 2023 by standard of living, sheet Moto_DNV, https://www.statistiques.developpement-durable.gouv.fr/media/7449/download?inline",
         "fr": "SDES, voitures en circulation au 1er janvier 2023 selon le niveau de vie, feuille Moto_DNV, https://www.statistiques.developpement-durable.gouv.fr/media/7449/download?inline"
+      }
+    },
+    {
+      "name": "households_by_tenth",
+      "role": "owned",
+      "label": {"en": "Households in each tenth", "fr": "Ménages de chaque dixième"},
+      "unit": {"en": "households", "fr": "ménages"},
+      "value": 2947840,
+      "source": {
+        "en": "INSEE, households by family structure, https://www.insee.fr/fr/statistiques/2381514: the total of this population, divided by 10",
+        "fr": "INSEE, ménages selon la structure familiale, https://www.insee.fr/fr/statistiques/2381514 : le total de cette population, divisé par 10"
+      },
+      "assumption": {
+        "en": "As many households when they owned these cars as in the population.",
+        "fr": "Autant de ménages quand ils possédaient ces voitures que dans la population."
       }
     },
     {
@@ -419,20 +443,8 @@
       "fr": "Sans changement de la taxe carbone, les ménages continuent d'acheter 20,8 % de voitures électriques parmi les voitures neuves, comme en 2025. Ce niveau n'est pas une prévision."
     },
     {
-      "en": "Buyers expect the carbon tax of the year they buy to stay the same.",
-      "fr": "Les acheteurs s'attendent à ce que la taxe carbone de l'année de leur achat ne change plus."
-    },
-    {
-      "en": "The tax changes which car or heating system is bought, not when it is replaced nor how much it is used.",
-      "fr": "La taxe change la voiture ou le chauffage choisi, pas la date du remplacement ni l'usage qui en est fait."
-    },
-    {
-      "en": "What is bought in a year counts from the next 1 January.",
-      "fr": "Ce qui est acheté une année compte à partir du 1er janvier suivant."
-    },
-    {
-      "en": "The effect on income counts the carbon tax only: neither the price of the new car or system, nor the energy it saves or uses.",
-      "fr": "L'effet sur le revenu ne compte que la taxe carbone : ni le prix de la voiture ou du chauffage, ni l'énergie économisée ou consommée."
+      "en": "The tax changes the new cars that are bought, not the used ones.",
+      "fr": "La taxe change les voitures neuves achetées, pas celles d'occasion."
     }
   ]
 }

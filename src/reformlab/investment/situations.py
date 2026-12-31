@@ -69,11 +69,7 @@ class Situations:
         Text columns named here tell the rows apart. The numbers of rows put together, such as the energy
         burnt, become their mean.
         """
-        key = self.household
-        for name in columns:
-            values = np.unique(self.columns[name], return_inverse=True)[1]
-            key = key * (values.max() + 1) + values
-        _, first, group = np.unique(key, return_index=True, return_inverse=True)
+        first, group = alike([self.household, *(self.columns[name] for name in columns)])
         chance = np.bincount(group, self.chance)
 
         def together(column: np.ndarray) -> np.ndarray:
@@ -82,6 +78,18 @@ class Situations:
 
         merged = {name: together(column) for name, column in self.columns.items()}
         return Situations(self.household[first], chance, self.weight[first], merged)
+
+
+def alike(columns: Sequence[np.ndarray]) -> tuple[np.ndarray, np.ndarray]:
+    """Put together the rows that hold the same in every column.
+
+    Returns the first row of each group, and the group of each row.
+    """
+    group = np.zeros(len(columns[0]), dtype=np.int64)
+    for column in columns:
+        values = np.unique(column, return_inverse=True)[1]
+        group = np.unique(group * (values.max(initial=0) + 1) + values, return_inverse=True)[1]
+    return np.unique(group, return_index=True)[1], group
 
 
 def joined(parts: Sequence[Situations]) -> Situations:

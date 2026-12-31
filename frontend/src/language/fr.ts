@@ -470,6 +470,13 @@ export const fr: Texts = {
     taxOfFile: "Taxe payée par les ménages du fichier, hors TVA",
     paid: "Versé aux ménages",
     budget: "Variation du budget de l'État, hors TVA",
+    aid: (payer, year, cost, range) =>
+      `${payer === "state" ? "Aides de l'État" : "Aides des fournisseurs d'énergie, hors budget de l'État,"} ` +
+      `pour ce que les ménages choisissent : ${cost} en ${year}, ${range}.`,
+    windfall: (amount) =>
+      `Jusqu'à ${amount} supplémentaires vont à des ménages qui feraient le même choix la même année sans cette politique.`,
+    withdrawn: (amount) => `Jusqu'à ${amount} sont retirés à des ménages qui font malgré tout le même choix la même année.`,
+    changedMind: "Le reste du coût vient des ménages dont le choix change.",
     everyone: "Ensemble des ménages, en moyenne",
     oneTenth: (number, which) => `${ordinal(number)} dixième${which === null ? "" : ` (${which})`}`,
 
@@ -566,11 +573,6 @@ export const fr: Texts = {
   },
 
   equipment: {
-    names: {
-      electric_cars: "Voitures électriques, parmi les voitures des ménages",
-      gas_homes: "Logements chauffés au gaz",
-      oil_homes: "Logements chauffés au fioul ou au gaz en bouteille",
-    },
     title: (year) => `Voitures et chauffages au 1er janvier ${year}`,
     notAvailable: (why) => `Les voitures et les chauffages ne sont pas disponibles : ${why}.`,
     loading: "Chargement des voitures et des chauffages…",
@@ -665,11 +667,12 @@ export const fr: Texts = {
     points: (from) =>
       `Chaque point est une ligne de la population, et sa surface suit le nombre de ménages qu'elle représente. Au-dessus de zéro, le revenu augmente ; de gauche à droite, ${from}.`,
     from: { standard_of_living: "le niveau de vie s'élève", income: "les revenus s'élèvent", income_per_part: "le revenu par part s'élève" },
-    budget: (under, weighted, severalLaws) =>
+    budget: (under, weighted) =>
       `Totaux de chaque année. La variation du budget est mesurée par rapport à la situation ${under} : au-dessus de zéro, l'État gagne. ` +
       "Elle est la somme des autres barres. Ce que l'État verse, ou percevait déjà dans cette situation, est au-dessous de zéro. Ce qu'il versait déjà est au-dessus." +
-      (severalLaws ? " Ce que les politiques remplacent forme une seule barre, tout compris." : "") +
       (weighted ? "" : " La population n'a pas de poids : ce sont les totaux de ses lignes, et non ceux d'un pays."),
+    newChoices:
+      "« Effet des nouveaux choix » : ce qui change dans une loi qu'aucune politique ne modifie, parce que des ménages choisissent autre chose. Avec plus de voitures électriques, par exemple, moins de taxe sur les carburants.",
 
     whom: (year, by, then) => {
       const groups = [by, then].filter(Boolean).join(", puis par ");
@@ -715,7 +718,6 @@ export const fr: Texts = {
     losesBetween: (low, high) => `Perte de ${low} à moins de ${high}`,
     gainsBetween: (low, high) => `Gain de ${low} à moins de ${high}`,
     received: "Payé par les ménages",
-    replaced: (laws) => (laws ? `Remplacé : ${laws}` : "Déjà payé avant la réforme"),
     change: "Variation du budget de l'État",
   },
 
@@ -724,7 +726,7 @@ export const fr: Texts = {
     table: "Écart avec la première simulation",
     notPossible: (why) => `Ces simulations ne peuvent pas être comparées. ${why}.`,
     otherStart: (starts) =>
-      `Ces simulations n'ont pas le même point de départ : leurs effets ne peuvent pas être comparés. ${starts}. Relancez-les avec le même.`,
+      `Ces simulations n'ont pas le même point de départ : leurs effets ne peuvent pas être comparés. ${starts}. Relancez-les par rapport à la loi actuelle.`,
     start: (run, point) => `${run} est mesurée par rapport à ${point}`,
     point: (point, rate) => `${point} (${rate} par tonne)`,
     otherUnits: "Une réforme de l'impôt sur le revenu et une taxe carbone ne se comparent pas : l'une porte sur des foyers fiscaux, l'autre sur des ménages.",
