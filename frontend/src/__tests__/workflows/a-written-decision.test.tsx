@@ -7,9 +7,12 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import type { Decision, WrittenDecision } from "@/api/types";
-import { loadScenario } from "@/utils/storage";
-import type { Draft } from "@/utils/written-decision";
+import { say } from "@/language";
+import { newScenario } from "@/utils/scenario";
+import { loadScenario, storeScenario } from "@/utils/storage";
+import { type Draft, emptyDecision } from "@/utils/written-decision";
 import serverAnswers from "../fixtures/server-answers.json";
+import { text } from "../mock-library";
 import { answer, button, click, openApp } from "../open-app";
 
 const solar = serverAnswers["GET /api/decisions"].decisions.find(({ id }) => id === "solar_panels") as unknown as Decision;
@@ -22,6 +25,7 @@ const read = ({ written }: { written: Draft }) => ({
 
 const type = (label: string | RegExp, value: string, i = 0) => { fireEvent.change(screen.getAllByLabelText(label)[i], { target: { value } }); };
 const main = () => screen.getByRole("main");
+const price = () => screen.getByLabelText("Price");
 const keep = async () => {
   await waitFor(() => { expect(button("Keep this decision")).toBeEnabled(); });
   await click("Keep this decision");
@@ -84,5 +88,137 @@ describe("a decision kept in a scenario", () => {
     await click("Lose them and continue");
     await scenarios(/^Mine/);
     await waitFor(() => { expect(priceOf(own()[0])).toBe(15000); });
+  });
+});
+
+it("a copy takes the place of its original in the run, with its aid, and gives it back", async () => {
+  await openApp("#policies");
+  await click("Aid for a purchase");
+  await click("Add Aid: solar panels");
+  await click(/^Step 3/);
+  const cheaper = async (value: string) => {
+    await click("Copy Solar panels");
+    type("Price", value);
+    type("Source: Price", "A quote");
+    await keep();
+  };
+  const inRun = () => {
+    const { policies, settings } = loadScenario()!;
+    return { on: settings.decisions, aids: policies.map(({ name, parameters }) => [say(name), parameters.decision, parameters.changes]) };
+  };
+  const changes = { small_aid: 1000, large_aid: 1000 };
+
+  await cheaper("8000");
+  expect(main()).toHaveTextContent("It replaces “Solar panels” in this run, with its aid.");
+  expect(inRun()).toEqual({ on: ["solar_panels_2"], aids: [["Aid: solar panels (copy)", "solar_panels_2", changes]] });
+  expect(screen.getByRole("checkbox", { name: "Solar panels" })).not.toBeChecked();
+
+  // Another copy takes the place of the first one
+  await cheaper("7000");
+  expect(inRun()).toMatchObject({ on: ["solar_panels_3"], aids: [["Aid: solar panels (copy)", "solar_panels_3", changes]] });
+
+  await userEvent.click(screen.getByRole("checkbox", { name: "Solar panels" }));
+  expect(inRun()).toEqual({ on: ["solar_panels"], aids: [["Aid: solar panels", "solar_panels", changes]] });
+});
+
+describe("what is typed about a decision", () => {
+  it("is found again after Escape and after a reload, until the user starts again", async () => {
+    const page = await openApp("#run");
+    await click("Write a decision");
+    await fill("Heat pump");
+    await userEvent.keyboard("{Escape}");
+    await click("Write a decision (draft)");
+    expect(price()).toHaveValue("15000");
+    page.unmount();
+
+    await openApp("#run/write");
+    expect(price()).toHaveValue("15000");
+    expect(screen.getByRole("dialog")).toHaveTextContent("You had started this decision: here it is as you left it.");
+    await click("Start again");
+    await click("Keep");
+    expect(price()).toHaveValue("15000");
+    await click("Start again");
+    await click("Replace");
+    expect(price()).toHaveValue("");
+    await click("Close");
+    expect(button("Write a decision")).toBeInTheDocument();
+  });
+
+  it("is only replaced by another start after a question", async () => {
+    await openApp("#run/write");
+    await fill("Heat pump");
+    const from = screen.getByLabelText("Start from");
+    from.focus();
+    await userEvent.selectOptions(from, "Solar panels (copy)");
+    await click("Keep");
+    expect(from).toHaveFocus();
+    expect(from).toHaveDisplayValue("An empty decision");
+    expect(price()).toHaveValue("15000");
+    await userEvent.selectOptions(from, "Solar panels (copy)");
+    await click("Replace");
+    expect(screen.getByLabelText("Name")).toHaveValue("Solar panels (copy)");
+    // Nothing was typed since: nothing to ask
+    await userEvent.selectOptions(from, "An empty decision");
+    expect(price()).toHaveValue("");
+  });
+
+  it("of one already kept is a draft of this one only", async () => {
+    await openApp("#run");
+    await write("Heat pump");
+    await click("Change Heat pump");
+    type("Price", "12345");
+    await click("Close");
+    expect(priceOf(own()[0])).toBe(15000);
+    await click("Copy Heat pump");
+    expect(price()).toHaveValue("15000");
+    await click("Close");
+    await click("Change Heat pump (draft)");
+    expect(price()).toHaveValue("12345");
+    await keep();
+    expect(priceOf(own()[0])).toBe(12345);
+    expect(button("Change Heat pump")).toBeInTheDocument();
+  });
+
+  it("never takes the place of a decision that has the same short name", async () => {
+    const first = await openApp("#run");
+    await click("Write a decision");
+    await fill("Heat pump");
+    await click("Close");
+    first.unmount();
+    // The user then opens a scenario where another decision was written first
+    storeScenario({ ...newScenario(), ownDecisions: [{ ...emptyDecision("my_decision"), name: "Insulation" }] });
+    await openApp("#run/write");
+    expect(price()).toHaveValue("15000");
+    await keep();
+    expect(own().map(({ name, start }) => [name, Object.keys(start!)])).toEqual([["Insulation", ["my_decision_taken"]], ["Heat pump", ["my_decision_2_taken"]]]);
+  });
+});
+
+describe("a file", () => {
+  const send = async (content: string) => {
+    await userEvent.selectOptions(screen.getByLabelText("Start from"), "A file (JSON)");
+    await userEvent.upload(screen.getByLabelText("A file (JSON)"), 
+      Object.assign(new File([content], "decision.json", { type: "application/json" }), { text: async () => content })); // jsdom has no text()
+  };
+
+  it("with a mistake is refused in the words of the server, and the form stays as it was", async () => {
+    await openApp("#run/write");
+    type("Name", "Heat pump");
+    answer({ "POST /api/decisions": () => Response.json({ what: text("The decision 'Panels' cannot be used"), why: text("'price' has no 'source'"), fix: text("Correct it"), where: "values.1" }, { status: 422 }) });
+    await send(JSON.stringify({ id: "panels", name: "Panels", values: [{ name: "share" }, { name: "price" }] }));
+    await click("Replace");
+    expect(await screen.findByText("'price' has no 'source' (values, no. 2)")).toBeInTheDocument();
+    expect(screen.getByLabelText("Name")).toHaveValue("Heat pump");
+
+    // The mistake of a file does not stay under the next one
+    await send("not JSON");
+    await click("Replace");
+    expect(await screen.findByText("It holds no decision written in JSON")).toBeInTheDocument();
+    expect(screen.queryByText(/has no 'source'/)).not.toBeInTheDocument();
+    answer({ "POST /api/decisions": read });
+    await send(JSON.stringify(solar.written));
+    await click("Replace");
+    await waitFor(() => { expect(screen.getByLabelText("Name")).toHaveValue("Solar panels"); });
+    expect(screen.queryByText("It holds no decision written in JSON")).not.toBeInTheDocument();
   });
 });

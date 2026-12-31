@@ -10,6 +10,7 @@ import { useState } from "react";
 import { Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Question } from "@/components/ui/question";
 import { t } from "@/language";
 
 interface DeleteButtonProps {
@@ -37,20 +38,16 @@ export function DeleteButton({ name, shared = false, onDelete }: DeleteButtonPro
     );
   }
   return (
-    <div role="group" aria-label={t.deletion.of(name)} className="flex w-full items-center justify-end gap-1 p-1 text-xs text-slate-700">
-      {shared ? t.deletion.forEveryone : t.deletion.question}
-      <Button autoFocus size="sm" onClick={() => { setQuestion("refused"); }}>{t.deletion.keep}</Button>
-      <Button
-        size="sm"
-        variant="destructive"
-        onClick={(event) => {
-          event.currentTarget.closest<HTMLElement>("[tabindex]")?.focus();
-          setQuestion("none");
-          onDelete();
-        }}
-      >
-        {t.delete}
-      </Button>
-    </div>
+    <Question
+      text={shared ? t.deletion.forEveryone : t.deletion.question}
+      label={t.deletion.of(name)}
+      yes={t.delete}
+      onKeep={() => { setQuestion("refused"); }}
+      onYes={(event) => {
+        event.currentTarget.closest<HTMLElement>("[tabindex]")?.focus();
+        setQuestion("none");
+        onDelete();
+      }}
+    />
   );
 }

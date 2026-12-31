@@ -246,7 +246,8 @@ def test_every_group_of_a_value_is_said_in_words(api: TestClient) -> None:
     values = [(one, value) for one in decisions for value in one["parameters"] if value["by"]]
     assert {value["by"] for _, value in values} >= {"aid_income", "dwelling"}
     for decision, value in values:
-        assert {value["by"], *value["value"]} <= {*decision["words"]}, value["name"]
+        words = decision["columns"].get(value["by"], decision["words"])
+        assert {value["by"], *value["value"]} <= {*words}, value["name"]
 
 
 def test_a_decision_is_checked_while_it_is_written(api: TestClient) -> None:
@@ -263,11 +264,39 @@ def test_a_decision_is_checked_while_it_is_written(api: TestClient) -> None:
     assert "has no panels" in alone["problems"][_TYPES]["en"] and _TYPES in following["populations"]
     assert following["who"]["en"] == "Households with “Solar panels” = 6 kWp"
 
-    # What is wrong says where
-    mine["options"][1]["price"] = 9000
+    # The format can go without ids and without values, not the form of the screen
+    options = [{"name": "Nothing"}, {"name": "Insulation", "share": 1, "price": 1000}]
+    short = {"name": "Works", "options": options, "sensitivity": 0}
+    written = api.post("/api/decisions", json={"written": short}).json()["written"]
+    assert [one["id"] for one in (written, *written["options"])] == ["Works", "Nothing", "Insulation"]
+    assert written["values"] == []
+
+
+@pytest.mark.parametrize(
+    ("place", "wrong", "where", "why"),
+    [
+        (("options", 1, "price"), 9000, "options.1.price", "has no source"),
+        (("options", 1, "name"), None, "options.1", "It does not say 'name'"),
+        (("values", 2, "source"), None, "values.2", "'small_price' has no 'source'"),
+        (("values", 2, "unit"), None, "values.2", "'small_price' has no 'unit'"),
+        (("values", 2, "value"), None, "values.2.value", "It does not say 'value'"),
+        (("values", 2, "source"), {"en": "A quote"}, "values.2", "source is not given in both languages"),
+        (("variants", 0, "set"), None, "variants.0", "It does not say 'set'"),
+    ],
+)
+def test_a_mistake_in_a_decision_says_where_it_is(
+    api: TestClient, place: tuple[str, int, str], wrong: Any, where: str, why: str
+) -> None:
+    """``None``: it is missing. The screen shows these words, for what is typed as for a file."""
+    mine = load_example("solar_panels")
+    part, i, key = place
+    if wrong is None:
+        del mine[part][i][key]
+    else:
+        mine[part][i][key] = wrong
     refused = api.post("/api/decisions", json={"written": mine})
     assert refused.status_code == 422
-    assert refused.json()["where"] == "options.1.price" and "has no source" in refused.json()["why"]["en"]
+    assert refused.json()["where"] == where and why in refused.json()["why"]["en"]
 
 
 def test_the_words_of_a_decision_stay_its_own(api: TestClient) -> None:

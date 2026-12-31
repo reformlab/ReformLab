@@ -202,7 +202,7 @@ def read_decision(data: Mapping[str, Any]) -> Decision:
     try:
         return reader.decision()
     except KeyError as exc:
-        raise problem(Text(f"It does not say {exc}", f"Il manque {exc}")) from exc
+        raise problem(Text(f"It does not say {exc}", f"Il manque « {exc.args[0]} »")) from exc
     except ValueError as exc:
         raise problem(said(exc)) from exc
     except (TypeError, AttributeError, IndexError) as exc:
@@ -387,9 +387,7 @@ class _Reader:
                 self.values[entry["name"]] = self._documented(entry, "label", "unit", "source")
                 _one_of("role", entry["role"], ROLES)
         _once("values", [entry["name"] for entry in data.get("values", ())])
-        variants = tuple(self._documented(entry, "label", "source") for entry in data.get("variants", ()))
-        for name in (name for variant in variants for name in {**variant["set"]}):
-            _one_of("set", name, self.values)
+        variants = tuple(self._each_of(self._variant, data, "variants")) if "variants" in data else ()
         owned = self._owned(data["owned"]) if "owned" in data else None
         only_way = {key: data[key] for key in self.WAY if key in data}
         ways = tuple(self._each_of(self._way, data, "ways") if "ways" in data else [self._way(only_way)])
@@ -416,7 +414,7 @@ class _Reader:
             columns=frozenset(self.columns),
             for_classes=frozenset(),
             fills=frozenset({*start, *data.get("classes", ()), *({owned.column} if owned else ())}),
-            written=self.data,
+            written=self._completed(),
         )
         self.columns = set()
         read = replace(read, classes=self._each(self._classes, data.get("classes", {})))
@@ -425,6 +423,13 @@ class _Reader:
         for name in sorted(self.values.keys() - self.used):
             raise wrong(f"Nothing uses the value '{name}'", f"Rien n'utilise la valeur « {name} »")
         return read
+
+    def _completed(self) -> dict[str, Any]:
+        """Return what was written, with what the format can go without: the ids, and the list of values."""
+        written = {"id": self._id(self.data), "values": [], **self.data}
+        if "options" in written:
+            written["options"] = [{"id": self._id(option), **option} for option in written["options"]]
+        return written
 
     def _check_costs(self, decision: Decision) -> None:
         """Refuse an energy without a price, which would be free, and a choice that no cost can change."""
@@ -687,8 +692,14 @@ class _Reader:
             texts = (*texts, "assumption")
         for key in texts:
             if not str(entry.get(key, "")).strip():
-                raise wrong(f"'{entry['name']}' has no '{key}'", f"« {entry['name']} » n'a pas de « {key} »")
+                name = entry.get("name", "?")
+                raise wrong(f"'{name}' has no '{key}'", f"« {name} » n'a pas de « {key} »")
         return {**entry, **{key: in_both(read_written(entry[key], key)) for key in texts}}
+
+    def _variant(self, entry: Mapping[str, Any]) -> dict[str, Any]:
+        for name in {**entry["set"]}:
+            _one_of("set", name, self.values)
+        return self._documented(entry, "label", "source")
 
     def _known(self, data: Mapping[str, Any], keys: Collection[str]) -> Mapping[str, Any]:
         """Refuse a word that the format does not have: it would be ignored without a warning."""

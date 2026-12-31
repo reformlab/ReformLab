@@ -4,15 +4,15 @@
 
 import { Trash2 } from "lucide-react";
 
-import type { ConditionColumn } from "@/components/decisions/useConditionColumns";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select } from "@/components/ui/select";
 import { t } from "@/language";
+import type { Column } from "@/utils/columns";
 import type { Condition } from "@/utils/written-decision";
 
 interface ConditionsProps {
   condition: Condition | undefined;
-  columns: ConditionColumn[];
+  columns: Column[];
   /** The columns that the decision fills: it says by itself who has not chosen yet. */
   own: string[];
   /** What it is for a reader, and what holds without any condition. */
