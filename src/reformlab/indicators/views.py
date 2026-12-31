@@ -3,7 +3,7 @@
 """What the charts of a run show: one flat table per view, that a chart draws without computing anything.
 
 ================  ==============================================================================
-``means``         mean effect, share of income, winners and losers of each group
+``means``         mean effect, share of income, winners, losers and those entitled to a voucher, by group
 ``spread``        what a tenth, a quarter, a half... of the households of each group stay below
 ``distribution``  households by amount that they gain or lose
 ``points``        one line per household, 2,000 at most: its standard of living and its effect
@@ -42,8 +42,9 @@ from reformlab.indicators.groups import (
     income_without,
     years,
 )
-from reformlab.indicators.tables import state_budget
+from reformlab.indicators.tables import payments, state_budget
 from reformlab.interfaces.errors import GroupingRefused
+from reformlab.templates.household_policies import name_payments
 from reformlab.text import Text, listed
 
 if TYPE_CHECKING:
@@ -192,6 +193,8 @@ def _means(groups: pa.Table, by: Sequence[str]) -> View:
         "unchanged": (100 - winners - losers).round(9) + 0.0,  # never -0
         "winners": winners,
     }
+    if "entitled" in table.column_names:
+        figures["entitled"] = 100 * numbers(table, "entitled") / households
     return View(_table(table.select([*by, "rows"]), figures), {"few_rows": FEW_ROWS})
 
 
@@ -335,7 +338,7 @@ def _points(households: pa.Table, by: Sequence[str]) -> View:
 
 
 def _budget(groups: pa.Table, by: Sequence[str]) -> View:
-    return View(state_budget(groups))
+    return View(state_budget(groups), {"payments": name_payments(payments(groups).column_names[1:])})
 
 
 # How each view is made, how many groups it takes, and what it is called if it needs every household

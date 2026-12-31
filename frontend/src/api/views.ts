@@ -3,8 +3,9 @@
 /** The table behind each chart of a run. */
 
 import type { Value } from "@/components/charts/table";
+import type { Written } from "@/language";
 import { apiFetch } from "./client";
-import type { AboutRun } from "./types";
+import type { AboutRun, Payments } from "./types";
 
 /** The amounts between which a distribution counts: the lowest limit, the highest, and what separates two of them. */
 type Bands = [low: number, high: number, step: number];
@@ -38,7 +39,11 @@ export interface ViewResponse {
     averages?: boolean;
     /** The column on which the effect depends more than on the tenth, and the lowest and highest means of its groups. */
     depends_more_on?: { column: string; lowest: number; highest: number };
+    /** The columns of the State budget that policies pay to households. */
+    payments?: Payments;
   };
+  /** What these groups cannot say. */
+  warnings: Written[];
 }
 
 /** What the server calls the values without a colour of their own. */

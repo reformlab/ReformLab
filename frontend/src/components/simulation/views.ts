@@ -7,15 +7,18 @@ import type { ChartProps } from "@/components/charts/Chart";
 import {
   COLORS, type Column, GAIN, type Line, linesOf, LOSS, type Measure, OTHERS, type Parts, partsOf, SAME, type Value,
 } from "@/components/charts/table";
-import { type Range, type RangeColumn, signed, signedShare, signedTotal, wordsOf } from "@/components/simulation/effects";
-import { t, textsOf } from "@/language";
+import { type Range, type RangeColumn, signed, signedShare, signedTotal, together as aboutAll, wordsOf } from "@/components/simulation/effects";
+import { say, t, textsOf } from "@/language";
 import { formatCurrency, formatNumber, formatPercent, formatTotal } from "@/utils/formatters";
+import { listText, underText } from "@/utils/policies";
 import { labelOf } from "@/utils/population";
 import { columnLabel } from "@/utils/results-kept";
 
 export const YEAR = "year";
 export const TENTH = "decile";
 export const NOTHING = "";
+/** The colours of what policies pay to households: those that the other bars of the State budget do not have. */
+const PAID = [COLORS[1], COLORS[3], COLORS[4]];
 
 /** In the order in which a reader asks them. `groups` is how many can be chosen; one alone gives the colours. */
 export const LOOKS = {
@@ -76,9 +79,12 @@ export function columnOf(name: string, { group_columns, unit }: ViewResponse["me
 export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Omit<ChartProps, "source"> {
   const { look, year } = choice;
   const [by, then] = groupsOf(choice);
-  const { metadata } = answers[0].view;
+  const metadata = { ...answers[0].view.metadata, ...aboutAll(answers.map(({ view }) => view.metadata)) };
   const [several, words] = [answers.length > 1, textsOf(metadata.unit).views];
-  const under = t.under[metadata.compared_with];
+  const under = underText(metadata.compared_with, metadata.policy_names);
+  const replaced = metadata.compared_with === "none" ? 0 : metadata.law_names.length;
+  // One bar for what each type of policy pays
+  const paid = [...new Map(answers.flatMap(({ view }) => view.metadata.payments ?? []).map((one) => [one.column, one])).values()];
   // The range is known by tenth, for all, and for the State
   const ranged = look === "budget" || (look === "effect" && [by, then].every((name) => name === undefined || name === YEAR || name === TENTH));
 
@@ -91,16 +97,21 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
     [second], metadata,
   ).map((line) => line[second]);
   const all = answers.flatMap(({ id, view }, i) => inOrder(linesOf(view.data), groupsOf(choice), metadata).map((line): Line => {
-    const ends = (column: RangeColumn, name: string): Line => {
+    const ends = (column: RangeColumn, name: string, below = false): Line => {
       const range = ranged ? rangeOf(id, column, (line[YEAR] as number | undefined) ?? year) : null;
-      return range ? { [`${name}_low`]: range[0], [`${name}_high`]: range[1] } : {};
+      if (!range) return {};
+      const [low, high] = below ? [0 - range[1], 0 - range[0]] : range;
+      return { [`${name}_low`]: low, [`${name}_high`]: high };
     };
     return {
       ...(several ? { run: named[i] } : {}),
       ...line,
       ...(second === undefined ? {} : { [second]: known.find((value) => String(value) === String(line[second])) ?? line[second] }),
       ...(look === "effect" ? ends(`mean_effect_d${(line[TENTH] ?? 0) as number}`, "effect") : {}),
-      ...(look === "budget" ? { ...ends("revenue", "received"), ...ends("budget", "change") } : {}),
+      ...(look === "budget"
+        // What the State pays is below zero
+        ? Object.assign(ends("revenue", "received"), ends("budget", "change"), ...paid.map(({ column }) => ends(column, column, true))) as Line
+        : {}),
     };
   }));
   // The first and the last bands of amounts, where nobody is in any run, say nothing
@@ -121,6 +132,10 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
   const income: Column = { key: "mean_income", name: wordsOf(metadata).income(under), text: number(formatCurrency) };
   const effect: Column = { key: "mean_effect", name: t.effects.effect, text: number(signed) };
   const ofIncome: Column = { key: "share_of_income", name: t.effects.share, text: number(signedShare) };
+  // An average hides those who gain a voucher and those who lose
+  const vouchers: Column[] = lines.some((line) => line.entitled !== undefined)
+    ? [{ key: "entitled", name: t.voucher.haveRight, text: share }, { key: "losers", name: t.voucher.lose, text: share }]
+    : [];
   const losing: Column = { key: "households_losing", name: words.losing, text: number(formatNumber) };
   const [losers, unchanged, winners]: Measure[] = [
     { key: "losers", name: words.lose, text: share, color: LOSS, beside: { ...losing, text: number((count) => words.many(formatNumber(count))) } },
@@ -139,7 +154,7 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
     effect: () => ({
       note: words.effect(under),
       drawing: { form: "bars", by: across!, values: [{ ...effect, ...range("effect", effect.text) }], parts, ...signs((line) => line.mean_effect as number, 0.5) },
-      more: [rows, households, income],
+      more: [rows, households, income, ...vouchers],
     }),
     winners: () => (parts
       ? { note: words.losers(under), drawing: { form: "bars", by: across!, values: [losers], parts }, more: [rows, households, winners, unchanged, losing] }
@@ -177,16 +192,21 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
       },
     }),
     budget: () => ({
-      note: words.budget(under, metadata.weighted),
+      note: words.budget(under, metadata.weighted, replaced > 1) + (several && replaced > 1 ? ` ${t.effects.eachReplaces}` : ""),
       drawing: {
         form: "bars",
         by: columnOf(YEAR, metadata),
         // The reader adds the bars up: their figures are all written, unless there are too many years
         lying: new Set(lines.map((line) => line[YEAR])).size <= 5,
-        // Each keeps its colour when another is not there
-        values: ([["received", words.received, COLORS[0]], ["given_back", words.givenBack, COLORS[1]], ["already_paid", words.alreadyPaid(under), OTHERS], ["change", words.change, COLORS[2]]] as const)
-          .filter(([key]) => key === "change" || lines.some((line) => line[key] !== 0))
-          .map(([key, name, color]) => ({ key, name, color, text: total, tick: (value: number) => formatTotal(value, 0), ...range(key, total) })),
+        // Those that are always possible keep their colour when another is not there
+        values: [
+          { key: "received", name: words.received, color: COLORS[0] },
+          ...paid.map(({ column, name }, i) => ({ key: column, name: say(name), color: PAID[i % PAID.length] })),
+          { key: "replaced", name: words.replaced(listText(metadata.law_names.map(say))), color: OTHERS },
+          { key: "change", name: words.change, color: COLORS[2] },
+        ]
+          .filter(({ key }) => key === "change" || lines.some((line) => (line[key] ?? 0) !== 0))
+          .map(({ key, name, color }) => ({ key, name, color, text: total, tick: (value: number) => formatTotal(value, 0), ...range(key, total) })),
       },
     }),
   };

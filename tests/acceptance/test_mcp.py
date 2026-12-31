@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import csv
+import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -106,6 +107,50 @@ def test_the_effect_on_what_households_own_has_its_own_range() -> None:
     assert sum("20.8% of electric cars" in limit for limit in answer["limits"]) == 1
 
 
+def test_an_energy_voucher_is_tried_with_a_tax_and_says_who_is_entitled() -> None:
+    law = ask("list_policies_and_populations")["law_in_force"]
+    assert [*law["carbon_tax"]["policy"]["rate_schedule"].values()] == [44.6]
+    assert law["energy_voucher"]["policy"]["changes"]["ceiling_4"] == 11000
+
+    double = {"policy": "energy_voucher", "name": "voucher", "parameters": {"rate_schedule": 2}}
+    vary = {"tax": [True, False], "voucher.changes.ceiling_4": [11000, 11100]}
+    study = _STUDY | {"policies": [_TAX, double], "vary": vary, "group_by": ["decile", "heating"]}
+    both, _, alone, higher = ask("simulate", **study)["runs"]
+    assert both["entitled"] == alone["entitled"] == [5_115_368, 4_294_753, 5_512_963]
+    assert higher["entitled"][0] - alone["entitled"][0] == pytest.approx(53_000, rel=0.01)
+    assert (both["budget"][0], alone["budget"][0]) == (5182, -765)
+
+    read = ask("read_run", run_id=alone["run_id"], group_by=["decile", "heating"])
+    everyone = read["all_households"]["2026"]
+    spending, lowest, highest = everyone["spending"]
+    assert spending == 2 * 765 - 1  # every voucher, and not only what the policy adds
+    assert lowest == pytest.approx(2 * 656, abs=2) and highest == pytest.approx(2 * 816, abs=2)
+    assert everyone["revenue"] is None  # no policy of the run is a tax
+    entitled = [group["entitled"] for group in read["groups"]["results"].values()]
+    assert sum(entitled) == pytest.approx(5_115_368, abs=30)
+    limits = " ".join(read["limits"])
+    assert "The State sent 4.2 million vouchers in 2025" in limits
+    assert "do not conclude on who is entitled to it in these groups" in limits
+    assert "73.4 here, 59.9 published" in limits
+    assert "28.6 here, 24.6 in another calculation of ours" in limits
+    for check in ask("explain_run", run_id=alone["run_id"])["checks"]:
+        ours = "our calculation" in check["source"]
+        assert ("our_other_calculation" in check, "published" in check) == (ours, not ours)
+
+    assert everyone["spending_by_policy"] == {"Cost of the vouchers": everyone["spending"]}
+    given_back = _TAX | {"parameters": _TAX["parameters"] | {"redistribution_type": "lump_sum"}}
+    run = ask("simulate", **_STUDY | {"policies": [given_back, double]})["runs"][0]["run_id"]
+    everyone = ask("read_run", run_id=run)["all_households"]["2026"]
+    assert everyone["spending_by_policy"]["Cost of the vouchers"] == [spending, lowest, highest]
+    back = everyone["spending_by_policy"]["Carbon tax given back to households"]
+    assert back == everyone["revenue"]
+    assert everyone["spending"][0] == pytest.approx(back[0] + spending, abs=1)
+
+    tax = ask("simulate", **_STUDY)
+    assert "entitled" not in tax["runs"][0]
+    assert not any("entitled to the energy voucher in 2021" in limit for limit in tax["limits"])
+
+
 def test_two_columns_are_crossed_and_each_says_the_same_as_alone() -> None:
     run = ask("simulate", **_STUDY)["runs"][0]["run_id"]
     crossed = ask("read_run", run_id=run, group_by=["decile", "heating"])["groups"]["results"]
@@ -127,7 +172,7 @@ def test_a_run_says_which_columns_can_group_it() -> None:
 
 def test_the_range_is_computed_once(monkeypatch: pytest.MonkeyPatch) -> None:
     run = ask("simulate", **_STUDY)["runs"][0]
-    monkeypatch.setattr("reformlab.templates.carbon_tax.carbon_tax_sensitivity", None)
+    monkeypatch.setattr("reformlab.templates.sensitivity.household_sensitivity", None)
     assert ask("read_run", run_id=run["run_id"])["all_households"]["2026"]["budget"] == run["budget"]
 
 
@@ -169,7 +214,7 @@ def test_a_reform_of_the_income_tax_is_listed_as_the_screen_shows_it(api: TestCl
     """The server says what each type of policy is: nothing here is written for one of them."""
     shipped = api.get("/api/templates").json()["templates"]
     answer = ask("list_policies_and_populations")
-    assert set(answer["policies"]) == {one["type"] for one in shipped if not one["availability_reason"]}
+    assert set(answer["policies"]) == {one["type"] for one in shipped}
 
     cut = next(one for one in shipped if one["id"] == "income-tax-cut-2020")
     listed = {one["name"]: one for one in answer["policies"]["tax_benefit"]["changes"]}
@@ -198,11 +243,11 @@ def test_a_mistake_is_refused_with_its_reason_before_anything_runs() -> None:
         "library (fr-deciles-2017, ": {"population": "fr-2050"},
         "2017' (fr-deciles-2017), or run without": {"investment_decisions": True},
         "The table cannot be saved": {"save_table": "../../table"},
-        "It has no argument 'compared_with'": {"compared_with": "no_carbon_tax"},
+        "It has no argument 'compared_with'": {"compared_with": "none"},
         "start_year: Input should be a valid integer": {"start_year": "soon"},
         "tenths.0: Input should be greater than or equal to 1": {"tenths": [0]},
         "Start in 2019 or later": {"start_year": 1990, "end_year": 2026},
-        "Use one of: carbon_tax, tax_benefit": {"policies": [{"policy": "vat"}]},
+        "Use one of: carbon_tax, tax_benefit, energy_voucher": {"policies": [{"policy": "vat"}]},
         "Give changes.first_rate": {"policies": [cut]},
         'Write it as {"2026": 44.6}': {"policies": [wrong_rate]},
     }
@@ -219,6 +264,20 @@ def test_a_combination_that_cannot_be_computed_does_not_stop_the_others() -> Non
     assert "coal" in coal["refused"]
     assert usual["budget"][0] > 0
     assert [run["run_id"] for run in ask("list_runs")["runs"]] == [usual["run_id"]]  # no failed run is left
+
+
+def test_a_run_of_an_earlier_version_is_listed_and_says_to_run_it_again(tmp_path: Path) -> None:
+    old, new = (ask("simulate", **_STUDY)["runs"][0]["run_id"] for _ in range(2))
+    record = tmp_path / "results" / old / "metadata.json"
+    written = json.loads(record.read_text())
+    del written["version"]
+    record.write_text(json.dumps(written | {"compare_with": "no_carbon_tax"}))
+
+    listed = {run["run_id"]: run for run in ask("list_runs")["runs"]}
+    assert listed.keys() == {old, new} and "problem" not in listed[new]
+    assert listed[old]["problem"] == "Made with an earlier version: run it again"
+    assert listed[old]["title"] == listed[new]["title"]
+    assert "fix: Run the simulation again" in ask("read_run", run_id=old)
 
 
 def test_the_whole_table_goes_to_a_new_file() -> None:

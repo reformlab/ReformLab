@@ -10,14 +10,17 @@ import pytest
 
 from reformlab.templates import (
     CarbonTaxParameters,
+    EnergyVoucherParameters,
     PolicyConfig,
     PolicyError,
     PolicyPortfolio,
-    RebateParameters,
 )
 from reformlab.templates.portfolios import portfolio_from_dict, portfolio_to_dict
+from reformlab.templates.schema import PolicyParameters, TaxBenefitParameters
+from reformlab.text import Refusal
 
 _TAX = CarbonTaxParameters(rate_schedule={2026: 50.0})
+_VOUCHER = EnergyVoucherParameters(rate_schedule={2026: 1.0})
 
 
 def test_a_set_has_at_least_one_policy() -> None:
@@ -27,11 +30,29 @@ def test_a_set_has_at_least_one_policy() -> None:
 
 
 def test_a_set_written_then_read_is_the_same_in_the_same_order() -> None:
-    rebate = PolicyConfig(policy=RebateParameters(rate_schedule={2026: 1.0}), name="dividend")
+    voucher = PolicyConfig(policy=_VOUCHER, name="voucher")
     tax = PolicyConfig(policy=_TAX, name="tax")
-    policy_set = PolicyPortfolio(name="set", policies=(rebate, tax), description="Two policies")
+    policy_set = PolicyPortfolio(name="set", policies=(voucher, tax), description="Two policies")
 
     assert portfolio_from_dict(portfolio_to_dict(policy_set)) == policy_set
+
+
+@pytest.mark.parametrize(
+    ("policies", "what", "why"),
+    [
+        ((_VOUCHER, _TAX, _VOUCHER), "one energy voucher", "pay it twice"),
+        ((TaxBenefitParameters(), _VOUCHER), "income tax is simulated alone", "different populations"),
+        ((_TAX, TaxBenefitParameters()), "income tax is simulated alone", "different populations"),
+    ],
+)
+def test_policies_whose_amounts_do_not_add_up_are_not_put_together(
+    policies: tuple[PolicyParameters, ...], what: str, why: str
+) -> None:
+    with pytest.raises(Refusal) as refusal:
+        PolicyPortfolio(name="set", policies=tuple(PolicyConfig(policy) for policy in policies))
+
+    assert what in refusal.value.what.en and why in refusal.value.why.en
+    assert "ensemble" in refusal.value.what.fr or "seule" in refusal.value.what.fr
 
 
 @pytest.mark.parametrize(

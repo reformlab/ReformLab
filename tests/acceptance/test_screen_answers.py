@@ -77,3 +77,29 @@ def test_the_screen_is_tested_on_what_the_server_answers(api: TestClient) -> Non
     ).json()["run_id"]
 
     check_recorded_answers(api, "server-answers.json", run)
+
+
+def test_the_screen_is_tested_on_what_the_server_answers_of_an_energy_voucher(api: TestClient) -> None:
+    """The run is what the screen sends: see ``energy-voucher.test.tsx``."""
+    sent = json.loads((FIXTURES / "voucher-run.json").read_text(encoding="utf-8"))
+
+    answer = api.post("/api/runs", json=sent)
+
+    check_recorded_answers(api, "voucher-answers.json", answer.json()["run_id"])
+
+
+def test_the_screen_is_tested_on_a_tax_paid_back_with_and_without_an_energy_voucher(api: TestClient) -> None:
+    """A tax of 100 EUR given back equally pays households too: what the vouchers cost has its own line."""
+    tax = {
+        "name": "Carbon tax",
+        "policy_type": "carbon_tax",
+        "rate_schedule": {"2026": 100},
+        "covered_categories": ["transport_fuel", "heating_fuel", "natural_gas"],
+        "extra_params": {"redistribution_type": "lump_sum"},
+    }
+    voucher = {"name": "Voucher", "policy_type": "energy_voucher", "rate_schedule": {"2026": 1}}
+    for name, policies in (("tax-paid-back", [tax]), ("tax-paid-back-and-voucher", [tax, voucher])):
+        years = {"start_year": 2026, "end_year": 2026}
+        answer = api.post("/api/runs", json={"policies": policies, "population_id": "fr-types-2019", **years})
+
+        check_recorded_answers(api, f"{name}-answers.json", answer.json()["run_id"])
