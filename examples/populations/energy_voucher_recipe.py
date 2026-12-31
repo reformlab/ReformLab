@@ -17,7 +17,15 @@ from typing import Any
 import numpy as np
 import pyarrow as pa
 from census_2020_tax_households import HOMES_FILE
-from french_figures import INSEE_LICENCE, POPULATIONS, in_french, national_figures, write_variants
+from french_figures import (
+    INSEE_LICENCE,
+    POPULATIONS,
+    Compared,
+    explained,
+    in_french,
+    national_figures,
+    write_variants,
+)
 from tax_income_of_homes import FOLDER as TYPES
 from tax_income_of_homes import HIGHEST_CEILING, Choices, spread
 
@@ -486,6 +494,42 @@ def losers_of_tenth_1(households: pa.Table) -> float:
     return float(100 * weights[tax > voucher + 0.01].sum() / weights.sum())
 
 
+def figures_of_2025(households: pa.Table) -> list[Compared]:
+    """Compare the voucher of 2025 with what was published."""
+    voucher, count = entitled(households)
+    in_2021 = runpy.run_path(str(STUDY))["published"]()["households"]
+    overseas = 5_887.1 - float(in_2021["value"])  # L: all France, less mainland France
+    return [
+        Compared(
+            Text("Mean energy voucher in 2025", "Chèque énergie moyen en 2025"),
+            round(float(voucher @ count / count.sum()), 1),
+            151.43,
+            Text("EUR a year", "€ par an"),
+            Text("Sénat (P), vouchers sent", "Sénat (P), chèques envoyés"),
+            0.05,
+            POLICY,
+        ),
+        Compared(
+            Text(
+                "Households entitled to the energy voucher in 2025",
+                "Ménages ayant droit au chèque énergie en 2025",
+            ),
+            round(float(count.sum()) / 1e3, 1),
+            5_500 - overseas,
+            Text("thousand households", "milliers de ménages"),
+            Text(
+                "Sénat (N), about 5.5 million, less overseas: our calculation. It is the number of vouchers "
+                "sent before 2025, under the former rule",
+                "Sénat (N), environ 5,5 millions, moins l'outre-mer : notre calcul. C'est le nombre de "
+                "chèques envoyés avant 2025, avec l'ancienne règle",
+            ),
+            float(in_2021["tolerance"]),
+            POLICY,
+            ours=True,
+        ),
+    ]
+
+
 def checks_with_published_figures(households: pa.Table) -> list[Check]:
     """Compare the voucher of 2021, then the one of 2025, with what was published, and the losers of tenth 1.
 
@@ -553,8 +597,6 @@ def checks_with_published_figures(households: pa.Table) -> list[Check]:
             for tenth in (1, 2, 3)
         },
     }
-    voucher, count = entitled(households)
-    overseas = 5_887.1 - float(published["households"]["value"])  # L: all France, less mainland France
     losers = national_figures(TYPES)["losers_tenth_1_households"]
     return [
         *(
@@ -571,33 +613,7 @@ def checks_with_published_figures(households: pa.Table) -> list[Check]:
             )
             for key, (name, unit, source, explanation) in campaign.items()
         ),
-        Check(
-            Text("Mean energy voucher in 2025", "Chèque énergie moyen en 2025"),
-            round(float(voucher @ count / count.sum()), 1),
-            151.43,
-            euros,
-            Text("Sénat (P), vouchers sent", "Sénat (P), chèques envoyés"),
-            0.05,
-            policy=POLICY,
-        ),
-        Check(
-            Text(
-                "Households entitled to the energy voucher in 2025",
-                "Ménages ayant droit au chèque énergie en 2025",
-            ),
-            round(float(count.sum()) / 1e3, 1),
-            5_500 - overseas,
-            thousands,
-            Text(
-                "Sénat (N), about 5.5 million, less overseas: our calculation. It is the number of vouchers "
-                "sent before 2025, under the former rule",
-                "Sénat (N), environ 5,5 millions, moins l'outre-mer : notre calcul. C'est le nombre de "
-                "chèques envoyés avant 2025, avec l'ancienne règle",
-            ),
-            float(published["households"]["tolerance"]),
-            policy=POLICY,
-            ours=True,
-        ),
+        *explained(figures_of_2025(households), {}),
         Check(
             Text(
                 "Losers in tenth 1 with a carbon tax of 100 EUR/tCO2 and every voucher doubled",

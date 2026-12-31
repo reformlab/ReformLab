@@ -31,7 +31,7 @@ from reformlab.population.synthesis import Source
 FILES = {
     "fd-indcvi-2020.parquet": "G",
     "emp_2019.zip": "A",
-    "indic-struct-distrib-revenu-2019-SUPRA_csv.zip": "H2",
+    "indic-struct-distrib-revenu-2019-SUPRA_csv.zip": "H",
     "labels_2024.xlsx": "T",
     "bdf2017fm_csv.zip": "Q",
     "RPM2024-F26.xlsx": "W",
@@ -319,7 +319,7 @@ def labels(path: Path) -> Iterator[Table]:
             for key, line in found
             for letter, count in zip(LETTERS, line[1:8], strict=True)
         ]
-        return "label_" + "_".join(keys), [*keys, "label", "count"], rows
+        return "label_" + "_".join(keys), [*keys, "energy_label", "count"], rows
 
     named = {str(line[0]): line for line in sheet(path, "LogementsRésidencesPrincipales") if line}
     for key, words in _LABELLED.items():
@@ -435,7 +435,7 @@ LARGER_IS_CHEAPER = -0.41  # by square metre: see 'rent_and_surface' in the desc
 
 
 def rents(folder: Path) -> Iterator[Table]:
-    """Give the rents by square metre: those asked in advertisements, and those of social housing."""
+    """Give the rents by square metre and by year: those asked in advertisements, those of social housing."""
     yield "surface", ["surface_band", "mean"], list(SURFACES.items())
     asked = {}
     for dwelling, (name, _) in _OF_THE_MAPS.items():
@@ -448,7 +448,7 @@ def rents(folder: Path) -> Iterator[Table]:
         "rent_asked",
         ["department", "dwelling", "mean"],
         [
-            (*key, round(total / number, 3))
+            (*key, round(12 * total / number, 2))
             for key, (total, number) in sorted(asked.items())
             if len(key[0]) == 2
         ],
@@ -468,7 +468,11 @@ def rents(folder: Path) -> Iterator[Table]:
     yield (
         "rent_of_social_housing",
         ["department", "mean"],
-        [(line[code], float(line[mean])) for line in found if line and line[code] and len(line[code]) == 2],
+        [
+            (line[code], round(12 * float(line[mean]), 2))
+            for line in found
+            if line and line[code] and len(line[code]) == 2
+        ],
     )
 
 
