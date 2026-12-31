@@ -356,7 +356,11 @@ def _aid(groups: pa.Table, by: Sequence[str]) -> View:
         if YEAR not in by:
             figures["share"] = _over(100 * aid, np.full(len(aid), aid.sum()))
         lines.append(_table(table.select([*by, "rows"]), figures))
-    return View(pa.concat_tables(lines), {"few_rows": FEW_ROWS})
+    no_range = Text(
+        "These are central values: the range is only known for the whole aid.",
+        "Ce sont des valeurs centrales : la fourchette n'est connue que pour l'ensemble de l'aide.",
+    )
+    return View(pa.concat_tables(lines), {"few_rows": FEW_ROWS, "no_range": no_range})
 
 
 def _over(amounts: np.ndarray, counts: np.ndarray) -> pa.Array:

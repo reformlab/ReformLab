@@ -152,22 +152,23 @@ def _values_of_aid(aid: Any) -> dict[str, str]:
 
 
 def _who(decision: Decision, populations: Sequence[_Known]) -> Text:
-    """Say which households decide: "Type of dwelling: house; Heating: gas"."""
+    """Say which households decide: "Households with “Type of dwelling” = house and “Heating” = gas"."""
     said_so = []
     for column, accepted in decision.who.accepted.items():
         name = decision.words.get(column) or meaning(column) or Text.same(column)
         if not isinstance(accepted, tuple):
-            said_so.append(Text(f"{name.en}: below a limit", f"{name.fr} : sous une limite"))
+            said_so.append(Text(f"“{name.en}” below a limit", f"« {name.fr} » sous une limite"))
             continue
         labels: dict[str, Text] = {}
         for one in populations:
             labels |= {key: Text(**word) for key, word in one.words.get(column, {}).items()}
         labels |= decision.words
         values = listed([labels.get(str(value), str(value)) for value in accepted])
-        said_so.append(Text(f"{name.en}: {values.en}", f"{name.fr} : {values.fr}"))
+        said_so.append(Text(f"“{name.en}” = {values.en}", f"« {name.fr} » = {values.fr}"))
     if not said_so:
         return Text("All households", "Tous les ménages")
-    return Text("; ".join(text.en for text in said_so), " ; ".join(text.fr for text in said_so))
+    both = Text(" and ".join(text.en for text in said_so), " et ".join(text.fr for text in said_so))
+    return Text(f"Households with {both.en}", f"Les ménages avec {both.fr}")
 
 
 def parameters_of(decisions: Sequence[Decision], *roles: str) -> list[InvestmentParameter]:

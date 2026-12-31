@@ -5,7 +5,8 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { getPopulation, getPopulationCrosstab, getPopulationPreview, getPopulationProfile } from "@/api/populations";
-import type { CountOf } from "@/api/types";
+import { checkDecision } from "@/api/decisions";
+import type { CountOf, Decision, WrittenDecision } from "@/api/types";
 
 /** A list of the server, empty until `refetch` is called. When it cannot be read, it stays as it was. */
 export function useList<T>(load: () => Promise<T[]>) {
@@ -22,6 +23,20 @@ export function useList<T>(load: () => Promise<T[]>) {
     }
   }, [load]);
   return { items, loading, refetch };
+}
+
+/** The decisions that the user wrote, read by the server. One that it refuses is left out: its editor says why. */
+export function useOwnDecisions(written: WrittenDecision[]): Decision[] {
+  const [read, setRead] = useState<Decision[]>([]);
+  useEffect(() => {
+    let current = true;
+    // Each can follow those before it
+    Promise.allSettled(written.map((one, i) => checkDecision(one, written.slice(0, i)))).then((answers) => {
+      if (current) setRead(answers.flatMap((answer) => (answer.status === "fulfilled" ? [answer.value] : [])));
+    });
+    return () => { current = false; };
+  }, [written]);
+  return read;
 }
 
 /** What the server says about one table. No data until it has answered, and none when it cannot. */

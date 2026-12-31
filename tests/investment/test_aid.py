@@ -117,6 +117,10 @@ def test_a_policy_can_give_euros_where_the_law_gives_a_share_of_the_price() -> N
     pump["values"][-1] |= {"value": 10, "unit": "% of the price", "percent_of": "price"}
     run = _run([pump], {"pump": {"aid": {"value": 500, "percent_of": None}}}, _FIRST)
     assert _aid(run, "pump", _FIRST)["cost"] == pytest.approx(1000 * _with_aid(0.1, 200) * 500 - 100 * 300)
+    # A number alone could be 100 % or 100 EUR
+    for change in (100, {"value": {"no": 100}, "by": "pump"}):
+        with pytest.raises(Refusal, match="its new value can be in % or in euros"):
+            _run([pump], {"pump": {"aid": change}}, _FIRST).entry
 
 
 def test_what_an_aid_brought_is_still_counted_once_nobody_can_receive_it() -> None:
@@ -190,9 +194,31 @@ def test_a_larger_aid_that_another_purchase_opens_is_in_the_cost_and_the_answer_
     run = _run([roof, pump], {"roof": {"aid": 1000}}, _FIRST)
     found = _aid(run, "pump", _FIRST)
     assert found["cost"] > 0 == found["windfall"] == found["withdrawn"]
-    said = "Quand un achat aidé par une politique, comme un toit neuf, ouvre une aide plus forte"
-    assert any(said in text.fr for text in assumptions_of(run.decisions))
-    assert not any(said in text.fr for text in assumptions_of(run.decisions[:1]))
+    assert _says_what_is_not_counted(run)
+
+
+def _says_what_is_not_counted(run: InvestmentRun) -> bool:
+    said = "ouvre une aide plus forte pour un achat suivant, cette aide plus forte n'est que dans le coût"
+    return any(said in text.fr for text in assumptions_of(run.decisions, run.changes))
+
+
+def test_the_answer_says_that_an_opened_aid_is_not_counted_only_when_an_aid_depends_on_a_purchase() -> None:
+    two = [_purchase("roof", 10), _purchase("pump", 20, given=100)]
+    assert not _says_what_is_not_counted(_run(two, {"roof": {"aid": 1000}}, _FIRST))
+    # The rule that depends on the roof can be that of the policy
+    by_roof = {"value": {"no": 100, "yes": 400}, "by": "roof"}
+    assert _says_what_is_not_counted(_run(two, {"pump": {"aid": by_roof}}, _FIRST))
+    # And one purchase can be made in stages: works in part, then in full with a larger aid
+    works = _purchase("works", 10, given=100)
+    works["options"].append({"id": "part", "name": "Part", "share": "share", "price": "price", "aid": "less"})
+    works["options"][-1]["sets"] = {"works": "part"}
+    works["who"] = {"works": ["no", "part"]}
+    works["values"].append(_value("less", 0))
+    assert not _says_what_is_not_counted(_run([works], {"works": {"less": 300}}, _FIRST))
+    next(one for one in works["values"] if one["name"] == "aid").update(
+        value={"no": 100, "part": 400}, by="works"
+    )
+    assert _says_what_is_not_counted(_run([works], {"works": {"less": 300}}, _FIRST))
 
 
 def test_an_aid_for_one_purchase_brings_the_next_one() -> None:

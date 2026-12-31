@@ -6,15 +6,17 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 import { login } from "@/api/auth";
 import { getAuthToken, setAuthToken, setOnAuthInvalid } from "@/api/client";
+import { listDecisions } from "@/api/decisions";
 import { listPopulations } from "@/api/populations";
 import { listPortfolios } from "@/api/portfolios";
 import { listResults } from "@/api/results";
 import { checkMemory, runScenario } from "@/api/runs";
 import { listTemplates } from "@/api/templates";
-import type { PopulationLibraryItem, PortfolioListItem, Problem, ResultListItem, Template } from "@/api/types";
-import { useList } from "@/hooks/useApi";
+import type { Decision, PopulationLibraryItem, PortfolioListItem, Problem, ResultListItem, Template, WrittenDecision } from "@/api/types";
+import { useList, useOwnDecisions } from "@/hooks/useApi";
 import { both, t } from "@/language";
 import { isStage, type Scenario, type StageKey } from "@/types/workspace";
+import { withAids } from "@/utils/decisions";
 import { describeError } from "@/utils/errors";
 import { changed, newScenario, runRequest, sameInputs, type ScenarioChange, whereSaved } from "@/utils/scenario";
 import {
@@ -60,7 +62,10 @@ interface AppState extends Place {
   runProblem: Problem | null;
   startRun: () => Promise<void>;
 
+  /** The policies to add: an aid is there once for each decision. */
   templates: Template[];
+  /** What households can decide: first what the user wrote. */
+  decisions: Decision[];
   populations: PopulationLibraryItem[];
   populationsLoading: boolean;
   refetchPopulations: () => Promise<void>;
@@ -82,6 +87,8 @@ export function useAppState(): AppState {
 }
 
 const HEALTH_CHECK_MS = 30_000;
+/** The same list each time: nothing is asked before the user is in. */
+const NOTHING: WrittenDecision[] = [];
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState(() => getAuthToken() !== null);
@@ -135,17 +142,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
     else action();
   }, [scenario, savedScenarios]);
 
-  const { items: templates, refetch: refetchTemplates } = useList(listTemplates);
+  const { items: served, refetch: refetchTemplates } = useList(listTemplates);
+  const { items: described, refetch: refetchDecisions } = useList(listDecisions);
+  const own = useOwnDecisions(isAuthenticated ? scenario.ownDecisions : NOTHING);
+  const decisions = useMemo(() => [...own, ...described], [own, described]);
+  const templates = useMemo(() => withAids(served, decisions, scenario.populationId), [served, decisions, scenario.populationId]);
   const { items: populations, loading: populationsLoading, refetch: refetchPopulations } = useList(listPopulations);
   const { items: policySets, refetch: refetchPolicySets } = useList(listPortfolios);
   const { items: results, loading: resultsLoading, refetch: refetchResults } = useList(listResults);
   useEffect(() => {
     if (!isAuthenticated) return;
     void refetchTemplates();
+    void refetchDecisions();
     void refetchPopulations();
     void refetchPolicySets();
     void refetchResults();
-  }, [isAuthenticated, refetchTemplates, refetchPopulations, refetchPolicySets, refetchResults]);
+  }, [isAuthenticated, refetchTemplates, refetchDecisions, refetchPopulations, refetchPolicySets, refetchResults]);
 
   const [running, setRunning] = useState(false);
   const [runProblem, setRunProblem] = useState<Problem | null>(null);
@@ -157,7 +169,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setRunning(true);
     setRunProblem(null);
     try {
-      const request = runRequest(scenario);
+      const request = runRequest(scenario, templates);
       const { start_year, end_year, population_id } = request;
       // When the server cannot say, the run itself does
       const memory = await checkMemory({ start_year, end_year, population_id }).catch(() => null);
@@ -179,7 +191,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } finally {
       setRunning(false);
     }
-  }, [scenario, refetchResults, navigateTo]);
+  }, [scenario, templates, refetchResults, navigateTo]);
 
   const [serverReachable, setServerReachable] = useState(true);
   useEffect(() => {
@@ -200,12 +212,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     scenario, changeScenario, setScenario, replacePolicies, replacing, setReplacing,
     savedScenarios, saveScenarios,
     running, runProblem, startRun,
-    templates, populations, populationsLoading, refetchPopulations, policySets, refetchPolicySets,
+    templates, decisions, populations, populationsLoading, refetchPopulations, policySets, refetchPolicySets,
     results, resultsLoading, refetchResults,
     serverReachable,
   }), [
     isAuthenticated, authLoading, authenticate, place, navigateTo, scenario, changeScenario, replacePolicies, replacing,
-    savedScenarios, saveScenarios, running, runProblem, startRun, templates, populations, populationsLoading,
+    savedScenarios, saveScenarios, running, runProblem, startRun, templates, decisions, populations, populationsLoading,
     refetchPopulations, policySets, refetchPolicySets, results, resultsLoading, refetchResults, serverReachable,
   ]);
 

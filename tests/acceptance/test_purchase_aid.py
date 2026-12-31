@@ -78,6 +78,7 @@ def test_who_receives_an_aid(api: TestClient, keep: str) -> None:
         asked = {"run_id": run["run_id"], "view": "aid", "by": [by], "year": 2026}
         answer = api.post("/api/views", json=asked)
         assert answer.status_code == 200, answer.text
+        assert "the range is only known for the whole aid" in answer.json()["metadata"]["no_range"]["en"]
         data = answer.json()["data"]
         rows = [dict(zip(data, row, strict=True)) for row in zip(*data.values(), strict=True)]
         assert sum(row["aid"] for row in rows) == pytest.approx(run["aid_cost"])
@@ -138,7 +139,9 @@ def test_an_aid_that_says_nothing_clear_is_refused(
 def test_the_decisions_and_who_can_take_them(api: TestClient) -> None:
     listed = {(d["id"], d["population"]): d for d in api.get("/api/decisions").json()["decisions"]}
     solar = listed["solar_panels", None]
-    assert solar["who"]["fr"] == "Maison ou appartement : maison ; Panneaux solaires : aucun"
+    assert solar["who"]["fr"] == (
+        "Les ménages avec « Maison ou appartement » = maison et « Panneaux solaires » = aucun"
+    )
     assert {_HOMES, _TYPES} <= set(solar["populations"])
     assert "has no dwelling" in solar["problems"]["fr-deciles-2017"]["en"]
     small = solar["options"][1]

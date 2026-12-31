@@ -92,7 +92,7 @@ export const en = {
   },
 
   welcome: {
-    title: "ReformLab estimates who gains and who loses with a carbon tax, an energy voucher or a reform of the income tax in France, and how sure these figures are.",
+    title: "ReformLab estimates what a carbon tax, an energy voucher, an aid to buy something or a reform of the income tax changes in France: who gains, who loses, and how sure these figures are.",
     example: (name: string) => `${name}. Everything is chosen: you only have to run it.`,
     start: "Start with my own policy",
     startText: "Choose a policy and its values, then a population, then run it.",
@@ -391,21 +391,179 @@ export const en = {
     yearsReversed: "The last year comes before the first one.",
     tooManyYears: (most: number) => `A run covers ${most} years at most.`,
     noColumn: (names: string) => `This population has no column ${names} to group the results by.`,
-    noPurchases: "This population does not describe cars and heating systems.",
-    purchasesFrom: (year: number) =>
-      `Investment decisions start in ${year} at the earliest: change the start year, or turn them off.`,
+    noAid: (name: string) => `“${name}” changes nothing yet: give an aid or a price in step 1.`,
+    turnOff: (why: string) => `${why} Turn it off here, or choose another population in step 2.`,
+    aidFromLaw: "Without a carbon tax among the policies, compare with today's law: what households decide starts from it.",
+    decidedFrom: (name: string, year: number) =>
+      `“${name}” is simulated from ${year} on: change the first year, or turn it off.`,
   },
 
   investment: {
-    title: "Investment decisions",
-    choice: "Let households buy cars and heating systems over the years",
-    on: "The energy taxed falls as electric cars and other heating systems spread. A carbon tax above or below today's changes what households choose at each purchase.",
-    off: "Without them, households keep the car and the heating system of the population, whatever the year.",
     values: (count: number) => `Values used and their sources (${count})`,
     assumption: "assumption",
     byTenth: (values: string) => `by tenth: ${values}`,
     tested: (low: string, high: string) => `Range tested: from ${low} to ${high}`,
     notTested: "No range tested for this value.",
+  },
+
+  /** What households decide, and what a policy changes in it. */
+  decisions: {
+    aidFor: (name: string) => `Aid: ${name}`,
+    about: (who: string, options: string) => `Who chooses: ${who}. Between: ${options}.`,
+    who: (who: string) => `Who chooses: ${who}`,
+    between: (options: string) => `Between: ${options}`,
+    notDescribed: "Its table does not describe it",
+    cannot: (name: string, why: string, able: string) =>
+      `“${name}” is not possible with this population. ${why}.${able ? ` Possible with: ${able}.` : ""}`,
+    noCost: "This decision gives neither price nor aid, so a policy cannot change it. Copy it in step 3 to give it some.",
+    other: "Another purchase, or other works?",
+    writeOne: "Write the decision in step 3",
+
+    option: "Option",
+    today: "Today",
+    withPolicy: "With the policy",
+    choose: (share: string) => `${share} choose it today`,
+    price: "Price",
+    aidOf: { state: "Aid of the State", energy_suppliers: "Aid of energy suppliers (certificates)" },
+    bill: "Energy bill a year",
+    spared: "Energy savings a year",
+    asToday: (label: string) => `Put back the value of today: ${label}`,
+    otherValues: (count: number) => `Other values that the policy can change (${count})`,
+    whose: (count: string, population: string) => `Population: ${population}. Choices in the first year: ${count}.`,
+    averages: "Each amount is the average for those who can take the option. The simulation says how many choose it with the policy.",
+
+    forAll: "the same for all",
+    byTenth: "one for each tenth",
+    byYear: "one for each year",
+    byGroup: (column: string) => `by ${column}`,
+    tenth: (number: number) => `Tenth ${number}`,
+    valueFor: (label: string, group: string) => `${label}, ${group}`,
+    unitOf: (label: string) => `Unit: ${label}`,
+    whoGets: (label: string) => `The same for all or not: ${label}`,
+    ofPrice: "% of the price",
+    shareOf: (share: string, whole: string) => `${share} of “${whole}”`,
+
+    title: "What households decide",
+    intro:
+      "A household keeps what it has, unless you let it choose. A tax or an aid then makes each option more or less likely: it does " +
+      "not decide for anyone.",
+    byAnAid: "On because of an aid of step 1",
+    addAid: "Give it an aid in step 1",
+    aidIt: (name: string) => `Give an aid: ${name}`,
+    changeInStep1: "Change these values in step 1",
+    costs: "What each option costs",
+    write: "Write a decision",
+    edit: (name: string) => `Change ${name}`,
+    editIt: "Change",
+    copy: (name: string) => `Copy ${name}`,
+    copyIt: "Copy",
+    export: (name: string) => `Export ${name}`,
+    exportIt: "Export (JSON)",
+    none: "No decision is known yet.",
+  },
+
+  /** The window where a user writes a decision. */
+  editor: {
+    title: "Write a decision",
+    startFrom: "Start from",
+    empty: "An empty decision",
+    import: "A file (JSON)",
+    notAFile: "This file does not hold a decision written as JSON.",
+    copyOf: (name: string) => `${name} (copy)`,
+    newName: "New decision",
+    name: "Name",
+    whoChooses: "Who chooses",
+    everybody: "All households, unless you add a condition.",
+    addCondition: "Add a condition",
+    column: "Column",
+    chooseColumn: "Choose a column",
+    once: "Those who have already bought do not choose again. The others choose again every year.",
+    tickOne: "Tick at least one value.",
+    onlyFor: "Who can choose it",
+    allWhoChoose: "All those who choose.",
+    follows: (name: string) => `after the decision “${name}”`,
+    noColumns: "Choose a population in step 2 to see the columns that a condition can use.",
+    options: "Options",
+    addOption: "Add an option",
+    removeOption: (name: string) => `Remove ${name}`,
+    removeCondition: (name: string) => `Remove the condition on ${name}`,
+    optionName: "Name of the option",
+    nothing: "Do nothing",
+    newOption: (number: number) => `Option ${number}`,
+    share: "Share who choose it today",
+    rest: "It takes the rest: those who choose no other option.",
+    priceOf: "Price",
+    aidOf: "Aid of the State today",
+    billOf: "Added to the bills each year (below zero: earned)",
+    ofOption: (label: string, option: string) => `${label}: ${option}`,
+    reaction: "How they react to the price",
+    moreSales: "Sold in addition when all options cost 10% less",
+    reactionText: "No survey of a year says it: take it from a study, or give a range.",
+    yearsCounted: "Years of bills counted on the day of the choice",
+    interest: "Interest rate applied to these bills",
+    others: (count: number) => `Other values (${count})`,
+    source: "Source",
+    rangeFrom: "Range: from",
+    rangeTo: "to",
+    lowest: "Lowest",
+    highest: "Highest",
+    range: (name: string, end: string) => `${end}, for the range: ${name}`,
+    sourceOf: (name: string) => `Source: ${name}`,
+    noSource: "No source: an assumption.",
+    lowerValue: (name: string) => `${name}: lowest value`,
+    higherValue: (name: string) => `${name}: highest value`,
+    incomplete: "Fill in the boxes marked in red.",
+    checking: "Checking…",
+    ready: "This decision can be used.",
+    readyWith: (names: string) => `This decision can be used with: ${names}.`,
+    nowhere: "No population has the columns that it reads.",
+    keep: "Keep this decision",
+    kept: "It is kept with the scenario, and turned on.",
+    advanced: "What this form does not show (energy used with each option, several markets, barriers) stays as in the copy or in the file.",
+  },
+
+  /** What the policies change in what households choose, in the results. */
+  choices: {
+    title: (name: string) => `${name}: what households choose`,
+    loading: "Loading what households choose…",
+    notAvailable: (why: string) => `What households choose is not available: ${why}.`,
+    cost: { state: (year: number) => `Cost for the State in ${year}`, energy_suppliers: (year: number) => `Cost for energy suppliers in ${year}` },
+    notState: "Certificates: not money of the State",
+    more: (first: number, last: number) => (first === last ? `More purchases in ${first}` : `More purchases from ${first} to ${last}`),
+    moreInYear: (year: number, count: string) => `${count} of them in ${year} alone`,
+    perMore: { state: "Cost for the State of each one more", energy_suppliers: "Cost for energy suppliers of each one more" },
+    perLess: { state: "Saved by the State for each one less", energy_suppliers: "Saved by energy suppliers for each one less" },
+    since: (first: number) => `all costs since ${first}`,
+    noEnd: (low: string) => `from ${low}, without a highest value: in a part of the range, nobody more buys`,
+    windfall: "To those who would have bought the same",
+    windfallFrom: {
+      state: "From the State, to those who would have bought the same",
+      energy_suppliers: "From energy suppliers, to those who would have bought the same",
+    },
+    atMost: (amount: string) => `at most ${amount}`,
+    withdrawn: {
+      state: (amount: string) => `The State gives at most ${amount} less to those who choose the same all the same.`,
+      energy_suppliers: (amount: string) => `Energy suppliers give at most ${amount} less to those who choose the same all the same.`,
+    },
+    changedMind: "The rest of the cost comes from households whose choice changes.",
+    range: "The ranges are the lowest and the highest results when one documented value changes at a time.",
+    decision: "Decision",
+    question: (name: string, byYear: boolean) => (byYear ? `${name}: do choices change over the years?` : `${name}: who chooses what?`),
+    note: "Share of those who choose in the year, without the policies (pale) and with them.",
+    noteLeft: (name: string, share: string) => `“${name}”, at least ${share} everywhere, is only in the table.`,
+    before: "Without the policies",
+    after: "With the policies",
+    moreColumn: "More purchases",
+    option: "Option",
+    way: "Market",
+    effects: {
+      taxByInput: "Cost for the State with each assumption that changes it",
+      listed: "The other values and their sources are in step 3, under the decision.",
+    },
+    ofAids: (year: number) => `What the aid changes in ${year}`,
+    notIncome:
+      "An aid is not a gain of income: those who receive it spend more than that on what they choose. So it is neither in the effect on incomes nor " +
+      "among the winners. “Who receives the aid?” says to whom it goes.",
   },
 
   kept: {
@@ -435,7 +593,7 @@ export const en = {
     notDeleted: "The run was not deleted",
     noName: "Run without a name",
     noPopulation: "Population not recorded",
-    purchases: "with purchases of cars and heating systems",
+    purchases: "with decisions of households",
     comparedWith: (point: string) => `compared with ${point}`,
     onlyGroups: "only groups kept",
     notFinished: "did not finish",
@@ -490,13 +648,6 @@ export const en = {
     tax: "Tax paid by households, before VAT",
     taxOfFile: "Tax paid by the households of the file, before VAT",
     budget: "Change in the State budget, before VAT",
-    aid: (payer: "state" | "energy_suppliers", year: number, cost: string, range: string) =>
-      `${payer === "state" ? "Aid from the State" : "Aid from energy suppliers, outside the State budget,"} ` +
-      `for what households choose: ${cost} in ${year}, ${range}.`,
-    windfall: (amount: string) =>
-      `Up to ${amount} more goes to households that would choose the same in the same year without this policy.`,
-    withdrawn: (amount: string) => `Up to ${amount} is taken from households that still choose the same in the same year.`,
-    changedMind: "The rest of the cost comes from households whose choice changes.",
     everyone: "All households, on average",
     oneTenth: (number: number, which: string | null) => `Tenth ${number}${which === null ? "" : ` (${which})`}`,
 
@@ -596,15 +747,16 @@ export const en = {
   },
 
   equipment: {
-    title: (year: number) => `Cars and heating systems on 1 January ${year}`,
-    notAvailable: (why: string) => `Cars and heating systems are not available: ${why}.`,
-    loading: "Loading cars and heating systems…",
+    title: (year: number) => `What households own on 1 January ${year}`,
+    notAvailable: (why: string) => `What households own is not available: ${why}.`,
+    loading: "Loading what households own…",
     share: "Share",
     today: "Today's law",
     policy: "This policy",
     effect: "Effect, in points",
-    text: (rate: string) =>
-      `Today's law is a carbon tax of ${rate} per tonne. What is bought in a year counts from the next 1 January. ` +
+    law: (rate: string) => `Today's law is a carbon tax of ${rate} per tonne.`,
+    text:
+      "What is bought in a year counts from the next 1 January. " +
       "In each range, one documented value changes at a time. A value that moves both shares alike leaves the effect as it is.",
     everyYear: "Every year",
     year: "Year",
@@ -627,7 +779,7 @@ export const en = {
     rowsKept: "Rows kept",
     rows: (count: string, groups: boolean) =>
       `${count}, ${groups ? "one per group of households and year" : "one per row of the population and year"}`,
-    purchases: "Cars and heating systems bought",
+    purchases: "Decisions of households",
     simulated: "Simulated",
     notSimulated: "Not simulated",
     notRecorded: "Not recorded",
@@ -668,6 +820,7 @@ export const en = {
       spread: "Spread",
       distribution: "Number by amount",
       points: "One point per row",
+      aid: "Who receives the aid?",
       budget: "State budget",
     },
     questions: {
@@ -678,6 +831,7 @@ export const en = {
       distribution: () => "How many gain or lose each amount?",
       points: (_byYear: boolean, sorted: TenthsBy): string =>
         `With the same ${{ standard_of_living: "standard of living", income: "income", income_per_part: "income per part" }[sorted]}, is the effect the same?`,
+      aid: (byYear: boolean): string => (byYear ? "Does the aid paid change over the years?" : "Who receives the aid?"),
       budget: () => "What does the State receive, and what does it gain or lose?",
     },
 
@@ -717,6 +871,15 @@ export const en = {
 
     rows: "Rows of the population",
     households: "Number of households",
+    paidBy: "Paid by",
+    aidNote: (payers: string, law: boolean) => `Aid paid by ${payers}${law ? ": with today's law (pale) and with the policies" : ""}.`,
+    aidByLaw: "With today's law",
+    aidWithPolicies: "With the policies",
+    aided: "Households that receive it",
+    aidedMore: "Change in this number",
+    meanAid: "Mean aid of those who receive it",
+    aidChange: "Change",
+    aidShare: "Part of the aid of the year",
     ofAll: "Share of households",
     lose: "Income falls",
     same: "Income stays the same",
@@ -760,7 +923,7 @@ export const en = {
     otherSorting:
       "These runs do not sort households in the same way, by income or by standard of living: compare all households, not tenth by tenth.",
     purchases: (runs: string) =>
-      `Households buy cars and heating systems in ${runs} only: the differences do not come from the policies alone.`,
+      `Households decide what to buy in ${runs} only: the differences do not come from the policies alone.`,
     everyone: "All households",
     minus: (run: string, reference: string) => `${run} minus ${reference}`,
     loadingRanges: "Ranges being computed: they will join the chart and the table.",
@@ -772,12 +935,12 @@ export const en = {
 
   help: {
     title: "Help",
-    /** Added to step 3 when households can buy: not for a reform of the income tax. */
-    purchases: "Investment decisions let households buy cars and heating systems over the years. The values used and their sources are listed below the box",
+    /** Added to step 3 when households can decide: not for a reform of the income tax. */
+    purchases: "What households decide: turn on a purchase to see how the policies change it over the years, or write another one. The values used and their sources are under each decision",
     welcome: {
       summary: "A study takes four steps, in the panel on the left. You can go back to any of them.",
       tips: [
-        "Policy: the carbon taxes, the energy voucher or the reform of the income tax to simulate, and their values",
+        "Policy: the carbon taxes, the energy voucher, the aid for a purchase or the reform of the income tax to simulate, and their values",
         "Population: the households or tax households they apply to",
         "Run: the years, and what the effects are compared with",
         "Results: who pays, who gains, and the range of the figures",
@@ -785,11 +948,12 @@ export const en = {
       words: [],
     } as HelpEntry,
     policies: {
-      summary: "Choose what to simulate: carbon taxes, an energy voucher, or a reform of the income tax.",
+      summary: "Choose what to simulate: carbon taxes, an energy voucher, an aid for a purchase or for works, or a reform of the income tax.",
       tips: [
         "Several taxes add up: the screen says so when they apply to the same fuels",
         "The taxes you choose replace the one in force today. To raise it, choose a tax with the new total rate, or add a second tax to one of €44.6",
         "The energy voucher you choose replaces the one in force. It is simulated alone, or with carbon taxes: multiply its amounts, or change its ceilings and amounts one by one",
+        "An aid makes a purchase more likely, such as solar panels: the results say what it costs, how many more people buy, and who receives it",
         "A reform of the income tax starts from the cut of 2020, or from the law: change the values you want, one click puts them back",
         "You do not need to save to run. Save to find the policies again, or to share them",
       ],
@@ -822,6 +986,7 @@ export const en = {
       summary: "Above zero, income goes up. Below zero, it goes down.",
       tips: [
         "Choose above the chart what it shows, and by which groups: by tenth, by year, or by what the population says of its households, such as their heating",
+        "An aid does not change incomes: read what it costs, how many more purchases it brings and who receives it",
         "Under each chart: its figures in a table, and the chart as an image or its figures as a CSV file",
         "Each run is kept: find it again in the list, and tick several to compare them",
       ],

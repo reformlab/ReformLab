@@ -14,10 +14,11 @@ import { Button } from "@/components/ui/button";
 import { useAppState } from "@/contexts/AppContext";
 import { t } from "@/language";
 import { toastError } from "@/utils/errors";
-import { unitFor, whyNotOn } from "@/utils/policies";
+import { unitFor } from "@/utils/policies";
+import { whyNotThisPopulation } from "@/utils/scenario";
 
 export function PopulationStageScreen() {
-  const { populations, populationsLoading, refetchPopulations, detail, navigateTo, scenario, changeScenario } = useAppState();
+  const { populations, decisions, populationsLoading, refetchPopulations, detail, navigateTo, scenario, changeScenario } = useAppState();
   const [uploadOpen, setUploadOpen] = useState(false);
   const [tab, setTab] = useState<ExplorerTab>("table");
 
@@ -30,6 +31,11 @@ export function PopulationStageScreen() {
       toastError(error, t.populations.notDeleted);
     }
   }
+
+  // Those that the policies can use come first
+  const known = populations.map((population) => ({
+    population, whyNot: whyNotThisPopulation(scenario.policies, population.id, populations, decisions),
+  }));
 
   if (detail) {
     return <PopulationExplorer key={detail} populationId={detail} firstTab={tab} onBack={() => { navigateTo("population"); }} />;
@@ -50,12 +56,12 @@ export function PopulationStageScreen() {
         </p>
       ) : null}
       <div tabIndex={-1} className="grid gap-3 outline-none sm:grid-cols-2 xl:grid-cols-3">
-        {populations.map((population) => (
+        {[...known.filter(({ whyNot }) => whyNot === null), ...known.filter(({ whyNot }) => whyNot !== null)].map(({ population, whyNot }) => (
           <PopulationCard
             key={population.id}
             population={population}
             chosen={population.id === scenario.populationId}
-            whyNot={whyNotOn(population, scenario.policies)}
+            whyNot={whyNot}
             onChoose={() => { changeScenario({ populationId: population.id }); }}
             onOpen={(firstTab) => {
               setTab(firstTab);

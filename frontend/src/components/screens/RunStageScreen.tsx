@@ -4,10 +4,9 @@
 
 import { Loader2, Play } from "lucide-react";
 
-import { getInvestmentDecisions } from "@/api/populations";
 import { getGroupColumns } from "@/api/runs";
 import type { ComparisonPoint } from "@/api/types";
-import { InvestmentDecisions } from "@/components/run/InvestmentDecisions";
+import { Decisions } from "@/components/decisions/Decisions";
 import { ResultsKept } from "@/components/run/ResultsKept";
 import { ExampleNote } from "@/components/scenario/ExampleNote";
 import { ErrorAlert } from "@/components/simulation/ErrorAlert";
@@ -35,13 +34,12 @@ function Change({ step }: { step: StageKey }) {
 }
 
 export function RunStageScreen() {
-  const { scenario, changeScenario, templates, populations, running, runProblem, startRun } = useAppState();
+  const { scenario, changeScenario, templates, decisions, populations, running, runProblem, startRun } = useAppState();
   const { policies, populationId, settings } = scenario;
-  const investment = useAboutPopulation(populationId, getInvestmentDecisions);
   const groupColumns = useAboutPopulation(populationId, getGroupColumns);
   const change = (some: Partial<RunSettings>) => { changeScenario({ settings: { ...settings, ...some } }); };
   const population = populations.find(({ id }) => id === populationId);
-  const problems = whyNoRun(scenario, { populations, investment, groupColumns, templates });
+  const problems = whyNoRun(scenario, { populations, decisions, groupColumns, templates });
   const reform = isTaxReform(policies);
   const pointsText: Record<ComparisonPoint, string> = {
     current_law: t.run.todaysLaw(listText(namesOf(policies, templates, "law_name").map(say))),
@@ -51,7 +49,7 @@ export function RunStageScreen() {
   return (
     <div className="space-y-4">
       <h1 className="text-lg font-semibold text-slate-900">{t.run.title}</h1>
-      <ExampleNote name={scenarioTitle(scenario)} />
+      <ExampleNote name={scenarioTitle(scenario, templates)} />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <fieldset disabled={running} className="min-w-0 space-y-6">
@@ -89,15 +87,7 @@ export function RunStageScreen() {
             )}
           </section>
 
-          {reform ? null : (
-            <InvestmentDecisions
-              description={investment}
-              hasPopulation={populationId !== ""}
-              startYear={settings.startYear}
-              enabled={settings.investmentDecisions}
-              onChange={(investmentDecisions) => { change({ investmentDecisions }); }}
-            />
-          )}
+          {reform ? null : <Decisions />}
 
           <details open={settings.keep === "groups" ? true : undefined}>
             <summary className="cursor-pointer text-sm font-semibold text-slate-700">{t.run.keptOnServer}</summary>

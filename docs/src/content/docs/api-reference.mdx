@@ -73,6 +73,8 @@ An aid is a policy like a tax. It names a decision that households take, and giv
 - one number for each group of a column, with this column in `by`: `{"value": {"owner": 1000, "private tenant": 0}, "by": "tenure"}`;
 - a share of another value, in %, with this value in `percent_of`.
 
+When the aid of today is a share of the price, a new value always has `percent_of`: the name of the price for a share, or `null` for euros, as in `{"value": 3000, "percent_of": null}`. A number alone is refused, because it could be either.
+
 An aid can be simulated with a carbon tax and with an energy voucher. Without a carbon tax among the policies, the one in force stays. `POST /api/runs/options` says what each option costs before and after the policies, before any run.
 
 `decisions` turns on a decision that no policy changes, by its id: `"decisions": ["car", "heating"]`. A carbon tax then changes what these households choose.

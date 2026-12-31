@@ -5,12 +5,15 @@ import { formatTyped } from "@/utils/formatters";
 
 /**
  * The number a user typed, "44,6", "1 000" and "50 €" included, or what is wrong with it. The same rule in both
- * languages. The sign of another unit is not ignored: 10 % is not 10 €.
+ * languages. The sign of another unit is not ignored: 10 % is not 10 €. Only a `signed` amount can be below zero.
  */
-export function readRate(text: string, unit: "€" | "%" = "€"): number | string {
+export function readRate(text: string, unit: "€" | "%" = "€", signed = false): number | string {
   const typed = text.trim().replace(new RegExp(`^${unit}\\s*|\\s*${unit}$`), "");
   if (!typed) return t.rateProblems.missing;
-  if (/^-/.test(typed)) return t.rateProblems.negative;
+  if (/^[-−]/.test(typed)) {
+    const amount = signed ? readRate(typed.slice(1), unit) : t.rateProblems.negative;
+    return typeof amount === "number" ? 0 - amount : amount;
+  }
   // "1,208" is above a thousand in English and near one in French, "1.208" the reverse
   if (/^[1-9]\d{0,2}[.,]\d{3}$/.test(typed)) {
     const decimal = formatTyped(Number(typed.replace(",", ".")));

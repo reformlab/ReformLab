@@ -2,11 +2,11 @@
 // Copyright 2026 Lucas Vivier
 /** How the effects of a run, and their range, are read and written on screen. */
 
-import type { AboutRun, EffectsResponse, Policy, SensitivityResponse } from "@/api/types";
+import type { AboutRun, Policy, SensitivityResponse } from "@/api/types";
 import { say, t, textsOf } from "@/language";
 import type { Tenths } from "@/language/en";
-import { formatCurrency, formatPercent, formatRate, formatTotal } from "@/utils/formatters";
-import { FUELS, fuelsOf, fuelsText, kindsOf, listText, pointText } from "@/utils/policies";
+import { formatCount, formatCurrency, formatPercent, formatRate, formatTotal } from "@/utils/formatters";
+import { FUELS, fuelsOf, fuelsText, kindsOf, listText, onlyAids, pointText } from "@/utils/policies";
 
 export type Range = [low: number, high: number];
 /** The cost is the budget seen from the other side. */
@@ -16,6 +16,7 @@ export type RangeColumn = "revenue" | "spending" | "budget" | "cost" | "entitled
 export function wordsOf({ unit, compared_with, policy_types }: AboutRun): typeof t.effects {
   const words = textsOf(unit).effects;
   if (compared_with === "tax_law") return { ...words, ...t.taxReform.effects };
+  if (onlyAids([{ policy_types }])) return { ...words, ...t.choices.effects };
   const { tax, voucher } = kindsOf(policy_types);
   return { ...words, ...(voucher ? t.voucher.effects : {}), ...(voucher && !tax ? t.voucher.alone : {}) };
 }
@@ -70,6 +71,9 @@ export function signedTotal(value: number): string {
   return `${value >= 0.5 ? "+" : ""}${formatTotal(value)}`;
 }
 
+/** "+4,700" */
+export const signedCount = (value: number): string => `${value > 0 ? "+" : ""}${formatCount(value)}`;
+
 /** 0.68 → "+0.68%" or "+0,68 %": a share given in %. */
 export function signedShare(value: number): string {
   return `${value >= 0.005 ? "+" : ""}${formatPercent(value / 100, { decimals: 2 })}`;
@@ -79,23 +83,6 @@ export function signedShare(value: number): string {
 export function rangeText(range: Range | null, format: (value: number) => string): string | null {
   if (!range || format(range[0]) === format(range[1])) return null;
   return t.range(format(range[0]), format(range[1]), "\n");
-}
-
-interface Aid {
-  payer: "state" | "energy_suppliers"; cost: number; lowest: number; highest: number; windfall: number; withdrawn: number;
-}
-
-/** What the policies change in the aid that each payer gives for what households choose, on one line of the effects. */
-export function aidOf(data: EffectsResponse["data"], i: number): Aid[] {
-  const paid = (["state", "energy_suppliers"] as const).map((payer) => {
-    const of = payer === "state" ? "" : (`_${payer}` as const);
-    const [cost, lowest, highest, windfall, withdrawn] = [
-      data[`aid_cost${of}`], data[`aid_cost${of}_lowest`], data[`aid_cost${of}_highest`],
-      data[`aid_windfall${of}`], data[`aid_withdrawn${of}`],
-    ].map((amounts) => amounts?.[i] ?? 0);
-    return { payer, cost, lowest, highest, windfall, withdrawn };
-  });
-  return paid.filter(({ cost, windfall, withdrawn }) => cost !== 0 || windfall !== 0 || withdrawn !== 0);
 }
 
 /** The value of each variant of the inputs, for one year. */

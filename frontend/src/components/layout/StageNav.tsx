@@ -8,22 +8,21 @@ import { useAppState } from "@/contexts/AppContext";
 import { say, t } from "@/language";
 import { cn } from "@/lib/utils";
 import { STAGES, type StageKey } from "@/types/workspace";
-import { policiesText } from "@/utils/policies";
 import { yearsText } from "@/utils/runs";
-import { populationIsGone, savedSetText, whatPoliciesLack, whyNotThisPopulation } from "@/utils/scenario";
+import { populationIsGone, scenarioTitle, whatPoliciesLack, whyNotThisPopulation } from "@/utils/scenario";
 
 /** `compact` only shows the numbers; `row` is for a narrow screen. */
 export function StageNav({ layout }: { layout: "full" | "compact" | "row" }) {
-  const { stage: active, navigateTo, scenario, populations, templates } = useAppState();
+  const { stage: active, navigateTo, scenario, populations, decisions, templates } = useAppState();
   const { policies, populationId, settings, lastRunId } = scenario;
   const gone = populationIsGone(scenario, populations);
   const toFix: Partial<Record<StageKey, boolean>> = {
     policies: whatPoliciesLack(scenario, templates).length > 0,
-    population: gone || whyNotThisPopulation(scenario, populations) !== null,
+    population: gone || whyNotThisPopulation(policies, populationId, populations, decisions) !== null,
   };
   // What was chosen in each step, or null when nothing was
   const chosen: Record<StageKey, string | null> = {
-    policies: policies.length > 0 ? savedSetText(scenario) ?? policiesText(policies, settings) : null,
+    policies: policies.length > 0 ? scenarioTitle({ ...scenario, name: "" }, templates) : null,
     population: populationId ? say(populations.find(({ id }) => id === populationId)?.name ?? (gone ? t.steps.gone : "")) : null,
     run: lastRunId ? yearsText(settings.startYear, settings.endYear) : null,
     results: lastRunId ? t.steps.ready : null,
