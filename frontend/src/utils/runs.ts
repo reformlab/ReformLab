@@ -20,12 +20,14 @@ export const computedValues = (run: ResultListItem, templates: Template[]): stri
 export const runTitle = (run: ResultListItem): string =>
   say(run.portfolio_name ?? "") || computedText(run, []) || t.runs.noName;
 
-/** What a run computed, when its title does not already say it. */
-export const underTitle = (run: ResultListItem, templates: Template[]): string | null => {
-  const [title, computed] = [runTitle(run), computedText(run, templates)];
-  if (!computed || title.startsWith(computed)) return null;
+/** What a run computed, without what its title already says, or null when nothing is left. */
+export const notInTitle = (title: string, computed: string): string | null => {
+  if (title.includes(computed)) return null;
   return computed.startsWith(`${title} · `) ? computed.slice(title.length + 3) : computed;
 };
+
+export const underTitle = (run: ResultListItem, templates: Template[]): string | null =>
+  notInTitle(runTitle(run), computedText(run, templates));
 
 export const yearsText = (first: number | null, last: number | null): string => (first === last ? String(first ?? "") : `${first}–${last}`);
 
