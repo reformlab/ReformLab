@@ -75,6 +75,11 @@ def test_a_gap_out_of_tolerance_is_written_with_its_reason(tmp_path: Path) -> No
     ]
 
 
+def test_a_check_made_with_numpy_can_be_written() -> None:
+    check = Check(_TEXT, np.float64(105), np.float64(100), _TEXT, _TEXT, tolerance=0.1)
+    assert json.dumps([check.obtained, check.passed]) == "[105.0, true]"
+
+
 def test_an_assumption_needs_a_range_and_a_source_or_a_reason() -> None:
     with pytest.raises(ValueError, match="needs a range"):
         Assumption("litres", _TEXT, 6.7, _TEXT, Text("", ""), source=_TEXT)
