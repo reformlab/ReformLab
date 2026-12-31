@@ -174,7 +174,7 @@ def test_the_model_gives_too_few_electric_cars_to_low_incomes(
 ) -> None:
     """A known gap, without a tolerance: it is written in validation/README.md and must not grow unseen."""
     published, ours = electric_cars_in_france
-    assert ours["under_the_median"] - published["under_the_median"]["value"] == pytest.approx(-5.2, abs=0.3)
+    assert ours["under_the_median"] - published["under_the_median"]["value"] == pytest.approx(-2.2, abs=0.3)
 
 
 def test_the_range_holds_the_case_where_low_incomes_buy_as_published() -> None:

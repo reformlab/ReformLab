@@ -373,7 +373,7 @@ Soit **5 745 € sous le plafond et 3 535 € au-dessus**. Aucune règle ne fixe
 
 Le coefficient 15 ou 20 de ceux qui roulent beaucoup pour leur travail finit le 31 décembre 2026 : il n'est pas dans la décision. Pour 2027, aucun autre changement trouvé sur une page officielle. **À revoir avant de citer ces montants.**
 
-**Une part n'est pas une unité de consommation.** `tax_units` compte des unités ; le plafond de la voiture est par part. La nouvelle colonne les tire des personnes du recensement. Lire l'un pour l'autre donnerait 32 % des ménages sous le plafond au lieu de 41 %. Les revenus sont répartis dans chaque tranche : quand un plafond bouge de 500 à 2 000 €, la part des ménages change comme au recensement, à 1,6 point près.
+**Une part n'est pas une unité de consommation.** `tax_units` compte des unités ; le plafond de la voiture est par part. La colonne `tax_income_per_part` additionne les revenus de tous les foyers fiscaux du logement et les divise par toutes leurs parts, comme le demande [service-public.gouv.fr](https://www.service-public.gouv.fr/particuliers/vosdroits/F34014). Lire l'un pour l'autre donnerait 32 % des ménages sous le plafond au lieu de 42 %. Les revenus n'ont pas de paliers : 100 € de plafond en plus ajoutent 0,3 à 0,5 % des ménages, entre 14 900 et 18 900 €.
 
 **Habiter un appartement** réduit les chances de choisir l'électrique, à revenu, âge, famille et lieu égaux [SDES, acheteurs de 2022]. Tout cet écart est attribué à la recharge, avec une fourchette qui descend à 0. Dans le fichier, il est dans la formule du prix, divisé par la sensibilité au prix : le logit perd ainsi exactement 0,43, quel que soit le dixième.
 
@@ -381,17 +381,28 @@ Le coefficient 15 ou 20 de ceux qui roulent beaucoup pour leur travail finit le 
 
 | | Résultat | Fourchette |
 |---|---|---|
-| Voitures électriques neuves en plus | 5 700 | 1 400 à 6 900 |
-| Coût pour l'État | 122 M€ | 107 à 152 |
-| dont pour des ménages qui l'auraient achetée sans cette aide, au plus | 108 M€ | 94 à 134 |
-| Coût pour les fournisseurs d'énergie, à cause des voitures en plus | 27 M€ | 6 à 40 |
+| Voitures électriques neuves en plus | 6 600 | 1 600 à 8 100 |
+| Coût pour l'État | 143 M€ | 125 à 178 |
+| dont pour des ménages qui l'auraient achetée sans cette aide, au plus | 127 M€ | 110 à 154 |
+| Coût pour les fournisseurs d'énergie, à cause des voitures en plus | 31 M€ | 8 à 46 |
 
 Aucun chiffrage officiel de cette aide : résultat **non vérifié**, et **trop bas** pour deux raisons :
 
-- **Les revenus modestes.** Le modèle leur donne 18,0 % des voitures aidées de 2024, contre 23,2 % publiés. Un cas de la fourchette leur donne la part publiée : 149 M€ et 6 200 voitures. Il ne devient pas la valeur centrale, car il est réglé sur la réponse. Il ne donne que 22 % en 2026, parce que l'écart entre dixièmes se resserre quand l'électrique progresse.
+- **Les revenus modestes.** Le modèle leur donne 21,0 % des voitures aidées de 2024, contre 23,2 % publiés. Un cas de la fourchette leur donne la part publiée : 155 M€ et 6 900 voitures. Il ne devient pas la valeur centrale, car il est réglé sur la réponse.
 - **Les acheteurs venus de l'occasion** ne sont pas comptés : il manque des voitures et du coût, et le coût par voiture en plus est trop élevé.
 
 Ce qui fait les bornes : pour les voitures, des acheteurs qui réagissent moins (en bas) et l'aide donnée à toutes les voitures électriques (en haut) ; pour le coût, des revenus plus élevés de 5,6 % (en bas) et la même aide à toutes (en haut). Les réactions utilisées, par dixième, sont plus fortes dans les dixièmes 2 à 6 que toutes celles de l'autre étude : même sa valeur la plus haute donne moins de voitures.
+
+**Ce que la nouvelle population a changé**, sans toucher à la décision :
+
+| | 1 680 types | 200 000 ménages |
+|---|---|---|
+| Coût pour l'État | 122 M€ (107 à 152) | 143 M€ (125 à 178) |
+| Voitures en plus | 5 700 (1 400 à 6 900) | 6 600 (1 600 à 8 100) |
+| Ménages sous le plafond | 41 % | 42 % |
+| Voitures aidées de 2024 sous la médiane, 23,2 % publiés | 18,0 % | 21,0 % |
+
+Dans l'ancienne table, tous les types d'un dixième avaient les mêmes revenus fiscaux. Dans la nouvelle, chaque ménage a le sien, lié à son âge et à sa famille.
 
 Écarts avec les chiffres publiés, bons et mauvais : [`validation/README.md`](../validation/README.md).
 
