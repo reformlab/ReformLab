@@ -19,7 +19,7 @@ from reformlab.investment.model import Model, Year
 from reformlab.investment.model import Path as Years
 from reformlab.investment.reader import with_policy
 from reformlab.investment.run import columns_read
-from reformlab.investment.situations import Situations
+from reformlab.rules.situations import Situations
 from reformlab.templates.current_law import current_law
 from reformlab.text import Refusal
 

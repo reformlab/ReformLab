@@ -18,7 +18,7 @@ from reformlab.data.emission_factors import KG_CO2_PER_UNIT
 from reformlab.data.weights import household_tenths, household_weights
 from reformlab.indicators.groups import DECILE, check_group_by
 from reformlab.investment.aid import INVESTMENT_DECISIONS, TwoPaths, aid_by_year
-from reformlab.investment.decision import Condition, Decision, named, refusal
+from reformlab.investment.decision import Decision, named, refusal
 from reformlab.investment.model import Model, Offer, Path, Policies
 from reformlab.investment.reader import (
     DECISIONS_FOLDER,
@@ -27,9 +27,10 @@ from reformlab.investment.reader import (
     with_policy,
     with_variant,
 )
-from reformlab.investment.situations import TENTH, Situations, alike
 from reformlab.orchestrator.panel import kinds_of_household
 from reformlab.orchestrator.panel import values_of as values_of_column
+from reformlab.rules.numbers import Condition
+from reformlab.rules.situations import TENTH, Situations, alike
 from reformlab.templates.carbon_tax.compute import ENERGY_COLUMN_TO_FACTOR
 from reformlab.templates.current_law import CURRENT_LAW_RATE, CURRENT_LAW_SOURCE, current_law
 from reformlab.templates.purchase_aid import AID_RECEIVED

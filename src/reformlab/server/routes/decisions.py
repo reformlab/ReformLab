@@ -24,10 +24,10 @@ from reformlab.investment import (
     values_of,
 )
 from reformlab.investment.decision import CHANGED_BY_A_POLICY, ROLES
-from reformlab.investment.situations import TENTH
 from reformlab.orchestrator.panel import meaning
 from reformlab.population.library import PopulationLibrary
 from reformlab.population.table import PopulationError, column_names
+from reformlab.rules.situations import TENTH
 from reformlab.server.dependencies import get_population_library
 from reformlab.server.models import DecisionItem, DecisionOption, DecisionRequest, InvestmentParameter
 from reformlab.templates.household_policies import POLICIES
