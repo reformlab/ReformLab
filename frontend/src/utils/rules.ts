@@ -181,14 +181,16 @@ function columnText(name: string, about: About): string {
 const valueText = (value: unknown, column: string, about: About): string =>
   labelOf(about?.columns.find(({ name }) => name === column)?.labels, value);
 
-/** "Tenth: at most 3 and Heating: gas", or nothing for all households. */
+const oneOf = (values: string[]): string => [values.slice(0, -1).join(", "), ...values.slice(-1)].filter(Boolean).join(t.rules.or);
+
+/** "Tenth: 1, 2 or 3; and Heating: gas", or nothing for all households. */
 function whoText(rules: Rules, about: About): string {
   const { who = {}, values = [] } = rules;
   return Object.entries(who).map(([column, given]) => {
     const name = values.some((value) => value.name === column) ? nameText(column, values) : columnText(column, about);
-    return Array.isArray(given) ? `${name}${t.colon}${given.map((value) => valueText(value, column, about)).join(", ")}`
+    return Array.isArray(given) ? `${name}${t.colon}${oneOf(given.map((value) => valueText(value, column, about)))}`
       : `${name}${t.colon}${Object.entries(given as Condition).map(([limit, number]) => `${t.rules.limits[limit as keyof typeof t.rules.limits]} ${numberText(number as RuleNumber, rules, about)}`).join(", ")}`;
-  }).join(t.and);
+  }).join(t.rules.and);
 }
 
 /** "2 000 € (Dixième : au plus 5)": how much, and for whom. */

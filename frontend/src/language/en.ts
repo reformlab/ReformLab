@@ -215,6 +215,8 @@ export const en = {
     columnsOf: (population: string) => `The lists come from “${population}”: choose another population in step 2 to have other columns.`,
     concerned: (count: string, year: number, population: string) => `${count} households meet the conditions in ${year}, in “${population}”.`,
     nobody: (year: number, population: string) => `No household meets the conditions in ${year}, in “${population}”.`,
+    or: " or ",
+    and: "; and ",
     toFill: "Fill in the empty boxes.",
 
     someValues: "Some values",
@@ -805,6 +807,8 @@ export const en = {
     },
     alone: {
       title: "Who gains, who loses?",
+      tax: "Tax or levy paid by households",
+      taxOfFile: "Tax or levy paid by the households of the file",
       budget: "Change in the State budget",
       leftOut: "Taxes and the other benefits do not change.",
       taxByInput: "Change in the State budget with each input",

@@ -196,6 +196,8 @@ export const fr: Texts = {
     columnsOf: (population) => `Les listes viennent de « ${population} » : choisissez une autre population à l'étape 2 pour avoir d'autres colonnes.`,
     concerned: (count, year, population) => `${count} ménages remplissent les conditions en ${year}, dans « ${population} ».`,
     nobody: (year, population) => `Aucun ménage ne remplit les conditions en ${year}, dans « ${population} ».`,
+    or: " ou ",
+    and: " ; et ",
     toFill: "Remplissez les cases vides.",
 
     someValues: "Certaines valeurs",
@@ -774,6 +776,8 @@ export const fr: Texts = {
     },
     alone: {
       title: "Qui gagne, qui perd ?",
+      tax: "Taxe ou prélèvement payé par les ménages",
+      taxOfFile: "Taxe ou prélèvement payé par les ménages du fichier",
       budget: "Variation du budget de l'État",
       leftOut: "Ni les impôts ni les autres aides ne changent.",
       taxByInput: "Variation du budget de l'État selon chaque hypothèse",

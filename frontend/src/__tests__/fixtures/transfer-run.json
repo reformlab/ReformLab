@@ -1,1 +1,39 @@
-{}
+{
+  "portfolio_name": {
+    "en": "Targeted aid, €200",
+    "fr": "Aide ciblée, 200 €"
+  },
+  "policies": [
+    {
+      "name": {
+        "en": "Targeted aid",
+        "fr": "Aide ciblée"
+      },
+      "policy_type": "transfer",
+      "rate_schedule": {},
+      "exemptions": [],
+      "thresholds": [],
+      "covered_categories": [],
+      "extra_params": {
+        "amount": 200,
+        "who": {
+          "income_decile": [
+            1,
+            2,
+            3
+          ],
+          "heating": [
+            "gas"
+          ]
+        }
+      }
+    }
+  ],
+  "start_year": 2026,
+  "end_year": 2026,
+  "population_id": "fr-types-2019",
+  "compare_with": "current_law",
+  "decisions": [],
+  "keep": "households",
+  "group_by": []
+}

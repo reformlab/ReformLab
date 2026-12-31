@@ -60,7 +60,7 @@ it("a user gives 200 euros to the first three tenths heated with gas, and reads 
   type(AMOUNT, "200");
   expect(await screen.findByText("2.8 million households meet the conditions in 2026, in “French households from published tables, 2019”.")).toBeInTheDocument();
   await simulate();
-  expect(main()).toHaveTextContent("Who: Tenth, by income: 1, 2 or 3 and Fuel of the heating: gas");
+  expect(main()).toHaveTextContent("Who: Tenth, by income: 1, 2 or 3; and Fuel of the heating: gas");
   answer({ ...transferAnswers, "POST /api/runs": transferAnswers["GET /api/results/run-1"] });
   await click("Run the simulation");
   expect(sentTo("POST /api/runs").at(-1)).toEqual(transferRun);
