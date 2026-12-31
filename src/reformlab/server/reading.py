@@ -170,7 +170,7 @@ def _limits(manifest: RunManifest, recipe: Answer, types: set[str]) -> list[str]
     if bought := recorded_investment(manifest.assumptions):
         decisions = [read_decision(written) for written in bought["decisions"]]
         limits += [text for one in decisions for text in (one.check, one.by_group) if text]
-        limits += assumptions_of(decisions)
+        limits += assumptions_of(decisions, bought["changes"])
     limits += manifest.warnings
     for check in recipe.get("checks", []):
         if not check["passed"] and check.get("policy") in (None, *types):

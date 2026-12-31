@@ -78,6 +78,7 @@ def test_who_receives_an_aid(api: TestClient, keep: str) -> None:
         asked = {"run_id": run["run_id"], "view": "aid", "by": [by], "year": 2026}
         answer = api.post("/api/views", json=asked)
         assert answer.status_code == 200, answer.text
+        assert "the range is only known for the whole aid" in answer.json()["metadata"]["no_range"]["en"]
         data = answer.json()["data"]
         rows = [dict(zip(data, row, strict=True)) for row in zip(*data.values(), strict=True)]
         assert sum(row["aid"] for row in rows) == pytest.approx(run["aid_cost"])

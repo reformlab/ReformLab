@@ -216,7 +216,7 @@ def read_investment(
             "barriers": parameters_of(decisions, "barrier"),
             "checks": [decision.check for decision in decisions if decision.check],
             "by_group": [decision.by_group for decision in decisions if decision.by_group],
-            "assumptions": assumptions_of(decisions),
+            "assumptions": assumptions_of(decisions, recorded["changes"]),
             "reading": "lowest and highest: one documented value changed at a time",
         },
         warnings=[],
@@ -305,7 +305,7 @@ def read_choices(
             "aid": [row for row in recorded["aid"] if row["decision"]],
             "payers": PAYERS,
             "barriers": parameters_of(run.decisions, "barrier"),
-            "assumptions": assumptions_of(run.decisions),
+            "assumptions": assumptions_of(run.decisions, run.changes),
         },
         warnings=[],
     )

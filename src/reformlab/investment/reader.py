@@ -227,7 +227,8 @@ def with_policy(decision: Decision, changes: Mapping[str, Any]) -> Decision:
     column they go, or ``percent_of`` which other value they are.
 
     Raises:
-        Refusal: If one is not a cost or a barrier: the others are read before any policy.
+        Refusal: If one is not a cost or a barrier: the others are read before any policy. If one is a share
+            of the price today, and the change does not say whether it is a share too, or euros.
     """
     possible = [entry["name"] for entry in decision.changeable]
     if others := sorted(changes.keys() - possible):
@@ -249,6 +250,22 @@ def with_policy(decision: Decision, changes: Mapping[str, Any]) -> Decision:
                 f"Le changement de « {key} » a un « {unknown[0]} »",
             )
             raise refusal(decision.name, why, _choose(_OF_A_CHANGE))
+        whole = next(entry for entry in decision.changeable if entry["name"] == key).get("percent_of")
+        if whole and "percent_of" not in changed[key]:
+            in_percent = f'{{"value": …, "percent_of": "{whole}"}}'
+            in_euros = '{"value": …, "percent_of": null}'
+            raise refusal(
+                decision.name,
+                Text(
+                    f"'{key}' is a share of '{whole}' today: its new value can be in % or in euros",
+                    f"« {key} » est aujourd'hui une part de « {whole} » : sa nouvelle valeur peut être en % "
+                    "ou en euros",
+                ),
+                Text(
+                    f"Write {in_percent} for a share in %, or {in_euros} for euros",
+                    f"Écrivez {in_percent} pour une part en %, ou {in_euros} pour des euros",
+                ),
+            )
     return _with_values(decision, changed, decision.name)
 
 

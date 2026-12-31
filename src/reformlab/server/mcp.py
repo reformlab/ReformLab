@@ -317,8 +317,9 @@ async def simulate(
     `cost_per_more`, the cost of each of these in EUR. Below 0, more is taken and the payer saves money. When
     `more_so_far` is below 0 too, it is what the payer saves for each one less. None: more is paid and
     nothing more is taken. It is higher over more years, when households would have bought later anyway.
-    `aid_share_by_tenth` says who receives the aid of each payer, in %, from the lowest incomes. An aid is
-    never in `mean_effect` nor in the winners: those who receive it spend much more on what they choose.
+    `aid_share_by_tenth` says who receives the aid of each payer, in %, from the lowest incomes, without a
+    range: only the whole aid has one. An aid is never in `mean_effect` nor in the winners: those who
+    receive it spend much more on what they choose.
 
     The range changes the same input in every combination: two ranges can overlap when one combination is
     better than the other whatever the input. After five minutes, the rest is in `not_tried`: call again.
