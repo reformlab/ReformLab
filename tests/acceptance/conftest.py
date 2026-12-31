@@ -26,7 +26,7 @@ def api(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[TestClient]
     from reformlab.server.result_store import ResultStore
 
     monkeypatch.setenv("REFORMLAB_PASSWORD", _PASSWORD)
-    shipped = tmp_path / "data" / "populations"
+    shipped = tmp_path / "shipped" / "populations"
     shipped.mkdir(parents=True)
     for folder in (_REPO_ROOT / "data" / "populations").iterdir():
         if folder.name not in _NOT_SHIPPED:
