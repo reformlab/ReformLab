@@ -337,6 +337,19 @@ class Decision:
         return set(self.owned.energies if self.owned else ()).union(*named)
 
     @property
+    def changes(self) -> set[str]:
+        """The columns that it fills, or that its options change."""
+        taken = {column for option in self.options for column in (*option.sets, *option.energy)}
+        return {*self.fills, *taken, *(self.owned.energies if self.owned else ())}
+
+    @property
+    def conditions(self) -> list[Condition]:
+        """All that it asks of households while they choose: its classes are made before."""
+        asked = [self.who, *(option.only_if for option in self.options)]
+        asked += [one.who for option in self.options for paid in option.paid.values() for one in paid.added]
+        return [*asked, *(one.who for one in self.barriers), *(one.who for one in self.shown.values())]
+
+    @property
     def count(self) -> Number:
         """How many of the things decided on each household has: cars, for example."""
         return self.owned.count if self.owned else ONE

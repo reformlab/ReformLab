@@ -18,7 +18,7 @@ from reformlab.server.dependencies import (
     result_of,
 )
 from reformlab.server.models import IndicatorResponse, ViewRequest
-from reformlab.text import Refusal, Text, said
+from reformlab.text import Refusal, Text, Written, said
 
 if TYPE_CHECKING:
     from reformlab.interfaces.result import SimulationResult
@@ -52,9 +52,22 @@ def show_view(
     return IndicatorResponse(
         indicator_type=body.view,
         data=view.table.to_pydict(),
-        metadata={**about_run(result, metadata, library), **view.about, "by": body.by},
+        metadata={
+            **about_run(result, metadata, library),
+            **view.about,
+            **({"things": _things(result)} if body.view == "owned" else {}),
+            "by": body.by,
+        },
         warnings=not_by(metadata, library, body.by),
     )
+
+
+def _things(result: SimulationResult) -> dict[str, Written]:
+    """Return the name of each thing that the decisions of a run follow, such as electric cars."""
+    from reformlab.investment import names_of_things, read_decision, recorded_investment
+
+    recorded = recorded_investment(result.manifest.assumptions) or {"decisions": []}
+    return names_of_things([read_decision(written) for written in recorded["decisions"]])
 
 
 def recipe_of(metadata: ResultMetadata, library: PopulationLibrary) -> dict[str, Any]:

@@ -21,7 +21,7 @@ import pyarrow as pa
 import pyarrow.compute as pc
 
 from reformlab.data.weights import WEIGHT_COLUMN, household_tenths, household_weights, numbers
-from reformlab.rules.numbers import TENTH, Classes, Condition, Number, class_of, is_a_number, wrong
+from reformlab.rules.numbers import TENTH, YEAR, Classes, Condition, Number, class_of, is_a_number, wrong
 from reformlab.rules.reader import Reader, once, one_of
 from reformlab.templates.exceptions import PolicyError
 from reformlab.text import Text, in_both, listed, number, read_written, said
@@ -31,7 +31,6 @@ if TYPE_CHECKING:
     from reformlab.templates.schema import TransferParameters
 
 LAW = "current_law_"  # starts the name of the columns that say what the law gives, below zero for a tax
-YEAR = "year"  # a column like the others for the rules: the year simulated
 STATE, HOUSEHOLDS = "state", "households"  # who pays
 # The columns of the results: the aid or the levy, who it is for, and the share of them who claim or pay it
 AID, LEVY = "transfer", "transfer_levy"
@@ -238,7 +237,7 @@ def _households(population: pa.Table, rules: Rules, year: int) -> Situations:
     columns |= {TENTH: household_tenths(population), YEAR: np.full(population.num_rows, float(year))}
     households = Situations.of(columns, household_weights(population))
     for name, classes in rules.classes.items():
-        households = households.with_columns({name: class_of(classes, households)})
+        households = households.with_read({name: class_of(classes, households)})
     return households
 
 

@@ -84,7 +84,7 @@ from reformlab.investment.decision import (
     refusal,
 )
 from reformlab.orchestrator.panel import meaning
-from reformlab.rules.numbers import ONE, ZERO, Condition, wrong
+from reformlab.rules.numbers import ONE, YEAR, ZERO, Condition, wrong
 from reformlab.rules.reader import Reader, once, one_of, twice
 from reformlab.templates.purchase_aid import PAYERS, STATE, adds_to_an_option, rules_added
 from reformlab.text import Refusal, Text, Written, in_both, listed, read_written, said
@@ -301,11 +301,14 @@ def _with_values(decision: Decision, changed: Mapping[str, Mapping[str, Any]], n
     )
 
 
-def check_together(decisions: Sequence[Decision], changed: Collection[str], columns: Iterable[str]) -> None:
+def check_together(
+    decisions: Sequence[Decision], changed: Collection[str], columns: Iterable[str], by_year: bool = False
+) -> None:
     """Refuse decisions that do not go together, or with a population that has these ``columns``.
 
     Args:
         changed: The decisions that policies change.
+        by_year: Whether they can depend on the year, as policies do. Classes are made before the first one.
 
     Raises:
         Refusal: If a name is used twice, if a policy changes a decision that is not there, or if a decision
@@ -322,7 +325,8 @@ def check_together(decisions: Sequence[Decision], changed: Collection[str], colu
         fix = Text("Turn on these decisions, or give this one", "Activez ces décisions, ou donnez celle-ci")
         raise refusal(absent, why, _choose(ids) if ids else fix)
 
-    known, before = set(columns), set(columns)  # before: what is known when classes are made
+    before = set(columns)  # what is known when classes are made
+    known = before | ({YEAR} if by_year else set())
     states = {decision.owned.column: decision.owned.states for decision in decisions if decision.owned}
     for i, decision in enumerate(decisions):
         before |= {*decision.start, *decision.classes}
