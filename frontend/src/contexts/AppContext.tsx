@@ -14,13 +14,13 @@ import { checkMemory, runScenario } from "@/api/runs";
 import { listTemplates } from "@/api/templates";
 import type { Decision, PopulationLibraryItem, PortfolioListItem, Problem, ResultListItem, Template, WrittenDecision } from "@/api/types";
 import { useList, useOwnDecisions } from "@/hooks/useApi";
-import { both, t } from "@/language";
+import { both, say, t, type Written } from "@/language";
 import { isStage, type Scenario, type StageKey } from "@/types/workspace";
 import { withAids } from "@/utils/decisions";
 import { describeError } from "@/utils/errors";
 import { changed, type Made, newScenario, notSaved, runRequest, sameInputs, type ScenarioChange } from "@/utils/scenario";
 import {
-  loadSavedScenarios, loadScenario, loadStage, storeSavedScenarios, storeScenario, storeStage,
+  isKeptForNextTab, loadSavedScenarios, loadScenario, loadStage, SAVED_SCENARIOS_KEY, storeSavedScenarios, storeScenario, storeStage,
 } from "@/utils/storage";
 
 /** Where the user is: a step, and what is open in it (a population, a run). No step is the welcome page. */
@@ -60,8 +60,9 @@ interface AppState extends Place {
   setReplacing: (replacing: Replacing | null) => void;
 
   savedScenarios: Scenario[];
-  /** Return false when the browser has no room left. */
-  saveScenarios: (scenarios: Scenario[]) => boolean;
+  /** Save a scenario in place of the one with the same name. Return false when the browser has no room left. */
+  saveScenario: (scenario: Scenario) => boolean;
+  deleteScenario: (name: Written) => void;
 
   running: boolean;
   runProblem: Problem | null;
@@ -135,11 +136,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => { storeScenario(scenario); }, [scenario]);
 
   const [savedScenarios, setSavedScenarios] = useState(loadSavedScenarios);
-  const saveScenarios = useCallback((scenarios: Scenario[]) => {
+  useEffect(() => {
+    // Another tab saved or deleted one
+    const read = ({ key }: StorageEvent) => { if (key === SAVED_SCENARIOS_KEY) setSavedScenarios(loadSavedScenarios()); };
+    window.addEventListener("storage", read);
+    return () => { window.removeEventListener("storage", read); };
+  }, []);
+  /** Change the list as it is now: another tab may have saved a scenario since. */
+  const changeSaved = useCallback((name: Written, first: Scenario[]) => {
+    const scenarios = [...first, ...loadSavedScenarios().filter((saved) => say(saved.name) !== say(name))];
     const stored = storeSavedScenarios(scenarios);
     if (stored) setSavedScenarios(scenarios);
     return stored;
   }, []);
+  const saveScenario = useCallback((saved: Scenario) => changeSaved(saved.name, [saved]), [changeSaved]);
+  const deleteScenario = useCallback((name: Written) => { changeSaved(name, []); }, [changeSaved]);
+  useEffect(() => {
+    // The next tab opens the scenario of the last tab that changed: the browser asks before it closes this one
+    const ask = (event: Event) => { if (!isKeptForNextTab(scenario) && notSaved(scenario, savedScenarios).length > 0) event.preventDefault(); };
+    window.addEventListener("beforeunload", ask);
+    return () => { window.removeEventListener("beforeunload", ask); };
+  }, [scenario, savedScenarios]);
 
   const [replacing, setReplacing] = useState<Replacing | null>(null);
   const replace = useCallback((action: () => void, what?: Made[]) => {
@@ -216,14 +233,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     isAuthenticated, authLoading, authenticate,
     ...place, navigateTo,
     scenario, changeScenario, setScenario, replace, replacing, setReplacing,
-    savedScenarios, saveScenarios,
+    savedScenarios, saveScenario, deleteScenario,
     running, runProblem, startRun,
     templates, decisions, populations, populationsLoading, refetchPopulations, policySets, refetchPolicySets,
     results, resultsLoading, refetchResults,
     serverReachable,
   }), [
     isAuthenticated, authLoading, authenticate, place, navigateTo, scenario, changeScenario, replace, replacing,
-    savedScenarios, saveScenarios, running, runProblem, startRun, templates, decisions, populations, populationsLoading,
+    savedScenarios, saveScenario, deleteScenario, running, runProblem, startRun, templates, decisions, populations, populationsLoading,
     refetchPopulations, policySets, refetchPolicySets, results, resultsLoading, refetchResults, serverReachable,
   ]);
 
