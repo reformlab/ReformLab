@@ -21,7 +21,9 @@ jobs:
       - run: uv sync --locked --all-extras --dev
       - run: uv run ruff check src tests
       - run: uv run mypy src
-      - run: uv run pytest -n auto --durations=60 --durations-min=1 --cov=src/reformlab --cov-report=term-missing tests/
+      - run: uv run pytest -n auto --cov=src/reformlab --cov-report=term-missing tests/
+        env:
+          PYTEST_ADDOPTS: --durations=60 --durations-min=1  # where the time of the checks goes
 
   frontend:
     runs-on: ubuntu-latest
