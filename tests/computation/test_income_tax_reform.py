@@ -11,6 +11,9 @@ from __future__ import annotations
 import io
 import json
 import runpy
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +25,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import reformlab.server.dependencies as deps
+from reformlab.computation import openfisca_api_adapter
 from reformlab.computation.exceptions import ApiMappingError
 from reformlab.computation.openfisca_api_adapter import OpenFiscaApiAdapter
 from reformlab.computation.types import ComputationResult, PopulationData
@@ -177,6 +181,28 @@ def test_the_values_in_force_are_those_of_the_law(france: OpenFiscaApiAdapter) -
     assert [parameter.in_force for parameter in TAX_PARAMETERS.values()] == pytest.approx(
         [*bands, *discount, others.reduction_ss_condition_revenus.taux]
     )
+
+
+def test_two_requests_at_the_same_time_are_computed_one_after_the_other(
+    france: OpenFiscaApiAdapter, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """In the same thread, which uses the same memory again. The real calculation, only watched."""
+    compute, running, seen = openfisca_api_adapter._calculate, [], []
+
+    def watched(*arguments: Any) -> Any:
+        running.append(1)
+        seen.append((len(running), threading.current_thread().name))
+        time.sleep(0.2)  # longer than the other request needs to get here
+        result = compute(*arguments)
+        running.pop()
+        return result
+
+    monkeypatch.setattr(openfisca_api_adapter, "_calculate", watched)
+    with ThreadPoolExecutor(2) as requests:
+        first, second = requests.map(france.income_tax, [tax_households()] * 2)
+    assert seen == [(1, "openfisca_0")] * 2
+    assert first == second
+    assert round(first["income_tax"][1].as_py()) == 4137
 
 
 @pytest.mark.integration

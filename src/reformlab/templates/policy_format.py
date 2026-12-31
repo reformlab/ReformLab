@@ -123,12 +123,12 @@ def _read(value: Any, kind: Any, where: str) -> Any:
     """Convert a value to the type that the class of the policy declares."""
     if get_origin(kind) is dict:
         key_kind, item_kind = get_args(kind)
-        items = _mapping(value, where, by_year=key_kind is int).items()
+        items = _mapping(value, where).items()
         return {_read(key, key_kind, where): _read(item, item_kind, where) for key, item in items}
     if get_origin(kind) is tuple:
         if not isinstance(value, (list, tuple)):
             why = Text(f"It must be a list, not {value!r}", f"Il faut une liste, pas {value!r}")
-            raise _wrong(where, why, Text("Give a list", "Donnez une liste"))
+            raise _wrong(where, why, _written_like(where))
         return tuple(_read(item, get_args(kind)[0], where) for item in value)
     if kind not in (int, float, str):
         return value
@@ -149,16 +149,34 @@ _EXPECTED = {
 }
 
 
-def _mapping(value: Any, where: str, by_year: bool = False) -> Mapping[str, Any]:
+# How to write the parameters that are not a single number or text
+EXAMPLES = {
+    "rate_schedule": '{"2026": 44.6}',
+    "exemptions": '[{"category": "heating_fuel", "rate_reduction": 1}]',
+    "thresholds": '[{"name": "progressive_rate_multipliers", "decile_1": 0.5}]',
+    "covered_categories": '["transport_fuel", "heating_fuel"]',
+    "income_weights": '{"decile_1": 1.5}',
+    "changes": '{"first_rate": 0.11}',
+}
+
+
+def _mapping(value: Any, where: str) -> Mapping[str, Any]:
     if not isinstance(value, Mapping):
-        each = Text("year", "année") if by_year else Text("name", "nom")
-        example = '{"2026": 44.6}' if by_year else '{"decile_1": 1.5}'
         why = Text(
-            f"It must give a value for each {each.en}, not {value!r}",
-            f"Il faut une valeur pour chaque {each.fr}, pas {value!r}",
+            f"It must give names or years with their values, not {value!r}",
+            f"Il faut des noms ou des années avec leur valeur, pas {value!r}",
         )
-        raise _wrong(where, why, Text(f"Write it as {example}", f"Écrivez-le comme {example}"))
+        raise _wrong(where, why, _written_like(where))
     return value
+
+
+def _written_like(where: str) -> Text:
+    example = EXAMPLES.get(where.rpartition(".")[2])
+    if example is None:
+        return Text(
+            "Look at an example of this type of policy", "Regardez un exemple de ce type de politique"
+        )
+    return Text(f"Write it as {example}", f"Écrivez-le comme {example}")
 
 
 def _wrong(where: str, why: Text, fix: Text) -> PolicyError:

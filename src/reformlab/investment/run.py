@@ -204,9 +204,9 @@ class InvestmentRun:
     def equipment(self) -> dict[str, Any]:
         """Return the share of households that own each thing followed: each year, in all and by tenth.
 
-        ``lowest`` and ``highest`` are about the share with the policies. ``effect_lowest`` and
-        ``effect_highest`` are about its difference with the share under the law: a documented value that
-        moves both shares alike does not make the effect uncertain.
+        ``lowest`` and ``highest`` are about the share with the policies. ``effect``, ``effect_lowest``
+        and ``effect_highest`` are about its difference with the share under the law: a documented value
+        that moves both shares alike does not make the effect uncertain.
         """
         outcomes = [self._central, *(outcome for _, outcome in self._variants)]
         policies, law = self._central.policies, self._central.law
@@ -229,6 +229,7 @@ class InvestmentRun:
                     "current_law": owned(law.situations[year]),
                     "lowest": min(shares),
                     "highest": max(shares),
+                    "effect": effects[0],
                     "effect_lowest": min(effects),
                     "effect_highest": max(effects),
                     "policies_by_tenth": _by_tenth(owned, policies.situations[year]),
