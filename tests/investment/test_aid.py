@@ -112,6 +112,13 @@ def test_what_is_given_to_some_and_taken_from_others_is_never_netted() -> None:
     assert found["cost_per_more"] == pytest.approx((200 * bought - 300 * 100) / (bought - 100))
 
 
+def test_a_policy_can_give_euros_where_the_law_gives_a_share_of_the_price() -> None:
+    pump = _purchase("pump", 10)
+    pump["values"][-1] |= {"value": 10, "unit": "% of the price", "percent_of": "price"}
+    run = _run([pump], {"pump": {"aid": {"value": 500, "percent_of": None}}}, _FIRST)
+    assert _aid(run, "pump", _FIRST)["cost"] == pytest.approx(1000 * _with_aid(0.1, 200) * 500 - 100 * 300)
+
+
 def test_what_an_aid_brought_is_still_counted_once_nobody_can_receive_it() -> None:
     """The aid is for homes with an old roof, and every roof is new after a year."""
     homes = _HOMES.append_column("roof", pa.array(["old"] * 10))
