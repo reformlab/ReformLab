@@ -21,6 +21,10 @@ _FILE = b"region,households\nnorth,40\n"
 _ANSWERS = {
     "/robots.txt": (200, b"User-agent: *\nDisallow: /closed/\nDisallow: *.zip\n"),  # as INSEE does
     "/same.csv": (200, _FILE),
+    "/conditional.csv": (200, _FILE),
+    "/older.csv": (200, b"not downloaded, so nobody sees that it differs"),
+    "/newer.csv": (200, _FILE),
+    "/whole-only.csv": (200, _FILE),
     "/page.html": (200, b"<p>40 households</p>"),
     "/changed.csv": (200, b"region,households\nnorth,41\n"),
     "/closed/file.csv": (200, _FILE),
@@ -29,19 +33,38 @@ _ANSWERS = {
 }
 
 
+# The recipes of the test were read on 30 December 2026
+_DATES = {
+    "/older.csv": "Tue, 22 Dec 2026 10:00:00 GMT",
+    "/newer.csv": "Thu, 31 Dec 2026 10:00:00 GMT",
+    "/changed.csv": "Thu, 31 Dec 2026 10:00:00 GMT",
+}
+
+
 class _Site(BaseHTTPRequestHandler):
-    asked: list[str]
+    asked: list[str]  # the addresses, with the method when it is for the headers alone
 
     def do_GET(self) -> None:
         self.asked.append(self.path)
+        self.wfile.write(self._headers())
+
+    def do_HEAD(self) -> None:
+        self.asked.append(f"HEAD {self.path}")
+        if self.path == "/whole-only.csv":
+            self.send_error(405)
+        else:
+            self._headers()
+
+    def _headers(self) -> bytes:
         code, body = _ANSWERS.get(self.path, (404, b""))
-        if self.path == "/dated.csv":
-            # A site that knows the date of its file: it sends nothing if it is older
-            code, body = (304, b"") if self.headers["If-Modified-Since"] else (200, _FILE)
+        if self.path == "/conditional.csv" and self.headers["If-Modified-Since"]:
+            code, body = 304, b""  # a site that compares the dates itself
         self.send_response(code)
         self.send_header("Content-Length", str(len(body)))
+        if self.path in _DATES:
+            self.send_header("Last-Modified", _DATES[self.path])
         self.end_headers()
-        self.wfile.write(body)
+        return body
 
     def log_message(self, *args: Any) -> None:
         pass
@@ -84,11 +107,12 @@ def test_each_source_is_said_unchanged_changed_gone_or_not_controlled(
     site: HTTPServer, tmp_path: Path
 ) -> None:
     address = f"http://127.0.0.1:{site.server_port}"
-    files = {"changed.csv": True, "same.csv": True, "dated.csv": True, "page.html": False, "gone.csv": True}
+    files = dict.fromkeys(("changed.csv", "same.csv", "conditional.csv", "older.csv", "newer.csv"), True)
+    files |= {"whole-only.csv": True, "page.html": False, "gone.csv": True}
     files |= {"broken.csv": True, "closed/file.csv": True, "refused.csv": True, "packed.zip": True}
     found, text = _control(_repository(tmp_path, address, files))
 
-    names = ("CHANGED", "SAME", "SAME", "ANSWERS", "GONE", "SILENT", "CLOSED", "CLOSED", "CLOSED")
+    names = ("CHANGED", *("SAME",) * 5, "ANSWERS", "GONE", "SILENT", *("CLOSED",) * 3)
     assert found == {file: _CONTROL[name] for file, name in zip(files, names, strict=True)}
     assert {file for file, verdict in found.items() if verdict.alarm} == {
         "changed.csv",
@@ -97,14 +121,16 @@ def test_each_source_is_said_unchanged_changed_gone_or_not_controlled(
     }
 
     # A file closed to automated readers is never asked for, and a refusal is not insisted on
-    assert not {"/closed/file.csv", "/packed.zip"} & set(_Site.asked)
-    assert _Site.asked.count("/refused.csv") == 1
-    assert _Site.asked.count("/broken.csv") == 3
-    assert _Site.asked.count("/robots.txt") == 1
+    assert not [asked for asked in _Site.asked if "closed/file.csv" in asked or "packed.zip" in asked]
+    assert _Site.asked.count("HEAD /refused.csv") == 1
+    assert _Site.asked.count("HEAD /broken.csv") == 3
+    # Only what can have changed is downloaded
+    downloaded = [asked for asked in _Site.asked if not asked.startswith("HEAD ")]
+    assert downloaded == ["/robots.txt", "/changed.csv", "/same.csv", "/newer.csv", "/whole-only.csv"]
 
     english, french = text.en.splitlines(), text.fr.splitlines()
-    assert english[0] == "# Public sources: 3 to look at, 3 not controlled, 3 fine"
-    assert french[0] == "# Sources publiques : 3 à regarder, 3 non contrôlées, 3 en ordre"
+    assert english[0] == "# Public sources: 3 to look at, 3 not controlled, 6 fine"
+    assert french[0] == "# Sources publiques : 3 à regarder, 3 non contrôlées, 6 en ordre"
     assert english[2] == (
         "- **Table changed.csv**: the file changed. Compare it with the one used, then build the population "
         f"again: its figures may move. For one, two: {address}/changed.csv"
