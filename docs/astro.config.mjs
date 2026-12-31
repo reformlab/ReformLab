@@ -41,7 +41,7 @@ export default defineConfig({
         { label: 'Use Cases', link: '/use-cases/' },
         { label: 'Getting Started', link: '/getting-started/' },
         { label: 'Your Own Table', link: '/your-own-table/' },
-        { label: 'Ask an Assistant', link: '/mcp/' },
+        { label: 'Make a Population', link: '/make-a-population/' },
         { label: 'Domain Model', link: '/domain-model/' },
         { label: 'Contributing', link: '/contributing/' },
         { label: 'API Reference', link: '/api-reference/' },

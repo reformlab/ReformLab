@@ -121,9 +121,9 @@ def not_by(recipe: dict[str, Any], columns: list[str]) -> list[Text]:
         return []
     return [
         Text(
-            "Energy voucher: do not conclude on who is entitled to it in these groups. In a tenth, this "
-            "population gives them all the same tax incomes.",
-            "Chèque énergie : ne concluez pas sur ceux qui y ont droit dans ces groupes. Dans un dixième, "
-            "cette population leur donne à tous les mêmes revenus fiscaux.",
+            "Energy voucher: do not conclude on who is entitled to it in these groups. No table that made "
+            "this population gives their tax incomes.",
+            "Chèque énergie : ne concluez pas sur ceux qui y ont droit dans ces groupes. Aucun des tableaux "
+            "qui ont fait cette population ne donne leurs revenus fiscaux.",
         )
     ]

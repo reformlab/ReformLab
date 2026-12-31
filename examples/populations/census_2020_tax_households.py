@@ -3,8 +3,9 @@
 """Read the French census of 2020 once, for the populations that need to know who declares with whom.
 
 - ``fr-foyers-2019/census_2020.csv`` counts the tax households, by type;
-- ``fr-types-2019/homes_2020.parquet`` counts the homes, with the tax household that holds the
-  electricity contract: the energy voucher depends on it.
+- ``fr-types-2019/inputs/homes_2020.parquet`` counts the homes, with the tax household that holds the
+  electricity contract: the energy voucher depends on it. The tables next to it count the same homes two
+  columns at a time: ``size_cars.csv``, ``dwelling_heating.csv``...
 
 The census says who lives with whom, not who declares with whom. It is deduced here:
 
@@ -58,8 +59,8 @@ def _codes(path: Path, name: str) -> pa.ChunkedArray:
 
 
 def _numbers(path: Path, name: str) -> np.ndarray:
-    """Return a column of codes as numbers. Z, not concerned, becomes 9."""
-    return pc.cast(pc.replace_substring(_codes(path, name), "Z", "9"), pa.int8()).to_numpy()
+    """Return a column of codes as numbers. X and Z, not concerned, become 9."""
+    return pc.cast(pc.replace_substring_regex(_codes(path, name), "[XZ]", "9"), pa.int8()).to_numpy()
 
 
 def _count(columns: dict[str, np.ndarray], weights: np.ndarray) -> tuple[dict[str, np.ndarray], np.ndarray]:
@@ -193,13 +194,38 @@ FAMILIES = ("man alone", "woman alone", "couple", "couple with children", "one p
 AGES = {"under 30": 0, "30 to 39": 30, "40 to 49": 40, "50 to 59": 50, "60 to 64": 60, "65 to 74": 65,
         "75 or more": 75}  # fmt: skip
 TENURES = ("owner", "social tenant", "private tenant", "free of charge")
+# The equipment of a home: column of the census, words of its codes
+EQUIPMENT = {
+    "cars": ("VOIT", {0: 0, 1: 1, 2: 2, 3: 3}),  # 3 or more
+    "dwelling": ("TYPL", {1: "house"} | dict.fromkeys(range(2, 7), "flat")),
+    "surface_band": (
+        "SURF",
+        {1: "under 30 m2", 2: "30 to 39 m2", 3: "40 to 59 m2", 4: "60 to 79 m2", 5: "80 to 99 m2",
+         6: "100 to 119 m2", 7: "120 m2 or more"},
+    ),
+    # 3 is heating oil and 5 bottled gas
+    "heating": (
+        "CMBL", {1: "district", 2: "gas", 3: "oil", 4: "electricity", 5: "oil", 6: "wood or other"}
+    ),
+}  # fmt: skip
+PAIRS = (
+    ("size", "cars"), ("tenure", "cars"),
+    ("size", "dwelling"), ("tenure", "dwelling"), ("cars", "dwelling"),
+    ("size", "surface_band"), ("tenure", "surface_band"), ("dwelling", "surface_band"),
+    ("tenure", "heating"), ("dwelling", "heating"), ("surface_band", "heating"),
+)  # fmt: skip
 
 
-def homes(path: Path, persons: Persons) -> pa.Table:
+def homes(path: Path, persons: Persons) -> tuple[pa.Table, dict[str, pa.Table]]:
     """Count the main homes of mainland France, with what decides who is entitled to an energy voucher.
 
     The contract is supposed to be held by the reference person of the census. A home where only
     students of 25 or less live is left out: they are on the declaration of their parents.
+
+    Returns:
+        The homes, by family, age, tenure and persons, with the tax units and the tax parts of the holder of
+        the contract, and the part of the income that the other tax households of the home have; and the homes
+        counted two columns at a time, by the name of the table.
     """
     household, outside, age, weight, link, status, activity, family_number, sex = persons
     count = int(household[-1]) + 1
@@ -223,6 +249,12 @@ def homes(path: Path, persons: Persons) -> pa.Table:
     same_family = (family == family[row][household]) & np.isin(link[row][household], (1, 2))
     declared_with = reference | (same_family & (on_a_declaration | with_spouse))
 
+    # Tax parts of the holder: 1 by adult, 0.5 by child, 1 from the third, and 0.5 more for a lone parent
+    children = by_home(declared_with & on_a_declaration)
+    adults = np.maximum(by_home(declared_with & ~on_a_declaration), 1)
+    lone_parent = (children > 0) & (by_home(same_family & (link == 2)) == 0)
+    parts = adults + 0.5 * children + 0.5 * np.maximum(children - 2, 0) + 0.5 * lone_parent
+
     size, families, couples = (by_home(who) for who in (household >= 0, link == 1, link == 2))
     nobody_else = by_home(np.isin(link, (1, 2)) | on_a_declaration) == size
     kinds = [size == 1, (families != 1) | ~nobody_else, couples != 1, size == 2]
@@ -236,47 +268,81 @@ def homes(path: Path, persons: Persons) -> pa.Table:
     units = 1 + 0.5 * np.maximum(by_home(age >= 14) - 1, 0) + 0.3 * by_home(age < 14)
     students = by_home((activity == 22) & (age <= 25) & (link != 3)) == size
     declarations = by_home(declares)
+    # Who else has an income in the home: by the number of persons who work, are unemployed or retired
+    earners = by_home(earns)
+    others = 1 - np.where(
+        earners > 0, by_home(earns & declared_with) / np.maximum(earners, 1), 1 / np.maximum(declarations, 1)
+    )
     mainland = pc.equal(_codes(path, "METRODOM"), "M").to_numpy(zero_copy_only=False)[row]
     known = by_home(reference) == 1
     kept = known & ~outside[row] & mainland & ~students & (declarations > 0)
 
+    row, weight = row[kept], weight[row[kept]]
     columns = {
         "family": kind,
-        "age": np.digitize(age[row], list(AGES.values())) - 1,
+        "age": np.digitize(age, list(AGES.values()))[row] - 1,
         "tenure": tenure,
         "persons": np.minimum(size, 8),
-        "units": np.round(units * 10),
-        "tax_households": np.minimum(declarations, 4),
-        "persons_declared": np.minimum(by_home(declared_with), 8),
-        "earners": np.minimum(by_home(earns), 4),
-        "earners_declared": np.minimum(by_home(earns & declared_with), 2),
+        "consumption_units": np.round(units * 10),
+        "tax_units": np.round(tax_units(np.minimum(by_home(declared_with), 8)) * 10),
+        "tax_parts": np.round(parts * 2),
+        "others_part": np.round(np.where(declarations > 1, others, 0) * 100),
     }
-    found, number = _count({name: values[kept] for name, values in columns.items()}, weight[row][kept])
-    return pa.table(
+    columns = {name: values if len(values) == len(row) else values[kept] for name, values in columns.items()}
+    found, number = _count(columns, weight)
+    counted = pa.table(
         {
             "family": np.array(FAMILIES)[found["family"]],
             "age": np.array(list(AGES))[found["age"]],
             "tenure": np.array(TENURES)[found["tenure"]],
             "persons": found["persons"],
-            "consumption_units": found["units"] / 10,
-            **{name: found[name] for name in list(columns)[5:]},
+            "consumption_units": found["consumption_units"] / 10,
+            "tax_units": found["tax_units"] / 10,
+            "tax_parts": found["tax_parts"] / 2,
+            "others_part": found["others_part"] / 100,
             "homes": number,
         }
     )
+    words = {"size": np.arange(6), "tenure": np.array(TENURES)}
+    codes = {"size": np.minimum(columns["persons"], 5), "tenure": columns["tenure"]}
+    for name, (column, meaning) in EQUIPMENT.items():
+        words[name], place = np.unique(list(meaning.values()), return_inverse=True)
+        of_code = np.full(max(meaning) + 1, -1)
+        of_code[list(meaning)] = place
+        codes[name] = of_code[_numbers(path, column)[row]]
+    tables = {}
+    for pair in PAIRS:
+        of_pair, number = _count({name: codes[name] for name in pair}, weight)
+        tables["_".join(pair)] = pa.table(
+            {name: words[name][of_pair[name]] for name in pair} | {"count": number}
+        )
+    return counted, tables
 
 
-def main(foyers: Path = POPULATIONS / "fr-foyers-2019", types: Path = POPULATIONS / "fr-types-2019") -> None:
-    source = download(URL, FILE)
+def tax_units(persons: np.ndarray) -> np.ndarray:
+    """Return the units of a tax household: 1, then 0.5 for the second person and 0.3 for each other."""
+    return np.where(persons == 1, 1.0, 1.5 + 0.3 * (persons - 2))
+
+
+def main(
+    census: Path = FILE,
+    foyers: Path = POPULATIONS / "fr-foyers-2019",
+    types: Path = POPULATIONS / "fr-types-2019" / "inputs",
+) -> None:
+    source = download(URL, census)
     persons = read_persons(source.path)
     counted = tax_households(persons)
     target = foyers / "census_2020.csv"
     pa_csv.write_csv(counted, target, pa_csv.WriteOptions(quoting_style="none"))
     print(f"{counted.num_rows} types of tax households written to {target}")
-    counted = homes(source.path, persons)
+    counted, tables = homes(source.path, persons)
+    types.mkdir(parents=True, exist_ok=True)
     pq.write_table(counted, types / HOMES_FILE, compression="zstd")
-    print(f"{counted.num_rows} types of homes written to {types / HOMES_FILE}")
+    for name, table in tables.items():
+        pa_csv.write_csv(table, types / f"{name}.csv", pa_csv.WriteOptions(quoting_style="needed"))
+    print(f"{counted.num_rows} types of homes and {len(tables)} tables written to {types}")
     print(f"SHA-256 of the census: {source.sha256}")
 
 
 if __name__ == "__main__":
-    main(*map(Path, sys.argv[1:3]))
+    main(*map(Path, sys.argv[1:4]))

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""Say which homes are entitled to an aid under an income ceiling: their reference tax income.
+"""Say which homes are entitled to the energy voucher: their reference tax income and tax units.
 
 No open file gives the reference tax income of a home with the persons who live there. So:
 
@@ -11,17 +11,16 @@ No open file gives the reference tax income of a home with the persons who live 
 3. in a kind of home, the declared and the disposable incomes rank the homes in the same order. So each
    declared income has its tenth of standard of living;
 4. the tax income of the contract holder is a part of the declared income of the home, brought from 2019
-   to 2023: the income that gives the voucher of 2025;
-5. the aid to buy a car reads the income of the whole home, divided by its tax parts.
+   to 2023: the income that gives the voucher of 2025.
 
-``fr_types_2019.py`` and ``fr_households_2019.py`` take their columns ``tax_income``, ``tax_units`` and
-``tax_income_per_part`` from here, and ``validation/energy_voucher_2021/`` the homes of the campaign of
-2021. The assumptions are in ``Choices``.
+``fr_types_2019.py`` and ``fr_households_2019.py`` take their columns ``tax_income`` and ``tax_units``
+from here, and ``validation/energy_voucher_2021/`` the homes of the campaign of 2021. The assumptions are
+in ``Choices``.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Sequence
 from functools import cache
 from statistics import NormalDist
 from typing import NamedTuple
@@ -37,7 +36,6 @@ from reformlab.data.weights import WEIGHT_COLUMN
 from reformlab.templates.energy_voucher import CEILINGS, TAX_INCOME, TAX_UNITS
 
 FOLDER = POPULATIONS / "fr-types-2019"
-TAX_INCOME_PER_PART = "tax_income_per_part"  # EUR per year, all the tax households of the home together
 Columns = dict[str, np.ndarray]
 
 
@@ -74,8 +72,6 @@ def incomes_between(limits: np.ndarray) -> np.ndarray:
 # cells of 10 EUR, to within 20,000 households and 1.3 million EUR. See design/lot-10.md
 STEP = 250
 LIMITS = limits_every(STEP)
-RARE = 1e-4  # a smaller share of the homes of a tenth is left to the others
-HEAVIEST = 0.05  # the most that a line can hold of the households alike
 # The sizes that the scale tells apart, with the units taken for each: 1, between 1 and 2, 2 or more
 UNITS = np.array([1.0, 1.5, 2.1])
 
@@ -233,23 +229,6 @@ def _tax_units(persons: np.ndarray) -> np.ndarray:
     return np.where(persons == 1, 1.0, 1.5 + 0.3 * (persons - 2))
 
 
-def tax_parts(lines: Columns) -> np.ndarray:
-    """Return the tax parts of all the tax households of each home, together.
-
-    An adult has 1 part, a child 0.5, or 1 from the third one, and a parent who lives alone 0.5 more. The
-    other tax households of a home are adults without a child: the children go with the reference person.
-    A spouse is counted when a couple makes one declaration, or when two persons of a declaration work or
-    have a pension. For 6 homes in 100, the census does not tell if there is a spouse or one more child.
-    """
-    declared, one = lines["persons_declared"], lines["tax_households"] == 1
-    couple = np.isin(lines["family"], ("couple", "couple with children"))
-    adults = 1 + (declared > 1) * ((couple & one) | (lines["earners_declared"] == 2))
-    children = declared - adults
-    alone = (lines["family"] == "one parent") & (children > 0)
-    parts = adults + 0.5 * children + 0.5 * np.maximum(children - 2, 0) + 0.5 * alone
-    return np.asarray(parts + lines["tax_households"] - 1)
-
-
 def homes_by_tax_income(
     choices: Choices = Choices(), by: np.ndarray | None = None, limits: np.ndarray = LIMITS
 ) -> np.ndarray:
@@ -303,36 +282,6 @@ def homes_by_tax_income(
     return counted.reshape(shape) / len(versions)
 
 
-def split_by_tax_income(types: pa.Table, choices: Choices = Choices()) -> pa.Table:
-    """Split each type of household between the tax incomes and sizes of the homes of its tenth.
-
-    The number of households of a type does not change, nor what they burn. Two types of the same tenth
-    get the same shares: no open file says more.
-    """
-    homes = homes_by_tax_income(choices)[0]
-    shares = homes / homes.sum(axis=(1, 2), keepdims=True)
-    tenth = types["income_decile"].to_numpy() - 1
-    row, size, cell = np.nonzero(shares[tenth] > RARE)
-    part = shares[tenth[row], size, cell]
-    part /= np.bincount(row, part)[row]
-    # In tenths of a household, for a file five times smaller. The heaviest line gets what is left
-    whole = types[WEIGHT_COLUMN].to_numpy()
-    weights = np.round(whole[row] * part, 1)
-    row, size, cell, weights = (column[weights > 0] for column in (row, size, cell, weights))
-    heaviest = np.lexsort((-weights, row))[np.unique(row, return_index=True)[1]]
-    weights[heaviest] += whole - np.bincount(row, weights)
-
-    split = _set(types.take(row), {"household_id": np.arange(1, len(row) + 1), WEIGHT_COLUMN: weights})
-    return _with_columns(split, size, cell)
-
-
-def _set(table: pa.Table, columns: Columns) -> pa.Table:
-    """Return the table with new values in some of its columns."""
-    for name, values in columns.items():
-        table = table.set_column(table.column_names.index(name), name, pa.array(values))
-    return table
-
-
 def draw_tax_income(households: pa.Table, seed: int, choices: Choices = Choices()) -> pa.Table:
     """Give each household the tax income and size of one home like it, drawn at random.
 
@@ -365,76 +314,18 @@ def draw_tax_income(households: pa.Table, seed: int, choices: Choices = Choices(
     return _with_columns(households, size_drawn, cell)
 
 
-def with_tax_income_per_part(table: pa.Table, alike: Sequence[str]) -> pa.Table:
-    """Add the reference tax income of the whole home by tax part, which decides the aid to buy a car.
-
-    The rows with the same values in the columns ``alike`` get together the incomes of all the homes of their
-    tenth, in the order of their ``tax_income`` by tax unit. A row with more than 5 % of these households is
-    cut into equal ones: the change is then smooth when a ceiling moves. The rest is that of ``Choices()``:
-    the range is written in the decision that reads the column.
-    """
-    group = np.unique([table[name].to_pylist() for name in alike], axis=1, return_inverse=True)[1].ravel()
-    weights = table[WEIGHT_COLUMN].to_numpy()
-    pieces = np.ceil(weights / (HEAVIEST * np.bincount(group, weights)[group])).astype(np.int64)
-    if pieces.max() > 1:
-        each = np.floor(weights / pieces * 10) / 10  # in tenths of a household. The first one gets the rest
-        first = np.cumsum(pieces) - pieces
-        row = np.repeat(np.arange(len(pieces)), pieces)
-        weights, group, table = each[row], group[row], table.take(row)
-        weights[first] += table[WEIGHT_COLUMN].to_numpy()[first] - each * pieces
-        table = _set(table, {"household_id": np.arange(1, len(row) + 1), WEIGHT_COLUMN: weights})
-
-    # The place of each row in its group, from 0 to 1: a point of the share that its weight takes
-    rows = np.lexsort((table[TAX_INCOME].to_numpy() / table[TAX_UNITS].to_numpy(), group))
-    in_order, group = weights[rows], group[rows]
-    before = np.cumsum(in_order) - in_order
-    place = before - before[np.searchsorted(group, group)] + in_order * _far_apart(group)
-    place /= np.bincount(group, in_order)[group]
-    by_part, tenth = np.empty(len(rows)), table["income_decile"].to_numpy()[rows]
-    for number, (below, limits) in enumerate(homes_below(), start=1):
-        by_part[rows[tenth == number]] = np.interp(place[tenth == number], below, limits)
-    return table.append_column(TAX_INCOME_PER_PART, pa.array(np.ceil(by_part)))
-
-
-def homes_below() -> Iterator[tuple[np.ndarray, np.ndarray]]:
-    """Give, for each tenth, the share of the homes below some incomes by tax part, and these incomes.
-
-    Homes are even in a cell of declared income. So the share is a straight line between two limits of cells.
-    """
-    lines, incomes = census(), spread()
-    rate = np.round(Choices().taxed * lines["consumption_units"] / tax_parts(lines), 9)
-    alike, line = np.unique([incomes.kind, rate], axis=1, return_inverse=True)
-    kind = alike[0].astype(np.int64)
-    limits = incomes.limits * growth(incomes.limits) * alike[1][:, None]
-    homes = np.bincount(line.ravel(), lines["homes"])[:, None] * incomes.declared[kind]
-    by_euro, tenth = homes / np.diff(limits, axis=1), _tenths(Choices())[0][kind]
-    ends = np.r_[limits[:, :-1].ravel(), limits[:, 1:].ravel()]
-    order = np.argsort(ends)
-    ends = ends[order]
-    for number in range(10):
-        here = np.where(tenth == number, by_euro, 0).ravel()
-        slopes = np.cumsum(np.r_[here, -here][order])
-        below = np.r_[0, np.cumsum(slopes[:-1] * np.diff(ends))]
-        yield below / below[-1], ends
-
-
-def _far_apart(rank: np.ndarray) -> np.ndarray:
-    """Return numbers from 0 to 1 that put rows of close ranks far apart: multiples of the golden ratio."""
-    return np.asarray(rank * (5**0.5 - 1) / 2 % 1)
-
-
 def _with_columns(table: pa.Table, size: np.ndarray, cell: np.ndarray) -> pa.Table:
     """Add ``tax_income`` and ``tax_units``, given the size and the cell of income of each row.
 
     The households of a cell are spread evenly between its limits: all in the middle, they would gain or
-    lose a voucher together, and a ceiling raised by 100 EUR would often change nothing. Similar rows,
-    which follow each other, are put far apart.
+    lose a voucher together, and a ceiling raised by 100 EUR would often change nothing. The multiples of
+    the golden ratio give their order, so that similar rows, which follow each other, are far apart.
     """
     group = size * len(LIMITS) + cell
     rows = np.argsort(group, kind="stable")
     group = group[rows]
     first = np.searchsorted(group, group)
-    rows = rows[np.lexsort((_far_apart(np.arange(len(rows)) - first), group))]
+    rows = rows[np.lexsort(((np.arange(len(rows)) - first) * (5**0.5 - 1) / 2 % 1, group))]
     weights = table[WEIGHT_COLUMN].to_numpy()[rows]
     before = np.r_[0, np.cumsum(weights)]
     last = np.searchsorted(group, group, side="right")
