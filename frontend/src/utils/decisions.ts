@@ -92,21 +92,26 @@ const aboutText = (decision: Decision): string => [
 
 /**
  * The aid of the server, once for each decision that has a price or an aid to change: this is what the list of policies
- * shows. The values of its example are kept for the decision that they are about.
+ * shows. The values of its example are kept for the decision that they are about. A decision with several examples shows
+ * each one as well, under its own name.
  */
 export function withAids(templates: Template[], decisions: Decision[], populationId: string): Template[] {
-  const start = (id: string) => templates.find(({ type, default_policy }) => type === PURCHASE_AID && default_policy.decision === id);
   return templates.flatMap((template) => {
     if (template.type !== PURCHASE_AID) return [template];
     if (template !== templates.find(({ type }) => type === PURCHASE_AID)) return [];
-    return eachDecision(decisions, populationId).map((decision): Template => ({
-      ...template,
-      id: `aid-${decision.id}`,
-      name: aidName(decision.name),
-      description: both(() => aboutText(decision)),
-      default_policy: { rate_schedule: {}, decision: decision.id, changes: start(decision.id)?.default_policy.changes ?? {} },
-      decision,
-    }));
+    return eachDecision(decisions, populationId).flatMap((decision): Template[] => {
+      const examples = templates.filter(({ type, default_policy }) => type === PURCHASE_AID && default_policy.decision === decision.id);
+      const changes = examples.length === 1 ? examples[0].default_policy.changes : {};
+      const aid: Template = {
+        ...template,
+        id: `aid-${decision.id}`,
+        name: aidName(decision.name),
+        description: both(() => aboutText(decision)),
+        default_policy: { rate_schedule: {}, decision: decision.id, changes },
+        decision,
+      };
+      return [aid, ...(examples.length > 1 ? examples.map((example) => ({ ...example, decision })) : [])];
+    });
   });
 }
 
@@ -161,12 +166,15 @@ export const signOf = ({ unit }: Pick<InvestmentParameter, "unit">, percent_of: 
 export const amountBehind = (name: string | undefined, decision: Decision): InvestmentParameter | undefined =>
   changeable(decision).find((parameter) => parameter.name === name && signOf(parameter, parameter.percent_of ?? null) !== null);
 
+/** "MWh cumac", from "MWh cumac, par catégorie de revenu": each group is named beside its number. */
+export const unitText = ({ unit }: InvestmentParameter): string => say(unit).replace(/, (by|par|selon) [^,]*$/, "");
+
 /** "1 000 €", "30 % de Prix de 3 kWc" or "10 000 km" for one number. */
 function numberText(number: number | null, parameter: InvestmentParameter, percent_of: string | null): string {
   if (number === null) return "?";
   const sign = signOf(parameter, percent_of);
   if (sign === "€") return formatRate(number);
-  return sign === "%" ? t.percent(formatExact(number)) : `${formatExact(number)}\u00a0${say(parameter.unit)}`;
+  return sign === "%" ? t.percent(formatExact(number)) : `${formatExact(number)}\u00a0${unitText(parameter)}`;
 }
 
 /** An amount in words: for all, by tenth, or for each group. */
@@ -185,9 +193,13 @@ export function amountText(parameter: InvestmentParameter, { value, by, percent_
 export const wordsBy = (by: string | undefined, decision: Decision | undefined): Decision["words"] =>
   decision?.columns[by ?? ""] ?? decision?.words ?? {};
 
-/** Whether an amount is given by groups that this population does not have. Those that the decision makes are its own. */
-export function hasOtherGroups({ value, by }: Amount, { classes }: Decision, { columns }: GroupColumnsResponse): boolean {
-  if (!by || by in classes || value === null || typeof value !== "object") return false;
+/**
+ * Whether these changes give an amount by groups that this population does not have. Those that the decision makes are
+ * its own, and those of today's value are for the households that choose: the server has checked them.
+ */
+export function hasOtherGroups(parameter: InvestmentParameter, changes: AidChanges, { classes }: Decision, { columns }: GroupColumnsResponse): boolean {
+  const { value, by } = amountIn(parameter, changes);
+  if (!by || by === parameter.by || by in classes || value === null || typeof value !== "object") return false;
   const found = columns.find(({ name }) => name === by);
   return !found || found.values.some((one) => !(String(one) in value));
 }
@@ -203,6 +215,12 @@ export function aidText(policy: Policy, decision: Decision | undefined): string[
     amountText(parameter, amountIn(parameter, {}), decision!),
   ));
 }
+
+/** Whether what an aid changes is too long for a title: more than one number, that no range sums up. */
+export const tooLongForATitle = (policy: Policy, decision: Decision | undefined): boolean => {
+  const changes = Object.values((policy.parameters.changes ?? {}) as AidChanges);
+  return aidGiven(policy, decision) === null && changes.flatMap((change) => numbersIn(isAmount(change) ? change.value : change)).length > 1;
+};
 
 /** "1 000 €", or "500 € à 1 000 €": how much this policy gives, when it only changes aid and always in the same unit. */
 export function aidGiven(policy: Policy, decision: Decision | undefined): string | null {

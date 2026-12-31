@@ -63,7 +63,7 @@ export function DecisionTable({ decision, changes, onChange }: DecisionTableProp
     <>
       <ValueInput label={label} parameter={parameter} amount={amountIn(parameter, changes)} decision={decision} columns={columnsOf(about)}
         onChange={(amount) => { onChange?.(withAmount(changes, parameter, amount)); }} {...more} />
-      {about && hasOtherGroups(amountIn(parameter, changes), decision, about) ? <p role="alert" className="text-amber-800">{t.decisions.otherGroups}</p> : null}
+      {about && hasOtherGroups(parameter, changes, decision, about) ? <p role="alert" className="text-amber-800">{t.decisions.otherGroups}</p> : null}
       {parameter.name in changes ? (
         <button type="button" className="mt-0.5 text-left text-blue-700 underline" aria-label={t.decisions.asToday(label)}
           onClick={() => { onChange?.(withAmount(changes, parameter, amountIn(parameter, {}))); }}>

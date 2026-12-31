@@ -10,6 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it } from "vitest";
 
 import type { Decision, Offer, WrittenDecision } from "@/api/types";
+import { say } from "@/language";
 import { loadScenario } from "@/utils/storage";
 import aidAnswers from "../fixtures/aid-answers.json";
 import aidRun from "../fixtures/aid-run.json";
@@ -216,6 +217,34 @@ it("two populations describe the same decision: the aid is for the one that says
   await click("Aid for a purchase");
   expect(main()).toHaveTextContent(why);
   expect(button("Add Aid: car")).toBeDisabled();
+});
+
+it("what if the State paid for heat pumps again? Each of the two answers is one click away, with its amounts", async () => {
+  await openApp("#policies");
+  await click("Aid for a purchase");
+  expect(button("Add Aid: heating system of houses on gas or oil")).toBeEnabled();
+  await click("Add Heat pumps: back to the aid before 11 December 2026");
+  const changes = (name: string) => (loadScenario()!.policies.find((policy) => say(policy.name) === name)!.parameters.changes);
+  const state_aid = { "very modest": 5000, modest: 4000, intermediate: 3000, higher: 0 };
+  expect(changes("Heat pumps: back to the aid before 11 December 2026"))
+    .toEqual({ state_aid, fixed_certificates: { "very modest": 0, modest: 0, intermediate: 0, higher: 0 } });
+  // Eight amounts are too many for a title
+  expect(screen.getByRole("banner")).not.toHaveTextContent("cumac");
+  await click("Remove Heat pumps: back to the aid before 11 December 2026");
+  await click("Add Heat pumps: the State pays again");
+  expect(changes("Heat pumps: the State pays again")).toEqual({ state_aid });
+
+  // The prices are only for homes on gas or oil: that the population has others prevents nothing
+  const values = ["district", "electricity", "gas", "oil"];
+  const heating = { name: "heating", meaning: text("Heating energy"), values, labels: Object.fromEntries(values.map((one) => [one, text(one)])) };
+  answer({ "GET /api/runs/group-columns?population_id=fr-types-2019": { rows: 200_000, columns: [heating] } });
+  await chooseTypes();
+  await click(/^Step 1/);
+  await waitFor(() => { expect(screen.getByLabelText("The same for all or not: Price of an air to water heat pump, work included")).toHaveTextContent("by heating energy"); });
+  expect(main()).not.toHaveTextContent("does not have these groups");
+  await click(/^Step 3/);
+  expect(main()).not.toHaveTextContent("depends on groups");
+  expect(button("Run the simulation")).toBeEnabled();
 });
 
 it("step 1 opens the window to write a decision, once", async () => {
