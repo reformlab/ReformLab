@@ -92,6 +92,7 @@ class Built:
             tables=self.tables,
             closeness=closeness(self.tables),
             pairs=self.pairs if self.tables else (),
+            names={name: words for name, words in about.named.items() if self.tables},
         )
         folder.mkdir(parents=True, exist_ok=True)
         write_numbered(folder / DATA_FILE, self.table)

@@ -136,6 +136,7 @@ class Recipe:
 
     ``tables``: each line of the tables next to what the households give, ``closeness``: how many are close
     (``pipeline/compare.py``), and ``pairs``: how it is known that two columns go together.
+    ``names`` gives the words for the columns that the author named.
     """
 
     id: str
@@ -153,6 +154,7 @@ class Recipe:
     tables: Sequence[Any] = ()
     closeness: Sequence[Any] = ()
     pairs: Sequence[Any] = ()
+    names: Mapping[str, Text] = field(default_factory=dict)
 
 
 def split_by_shares(
@@ -287,7 +289,7 @@ def write_recipe(folder: Path, recipe: Recipe, data_file: str) -> None:
         for name in ("policy", "ours"):
             if not shown[name]:
                 del shown[name]
-    for name in ("energy_voucher", "tables", "closeness", "pairs"):
+    for name in ("energy_voucher", "tables", "closeness", "pairs", "names"):
         if not content[name]:
             del content[name]
     content["output"] = output_of(path, table)

@@ -666,6 +666,7 @@ class PopulationDetailResponse(PopulationLibraryItem):
     tables: list[ComparedTable] = []
     closeness: list[Closeness] = []
     pairs: list[LinkedPair] = []
+    names: dict[str, Text] = {}  # the words for its columns
 
 
 class TableColumn(BaseModel):

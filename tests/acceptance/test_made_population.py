@@ -104,6 +104,9 @@ def test_a_population_kept_answers_a_policy_with_the_range_of_its_own_numbers(
     listed = {one["id"]: one for one in api.get("/api/populations").json()["populations"]}[made["id"]]
     assert (listed["origin"], listed["can_be_changed"], listed["years"]) == ("uploaded", True, [2024])
     assert api.get(f"/api/populations/{made['id']}").json()["tables"] == made["tables"]
+    groups = api.get("/api/runs/group-columns", params={"population_id": made["id"]}).json()["columns"]
+    called = {one["name"]: one["meaning"]["en"] for one in groups}
+    assert called["heating"] == "Heating" and called["persons"] == "Persons in the home"
 
     policy = {"rate_schedule": {"2024": 100.0}, "covered_categories": ["transport_fuel"]}
     request = {"policy": policy, "template_name": "carbon-tax-flat-no-redistribution", "compare_with": "none"}

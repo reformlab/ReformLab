@@ -91,7 +91,7 @@ def about_run(
     from reformlab.data.weights import tenths_by, unit_of
     from reformlab.indicators import group_columns
     from reformlab.investment import recorded_investment
-    from reformlab.orchestrator.panel import PanelOutput, meaning
+    from reformlab.orchestrator.panel import PanelOutput, called
     from reformlab.templates.current_law import comparison_point, current_law_rate
     from reformlab.templates.household_policies import POLICIES
     from reformlab.templates.purchase_aid import AID_RECEIVED, PAYERS
@@ -119,7 +119,7 @@ def about_run(
         "unit": unit_of(columns),
         "tenths_by": tenths_by(columns),
         "group_columns": [
-            {"name": name, "meaning": meaning(name), "labels": recipe.get("values", {}).get(name, {})}
+            {"name": name, "meaning": called(name, recipe), "labels": recipe.get("values", {}).get(name, {})}
             for name in group_columns(table.schema)
         ],
         "keep": "groups" if result.panel_output is None else "households",

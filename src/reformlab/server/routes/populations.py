@@ -17,7 +17,7 @@ from pydantic import ValidationError
 from reformlab.computation.exceptions import ApiMappingError
 from reformlab.computation.types import PopulationData
 from reformlab.data.weights import WEIGHT_COLUMN, Unit, household_weights, unit_of, weighted_quantile
-from reformlab.orchestrator.panel import meaning
+from reformlab.orchestrator.panel import called
 from reformlab.population.library import BUILD_AGAIN, RECIPE_FILE, Population, PopulationLibrary
 from reformlab.population.table import PopulationError, columns_by_name, columns_for, extension_of, read_table
 from reformlab.server.dependencies import get_adapter, get_population_library
@@ -152,7 +152,7 @@ def preview_population(
         rows=table.slice(offset, limit).to_pylist(),
         columns=[
             PopulationPreviewColumnInfo(
-                name=name, type=_type_name(column.type), description=_about(name, names)
+                name=name, type=_type_name(column.type), description=_about(name, names, population)
             )
             for name, column in zip(names, table.columns, strict=True)
         ],
@@ -253,11 +253,11 @@ def _check_columns(table: pa.Table, *names: str) -> None:
             )
 
 
-def _about(name: str, names: list[str]) -> Text | None:
+def _about(name: str, names: list[str], population: Population) -> Text | None:
     """Say what a column of a table with these names is, with its unit for one that the simulation reads."""
     column = columns_by_name(names).get(name)
     if column is None:
-        return meaning(name)
+        return called(name, population.recipe)
     label, unit = column.label, column.unit
     return Text(f"{label.en}, {unit.en}", f"{label.fr}, {unit.fr}") if unit else label
 
