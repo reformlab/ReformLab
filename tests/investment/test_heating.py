@@ -6,11 +6,13 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pyarrow as pa
+import pyarrow.compute as pc
 import pytest
 
 from reformlab.interfaces.api import load_population
@@ -152,6 +154,37 @@ def test_a_house_that_took_an_option_burns_what_goes_with_it(heating: Decision, 
     assert in_2024 == pytest.approx(1 - 0.0407 * (1 - kept * 0.84 / 1.06), rel=1e-9)
     last = burnt[2030]["energy_natural_gas"]
     assert last[at].min() > (1 - 0.0407) ** 7 and set(np.delete(last, at)) == {1.0}
+
+
+def test_houses_followed_as_one_choose_almost_as_if_alone(
+    heating: Decision, homes: pa.Table, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Their bill is that of houses within 10 % of them, some of which weigh a thousand times more."""
+    drawn, years = np.random.default_rng(1), range(2023, 2026)
+    many = homes.take(np.tile(np.arange(homes.num_rows), 100))
+    of_each = {
+        "household_id": np.arange(many.num_rows),
+        "household_weight": 10 ** drawn.uniform(0, 3, many.num_rows),
+        "energy_natural_gas": many["energy_natural_gas"].to_numpy() * drawn.lognormal(0, 0.5, many.num_rows),
+        "income": many["income"].to_numpy() * drawn.lognormal(0, 0.1, many.num_rows),
+    }
+    for name, amounts in of_each.items():
+        many = many.set_column(many.column_names.index(name), name, pa.array(amounts))
+    taxed = (current_law(years, 200.0),)
+
+    def results() -> tuple[int, list[np.ndarray]]:
+        run = InvestmentRun((replace(heating, variants=()),), many, taxed, years)
+        rows = run.choices().filter((pc.field("option") == "gas") & (pc.field("year") == 2025))
+        in_all, *by_tenth = rows["after"].to_pylist()
+        burnt = run._scale(run._central, "policies", 2025)["energy_natural_gas"]
+        return int(run._central[2025, 0].kind.max()), [np.array(one) for one in (in_all, by_tenth, burnt)]
+
+    kinds, together = results()
+    monkeypatch.setattr("reformlab.investment.run._about", lambda amounts: amounts)
+    every_house, alone = results()
+    assert kinds < 0.8 * every_house
+    for found, exact, gap in zip(together, alone, (1e-5, 1e-4, 2e-3), strict=True):
+        np.testing.assert_allclose(found, exact, rtol=gap)
 
 
 def _free_electricity(data: dict[str, Any]) -> None:

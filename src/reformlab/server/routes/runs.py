@@ -26,7 +26,6 @@ from reformlab.server.dependencies import (
 from reformlab.server.models import (
     GroupColumn,
     GroupColumnsResponse,
-    MemoryCheckRequest,
     MemoryCheckResponse,
     OptionCost,
     OptionItem,
@@ -507,10 +506,11 @@ async def group_columns(population_id: str) -> GroupColumnsResponse:
 
 
 @router.post("/memory-check", response_model=MemoryCheckResponse)
-async def memory_check(body: MemoryCheckRequest) -> MemoryCheckResponse:
-    """Pre-flight memory estimation for a simulation configuration."""
+async def memory_check(body: RunRequest) -> MemoryCheckResponse:
+    """Say whether a run would need more memory than the server has. Nothing is simulated."""
     from reformlab.interfaces.api import ScenarioConfig, check_memory_requirements
     from reformlab.population.table import PopulationError
+    from reformlab.templates.purchase_aid import changes_by_decision
 
     # Resolve population path from population_id so memory estimate uses
     # the actual row count instead of the 100k default.
@@ -533,7 +533,9 @@ async def memory_check(body: MemoryCheckRequest) -> MemoryCheckResponse:
         population_path=population_path,
     )
 
-    result = check_memory_requirements(scenario_config)
+    policy_set = _requested_policy_set(body)
+    aid = changes_by_decision(config.policy for config in policy_set.policies) if policy_set else {}
+    result = check_memory_requirements(scenario_config, households_choose=bool(body.decisions or aid))
 
     return MemoryCheckResponse(
         should_warn=result.should_warn,

@@ -203,7 +203,7 @@ class Model:
         self.weight = households.weight
         # The class of each household before the policies: they can move its limits
         self._classes = households.only({name for decision in decisions for name in decision.classes})
-        self.start = households.with_words(item for option in options for item in option.sets.items())
+        self.start = households
         for decision in decisions:
             if decision.owned:
                 with named(decision):

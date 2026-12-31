@@ -163,12 +163,6 @@ class RunRequest(BaseModel):
         return self
 
 
-class MemoryCheckRequest(BaseModel):
-    start_year: int
-    end_year: int
-    population_id: str | None = None
-
-
 # Tenths of households ("decile"), a column of the results, or several to cross them, each once
 GroupBy = Annotated[
     list[str],

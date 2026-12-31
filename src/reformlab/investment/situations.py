@@ -84,8 +84,12 @@ class Situations:
 
     def values(self, column: str) -> tuple[np.ndarray, np.ndarray]:
         """Return the different values of a column, and which one each row has."""
-        found, which = np.unique(self.columns[column], return_inverse=True)
-        return self.words[column][found] if column in self.words else found, which
+        held = self.columns[column]
+        if held.dtype.kind == "f":
+            return np.unique(held, return_inverse=True)
+        there = np.bincount(held) > 0  # ten times faster for positions, and for tenths
+        found = np.flatnonzero(there)
+        return self.words[column][found] if column in self.words else found, (np.cumsum(there) - 1)[held]
 
     def with_chance(self, factor: np.ndarray) -> Situations:
         """Multiply the chance of each row. Those without a chance any more go away."""
@@ -123,11 +127,16 @@ def alike(columns: Sequence[np.ndarray]) -> tuple[np.ndarray, np.ndarray]:
 
     Returns the first row of each group, and the group of each row.
     """
-    group = np.zeros(len(columns[0]), dtype=np.int64)
+    group, size = np.zeros(len(columns[0]), dtype=np.int64), 1
     for column in columns:
-        values = np.unique(column, return_inverse=True)[1]
-        group = np.unique(group * (values.max(initial=0) + 1) + values, return_inverse=True)[1]
-    return np.unique(group, return_index=True)[1], group
+        # What is not an amount is already a position, from 0 on
+        values = np.unique(column, return_inverse=True)[1] if column.dtype.kind == "f" else column
+        count = int(values.max(initial=0)) + 1
+        if size * count > np.iinfo(np.int64).max:
+            group = np.unique(group, return_inverse=True)[1]
+            size = int(group.max(initial=0)) + 1
+        group, size = group * count + values, size * count
+    return np.unique(group, return_index=True, return_inverse=True)[1:]
 
 
 def joined(parts: Sequence[Situations]) -> Situations:

@@ -83,7 +83,9 @@ class MemoryCheckResult:
     message: Written
 
 
-def check_memory_requirements(scenario: ScenarioConfig) -> MemoryCheckResult:
+def check_memory_requirements(
+    scenario: ScenarioConfig, households_choose: bool = False
+) -> MemoryCheckResult:
     """Say whether a run may need more memory than the machine has."""
     from reformlab.governance.memory import estimate_memory_usage
     from reformlab.interfaces.errors import MemoryWarning
@@ -94,6 +96,7 @@ def check_memory_requirements(scenario: ScenarioConfig) -> MemoryCheckResult:
     estimate = estimate_memory_usage(
         _estimate_population_size(scenario.population_path),
         scenario.end_year - scenario.start_year + 1,
+        households_choose,
     )
     return MemoryCheckResult(
         should_warn=estimate.exceeds_threshold,

@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import shutil
 from collections.abc import Callable, Iterator
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -243,7 +244,7 @@ def test_a_run_is_rebuilt_from_its_manifest(decisions: tuple[Decision, ...], pop
     run = _run(decisions, population, 100.0)
     recorded = recorded_investment([run.entry])
     assert recorded is not None
-    again = recorded_run(recorded, population, run.policies, run.years)
+    again = recorded_run(recorded, population, run.policies, run.years, run.reference)
     assert again.entry == run.entry
     assert recorded_investment([]) is None
 

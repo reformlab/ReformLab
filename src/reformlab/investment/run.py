@@ -171,6 +171,7 @@ Outcome = Mapping[tuple[int, int], OfAYear]
 class Figures:
     """What the results take from the result, then from each documented variant of a decision."""
 
+    variant: Variant
     shares: Mapping[tuple[int, str], tuple[float, float]]
     """Each share to follow, by year and name: with the policies, then under the law."""
     added: AddedByYear
@@ -392,6 +393,7 @@ class InvestmentRun:
         """The figures of the result, then of each variant. This is the long part of a run."""
         return [
             Figures(
+                variant,
                 {
                     (year, name): (share, one.law.shares[name])
                     for (year, _), one in outcome.items()
@@ -402,7 +404,7 @@ class InvestmentRun:
                     for (year, _), of in outcome.items()
                     for market, one in of.added.items()
                 },
-                {year: replace(of[0], variant=variant) for year, of in self._effects(outcome).items()},
+                {year: replace(one, variant=variant) for year, (one,) in self._effects(outcome).items()},
                 {when: one.chosen for when, one in outcome.items()},
             )
             for variant, outcome in chain([(CENTRAL, self._central)], self._variants())
@@ -545,8 +547,9 @@ class InvestmentRun:
         ``before`` and ``after`` are about the same households, those who have to choose under the law, and
         ``effect`` is the difference. ``more`` is how many more take the option in the year: it also counts
         those who have to choose, or have not, because of the policies of the years and the decisions before.
-        ``_lowest`` and ``_highest`` are the range, with every documented variant of the decisions. Among the
-        tenths, group 0 stands for all households.
+        ``_lowest`` and ``_highest`` are the range, with every documented variant of the decisions, and
+        ``_lowest_with`` and ``_highest_with`` the variant that gives this end. Among the tenths, group 0
+        stands for all households.
 
         Raises:
             GroupingRefused: If the column ``by`` does not make groups.
@@ -556,6 +559,7 @@ class InvestmentRun:
         labels, asked = self._groupings[by][0], [*self._groupings].index(by)
         sizes = [len(names) for names, _ in self._groupings.values()]
         columns = slice(sum(sizes[:asked]), sum(sizes[: asked + 1]))
+        variants = [figures.variant.name for figures in self._figures]
         rows = []
         for year, i in sorted(self._central):
             for of_an_option in zip(*(one.chosen[year, i] for one in self._figures), strict=True):
@@ -579,6 +583,8 @@ class InvestmentRun:
                             "more": more[0, i],
                             "more_lowest": more[:, i].min(),
                             "more_highest": more[:, i].max(),
+                            "more_lowest_with": variants[more[:, i].argmin()],
+                            "more_highest_with": variants[more[:, i].argmax()],
                             "weight": deciders[0, i],
                         }
                     )
@@ -643,7 +649,9 @@ def _about(burnt: np.ndarray) -> np.ndarray:
     """Round amounts to two digits: those of households followed as one are within 10 % of each other.
 
     In a table of 200,000 households, each one burns its own amount. Followed one by one, they take ten times
-    the memory for the same results.
+    the memory. The results are the same when no choice reads this energy, as for cars. When one counts a
+    bill, as for heating, they are close: a total moves by less than 0.01 %, a tenth by 0.2 %, and the chance
+    of one household by up to 2 points (``tests/investment/test_heating.py``).
     """
     unit = 10.0 ** (np.floor(np.log10(np.where(burnt > 0, burnt, 1))) - 1)
     return np.asarray(np.round(burnt / unit) * unit)
@@ -652,7 +660,7 @@ def _about(burnt: np.ndarray) -> np.ndarray:
 def households_read(population: pa.Table, decisions: Sequence[Decision]) -> Situations:
     """Return what the choices read of each household: columns of the population, then those that they add.
 
-    What an option gives is a word: a column that it writes in holds words, even if all of them are numbers.
+    It also knows the words that options write. A column where one does holds words, even if all are numbers.
     """
     written = {column for decision in decisions for option in decision.options for column in option.sets}
     read: set[str] = set().union(*(decision.columns | decision.for_classes for decision in decisions))
@@ -672,7 +680,10 @@ def households_read(population: pa.Table, decisions: Sequence[Decision]) -> Situ
                 met = np.stack([who.met(households) for _, who in rules])
             classes = np.array([label for label, _ in rules])
             households = households.with_read({name: classes[met.argmax(axis=0)]})  # the first one met
-    return households.only({TENTH}.union(*(decision.columns for decision in decisions)))
+    given = [item for decision in decisions for option in decision.options for item in option.sets.items()]
+    owned = [decision.owned for decision in decisions if decision.owned]
+    given += [(one.column, thing) for one in owned for thing in one.states]
+    return households.only({TENTH}.union(*(decision.columns for decision in decisions))).with_words(given)
 
 
 def assumptions_of(

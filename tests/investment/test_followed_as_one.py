@@ -53,6 +53,22 @@ def test_a_limit_on_an_energy_never_cuts_households_followed_as_one(houses: pa.T
     assert ours == pytest.approx(0.1 * np.bincount(run._tenths, weight * under, 11)[1:])
 
 
+def test_a_household_that_stands_for_nobody_changes_nothing(houses: pa.Table) -> None:
+    """Only Python code can give a weight of 0. The choice counts a bill, so the gas of each household."""
+    weight = houses["household_weight"].to_numpy() * (np.arange(1000) % 7 > 0)
+    houses = houses.set_column(houses.column_names.index("household_weight"), "household_weight", [weight])
+    bill = {"prices": {"energy_natural_gas": "gas_price"}, "interest": "interest", "years": "life"}
+    pump = _purchase("pump", 10, **bill)
+    pump["values"] += [_value("gas_price", 1), _value("gas_left", 0, "kWh")]
+    pump["values"] += [_value("interest", 5, "%"), _value("life", 15, "years")]
+    pump["options"][1]["energy"] = {"energy_natural_gas": "gas_left"}
+    tables = houses, houses.filter(pa.array(weight > 0))
+    with_them, without = (_run(table, pump, pump={"aid": 300}).entry["value"]["aid"] for table in tables)
+    assert with_them[0]["cost"][0] > 0
+    for ours, theirs in zip(with_them, without, strict=True):
+        assert ours["cost"] == pytest.approx(theirs["cost"], rel=1e-9)
+
+
 def test_decisions_that_do_not_touch_each_other_give_the_same_together_and_alone(houses: pa.Table) -> None:
     varied = {"variants": [{"name": "keen", "label": "Keener", "source": "Made up", "set": {"reaction": -4}}]}
     pump, roof = _purchase("pump", 10, **varied), _purchase("roof", 20, **varied)

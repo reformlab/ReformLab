@@ -15,7 +15,14 @@ from reformlab.investment import InvestmentRun, assumptions_of, read_decision
 from reformlab.templates.current_law import current_law
 from reformlab.text import Refusal
 
-_HOMES = pa.table({"income": [10_000.0 * i for i in range(1, 11)], "household_weight": [100.0] * 10})
+_HOMES = pa.table(
+    {
+        "household_id": range(10),
+        "income": [10_000.0 * i for i in range(1, 11)],
+        "household_weight": [100.0] * 10,
+        "energy_natural_gas": [500.0] * 10,
+    }
+)
 _FIRST, _LAST = 2026, 2035
 
 
