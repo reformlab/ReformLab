@@ -209,14 +209,22 @@ Par ordre de valeur pour l'effort. « Fait » : dans B.
 - **Mesuré** : A, 1,3 s et 230 Mo ; 400 000 lignes, 5 s et 570 Mo ; B, 47 s et 1,4 Go, plus 14 s et 1,7 Go pour lire une fois le recensement. Loin des 5 Go.
 
 ## 9. L'écran et l'API
-**API** : `POST /api/populations/build` reçoit la description et les CSV, ou un ZIP. Réponse : la population avec sa recette, ou un refus avec `what`, `why`, `fix`. Assez rapide pour répondre tout de suite jusqu'à 100 000 lignes. Le serveur MCP appelle la même route.
+**Fait.** L'écran, l'API et l'assistant modifient le même objet : la description de ce document et ses tableaux. Rien n'est donc une impasse : ce que l'écran écrit se télécharge, se relit en ligne de commande, et revient à l'écran.
 
-**Écran** : un second onglet, « J'ai des tableaux », à côté de l'envoi d'un fichier.
+**API** : `POST /api/populations/build` reçoit la description et les CSV, ou un ZIP. Réponse : la population avec sa recette, chaque ligne de ses tableaux à côté de ce que donnent les ménages, ou un refus avec `what`, `why`, `fix`. `keep=false` essaie sans rien garder. Quatre autres routes donnent l'exemple, relisent des fichiers, les rendent en ZIP, et rendent ceux d'une population faite ici. L'assistant a `describe_population` et `make_population`, sur les mêmes fonctions.
 
-1. Combien de ménages ? On dépose les CSV ; un exemple complet se télécharge.
-2. L'outil range les caractéristiques et montre pour chacune ses tableaux. L'utilisateur peut changer l'ordre : c'est le seul vrai choix.
-3. Une question par lien jamais vu qui compte : « Les ménages aisés se chauffent-ils plus au gaz ? » **Pas de lien, un peu, beaucoup, je ne sais pas.** « Je ne sais pas » garde la fourchette.
-4. La page de recette qui existe déjà, avec le tableau des liens et les règles.
+**Le serveur est public.** `server/making.py` lance donc la ligne de commande dans un autre processus, sans aucun réglage du serveur, dans un dossier à lui, effacé ensuite : 100 fichiers et 5 Mo au plus, 100 000 lignes, 25 secondes, 2 Go, une population à la fois. Un tableau ne se lit que dans ce dossier. Mesuré : 10 000 lignes, 0,5 s, et 0,8 s avec la fourchette ; 100 000 lignes, 1,1 s et 3,7 s.
+
+**La fourchette** : une fourchette écrite avec deux nombres, `[600, 800]`, refait la population à chaque bout (`ranges.py`). Une fourchette en mots n'est que montrée.
+
+**Écran**, « Fabriquer une population » : un exemple en un clic, ses propres tableaux, ou un fichier.
+1. Les tableaux se collent comme ils sont publiés. La page propose ce que contient chaque colonne, et dit en une phrase ce que le tableau donne : « Donne : surface, selon type de logement ». L'ordre des étapes se calcule.
+2. Combien de ménages : le total du premier tableau qui les compte, avec sa source.
+3. Les énergies : la moyenne de chaque groupe, un total à répartir, ou tant pour chaque voiture.
+4. Une ligne par lien que rien ne montre : aucun, un peu, beaucoup, ou l'inverse. 0,2 [0 ; 0,4] et 0,5 [0,3 ; 0,7] sont **nos valeurs de départ, sans source** : l'écran l'écrit comme hypothèse, et chacune se change.
+5. En haut, une phrase : « 38 des 38 chiffres des tableaux sont redonnés à 2 points près », puis chaque tableau ligne par ligne. Un tableau gardé de côté (`check`) ne fait pas les ménages : il les vérifie.
+
+**Ce que l'écran ne montre pas, et garde** : partir d'une enquête, `match`, `mix`, `rules`, `counted`, `partial`, `separately_by`, `mean_at_top`, `highest`, `threshold_by`. Il le dit, et nomme ceux qu'un fichier contient. Les commentaires du YAML, eux, sont perdus dès que l'écran change quelque chose.
 
 ## 10. Le changement de code
 Lignes estimées, avec les textes en deux langues.
@@ -241,7 +249,7 @@ Aucune dépendance nouvelle : PyYAML est déjà là.
 2. `fr-types-2019` par une description, à la place du script. La force 0,2 et sa fourchette arrivent ici : les résultats publiés changent, la page de comparaison aussi.
 3. `fr-households-2019` sur le recensement, avec étiquette, dépenses et patrimoine. Le fichier du recensement écrit par le lot 10 sert de départ.
 4. Le contrôle de chaque semaine.
-5. La route, puis l'écran.
+5. La route, puis l'écran : fait, voir le § 9.
 6. Revenu par métier, climat.
 
 **Fini quand**

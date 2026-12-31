@@ -46,13 +46,13 @@ export function Energies({ inputs, columns, onChange, onTable }: EnergiesProps) 
               {name}
               <button type="button" aria-label={t.maker.energy.remove(name)} onClick={() => { onChange(withoutAmount(inputs, column)); }}><Trash2 className="h-3.5 w-3.5 text-red-600" /></button>
             </legend>
-            <div className="grid gap-x-3 gap-y-1 sm:grid-cols-[12rem_minmax(0,1fr)]">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-x-3 gap-y-1 sm:grid-cols-[12rem_minmax(0,1fr)]">
               <p className="pt-1 font-medium text-slate-900">{t.maker.energy.who}</p>
               <Conditions condition={asLists(step.when)} columns={conditions.filter((one) => one.name !== column)} own={[]} label={name} empty={t.maker.energy.everybody}
                 onChange={(when) => { onChange(withAmount(inputs, column, { when }, columns)); }} />
             </div>
             {how === null ? <p>{t.maker.energy.asInFile} <code className="break-all">{JSON.stringify(step)}</code></p> : (
-              <div className="grid gap-x-3 gap-y-1 sm:grid-cols-[12rem_minmax(0,1fr)]">
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-x-3 gap-y-1 sm:grid-cols-[12rem_minmax(0,1fr)]">
                 <p className="pt-1 font-medium text-slate-900">{t.maker.energy.howMuch}</p>
                 <div className="flex flex-wrap items-center gap-2">
                   <Select aria-label={`${t.maker.energy.howMuch}${t.colon}${name}`} className="h-7 w-auto max-w-full text-xs" value={how}
