@@ -264,7 +264,10 @@ def test_a_mistake_is_refused_with_its_reason_before_anything_runs() -> None:
         "There is no parameter with this name": {"policies": [misspelt]},
         "`vary` cannot try 'taxe.rate_schedule'": {"vary": {"taxe.rate_schedule": [1]}},
         "library (fr-deciles-2017, ": {"population": "fr-2050"},
-        "2017' (fr-deciles-2017), or run without": {"investment_decisions": True},
+        "2017' (fr-deciles-2017), or run without": {
+            "population": "made-up-100",
+            "investment_decisions": True,
+        },
         "The table cannot be saved": {"save_table": "../../table"},
         "It has no argument 'compared_with'": {"compared_with": "none"},
         "start_year: Input should be a valid integer": {"start_year": "soon"},

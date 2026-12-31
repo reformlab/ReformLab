@@ -10,6 +10,7 @@ Every comparison between ReformLab and figures published by others, kept with it
 | Tomás et al. 2023: tax on diesel in Spain | A tax on a survey of real households, in another country: loss by tenth, revenue paid back, inequality | Yes | [Result](spain_diesel/result.md), checked by the same file, in `check.sh full` |
 | Sénat, report 140 of 2019-2020: French income tax cut of 2020 | A reform outside the environment, on tax households: cost, winners, gain by tenth, nine families | Yes, with OpenFisca | [Result](income_tax_2020/result.md), checked by `tests/computation/test_income_tax_reform.py`, in `check.sh full` |
 | DREES and Cour des comptes, 2022: French energy voucher of 2021 | An aid under ceilings of tax income: households entitled, cost, mean, bands of income, sizes, first tenths | Yes | [Result](energy_voucher_2021/result.md), checked by `tests/acceptance/test_open_studies.py` |
+| Institut des politiques publiques, June 2026, and SDES: bonus for electric cars in France, 2022 and 2024 | An aid to buy a car: what is sold without it, its mean, who buys under the median income and in flats. **The two checks are weak** | Yes, with the decision on cars of `fr-types-2019` | [Result](electric_cars_2022/result.md), checked by the same file |
 
 Each folder holds `study.py`, which says where the study and its data are, and `result.md`, which it writes. To do one again:
 
@@ -83,3 +84,18 @@ Not compared:
 
 - **The money by tenth**: we found no official figure.
 - **The rule in force since 2025.** The official figure, 4.2 million, counts the vouchers sent. Ours, 5.1 million, counts the households entitled. Since 2025 a part of them must ask for it. Only the mean voucher can be compared: 149.5 against 151.4 EUR.
+
+## Gaps of the aid to buy an electric car in France
+
+The two checks were chosen in `design/lot-10.md`, with tolerances of 5 points and 15 % written after rough trials. Both pass. Neither proves much, and no other one was looked for.
+
+- **Without the bonus of 2022, 17.8 % fewer electric cars, against 18.9 % published.** The reactions by tenth come from the same chapter as the published figure, so this mostly says that a model with two choices sums them up well. It does not say that they are right. With the reactions of another study, the fall is 7.7, 15.0 or 22.5 %: this is the range on screen.
+- **A mean bonus of 6,000 EUR, against 5,375: 12 % higher.** The bonus of 2022 had no income condition, and 27 % of the mean price is above its limit. So every car gets the most, and this check only finds the scale again. In real life, some cars got less or nothing. The scale comes from the trade press: the official text could not be opened.
+
+What the model misses, without a tolerance:
+
+- **Too few electric cars under the median income: 18.0 % of the aided cars of 2024, against 23.2 %.** So the cost of an aid under an income ceiling is too low, by about a fifth on this figure. Ours starts from the buyers of 2022, by tenth of standard of living. We count the 3,000 EUR more that the bonus of 2024 gave under the median, but not the scrapping aid, which was also for low incomes.
+- **This figure was wrong at first, 15.6 %.** The median of 15,400 EUR is for the incomes of 2022, and the population has those of 2023. It is now compared with the ceiling that followed, 16,300 EUR. We read it as the median of 2023, and no page we opened says so.
+- **Flats: 13.9 % of the new cars bought are electric, against 12.1 %. Houses: 20.1 %, against 20.7 %.** The model takes from the survey the effect of a flat at the same age, income, family and place. The raw gap between the two is wider than that.
+
+Not compared: the number of electric cars. For 2022 SDES counts 125,000 bought by households, and the institute 93,400.

@@ -156,7 +156,7 @@ Contrôle **en partie circulaire** : les sensibilités viennent du même chapitr
 
 | Manque | Source ouverte ? |
 |---|---|
-| Ventes de voitures neuves par CO2 **et** masse | Base de l'Agence européenne pour l'environnement : page ouverte, **données en panne le 30/12/2026** (503, deux essais), sans copie officielle trouvée. À réessayer d'abord : elle décide du lot |
+| Ventes de voitures neuves par CO2 **et** masse | Base de l'Agence européenne pour l'environnement : page ouverte, **service en panne les 30 et 31 décembre 2026, à réessayer** (503), sans copie officielle trouvée. Elle décide du lot 11 bis |
 | Ventes par CO2 **et** revenu | Rien trouvé. L'IPP utilise des données non publiques |
 | Prix, CO2, masse par modèle | Oui : ADEME Car Labelling, 3 604 modèles, licence ouverte |
 | Travaux par type, coût, aide | Oui : SDES 2024, tableau 7. Pompe air/eau : 64 800 gestes, 14 900 € de travaux, 3 600 € d'aide |
@@ -262,7 +262,7 @@ Fait, sauf `frontend/`. Voir 5.8 pour ce qui a changé en route.
 | `computation/openfisca_api_adapter.py` | Un aiguillage de plus. Table sans `tax_income` : refus avec quoi, pourquoi, comment |
 | `population/table.py` | `tax_income` (€ par an) et `tax_units` (UC), facultatives. L'une sans l'autre : refus |
 | `examples/populations/` | Script commun du recensement ; `fr_types_2019.py` et `fr_households_2019.py` l'utilisent |
-| `data/populations/fr-types-2019/` | Table refaite (168 284 lignes au lieu de 1 680), recette, sources, une table par variante comme `fr-foyers-2019` |
+| `data/populations/fr-types-2019/` | Table refaite (168 284 lignes au lieu de 1 680, puis 185 123 au lot 11), recette, sources, une table par variante comme `fr-foyers-2019` |
 | `server/routes/templates.py`, `categories.py`, `server/models.py` | `LIVE_READY_TYPES`, catégories |
 | `frontend/` : `typeConstants.ts`, `policyTypes.ts`, `naming.ts`, `effects.ts`, `api/types.ts` | Nouveau type, textes en deux langues, anciens types retirés |
 | `validation/energy_voucher_2021/` | L'étude 5.3, avec la règle du ménage, par **la même fonction** |
@@ -315,7 +315,7 @@ Le même défaut a été cherché ailleurs. Les cinq variantes de la fourchette 
 | **250 €, retenu** | **1,4 %** | **0,9 %** |
 | 125 € | 0,9 % | 0,4 % |
 
-La table a **168 284 lignes**. L'estimation de 107 352, donnée avant l'écriture, valait pour la règle de 2021 et les revenus de 2019 : avec le foyer du contrat et les revenus de 2023, il y a plus de cas différents. Elle pèse 0,7 Mo, et ses cinq variantes 3,6 Mo : c'était 0,3 et 1,6 avant de répartir les revenus dans chaque tranche.
+La table a **168 284 lignes** (185 123 depuis le lot 11, voir 5.9). L'estimation de 107 352, donnée avant l'écriture, valait pour la règle de 2021 et les revenus de 2019 : avec le foyer du contrat et les revenus de 2023, il y a plus de cas différents. Elle pèse 0,7 Mo, et ses cinq variantes 3,6 Mo : c'était 0,3 et 1,6 avant de répartir les revenus dans chaque tranche.
 
 | Temps mesuré, taxe et chèque, machine partagée | 1 an | 10 ans |
 |---|---|---|
@@ -351,13 +351,39 @@ L'État gagne 5,18 Md€ de plus qu'avec la loi : 5,95 de taxe, moins 0,76 de ch
 - Les plafonds et les montants valent pour toutes les années : seul le multiplicateur change d'une année à l'autre. Des plafonds par année demanderaient une autre forme de paramètre, à l'écran comme dans l'impôt sur le revenu.
 - Par voiture, logement ou chauffage, la réponse du serveur prévient de ne pas conclure sur ceux qui ont droit au chèque.
 
+### 5.9 Lot 11 : l'aide à l'achat d'une voiture (31 décembre 2026)
+
+Une décision, `data/populations/fr-types-2019/decisions/car.json`, une colonne, `tax_income_per_part`, et un juge, `validation/electric_cars_2022/`. Aucun nouveau type : la politique `purchase_aid` change les valeurs de la décision.
+
+**Deux marchés, neuf et occasion**, et non un choix entre les deux. Une aide ne change donc pas le nombre de voitures neuves. Selon l'IPP, 51 % des acheteurs que l'aide fait changer viennent de là : cette part n'est pas comptée, et l'écran le dit. Pour la compter, il faudrait un choix emboîté, où l'aide change le premier choix à travers le second.
+
+**La règle d'aujourd'hui**, lue sur des pages officielles le 31 décembre 2026 :
+
+| Terme | Valeur | Source |
+|---|---|---|
+| Bonus de l'État | Aucun depuis le 1er juillet 2025 | SDES, aides de 2024 |
+| Certificats par voiture | 49,1 MWh cumac | Fiche TRA-EQ-117, version A83-6, du 1er juin 2026 |
+| Coefficient | 9, ou 12 si la voiture et sa batterie sont européennes | service-public.gouv.fr F39188, vérifié le 20 novembre 2026, jusqu'au 31 août 2029 |
+| Plafond | 16 880 € par part : déciles 1 à 5 | Arrêté du 5 novembre 2026, en vigueur le 16 novembre |
+| Prix d'un certificat | 13 €/MWh cumac sous le plafond, 8 au-dessus | Ministère, communiqué du 26 novembre 2025 |
+
+Soit **5 745 € sous le plafond et 3 535 € au-dessus**. Aucune règle ne fixe ce montant : la fourchette va de 30 % de moins, ce que les fournisseurs avaient versé fin octobre 2026, à un tiers de plus, si toutes les voitures étaient européennes. Ce ne sont pas des dépenses de l'État.
+
+Le coefficient 15 ou 20 de ceux qui roulent beaucoup pour leur travail finit le 31 décembre 2026 : il n'est pas dans la décision. Pour 2027, aucun autre changement trouvé sur une page officielle. **À revoir avant de citer ces montants.**
+
+**Une part n'est pas une unité de consommation.** `tax_units` compte des unités ; le plafond de la voiture est par part. La nouvelle colonne les tire des personnes du recensement. Lire l'un pour l'autre donnerait 34 % des ménages sous le plafond au lieu de 44 %. Les revenus sont répartis dans chaque tranche : quand un plafond bouge de 500 à 2 000 €, la part des ménages change comme au recensement, à 1,6 point près.
+
+**Habiter un appartement** réduit les chances de choisir l'électrique, à revenu, âge, famille et lieu égaux [SDES, acheteurs de 2022]. Tout cet écart est attribué à la recharge, avec une fourchette qui descend à 0.
+
+Écarts avec les chiffres publiés, bons et mauvais : [`validation/README.md`](../validation/README.md).
+
 ## 6. L'ordre des lots
 
 | Lot | Contenu | Fini quand | Dépend de | Risque |
 |---|---|---|---|---|
 | **10** | Chèque énergie, loi en vigueur de chaque politique, ménage des types | Voir 5.7 | Lots 8 bis et 9 fusionnés | **Faible.** Écrit (5.8) |
-| **11** | `car_purchase` : aide à l'achat, revenu par part, montant saisi par l'utilisateur | Sans le bonus de 2022 : -18,9 % à 5 points près ; barème réel de 2022 : bonus moyen à 15 % de 5 375 €. Ne pas comparer les totaux : le SDES compte 125 000 électriques neuves, l'IPP 93 400 | 10. `investment.json` pour `fr-types-2019` (retire `fr-deciles-2017`) | **Moyen.** Sensibilités du simple au triple |
-| **11 bis** | Malus réel, CO2 et masse | Recette des ménages 2022 à 25 % de 101 M€ | Base européenne ouverte | **Fort.** Sans elle, **ne pas le faire** et l'écrire |
+| **11** | Aide à l'achat d'une voiture, revenu par part. Écrit (5.9), avec le type `purchase_aid` au lieu de `car_purchase` | Sans le bonus de 2022 : -18,9 % à 5 points près ; barème réel de 2022 : bonus moyen à 15 % de 5 375 €. Ne pas comparer les totaux : le SDES compte 125 000 électriques neuves, l'IPP 93 400 | 10. `investment.json` pour `fr-types-2019` (retire `fr-deciles-2017`) | **Moyen.** Sensibilités du simple au triple |
+| **11 bis** | Malus réel, CO2 et masse | Recette des ménages 2022 à 25 % de 101 M€ | Base européenne ouverte : service en panne les 30 et 31 décembre 2026, à réessayer | **Fort.** Sans elle, **ne pas le faire** : pas fait |
 | **12** | `renovation_aid`, à dossiers constants | Barème de 2024 : aide par dixième à 10 % du SDES, total à 10 % de 784,7 M€ | 10. Barème de 2024, à retrouver | **Moyen.** Règle instable |
 | **13** | Tronc complet : personnes, familles, foyers. OpenFisca par paquets | Impôt du lot 9 à l'identique de ses tolérances ; `fr-foyers-2019` retirée ; couverture D2 et D3 du chèque recalculée | 9, 10 | **Fort.** Le plus gros lot |
 | **14** | Prestations familiales, sauf ASF | AF, complément familial, rentrée : nombre et total à 10 % | 13 | **Faible** |

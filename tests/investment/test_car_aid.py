@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright 2026 Lucas Vivier
+"""The aid to buy an electric car, on the French households of ``fr-types-2019``: who gets it, who pays it."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pyarrow as pa
+import pyarrow.parquet as pq
+import pytest
+
+from reformlab.investment import Decision, InvestmentRun, load_decisions
+from reformlab.templates.current_law import current_law
+
+_FOLDER = Path(__file__).parents[2] / "data" / "populations" / "fr-types-2019"
+_UNDER, _ABOVE = "under the ceiling", "above the ceiling"
+_CEILING = 16_880  # EUR by tax part, of the incomes of 2024: order of 5 November 2026
+_OLD_CEILING = 16_300  # that of the State bonus from December 2024, read as the same rank of incomes in 2023
+# SDES, cars bought by households in 2022, https://www.statistiques.developpement-durable.gouv.fr/media/7186
+_NEW_CARS_OF_2022 = 733_859
+
+
+@pytest.fixture(scope="module")
+def car() -> Decision:
+    (decision,) = load_decisions(_FOLDER)
+    return decision
+
+
+@pytest.fixture(scope="module")
+def households() -> pa.Table:
+    return pq.read_table(_FOLDER / "data.parquet")
+
+
+def _value(car: Decision, name: str) -> Any:
+    return next(value["value"] for value in car.values if value["name"] == name)
+
+
+def _run(car: Decision, households: pa.Table, changes: Mapping[str, Any]) -> InvestmentRun:
+    return InvestmentRun((car,), households, (current_law((2026,)),), (2026,), changes={"car": changes})
+
+
+def _electric(run: InvestmentRun, by: str | None = None) -> dict[Any, dict[str, Any]]:
+    """Return the row of each group: a value of a column, or each tenth and 0 for all households."""
+    rows = (run.choices(by) if by else run.choices()).to_pylist()
+    return {row["group"]: row for row in rows if (row["way"], row["option"]) == ("new", "electric")}
+
+
+def test_the_aid_of_today_is_that_of_energy_suppliers(car: Decision) -> None:
+    """49.1 MWh cumac, 9 times, at 13 or 8 EUR: the amounts written for the user."""
+    given = _value(car, "certificates") * _value(car, "certificate_multiplier")
+    prices = _value(car, "certificate_price")
+    assert {name: round(given * price) for name, price in prices.items()} == {_UNDER: 5745, _ABOVE: 3535}
+    assert _value(car, "aid_ceiling") == _CEILING
+    assert set(_value(car, "state_aid").values()) == {0}
+
+
+def test_households_buy_as_many_new_cars_as_published(car: Decision, households: pa.Table) -> None:
+    bought = _electric(_run(car, households, {"aid_ceiling": _CEILING + 1}))[0]
+    assert bought["weight"] == pytest.approx(_NEW_CARS_OF_2022, rel=0.05)
+    assert bought["before"] == pytest.approx(0.3365, abs=0.002)
+
+
+def test_a_higher_ceiling_gives_more_electric_cars_to_those_between_the_two(
+    car: Decision, households: pa.Table
+) -> None:
+    """Nothing moves for the others, and nobody buys less."""
+    run = _run(car, households, {"aid_ceiling": 19_600})
+    electric = _electric(run)
+    income = households["tax_income_per_part"].to_numpy() * _value(car, "income_ratio")
+    weight, tenth = households["household_weight"].to_numpy(), households["income_decile"].to_numpy()
+    between = (income > _CEILING) & (income <= 19_600)
+    for group in range(1, 11):
+        here = tenth == group
+        concerned = weight[here & between].sum() / weight[here].sum()
+        effect = electric[group]["effect"]
+        if concerned < 0.0005:
+            assert effect == pytest.approx(0, abs=1e-4)
+        else:
+            # 2,210 EUR more: what one household gains is the same in a tenth, up to its dwelling and energy
+            assert 0 < effect / concerned < 0.10
+
+
+def test_a_flat_is_a_barrier_that_a_policy_can_remove(car: Decision, households: pa.Table) -> None:
+    electric = _electric(_run(car, households, {"flat_effect": {"flat": 0, "house": 0}}), "dwelling")
+    assert electric["house"]["effect"] == pytest.approx(0, abs=1e-9)
+    odds = [electric["flat"][when] / (1 - electric["flat"][when]) for when in ("before", "after")]
+    assert np.log(odds[1] / odds[0]) == pytest.approx(0.43, abs=0.02)
+
+
+def test_the_income_of_the_population_is_brought_to_the_year_of_the_ceiling(car: Decision) -> None:
+    assert _value(car, "income_ratio") == pytest.approx(_CEILING / _OLD_CEILING, abs=0.001)

@@ -1,0 +1,41 @@
+{
+  "without_the_bonus": {
+    "label": "2022, new electric cars of households without the bonus, change in %",
+    "value": -18.9,
+    "tolerance": 5,
+    "source": "Institut des politiques publiques, Perspectives budgétaires, June 2026, chapter 4, table 4.1, https://www.ipp.eu/wp-content/uploads/2026/06/chapitre_Bonus_malus_eco.pdf: 17,700 fewer than the 93,400 sold"
+  },
+  "mean_bonus": {
+    "label": "2022, mean bonus of an electric car bought by a household, EUR",
+    "value": 5375,
+    "tolerance": 806,
+    "source": "Same chapter: 502 million EUR for 93,400 cars, our calculation"
+  },
+  "scale_of_2022": {
+    "share_of_the_price": 0.27,
+    "most": 6000,
+    "source": "Le Journal de l'Automobile, December 2022, https://journalauto.com/journal-des-flottes/bonus-ecologique-un-bareme-integralement-reconduit-jusquau-1er-janvier-2023/. The trade press: the official text could not be opened by a program"
+  },
+  "under_the_median": {
+    "label": "2024, aided cars outside social leasing bought under the median tax income by part, %",
+    "value": 23.2,
+    "source": "SDES, State aid to buy an electric car in 2024, https://www.statistiques.developpement-durable.gouv.fr/media/9058/download?inline, sheet Graphique 4, 75,181 cars out of 169,508, less the 46,717 of social leasing of sheet Graphique 1, which was only for incomes under this median: our calculation"
+  },
+  "aid_of_2024": {
+    "median": 15400,
+    "median_in_2023": 16300,
+    "under_the_median": 7000,
+    "above_the_median": 4000,
+    "source": "Same file, sheets Graphique 4 for the median of the tax incomes of 2022 and Annexe 1 for the bonus from 14 February to 1 December 2024 and for the ceiling of 16,300 EUR that followed. We read it as the median of 2023, the year of the incomes of fr-types-2019: no page we opened says so"
+  },
+  "electric_in_flats": {
+    "label": "2022, electric cars among the new cars bought by those who live in a flat, %",
+    "value": 12.1,
+    "source": "SDES, https://www.statistiques.developpement-durable.gouv.fr/media/7186/download?inline"
+  },
+  "electric_in_houses": {
+    "label": "2022, electric cars among the new cars bought by those who live in a house, %",
+    "value": 20.7,
+    "source": "SDES, https://www.statistiques.developpement-durable.gouv.fr/media/7186/download?inline"
+  }
+}
