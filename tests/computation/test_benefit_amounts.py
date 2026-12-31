@@ -141,7 +141,12 @@ CASES = [
         _LODGED, "af", 153.01, 153.01,
     ),
     Case(
-        "baby, 22,000 in 2024", _earned_in_2024(22_000), ["2025-05-10"], _LODGED, "paje_base", 199.15, 199.15,
+        "baby, 22,000 in 2024", _earned_in_2024(22_000), ["2025-05-10"], _LODGED, "paje_nette_crds",
+        198.16, 198.16, published="F2552",
+    ),
+    Case(
+        "baby, 35,000 in 2024", _earned_in_2024(35_000), ["2025-05-10"], _LODGED, "paje_nette_crds",
+        99.08, 99.08, published="F2552",
     ),
     Case(
         "children of 7 and 12, 20,000 in 2024", _earned_in_2024(20_000), ["2019-05-10", "2014-05-10"],

@@ -28,8 +28,9 @@ MONTH = "2026-11"
 class Line:
     """An income, a benefit or a tax of a family.
 
-    ``verified``: today's amount was compared with a published figure, for the families of
-    ``validation/example_families/``. ``gap`` is what OpenFisca is known to compute otherwise than the law.
+    ``verified``: today's amount was compared with a published figure, for some families. They are in
+    ``validation/example_families/`` and ``tests/computation/test_benefit_amounts.py``. ``gap`` is what
+    OpenFisca is known to compute otherwise than the law.
     """
 
     label: Text
