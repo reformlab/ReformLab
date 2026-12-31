@@ -182,7 +182,7 @@ export function PopulationMaker({ from, onBack, onKept }: PopulationMakerProps) 
             <li key={file} className="flex items-start justify-between gap-2 border-t border-slate-100 py-2">
               <div className="min-w-0 space-y-0.5">
                 <p className="text-slate-900">
-                  {isSurvey ? t.maker.survey : gives.length === 0 ? t.maker.unused : t.maker.table.does(gives.map(name).join(t.maker.and), by.map(name), aside)}{" "}
+                  {isSurvey ? t.maker.survey : gives.length === 0 ? t.maker.unused : t.maker.table.does(gives.map(name).join(t.maker.and), by.map(name).join(t.and), aside)}{" "}
                   <span className="font-mono text-slate-600">{file}</span>
                 </p>
                 <p className="break-words text-slate-600">{t.source}{t.colon}{source ? say(source.title) : "—"}</p>
