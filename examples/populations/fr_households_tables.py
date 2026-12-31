@@ -396,7 +396,7 @@ AGES_OF_WEALTH = {
     "Moins de 30 ans": "under 30", "30 à 39 ans": "30 to 39", "40 à 49 ans": "40 to 49",
     "50 à 59 ans": "50 to 59", "60 à 69 ans": "60 to 69", "70 ans ou plus": "70 or more",
 }  # fmt: skip
-_OF_WEALTH = {
+OF_WEALTH = {
     "occupation": ("Tableau complémentaire 1", {
         "Agriculteur": "farmer", "Artisan, commerçant, chef d'entreprise": "shopkeeper or craftsman",
         "Cadre": "manager", "Profession intermédiaire": "intermediate", "Employé": "employee",
@@ -411,10 +411,14 @@ _OF_WEALTH = {
 
 
 def wealth(path: Path) -> Iterator[Table]:
-    """Give the gross wealth of households at the start of 2021: for all, and by group."""
+    """Give the gross wealth of households at the start of 2021: for all, and by group.
+
+    The census puts doctors, lawyers and other professionals with managers. The source gives them apart, and
+    they are left out: see the assumption 'wealth_of_professionals'.
+    """
     limits = [float(line[1]) for line in sheet(path, "Figure 1")[3:14]]  # nine deciles, then 95 and 99 %
     yield "wealth_all", list(_LIMITS), _between(limits, [0.1] * 9 + [0.05, 0.04, 0.01])
-    for key, (name, groups) in _OF_WEALTH.items():
+    for key, (name, groups) in OF_WEALTH.items():
         named = {str(line[0]): line for line in sheet(path, name) if line}
         yield (
             f"wealth_{key}",

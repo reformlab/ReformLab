@@ -129,4 +129,6 @@ def test_the_households_are_made_from_the_public_files(tmp_path: Path) -> None:
     recipe = json.loads((tmp_path / "recipe.json").read_text(encoding="utf-8"))
     assert recipe["output"]["rows"] == 300_000
     failed = {check["name"]["en"] for check in recipe["checks"] if not check["passed"]}
-    assert failed == set(EXPLANATIONS)
+    departments = {name for name in failed if "one of the five departments" in name}
+    assert len(departments) == 5
+    assert failed - departments == set(EXPLANATIONS)

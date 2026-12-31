@@ -250,6 +250,15 @@ assumptions:
   assumption:
     en: No open table that we found gives the wealth by tenure. An owner has at least the home. The figure is ours.
     fr: Nous n'avons trouvé aucun tableau ouvert du patrimoine par statut d'occupation. Un propriétaire a au moins son logement. Le chiffre est le nôtre.
+- name: wealth_of_professionals
+  label: {en: "Wealth of doctors, lawyers and other professionals", fr: "Patrimoine des médecins, avocats et autres professions libérales"}
+  value: {en: that of managers, fr: celui des cadres}
+  unit: null
+  range: *not_tested
+  source: {en: "W, other table 1, line 'Cadre'", fr: "W, tableau complémentaire 1, ligne « Cadre »"}
+  assumption:
+    en: The census counts them with managers. The source gives them apart, and wealthier.
+    fr: Le recensement les compte avec les cadres. La source les donne à part, et plus riches.
 - name: spending_by_group
   label: {en: Spending of a household, fr: Dépenses d'un ménage}
   value: {en: the mean of its group, fr: la moyenne de son groupe}
@@ -309,6 +318,13 @@ warnings:
   fr: >-
     Tous les ménages d'un groupe dépensent autant : lisez les dépenses par groupe, jamais leur dispersion entre
     ménages.
+- en: >-
+    Wealth: no source used here gives it by tenure, and its means by occupation are far from the published ones.
+    Do not use wealth crossed with tenure or occupation for a policy on wealth.
+  fr: >-
+    Patrimoine : aucune source utilisée ici ne le donne par statut d'occupation, et ses moyennes par métier sont
+    loin de celles publiées. N'utilisez pas le patrimoine croisé avec le statut d'occupation ou le métier pour une
+    politique sur le patrimoine.
 - en: >-
     Energy voucher: a ceiling moved by less than 50 EUR by tax unit means nothing here. As in fr-types-2019, the
     effect of a move of 50 to 250 EUR is right to within 3,000 households and 0.3 million EUR, compared here with a
