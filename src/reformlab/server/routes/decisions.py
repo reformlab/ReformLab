@@ -174,7 +174,7 @@ def _who(decision: Decision, words: Mapping[str, Text], populations: Sequence[_K
         labels = _words([column], words, populations)
         name = labels.get(column, Text.same(column))
         if not isinstance(accepted, tuple):
-            said_so.append(Text(f"“{name.en}” below a limit", f"« {name.fr} » sous une limite"))
+            said_so.append(Text(f"“{name.en}” within limits", f"« {name.fr} » entre des limites"))
             continue
         values = listed([labels.get(str(value), str(value)) for value in accepted])
         said_so.append(Text(f"“{name.en}” = {values.en}", f"« {name.fr} » = {values.fr}"))

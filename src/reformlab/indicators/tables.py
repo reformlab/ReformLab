@@ -29,7 +29,14 @@ from reformlab.data.weights import (
 )
 from reformlab.indicators.groups import DECILE, amounts, put_together, years
 from reformlab.orchestrator.panel import is_kind
-from reformlab.templates.household_policies import POLICIES, columns_by_law, state_columns
+from reformlab.templates.household_policies import (
+    POLICIES,
+    columns_by_law,
+    payment_columns,
+    state_columns,
+    type_of,
+)
+from reformlab.templates.transfer import not_all_claimed
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
@@ -135,16 +142,20 @@ def budget(
 
 
 def payments(table: pa.Table, asked: Collection[str] | None = None) -> pa.Table:
-    """Return what each type of policy pays to households, in EUR: one line by year, one column by type.
+    """Return what policies pay to households, in EUR: a line by year, a column by key of ``payment_columns``.
 
     A tax that gives nothing back pays nobody: it has no column. Neither has a type that the user has not
     ``asked`` for: see ``state_budget``.
     """
-    paid = state_columns(table.column_names)[1]
-    paid = {type_: names for type_, names in paid.items() if asked is None or type_ in asked}
     of_years = [*years(table)]
-    amounts = {type_: [_total(rows, names) for _, rows in of_years] for type_, names in paid.items()}
-    pay = {type_: given for type_, given in amounts.items() if any(given) or not POLICIES[type_].collects}
+    amounts = {
+        key: [_total(rows, names) for _, rows in of_years]
+        for key, names in payment_columns(table.column_names).items()
+        if asked is None or type_of(key) in asked
+    }
+    # A targeted policy either gives or takes: it has the column of what it does
+    taxes = {type_ for type_, about in POLICIES.items() if about.collects and not about.apart}
+    pay = {key: given for key, given in amounts.items() if any(given) or type_of(key) not in taxes}
     return pa.table({"year": [year for year, _ in of_years], **pay})
 
 
@@ -155,9 +166,9 @@ def _total(rows: pa.Table, names: Sequence[str]) -> float:
 def state_budget(groups: pa.Table, asked: Collection[str] | None = None) -> pa.Table:
     """Return what the State gains with the policies each year, and what adds up to it, in EUR.
 
-    Households pay what it ``received``. What each type of policy pays to them has its own column,
-    ``paid_<type>``, below zero. So has what it replaces in the law that the run is compared with,
-    ``replaced_<type>``: below zero for a tax already in force, above zero for an aid. The ``change`` of the
+    Households pay what it ``received``. What the policies pay to them has its own columns, below zero,
+    ``paid_<key>``: one for each key of ``payment_columns``. So has what they replace in the law that the run
+    is compared with, ``replaced_<type>``: below zero for a tax, above zero for an aid. The ``change`` of the
     budget is the sum of them all: all that households lose, less what the policies add to the aid for what
     they choose, which is not in their incomes.
 
@@ -170,13 +181,18 @@ def state_budget(groups: pa.Table, asked: Collection[str] | None = None) -> pa.T
     fiscal = budget(groups).table.to_pylist()
     received = np.array([row["value"] for row in fiscal if row["metric"] == "revenue"])
     paid = payments(groups)
-    given = {type_: 0.0 - numbers(paid, type_) for type_ in paid.column_names[1:]}  # never -0
-    replaced = {type_: numbers(table, name) for type_, name in columns_by_law(table.column_names).items()}
+    given = {key: 0.0 - numbers(paid, key) for key in paid.column_names[1:]}  # never -0
+    replaced = {
+        type_: np.sum([numbers(table, name) for name in names], axis=0)
+        for type_, names in columns_by_law(table.column_names).items()
+    }
+    taxes = state_columns(groups.column_names)[0]
     moved = {}
     for type_ in [] if asked is None else [type_ for type_ in replaced if type_ not in asked]:
         moved[type_] = replaced.pop(type_) + given.pop(type_, 0.0)
-        if POLICIES[type_].collects:  # a run has one type of tax
-            moved[type_], received = moved[type_] + received, np.zeros(len(received))
+        if type_ in taxes:
+            tax = np.array([_total(rows, taxes[type_]) for _, rows in years(groups)])
+            moved[type_], received = moved[type_] + tax, received - tax
     flows = {
         "received": received,
         **{f"paid_{type_}": amounts for type_, amounts in given.items()},
@@ -217,6 +233,8 @@ def winners_and_losers(
     new = after.select([*keys, welfare_field]).rename_columns([*keys, "_after"])
     both = before.select(sorted(kept)).join(new, keys=keys, join_type="inner", use_threads=False)
     warnings = []
+    if not_all_claimed(before) or not_all_claimed(after):
+        warnings.append("Some do not claim an aid: here each household counts with what it can expect")
     if alone := before.num_rows + after.num_rows - 2 * both.num_rows:
         warnings.append(f"{alone} rows are in only one of the two runs: they are left out")
 

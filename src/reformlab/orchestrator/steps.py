@@ -64,6 +64,14 @@ def policy_set_step(
     return computation
 
 
+def starts_of_columns(types: Sequence[str]) -> list[str]:
+    """Return what ``add_up`` writes before the columns of each policy of a set."""
+    return [
+        f"{type_}_{rank}_" if types.count(type_) > 1 else f"{type_}_" if rank else ""
+        for rank, type_ in enumerate(types)
+    ]
+
+
 def add_up(tables: Sequence[pa.Table], types: Sequence[str]) -> pa.Table:
     """Put the results of several policies on the same households in one table.
 
@@ -78,9 +86,8 @@ def add_up(tables: Sequence[pa.Table], types: Sequence[str]) -> pa.Table:
     )
     columns: dict[str, pa.ChunkedArray] = {}
     effects = []
-    for rank, (table, type_) in enumerate(zip(tables, types, strict=True)):
+    for table, type_, prefix in zip(tables, types, starts_of_columns(types), strict=True):
         numbered = types.count(type_) > 1
-        prefix = f"{type_}_{rank}_" if numbered else f"{type_}_" if rank else ""
         for name in table.column_names:
             values = table[name]
             if name in _HOUSEHOLD_COLUMNS:

@@ -18,7 +18,7 @@ is the income with the policy minus the income without it, in EUR per year. Shar
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import partial
 from typing import TYPE_CHECKING, Any
@@ -40,13 +40,19 @@ from reformlab.indicators.groups import (
     changes,
     group_columns,
     group_households,
-    income_without,
+    outcomes,
     put_together,
     years,
 )
 from reformlab.indicators.tables import payments, state_budget
 from reformlab.interfaces.errors import GroupingRefused
-from reformlab.templates.household_policies import name_laws, name_payments
+from reformlab.templates.household_policies import (
+    as_columns,
+    name_counts,
+    name_laws,
+    name_payments,
+    types_asked,
+)
 from reformlab.templates.purchase_aid import AID_RECEIVED
 from reformlab.text import Text, listed
 
@@ -84,15 +90,15 @@ def view_of(
     by: Sequence[str] = (),
     year: int | None = None,
     bands: Bands | None = None,
-    asked: Collection[str] | None = None,
+    policies: Sequence[Mapping[str, Any]] | None = None,
 ) -> View:
     """Return a view of a run by at most two groups, for one year: the first one if none is given.
 
     By ``year``, or for the ``budget``, it has every year. The second group of ``means`` and
     ``spread``, and the only one of ``distribution`` and ``points``, gives the colours: the values
     that few households have are put together. ``bands`` gives the amounts of ``distribution``: two runs
-    can only be compared with the same ones. Default: round ones. ``asked`` is for the ``budget``: the types
-    of policy that the user asked for, see ``state_budget``.
+    can only be compared with the same ones. Default: round ones. ``policies`` are those that the user
+    asked for, with their ``name``, ``policy_type`` and ``parameters``: see ``state_budget``.
 
     Raises:
         GroupingRefused: If the view cannot be read by these groups.
@@ -103,7 +109,9 @@ def view_of(
     if name == "distribution":
         draw = partial(_distribution, bands=bands)
     if name == "budget":
-        draw = partial(_budget, asked=asked)
+        draw = partial(_budget, policies=policies)
+    if name == "means":
+        draw = partial(_means, policies=policies or ())
     by = tuple(by) or ((YEAR,) if name in ("means", "spread", "aid") else ())
     _check_groups(result, name, by, most_groups)
     whole = _table_of(result)
@@ -114,7 +122,7 @@ def view_of(
     about: dict[str, Any] = {}
     if needs_households:
         table = _households(result.households(needs_households).table, by, year)
-        about["rows"] = table.num_rows
+        about["rows"] = round(numbers(table, "rows").sum())
     else:
         table = _only(result.by_group(*(column for column in by if column != YEAR)), year)
     if 0 < len(by) == most_groups and name != "aid":  # there, the colours are those who pay
@@ -165,26 +173,29 @@ def _only(table: pa.Table, year: int | None) -> pa.Table:
 
 
 def _households(panel: pa.Table, by: Sequence[str], year: int | None) -> pa.Table:
-    """Return the households that stand for someone: their groups, what sorts them and what they gain."""
+    """Return the households that stand for someone: their groups, what sorts them and what they gain.
+
+    One that may not claim an aid has a line for each of its ``outcomes``, whose ``rows`` add up to 1.
+    """
     of_years = []
     for _, rows in years(_only(panel, year)):
-        weights = household_weights(rows)
-        effect = numbers(rows, "disposable_income") - numbers(rows, income_without(rows))
-        if not np.all(np.isfinite(effect[weights > 0])):
+        weights, possible = household_weights(rows), outcomes(rows)
+        if not all(np.all(np.isfinite(effect[weights > 0])) for effect, _ in possible):
             raise ValueError(Text("Some households have no income", "Des ménages n'ont pas de revenu"))
         table = rows.select(["household_id", YEAR])
         for name in set(by) - {YEAR, DECILE}:
             table = table.append_column(name, _plain(rows[name]))
         if DECILE in by:
             table = table.append_column(DECILE, pa.array(household_tenths(rows)))
-        amounts = {"sorted_by": sorted_by(rows), "effect": effect, "households": weights}
-        for name, values in amounts.items():
-            table = table.append_column(name, pa.array(values))
-        of_years.append(table.filter(pa.array(weights > 0)))
+        place = sorted_by(rows)
+        for effect, chance in possible:
+            of_whom = weights * chance
+            figures = {"sorted_by": place, "effect": effect, "households": of_whom, "rows": chance}
+            of_years.append(_table(table, figures).filter(pa.array(of_whom > 0)))
     return pa.concat_tables(of_years)
 
 
-def _means(groups: pa.Table, by: Sequence[str]) -> View:
+def _means(groups: pa.Table, by: Sequence[str], policies: Sequence[Mapping[str, Any]]) -> View:
     table = changes(groups, *by)
     households, effect = numbers(table, "households"), numbers(table, "mean_effect")
     winners, losers = (100 * numbers(table, name) / households for name in ("winners", "losers"))
@@ -201,7 +212,10 @@ def _means(groups: pa.Table, by: Sequence[str]) -> View:
     }
     if "entitled" in table.column_names:
         figures["entitled"] = 100 * numbers(table, "entitled") / households
-    return View(_table(table.select([*by, "rows"]), figures), {"few_rows": FEW_ROWS})
+    counts = name_counts(table.column_names, policies)
+    figures |= {name: 100 * numbers(table, name) / households for name in counts}
+    about = {"few_rows": FEW_ROWS, "counts": as_columns(counts)}
+    return View(_table(table.select([*by, "rows"]), figures), about)
 
 
 def _depends_more_on(panel: pa.Table, year: int | None) -> dict[str, Any]:
@@ -232,7 +246,7 @@ def _explained(households: pa.Table, name: str, few_rows: int) -> tuple[float, f
     """
     effect, weights = numbers(households, "effect"), numbers(households, "households")
     group = np.asarray(households[name].combine_chunks().dictionary_encode("encode").indices)
-    known = np.bincount(group) >= few_rows
+    known = np.bincount(group, numbers(households, "rows")).round() >= few_rows
     away = effect - np.average(effect, weights=weights)
     whole, held = weights @ away**2, np.bincount(group, weights)[known]
     between = (np.bincount(group, weights * away)[known] ** 2 / held).sum()
@@ -251,7 +265,7 @@ def _spread(households: pa.Table, by: Sequence[str]) -> View:
     keys, members = _groups(households, by)
     figures: dict[str, list[Any]] = {"rows": [], "households": [], **{name: [] for name in _QUANTILES}}
     for rows in members:
-        figures["rows"].append(len(rows))
+        figures["rows"].append(round(numbers(households, "rows")[rows].sum()))
         figures["households"].append(round(weights[rows].sum()))
         amounts = _below(effect[rows], weights[rows], *_QUANTILES.values())
         for name, amount in zip(_QUANTILES, amounts, strict=True):
@@ -388,10 +402,12 @@ def _over(amounts: np.ndarray, counts: np.ndarray) -> pa.Array:
     return pa.array(np.divide(amounts, counts, out=none, where=counts > 0), from_pandas=True)
 
 
-def _budget(groups: pa.Table, by: Sequence[str], asked: Collection[str] | None) -> View:
+def _budget(groups: pa.Table, by: Sequence[str], policies: Sequence[Mapping[str, Any]] | None) -> View:
+    asked = None if policies is None else types_asked(policies)
     table = state_budget(groups, asked)
-    paid = payments(groups, asked).column_names[1:]
-    return View(table, {"payments": name_payments(paid), "law": name_laws(table.column_names)})
+    names = name_payments(groups.column_names, policies or ())
+    paid = {key: names[key] for key in payments(groups, asked).column_names[1:]}
+    return View(table, {"payments": as_columns(paid, "paid_"), "law": name_laws(table.column_names)})
 
 
 # How each view is made, how many groups it takes, and what it is called if it needs every household

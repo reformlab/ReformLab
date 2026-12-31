@@ -8,12 +8,18 @@ that is not in the run does not change, so it does not count.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, Literal
 
 from reformlab.templates.energy_voucher import scale
 from reformlab.templates.policy_format import policy_from_dict, policy_to_dict
-from reformlab.templates.schema import CarbonTaxParameters, EnergyVoucherParameters, PolicyParameters
+from reformlab.templates.schema import (
+    CarbonTaxParameters,
+    EnergyVoucherParameters,
+    PolicyParameters,
+    TransferParameters,
+)
+from reformlab.templates.transfer import LAW
 from reformlab.text import Refusal, Text
 
 if TYPE_CHECKING:
@@ -45,9 +51,14 @@ UNCHANGED_INCOME = "unchanged_disposable_income"
 
 def given_by_law(type_: str) -> str:
     """Name the column of what today's law for a type of policy gives a household: below zero for a tax."""
-    return f"current_law_{type_}"
+    return f"{LAW}{type_}"
 
 
+_CHOSEN = Text("choice of the user", "choix de l'utilisateur")
+_REPLACED = Text(
+    "The rules that a targeted aid or levy replaces are the ones that the user gives.",
+    "Les règles qu'une aide ou un prélèvement ciblé remplace sont celles que donne l'utilisateur.",
+)
 COMPARISON_POINT = "comparison_point"  # key of the manifest entry
 
 
@@ -93,31 +104,55 @@ def law_in_force(types: Iterable[str], years: Iterable[int]) -> tuple[PolicyPara
     return tuple(laws)
 
 
+def law_replaced(recorded: Sequence[Mapping[str, Any]], years: Iterable[int]) -> tuple[PolicyParameters, ...]:
+    """Return what policies are compared with: the law for their types, and what they say that they replace.
+
+    A targeted aid adds to the law, unless it names what it replaces: a law in force, or other rules.
+
+    Args:
+        recorded: The policies as a manifest has them, each with its ``policy_type`` and its ``policy``.
+        years: Those that are simulated.
+    """
+    types, rules = [one["policy_type"] for one in recorded], []
+    for one in recorded:
+        if one["policy_type"] == TransferParameters.policy_type and one["policy"].get("replaces"):
+            aid = policy_from_dict(one["policy"], TransferParameters.policy_type)
+            replaced = aid.replaced if isinstance(aid, TransferParameters) else ""
+            if isinstance(replaced, PolicyParameters):
+                rules.append(replaced)
+            else:
+                types.append(replaced)
+    return (*law_in_force(types, years), *rules)
+
+
 def comparison_entry(laws: Sequence[PolicyParameters] | None = None) -> AssumptionEntry:
     """Return the manifest entry that says what the effects of a run are compared with.
 
-    It keeps each law as a policy, by type: a run keeps the law it was computed with. Without ``laws``, the
-    user chose to compare with none of the policies of the run.
+    It keeps each law as a policy: a run keeps the law it was computed with. ``laws`` is None when the user
+    chose to compare with none of the policies of the run.
     """
-    from reformlab.templates.household_policies import POLICIES
+    from reformlab.templates.household_policies import POLICIES, payment_keys
 
     if laws is None:
         return {
             "key": COMPARISON_POINT,
             "value": {"point": "none"},
-            "source": Text("choice of the user", "choix de l'utilisateur"),
+            "source": _CHOSEN,
             "is_default": False,
         }
     kept: dict[str, Any] = {}
     sources: list[Text] = []
-    for law in laws:
-        if about := POLICIES[law.policy_type].law:
-            kept[law.policy_type] = {"policy": policy_to_dict(law), "assumption": about.assumption}
-            sources.append(about.source)
+    for law, key in zip(laws, payment_keys([law.policy_type for law in laws]), strict=True):
+        about = POLICIES[law.policy_type].law
+        kept[key] = {"policy": policy_to_dict(law), "assumption": about.assumption if about else _REPLACED}
+        given = getattr(law, "source", "")
+        sources.append(about.source if about else Text.same(given) if given else _CHOSEN)
     return {
         "key": COMPARISON_POINT,
         "value": {"point": "current_law", "laws": kept},
-        "source": Text("; ".join(one.en for one in sources), " ; ".join(one.fr for one in sources)),
+        "source": Text("; ".join(one.en for one in sources), " ; ".join(one.fr for one in sources))
+        if sources
+        else _CHOSEN,
         "is_default": True,
     }
 
@@ -130,9 +165,11 @@ def comparison_point(assumptions: Sequence[AssumptionEntry]) -> str:
 
 def recorded_law(assumptions: Sequence[AssumptionEntry]) -> tuple[PolicyParameters, ...]:
     """Read back from a manifest the laws that the effects of the run are compared with, if any."""
+    from reformlab.templates.household_policies import type_of
+
     entries = [entry["value"] for entry in assumptions if entry["key"] == COMPARISON_POINT]
     laws = entries[0].get("laws", {}) if entries else {}
-    return tuple(policy_from_dict(law["policy"], type_) for type_, law in laws.items())
+    return tuple(policy_from_dict(law["policy"], type_of(key)) for key, law in laws.items())
 
 
 def current_law_rate(assumptions: Sequence[AssumptionEntry]) -> float | None:

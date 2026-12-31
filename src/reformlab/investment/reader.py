@@ -41,16 +41,14 @@ and barriers.
 Beside these files, ``order.json`` lists their names: each year, households decide in this order, and a
 decision sees what the ones before it changed.
 
-A number is written as it is, or by the name of one of the ``values`` of the file, where it has its unit, its
-source and its assumption. Only 0, 1 and conversions of units go without a source. It can also be a
-``column`` of the population, and have factors (``times``), what divides it (``of``), what is added to it
-(``plus``) or taken from it (``minus``), and a ceiling (``at_most``).
+Numbers, conditions and classes are written as ``rules/reader.py`` says. In a decision, a number has a source:
+it is one of the ``values`` of the file, with its unit, its source and its assumption, and others take it by
+its name. Only 0, 1 and conversions of units go without a source.
 
 - A value whose unit starts with % is read as a share: write 19.2 for 19.2 %.
 - A value that is a share of another one, such as an aid of 30 % of the price, names it in ``percent_of``.
   A policy that gives euros instead writes ``null`` there.
-- Ten numbers are for the ten tenths of households, from the lowest incomes. One number for each value of a
-  column, or for each class, is written ``{"owner": 1000, "tenant": 0}``, with this column in ``by``.
+- Among the ``values``, one number for each value of a column has this column in ``by``, beside ``value``.
 - An energy is in the unit of its column: ``energy_natural_gas`` in m³ a year, ``energy_heating_fuel``,
   ``energy_transport_fuel`` and ``energy_transport_diesel`` in litres. A price is for one of these units, and
   ``times`` converts it: one m³ of gas gives about 0.01037 MWh, so a price for one MWh is ``times`` that.
@@ -192,18 +190,9 @@ def read_decision(data: Mapping[str, Any]) -> Decision:
         return refused
 
     try:
-        return reader.decision()
-    except KeyError as exc:
-        raise problem(Text(f"It does not say {exc}", f"Il manque {exc}")) from exc
+        return reader.in_words(reader.decision)
     except ValueError as exc:
         raise problem(said(exc)) from exc
-    except (TypeError, AttributeError, IndexError) as exc:
-        words = said(exc)
-        why = Text(
-            f"A part does not have the form expected: {words.en}",
-            f"Une partie n'a pas la forme prévue : {words.fr}",
-        )
-        raise problem(why) from exc
 
 
 def with_variant(decision: Decision, variant: Mapping[str, Any]) -> Decision:
@@ -342,6 +331,7 @@ def _no_column(decision: Decision, missing: list[str], after: Sequence[Decision]
 class _Reader(Reader):
     """Reads one decision, looks up the documented values that it names, and notes the columns it needs."""
 
+    NUMBER = (*Reader.NUMBER, "year")
     REACTION = ("sales_if_10_percent_cheaper", "sensitivity")
     NUMBERS = ("rate", *REACTION, "interest", "years", "bill_weight", "aid_weight")
     WAY = ("id", "name", "group", "observed_in", "options", *NUMBERS)

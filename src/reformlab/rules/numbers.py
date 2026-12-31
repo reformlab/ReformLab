@@ -4,8 +4,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from math import isfinite
 from typing import TYPE_CHECKING
 
@@ -26,26 +26,35 @@ def wrong(en: str, fr: str) -> ValueError:
 
 @dataclass(frozen=True)
 class Number:
-    """A number for each household: ``value * times / of + plus - minus``, up to ``at_most``.
+    """A number for each household: ``value * times / of + plus - minus``, from ``at_least`` to ``at_most``.
 
     ``value`` is the same for all, or one for each value of the column ``by``. None: that of ``column``.
-    A ceiling below 0 is 0: nothing is left for this aid once the others have reached the most allowed.
+    Each of them can be computed too. The ceiling comes last, so it wins over the floor. Below 0, it is 0:
+    nothing is left for this aid once the others have reached the most allowed.
     """
 
-    value: float | Mapping[str, float] | None
+    value: float | Number | Mapping[str, float | Number] | None
     by: str = ""
     column: str = ""
     times: tuple[Number, ...] = ()
     of: Number | None = None
     plus: tuple[Number, ...] = ()
     minus: tuple[Number, ...] = ()
+    at_least: Number | None = None
     at_most: Number | None = None
 
     @property
     def columns(self) -> set[str]:
         """The columns that it reads."""
-        parts = (*self.times, *self.plus, *self.minus, *filter(None, (self.of, self.at_most)))
-        return ({self.by, self.column} - {""}).union(*(part.columns for part in parts))
+        values = self.value.values() if isinstance(self.value, Mapping) else [self.value]
+        parts = (*values, *self.times, *self.plus, *self.minus, self.of, self.at_least, self.at_most)
+        read = (part.columns for part in parts if isinstance(part, Number))
+        return ({self.by, self.column} - {""}).union(*read)
+
+    @property
+    def constant(self) -> float | None:
+        """The number itself when it is the same for all, without any calculation."""
+        return self.value if isinstance(self.value, float) and self == Number(self.value) else None
 
     def read(self, situations: Situations) -> np.ndarray:
         """Return the number of each row."""
@@ -58,16 +67,17 @@ class Number:
             result = result + term.read(situations)
         for term in self.minus:
             result = result - term.read(situations)
+        if self.at_least:
+            result = np.maximum(result, self.at_least.read(situations))
         if self.at_most:
             result = np.minimum(result, np.maximum(self.at_most.read(situations), 0))
         return result
 
     def _alone(self, situations: Situations) -> np.ndarray:
         if self.value is None:
-            found = situations.columns[self.column]
-            if found.dtype.kind == "U":
-                raise wrong(f"'{self.column}' holds words", f"« {self.column} » contient des mots")
-            return found
+            return _numbers_in(self.column, situations)
+        if isinstance(self.value, Number):
+            return self.value.read(situations)
         if not isinstance(self.value, Mapping):
             return np.full(len(situations), self.value)
         found, group = np.unique(situations.columns[self.by], return_inverse=True)
@@ -77,7 +87,13 @@ class Number:
                 f"No number is given for {self.by} = {listed(missing).en}",
                 f"Aucun nombre n'est donné pour {self.by} = {listed(missing).fr}",
             )
-        return np.array([self.value[name] for name in names])[group]
+        of_group = [self.value[name] for name in names]
+        result = np.array([0.0 if isinstance(one, Number) else one for one in of_group])[group]
+        for i, one in enumerate(of_group):
+            if isinstance(one, Number):
+                rows = group == i
+                result[rows] = one.read(situations.where(rows))
+        return result
 
 
 ZERO, ONE = Number(0.0), Number(1.0)
@@ -88,27 +104,88 @@ def names_of(values: np.ndarray) -> list[str]:
     return [value if isinstance(value, str) else f"{value:g}" for value in values.tolist()]
 
 
+def _numbers_in(column: str, situations: Situations) -> np.ndarray:
+    found = situations.columns[column]
+    if found.dtype.kind == "U":
+        raise wrong(f"'{column}' holds words", f"« {column} » contient des mots")
+    return found
+
+
+@dataclass(frozen=True)
+class Limits:
+    """The lowest and the highest number accepted: ``above`` and ``below`` do not accept the limit itself."""
+
+    at_least: Number | None = None
+    above: Number | None = None
+    at_most: Number | None = None
+    below: Number | None = None
+
+    @property
+    def columns(self) -> set[str]:
+        """The columns that give these limits."""
+        given = (self.at_least, self.above, self.at_most, self.below)
+        return set().union(*(limit.columns for limit in given if limit))
+
+    def met(self, found: np.ndarray, situations: Situations) -> np.ndarray:
+        """Say of each number found whether it is inside."""
+        met = np.ones(len(found), dtype=bool)
+        if self.at_least:
+            met &= found >= self.at_least.read(situations)
+        if self.above:
+            met &= found > self.above.read(situations)
+        if self.at_most:
+            met &= found <= self.at_most.read(situations)
+        if self.below:
+            met &= found < self.below.read(situations)
+        return met
+
+
 @dataclass(frozen=True)
 class Condition:
-    """Which households: the values accepted in each column named, or a ceiling. All of them must be met."""
+    """Which households: the values accepted in each column named, or its limits. All of them must be met.
 
-    accepted: Mapping[str, tuple[str | float, ...] | Number]
+    A name can also be the one of a number in ``computed``, such as an income by person.
+    """
+
+    accepted: Mapping[str, tuple[str | float, ...] | Limits]
+    computed: Mapping[str, Number] = field(default_factory=dict)
+
+    @property
+    def columns(self) -> set[str]:
+        """The columns that it reads."""
+        limits = (one.columns for one in self.accepted.values() if isinstance(one, Limits))
+        computed = (number.columns for number in self.computed.values())
+        return (self.accepted.keys() - self.computed.keys()).union(*limits, *computed)
 
     def met(self, situations: Situations) -> np.ndarray:
         """Say of each row whether it meets the condition."""
         met = np.ones(len(situations), dtype=bool)
-        for column, accepted in self.accepted.items():
-            found = situations.columns[column]
-            if isinstance(accepted, Number):
-                met &= found <= accepted.read(situations)
-            elif found.dtype.kind == "U":
+        for name, accepted in self.accepted.items():
+            number = self.computed.get(name)
+            if isinstance(accepted, Limits):
+                found = number.read(situations) if number else _numbers_in(name, situations)
+                met &= accepted.met(found, situations)
+                continue
+            found = number.read(situations) if number else situations.columns[name]
+            if found.dtype.kind == "U":
                 met &= np.isin(found, [str(value) for value in accepted])
             else:
-                met &= np.isin(found, [float(value) for value in accepted if _is_a_number(value)])
+                met &= np.isin(found, [float(value) for value in accepted if is_a_number(value)])
         return met
 
 
-def _is_a_number(value: str | float) -> bool:
+# The classes that a column holds, each with its condition. The last one takes all the others
+Classes = Sequence[tuple[str, Condition]]
+
+
+def class_of(classes: Classes, situations: Situations) -> np.ndarray:
+    """Return the class of each row: the first one whose condition is met."""
+    met = np.stack([who.met(situations) for _, who in classes])
+    return np.asarray(np.array([name for name, _ in classes])[met.argmax(axis=0)])
+
+
+def is_a_number(value: str | float) -> bool:
+    """Say whether a value of a list is a number, written as one or as a word."""
     try:
         return isfinite(float(value))
     except ValueError:

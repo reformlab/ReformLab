@@ -88,7 +88,7 @@ def policy_from_dict(
         if field.name in data
     }
     try:
-        policy = cls(**{"rate_schedule": {}, **values})
+        policy = cls(**values)
     except (TemplateError, TypeError, ValueError) as exc:
         raise _wrong(where, said(exc), Text("Correct this parameter", "Corrigez ce paramètre")) from None
     if isinstance(policy, TaxBenefitParameters) and not policy.changes:

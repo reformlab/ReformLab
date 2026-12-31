@@ -36,6 +36,8 @@ from reformlab.orchestrator.panel import (
 )
 from reformlab.templates.current_law import CURRENT_LAW_INCOME, UNCHANGED_INCOME
 from reformlab.templates.energy_voucher import ENTITLED
+from reformlab.templates.household_policies import name_counts
+from reformlab.templates.transfer import not_all_claimed
 from reformlab.text import Text, listed
 
 # The group of households that is computed from their income, instead of read from a column.
@@ -143,17 +145,17 @@ def group_households(panel: pa.Table, columns: Sequence[str] = ()) -> pa.Table:
     of_years = []
     for _, rows in years(panel):
         weights = household_weights(rows)
-        change = numbers(rows, "disposable_income") - numbers(rows, income_without(rows))
-        if not (np.all(np.isfinite(change)) and np.all(np.isfinite(numbers(rows, "income")))):
+        incomes = {"income", income_without(rows), "disposable_income"}
+        if not all(np.all(np.isfinite(numbers(rows, name))) for name in incomes):
             raise ValueError(Text("Some rows have no income", "Des lignes n'ont pas de revenu"))
-        figures = {
-            "rows": np.ones(rows.num_rows, dtype=np.int64),
-            "households": weights,
-            "winners": np.where(change > ONE_CENT, weights, 0.0),
-            "losers": np.where(change < -ONE_CENT, weights, 0.0),
-            "gains": np.where(change > ONE_CENT, change * weights, 0.0),
-            "losses": np.where(change < -ONE_CENT, -change * weights, 0.0),
-        }
+        figures = {"rows": np.ones(rows.num_rows, dtype=np.int64), "households": weights}
+        figures |= {name: np.zeros(rows.num_rows) for name in ("winners", "losers", "gains", "losses")}
+        for change, chance in outcomes(rows):
+            households = weights * chance
+            figures["winners"] += np.where(change > ONE_CENT, households, 0.0)
+            figures["losers"] += np.where(change < -ONE_CENT, households, 0.0)
+            figures["gains"] += np.where(change > ONE_CENT, change * households, 0.0)
+            figures["losses"] += np.where(change < -ONE_CENT, -change * households, 0.0)
         for name in amounts(panel.schema):
             values = numbers(rows, name)
             figures[name] = np.where(np.isnan(values), 0.0, values) * weights
@@ -163,6 +165,27 @@ def group_households(panel: pa.Table, columns: Sequence[str] = ()) -> pa.Table:
         of_years.append(_sum(table, keys))
     groups = pa.concat_tables(of_years)
     return groups.filter(pc.greater(groups["households"], 0))
+
+
+def outcomes(rows: pa.Table) -> list[tuple[np.ndarray, np.ndarray]]:
+    """Return what can happen to each household: how its income changes, and how likely this is.
+
+    There is one outcome, unless some households do not claim an aid: ``disposable_income`` then holds what
+    each can expect. With several such aids, those who claim one are supposed to claim the more common ones
+    too, see ``SAME_HOUSEHOLDS``: with two aids claimed by 80 % and 50 %, 50 % have both, 30 % the first one
+    and 20 % none.
+    """
+    change = numbers(rows, "disposable_income") - numbers(rows, income_without(rows))
+    aids = not_all_claimed(rows)
+    if not aids:
+        return [(change, np.ones(rows.num_rows))]
+    amounts, chances = (np.stack(both) for both in zip(*aids, strict=True))
+    whole = np.divide(amounts, chances, out=np.zeros_like(amounts), where=chances > 0)
+    limits = np.sort(np.vstack([np.zeros(rows.num_rows), chances, np.ones(rows.num_rows)]), axis=0)
+    return [
+        (change - amounts.sum(axis=0) + np.where(chances >= high, whole, 0.0).sum(axis=0), high - low)
+        for low, high in zip(limits, limits[1:], strict=False)
+    ]
 
 
 def _sum(table: pa.Table, keys: Sequence[str]) -> pa.Table:
@@ -192,7 +215,7 @@ def changes(groups: pa.Table, *keys: str) -> pa.Table:
 
     Income without the policy is the income under current law when the run computed it, else the income
     without any of its policies. The mean gain of nobody has no value. With an energy voucher, ``entitled``
-    counts the households that have a right to it.
+    counts the households that have a right to it. The columns of ``name_counts`` keep their names.
 
     When households decide what they buy, ``mean_effect`` is the sum of ``mean_effect_unchanged``, if they
     decided as under current law, and ``mean_reaction``, what their new decisions change.
@@ -216,6 +239,7 @@ def changes(groups: pa.Table, *keys: str) -> pa.Table:
         figures["mean_reaction"] = figures["mean_effect"] - figures["mean_effect_unchanged"]
     if ENTITLED in table.column_names:
         figures["entitled"] = numbers(table, ENTITLED)
+    figures |= {name: numbers(table, name) for name in name_counts(table.column_names)}
     answer = table.select(list(keys))
     for name, values in figures.items():
         answer = answer.append_column(name, pa.array(values, from_pandas=True))  # nan: no value
@@ -235,7 +259,8 @@ def effects(groups: pa.Table, *columns: str) -> pa.Table:
         everyone = changes(groups, "year")
         everyone = everyone.add_column(1, DECILE, pa.array([0] * everyone.num_rows))
         table = pa.concat_tables([everyone, table]).sort_by([("year", "ascending"), (DECILE, "ascending")])
-    for name in {"households", "winners", "losers", ENTITLED} & {*table.column_names}:
+    counts = {"households", "winners", "losers", "entitled", *name_counts(table.column_names)}
+    for name in counts & {*table.column_names}:
         whole = pa.array(numbers(table, name).round().astype(np.int64))
         table = table.set_column(table.column_names.index(name), name, whole)
     return table.drop_columns(["rows"])
