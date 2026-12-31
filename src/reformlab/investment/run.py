@@ -492,7 +492,7 @@ class InvestmentRun:
             results[year] = [
                 replace(
                     effect,
-                    revenue=effect.revenue + tax,
+                    collected={**effect.collected, "purchase_aid": tax},
                     budget=effect.budget - cost + more_tax,
                     paid={**effect.paid, "purchase_aid": paid},
                 )
