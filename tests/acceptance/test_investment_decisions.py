@@ -230,7 +230,7 @@ def test_a_year_without_a_rate_is_refused_with_or_without_purchases(api: TestCli
         response = api.post("/api/runs", json={**request, "start_year": start, "end_year": 2040})
         assert response.status_code == 422, response.text
         problem = response.json()
-        assert problem["what"]["en"] == "The carbon tax cannot be computed"
+        assert problem["what"]["en"] == "A policy cannot be computed"
         assert f"no rate for {2024 if start == 2024 else 2037}" in problem["why"]["en"]
         assert problem["fix"]["en"]
 

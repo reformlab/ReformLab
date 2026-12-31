@@ -87,6 +87,7 @@ RECIPE: dict[str, Any] = {
             "passed": not i,
             "explanation": _both("Not explained") if i else None,
             "policy": "",
+            "ours": False,
         }
         for i in range(2)
     ],

@@ -96,13 +96,17 @@ export interface EffectsResponse {
     population_years: number[];
     weighted: boolean;
     unit: Unit;
-    /** Empty for an old run that did not record its policies. */
     policy_types: string[];
+    /** "carbon tax", one for each type, then what they replace in the law. */
+    policy_names: Written[];
+    law_names: Written[];
     compared_with: StartingPoint;
     /** Who gets the vouchers here and in real life, and what this population is known to get wrong. */
     energy_voucher: {
       take_up: { text: Text; source: string };
       failed_checks: RecipeCheck[];
+      /** What a move of a ceiling is worth on this population. Null when the policies move none. */
+      precision: Text | null;
     } | null;
     /** What the State expected the policy to cost, in EUR, and how far from it this run is. Null when no figure is known. */
     official_cost: { amount: number; gap: number; source: string } | null;
@@ -176,6 +180,8 @@ export interface SensitivityResponse {
     source: Text[];
     revenue: number[];
     budget: number[];
+    /** What the policies give to households. */
+    spending: (number | null)[];
     entitled_households: (number | null)[];
   } & Record<`mean_effect_d${number}`, number[]>;
   metadata: { population_id: string | null };
@@ -186,6 +192,9 @@ export interface Template {
   id: string;
   name: Written;
   type: string;
+  /** "carbon tax", and what it replaces in the law. Null for a policy that comes with its own comparison. */
+  type_name: Written;
+  law_name: Written | null;
   description: Written;
   default_policy: { rate_schedule: Record<string, number> } & Record<string, unknown>;
   /** What a user changes one number at a time. Empty for a carbon tax, which has another form. */
@@ -270,8 +279,10 @@ export interface PortfolioDetailResponse extends PortfolioListItem {
 export interface ResultListItem {
   run_id: string;
   timestamp: string;
-  start_year: number;
-  end_year: number;
+  /** Why the run cannot be read, and what to do: it then has its name and its date, and nothing else. */
+  problem: Written | null;
+  start_year: number | null;
+  end_year: number | null;
   row_count: number;
   status: string;
   data_available: boolean;
@@ -279,6 +290,8 @@ export interface ResultListItem {
   portfolio_name: Written | null; // what the screen called the policies
   /** As they were computed, whatever the name says. */
   policies: Policy[];
+  /** "carbon tax", one for each type. */
+  policy_names: Written[];
   population_id: string | null;
   population_name: Written | null;
   /** Whether households bought cars and heating systems, and the starting point; null when it was not recorded. */
@@ -414,6 +427,8 @@ export interface RecipeCheck {
   name: Text;
   obtained: number;
   published: number;
+  /** Nobody published the figure to compare with: we calculated it. */
+  ours?: boolean;
   unit: Text;
   source: Text;
   /** Largest gap accepted, as a share of the published figure. */

@@ -32,7 +32,7 @@ from reformlab.server.models import (
     IndicatorRequest,
     IndicatorResponse,
 )
-from reformlab.templates.energy_voucher import POPULATION, TAKE_UP, TAKE_UP_SOURCE
+from reformlab.templates.energy_voucher import POPULATION, TAKE_UP, TAKE_UP_SOURCE, scale
 from reformlab.text import Refusal, Text, said
 
 if TYPE_CHECKING:
@@ -96,8 +96,9 @@ def compute_effects(
         {row["year"]: row["value"] for row in fiscal if row["metric"] == metric}
         for metric in ("revenue", "cost")
     )
-    types = {policy["policy_type"] for policy in metadata.policies}
-    if not any(POLICIES[type_].collects for type_ in types):
+    types = sorted({policy["policy_type"] for policy in metadata.policies})
+    kinds = [POLICIES[type_] for type_ in types]
+    if not any(kind.collects for kind in kinds):
         revenue = {}  # no policy of the run is a tax: this is not a tax of 0
     # What households gain is what the State loses, and the other way round.
     balance: dict[int, float] = defaultdict(float)
@@ -127,12 +128,14 @@ def compute_effects(
                 for name in group_columns(result.kept.schema)
             ],
             "keep": "groups" if result.panel_output is None else "households",
-            "policy_types": sorted(types),
+            "policy_types": types,
+            "policy_names": [kind.name for kind in kinds],
+            "law_names": [kind.law.name for kind in kinds if kind.law],
             "compared_with": comparison_point(result.manifest.assumptions),
             "current_law_rate": law_rate,
             "investment_decisions": recorded_investment(result.manifest.assumptions) is not None,
             "official_cost": _official_cost(metadata, -balance[rows[0]["year"]]),
-            "energy_voucher": _about_vouchers(about) if "entitled" in rows[0] else None,
+            "energy_voucher": _about_vouchers(about, metadata) if "entitled" in rows[0] else None,
         },
         warnings=_not_by(about, body.group_by) if "entitled" in rows[0] else [],
     )
@@ -154,11 +157,21 @@ def _official_cost(metadata: ResultMetadata, cost: float) -> dict[str, Any] | No
     return {"amount": official.amount, "gap": cost / official.amount - 1, "source": official.source}
 
 
-def _about_vouchers(recipe: dict[str, Any]) -> dict[str, Any]:
-    """Return what must be read next to the vouchers of a run: who gets one, and what is known to be wrong."""
+def _about_vouchers(recipe: dict[str, Any], run: ResultMetadata) -> dict[str, Any]:
+    """Return what must be read next to the vouchers of a run: who gets one, and what is known to be wrong.
+
+    And what a move of a ceiling is worth, when the run moves one.
+    """
+    law = scale({})
+    moved = any(
+        name.startswith("ceiling") and value != law.get(name)
+        for policy in run.policies
+        for name, value in policy["parameters"].get("changes", {}).items()
+    )
     checks = [check for check in recipe.get("checks", []) if check.get("policy") == "energy_voucher"]
     return {
         "take_up": {"text": TAKE_UP, "source": TAKE_UP_SOURCE},
+        "precision": recipe.get("energy_voucher", {}).get("precision") if moved else None,
         "failed_checks": [check for check in checks if not check["passed"]],
     }
 
@@ -254,15 +267,13 @@ def compute_sensitivity(
     )
 
     metadata = metadata_of(body.run_id, store)
+    result = result_of(body.run_id, cache, store)
     if kept := store.load_range(body.run_id):
         return IndicatorResponse.model_validate_json(kept)
-    result = cache.get_or_load(body.run_id, store)
 
     def unavailable(why: Text, fix: Text = RUN_AGAIN) -> Refusal:
         return Refusal(Text("No range for this run", "Pas de fourchette pour cette simulation"), why, fix)
 
-    if result is None or metadata.status != "completed":
-        raise unavailable(Text("This run failed", "Cette simulation a échoué"))
     recorded_policy = result.manifest.policy
     entries: list[dict[str, Any]] = [{"policy_type": metadata.policy_type, "policy": recorded_policy}]
     if metadata.run_kind == "portfolio":

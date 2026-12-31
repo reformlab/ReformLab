@@ -99,6 +99,8 @@ class Check:
     """A result of the population next to the published one.
 
     ``policy`` is the type of the only policy that it says something about: its results show the check.
+    ``ours`` when nobody published the figure to compare with: we calculated it, another way or from published
+    ones. It is then never called published.
     """
 
     name: Text
@@ -109,6 +111,7 @@ class Check:
     tolerance: float
     explanation: Text | None = None
     policy: str = ""
+    ours: bool = False
 
     def __post_init__(self) -> None:
         if not self.passed and not self.explanation:
@@ -127,7 +130,8 @@ class Recipe:
     value without words, such as a number, is shown as it is.
 
     ``energy_voucher`` says what cannot be asked about this policy: a ceiling above ``highest_ceiling``, or
-    who is entitled to it by one of the columns ``not_by``.
+    who is entitled to it by one of the columns ``not_by``. ``precision`` says what a small move of a ceiling
+    is worth.
     """
 
     id: str
@@ -272,8 +276,9 @@ def write_recipe(folder: Path, recipe: Recipe, data_file: str) -> None:
     content = asdict(recipe)
     for shown, check in zip(content["checks"], recipe.checks, strict=True):
         shown["passed"] = check.passed
-        if not check.policy:
-            del shown["policy"]
+        for name in ("policy", "ours"):
+            if not shown[name]:
+                del shown[name]
     if not recipe.energy_voucher:
         del content["energy_voucher"]
     content["output"] = output_of(path, table)

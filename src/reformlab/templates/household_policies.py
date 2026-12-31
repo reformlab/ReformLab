@@ -35,9 +35,11 @@ Formula = Callable[[pa.Table, Any, int], tuple[pa.Table, dict[str, Any]]]
 class Law:
     """What a policy is compared with: the same type of policy, with the values in force.
 
-    ``in_force`` gives them for some years. ``assumption`` is what the manifest says of them.
+    ``name`` goes after "today's law:". ``in_force`` gives the values for some years. ``assumption`` is what
+    the manifest says of them.
     """
 
+    name: Text
     in_force: Callable[[Iterable[int]], PolicyParameters]
     source: Text
     assumption: Text
@@ -71,7 +73,12 @@ POLICIES: dict[str, HouseholdPolicy] = {
     "carbon_tax": HouseholdPolicy(
         Text("carbon tax", "taxe carbone"),
         simulate_household_carbon_tax,
-        Law(current_law, CURRENT_LAW_SOURCE, CURRENT_LAW_ASSUMPTION),
+        Law(
+            Text("the carbon tax already in fuel prices", "la taxe carbone déjà comprise dans les prix"),
+            current_law,
+            CURRENT_LAW_SOURCE,
+            CURRENT_LAW_ASSUMPTION,
+        ),
         collects="carbon_tax",
         gives="redistribution",
         depends_on=("energy",),
@@ -79,7 +86,12 @@ POLICIES: dict[str, HouseholdPolicy] = {
     "energy_voucher": HouseholdPolicy(
         Text("energy voucher", "chèque énergie"),
         simulate_energy_voucher,
-        Law(voucher_in_force, Text.same(LAW_SOURCE), LAW_YEARS),
+        Law(
+            Text("the energy voucher of 2025", "le chèque énergie de 2025"),
+            voucher_in_force,
+            Text.same(LAW_SOURCE),
+            LAW_YEARS,
+        ),
         gives="energy_voucher",
         depends_on=("incomes",),
     ),
@@ -93,7 +105,9 @@ def state_columns(names: Iterable[str]) -> tuple[list[str], list[str]]:
     In a set of policies, ``add_up`` writes the type of the policy before the name of a column, and its rank
     when the set has two policies of the type.
     """
-    names, received, paid = [*names], [], []
+    names = [*names]
+    received: list[str] = []
+    paid: list[str] = []
     for type_, about in POLICIES.items():
         for column, found in ((about.collects, received), (about.gives, paid)):
             found += [name for name in names if column and re.fullmatch(rf"({type_}_(\d+_)?)?{column}", name)]

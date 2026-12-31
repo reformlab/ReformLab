@@ -39,7 +39,7 @@ import { say, t } from "@/language";
 import { brand } from "@/lib/brand-tokens";
 import { reasonOf } from "@/utils/errors";
 import { formatCount, formatCurrency, formatExact, formatNumber, formatPercent, formatTotal } from "@/utils/formatters";
-import { kindsOf, pointOf } from "@/utils/policies";
+import { kindsOf, underText } from "@/utils/policies";
 import { labelOf } from "@/utils/population";
 import { columnLabel } from "@/utils/results-kept";
 
@@ -174,7 +174,7 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
   const reform = metadata.compared_with === "tax_law";
   const { tax, voucher } = kindsOf(metadata.policy_types);
   const takeUp = metadata.energy_voucher?.take_up;
-  const point = pointOf(metadata.compared_with, metadata.policy_types);
+  const under = underText(metadata.compared_with, metadata.policy_names);
   const years = [...new Set(data.year)];
   const year = chosenYear !== null && years.includes(chosenYear) ? chosenYear : years[0];
   const first = data.year.indexOf(year);
@@ -216,7 +216,7 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
       label: metadata.weighted ? words.tax : words.taxOfFile,
       column: "revenue" as const, value: revenue, format: formatTotal,
     }]),
-    ...(voucher && spending !== null ? [{ label: t.voucher.cost, column: null, value: spending, format: formatTotal }] : []),
+    ...(voucher && spending !== null ? [{ label: t.voucher.cost, column: "spending" as const, value: spending, format: formatTotal }] : []),
     ...(budget === null ? [] : [{
       label: words.budget, column: "budget" as const, value: budget, format: signedTotal,
     }]),
@@ -294,13 +294,15 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
       {takeUp ? (
         <p className="text-xs text-slate-700">{say(takeUp.text)} (<Source text={takeUp.source} />)</p>
       ) : null}
+      {metadata.energy_voucher?.precision ? <p className="text-xs text-amber-800">{say(metadata.energy_voucher.precision)}</p> : null}
       {metadata.energy_voucher && metadata.energy_voucher.failed_checks.length > 0 ? (
         <div className="text-xs text-amber-800">
           <p>{t.voucher.knownErrors}</p>
           <ul className="list-disc pl-4">
-            {metadata.energy_voucher.failed_checks.map(({ name, obtained, published, unit: measure }) => (
-              <li key={say(name)}>{t.voucher.knownError(say(name), formatExact(obtained), formatExact(published), say(measure))}</li>
-            ))}
+            {metadata.energy_voucher.failed_checks.map(({ name, obtained, published, ours, unit: measure }) => {
+              const other = (ours ? t.voucher.calculated : t.voucher.published)(formatExact(published));
+              return <li key={say(name)}>{t.voucher.knownError(say(name), formatExact(obtained), other, say(measure))}</li>;
+            })}
           </ul>
         </div>
       ) : null}
@@ -309,7 +311,7 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
       <div className="rounded-lg border border-slate-200 bg-white p-3">
         <p className="text-xs text-slate-500">
           {words.chart(
-            t.under[point],
+            under,
             chosen ? words.byGroup(unit.toLowerCase()) : words.byTenth(sorted.fromTo(lowest, highest)),
           )}
         </p>
@@ -370,7 +372,7 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
             <tr>
               <th className="text-left font-medium">{unit}</th>
               <th className="font-medium">{words.households}</th>
-              <th className="font-medium">{words.income(t.under[point])}</th>
+              <th className="font-medium">{words.income(under)}</th>
               <th className="font-medium">{words.effect}</th>
               <th className="font-medium">{words.share}</th>
               {chosen ? null : <th className="font-medium">{words.range}</th>}
