@@ -14,6 +14,7 @@ import pytest
 
 from reformlab.interfaces.api import load_population
 from reformlab.investment import InvestmentRun, load_decisions, read_decision
+from reformlab.investment.situations import about
 from reformlab.templates.schema import CarbonTaxParameters
 from tests.investment.test_aid import _purchase, _value, _with_aid
 
@@ -154,6 +155,14 @@ def test_what_a_roof_saves_is_still_saved_after_the_next_boiler() -> None:
     )
     assert without[-1].max() < 0.8 and with_it[0] == pytest.approx(without[0])
     assert with_it[1:] == pytest.approx(0.7 * without[1:])
+
+
+def test_a_home_that_saves_down_to_a_limit_is_not_over_it() -> None:
+    limits = np.arange(1, 100_000) / 10
+    for times, of in ((0.7, 0.7), (0.9, 0.9), (0.1, 0.3)):
+        burnt = limits / times * of
+        assert (burnt / of * times != limits).any()
+        np.testing.assert_array_equal(about(burnt / of * times, 12), limits)
 
 
 @pytest.mark.parametrize("seed", range(12))

@@ -115,9 +115,9 @@ class Situations:
 
 
 def about(amounts: np.ndarray, digits: int) -> np.ndarray:
-    """Round each amount to so many digits."""
-    unit = 10.0 ** (np.floor(np.log10(np.where(amounts != 0, np.abs(amounts), 1))) - digits + 1)
-    return np.asarray(np.round(amounts / unit) * unit)
+    """Round each amount to so many digits: to 1400, not 1400.0000000000002, which is over a limit of 1400."""
+    times = 10.0 ** (digits - 1 - np.floor(np.log10(np.where(amounts != 0, np.abs(amounts), 1))))
+    return np.asarray(np.round(amounts * times) / times)
 
 
 def alike(columns: Sequence[np.ndarray]) -> tuple[np.ndarray, np.ndarray]:
