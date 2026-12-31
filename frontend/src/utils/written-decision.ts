@@ -214,15 +214,19 @@ export const isComplete = ({ who, options = [], values, variants = [] }: Draft):
     .some((value) => value === null || (value instanceof Object && Object.values(value).includes(null)));
 
 /**
- * What households decide before this decision, from the first to the last: the decisions whose column it reads, and what
- * comes before these. `after` stops a circle: the server refuses it.
+ * What households decide before this decision, from the first to the last: the decisions that fill the columns it reads,
+ * and what comes before these. A copy fills the same column as its original: the first of `all` counts. `after` stops a
+ * circle: the server refuses it.
  */
 export function takenBefore(written: WrittenDecision, all: WrittenDecision[], after: string[] = []): string[] {
   const { who, options } = written as Draft;
   const read = new Set([who, ...(options ?? []).map(({ only_if }) => only_if)].flatMap((condition) => Object.keys(condition ?? {})));
   const later = [...after, written.id];
-  const followed = all.filter((other) => !later.includes(other.id) && ownColumns(other as Draft).some((column) => read.has(column)));
-  return [...new Set(followed.flatMap((other) => [...takenBefore(other, all, later), other.id]))];
+  const own = ownColumns(written as Draft);
+  return [...new Set([...read].filter((column) => !own.includes(column)).flatMap((column) => {
+    const filling = all.find((other) => !later.includes(other.id) && ownColumns(other as Draft).includes(column));
+    return filling ? [...takenBefore(filling, all, later), filling.id] : [];
+  }))];
 }
 
 /** Read a file. Null when it is not a decision: the server says what is wrong with one that has mistakes. */

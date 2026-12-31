@@ -17,10 +17,21 @@ export type AidChanges = Record<string, Numbers | Amount>;
 /** The decision that an aid is for. */
 export const decisionOf = ({ parameters }: Pick<Policy, "parameters">): string => String(parameters.decision ?? "");
 
+/** The end of the address that opens the window to write a decision: "#run/write". */
+export const WRITE = "write";
+
+const asked = (policies: Policy[], turnedOn: string[]): string[] => [...policies.filter(isAid).map(decisionOf), ...turnedOn];
+
+/** Every decision, those of the policies and those turned on in step 3 first: another one that follows them finds them. */
+export function askedFirst(policies: Policy[], turnedOn: string[], decisions: Decision[]): Decision[] {
+  const first = asked(policies, turnedOn);
+  return [...decisions.filter(({ id }) => first.includes(id)), ...decisions.filter(({ id }) => !first.includes(id))];
+}
+
 /** What households decide during a run: the decisions of the policies and those turned on in step 3, each after what it follows. */
 export function decidedIn(policies: Policy[], turnedOn: string[], decisions: Decision[]): string[] {
-  const all = decisions.map(({ written }) => written);
-  return [...new Set([...policies.filter(isAid).map(decisionOf), ...turnedOn].flatMap((id) => {
+  const all = askedFirst(policies, turnedOn, decisions).map(({ written }) => written);
+  return [...new Set(asked(policies, turnedOn).flatMap((id) => {
     const written = all.find((one) => one.id === id);
     return [...(written ? takenBefore(written, all) : []), id];
   }))];

@@ -67,6 +67,13 @@ it("a run has the decision of each aid, and what this decision follows, in the o
   const asked = (scenario: Scenario) => runRequest(scenario, [], decisions).decisions.map((one) => (typeof one === "string" ? one : one.id));
   expect(asked({ ...READY, ownDecisions: own, policies: [aid] })).toEqual(["solar_panels", "battery", "roof"]);
   expect(asked({ ...settings({ decisions: ["solar_panels"] }), ownDecisions: own })).toEqual(["solar_panels"]);
+  // A copy fills the same column as its original: it does not follow it, and the one turned on counts
+  const copy = { ...solar.written, id: "copy" };
+  const both = [{ ...solar, id: "copy", written: copy }, ...decisions];
+  const askedOf = (turnedOn: string[]) => runRequest({ ...settings({ decisions: turnedOn }), ownDecisions: own }, [], both).decisions.map((one) => (typeof one === "string" ? one : one.id));
+  expect(askedOf(["copy"])).toEqual(["copy"]);
+  expect(askedOf(["battery", "copy"])).toEqual(["copy", "battery"]);
+  expect(askedOf(["battery", "solar_panels"])).toEqual(["solar_panels", "battery"]);
   // The server only knows the user's own ones in full
   expect(runRequest({ ...READY, ownDecisions: own, policies: [aid] }, [], decisions).decisions).toEqual(["solar_panels", own[1], roof]);
 });

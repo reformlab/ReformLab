@@ -24,15 +24,16 @@ const sortedBy = <Value,>(order: string[], values: Value[]): Value[] =>
 /** What the other decisions fill, then what a population says of its households. */
 export function useConditionColumns(others: Decision[], populationId: string): ConditionColumn[] {
   const about = useAboutPopulation(populationId, getGroupColumns);
+  const filled = others.flatMap(({ name, words, written }) => ownColumns(written as Draft).map((column): ConditionColumn => {
+    const { start = {}, options = [] } = written as Draft;
+    return {
+      name: column,
+      title: t.editor.follows(say(name)),
+      values: [...new Set([start[column], ...options.flatMap(({ sets }) => sets?.[column] ?? [])])].map((value) => ({ value, title: wordOf(String(value), words) })),
+    };
+  }));
   return [
-    ...others.flatMap(({ name, words, written }) => ownColumns(written as Draft).map((column): ConditionColumn => {
-      const { start = {}, options = [] } = written as Draft;
-      return {
-        name: column,
-        title: t.editor.follows(say(name)),
-        values: [...new Set([start[column], ...options.flatMap(({ sets }) => sets?.[column] ?? [])])].map((value) => ({ value, title: wordOf(String(value), words) })),
-      };
-    })),
+    ...filled.filter(({ name }, i) => filled.findIndex((other) => other.name === name) === i), // a copy fills the same column
     ...(about?.columns ?? []).map((column): ConditionColumn => ({
       name: column.name,
       title: columnLabel(column),
