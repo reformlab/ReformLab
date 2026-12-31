@@ -93,7 +93,7 @@ def test_a_small_move_of_the_ceilings_gives_the_change_of_a_larger_table(file: s
     change = {} if file == "data" else RANGE[file][0]
     table = pq.read_table(FOLDER / "data.parquet", columns=["household_weight", "tax_units"])
     table = table.append_column("tax_income", pq.read_table(FOLDER / f"{file}.parquet")["tax_income"])
-    larger = fr_types_2019.up_to_the_tax_income(change, 800_000)
+    larger = fr_types_2019.made_again_up_to("tax_income", change, 800_000)
 
     law = np.array(CEILINGS)
     rises = [[0, 0, 0, 100], [0, 0, 0, -100], [0, 0, 0, 150], [0, 0, 0, 500], 0.01 * law, 0.1 * law]
@@ -154,12 +154,12 @@ def test_the_checks_that_fail_are_known_with_their_value() -> None:
 
     assert {name: (check["obtained"], check["published"]) for name, check in failed.items()} == {
         "Tax paid on energy at home": (1.8848, 2.1),
-        "Tax paid by tenth 9": (199.1366, 241.4),
-        "Tax paid by tenth 10": (193.5213, 250.3),
+        "Tax paid by tenth 10": (207.1786, 250.3),
         "Households of tenth 2 entitled to the energy voucher in 2021": (74.4, 59.9),
         "Households of tenth 3 entitled to the energy voucher in 2021": (6.7, 19.6),
+        "Losers in tenth 1 with a carbon tax of 100 EUR/tCO2 and every voucher doubled": (21.1, 24.6),
     }
     assert len(checks) == 24
     for check in failed.values():
-        assert check["explanation"]["en"].startswith(("Not explained", "Known error, not corrected"))
-        assert check["explanation"]["fr"].startswith(("Écart", "Erreur connue, non corrigée"))
+        assert check["explanation"]["en"].startswith(("Not explained", "Known error", "Known gap"))
+        assert check["explanation"]["fr"].startswith(("Écart", "Erreur connue"))

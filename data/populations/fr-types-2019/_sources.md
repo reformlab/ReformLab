@@ -26,18 +26,31 @@ Par dixième de niveau de vie (euros par ménage) :
 | | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Publié (S12) | 96 | 123 | 138 | 152 | 168 | 192 | 195 | 206 | 241 | 250 |
-| fr-types-2019 | 101 | 120 | 142 | 156 | 168 | 174 | 191 | 193 | 199 | 194 |
-| Écart | +5 % | -2 % | +3 % | +3 % | 0 % | -9 % | -2 % | -6 % | **-18 %** | **-23 %** |
+| **fr-types-2019** | 90 | 113 | 136 | 152 | 165 | 174 | 194 | 199 | 209 | 207 |
+| Écart | -6 % | -8 % | -2 % | 0 % | -1 % | -9 % | -1 % | -3 % | -13 % | **-17 %** |
+| Sans lien entre revenu et chauffage | 101 | 120 | 142 | 156 | 168 | 174 | 191 | 193 | 199 | 194 |
+| Avec un lien deux fois plus fort | 73 | 100 | 125 | 144 | 161 | 174 | 198 | 209 | 226 | 230 |
 | fr-households-2019 | 103 | 123 | 143 | 157 | 165 | 172 | 188 | 188 | 197 | 193 |
 | Écart | +7 % | 0 % | +3 % | +3 % | -2 % | -10 % | -4 % | -8 % | **-18 %** | **-23 %** |
 
 - **Logement : non expliqué.** Les logements brûlent ici ce que le pays a brûlé en 2019 (D). S9 date de mars 2019 : son montant est donc une prévision, et son tableau sur le logement n'a pas pu être lu.
-- **Dixièmes 9 et 10 : pas entièrement expliqué.** Aucun tableau ne donne à la fois le revenu et le chauffage. S12 décrit l'enquête de 2011, et ses montants par dixième ont été mesurés sur un graphique.
+- **Dixième 10 : pas entièrement expliqué.** La consommation par mètre carré ne dépend pas du revenu ici. S12 décrit l'enquête de 2011, et ses montants par dixième ont été mesurés sur un graphique.
 - **Carburants : trop bas de 7 à 8 %.** S9 compte 2 % de deux-roues, absents ici. Le reste n'est pas expliqué.
 
 Le revenu disponible moyen, 37 612 €, est à 0,2 % de celui de 2018 (S6), qui n'a pas servi à faire les ménages.
 
-**Ce que cette comparaison prouve, et ne prouve pas.** Elle vérifie la chaîne de calcul et les ordres de grandeur. Le total du logement est calé sur D : seule sa comparaison avec S9 dit quelque chose. Aucune valeur n'a été choisie pour se rapprocher d'un résultat publié.
+**Le lien entre le revenu et le chauffage est une hypothèse.** Aucun fichier ouvert ne donne les deux pour un même ménage. Sa force va de 0, aucun lien, à 1. On prend 0,2, avec une fourchette de 0 à 0,4. Gaz par dixième, rapporté à la moyenne :
+
+| | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Dépense de gaz, Budget de famille 2017 (Q) | 0,66 | 0,86 | 0,97 | 0,94 | 0,94 | 0,98 | 1,06 | 1,03 | 1,04 | 1,53 |
+| Gaz consommé, sans lien | 0,97 | 0,98 | 0,98 | 0,99 | 0,99 | 1,00 | 1,00 | 1,02 | 1,03 | 1,03 |
+| **Gaz consommé, force 0,2** | 0,71 | 0,79 | 0,83 | 0,87 | 0,92 | 1,00 | 1,07 | 1,16 | 1,27 | 1,38 |
+| Gaz consommé, force 0,4 | 0,31 | 0,49 | 0,56 | 0,68 | 0,81 | 0,99 | 1,16 | 1,40 | 1,67 | 1,94 |
+
+La force de 0,2 a été choisie en regardant ce tableau : Budget de famille ne vérifie donc plus le résultat. Cette enquête ne voit pas le gaz payé dans les charges d'un immeuble.
+
+**Ce que cette comparaison prouve, et ne prouve pas.** Elle vérifie la chaîne de calcul et les ordres de grandeur. Le total du logement est calé sur D : seule sa comparaison avec S9 dit quelque chose. Aucune valeur n'a été choisie pour se rapprocher de la taxe publiée.
 
 ## Chèque énergie : comparaison
 
@@ -66,10 +79,11 @@ Ce que l'outil compte, ce sont les **ménages qui ont droit au chèque**, pas ce
 
 **Métropole : comment.** On retire l'outre-mer : 35,3 % de ses 769 000 ménages, la part qui avait un chèque en 2021 (L, page 281 ; G). Cela fait 271 000 ménages, supposés les mêmes en 2025.
 
-**Deux erreurs connues, non corrigées.** Aucune valeur n'a été choisie pour les réduire.
+**Trois écarts connus, non corrigés.** Aucune valeur n'a été choisie pour les réduire.
 
 1. **2e dixième, trop de chèques (74 % au lieu de 60 %) ; 3e, pas assez (7 % au lieu de 20 %).** Parmi les ménages semblables, le revenu déclaré et le niveau de vie donnent ici le même ordre. En réalité, les prestations le changent. Avec une corrélation de 0,9 entre les deux ordres, on aurait 55 % et 27 %, et presque le même total. Les chiffres publiés par dixième sont eux-mêmes le résultat d'un modèle, pour le chèque de 2019.
 2. **Plus de ménages ayant droit au chèque que de chèques envoyés : 5,10 contre environ 3,93 millions en métropole**, soit 1,2 million. Depuis 2025, une partie des ménages doit demander le chèque. D'après le repère ci-dessus, la plus grande part de l'écart viendrait d'eux, et non de notre erreur ; mais ce repère vaut pour l'ancienne règle. L'outil donne le chèque à tous ceux qui y ont droit : aucun taux de recours n'est inventé.
+3. **Perdants du 1er dixième avec une taxe à 100 €/tCO2 et un chèque doublé : 21,1 %, contre 24,6 % dans `fr-households-2019`**, pour une tolérance de 3 points. Cette autre population n'a pas de lien entre le revenu et le chauffage : sans ce lien, on aurait ici 24,1 %, et 16,6 % avec un lien deux fois plus fort. Aucun chiffre publié ne dit lequel est juste.
 
 **Changer un plafond : la précision.** Comparé à une table quatre fois plus grande, l'effet d'un changement des plafonds est juste à 20 000 ménages et 1,3 million d'euros près. **En dessous de 50 € par unité, le résultat ne veut rien dire.** Exemple, le dernier plafond relevé de 100 €, comme en 2021 : 55 900 ménages et 3,26 millions d'euros de plus, contre 55 400 et 3,21 dans une table huit fois plus grande. C'est ce critère qui a fixé le nombre de lignes : avec 100 000, l'erreur dépassait 1,3 million d'euros dans une des tables de la fourchette. Dans celle-ci, `voucher_other_ranks`, l'effet d'un relèvement de 100 € est juste à 10 % près, contre environ 5 % dans les autres.
 
@@ -79,12 +93,14 @@ Une variante à la fois (`sensitivity.json`, écrit par le script). C'est une pl
 
 | Variante | Md€ | € par ménage | 1er dixième | 10e dixième |
 | --- | --- | --- | --- | --- |
-| Valeur centrale | 4,80 | 164 | 101 | 194 |
-| Litres aux 100 km de toutes les voitures françaises (E) | 4,70 | 161 | 99 | 190 |
-| Même total que l'estimation officielle de 2019 (S9) | 5,23 | 179 | 111 | 211 |
+| Valeur centrale | 4,80 | 164 | 90 | 207 |
+| Litres aux 100 km de toutes les voitures françaises (E) | 4,70 | 161 | 89 | 204 |
+| Même total que l'estimation officielle de 2019 (S9) | 5,23 | 179 | 99 | 226 |
 | Même total national, réparti entre dixièmes comme dans S12 | 4,80 | 164 | 89 | 233 |
-| Même consommation par logement, au lieu de par m² | 4,80 | 164 | 109 | 188 |
-| Réaction des ménages au prix (S10, prix de F) | 4,80 | 164 | 101 | 194 |
+| Même consommation par logement, au lieu de par m² | 4,80 | 164 | 97 | 200 |
+| Aucun lien entre le revenu et le chauffage | 4,80 | 164 | 101 | 194 |
+| Un lien deux fois plus fort : 0,4 | 4,80 | 164 | 73 | 230 |
+| Réaction des ménages au prix (S10, prix de F) | 4,80 | 164 | 90 | 207 |
 
 À 100 €/t, la valeur centrale est de 10,75 Md€ et la fourchette va de 10,31 (réaction des ménages) à 11,73 Md€ (total officiel).
 
@@ -97,7 +113,7 @@ Une variante à la fois (`sensitivity.json`, écrit par le script). C'est une pl
 
 1. **Les ménages du recensement (G).** 13 859 types de logements selon la famille, l'âge, le statut d'occupation, les personnes, et le foyer fiscal de la personne de référence : c'est lui qui est supposé avoir le contrat d'électricité. 200 000 ménages y sont pris à intervalle régulier. Ils représentent 146 ménages chacun.
 2. **Niveau de vie, revenu déclaré de 2019, revenu déclaré de 2023 (H, I, J).** Chacun suit les déciles publiés de tous les ménages, de leur famille, de leur âge, de leur statut et de leur taille à la fois. Le revenu fiscal du foyer du contrat en découle.
-3. **Voitures, type de logement, surface, chauffage (G, B, D).** Chaque caractéristique redonne les tableaux du recensement deux à deux, puis le nombre de voitures par dixième (B) et les logements par énergie de chauffage en 2019 (D).
+3. **Voitures, type de logement, surface, chauffage (G, B, D).** Chaque caractéristique redonne les tableaux du recensement deux à deux, puis le nombre de voitures par dixième (B) et les logements par énergie de chauffage en 2019 (D). Le chauffage est lié au niveau de vie avec une force de 0,2.
 4. **Gaz et fioul.** Proportionnels à la surface des logements chauffés avec cette énergie, puis calés sur la consommation du résidentiel en 2019, en climat réel (D).
 5. **Kilomètres et énergie des voitures (B).** Selon le dixième et la tranche de kilométrage. Les litres aux 100 km, 6,70 et 6,34, sont des moyennes de A : aucun tableau publié ne les donne.
 
@@ -106,7 +122,7 @@ Rien n'est tiré au hasard. L'écart à chaque tableau est dans la recette. Le p
 ## Limites
 
 - **Années mêlées** : voitures et kilomètres de mai 2018 à avril 2019, énergie du logement, chauffage et niveaux de vie de 2019, logements du recensement de 2020, revenus fiscaux de 2023 pour toutes les années.
-- **Le revenu et le chauffage** ne sont liés que par la taille, le statut d'occupation, le logement et les voitures.
+- **Le lien entre le revenu et le chauffage** est supposé, avec une fourchette qui change la taxe du 1er dixième de 73 à 101 €.
 - Les voitures d'un ménage ont toutes la même énergie et roulent autant.
 - Les déciles de l'INSEE comptent des personnes. L'INSEE n'en publie pas pour les logés gratuitement, 2 % des ménages.
 - Le gaz de cuisson ou d'eau chaude d'un logement chauffé autrement est compté dans les logements chauffés au gaz.
@@ -133,6 +149,7 @@ Rien n'est tiré au hasard. L'écart à chaque tableau est dans la recette. Le p
 | M | [Cour des comptes, Le chèque énergie](https://www.ccomptes.fr/sites/default/files/2022-02/20220224-rapport-cheque-energie.pdf), février 2022, tableau 12, page 63 | Part de chaque dixième ayant le chèque, 2019 : résultat d'un modèle du ministère |
 | N | [Sénat, rapport général n° 156](https://www.senat.fr/rap/l26-156-311-1/l26-156-311-1_mono.html), 19 novembre 2026 | Chèques envoyés en 2025 : 4,2 millions, 632 M€ ; en 2026, sans demande : 4,5 millions, 682 M€. Ménages y ayant droit : environ 5,5 millions |
 | P | [Sénat, avis n° 157, tome II](https://www.senat.fr/rap/a26-157-2/a26-157-2_mono.html), 19 novembre 2026 | Chèque moyen envoyé en 2025 : 151,43 € |
+| Q | [INSEE, enquête Budget de famille 2017](https://www.insee.fr/fr/statistiques/4648319), 15 septembre 2020, tableau TM106 | Dépense de gaz par dixième : la force du lien entre revenu et chauffage |
 | S5 | [OFEV, Facteurs d'émission de CO2](https://www.bafu.admin.ch/dam/fr/sd-web/NlGIhzJ8OW0t/Faktenblatt_CO2-Emissionsfaktoren_01-2026_FR.pdf), janvier 2026, tableaux 1 et 2 | Facteurs et pouvoirs calorifiques |
 | S6 | [INSEE, Revenu disponible des ménages](https://www.insee.fr/fr/statistiques/5371205?sommaire=5371304), figure 2 | 37 670 € par ménage en 2018 : comparaison |
 | S7 | [INSEE, Niveau de vie des personnes](https://www.insee.fr/fr/statistiques/5371207?sommaire=5371304), figure 1 | `fr-households-2019` seulement : niveau de vie moyen et limites des dixièmes de personnes, 2018 |
@@ -140,6 +157,6 @@ Rien n'est tiré au hasard. L'écart à chaque tableau est dans la recette. Le p
 | S10 | [Douenne, document de travail FAERE 2018.10](http://faere.fr/pub/WorkingPapers/Douenne_FAERE_WP2018.10.pdf), partie 3 | Élasticités-prix de -0,45 (transport) et -0,2 (logement) |
 | S12 | [Malliet, OFCE Policy brief 62](https://ife.eco/ofce/pdf/pbrief/2020/OFCEpbrief62.pdf), janvier 2020 | 176 € en moyenne (page 8) ; montants par dixième mesurés sur le graphique 6 |
 
-**Relu à la source** pour ces populations : A à P (il n'y a pas de O), S5, S6, S7, S9, et les 176 € de S12. **Non relu** : les montants par dixième de S12 et les élasticités de S10, repris de `fr-deciles-2017`.
+**Relu à la source** pour ces populations : A à Q (il n'y a pas de O), S5, S6, S7, S9, et les 176 € de S12. **Non relu** : les montants par dixième de S12 et les élasticités de S10, repris de `fr-deciles-2017`.
 
 **Licences.** SDES : [licence ouverte](https://www.statistiques.developpement-durable.gouv.fr/mentions-legales). INSEE : [Licence Ouverte 2.0](https://www.insee.fr/fr/information/2008466) pour les « fichiers téléchargeables » du site, à condition de citer « Source : Insee » et la date. La page du fichier du recensement ne donne pas de condition particulière dans ce qui a été lu.

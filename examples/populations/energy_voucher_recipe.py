@@ -608,6 +608,15 @@ def checks_with_published_figures(households: pa.Table) -> list[Check]:
             share,
             Text("our calculation on fr-households-2019", "notre calcul sur fr-households-2019"),
             3 / losers,  # 3 points
+            Text(
+                "Known gap: fr-households-2019 has no link between income and heating. With the link chosen "
+                "here, fewer homes of tenth 1 have gas, so fewer lose. Without it, it would be 24 %. "
+                "No published figure says which one is right. The tolerance is 3 points.",
+                "Écart connu : fr-households-2019 n'a pas de lien entre le revenu et le chauffage. Avec le "
+                "lien choisi ici, moins de ménages du 1er dixième ont le gaz, donc moins sont perdants. Sans "
+                "lui, ce chiffre serait de 24 %. Aucun chiffre publié ne dit lequel est juste. La tolérance "
+                "est de 3 points.",
+            ),
             policy=POLICY,
         ),
     ]

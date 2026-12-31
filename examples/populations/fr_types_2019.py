@@ -48,6 +48,19 @@ INPUTS = FOLDER / "inputs"
 NATIONAL = national_figures(FOLDER)
 FUELS = {"petrol": "energy_transport_fuel", "diesel": "energy_transport_diesel"}
 HEATING = {"oil": "energy_heating_fuel", "gas": "energy_natural_gas"}
+HEATING_RANGE = {
+    "heating_without_link": (
+        0.0,
+        Text("No link between income and heating", "Aucun lien entre le revenu et le chauffage"),
+    ),
+    "heating_stronger_link": (
+        0.4,
+        Text(
+            "A link between income and heating twice as strong: 0.4",
+            "Un lien deux fois plus fort entre le revenu et le chauffage : 0,4",
+        ),
+    ),
+}
 # No table gives them with the tax income, so they say little about who is entitled to the voucher
 SAYS_LITTLE = ("cars", "dwelling", "heating", "surface_band")
 
@@ -130,12 +143,6 @@ def write_tables(folder: Path = INPUTS) -> None:
 
 def known_gaps() -> dict[str, Text]:
     """Give the published amounts that the households do not find again, and what is known of the reason."""
-    rich = Text(
-        "Not explained in full. What a household burns by square metre does not depend on its income here. "
-        "S12 describes the survey of 2011, not 2019.",
-        "Écart expliqué en partie seulement. La consommation par mètre carré ne dépend pas du revenu ici. "
-        "S12 décrit l'enquête de 2011, pas l'année 2019.",
-    )
     return {
         "Tax paid on energy at home": Text(
             "Not explained. Homes burn here what D measured in 2019. S9 was written in March 2019, so its "
@@ -143,8 +150,12 @@ def known_gaps() -> dict[str, Text]:
             "Écart non expliqué. Les logements consomment ici ce que D a mesuré en 2019. S9 date de mars "
             "2019 : son montant est donc une prévision, et son tableau sur les logements n'a pas pu être lu.",
         ),
-        "Tax paid by tenth 9": rich,
-        "Tax paid by tenth 10": rich,
+        "Tax paid by tenth 10": Text(
+            "Not explained in full. What a household burns by square metre does not depend on its income "
+            "here. S12 describes the survey of 2011, not 2019.",
+            "Écart expliqué en partie seulement. La consommation par mètre carré ne dépend pas du revenu "
+            "ici. S12 décrit l'enquête de 2011, pas l'année 2019.",
+        ),
     }
 
 
@@ -255,13 +266,26 @@ def carbon_ranges(table: pa.Table, checks: Sequence[Check]) -> list[dict[str, An
     ]
 
 
-def up_to_the_tax_income(change: Mapping[str, float], rows: int | None = None) -> pa.Table:
-    """Make the households again with other assumptions, without what comes after: homes, heating and cars."""
+def made_again_up_to(column: str, change: Mapping[str, float], rows: int | None = None) -> pa.Table:
+    """Make the households again with other assumptions, without the steps that come after this amount."""
     description = read_description(INPUTS / "description.yaml")
-    last = [title for title, _ in description.steps].index("amount tax_income")
+    last = [title for title, _ in description.steps].index(f"amount {column}")
     start = replace(description.start, rows=rows or description.start.rows)
     short = replace(description, start=start, steps=description.steps[: last + 1], rules=(), columns=())
     return build(short, change).table
+
+
+def heating_ranges(table: pa.Table) -> list[dict[str, Any]]:
+    """Say what each tenth burns at home at both ends of the range of the link between income and heating."""
+    ranges = []
+    for name, (strength, label) in HEATING_RANGE.items():
+        other = made_again_up_to(HEATING["oil"], {"income_and_heating": strength})
+        scale = {}
+        for fuel in HEATING.values():
+            burnt, now = (by_tenth(homes, homes[fuel].to_numpy()) for homes in (other, table))
+            scale[fuel] = np.round(burnt / now, 4).tolist()
+        ranges.append({"name": name, "label": label, "source": NO_FILE, "scale": scale})
+    return ranges
 
 
 def main(folder: Path = FOLDER) -> None:
@@ -270,10 +294,12 @@ def main(folder: Path = FOLDER) -> None:
     ranges = []
     for name, (change, label) in RANGE.items():
         # The file only holds the tax income: the other columns stay those of the main table
-        write_numbered(folder / f"{name}.parquet", up_to_the_tax_income(change).select(["tax_income"]))
+        write_numbered(
+            folder / f"{name}.parquet", made_again_up_to("tax_income", change).select(["tax_income"])
+        )
         ranges.append({"name": name, "label": label, "source": NO_FILE, "data": f"{name}.parquet"})
     checks = checks_of(built.table)
-    write_variants(folder, [*carbon_ranges(built.table, checks), *ranges])
+    write_variants(folder, [*carbon_ranges(built.table, checks), *heating_ranges(built.table), *ranges])
     complete: Built = replace(built, steps=(*built.steps, made_again(folder)))
     shared = [SOURCES[name] for name in ("E", "F", "S5", "S6", "S9", "S10", "S12")]
     asked = [source for source in VOUCHER_SOURCES if source.id in ("K", "L", "M", "N", "P")]
