@@ -26,10 +26,10 @@ Par dixième de niveau de vie (euros par ménage) :
 | | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Publié (S12) | 96 | 123 | 138 | 152 | 168 | 192 | 195 | 206 | 241 | 250 |
-| **fr-types-2019** | 90 | 113 | 136 | 152 | 165 | 174 | 194 | 199 | 209 | 207 |
-| Écart | -6 % | -8 % | -2 % | 0 % | -1 % | -9 % | -1 % | -3 % | -13 % | **-17 %** |
-| Sans lien entre revenu et chauffage | 101 | 120 | 142 | 156 | 168 | 174 | 191 | 193 | 199 | 194 |
-| Avec un lien deux fois plus fort | 73 | 100 | 125 | 144 | 161 | 174 | 198 | 209 | 226 | 230 |
+| **fr-types-2019** | 91 | 113 | 136 | 151 | 166 | 174 | 194 | 199 | 209 | 207 |
+| Écart | -6 % | -9 % | -2 % | 0 % | -1 % | -9 % | 0 % | -3 % | -13 % | **-17 %** |
+| Sans lien entre revenu et chauffage | 101 | 120 | 142 | 156 | 168 | 174 | 191 | 193 | 200 | 194 |
+| Avec un lien deux fois plus fort | 73 | 100 | 125 | 144 | 161 | 173 | 199 | 209 | 226 | 231 |
 | fr-households-2019 | 103 | 123 | 143 | 157 | 165 | 172 | 188 | 188 | 197 | 193 |
 | Écart | +7 % | 0 % | +3 % | +3 % | -2 % | -10 % | -4 % | -8 % | **-18 %** | **-23 %** |
 
@@ -37,7 +37,7 @@ Par dixième de niveau de vie (euros par ménage) :
 - **Dixième 10 : pas entièrement expliqué.** La consommation par mètre carré ne dépend pas du revenu ici. S12 décrit l'enquête de 2011, et ses montants par dixième ont été mesurés sur un graphique.
 - **Carburants : trop bas de 7 à 8 %.** S9 compte 2 % de deux-roues, absents ici. Le reste n'est pas expliqué.
 
-Le revenu disponible moyen, 38 431 €, dépasse de 2 % celui de 2018 (S6), qui n'a pas servi à faire les ménages.
+Le revenu disponible moyen, 38 432 €, dépasse de 2 % celui de 2018 (S6), qui n'a pas servi à faire les ménages.
 
 **Les plus aisés.** Filosofi (H) donne les déciles, pas la moyenne au-dessus du dernier. Avec les déciles seuls, le dixième de personnes le plus aisé avait 56 300 € : trop peu. On lui donne 61 700 €, la moyenne qui redonne l'indice de Gini de la même source, 0,292, avec une queue de Pareto. Les déciles restent exacts. Ce que cela donne, face à l'enquête de l'INSEE :
 
@@ -45,7 +45,7 @@ Le revenu disponible moyen, 38 431 €, dépasse de 2 % celui de 2018 (S6), qui 
 | --- | --- | --- |
 | Moyenne, 2019 | 25 190 € | 25 287 € |
 | Part du cinquième le plus aisé, 2019 | 37,9 % | 38,3 % |
-| Moyenne du dixième le plus aisé | 61 080 € en 2018 | 61 708 € en 2019 |
+| Moyenne du dixième le plus aisé | 61 080 € en 2018 | 61 705 € en 2019 |
 
 L'enquête et Filosofi ne comptent pas les mêmes ménages : l'enquête laisse de côté ceux dont la personne de référence est étudiante, ou dont le revenu déclaré est négatif. Ce choix ne change ni la taxe par dixième, ni qui a droit au chèque.
 
@@ -55,7 +55,7 @@ L'enquête et Filosofi ne comptent pas les mêmes ménages : l'enquête laisse d
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Dépense de gaz, Budget de famille 2017 (Q) | 0,66 | 0,86 | 0,97 | 0,94 | 0,94 | 0,98 | 1,06 | 1,03 | 1,04 | 1,53 |
 | Gaz consommé, sans lien | 0,97 | 0,98 | 0,98 | 0,99 | 0,99 | 1,00 | 1,00 | 1,02 | 1,03 | 1,03 |
-| **Gaz consommé, force 0,2** | 0,71 | 0,79 | 0,83 | 0,87 | 0,92 | 1,00 | 1,07 | 1,16 | 1,27 | 1,38 |
+| **Gaz consommé, force 0,2** | 0,71 | 0,79 | 0,83 | 0,87 | 0,93 | 0,99 | 1,07 | 1,16 | 1,28 | 1,37 |
 | Gaz consommé, force 0,4 | 0,31 | 0,49 | 0,56 | 0,68 | 0,81 | 0,99 | 1,16 | 1,40 | 1,67 | 1,94 |
 
 La force de 0,2 a été choisie en regardant ce tableau : Budget de famille ne vérifie donc plus le résultat. Cette enquête ne voit pas le gaz payé dans les charges d'un immeuble.
@@ -70,12 +70,12 @@ Ce que l'outil compte, ce sont les **ménages qui ont droit au chèque**, pas ce
 
 | | Publié | Obtenu | Écart | Tolérance |
 | --- | --- | --- | --- | --- |
-| Ménages ayant droit au chèque (L, ramené à la métropole : notre calcul) | 5 616 000 | 5 303 000 | -5,6 % | 10 % |
-| Coût, si tous le reçoivent (idem) | 831 M€ | 788 M€ | -5,1 % | 10 % |
-| Chèque moyen (L) | 148 € | 148,7 € | +0,5 % | 5 % |
+| Ménages ayant droit au chèque (L, ramené à la métropole : notre calcul) | 5 616 000 | 5 304 000 | -5,6 % | 10 % |
+| Coût, si tous le reçoivent (idem) | 831 M€ | 788 M€ | -5,2 % | 10 % |
+| Chèque moyen (L) | 148 € | 148,6 € | +0,4 % | 5 % |
 | Ménages du 1er dixième ayant droit au chèque (M) | 99,0 % | 100,0 % | +1 % | 15 % |
 | 2e dixième (M) | 59,9 % | 74,5 % | **+24 %** | 15 % |
-| 3e dixième (M) | 19,6 % | 6,7 % | **-66 %** | 15 % |
+| 3e dixième (M) | 19,6 % | 6,8 % | **-65 %** | 15 % |
 
 **Règle depuis 2025** (le foyer fiscal qui a le contrat), revenus de 2023. La fourchette change une hypothèse à la fois.
 
@@ -83,7 +83,7 @@ Ce que l'outil compte, ce sont les **ménages qui ont droit au chèque**, pas ce
 | --- | --- | --- | --- | --- |
 | Ménages ayant droit au chèque | 4,2 millions | environ 3,93 millions | 5,11 millions | 4,28 à 5,52 |
 | Coût, si tous le reçoivent | 632 M€ | environ 595 M€ | 755 M€ | 644 à 809 |
-| Chèque moyen | 151,4 € | 151,4 €, supposé le même | 147,8 € | 147 à 151 |
+| Chèque moyen | 151,4 € | 151,4 €, supposé le même | 147,9 € | 147 à 151 |
 
 **Autre repère : ceux qui y ont droit.** Le Sénat (N) écrit qu'environ 5,5 millions de ménages ont droit au chèque, et que 1,3 million d'entre eux ne l'ont pas eu en 2025. Sans l'outre-mer, cela fait environ 5,23 millions : on en compte ici 2 % de moins. Réserve : ces 5,5 millions sont les chèques envoyés avant 2025, avec l'ancienne règle, celle du revenu de tout le ménage.
 
@@ -93,7 +93,7 @@ Ce que l'outil compte, ce sont les **ménages qui ont droit au chèque**, pas ce
 
 1. **2e dixième, trop de chèques (75 % au lieu de 60 %) ; 3e, pas assez (7 % au lieu de 20 %).** Parmi les ménages semblables, le revenu déclaré et le niveau de vie donnent ici le même ordre. En réalité, les prestations le changent. Avec une corrélation de 0,9 entre les deux ordres, on aurait 59 % et 30 %, et presque le même total. Les chiffres publiés par dixième sont eux-mêmes le résultat d'un modèle, pour le chèque de 2019.
 2. **Plus de ménages ayant droit au chèque que de chèques envoyés : 5,11 contre environ 3,93 millions en métropole**, soit 1,2 million. Depuis 2025, une partie des ménages doit demander le chèque. D'après le repère ci-dessus, la plus grande part de l'écart viendrait d'eux, et non de notre erreur ; mais ce repère vaut pour l'ancienne règle. L'outil donne le chèque à tous ceux qui y ont droit : aucun taux de recours n'est inventé.
-3. **Perdants du 1er dixième avec une taxe à 100 €/tCO2 et un chèque doublé : 21,2 %, contre 24,6 % dans `fr-households-2019`**, pour une tolérance de 3 points. Cette autre population n'a pas de lien entre le revenu et le chauffage : sans ce lien, on aurait ici 24,2 %, et 16,7 % avec un lien deux fois plus fort. Aucun chiffre publié ne dit lequel est juste.
+3. **Perdants du 1er dixième avec une taxe à 100 €/tCO2 et un chèque doublé : 21,8 %, contre 24,6 % dans `fr-households-2019`.** C'est dans la tolérance de 3 points, mais de peu : ce chiffre est juste à 0,6 point près, l'effet d'un autre ordre des lignes au départ. Cette autre population n'a pas de lien entre le revenu et le chauffage : sans ce lien, on aurait ici 24,2 %, et 16,8 % avec un lien deux fois plus fort. Aucun chiffre publié ne dit lequel est juste.
 
 **Changer un plafond : la précision du calcul.** Comparé à une table quatre fois plus grande, l'effet d'un plafond déplacé de 50 € ou plus est juste à 5 % près : au plus 3 000 ménages et 0,3 million d'euros pour un déplacement de 50 à 250 €. **En dessous de 50 € par unité, le résultat ne veut rien dire.** Les ménages d'un même type sont peu nombreux près d'un plafond. Sans précaution, il y en a par hasard un peu trop, ou trop peu, juste au-dessus. Chaque ménage reçoit donc le montant que les tableaux attendent à son rang, parmi ceux qui ont le même plafond (`threshold_by`). Le changement est de moins de 9 € pour la moitié des ménages.
 
@@ -101,12 +101,12 @@ Ce que l'outil compte, ce sont les **ménages qui ont droit au chèque**, pas ce
 
 | | +50 € | +100 € | -100 € | +500 € |
 | --- | --- | --- | --- | --- |
-| **fr-types-2019** : courbe log-logistique | 28 400 | 55 400 | -55 300 | 301 000 |
-| Courbe log-normale | 27 800 | 55 100 | -56 000 | 300 300 |
-| Répartition égale entre deux déciles | 27 500 | 55 400 | -55 700 | 299 400 |
+| **fr-types-2019** : courbe log-logistique | 28 400 | 55 600 | -55 600 | 301 000 |
+| Courbe log-normale | 27 900 | 55 400 | -55 100 | 300 300 |
+| Répartition égale entre deux déciles | 27 200 | 55 100 | -56 200 | 298 800 |
 | Façon de faire d'avant : cases de 250 €, courbe par type de ménage | 26 800 | 53 500 | -54 700 | 292 400 |
 
-De 1 à 6 % de différence, donc. Aucune de ces façons n'est la vérité.
+De 1 % de plus à 6 % de moins, donc. Aucune de ces façons n'est la vérité.
 
 ## Fourchette
 
@@ -114,14 +114,14 @@ Une variante à la fois (`sensitivity.json`, écrit par le script). C'est une pl
 
 | Variante | Md€ | € par ménage | 1er dixième | 10e dixième |
 | --- | --- | --- | --- | --- |
-| Valeur centrale | 4,80 | 164 | 90 | 207 |
+| Valeur centrale | 4,80 | 164 | 91 | 207 |
 | Litres aux 100 km de toutes les voitures françaises (E) | 4,70 | 161 | 89 | 204 |
 | Même total que l'estimation officielle de 2019 (S9) | 5,23 | 179 | 99 | 226 |
-| Même total national, réparti entre dixièmes comme dans S12 | 4,80 | 164 | 89 | 233 |
-| Même consommation par logement, au lieu de par m² | 4,80 | 164 | 97 | 200 |
+| Même total national, réparti entre dixièmes comme dans S12 | 4,80 | 164 | 90 | 233 |
+| Même consommation par logement, au lieu de par m² | 4,80 | 164 | 97 | 201 |
 | Aucun lien entre le revenu et le chauffage | 4,80 | 164 | 101 | 194 |
-| Un lien deux fois plus fort : 0,4 | 4,80 | 164 | 73 | 230 |
-| Réaction des ménages au prix (S10, prix de F) | 4,80 | 164 | 90 | 207 |
+| Un lien deux fois plus fort : 0,4 | 4,80 | 164 | 73 | 231 |
+| Réaction des ménages au prix (S10, prix de F) | 4,80 | 164 | 91 | 207 |
 
 À 100 €/t, la valeur centrale est de 10,75 Md€ et la fourchette va de 10,31 (réaction des ménages) à 11,73 Md€ (total officiel).
 
