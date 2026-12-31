@@ -125,9 +125,13 @@ def test_the_example_shows_who_gains_and_who_loses(api: TestClient) -> None:
     state = view("budget", [])["data"]
     parts = [state[name][0] / 1e9 for name in ("received", "given_back", "already_paid", "change")]
     assert parts == pytest.approx([10.73, -5.95, -4.79, 0], abs=0.01) and abs(sum(parts)) < 1e-6
-    # The tenths are not the groups that are the furthest apart, and the answer says which are
-    apart = view("means", ["decile"])["metadata"]["further_apart"]
-    assert apart["highest"] - apart["lowest"] > max(tenths) - min(tenths)
+    # The effect depends more on the cars of a household than on its tenth, and the answer says so
+    by_cars = view("means", ["cars"])["data"]["mean_effect"]
+    assert view("means", ["decile"])["metadata"]["depends_more_on"] == {
+        "column": "cars",
+        "lowest": pytest.approx(min(by_cars)),
+        "highest": pytest.approx(max(by_cars)),
+    }
 
     # It has a range, and by heating the losses are the largest for homes heated with oil
     assert api.post("/api/indicators/sensitivity", json={"run_id": run_id}).status_code == 200

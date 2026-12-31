@@ -79,7 +79,7 @@ export function RunViews({ runs, looking: [chosen, setChosen], years, year, rang
   const drawn = same ? choice : shown?.choice;
   // The name of a run can change language
   const answers = shown?.answers.flatMap((answer) => runs.filter(({ id }) => id === answer.id).map(({ label }) => ({ ...answer, label }))) ?? [];
-  const apart = answers.length === 1 && drawn?.look === "effect" ? answers[0].view.metadata.further_apart : undefined;
+  const apart = answers.length === 1 && drawn?.look === "effect" ? answers[0].view.metadata.depends_more_on : undefined;
 
   return (
     <div className="space-y-3">
@@ -108,7 +108,7 @@ export function RunViews({ runs, looking: [chosen, setChosen], years, year, rang
           </Safe>
           {apart ? (
             <p className="mt-2 text-xs text-slate-700">
-              {textsOf(metadata.unit).views.furtherApart(columnOf(apart.column, metadata).name, signed(apart.lowest), signed(apart.highest))}{" "}
+              {textsOf(metadata.unit).views.dependsMore(columnOf(apart.column, metadata).name, signed(apart.lowest), signed(apart.highest))}{" "}
               <button type="button" className="font-medium text-blue-700 underline" onClick={() => { setChosen({ ...chosen, by: apart.column }); }}>{t.views.seeIt}</button>
             </p>
           ) : null}

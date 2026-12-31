@@ -5,7 +5,7 @@
 import { OTHER_VALUES, type ViewRequest, type ViewResponse } from "@/api/views";
 import type { ChartProps } from "@/components/charts/Chart";
 import {
-  COLORS, type Column, GAIN, type Line, linesOf, LOSS, type Measure, OTHERS, type Part, type Parts, partsOf, SAME, type Value,
+  COLORS, type Column, GAIN, type Line, linesOf, LOSS, type Measure, OTHERS, type Parts, partsOf, SAME, type Value,
 } from "@/components/charts/table";
 import { type Range, type RangeColumn, signed, signedShare, signedTotal, wordsOf } from "@/components/simulation/effects";
 import { t, textsOf } from "@/language";
@@ -121,8 +121,9 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
   const income: Column = { key: "mean_income", name: wordsOf(metadata).income(under), text: number(formatCurrency) };
   const effect: Column = { key: "mean_effect", name: t.effects.effect, text: number(signed) };
   const ofIncome: Column = { key: "share_of_income", name: t.effects.share, text: number(signedShare) };
-  const [losers, unchanged, winners]: (Column & Part)[] = [
-    { key: "losers", name: words.lose, text: share, color: LOSS },
+  const losing: Column = { key: "households_losing", name: words.losing, text: number(formatNumber) };
+  const [losers, unchanged, winners]: Measure[] = [
+    { key: "losers", name: words.lose, text: share, color: LOSS, beside: { ...losing, text: number((count) => words.many(formatNumber(count))) } },
     { key: "unchanged", name: words.same, text: share, color: SAME },
     { key: "winners", name: words.gain, text: share, color: GAIN },
   ];
@@ -131,6 +132,7 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
     tones: { of: (line: Line) => (Math.abs(of(line) ?? 0) <= smallest ? SAME : of(line)! < 0 ? LOSS : GAIN), legend: [{ name: words.loses, color: LOSS }, { name: words.gains, color: GAIN }] },
   });
   const total = number(signedTotal);
+  const step = answers[0].view.metadata.bands?.[2] ?? 1;
   const across = by === undefined ? undefined : columnOf(by, metadata);
 
   const drawn: Record<Look, () => Pick<ChartProps, "drawing" | "more"> & { note: string }> = {
@@ -140,8 +142,8 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
       more: [rows, households, income],
     }),
     winners: () => (parts
-      ? { note: words.losers(under), drawing: { form: "bars", by: across!, values: [losers], parts }, more: [rows, households, winners, unchanged] }
-      : { note: words.winners(under), drawing: { form: "bars", by: across!, values: [losers, unchanged, winners], stacked: "values" }, more: [rows, households] }),
+      ? { note: words.losers(under), drawing: { form: "bars", by: across!, values: [losers], parts }, more: [rows, households, winners, unchanged, losing] }
+      : { note: words.winners(under), drawing: { form: "bars", by: across!, values: [losers, unchanged, winners], stacked: "values" }, more: [rows, households, losing] }),
     share: () => ({
       note: words.share(under),
       drawing: { form: "bars", by: across!, values: [ofIncome], parts, ...signs((line) => line.share_of_income as number | null, 0.005) },
@@ -159,7 +161,7 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
       note: words.distribution,
       drawing: {
         form: "bars", lying: true, stacked: "parts", parts,
-        by: { key: "band", name: words.amount, text: (_, line) => band(line?.from as number | null, line?.to as number | null) },
+        by: { key: "band", name: words.amount, text: (_, line) => band(line?.from as number | null, line?.to as number | null, step) },
         values: [{ key: "share", name: words.ofAll, text: number((value) => formatPercent(value / 100, { decimals: 1 })), tick: share }],
         ...signs((line) => (line.from === null ? -1 : (line.from as number) < 0 ? -1 : (line.to as number | null) ?? 1)),
       },
@@ -189,9 +191,11 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
     }),
   };
   const { note, ...drawing } = drawn[look]();
+  const lined = drawing.drawing.form === "bars" && drawing.drawing.values.some(({ range: ends, text: write }) =>
+    ends && lines.some((line) => write(line[ends[0].key]) !== write(line[ends[1].key])));
   return {
     title: words.questions[look](by === YEAR, metadata.tenths_by),
-    note: [note, whom(choice, lines, metadata, across, colours), ...remarks(answers, lines, look, colours), ...(look === "effect" && !ranged && rangeOf(answers[0].id, "mean_effect_d0", year) ? [words.noGroupRange] : [])].join(" "),
+    note: [note, whom(choice, lines, metadata, across, colours), ...(lined ? [words.blackLine] : []), ...remarks(answers, lines, look, colours), ...(look === "effect" && !ranged && rangeOf(answers[0].id, "mean_effect_d0", year) ? [words.noGroupRange] : [])].filter(Boolean).join(" "),
     lines,
     ...drawing,
     panels: together ? undefined : runs,
@@ -219,8 +223,8 @@ function inOrder(lines: Line[], groups: string[], { group_columns }: ViewRespons
 }
 
 /** An amount between two others, in words. The one that is nearest to zero is in, the other is out. */
-function band(from: number | null, to: number | null): string {
-  const size = (value: number) => formatCurrency(Math.abs(value));
+function band(from: number | null, to: number | null, step: number): string {
+  const size = (value: number) => formatCurrency(Math.abs(value), { decimals: step < 1 ? 2 : 0 });
   if (from === 0 && to === 0) return t.views.noChange;
   if (from === null) return to ? t.views.losesMore(size(to)) : t.views.loses;
   if (to === null) return from ? t.views.gainsMore(size(from)) : t.views.gains;
@@ -248,15 +252,15 @@ function whom(choice: Choice, lines: Line[], metadata: ViewResponse["metadata"],
 
 /** What the reader could get wrong: values put together, some years only, some points only, groups of few rows. */
 function remarks(answers: Answer[], lines: Line[], look: Look, colours: Parts | undefined): string[] {
-  const { put_together: merged, shown, rows, drawn, outside, few_rows: few = 0, unit } = answers[0].view.metadata;
+  const { put_together: merged, shown, rows, drawn, outside, averages, few_rows: few = 0, unit } = answers[0].view.metadata;
   const alone = lines.length > 0 && lines.every((line) => line.rows === 1);
-  const small = lines.filter((line) => (line.rows as number) < few).length;
+  const small = averages ? 0 : lines.filter((line) => (line.rows as number) < few).length;
   return [
     ...(merged && colours ? [t.views.merged(merged)] : []),
     ...(shown && colours ? [t.views.someOnly(colours.name, shown.join(", "))] : []),
     ...(drawn !== undefined && rows !== undefined ? [t.views.sampled(formatNumber(drawn), formatNumber(rows))] : []),
     ...(outside ? [t.views.outside(formatPercent(outside / 100, { decimals: 1 }))] : []),
     ...(alone && (look === "winners" || look === "spread") ? [textsOf(unit).views.alone] : []),
-    ...(small > 0 && !alone ? [t.views.fewRows(few, small, lines.length)] : []),
+    ...(small > 0 && !alone ? [textsOf(unit).views.fewRows(few, small, lines.length)] : []),
   ];
 }

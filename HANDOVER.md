@@ -30,8 +30,8 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 11 | Aide à l'achat d'une voiture | En cours |
 | 11 bis | Malus automobile | À faire, selon les données |
 | 12 | Aide à la rénovation (MaPrimeRénov') | À faire |
-| 13 | Une population avec personnes, familles et foyers fiscaux | À faire |
-| 14 | Prestations familiales | À faire |
+| 13 | Une population avec personnes, familles et foyers fiscaux | Préparé, à coder : tableaux, recette et taille dans `design/lot-13.md` |
+| 14 | Prestations familiales | Juge et tolérances fixés avant le calcul (`design/lot-13.md`), à coder après le 13 |
 | 15 | Aides au logement | À faire |
 | 16 | RSA, puis prime d'activité | À faire |
 
@@ -84,7 +84,7 @@ Lucas demande au moins 12 heures de travail sans lui : « si jamais tu es bloqu�
 | Travail | Attend |
 | --- | --- |
 | 8 bis, écran en deux langues ; 9, écran de l'impôt sur le revenu | Faits |
-| OpenFisca version de décembre 2026 (177.1.10) | Fait. Ses montants 2026 sont à comparer aux textes officiels avant le lot 14 |
+| OpenFisca version de décembre 2026 (177.1.10) | Fait. Montants 2026 des prestations comparés aux textes officiels : 118 paramètres, aucun écart (`design/benefits-2026.md`). Un test échoue si une nouvelle version en change un |
 | 10, chèque énergie : calcul | Rien. Son écran attend 8 bis |
 | 10 bis, modèle de décision : étude, puis code | Rien. Son écran attend 10 quater |
 | 10 ter, ménages synthétiques : étude, puis code | 10, qui change les mêmes scripts |
@@ -278,6 +278,10 @@ Demande de Lucas du 30 décembre 2026 : « Il faut l'ensemble des politiques pub
 - **Chèque énergie** : deux contrôles échouent sur le prototype (2e et 3e dixièmes). Ils restent écrits comme échecs connus et se lisent à l'écran. Ne pas régler le modèle pour les faire passer.
 - **Malus** : l'ouvrir « non vérifié » (décision 8), dès qu'une donnée ouverte donne les ventes par CO2 et masse. Sans elle, dire à l'écran pourquoi il manque, et ne rien inventer.
 - **Mémoire** : aucune étape au-dessus de 5 Go.
+- **Lot 13, ce que la population doit porter** : mois et année de naissance des enfants (la majoration des allocations familiales passe de 14 à 18 ans pour ceux nés depuis le 1er mars 2012), nombre de personnes qui travaillent, parent isolé, ressources de N-2. Prévoir la place, pour les lots 15 et 16, du loyer, de la zone, du statut du logement, de l'épargne et des revenus de chaque mois.
+- **Lot 14, prêts** : allocations familiales, complément familial, rentrée scolaire, allocation de base de la Paje. Comparer aux totaux de la CNAF **avant** CRDS (`af`, `cf`, `ars`, `paje_base`) : ses fichiers comptent ainsi. Les fiches publiques et les virements aux familles sont après CRDS. En 2019, OpenFisca paie 4,31 € de trop par mois pour les enfants nés avant avril 2018 (Paje) : à corriger ou à annoncer. Compter et annoncer les familles de deux enfants jumeaux : OpenFisca semble leur retirer 76,51 € par mois à tort (lecture de l'article L. 521-3, à confirmer par la Cnaf). Soutien familial hors du lot : la pension alimentaire manque.
+- **Lots 15 et 16** : simuler un mois à partir de juillet 2026, et mettre `departement_experimentation_rsa` à vrai pour tous (la loi lit les revenus d'il y a 4, 3 et 2 mois). Sans cela, la prime d'activité peut être fausse de 25 € par mois.
+- **Année 2027** : ne pas la simuler avant d'avoir lu les deux lois promulguées (budget et sécurité sociale, jugées par le Conseil constitutionnel le 30 décembre 2026). OpenFisca prolonge 2026.
 
 **Fini quand**, pour chaque politique : elle se lance de l'écran, un test sans mock compare le résultat à un chiffre officiel, ou elle est marquée « non vérifiée ».
 

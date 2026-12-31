@@ -32,7 +32,7 @@ OpenFisca-France 175.0.18, installé dans la copie du lot 9. Chaque cas a été 
 | **Aides au logement** | Loyer, zone, ressources, famille | `als`, seul, zone 2, loyer 400 : 291,98 = 291,98, avec les paramètres d'OpenFisca |
 | **Prestations familiales** | Nombre et âge des enfants, revenu de N-2 | `af`, 2 enfants : 149,26 ; `ars`, 6-10 ans, 2024 : 418,49 ; `asf`, 2 enfants : 393,68 brut (391,72 net à la main). Justes |
 
-Derniers paramètres présents : avril 2025 pour le RSA, la prime d'activité et la base des allocations familiales. **Les montants d'avril 2026 et les réformes de 2026 n'y sont pas** ; je n'ai pas cherché lesquelles ont été votées. À vérifier avant ces lots.
+Derniers paramètres présents : avril 2025 pour le RSA, la prime d'activité et la base des allocations familiales. **Les montants d'avril 2026 et les réformes de 2026 n'y sont pas** dans cette version. La version 177.1.10, installée depuis, les a : voir [`benefits-2026.md`](benefits-2026.md).
 
 ### 1.2 Population, chiffre à comparer, réaction, limites
 
