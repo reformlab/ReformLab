@@ -80,7 +80,7 @@ class VariantResult:
     """What households pay under one variant, all policies together, EUR per year."""
 
     variant: Variant
-    revenue: float
+    collected: Mapping[str, float]  # from households, by type of policy
     mean_tax: float
     mean_tax_by_decile: tuple[float, ...]
     # What the State gains compared with the reference: what households lose
@@ -90,6 +90,11 @@ class VariantResult:
     mean_effect_by_decile: tuple[float, ...]
     paid: Mapping[str, float] = field(default_factory=dict)  # to households, by ``payment_keys``
     entitled_households: float | None = None  # to the energy voucher, None without one
+
+    @property
+    def revenue(self) -> float:
+        """What households pay for all policies together."""
+        return sum(self.collected.values())
 
     def with_change(self, before: VariantResult, after: VariantResult) -> VariantResult:
         """Return this result with what a variant changes in some policies, computed apart: before, after."""
@@ -101,7 +106,7 @@ class VariantResult:
         return replace(
             self,
             variant=after.variant,
-            revenue=self.revenue + after.revenue - before.revenue,
+            collected={**self.collected, **after.collected},
             mean_tax=self.mean_tax + after.mean_tax - before.mean_tax,
             mean_tax_by_decile=by_decile("mean_tax_by_decile"),
             budget=self.budget + after.budget - before.budget,
@@ -233,16 +238,17 @@ def _apply(
 
 @dataclass(frozen=True)
 class _Amounts:
-    """What policies do to each row in a year: the tax it pays, what it receives, the change in its income."""
+    """What policies do to each row in a year: what it pays, what it receives, the change in its income."""
 
-    tax: np.ndarray
+    taxes: Mapping[str, np.ndarray]  # by type of policy
     given: Mapping[str, np.ndarray]  # by ``payment_keys``
     effect: np.ndarray
     entitled: np.ndarray | None  # to an energy voucher
 
 
 def _simulate(population: pa.Table, policies: Sequence[PolicyParameters], year: int) -> _Amounts:
-    tax, effect = np.zeros(population.num_rows), np.zeros(population.num_rows)
+    effect = np.zeros(population.num_rows)
+    taxes: dict[str, np.ndarray] = {}
     given: dict[str, np.ndarray] = {}
     entitled = None
     keys = payment_keys([policy.policy_type for policy in policies])
@@ -253,12 +259,13 @@ def _simulate(population: pa.Table, policies: Sequence[PolicyParameters], year: 
         households, _ = about.formula(population, policy, year)
         effect += numbers(households, "disposable_income") - numbers(households, "income")
         if about.collects in households.column_names:
-            tax += numbers(households, about.collects)
+            type_ = policy.policy_type
+            taxes[type_] = taxes.get(type_, 0.0) + numbers(households, about.collects)
         if about.gives and about.gives.column in households.column_names:
             given[key] = given.get(key, 0.0) + numbers(households, about.gives.column)
         if ENTITLED in households.column_names:
             entitled = numbers(households, ENTITLED)
-    return _Amounts(tax, given, effect, entitled)
+    return _Amounts(taxes, given, effect, entitled)
 
 
 def concerning(variants: Sequence[Variant], policies: Sequence[PolicyParameters]) -> tuple[Variant, ...]:
@@ -319,14 +326,14 @@ def household_sensitivity(
             after, before = (side[year] for side in sides)
             effect = after.effect - before.effect
             results[year].append(
-                outcome(variant, after.tax, effect, weights, deciles, after.entitled, after.given)
+                outcome(variant, after.taxes, effect, weights, deciles, after.entitled, after.given)
             )
     return results
 
 
 def outcome(
     variant: Variant,
-    tax: np.ndarray,
+    taxes: Mapping[str, np.ndarray],
     effect: np.ndarray,
     weights: np.ndarray,
     deciles: np.ndarray,
@@ -334,6 +341,7 @@ def outcome(
     given: Mapping[str, np.ndarray] | None = None,
 ) -> VariantResult:
     """Add up what each row pays and receives, what the policy changes for it, and who has a voucher."""
+    tax = sum(taxes.values(), np.zeros(len(effect)))
     households = np.bincount(deciles, weights, 11)[1:]
 
     def by_decile(amounts: np.ndarray) -> tuple[float, ...]:
@@ -342,7 +350,7 @@ def outcome(
 
     return VariantResult(
         variant=variant,
-        revenue=float(tax @ weights),
+        collected={type_: float(amounts @ weights) for type_, amounts in taxes.items()},
         mean_tax=float(np.average(tax, weights=weights)),
         mean_tax_by_decile=by_decile(tax),
         budget=-float(effect @ weights),

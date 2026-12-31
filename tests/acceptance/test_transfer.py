@@ -145,6 +145,11 @@ def test_households_can_decide_what_they_buy_at_the_same_time(api: TestClient) -
     assert without["budget"][0] == pytest.approx(0)
     assert with_aid["budget"][0] == pytest.approx(-150 * _TENTH)
     assert with_aid["mean_effect"] == pytest.approx([15, *[50] * 3, *[0] * 7])
+    # The tax in force is taken too, but this is not what the levy brings
+    levy = _run(api, _DECILES, _LEVY, decisions=["car", "heating"])
+    ranges = api.post("/api/indicators/sensitivity", json={"run_id": levy}).json()["data"]
+    assert ranges["variant"][0] == "central"
+    assert ranges["revenue"][0] == pytest.approx(_effects(api, levy)["data"]["revenue"][0])
 
 
 def test_its_own_assumption_is_in_the_range(api: TestClient) -> None:
