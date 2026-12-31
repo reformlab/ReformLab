@@ -64,6 +64,8 @@ Every error says `what` happened, `why`, and how to `fix` it. The fields of each
 | `POST /api/indicators/investment` | Cars and heating systems by year, for a run with investment decisions. `effect` is the difference with today's law, `effect_lowest` and `effect_highest` its range |
 | `POST /api/indicators/{indicator_type}` | `distributional`: statistics by group of households; `fiscal`: budget of the State |
 | `POST /api/comparison` | Puts two to five runs side by side |
+| `GET /api/families` | What can be changed in the benefits and the income tax of 2026, with the value in the law and its source, and what the figures of example families are worth |
+| `POST /api/families` | Benefits and income tax of one to four families, in EUR per month, before and after `changes`. `vary` takes `wage`, `rent` or `children` and adds a curve. Nothing is saved |
 | `GET /api/templates` | Lists the policies shipped, with their values |
 | `GET /api/templates/{name}` | Gives one of them |
 | `GET /api/portfolios` | Lists the saved sets of policies |
