@@ -206,6 +206,22 @@ def test_words_that_look_like_numbers_are_words(api: TestClient) -> None:
     assert "never '13': it can be 2A, 75 and 974" in refused.json()["why"]["en"]
 
 
+def test_a_levy_replaces_the_carbon_tax_while_households_decide(api: TestClient) -> None:
+    """The same as a tax brought to 0 beside the levy: nobody pays the tax in force any more."""
+    litres = {"column": "energy_transport_fuel", "plus": {"column": "energy_transport_diesel"}}
+    levy = {"amount": {"value": 0.12, "times": litres}, "paid_by": "households"}
+    no_tax = {**_TAX, "rate_schedule": {"2026": 0, "2027": 0, "2028": 0}}
+    alone, beside = (
+        _effects(api, _run(api, _DECILES, *some, decisions=["car"], end_year=2028))["data"]
+        for some in (
+            [_policy("Levy", **levy, replaces="carbon_tax")],
+            [no_tax, _policy("Levy", **levy)],
+        )
+    )
+    assert alone["budget"] == pytest.approx(beside["budget"]) and alone["budget"][-11] < 0
+    assert alone["mean_effect"] == pytest.approx(beside["mean_effect"])
+
+
 def test_its_own_assumption_is_in_the_range(api: TestClient) -> None:
     aid = _policy(
         "Low incomes",
