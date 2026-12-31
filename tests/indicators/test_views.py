@@ -62,6 +62,7 @@ def test_mean_effect_share_of_income_winners_and_losers() -> None:
             "mean_income": 40_000.0,  # (2 x 30,000 + 4 x 40,000 + 2 x 50,000) / 8
             "mean_effect": -100.0,  # -(2 x 300 + 2 x 100) / 8
             "share_of_income": pytest.approx(-0.25),
+            "households_losing": 4,
             "losers": 50.0,
             "unchanged": 50.0,
             "winners": 0.0,
@@ -73,6 +74,7 @@ def test_mean_effect_share_of_income_winners_and_losers() -> None:
             "mean_income": 15_000.0,
             "mean_effect": 40.0,
             "share_of_income": pytest.approx(100 * 40 / 15_000),
+            "households_losing": 1,
             "losers": 50.0,
             "unchanged": 0.0,
             "winners": 50.0,
@@ -129,6 +131,14 @@ def test_households_by_amount() -> None:
         _RESULT.view("distribution", bands=(-300, 100, 1))
 
 
+def test_bands_of_a_few_cents() -> None:
+    small = _result(pa.table(_LINES), [100.3, 99.7, 100.1, 100.0, 100.0])  # -0.30, +0.30, -0.10, 0 and 0
+    held = small.view("distribution", bands=(-0.5, 0.5, 0.1)).table.to_pylist()
+    assert [(row["from"], row["to"], row["households"]) for row in held if row["households"]] == [
+        (-0.4, -0.3, 1), (-0.2, -0.1, 2), (0, 0, 6), (0.3, 0.4, 1),
+    ]  # fmt: skip
+
+
 def test_nobody_whose_income_changes() -> None:
     nothing = _result(pa.table(_LINES), [100.0] * 5)
     assert nothing.view("distribution").table.to_pylist() == [
@@ -138,9 +148,14 @@ def test_nobody_whose_income_changes() -> None:
 
 def test_state_each_year() -> None:
     first, second = _RESULT.view("budget").table.to_pylist()
-    none = {"given_back": -1000.0, "already_paid": 0.0}
+    none = {"paid_carbon_tax": -1000.0, "replaced": 0.0}
     assert first == {"year": 2026, "received": 1720.0, **none, "change": 720.0}
     assert second == {"year": 2027, "received": 3440.0, **none, "change": 2440.0}
+    # The amounts add up, even for a mean effect of less than one cent, which counts as none
+    tiny = _result(pa.table(_LINES), [100.001] * 5)
+    (state,) = tiny.view("budget").table.to_pylist()
+    assert (state["change"], state["received"] + state["paid_carbon_tax"]) == (0.01, pytest.approx(0.01))
+    assert tiny.view("means").table["mean_effect"].to_pylist() == [0]
 
 
 def test_every_line_is_a_point_when_there_are_few() -> None:
@@ -235,27 +250,49 @@ def test_a_tax_given_back_in_full_has_no_mean_effect() -> None:
     assert all(row["losers"] > 0 for row in by_year.to_pylist())
 
 
-def test_the_column_whose_groups_are_furthest_apart() -> None:
-    """Tenants pay 1% of their income, owners nothing: they are further apart than the tenths."""
+def test_the_column_on_which_the_effect_depends_more_than_on_the_tenth() -> None:
+    """Tenants pay 300 EUR, owners nothing, whatever their income."""
     population = _many()
     rng = np.random.default_rng(2)
     owns = rng.random(population.num_rows) < 0.5
     size = np.where(np.arange(population.num_rows) < 10, "a few", "all others")
     population = population.append_column("owns", pa.array(owns)).append_column("size", pa.array(size))
-    # Ten rows pay much more, by chance: they do not count
-    tax = np.where(owns, 0, 300) + np.where(size == "a few", 5_000, 0)
+    # Ten rows pay much more: too few to say anything of them
+    tax = np.where(owns, 0, 300) + np.where(size == "a few", 20_000, 0)
     result = _result(population, tax)
-    about = result.view("means", ["decile"]).about["further_apart"]
-    assert (about["column"], about["lowest"], about["highest"]) == (
-        "owns", pytest.approx(-200, abs=5), pytest.approx(100, abs=5),
-    )  # fmt: skip
-    # From the groups that a run kept, the same; and nothing to say when the tenths are the furthest apart
-    assert result.panel_output is not None
-    groups = group_households(result.panel_output.table, ["owns", "size"])
-    small = SimulationResult(True, "tax", {}, None, _MANIFEST, groups)
-    assert small.view("means", ["decile"]).about["further_apart"] == pytest.approx(about)
+    assert result.view("means", ["decile"]).about["depends_more_on"] == {
+        "column": "owns", "lowest": pytest.approx(-200, abs=20), "highest": pytest.approx(100, abs=20),
+    }  # fmt: skip
+    # A tax on income: nothing to say, as in a run that only kept its groups
     richest = _result(population, 0.05 * np.asarray(population["income"]))
-    assert "further_apart" not in richest.view("means", ["decile"]).about
+    assert "depends_more_on" not in richest.view("means", ["decile"]).about
+    assert result.panel_output is not None
+    groups = group_households(result.panel_output.table, ["owns"])
+    small = SimulationResult(True, "tax", {}, None, _MANIFEST, groups)
+    assert "depends_more_on" not in small.view("means", ["decile"]).about
+
+
+def test_a_column_drawn_at_random_is_never_said_to_matter() -> None:
+    """The highest and the lowest of 40 groups are far apart by chance alone, and further than the tenths."""
+    further = 0
+    for seed in range(20):
+        rng, count = np.random.default_rng(seed), 1_000
+        population = pa.table(
+            {
+                "household_id": np.arange(count),
+                "household_weight": rng.lognormal(7, 0.8, count),
+                "income": rng.lognormal(10, 0.5, count),
+                "department": rng.integers(1, 41, count),
+                "region": rng.integers(1, 9, count),
+            }
+        )
+        result = _result(population, rng.gamma(1.5, 300, count))
+        tenths = result.view("means", ["decile"])
+        assert "depends_more_on" not in tenths.about
+        departments = result.view("means", ["department"]).table
+        gaps = [np.ptp(np.asarray(table["mean_effect"])) for table in (departments, tenths.table)]
+        further += gaps[0] > gaps[1]
+    assert further > 15  # else this test proves nothing
 
 
 def test_a_run_that_kept_its_groups_gives_its_means_and_says_why_not_the_rest() -> None:

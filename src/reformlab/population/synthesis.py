@@ -96,7 +96,12 @@ class Assumption:
 
 @dataclass(frozen=True)
 class Check:
-    """A result of the population next to the published one."""
+    """A result of the population next to the published one.
+
+    ``policy`` is the type of the only policy that it says something about: its results show the check.
+    ``ours`` when nobody published the figure to compare with: we calculated it, another way or from published
+    ones. It is then never called published.
+    """
 
     name: Text
     obtained: float
@@ -105,6 +110,8 @@ class Check:
     source: Text
     tolerance: float
     explanation: Text | None = None
+    policy: str = ""
+    ours: bool = False
 
     def __post_init__(self) -> None:
         if not self.passed and not self.explanation:
@@ -121,6 +128,11 @@ class Recipe:
 
     ``values`` gives the words for the values of a column of the table, by column then by value. A
     value without words, such as a number, is shown as it is.
+
+    ``energy_voucher`` says what cannot be asked about this policy: a ceiling above ``highest_ceiling``, or
+    who is entitled to it by one of the columns ``not_by``. ``precision`` says what a small move of a ceiling
+    is worth. ``averages``: each row is the average of many households, not one of them or households all
+    alike, so that few rows can stand for a group.
     """
 
     id: str
@@ -133,6 +145,8 @@ class Recipe:
     checks: Sequence[Check]
     warnings: Sequence[Text] = ()
     values: Mapping[str, Mapping[str, Text]] = field(default_factory=dict)
+    energy_voucher: Mapping[str, Any] = field(default_factory=dict)
+    averages: bool = False
 
 
 def split_by_shares(
@@ -250,6 +264,13 @@ def write_population(folder: Path, table: pa.Table, recipe: Recipe) -> None:
     write_recipe(folder, recipe, DATA_FILE)
 
 
+def write_numbered(path: Path, table: pa.Table) -> None:
+    """Write a table whose rows are numbered from 1: this way, the numbers take no place."""
+    others = [name for name in table.column_names if name != "household_id"]
+    numbers = {"household_id": "DELTA_BINARY_PACKED"}
+    pq.write_table(table, path, compression="zstd", use_dictionary=others, column_encoding=numbers)
+
+
 def write_recipe(folder: Path, recipe: Recipe, data_file: str) -> None:
     """Write ``recipe.json`` for a data file already in the folder."""
     path = folder / data_file
@@ -257,6 +278,11 @@ def write_recipe(folder: Path, recipe: Recipe, data_file: str) -> None:
     content = asdict(recipe)
     for shown, check in zip(content["checks"], recipe.checks, strict=True):
         shown["passed"] = check.passed
+        for name in ("policy", "ours"):
+            if not shown[name]:
+                del shown[name]
+    if not recipe.energy_voucher:
+        del content["energy_voucher"]
     content["output"] = output_of(path, table)
     text = json.dumps(content, indent=2, ensure_ascii=False)
     (folder / RECIPE_FILE).write_text(text + "\n", encoding="utf-8")

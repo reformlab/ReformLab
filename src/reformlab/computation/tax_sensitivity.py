@@ -14,8 +14,8 @@ import pyarrow as pa
 from reformlab.computation.types import PopulationData
 from reformlab.data.weights import household_tenths, household_weights, numbers
 from reformlab.population.table import read_table
-from reformlab.templates.carbon_tax.current_law import CURRENT_LAW_INCOME
-from reformlab.templates.carbon_tax.sensitivity import CENTRAL, Variant, VariantResult, outcome
+from reformlab.templates.current_law import CURRENT_LAW_INCOME
+from reformlab.templates.sensitivity import CENTRAL, Variant, VariantResult, outcome
 
 if TYPE_CHECKING:
     from reformlab.computation.adapter import ComputationAdapter
@@ -41,7 +41,7 @@ def tax_reform_sensitivity(
             numbers(of_run, "income_tax") / households,
             _gain(of_run) / households,
             households,
-            numbers(of_run, "decile"),
+            numbers(of_run, "decile").astype(int),
         )
     ]
     for variant in variants:

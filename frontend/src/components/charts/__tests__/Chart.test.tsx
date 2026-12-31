@@ -110,6 +110,22 @@ it("keeps the colour of each value when another is not in the chart, and shades 
   expect(persons[2].color.fill).toBe("var(--chart-last)");
 });
 
+it("goes from lying bars to upright ones without a place that is not a number", () => {
+  const said = vi.spyOn(console, "error");
+  const bars = (lying: boolean) => <Chart title="Turn" file="turn" lines={[{ group: "a", amount: 3 }, { group: "b", amount: -2 }]} drawing={{ form: "bars", lying, by: column("group", "Group"), values: [column("amount", "Amount")] }} />;
+  const { rerender } = render(bars(true));
+  rerender(bars(false));
+  rerender(bars(true));
+  expect(said).not.toHaveBeenCalled();
+});
+
+it("draws no range whose ends are written alike: it would be read as a minus sign", () => {
+  const euros = (value: unknown) => `${Math.round(Number(value))} €`;
+  const lines = [{ group: "a", amount: 0, low: -0.2, high: 0.1 }, { group: "b", amount: 50, low: 40, high: 80 }];
+  render(<Chart title="Who gains?" lines={lines} file="gain" drawing={{ form: "bars", by: column("group", "Group"), values: [{ ...column("amount", "Amount", euros), range: [column("low", "Lowest", euros), column("high", "Highest", euros)] }] }} />);
+  expect(document.querySelectorAll("path[data-range]")).toHaveLength(1);
+});
+
 it("writes the figure at the end of the bar, and draws its range beside it", () => {
   const euros = (value: unknown) => `${Number(value)} €`;
   const lines = [{ group: "a", amount: -24, low: -70, high: -5 }, { group: "b", amount: 50, low: 40, high: 80 }];

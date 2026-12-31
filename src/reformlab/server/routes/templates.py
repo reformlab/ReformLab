@@ -12,23 +12,12 @@ from fastapi import APIRouter
 from reformlab.server.models import ParameterItem, TemplateItem
 from reformlab.templates import packs
 from reformlab.templates.exceptions import PolicyError, TemplateError
+from reformlab.templates.household_policies import POLICIES
 from reformlab.text import Refusal, Text
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
-
-# Types that a run really simulates. The others can be described and saved, but no
-# computation applies them to households yet.
-LIVE_READY_TYPES = {"carbon_tax", "tax_benefit"}
-NOT_SIMULATED = Text(
-    "not simulated yet, only carbon taxes and reforms of the income tax are computed",
-    "seules les taxes carbone et les réformes de l'impôt sur le revenu sont calculées pour l'instant",
-)
-KEEP_SIMULATED = Text(
-    "Keep only carbon taxes, or a single reform of the income tax",
-    "Ne gardez que des taxes carbone, ou une seule réforme de l'impôt sur le revenu",
-)
 
 
 def _describe(name: str) -> TemplateItem | None:
@@ -40,15 +29,14 @@ def _describe(name: str) -> TemplateItem | None:
         return None
     if template is None:
         return None
-    type_ = template.policy.policy_type
-    simulated = type_ in LIVE_READY_TYPES
+    kind = POLICIES[template.policy.policy_type]
     return TemplateItem(
         id=name,
         name=template.name,
-        type=type_,
+        type=template.policy.policy_type,
+        type_name=kind.name,
+        law_name=kind.law.name if kind.law else None,
         description=template.description,
-        runtime_availability="live_ready" if simulated else "live_unavailable",
-        availability_reason=None if simulated else NOT_SIMULATED,
         default_policy=asdict(template.policy),
         parameters=[ParameterItem.model_validate(one) for one in template.policy.can_change],
         start_year=template.year_schedule.start_year,

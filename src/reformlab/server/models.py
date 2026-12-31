@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Annotated, Any, Literal, Self
 
 from pydantic import (
@@ -24,11 +24,8 @@ from pydantic import (
     model_validator,
 )
 
-from reformlab.templates.carbon_tax.current_law import ComparisonPoint
+from reformlab.templates.current_law import ComparisonPoint
 from reformlab.text import Refusal, Text, Written, said
-
-# Runtime availability literal type
-RuntimeAvailability = Literal["live_ready", "live_unavailable"]
 
 _SAFE_IDENTIFIER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
 _MIN_RUN_YEAR = 1900
@@ -250,7 +247,7 @@ class IndicatorResponse(BaseModel):
     indicator_type: str
     data: dict[str, list[Any]]
     metadata: dict[str, Any]
-    warnings: list[str]
+    warnings: Sequence[Written]
 
 
 class ParameterItem(BaseModel):
@@ -272,9 +269,9 @@ class TemplateItem(BaseModel):
     id: str
     name: Written
     type: str
+    type_name: Written
+    law_name: Written | None  # None for a policy that comes with its own comparison
     description: Written
-    runtime_availability: RuntimeAvailability = "live_unavailable"
-    availability_reason: Text | None = None
     default_policy: dict[str, Any]
     parameters: list[ParameterItem]
     start_year: int
@@ -370,9 +367,12 @@ class ResultListItem(BaseModel):
     model_config = {"from_attributes": True}
     run_id: str
     timestamp: str
+    # Why the run cannot be read. All that follows is then empty, except its name in portfolio_name, and its
+    # policies when its record still gives them
+    problem: Written | None = None
     run_kind: str  # "scenario" | "portfolio"
-    start_year: int
-    end_year: int
+    start_year: int | None
+    end_year: int | None
     population_id: str | None
     row_count: int  # of the table that the run kept
     status: str
@@ -382,6 +382,7 @@ class ResultListItem(BaseModel):
     policy_type: str | None = None  # scenario runs only
     portfolio_name: Written | None = None  # portfolio runs only
     policies: list[PortfolioPolicyItem]  # as they were computed, whatever the name says
+    policy_names: list[Written]  # of their types, such as "carbon tax", each one once
     population_name: Written | None
     # None when an older version saved the run without them
     investment_decisions: bool | None
@@ -550,6 +551,8 @@ class RecipeCheck(BaseModel):
     tolerance: float | None = None
     passed: bool
     explanation: Text | None = None
+    policy: str = ""  # the type of the only policy that this check is about
+    ours: bool = False  # ``published`` is then our own calculation: nobody published it
 
 
 class PopulationDetailResponse(PopulationLibraryItem):

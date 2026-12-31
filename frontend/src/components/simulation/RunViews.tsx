@@ -14,7 +14,7 @@ import {
 } from "@/components/simulation/views";
 import { Safe } from "@/components/ui/safe";
 import { Select } from "@/components/ui/select";
-import { t, textsOf } from "@/language";
+import { say, t, textsOf } from "@/language";
 import { describeError } from "@/utils/errors";
 
 export interface RunViewsProps {
@@ -79,7 +79,8 @@ export function RunViews({ runs, looking: [chosen, setChosen], years, year, rang
   const drawn = same ? choice : shown?.choice;
   // The name of a run can change language
   const answers = shown?.answers.flatMap((answer) => runs.filter(({ id }) => id === answer.id).map(({ label }) => ({ ...answer, label }))) ?? [];
-  const apart = answers.length === 1 && drawn?.look === "effect" ? answers[0].view.metadata.further_apart : undefined;
+  const warnings = [...new Set(answers.flatMap(({ view }) => view.warnings.map(say)))];
+  const apart = answers.length === 1 && drawn?.look === "effect" ? answers[0].view.metadata.depends_more_on : undefined;
 
   return (
     <div className="space-y-3">
@@ -104,11 +105,12 @@ export function RunViews({ runs, looking: [chosen, setChosen], years, year, rang
       {drawn && answers.length > 0 && !problem ? (
         <div className={waiting ? "opacity-50" : undefined} aria-busy={waiting}>
           <Safe chart>
-            <Drawn choice={drawn} answers={answers} rangeOf={rangeOf} source={source} />
+            <Drawn choice={drawn} answers={answers} rangeOf={rangeOf} source={[...warnings, source].filter(Boolean).join(" · ")} />
           </Safe>
-          {apart ? (
+          {warnings.map((warning) => <p key={warning} className="mt-2 text-xs font-medium text-amber-800">{warning}</p>)}
+          {apart && signed(apart.lowest) !== signed(apart.highest) ? (
             <p className="mt-2 text-xs text-slate-700">
-              {textsOf(metadata.unit).views.furtherApart(columnOf(apart.column, metadata).name, signed(apart.lowest), signed(apart.highest))}{" "}
+              {textsOf(metadata.unit).views.dependsMore(columnOf(apart.column, metadata).name, signed(apart.lowest), signed(apart.highest))}{" "}
               <button type="button" className="font-medium text-blue-700 underline" onClick={() => { setChosen({ ...chosen, by: apart.column }); }}>{t.views.seeIt}</button>
             </p>
           ) : null}

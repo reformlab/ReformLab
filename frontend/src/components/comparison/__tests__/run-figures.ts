@@ -9,6 +9,7 @@ interface RunFigures {
   years?: number[];
   population?: string;
   comparedWith?: StartingPoint;
+  policyTypes?: string[];
   weighted?: boolean;
   purchases?: boolean;
   tenthsBy?: TenthsBy;
@@ -21,7 +22,7 @@ interface RunFigures {
 const budgetOf = ([low, high]: [number, number]) => -10 * (low + high);
 
 export function effectsOf({
-  years = [2026], population = "fr-deciles-2017", comparedWith = "current_law", weighted = true, purchases = false,
+  years = [2026], population = "fr-deciles-2017", comparedWith = "current_law", policyTypes = ["carbon_tax"], weighted = true, purchases = false,
   tenthsBy = "income", effects, revenue,
 }: RunFigures): EffectsResponse {
   const [low, high] = effects.central;
@@ -37,8 +38,10 @@ export function effectsOf({
       losers: each([10, 0, 10]),
       mean_gain: each([high, high, null]),
       mean_loss: each([low, null, low]),
-      revenue: each([revenue.central, revenue.central, revenue.central]),
+      revenue: each([1, 1, 1].map(() => (policyTypes.includes("carbon_tax") ? revenue.central : null))),
+      spending: each([null, null, null]),
       budget: each([1, 1, 1].map(() => budgetOf(effects.central))),
+      ...(policyTypes.includes("energy_voucher") ? { entitled: each([20, 20, 0]) } : {}),
     },
     metadata: {
       population_name: population,
@@ -46,8 +49,13 @@ export function effectsOf({
       weighted,
       unit: comparedWith === "tax_law" ? "tax_household" : "household",
       official_cost: null,
+      policy_types: comparedWith === "tax_law" ? ["tax_benefit"] : policyTypes,
+      policy_names: policyTypes.map((type) => type.replace("_", " ")),
+      payments: [],
+      law_names: policyTypes.map((type) => `the ${type.replace("_", " ")} of today`),
       compared_with: comparedWith,
-      current_law_rate: comparedWith === "current_law" ? 44.6 : null,
+      energy_voucher: null,
+      current_law_rate: comparedWith === "current_law" && policyTypes.includes("carbon_tax") ? 44.6 : null,
       investment_decisions: purchases,
       tenths_by: tenthsBy,
       keep: "households",
@@ -67,6 +75,8 @@ export function sensitivityOf({ years = [2026], population = "fr-deciles-2017", 
       source: pick([text("population file"), text("S1")]),
       revenue: pick([revenue.central, revenue.survey]),
       budget: pick([budgetOf(effects.central), budgetOf(effects.survey)]),
+      spending: pick([null, null]),
+      entitled_households: pick([null, null]),
       // The server gives every tenth, with 0 for those without households.
       ...Object.fromEntries([2, 3, 4, 5, 6, 7, 8, 9].map((tenth) => [`mean_effect_d${tenth}`, both.map(() => 0)])),
       mean_effect_d0: pick([(effects.central[0] + effects.central[1]) / 2, (effects.survey[0] + effects.survey[1]) / 2]),

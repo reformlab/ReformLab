@@ -7,6 +7,7 @@ from __future__ import annotations
 import io
 import json
 from dataclasses import asdict, replace
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -42,6 +43,13 @@ MANIFEST = RunManifest(
     "manifest-1", RUN.started_at, "0.1.0", "1.0.0", policy={"rate_schedule": {"2025": 44.0}}
 )
 
+_POLICY = {
+    "name": {"en": "Tax", "fr": "Taxe"},
+    "policy_type": "carbon_tax",
+    "rate_schedule": {"2025": 80.0},
+    "parameters": {},
+}
+
 
 def _panel(tax: float = 100.0) -> PanelOutput:
     return PanelOutput(
@@ -76,33 +84,20 @@ class TestStore:
         assert loaded.panel_output.table.equals(_panel().table)
         assert loaded.manifest == MANIFEST
 
-    def test_the_last_run_comes_first_and_a_damaged_one_is_left_out(
-        self, store: ResultStore, tmp_path: Path
-    ) -> None:
+    def test_the_last_run_comes_first(self, store: ResultStore) -> None:
         for day in (2, 9, 5):
             _save(store, f"run-{day}", timestamp=f"2026-03-0{day}T00:00:00+00:00")
-        (tmp_path / "results" / "damaged").mkdir()
-        (tmp_path / "results" / "damaged" / "metadata.json").write_text("{not json")
+        _save(store, "run-7", timestamp="2026-03-07T00:00:00")  # no time zone
 
-        assert [run.run_id for run in store.list_results()] == ["run-9", "run-5", "run-2"]
+        assert [run.run_id for run in store.list_results()] == ["run-9", "run-7", "run-5", "run-2"]
 
-    def test_a_run_of_an_older_version_is_read(self, store: ResultStore, tmp_path: Path) -> None:
-        run = _save(store)
-        old = {**asdict(run), "runtime_mode": "live"}
-        del old["population_source"]
-        (tmp_path / "results" / "run-1" / "metadata.json").write_text(json.dumps(old))
-
-        assert store.get_metadata("run-1") == run
-
-    def test_without_its_manifest_a_run_still_shows_its_figures(
+    def test_without_its_manifest_nothing_says_what_a_run_is_compared_with(
         self, store: ResultStore, tmp_path: Path
     ) -> None:
         _save(store)
         (tmp_path / "results" / "run-1" / "manifest.json").write_text("{")
 
-        loaded = store.load_from_disk("run-1")
-        assert loaded is not None and loaded.manifest.manifest_id == "manifest-1"
-        assert loaded.manifest.policy == {}
+        assert store.load_from_disk("run-1") is None
 
     def test_without_its_rows_a_run_has_no_figures(self, store: ResultStore, tmp_path: Path) -> None:
         _save(store)
@@ -158,6 +153,99 @@ class TestRoutes:
         assert listed["run-1"]["data_available"] is True
         assert (listed["run-2"]["status"], listed["run-2"]["data_available"]) == ("failed", False)
         assert (listed["run-1"]["template_name"], listed["run-1"]["population_id"]) == ("carbon_tax", None)
+
+    @pytest.mark.parametrize(
+        ("record", "problem", "title"),
+        [
+            # What this version wrote before: a name of the comparison that is not one any more
+            ({"version": None, "compare_with": "no_carbon_tax", "portfolio_name": "green"}, "older", "green"),
+            ({"version": None, "start_year": None, "runtime_mode": "live"}, "older", "carbon_tax"),
+            (
+                {"version": None, "template_name": None, "policies": [{"name": "tax"}, {"name": "voucher"}]},
+                "older",
+                {"en": "tax + voucher", "fr": "tax + voucher"},
+            ),
+            ({"version": 1, "policies": [_POLICY], "portfolio_name": "green"}, "older", "green"),
+            ({"version": 0, "timestamp": "last week", "portfolio_name": {"de": "?"}}, "older", None),
+            ({"compare_with": "no_carbon_tax", "portfolio_name": "green"}, "damaged", "green"),
+            ({"policies": [{"policy_type": "a type nobody knows", "name": "x"}]}, "damaged", "carbon_tax"),
+            ({"policies": 3}, "damaged", "carbon_tax"),
+            ({"timestamp": 12}, "damaged", "carbon_tax"),
+            ("{not json", "damaged", None),
+            ("[]", "damaged", None),
+            (None, "damaged", None),
+        ],
+    )
+    def test_a_run_that_cannot_be_read_stays_in_the_list_and_hides_no_other(
+        self,
+        record: dict[str, Any] | str | None,
+        problem: str,
+        title: dict[str, str] | str | None,
+        runs_api: TestClient,
+        store: ResultStore,
+        tmp_path: Path,
+    ) -> None:
+        _save(store, "good", timestamp="2026-03-08T00:00:00+00:00")
+        _save(store, "bad")
+        path = tmp_path / "results" / "bad" / "metadata.json"
+        if isinstance(record, dict):
+            written = {**asdict(RUN), "run_id": "good", **record}
+            for name in [name for name, value in record.items() if value is None]:
+                del written[name]
+            path.write_text(json.dumps(written))
+        elif record is None:
+            path.unlink()
+        else:
+            path.write_text(record)
+
+        listed = {run["run_id"]: run for run in runs_api.get("/api/results").json()}
+        assert set(listed) == {"good", "bad"}
+        assert listed["good"]["problem"] is None and listed["good"]["data_available"] is True
+        said = {"older": "Faite avec une version antérieure", "damaged": "abîmés"}
+        bad, text = listed["bad"], said[problem]
+        assert text in bad["problem"]["fr"] and "relancez-la" in bad["problem"]["fr"]
+        assert (bad["portfolio_name"], bad["data_available"]) == (title, False)
+        # Two runs of the same name differ by their policies, when the record still gives them
+        written = record.get("policies") if isinstance(record, dict) else None
+        assert bad["policies"] == ([_POLICY] if written == [_POLICY] else [])
+        assert datetime.fromisoformat(bad["timestamp"]).tzinfo is not None
+
+        assert runs_api.get("/api/results/good").json()["data_available"] is True
+        assert runs_api.get("/api/results/bad").status_code < 500
+        assert runs_api.delete("/api/results/bad").status_code == 204
+        assert [run["run_id"] for run in runs_api.get("/api/results").json()] == ["good"]
+
+    def test_a_run_of_an_older_version_says_to_run_it_again(
+        self, runs_api: TestClient, store: ResultStore
+    ) -> None:
+        _save(store, "old", version=0)
+        _save(store, "new")
+
+        assert runs_api.get("/api/results/old").json()["data_available"] is False
+        for answer in (
+            runs_api.get("/api/results/old/export/csv"),
+            runs_api.post("/api/indicators/effects", json={"run_id": "old"}),
+            runs_api.post("/api/indicators/sensitivity", json={"run_id": "old"}),
+            runs_api.post("/api/comparison", json={"run_ids": ["new", "old"]}),
+        ):
+            assert answer.status_code == 409
+            assert "plus ancienne de ReformLab" in answer.json()["why"]["fr"]
+            assert answer.json()["fix"]["fr"] == "Relancez la simulation"
+
+    def test_a_run_with_a_type_of_policy_that_no_longer_exists_says_to_run_it_again(
+        self, runs_api: TestClient, store: ResultStore
+    ) -> None:
+        _save(store, "gone", policies=[{**_POLICY, "policy_type": "scrappage_bonus"}])
+        _save(store, "new", policies=[_POLICY])
+
+        assert runs_api.get("/api/results/gone").status_code == 200
+        for answer in (
+            runs_api.post("/api/indicators/effects", json={"run_id": "gone"}),
+            runs_api.post("/api/indicators/sensitivity", json={"run_id": "gone"}),
+            runs_api.post("/api/comparison", json={"run_ids": ["new", "gone"]}),
+        ):
+            assert answer.status_code == 409, answer.text
+            assert answer.json()["fix"]["fr"] == "Relancez la simulation"
 
     def test_the_detail_describes_the_run(self, runs_api: TestClient, store: ResultStore) -> None:
         _save(

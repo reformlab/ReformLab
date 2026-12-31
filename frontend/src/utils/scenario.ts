@@ -2,13 +2,13 @@
 // Copyright 2026 Lucas Vivier
 /** How a scenario starts, changes, is called and is sent to the server. */
 
-import type { GroupColumnsResponse, InvestmentDecisions, PopulationLibraryItem, Policy, RunRequest, Template } from "@/api/types";
+import type { GroupColumnsResponse, InvestmentDecisions, Policy, PopulationLibraryItem, RunRequest, Template } from "@/api/types";
 import { example } from "@/data/example";
 import { both, say, t, type Written } from "@/language";
 import type { RunSettings, Scenario } from "@/types/workspace";
 import { whyNoInvestment } from "@/utils/investment";
 import {
-  changesOf, fuelsOf, isOutOfBounds, isTaxReform, listText, missingRates, parametersOf, policiesRequest, policiesText, whyNotOn,
+  changesOf, fuelsOf, hasYearlyValues, isTaxReform, listText, missingRates, policiesRequest, policiesText, whyNotOn, wrongValues,
 } from "@/utils/policies";
 import { missingColumns } from "@/utils/results-kept";
 
@@ -128,19 +128,18 @@ interface Known {
   templates: Template[];
 }
 
+/** What the values changed by a policy lack: the server neither runs nor keeps such a policy. */
+export const whatValuesLack = (policy: Policy, templates: Template[]): string[] =>
+  !hasYearlyValues(policy, templates) && Object.keys(changesOf(policy)).length === 0
+    ? [t.whyNoRun.noChange]
+    : wrongValues(policy, templates).map(({ label }) => t.whyNoRun.wrongValue(say(label)));
+
 /** What the policies lack to be simulated. */
 export const whatPoliciesLack = ({ policies, settings }: Scenario, templates: Template[]): string[] =>
   policies.flatMap((policy) => {
-    if (isTaxReform([policy])) {
-      const changes = changesOf(policy);
-      const wrong = parametersOf(policy, templates).filter((parameter) => {
-        const value = changes[parameter.name];
-        return value === null || (value !== undefined && isOutOfBounds(parameter, value));
-      });
-      return Object.keys(changes).length === 0 ? [t.whyNoRun.noChange] : wrong.map(({ label }) => t.whyNoRun.wrongValue(say(label)));
-    }
-    const years = missingRates(policy, settings);
+    const years = hasYearlyValues(policy, templates) ? missingRates(policy, settings) : [];
     return [
+      ...whatValuesLack(policy, templates),
       ...(years.length > 0 ? [t.whyNoRun.noRate(say(policy.name), listText(years))] : []),
       ...(policy.policy_type === "carbon_tax" && fuelsOf([policy]).length === 0 ? [t.whyNoRun.noFuel(say(policy.name))] : []),
     ];
