@@ -6,16 +6,24 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from datetime import date
+from decimal import Decimal
+from io import BytesIO
 from math import exp, log
 from pathlib import Path
 from typing import Any
 
+import pyarrow as pa
+import pyarrow.compute as pc
+import pyarrow.csv as pa_csv
+import pyarrow.parquet as pq
 import pytest
 from fastapi.testclient import TestClient
 
 import reformlab.server.dependencies as deps
 from reformlab.governance.replication import import_replication_package, reproduce_from_package
 from reformlab.investment import load_example
+from reformlab.server.result_store import ResultStore
 
 _REPO = Path(__file__).resolve().parents[2]
 _HOMES, _TENTHS = "made-up-homes", "fr-deciles-2017"
@@ -98,6 +106,57 @@ def _aid(decision: str, **changes: Any) -> dict[str, Any]:
     """The policy that changes some values of a decision, such as an aid."""
     extra = {"decision": decision, "changes": changes}
     return {"name": f"Aid for {decision}", "policy_type": "purchase_aid", "extra_params": extra}
+
+
+def test_a_survey_table_can_hold_categories_dates_decimals_and_bytes(api: TestClient) -> None:
+    """The columns of a Parquet table made with pandas or R: each groups the choices like the same words."""
+    homes = pa_csv.read_csv(_REPO / "tests/fixtures/populations" / _HOMES / "data.csv")
+    owner = pc.equal(homes["tenure"], "owner")
+    interview = pc.if_else(owner, pa.scalar(date(2026, 3, 1)), pa.scalar(date(2026, 4, 1)))
+    word = homes["tenure"]
+    others = {
+        "category": word.dictionary_encode(),
+        "bytes": word.cast(pa.binary()),
+        "interview": interview,
+        "decimal": pc.if_else(owner, pa.scalar(Decimal("1.5")), pa.scalar(Decimal("2.5"))),
+        "no_words": pa.array([b"\xff"] * len(word)),  # bytes that nobody can read make no groups
+    }
+    for name, values in others.items():
+        homes = homes.append_column(name, values)
+    for name in ("dwelling", "tenure"):  # those that the decision reads
+        homes = homes.set_column(homes.column_names.index(name), name, homes[name].dictionary_encode())
+    file = BytesIO()
+    pq.write_table(homes, file)
+    sent = api.post("/api/populations/upload", files={"file": ("survey.parquet", file.getvalue())})
+    assert sent.status_code == 200, sent.text
+    asked = {"decisions": [_solar_panels()], "policies": [_aid("solar_panels", small_aid=1000)]}
+    run_id = _run(api, sent.json()["id"], **asked)
+
+    def installed(run_id: str, by: str) -> dict[Any, float]:
+        chosen = _choices(api, run_id, "solar_panels", group_by=by)
+        return {group: row["more"] for (_, option, group), row in chosen.items() if option == "small"}
+
+    as_words = installed(_run(api, _HOMES, **asked), "tenure")
+    assert as_words["owner"] > 0
+    assert installed(run_id, "category") == installed(run_id, "bytes") == pytest.approx(as_words)
+    assert installed(run_id, "interview")["2026-03-01"] == pytest.approx(as_words["owner"])
+    assert installed(run_id, "decimal")["1.5"] == pytest.approx(as_words["owner"])
+    assert installed(run_id, "decile")[0] == pytest.approx(sum(as_words.values()))
+    refused = api.post("/api/indicators/choices", json={"run_id": run_id, "group_by": "no_words"})
+    assert refused.status_code != 500 and "no_words" in refused.json()["why"]["en"]
+
+
+def test_choices_that_cannot_be_saved_are_never_lost_in_silence(
+    api: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def full(*_: Any) -> None:
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr(ResultStore, "save_choices", full)
+    answer = _post(api, _HOMES, decisions=[_solar_panels()], policies=[_aid("solar_panels", small_aid=1000)])
+    assert answer.status_code == 500
+    assert answer.json()["what"]["en"] == "What households choose could not be saved with the run"
+    assert "No space left on device" in answer.json()["why"]["fr"]
 
 
 def test_an_aid_for_solar_panels_moves_the_choice_of_two_houses(api: TestClient) -> None:

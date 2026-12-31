@@ -13,7 +13,6 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pyarrow as pa
-import pyarrow.compute as pc
 
 from reformlab.data.emission_factors import KG_CO2_PER_UNIT
 from reformlab.data.weights import household_tenths, household_weights
@@ -29,8 +28,7 @@ from reformlab.investment.reader import (
     with_variant,
 )
 from reformlab.investment.situations import TENTH, Situations, alike
-from reformlab.orchestrator.panel import kinds_of_household, own_columns
-from reformlab.orchestrator.panel import values_of as values_of_column
+from reformlab.orchestrator.panel import groups_of, kinds_of_household, own_columns
 from reformlab.templates.carbon_tax.compute import ENERGY_COLUMN_TO_FACTOR
 from reformlab.templates.current_law import CURRENT_LAW_RATE, CURRENT_LAW_SOURCE, current_law
 from reformlab.templates.household_policies import POLICIES
@@ -361,9 +359,7 @@ class InvestmentRun:
         """The names of the groups, and the position of the group of each household, for each way to group."""
         found: dict[str, tuple[list[Any], np.ndarray]] = {DECILE: ([0, *TENTHS], self._tenths)}
         for shown, name in kinds_of_household(self.population).items():
-            column = self.population[name]
-            labels = values_of_column(column)
-            found[shown] = labels, pc.index_in(column, pa.array(labels, column.type)).to_numpy()
+            found[shown] = groups_of(self.population[name])
         return found
 
     def _follow(self, group: int, decisions: Sequence[Decision]) -> Outcome:

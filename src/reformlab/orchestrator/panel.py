@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.csv as pa_csv
@@ -180,20 +181,31 @@ def values_of(column: pa.ChunkedArray) -> list[Any]:
     return sorted(values.drop_null().to_pylist()) + [None] * values.null_count
 
 
+_BYTES = (pa.types.is_binary, pa.types.is_large_binary, pa.types.is_fixed_size_binary)
+
+
+def groups_of(column: pa.ChunkedArray) -> tuple[list[Any], np.ndarray]:
+    """Return the different values of a column, in order, and the place among them of the one of each row."""
+    values, plain = values_of(column), _plain(column)
+    return values, pc.index_in(plain, pa.array(values, plain.type)).to_numpy()
+
+
 def _plain(column: pa.ChunkedArray) -> pa.ChunkedArray:
-    """Return the values themselves, with one way only to be empty."""
-    if pa.types.is_dictionary(column.type):
-        return column.cast(column.type.value_type)
+    """Return the values themselves, with one way only to be empty. Bytes are read as words."""
+    if pa.types.is_dictionary(column.type):  # categories of pandas, factors of R
+        column = column.cast(column.type.value_type)
+    if any(bytes_(column.type) for bytes_ in _BYTES):
+        return column.cast(pa.string())
     if pa.types.is_floating(column.type):
         return pc.if_else(pc.is_nan(column), pa.scalar(None, column.type), column)
     return column
 
 
 def _different_values(column: pa.ChunkedArray) -> int:
-    """Count the values of a column, 0 when they cannot be compared, as lists."""
+    """Count the values of a column, 0 when they cannot be compared, as lists or bytes that are no words."""
     try:
         return int(pc.count_distinct(_plain(column)).as_py())
-    except pa.ArrowNotImplementedError:
+    except (pa.ArrowNotImplementedError, pa.ArrowInvalid):
         return 0
 
 
