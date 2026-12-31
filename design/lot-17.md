@@ -53,7 +53,7 @@ Hypothèses de la DREES reprises : loyer de 700 € en zone 2, au-dessus du plaf
 | Morceau | Lignes |
 |---|---|
 | `computation/example_families.py` : familles, refus, calcul, limites | 357 |
-| `templates/benefit_amounts.json` et `benefits.py` : 131 nombres, leur lecture, état des prestations (− 268 lignes dans le test) | 147 + 131 |
+| `templates/benefit_amounts.json` et `benefits.py` : 131 nombres, leur lecture, état des prestations (− 268 lignes dans le test) | 147 + 132 |
 | Une adresse, `/api/families` : lire le formulaire, calculer | 90 |
 | Un outil de l'assistant, `example_families`, qui appelle cette adresse | 65 |
 | Tests sans imitation, juge compris | 490 |

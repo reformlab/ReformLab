@@ -16,9 +16,10 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
-from reformlab.templates.parameters import SHARE, LawParameter
+from reformlab.templates.exceptions import PolicyError
+from reformlab.templates.parameters import SHARE, LawParameter, check_changes
 from reformlab.templates.tax_benefit import TAX_PARAMETERS
-from reformlab.text import Text
+from reformlab.text import Text, number
 
 #: The scale of this month is applied to a whole year.
 MONTH = "2026-11"
@@ -82,12 +83,19 @@ _UNITS = {
     "age": Text("years old", "ans"),
     "times": Text("times the highest rent counted", "fois le loyer plafond"),
 }
-WHY_NO_OTHER = Text(
+_WHY_NO_OTHER = Text(
     "Only the amounts compared with an official text can be changed. A rule that is not a number, such as "
     "who is entitled or which incomes count, cannot",
     "Seuls les montants comparés à un texte officiel peuvent être changés. Une règle qui n'est pas un "
     "nombre, comme qui a droit ou quels revenus comptent, ne le peut pas",
 )
+# The first must stay below the second: otherwise OpenFisca divides by zero, or pays two amounts at once.
+_IN_ORDER = {
+    "allowances_1st_ceiling": "allowances_2nd_ceiling",
+    "bonus_individual_from": "bonus_individual_full_from",
+    "housing_rent_middle_from": "housing_rent_high_from",
+    **{f"housing_rent_too_high_zone_{zone}": f"housing_rent_no_aid_zone_{zone}" for zone in (1, 2, 3)},
+}
 
 
 @cache
@@ -113,6 +121,31 @@ def monthly_minimum_wage() -> float:
 def benefit_parameters() -> dict[str, LawParameter]:
     """Return what can be changed, by name, under the heading of its benefit or tax."""
     return {parameter.name: parameter for parameter in _parameters()}
+
+
+def new_values(changes: Mapping[str, float]) -> dict[str, float]:
+    """Return the new values by their place in OpenFisca, or refuse a wrong name, value or order."""
+    parameters = benefit_parameters()
+    check_changes(changes, parameters.values(), _WHY_NO_OTHER)
+    for first, second in _IN_ORDER.items():
+        one, other = parameters[first].label, parameters[second].label
+        low, high = (changes.get(name, parameters[name].in_force) for name in (first, second))
+        if low >= high:
+            low_, high_ = number(low, ".12g"), number(high, ".12g")
+            raise PolicyError(
+                Text("Two limits are in the wrong order", "Deux limites sont dans le mauvais ordre"),
+                Text(
+                    f"'{one.en}' would be {low_.en}, and '{other.en}' {high_.en}. The first must be lower",
+                    f"« {one.fr} » vaudrait {low_.fr}, et « {other.fr} » {high_.fr}. "
+                    "Le premier doit être plus bas",
+                ),
+                Text(
+                    f"Keep {first} below {second}, or change both",
+                    f"Gardez {first} sous {second}, ou changez les deux",
+                ),
+                invalid_fields=(f"changes.{first}", f"changes.{second}"),
+            )
+    return {parameters[name].path: value for name, value in changes.items()}
 
 
 def _parameters() -> Iterator[LawParameter]:

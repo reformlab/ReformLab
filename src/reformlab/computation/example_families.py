@@ -19,14 +19,7 @@ import pyarrow as pa
 
 from reformlab.computation.exceptions import ApiMappingError
 from reformlab.computation.tax_households import place_of, with_changes
-from reformlab.templates.benefits import (
-    LINES,
-    MONTH,
-    WHY_NO_OTHER,
-    benefit_parameters,
-    monthly_minimum_wage,
-)
-from reformlab.templates.parameters import check_changes
+from reformlab.templates.benefits import LINES, MONTH, monthly_minimum_wage, new_values
 from reformlab.text import Text, number
 
 Home = Literal["tenant", "owner", "lodged"]
@@ -230,11 +223,10 @@ def compare(
         In a curve of the wage, ``kept`` is what is left of one more euro of net wage, up to the next row.
     """
     check_families(families)
-    check_changes(changes, benefit_parameters().values(), WHY_NO_OTHER)
+    values = new_values(changes)
     points = points_of(varied) if varied else []
     moved = [with_value(family, varied, value) for family in families for value in points if varied]
     everyone = [*families, *moved]
-    values = {benefit_parameters()[name].path: value for name, value in changes.items()}
     columns = amounts(lasting(law, MONTH, {}), everyone, MONTH)
     if values:
         after = amounts(lasting(law, MONTH, values), everyone, MONTH)
