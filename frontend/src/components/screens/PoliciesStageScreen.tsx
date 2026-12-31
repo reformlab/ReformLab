@@ -2,7 +2,7 @@
 // Copyright 2026 Lucas Vivier
 /** Step 1: choose one or several policies and their rates. A run simulates them as shown here, saved or not. */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FolderOpen, Plus, Save } from "lucide-react";
 
 import { findOverlaps, getPortfolio } from "@/api/portfolios";
@@ -12,11 +12,10 @@ import { OpenPolicySet, SavePolicySet } from "@/components/scenario/PolicySets";
 import { PolicyCard } from "@/components/simulation/PolicyCard";
 import { Button } from "@/components/ui/button";
 import { useAppState } from "@/contexts/AppContext";
-import { both, say, t, type Written } from "@/language";
+import { say, t, type Written } from "@/language";
 import { decisionOf, isAid, whyNotAided, whyNotDecided, WRITE } from "@/utils/decisions";
 import { toastError } from "@/utils/errors";
 import { capital, isTaxReform, policiesRequest, policyFromTemplate, taxReformWith, whyNotWith, yearsOf } from "@/utils/policies";
-import { isTransfer } from "@/utils/rules";
 import { yearsText } from "@/utils/runs";
 import { changed, whatValuesLack, whereSaved } from "@/utils/scenario";
 
@@ -48,10 +47,6 @@ interface Start {
 /** The policies of one type to add: those of the server, and for the income tax the law itself, to be changed by hand. */
 function startsOf(templates: Template[], policies: Policy[]): Start[] {
   const starts = templates.map((template): Start => ({ ...template, policy: policyFromTemplate(template, policies) }));
-  if (starts.some(({ policy }) => isTransfer(policy))) {
-    const own = { ...templates[0], name: both(() => t.rules.newName), default_policy: { rate_schedule: {}, amount: null } };
-    return [{ name: t.rules.own, description: t.rules.ownText, policy: policyFromTemplate(own, policies) }, ...starts];
-  }
   if (!isTaxReform(starts.map(({ policy }) => policy))) return starts;
   const law = taxReformWith({}, templates);
   return [...starts, { name: law.name, description: t.policies.fromLawText(templates[0].start_year), policy: law }];
@@ -63,9 +58,7 @@ export function PoliciesStageScreen() {
   const [dialog, setDialog] = useState<"save" | "open" | null>(null);
   const [opening, setOpening] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
-  /** The others are still being written: the server would refuse them. */
-  const written = useMemo(() => policies.filter((policy) => whatValuesLack(policy, templates).length === 0), [policies, templates]);
-  const overlaps = useOverlaps(written);
+  const overlaps = useOverlaps(policies);
 
   // On a phone, what is added goes far under the list: bring it on screen
   const chosen = useRef<HTMLElement>(null);
@@ -190,8 +183,7 @@ export function PoliciesStageScreen() {
           {policies.map((policy, index) => (
             <PolicyCard
               // The name of a reform follows its values: the form must stay while the user types
-              // and the one of a targeted aid is typed in it
-              key={reform ? "reform" : isTransfer(policy) ? `${index}-rules` : `${index}-${typeof policy.name === "string" ? policy.name : policy.name.en}`}
+              key={reform ? "reform" : `${index}-${typeof policy.name === "string" ? policy.name : policy.name.en}`}
               policy={policy}
               years={yearsOf(settings)}
               onChange={(next) => { changeScenario({ policies: policies.map((other, i) => (i === index ? next : other)) }); }}

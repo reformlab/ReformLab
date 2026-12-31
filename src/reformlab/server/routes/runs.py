@@ -490,31 +490,6 @@ def compare_options(body: RunRequest) -> list[OptionItem]:
     ]
 
 
-@router.post("/concerned", response_model=list[int | None])
-def count_concerned(body: RunRequest) -> list[int | None]:
-    """Say how many households meet the conditions of each policy of a run in the first year.
-
-    None for a type of policy without conditions. What a run would refuse is refused here.
-    """
-    from reformlab.data.weights import household_weights, numbers
-    from reformlab.interfaces.api import load_population
-    from reformlab.templates.household_policies import POLICIES
-
-    population = get_population_library().find(body.population_id or "")
-    _check_first_year(body.start_year, population)
-    households = load_population(population.data_path)
-    weights = household_weights(households.tables["default"])
-    found: list[int | None] = []
-    for config in build_policy_set("", "", body.policies or []).policies:
-        counts = POLICIES[config.policy.policy_type].counts
-        if counts:
-            output = get_adapter().compute(households, config, body.start_year).output_fields
-            found.append(round(float(weights @ numbers(output, counts[0].column))))
-        else:
-            found.append(None)
-    return found
-
-
 @router.get("/group-columns", response_model=GroupColumnsResponse)
 async def group_columns(population_id: str) -> GroupColumnsResponse:
     """List the columns of a population that can group the results of a run, and those that hold numbers."""

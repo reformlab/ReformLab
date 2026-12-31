@@ -8,9 +8,8 @@ import { both, say, t, type Written } from "@/language";
 import type { RunSettings, Scenario } from "@/types/workspace";
 import { type AidChanges, decidedIn, decisionOf, findDecision, isAid, whyNotAided, whyNotDecided } from "@/utils/decisions";
 import {
-  changesOf, fuelsOf, hasYearlyValues, isTaxReform, listText, missingRates, policiesRequest, policiesText, whyNotOn, wrongValues, yearsOf,
+  changesOf, fuelsOf, hasYearlyValues, isTaxReform, listText, missingRates, policiesRequest, policiesText, whyNotOn, wrongValues,
 } from "@/utils/policies";
-import { isTransfer, isWritten, rulesOf } from "@/utils/rules";
 import { missingColumns } from "@/utils/results-kept";
 
 const MAX_YEARS = 50;
@@ -141,7 +140,7 @@ interface Known {
 
 /** What the values changed by a policy lack: the server neither runs nor keeps such a policy. */
 export const whatValuesLack = (policy: Policy, templates: Template[]): string[] =>
-  isTransfer(policy) ? (isWritten(rulesOf(policy)) ? [] : [t.whyNoRun.notWritten(say(policy.name))]) : !hasYearlyValues(policy, templates) && Object.keys(changesOf(policy)).length === 0
+  !hasYearlyValues(policy, templates) && Object.keys(changesOf(policy)).length === 0
     ? [isAid(policy) ? t.whyNoRun.noAid(say(policy.name)) : t.whyNoRun.noChange]
     : wrongValues(policy, templates).map(({ label }) => t.whyNoRun.wrongValue(say(label)));
 
@@ -151,7 +150,6 @@ export const whatPoliciesLack = ({ policies, settings }: Scenario, templates: Te
     const years = hasYearlyValues(policy, templates) ? missingRates(policy, settings) : [];
     return [
       ...whatValuesLack(policy, templates),
-      ...(isTransfer(policy) && isWritten(rulesOf(policy)) && !isWritten(rulesOf(policy), yearsOf(settings)) ? [t.whyNoRun.notEveryYear(say(policy.name))] : []),
       ...(years.length > 0 ? [t.whyNoRun.noRate(say(policy.name), listText(years))] : []),
       ...(policy.policy_type === "carbon_tax" && fuelsOf([policy]).length === 0 ? [t.whyNoRun.noFuel(say(policy.name))] : []),
     ];

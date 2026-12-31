@@ -3,7 +3,7 @@
 /** The columns that a condition of a decision can use. */
 
 import { getGroupColumns } from "@/api/runs";
-import type { Decision, GroupColumnsResponse } from "@/api/types";
+import type { Decision } from "@/api/types";
 import { useAboutPopulation } from "@/hooks/useAboutPopulation";
 import { say, t } from "@/language";
 import { wordOf } from "@/utils/decisions";
@@ -34,14 +34,11 @@ export function useConditionColumns(others: Decision[], populationId: string): C
   }));
   return [
     ...filled.filter(({ name }, i) => filled.findIndex((other) => other.name === name) === i), // a copy fills the same column
-    ...columnsOf(about),
+    ...(about?.columns ?? []).map((column): ConditionColumn => ({
+      name: column.name,
+      title: columnLabel(column),
+      // In the order of the population: "under 30 m²" comes before "30 to 39 m²"
+      values: sortedBy(Object.keys(column.labels), column.values.filter((value) => value !== null)).map((value) => ({ value, title: labelOf(column.labels, value) })),
+    })),
   ];
 }
-
-/** What a population says of its households, as columns that a condition can use. */
-export const columnsOf = (about: GroupColumnsResponse | null): ConditionColumn[] => (about?.columns ?? []).map((column) => ({
-  name: column.name,
-  title: columnLabel(column),
-  // In the order of the population: "under 30 m²" comes before "30 to 39 m²"
-  values: sortedBy(Object.keys(column.labels), column.values.filter((value) => value !== null)).map((value) => ({ value, title: labelOf(column.labels, value) })),
-}));

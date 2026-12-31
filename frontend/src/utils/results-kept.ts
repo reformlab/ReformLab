@@ -15,7 +15,7 @@ const PER_HOUSEHOLD = [20, 50] as const;
 const PER_GROUP = 200;
 
 /** The meaning of a column, or its name when nothing else is known. */
-export const columnLabel = ({ name, meaning }: Pick<GroupColumn, "name" | "meaning">): string => (meaning ? say(meaning) : name);
+export const columnLabel = ({ name, meaning }: GroupColumn): string => (meaning ? say(meaning) : name);
 
 /** Columns chosen for another population, which this one does not have. */
 export function missingColumns(chosen: string[], about: GroupColumnsResponse): string[] {

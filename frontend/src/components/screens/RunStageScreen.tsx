@@ -118,7 +118,7 @@ export function RunStageScreen() {
                   )}
                 </p>
                 <ul className="space-y-0.5 text-xs text-slate-600">
-                  {policyText(policy, templates, groupColumns).map((line) => <li key={line}>{line}</li>)}
+                  {policyText(policy, templates).map((line) => <li key={line}>{line}</li>)}
                 </ul>
               </div>
             ))}
