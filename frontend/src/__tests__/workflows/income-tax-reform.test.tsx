@@ -117,13 +117,13 @@ it("the help and the columns of a table to send are those of tax households", as
   await openApp("#policies");
   await add(TAX, "Carbon tax");
   await click(/^Step 3/);
-  expect(help()).toMatch(/heating/);
+  expect(help()).toMatch(/purchase/);
   await click(/^Step 1/);
   await click(`Remove ${TAX}`);
   await add(CUT);
   await click(/^Step 3/);
   expect(help()).toMatch(/Results kept on the server/);
-  expect(help()).not.toMatch(/cars|heating/);
+  expect(help()).not.toMatch(/purchase/);
 
   await click(/^Step 2/);
   await click("Upload your own table");

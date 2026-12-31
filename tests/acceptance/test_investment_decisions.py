@@ -251,8 +251,14 @@ def test_houses_on_gas_choose_between_four_heating_systems(api: TestClient, tmp_
     listed = api.get("/api/decisions").json()["decisions"]
     (shown,) = [one for one in listed if one["population"] == "made-up-homes"]
     assert shown["first_year"] == 2023
-    grouped = {word for p in shown["parameters"] if isinstance(p["value"], dict) for word in p["value"]}
-    assert {word for word in grouped if not word.isdigit()} == set(shown["words"])
+    # The reader sees words for each group, and for the column that makes the groups: those of the decision,
+    # or those of the population when the column is one of its own
+    grouped = [p for p in shown["parameters"] if isinstance(p["value"], dict)]
+    groups = {word for p in grouped for word in p["value"] if not word.isdigit()}
+    by = {p["by"] for p in grouped if p["by"]}
+    asked = api.get("/api/runs/group-columns", params={"population_id": "made-up-homes"}).json()["columns"]
+    named = {column["name"] for column in asked if column["meaning"]}
+    assert groups | (by - named) == set(shown["words"])
     run_id = _run(api, 100.0, population_id="made-up-homes", decisions=["heating"])
 
     # The result says beside its figures what has no source, and what must not be read in them

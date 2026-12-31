@@ -23,7 +23,7 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 8 bis | L'écran en français et en anglais, avec un bouton | Fait |
 | 9 | Une réforme fiscale hors environnement, pour valider la plateforme | Fait |
 | 10 | Chèque énergie, seul ou avec une taxe carbone | Fait, avec une barre par loi remplacée dans le budget de l'État |
-| 10 bis | Un seul cadre de décision : options, barrières, préférences | Moteur et aide à un achat : faits. Écran (écrire une décision, lui donner une aide, lire qui la reçoit) : fini, chez le juge |
+| 10 bis | Un seul cadre de décision : options, barrières, préférences | Moteur et aide à un achat : faits. Écran (écrire une décision, lui donner une aide, lire qui la reçoit) : fini, troisième lecture du juge |
 | 10 ter | Fabriquer des ménages synthétiques à partir de tableaux agrégés | Chaîne, page d'aide et `fr-types-2019` refaite (200 000 ménages) : fait. En cours : la France détaillée, script seulement, et la fabrication depuis l'écran, qui modifie la même description que la ligne de commande |
 | 10 quater | Plusieurs graphiques clairs pour un même résultat | Fait : sept vues, acceptées par le juge |
 | 10 quinquies | Serveur MCP, pour essayer beaucoup de combinaisons | Fait |
@@ -325,6 +325,11 @@ Code, une demande par étape :
 2. Le chauffage des maisons à quatre options (gaz, pompe à chaleur, bois, électrique), avec le frein du bailleur. L'effet publié de la taxe change alors : c'est dit dans la demande.
 3. Une décision écrite par l'utilisateur, par fichier puis à l'écran, et les probabilités avant et après par groupe.
 4. Le toit et les murs (lot 12), la voiture selon le logement (lot 11).
+
+Reste à faire dans le moteur, après la fusion de la mémoire (`investment/`) :
+
+- Depuis Python ou l'assistant, deux décisions sur le même achat comptent toutes les deux. À l'écran, la copie remplace l'original. Le dire dans la réponse, ou le refuser quand elles remplissent la même colonne.
+- Un seuil sur une énergie qu'un choix précédent a changée donne un chiffre faux, sans le dire (2 001 pompes à chaleur au lieu de 1 767 dans le cas testé). Aucune décision livrée n'en a. Correction en cours.
 
 Choix faits en l'absence de Lucas, à revoir s'il le souhaite : 19 % des ménages ne connaissent pas l'aide par défaut, avec 54 % à l'autre bout de la fourchette (deux questions de la même enquête) ; l'étape 2 est séparée de l'étape 1.
 
