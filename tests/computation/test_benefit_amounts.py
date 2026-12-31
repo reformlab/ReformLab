@@ -171,8 +171,7 @@ CASES = [
         family={"departement_experimentation_rsa": _every(True)},
     ),
     Case(
-        "twins of 18", _earned_in_2024(20_000), ["2008-03-10", "2008-03-10"], _LODGED, "af", 229.52, 153.01,
-        "no increase for age for two children of the same age",
+        "twins of 18", _earned_in_2024(20_000), ["2008-03-10", "2008-03-10"], _LODGED, "af", 229.52, 229.52,
     ),
     Case(
         "a very small aid", [_adult(1375, 14_900 / 0.9 / 12)], [], _tenant(400, 2), _AID, 0, 6,

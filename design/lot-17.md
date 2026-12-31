@@ -42,7 +42,7 @@ Hypothèses de la DREES reprises : loyer de 700 € en zone 2, au-dessus du plaf
 
 **Résultat : 165 des 167 chiffres qui disent quelque chose sont dans leur tolérance**, et les onze exemples de l'impôt, arrondis à l'euro. Pour les 72 autres, zéro est attendu et zéro est obtenu. Hors tolérance : une coquille de la DREES (195 % imprimé à côté de 2 853 €, qui font 200 %) et le RSA de juin 2026 (− 3,69 €), dont la moitié seulement est expliquée. Tout est dans [`validation/README.md`](../validation/README.md).
 
-**Ce qu'aucun chiffre publié ne montre : les droits qui ne s'ajoutent pas.** Quarante-trois familles calculées à la main avec le texte de loi : AAH avec un salaire, une pension ou le minimum vieillesse, seul ou en couple, RSA avec l'AAH, Paje avec le complément familial, jumeaux, âges au bord d'un droit, aide au logement avec un loyer élevé et l'AAH. OpenFisca en calculait mal six sortes. Les règles de l'AAH sont corrigées par ses propres entrées, celles des enfants dans `computation/openfisca_corrections.py`, pour tous les calculs : voir [`benefits-2026.md`](benefits-2026.md), section 3.
+**Ce qu'aucun chiffre publié ne montre : les droits qui ne s'ajoutent pas.** Quarante-cinq familles calculées à la main avec le texte de loi : AAH avec un salaire, une pension ou le minimum vieillesse, seul ou en couple, RSA avec l'AAH, Paje avec le complément familial, jumeaux, âges au bord d'un droit, aide au logement avec un loyer élevé et l'AAH. OpenFisca en calculait mal sept sortes. Les règles de l'AAH sont corrigées par ses propres entrées, celles des enfants dans `computation/openfisca_corrections.py`, pour tous les calculs : voir [`benefits-2026.md`](benefits-2026.md), section 3.
 
 **Vérifié ou non, famille par famille.** « Vérifié » veut dire : avec la loi en vigueur, pour une famille d'une sorte comparée ici. Pour chaque famille, la réponse donne les montants jamais comparés à un chiffre publié, et ce qui en est la cause : deux salaires, une retraite, un handicap avec un revenu ou un enfant, plus de trois enfants, des jumeaux de moins de 3 ans, un loyer hors de 400 à 700 € en zone 2. Un test compare cette liste à `published.csv`. Une réforme n'a pas de chiffre officiel : après elle, rien n'est vérifié.
 
@@ -50,23 +50,22 @@ Hypothèses de la DREES reprises : loyer de 700 € en zone 2, au-dessus du plaf
 
 Écarts connus, écrits avec la prestation :
 
-- deux enfants du même âge, à partir de 14 ans : − 76,51 € par mois ;
 - RSA et prime d'activité : trop bas de 0,5 % des prestations familiales, soit 0,76 € avec deux enfants ;
 - la rentrée scolaire suit l'âge donné : un anniversaire en fin d'année peut donner droit à plus ;
 - une aide au logement de 5 à 10 €, que la loi ne verse pas ;
 - avec un salaire : minimum vieillesse trop haut de 13 € au plus, 22 € pour un couple ;
-- AAH avec un salaire : non vérifiée, aucun montant publié. Avec une retraite et un salaire, la réponse donne aussi le montant de l'autre lecture de la loi.
+- AAH avec un salaire : non vérifiée, aucun montant publié. Avec une retraite et un salaire, une remarque donne aussi l'AAH de l'autre lecture de la loi, et ce que le revenu disponible y perd.
 
 ## 5. Où cela va
 
 | Morceau | Lignes |
 |---|---|
-| `computation/example_families.py` : familles, refus, calcul | 350 |
-| `computation/example_family_notes.py` : limites, ce qui n'a pas été comparé, remarques | 185 |
+| `computation/example_families.py` : familles, refus, calcul | 393 |
+| `computation/example_family_notes.py` : limites, ce qui n'a pas été comparé, remarques | 249 |
 | `templates/benefit_amounts.json` et `benefits.py` : 131 nombres, leur lecture, état des prestations (− 268 lignes dans le test) | 147 + 166 |
 | Une adresse, `/api/families` : lire le formulaire, calculer | 90 |
 | Un outil de l'assistant, `example_families`, qui appelle cette adresse | 65 |
-| Tests sans imitation, juge compris | 510 |
+| Tests sans imitation, juge compris | 620 |
 | **À faire** : un écran, à côté des quatre étapes : formulaire, tableau avant et après, une courbe ; textes en deux langues | 320, environ |
 
 - **Réutilisé** : `Parameter`, `ParametersForm`, `with_changes`, le chargement d'OpenFisca et sa file d'attente, `Chart`. La courbe est `Points`, avec une option de 4 lignes qui relie les points : salaire en bas ; en haut, au choix, le revenu disponible, une prestation, ou ce qui reste d'un euro net gagné en plus.
@@ -74,4 +73,4 @@ Hypothèses de la DREES reprises : loyer de 700 € en zone 2, au-dessus du plaf
 
 ## 6. Temps et mémoire, mesurés
 
-OpenFisca-France 177.1.10, un cœur, sur une machine occupée. Quatre familles et leur courbe de 61 salaires, avant et après : **10 à 13 s et 400 Mo**, stables après huit appels. Le temps vient du nombre de mois et de variables, peu du nombre de points. Un seul calcul à la fois : une seconde demande attend. Le premier appel charge OpenFisca : 3 s de plus.
+OpenFisca-France 177.1.10, un cœur. Une famille avec la loi en vigueur : **5 à 6 s de processeur**. Avec une réforme, d'une famille à quatre et leur courbe de 61 salaires : **10 à 13 s**, et 383 Mo au plus. Le temps vient du nombre de mois et de variables, peu du nombre de points. Sur une machine partagée avec quinze autres calculs, la même demande a attendu 26 à 33 s : je n'ai pas pu la mesurer sur une machine libre. Un seul calcul à la fois : une seconde demande attend. Le premier appel charge OpenFisca : 3 s de plus.

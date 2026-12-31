@@ -43,13 +43,7 @@ _BEFORE_CRDS = Text(
 LINES = {
     "net_wages": Line(Text("Net wages", "Salaires nets")),
     "net_pensions": Line(Text("Net pensions", "Retraites nettes")),
-    "family_allowances": Line(
-        Text("Family allowances", "Allocations familiales"),
-        Text(
-            "Two children of the same age, from 14: an increase of EUR 76.51 a month is missing",
-            "Deux enfants du même âge, à partir de 14 ans : il manque une majoration de 76,51 € par mois",
-        ),
-    ),
+    "family_allowances": Line(Text("Family allowances", "Allocations familiales")),
     "family_supplement": Line(Text("Family supplement", "Complément familial")),
     "young_child": Line(Text("Young child allowance", "Allocation de base de la Paje")),
     "school_start": Line(
@@ -177,7 +171,7 @@ def _parameters() -> Iterator[LawParameter]:
             yield replace(of_the_tax[one["path"]], group=group, in_force=value, source=source)
         elif "name" in one:
             # OpenFisca divides by the highest rents counted: their lines give a lowest value above zero
-            lowest, highest = sorted((one.get("lowest", 0), 10 * value))
+            lowest, highest = sorted((one.get("lowest", 0), round(10 * value, 6)))
             unit = _UNITS[one["unit"]]
             if unit is SHARE and value > 0:
                 highest = max(1, highest)
