@@ -255,7 +255,8 @@ def test_each_payer_has_its_own_line_and_households_count_the_sum() -> None:
             assert found["windfall"] == pytest.approx(100 * max(after - before, 0))
             assert found["withdrawn"] == pytest.approx(100 * max(before - after, 0))
             assert ("cost_per_more" in found) == (after != before)  # only for a payer whose aid changes
-        assert run._central.cost(_FIRST) == pytest.approx(bought * state - 100 * 500)
+        ((_, total),) = run._central[_FIRST, 0].added.items()
+        assert total.cost["state"] == pytest.approx(bought * state - 100 * 500)
 
 
 def test_the_range_of_the_cost_per_purchase_has_no_end_when_nobody_buys_more() -> None:

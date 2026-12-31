@@ -21,9 +21,10 @@ constants and the sensitivity stay those read before them.
 **The years.** Each year, those who can decide do so at a given rate. The others keep what they have. Nobody
 is drawn at random: each household is split between its situations, see ``situations.py``.
 
-**The two paths.** The same years are followed under the law, then under the policies. What the country did,
-or will do, without the policies is given by published series: the path under the law goes through them, and
-the path under the policies takes from it all that these decisions do not explain.
+**The two paths.** Each year is followed under the law, then under the policies. What the country did, or
+will do, without the policies is given by published series: the path under the law goes through them, and the
+path under the policies takes from it all that these decisions do not explain. A year is given to who asks
+for it, then forgotten: thirty years take no more memory than one.
 """
 
 from __future__ import annotations
@@ -81,20 +82,6 @@ class Taken:
 
 
 @dataclass(frozen=True)
-class Path:
-    """What households have on 1 January of each year, and what the country did besides these decisions.
-
-    ``taken``: what they take during each year simulated, in the same order on each path. ``other_changes``:
-    at the end of a year, the number of owners of a thing is multiplied by this factor. The key is the year
-    that starts then, the column and the thing.
-    """
-
-    situations: dict[int, Situations] = field(default_factory=dict)
-    taken: dict[int, list[Taken]] = field(default_factory=dict)
-    other_changes: dict[tuple[int, str, str], float] = field(default_factory=dict)
-
-
-@dataclass(frozen=True)
 class Policies:
     """What the policies change for those who choose.
 
@@ -118,13 +105,19 @@ class Policies:
 class Year:
     """What the choices of a year depend on, besides the household that makes them, and what they give.
 
-    ``year`` is None for the first choices, those observed. ``prices`` is what the policies add to the price
-    of energy: nothing under the law. ``policies``: those whose change of the aid is counted, on both paths.
+    Attributes:
+        year: None for the first choices, those observed.
+        january: What households have on 1 January.
+        owners: Share of those who had what an option gives, under the law, in the last year observed: see
+            ``_in_the_country``. By decision, way and option.
+        prices: What the policies add to the price of energy: nothing under the law.
+        policies: Those whose change of the aid is counted, on both paths.
+        taken: What households take during the year, in the same order on each path.
     """
 
     year: int | None
     january: Situations
-    law: Path
+    owners: Mapping[tuple[str, str, str], float] = field(default_factory=dict)
     prices: Prices = field(default_factory=dict)
     policies: Policies | None = None
     taken: list[Taken] = field(default_factory=list)
@@ -232,61 +225,75 @@ class Model:
                     )
                     self.constants[decision.id, way.id] = self._calibrated(decision, way, rows)
             with named(decision):
-                households = self._decide(decision, households, Year(None, self.start, Path()))
+                households = self._decide(decision, households, Year(None, self.start))
 
-    def follow(self, years: range, policies: Policies | None = None, law: Path | None = None) -> Path:
-        """Follow households from the first year known to the last one simulated.
+    def follow(self, years: range, policies: Policies) -> Iterator[tuple[Year, Year]]:
+        """Follow households from the first year known, and yield each year simulated: see ``Year``.
 
-        Args:
-            years: The years simulated: the policies are there from the first one on.
-            policies: What the policies change.
-            law: The path under the law. None: this one is the path under the law, and the policies only
-                say what they would change in the aid of what is taken.
+        First under the law, then with the policies, which are there from the first year simulated on.
         """
+        for decision in policies.decisions:
+            rows = policies.applied(self._first[decision.id])
+            _check_numbers(decision, rows.where(decision.who.met(rows)))
         first = min(decision.first_year or years[0] for decision in self.decisions)
-        path = Path({first: self.start})
-        if policies and law:
-            for decision in policies.decisions:
-                rows = policies.applied(self._first[decision.id])
-                _check_numbers(decision, rows.where(decision.who.met(rows)))
+        owners: dict[tuple[str, str, str], float] = {}
+        law = changed = self.start
         for year in range(first, years[-1] + 1):
-            situations = path.situations[year]
-            decisions, now = self.decisions, Year(year, situations, law or path)
-            if policies and year in years:
-                now = replace(now, policies=policies)
-                if law:
-                    decisions, now = policies.decisions, replace(now, prices=policies.prices[year])
-                    situations = policies.applied(situations)
-            for decision in decisions:
-                if year >= (decision.first_year or years[0]):
-                    with named(decision):
-                        situations = self._decide(decision, situations, now)
-            for owned in self.owned:
-                situations = _other_changes(owned, situations, year + 1, path, law)
-            path.situations[year + 1] = situations
+            owners = {**self._owners(year, law), **owners}
+            now = [Year(year, law, owners, policies=policies if year in years else None)]
+            after = [self._after_a_year(self.decisions, law, now[0], years[0])]
             if year in years:
-                path.taken[year] = now.taken
-        return path
+                now.append(replace(now[0], january=changed, prices=policies.prices[year], taken=[]))
+                situations = policies.applied(changed)
+                after.append(self._after_a_year(policies.decisions, situations, now[1], years[0]))
+            for owned in self.owned:
+                factors = _other_changes(owned, after[0], year + 1)
+                after = [_multiplied(owned, situations, factors) for situations in after]
+            if year in years:
+                yield now[0], now[1]
+            law, changed = after[0], after[-1]
+
+    def _owners(self, year: int, law: Situations) -> dict[tuple[str, str, str], float]:
+        """Return the share of those who have what an option gives, once its last year observed has come."""
+        return {
+            (decision.id, way.id, option.id): _owners(decision, option, law)
+            for decision in self.decisions
+            for way in decision.ways
+            for option in way.options
+            if (series := option.by_year) and series.as_owned and year >= series.last
+        }
+
+    def _after_a_year(
+        self, decisions: Sequence[Decision], situations: Situations, now: Year, start: int
+    ) -> Situations:
+        """Let households take each decision in turn. One without a first year starts with the simulation."""
+        for decision in decisions:
+            if now.year is None or now.year >= (decision.first_year or start):
+                with named(decision):
+                    situations = self._decide(decision, situations, now)
+        return situations
 
     def energy(self, situations: Situations) -> dict[str, np.ndarray]:
         """Return the energy that each household can expect to burn, for the columns that decisions change."""
         changed = sorted(self._energies | self._if_burnt.keys())
         return {column: situations.by_household(situations.columns[column]) for column in changed}
 
-    def choices(self, year: int, law: Path, policies: Policies) -> Iterator[Choice]:
+    def choices(self, law: Year, policies: Year) -> Iterator[Choice]:
         """Say what those who choose in a year do without the policies, and what they do with them.
 
-        They are the same households: those who have to choose under the law.
+        They are the same households: those who have to choose under the law. ``law`` and ``policies`` are a
+        year of ``follow``.
         """
-        situations = law.situations[year]
-        without = Year(year, situations, law)
-        with_them = replace(without, prices=policies.prices[year])
-        for decision, changed in zip(self.decisions, policies.decisions, strict=True):
+        assert policies.policies
+        applied, situations = policies.policies, law.january
+        without = replace(law, policies=None, taken=[])
+        with_them = replace(without, prices=policies.prices)
+        for decision, changed in zip(self.decisions, applied.decisions, strict=True):
             rows = situations.where(decision.who.met(situations))
             for way, changed_way in zip(decision.ways, changed.ways, strict=True):
                 part = rows.chance * way.rate.read(rows) * decision.count.read(rows)
                 before = self.chances(decision, way, rows, without)
-                after = self.chances(changed, changed_way, policies.applied(rows), with_them)
+                after = self.chances(changed, changed_way, applied.applied(rows), with_them)
                 deciders, *taken = (
                     self._by_household(rows, part * chance)
                     for chance in (np.ones(len(rows)), *before.T, *after.T)
@@ -295,11 +302,12 @@ class Model:
                 yield Choice(decision, way, deciders, taken[:count], taken[count:])
             situations = self._decide(decision, situations, without)
 
-    def offers(self, year: int, law: Path, policies: Policies) -> Iterator[Offer]:
+    def offers(self, law: Year, policies: Year) -> Iterator[Offer]:
         """Say what each option costs those who choose in a year, without the policies then with them."""
-        situations = law.situations[year]
-        without = Year(year, situations, law)
-        for decision, changed in zip(self.decisions, policies.decisions, strict=True):
+        assert policies.policies
+        applied, situations = policies.policies, law.january
+        without = replace(law, policies=None, taken=[])
+        for decision, changed in zip(self.decisions, applied.decisions, strict=True):
             rows = situations.where(decision.who.met(situations))
             for way, changed_way in zip(decision.ways, changed.ways, strict=True):
                 count = _deciders(decision, way, rows)
@@ -308,8 +316,7 @@ class Model:
                 for i, (option, new) in enumerate(zip(way.options, changed_way.options, strict=True)):
                     able = np.where(option.only_if.met(rows), count, 0)
                     today = self._cost(decision, option, rows, {}, able, billed)
-                    applied, prices = policies.applied(rows), policies.prices[year]
-                    after = self._cost(changed, new, applied, prices, able, billed)
+                    after = self._cost(changed, new, applied.applied(rows), policies.prices, able, billed)
                     yield Offer(decision, way, option, float(count.sum()), float(shares[i]), today, after)
             situations = self._decide(decision, situations, without)
 
@@ -610,25 +617,30 @@ def _moved(decision: Decision, way: Way, now: Year) -> np.ndarray:
     """Return how far each option has moved in the whole country since the year of the constants, in logs."""
     if way.observed_in is None or now.year is None:
         return np.zeros(len(way.options))
-    today = [_in_the_country(decision, option, now.year, now) for option in way.options]
+    today = [_in_the_country(decision, way, option, now) for option in way.options]
     then = [option.by_year.in_year(way.observed_in) if option.by_year else None for option in way.options]
     return np.asarray(_log(today) - _log(then))
 
 
-def _in_the_country(decision: Decision, option: Option, year: int, now: Year) -> float | None:
+def _in_the_country(decision: Decision, way: Way, option: Option, now: Year) -> float | None:
     """Return the share of an option in the whole country in a year, None if it is not followed.
 
-    An option that comes from what households own, such as a used electric car, follows how many own it.
+    An option that comes from what households own, such as a used electric car, follows how many own it since
+    the last year observed, or since the first year followed if it is later.
     """
     series = option.by_year
-    if series is None:
+    if series is None or now.year is None:
         return None
-    if year <= series.last or not series.as_owned:
-        return series.in_year(year)
-    owners, count = Condition({column: (thing,) for column, thing in option.sets.items()}), decision.count
-    known = now.law.situations[series.last]
-    ratio = series.observed[series.last] / known.share(owners.met(known), count.read(known))
-    return min(1.0, ratio * now.january.share(owners.met(now.january), count.read(now.january)))
+    if now.year <= series.last or not series.as_owned:
+        return series.in_year(now.year)
+    owners = _owners(decision, option, now.january)
+    return min(1.0, series.observed[series.last] / now.owners[decision.id, way.id, option.id] * owners)
+
+
+def _owners(decision: Decision, option: Option, situations: Situations) -> float:
+    """Return the share of those who have what an option gives, among households, or among cars."""
+    owners = Condition({column: (thing,) for column, thing in option.sets.items()})
+    return situations.share(owners.met(situations), decision.count.read(situations))
 
 
 def _log(shares: Sequence[float | None]) -> np.ndarray:
@@ -638,23 +650,27 @@ def _log(shares: Sequence[float | None]) -> np.ndarray:
     return np.asarray(np.log(np.clip(known, 1e-12, 1 - 1e-12)))
 
 
-def _other_changes(
-    owned: Owned, situations: Situations, year: int, path: Path, law: Path | None
-) -> Situations:
-    """Follow the published number of owners of each thing. Those who own none of them make up the rest."""
-    followed = {thing: state.by_year for thing, state in owned.states.items() if state.by_year}
-    if not followed:
+def _other_changes(owned: Owned, law: Situations, year: int) -> dict[str, float]:
+    """Return what the owners of each thing are multiplied by at the end of a year, besides these decisions.
+
+    It brings those of the path under the law to their published number of the next year, ``year``.
+    """
+    things, count = law.columns[owned.column], owned.count.read(law)
+    return {
+        thing: state.by_year.in_year(year) / law.share(things == thing, count)
+        for thing, state in owned.states.items()
+        if state.by_year
+    }
+
+
+def _multiplied(owned: Owned, situations: Situations, factors: Mapping[str, float]) -> Situations:
+    """Multiply the owners of each thing. Those who own none of them make up the rest."""
+    if not factors:
         return situations
-    things, count = situations.columns[owned.column], owned.count.read(situations)
-    factor = np.ones(len(situations))
-    for thing, series in followed.items():
-        if law is None:
-            multiplied = series.in_year(year) / situations.share(things == thing, count)
-        else:
-            multiplied = law.other_changes[year, owned.column, thing]
-        path.other_changes[year, owned.column, thing] = multiplied
+    things, factor = situations.columns[owned.column], np.ones(len(situations))
+    for thing, multiplied in factors.items():
         factor[things == thing] = multiplied
-    rest = ~np.isin(things, list(followed))
+    rest = ~np.isin(things, list(factors))
     left = 1 - situations.by_household(np.where(rest, 0, factor))
     factor[rest] = (left / situations.by_household(rest))[situations.household[rest]]
     return situations.with_chance(factor)

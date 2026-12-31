@@ -31,7 +31,6 @@ import pyarrow.parquet as pq
 
 from reformlab.investment import Decision, load_decisions, with_variant
 from reformlab.investment.model import Model, Year
-from reformlab.investment.model import Path as Years
 from reformlab.investment.reader import with_policy
 from reformlab.investment.run import columns_read
 from reformlab.investment.situations import Situations
@@ -77,7 +76,7 @@ class Buyers:
     def electric(self, changes: Mapping[str, Any]) -> np.ndarray:
         """Return how many electric cars each row buys once a policy changes the aid."""
         asked = with_policy(self.decision, changes)
-        chances = self._model.chances(asked, asked.ways[0], self.rows, Year(None, self.rows, Years()))
+        chances = self._model.chances(asked, asked.ways[0], self.rows, Year(None, self.rows))
         return np.asarray(self.cars * chances[:, 0])
 
     def share(self, taken: np.ndarray, column: str, value: str) -> np.ndarray:

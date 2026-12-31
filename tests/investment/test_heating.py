@@ -16,7 +16,6 @@ import pytest
 from reformlab.interfaces.api import load_population
 from reformlab.investment import Decision, InvestmentRun, load_decisions, read_decision, with_variant
 from reformlab.investment.model import Model, Year
-from reformlab.investment.model import Path as Years
 from reformlab.investment.reader import with_policy
 from reformlab.investment.run import columns_read
 from reformlab.investment.situations import Situations
@@ -48,7 +47,7 @@ def _chances(
     rows = model.start.where(decision.who.met(model.start))
     added = {"energy_natural_gas": np.full(homes.num_rows, tax)}
     asked = now or decision
-    return model.chances(asked, asked.ways[0], rows, Year(2023, model.start, Years(), added))
+    return model.chances(asked, asked.ways[0], rows, Year(2023, model.start, prices=added))
 
 
 def _houses(homes: pa.Table) -> list[dict[str, Any]]:
@@ -145,7 +144,7 @@ def test_a_house_that_took_an_option_burns_what_goes_with_it(heating: Decision, 
     """With 4.07 % of replacements in 2023: the gas of the houses in 2024, then no second gain in 2030."""
     years = range(2023, 2031)
     run = InvestmentRun((heating,), homes, (current_law(years, 100.0),), years)
-    burnt = run._scales(run._central, run._central.law)
+    burnt = {year: run._scale(run._central, "law", year) for year in (2024, 2030)}
     at = [i for i, h in enumerate(homes.to_pylist()) if h["dwelling"] == "house" and h["heating"] == "gas"]
     before, weight = (homes[c].to_numpy()[at] for c in ("energy_natural_gas", "household_weight"))
     in_2024 = np.average(burnt[2024]["energy_natural_gas"][at], weights=weight * before)

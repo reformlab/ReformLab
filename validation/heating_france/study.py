@@ -32,7 +32,6 @@ import pyarrow.csv as pa_csv
 
 from reformlab.investment import Decision, read_decision, with_variant
 from reformlab.investment.model import Model, Year
-from reformlab.investment.model import Path as Years
 from reformlab.investment.run import columns_read
 from reformlab.investment.situations import Situations
 from reformlab.population.download import download
@@ -118,7 +117,7 @@ def predicted(known: Decision, asked: Decision, homes: pa.Table) -> np.ndarray:
     """Return the chance of each option, in %, when ``asked`` meets the constants of ``known``."""
     model = Model((known,), columns_read(homes, [known]), homes["household_weight"].to_numpy())
     rows = Situations.of(columns_read(homes, [asked]), homes["household_weight"].to_numpy())
-    return 100 * model.chances(asked, asked.ways[0], rows, Year(2023, rows, Years()))
+    return 100 * model.chances(asked, asked.ways[0], rows, Year(2023, rows))
 
 
 def figures(seen: Mapping[str, np.ndarray] = IN_2019) -> list[tuple[str, float, float, int]]:

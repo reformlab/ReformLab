@@ -134,9 +134,10 @@ def test_households_that_burn_about_the_same_are_followed_as_one(
 
     def results() -> tuple[int, list[float], np.ndarray]:
         run = InvestmentRun((replace(car, variants=()),), some, (tax,), years, changes=aid)
-        burnt = run._scales(run._central, run._central.policies)[2030]["energy_transport_diesel"]
+        burnt = run._scale(run._central, "policies", 2030)["energy_transport_diesel"]
         state = _paid(run, "state")
-        return len(run._central.weight), [state[name][0] for name in ("cost", "windfall", "more")], burnt
+        kinds = run._central[2030, 0].kind.max() + 1
+        return kinds, [state[name][0] for name in ("cost", "windfall", "more")], burnt
 
     kinds, paid, burnt = results()
     monkeypatch.setattr("reformlab.investment.run._about", lambda amounts: amounts)
