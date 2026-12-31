@@ -31,10 +31,10 @@ from reformlab.investment.reader import (
 from reformlab.orchestrator.panel import kinds_of_household, own_columns
 from reformlab.orchestrator.panel import values_of as values_of_column
 from reformlab.rules.numbers import ONE, TENTH, YEAR, class_of, names_of
-from reformlab.rules.situations import Situations, alike
+from reformlab.rules.situations import Situations, alike, joined
 from reformlab.templates.carbon_tax.compute import ENERGY_COLUMN_TO_FACTOR
+from reformlab.templates.context import Became, Choices
 from reformlab.templates.current_law import CURRENT_LAW_RATE, CURRENT_LAW_SOURCE, current_law
-from reformlab.templates.household_policies import POLICIES
 from reformlab.templates.purchase_aid import AID_RECEIVED, BUYERS, STATE
 from reformlab.templates.schema import CarbonTaxParameters, PolicyParameters
 from reformlab.templates.sensitivity import (
@@ -43,7 +43,6 @@ from reformlab.templates.sensitivity import (
     VariantResult,
     household_sensitivity,
     rate_paid,
-    scale_energy,
 )
 from reformlab.text import Refusal, Text, Written, in_both
 
@@ -130,14 +129,14 @@ class OnAPath:
     """What is kept of a year on one path, for each kind of household.
 
     Attributes:
-        scales: What its energy is multiplied by.
+        energies: The change of its energy: see ``Choices``.
         situations: Those that it may be in, with what the policies read: see ``Became``.
         own: How many of each thing followed it can expect to own on 1 January, such as electric cars, and
             ``out_of`` how many, such as its cars. ``shares``: this share among all households.
         given: What each payer gives it (``aid``), and for how many of the options taken (``aided``).
     """
 
-    scales: Mapping[str, np.ndarray]
+    energies: Mapping[str, np.ndarray]
     situations: Situations
     own: Mapping[str, np.ndarray]
     out_of: Mapping[str, np.ndarray]
@@ -196,7 +195,7 @@ class Followed:
     kind: np.ndarray
     burnt: Mapping[str, np.ndarray]
     grouped: np.ndarray
-    read: Collection[str]
+    read: set[str]
 
     def keep(self, law: Year, policies: Year) -> OfAYear:
         """Take from a year all that the results need."""
@@ -225,8 +224,8 @@ class Followed:
             for name, shown in decision.shown.items():
                 own[name] = rows.by_household(count * shown.who.met(rows))
                 out_of[name] = rows.by_household(count)
-        scales = {
-            name: _divided(burnt[name], before) for name, before in self.burnt.items() if name in burnt
+        energies = {
+            name: _change(burnt[name], before) for name, before in self.burnt.items() if name in burnt
         }
         given: dict[tuple[str, str], np.ndarray] = {}
         for one in now.taken:
@@ -234,7 +233,7 @@ class Followed:
                 for payer, amounts in by_payer.items():
                     given[what, payer] = given.get((what, payer), 0) + amounts
         return OnAPath(
-            scales,
+            energies,
             self._read_by_policies(rows),
             own,
             out_of,
@@ -248,14 +247,15 @@ class Followed:
         A household without a car has no kind of car: the column is then empty.
         """
         changed = set().union(*(decision.changes for decision in self.model.decisions))
-        absent = {name for name in changed if name.startswith("energy_")} - self.burnt.keys()
-        names = self.read & changed - absent
-        rows = rows.only(names | self.model.counted(names))
+        unknown = {name for name in changed if name.startswith("energy_")} - self.burnt.keys()
+        names = self.read & (changed - unknown)
+        if not names:
+            return rows.where(np.empty(0, dtype=int)).only(names)
         for decision in self.model.decisions:
             if decision.owned and decision.owned.column in names and decision.count != ONE:
-                rows = _without_any(rows, decision.owned.column, np.minimum(decision.count.read(rows), 1))
+                rows = _with_none(rows, decision.owned.column, 1 - decision.count.read(rows))
         burnt = {
-            name: _divided(rows.columns[name], self.burnt[name][rows.household])
+            name: _change(rows.columns[name], self.burnt[name][rows.household])
             for name in names & self.burnt.keys()
         }
         return rows.only(names).with_columns(burnt).merged(names)
@@ -469,7 +469,7 @@ class InvestmentRun:
             for year, prices in self._added_prices.items()
         }
         policies = Policies(added, changed, classes.where(first))
-        return Followed(model, policies, kind, burnt, self._in_groups(kind))
+        return Followed(model, policies, kind, burnt, self._in_groups(kind), self._read)
 
     def _in_groups(self, kind: np.ndarray) -> np.ndarray:
         """Count the households of each kind (rows) in each group (columns), for every way to group."""
@@ -482,17 +482,34 @@ class InvestmentRun:
             parts.append(count)
         return np.hstack(parts)
 
-    def _scale(self, outcome: Outcome, path: str, year: int) -> Scale:
-        """Return what the energy of each household of the population is multiplied by in a year."""
-        of_year = [one for (when, _), one in outcome.items() if when == year]
-        return {name: of[one.kind] for one in of_year for name, of in getattr(one, path).scales.items()}
+    @cached_property
+    def _read(self) -> set[str]:
+        """The columns that the policies read, and the laws that they are compared with."""
+        given = (*self.policies, *(self.reference or ()))
+        return set().union(*(policy.columns for policy in given))
+
+    def _choices(self, outcome: Outcome, path: str, year: int) -> Choices:
+        """Return what each household of the population has become in a year."""
+        of_year = [(one.kind, getattr(one, path)) for (when, _), one in outcome.items() if when == year]
+        energies = {name: of[kind] for kind, one in of_year for name, of in one.energies.items()}
+        became = [Became(kind, one.situations) for kind, one in of_year if one.situations.columns]
+        fills = {name for one in self.decisions for name in one.changes if not name.startswith("energy_")} - {
+            *self.population.column_names
+        }
+        shown = (item for decision in self.decisions for item in decision.shown.items())
+        return Choices(energies, became, fills, {own_columns(name)[0]: one.who for name, one in shown})
 
     def adapters(self, adapter: ComputationAdapter) -> tuple[InvestmentAdapter, InvestmentAdapter]:
         """Return the adapter that computes the policies, then the one for today's law."""
-        after, before = (partial(self._scale, self._central, path) for path in _PATHS)
+        after, before = (partial(self._choices, self._central, path) for path in _PATHS)
         return InvestmentAdapter(adapter, after), InvestmentAdapter(adapter, before)
 
-    def _effects(self, outcome: Outcome, variants: Sequence[Variant] = ()) -> dict[int, list[VariantResult]]:
+    def _effects(
+        self,
+        outcome: Outcome,
+        variants: Sequence[Variant] = (),
+        made_again: Mapping[str, pa.Table] = MappingProxyType({}),
+    ) -> dict[int, list[VariantResult]]:
         """Compute the effects of each year of an outcome, then with variants of the data."""
         results = {}
         for year in self.years:
@@ -502,7 +519,8 @@ class InvestmentRun:
                 [year],
                 variants,
                 reference=self.reference or (),
-                equipment=(self._scale(outcome, "policies", year), self._scale(outcome, "law", year)),
+                choices=(self._choices(outcome, "policies", year), self._choices(outcome, "law", year)),
+                made_again=made_again,
             )[year]
             aids = [aid for (when, _), one in outcome.items() if when == year for aid in one.added.values()]
             cost, more_tax = (sum(aid.cost.get(payer, 0.0) for aid in aids) for payer in (STATE, BUYERS))
@@ -523,21 +541,12 @@ class InvestmentRun:
     ) -> dict[int, list[VariantResult]]:
         """Compute the effects of each year with every variant of the data, then of the decisions.
 
-        Another file of incomes, in ``made_again``, has other households. It only changes the vouchers,
-        which change no choice: they are computed apart.
+        Other incomes, in ``made_again``, are those of the same households, in the same order. They change
+        what the policies give, not what is chosen.
         """
-        incomes = [variant for variant in variants if variant.data]
-        results = self._effects(self._central, [variant for variant in variants if not variant.data])
-        vouchers, in_force = (
-            [one for one in given if "incomes" in POLICIES[one.policy_type].depends_on]
-            for given in (self.policies, self.reference or ())
-        )
-        apart = household_sensitivity(
-            self.population, vouchers, self.years, incomes, reference=in_force, made_again=made_again
-        )
-        for year, (before, *others) in apart.items():
-            results[year] += [figures.effects[year] for figures in self._figures[1:]]
-            results[year] += [results[year][0].with_change(before, after) for after in others]
+        results = self._effects(self._central, variants, made_again)
+        for year, found in results.items():
+            found += [figures.effects[year] for figures in self._figures[1:]]
         return results
 
     def _every_year(self, path: str, kept: str, of: Any) -> np.ndarray:
@@ -693,6 +702,18 @@ class InvestmentRun:
             ),
             "is_default": False,
         }
+
+
+def _change(burnt: np.ndarray, before: np.ndarray) -> np.ndarray:
+    """Return how many times more a household burns than before, or what it burns if it burnt none."""
+    return np.asarray(np.divide(burnt, before, out=burnt.astype(float), where=before != 0))
+
+
+def _with_none(rows: Situations, column: str, share: np.ndarray) -> Situations:
+    """Split off the ``share`` of each row that owns nothing of a kind: its column is then empty."""
+    rows, share = rows.with_words([(column, "")]), np.maximum(share, 0)
+    nothing = np.full(len(rows), rows.position(column, ""))
+    return joined([rows.with_chance(1 - share), rows.with_columns({column: nothing}).with_chance(share)])
 
 
 def _about(burnt: np.ndarray) -> np.ndarray:

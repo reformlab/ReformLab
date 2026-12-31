@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -38,6 +39,8 @@ from reformlab.templates.energy_voucher import POPULATION, TAKE_UP, TAKE_UP_SOUR
 from reformlab.text import Refusal, Text, listed, said
 
 if TYPE_CHECKING:
+    import pyarrow as pa
+
     from reformlab.interfaces.result import SimulationResult
     from reformlab.investment import InvestmentRun
     from reformlab.population.library import PopulationLibrary
@@ -418,6 +421,7 @@ def save_range(
             ),
         )
 
+    left_out: list[Text] = []
     years = range(metadata.start_year, metadata.end_year + 1)
     reference = recorded_law(result.manifest.assumptions)
     try:
@@ -432,18 +436,6 @@ def save_range(
             }
         else:
             variants = concerning(variants, policies)
-            if not variants and not recorded_decisions:
-                raise unavailable(
-                    Text(
-                        "This population gives no other value for what decides the amounts of these policies",
-                        "Cette population ne donne pas d'autre valeur pour ce qui décide des montants de ces "
-                        "politiques",
-                    ),
-                    Text(
-                        f"Choose the population {POPULATION.en}",
-                        f"Choisissez la population {POPULATION.fr}",
-                    ),
-                )
             others = {
                 name: made_again(population, data_path.parent / name)
                 for name in {variant.data for variant in variants} - {""}
@@ -452,7 +444,9 @@ def save_range(
                 investment = investment or recorded_run(
                     recorded_decisions, population, policies, years, reference
                 )
-                outcomes = investment.sensitivity(variants, others)
+                same = {name for name, one in others.items() if _same_households(one, population)} | {""}
+                left_out = [variant.label for variant in variants if variant.data not in same]
+                outcomes = investment.sensitivity([one for one in variants if one.data in same], others)
             else:
                 outcomes = household_sensitivity(
                     population, policies, years, variants, reference=reference, made_again=others
@@ -463,6 +457,29 @@ def save_range(
             f"Corrigez la population ou son fichier {SENSITIVITY_FILE}",
         )
         raise unavailable(said(exc), fix) from exc
+    # A variant that changes no result says nothing of how far they could be wrong
+    moved = {
+        i
+        for found in outcomes.values()
+        for i, one in enumerate(found)
+        if replace(one, variant=found[0].variant) != found[0]
+    }
+    if not moved:
+        raise unavailable(
+            Text(
+                "This population gives no other value for what decides the amounts of these policies: how "
+                "far they could be wrong is not known",
+                "Cette population ne donne pas d'autre valeur pour ce qui décide des montants de ces "
+                "politiques : on ne sait pas de combien ils peuvent être faux",
+            ),
+            Text(
+                f"Choose the population {POPULATION.en}, or give other values of the assumptions of a "
+                "targeted aid in its 'variants'",
+                f"Choisissez la population {POPULATION.fr}, ou donnez d'autres valeurs des hypothèses d'une "
+                "aide ciblée dans ses « variants »",
+            ),
+        )
+    outcomes = {year: [found[i] for i in (0, *sorted(moved))] for year, found in outcomes.items()}
     rows: list[dict[str, Any]] = []
     asked, groups = types_asked(metadata.policies), result.by_group()
     taxed = bool(state_columns(groups.column_names)[0].keys() & asked)
@@ -491,6 +508,14 @@ def save_range(
     payers = payments(groups, asked).column_names[1:]
     paid = [outcome.paid for year in years for outcome in outcomes[year]]
     warnings = [] if documented else [_NOT_THE_DATA]
+    if left_out:
+        names = listed(left_out)
+        warnings.append(
+            Text(
+                f"Not in the range, because it has other households than those who decide: {names.en}",
+                f"Absent de la fourchette, car ce ne sont pas les ménages qui décident : {names.fr}",
+            )
+        )
     answer = IndicatorResponse(
         indicator_type="sensitivity",
         data={**{key: [row[key] for row in rows] for key in rows[0]}, **_spending(paid, payers)},
@@ -506,6 +531,10 @@ def save_range(
     except OSError:  # a full disk does not lose the answer
         logger.exception("event=range_save_failed run_id=%s", metadata.run_id)
     return answer
+
+
+def _same_households(one: pa.Table, other: pa.Table) -> bool:
+    return bool(one["household_id"].equals(other["household_id"]))
 
 
 @router.post("/{indicator_type}", response_model=IndicatorResponse)

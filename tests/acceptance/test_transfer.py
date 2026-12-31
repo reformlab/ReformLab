@@ -5,8 +5,14 @@
 from __future__ import annotations
 
 import io
+import json
+from pathlib import Path
 from typing import Any
 
+import numpy as np
+import pyarrow as pa
+import pyarrow.csv as pa_csv
+import pyarrow.parquet as pq
 import pytest
 from fastapi.testclient import TestClient
 
@@ -68,8 +74,8 @@ def test_an_aid_and_a_levy_are_counted_by_hand(api: TestClient) -> None:
     assert data["losers"][0] == pytest.approx(2 * _TENTH, rel=1e-6)
     # Each one has its own line, with its name
     assert [column["name"]["en"] for column in about["counts"]] == [
-        "Who meet the conditions: Low incomes",
-        "Who meet the conditions: Large users",
+        "Who have a right to the aid, or owe the levy: Low incomes",
+        "Who have a right to the aid, or owe the levy: Large users",
         "Who claim the aid or pay the levy: Low incomes",
         "Who claim the aid or pay the levy: Large users",
     ]
@@ -246,6 +252,155 @@ def test_a_levy_replaces_the_carbon_tax_while_households_decide(api: TestClient)
     assert alone["mean_effect"] == pytest.approx(beside["mean_effect"])
 
 
+# A tenth of households in each row: gas for the first seven. Each year one home with gas in ten chooses its
+# heating, and four of these in ten take a heat pump
+_HOMES_WITH_GAS = (
+    "household_id household_weight income heating energy_natural_gas energy_heating_fuel\n"
+) + "\n".join(
+    f"{i} 1000 {i * 5000} {'gas' if i <= 7 else 'electric'} {[1000, 2000, 0][(i > 4) + (i > 7)]} 0"
+    for i in range(1, 11)
+)
+_STILL_GAS = [1, 0.96, 0.96**2]  # share of the first seven that still have gas, on 1 January of each year
+_HEAT_PUMP: dict[str, Any] = {
+    "name": "Heat pump", "id": "pump", "who": {"heating": ["gas"]}, "rate": "each_year",
+    "options": [
+        {"name": "Gas", "id": "gas", "sets": {"heating": "gas"}},
+        {
+            "name": "Heat pump", "id": "pump", "share": "pumps", "sets": {"heating": "heat pump"},
+            "energy": {"energy_natural_gas": 0},
+        },
+    ],
+    "sensitivity": "reaction", "years": 1, "interest": 0,
+    "shown": {"pumps": {"name": "Heat pumps", "who": {"heating": ["heat pump"]}}},
+    "values": [
+        {"name": "each_year", "role": "owned", "label": "Who choose", "unit": "%", "value": 10,
+         "source": "Invented"},
+        {"name": "pumps", "role": "chosen", "label": "Pumps", "unit": "%", "value": 40, "source": "Invented"},
+        {"name": "reaction", "role": "reaction", "label": "Reaction", "unit": "log-odds", "value": -0.1,
+         "source": "Invented"},
+    ],
+}  # fmt: skip
+
+
+def _with_pumps(
+    api: TestClient, table: str, *policies: dict[str, Any], decision: dict[str, Any] = _HEAT_PUMP
+) -> list[dict[str, float]]:
+    """Return the overall effects of each year from 2026 to 2028, with this decision."""
+    run = _run(api, table, *policies, decisions=[decision], end_year=2028)
+    data = _effects(api, run)["data"]
+    overall = [i for i, tenth in enumerate(data["decile"]) if tenth == 0]
+    return [{name: of[i] for name, of in data.items() if name != "decile"} for i in overall]
+
+
+def test_an_aid_follows_what_households_have_become(api: TestClient) -> None:
+    """96 % of the homes heated with gas still are after a year, and 96 % of these after another one."""
+    table, still = _sent(api, _HOMES_WITH_GAS), _STILL_GAS
+    gas = _policy("Gas", amount=100, who={"heating": ["gas"]})
+    assert [year["budget"] for year in _with_pumps(api, table, gas)] == pytest.approx(
+        [-100 * 7000 * share for share in still]
+    )
+    left = _policy("Left", amount=100, who={"heating_at_first": ["gas"], "heating": ["heat pump"]})
+    years = _with_pumps(api, table, left)
+    assert [year["budget"] for year in years] == pytest.approx([-100 * 7000 * (1 - share) for share in still])
+    assert [year["winners"] for year in years] == pytest.approx(
+        [7000 * (1 - share) for share in still], abs=1
+    )
+    # A maximum is for each home: those that left gas have no bill, the others still have all of theirs
+    bill = {"value": 0.1, "times": {"column": "energy_natural_gas"}, "at_most": 150}
+    years = _with_pumps(api, table, _policy("Bill", amount=bill))
+    assert [year["budget"] for year in years] == pytest.approx(
+        [-(100 * 4000 + 150 * 3000) * share for share in still]
+    )
+
+
+def test_an_aid_for_electric_cars_follows_what_each_household_owns(api: TestClient) -> None:
+    """100 EUR for the chance that the cars of the household are electric, and nothing without a car.
+
+    The results also hold how many electric cars it can expect to own, out of how many cars: 0.3 to 1.9 here.
+    """
+    electric = _policy("Electric", amount=100, who={"car": ["electric"]})
+    run = _run(api, _DECILES, electric, decisions=["car"], end_year=2028)
+    rows = pa_csv.read_csv(io.BytesIO(api.get(f"/api/results/{run}/export/csv").content))
+    own, cars, aid = (
+        rows[name].to_numpy() for name in ("own_electric_cars", "own_electric_cars_out_of", "transfer")
+    )
+    assert aid == pytest.approx(100 * own / cars * np.minimum(cars, 1)) and (aid > 0).all()
+
+    # The name of the result is not the one of the column: the refusal gives what to write
+    wrong = _policy("Electric", amount=100, who={"own_electric_cars": {"above": 0}})
+    request = {"population_id": _DECILES, "start_year": 2026, "end_year": 2026}
+    answer = api.post("/api/runs", json=request | {"policies": [wrong], "decisions": ["car"]})
+    assert answer.status_code == 422 and '{"car": ["electric"]}' in answer.json()["why"]["en"]
+
+
+def test_an_energy_that_a_choice_brings_is_taxed(api: TestClient) -> None:
+    """Those who leave gas burn 500 litres of oil, and burnt none: a levy and the carbon tax count them."""
+    gas, pump = _HEAT_PUMP["options"]
+    to_oil = _HEAT_PUMP | {
+        "options": [gas, pump | {"energy": {"energy_natural_gas": 0, "energy_heating_fuel": "litres"}}],
+        "values": [
+            *({**one, "value": -1e-9} if one["name"] == "reaction" else one for one in _HEAT_PUMP["values"]),
+            {
+                "name": "litres",
+                "role": "cost",
+                "label": "Oil",
+                "unit": "L",
+                "value": 500,
+                "source": "Invented",
+            },
+        ],
+    }
+    levy = _policy(
+        "Levy", amount={"value": 0.1, "times": {"column": "energy_heating_fuel"}}, paid_by="households"
+    )
+    tax = {"policy_type": "carbon_tax", "name": "Tax", "covered_categories": ["heating_fuel"]}
+    tax |= {"rate_schedule": {str(year): 100 for year in (2026, 2027, 2028)}}
+    years = _with_pumps(api, _sent(api, _HOMES_WITH_GAS), levy, tax, decision=to_oil)
+    expected = []
+    for still in _STILL_GAS:
+        litres, gas_left = (
+            500 * 7000 * (1 - still),
+            1e7 * still,
+        )  # 4,000 homes with 1,000 m³, 3,000 with 2,000
+        in_force = 0.0446 * (2.65 * litres + 2.086 * gas_left)
+        expected.append((0.1 + 0.1 * 2.65) * litres - in_force)
+    assert [year["budget"] for year in years] == pytest.approx(expected)
+
+
+def test_the_range_of_a_levy_counts_what_households_have_become(api: TestClient, tmp_path: Path) -> None:
+    """Other incomes change who pays, on the energy that is left. More gas brings as much more."""
+    table = _sent(api, _HOMES_WITH_GAS)
+    folder = tmp_path / "uploaded" / table
+    pq.write_table(pa.table({"income": [i * 5000.0 for i in (12, *range(2, 11))]}), folder / "richer.parquet")
+    said = {"label": {"en": "x", "fr": "x"}, "source": {"en": "x", "fr": "x"}}
+    variants = [
+        {"name": "more_gas", "scale": {"energy_natural_gas": 1.1}},
+        {"name": "richer", "data": "richer.parquet"},
+    ]
+    (folder / "sensitivity.json").write_text(json.dumps([one | said for one in variants]))
+    levy = _policy(
+        "Levy",
+        amount={"value": 0.1, "times": {"column": "energy_natural_gas"}},
+        who={"income": {"above": 22000}},
+        paid_by="households",
+    )
+    run = _run(api, table, levy, decisions=[_HEAT_PUMP], end_year=2027)
+    found = api.post("/api/indicators/sensitivity", json={"run_id": run}).json()["data"]
+    of_2027 = {
+        name: (revenue, budget)
+        for year, name, revenue, budget in zip(
+            found["year"], found["variant"], found["revenue"], found["budget"], strict=True
+        )
+        if year == 2027
+    }
+    left = 0.1 * 2000 * 3000 * 0.96
+    assert of_2027 == {
+        "central": pytest.approx((left, left)),
+        "more_gas": pytest.approx((1.1 * left, 1.1 * left)),
+        "richer": pytest.approx((left + 0.1 * 1000 * 1000 * 0.96,) * 2),
+    }
+
+
 def test_its_own_assumption_is_in_the_range(api: TestClient) -> None:
     aid = _policy(
         "Low incomes",
@@ -301,13 +456,13 @@ def test_an_assistant_writes_a_rule_and_tries_it() -> None:
         "policies": [{"policy": "transfer", "parameters": rules}],
     }
     vary = {"transfer.amount": [100, 200], "transfer.values.claims": [50, 100]}
-    runs = {
-        (run["transfer.amount"], run["transfer.values.claims"]): run
-        for run in ask("simulate", **study, vary=vary)["runs"]
-    }
-    whole = runs[200, 100]["budget"][0]
-    assert runs[100, 50]["budget"][0] == pytest.approx(whole / 4, abs=1) and -700 < whole < -400
+    answer = ask("simulate", **study, vary=vary)
+    runs = {(run["transfer.amount"], run["transfer.values.claims"]): run for run in answer["runs"]}
+    whole = runs[200, 100]["budget"]
+    assert runs[100, 50]["budget"] == pytest.approx(whole / 4, abs=1) and -700 < whole < -400
+    # The other incomes of this population are those of the energy voucher, that this rule does not read
+    assert any("no range" in limit and "how far they could be wrong" in limit for limit in answer["limits"])
     concerned = runs[100, 50]["concerned"]
     assert concerned["Who claim the aid or pay the levy"] == pytest.approx(
-        concerned["Who meet the conditions"] / 2
+        concerned["Who have a right to the aid, or owe the levy"] / 2
     )

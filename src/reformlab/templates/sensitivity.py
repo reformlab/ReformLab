@@ -23,7 +23,7 @@ import pyarrow.parquet as pq
 from reformlab.data.emission_factors import KG_CO2_PER_UNIT
 from reformlab.data.weights import WEIGHT_COLUMN, household_tenths, household_weights, numbers
 from reformlab.templates.carbon_tax.compute import ENERGY_COLUMN_TO_FACTOR, tax_by_row
-from reformlab.templates.context import Choices, Context, scale_energy
+from reformlab.templates.context import Choices, Context
 from reformlab.templates.energy_voucher import ENTITLED
 from reformlab.templates.household_policies import POLICIES, payment_keys
 from reformlab.templates.schema import CarbonTaxParameters, PolicyParameters
@@ -205,7 +205,10 @@ def _apply(
         reaction = (1 + added_tax / response.price) ** response.elasticity
         factors[column] = factors.get(column, np.asarray(1.0)) * reaction
 
-    return scale_energy(population, factors)
+    for column in factors.keys() & {*population.column_names}:
+        scaled = pa.array(numbers(population, column) * factors[column])
+        population = population.set_column(population.schema.get_field_index(column), column, scaled)
+    return population
 
 
 @dataclass(frozen=True)
@@ -248,10 +251,7 @@ def concerning(variants: Sequence[Variant], policies: Sequence[PolicyParameters]
     Then come the other values that the policies themselves give to their assumptions.
     """
     inputs = {
-        name
-        for policy in policies
-        for name in POLICIES[policy.policy_type].depends_on
-        if policy.reads(name)
+        name for policy in policies for name in POLICIES[policy.policy_type].depends_on if policy.reads(name)
     }
     kept = [variant for variant in variants if ("incomes" if variant.data else "energy") in inputs]
     for i, policy in enumerate(policies):

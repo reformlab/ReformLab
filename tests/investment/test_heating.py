@@ -146,7 +146,7 @@ def test_a_house_that_took_an_option_burns_what_goes_with_it(heating: Decision, 
     """With 4.07 % of replacements in 2023: the gas of the houses in 2024, then no second gain in 2030."""
     years = range(2023, 2031)
     run = InvestmentRun((heating,), homes, (current_law(years, 100.0),), years)
-    burnt = {year: run._scale(run._central, "law", year) for year in (2024, 2030)}
+    burnt = {year: run._choices(run._central, "law", year).energies for year in (2024, 2030)}
     at = [i for i, h in enumerate(homes.to_pylist()) if h["dwelling"] == "house" and h["heating"] == "gas"]
     before, weight = (homes[c].to_numpy()[at] for c in ("energy_natural_gas", "household_weight"))
     in_2024 = np.average(burnt[2024]["energy_natural_gas"][at], weights=weight * before)
@@ -176,7 +176,7 @@ def test_houses_followed_as_one_choose_almost_as_if_alone(
         run = InvestmentRun((replace(heating, variants=()),), many, taxed, years)
         rows = run.choices().filter((pc.field("option") == "gas") & (pc.field("year") == 2025))
         in_all, *by_tenth = rows["after"].to_pylist()
-        burnt = run._scale(run._central, "policies", 2025)["energy_natural_gas"]
+        burnt = run._choices(run._central, "policies", 2025).energies["energy_natural_gas"]
         return int(run._central[2025, 0].kind.max()), [np.array(one) for one in (in_all, by_tenth, burnt)]
 
     kinds, together = results()

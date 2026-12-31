@@ -16,7 +16,7 @@ from typing import Any, Literal
 import pyarrow as pa
 
 from reformlab.templates.carbon_tax import simulate_household_carbon_tax
-from reformlab.templates.context import Context, scale_energy
+from reformlab.templates.context import Context
 from reformlab.templates.current_law import (
     CURRENT_LAW_ASSUMPTION,
     CURRENT_LAW_SOURCE,
@@ -98,8 +98,9 @@ class HouseholdPolicy:
         assert self.formula
         if self.in_context:
             return self.formula(households, policy, year, context)
-        scales = context.choices.scales if context.choices else {}
-        return self.formula(scale_energy(households, scales), policy, year)
+        return self.formula(
+            context.choices.burnt(households) if context.choices else households, policy, year
+        )
 
 
 POLICIES: dict[str, HouseholdPolicy] = {
@@ -156,7 +157,12 @@ POLICIES: dict[str, HouseholdPolicy] = {
         replaces=Text("the rules that it replaces", "les règles qu'elle remplace"),
         apart=True,
         counts=(
-            Column(CONCERNED, Text("Who meet the conditions", "Qui remplissent les conditions")),
+            Column(
+                CONCERNED,
+                Text(
+                    "Who have a right to the aid, or owe the levy", "Qui ont droit à l'aide, ou doivent payer"
+                ),
+            ),
             Column(RECEIVERS, Text("Who claim the aid or pay the levy", "Qui demandent l'aide ou paient")),
         ),
         depends_on=("energy", "incomes"),

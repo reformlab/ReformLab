@@ -13,7 +13,7 @@ and losers of ``indicators/groups.py`` with its two parts: those who receive the
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
@@ -23,10 +23,12 @@ import pyarrow.compute as pc
 
 from reformlab.data.weights import WEIGHT_COLUMN, household_tenths, household_weights, numbers
 from reformlab.rules.numbers import (
+    AT_FIRST,
     TENTH,
     YEAR,
     Classes,
     Condition,
+    Limits,
     Number,
     class_of,
     is_a_number,
@@ -36,6 +38,7 @@ from reformlab.rules.numbers import (
 )
 from reformlab.rules.reader import Reader, once
 from reformlab.rules.situations import Situations
+from reformlab.templates.context import Choices, Context, after_choices
 from reformlab.templates.exceptions import PolicyError
 from reformlab.text import Text, listed, number, said
 
@@ -64,6 +67,14 @@ ADDS_TO_THE_LAW = Text(
     "has something for the same purpose.",
     "Une aide ou un prélèvement ciblé qui ne dit pas ce qu'il remplace s'ajoute à la loi actuelle, même si "
     "elle a déjà quelque chose pour le même but.",
+)
+AFTER_THEIR_CHOICES = Text(
+    "Each year, a targeted aid or levy is read on what households own and burn on 1 January, after the "
+    "choices of the years before. It changes no choice itself, even when it depends on an energy. A "
+    "household with several cars counts as if they were all alike.",
+    "Chaque année, une aide ou un prélèvement ciblé se lit sur ce que les ménages possèdent et consomment au "
+    "1er janvier, après les choix des années précédentes. Il ne change lui-même aucun choix, même quand il "
+    "dépend d'une énergie. Un ménage qui a plusieurs voitures compte comme si elles étaient pareilles.",
 )
 SAME_HOUSEHOLDS = Text(
     "The households that do not claim one aid are supposed to be those that do not claim the others. The "
@@ -196,33 +207,37 @@ def read_rules(policy: TransferParameters) -> Rules:
 
 
 def simulate_transfer(
-    population: pa.Table, policy: TransferParameters, year: int
+    population: pa.Table, policy: TransferParameters, year: int, context: Context = Context()
 ) -> tuple[pa.Table, dict[str, Any]]:
     """Give the aid to each household, or take the levy, and say what was assumed.
+
+    A household that may be in several situations, because of its choices, counts for the mean of them: it
+    has 30 % of the aid when 3 of its chances in 10 give right to it.
 
     Raises:
         ValueError: If the population lacks a column, or if the rules give no amount to some rows.
     """
     rules = policy.rules
-    households = _households(population, rules, year)
+    households = _households(population, rules, year, context.choices)
     met = rules.who.met(households)
-    amount, share = np.zeros((2, population.num_rows))
+    amount, share = np.zeros((2, len(households)))
     amount[met], share[met] = _amounts(rules, households.where(met))
 
-    concerned = amount > 0
-    given = amount * share
+    given, concerned, receivers = (
+        households.by_household(of_row) for of_row in (amount * share, amount > 0, share * (amount > 0))
+    )
     results = {
         "household_id": population["household_id"],
         "income": pc.cast(population["income"], pa.float64()),
         LEVY if policy.paid_by == HOUSEHOLDS else AID: given,
-        CONCERNED: concerned.astype(float),
-        RECEIVERS: np.where(concerned, share, 0.0),
+        CONCERNED: concerned,
+        RECEIVERS: receivers,
         "disposable_income": numbers(population, "income")
         + (-given if policy.paid_by == HOUSEHOLDS else given),
     }
     if WEIGHT_COLUMN in population.column_names:
         results[WEIGHT_COLUMN] = population[WEIGHT_COLUMN]
-    return pa.table(results), _assumptions(policy)
+    return pa.table(results), _assumptions(policy, context)
 
 
 def not_all_claimed(results: pa.Table) -> list[tuple[np.ndarray, np.ndarray]]:
@@ -242,29 +257,56 @@ def not_all_claimed(results: pa.Table) -> list[tuple[np.ndarray, np.ndarray]]:
     return found
 
 
-def _households(population: pa.Table, rules: Rules, year: int) -> Situations:
+def _households(population: pa.Table, rules: Rules, year: int, choices: Choices | None) -> Situations:
     """Return what the rules read of each household, with the classes that they make.
 
-    An empty cell meets no condition.
+    An empty cell meets no condition. What households chose changes their columns, and adds others.
     """
-    has = population.column_names
-    needed = rules.columns - {YEAR, TENTH, *rules.classes}
-    if missing := sorted(needed - {*has}):
-        names = listed(missing)
-        possible = listed(sorted({*has, TENTH, YEAR} - {"household_id", WEIGHT_COLUMN}))
-        raise wrong(
-            f"The population has no column {names.en}. It has {possible.en}",
-            f"La population n'a pas de colonne {names.fr}. Elle a {possible.fr}",
-        )
-    columns = {name: _as_read(population[name]) for name in needed}
+    became = choices.became if choices else ()
+    has = {*population.column_names}
+    filled = {name for one in became for name in one.situations.columns} - has
+    needed = rules.columns - {YEAR, TENTH, *rules.classes, *filled}
+    before = {name: name.removesuffix(AT_FIRST) for name in needed - has if name.endswith(AT_FIRST)}
+    if missing := sorted(name for name in needed if before.get(name, name) not in has):
+        raise _no_column(missing, has, choices or Choices())
+    columns = {name: _as_read(population[before.get(name, name)]) for name in needed}
     columns |= {TENTH: household_tenths(population), YEAR: np.full(population.num_rows, float(year))}
     households = Situations.of(columns, household_weights(population))
+    for one in became:
+        read = one.situations.only(rules.columns)
+        households = households.split(one.kind, read.merged(read.columns))
+        burnt = {
+            name: after_choices(columns[name][households.household], households.columns[name])
+            for name in read.columns.keys() & columns.keys()
+            if name.startswith("energy_")
+        }
+        households = households.with_columns(burnt)
     for name, classes in rules.classes.items():
         households = households.with_read({name: class_of(classes, households)})
         households = households.with_words((name, one) for one, _ in classes)
     for condition in rules.conditions:
         _check_words(condition, households)
     return households
+
+
+def _no_column(missing: Sequence[str], has: Collection[str], choices: Choices) -> ValueError:
+    """Say which columns exist, or what to write in place of a column that only the results have."""
+    who = choices.owners.get(missing[0])
+    words = {name: one for name, one in who.accepted.items() if not isinstance(one, Limits)} if who else {}
+    if words:
+        condition = json.dumps(words, ensure_ascii=False)
+        return wrong(
+            f"{missing[0]} is only in the results: it counts what households own. Write the condition on "
+            f"what they own, {condition}",
+            f"{missing[0]} n'est que dans les résultats : il compte ce que les ménages possèdent. Écrivez la "
+            f"condition sur ce qu'ils possèdent, {condition}",
+        )
+    names, hidden = listed(missing), {"household_id", WEIGHT_COLUMN}
+    possible = listed(sorted({*has, *choices.fills, TENTH, YEAR} - hidden))
+    return wrong(
+        f"The population has no column {names.en}. It has {possible.en}",
+        f"La population n'a pas de colonne {names.fr}. Elle a {possible.fr}",
+    )
 
 
 def _as_read(column: pa.ChunkedArray) -> np.ndarray:
@@ -315,7 +357,7 @@ def _amounts(rules: Rules, households: Situations) -> tuple[np.ndarray, np.ndarr
     return np.maximum(amount, 0.0), share
 
 
-def _assumptions(policy: TransferParameters) -> dict[str, Any]:
+def _assumptions(policy: TransferParameters, context: Context) -> dict[str, Any]:
     """Say which parts of the policy have no public source, and that nothing is replaced."""
     with_source = [entry["name"] for entry in policy.values if entry.get("source")]
     share_known = policy.source or policy.rules.take_up.constant == 1 or policy.take_up in with_source
@@ -323,5 +365,6 @@ def _assumptions(policy: TransferParameters) -> dict[str, Any]:
         "transfer.rules": None if policy.source else NO_SOURCE,
         "transfer.take_up": None if share_known else TAKE_UP_ASSUMED,
         "transfer.replaces": None if policy.replaces else ADDS_TO_THE_LAW,
+        "transfer.choices": AFTER_THEIR_CHOICES if context.choices else None,
     }
     return {key: text for key, text in said_so.items() if text}

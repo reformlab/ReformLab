@@ -14,7 +14,7 @@ the possible values of each parameter there.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from functools import cached_property
 from typing import Any, ClassVar
@@ -62,6 +62,11 @@ class PolicyParameters:
     def of_year(self, year: int) -> float | None:
         """Return what changes from one year to another: two years with the same have the same results."""
         return self.rate_schedule.get(year)
+
+    @property
+    def columns(self) -> Collection[str]:
+        """The columns of the population that its own rules name, when it has some."""
+        return ()
 
     def reads(self, given: str) -> bool:
         """Say whether it needs the "energy", the "incomes" or the "tax_incomes" of households.
@@ -269,6 +274,10 @@ class TransferParameters(PolicyParameters, policy_type="transfer"):
         """The rules, once read."""
         return read_rules(self)
 
+    @property
+    def columns(self) -> Collection[str]:
+        return self.rules.columns
+
     @cached_property
     def replaced(self) -> PolicyParameters | str:
         """What it replaces: other rules, or the type of policy whose law in force is no more. "": nothing."""
@@ -333,7 +342,7 @@ class TransferParameters(PolicyParameters, policy_type="transfer"):
         if given == "incomes":  # the tenths depend on them, whatever the rules read
             return True
         start = {"energy": "energy_", "tax_incomes": "tax_"}[given]
-        return any(column.startswith(start) for column in self.rules.columns)
+        return any(column.startswith(start) for column in self.columns)
 
 
 def with_values(
