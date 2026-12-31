@@ -667,10 +667,9 @@ export const fr: Texts = {
     points: (from) =>
       `Chaque point est une ligne de la population, et sa surface suit le nombre de ménages qu'elle représente. Au-dessus de zéro, le revenu augmente ; de gauche à droite, ${from}.`,
     from: { standard_of_living: "le niveau de vie s'élève", income: "les revenus s'élèvent", income_per_part: "le revenu par part s'élève" },
-    budget: (under, weighted, severalLaws) =>
+    budget: (under, weighted) =>
       `Totaux de chaque année. La variation du budget est mesurée par rapport à la situation ${under} : au-dessus de zéro, l'État gagne. ` +
       "Elle est la somme des autres barres. Ce que l'État verse, ou percevait déjà dans cette situation, est au-dessous de zéro. Ce qu'il versait déjà est au-dessus." +
-      (severalLaws ? " Ce que les politiques remplacent forme une seule barre, tout compris." : "") +
       (weighted ? "" : " La population n'a pas de poids : ce sont les totaux de ses lignes, et non ceux d'un pays."),
 
     whom: (year, by, then) => {
@@ -717,7 +716,6 @@ export const fr: Texts = {
     losesBetween: (low, high) => `Perte de ${low} à moins de ${high}`,
     gainsBetween: (low, high) => `Gain de ${low} à moins de ${high}`,
     received: "Payé par les ménages",
-    replaced: (laws) => (laws ? `Remplacé : ${laws}` : "Déjà payé avant la réforme"),
     change: "Variation du budget de l'État",
   },
 

@@ -37,7 +37,7 @@ export const SAME = light("same");
 export interface Part {
   name: string;
   color: Color;
-  /** Drawn pale: the first of two bars, such as before and after. */
+  /** Drawn pale: the first of two bars, such as before and after, or what a policy replaces. */
   pale?: boolean;
 }
 
@@ -185,7 +185,7 @@ export function legendOf(drawing: Drawing, lines: Line[]): Part[] {
     const { of, legend } = drawing.tones;
     return legend.filter(({ color }) => lines.some((line) => of(line).fill === color.fill));
   }
-  if (!drawing.parts) return measures.map(({ name, color }, i) => ({ name, color: color ?? COLORS[i] }));
+  if (!drawing.parts) return measures.map(({ name, pale, color }, i) => ({ name, pale, color: color ?? COLORS[i] }));
   // With both, the colours are for the parts, and the measures are told apart by being pale or not
   return [...drawing.parts.values, ...measures.map(({ name, pale }) => ({ name, pale, color: OTHERS }))];
 }

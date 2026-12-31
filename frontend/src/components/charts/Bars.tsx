@@ -40,7 +40,7 @@ export function Bars({ lines, panels, drawing, width }: ChartOf<"bars">) {
       name: [...(values.length > 1 ? [measure.name] : []), ...(parts ? [part.name] : [])].join(", ") || measure.name,
       text: measure.text,
       color: parts ? part.color : measure.color ?? COLORS[i],
-      pale: parts && measure.pale,
+      pale: measure.pale,
       stack: stacked === "parts" ? measure.key : stacked === "values" ? part.name || "all" : key,
       amount: (group) => number(group, measure.key),
       range: (group) => {

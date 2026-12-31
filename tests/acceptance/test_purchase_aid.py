@@ -55,9 +55,12 @@ def test_an_aid_and_a_voucher_are_added(api: TestClient) -> None:
     asked = {"run_id": of_all["run_id"], "view": "budget", "by": [], "year": 2026}
     state = {name: values[0] for name, values in api.post("/api/views", json=asked).json()["data"].items()}
     paid = [f"paid_{one}" for one in ("carbon_tax", "energy_voucher", "purchase_aid")]
-    assert [*state] == ["year", "received", *paid, "replaced", "change"]
+    replaced = [f"replaced_{one}" for one in ("carbon_tax", "energy_voucher", "purchase_aid")]
+    assert [*state] == ["year", "received", *paid, *replaced, "change"]
     assert state["received"] > 0 and max(state[one] for one in paid) < -90e6
-    bars = [state[one] for one in ("received", *paid, "replaced")]
+    assert state["replaced_carbon_tax"] < 0 < state["replaced_energy_voucher"]
+    assert state["replaced_purchase_aid"] == 0
+    bars = [state[one] for one in ("received", *paid, *replaced)]
     assert sum(bars) == pytest.approx(state["change"]) == pytest.approx(of_all["budget"])
     assert -state["paid_purchase_aid"] == pytest.approx(of_all["aid_cost"]) == of_all["paid_purchase_aid"]
 
@@ -78,7 +81,10 @@ def test_an_aid_that_the_law_already_gives_is_replaced(api: TestClient) -> None:
     answer = api.post("/api/views", json={"run_id": run["run_id"], "view": "budget", "by": []}).json()
     state = {name: values[0] for name, values in answer["data"].items()}
     assert answer["metadata"]["payments"][0]["column"] == "paid_purchase_aid"
-    assert state["received"] == 0 < state["replaced"] < -state["paid_purchase_aid"] / 3
+    (replaced,) = answer["metadata"]["replaced"]
+    assert replaced["column"] == "replaced_purchase_aid"
+    assert replaced["name"]["en"] == "Replaced: the aid for purchases in force"
+    assert state["received"] == 0 < state["replaced_purchase_aid"] < -state["paid_purchase_aid"] / 3
     assert state["change"] == pytest.approx(-run["aid_cost"], abs=0.01) == run["budget"]
 
 

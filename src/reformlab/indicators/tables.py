@@ -27,10 +27,9 @@ from reformlab.data.weights import (
     numbers,
     weighted_median,
 )
-from reformlab.indicators.groups import DECILE, amounts, income_without, put_together, years
+from reformlab.indicators.groups import DECILE, amounts, put_together, years
 from reformlab.orchestrator.panel import is_kind
-from reformlab.templates.current_law import UNCHANGED_INCOME
-from reformlab.templates.household_policies import POLICIES, state_columns
+from reformlab.templates.household_policies import POLICIES, columns_by_law, state_columns
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
@@ -155,10 +154,10 @@ def state_budget(groups: pa.Table, tax_stays: bool = False) -> pa.Table:
     """Return what the State gains with the policies each year, and what adds up to it, in EUR.
 
     Households pay what it ``received``. What each type of policy pays to them has its own column,
-    ``paid_<type>``, below zero. ``replaced`` is what the State loses of the situation that the run is
-    compared with: below zero for a tax already in force, above zero for an aid. The ``change`` of the budget
-    is the sum of them all: all that households lose, less what the policies add to the aid for what they
-    choose, which is not in their incomes.
+    ``paid_<type>``, below zero. So has what it replaces in the law that the run is compared with,
+    ``replaced_<type>``: below zero for a tax already in force, above zero for an aid. The ``change`` of the
+    budget is the sum of them all: all that households lose, less what the policies add to the aid for what
+    they choose, which is not in their incomes.
 
     When no policy is a carbon tax, the one in force is computed for households that choose: ``tax_stays``. It
     is then not replaced, and households only pay what their new choices change in it.
@@ -168,16 +167,13 @@ def state_budget(groups: pa.Table, tax_stays: bool = False) -> pa.Table:
     fiscal = budget(groups).table.to_pylist()
     received = np.array([row["value"] for row in fiscal if row["metric"] == "revenue"])
     paid = payments(groups)
-    apart = [gives.already for type_ in paid.column_names[1:] if (gives := POLICIES[type_].gives)]
-    already = np.array([_total(rows, [name for name in apart if name]) for _, rows in years(groups)])
-    replaced = numbers(table, income_without(table)) - income + already
+    replaced = {type_: numbers(table, name) for type_, name in columns_by_law(table.column_names).items()}
     if tax_stays:
-        in_force = received - (numbers(table, UNCHANGED_INCOME) - numbers(table, "disposable_income"))
-        received, replaced = received - in_force, replaced + in_force
+        received = received + replaced.pop("carbon_tax")
     flows = {
         "received": received,
         **{f"paid_{type_}": 0.0 - numbers(paid, type_) for type_ in paid.column_names[1:]},  # never -0
-        "replaced": replaced,
+        **{f"replaced_{type_}": given for type_, given in replaced.items()},
     }
     flows["change"] = np.sum([*flows.values()], axis=0)
     # Added up over a whole country, incomes lose their last digits: what is left of nothing is not an amount

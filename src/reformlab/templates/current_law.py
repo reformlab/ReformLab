@@ -42,6 +42,12 @@ CURRENT_LAW_INCOME = "current_law_disposable_income"
 # The one with the policies, if households decided as under current law
 UNCHANGED_INCOME = "unchanged_disposable_income"
 
+
+def given_by_law(type_: str) -> str:
+    """Name the column of what today's law for a type of policy gives a household: below zero for a tax."""
+    return f"current_law_{type_}"
+
+
 COMPARISON_POINT = "comparison_point"  # key of the manifest entry
 
 

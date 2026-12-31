@@ -47,7 +47,7 @@ from reformlab.indicators.groups import (
 from reformlab.indicators.tables import payments, state_budget
 from reformlab.interfaces.errors import GroupingRefused
 from reformlab.templates.current_law import UNCHANGED_INCOME, recorded_law
-from reformlab.templates.household_policies import name_payments
+from reformlab.templates.household_policies import name_payments, name_replaced
 from reformlab.templates.policy_format import policy_from_dict
 from reformlab.templates.purchase_aid import AID_RECEIVED
 from reformlab.templates.schema import CarbonTaxParameters
@@ -400,9 +400,10 @@ def _over(amounts: np.ndarray, counts: np.ndarray) -> pa.Array:
 
 
 def _budget(groups: pa.Table, by: Sequence[str], tax_stays: bool) -> View:
-    return View(
-        state_budget(groups, tax_stays), {"payments": name_payments(payments(groups).column_names[1:])}
-    )
+    table = state_budget(groups, tax_stays)
+    replaced = [name.removeprefix("replaced_") for name in table.column_names if name.startswith("replaced_")]
+    paid = payments(groups).column_names[1:]
+    return View(table, {"payments": name_payments(paid), "replaced": name_replaced(replaced)})
 
 
 # How each view is made, how many groups it takes, and what it is called if it needs every household

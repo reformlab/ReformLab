@@ -696,10 +696,9 @@ export const en = {
     points: (from: string) =>
       `Each point is a row of the population, and its area follows the number of households that it stands for. Above zero, income rises; from left to right, ${from}.`,
     from: { standard_of_living: "the standard of living rises", income: "incomes rise", income_per_part: "the income per part rises" } as Record<TenthsBy, string>,
-    budget: (under: string, weighted: boolean, severalLaws: boolean) =>
+    budget: (under: string, weighted: boolean) =>
       `Totals of each year. The change in the budget is compared with the situation ${under}: above zero, the State gains. ` +
       "The other bars add up to it. What the State pays, or already received in that situation, is below zero. What it already paid is above." +
-      (severalLaws ? " What the policies replace is a single bar, all together." : "") +
       (weighted ? "" : " The population has no weights: these are the totals of its rows, not of a country."),
 
     whom: (year: number | null, by: string | null, then: string | null) => {
@@ -746,8 +745,6 @@ export const en = {
     losesBetween: (low: string, high: string) => `Loss of ${low} to less than ${high}`,
     gainsBetween: (low: string, high: string) => `Gain of ${low} to less than ${high}`,
     received: "Paid by households",
-    /** What the policies replace in the law. A reform of the income tax starts from this same tax. */
-    replaced: (laws: string) => (laws ? `Replaced: ${laws}` : "Already paid before the reform"),
     change: "Change in the State budget",
   },
 

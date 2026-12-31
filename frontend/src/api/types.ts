@@ -73,8 +73,8 @@ export type TenthsBy = "standard_of_living" | "income_per_part" | "income";
 
 /** What the policies of a type pay to households, such as `paid_energy_voucher`. */
 export type PaidColumn = `paid_${string}`;
-/** The policies that pay households, one for each type. `law`: what they replace, when `law_names` does not say it. */
-export type Payments = { column: PaidColumn; name: Written; law: Written | null }[];
+/** The policies that pay households, one for each type. */
+export type Payments = { column: PaidColumn; name: Written }[];
 
 /** What the server says of a run next to its figures. */
 export interface AboutRun {

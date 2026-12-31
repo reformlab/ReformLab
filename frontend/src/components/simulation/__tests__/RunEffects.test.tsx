@@ -145,7 +145,7 @@ describe("RunEffects", () => {
   });
 
   it("says what a policy that nobody foresaw pays, without a word of the carbon tax", async () => {
-    const payments = [{ column: "paid_rent_aid" as const, name: text("Rent aid paid"), law: null }];
+    const payments = [{ column: "paid_rent_aid" as const, name: text("Rent aid paid") }];
     const metadata = {
       ...effects.metadata, policy_types: ["rent_aid"], policy_names: ["rent aid"], law_names: ["the rent aid of today"], payments, current_law_rate: null,
     };
