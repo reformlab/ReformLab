@@ -8,7 +8,8 @@
 import type { LinkedPair, PopulationInputs, TableColumn } from "@/api/types";
 import { both, say, t, type Written } from "@/language";
 import type { Column } from "./columns";
-import { type Cells, columnLimits, figuresOf, headingsOf, numberOf, readCells, wholeNumbers, writeCsv } from "./read-table";
+import { type Cells, columnLimits, type Figures, headingsOf, numberOf, readCsv, wholeNumbers, writeCsv } from "./read-table";
+import type { Reading } from "./table-reading";
 import type { Condition } from "./written-decision";
 
 /** A number of the description, with its source, or the reason why it is supposed. */
@@ -59,6 +60,14 @@ export interface WrittenPopulation extends Record<string, unknown> {
 export interface Inputs {
   description: WrittenPopulation;
   tables: Record<string, string>;
+  /** What the user pasted for a table, and how it was read: to open it again as it was. Only in this browser. */
+  pasted?: Record<string, Pasted>;
+}
+
+export interface Pasted {
+  reading: Reading;
+  /** For each line of the table, the line of the text that it comes from. */
+  lines: number[];
 }
 
 export const inputsOf = ({ description, tables }: PopulationInputs): Inputs => ({ description: description as WrittenPopulation, tables });
@@ -102,7 +111,7 @@ function cellsUnder({ tables }: Inputs, files: string[], heading: string): strin
   const asked = [heading, ...files].join("|");
   if (!read.has(asked)) {
     read.set(asked, [...new Set(files.flatMap((file) => {
-      const { cells: [headings = [], ...rows] } = readCells(tables[file] ?? "");
+      const [headings = [], ...rows] = readCsv(tables[file] ?? "");
       const place = headings.indexOf(heading);
       return place < 0 ? [] : rows.map((row) => row[place]);
     }))]);
@@ -119,6 +128,11 @@ export function wordsOf(inputs: Inputs, column: string): string[] {
       : wordOf(step) === "rank" ? Array.from({ length: Number(step.into) }, (_, i) => String(i + 1))
         : wordOf(step) === "add" ? cellsUnder(inputs, readBy(step), column) : []
   ));
+}
+
+/** The same words, and their translations, in small letters, as the tables other than this one give them. */
+export function wordsWithout(inputs: Inputs, column: string, file: string | undefined): string[] {
+  return wordsOf(without(inputs, file), column).flatMap((word) => [word, ...Object.values(inputs.description.values?.[column]?.[word] ?? {}).map(String)]).map((word) => word.toLowerCase());
 }
 
 /** Whether a characteristic can rise: an amount, or a number. */
@@ -139,7 +153,7 @@ export const conditionColumns = (inputs: Inputs, columns: TableColumn[]): Column
     }];
   });
 
-/** What a step needs to be there before it, and the table that needs it. */
+/** What a step needs to be there before it, and the table that needs it. A check needs the column that it is about. */
 function neededBy({ tables }: Inputs, step: WrittenStep): { name: string; file?: string }[] {
   const { of, link, when = {}, multiply = [], counted, separately_by, per } = step;
   const named = [
@@ -147,8 +161,9 @@ function neededBy({ tables }: Inputs, step: WrittenStep): { name: string; file?:
     ...[counted, separately_by, per].filter((name) => typeof name === "string"),
   ];
   const read = readBy(step).flatMap((file) => headingsOf(tables[file] ?? "").map((name) => ({ name, file })));
-  return [...named.map((name) => ({ name })), ...read]
-    .filter(({ name }) => name !== "" && name !== givenBy(step) && !FIGURES.includes(name) && !LIMITS.includes(name));
+  const isOwn = (name: string) => name === givenBy(step) && wordOf(step) !== "check";
+  return [...named, ...(wordOf(step) === "check" ? [givenBy(step)] : [])].map((name): { name: string; file?: string } => ({ name })).concat(read)
+    .filter(({ name }) => name !== "" && !isOwn(name) && !FIGURES.includes(name) && !LIMITS.includes(name));
 }
 
 /** The characteristics that a table reads, and that no step gives. */
@@ -203,7 +218,7 @@ export const emptyPopulation = (): Inputs => ({
     id: "population",
     title: "",
     description: both(() => t.maker.madeOnScreen),
-    years: [new Date().getFullYear() - 1],
+    years: [],
     sources: [],
     assumptions: [{ name: HOUSEHOLDS, label: both(() => t.maker.householdsInAll), value: null, unit: both(() => t.units.household), range: [undefined, undefined], source: "" }],
     start: { households: HOUSEHOLDS, rows: 10_000 },
@@ -211,6 +226,18 @@ export const emptyPopulation = (): Inputs => ({
   },
   tables: {},
 });
+
+/** What makes the households, without the name: a new name does not make them older. */
+export const madeFrom = ({ description, tables }: Inputs): string => JSON.stringify([{ ...description, id: "", title: "" }, tables]);
+
+/** A refusal that names the lines of a file, with those of the text that the user pasted for it. */
+export function inPasted(words: string, lines: number[] | undefined): string {
+  return !lines ? words : words.replace(/\b(lines?|lignes?) (\d+(?:(?:, | and | et )\d+\b(?! (?:more|autres)))*)/g, (_, word: string, numbers: string) => {
+    const found = [...new Set(numbers.match(/\d+/g)!.map((one) => lines[Number(one) - 2] ?? Number(one)))]; // the first line of a file is its headings
+    const last = / (?:and|et) /.exec(numbers)?.[0] ?? ", ";
+    return `${found.length > 1 ? word : word.replace(/s$/, "")} ${[found.slice(0, -1).join(", "), String(found.at(-1))].filter(Boolean).join(last)}`;
+  });
+}
 
 /** What the server reads: no range left half empty, and words where the user gave none. */
 export function sent({ description, tables }: Inputs): Inputs {
@@ -232,8 +259,8 @@ export function sent({ description, tables }: Inputs): Inputs {
 }
 
 /** Whether every box that must be filled is: the server says the rest. */
-export const isComplete = ({ description: { title, sources, assumptions = [], start } }: Inputs): boolean =>
-  say(title) !== "" && start.rows != null && start.rows > 0
+export const isComplete = ({ description: { title, years, sources, assumptions = [], start } }: Inputs): boolean =>
+  say(title) !== "" && years.length > 0 && years[0] > 1000 && start.rows != null && start.rows > 0
   && sources.every((source) => say(source.title) !== "" && source.url !== "")
   && assumptions.every(({ value, range, source, assumption }) => value !== null && say(source ?? assumption ?? "") !== "" && !(Array.isArray(range) && range.includes(null)));
 
@@ -256,48 +283,56 @@ export interface TableRead {
   aside: boolean;
   /** 12 for an income given by month, 1000 when it is in thousands. */
   times: number;
+  /** 1000 when the households are in thousands. */
+  counted?: number;
+  /** The year that it is about. */
+  year?: number;
+  /** What the user pasted, and the line of each line. */
+  pasted?: Pasted;
 }
 
 const under = (cells: Cells, place: number): string[] => [...new Set(cells.slice(1).map((row) => row[place] ?? ""))];
+export const isFigure = (role: Role) => ["count", "share", "proportion"].includes(role) || role.startsWith("mean:");
 
-/** What each column most probably is. The user sees it, and corrects it. */
-export function guess(cells: Cells, inputs: Inputs, columns: TableColumn[], file?: string): Role[] {
+/** What each column most probably is, with figures of this kind in one of them. The user sees it, and corrects it. */
+export function guess(cells: Cells, figures: number, kind: Figures | null, inputs: Inputs, columns: TableColumn[], file?: string): Role[] {
   const { description } = inputs;
-  const reader = description.steps.find((step) => file !== undefined && readBy(step).includes(file) && (step.means || LIMITS.every((name) => cells[0].includes(name))))
-    ?? description.steps.find((step) => file !== undefined && readBy(step).includes(file));
-  const roles = (cells[0] ?? []).map((heading, i): Role => {
+  const headings = cells[0] ?? [];
+  // What a table of the description gives without naming it: the amount of its limits, or of its means
+  const readers = description.steps.filter((step) => file !== undefined && readBy(step).includes(file));
+  const amount = readers.map(givenBy).find((name) => !headings.includes(name));
+  const roles = headings.map((heading, i): Role => {
     const values = under(cells, i);
     const lower = heading.toLowerCase();
-    if (LIMITS.includes(lower)) return `${lower as "from" | "to"}:${reader ? givenBy(reader) : INCOME}`;
-    if (lower === "proportion") return "proportion";
+    if (i === figures) return "skip"; // see below: it depends on the others
+    if (LIMITS.includes(lower)) return `${lower as "from" | "to"}:${amount ?? INCOME}`;
     const same = known(inputs).find((name) => name === heading || nameOf(description, name, columns).toLowerCase() === lower);
     if (same) return columnLimits(values) && !values.some((value) => wordsOf(inputs, same).includes(value)) ? `limits:${same}` : `is:${same}`;
     // Not a standard of living: it is the income divided by the consumption units
     const isIncome = /revenu|income/i.test(heading);
     const isStandard = /niveau de vie|standard of living|living standard/i.test(heading);
     if (/d[ée]cile|dixi[èe]me|quintile|quartile|tenth|fifth|cinqui[èe]me/i.test(heading) || values.every((value) => /^[DQ]\d+$/.test(value))) return `groups:${INCOME}`;
-    if (values.every((value) => numberOf(value) !== null)) {
-      const figures = figuresOf(heading);
-      if (figures === "mean") return `mean:${reader ? givenBy(reader) : energyIn(heading, columns) ?? ""}`;
-      if (figures) return figures;
-    }
+    // "Number of persons: 1, 2, 3" is a characteristic. Other figures are not read
+    if (values.every((value) => numberOf(value) !== null) && !wholeNumbers(values)) return "skip";
     return (isIncome || isStandard) && columnLimits(values) ? (isStandard ? "limits:" : `limits:${INCOME}`) : "new";
   });
-  // The last column holds the figures, whatever it is called
-  const last = roles.length - 1;
-  const isFigure = (role: Role) => ["count", "share", "proportion"].includes(role) || role.startsWith("mean:");
-  const [figures, words] = [under(cells, last).filter((value) => numberOf(value) !== null), under(cells, last).filter((value) => numberOf(value) === null)];
-  if (!roles.some(isFigure) && figures.length > words.length) {
-    const energy = energyIn(cells[0][last], columns);
-    roles[last] = energy ? `mean:${energy}` : splitIn(cells, roles, last) === null ? "count" : "share";
-  }
-  // One column of figures is read, the last one. "Number of persons: 1, 2, 3" before it is a characteristic
-  const read = roles.map(isFigure).lastIndexOf(true);
-  return roles.map((role, i) => (!isFigure(role) || i === read ? role : wholeNumbers(under(cells, i)) ? "new" : "skip"));
+  if (figures >= 0) roles[figures] = figureRole(cells, roles, figures, kind, energyIn(headings[figures], columns), amount);
+  return roles;
+}
+
+function figureRole(cells: Cells, roles: Role[], place: number, kind: Figures | null, energy: string | undefined, amount: string | undefined): Role {
+  const heading = cells[0][place].toLowerCase();
+  if (heading === "proportion") return heading;
+  if (heading === "mean") return `mean:${amount ?? ""}`;
+  if (kind === "mean") return `mean:${energy ?? ""}`;
+  if (kind === "count" || heading === "share") return kind!;
+  if (splitIn(cells, roles, place) !== null) return "share";
+  const whole = cells.slice(1).reduce((sum, row) => sum + (numberOf(row[place]) ?? 0), 0);
+  return kind === "share" && Math.abs(whole - 100) > 1.5 ? "share" : "count"; // % of all the households count them too
 }
 
 /** The energy that a heading names. */
-function energyIn(heading: string, columns: TableColumn[]): string | undefined {
+export function energyIn(heading: string, columns: TableColumn[]): string | undefined {
   const words: [RegExp, string][] = [
     [/\bgaz\b|\bgas\b/i, "energy_natural_gas"], [/fioul|heating oil|\boil\b/i, "energy_heating_fuel"],
     [/gazole|diesel/i, "energy_transport_diesel"], [/essence|petrol/i, "energy_transport_fuel"],
@@ -345,10 +380,9 @@ function inRanges({ cells, roles }: TableRead): Pick<TableRead, "cells" | "roles
  * steps that read it. Null when no column holds figures, or when nothing says what they are about.
  */
 export function withTable(inputs: Inputs, read: TableRead, columns: TableColumn[]): { inputs: Inputs; file: string; gives: string; by: string[] } | null {
-  const { source, aside, times } = read;
+  const { source, aside, times, counted = 1 } = read;
   const { cells, roles } = inRanges(read);
-  const isFigures = (role: Role) => ["count", "share", "proportion"].includes(role) || role.startsWith("mean:");
-  const figures = roles.findIndex(isFigures);
+  const figures = roles.findIndex(isFigure);
   if (figures < 0) return null;
   const base = without(inputs, read.file);
   const description = structuredClone(base.description);
@@ -380,7 +414,8 @@ export function withTable(inputs: Inputs, read: TableRead, columns: TableColumn[
     const column = rows.map((row) => row[i] ?? "");
     const kind = role.split(":")[0];
     if (i === figures) {
-      written.push({ heading: isMean ? "mean" : role, cells: column.map((cell) => numberOf(cell) ?? cell) });
+      const inFull = (number: number) => Number((number * (role === "count" ? counted : 1)).toPrecision(12)); // 1630.106 x 1000 is not exact
+      written.push({ heading: isMean ? "mean" : role, cells: column.map((cell) => { const number = numberOf(cell); return number === null ? cell : inFull(number); }) });
     } else if (kind === "new" || kind === "is") {
       const id = kind === "is" ? about[i] : (about[i] = newColumn(cells[0][i]));
       const numbers = wholeNumbers([...new Set(column)]);
@@ -434,12 +469,14 @@ export function withTable(inputs: Inputs, read: TableRead, columns: TableColumn[
     steps = own ? steps.map((step) => (step === own ? { amount: gives, ...(step.when ? { when: step.when } : {}), means: [...(step.means ?? []), file] } : step))
       : [...steps, { amount: gives, means: [file] }];
   } else {
-    // A table that counts gives first what the others do not
-    const first = roles[figures] === "count" ? by.filter((key) => !given.has(key) && !steps.some((step) => givenBy(step) === key)) : [];
+    // A table that counts gives first what the others do not, and what it gave before it was changed
+    const gave = inputs.description.steps.filter((step) => wordOf(step) === "add" && readBy(step).includes(file)).map(givenBy);
+    const first = roles[figures] === "count" ? by.filter((key) => gave.includes(key) || (!given.has(key) && !steps.some((step) => givenBy(step) === key))) : [];
     const isOpen = byLimits && /,(?=,|\n)|^,/.test(table);
+    const files = { ...base.tables, [file]: table };
     for (const name of [...first, gives]) {
       const there = steps.find((step) => isStep(step, "add", name));
-      steps = there ? steps.map((step) => (step === there ? { ...step, tables: [...(step.tables ?? []), file] } : step))
+      steps = there ? steps.map((step) => (step === there ? { ...step, tables: wholeFirst(files, name, [...(step.tables ?? []), file]) } : step))
         : [...steps, { add: name, tables: [file], ...(name === gives && isOpen ? { shape: "logistic" } : {}) }];
     }
   }
@@ -447,13 +484,26 @@ export function withTable(inputs: Inputs, read: TableRead, columns: TableColumn[
   const before = inputs.description.sources.find(({ id }) => id === source.id)?.tables ?? [];
   const sources = listed.map((one) => (one.id === source.id ? { ...source, tables: before.includes(file) ? before : [...(one.tables ?? []), file] } : one));
   const used = sources.filter(({ tables }) => tables === undefined || tables.length > 0);
-  const next = { description: { ...description, sources: used, steps: steps.filter(isKept), names, values }, tables: { ...base.tables, [file]: table } };
-  const total = roles[figures] === "count" ? rows.reduce((sum, row) => sum + (numberOf(row[figures] ?? "") ?? 0), 0) : 0;
+  const years = description.years.length === 0 && read.year ? [read.year] : description.years;
+  const next: Inputs = { description: { ...description, sources: used, steps: steps.filter(isKept), names, values, years }, tables: { ...base.tables, [file]: table }, pasted: base.pasted };
+  if (read.pasted) {
+    // Opened again, each column is what it has become: a new characteristic is known from now on
+    const known = (role: Role, i: number): Role => (role === "new" ? `is:${about[i]}` : /^(limits|mean):$/.test(role) ? `${role}${about[i]}` as Role : role);
+    next.pasted = { ...base.pasted, [file]: { ...read.pasted, reading: { ...read.pasted.reading, roles: Object.fromEntries(read.roles.map((role, i) => [i, known(role, i)])) } } };
+  }
+  const total = roles[figures] === "count" ? rows.reduce((sum, row) => sum + (numberOf(row[figures] ?? "") ?? 0) * counted, 0) : 0;
   return { inputs: withHouseholds(inOrder(next), total, both(() => t.maker.totalIn(say(source.title), file))), file, gives, by };
 }
 
+/** The tables of an amount, first those about all the households: they give the curve between the limits. */
+function wholeFirst(tables: Record<string, string>, name: string, files: string[]): string[] {
+  const isWhole = (file: string) => headingsOf(tables[file] ?? "").every((heading) => heading === name || FIGURES.includes(heading) || LIMITS.includes(heading));
+  const hasLimits = files.every((file) => headingsOf(tables[file] ?? "").includes(LIMITS[0]));
+  return hasLimits ? [...files.filter(isWhole), ...files.filter((file) => !isWhole(file))] : files;
+}
+
 /** From here on, a table counts households: under it, it may count them in %. */
-const A_COUNT = 1000;
+export const A_COUNT = 1000;
 
 /** How many households there are, as the first table that counts them says, until the user gives another number. */
 function withHouseholds(inputs: Inputs, total: number, source: Written): Inputs {
@@ -473,14 +523,16 @@ function without(inputs: Inputs, file: string | undefined): Inputs {
   if (file === undefined) return inputs;
   const { description, tables } = inputs;
   const left = (files: string[] | undefined) => files?.filter((name) => name !== file);
+  const others = <Kept,>(all: Record<string, Kept> = {}) => Object.fromEntries(Object.entries(all).filter(([name]) => name !== file));
   return {
+    pasted: inputs.pasted && others(inputs.pasted),
     description: {
       ...description,
       sources: description.sources.map((source) => ({ ...source, tables: left(source.tables) })),
       steps: description.steps.filter((step) => !(wordOf(step) === "check" && step.tables?.length === 1 && step.tables[0] === file))
         .map((step) => ({ ...step, ...(step.tables ? { tables: left(step.tables) } : {}), ...(step.means ? { means: left(step.means) } : {}) })),
     },
-    tables: Object.fromEntries(Object.entries(tables).filter(([name]) => name !== file)),
+    tables: others(tables),
   };
 }
 
@@ -500,20 +552,20 @@ export function withoutTable(inputs: Inputs, file: string): Inputs {
 }
 
 /** Without the numbers that no step names any more, nor the options left empty. */
-function tidy({ description, tables }: Inputs): Inputs {
+function tidy({ description, ...others }: Inputs): Inputs {
   const steps = description.steps.map((step) => Object.fromEntries(Object.entries(step).filter(([, value]) => value !== undefined)) as WrittenStep);
   const read = JSON.stringify([description.start, steps]);
-  return { description: { ...description, steps, assumptions: description.assumptions?.filter(({ name }) => read.includes(`"${name}"`)) }, tables };
+  return { description: { ...description, steps, assumptions: description.assumptions?.filter(({ name }) => read.includes(`"${name}"`)) }, ...others };
 }
 
 // --- Its numbers, its energies and its links --------------------------------------------------------------
 
-export const withNumber = ({ description, tables }: Inputs, name: string, change: Partial<WrittenNumber>): Inputs => ({
+export const withNumber = ({ description, ...others }: Inputs, name: string, change: Partial<WrittenNumber>): Inputs => ({
   description: { ...description, assumptions: description.assumptions?.map((one) => (one.name === name ? { ...one, ...change } : one)) },
-  tables,
+  ...others,
 });
 
-export const withDescription = ({ description, tables }: Inputs, change: Partial<WrittenPopulation>): Inputs => ({ description: { ...description, ...change }, tables });
+export const withDescription = ({ description, ...others }: Inputs, change: Partial<WrittenPopulation>): Inputs => ({ description: { ...description, ...change }, ...others });
 
 export const amountsOf = ({ steps }: WrittenPopulation): WrittenStep[] => steps.filter((step) => wordOf(step) === "amount");
 export const amountName = (step: WrittenStep): string => givenBy(step);

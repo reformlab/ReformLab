@@ -79,7 +79,8 @@ def test_the_example_is_made_and_each_line_of_its_tables_is_compared(
     # A table that counts is read in % of all, one of shares in % of its group, and a mean in its unit
     one, *_ = tables["persons.csv"]["lines"]
     assert one["case"] == {"en": "Persons in the home: 1", "fr": "Personnes du logement : 1"}
-    assert (one["published"], one["obtained"]) == pytest.approx((100 * 620 / 1800, 34.44), abs=0.05)
+    assert one["published"] == 620  # as the table writes it, then in % to be compared
+    assert (one["in_percent"], one["obtained"]) == pytest.approx((100 * 620 / 1800, 34.44), abs=0.05)
     owners = {line["case"]["en"]: line for line in tables["tenure.csv"]["lines"]}
     assert owners["Persons in the home: 2, Owner or tenant: owner"]["published"] == 70
     assert [line["obtained"] for line in tables["gas.csv"]["lines"]] == pytest.approx([900, 1200, 1500], 1e-4)
@@ -208,6 +209,8 @@ def _number(place: int, **changes: Any) -> Any:
         (_table("persons.csv", "persons;count\n1;620\n"), ("persons.csv", "commas")),
         (_described(steps=[]), ("no income",)),
         (_described(start={"households": "all_households", "rows": "many"}), ("start: rows", "whole number")),
+        (_described(start={"households": "all_households", "rows": None}), ("a number of rows",)),
+        (_number(0, value=-5, range="none"), ("'all_households' is not above 0",)),
         (_described(years=2024), ("years", "list of whole numbers")),
         (_described(sources=[]), ("No source gives persons.csv",)),
         (_step(0, tables="persons.csv"), ("add persons: tables", "between [ and ]")),
@@ -227,6 +230,8 @@ def _number(place: int, **changes: Any) -> Any:
         "semicolons",
         "nothing to simulate",
         "rows in words",
+        "no rows",
+        "a negative number of households",
         "a year alone",
         "no source",
         "a table alone",
@@ -285,12 +290,15 @@ _BOMB = "a: &a [x, x, x, x, x, x, x, x, x]\n" + "".join(
         ([("a.yaml", "id: a"), ("x/a.csv", "1"), ("a.csv", "2")], "Two files are called 'a.csv'"),
         ([("a.yaml", "id: a"), ("homes.parquet", b"PAR1")], "save it as CSV"),
         ([("a.yaml", "id: a"), ("run.py", "print(1)")], "neither a table nor a description"),
-        ([("a.yaml", "id: a"), ("a.csv", "ménage".encode("latin-1"))], "UTF-8"),
         ([("a.yaml", "id: [a")], "a.yaml cannot be read"),
         ([("a.yaml", "- a\n- b")], "no 'steps:'"),
         ([("a.yaml", _BOMB)], "alias"),
         ([("a.yaml", "[" * 20_000)], "a.yaml cannot be read"),
         ([("a.yaml", "value: .nan")], "a.yaml cannot be read"),
+        ([("a.json", '{"value": NaN}')], "a.json cannot be read"),
+        ([("a.json", "{'id': 1")], "a.json cannot be read"),
+        ([("a.yaml", "a: [1, 2]\n" * 21_000)], "200 kB at most"),
+        ([("a.json", json.dumps({"a": "b" * 200_000}))], "200 kB at most"),
         ([("a.yaml", "!!python/object/apply:os.system ['true']")], "a.yaml cannot be read"),
         ([("a.zip", b"PK nothing")], "'a.zip' cannot be opened"),
         ([("a.yaml", "id: a"), *((f"{one}.csv", "1") for one in range(100))], "100 files at most"),
@@ -303,12 +311,15 @@ _BOMB = "a: &a [x, x, x, x, x, x, x, x, x]\n" + "".join(
         "two files of one name",
         "Parquet",
         "a program",
-        "other letters",
         "broken YAML",
         "a list",
         "billions of values",
         "too deep",
         "not a number",
+        "not a number in JSON",
+        "broken JSON",
+        "a large description",
+        "a large description in JSON",
         "a command",
         "a broken ZIP",
         "many files",
@@ -329,6 +340,13 @@ def test_files_that_are_no_description_with_its_tables_are_refused(
 def test_the_folders_of_a_zip_and_what_a_computer_adds_do_not_count(api: TestClient) -> None:
     files = {"my region/a.yaml": b"id: a", "../../b.csv": b"b", "__MACOSX/my region/._a.yaml": b"\x00"}
     assert _sent(api, ("a.zip", _zip(files))).json() == {"description": {"id": "a"}, "tables": {"b.csv": "b"}}
+
+
+def test_a_table_saved_by_a_french_excel_keeps_its_accents(api: TestClient) -> None:
+    text = "statut,count\nPropriétaire,1\n"
+    for encoding in ("cp1252", "utf-8-sig", "utf-16"):
+        read = _sent(api, ("a.yaml", "id: a"), ("a.csv", text.encode(encoding))).json()
+        assert read["tables"] == {"a.csv": text}
 
 
 def test_a_population_too_large_for_the_server_is_refused_before_it_is_made(

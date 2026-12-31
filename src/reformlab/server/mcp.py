@@ -55,6 +55,7 @@ from reformlab.server.dependencies import (
 )
 from reformlab.server.making import example, inputs_of, read_sent
 from reformlab.server.models import (
+    ComparedLine,
     GroupBy,
     MemoryCheckRequest,
     PopulationLibraryItem,
@@ -288,8 +289,10 @@ async def make_population(
 
     Give only figures that the user or a source gave you, never your own. Try first, correct, then keep.
     `closeness` says how many figures the households give back `within` so many points, or % for a mean.
-    `used` false: a table kept aside, which says more on the quality. In `lines`: [published, obtained], in
-    % of all households (`count`), in % of each group (`share`) or in the unit of the amount (`mean`).
+    `used` false: a table kept aside, which says more on the quality. In `lines`: `published`, as the table
+    writes it, then `obtained` from the households, in % of all of them (`count`), in % of each group
+    (`share`) or in the unit of the amount (`mean`). `in_percent`: the published figure when it is brought to
+    a total of 100 to be compared. When the table is in %, it means that a case is missing or counted twice.
     `pairs` says what links two columns: `seen` in a table, `estimated` from a source, `assumed`, or `apart`,
     when nothing says that they go together: do not read a result by such a pair. `id` is for simulate.
     """
@@ -311,13 +314,27 @@ async def make_population(
                 "gives": one.gives,
                 "used": one.used,
                 "lines": {
-                    str(line.case): [_short(line.published), _short(line.obtained)] for line in one.lines
+                    str(line.case): {
+                        "published": line.published,
+                        "obtained": _short(line.obtained),
+                    }
+                    | _brought_to_100(line)
+                    for line in one.lines
                 },
             }
+            | ({"no_household_has": one.absent} if one.absent else {})
             for one in made.tables
         },
         "pairs": pairs,
     }
+
+
+ROUNDED = 0.1  # points: a table in % can add up to 99.9
+
+
+def _brought_to_100(line: ComparedLine) -> dict[str, float | None]:
+    changed = line.in_percent is not None and abs(line.in_percent - line.published) > ROUNDED
+    return {"in_percent": _short(line.in_percent)} if changed else {}
 
 
 def _short(number: float | None) -> float | None:

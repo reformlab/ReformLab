@@ -3,12 +3,14 @@
 import { expect, it } from "vitest";
 
 import { setLanguage } from "@/language";
-import { columnLimits, inLines, isCrossed, limitsOf, numberOf, readCells, wholeNumbers, writeCsv } from "../read-table";
+import { columnLimits, limitsOf, numberOf, readCsv, readTable, textOfFile, wholeNumbers, writeCsv } from "../read-table";
 
 it.each<[string, "en" | "fr", number | null]>([
   ["1 234,5", "fr", 1234.5], ["1\u202f234,5", "en", 1234.5], ["1,234.5", "fr", 1234.5], ["12,5 %", "en", 12.5], ["€40,000", "en", 40_000], ["−3", "en", -3],
   // The same cell is above a thousand in English, and near one in French
-  ["1,234", "en", 1234], ["1,234", "fr", 1.234], ["0,125", "en", 0.125],
+  ["1,234", "en", 1234], ["1,234", "fr", 1.234], ["0,125", "en", 0.125], ["1.234,5", "fr", 1234.5],
+  // A figure that may change is one
+  ["1 234 (p)", "fr", 1234], ["12*", "en", 12],
   ["n.d.", "fr", null], ["10 à 20", "fr", null], ["", "en", null],
 ])("reads %s in %s as a number", (cell, language, number) => {
   setLanguage(language);
@@ -32,19 +34,49 @@ it("reads “none, 1, 2 or more” as numbers, and leaves ranges and words as th
   for (const cells of [["15 à 29 ans", "30 ans ou plus"], ["gas", "oil"], ["1", "1 or more"]]) expect(wholeNumbers(cells)).toBeNull();
 });
 
-it("leaves out titles, notes, totals and empty columns, and counts the lines left out", () => {
-  const { cells, leftOut } = readCells("Homes in 2024\n\nHome;;Heating;Households;Total\nflat;;all electric;10;30\nflat;;\"gas; shared\";20;30\nAll homes;;gas;30;30\nSource: a survey");
-  expect(cells).toEqual([["Home", "Heating", "Households"], ["flat", "all electric", "10"], ["flat", "gas; shared", "20"]]);
-  expect(leftOut).toBe(3);
-  // The first line of a table with limits has no lowest one, and the only column of figures stays
-  expect(readCells("from,to,count\n,10,3\n10,,4\n").cells).toHaveLength(3);
-  expect(readCells("Home\tTotal\nflat\t3\nhouse\t4").cells[0]).toEqual(["Home", "Total"]);
+/** The headings and the lines, each with its place in the text. */
+const read = (text: string) => { const { headings, lines } = readTable(text); return [headings.join(" | "), ...lines.map(({ line, cells }) => `${line}: ${cells.join(" | ")}`)]; };
+
+it("keeps apart the title, the notes and the empty columns, and knows the place of each line", () => {
+  const text = "Homes in 2024\n\nHome;;Heating;Households\nflat;;all electric;10\nflat;;\"gas; shared\";20\nSource: a survey";
+  expect(read(text)).toEqual(["Home | Heating | Households", "4: flat | all electric | 10", "5: flat | gas; shared | 20"]);
+  expect(readTable(text).around).toBe("Homes in 2024\nSource: a survey");
+  // The first line of a table with limits has no lowest one
+  expect(read("from,to,count\n,10,3\n10,,4\n")).toEqual(["from | to | count", "2:  | 10 | 3", "3: 10 |  | 4"]);
 });
 
-it("writes a table with a column for each case as one line for each case", () => {
-  const crossed = readCells("Income\tFlat\tHouse\nlow\t1\t2\nhigh\t3\t4").cells;
-  expect(isCrossed(crossed)).toBe(true);
-  expect(isCrossed(readCells("Home\tHeating\tShare\nflat\tgas\t40\nflat\toil\t60").cells)).toBe(false);
-  expect(isCrossed(readCells("from\tto\tcount\n1\t2\t40\n2\t3\t60").cells)).toBe(false);
-  expect(writeCsv(inLines(crossed, "Home, 2024", "Figures"))).toBe('Income,"Home, 2024",Figures\nlow,Flat,1\nlow,House,2\nhigh,Flat,3\nhigh,House,4\n');
+it("never takes a line of figures for headings, and years or numbers of persons can be headings", () => {
+  expect(read("\tHouseholds\nflat\t3\nhouse\t4")[0]).toBe(" | Households");
+  expect(read("Households\nflat\t3\nhouse\t4")[0]).toBe(" | Households"); // Chromium leaves the empty heading out
+  expect(read("Home\t2017\t2023\nflat\t3\t4")).toEqual(["Home | 2017 | 2023", "2: flat | 3 | 4"]);
+  expect(read("Income\t1\t2\t3 or more\nlow\t310\t220\t150")[0]).toBe("Income | 1 | 2 | 3 or more");
+  // Without headings, the page asks for them
+  expect(read("flat\t3\nhouse\t4")).toEqual([" | ", "1: flat | 3", "2: house | 4"]);
+});
+
+it("says which figures are not published, and which lines only have words", () => {
+  const { lines, empty } = readTable("Home\tHouseholds\nIn towns\t\nflat\tnd\nhouse\t4");
+  expect(empty).toEqual([{ line: 2, words: "In towns" }]);
+  expect(lines.map(({ cells }) => cells)).toEqual([["flat", "nd"], ["house", "4"]]);
+  expect(readTable("Home\t2017\t2023\nflat\t\t\nhouse\t\t").lines).toEqual([]);
+});
+
+it("repeats a word that a spreadsheet writes once above several lines", () => {
+  const merged = ["Home | Heating | Households", "2: flat | gas | 3", "3: flat | oil | 4", "4: house | gas | 5"];
+  expect(read("Home\tHeating\tHouseholds\nflat\tgas\t3\n\toil\t4\nhouse\tgas\t5")).toEqual(merged);
+  expect(read("Home\tHeating\tHouseholds\nflat\tgas\t3\noil\t4\nhouse\tgas\t5")).toEqual(merged); // as Chromium copies it
+});
+
+it("reads a file whatever saved it: UTF-8, a French Excel, or a text of Windows", () => {
+  const bytes = (...some: number[]) => new Uint8Array(some).buffer;
+  expect(textOfFile(new TextEncoder().encode("Propriétaire").buffer as ArrayBuffer)).toBe("Propriétaire");
+  expect(textOfFile(bytes(0x50, 0x72, 0x6f, 0x70, 0x72, 0x69, 0xe9, 0x74, 0x80))).toBe("Propriét€");
+  expect(textOfFile(bytes(0xff, 0xfe, 0xe9, 0, 0x3b, 0))).toBe("é;");
+  expect(textOfFile(bytes(0x50, 0x4b, 3, 4))).toBeNull(); // a workbook
+});
+
+it("reads again what it writes", () => {
+  const cells = [["Income", "Home, 2024"], ["low", 'a "flat"'], ["", "house"]];
+  expect(writeCsv(cells)).toBe('Income,"Home, 2024"\nlow,"a ""flat"""\n,house\n');
+  expect(readCsv(writeCsv(cells))).toEqual(cells);
 });

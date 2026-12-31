@@ -613,22 +613,31 @@ class RecipeCheck(BaseModel):
 
 
 class ComparedLine(BaseModel):
-    """A line of a table of a source, and what the households give: in %, or in the unit of a mean."""
+    """A line of a table of a source, as it is written, and what the households give.
+
+    ``in_percent`` is the same figure in % of its table or of its group, which make 100. ``obtained`` is in
+    this %, or in the unit of a mean. A table with a case missing is so read as if it had all of them.
+    """
 
     case: Text
     published: float
+    in_percent: float | None
     obtained: float | None
     gap: float | None
 
 
 class ComparedTable(BaseModel):
-    """A table of a source next to the households. ``used``: it made them, and was not kept aside."""
+    """A table of a source next to the households. ``used``: it made them, and was not kept aside.
+
+    ``absent``: what it says and no household has, often another word for a case of the other tables.
+    """
 
     table: str
     about: Text
     gives: Literal["count", "share", "mean"]
     used: bool
     lines: list[ComparedLine]
+    absent: list[Text]
 
 
 class Closeness(BaseModel):

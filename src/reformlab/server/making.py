@@ -18,7 +18,7 @@ import sys
 import tempfile
 import threading
 import zipfile
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -36,6 +36,7 @@ DESCRIPTION = "description.yaml"
 INPUTS = "inputs"  # beside the data of a population that was made here: its description and its tables
 MOST_FILES = 100
 MOST_BYTES = 5_000_000  # of all the files together. The 36 tables of France take 0.2 MB
+MOST_DESCRIPTION = 200_000  # that of France takes 34 kB
 MOST_ROWS = 100_000
 MOST_SECONDS = 25  # a proxy waits 30 seconds
 MOST_WAITING = 4
@@ -95,14 +96,16 @@ def read_sent(files: Iterable[tuple[str, bytes]]) -> Sent:
                 Text(f"Two files are called '{name}'", f"Deux fichiers s'appellent « {name} »"),
                 Text("Give each file its own name", "Donnez à chaque fichier son propre nom"),
             )
-        try:
-            held[name] = content.decode("utf-8-sig")
-        except UnicodeDecodeError as exc:
+        if held is descriptions and len(content) > MOST_DESCRIPTION:
+            most = MOST_DESCRIPTION // 1000
             raise _wrong(
-                Text(f"Some letters of '{name}' are not in UTF-8",
-                     f"Certaines lettres de « {name} » ne sont pas en UTF-8"),
-                Text("Save the file again in UTF-8", "Enregistrez de nouveau le fichier en UTF-8"),
-            ) from exc  # fmt: skip
+                Text(f"'{name}' is too large: a description takes {most} kB at most",
+                     f"« {name} » est trop lourd : une description fait au plus {most} ko"),
+                Text("Put the figures in the tables. The command line has no limit",
+                     "Mettez les chiffres dans les tableaux. La ligne de commande n'a pas de limite"),
+                status_code=413,
+            )  # fmt: skip
+        held[name] = _text(content)
     if len(descriptions) != 1:
         found = len(descriptions)
         raise _wrong(
@@ -112,8 +115,9 @@ def read_sent(files: Iterable[tuple[str, bytes]]) -> Sent:
                  f"Envoyez un seul fichier comme {DESCRIPTION}, avec ses tableaux"),
         )  # fmt: skip
     ((name, text),) = descriptions.items()
-    description = read_yaml(text, name)
-    if name.lower().endswith(".json"):  # what the screen sends: a person reads YAML better
+    is_json = name.lower().endswith(".json")
+    description = _read_values(text, name, json.loads if is_json else _read_plain)
+    if is_json:  # what the screen sends: a person reads YAML better
         text = yaml.safe_dump(description, sort_keys=False, allow_unicode=True, width=100)
     return Sent(text, description, tables)
 
@@ -211,14 +215,28 @@ _Plain.yaml_implicit_resolvers = {
 }
 
 
-def read_yaml(text: str, name: str = DESCRIPTION) -> dict[str, Any]:
+def _read_plain(text: str) -> Any:
+    return yaml.load(text, Loader=_Plain)  # noqa: S506 - a safe loader
+
+
+def _text(content: bytes) -> str:
+    """Return the text of a file. A French Excel saves its tables in Windows-1252, and not in UTF-8."""
+    if content.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return content.decode("utf-16", "replace")
+    try:
+        return content.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return content.decode("cp1252", "replace")
+
+
+def _read_values(text: str, name: str, read_text: Callable[[str], Any]) -> dict[str, Any]:
     """Read a description as plain values, which can be sent to the screen.
 
     Raises:
-        PopulationError: If it is not YAML, or if it holds something else than names, texts and numbers.
+        PopulationError: If it cannot be read, or if it holds something else than names, texts and numbers.
     """
     try:
-        read = yaml.load(text, Loader=_Plain)  # noqa: S506 - a safe loader
+        read = read_text(text)
         json.dumps(read, allow_nan=False)
         if not isinstance(read, dict):
             raise ValueError(Text("it has no 'steps:'", "il n'a pas « steps: »"))

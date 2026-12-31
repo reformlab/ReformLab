@@ -10,48 +10,138 @@ import { language } from "@/language";
 /** The headings, then the lines. */
 export type Cells = string[][];
 
-const TOTALS = /^(total|ensemble)\b|^(all|tous|toutes)( (the |les )?(households|homes|m[ée]nages|logements))?$/i;
+/** A line of figures, with its number in the text, and how far its first word is from the edge. */
+export interface Line { cells: string[]; line: number; indent: number }
+
+/** A table as it is published. */
+export interface PublishedTable {
+  headings: string[];
+  lines: Line[];
+  /** Its title and its notes. */
+  around: string;
+  /** Lines with a word and no figure, in the middle of the others. */
+  empty: { line: number; words: string }[];
+  /** The text does not say above which columns these headings are: "2012, 2017, 2023". */
+  loose: string[];
+}
+
 const NOTHING = /^(aucune?|sans|none|no|z[ée]ro)\b/i;
-const plain = (cell: string): string => cell.replace(/[\s\u00a0\u202f]+/g, " ").trim();
+/** Without the sign of a note: "internet¹". "50 m²" stays. */
+const plain = (cell: string): string => cell.replace(/[\s\u00a0\u202f]+/g, " ").trim().replace(/(?<!\bk?m)[¹²³⁰⁴-⁹]+$/, "");
+const filled = ({ cells }: Line): number => cells.filter(Boolean).length;
 
-function split(line: string, by: string): string[] {
-  const cells = [""];
-  let quoted = false;
-  for (let i = 0; i < line.length; i++) {
-    if (line[i] === '"' && quoted && line[i + 1] === '"') cells[cells.length - 1] += line[++i];
-    else if (line[i] === '"') quoted = !quoted;
-    else if (line[i] === by && !quoted) cells.push("");
-    else cells[cells.length - 1] += line[i];
+/** The lines of a text. A cell between quotes can hold the separator, and a new line. */
+function parse(text: string, by: string, withQuotes = true): Line[] {
+  const lines: Line[] = [];
+  let [cells, start, line, quoted] = [[""], 1, 1, false];
+  const end = () => { lines.push({ cells: cells.map(plain), line: start, indent: /^[\s\u00a0]*/.exec(cells[0])![0].length }); };
+  for (let i = 0; i < text.length; i++) {
+    const last = cells.length - 1;
+    if (quoted && text[i] === '"' && text[i + 1] === '"') cells[last] += text[++i];
+    else if (text[i] === '"' && withQuotes && (quoted || cells[last] === "")) quoted = !quoted;
+    else if (text[i] === "\n") {
+      line++;
+      if (quoted) cells[last] += " ";
+      else {
+        end();
+        [cells, start] = [[""], line];
+      }
+    } else if (text[i] === by && !quoted) cells.push("");
+    else cells[last] += text[i];
   }
-  return cells.map(plain);
+  end();
+  return quoted ? parse(text, by, false) : lines; // a quote that nothing closes is only a letter
 }
 
-/** The cells of a text, without its titles, its notes, its totals and its empty columns. `leftOut` counts these lines. */
-export function readCells(text: string): { cells: Cells; leftOut: number } {
-  const lines = text.replace(/^\ufeff/, "").split(/\r?\n/).filter((line) => line.trim());
-  const by = ["\t", ";", ","].find((sign) => lines.some((line) => line.includes(sign))) ?? ",";
-  const rows = lines.map((line) => split(line, by));
-  const width = Math.max(0, ...rows.map((row) => row.length));
-  const full = rows.map((row) => [...row, ...Array<string>(width - row.length).fill("")]);
-  // A title or a note fills one cell. In a table with "from" and "to", the first line has no lowest limit
-  const table = width > 1 ? full.filter((row) => row.filter(Boolean).length > 1) : full;
-  const [headings = [], ...body] = table;
-  const [filled, ofTotals] = [headings.map((_, i) => table.some((row) => row[i])), headings.map((heading) => TOTALS.test(heading))];
-  // A column of totals is left out, unless it holds the only figures
-  const kept = filled.map((one, i) => one && !(ofTotals[i] && filled.filter((other, j) => other && !ofTotals[j]).length > 1));
-  const cells = [headings, ...body.filter((row) => !row.some((cell) => TOTALS.test(cell)))].map((row) => row.filter((_, i) => kept[i]));
-  return { cells, leftOut: lines.length - cells.length };
+const isYear = (cell: string): boolean => /^(19|20)\d\d ?(\([a-z]\)|\*+)?$/i.test(cell);
+
+/** "nd", "///" or "…": the figure is not published. */
+export const isMissing = (cell: string): boolean => /^(n\.?d\.?|n\.?a\.?|n\.?s\.?|[csx:–-]|\/{2,3}|\.{2,3}|…)$/i.test(cell);
+const isFigureCell = (cell: string): boolean => numberOf(cell) !== null || isMissing(cell);
+
+/** Whether a line with numbers holds headings: years, or "1, 2, 3 or more". Not the figures of the first line. */
+function hasNumbersForHeadings(rows: Line[], i: number): boolean {
+  const { cells } = rows[i];
+  const numbers = (row: string[]) => row.filter((cell) => numberOf(cell) !== null);
+  const above = rows.slice(0, i).filter((row) => filled(row) > 1).at(-1);
+  const next = rows.slice(i + 1).map((row) => row.cells.slice(1).filter(isFigureCell)).find((row) => row.length > 0);
+  if (!next) return numbers(cells).every(isYear) && (!above || rows.length > i + 1); // its figures are not published
+  if (numbers(cells).every(isYear)) {
+    return !next.every(isYear) && (!above || ["", above.cells[0]].includes(cells[0]) || isYear(cells[0]) || cells.includes("%"));
+  }
+  const places = [...wholeNumbers(cells.slice(1))?.values() ?? []];
+  return !above && places.length > 1 && places[0] <= 1 && places.every((place, k) => place === places[0] + k) && !next.every((cell) => /^1?\d$/.test(cell));
 }
+
+/** Each heading once above its columns: a table can write "2012" above "Number" and "%", on two lines. */
+function headingsAbove(above: Line[], width: number): { headings: string[]; loose: string[] } {
+  const loose: string[] = [];
+  const last = above.at(-1);
+  const rows = above.map((row): string[] => {
+    const { cells } = row;
+    // A spreadsheet leaves the other cells of a merged heading empty
+    if (cells.length >= width) return row === last ? cells : cells.reduce<string[]>((all, cell, i) => [...all, cell || (i > 1 ? all[i - 1] : "")], []);
+    const rest = Array<string>(width - cells.length).fill("");
+    // A browser leaves out the first heading when it is empty
+    if (row === last) return [...rest, ...cells];
+    loose.push(cells.join(", "));
+    return cells.length > last!.cells.length ? [...cells, ...rest] : [];
+  });
+  return { headings: Array.from({ length: width }, (_, i) => [...new Set(rows.map((row) => row[i]).filter(Boolean))].join(", ")), loose };
+}
+
+/** Read the text of a published table. Its totals are still there: see `sortLines`. */
+export function readTable(text: string): PublishedTable {
+  const clean = text.replace(/^\ufeff/, "").replace(/\r\n?/g, "\n");
+  const by = ["\t", ";", ","].find((sign) => clean.includes(sign)) ?? ",";
+  const rows = parse(clean, by).filter((row) => filled(row) > 0);
+  const hasFigure = ({ cells }: Line) => cells.slice(1).some(isFigureCell);
+  const found = rows.findIndex((row, i) => hasFigure(row) && !hasNumbersForHeadings(rows, i));
+  // Without any figure, all of it is headings and words: the page says so
+  const first = found >= 0 ? found : rows.reduce((last, row, i) => (filled(row) > 1 ? i + 1 : last), 0);
+  // A title is alone on its line. Without other headings, the line just above the figures is one: "Share in %"
+  const isTitle = (row: Line) => row.cells.slice(1).every((cell) => cell === "");
+  const above = rows.slice(0, first).filter((row, i, all) => !isTitle(row) || (i === first - 1 && all.every(isTitle)));
+  const width = Math.max(0, ...[...above, ...rows.slice(first)].map(({ cells }) => cells.length));
+  const { headings, loose } = headingsAbove(above, width);
+
+  const [lines, empty, around] = [[] as Line[], [] as PublishedTable["empty"], [] as string[]];
+  const keysIn = ({ cells }: Line) => cells.findIndex(isFigureCell);
+  rows.forEach((row, i) => {
+    if (above.includes(row)) return;
+    if (i < first || (width > 1 && filled(row) < 2)) {
+      const words = row.cells.join("").trim();
+      if (row.cells.length > 1 && i > rows.indexOf(above[0]) && rows.slice(i + 1).some(hasFigure)) empty.push({ line: row.line, words });
+      else around.push(words);
+      return;
+    }
+    // A cell merged over several lines is written on the first one only
+    const before = lines.at(-1);
+    const missing = width - row.cells.length;
+    const isShort = before && missing > 0 && keysIn(before) - keysIn(row) === missing;
+    const cells = isShort ? [...Array<string>(missing).fill(""), ...row.cells] : [...row.cells, ...Array<string>(missing).fill("")];
+    const isWord = (place: number) => before !== undefined && place < keysIn(before) && headings[place]?.toLowerCase() !== "from";
+    lines.push({ ...row, cells: cells.map((cell, place) => (cell === "" && isWord(place) && keysIn({ ...row, cells }) > 1 ? before!.cells[place] : cell)) });
+  });
+  const used = headings.map((_, i) => lines.some(({ cells }) => cells[i]));
+  const keep = (cells: string[]) => cells.filter((_, i) => used[i]);
+  return { headings: keep(headings), lines: lines.map((line) => ({ ...line, cells: keep(line.cells) })), around: around.join("\n"), empty, loose };
+}
+
+/** The cells of a table that the page has written, or the server. */
+export const readCsv = (csv: string): Cells => parse(csv.replace(/^\ufeff/, "").replace(/\r\n?/g, "\n"), ",").map(({ cells }) => cells).filter((cells) => cells.some(Boolean));
 
 /** The headings of a table as the server reads it. */
-export const headingsOf = (csv: string): string[] => split(csv.replace(/^\ufeff/, "").split(/\r?\n/, 1)[0], ",");
+export const headingsOf = (csv: string): string[] => readCsv(csv.split("\n", 1)[0])[0] ?? [];
 
 /** "1 234,5", "1,234.5" and "12 %". Null for words. "1,234" is above a thousand in English, and near one in French. */
 export function numberOf(cell: string): number | null {
-  let digits = plain(cell).replace(/^[€$£]\s*|\s*[€$£%]$/g, "").replace(/ /g, "");
+  // "1 234 (p)" is a figure that may change
+  let digits = plain(cell).replace(/ ?(\([a-z]\)|\*+)$/, "").replace(/^[€$£]\s*|\s*[€$£%]$/g, "").replace(/ /g, "").replace(/^[−–]/, "-");
+  if (/^-?\d{1,3}(\.\d{3})+,\d+$/.test(digits)) digits = digits.replaceAll(".", ""); // 1.234,5 in German or in Spanish
   if (/^[1-9]\d{0,2}(,\d{3})+\.\d+$/.test(digits) || (language === "en" && /^[1-9]\d{0,2}(,\d{3})+$/.test(digits))) digits = digits.replaceAll(",", "");
   digits = digits.replace(",", ".");
-  return /^[-−]?\d+(\.\d+)?$/.test(digits) ? Number(digits.replace("−", "-")) : null;
+  return /^-?\d+(\.\d+)?$/.test(digits) ? Number(digits) : null;
 }
 
 type Limits = [low: number | null, high: number | null];
@@ -100,17 +190,19 @@ export function figuresOf(heading: string): Figures | null {
   return /nombre|\bnb\b|effectif|number|count|m[ée]nages|households|logements/i.test(heading) ? "count" : null;
 }
 
-/** Whether each column after the first is a case, "flat" and "house", with its figures below. */
-export const isCrossed = ([headings = [], ...rows]: Cells): boolean =>
-  headings.length > 2 && headings.slice(1).every((heading, i) => (
-    figuresOf(heading) === null && !/^(from|to|de|à)$/i.test(heading) && rows.length > 0 && rows.every((row) => numberOf(row[i + 1]) !== null || row[i + 1] === "")
-  ));
-
-/** The same figures with one line for each case. `name` says what the columns are. */
-export const inLines = ([headings, ...rows]: Cells, name: string, figures: string): Cells => [
-  [headings[0], name, figures],
-  ...rows.flatMap((row) => headings.slice(1).map((heading, i) => [row[0], heading, row[i + 1]])),
-];
-
 const quoted = (cell: string): string => (/[",\n]/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell);
 export const writeCsv = (cells: Cells): string => `${cells.map((row) => row.map(quoted).join(",")).join("\n")}\n`;
+
+/** The text of a file, whatever saved it. A French Excel writes CSV in Windows-1252. Null when it is not text. */
+export function textOfFile(content: ArrayBuffer): string | null {
+  const [first, second] = new Uint8Array(content);
+  const isWide = (first === 0xff && second === 0xfe) || (first === 0xfe && second === 0xff);
+  const read = (encoding: string, fatal = false) => new TextDecoder(encoding, { fatal }).decode(content);
+  let text: string;
+  try {
+    text = isWide ? read(first === 0xff ? "utf-16le" : "utf-16be") : read("utf-8", true);
+  } catch {
+    text = read("windows-1252");
+  }
+  return text.includes("\0") || text.startsWith("PK") ? null : text; // a workbook is a ZIP
+}

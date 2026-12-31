@@ -58,9 +58,13 @@ export const isKeptForNextTab = (scenario: Scenario): boolean => JSON.stringify(
 export const loadSavedScenarios = () => (read<Scenario[]>(SAVED_SCENARIOS_KEY) ?? []).filter((scenario) => !isOld(scenario));
 export const storeSavedScenarios = (scenarios: Scenario[]) => write(SAVED_SCENARIOS_KEY, scenarios);
 
-/** The population that the user is making. */
-export const loadPopulation = () => read<Inputs>(POPULATION_KEY);
-export const storePopulation = (inputs: Inputs | null) => write(POPULATION_KEY, inputs);
+/** The population that the user is making, in this tab or else in the last one that changed. */
+export const loadPopulation = () => read<Inputs>(POPULATION_KEY, sessionStorage) ?? read<Inputs>(POPULATION_KEY);
+export function storePopulation(inputs: Inputs | null) {
+  write(POPULATION_KEY, inputs, sessionStorage);
+  write(POPULATION_KEY, inputs);
+}
+export const isPopulationKeptForNextTab = (inputs: Inputs): boolean => JSON.stringify(read(POPULATION_KEY)) === JSON.stringify(inputs);
 
 export function loadStage(): StageKey | null {
   const stage = read<string>(STAGE_KEY);

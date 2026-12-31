@@ -287,6 +287,11 @@ class _Fit:
                 Text(
                     "Give more 'rows' in 'start': 20,000 suit most tables",
                     "Donnez plus de « rows » dans « start » : 20 000 conviennent à la plupart des tableaux",
+                )
+                if self.size < 20_000
+                else Text(
+                    "Put the rare cases of the tables together, or give more 'rows' in 'start'",
+                    "Réunissez les cas rares des tableaux, ou donnez plus de « rows » dans « start »",
                 ),
             )
         if table.counts:
