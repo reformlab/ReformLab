@@ -254,6 +254,19 @@
       },
       "file": null,
       "sha256": null
+    },
+    {
+      "id": "Q",
+      "title": "Service-public.gouv.fr, Prime « coup de pouce Véhicules particuliers électriques » (F39188)",
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F34014",
+      "published": "2026-11-20",
+      "downloaded": "2026-12-31",
+      "licence": {
+        "en": "not given: the figures are quoted",
+        "fr": "non donnée : les chiffres sont cités"
+      },
+      "file": null,
+      "sha256": null
     }
   ],
   "steps": [
@@ -566,6 +579,33 @@
             "fr": "lignes"
           },
           "value": 168284
+        }
+      ],
+      "seed": null
+    },
+    {
+      "method": {
+        "en": "Add the tax income by part",
+        "fr": "Ajout du revenu fiscal par part"
+      },
+      "description": {
+        "en": "In each tenth, households get the tax incomes by part of the homes of the census (assumption tax_income_per_part), in the order of their tax income by tax unit. All types of households of a tenth get the same ones, except by chance in the draw of fr-households-2019. A line with more than 5 % of its type is first cut into equal ones. So a ceiling can be moved: the share of a tenth under it is within 1 point of that of the census, and the change of this share within 2 points.",
+        "fr": "Dans chaque dixième, les ménages reçoivent les revenus fiscaux par part des logements du recensement (hypothèse tax_income_per_part), dans l'ordre de leur revenu fiscal par unité. Tous les types de ménages d'un dixième ont les mêmes, sauf hasard du tirage dans fr-households-2019. Une ligne de plus de 5 % de son type est d'abord coupée en lignes égales. Un plafond peut donc bouger : la part d'un dixième sous le plafond est à 1 point près celle du recensement, et le changement de cette part à 2 points près."
+      },
+      "counts": [
+        {
+          "label": {
+            "en": "lines",
+            "fr": "lignes"
+          },
+          "value": 185123
+        },
+        {
+          "label": {
+            "en": "% of households with 16,880 EUR by part or less, the ceiling of the fifth decile of incomes in Q",
+            "fr": "% des ménages à 16 880 € par part au plus, le plafond du 5e décile de revenus dans Q"
+          },
+          "value": 43.5
         }
       ],
       "seed": null
@@ -1006,6 +1046,30 @@
       "assumption": {
         "en": "It changes who is entitled in each tenth, not how many. See the checks on tenths 2 and 3.",
         "fr": "Cela change qui a droit au chèque dans chaque dixième, pas combien. Voir les contrôles des 2e et 3e dixièmes."
+      }
+    },
+    {
+      "name": "tax_income_per_part",
+      "label": {
+        "en": "Tax income of a home by tax part, for the aid to buy a car",
+        "fr": "Revenu fiscal d'un ménage par part, pour l'aide à l'achat d'une voiture"
+      },
+      "value": {
+        "en": "the income of all the tax households of the home, over all their parts",
+        "fr": "le revenu de tous les foyers fiscaux du logement, divisé par toutes leurs parts"
+      },
+      "unit": null,
+      "range": {
+        "en": "a reference tax income of 85 to 95 % of the declared income, tested by the decision on cars",
+        "fr": "un revenu fiscal de référence de 85 à 95 % du revenu déclaré, testé par la décision sur les voitures"
+      },
+      "source": {
+        "en": "Q for the rule, G for the persons",
+        "fr": "Q pour la règle, G pour les personnes"
+      },
+      "assumption": {
+        "en": "An adult has 1 part, a child 0.5, or 1 from the third one, and a parent who lives alone 0.5 more. Other half parts are not counted. The incomes are those of 2023: Q asks for those of two years before the purchase. For 6 homes in 100, the census does not tell if there is a spouse or one more child: we count a child.",
+        "fr": "Un adulte a 1 part, un enfant 0,5, ou 1 à partir du troisième, et un parent qui vit seul 0,5 de plus. Les autres demi-parts ne sont pas comptées. Les revenus sont ceux de 2023 : Q demande ceux de deux ans avant l'achat. Pour 6 logements sur 100, le recensement ne dit pas s'il y a un conjoint ou un enfant de plus : nous comptons un enfant."
       }
     },
     {
@@ -1636,8 +1700,8 @@
   },
   "output": {
     "file": "data.parquet",
-    "sha256": "0a53386f924e70ddc8f256a26b8e5c3b0e676d05eda57d74cc99912741555b50",
-    "rows": 168284,
+    "sha256": "adc887a21825b1aba01dda78f86156640d4c8d4d8ba91ec11c8b8a8a6417ab54",
+    "rows": 185123,
     "households": 29253125,
     "unit": "household"
   }

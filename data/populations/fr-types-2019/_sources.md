@@ -2,10 +2,10 @@
 
 Deux populations de la France métropolitaine en 2019, faites par le même code :
 
-- **`fr-types-2019`** (ce dossier) : 1 680 types de ménages, tirés de tableaux publiés et de moyennes nationales, puis répartis entre des revenus fiscaux pour le chèque énergie, soit 168 284 lignes. Reconstruire : `uv run python examples/populations/fr_types_2019.py`, au même octet près avec la version de pyarrow fixée par `uv.lock`.
+- **`fr-types-2019`** (ce dossier) : 1 680 types de ménages, tirés de tableaux publiés et de moyennes nationales, puis répartis entre des revenus fiscaux pour le chèque énergie et l'aide à l'achat d'une voiture, soit 185 123 lignes. Reconstruire : `uv run python examples/populations/fr_types_2019.py`, au même octet près avec la version de pyarrow fixée par `uv.lock`.
 - **`fr-households-2019`** (hors du dépôt) : les 13 825 ménages de l'enquête mobilité, avec leurs vraies voitures, répartis entre les logements du recensement, soit 485 602 lignes. Construire : `uv run python examples/populations/fr_households_2019.py DOSSIER`, qui télécharge 555 Mo la première fois. Elle suit une enquête ligne à ligne et l'historique git ne s'efface pas : la publier est une décision à prendre.
 
-Les deux ont les mêmes colonnes `tax_income` et `tax_units` : le revenu fiscal de référence et les unités de consommation du foyer fiscal qui a le contrat d'électricité.
+Les deux ont les mêmes colonnes `tax_income` et `tax_units` : le revenu fiscal de référence et les unités de consommation du foyer fiscal qui a le contrat d'électricité. Et la même colonne `tax_income_per_part` : le revenu fiscal de référence de tout le logement, divisé par ses parts, dont dépend l'aide à l'achat d'une voiture. Une unité de consommation n'est pas une part : lire le plafond de 16 880 € par unité donnerait 34 % des ménages au lieu de 44 %.
 
 Données consultées le 30 décembre 2026. `recipe.json` donne chaque source, étape, hypothèse et contrôle.
 

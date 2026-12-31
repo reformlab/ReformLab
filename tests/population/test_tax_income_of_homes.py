@@ -17,12 +17,15 @@ from energy_voucher_recipe import VARIANTS
 from tax_income_of_homes import (
     CEILINGS_2021,
     LIMITS,
+    TAX_INCOME_PER_PART,
     UNITS,
     Choices,
+    homes_below,
     homes_by_tax_income,
     incomes_between,
     limits_every,
     split_by_tax_income,
+    tax_parts,
 )
 
 from reformlab.data.weights import household_tenths
@@ -131,6 +134,53 @@ def entitled_and_spending(table: pa.Table, ceilings: np.ndarray) -> np.ndarray:
     band = np.digitize(table["tax_income"].to_numpy() / units, ceilings)
     voucher = np.c_[AMOUNTS, np.zeros(3)][np.searchsorted(UNITS, units), band]
     return np.array([weights @ (voucher > 0), weights @ voucher])
+
+
+def test_the_parts_of_a_home_are_those_of_all_its_tax_households() -> None:
+    """By hand, with the rule of the aid to buy a car: a parent alone counts 2 parts with one child."""
+    homes = {
+        # family, persons on the declaration of the reference person, those who work, tax households: parts
+        ("man alone", 1, 1, 1): 1,
+        ("couple", 2, 1, 1): 2,
+        ("couple", 1, 1, 2): 2,  # two declarations
+        ("couple with children", 4, 1, 1): 3,
+        ("couple with children", 5, 2, 1): 4,  # the third child counts for one part
+        ("couple with children", 2, 1, 2): 2.5,  # not married: the child is with the first
+        ("couple with children", 3, 2, 2): 3.5,  # married, a child, and one more who declares alone
+        ("one parent", 2, 1, 1): 2,
+        ("one parent", 1, 1, 2): 2,  # the child declares alone
+        ("other", 1, 1, 3): 3,
+    }
+    names = ("family", "persons_declared", "earners_declared", "tax_households")
+    lines = dict(zip(names, map(np.array, zip(*homes, strict=True)), strict=True))
+
+    assert tax_parts(lines).tolist() == list(homes.values())
+
+
+def test_a_ceiling_on_the_income_by_part_moves_as_in_the_census() -> None:
+    """The aid to buy a car: who is under a ceiling in each tenth, and the change when it moves."""
+    table = pq.read_table(FOLDER / "data.parquet")
+    income, weights, tenths = (
+        table[name].to_numpy() for name in (TAX_INCOME_PER_PART, "household_weight", "income_decile")
+    )
+    ceilings = np.arange(2_000, 60_001, 100)
+
+    def under(rows: np.ndarray) -> np.ndarray:
+        order = np.argsort(income[rows])
+        reached = np.r_[0, np.cumsum(weights[rows][order])] / weights[rows].sum()
+        return np.asarray(reached[np.searchsorted(income[rows][order], ceilings, side="right")])
+
+    ours = np.array([under(tenths == tenth) for tenth in range(1, 11)])
+    exact = np.array([np.interp(ceilings, limits, below) for below, limits in homes_below()])
+    assert np.abs(ours - exact).max() < 0.012
+    for steps in (5, 10, 20):  # 500, 1,000 and 2,000 EUR: up to a third of a tenth
+        changes = (ours[:, steps:] - ours[:, :-steps]) - (exact[:, steps:] - exact[:, :-steps])
+        assert np.abs(changes).max() < 0.02
+    # Homes and flats of a tenth, with or without a car, have the same incomes
+    dwelling = np.array(table["dwelling"].to_pylist())
+    for tenth in range(1, 11):
+        kinds = [under((tenths == tenth) & (dwelling == kind)) for kind in ("flat", "house")]
+        assert np.abs(kinds[0] - kinds[1]).max() < 0.03
 
 
 def test_splitting_a_type_changes_neither_its_households_nor_what_they_burn() -> None:
