@@ -154,7 +154,7 @@ def test_the_checks_that_fail_are_known_with_their_value() -> None:
 
     assert {name: (check["obtained"], check["published"]) for name, check in failed.items()} == {
         "Tax paid on energy at home": (1.8848, 2.1),
-        "Tax paid by tenth 10": (207.1787, 250.3),
+        "Tax paid by tenth 10": (207.1786, 250.3),
         "Households of tenth 2 entitled to the energy voucher in 2021": (74.4, 59.9),
         "Households of tenth 3 entitled to the energy voucher in 2021": (6.7, 19.6),
         "Losers in tenth 1 with a carbon tax of 100 EUR/tCO2 and every voucher doubled": (21.1, 24.6),

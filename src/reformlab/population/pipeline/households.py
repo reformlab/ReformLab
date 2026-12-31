@@ -16,10 +16,11 @@ from reformlab.population.pipeline.published import (
     PublishedTable,
     cases_shown,
     meant,
+    name_it_or_add_it,
     read_published,
 )
 from reformlab.population.table import PopulationError
-from reformlab.text import Text, Written, in_both, listed
+from reformlab.text import Text, in_both, listed
 
 # The part of the households, in %, that can be in the wrong case of a table when several tables do not agree.
 # Our choice: in the French study the tables of different sources differ by 3 % at most (design/synthetic.md)
@@ -92,10 +93,7 @@ class Households:
                         f"It reads '{name}', and the households only have {have.en}{guess.en}",
                         f"Elle lit « {name} », et les ménages ont seulement {have.fr}{guess.fr}",
                     ),
-                    Text(
-                        f"Correct the name, or add '{name}' in a step before this one",
-                        f"Corrigez le nom, ou ajoutez « {name} » dans une étape précédente",
-                    ),
+                    name_it_or_add_it(name),
                 )
 
     def concerned(self, when: Condition) -> np.ndarray:
@@ -170,17 +168,6 @@ class Households:
             self.refuse(
                 Text(f"The households already have '{name}'", f"Les ménages ont déjà « {name} »"),
                 Text("Give the new column another name", "Donnez un autre nom à la nouvelle colonne"),
-            )
-
-    def accept(self, tolerated: float, why: Written | None) -> None:
-        """Refuse a step that lets its tables disagree more than usual without a reason."""
-        if tolerated > MOST_MISPLACED and not why:
-            self.refuse(
-                Text(
-                    f"It tolerates {tolerated:g} % of households misplaced without saying why",
-                    f"Elle tolère {tolerated:g} % de ménages mal placés sans dire pourquoi",
-                ),
-                Text("Write the reason in 'why'", "Écrivez la raison dans « why »"),
             )
 
     def refuse(self, why: Text, fix: Text) -> NoReturn:

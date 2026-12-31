@@ -19,9 +19,15 @@ import pyarrow.parquet as pq
 from reformlab.population.pipeline.conditions import EVERYONE, Condition
 from reformlab.population.pipeline.fitting import Target, even_places, number_alike, rake
 from reformlab.population.pipeline.households import IDENTIFIER, MOST_MISPLACED, Households
-from reformlab.population.pipeline.published import Columns, as_array, cases_shown
+from reformlab.population.pipeline.published import (
+    ADD_THE_FILE,
+    CHECK_THE_TABLES,
+    Columns,
+    as_array,
+    cases_shown,
+)
 from reformlab.population.synthesis import Figure, Step, scale_to_total
-from reformlab.text import Text, Written, in_both, listed, number
+from reformlab.text import Text, in_both, listed, number
 
 # A group of a survey with fewer households is not used: rule of the French model Prometheus (CGDD, 2025)
 FEWEST_DONORS = 5
@@ -124,7 +130,7 @@ class Match:
     Attributes:
         name: Parquet file of the survey, next to the description.
         keys: What makes two households alike, the most important first. The last one is dropped while fewer
-            than ``at_least`` households of the survey are alike.
+            than ``FEWEST_DONORS`` households of the survey are alike.
         copy: Columns to copy, all from the same household.
         weight: Column of the survey that says how many households each row stands for.
     """
@@ -134,7 +140,6 @@ class Match:
     copy: tuple[str, ...]
     when: Condition = EVERYONE
     weight: str = "weight"
-    at_least: int = FEWEST_DONORS
 
     def run(self, homes: Households) -> Step:
         homes.need(self.keys)
@@ -158,9 +163,9 @@ class Match:
             Text(f"Copy from {self.name}", f"Copier de {self.name}"),
             Text(
                 f"Give each household {copied.en} of a household of {self.name} with the same {keys.en}. "
-                f"The last of these is dropped while fewer than {self.at_least} are alike.",
+                f"The last of these is dropped while fewer than {FEWEST_DONORS} are alike.",
                 f"Donner à chaque ménage {copied.fr} d'un ménage de {self.name} qui lui ressemble par : "
-                f"{keys.fr}. Le dernier de ces critères tombe tant que moins de {self.at_least} se "
+                f"{keys.fr}. Le dernier de ces critères tombe tant que moins de {FEWEST_DONORS} se "
                 "ressemblent.",
             ),
             [*figures, Figure(Text("households copied", "ménages copiés"), len(np.unique(donor)))],
@@ -191,7 +196,7 @@ class Match:
             both = [np.concatenate([mine[key][left], donors[key]]) for key in self.keys[:kept]]
             alike = number_alike(both, len(left) + len(weights))
             group, group_of_donor = alike[: len(left)], alike[len(left) :]
-            enough = np.bincount(group_of_donor, minlength=alike.max() + 1) >= (self.at_least if kept else 1)
+            enough = np.bincount(group_of_donor, minlength=alike.max() + 1) >= (FEWEST_DONORS if kept else 1)
             places = even_places(group, [mine[name][left] for name in homes.sorting])
             ready = enough[group]
             donor[left[ready]] = _at(group[ready] + places[ready], group_of_donor, weights)
@@ -220,7 +225,7 @@ def _read(homes: Households, file: str, needed: Sequence[str]) -> pa.Table:
                 f"There is no file {file} next to the description",
                 f"Il n'y a pas {file} à côté de la description",
             ),
-            Text("Correct the name, or add the file", "Corrigez le nom, ou ajoutez le fichier"),
+            ADD_THE_FILE,
         )
     table = pq.read_table(path)
     if absent := [name for name in needed if name not in table.column_names]:
@@ -253,7 +258,6 @@ class Amount:
         by: Name of a number that multiplies them: litres for each kilometre.
         total: Name of the national total. One factor for all gives it.
         means: Tables of means by group of the households concerned. The last one is given exactly.
-        tolerated: Part of the amount, in %, that a table can place in another group than the others do.
     """
 
     name: str
@@ -262,12 +266,9 @@ class Amount:
     total: str | None = None
     means: tuple[str, ...] = ()
     when: Condition = EVERYONE
-    tolerated: float = MOST_MISPLACED
-    why: Written | None = None
 
     def run(self, homes: Households) -> Step:
         homes.new(self.name)
-        homes.accept(self.tolerated, self.why)
         concerned = homes.concerned(self.when)
         factors = [homes.column(column)[concerned] for column in self.multiply]
         by = homes.number(self.by) if self.by else 1.0
@@ -315,7 +316,7 @@ class Amount:
         amounts, figures = rake(amounts, targets), []
         for table, target in zip(tables, targets, strict=True):
             gap = 100 * target.misplaced(amounts)
-            if gap > self.tolerated:
+            if gap > MOST_MISPLACED:
                 others = [in_both(one.name) for one in tables if one is not table] or [
                     homes.called(self.name)
                 ]
@@ -325,13 +326,7 @@ class Amount:
                         f"It contradicts {listed(others).en}: {moved.en} % of the amount is in another group",
                         f"Il contredit {listed(others).fr} : {moved.fr} % du montant change de groupe",
                     ),
-                    Text(
-                        "Check that they are about the same households, in the same year and unit. If the "
-                        "sources do differ, raise 'tolerated' in this step and say 'why'",
-                        "Vérifiez qu'ils parlent des mêmes ménages, de la même année, dans la même unité. Si "
-                        "les sources diffèrent vraiment, augmentez « tolerated » et dites pourquoi dans "
-                        "« why »",
-                    ),
+                    CHECK_THE_TABLES,
                 )
             label = Text(
                 f"% of the amount misplaced in {table.name}", f"% du montant mal placé dans {table.name}"

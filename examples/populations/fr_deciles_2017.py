@@ -68,7 +68,9 @@ def build(folder: Path = FOLDER) -> Build:
 
     # Motor fuel: litres bought by the average household, at the car fleet's mix.
     diesel_share = national["cars_diesel"] / (national["cars_diesel"] + national["cars_petrol"])
-    pump_price = diesel_share * national["price_diesel"] + (1 - diesel_share) * national["price_petrol"]
+    pump_price = (
+        diesel_share * national["price_diesel"] + (1 - diesel_share) * national["price_petrol"]
+    )
     litres = national["motor_fuel_spending"] / pump_price
     diesel = spread(litres * diesel_share, survey("motor_fuel_eur"))
     petrol = spread(litres * (1 - diesel_share), survey("motor_fuel_eur"))
@@ -77,10 +79,13 @@ def build(folder: Path = FOLDER) -> Build:
     # gas-to-electricity ratio is the one of the energy balance.
     ratio = national["gas_spending"] / national["electricity_spending"]
     joint, gas, power = (
-        sum(survey(column)) for column in ("joint_energy_bills_eur", "gas_eur", "electricity_eur")
+        sum(survey(column))
+        for column in ("joint_energy_bills_eur", "gas_eur", "electricity_eur")
     )
     gas_in_joint_bills = (ratio * (power + joint) - gas) / (joint * (1 + ratio))
-    gas_profile = [row["gas_eur"] + gas_in_joint_bills * row["joint_energy_bills_eur"] for row in tenths]
+    gas_profile = [
+        row["gas_eur"] + gas_in_joint_bills * row["joint_energy_bills_eur"] for row in tenths
+    ]
     gas_mwh = national["gas_consumption"] * 1e6 / households
     gas_m3 = gas_mwh * national["gas_net_per_gross_mwh"] * 1000 / national["gas_net_heat"]
 
@@ -89,7 +94,9 @@ def build(folder: Path = FOLDER) -> Build:
     oil_litres = oil_mj / national["heating_oil_net_heat"]
 
     # Income: standard of living x consumption units, scaled to the national mean.
-    units = [row["disposable_income_2011_keur"] / row["standard_of_living_2011_keur"] for row in tenths]
+    units = [
+        row["disposable_income_2011_keur"] / row["standard_of_living_2011_keur"] for row in tenths
+    ]
     mean_income = (
         national["mean_disposable_income"]
         * national["mean_standard_of_living_at_2017_prices"]
@@ -116,10 +123,14 @@ def build(folder: Path = FOLDER) -> Build:
     ]
 
     survey_gas_mwh = sum(gas_profile) / len(tenths) / national["price_gas"]
-    survey_oil_litres = sum(survey("heating_oil_eur")) / len(tenths) / national["price_heating_oil"]
+    survey_oil_litres = (
+        sum(survey("heating_oil_eur")) / len(tenths) / national["price_heating_oil"]
+    )
     survey_fuel = sum(survey("motor_fuel_eur")) / len(tenths) / national["motor_fuel_spending"]
     gas_price_per_m3 = (
-        national["price_gas"] * national["gas_net_heat"] / (national["gas_net_per_gross_mwh"] * 1000)
+        national["price_gas"]
+        * national["gas_net_heat"]
+        / (national["gas_net_per_gross_mwh"] * 1000)
     )
     transport, housing = national["elasticity_transport"], national["elasticity_housing"]
 
@@ -187,7 +198,9 @@ def build(folder: Path = FOLDER) -> Build:
             ),
             "source": Text.same("S14, page 3"),
             "scale": {
-                "energy_transport_fuel": round(national["tariff_factor_petrol"] / kg["transport_fuel"], 4),
+                "energy_transport_fuel": round(
+                    national["tariff_factor_petrol"] / kg["transport_fuel"], 4
+                ),
                 "energy_transport_diesel": round(
                     national["tariff_factor_diesel"] / kg["transport_diesel"], 4
                 ),
