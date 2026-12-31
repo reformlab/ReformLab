@@ -4,12 +4,15 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
 import reformlab.server.dependencies as deps
+from reformlab.server.routes.indicators import _about_vouchers
+from tests.server.test_results import RUN
 
 # Ten thousand households. Their vouchers, read by hand in the scale of 2025: 194, 176, 76 and 0 EUR
 _TABLE = """\
@@ -134,7 +137,8 @@ def test_what_each_policy_pays_to_households_is_told_apart(api: TestClient, tabl
         assert {name: data[name][0] for name in named} == pytest.approx(payments)
         assert data["spending"][0] == (pytest.approx(sum(payments.values())) if payments else None)
         # Compared with none of them, the State gains what it collects minus what it pays
-        assert data["budget"][0] == pytest.approx((data["revenue"][0] or 0) - sum(payments.values()), abs=0.01)
+        balance = (data["revenue"][0] or 0) - sum(payments.values())
+        assert data["budget"][0] == pytest.approx(balance, abs=0.01)
 
 
 def test_the_record_says_the_law_and_what_is_not_counted(api: TestClient, table: str) -> None:
@@ -254,6 +258,18 @@ def test_the_results_say_what_a_move_of_a_ceiling_is_worth(api: TestClient) -> N
     assert moved["en"].startswith("Energy voucher: a ceiling moved by less than 50 EUR")
     assert moved in api.get("/api/populations/fr-types-2019").json()["warnings"]
     assert [said(amount_1_1=300), said(ceiling_4=11_000)] == [None, None]  # no ceiling moves
+
+
+def test_a_ceiling_of_another_policy_says_nothing_of_the_vouchers() -> None:
+    recipe = {"energy_voucher": {"precision": "A move of less than 50 EUR means nothing."}}
+
+    def said(policy_type: str) -> Any:
+        changed = {"policy_type": policy_type, "parameters": {"changes": {"ceiling_rent": 500}}}
+        voucher = {"policy_type": "energy_voucher", "parameters": {"changes": {}}}
+        return _about_vouchers(recipe, replace(RUN, policies=[voucher, changed]))["precision"]
+
+    assert said("energy_voucher") == recipe["energy_voucher"]["precision"]
+    assert said("rent_aid") is None
 
 
 def test_a_ceiling_above_what_the_population_tells_apart_is_refused(api: TestClient, table: str) -> None:
