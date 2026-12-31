@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 import { formatExact } from "@/utils/formatters";
 import { columnLimits, inLines, isCrossed, numberOf, readCells } from "@/utils/read-table";
 import {
-  columnsOf, emptySource, guess, INCOME, type Inputs, isNumber, nameOf, type Role, summary, type TableRead, withTable, wordsOf, type WrittenSource,
+  emptySource, guess, INCOME, type Inputs, isNumber, known, nameOf, type Role, summary, type TableRead, withTable, wordsOf, type WrittenSource,
 } from "@/utils/written-population";
 
 const LINES_SHOWN = 8;
@@ -195,7 +195,7 @@ function RoleSelect({ heading, cells, role, inputs, columns, onChange }: {
   const { description } = inputs;
   const words = [...new Set(cells)];
   const name = (column: string) => nameOf(description, column, columns);
-  const given = [...new Set(columnsOf(description))];
+  const given = [...new Set(known(inputs))];
   const isAmount = (column: string) => column !== INCOME && isNumber(inputs, column) && wordsOf(inputs, column).length === 0 && !columns.some((one) => one.name === column);
   const amounts = [INCOME, ...given.filter(isAmount)];
   const numbers = words.some((word) => numberOf(word) !== null);
@@ -222,10 +222,10 @@ function RoleSelect({ heading, cells, role, inputs, columns, onChange }: {
     },
   ];
   // A role that the file has already, such as the mean of an amount of the user
-  const known = options.some(({ roles }) => roles.some(([one]) => one === role)) || role === "skip";
+  const listed = options.some(({ roles }) => roles.some(([one]) => one === role)) || role === "skip";
   return (
     <Select aria-label={t.maker.roles.what(heading)} className="h-7 w-56 px-1 text-xs font-normal" value={role} onChange={(event) => { onChange(event.target.value as Role); }}>
-      {known ? null : <option value={role}>{role.startsWith("mean:") ? t.maker.roles.mean(name(role.slice(5))) : role}</option>}
+      {listed ? null : <option value={role}>{role.startsWith("mean:") ? t.maker.roles.mean(name(role.slice(5))) : role}</option>}
       {options.filter(({ roles }) => roles.length > 0).map(({ title, roles }) => (
         <optgroup key={title} label={title}>{roles.map(([one, label]) => <option key={one} value={one}>{label}</option>)}</optgroup>
       ))}

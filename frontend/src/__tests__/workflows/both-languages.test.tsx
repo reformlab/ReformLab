@@ -12,6 +12,7 @@ import { AppProvider } from "@/contexts/AppContext";
 import type { Language } from "@/language";
 import { en } from "@/language/en";
 import aidAnswers from "../fixtures/aid-answers.json";
+import makingAnswers from "../fixtures/making-answers.json";
 import reformAnswers from "../fixtures/reform-answers.json";
 import answers from "../fixtures/server-answers.json";
 import voucherAnswers from "../fixtures/voucher-answers.json";
@@ -120,6 +121,25 @@ const PAGES: Record<string, () => Promise<unknown>> = {
     await PAGES["the populations"]();
     await click(en.populations.upload);
     await screen.findAllByText(en.upload.required);
+  },
+  "where to start a population from": async () => {
+    answer(makingAnswers);
+    await openApp("#population/new");
+    await screen.findByText(en.maker.intro);
+  },
+  "a population that is made": async () => {
+    await PAGES["where to start a population from"]();
+    await click(en.maker.start.exampleButton);
+    await screen.findByRole("button", { name: en.maker.keep });
+    openAll();
+  },
+  "a population with everything missing": async () => {
+    await PAGES["where to start a population from"]();
+    await click(en.maker.start.tablesButton);
+  },
+  "the window for one of its tables": async () => {
+    await PAGES["a population that is made"]();
+    await click(en.maker.changeTable("heating.csv"));
   },
   "the rows of a population": tab(en.populations.table, /^Showing/),
   "the figures of its columns": tab(en.populations.profile, en.profile.percentiles),
