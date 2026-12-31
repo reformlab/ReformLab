@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import re
 import tomllib
 from pathlib import Path
 
@@ -100,6 +101,20 @@ def test_what_starts_by_itself_has_no_means_to_publish() -> None:
             text = yaml.dump(job)
             assert "permissions" not in job, f"{path.name}: {name}"
             assert "secrets" not in text and "github.token" not in text, f"{path.name}: {name}"
+
+
+def test_what_each_push_leaves_out_runs_each_night() -> None:
+    """Only the downloads are left to ``check.sh full``: they depend on the sites of others."""
+    left_out = set(re.findall(r"not (\w+)", _load_pyproject()["tool"]["pytest"]["ini_options"]["addopts"]))
+    workflow = yaml.safe_load((CI_WORKFLOW_PATH.parent / "slow-tests.yml").read_text(encoding="utf-8"))
+    triggers = workflow[True]  # YAML reads the word "on" as true
+    asked = " ".join(workflow["jobs"]["slow"]["strategy"]["matrix"]["tests"])
+
+    assert left_out == {"integration", "scale", "nightly", "network"}
+    assert all(name in asked for name in left_out - {"network"})
+    assert "schedule" in triggers
+    # An out-of-date answer recorded for the screen breaks a test with the real OpenFisca, and no other
+    assert {"src/**", "frontend/src/__tests__/fixtures/**"} <= set(triggers["pull_request"]["paths"])
 
 
 def test_the_weekly_control_of_the_sources_fails_when_the_script_does() -> None:

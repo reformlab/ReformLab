@@ -4,11 +4,13 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.acceptance.test_screen_answers import FIXTURES, check_recorded_answers
 from tests.assistant import ask
 
 pytestmark = pytest.mark.usefixtures("api")
@@ -57,6 +59,23 @@ def test_an_older_disabled_person_does_not_receive_two_minimum_incomes_in_full(a
     assert described["housing_aid"] == [13, 308]  # the aid only falls with the rent without the AAH
 
 
+def test_a_disabled_pensioner_who_works_has_the_range_of_the_two_readings_of_the_law(api: TestClient) -> None:
+    """Articles R. 532-3, R. 821-4 and D. 821-9: by hand in ``tests/computation/test_example_families.py``."""
+    worker = {"age": 62, "disabled": True, "pension": 600, "wage": 900}
+    family = {"adults": [worker], "home": "lodged"}
+    found = api.post("/api/families", json={"families": [family]}).json()
+    assert found["described"]["disability_aid"] == [435.07]
+    (said,) = found["remarks"]
+    assert "327.07 to 435.07 EUR a month. It is not checked with a pension and a wage" in said["en"]
+    assert "disability_aid" in found["not_compared"][0]["lines"]
+
+
+def test_the_screen_is_tested_on_what_the_server_answers(api: TestClient) -> None:
+    """The request is what the screen sends: see ``frontend/src/__tests__/workflows/example-families.test.tsx``."""
+    sent = json.loads((FIXTURES / "families-request.json").read_text(encoding="utf-8"))
+    check_recorded_answers(api, "families-answers.json", sent=sent)
+
+
 def test_the_assistant_reads_the_figures_of_the_screen(api: TestClient) -> None:
     form = api.get("/api/families").json()
     asked = ask("example_families")
@@ -90,7 +109,8 @@ def test_the_assistant_reads_the_figures_of_the_screen(api: TestClient) -> None:
 def test_the_answer_says_what_was_never_compared_and_asks_about_a_yearly_wage() -> None:
     parents = {"adults": [{"wage": 1867.02}, {"wage": 22400}], "rent": 700}
     answer = ask("example_families", families=[parents])
-    assert answer["not_verified"][0]["because"] == ["two wages", "a wage above the minimum wage"]
+    high = "a wage above 3,400 EUR"
+    assert answer["not_verified"][0]["because"] == ["two wages", "a wage above the minimum wage", high]
     assert {"net_wages", "activity_bonus", "income_tax"} < set(answer["not_verified"][0]["lines"])
     assert answer["remarks"][0].startswith("Family 1: is 22,400 EUR the income of a month?")
 

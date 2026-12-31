@@ -49,7 +49,7 @@ def test_shares_that_households_cannot_reach_are_refused(values: np.ndarray) -> 
         limited[able:, 3] = _NEVER
         with pytest.raises(ValueError, match="can enough households take each option"):
             calibrate(limited, weights, observed)
-    with pytest.raises(ValueError, match="add up to 1"):
+    with pytest.raises(ValueError, match="add up to 100%"):
         calibrate(values, weights, observed / 2)
 
 

@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+import pyarrow as pa
 import pytest
 from openfisca_france import FranceTaxBenefitSystem
 
@@ -26,7 +27,7 @@ from reformlab.computation.example_families import (
     points_of,
     with_value,
 )
-from reformlab.computation.example_family_notes import not_compared, remarks
+from reformlab.computation.example_family_notes import not_compared, ranges_of_disability_aid, remarks
 from reformlab.computation.openfisca_corrections import corrected
 from reformlab.templates.benefits import LINES, MONTH, benefit_parameters, monthly_minimum_wage, new_values
 from reformlab.templates.exceptions import PolicyError
@@ -150,6 +151,16 @@ def test_what_looks_like_a_mistake_is_said() -> None:
     assert remarks([], both) == remarks([], {"old_age_amount_one": 12_000}) == []
 
 
+def test_the_range_of_the_disability_aid_is_said_with_its_reason() -> None:
+    before = {"disability_aid": [1041.59, 435.07], "disability_aid_lowest": [1041.59, 327.07]}
+    (said,) = ranges_of_disability_aid(pa.table(before))
+    assert said.en.startswith("Family 2: the disability allowance is 327.07 to 435.07 EUR a month. It is not")
+    assert said.fr.startswith("Famille 2 : l'AAH est de 327,07 à 435,07 € par mois. Elle n'est pas vérifiée")
+    after = {"disability_aid_after": [1041.59, 535.07], "disability_aid_lowest_after": [1041.59, 427.07]}
+    (said,) = ranges_of_disability_aid(pa.table(before | after))
+    assert "327.07 to 435.07, then after the change 427.07 to 535.07 EUR" in said.en
+
+
 def test_what_can_be_changed_has_its_value_its_text_and_both_languages() -> None:
     offered = benefit_parameters()
 
@@ -226,11 +237,7 @@ def test_the_lines_add_up_and_the_same_values_change_nothing(france: Any) -> Non
     assert curve is not None
     for table in (described, curve):
         columns = {name: np.array(table[name], dtype=float) for name in table.column_names}
-        lines = [
-            name
-            for name in columns
-            if f"{name}_after" in columns and name not in ("disposable_income", "kept")
-        ]
+        lines = [name for name in columns if f"{name}_after" in columns and name in LINES]
         assert len(lines) == 13
         signs = [-1 if name == "income_tax" else 1 for name in lines]
         total = sum(sign * columns[name] for sign, name in zip(signs, lines, strict=True))
@@ -272,6 +279,10 @@ def _disabled(age: int = 40, pension: float = 0) -> Adult:
     return Adult(age, 0, pension, disabled=True)
 
 
+def _lodged_and_disabled(wage: float, pension: float = 0, *children: int) -> Family:
+    return Family((Adult(62, wage, pension, disabled=True),), children, "lodged")
+
+
 _OLDER = (4, 6, 16)
 #: Two rights that the law does not add in full, or an exception to a rule: by hand, from the text of law in
 #: force in November 2026. The AAH is 1,041.59 a month, the Aspa 1,043.59 for one and 1,620.18 for two.
@@ -288,6 +299,32 @@ _BY_LAW: dict[str, tuple[Family, dict[str, float]]] = {
     # the income of the partner does not count
     "pension and AAH, partner with a wage": (
         _aged(_disabled(62, 500), Adult(50, 3000)), {"old_age_minimum": 0, "disability_aid": 541.59},
+    ),
+    # Its ceiling, 1,041.59 and half as much for a child, less the wage that is taxed. That is 82.009 % of the
+    # gross wage, less 10 % and at least 509 a year (R. 532-3), less 80 % of it up to 30 % of the minimum wage
+    # and 40 % above (D. 821-9)
+    "AAH and 500": (_lodged_and_disabled(500), {"disability_aid": 968.06}),
+    "AAH and 900": (_lodged_and_disabled(900), {"disability_aid": 867.07}),
+    "AAH and 1,500": (_lodged_and_disabled(1500), {"disability_aid": 601.36}),
+    "AAH and 2,350": (_lodged_and_disabled(2350), {"disability_aid": 224.94}),
+    "AAH and 2,600": (_lodged_and_disabled(2600), {"disability_aid": 114.23}),
+    "AAH, 1,500 and a child": (_lodged_and_disabled(1500, 0, 8), {"disability_aid": 1041.59}),
+    "AAH, 2,350 and a child": (_lodged_and_disabled(2350, 0, 8), {"disability_aid": 745.74}),
+    "AAH, 2,600 and a child": (_lodged_and_disabled(2600, 0, 8), {"disability_aid": 635.03}),
+    "AAH, 3,500 and a child": (_lodged_and_disabled(3500, 0, 8), {"disability_aid": 236.46}),
+    # With a pension, less 10 % and at least 454 a year, then 20 % (R. 821-4). Not certain for a retirement
+    # pension: the lowest amount counts these 20 %
+    "AAH, 500 and a pension": (
+        _lodged_and_disabled(500, 600), {"disability_aid": 441.59, "disability_aid_lowest": 428.06},
+    ),
+    "AAH, 900 and a pension": (
+        _lodged_and_disabled(900, 600), {"disability_aid": 435.07, "disability_aid_lowest": 327.07},
+    ),
+    "AAH, 1,500 and a pension": (
+        _lodged_and_disabled(1500, 600), {"disability_aid": 169.36, "disability_aid_lowest": 61.36},
+    ),
+    "AAH, 2,600, a pension and a child": (
+        _lodged_and_disabled(2600, 600, 8), {"disability_aid": 203.03, "disability_aid_lowest": 95.03},
     ),
     # D. 815-1: a couple that receives the Aspa for two receives half of it each, 810.09
     "Aspa for two and AAH": (
@@ -319,6 +356,9 @@ _BY_LAW: dict[str, tuple[Family, dict[str, float]]] = {
     "child of 2": (_lodged(0, 0, children=(2,)), {"young_child": 198.16, "school_start": 0}),
     "child of 3": (_lodged(0, 0, children=(3,)), {"young_child": 0, "school_start": 0}),
     "children of 10 and 19": (_lodged(0, 0, children=(10, 19)), {"family_allowances": 152.25}),
+    # L. 521-3: of two children, only the older gives no increase from 14 on, 16 % of 478.16, less CRDS
+    "twins of 15": (_lodged(0, 0, children=(15, 15)), {"family_allowances": 228.37}),
+    "children of 13 and 15": (_lodged(0, 0, children=(13, 15)), {"family_allowances": 152.25}),
     # R. 543-2: by the age reached in the year. 89.72 %, 94.67 % and 97.95 % of 478.16, less CRDS, by twelve
     "child of 5": (_lodged(0, 0, children=(5,)), {"school_start": 0}),
     "child of 6": (_lodged(0, 0, children=(6,)), {"school_start": 35.57}),

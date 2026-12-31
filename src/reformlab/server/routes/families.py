@@ -8,7 +8,12 @@ import pyarrow as pa
 import pyarrow.compute as pc
 from fastapi import APIRouter, Depends
 
-from reformlab.computation.example_family_notes import LIMITS, not_compared, remarks
+from reformlab.computation.example_family_notes import (
+    LIMITS,
+    not_compared,
+    ranges_of_disability_aid,
+    remarks,
+)
 from reformlab.computation.openfisca_api_adapter import OpenFiscaApiAdapter
 from reformlab.server.dependencies import get_openfisca
 from reformlab.server.models import (
@@ -46,7 +51,7 @@ def compute_families(
         described=_to_the_cent(described),
         curve=None if curve is None else _to_the_cent(curve),
         not_compared=[not_compared(family) for family in body.families],
-        remarks=remarks(body.families, body.changes),
+        remarks=[*remarks(body.families, body.changes), *ranges_of_disability_aid(described)],
         computed_by=adapter.version(),
     )
 

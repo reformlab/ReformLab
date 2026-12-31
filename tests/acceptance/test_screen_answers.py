@@ -17,6 +17,7 @@ import os
 from pathlib import Path
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
 FIXTURES = Path(__file__).resolve().parents[2] / "frontend/src/__tests__/fixtures"
@@ -34,15 +35,15 @@ def _form(answer: Any) -> Any:
     return "number" if isinstance(answer, float) else type(answer).__name__.replace("int", "number")
 
 
-def check_recorded_answers(api: TestClient, name: str, run: str) -> None:
-    """Ask the requests of a file again, about this run, and compare the form of the answers."""
+def check_recorded_answers(api: TestClient, name: str, run: str = _RUN_ID, sent: Any = None) -> None:
+    """Ask the requests of a file again, about this run or with what is sent, and compare the answers' form."""
     file = FIXTURES / name
     recorded = json.loads(file.read_text(encoding="utf-8"))
     answers = {}
     for request in recorded:
         method, address, *asked = request.split(" ", 2)
         about_run = {"run_id": run, **(json.loads(asked[0]) if asked else {})}
-        body = {"json": about_run} if method == "POST" else {}
+        body = {"json": sent or about_run} if method == "POST" else {}
         answer = api.request(method, address.replace(_RUN_ID, run), **body)
         assert answer.status_code == 200, (request, answer.text)
         answers[request] = json.loads(answer.text.replace(run, _RUN_ID))
@@ -79,13 +80,14 @@ def test_the_screen_is_tested_on_what_the_server_answers(api: TestClient) -> Non
     check_recorded_answers(api, "server-answers.json", run)
 
 
-def test_the_screen_is_tested_on_what_the_server_answers_of_an_energy_voucher(api: TestClient) -> None:
-    """The run is what the screen sends: see ``energy-voucher.test.tsx``."""
-    sent = json.loads((FIXTURES / "voucher-run.json").read_text(encoding="utf-8"))
+@pytest.mark.parametrize("policy", ["voucher", "aid"])
+def test_the_screen_is_tested_on_what_the_server_answers_of(api: TestClient, policy: str) -> None:
+    """The run is what the screen sends: see ``energy-voucher`` and ``aid-for-a-purchase.test.tsx``."""
+    sent = json.loads((FIXTURES / f"{policy}-run.json").read_text(encoding="utf-8"))
 
     answer = api.post("/api/runs", json=sent)
 
-    check_recorded_answers(api, "voucher-answers.json", answer.json()["run_id"])
+    check_recorded_answers(api, f"{policy}-answers.json", answer.json()["run_id"])
 
 
 def test_the_screen_is_tested_on_a_tax_paid_back_with_and_without_an_energy_voucher(api: TestClient) -> None:

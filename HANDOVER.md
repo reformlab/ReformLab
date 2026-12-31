@@ -23,17 +23,17 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 8 bis | L'écran en français et en anglais, avec un bouton | Fait |
 | 9 | Une réforme fiscale hors environnement, pour valider la plateforme | Fait |
 | 10 | Chèque énergie, seul ou avec une taxe carbone | Fait, avec une barre par loi remplacée dans le budget de l'État |
-| 10 bis | Un seul cadre de décision : options, barrières, préférences | Moteur fait, avec l'aide à un achat comme politique et qui la reçoit. En cours : l'écran, où l'ancienne case reste en attendant |
-| 10 ter | Fabriquer des ménages synthétiques à partir de tableaux agrégés | Chaîne, page d'aide et `fr-types-2019` refaite (200 000 ménages) : fait. En cours : la France détaillée, script seulement. Reste : la fabriquer depuis l'écran |
+| 10 bis | Un seul cadre de décision : options, barrières, préférences | Moteur et aide à un achat : faits. Écran (écrire une décision, lui donner une aide, lire qui la reçoit) : fini, troisième lecture du juge |
+| 10 ter | Fabriquer des ménages synthétiques à partir de tableaux agrégés | Chaîne, page d'aide et `fr-types-2019` refaite (200 000 ménages) : fait. En cours : la France détaillée, script seulement, et la fabrication depuis l'écran, qui modifie la même description que la ligne de commande |
 | 10 quater | Plusieurs graphiques clairs pour un même résultat | Fait : sept vues, acceptées par le juge |
 | 10 quinquies | Serveur MCP, pour essayer beaucoup de combinaisons | Fait |
-| 11 | Aide à l'achat d'une voiture | Acceptée par le juge, puis recalculée sur la nouvelle population : 143 M€ par an pour l'État au lieu de 122, pour 3 000 € sous le plafond. À relire, puis à intégrer |
+| 11 | Aide à l'achat d'une voiture | Fait, acceptée par le juge : 143 M€ par an pour l'État, pour 3 000 € sous le plafond (non vérifié : pas de chiffrage officiel) |
 | 11 bis | Malus automobile | À modéliser sans attendre les données (décision 13), par le lot 18. Pour des chiffres français : le service de l'Agence européenne pour l'environnement était en panne les 30 et 31 décembre 2026. À réessayer |
 | 12 | Aide au chauffage. L'État ne paie plus les pompes à chaleur par MaPrimeRénov' depuis le 10 décembre 2026 : les certificats des fournisseurs d'énergie les remplacent | Conçu (`design/lot-12.md`), pas codé. Dans l'essai, trois contrôles sur cinq échouent, dont le nombre de pompes, 57 % trop bas. À refaire sur la France détaillée avant de l'ouvrir. Brouillon : branche `claude/wip-lot-12` |
-| 13 | Une population avec personnes, familles et foyers fiscaux | Table des familles refusée au premier tour pour un chiffre de l'INSEE mal lu (la table est saine), en correction ; sa publication est à décider par Lucas |
-| 14 | Prestations familiales | Juge et tolérances fixés avant le calcul (`design/lot-13.md`), à coder après le 13 |
-| 15 | Aides au logement | Étudié (`design/lot-15.md`) : à tenter quand la population a tous les ménages, le statut du logement et assez de ménages pauvres |
-| 16 | RSA, puis prime d'activité | Étudié (`design/lot-15.md`) : les données ouvertes ne suffisent pas pour un total. À la place, le lot 17 |
+| 13 | Une population avec personnes, familles et foyers fiscaux | Script seulement : `fr-families-2019` n'est pas publiée (décision de Lucas). S'intègre avec le 14, en un seul commit, car les premiers commits de l'agent contiennent la table |
+| 14 | Prestations familiales | Calcul fait. Quatre dépenses sont de 10 à 29 % sous celles de la Cnaf en 2019 : ouvertes quand même, écart écrit une fois à côté du résultat (décision 13). En cours de finition |
+| 15 | Aides au logement | Étudié (`design/lot-15.md`). Avec le RSA et la prime d'activité, dans un seul type « ressources minimales », après le 14 et le 17 |
+| 16 | RSA, puis prime d'activité | Étudié (`design/lot-15.md`). Avec le 15 ; l'écart aux chiffres officiels sera affiché. Une famille à la fois : lot 17 |
 | 17 | Familles types : l'utilisateur décrit une famille et lit ses droits avant et après une réforme, pour toutes les prestations d'OpenFisca. Aucune population à fabriquer | Conçu (`design/lot-17.md`), en cours : le calcul, puis l'écran |
 | 18 | **Aide ciblée générale** : qui, combien, quand, sur n'importe quelle colonne ; à recevoir ou à payer, chaque année ou à l'achat. Remplace subvention, remise, bonus-malus, malus et aide à la précarité, encore refusés | **Prioritaire**, en cours |
 
@@ -65,6 +65,7 @@ Prises le 30 décembre 2026. Elles ne sont plus à redemander.
     - ne sont refusés que les calculs impossibles : une colonne absente, des règles qui se contredisent, un nombre qui n'a pas de sens. Le refus dit quoi ajouter ;
     - remplace la règle fixée au lot 13 (« une prestation hors tolérance reste refusée ») et l'attente de données pour les lots 11 bis et 12.
 14. **Les années s'enchaînent** (Lucas, 31 décembre 2026) : les ménages investissent, la population change en N+1, on doit le voir, puis on recommence en N+2. L'utilisateur choisit le pas (tous les ans, tous les 5 ans…). La mémoire est un critère à part entière : plusieurs décisions, 200 000 ménages et des dizaines d'années doivent tenir sur un petit serveur. État ce jour-là : l'enchaînement annuel marche ; il manque le choix du pas, ce que possède chaque ménage chaque année dans les résultats détaillés (seulement des parts, pour le pays et par dixième), et la mémoire (voitures et panneaux ensemble : plus de 10 Go avec la fourchette, 1,4 Go sans). Revenus et nombre de ménages ne bougent pas d'une année à l'autre : à voir après.
+15. **Rythme des tests** (Lucas, 31 décembre 2026 : « ok pour le nouveau rythme de tests, sans rien supprimer »). Pendant l'écriture : les tests des fichiers modifiés. À la fin d'un lot : la suite complète, une fois, sur GitHub. Chaque nuit, et dans chaque pull request qui change le code ou les données : le vrai OpenFisca, les grandes populations et `fr-types-2019` refaite depuis ses tableaux (`slow-tests.yml`). Rien n'entre dans `master` sans la suite complète et ces tests lents au vert. La France détaillée ne se refait qu'à la main : ses fichiers publics ne se téléchargent pas par programme. Mesuré ce jour-là sur GitHub : dix tests sur 1 200 prennent 7 minutes de calcul sur les 16 de la suite, répartis sur deux processus. À essayer quand les voitures tiendront dans moins de 1 Go : quatre processus.
 
 Plus anciennes :
 
@@ -80,10 +81,10 @@ L'agent décide seul de tout ce qui est réversible et le note ici. Il ne s'arr�
 1. Lire `CLAUDE.md`, puis ce fichier. Prendre le premier lot qui n'est pas fait.
 2. Partir de `master` à jour. Si le lot est gros, le couper en pull requests qui passent chacune les tests.
 3. Écrire d'abord le test qui prouve le « Fini quand » du lot, sans mock. Puis coder.
-4. Lancer `bash .claude/check.sh`. Si une réponse du serveur ou l'impôt change, lancer aussi les tests avec le vrai OpenFisca (`-m integration tests/computation`, un processus par test) : ni `check.sh` ni GitHub ne les lancent, et une réponse enregistrée périmée est passée inaperçue ainsi. Pousser après chaque commit : la machine cloud est effacée à la fin.
+4. Pendant l'écriture, lancer les tests des fichiers modifiés. À la fin du lot, la suite complète une fois : pousser, et GitHub la lance (ou `bash .claude/check.sh` ici). Une réponse enregistrée périmée ne se voit qu'avec le vrai OpenFisca : `slow-tests.yml` le lance dans chaque pull request qui change le code. Pousser après chaque commit : la machine cloud est effacée à la fin.
 5. Faire juger par un agent neuf (règles ci-dessous). Corriger, rejuger. Après trois refus : laisser la branche poussée sans la fusionner, noter ici ce qui bloque par une pull request séparée, et passer au lot suivant.
 6. Ouvrir la pull request, avec le verdict du juge dans sa description et le tableau des lots à jour dans ses fichiers. `gh pr` est refusé dans le cloud : passer par `gh api repos/reformlab/ReformLab/pulls`.
-7. Avant de fusionner : `check`, `frontend` et `images` verts sur GitHub, verdict « accepté », et aucun `push` parmi les déclencheurs de `deploy.yml` et `docs.yml` sur la branche. Sinon, fusionner mettrait en ligne. `tests/test_ci_quality_gates.py` le contrôle pour tous les workflows.
+7. Avant de fusionner : `check`, `frontend`, `images` et les deux `slow` verts sur GitHub (les `slow` ne partent pas quand seuls des textes changent ; GitHub n'exige que `check` et `frontend`, le reste est à vérifier par celui qui fusionne), verdict « accepté », et aucun `push` parmi les déclencheurs de `deploy.yml` et `docs.yml` sur la branche. Sinon, fusionner mettrait en ligne. `tests/test_ci_quality_gates.py` le contrôle pour tous les workflows.
 
 ### Travail en autonomie du 30 au 31 décembre 2026
 
@@ -109,6 +110,10 @@ Un travail bloqué : écrire ici pourquoi, puis passer à un autre de la liste.
 Le travail en cours de chaque agent est sauvegardé toutes les 20 minutes dans une branche `claude/wip-…` (accord de Lucas). Elles se fusionnent dans la branche de travail quand leur lot est fini. Le cloud n'a pas le droit de supprimer une branche (refus 403) : celles qui ne servent plus se suppriment depuis l'ordinateur de Lucas, comme le dit `design/clean-branches.md`. Aucun fichier de données tiré de `fr-households-2019`, même en moyennes, ne part dans le dépôt : ni commit, ni sauvegarde. Ne pas en ouvrir de pull request vers `master`.
 
 **`fr-families-2019` n'est pas publiée : script seulement** (Lucas, 31 décembre 2026). Chaque ligne suit une famille du fichier du recensement de l'INSEE, avec un revenu fabriqué ; d'après le juge, 12 777 lignes sur 100 000 ne correspondent qu'à une seule famille de ce fichier, et on pourrait prendre le revenu inventé pour le vrai. Même règle que `fr-households-2019` : aucune table, ni extrait, ni moyenne, dans un commit ou une sauvegarde. La sauvegarde automatique l'avait envoyée par erreur le 31 décembre à 02:24 dans la branche publique `claude/wip-lot-13` : Lucas l'a supprimée le jour même. La table reste dans les premiers commits de la branche locale du lot 13. **Ce lot s'intègre donc en un seul commit** (`git merge --squash`), jamais avec son historique ; ses sauvegardes vont dans `claude/wip-families`.
+
+**Ordre des fusions** (essayé le 31 décembre 2026 : plus de onze fichiers en conflit sinon) : écran des décisions, puis mémoire et années (`investment/`), puis aide ciblée (lot 18), puis prestations familiales. Les familles types et la France détaillée entrent quand elles sont prêtes.
+
+**Une simulation faite par une version antérieure doit être relancée.** Quand ce qu'une simulation garde change de forme, augmenter `VERSION` dans `server/result_store.py` : l'écran le dit alors à l'utilisateur au lieu de lire de travers.
 
 ### Le juge
 
@@ -320,6 +325,11 @@ Code, une demande par étape :
 2. Le chauffage des maisons à quatre options (gaz, pompe à chaleur, bois, électrique), avec le frein du bailleur. L'effet publié de la taxe change alors : c'est dit dans la demande.
 3. Une décision écrite par l'utilisateur, par fichier puis à l'écran, et les probabilités avant et après par groupe.
 4. Le toit et les murs (lot 12), la voiture selon le logement (lot 11).
+
+Reste à faire dans le moteur, après la fusion de la mémoire (`investment/`) :
+
+- Depuis Python ou l'assistant, deux décisions sur le même achat comptent toutes les deux. À l'écran, la copie remplace l'original. Le dire dans la réponse, ou le refuser quand elles remplissent la même colonne.
+- Un seuil sur une énergie qu'un choix précédent a changée donne un chiffre faux, sans le dire (2 001 pompes à chaleur au lieu de 1 767 dans le cas testé). Aucune décision livrée n'en a. Correction en cours.
 
 Choix faits en l'absence de Lucas, à revoir s'il le souhaite : 19 % des ménages ne connaissent pas l'aide par défaut, avec 54 % à l'autre bout de la fourchette (deux questions de la même enquête) ; l'étape 2 est séparée de l'étape 1.
 
