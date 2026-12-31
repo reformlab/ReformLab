@@ -50,9 +50,10 @@ from reformlab.investment.decision import (
 )
 from reformlab.investment.situations import Situations, about, joined
 from reformlab.population.table import columns_by_name
-from reformlab.text import Text, in_both, listed, number
+from reformlab.text import Refusal, Text, in_both, listed, number
 
 _FEW = 20  # values of a column that a refusal can list
+_MOST_SITUATIONS = 3_000_000  # they take about 2.4 GB, and 10 s for each year and each path
 # EUR per unit of energy, for each energy column and each household
 Prices = Mapping[str, np.ndarray]
 # An amount of each household, for each payer and option (its position)
@@ -409,7 +410,10 @@ class Model:
                 self._check_energy(option, parts[-1])
             now.taken.append(self._taken(decision, way, rows, chances, now.policies))
         parts.append(rows.with_chance(as_before))
-        return joined(parts).merged(self._told_apart)
+        found = joined(parts).merged(self._told_apart)
+        if len(found) > _MOST_SITUATIONS:
+            raise _too_many_situations(len(found), len(self.weight), now.year)
+        return found
 
     def _taken(
         self, decision: Decision, way: Way, rows: Situations, chances: np.ndarray, policies: Policies | None
@@ -580,6 +584,28 @@ def _nobody_decides(decision: Decision, households: Situations) -> ValueError:
         + "; ".join(text.en for text in held),
         "Personne ne décide la première année : aucun ménage ne remplit « who », ou « rate » est nul. "
         + " ; ".join(text.fr for text in held),
+    )
+
+
+def _too_many_situations(count: int, households: int, year: int | None) -> Refusal:
+    """Say why a run stops: a choice that can be made again multiplies what a household may own and burn."""
+    found, most, each = number(count), number(_MOST_SITUATIONS), number(count / households, ".0f")
+    when = Text(f"In {year}", f"En {year}") if year else Text("At the start", "Au départ")
+    return Refusal(
+        Text("This run would be too large", "Cette simulation serait trop lourde"),
+        Text(
+            f"{when.en}, choices split households between {found.en} situations, by what they own and burn: "
+            f"{each.en} for each kind of household. A run can follow {most.en}, and each year adds some",
+            f"{when.fr}, les choix répartissent les ménages entre {found.fr} situations, selon ce qu'ils "
+            f"possèdent et consomment : {each.fr} par type de ménage. Une simulation peut en suivre "
+            f"{most.fr}, et chaque année en ajoute",
+        ),
+        Text(
+            "Simulate fewer years, or let each option that changes an energy be taken once, with 'sets' and "
+            "'who': taken again, it leaves another amount each time",
+            "Simulez moins d'années, ou faites que chaque option qui change une énergie ne se prenne qu'une "
+            "fois, avec « sets » et « who » : reprise, elle laisse à chaque fois une autre quantité",
+        ),
     )
 
 
