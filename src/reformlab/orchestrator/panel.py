@@ -27,12 +27,14 @@ from reformlab.text import Text, number
 # A column of the population with more values than this makes groups that nobody can read.
 MAX_VALUES = 50
 
-# What a run computes or adds up, in the table of households, in the one of groups or in its effects.
+# What a run computes or adds up, in the table of households, in the one of groups or in its views.
 _NAMES_OF_THE_RUN = {
     "year", "decile", "rows", "households", "winners", "losers", "gains", "losses",
     ENTITLED, "entitled", "disposable_income", CURRENT_LAW_INCOME, "mean_income", "mean_effect",
-    "total_effect", "mean_gain", "mean_loss", "revenue", "spending", "budget",
-    *(name for one in POLICIES.values() for name in (one.collects, one.gives) if name),
+    "mean_gain", "mean_loss", "revenue", "spending", "budget",
+    "share_of_income", "unchanged", "effect", "sorted_by", "band", "from", "to", "share",
+    *(one.collects for one in POLICIES.values() if one.collects),
+    *(one.gives.column for one in POLICIES.values() if one.gives), *(f"paid_{type_}" for type_ in POLICIES),
 }  # fmt: skip
 
 # What the usual columns mean. Of another one, the screen can only show the name.
@@ -48,9 +50,7 @@ _MEANINGS = {
     "commune_density": Text("How dense the municipality is", "Densité de la commune"),
     "main_car_energy": Text("Fuel of the main car", "Énergie de la voiture principale"),
     "main_car_acquired": Text("Year when the main car was bought", "Année d'achat de la voiture principale"),
-    "income_decile": Text(
-        "Tenth of households in the source of the data", "Dixième de ménages dans la source des données"
-    ),
+    "income_decile": Text("Tenth given by the source of the data", "Dixième donné par la source des données"),
     "region": Text("Region", "Région"),
     "region_code": Text("Region", "Région"),
     "department": Text("Department", "Département"),

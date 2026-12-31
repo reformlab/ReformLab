@@ -2363,6 +2363,7 @@
       "fr": "Chèque énergie : déplacer un plafond de moins de 50 € par unité ne veut rien dire ici. Par rapport à une table quatre fois plus grande, l'effet d'un déplacement de 50 à 250 € est juste à 3 000 ménages et 0,3 million d'euros près. C'est la précision du calcul seul : avec une autre façon raisonnable de répartir les revenus entre les déciles publiés, les mêmes déplacements concernent de 1 % de ménages en plus à 6 % en moins. Cette erreur s'ajoute à la fourchette."
     }
   },
+  "averages": false,
   "output": {
     "file": "data.parquet",
     "sha256": "c3966bbb1e15839aa4d6902c1062ba3f00df1e840a9a96cb456cad47154e5f4c",

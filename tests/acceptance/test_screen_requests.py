@@ -110,9 +110,26 @@ def test_the_example_shows_who_gains_and_who_loses(api: TestClient) -> None:
     # Low incomes gain and high incomes lose: what the text of the example says on screen
     assert all(effect > 0 for effect in tenths[:4]) and all(effect < 0 for effect in tenths[4:])
     assert tenths[0] == pytest.approx(91, abs=1)
-    # The State gives back exactly what the extra tax brings in
-    assert everyone == pytest.approx(0, abs=0.01)
-    assert effects["budget"] == pytest.approx([0] * len(effects["budget"]), abs=1)
+    # The State gives back exactly what the extra tax brings in: no year has a mean effect, to the last digit
+    assert everyone == 0 and set(effects["budget"]) == {0}
+
+    def view(name: str, by: list[str]) -> dict[str, Any]:
+        response = api.post("/api/views", json={"run_id": run_id, "view": name, "by": by, "year": 2026})
+        return dict(response.json())
+
+    by_year = view("means", ["year"])["data"]
+    assert by_year["mean_effect"] == by_year["share_of_income"] == [0] * 5
+    # In billions of euros: 10.75 paid, 5.96 given back, 4.79 that households already pay today
+    state = view("budget", [])["data"]
+    parts = [state[name][0] / 1e9 for name in ("received", "paid_carbon_tax", "replaced", "change")]
+    assert parts == pytest.approx([10.75, -5.96, -4.79, 0], abs=0.01) and abs(sum(parts)) < 1e-6
+    # The effect depends more on the cars of a household than on its tenth, and the answer says so
+    by_cars = view("means", ["cars"])["data"]["mean_effect"]
+    assert view("means", ["decile"])["metadata"]["depends_more_on"] == {
+        "column": "cars",
+        "lowest": pytest.approx(min(by_cars)),
+        "highest": pytest.approx(max(by_cars)),
+    }
 
     # It has a range, and by heating the losses are the largest for homes heated with oil
     assert api.post("/api/indicators/sensitivity", json={"run_id": run_id}).status_code == 200

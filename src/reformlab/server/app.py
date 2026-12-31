@@ -31,6 +31,7 @@ from reformlab.server.routes.portfolios import router as portfolios_router
 from reformlab.server.routes.results import router as results_router
 from reformlab.server.routes.runs import router as runs_router
 from reformlab.server.routes.templates import router as templates_router
+from reformlab.server.routes.views import router as views_router
 from reformlab.text import Refusal
 
 logger = logging.getLogger(__name__)
@@ -88,6 +89,7 @@ def create_app() -> FastAPI:
     app.include_router(runs_router, prefix="/api/runs")
     app.include_router(indicators_router, prefix="/api/indicators")
     app.include_router(comparison_router, prefix="/api/comparison")
+    app.include_router(views_router, prefix="/api/views")
     app.include_router(templates_router, prefix="/api/templates")
     app.include_router(populations_router, prefix="/api/populations")
     app.include_router(portfolios_router, prefix="/api/portfolios", tags=["portfolios"])

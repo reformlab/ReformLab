@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -19,6 +20,7 @@ if TYPE_CHECKING:
 
     from reformlab.governance.manifest import RunManifest
     from reformlab.indicators import IndicatorResult
+    from reformlab.indicators.views import Bands, View
     from reformlab.orchestrator.panel import PanelOutput
     from reformlab.orchestrator.runner import YearState
 
@@ -72,14 +74,28 @@ class SimulationResult:
         households = self.households(Text(f"The effect by {names.en}", f"L'effet par {names.fr}")).table
         return group_households(households, others)
 
+    def view(
+        self, name: str, by: Sequence[str] = (), year: int | None = None, bands: Bands | None = None
+    ) -> View:
+        """Return the table of a chart: ``means``, ``spread``, ``distribution``, ``points`` or ``budget``.
+
+        See ``indicators/views.py``. ``by`` takes ``year``, ``decile`` and the columns of the
+        population that make groups. ``bands`` gives the lowest limit of ``distribution``, the highest and
+        what separates two of them, in EUR.
+        """
+        from reformlab.indicators.views import view_of
+
+        return view_of(self, name, by, year, bands)
+
     def households(self, need: Text = Text("This", "Ceci")) -> PanelOutput:
         """Return the table of households, or say why ``need`` cannot be done without it."""
         from reformlab.data.weights import unit_of
         from reformlab.indicators.groups import group_columns
+        from reformlab.orchestrator.panel import meaning
 
         if self.panel_output is None and self.groups is not None:
-            columns = self.groups.column_names
-            raise HouseholdsNotKept(need, group_columns(self.groups.schema), unit_of(columns))
+            columns = [meaning(column) or column for column in group_columns(self.groups.schema)]
+            raise HouseholdsNotKept(need, columns, unit_of(self.groups.column_names))
         if self.panel_output is None:
             raise SimulationError(
                 Text("This run has no results", "Cette simulation n'a pas de résultats"),

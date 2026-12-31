@@ -99,7 +99,7 @@ def _list_item(run: ResultMetadata | UnreadableRun, cache: ResultCache, store: R
         except (ValueError, TypeError, KeyError) as exc:  # a record with values that no run has
             logger.warning("event=saved_run_unreadable run_id=%s error=%s", run.run_id, exc)
             name = run.portfolio_name or run.template_name
-            run = UnreadableRun(run.run_id, run.timestamp, name, older=False)
+            run = UnreadableRun(run.run_id, run.timestamp, name, older=False, policies=run.policies)
     return ResultListItem(
         run_id=run.run_id,
         timestamp=run.timestamp,
@@ -113,12 +113,20 @@ def _list_item(run: ResultMetadata | UnreadableRun, cache: ResultCache, store: R
         data_available=False,
         keep="",
         portfolio_name=run.name,
-        policies=[],
+        policies=_policies(run),
         policy_names=[],
         population_name=None,
         investment_decisions=None,
         compare_with=None,
     )
+
+
+def _policies(run: UnreadableRun) -> list[PortfolioPolicyItem]:
+    """Return what a run simulated when its record still says it, to know it among those of the same name."""
+    try:
+        return [PortfolioPolicyItem(**policy) for policy in run.policies]
+    except (ValueError, TypeError):
+        return []
 
 
 def _metadata_to_detail(
