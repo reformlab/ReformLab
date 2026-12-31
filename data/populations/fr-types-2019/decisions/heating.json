@@ -975,11 +975,11 @@
   ],
   "check": {
     "en": "With the aid of 2022 and 2023, this model gives 58,400 heat pumps a year with an aid of the State, against 137,100 published by SDES: 57% fewer. It only counts those that replace a gas or oil boiler. Numbers and total costs can therefore be too low by more than half. The mean aid for one heat pump is right within 3%.",
-    "fr": "Avec les aides de 2022 et 2023, ce modèle donne 58 400 pompes à chaleur aidées par l'État par an, contre 137 100 publiées par le SDES : 57 % de moins. Il ne compte que celles qui remplacent une chaudière au gaz ou au fioul. Les nombres et les coûts totaux peuvent donc être trop bas de plus de moitié. L'aide moyenne par pompe, elle, est juste à 3 % près."
+    "fr": "Avec les aides de 2022 et 2023, ce modèle donne 58 400 pompes à chaleur aidées par l'État par an, contre 137 100 publiées par le SDES : 57 % de moins. Il ne compte que celles qui remplacent une chaudière au gaz ou au fioul. Les nombres et les coûts totaux peuvent donc être trop bas de plus de moitié. L'aide moyenne par pompe, elle, est juste à 3 % près."
   },
   "by_group": {
     "en": "Do not compare tenths. Against the SDES figures of 2024, this model gives too many aided heat pumps to tenths 5 to 7 and none to tenths 9 and 10, which made 8% of the files. The mean aid is 10% too low in tenth 6 and 48% too high in tenth 10.",
-    "fr": "Ne comparez pas les dixièmes. Par rapport aux chiffres du SDES pour 2024, ce modèle donne trop de pompes à chaleur aidées aux dixièmes 5 à 7 et aucune aux dixièmes 9 et 10, qui faisaient 8 % des dossiers. L'aide moyenne est trop basse de 10 % dans le dixième 6 et trop haute de 48 % dans le dixième 10."
+    "fr": "Ne comparez pas les dixièmes. Par rapport aux chiffres du SDES pour 2024, ce modèle donne trop de pompes à chaleur aidées aux dixièmes 5 à 7 et aucune aux dixièmes 9 et 10, qui faisaient 8 % des dossiers. L'aide moyenne est trop basse de 10 % dans le dixième 6 et trop haute de 48 % dans le dixième 10."
   },
   "words": {
     "persons": {"en": "number of persons", "fr": "nombre de personnes"},
