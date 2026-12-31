@@ -20,11 +20,11 @@ year_schedule:
 policy:
   paid_by: households
   classes:
-    period:
-      - {name: before 2030, who: {year: {below: 2030}}}
-      - {name: from 2030}
+    date:
+      - {name: "< 2030", who: {year: {below: 2030}}}
+      - {name: "≥ 2030"}
   who: {cars: {at_least: 2}, income_decile: {at_least: 3}}
   amount:
-    by: period
-    value: {before 2030: 50, from 2030: 100}
+    by: date
+    value: {"< 2030": 50, "≥ 2030": 100}
     times: {column: cars, minus: 1}

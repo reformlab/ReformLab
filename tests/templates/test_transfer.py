@@ -231,13 +231,20 @@ def test_a_levy_is_paid_by_households_and_changes_with_the_year(homes: Path) -> 
             {
                 "values": [
                     {"name": "flat", "value": 200, "unit": "EUR"},
-                    {"name": "part", "value": 25, "unit": "%", "percent_of": "flat"},
+                    {
+                        "name": "part",
+                        "value": 25,
+                        "unit": {"en": "% of the flat amount", "fr": "% du montant fixe"},
+                        "percent_of": "flat",
+                    },
+                    {"name": "all", "value": 100, "unit": {"en": "% of it", "fr": "% de celui-ci"}},
                 ],
                 "classes": {
                     "home": [{"name": "large", "who": {"persons": {"at_least": 4}}}, {"name": "small"}]
                 },
                 "who": {"home": ["large"]},
                 "amount": "part",
+                "take_up": "all",
             },
             [0, 0, 50, 50, 0],
         ),
