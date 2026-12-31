@@ -724,7 +724,7 @@ export const fr: Texts = {
     table: "Écart avec la première simulation",
     notPossible: (why) => `Ces simulations ne peuvent pas être comparées. ${why}.`,
     otherStart: (starts) =>
-      `Ces simulations n'ont pas le même point de départ : leurs effets ne peuvent pas être comparés. ${starts}. Relancez-les avec le même.`,
+      `Ces simulations n'ont pas le même point de départ : leurs effets ne peuvent pas être comparés. ${starts}. Relancez-les par rapport à la loi actuelle.`,
     start: (run, point) => `${run} est mesurée par rapport à ${point}`,
     point: (point, rate) => `${point} (${rate} par tonne)`,
     otherUnits: "Une réforme de l'impôt sur le revenu et une taxe carbone ne se comparent pas : l'une porte sur des foyers fiscaux, l'autre sur des ménages.",

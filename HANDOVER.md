@@ -22,7 +22,7 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 8 | Un écran clair pour une administration | Fait |
 | 8 bis | L'écran en français et en anglais, avec un bouton | Fait |
 | 9 | Une réforme fiscale hors environnement, pour valider la plateforme | Fait |
-| 10 | Chèque énergie, seul ou avec une taxe carbone | Corrigé : ce que chaque politique verse a sa ligne. Dernière lecture du juge en cours |
+| 10 | Chèque énergie, seul ou avec une taxe carbone | Accepté par le juge. Reste : deux barres au lieu d'une pour ce que les politiques remplacent (taxe et chèque actuels), dans le budget de l'État |
 | 10 bis | Un seul cadre de décision : options, barrières, préférences | Moteur accepté, avec l'aide à un achat comme politique et qui la reçoit ; écran en cours |
 | 10 ter | Fabriquer des ménages synthétiques à partir de tableaux agrégés | Chaîne, page d'aide et `fr-types-2019` refaite (200 000 ménages) acceptées. En cours : la France détaillée, script seulement. Reste : la fabriquer depuis l'écran |
 | 10 quater | Plusieurs graphiques clairs pour un même résultat | Fait : sept vues, acceptées par le juge |
@@ -114,7 +114,7 @@ Un sous-agent qui n'a pas vu le travail se faire. Lui donner le lot tel qu'écri
 
 Il ne refuse que pour un chiffre faux, un travail perdu ou une action courante cassée, dans un usage normal. Tout le reste (cas rares, réponses artificiellement lentes, formulations) est une remarque : la corriger si c'est court, sinon la noter ici.
 
-**Écart à la règle des trois refus, le 31 décembre 2026** : les décisions (10 bis) ont eu trois refus, puis ont été acceptées ; le chèque (10) en a eu trois et reste en correction. À chaque fois, une cause nouvelle et courte, corrigée ensuite. Un quatrième refus du chèque : le mettre de côté.
+**Écart à la règle des trois refus, le 31 décembre 2026** : les décisions (10 bis) ont eu trois refus, puis ont été acceptées ; le chèque (10) en a eu quatre. À chaque fois, une cause nouvelle et courte. Le quatrième portait sur une ligne, un axe qui écrivait -2 Md€ pour -1,5 : le juge a donné la correction et accepté le lot avec elle, sans nouvelle lecture. Elle est faite, avec son test, et les deux simulations qu'il voulait revoir ont été regardées à l'écran.
 
 Un juge LLM partage les angles morts de l'auteur. Pour l'économie, l'arbitre final est `tests/acceptance/test_published_figures.py`, pas son avis.
 
