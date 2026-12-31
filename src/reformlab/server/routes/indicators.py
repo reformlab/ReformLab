@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 from collections import defaultdict
+from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -65,7 +66,7 @@ def compute_effects(
     Tenth 0 stands for all households.
     """
     from reformlab.data.weights import tenths_by, unit_of
-    from reformlab.indicators import budget, effects, group_columns
+    from reformlab.indicators import budget, effects, group_columns, payments
     from reformlab.investment import recorded_investment
     from reformlab.orchestrator.panel import meaning
     from reformlab.population.table import PopulationError
@@ -92,16 +93,13 @@ def compute_effects(
     except PopulationError:  # deleted since the run: the figures still hold
         about = {}
     fiscal = budget(groups).table.to_pylist()
-    revenue, spending = (
-        {row["year"]: row["value"] for row in fiscal if row["metric"] == metric}
-        for metric in ("revenue", "cost")
-    )
+    revenue = {row["year"]: row["value"] for row in fiscal if row["metric"] == "revenue"}
+    paid = {row.pop("year"): row for row in payments(groups).to_pylist()}
+    payers = [*paid[rows[0]["year"]]]
     types = sorted({policy["policy_type"] for policy in metadata.policies})
     kinds = [POLICIES[type_] for type_ in types]
     if not any(kind.collects for kind in kinds):
         revenue = {}  # no policy of the run is a tax: this is not a tax of 0
-    if not any(kind.gives for kind in kinds):
-        spending = {}  # nor does any pay households
     # What households gain is what the State loses, and the other way round.
     balance: dict[int, float] = defaultdict(float)
     for row in rows:
@@ -114,7 +112,7 @@ def compute_effects(
         data={
             **{key: [row[key] for row in rows] for key in rows[0]},
             "revenue": [revenue.get(row["year"]) for row in rows],
-            "spending": [spending.get(row["year"]) for row in rows],
+            **_spending([paid[row["year"]] for row in rows], payers),
             "budget": [balance[row["year"]] for row in rows],
         },
         metadata={
@@ -132,6 +130,11 @@ def compute_effects(
             "keep": "groups" if result.panel_output is None else "households",
             "policy_types": types,
             "policy_names": [kind.name for kind in kinds],
+            "payments": [
+                {"column": f"paid_{type_}", "name": gives.name}
+                for type_ in payers
+                if (gives := POLICIES[type_].gives)
+            ],
             "law_names": [kind.law.name for kind in kinds if kind.law],
             "compared_with": comparison_point(result.manifest.assumptions),
             "current_law_rate": law_rate,
@@ -141,6 +144,17 @@ def compute_effects(
         },
         warnings=_not_by(about, body.group_by) if "entitled" in rows[0] else [],
     )
+
+
+def _spending(paid: Sequence[Mapping[str, float]], payers: Sequence[str]) -> dict[str, list[float | None]]:
+    """Return what households receive, one amount by line of ``paid``: in all, then from each type of policy.
+
+    The total has no value when no policy of the run pays households: this is not a spending of 0.
+    """
+    return {
+        "spending": [sum(one[type_] for type_ in payers) if payers else None for one in paid],
+        **{f"paid_{type_}": [one[type_] for one in paid] for type_ in payers},
+    }
 
 
 def _official_cost(metadata: ResultMetadata, cost: float) -> dict[str, Any] | None:
@@ -168,6 +182,7 @@ def _about_vouchers(recipe: dict[str, Any], run: ResultMetadata) -> dict[str, An
     moved = any(
         name.startswith("ceiling") and value != law.get(name)
         for policy in run.policies
+        if policy["policy_type"] == "energy_voucher"
         for name, value in policy["parameters"].get("changes", {}).items()
     )
     checks = [check for check in recipe.get("checks", []) if check.get("policy") == "energy_voucher"]
@@ -251,6 +266,7 @@ def compute_sensitivity(
     """
     from reformlab.computation.tax_sensitivity import tax_reform_sensitivity
     from reformlab.governance.hashing import hash_file
+    from reformlab.indicators import payments
     from reformlab.indicators.groups import DECILE, put_together
     from reformlab.indicators.groups import years as years_of
     from reformlab.interfaces.api import load_population
@@ -382,7 +398,6 @@ def compute_sensitivity(
                     "source": outcome.variant.source,
                     "revenue": outcome.revenue,
                     "budget": outcome.budget,
-                    "spending": outcome.spending,
                     "entitled_households": outcome.entitled_households,
                     "mean_tax": outcome.mean_tax,
                     "mean_effect_d0": outcome.mean_effect,
@@ -391,9 +406,12 @@ def compute_sensitivity(
                 }
             )
 
+    # The policies that pay are those of the run itself: a tax that gives nothing back is not one of them
+    payers = payments(result.by_group()).column_names[1:]
+    paid = [outcome.paid for year in years for outcome in outcomes[year]]
     answer = IndicatorResponse(
         indicator_type="sensitivity",
-        data={key: [row[key] for row in rows] for key in rows[0]},
+        data={**{key: [row[key] for row in rows] for key in rows[0]}, **_spending(paid, payers)},
         metadata={
             "population_id": metadata.population_id,
             "compared_with": comparison_point(result.manifest.assumptions),

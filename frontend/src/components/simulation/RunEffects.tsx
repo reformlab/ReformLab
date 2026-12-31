@@ -21,6 +21,7 @@ import type { EffectsResponse, GroupEffectsResponse, Labels, Policy, Sensitivity
 import { AXIS_TICK, fromZero, GRID_PROPS, RELATIVE_COLORS } from "@/components/simulation/chart-theme";
 import {
   endsOf,
+  paymentsText,
   type Range,
   type RangeColumn,
   rangeOf,
@@ -172,7 +173,7 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
   const { data, metadata } = effects;
   const words = wordsOf(metadata);
   const reform = metadata.compared_with === "tax_law";
-  const { tax, voucher } = kindsOf(metadata.policy_types);
+  const { tax, onlyTax, voucher } = kindsOf(metadata.policy_types);
   const takeUp = metadata.energy_voucher?.take_up;
   const under = underText(metadata.compared_with, metadata.policy_names);
   const years = [...new Set(data.year)];
@@ -200,7 +201,7 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
   const shares = voucher && !chosen
     ? [{ label: t.voucher.haveRight, counts: data.entitled ?? [] }, { label: t.voucher.lose, counts: data.losers }]
     : [];
-  const [revenue, spending, entitled] = [data.revenue[first], data.spending[first], data.entitled?.[first] ?? null];
+  const [revenue, entitled] = [data.revenue[first], data.entitled?.[first] ?? null];
   const rangeAt = (name: RangeColumn | null) => (name === null ? null : rangeOf(sensitivity, name, year));
   const budget = metadata.compared_with !== "none" && metadata.weighted ? data.budget[first] : null;
   const average: KeyFigure[] = everyone
@@ -216,7 +217,7 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
       label: metadata.weighted ? words.tax : words.taxOfFile,
       column: "revenue" as const, value: revenue, format: formatTotal,
     }]),
-    ...(voucher && spending !== null ? [{ label: t.voucher.cost, column: "spending" as const, value: spending, format: formatTotal }] : []),
+    ...paymentsText(metadata.payments).map((line) => ({ ...line, value: data[line.column][first] ?? 0, format: formatTotal })),
     ...(budget === null ? [] : [{
       label: words.budget, column: "budget" as const, value: budget, format: signedTotal,
     }]),
@@ -290,7 +291,7 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
           {words.official(formatPercent(Math.abs(metadata.official_cost.gap)), formatTotal(metadata.official_cost.amount, 2))}{" "}
           <Source text={metadata.official_cost.source} />
         </p>
-      ) : reform || voucher ? <p className="text-xs font-medium text-amber-800">{words.notVerified}</p> : null}
+      ) : onlyTax ? null : <p className="text-xs font-medium text-amber-800">{words.notVerified}</p>}
       {takeUp ? (
         <p className="text-xs text-slate-700">{say(takeUp.text)} (<Source text={takeUp.source} />)</p>
       ) : null}
@@ -431,9 +432,11 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
                   <span className="text-slate-700">
                     {say(sensitivity.data.label[i])} <span className="text-slate-500">(<Source text={say(sensitivity.data.source[i])} />)</span>
                   </span>
-                  <span className="shrink-0 tabular-nums">{tax || reform
-                    ? formatTotal(reform ? -sensitivity.data.budget[i] : sensitivity.data.revenue[i])
-                    : formatCount(sensitivity.data.entitled_households[i] ?? 0)}</span>
+                  <span className="shrink-0 tabular-nums">{
+                    tax ? formatTotal(sensitivity.data.revenue[i])
+                      : reform ? formatTotal(-sensitivity.data.budget[i])
+                        : voucher ? formatCount(sensitivity.data.entitled_households[i] ?? 0) : signedTotal(sensitivity.data.budget[i])
+                  }</span>
                 </li>
               ) : null
             ))}

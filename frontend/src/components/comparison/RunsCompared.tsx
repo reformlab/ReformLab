@@ -20,6 +20,7 @@ import { getEffects, getSensitivity } from "@/api/indicators";
 import type { EffectsResponse, SensitivityResponse } from "@/api/types";
 import { AXIS_TICK, CHART_COLORS, fromZero, GRID_PROPS, TOOLTIP_STYLE } from "@/components/simulation/chart-theme";
 import {
+  paymentsText,
   type RangeColumn,
   rangeOf,
   rangeOfDifference,
@@ -73,7 +74,8 @@ function valueOf(run: LoadedRun, column: RangeColumn, year: number): number | nu
   if (i < 0) return null;
   if (!total) return data.mean_effect[i];
   if (column === "entitled_households") return data.entitled?.[i] ?? null;
-  return column === "cost" ? -data.budget[i] : data[column as "revenue" | "budget"][i];
+  // Without a policy that pays, the run has no column for it
+  return column === "cost" ? -data.budget[i] : (data[column as "revenue"] as (number | null)[] | undefined)?.[i] ?? null;
 }
 
 /** Number of households in each tenth. */
@@ -110,17 +112,18 @@ function linesFor(runs: LoadedRun[]): Line[] {
   const { metadata } = runs[0].effects;
   const { lowest, highest } = t.sorted[metadata.tenths_by];
   const reform = metadata.compared_with === "tax_law";
-  const { tax, voucher } = kindsOf(typesOf(runs));
+  const types = typesOf(runs);
+  const { tax, voucher } = kindsOf(types);
+  const words = wordsOf({ ...metadata, policy_types: types });
+  const payments = [...new Map(runs.flatMap((run) => run.effects.metadata.payments).map((one) => [one.column, one])).values()];
   const budget: Line = reform
     ? { label: t.taxReform.costOrGain, column: "cost", format: formatTotal, difference: signedTotal }
-    : { label: t.effects.budget, column: "budget", format: signedTotal };
+    : { label: words.budget, column: "budget", format: signedTotal };
   return [
     ...(tax && !reform ? [{ label: t.effects.tax, column: "revenue" as const, format: formatTotal, difference: signedTotal }] : []),
     ...(runs.every((run) => run.effects.metadata.weighted) ? [budget] : []),
-    ...(voucher ? [
-      { label: t.voucher.cost, column: "spending" as const, format: formatTotal, difference: signedTotal },
-      { label: t.voucher.entitled, column: "entitled_households" as const, format: formatCount, difference: signedCount },
-    ] : []),
+    ...paymentsText(payments).map((line) => ({ ...line, format: formatTotal, difference: signedTotal })),
+    ...(voucher ? [{ label: t.voucher.entitled, column: "entitled_households" as const, format: formatCount, difference: signedCount }] : []),
     { label: textsOf(metadata.unit).comparison.everyone, column: "mean_effect_d0", format: signed },
     ...TENTHS.map((tenth): Line => ({
       label: t.effects.oneTenth(tenth, tenth === 1 ? lowest : tenth === 10 ? highest : null),

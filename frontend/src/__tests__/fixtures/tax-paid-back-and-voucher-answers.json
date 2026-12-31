@@ -1,0 +1,5 @@
+{
+"GET /api/results": [],
+"POST /api/indicators/effects": {},
+"POST /api/indicators/sensitivity": {}
+}

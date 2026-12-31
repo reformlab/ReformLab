@@ -20,6 +20,7 @@ household_id,household_weight,income,energy_transport_fuel,energy_transport_dies
 4,1000,80000,900,900,0,70000,1.5
 """
 _FUELS = {"covered_categories": ["transport_fuel", "heating_fuel", "natural_gas"]}
+_PAID_BACK = {"extra_params": {"redistribution_type": "lump_sum"}}  # equally, to every household
 
 
 def _voucher(times: float = 1, **changes: float) -> dict[str, Any]:
@@ -113,6 +114,29 @@ def test_the_carbon_tax_does_not_change_when_a_voucher_is_added(api: TestClient,
     assert revenue[0] > 0
 
 
+def test_what_each_policy_pays_to_households_is_told_apart(api: TestClient, table: str) -> None:
+    vouchers = 4000 * 194 + 3000 * 176 + 2000 * 76
+    kept, given = _tax(100), _tax(100) | _PAID_BACK
+    collected = _effects(api, _run(api, table, kept))["data"]["revenue"][0]
+    for policies, payments in (
+        ((kept,), {}),
+        ((kept, _voucher()), {"paid_energy_voucher": vouchers}),
+        ((given,), {"paid_carbon_tax": collected}),
+        ((given, _voucher(2)), {"paid_carbon_tax": collected, "paid_energy_voucher": 2 * vouchers}),
+        ((given, given), {"paid_carbon_tax": 2 * collected}),
+        ((_voucher(0),), {"paid_energy_voucher": 0}),
+    ):
+        run_id = _run(api, table, *policies, compare_with="none")
+        effects = _effects(api, run_id)
+        data = effects["data"]
+        named = [payment["column"] for payment in effects["metadata"]["payments"]]
+        assert named == [name for name in data if name.startswith("paid_")] == [*payments]
+        assert {name: data[name][0] for name in named} == pytest.approx(payments)
+        assert data["spending"][0] == (pytest.approx(sum(payments.values())) if payments else None)
+        # Compared with none of them, the State gains what it collects minus what it pays
+        assert data["budget"][0] == pytest.approx((data["revenue"][0] or 0) - sum(payments.values()), abs=0.01)
+
+
 def test_the_record_says_the_law_and_what_is_not_counted(api: TestClient, table: str) -> None:
     result = deps.get_result_cache().get(_run(api, table, _tax(100), _voucher(2)))
     assert result is not None
@@ -184,6 +208,33 @@ def test_on_french_households_it_gives_the_cost_its_range_and_its_known_errors(a
     assert (min(ranges["budget"]) / 1e6, max(ranges["budget"]) / 1e6) == pytest.approx((-816, -656), abs=1)
     assert ranges["spending"] == [-value for value in ranges["budget"]]  # compared with no voucher
     assert len(ranges["variant"]) == 6  # those of the carbon tax change nothing here
+
+
+def test_a_tax_paid_back_is_not_counted_in_the_cost_of_the_vouchers(api: TestClient) -> None:
+    """Today's vouchers cost 0.76 billion EUR, with a tax of 100 EUR paid back equally as without it."""
+    tax = _tax(100) | _PAID_BACK
+
+    def paid(*policies: dict[str, Any]) -> dict[str, tuple[float, float, float]]:
+        run_id = _run(api, "fr-types-2019", *policies)
+        effects = _effects(api, run_id)
+        ranges = api.post("/api/indicators/sensitivity", json={"run_id": run_id}).json()["data"]
+        columns = {"Versé aux ménages": "spending"} | {
+            payment["name"]["fr"]: payment["column"] for payment in effects["metadata"]["payments"]
+        }
+        return {
+            name: (effects["data"][column][0] / 1e9, min(ranges[column]) / 1e9, max(ranges[column]) / 1e9)
+            for name, column in columns.items()
+        }
+
+    both, tax_alone, voucher_alone = paid(tax, _voucher()), paid(tax), paid(_voucher())
+    assert both["Coût des chèques"] == pytest.approx((0.7645, 0.6562, 0.8164), abs=1e-4)
+    assert both["Coût des chèques"] == voucher_alone["Coût des chèques"] == voucher_alone["Versé aux ménages"]
+    assert both["Taxe carbone rendue aux ménages"] == tax_alone["Taxe carbone rendue aux ménages"]
+    assert [*tax_alone] == ["Versé aux ménages", "Taxe carbone rendue aux ménages"]
+    assert both["Versé aux ménages"][0] == pytest.approx(11.5, abs=0.05)
+    assert both["Versé aux ménages"][0] == pytest.approx(
+        both["Coût des chèques"][0] + both["Taxe carbone rendue aux ménages"][0]
+    )
 
 
 def test_a_small_rise_of_a_ceiling_helps_the_households_just_above_it(api: TestClient) -> None:

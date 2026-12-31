@@ -42,7 +42,7 @@ const effects: EffectsResponse = {
     official_cost: null,
     policy_types: ["carbon_tax"],
     policy_names: ["carbon tax"],
-    law_names: ["the carbon tax already in fuel prices"],
+    payments: [], law_names: ["the carbon tax already in fuel prices"],
     compared_with: "current_law",
     energy_voucher: null,
     current_law_rate: 44.6,

@@ -470,6 +470,7 @@ export const fr: Texts = {
     year: "Année affichée",
     tax: "Taxe payée par les ménages, hors TVA",
     taxOfFile: "Taxe payée par les ménages du fichier, hors TVA",
+    paid: "Versé aux ménages",
     budget: "Variation du budget de l'État, hors TVA",
     everyone: "Ensemble des ménages, en moyenne",
     oneTenth: (number, which) => `${ordinal(number)} dixième${which === null ? "" : ` (${which})`}`,
@@ -530,19 +531,22 @@ export const fr: Texts = {
     notVerified: "Non vérifié : ReformLab n'a pas de chiffrage officiel auquel comparer ce résultat.",
   },
 
-  voucher: {
-    effects: {
+  otherPolicies: {
+    beside: {
       allGain: (statePays) => `le revenu augmente dans tous les dixièmes de ménages${statePays ? " : l'État paie" : ""}`,
     },
     alone: {
       title: "Qui gagne, qui perd ?",
       budget: "Variation du budget de l'État",
       leftOut: "Ni les impôts ni les autres aides ne changent.",
-      taxByInput: "Ménages qui ont droit au chèque selon chaque hypothèse",
+      taxByInput: "Variation du budget de l'État selon chaque hypothèse",
       estimates: (years) =>
         `La population décrit ${years}, quelle que soit l'année simulée : la fourchette ne tient pas compte de ce qui a changé depuis.`,
     },
-    cost: "Coût des chèques",
+  },
+
+  voucher: {
+    byInput: "Ménages qui ont droit au chèque selon chaque hypothèse",
     entitled: "Ménages qui ont droit au chèque",
     haveRight: "Ont droit au chèque",
     lose: "Perdent du revenu",

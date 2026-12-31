@@ -70,6 +70,9 @@ export type StartingPoint = ComparisonPoint | "tax_law";
 /** What sorts households into tenths: income by consumption unit, by part of the income tax, or income alone. */
 export type TenthsBy = "standard_of_living" | "income_per_part" | "income";
 
+/** What the policies of a type pay to households, such as `paid_energy_voucher`. */
+export type PaidColumn = `paid_${string}`;
+
 /** One entry per year and tenth of households; tenth 0 stands for all households. */
 export interface EffectsResponse {
   data: {
@@ -85,12 +88,13 @@ export interface EffectsResponse {
     mean_loss: (number | null)[];
     /** The tax of the policies. Null without a tax among them. */
     revenue: (number | null)[];
-    /** What the energy vouchers cost, and how many households are entitled to one, when the run has a voucher. */
+    /** What the policies pay to households, in all: null when none pays. Each has its own column, that `payments` names. */
     spending: (number | null)[];
+    /** How many households are entitled to an energy voucher, when the run has one. */
     entitled?: number[];
     /** What the State gains compared with the starting point. */
     budget: number[];
-  };
+  } & Record<PaidColumn, number[]>;
   metadata: {
     population_name: Written | null;
     population_years: number[];
@@ -100,6 +104,8 @@ export interface EffectsResponse {
     /** "carbon tax", one for each type, then what they replace in the law. */
     policy_names: Written[];
     law_names: Written[];
+    /** The policies that pay households, one for each type. */
+    payments: { column: PaidColumn; name: Written }[];
     compared_with: StartingPoint;
     /** Who gets the vouchers here and in real life, and what this population is known to get wrong. */
     energy_voucher: {
@@ -180,10 +186,10 @@ export interface SensitivityResponse {
     source: Text[];
     revenue: number[];
     budget: number[];
-    /** What the policies give to households. */
+    /** What the policies pay to households, as in the effects. */
     spending: (number | null)[];
     entitled_households: (number | null)[];
-  } & Record<`mean_effect_d${number}`, number[]>;
+  } & Record<`mean_effect_d${number}` | PaidColumn, number[]>;
   metadata: { population_id: string | null };
 }
 
