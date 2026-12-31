@@ -31,9 +31,9 @@ export function formatExact(value: number): string {
 export const formatTyped = (value: number): string => String(value).replace(".", t.decimalSign);
 
 /** -1234.56 → "-€1,235" or "-1 235 €". */
-export function formatCurrency(value: number | Unknown): string {
+export function formatCurrency(value: number | Unknown, { decimals = 0 }: Decimals = {}): string {
   if (value == null) return "—";
-  return `${value <= -0.5 ? "-" : ""}${t.euros(formatNumber(Math.abs(value)))}`;
+  return `${value <= -0.5 * 10 ** -decimals ? "-" : ""}${t.euros(formatNumber(Math.abs(value), { decimals }))}`;
 }
 
 /** 44.6 → "€44.6" or "44,6 €": the rate of a tax, with its own decimals. */
@@ -46,6 +46,14 @@ export function formatTotal(value: number, decimals = 1): string {
   const few = size < 9.95e6 && Math.round(size / 1e5) % 10 !== 0;
   const total = size < 1e9 ? t.euros(formatNumber(size / 1e6, { decimals: few ? 1 : 0 }), "M") : t.euros(formatNumber(size / 1e9, { decimals }), "bn");
   return `${value < 0 ? "-" : ""}${total}`;
+}
+
+/** A mark on the axis of such amounts, with its own decimals: 1.5e9 → "€1.5 bn", 1e9 → "€1 bn", 2.5e6 → "€2.5 M". */
+export function formatMark(value: number): string {
+  const size = Math.abs(value);
+  if (size < 1e6) return formatCurrency(value);
+  const exact = (unit: number) => formatExact(Number((size / unit).toPrecision(6)));
+  return `${value < 0 ? "-" : ""}${size < 1e9 ? t.euros(exact(1e6), "M") : t.euros(exact(1e9), "bn")}`;
 }
 
 /** 17942540 → "17.9 million" or "17,9 millions", 82394 → "82,000": how many, no more precisely than it is known. */

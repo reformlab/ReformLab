@@ -131,7 +131,8 @@ class Recipe:
 
     ``energy_voucher`` says what cannot be asked about this policy: a ceiling above ``highest_ceiling``, or
     who is entitled to it by one of the columns ``not_by``. ``precision`` says what a small move of a ceiling
-    is worth.
+    is worth. ``averages``: each row is the average of many households, not one of them or households all
+    alike, so that few rows can stand for a group.
     """
 
     id: str
@@ -145,6 +146,7 @@ class Recipe:
     warnings: Sequence[Text] = ()
     values: Mapping[str, Mapping[str, Text]] = field(default_factory=dict)
     energy_voucher: Mapping[str, Any] = field(default_factory=dict)
+    averages: bool = False
 
 
 def split_by_shares(

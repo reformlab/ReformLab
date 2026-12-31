@@ -411,11 +411,12 @@ async def read_run(
 ) -> Answer:
     """Read the results of a run, made here or on the screen: totals of each year, and groups of one year.
 
-    In million EUR a year, `revenue` is what the taxes collect, `spending` what the policies give to
-    households, energy vouchers included, and `budget` what the State gains, compared with the law. Other
-    amounts are in EUR a year for one household, or tax household. Winners and losers are those who gain or
-    lose more than one cent a year. `entitled`: those who have a right to an energy voucher. A figure is
-    [result, lowest, highest].
+    In million EUR a year, `revenue` is what the taxes collect, `spending` what all the policies pay to
+    households, what a carbon tax gives back included, and `budget` what the State gains, compared with the
+    law. `spending_by_policy` says what each of them pays: for the aid, all that the State pays with the
+    policies, that of the law included. Other amounts are in EUR a year for one household, or tax household.
+    Winners and losers are those who gain or lose more than one cent a year. `entitled`: those who have a
+    right to an energy voucher. A figure is [result, lowest, highest].
 
     When households decide, `equipment`, `choices`, `aid` and the amounts named `aid_…` say the same as
     in simulate. `aid_received` says who receives the aid: for each payer and group, the amount and the
@@ -494,7 +495,9 @@ async def list_runs(
 
 
 def _unreadable(run: ResultListItem) -> Answer:
-    return {"run_id": run.run_id, "timestamp": run.timestamp, "problem": english(run.problem)}
+    kept = {"run_id": run.run_id, "timestamp": run.timestamp, "problem": english(run.problem)}
+    policies = [policy.model_dump() for policy in run.policies]
+    return kept | ({"policies": english(policies)} if policies else {})
 
 
 def _combinations(given: list[tuple[str, Answer]], vary: dict[str, list[Any]]) -> list[tuple[Answer, Answer]]:

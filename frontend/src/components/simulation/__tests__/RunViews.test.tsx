@@ -50,7 +50,7 @@ it("answers each question with its chart and its figures", async () => {
 
   await choose("Look at", "Winners and losers");
   await question("How many gain, and how many lose?");
-  expect(await figures()).toEqual([["owner", "2", "4", "100%", "0%", "0%"], ["tenant", "2", "6", "0%", "33%", "67%"]]);
+  expect(await figures()).toEqual([["owner", "2", "4", "4", "100%", "0%", "0%"], ["tenant", "2", "6", "0", "0%", "33%", "67%"]]);
   await choose("Look at", "Effect as a share of income");
   await question("Is the effect large next to their income?");
   expect((await figures()).map((row) => row.at(-1))).toEqual(["-0.53%", "+1.00%"]);
@@ -127,12 +127,15 @@ it("puts the range of each year next to its amount, and says when a group has no
   show({ rangeOf });
   await question("Who gains and who loses, on average?");
   expect((await figures())[0]).toEqual(["1", "1", "4", "€10,000", "+€200", "+€2,026", "+€4,052"]);
+  expect(screen.getByText(/The black line is the range/)).toBeInTheDocument();
   await choose("By", "Owner or tenant");
   expect(await screen.findByText(/There is no range by group/)).toBeInTheDocument();
+  expect(screen.queryByText(/The black line/)).not.toBeInTheDocument();
   await choose("Look at", "State budget");
   await question("What does the State receive, and what does it gain or lose?");
   expect(await figures()).toEqual([
-    ["2026", "+€3,000", "+€2,026", "+€4,052", "-€3,000", "€0"], ["2027", "+€6,000", "+€2,027", "+€4,054", "-€6,000", "€0"],
+    ["2026", "+€3,000", "+€2,026", "+€4,052", "-€3,000", "-€4,052", "-€2,026", "€0"],
+    ["2027", "+€6,000", "+€2,027", "+€4,054", "-€6,000", "-€4,054", "-€2,027", "€0"],
   ]);
 });
 
@@ -174,18 +177,32 @@ it("counts two runs in the same bands of amounts, face to face", async () => {
 
 /** Answer with these lines, whatever is asked. */
 const answerWith = (data: Record<string, unknown[]>, more: Record<string, unknown>) => {
-  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data, metadata: { ...metadata, ...more } })));
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data, metadata: { ...metadata, ...more }, warnings: [] })));
 };
 const MEANS = { rows: [300, 12], households: [5, 5], mean_income: [1, 1], mean_effect: [10, -400], share_of_income: [1, -4], losers: [0, 100], unchanged: [0, 0], winners: [100, 0] };
 
-it("says how many groups rest on few rows, and where the gaps are wider than between tenths", async () => {
-  answerWith({ decile: [1, 2], ...MEANS }, { few_rows: 20, further_apart: { column: "tenure", lowest: -300, highest: 45 } });
-  show();
-  expect(await screen.findByText(/Groups of fewer than 20 rows of the population: 1 of 2\. Their figures are fragile/)).toBeInTheDocument();
+it("says how many groups rest on few rows, and on what the effect depends more than on the tenth", async () => {
+  answerWith({ decile: [1, 2], ...MEANS }, { few_rows: 20, depends_more_on: { column: "tenure", lowest: -300, highest: 45 } });
+  const { unmount } = show();
+  expect(await screen.findByText(/Groups of fewer than 20 rows of the population: 1 of 2\. A row is one household/)).toBeInTheDocument();
   expect((await figures()).map((row) => row[1])).toEqual(["300", "12"]);
-  expect(screen.getByText(/further apart by "Owner or tenant" than by tenth: from -€300 to \+€45 on average/)).toBeInTheDocument();
+  expect(screen.getByText(/varies more with "Owner or tenant" than with the tenth: from -€300 to \+€45 on average/)).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Show it" }));
   expect(screen.getByLabelText("By")).toHaveValue("tenure");
+  unmount();
+
+  // Two rows that are the averages of millions of households are not few
+  answerWith({ decile: [1, 2], ...MEANS }, { few_rows: 20, averages: true });
+  show();
+  await screen.findByRole("button", { name: "CSV" });
+  expect(screen.queryByText(/fewer than 20 rows/)).not.toBeInTheDocument();
+});
+
+it("writes the cents of amounts of less than one euro", async () => {
+  answerWith({ band: [1, 2, 3], from: [null, -0.1, 0], to: [-0.1, 0, 0], households: [1, 1, 1], share: [30, 30, 40] }, { bands: [-0.1, 0, 0.1] });
+  show();
+  await choose("Look at", "Number by amount");
+  await waitFor(async () => { expect((await figures()).map(([amount]) => amount)).toEqual(["Loss of €0.10 or more", "Loss of less than €0.10", "No change"]); });
 });
 
 it("sorts and shades many numbers as numbers, though the server sends them as text", async () => {
@@ -224,7 +241,7 @@ it("keeps the page when a chart cannot be drawn, and draws the next one", async 
   const played = fetch;
   // An answer without its table
   vi.stubGlobal("fetch", vi.fn(async (address: string, options: RequestInit) =>
-    ((options.body as string).includes("spread") ? Response.json({ data: null, metadata }) : played(address, options))));
+    ((options.body as string).includes("spread") ? Response.json({ data: null, metadata, warnings: [] }) : played(address, options))));
   show();
   await choose("Look at", "Spread");
   expect(await screen.findByRole("alert")).toHaveTextContent(/^This chart could not be drawn/);

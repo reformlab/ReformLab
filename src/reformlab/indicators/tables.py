@@ -27,9 +27,9 @@ from reformlab.data.weights import (
     numbers,
     weighted_median,
 )
-from reformlab.indicators.groups import DECILE, amounts, changes, income_without, put_together, years
+from reformlab.indicators.groups import DECILE, amounts, put_together, years
 from reformlab.orchestrator.panel import is_kind
-from reformlab.templates.household_policies import state_columns
+from reformlab.templates.household_policies import POLICIES, columns_by_law, state_columns
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
@@ -113,17 +113,17 @@ def budget(
     table of groups gives the same amounts as the one of households.
     """
     if not revenue_fields and not cost_fields:
-        revenue_fields, cost_fields = state_columns(panel.column_names)
+        revenue_fields, cost_fields = (
+            [name for names in columns.values() for name in names]
+            for columns in state_columns(panel.column_names)
+        )
     if missing := [name for name in (*revenue_fields, *cost_fields) if name not in panel.column_names]:
         raise ValueError(f"The results have no column {missing}. They have {panel.column_names}")
-
-    def total(rows: pa.Table, names: Sequence[str]) -> float:
-        return sum(float(np.nansum(numbers(rows, name) * household_weights(rows))) for name in names)
 
     figures: list[dict[str, Any]] = []
     so_far = {"revenue": 0.0, "cost": 0.0, "balance": 0.0}
     for year, rows in years(panel):
-        revenue, cost = total(rows, revenue_fields), total(rows, cost_fields)
+        revenue, cost = _total(rows, revenue_fields), _total(rows, cost_fields)
         of_year = {"revenue": revenue, "cost": cost, "balance": revenue - cost}
         so_far = {name: so_far[name] + value for name, value in of_year.items()}
         metrics = of_year | {f"cumulative_{name}": value for name, value in so_far.items()}
@@ -134,28 +134,52 @@ def budget(
     return IndicatorResult(_table(figures, panel, ["year"]))
 
 
-def state_budget(groups: pa.Table, aid: Mapping[int, float]) -> pa.Table:
+def payments(table: pa.Table) -> pa.Table:
+    """Return what each type of policy pays to households, in EUR: one line by year, one column by type.
+
+    A tax that gives nothing back pays nobody: it has no column.
+    """
+    paid = state_columns(table.column_names)[1]
+    of_years = [*years(table)]
+    amounts = {type_: [_total(rows, names) for _, rows in of_years] for type_, names in paid.items()}
+    pay = {type_: given for type_, given in amounts.items() if any(given) or not POLICIES[type_].collects}
+    return pa.table({"year": [year for year, _ in of_years], **pay})
+
+
+def _total(rows: pa.Table, names: Sequence[str]) -> float:
+    return sum(float(np.nansum(numbers(rows, name) * household_weights(rows))) for name in names)
+
+
+def state_budget(groups: pa.Table, tax_stays: bool = False) -> pa.Table:
     """Return what the State gains with the policies each year, and what adds up to it, in EUR.
 
-    Households pay what it ``received``. Two amounts are below zero: what is ``given_back`` to them, and
-    what they had ``already_paid`` in the situation that the run is compared with. The ``change`` of the
-    budget is all that households lose, less what the policies add each year to the ``aid`` for what they
-    choose: it is not in their incomes.
+    Households pay what it ``received``. What each type of policy pays to them has its own column,
+    ``paid_<type>``, below zero. So has what it replaces in the law that the run is compared with,
+    ``replaced_<type>``: below zero for a tax already in force, above zero for an aid. The ``change`` of the
+    budget is the sum of them all: all that households lose, less what the policies add to the aid for what
+    they choose, which is not in their incomes.
+
+    When no policy is a carbon tax, the one in force is computed for households that choose: ``tax_stays``. It
+    is then not replaced, and households only pay what their new choices change in it.
     """
     table = put_together(groups, "year")
-    figures = {(row["year"], row["metric"]): row["value"] for row in budget(groups).table.to_pylist()}
-    received, given_back = (
-        np.array([figures[year, metric] for year in table["year"].to_pylist()])
-        for metric in ("revenue", "cost")
-    )
-    paid = {
+    income = numbers(table, "income")
+    fiscal = budget(groups).table.to_pylist()
+    received = np.array([row["value"] for row in fiscal if row["metric"] == "revenue"])
+    paid = payments(groups)
+    replaced = {type_: numbers(table, name) for type_, name in columns_by_law(table.column_names).items()}
+    if tax_stays:
+        received = received + replaced.pop("carbon_tax")
+    flows = {
         "received": received,
-        "given_back": 0.0 - given_back,
-        "already_paid": numbers(table, income_without(table)) - numbers(table, "income"),
-        "aid": np.array([0.0 - aid.get(year, 0.0) for year in table["year"].to_pylist()]),
+        **{f"paid_{type_}": 0.0 - numbers(paid, type_) for type_ in paid.column_names[1:]},  # never -0
+        **{f"replaced_{type_}": given for type_, given in replaced.items()},
     }
-    change = paid["aid"] - numbers(changes(groups, "year"), "total_effect")
-    return pa.table({"year": table["year"], **paid, "change": change})
+    flows["change"] = np.sum([*flows.values()], axis=0)
+    # Added up over a whole country, incomes lose their last digits: what is left of nothing is not an amount
+    lost = 1e-12 * np.abs(income)
+    flows = {name: np.where(np.abs(values) <= lost, 0.0, values) for name, values in flows.items()}
+    return pa.table({"year": table["year"], **flows, "change": flows["change"].round(2) + 0.0})
 
 
 def winners_and_losers(

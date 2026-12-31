@@ -69,6 +69,11 @@ class TwoPaths:
             if payer in law.aid
         )
 
+    def paid_with_policies(self, year: int) -> float:
+        """Return the aid that the State pays in a year with the policies, in EUR."""
+        taken = (one.aid.get(STATE) for one in self.policies.taken[year])
+        return sum(float(self.weight @ aid) for aid in taken if aid is not None)
+
     def windfall(self, year: int, payer: str = STATE, decision: str | None = None) -> float:
         """Return at most how much more goes to those who would take the same in the same year, in EUR."""
         return sum(
@@ -157,11 +162,6 @@ def recorded_investment(assumptions: Sequence[AssumptionEntry]) -> dict[str, Any
         if entry["key"] == INVESTMENT_DECISIONS:
             return dict(entry["value"])
     return None
-
-
-def aid_of_the_state(assumptions: Sequence[AssumptionEntry]) -> dict[int, float]:
-    """Return what the policies of a run add each year to the aid that the State pays, in EUR."""
-    return {year: row["cost"][0] for year, row in recorded_aid(assumptions).get(STATE, {}).items()}
 
 
 def recorded_aid(assumptions: Sequence[AssumptionEntry]) -> dict[str, dict[int, dict[str, Any]]]:

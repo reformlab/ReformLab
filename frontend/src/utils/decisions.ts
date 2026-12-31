@@ -5,6 +5,7 @@
 import type { Amount, Decision, InvestmentParameter, Numbers, Payer, Policy, PopulationLibraryItem, Template } from "@/api/types";
 import { both, say, t } from "@/language";
 import { formatExact, formatRate } from "@/utils/formatters";
+import { takenBefore } from "@/utils/written-decision";
 
 export const PURCHASE_AID = "purchase_aid";
 export const PAYERS: readonly Payer[] = ["state", "energy_suppliers"];
@@ -16,9 +17,14 @@ export type AidChanges = Record<string, Numbers | Amount>;
 /** The decision that an aid is for. */
 export const decisionOf = ({ parameters }: Pick<Policy, "parameters">): string => String(parameters.decision ?? "");
 
-/** The decisions of the policies and those turned on in step 3: what households decide during a run. */
-export const decidedIn = (policies: Policy[], turnedOn: string[]): string[] =>
-  [...new Set([...policies.filter(isAid).map(decisionOf), ...turnedOn])];
+/** What households decide during a run: the decisions of the policies and those turned on in step 3, each after what it follows. */
+export function decidedIn(policies: Policy[], turnedOn: string[], decisions: Decision[]): string[] {
+  const all = decisions.map(({ written }) => written);
+  return [...new Set([...policies.filter(isAid).map(decisionOf), ...turnedOn].flatMap((id) => {
+    const written = all.find((one) => one.id === id);
+    return [...(written ? takenBefore(written, all) : []), id];
+  }))];
+}
 
 /** The decision with this id: of the population chosen, else an example or the user's own, else of another population. */
 export function findDecision(id: string, decisions: Decision[], populationId: string): Decision | undefined {

@@ -49,23 +49,38 @@ def show_view(
                 "Choisissez une autre vue ou une autre année, ou une simulation avec une ligne par ménage",
             ),
         ) from exc
-    entitled = "entitled" in view.table.column_names
     return IndicatorResponse(
         indicator_type=body.view,
         data=view.table.to_pydict(),
         metadata={**about_run(result, metadata, library), **view.about, "by": body.by},
-        warnings=not_by(recipe_of(metadata, library), body.by) if entitled else [],
+        warnings=not_by(metadata, library, body.by),
     )
 
 
 def recipe_of(metadata: ResultMetadata, library: PopulationLibrary) -> dict[str, Any]:
-    """Return what the population of a run says of itself, nothing if it was deleted since."""
+    """Return the recipe of the population of a run. Deleted since, it is empty: the figures still hold."""
     from reformlab.population.table import PopulationError
 
     try:
         return library.find(metadata.population_id or "").recipe
-    except PopulationError:  # the figures of the run still hold
+    except PopulationError:
         return {}
+
+
+def not_by(metadata: ResultMetadata, library: PopulationLibrary, columns: list[str]) -> list[Text]:
+    """Warn when a run has vouchers, and these columns say nothing about who is entitled to one."""
+    if all(policy["policy_type"] != "energy_voucher" for policy in metadata.policies):
+        return []
+    if not {*columns} & {*recipe_of(metadata, library).get("energy_voucher", {}).get("not_by", [])}:
+        return []
+    return [
+        Text(
+            "Energy voucher: do not conclude on who is entitled to it in these groups. In a tenth, this "
+            "population gives them all the same tax incomes.",
+            "Chèque énergie : ne concluez pas sur ceux qui y ont droit dans ces groupes. Dans un dixième, "
+            "cette population leur donne à tous les mêmes revenus fiscaux.",
+        )
+    ]
 
 
 def about_run(
@@ -92,9 +107,12 @@ def about_run(
         )
     assumptions = result.manifest.assumptions
     types = sorted({policy["policy_type"] for policy in metadata.policies})
+    kinds = [POLICIES[type_] for type_ in types]
     return {
         "population_name": metadata.population_name or metadata.population_id,
         "population_years": recipe.get("years") or [],
+        # Few rows are then enough to stand for a group
+        "averages": bool(recipe.get("averages")),
         # Without weights, revenue covers the rows of the file, not a country
         "weighted": bool(weighted),
         "unit": unit_of(columns),
@@ -105,25 +123,11 @@ def about_run(
         ],
         "keep": "groups" if result.panel_output is None else "households",
         "policy_types": types,
-        "policy_names": [POLICIES[type_].name for type_ in types],
-        "law_names": [law.name for type_ in types if (law := POLICIES[type_].law)],
+        "policy_names": [kind.name for kind in kinds],
+        "law_names": [kind.law.name for kind in kinds if kind.law],
         "compared_with": comparison_point(assumptions),
         "current_law_rate": current_law_rate(assumptions),
         "investment_decisions": recorded_investment(assumptions) is not None,
         # Those whose aid households receive: the view "aid" says who
         "aid_paid_by": {payer: PAYERS[payer] for payer, names in AID_RECEIVED.items() if names[0] in columns},
     }
-
-
-def not_by(recipe: dict[str, Any], columns: list[str]) -> list[Text]:
-    """Warn when the groups of these columns say nothing about who is entitled to a voucher."""
-    if not {*columns} & {*recipe.get("energy_voucher", {}).get("not_by", [])}:
-        return []
-    return [
-        Text(
-            "Energy voucher: do not conclude on who is entitled to it in these groups. In a tenth, this "
-            "population gives them all the same tax incomes.",
-            "Chèque énergie : ne concluez pas sur ceux qui y ont droit dans ces groupes. Dans un dixième, "
-            "cette population leur donne à tous les mêmes revenus fiscaux.",
-        )
-    ]

@@ -14,7 +14,7 @@ import pytest
 
 from reformlab import run_scenario
 from reformlab.interfaces.api import ScenarioConfig, SimulationResult, compare_with_current_law
-from reformlab.templates.household_policies import POLICIES, HouseholdPolicy, Law, state_columns
+from reformlab.templates.household_policies import POLICIES, HouseholdPolicy, Law, Payment, state_columns
 from reformlab.templates.schema import CarbonTaxParameters, EnergyVoucherParameters, PolicyParameters
 from reformlab.templates.sensitivity import Variant, concerning, household_sensitivity
 from reformlab.text import Refusal, Text
@@ -35,7 +35,7 @@ def _aid(households: pa.Table, policy: HomeAid, year: int) -> tuple[pa.Table, di
 
 
 _LAW = Law(_WORDS, lambda years: HomeAid(dict.fromkeys(years, 20.0)), _WORDS, _WORDS)
-_RECORD = HouseholdPolicy(_WORDS, _aid, _LAW, gives="home_aid", depends_on=("incomes",))
+_RECORD = HouseholdPolicy(_WORDS, _aid, _LAW, gives=Payment("home_aid", _WORDS), depends_on=("incomes",))
 
 
 @pytest.fixture()
@@ -74,9 +74,9 @@ def test_its_range_is_not_the_one_of_a_tax(monkeypatch: pytest.MonkeyPatch) -> N
         households, [aid], [2026], [Variant("richer", _WORDS, _WORDS)], reference=[law]
     )[2026]
     assert central.revenue == 0
-    assert (central.spending, central.budget, central.mean_effect) == (2000, -1200, 30)
+    assert (central.paid, central.budget, central.mean_effect) == ({"test_home_aid": 2000}, -1200, 30)
     assert central.entitled_households is None
-    assert richer.spending == 2000
+    assert richer.paid == {"test_home_aid": 2000}
 
     energy, incomes = Variant("e", _WORDS, _WORDS), Variant("i", _WORDS, _WORDS, data="other.parquet")
     assert concerning([energy, incomes], [aid]) == (incomes,)
@@ -110,5 +110,11 @@ def test_the_columns_of_the_state_are_known_by_their_whole_name() -> None:
         "income_tax",
     ]  # fmt: skip
     received, paid = state_columns(names)
-    assert received == ["carbon_tax", "carbon_tax_0_carbon_tax", "income_tax"]
-    assert paid == ["carbon_tax_redistribution", "energy_voucher_1_energy_voucher"]
+    assert received == {
+        "carbon_tax": ["carbon_tax", "carbon_tax_0_carbon_tax"],
+        "tax_benefit": ["income_tax"],
+    }
+    assert paid == {
+        "carbon_tax": ["carbon_tax_redistribution"],
+        "energy_voucher": ["energy_voucher_1_energy_voucher"],
+    }

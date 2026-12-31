@@ -10,7 +10,6 @@ difference costs.
 
 from reformlab.investment.aid import (
     INVESTMENT_DECISIONS,
-    aid_of_the_state,
     recorded_aid,
     recorded_investment,
 )
@@ -39,7 +38,6 @@ __all__ = [
     "STATE",
     "Decision",
     "InvestmentRun",
-    "aid_of_the_state",
     "assumptions_of",
     "check_together",
     "decisions_taken",

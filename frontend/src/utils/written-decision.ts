@@ -213,11 +213,16 @@ export const isComplete = ({ who, options = [], values, variants = [] }: Draft):
   && ![...values.map(({ value }) => value), ...variants.flatMap(({ set }) => Object.values(set))]
     .some((value) => value === null || (value instanceof Object && Object.values(value).includes(null)));
 
-/** The decisions whose column this one reads: households take them first. */
-export function followedBy(written: WrittenDecision, decisions: Decision[]): Decision[] {
+/**
+ * What households decide before this decision, from the first to the last: the decisions whose column it reads, and what
+ * comes before these. `after` stops a circle: the server refuses it.
+ */
+export function takenBefore(written: WrittenDecision, all: WrittenDecision[], after: string[] = []): string[] {
   const { who, options } = written as Draft;
   const read = new Set([who, ...(options ?? []).map(({ only_if }) => only_if)].flatMap((condition) => Object.keys(condition ?? {})));
-  return decisions.filter((other) => other.id !== written.id && ownColumns(other.written as Draft).some((column) => read.has(column)));
+  const later = [...after, written.id];
+  const followed = all.filter((other) => !later.includes(other.id) && ownColumns(other as Draft).some((column) => read.has(column)));
+  return [...new Set(followed.flatMap((other) => [...takenBefore(other, all, later), other.id]))];
 }
 
 /** Read a file. Null when it is not a decision: the server says what is wrong with one that has mistakes. */

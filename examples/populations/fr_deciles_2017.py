@@ -455,6 +455,7 @@ def recipe(households: list[dict[str, float]]) -> Recipe:
                 ": trop sur les carburants, trop peu sur le logement.",
             ),
         ],
+        averages=True,
     )
 
 

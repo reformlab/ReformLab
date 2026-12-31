@@ -144,7 +144,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const { items: served, refetch: refetchTemplates } = useList(listTemplates);
   const { items: described, refetch: refetchDecisions } = useList(listDecisions);
-  const own = useOwnDecisions(isAuthenticated ? scenario.ownDecisions : NOTHING);
+  const own = useOwnDecisions(isAuthenticated ? scenario.ownDecisions : NOTHING, described);
   const decisions = useMemo(() => [...own, ...described], [own, described]);
   const templates = useMemo(() => withAids(served, decisions, scenario.populationId), [served, decisions, scenario.populationId]);
   const { items: populations, loading: populationsLoading, refetch: refetchPopulations } = useList(listPopulations);
@@ -169,7 +169,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setRunning(true);
     setRunProblem(null);
     try {
-      const request = runRequest(scenario, templates);
+      const request = runRequest(scenario, templates, decisions);
       const { start_year, end_year, population_id } = request;
       // When the server cannot say, the run itself does
       const memory = await checkMemory({ start_year, end_year, population_id }).catch(() => null);
@@ -191,7 +191,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } finally {
       setRunning(false);
     }
-  }, [scenario, templates, refetchResults, navigateTo]);
+  }, [scenario, templates, decisions, refetchResults, navigateTo]);
 
   const [serverReachable, setServerReachable] = useState(true);
   useEffect(() => {
