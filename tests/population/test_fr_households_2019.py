@@ -103,14 +103,20 @@ def test_the_description_has_what_it_takes_from_the_other_one(tmp_path: Path) ->
     assert {"heating_2019.csv", "declared_2019_tenure.csv", "declared_2023_size.csv"} <= copied
 
 
-def test_a_missing_file_is_named_with_its_page(tmp_path: Path) -> None:
+def test_the_missing_files_are_all_named_with_their_pages(tmp_path: Path) -> None:
     fr_households_2019.write_description(tmp_path)
     sources = {one.id: one for one in read_description(tmp_path / "description.yaml").sources}
 
-    with pytest.raises(SystemExit, match=r"has no fd-indcvi-2020.parquet.*insee.fr/fr/statistiques/7706119"):
+    with pytest.raises(SystemExit) as stopped:
         tables.check_files(tmp_path, sources)
+    _, *missing = str(stopped.value).split("\n- ")
+    assert [line.split(" is missing")[0] for line in missing] == [*tables.FILES]
+    assert all(
+        sources[letter].url in line for letter, line in zip(tables.FILES.values(), missing, strict=True)
+    )
+
     (tmp_path / tables.CENSUS).write_text("another file")
-    with pytest.raises(SystemExit, match="is not the file read on 2026-12-30"):
+    with pytest.raises(SystemExit, match=r"fd-indcvi-2020.parquet is not the file read on 2026-12-30"):
         tables.check_files(tmp_path, sources)
 
 

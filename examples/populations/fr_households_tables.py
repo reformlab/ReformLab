@@ -56,18 +56,21 @@ Table = tuple[str, list[str], Rows]  # its name, its columns and its lines
 
 
 def check_files(folder: Path, sources: Mapping[str, Source]) -> None:
-    """Stop if a file is not there, or is not the one that this script was written for."""
+    """Stop if files are not there, or are not those that this script was written for. Name them all."""
+    wrong = []
     for name, letter in FILES.items():
         source, path = sources[letter], folder / name
         if not path.is_file():
-            sys.exit(
-                f"{folder} has no {name}. It is {source.title}. Take it from {source.url} ({source.file})"
+            wrong.append(
+                f"{name} is missing. It is {source.title}. Take it from {source.url} ({source.file})"
             )
-        if hash_file(path) != source.sha256:
-            sys.exit(
-                f"{path} is not the file read on {source.downloaded}: the publisher may have replaced it. "
+        elif hash_file(path) != source.sha256:
+            wrong.append(
+                f"{name} is not the file read on {source.downloaded}: the publisher may have replaced it. "
                 f"Compare them, then write its SHA-256 in the description, source {letter}"
             )
+    if wrong:
+        sys.exit("\n- ".join([f"The files in {folder} are not enough:", *wrong]))
 
 
 def write_inputs(files: Path, inputs: Path) -> None:

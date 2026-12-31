@@ -12,8 +12,11 @@ The choice of a heating system, in ``fr-households-2019/decisions``, goes with i
 
 Run: ``uv run python examples/populations/fr_households_2019.py FOLDER FILES``
 
-FILES is a folder where you put the public files. Nothing is downloaded: the script says which one is missing,
-and the page to take it from. It needs about 4 GB of memory and 20 minutes.
+FILES is a folder where you put the public files. Nothing is downloaded: the script says which ones are
+missing, and the pages to take them from. It needs about 4 GB of memory and 20 minutes.
+
+``check_sources.py`` says each week if a file changed. It cannot read those of www.insee.fr and
+static.data.gouv.fr, which refuse automated readers: open their pages from time to time.
 """
 
 from __future__ import annotations
