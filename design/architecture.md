@@ -37,12 +37,13 @@ React, in `frontend/src`. Everything the user chooses is one object, the `Scenar
 |---|---|---|
 | `utils/` | The rules without a screen: how a scenario changes, what prevents a run, how policies and runs are called | `scenario.ts`, `policies.ts`, `runs.ts` |
 | `contexts/` | What the steps share: the scenario, the step open, the lists of the server, the run | `AppContext.tsx` |
-| `components/screens/` | The first page and one file per step | `RunStageScreen.tsx` |
+| `components/screens/` | The first page, one file per step, and `FamiliesScreen.tsx` beside them | `RunStageScreen.tsx` |
 | `components/simulation/` | Editor of the rates, effects, range and details of a run | `RunEffects.tsx`, `effects.ts` |
 | `language/` | What the screen says, one file per language with the same type | `index.ts`, `en.ts`, `fr.ts` |
 | `api/` | One function per route of the server | `client.ts`, `types.ts` |
 
 - **The place is in the address**: `#population/fr-types-2019` is a step and what is open in it. The welcome page has none.
+- **Example families are beside the steps.** They need neither a population nor a run: the page keeps its families and its last answer in the tab (`utils/families.ts`), asks `/api/families`, and nothing is saved on the server.
 - **What is shown is what runs.** Policies travel with the run, whether they are saved or not. Before something replaces policies saved nowhere, the screen asks.
 - **A run says what it computed.** Its policies and the name of its population are saved with it: titles, comparisons and exports read them there, never in the scenario on screen or in a name.
 - **An answer that comes late changes nothing** if the user changed the scenario since.

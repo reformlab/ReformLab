@@ -51,10 +51,12 @@ def compute_families(
         described=_to_the_cent(described),
         curve=None if curve is None else _to_the_cent(curve),
         not_compared=[not_compared(family) for family in body.families],
-        remarks=[*remarks(body.families, body.changes), *ranges_of_disability_aid(described)],
+        remarks=[*remarks(body.families, body.changes), *ranges_of_disability_aid(described, curve)],
         computed_by=adapter.version(),
     )
 
 
 def _to_the_cent(table: pa.Table) -> dict[str, list[float | None]]:
-    return {name: pc.round(table[name], 2).to_pylist() for name in table.column_names}
+    """Leave out the AAH with the other reading of the law: a remark says it in words."""
+    names = [name for name in table.column_names if not name.startswith("disability_aid_lowest")]
+    return {name: pc.round(table[name], 2).to_pylist() for name in names}

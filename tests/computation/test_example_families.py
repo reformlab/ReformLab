@@ -31,7 +31,7 @@ from reformlab.computation.example_family_notes import not_compared, ranges_of_d
 from reformlab.computation.openfisca_corrections import corrected
 from reformlab.templates.benefits import LINES, MONTH, benefit_parameters, monthly_minimum_wage, new_values
 from reformlab.templates.exceptions import PolicyError
-from reformlab.text import Refusal
+from reformlab.text import Refusal, Text
 
 _STUDIES = Path(__file__).resolve().parents[2] / "validation"
 _SMIC = monthly_minimum_wage()
@@ -152,13 +152,34 @@ def test_what_looks_like_a_mistake_is_said() -> None:
 
 
 def test_the_range_of_the_disability_aid_is_said_with_its_reason() -> None:
+    def said(described: dict[str, list[float]], curve: dict[str, list[float]] | None = None) -> list[Text]:
+        ranks = {"family": [1, 2]}
+        along = pa.table({"family": [1, 1, 2, 2], **curve}) if curve else None
+        return list(ranges_of_disability_aid(pa.table(ranks | described), along))
+
     before = {"disability_aid": [1041.59, 435.07], "disability_aid_lowest": [1041.59, 327.07]}
-    (said,) = ranges_of_disability_aid(pa.table(before))
-    assert said.en.startswith("Family 2: the disability allowance is 327.07 to 435.07 EUR a month. It is not")
-    assert said.fr.startswith("Famille 2 : l'AAH est de 327,07 à 435,07 € par mois. Elle n'est pas vérifiée")
+    (text,) = said(before)
+    assert text.en.startswith(
+        "Family 2: the disability allowance is 327.07 to 435.07 EUR a month. The disposable income"
+    )
+    assert text.fr.startswith("Famille 2 : l'AAH est de 327,07 à 435,07 € par mois. Le revenu disponible")
     after = {"disability_aid_after": [1041.59, 535.07], "disability_aid_lowest_after": [1041.59, 427.07]}
-    (said,) = ranges_of_disability_aid(pa.table(before | after))
-    assert "327.07 to 435.07, then after the change 427.07 to 535.07 EUR" in said.en
+    assert "327.07 to 435.07, then after the change 427.07 to 535.07 EUR" in said(before | after)[0].en
+    same = {f"{name}_after": values for name, values in before.items()}
+    assert "after the change" not in said(before | same)[0].en
+
+    # A pension without a wage has no range, but its curve by wage does
+    curve = {
+        "disability_aid": [1041.59, 900, 441.59, 435.07],
+        "disability_aid_lowest": [1041.59, 900, 441.59, 327.07],
+    }
+    alone = {"disability_aid": [1041.59, 441.59], "disability_aid_lowest": [1041.59, 441.59]}
+    assert said(alone) == []
+    (text,) = said(alone, curve)
+    assert text.en.startswith(
+        "Family 2: the disability allowance can be up to 108.00 EUR a month lower along the curve. The"
+    )
+    assert "peut être plus basse de 108,00 € par mois au plus le long de la courbe" in text.fr
 
 
 def test_what_can_be_changed_has_its_value_its_text_and_both_languages() -> None:

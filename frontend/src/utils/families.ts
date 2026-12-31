@@ -3,11 +3,12 @@
 /** What the screen of example families shows of the answer of the server: a table, a curve and a file. */
 
 import type { Adult, Amounts, FamiliesAnswer, FamiliesForm, FamiliesRequest, Family } from "@/api/families";
+import type { Parameter } from "@/api/types";
 import type { ChartProps } from "@/components/charts/Chart";
 import { COLORS, type Column, type Line, linesOf, type Parts } from "@/components/charts/table";
 import { say, t } from "@/language";
 import { formatCurrency, formatDate, formatNumber, formatPercent } from "./formatters";
-import { listText } from "./policies";
+import { isOutOfBounds, listText } from "./policies";
 
 export const MOST_FAMILIES = 4;
 export const DISPOSABLE = "disposable_income";
@@ -37,11 +38,14 @@ export const newStudy = (minimumWage: number): Study => ({
 export const askedIn = ({ families, changes, vary }: Study): FamiliesRequest => ({ families, changes, vary });
 export const sameQuestion = (one: FamiliesRequest, other: FamiliesRequest): boolean => JSON.stringify(one) === JSON.stringify(other);
 
-/** Whether every number can be read. The server says what is wrong in a number that can be. */
-export const isComplete = ({ families, changes }: FamiliesRequest): boolean =>
+/** Whether every number can be read, and those of the law are inside their limits. The server says what is wrong in a family. */
+export const isComplete = ({ families, changes }: FamiliesRequest, parameters: Parameter[]): boolean =>
   families.every(({ adults, children, rent }) =>
     children !== null && rent !== null && adults.every(({ age, wage, pension }) => age !== null && wage !== null && pension !== null))
-  && !Object.values(changes).includes(null);
+  && parameters.every((parameter) => {
+    const value = changes[parameter.name];
+    return value === undefined || (value !== null && !isOutOfBounds(parameter, value));
+  });
 
 /** "4, 8 and 12" → [4, 8, 12]. Null when something else than whole numbers is written. */
 export function agesIn(typed: string): number[] | null {
@@ -52,7 +56,7 @@ export function agesIn(typed: string): number[] | null {
 /** "1 adult, 2 children of 4 and 8, tenant". */
 export function familyText({ adults, children, home }: Family): string {
   return [
-    t.families.adultsOf(adults.map(({ age }) => String(age))),
+    t.families.adultsOf(listText(adults.map(({ age }) => age ?? "")), adults.length),
     children && children.length > 0 ? t.families.childrenOf(listText(children), children.length) : null,
     t.families.homes[home].toLowerCase(),
   ].filter(Boolean).join(", ");

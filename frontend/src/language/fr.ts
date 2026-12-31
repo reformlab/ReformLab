@@ -818,7 +818,7 @@ export const fr: Texts = {
     rent: "Loyer, par mois",
     zone: "Zone de logement",
     zones: ["1 : Paris et sa banlieue", "2 : autres grandes villes", "3 : ailleurs"],
-    adultsOf: (ages) => (ages.length === 1 ? `un adulte de ${ages[0]} ans` : `deux adultes de ${ages.join(" et ")} ans`),
+    adultsOf: (ages, count) => (count === 1 ? `un adulte de ${ages} ans` : `deux adultes de ${ages} ans`),
     childrenOf: (ages, count) => (count === 1 ? `un enfant de ${ages} ans` : `${count} enfants de ${ages} ans`),
 
     changeLaw: "Changer la loi",

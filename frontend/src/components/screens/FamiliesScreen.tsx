@@ -56,8 +56,10 @@ function Families({ form }: { form: FamiliesForm }) {
     if (found !== shown.current) results.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
     shown.current = found;
   }, [found]);
+  const refusal = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (problem) refusal.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [problem]);
   const asked = askedIn(study);
-  const complete = isComplete(asked);
+  const complete = isComplete(asked, form.parameters);
   const change = (part: Partial<Study>) => { setProblem(null); setStudy({ ...study, ...part }); };
   const compute = async () => {
     setComputing(true);
@@ -109,7 +111,7 @@ function Families({ form }: { form: FamiliesForm }) {
             {computing ? t.families.computing : t.families.compute}
           </Button>
           {complete ? null : <p className="text-xs text-red-600">{t.families.incomplete}</p>}
-          {problem ? <ErrorAlert {...problem} /> : null}
+          {problem ? <div ref={refusal}><ErrorAlert {...problem} /></div> : null}
         </div>
       </fieldset>
 

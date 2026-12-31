@@ -36,7 +36,7 @@ def _form(answer: Any) -> Any:
 
 
 def check_recorded_answers(api: TestClient, name: str, run: str = _RUN_ID, sent: Any = None) -> None:
-    """Ask the requests of a file again, about this run or with what is sent, and compare the answers' form."""
+    """Ask the requests of a file again, about this run or with this body, and compare the answers' form."""
     file = FIXTURES / name
     recorded = json.loads(file.read_text(encoding="utf-8"))
     answers = {}

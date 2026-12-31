@@ -63,15 +63,20 @@ def test_a_disabled_pensioner_who_works_has_the_range_of_the_two_readings_of_the
     """Articles R. 532-3, R. 821-4 and D. 821-9: by hand in ``tests/computation/test_example_families.py``."""
     worker = {"age": 62, "disabled": True, "pension": 600, "wage": 900}
     family = {"adults": [worker], "home": "lodged"}
-    found = api.post("/api/families", json={"families": [family]}).json()
-    assert found["described"]["disability_aid"] == [435.07]
-    (said,) = found["remarks"]
-    assert "327.07 to 435.07 EUR a month. It is not checked with a pension and a wage" in said["en"]
+    without_a_wage = {**family, "adults": [{**worker, "wage": 0}]}
+    asked = {"families": [family, without_a_wage], "vary": "wage"}
+    found = api.post("/api/families", json=asked).json()
+    assert found["described"]["disability_aid"] == [435.07, 441.59]
+    together, along = (said["en"] for said in found["remarks"])
+    assert "327.07 to 435.07 EUR a month and can be up to 108.00 EUR a month lower along" in together
+    assert "Family 2: the disability allowance can be up to 108.00 EUR a month lower along" in along
+    assert "not checked with a pension and a wage together" in along
+    assert not [name for table in ("described", "curve") for name in found[table] if "lowest" in name]
     assert "disability_aid" in found["not_compared"][0]["lines"]
 
 
 def test_the_screen_is_tested_on_what_the_server_answers(api: TestClient) -> None:
-    """The request is what the screen sends: see ``frontend/src/__tests__/workflows/example-families.test.tsx``."""
+    """The request is what the screen sends: see ``workflows/example-families.test.tsx`` in its tests."""
     sent = json.loads((FIXTURES / "families-request.json").read_text(encoding="utf-8"))
     check_recorded_answers(api, "families-answers.json", sent=sent)
 

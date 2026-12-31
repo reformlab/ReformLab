@@ -853,7 +853,7 @@ export const en = {
     rent: "Rent, a month",
     zone: "Housing zone",
     zones: ["1: Paris and its suburbs", "2: other large cities", "3: elsewhere"],
-    adultsOf: (ages: string[]) => `${ages.length === 1 ? "one adult" : "two adults"} of ${ages.join(" and ")}`,
+    adultsOf: (ages: string, count: number) => (count === 1 ? `one adult of ${ages}` : `two adults of ${ages}`),
     childrenOf: (ages: string, count: number) => (count === 1 ? `one child of ${ages}` : `${count} children of ${ages}`),
 
     changeLaw: "Change the law",
