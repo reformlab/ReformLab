@@ -38,7 +38,19 @@
   "sensitivity": "heating_sensitivity",
   "interest": "heating_interest_rate",
   "years": "heating_years",
-  "shown": {"gas_homes": {"heating": ["gas"]}, "oil_homes": {"heating": ["oil"]}},
+  "shown": {
+    "gas_homes": {
+      "name": {"en": "Homes heated with gas", "fr": "Logements chauffés au gaz"},
+      "who": {"heating": ["gas"]}
+    },
+    "oil_homes": {
+      "name": {
+        "en": "Homes heated with oil or bottled gas",
+        "fr": "Logements chauffés au fioul ou au gaz en bouteille"
+      },
+      "who": {"heating": ["oil"]}
+    }
+  },
   "values": [
     {
       "name": "gas_homes",
@@ -285,22 +297,6 @@
     }
   ],
   "assumptions": [
-    {
-      "en": "Buyers expect the carbon tax of the year they buy to stay the same.",
-      "fr": "Les acheteurs s'attendent à ce que la taxe carbone de l'année de leur achat ne change plus."
-    },
-    {
-      "en": "The tax changes which car or heating system is bought, not when it is replaced nor how much it is used.",
-      "fr": "La taxe change la voiture ou le chauffage choisi, pas la date du remplacement ni l'usage qui en est fait."
-    },
-    {
-      "en": "What is bought in a year counts from the next 1 January.",
-      "fr": "Ce qui est acheté une année compte à partir du 1er janvier suivant."
-    },
-    {
-      "en": "The effect on income counts the carbon tax only: neither the price of the new car or system, nor the energy it saves or uses.",
-      "fr": "L'effet sur le revenu ne compte que la taxe carbone : ni le prix de la voiture ou du chauffage, ni l'énergie économisée ou consommée."
-    },
     {
       "en": "Homes that leave gas or oil no longer pay the carbon tax on heating. Their electricity is not taxed.",
       "fr": "Les logements qui abandonnent le gaz ou le fioul ne paient plus la taxe carbone sur le chauffage. Leur électricité n'est pas taxée."

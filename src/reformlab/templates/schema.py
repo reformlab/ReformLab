@@ -176,10 +176,15 @@ class YearSchedule:
 
 @dataclass(frozen=True)
 class OfficialCost:
-    """What a policy was expected to cost the State, in EUR per year, and who says so."""
+    """What a policy was expected to cost the State, in EUR per year, and who says so.
+
+    ``losers`` says what to know before reading how many lose, when the population makes this
+    number misleading.
+    """
 
     amount: float
     source: str
+    losers: Written = ""
 
 
 @dataclass(frozen=True)

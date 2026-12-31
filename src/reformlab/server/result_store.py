@@ -36,6 +36,9 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+# Raise it when what is saved of a run changes: those saved before then have to be run again
+VERSION = 1
+
 
 class ResultStoreError(Exception):
     """A run cannot be read, or its identifier is not one."""
@@ -74,6 +77,7 @@ class ResultMetadata:
     # None in a run of an older version, which did not keep them here
     investment_decisions: bool | None = None
     compare_with: str | None = None  # "current_law" or "none"
+    version: int = VERSION
 
 
 class SavedPanel(PanelOutput):
@@ -235,7 +239,7 @@ class ResultStore:
 
 
 def _read_metadata(path: Path) -> ResultMetadata:
-    data = json.loads(path.read_text(encoding="utf-8"))
+    data = {"version": 0, **json.loads(path.read_text(encoding="utf-8"))}
     known = {one.name for one in fields(ResultMetadata)}  # older runs have more
     for name in ("portfolio_name", "population_name"):
         if data.get(name) is not None:

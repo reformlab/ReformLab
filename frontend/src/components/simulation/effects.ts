@@ -2,7 +2,7 @@
 // Copyright 2026 Lucas Vivier
 /** How the effects of a run, and their range, are read and written on screen. */
 
-import type { EffectsResponse, Policy, SensitivityResponse } from "@/api/types";
+import type { AboutRun, Policy, SensitivityResponse } from "@/api/types";
 import { say, t, textsOf } from "@/language";
 import type { Tenths } from "@/language/en";
 import { formatCurrency, formatRate, formatTotal } from "@/utils/formatters";
@@ -13,7 +13,7 @@ export type Range = [low: number, high: number];
 export type RangeColumn = "revenue" | "budget" | "cost" | "entitled_households" | `mean_effect_d${number}`;
 
 /** The words for the effects of a run: a reform of the income tax and an energy voucher have some of their own. */
-export function wordsOf({ unit, compared_with, policy_types }: EffectsResponse["metadata"]): typeof t.effects {
+export function wordsOf({ unit, compared_with, policy_types }: AboutRun): typeof t.effects {
   const words = textsOf(unit).effects;
   if (compared_with === "tax_law") return { ...words, ...t.taxReform.effects };
   const { tax, voucher } = kindsOf(policy_types);
@@ -25,7 +25,7 @@ export function wordsOf({ unit, compared_with, policy_types }: EffectsResponse["
  * Without policies (several runs, or an old one that did not record them), the text holds for any.
  */
 export function startingPoint(
-  { compared_with, current_law_rate, policy_types }: Pick<EffectsResponse["metadata"], "compared_with" | "current_law_rate" | "policy_types">,
+  { compared_with, current_law_rate, policy_types }: Pick<AboutRun, "compared_with" | "current_law_rate" | "policy_types">,
   policies: Policy[] = [],
 ): string {
   if (compared_with === "tax_law") return t.taxReform.start;
@@ -131,11 +131,11 @@ function tenthsOf(tenths: number[]): Tenths {
  */
 export function whoPays(
   year: number,
-  tenths: { group: string; effect: number; range: Range | null }[],
+  tenths: { group: number; effect: number; range: Range | null }[],
   budget: number | null,
   words = t.effects,
 ): string {
-  const which = (test: (row: (typeof tenths)[number]) => boolean) => tenths.filter(test).map((row) => Number(row.group));
+  const which = (test: (row: (typeof tenths)[number]) => boolean) => tenths.filter(test).map((row) => row.group);
   const gain = which((row) => Math.round(row.effect) > 0);
   const lose = which((row) => Math.round(row.effect) < 0);
   const unsure = which(({ range }) => range !== null && Math.round(range[0]) < 0 && Math.round(range[1]) > 0);

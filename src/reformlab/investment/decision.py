@@ -1,37 +1,22 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""What a decision of households is: who decides, when, between which options, at what cost.
+"""What a decision of households is, once read: who decides, when, between which options, at what cost.
 
-A decision is a JSON file. The two of ``data/populations/fr-deciles-2017/decisions/`` are examples:
-
-- ``who`` can decide: a condition on the columns of the population. ``rate``: the share of them who do so
-  each year.
-- ``options``: the choices. The ``share`` who took each one in a year observed sets how much households like
-  it, all that is not a cost. One option may leave its share out: it takes the rest.
-- ``sensitivity``: how a cost of 1,000 euros changes the choice, in log-odds. ``interest``, ``years`` and
-  ``bill_weight`` turn a bill paid every year into a cost paid on the day of the choice.
-- ``ways``: several markets for the same thing, such as new and used cars. A thing is replaced once a year at
-  most, by one of them. Each has its own rate, options and sensitivity.
-- ``owned``: what the average households of a population own, when its table does not say it.
-
-A number is written as it is, or by the name of one of the ``values`` of the file, where it has its unit, its
-source and its assumption. A value in % is read as a share. No number is hidden in the code.
+``reader.py`` says how it is written.
 """
 
 from __future__ import annotations
 
-import json
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, field
-from pathlib import Path
+from math import inf, isfinite
 from typing import Any
 
 import numpy as np
 
-from reformlab.investment.situations import TENTH, Situations
-from reformlab.text import Refusal, Text, Written, in_both, listed, read_written, said
-
-DECISIONS_FOLDER = "decisions"
+from reformlab.investment.situations import Situations
+from reformlab.text import Refusal, Text, Written, in_both, listed, said
 
 # What each documented value is for. Only ``chosen`` calibrates the logit model: it sets its constants.
 ROLES = {
@@ -48,53 +33,124 @@ ROLES = {
         "Comment les acheteurs réagissent à un coût : d'après des études, car les parts ci-dessus ne le "
         "disent pas",
     ),
+    "cost": Text("What each option costs", "Ce que coûte chaque option"),
+    "barrier": Text(
+        "What some households leave out when they choose",
+        "Ce que certains ménages laissent de côté quand ils choisissent",
+    ),
     "tax": Text(
         "What the tax adds to the cost of a car or of heating",
         "Ce que la taxe ajoute au coût d'une voiture ou d'un chauffage",
     ),
     "later": Text("What comes after the last year observed", "Ce qui suit la dernière année observée"),
 }
+# What the numbers of a choice must be, and how to say it
+_SHARE = (0, 1, Text("between 0 and 1, that is 100 %", "entre 0 et 1, soit 100 %"))
+_POSITIVE = (0, inf, Text("0 or more", "0 ou plus"))
+LIMITS = {
+    "rate": _SHARE,
+    "share": _SHARE,
+    "sensitivity": (-inf, 0, Text("0 or less", "0 ou moins")),
+    "years": (1, inf, Text("1 or more", "1 ou plus")),
+    **dict.fromkeys(
+        ("price", "aid", "sales_if_10_percent_cheaper", "interest", "bill_weight", "aid_weight"), _POSITIVE
+    ),
+}
+BARRIERS = ("bills", "aid")  # what some households ignore
+CHANGED_BY_A_POLICY = ("cost", "barrier")  # the others say what households own and like, whatever the policy
+
+
+def refusal(decision: Written, why: Text, fix: Text) -> Refusal:
+    """Return the refusal of a decision, for the person who wrote it."""
+    name = in_both(decision)
+    what = Text(
+        f"The decision '{name.en}' cannot be used", f"La décision « {name.fr} » ne peut pas être utilisée"
+    )
+    return Refusal(what, why, fix)
+
+
+def wrong(en: str, fr: str) -> ValueError:
+    """Return the error of a part of a decision. A refusal with the name of the decision takes its words."""
+    return ValueError(Text(en, fr))
 
 
 @dataclass(frozen=True)
 class Number:
-    """A number of a decision, for each household: ``value``, times ``times``, divided by ``of``.
+    """A number of a decision, for each household: ``value * times / of + plus``, and ``at_most`` a ceiling.
 
-    ``value`` is the same for all, or one for each value of the column ``by``.
+    ``value`` is the same for all, or one for each value of the column ``by``. None: that of ``column``.
     """
 
-    value: float | Mapping[str, float]
+    value: float | Mapping[str, float] | None
     by: str = ""
+    column: str = ""
     times: tuple[Number, ...] = ()
     of: Number | None = None
+    plus: tuple[Number, ...] = ()
+    at_most: Number | None = None
 
     def read(self, situations: Situations) -> np.ndarray:
         """Return the number of each row."""
-        if isinstance(self.value, Mapping):
-            groups, group = np.unique(situations.columns[self.by], return_inverse=True)
-            result = np.array([self.value[str(name)] for name in groups])[group]
-        else:
-            result = np.full(len(situations), self.value)
+        result = self._alone(situations)
         for factor in self.times:
             result = result * factor.read(situations)
-        return result / self.of.read(situations) if self.of else result
+        if self.of:
+            result = result / self.of.read(situations)
+        for term in self.plus:
+            result = result + term.read(situations)
+        return np.minimum(result, self.at_most.read(situations)) if self.at_most else result
+
+    def _alone(self, situations: Situations) -> np.ndarray:
+        if self.value is None:
+            found = situations.columns[self.column]
+            if found.dtype.kind == "U":
+                raise wrong(f"'{self.column}' holds words", f"« {self.column} » contient des mots")
+            return found
+        if not isinstance(self.value, Mapping):
+            return np.full(len(situations), self.value)
+        found, group = np.unique(situations.columns[self.by], return_inverse=True)
+        names = names_of(found)
+        if missing := [name for name in names if name not in self.value]:
+            raise wrong(
+                f"No number is given for {self.by} = {listed(missing).en}",
+                f"Aucun nombre n'est donné pour {self.by} = {listed(missing).fr}",
+            )
+        return np.array([self.value[name] for name in names])[group]
 
 
 ZERO, ONE = Number(0.0), Number(1.0)
 
 
+def names_of(values: np.ndarray) -> list[str]:
+    """Write the values of a column as the files do: 2 and not 2.0."""
+    return [value if isinstance(value, str) else f"{value:g}" for value in values.tolist()]
+
+
 @dataclass(frozen=True)
 class Condition:
-    """Which households: the values accepted in each column named. All of them must be met."""
+    """Which households: the values accepted in each column named, or a ceiling. All of them must be met."""
 
-    accepted: Mapping[str, tuple[str, ...]]
+    accepted: Mapping[str, tuple[str | float, ...] | Number]
 
     def met(self, situations: Situations) -> np.ndarray:
         """Say of each row whether it meets the condition."""
         met = np.ones(len(situations), dtype=bool)
-        for column, values in self.accepted.items():
-            met &= np.isin(situations.columns[column], values)
+        for column, accepted in self.accepted.items():
+            found = situations.columns[column]
+            if isinstance(accepted, Number):
+                met &= found <= accepted.read(situations)
+            elif found.dtype.kind == "U":
+                met &= np.isin(found, [str(value) for value in accepted])
+            else:
+                met &= np.isin(found, [float(value) for value in accepted if _is_a_number(value)])
         return met
+
+
+def _is_a_number(value: str | float) -> bool:
+    try:
+        return isfinite(float(value))
+    except ValueError:
+        return False
 
 
 @dataclass(frozen=True)
@@ -119,11 +175,12 @@ class ShareByYear:
     def in_year(self, year: int) -> float:
         """Return the share of a year, when it does not follow what households own."""
         if year <= self.last:
+            if year not in self.observed:
+                raise wrong(f"No share is given for {year}", f"Aucune part n'est donnée pour {year}")
             return self.observed[year]
         if self.change is not None:
             return self.observed[self.last] * (1 + self.change) ** (year - self.last)
-        if self.target is None:
-            raise ValueError(f"nothing is said of {year}, after {self.last}")
+        assert self.target is not None  # ``reader.py`` checks what follows the last year
         done = min(1.0, (year - self.last) / (self.target_year - self.last))
         return self.observed[self.last] + (self.target - self.observed[self.last]) * done
 
@@ -135,22 +192,35 @@ class Option:
     Attributes:
         share: Share of those who chose it, in the year observed. None: it takes the rest.
         by_year: The same share in the whole country, year after year.
+        price: What it costs on the day of the choice, in EUR.
+        aid: What is paid back of this price, in EUR.
+        bill: What it adds to the bills of a year besides the energy, in EUR. Below 0: what it earns.
+        energy: What the household burns in a year once it took the option, from what it burnt before.
         uses: Energy it uses in a year for its bill, when it is not what the household then burns: a new car
             burns less than the average car of the population.
         sets: What the household owns once it took the option.
+        only_if: Which households can take it. The others choose between the other options.
     """
 
     id: str
     name: Written
     share: Number | None = None
     by_year: ShareByYear | None = None
+    price: Number = ZERO
+    aid: Number = ZERO
+    bill: Number = ZERO
+    energy: Mapping[str, Number] = field(default_factory=dict)
     uses: Mapping[str, Number] | None = None
     sets: Mapping[str, str] = field(default_factory=dict)
+    only_if: Condition = Condition({})
 
 
 @dataclass(frozen=True)
 class Way:
-    """One market: how many decide each year, between which options, and how a cost changes their choice."""
+    """One market: how many decide each year, between which options, and how a cost changes their choice.
+
+    The reaction to a cost is ``sensitivity``, or ``sales_if_10_percent_cheaper``: how much more is sold then.
+    """
 
     id: str
     name: Written
@@ -158,10 +228,22 @@ class Way:
     rate: Number = ONE
     group: str = ""  # one constant for each value of this column, instead of one for all
     observed_in: int | None = None  # year of the shares, when they are followed by year
-    sensitivity: Number = ZERO
+    sensitivity: Number | None = None
+    sales_if_10_percent_cheaper: Number | None = None
     interest: Number = ZERO
     years: Number = ONE
-    bill_weight: Number = ONE
+    bill_weight: Number = ONE  # what one euro of bills, or of aid, counts in the choice: 1 as one of price
+    aid_weight: Number = ONE
+
+
+@dataclass(frozen=True)
+class Barrier:
+    """Why some households do not choose as the others: a ``share`` of them ignores the bills, or the aid."""
+
+    name: Written
+    who: Condition
+    share: Number
+    ignores: str
 
 
 @dataclass(frozen=True)
@@ -193,17 +275,30 @@ class Owned:
 
 
 @dataclass(frozen=True)
+class Shown:
+    """A share of households to follow year after year."""
+
+    name: Written
+    who: Condition
+
+
+@dataclass(frozen=True)
 class Decision:
     """A decision of households, with its documented values.
 
     Attributes:
-        first_year: First year that can be simulated.
-        shown: Shares of households to follow year after year, by name.
+        prices: Price of one unit of each energy when the shares were observed, in EUR. Policies add to it.
+        first_year: First year that can be simulated. None: the decision starts with the simulation.
         values: One entry per documented value: name, role, label, unit, value, source, and the assumption
             made when the source does not measure exactly that.
         variants: Documented changes of some values, each with its source.
         assumptions: What this decision leaves out, in plain words.
-        columns: Columns that the population must have.
+        check: What to know before reading its results: what it predicted, and what was observed.
+        by_group: What to know before reading them for one group of households.
+        words: What the words found in the columns mean, for the person who reads the values.
+        columns: Columns that the choices read.
+        for_classes: Columns that its classes are made from.
+        fills: Columns that it adds to the population.
         written: The content of the file.
     """
 
@@ -211,22 +306,23 @@ class Decision:
     name: Written
     ways: tuple[Way, ...]
     who: Condition
+    prices: Mapping[str, Number]
+    barriers: tuple[Barrier, ...]
+    classes: Mapping[str, tuple[tuple[str, Condition], ...]]
+    start: Mapping[str, str | float]
     first_year: int | None
     owned: Owned | None
-    shown: Mapping[str, Condition]
+    shown: Mapping[str, Shown]
     values: tuple[Mapping[str, Any], ...]
     variants: tuple[Mapping[str, Any], ...]
     assumptions: tuple[Text, ...]
+    check: Text | None
+    by_group: Text | None
+    words: Mapping[str, Text]
     columns: frozenset[str]
+    for_classes: frozenset[str]
+    fills: frozenset[str]
     written: Mapping[str, Any]
-
-    def with_variant(self, variant: Mapping[str, Any]) -> Decision:
-        """Return the same decision with the values of one variant."""
-        values = [
-            {**entry, "value": variant["set"].get(entry["name"], entry["value"])}
-            for entry in self.written["values"]
-        ]
-        return read_decision({**self.written, "values": values})
 
     def tested_range(self, name: str) -> tuple[float, float] | None:
         """Return the lowest and the highest number a value takes, None if no variant changes it."""
@@ -240,216 +336,35 @@ class Decision:
         return min(numbers), max(numbers)
 
     @property
+    def changeable(self) -> list[Mapping[str, Any]]:
+        """The values that a policy can change."""
+        return [entry for entry in self.values if entry["role"] in CHANGED_BY_A_POLICY]
+
+    @property
+    def options(self) -> list[Option]:
+        """All the options, whatever the way."""
+        return [option for way in self.ways for option in way.options]
+
+    @property
+    def energies(self) -> set[str]:
+        """The energy columns that its options change."""
+        named = [set(option.energy) | set(option.uses or ()) for option in self.options]
+        return set(self.owned.energies if self.owned else ()).union(*named)
+
+    @property
     def count(self) -> Number:
         """How many of the things decided on each household has: cars, for example."""
         return self.owned.count if self.owned else ONE
 
 
-def load_decisions(folder: Path) -> tuple[Decision, ...]:
-    """Read the decisions of a population, in the order of the names of their files. None: no folder."""
-    decisions = []
-    for path in sorted((folder / DECISIONS_FOLDER).glob("*.json")):
-        try:
-            decisions.append(read_decision(json.loads(path.read_text(encoding="utf-8"))))
-        except json.JSONDecodeError as exc:
-            raise _refusal(
-                path.name,
-                Text(f"It is not a JSON file: {exc}", f"Ce n'est pas un fichier JSON : {exc}"),
-                Text("Correct the file", "Corrigez le fichier"),
-            ) from exc
-    return tuple(decisions)
-
-
-def assumptions_of(decisions: Sequence[Decision]) -> list[Text]:
-    """Return what the decisions leave out. What several of them leave out is said once."""
-    return list(dict.fromkeys(text for decision in decisions for text in decision.assumptions))
-
-
-def read_decision(data: Mapping[str, Any]) -> Decision:
-    """Read a decision written as JSON.
-
-    Raises:
-        Refusal: If something is missing, unknown or impossible. It says what to correct.
-    """
-    name = str(data.get("name") or data.get("id") or "?") if isinstance(data, Mapping) else "?"
+@contextmanager
+def named(decision: Decision) -> Iterator[None]:
+    """Say of which decision an error is."""
     try:
-        return _Reader(name, data).decision()
-    except (KeyError, TypeError, ValueError, AttributeError, IndexError) as exc:
-        missing = isinstance(exc, KeyError)
-        why = Text(f"It does not say {exc}", f"Il manque {exc}") if missing else said(exc)
-        raise _refusal(name, why, _SEE_THE_FORMAT) from exc
-
-
-_SEE_THE_FORMAT = Text(
-    "Correct it: the files of data/populations/fr-deciles-2017/decisions show the format",
-    "Corrigez-la : les fichiers de data/populations/fr-deciles-2017/decisions montrent le format",
-)
-
-
-def _refusal(decision: str, why: Text, fix: Text) -> Refusal:
-    what = Text(
-        f"The decision '{decision}' cannot be used",
-        f"La décision « {decision} » ne peut pas être utilisée",
-    )
-    return Refusal(what, why, fix)
-
-
-class _Reader:
-    """Reads one decision, looks up the documented values that it names, and notes the columns it needs."""
-
-    NUMBERS = ("rate", "sensitivity", "interest", "years", "bill_weight")
-    WAY = ("id", "name", "group", "observed_in", "options", *NUMBERS)
-
-    def __init__(self, name: str, data: Mapping[str, Any]) -> None:
-        self.name = name
-        self.data = data
-        self.values: dict[str, dict[str, Any]] = {}
-        self.columns: set[str] = set()
-
-    def decision(self) -> Decision:
-        own = ("first_year", "who", "owned", "ways", "shown", "values", "variants", "assumptions")
-        data = self._known(self.data, (*self.WAY, *own))
-        for entry in data.get("values", ()):
-            self.values[entry["name"]] = self._documented(entry, "label", "unit", "source")
-            if entry["role"] not in ROLES:
-                raise ValueError(f"unknown role {entry['role']!r}")
-        variants = tuple(self._documented(entry, "label", "source") for entry in data.get("variants", ()))
-        for variant in variants:
-            if unknown := variant["set"].keys() - self.values.keys():
-                raise ValueError(f"the variant {variant['name']!r} changes unknown {sorted(unknown)}")
-        owned = self._owned(data["owned"]) if "owned" in data else None
-        only_way = {key: data[key] for key in self.WAY if key in data}
-        return Decision(
-            id=self._id(data),
-            name=read_written(data["name"]),
-            ways=tuple(self._way(way) for way in data.get("ways", [only_way])),
-            who=self._condition(data.get("who", {})),
-            first_year=data.get("first_year"),
-            owned=owned,
-            shown={name: self._condition(rule) for name, rule in data.get("shown", {}).items()},
-            values=tuple(self.values.values()),
-            variants=variants,
-            assumptions=tuple(in_both(read_written(text)) for text in data.get("assumptions", ())),
-            columns=frozenset(self.columns - ({owned.column} if owned else set())),
-            written=self.data,
+        yield
+    except ValueError as exc:
+        fix = Text(
+            "Correct it, or choose a population that suits it",
+            "Corrigez-la, ou choisissez une population qui lui convient",
         )
-
-    def _way(self, data: Mapping[str, Any]) -> Way:
-        self._known(data, self.WAY)
-        if group := data.get("group", ""):
-            self.columns.add(group)
-        return Way(
-            id=self._id(data),
-            name=read_written(data["name"]),
-            options=tuple(self._option(option) for option in data["options"]),
-            group=group,
-            observed_in=data.get("observed_in"),
-            **{key: self._number(data[key]) for key in self.NUMBERS if key in data},
-        )
-
-    def _option(self, data: Mapping[str, Any]) -> Option:
-        self._known(data, ("id", "name", "share", "by_year", "uses", "sets"))
-        return Option(
-            id=self._id(data),
-            name=read_written(data["name"]),
-            share=self._number(data["share"]) if "share" in data else None,
-            by_year=self._by_year(data["by_year"]) if "by_year" in data else None,
-            uses={k: self._number(use) for k, use in data["uses"].items()} if "uses" in data else None,
-            sets=dict(data.get("sets", {})),
-        )
-
-    def _owned(self, data: Mapping[str, Any]) -> Owned:
-        self._known(data, ("column", "count", "states"))
-        states = {name: self._state(state) for name, state in data["states"].items()}
-        owned = Owned(data["column"], states, self._number(data.get("count", 1)))
-        self.columns.update(owned.energies)
-        return owned
-
-    def _state(self, data: Mapping[str, Any]) -> State:
-        self._known(data, ("share", "in_the_data", "by_year", "burns"))
-        return State(
-            share=self._number(data["share"]) if "share" in data else None,
-            in_the_data=self._number(data["in_the_data"]) if "in_the_data" in data else None,
-            by_year=self._by_year(data["by_year"]) if "by_year" in data else None,
-            burns=tuple(data.get("burns", ())),
-        )
-
-    def _number(self, data: Any) -> Number:
-        """Read a number: as it is, or by the name of a value, with its year, its factors, what divides it."""
-        if isinstance(data, (int, float)) and not isinstance(data, bool):
-            return Number(float(data))
-        if isinstance(data, str):
-            data = {"value": data}
-        self._known(data, ("value", "year", "times", "of"))
-        value, by = self._value(data["value"]), ""
-        if isinstance(value, dict):
-            if "year" in data:
-                value = value[str(data["year"])]
-            else:
-                by = TENTH
-                self.columns.add(by)
-        times, of = data.get("times", []), data.get("of")
-        return Number(
-            value,
-            by,
-            times=tuple(self._number(factor) for factor in (times if isinstance(times, list) else [times])),
-            of=None if of is None else self._number(of),
-        )
-
-    def _value(self, name: str) -> float | dict[str, float]:
-        """Look up a documented value. A list has one number for each tenth of households."""
-        entry = self.values[name]
-        value, unit = entry["value"], 100 if entry["unit"].en.startswith("%") else 1
-        if isinstance(value, list):
-            value = {str(tenth): amount for tenth, amount in enumerate(value, start=1)}
-        if isinstance(value, dict):
-            return {key: float(amount) / unit for key, amount in value.items()}
-        return float(value) / unit
-
-    def _by_year(self, data: Mapping[str, Any]) -> ShareByYear:
-        self._known(data, ("value", "then"))
-        observed = self._value(data["value"])
-        if not isinstance(observed, dict):
-            raise TypeError(f"{data['value']!r} must give a share for each year")
-        then = self._known(data["then"], ("change", "share", "in", "as_owned"))
-        change, target = (self._one(then[key]) if key in then else None for key in ("change", "share"))
-        return ShareByYear(
-            {int(year): share for year, share in observed.items()},
-            change=change,
-            target=target,
-            target_year=then.get("in", 0),
-            as_owned=then.get("as_owned", False),
-        )
-
-    def _one(self, data: Any) -> float:
-        """Read a number that is the same for all households."""
-        value = self._number(data).value
-        if isinstance(value, Mapping):
-            raise TypeError(f"{data!r} must be one number")
-        return value
-
-    def _condition(self, data: Mapping[str, Any]) -> Condition:
-        self.columns.update(data)
-        return Condition({column: tuple(values) for column, values in data.items()})
-
-    def _documented(self, entry: Mapping[str, Any], *texts: str) -> dict[str, Any]:
-        """Read the texts of a value or of a variant. None goes without a source."""
-        if "assumption" in entry:
-            texts = (*texts, "assumption")
-        return {**entry, **{key: in_both(read_written(entry[key], key)) for key in texts}}
-
-    def _known(self, data: Mapping[str, Any], keys: Collection[str]) -> Mapping[str, Any]:
-        """Refuse a word that the format does not have: it would be ignored without a warning."""
-        if unknown := [key for key in data if key not in keys]:
-            names, known = listed(unknown), listed(list(keys))
-            raise _refusal(
-                self.name,
-                Text(f"The format has no {names.en} here", f"Le format n'a pas de {names.fr} ici"),
-                Text(f"Use only {known.en}", f"N'utilisez que {known.fr}"),
-            )
-        return data
-
-    @staticmethod
-    def _id(data: Mapping[str, Any]) -> str:
-        """Return the short name that the rest of the file uses: the name itself if none is given."""
-        return str(data.get("id") or data["name"])
+        raise refusal(decision.name, said(exc), fix) from exc

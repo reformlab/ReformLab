@@ -13,7 +13,15 @@ import re
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Annotated, Any, Literal, Self
 
-from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 
 from reformlab.templates.current_law import ComparisonPoint
 from reformlab.text import Refusal, Text, Written, said
@@ -104,11 +112,22 @@ class RunRequest(BaseModel):
     policy_type: str | None = None  # for metadata recording
     # Households buy cars and heating systems over the years, and the policies change what they buy
     investment_decisions: bool = False
+    # Decisions written by the user, as JSON: see investment/reader.py. Households take them after those of
+    # the population, in this order
+    decisions: list[dict[str, Any]] = []
+    # What the policies change in a decision, besides the price of energy: the new value of some of its costs
+    # or barriers, such as {"solar_panels": {"small_aid": 1000}}
+    decision_changes: dict[str, dict[str, Any]] = {}
     # What the effects are compared with.
     compare_with: ComparisonPoint = "current_law"
     # Every household, or only the results by year, tenth of households and these columns
     keep: Literal["households", "groups"] = "households"
     group_by: list[str] = []
+
+    @property
+    def with_decisions(self) -> bool:
+        """Whether households decide: those of the population, or those of the user."""
+        return bool(self.investment_decisions or self.decisions or self.decision_changes)
 
     @field_validator("population_id")
     @classmethod
@@ -179,6 +198,19 @@ class IndicatorRequest(BaseModel):
     group_by: str = "decile"  # tenths of households, or a column of the results
     income_field: str = "income"
     by_year: bool = False
+
+
+class ViewRequest(BaseModel):
+    """A chart of a run: what it shows, and the groups of households, two at most."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    run_id: str
+    view: Literal["means", "spread", "distribution", "points", "budget"]
+    by: list[str] = []
+    year: int | None = None
+    # Width of the bands of a distribution: that of another run, to compare both
+    step: float | None = Field(default=None, gt=0)
 
 
 # ---------------------------------------------------------------------------
@@ -425,7 +457,7 @@ class InvestmentParameter(BaseModel):
     role: Text  # what the value is for
     label: Text
     unit: Text
-    value: float | list[float] | dict[str, float]  # for all, by tenth, or by year
+    value: float | list[float] | dict[str, float]  # for all, by tenth, or by year or group
     source: Text
     assumption: Text | None = None  # what the source does not measure
     tested_range: tuple[float, float] | None = None
@@ -438,6 +470,7 @@ class InvestmentDecisionsResponse(BaseModel):
     why: Text | None = None
     first_year: int | None = None
     parameters: list[InvestmentParameter] = []
+    words: dict[str, Text] = {}  # the groups of households that some values name
     assumptions: list[Text] = []
 
 

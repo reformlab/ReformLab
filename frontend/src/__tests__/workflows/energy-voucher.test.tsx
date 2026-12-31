@@ -6,7 +6,7 @@
  * records `voucher-answers`.
  */
 
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it } from "vitest";
 
@@ -42,8 +42,8 @@ it("a user doubles the voucher and reads who is entitled, what it costs, and wha
   await click("Run the simulation");
   expect(sentTo("POST /api/runs")).toEqual([voucherRun]);
 
-  expect(await screen.findByText(/^from 4\.3 million\s+to 5\.5 million$/)).toBeInTheDocument();
   const said = screen.getByRole("main");
+  await waitFor(() => { expect(said).toHaveTextContent("Households entitled to the voucher5.1 millionfrom 4.3 million to 5.5 million"); });
   expect(said).toHaveTextContent("On average in 2026, tenths 1 to 4 gain income.");
   expect(said).toHaveTextContent("Compared with today's law, counted as the energy voucher of 2025 in every year simulated.");
   expect(said).toHaveTextContent("Cost of the vouchers€1.5 bn");
@@ -53,10 +53,11 @@ it("a user doubles the voucher and reads who is entitled, what it costs, and wha
   expect(said).toHaveTextContent("The State sent 4.2 million vouchers in 2025, for 632 million EUR");
   expect(said).toHaveTextContent("Households of tenth 2 entitled to the energy voucher in 2021: 73.4 here, 59.9 published");
   // Who is entitled and who loses, that an average hides
-  await userEvent.click(screen.getByText("Figures by tenth"));
-  const shares = within(screen.getAllByRole("table")[0]).getAllByRole("row").slice(0, 4).map((row) =>
-    within(row).getAllByRole(row.querySelector("th") ? "columnheader" : "cell").slice(-2).map((cell) => cell.textContent));
-  expect(shares).toEqual([["Entitled to the voucher", "Lose income"], ["99%", "0%"], ["61%", "0%"], ["11%", "0%"]]);
+  await click("Show the figures");
+  const [names, ...tenths] = within(screen.getAllByRole("table")[0]).getAllByRole("row").slice(0, 4).map((row) =>
+    [...row.children].map((cell) => cell.textContent));
+  const shares = ["Entitled to the voucher", "Income falls"].map((name) => names.indexOf(name));
+  expect(tenths.map((row) => shares.map((i) => row[i]))).toEqual([["99%", "0%"], ["61%", "0%"], ["11%", "0%"]]);
   // The words of a carbon tax: this run has none
   expect(said.textContent?.match(/VAT|€0 per tonne|Tax paid/gi)).toBeNull();
 });

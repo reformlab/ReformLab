@@ -63,7 +63,7 @@ it("a newcomer chooses a policy, then a population, then runs, and each step is 
   await click("Next: Run");
   expect(button("Step 3: Run")).toBeInTheDocument();
   await click("Run the simulation");
-  expect(await screen.findByText("Who pays?")).toBeInTheDocument();
+  expect(await screen.findByText(/^On average in 20\d\d, /)).toBeInTheDocument();
   expect(sentTo("POST /api/runs")).toEqual([
     expect.objectContaining({
       portfolio_name: { en: "Carbon tax, €44.6 to €65 per tonne", fr: "Carbon tax [fr], de 44,6 € à 65 € par tonne" },
@@ -94,7 +94,7 @@ describe("step 3", () => {
 
   it("sends every choice it offers", async () => {
     answer({
-      "GET /api/populations/fr-types-2019/investment-decisions": { available: true, why: null, first_year: 2020, parameters: [], assumptions: [] },
+      "GET /api/populations/fr-types-2019/investment-decisions": { available: true, why: null, first_year: 2020, parameters: [], words: {}, assumptions: [] },
       "GET /api/runs/group-columns?population_id=fr-types-2019": { rows: 100, columns: [{ name: "dwelling", meaning: text("House or flat"), values: ["flat", "house"], labels: {} }] },
     });
     await openRun();
