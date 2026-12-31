@@ -29,7 +29,7 @@ amount: 200
 
 **Ceux qui ne demandent pas leur aide.** Rien n'est tiré au sort. Un ménage compte pour une part qui reçoit et une part qui ne reçoit pas : les gagnants et les perdants sont donc justes. Avec plusieurs aides de ce genre, une hypothèse est affichée : ceux qui ne demandent pas l'une sont ceux qui ne demandent pas les autres. Elle ne change ni le coût ni l'effet moyen. Elle pousse les gagnants et les perdants vers les deux bouts : le plus de ménages possible ne reçoivent rien, et le plus possible reçoivent tout. Pour une seule aide, elle ne change rien et n'est pas affichée.
 
-**Ce que les résultats disent en plus** : `transfer`, ce que chaque ménage peut attendre, `transfer_levy` pour un prélèvement, `transfer_concerned`, ceux qui remplissent les conditions, et `transfer_receivers`, ceux qui demandent l'aide ou paient. Dans un ensemble, chaque aide garde sa propre ligne, avec son nom.
+**Ce que les résultats disent en plus** : `transfer`, ce que chaque ménage peut attendre, `transfer_levy` pour un prélèvement, `transfer_concerned`, ceux qui ont droit à plus de 0 € ou doivent plus de 0 €, et `transfer_receivers`, ceux qui demandent l'aide ou paient. Dans un ensemble, chaque aide garde sa propre ligne, avec son nom.
 
 ## B. Un achat taxé
 

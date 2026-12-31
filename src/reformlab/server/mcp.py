@@ -319,7 +319,7 @@ async def simulate(
     back and of the taxes that the policies replace. `mean_effect` and `effects`: what a household, or a tax
     household, gains (+) or loses (-) in a year, in EUR, on average and by group. `winners_pct` and
     `losers_pct`: those who gain and those who lose more than one cent a year, in %. `entitled`: households
-    that have a right to an energy voucher. `concerned`: those who meet the conditions of each targeted aid or
+    that have a right to an energy voucher. `concerned`: those with a right to each targeted aid or
     levy, and those who claim or pay it. A figure is [result, lowest, highest]. `official_cost`: what the
     State expected this very policy to cost.
 
@@ -437,7 +437,7 @@ async def read_run(
     that comes from a law that no policy replaces: homes that leave gas pay less of the tax in force. Other
     amounts are in EUR a year for one household, or tax household.
     Winners and losers are those who gain or lose more than one cent a year. `entitled`: those who have a
-    right to an energy voucher. `concerned`: those who meet the conditions of a targeted aid, and those who
+    right to an energy voucher. `concerned`: those with a right to a targeted aid, and those who
     claim it. A figure is [result, lowest, highest].
 
     When households decide, `equipment`, `choices`, `aid` and the amounts named `aid_…` say the same as
