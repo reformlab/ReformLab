@@ -140,7 +140,7 @@ def _described(
         assumptions=[*([decision.check] if decision.check else []), *assumptions_of([decision])],
         populations=[one.id for one in checked if one.id not in problems],
         problems=problems,
-        written=dict(written),
+        written=dict(decision.written),
     )
 
 

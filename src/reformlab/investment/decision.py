@@ -337,7 +337,7 @@ class Decision:
         columns: Columns that the choices read.
         for_classes: Columns that its classes are made from.
         fills: Columns that it adds to the population.
-        written: The content of the file.
+        written: The content of the file, with each id.
     """
 
     id: str
