@@ -15,6 +15,7 @@ from reformlab.templates.schema import (
     RebateParameters,
     TaxBenefitParameters,
     parameters_class,
+    policy_types,
 )
 from reformlab.templates.tax_benefit import TAX_PARAMETERS
 from reformlab.text import Text, said
@@ -59,7 +60,8 @@ def policy_from_dict(
     try:
         cls = parameters_class(policy_type) if policy_type else PolicyParameters
     except TemplateError as exc:
-        fix = Text("Use one of the types of the catalogue", "Prenez un des types du catalogue")
+        types = ", ".join(policy_types())
+        fix = Text(f"Use one of: {types}", f"Prenez un de ceux-ci : {types}")
         raise _wrong(f"{where}_type", said(exc), fix) from None
 
     data = _mapping(data, where)
@@ -73,6 +75,13 @@ def policy_from_dict(
     kinds = get_type_hints(cls)
     if policy_type:
         names_known = [field.name for field in fields(cls)]
+        if misplaced := [parameter.name for parameter in cls.can_change if parameter.name in data]:
+            name = misplaced[0]
+            raise _wrong(
+                f"{where}.{name}",
+                Text("A reform keeps its new values in changes", "Les nouvelles valeurs sont dans changes"),
+                Text(f"Give changes.{name}", f"Donnez changes.{name}"),
+            )
         # The manifest of a run writes the type among the parameters
         _check_names([name for name in data if name != "policy_type"], names_known, where)
     values = {
@@ -119,7 +128,7 @@ def _read(value: Any, kind: Any, where: str) -> Any:
     if get_origin(kind) is tuple:
         if not isinstance(value, (list, tuple)):
             why = Text(f"It must be a list, not {value!r}", f"Il faut une liste, pas {value!r}")
-            raise _wrong(where, why, Text("Give a list", "Donnez une liste"))
+            raise _wrong(where, why, _written_like(where))
         return tuple(_read(item, get_args(kind)[0], where) for item in value)
     if kind not in (int, float, str):
         return value
@@ -140,14 +149,34 @@ _EXPECTED = {
 }
 
 
+# How to write the parameters that are not a single number or text
+EXAMPLES = {
+    "rate_schedule": '{"2026": 44.6}',
+    "exemptions": '[{"category": "heating_fuel", "rate_reduction": 1}]',
+    "thresholds": '[{"name": "progressive_rate_multipliers", "decile_1": 0.5}]',
+    "covered_categories": '["transport_fuel", "heating_fuel"]',
+    "income_weights": '{"decile_1": 1.5}',
+    "changes": '{"first_rate": 0.11}',
+}
+
+
 def _mapping(value: Any, where: str) -> Mapping[str, Any]:
     if not isinstance(value, Mapping):
         why = Text(
-            f"It must give a value for each name, not {value!r}",
-            f"Il faut une valeur pour chaque nom, pas {value!r}",
+            f"It must give names or years with their values, not {value!r}",
+            f"Il faut des noms ou des années avec leur valeur, pas {value!r}",
         )
-        raise _wrong(where, why, Text("Give names and values", "Donnez des noms et des valeurs"))
+        raise _wrong(where, why, _written_like(where))
     return value
+
+
+def _written_like(where: str) -> Text:
+    example = EXAMPLES.get(where.rpartition(".")[2])
+    if example is None:
+        return Text(
+            "Look at an example of this type of policy", "Regardez un exemple de ce type de politique"
+        )
+    return Text(f"Write it as {example}", f"Écrivez-le comme {example}")
 
 
 def _wrong(where: str, why: Text, fix: Text) -> PolicyError:

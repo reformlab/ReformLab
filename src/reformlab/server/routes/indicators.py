@@ -28,6 +28,7 @@ from reformlab.server.dependencies import (
 from reformlab.server.models import (
     ComparisonRequest,
     ComparisonResponse,
+    EffectsRequest,
     IndicatorRequest,
     IndicatorResponse,
 )
@@ -53,12 +54,12 @@ _OLDER_VERSION = Text(
 
 @router.post("/effects", response_model=IndicatorResponse)
 def compute_effects(
-    body: IndicatorRequest,
+    body: EffectsRequest,
     cache: ResultCache = Depends(get_result_cache),
     store: ResultStore = Depends(get_result_store),
     library: PopulationLibrary = Depends(get_population_library),
 ) -> IndicatorResponse:
-    """Mean change in household income, by year and tenth of households, or by year and a column.
+    """Mean change in household income, by year and tenth of households, or by year and other columns.
 
     Tenth 0 stands for all households.
     """
@@ -68,8 +69,8 @@ def compute_effects(
     metadata = metadata_of(body.run_id, store)
     result = result_of(body.run_id, cache, store)
     try:
-        groups = result.by_group(body.group_by)
-        rows = effects(groups, body.group_by).to_pylist()
+        groups = result.by_group(*body.group_by)
+        rows = effects(groups, *body.group_by).to_pylist()
     except ValueError as exc:
         raise Refusal(
             Text("This run has no effect to show", "Cette simulation n'a pas d'effet à montrer"),
@@ -116,8 +117,12 @@ def _official_cost(metadata: ResultMetadata, cost: float) -> dict[str, Any] | No
     official = official_cost(policy["policy_type"], policy["parameters"].get("changes", {}))
     if official is None:
         return None
-    gap = cost / official.amount - 1
-    return {"amount": official.amount, "gap": gap, "source": official.source, "losers": official.losers or None}
+    return {
+        "amount": official.amount,
+        "gap": cost / official.amount - 1,
+        "source": official.source,
+        "losers": official.losers or None,
+    }
 
 
 @router.post("/investment", response_model=IndicatorResponse)
@@ -173,7 +178,10 @@ def compute_sensitivity(
     store: ResultStore = Depends(get_result_store),
     library: PopulationLibrary = Depends(get_population_library),
 ) -> IndicatorResponse:
-    """Rerun the policies with each documented variant of the population's inputs."""
+    """Rerun the policies with each documented variant of the population's inputs.
+
+    It is computed once: for a reform of the income tax, this takes longer than the run.
+    """
     from reformlab.computation.tax_sensitivity import tax_reform_sensitivity
     from reformlab.governance.hashing import hash_file
     from reformlab.indicators.groups import DECILE, put_together
@@ -196,6 +204,8 @@ def compute_sensitivity(
     from reformlab.templates.schema import CarbonTaxParameters, PolicyConfig, TaxBenefitParameters
 
     metadata = metadata_of(body.run_id, store)
+    if kept := store.load_range(body.run_id):
+        return IndicatorResponse.model_validate_json(kept)
     result = cache.get_or_load(body.run_id, store)
 
     def unavailable(why: Text, fix: Text = RUN_AGAIN) -> Refusal:
@@ -236,8 +246,8 @@ def compute_sensitivity(
                 "Cette population ne documente aucune autre valeur possible de ses données",
             ),
             Text(
-                f"Simulate on a population that documents some, such as '{BEST_DOCUMENTED.en}'",
-                f"Simulez sur une population qui en documente, comme « {BEST_DOCUMENTED.fr} »",
+                f"Simulate on a population that documents some, such as {BEST_DOCUMENTED.en}",
+                f"Simulez sur une population qui en documente, comme {BEST_DOCUMENTED.fr}",
             ),
         )
 
@@ -271,9 +281,7 @@ def compute_sensitivity(
             reform = PolicyConfig(reforms[0], metadata.template_name or "")
             groups = put_together(result.by_group(), "year", DECILE)
             outcomes = {
-                year: tax_reform_sensitivity(
-                    get_adapter(), data_path.parent, reform, year, variants, of_year
-                )
+                year: tax_reform_sensitivity(get_adapter(), data_path.parent, reform, year, variants, of_year)
                 for year, of_year in years_of(groups)
             }
         elif recorded_decisions:
@@ -308,7 +316,7 @@ def compute_sensitivity(
                 }
             )
 
-    return IndicatorResponse(
+    answer = IndicatorResponse(
         indicator_type="sensitivity",
         data={key: [row[key] for row in rows] for key in rows[0]},
         metadata={
@@ -318,6 +326,11 @@ def compute_sensitivity(
         },
         warnings=[],
     )
+    try:
+        store.save_range(body.run_id, answer.model_dump_json())
+    except OSError:  # a full disk does not lose the answer
+        logger.exception("event=range_save_failed run_id=%s", body.run_id)
+    return answer
 
 
 @router.post("/{indicator_type}", response_model=IndicatorResponse)

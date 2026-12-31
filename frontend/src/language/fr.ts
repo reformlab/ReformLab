@@ -550,9 +550,10 @@ export const fr: Texts = {
     share: "Part",
     today: "Loi actuelle",
     policy: "Cette politique",
+    effect: "Effet, en points",
     text: (rate) =>
       `La loi actuelle est une taxe carbone de ${rate} par tonne. Ce qui est acheté une année compte à partir du 1er janvier suivant. ` +
-      "La fourchette est celle de la politique, quand une seule valeur documentée change à la fois.",
+      "Dans chaque fourchette, une seule valeur documentée change à la fois. Une valeur qui déplace autant les deux parts laisse l'effet inchangé.",
     everyYear: "Chaque année",
     year: "Année",
     byTenth: "Par dixième de ménages",

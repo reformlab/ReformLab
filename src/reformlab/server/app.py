@@ -23,7 +23,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 import reformlab
 from reformlab.server.auth import AuthMiddleware
 from reformlab.server.auth import router as auth_router
-from reformlab.server.models import why_wrong
+from reformlab.server.models import wrong_fields
 from reformlab.server.routes.indicators import comparison_router
 from reformlab.server.routes.indicators import router as indicators_router
 from reformlab.server.routes.populations import router as populations_router
@@ -32,7 +32,7 @@ from reformlab.server.routes.results import router as results_router
 from reformlab.server.routes.runs import router as runs_router
 from reformlab.server.routes.templates import router as templates_router
 from reformlab.server.routes.views import router as views_router
-from reformlab.text import Refusal, Text
+from reformlab.text import Refusal
 
 logger = logging.getLogger(__name__)
 
@@ -113,11 +113,5 @@ async def _refusal(request: Request, exc: Exception) -> JSONResponse:
 async def _invalid_request(request: Request, exc: Exception) -> JSONResponse:
     """Name the fields that are wrong, without the part of the request that they come from."""
     assert isinstance(exc, RequestValidationError)
-    return await _refusal(
-        request,
-        Refusal(
-            Text("The server does not accept this request", "Le serveur n'accepte pas cette demande"),
-            why_wrong({**error, "loc": error["loc"][1:]} for error in exc.errors()),
-            Text("Correct the fields named above", "Corrigez les champs nommés ci-dessus"),
-        ),
-    )
+    errors = [{**error, "loc": error["loc"][1:]} for error in exc.errors()]
+    return await _refusal(request, wrong_fields(errors))

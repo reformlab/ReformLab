@@ -47,7 +47,8 @@ def load_scenario_template(path: str | Path) -> Scenario:
     try:
         name, description = (read_written(data.get(key, ""), key) for key in ("name", "description"))
         if cost := data.get("official_cost"):
-            cost = OfficialCost(cost["amount"], cost["source"], read_written(cost.get("losers", ""), "losers"))
+            losers = read_written(cost.get("losers", ""), "losers")
+            cost = OfficialCost(cost["amount"], cost["source"], losers)
     except TypeError as exc:
         why = said(exc)
         raise PolicyError(
@@ -72,7 +73,8 @@ def dump_scenario_template(scenario: Scenario, path: str | Path) -> None:
         "policy": policy_to_dict(scenario.policy),
     }
     if scenario.official_cost:
-        data["official_cost"] = {**asdict(scenario.official_cost), "losers": plain(scenario.official_cost.losers)}
+        cost = scenario.official_cost
+        data["official_cost"] = {**asdict(cost), "losers": plain(cost.losers)}
     Path(path).write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
 
 

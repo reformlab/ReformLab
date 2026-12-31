@@ -114,7 +114,8 @@ export interface EffectsResponse {
 
 export type Equipment = "electric_cars" | "gas_homes" | "oil_homes";
 
-/** Shares in %, one entry per year and equipment. `lowest` and `highest` are for the policies. */
+/** Shares in %, one entry per year and equipment. `lowest` and `highest` are for the policies, `effect_*` for the
+ * difference with the law, in points. */
 export interface InvestmentResponse {
   data: {
     equipment: Equipment[];
@@ -123,6 +124,9 @@ export interface InvestmentResponse {
     current_law: number[];
     lowest: number[];
     highest: number[];
+    effect: number[];
+    effect_lowest: number[];
+    effect_highest: number[];
   } & Record<`policies_d${number}` | `current_law_d${number}`, number[]>;
   metadata: { current_law_rate: number; assumptions: Text[] };
 }

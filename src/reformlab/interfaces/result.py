@@ -59,7 +59,7 @@ class SimulationResult:
         return self.panel_output if self.panel_output is not None else self.groups
 
     def by_group(self, *columns: str) -> pa.Table:
-        """Return the table of groups that has these columns, besides the tenths of households.
+        """Return the table of groups that has these columns. It always has the tenths of households.
 
         Raises:
             HouseholdsNotKept: If the run kept other groups only.
@@ -68,7 +68,7 @@ class SimulationResult:
         from reformlab.indicators.groups import DECILE, group_columns, group_households
 
         others = [column for column in columns if column != DECILE]
-        if self.groups is not None and set(others) <= set(group_columns(self.groups.schema)):
+        if self.groups is not None and {*others} <= {*group_columns(self.groups.schema)}:
             return self.groups
         names = listed(others)
         households = self.households(Text(f"The effect by {names.en}", f"L'effet par {names.fr}")).table
