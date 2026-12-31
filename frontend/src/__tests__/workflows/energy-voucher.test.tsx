@@ -52,24 +52,30 @@ it("a user doubles the voucher and reads who is entitled, what it costs, and wha
   expect(said).toHaveTextContent("Not verified: ReformLab has no official costing to compare this result with.");
   expect(said).toHaveTextContent("The State sent 4.2 million vouchers in 2025, for 632 million EUR");
   expect(said).toHaveTextContent("Households of tenth 2 entitled to the energy voucher in 2021: 74.5 here, 59.9 published");
-  expect(said).toHaveTextContent("every voucher doubled: 21.2 here, 24.6 in another calculation of ours");
-  expect(said).not.toHaveTextContent("24.6 published");
   // Who is entitled and who loses, that an average hides
   await userEvent.click(screen.getByText("Figures by tenth"));
   const shares = within(screen.getAllByRole("table")[0]).getAllByRole("row").slice(0, 4).map((row) =>
     within(row).getAllByRole(row.querySelector("th") ? "columnheader" : "cell").slice(-2).map((cell) => cell.textContent));
-  expect(shares).toEqual([["Entitled to the voucher", "Lose income"], ["100%", "0%"], ["60%", "0%"], ["11%", "0%"]]);
+  expect(shares).toEqual([["Entitled to the voucher", "Lose income"], ["99%", "0%"], ["60%", "0%"], ["11%", "0%"]]);
   // The words of a carbon tax: this run has none
   expect(said.textContent?.match(/VAT|€0 per tonne|Tax paid/gi)).toBeNull();
 });
 
-it("the results say what a move of a ceiling is worth, when the run moves one", async () => {
+it("the results say what a move of a ceiling is worth, when the run moves one, and never call a figure of ours published", async () => {
   const effects = voucherAnswers["POST /api/indicators/effects"];
-  const about = { ...effects.metadata.energy_voucher, precision: text("A move of less than 50 EUR means nothing.") };
+  const [gap] = effects.metadata.energy_voucher.failed_checks;
+  const about = {
+    ...effects.metadata.energy_voucher,
+    precision: text("A move of less than 50 EUR means nothing."),
+    failed_checks: [{ ...gap, obtained: 21.8, published: 24.6, ours: true }],
+  };
   const moved = { ...effects, metadata: { ...effects.metadata, energy_voucher: about } };
   answer({ ...voucherAnswers, "GET /api/results": [mockRun()], "POST /api/indicators/effects": moved });
   await openApp("#results/run-1");
   expect(await screen.findByText("A move of less than 50 EUR means nothing.")).toBeInTheDocument();
+  const said = screen.getByRole("main");
+  expect(said).toHaveTextContent("21.8 here, 24.6 in another calculation of ours");
+  expect(said).not.toHaveTextContent("24.6 published");
 });
 
 it("a ceiling is changed by hand, is told in words, and one click puts back the law", async () => {

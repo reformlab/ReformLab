@@ -40,7 +40,7 @@ def test_the_energy_voucher_of_2021_has_the_documented_gaps(api: TestClient) -> 
         if abs(ours[key] / float(row["value"]) - 1) > study["allowed"](row)
     }
     # Known errors, explained in validation/README.md: neither the tolerances nor the model move
-    assert out == {"tenth_2": 74.5, "tenth_3": 6.7}
+    assert out == {"tenth_2": 74.5, "tenth_3": 6.8}
     assert len(published) == 13
 
     # A user who uploads this table and asks for the scale of 2021 gets the same figures

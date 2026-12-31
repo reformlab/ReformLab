@@ -55,10 +55,10 @@ def test_the_census_says_which_tax_household_has_the_contract_and_what_homes_are
 
     found = {line["age"]: line for line in counted.to_pylist()}
     assert sorted(found) == ["30 to 39", "40 to 49", "65 to 74"]
-    names = ("family", "consumption_units", "tax_units", "tax_parts", "others_part")
+    names = ("family", "consumption_units", "tax_units", "home_parts", "others_part")
     assert [found["40 to 49"][name] for name in names] == ["couple with children", 1.8, 1.8, 2.5, 0]
-    assert [found["30 to 39"][name] for name in names] == ["couple with children", 1.8, 1.5, 1.5, 0.5]
-    assert [found["65 to 74"][name] for name in names] == ["other", 1.5, 1, 1, 0.5]
+    assert [found["30 to 39"][name] for name in names] == ["couple with children", 1.8, 1.5, 2.5, 0.5]
+    assert [found["65 to 74"][name] for name in names] == ["other", 1.5, 1, 2, 0.5]
     assert all(line["homes"] == 100 and line["tenure"] == "owner" for line in found.values())
     # The same three homes, without that of the student
     assert tables["size_cars"].to_pylist() == [
@@ -170,10 +170,9 @@ def test_the_checks_that_fail_are_known_with_their_value() -> None:
 
     assert {name: (check["obtained"], check["published"]) for name, check in failed.items()} == {
         "Tax paid on energy at home": (1.8848, 2.1),
-        "Tax paid by tenth 10": (207.1704, 250.3),
+        "Tax paid by tenth 10": (207.3595, 250.3),
         "Households of tenth 2 entitled to the energy voucher in 2021": (74.5, 59.9),
-        "Households of tenth 3 entitled to the energy voucher in 2021": (6.7, 19.6),
-        "Losers in tenth 1 with a carbon tax of 100 EUR/tCO2 and every voucher doubled": (21.2, 24.6),
+        "Households of tenth 3 entitled to the energy voucher in 2021": (6.8, 19.6),
     }
     assert len(checks) == 27
     for check in failed.values():

@@ -169,8 +169,7 @@ def test_on_french_households_it_gives_the_cost_its_range_and_its_known_errors(a
     assert spending / entitled == pytest.approx(151.43, rel=0.05)
     assert "4,2 millions de chèques en 2025" in about["take_up"]["text"]["fr"]
     assert about["take_up"]["source"].startswith("Sénat, rapport général n° 156")
-    assert [check["obtained"] for check in about["failed_checks"]] == [74.5, 6.7, 21.2]
-    assert [check.get("ours", False) for check in about["failed_checks"]] == [False, False, True]
+    assert [check["obtained"] for check in about["failed_checks"]] == [74.5, 6.8]
     assert about["failed_checks"][0]["source"]["fr"].startswith("Cour des comptes")
     assert all({"en", "fr"} <= set(check["explanation"]) for check in about["failed_checks"])
 
@@ -256,4 +255,4 @@ def test_a_tax_at_100_euros_and_doubled_vouchers_on_french_households(api: TestC
     # The tax comes back to the State, less what the vouchers cost more than today
     tax_alone = _effects(api, _run(api, "fr-types-2019", _tax(100)))["data"]["budget"][0]
     assert data["budget"][0] == pytest.approx(tax_alone - 754.9e6, rel=1e-3)
-    assert data["losers"][1] / data["households"][1] == pytest.approx(0.212, abs=0.001)
+    assert data["losers"][1] / data["households"][1] == pytest.approx(0.218, abs=0.001)

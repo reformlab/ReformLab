@@ -384,12 +384,12 @@ warnings:
     Energy voucher: a ceiling moved by less than 50 EUR by tax unit means nothing here. Compared with a table four
     times larger, the effect of a move of 50 to 250 EUR is right to within 3,000 households and 0.3 million EUR.
     That is the calculation alone: with another reasonable way to spread incomes between the published deciles, the
-    same moves concern 1 to 6% fewer households. This is on top of the range.
+    same moves concern from 1% more to 6% fewer households. This is on top of the range.
   fr: >-
     Chèque énergie : déplacer un plafond de moins de 50 € par unité ne veut rien dire ici. Par rapport à une table
     quatre fois plus grande, l'effet d'un déplacement de 50 à 250 € est juste à 3 000 ménages et 0,3 million
     d'euros près. C'est la précision du calcul seul : avec une autre façon raisonnable de répartir les revenus entre
-    les déciles publiés, les mêmes déplacements concernent 1 à 6 % de ménages en moins. Cette erreur s'ajoute à la
+    les déciles publiés, les mêmes déplacements concernent de 1 % de ménages en plus à 6 % en moins. Cette erreur s'ajoute à la
     fourchette.
 
 names:
@@ -412,8 +412,8 @@ names:
   living: {en: Living standard, fr: Niveau de vie}
   tax_income_of_home: {en: Reference tax income of all the persons of the home, fr: Revenu fiscal de référence de toutes les personnes du logement}
   tax_income_of_others: {en: Reference tax income of the other tax households of the home, fr: Revenu fiscal de référence des autres foyers fiscaux du logement}
-  tax_income_per_part: {en: Reference tax income by tax part of the contract holder, fr: Revenu fiscal de référence par part du titulaire du contrat}
-  tax_parts: {en: Tax parts of the contract holder, fr: Parts fiscales du titulaire du contrat}
+  tax_income_per_part: {en: Reference tax income of the home by tax part, fr: Revenu fiscal de référence du logement par part}
+  home_parts: {en: Tax parts of all the persons of the home, fr: Parts fiscales de toutes les personnes du logement}
   others: {en: Part of the income that other tax households have, fr: Part du revenu qu'ont d'autres foyers fiscaux}
   others_part: {en: Part of the earners in other tax households, fr: Part des personnes ayant un revenu dans d'autres foyers fiscaux}
   persons: {en: "Persons, 8 for 8 or more", fr: "Personnes, 8 pour 8 ou plus"}
@@ -463,7 +463,7 @@ values:
 start:
   file: homes_2020.parquet
   weight: homes
-  sorted_by: [family, age, tenure, persons, consumption_units, tax_units, tax_parts, others_part]
+  sorted_by: [family, age, tenure, persons, consumption_units, tax_units, home_parts, others_part]
   households: households_in_2019
   rows: 200000
 steps:
@@ -498,10 +498,10 @@ steps:
 - {amount: others, multiply: [others_part], by: others_counted}
 - {mix: holder_part, of: {whole: 1, others: -1}}
 - {amount: tax_income, multiply: [declared_2023, consumption_units, holder_part], by: taxed, threshold_by: tax_units}
-# The aid to buy a car depends on it by tax part. The aid to renovate a home depends on that of the whole home
-- {mix: tax_income_per_part, of: {tax_income: 1}, per: tax_parts}
+# The aid to renovate depends on that of the whole home, and the aid to buy a car on the same by tax part
 - {amount: tax_income_of_others, multiply: [declared_2023, consumption_units, others], by: taxed}
 - {mix: tax_income_of_home, of: {tax_income: 1, tax_income_of_others: 1}}
+- {mix: tax_income_per_part, of: {tax_income_of_home: 1}, per: home_parts}
 # The home and its heating
 - {add: cars, tables: [size_cars.csv, tenure_cars.csv, tenth_cars.csv]}
 - {add: dwelling, tables: [size_dwelling.csv, tenure_dwelling.csv, cars_dwelling.csv]}

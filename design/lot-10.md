@@ -2,6 +2,8 @@
 
 Étude du 30 décembre 2026. **Le lot 10 est écrit, écran compris** : la section 5.8 dit ce qui a été fait et ce qui diffère de l'étude. Les autres lots sont à faire. [`lot-10/`](lot-10/) garde les essais que le produit n'a pas encore remplacés, le journal (ordre des choix, des tolérances et des résultats), les [données trouvées pour les lots suivants](lot-10/data.md) et la liste des fichiers ouverts.
 
+`fr-types-2019` a été refaite ensuite, à partir de tableaux publiés (lot 10 ter). Ses chiffres ci-dessous sont ceux d'avant ; ceux d'aujourd'hui sont dans sa page [`_sources.md`](../data/populations/fr-types-2019/_sources.md).
+
 **En dix lignes**
 
 1. Le premier lot est le **chèque énergie** : règle simple, chiffres officiels solides, aucune réaction à supposer, et il complète la taxe carbone.
