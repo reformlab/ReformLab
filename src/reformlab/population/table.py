@@ -30,6 +30,11 @@ _A_WHOLE_NUMBER = Text("a whole number", "un nombre entier, 0 ou plus")
 _ZERO_OR_MORE = Text("0 or more", "0 ou plus")
 _ABOVE_ZERO = Text("above 0", "supérieur à 0")
 _ONE_OR_MORE = Text("1 or more", "1 ou plus")
+# Family benefits count children until 21: the complément familial does (social security code, R. 522-1)
+_BIRTHS = (1998, 2019)
+_A_BIRTH = Text(
+    f"a year from {_BIRTHS[0]} to {_BIRTHS[1]}, or 0", f"une année de {_BIRTHS[0]} à {_BIRTHS[1]}, ou 0"
+)
 
 
 @dataclass(frozen=True)
@@ -44,6 +49,13 @@ class Column:
     energy: bool = False
     choices: tuple[str | int, ...] = ()  # for "one of these values": the label gives them
     of_one_child: bool = False
+
+    @property
+    def example(self) -> str:
+        """Return a whole number that this column can hold, or nothing if it also holds decimals."""
+        if self.choices:
+            return str(self.choices[0])
+        return {_A_BIRTH: "2010", _A_WHOLE_NUMBER: "2"}.get(self.rule, "")
 
     @property
     def groups(self) -> bool:
@@ -186,7 +198,7 @@ FAMILY_COLUMNS = (
     Column("household_weight", Text("Weight of the row", "Poids de la ligne"),
            ROW_STANDS_FOR["family"][1], _ABOVE_ZERO, required=True),
     Column("income", Text("Disposable income before the policy", "Revenu disponible avant la politique"),
-           _EUROS, _A_NUMBER, required=True),
+           _EUROS, _ZERO_OR_MORE, required=True),
     Column("consumption_units", Text("Consumption units of the family",
                                      "Unités de consommation de la famille"),
            Text("units", "unités"), _ONE_OR_MORE, required=True),
@@ -214,7 +226,7 @@ FAMILY_COLUMNS = (
         for column in (
             Column(f"born_{child}", Text(f"Year of birth of child {child}, 0 without one",
                                          f"Année de naissance de l'enfant {child}, 0 s'il n'existe pas"),
-                   _YEAR, _A_WHOLE_NUMBER, required=True),
+                   _YEAR, _A_BIRTH, required=True),
             Column(f"month_{child}", Text(f"Month of birth of child {child}, 0 without one",
                                           f"Mois de naissance de l'enfant {child}, 0 s'il n'existe pas"),
                    _MONTH, _A_WHOLE_NUMBER, required=True),
@@ -594,6 +606,13 @@ def _numbers(values: pa.ChunkedArray, column: Column, lines: Lines) -> pa.Chunke
             ),
             Text(f"For example '{example}', on {where.en}", f"Par exemple « {example} » : {where.fr}"),
             Text(
+                f"Write only whole numbers, with no space, letter or symbol, such as {column.example}"
+                f"{unit.en and f' ({unit.en})'}",
+                f"N'écrivez que des nombres entiers, sans espace, lettre ni symbole, comme {column.example}"
+                f"{unit.fr and f' ({unit.fr})'}",
+            )
+            if column.example
+            else Text(
                 f"Write only numbers, in {unit.en}, with a point for decimals and no space or symbol: 1234.5",
                 f"N'écrivez que des nombres, en {unit.fr}, avec un point pour les décimales, sans espace ni "
                 "symbole : 1234.5",
@@ -621,6 +640,7 @@ def _numbers(values: pa.ChunkedArray, column: Column, lines: Lines) -> pa.Chunke
         _ABOVE_ZERO: amounts <= 0,
         _ONE_OR_MORE: amounts < 1,
         _A_WHOLE_NUMBER: (amounts < 0) | (amounts % 1 != 0),
+        _A_BIRTH: (amounts != 0) & ~np.isin(amounts, np.arange(_BIRTHS[0], _BIRTHS[1] + 1)),
     }.get(column.rule)
     if wrong is not None and wrong.any():
         rule, amount, where = column.rule, number(amounts[np.argmax(wrong)], "g"), lines.named(wrong)
@@ -628,6 +648,13 @@ def _numbers(values: pa.ChunkedArray, column: Column, lines: Lines) -> pa.Chunke
             Text(f"{column.name} must be {rule.en}", f"{column.name} doit être {rule.fr}"),
             Text(f"It is {amount.en} on {where.en}", f"La valeur est {amount.fr} : {where.fr}"),
             Text(
+                "Write the year of birth, not the age. Leave out a child who was 21 before "
+                f"{_BIRTHS[1]}, or who was born after it, and do not count this child in children",
+                "Écrivez l'année de naissance, et non l'âge. Ne mettez pas un enfant qui avait 21 ans avant "
+                f"{_BIRTHS[1]}, ou qui est né après, et ne le comptez pas dans children",
+            )
+            if column.rule == _A_BIRTH
+            else Text(
                 "Correct these cells, or remove these lines",
                 "Corrigez ces cellules, ou retirez ces lignes",
             ),

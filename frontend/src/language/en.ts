@@ -252,6 +252,10 @@ export const en = {
     required: "Required",
     oneOfThese: "At least one of these",
     optional: "Optional",
+    /** What such a table cannot say. */
+    limits: {
+      family: "Shared custody cannot be described: each child counts in full, even when half of the family allowances goes to the other parent.",
+    } as Partial<Record<Unit, string>>,
     shared: "Everyone who can open this ReformLab sees the file you send.",
     guide: "How to prepare a table",
     sending: (file: string) => `Sending and checking ${file}…`,
@@ -1043,7 +1047,7 @@ export const en = {
     results: {
       summary: "On a chart of incomes, above zero is a gain and below zero a loss. An aid does not change incomes: read what it costs, how many more purchases it brings and who receives it.",
       tips: [
-        "Choose above the chart what it shows, and by which groups: by tenth, by year, or by what the population says of its households, such as their heating",
+        "Choose above the chart what it shows, and by which groups: by tenth, by year, or by what the population says, such as the heating of households or the kind of family",
         "Under each chart: its figures in a table, and the chart as an image or its figures as a CSV file",
         "Each run is kept: find it again in the list, and tick several to compare them",
       ],

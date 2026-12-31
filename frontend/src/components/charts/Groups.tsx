@@ -14,6 +14,8 @@ import { type Color, scaleOf, wrap } from "./table";
 
 /** Pixels between a name and its bar, and for the names whose letters are wider than others. */
 const BESIDE_NAME = 16;
+/** Pixels of a line of a name. */
+const NAME_LINE = 13;
 
 interface GroupsProps<Row extends { name: string }> {
   rows: Row[];
@@ -49,6 +51,8 @@ export function Groups<Row extends { name: string }>({
   const needed = label + (ranged ? LANE.upright : 0);
   const thickness = lying ? (ranged ? 20 : beside > 1 ? 13 : 18) : Math.min(beside > 1 && each >= needed ? Math.max(thickest, needed) : thickest, each);
   const names = Math.min(longest + BESIDE_NAME, width * 0.4);
+  const letters = Math.floor((names - BESIDE_NAME) / LETTER);
+  const linesOfName = Math.max(1, ...rows.map(({ name }) => wrap(name, letters).length));
   const room = label === 0 ? 8 : lying ? label + 6 : 16;
   // Amounts written from left to right need room for each
   if (lying) {
@@ -67,7 +71,7 @@ export function Groups<Row extends { name: string }>({
       key={String(lying)} // another chart: the library would first draw the new bars along the axes of the old ones
       data={rows}
       width={width}
-      height={lying ? rows.length * (beside * (thickness + 2) + 10) + 40 : HEIGHT}
+      height={lying ? rows.length * Math.max(beside * (thickness + 2) + 10, linesOfName * NAME_LINE + 6) + 40 : HEIGHT}
       layout={lying ? "vertical" : "horizontal"}
       margin={{ top: 4, right: lying ? 12 : Math.max(4, needed + 4 - (slot + thickness) / 2), bottom: 0, left: 0 }}
       barGap={2}
@@ -76,7 +80,7 @@ export function Groups<Row extends { name: string }>({
       <CartesianGrid stroke={brand.slate200} vertical={lying} horizontal={!lying} syncWithTicks />
       {lying ? <XAxis {...amount} height={24} /> : <XAxis {...group} height={24} interval={following ? "preserveStartEnd" : 0} />}
       {lying
-        ? <YAxis {...group} width={names} tick={<Name letters={Math.floor((names - BESIDE_NAME) / LETTER)} />} />
+        ? <YAxis {...group} width={names} tick={<Name letters={letters} />} />
         : <YAxis {...amount} width={widest + 12} />}
       <ReferenceLine {...(lying ? { x: 0 } : { y: 0 })} stroke={brand.slate500} />
       <Tooltip
@@ -97,9 +101,9 @@ export function Groups<Row extends { name: string }>({
   );
 }
 
-/** The name of a group on the left, on two lines when it is long. */
+/** The name of a group on the left, whole: on several lines when it is long. */
 function Name({ x = 0, y = 0, payload, letters }: { x?: number; y?: number; payload?: { value: string }; letters: number }) {
-  const lines = wrap(payload?.value ?? "", letters).slice(0, 2);
+  const lines = wrap(payload?.value ?? "", letters);
   return (
     <text x={x} y={y} textAnchor="end" {...AXIS_TEXT}>
       {lines.map((line, i) => <tspan key={i} x={x} dy={i === 0 ? `${0.35 - (lines.length - 1) * 0.55}em` : "1.1em"}>{line}</tspan>)}

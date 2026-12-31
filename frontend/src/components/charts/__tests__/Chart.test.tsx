@@ -78,6 +78,17 @@ it("puts bars one under the other when the names do not fit, as on a phone, with
   expect(drawn(chart).filter((text) => text?.endsWith("€"))).toEqual(["-100 €", "0 €", "100 €", "-100 €", "0 €", "100 €"]);
 });
 
+it("writes a long name whole, on as many lines as it needs, with a row high enough for them", () => {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(320);
+  const lines = ["couple neither married nor with a PACS", "one parent"].map((group) => ({ group, amount: 100 }));
+  render(<Chart title="Who gains?" lines={lines} file="gain" drawing={{ form: "bars", by: column("group", "Group"), values: [column("amount", "Amount")] }} />);
+  const [long, short] = [...screen.getByRole("group", { name: "Who gains?" }).querySelectorAll("svg text")].filter((text) => /^(couple|one)/.test(text.textContent ?? ""));
+  const words = [...long.querySelectorAll("tspan")].map((line) => line.textContent);
+  expect(words.join(" ")).toBe("couple neither married nor with a PACS");
+  expect(words.length).toBeGreaterThan(2);
+  expect(Number(short.getAttribute("y")) - Number(long.getAttribute("y"))).toBeGreaterThanOrEqual(13 * words.length);
+});
+
 it("keeps zero on the axis, with round amounts", () => {
   expect(scaleOf([12, 73, -39], String)).toEqual({ domain: [-39, 73], ticks: [0, 50] });
   expect(scaleOf([0.3, 0.9], String).ticks).toEqual([0, 0.2, 0.4, 0.6, 0.8].map((tick) => expect.closeTo(tick)));

@@ -87,18 +87,20 @@ ReformLab ships no table of families. A script builds one from public data, `fr-
 |---|---|---|
 | `household_id` | — | Required. A name or a number, used once |
 | `household_weight` | families | Required, above 0. How many real families the line stands for |
-| `income` | EUR per year | Required. Disposable income of 2019, benefits included |
+| `income` | EUR per year | Required, 0 or more. Disposable income of 2019, benefits included |
 | `consumption_units` | units | Required, 1 or more |
 | `income_2017` | EUR per year | Required, 0 or more. Income that the parents declared for 2017: the benefits of 2019 depend on it. It is read as wages, before the allowance of 10% |
 | `part_1` | — | Required, from 0 to 1. Part of the income of the parents that parent 1 has. 1 with one parent |
 | `family_type` | — | Required: `married or PACS`, `unmarried couple` or `one parent` |
-| `age_1`, `age_2` | years | Required, whole numbers. 0 for `age_2` with one parent |
+| `age_1`, `age_2` | years | Required, whole numbers. 0 for `age_2` with one parent. They change no amount |
 | `children` | persons | Required, from 1 to 6. Children under 21 |
-| `born_1` to `born_6` | year | Required, whole numbers. Year of birth of each child, 0 without one |
+| `born_1` to `born_6` | year | Required, from 1998 to 2019. Year of birth of each child, and not the age. 0 without one |
 | `month_1` to `month_6` | month | Required, from 1 to 12. Month of birth of each child, 0 without one |
 | `child_work_1` to `child_work_6` | — | Required. Job of each child: 0 none, 1 with the right to family benefits, 2 paid too much for it |
 
 The benefits are those of 2019, the only year of these reforms. Any other column, such as a region, can group the results.
+
+**Shared custody cannot be described.** Each child counts in full in the family of its line. In 2019, half of the family allowances for a child in shared custody can go to each parent.
 
 ## What is refused
 
@@ -107,6 +109,7 @@ The message names the first lines to correct. Nothing is kept until the table is
 - A required column is missing, or no column gives what a policy needs: the energy, or the tax income with the tax units.
 - A cell of a column above is empty, or is not a number. An empty cell is never read as zero.
 - A weight is zero or negative, or a quantity of energy is negative.
+- In a table of families, an income is negative, or a year of birth is an age, is after 2019, or is that of a child who was 21 before 2019.
 - Two lines have the same `household_id`. This often means one line per person: bring each household together on one line.
 - The file is larger than 100 MB, or is neither CSV nor Parquet.
 

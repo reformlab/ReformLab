@@ -233,6 +233,9 @@ export const fr: Texts = {
     required: "Obligatoire",
     oneOfThese: "Au moins une de celles-ci",
     optional: "Facultative",
+    limits: {
+      family: "Une garde partagée ne peut pas être décrite : chaque enfant compte en entier, même quand la moitié des allocations familiales va à l'autre parent.",
+    },
     shared: "Toutes les personnes qui ont accès à ce ReformLab voient le fichier que vous envoyez.",
     guide: "Comment préparer un tableau (en anglais)",
     sending: (file) => `Envoi et vérification de ${file}…`,
@@ -1001,7 +1004,7 @@ export const fr: Texts = {
     results: {
       summary: "Sur un graphique des revenus, au-dessus de zéro est un gain et au-dessous une perte. Une aide ne change pas les revenus : lisez ce qu'elle coûte, combien d'achats elle ajoute et qui la reçoit.",
       tips: [
-        "Choisissez au-dessus du graphique ce qu'il montre, et par quels groupes : par dixième, par année, ou selon ce que la population dit de ses ménages, comme leur chauffage",
+        "Choisissez au-dessus du graphique ce qu'il montre, et par quels groupes : par dixième, par année, ou selon ce que la population dit, comme le chauffage des ménages ou le type de famille",
         "Sous chaque graphique : ses chiffres dans un tableau, et le téléchargement en image ou en CSV",
         "Chaque simulation est conservée : retrouvez-la dans la liste, et cochez-en plusieurs pour les comparer",
       ],

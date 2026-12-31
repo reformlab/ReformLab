@@ -159,6 +159,30 @@ def test_a_family_that_does_not_hold_together_is_refused(change: dict[str, Any],
     assert "1" in refused.value.why.en and refused.value.fix.fr
 
 
+@pytest.mark.parametrize(
+    ("change", "what", "why", "fix"),
+    [
+        ({"born_1": 9}, "born_1 must be a year from 1998 to 2019", "It is 9 on row 1", "not the age"),
+        ({"born_1": 1994}, "born_1 must be a year from 1998 to 2019", "It is 1994", "21 before 2019"),
+        ({"born_2": 2020}, "born_2 must be a year from 1998 to 2019", "It is 2020", "born after it"),
+        ({"born_1": "May 2010"}, "born_1 has cells that are not numbers", "May 2010", "such as 2010 (year)"),
+        ({"income": -1.0}, "income must be 0 or more", "It is -1 on row 1", "Correct these cells"),
+    ],
+)
+def test_a_value_without_meaning_is_refused(change: dict[str, Any], what: str, why: str, fix: str) -> None:
+    table = families(COUPLE)
+    for name, value in change.items():
+        table = table.set_column(table.column_names.index(name), name, [[value]])
+
+    with pytest.raises(PopulationError) as refused:
+        check_table(table)
+
+    assert what in refused.value.what.en
+    assert why in refused.value.why.en
+    assert fix in refused.value.fix.en
+    assert "1234.5" not in refused.value.fix.fr
+
+
 def test_the_income_of_a_year_not_in_the_table_is_not_invented() -> None:
     with pytest.raises(KeyError, match="income_2018"):
         as_openfisca_reads_it(families(COUPLE), 2020)

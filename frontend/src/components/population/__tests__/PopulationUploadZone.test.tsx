@@ -40,6 +40,11 @@ describe("PopulationUploadZone", () => {
     expect(screen.getByRole("link", { name: "How to prepare a table" })).toBeInTheDocument();
   });
 
+  it("says beside the columns what a table of families cannot describe", async () => {
+    render(<PopulationUploadZone unit="family" onClose={vi.fn()} onUploaded={vi.fn()} onSelect={vi.fn()} />);
+    expect(await screen.findByText(/Shared custody cannot be described: each child counts in full/)).toBeInTheDocument();
+  });
+
   it("sends the file as a form, then shows the size and the warnings of the server", async () => {
     const population = mockPopulation({ id: "mine-1", name: "mine.csv", origin: "uploaded", rows: 1, households: 40, warnings: ["There is no diesel."] });
     answer = () => Response.json(population);

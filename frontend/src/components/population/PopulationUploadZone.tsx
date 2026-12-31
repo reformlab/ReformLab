@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * Send a table of households, or of tax households for a reform of the income tax. The server checks it, and what it
- * answers is shown as it is.
+ * Send a table of households, of tax households for a reform of the income tax, or of families for one of family
+ * benefits. The server checks it, and what it answers is shown as it is.
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -21,7 +21,7 @@ import { PopulationWarnings } from "./PopulationWarnings";
 const GUIDE = "https://docs.reform-lab.eu/your-own-table/";
 
 export interface PopulationUploadZoneProps {
-  /** What each row stands for: the columns shown are those of this kind of table. The server accepts both. */
+  /** What each row stands for: the columns shown are those of this kind of table. The server accepts all of them. */
   unit: Unit;
   onClose: () => void;
   /** The server has accepted the file: the population is in the library. */
@@ -116,6 +116,7 @@ export function PopulationUploadZone({ unit, onClose, onUploaded, onSelect }: Po
               onChange={(e) => { void send(e.target.files?.[0]); }}
             />
             {columns.length > 0 ? <ExpectedColumns unit={unit} columns={columns} /> : null}
+            {t.upload.limits[unit] ? <p className="text-xs text-slate-700">{t.upload.limits[unit]}</p> : null}
             <p className="text-xs text-slate-600">
               {t.upload.shared}{" "}
               <a href={GUIDE} target="_blank" rel="noreferrer" className="text-blue-700 underline">{t.upload.guide}</a>
