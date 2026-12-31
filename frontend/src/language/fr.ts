@@ -956,10 +956,9 @@ export const fr: Texts = {
       words: [],
     },
     results: {
-      summary: "Au-dessus de zéro, le revenu augmente. Au-dessous, il baisse.",
+      summary: "Sur un graphique des revenus, au-dessus de zéro est un gain et au-dessous une perte. Une aide ne change pas les revenus : lisez ce qu'elle coûte, combien d'achats elle ajoute et qui la reçoit.",
       tips: [
         "Choisissez au-dessus du graphique ce qu'il montre, et par quels groupes : par dixième, par année, ou selon ce que la population dit de ses ménages, comme leur chauffage",
-        "Une aide ne change pas les revenus : lisez ce qu'elle coûte, combien d'achats elle ajoute et qui la reçoit",
         "Sous chaque graphique : ses chiffres dans un tableau, et le téléchargement en image ou en CSV",
         "Chaque simulation est conservée : retrouvez-la dans la liste, et cochez-en plusieurs pour les comparer",
       ],

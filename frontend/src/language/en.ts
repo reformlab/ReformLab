@@ -992,10 +992,9 @@ export const en = {
       words: [],
     } as HelpEntry,
     results: {
-      summary: "Above zero, income goes up. Below zero, it goes down.",
+      summary: "On a chart of incomes, above zero is a gain and below zero a loss. An aid does not change incomes: read what it costs, how many more purchases it brings and who receives it.",
       tips: [
         "Choose above the chart what it shows, and by which groups: by tenth, by year, or by what the population says of its households, such as their heating",
-        "An aid does not change incomes: read what it costs, how many more purchases it brings and who receives it",
         "Under each chart: its figures in a table, and the chart as an image or its figures as a CSV file",
         "Each run is kept: find it again in the list, and tick several to compare them",
       ],

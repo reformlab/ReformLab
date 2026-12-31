@@ -82,7 +82,7 @@ def test_the_screen_is_tested_on_what_the_server_answers(api: TestClient) -> Non
 
 @pytest.mark.parametrize("policy", ["voucher", "aid"])
 def test_the_screen_is_tested_on_what_the_server_answers_of(api: TestClient, policy: str) -> None:
-    """The run is what the screen sends: see ``energy-voucher.test.tsx`` and ``aid-for-a-purchase.test.tsx``."""
+    """The run is what the screen sends: see ``energy-voucher`` and ``aid-for-a-purchase.test.tsx``."""
     sent = json.loads((FIXTURES / f"{policy}-run.json").read_text(encoding="utf-8"))
 
     answer = api.post("/api/runs", json=sent)
