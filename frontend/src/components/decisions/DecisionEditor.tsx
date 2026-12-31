@@ -22,7 +22,7 @@ import { Select } from "@/components/ui/select";
 import { useAppState } from "@/contexts/AppContext";
 import { say, t } from "@/language";
 import { cn } from "@/lib/utils";
-import { eachDecision } from "@/utils/decisions";
+import { askedFirst, eachDecision } from "@/utils/decisions";
 import { describeError } from "@/utils/errors";
 import {
   behind, copyOf, type Draft, emptyDecision, type End, type Field, FIELDS, freeId, isComplete, ownColumns, rangeEnd, takenBefore,
@@ -61,27 +61,32 @@ function useCheck(draft: Draft, before: (string | Draft)[]): { read: Decision | 
 
 export function DecisionEditor({ start, onKeep, onClose }: DecisionEditorProps) {
   const { decisions, populations, scenario } = useAppState();
-  const known = eachDecision(decisions, scenario.populationId);
+  const known = askedFirst(scenario.policies, scenario.settings.decisions, eachDecision(decisions, scenario.populationId));
   const others = known.filter(({ id }) => !start || !("own" in start) || id !== start.own.id);
   const newId = freeId("my_decision", decisions);
   const [from, setFrom] = useState(start && "copy" in start ? start.copy.id : EMPTY);
   const [draft, setDraft] = useState<Draft>(() => (
     start === null ? emptyDecision(newId) : "own" in start ? start.own : copyOf(start.copy, freeId(start.copy.id, decisions))
   ));
+  const [opened, setOpened] = useState(draft); // before the user changed anything
   const [notAFile, setNotAFile] = useState(false);
   const before = takenBefore(draft, others.map(({ written }) => written)).map((id) => scenario.ownDecisions.find((own) => own.id === id) as Draft | undefined ?? id);
   const { read, problem, checking } = useCheck(draft, before);
 
+  function begin(next: Draft) {
+    setDraft(next);
+    setOpened(next);
+  }
   function startFrom(next: string) {
     setFrom(next);
     const copied = known.find(({ id }) => id === next);
-    if (copied) setDraft(copyOf(copied, freeId(copied.id, decisions)));
-    else if (next === EMPTY) setDraft(emptyDecision(newId));
+    if (copied) begin(copyOf(copied, freeId(copied.id, decisions)));
+    else if (next === EMPTY) begin(emptyDecision(newId));
   }
   async function open(file: File | undefined) {
     const found = file ? readDecision(await file.text()) : null;
     setNotAFile(found === null);
-    if (found) setDraft({ ...found, id: freeId(found.id, decisions) });
+    if (found) begin({ ...found, id: freeId(found.id, decisions) });
   }
   /** The refusal, beside the field that it is about. */
   const at = (...places: string[]) => (problem?.where && places.some((place) => problem.where === place || problem.where!.startsWith(`${place}.`)) ? problem : null);
@@ -92,7 +97,7 @@ export function DecisionEditor({ start, onKeep, onClose }: DecisionEditorProps) 
     const value = draft.values.find((one) => one.name === name);
     return value ? (
       <>
-        <ValueFields draft={draft} value={value} label={label} onChange={setDraft} {...more} />
+        <ValueFields draft={draft} value={value} label={label} opened={opened.values.find((one) => one.name === name)} onChange={setDraft} {...more} />
         <Refusal of={at(valueAt(name))} />
       </>
     ) : null;
@@ -222,9 +227,10 @@ const Section = ({ title, children }: { title: string; children: ReactNode }) =>
 );
 
 /** One value: its number or numbers, where it comes from, and its lowest and highest when it is the same for all. */
-function ValueFields({ draft, value, label, signed, onChange }: {
+function ValueFields({ draft, value, opened, label, signed, onChange }: {
   draft: Draft;
   value: WrittenValue;
+  opened: WrittenValue | undefined;
   label: string;
   signed?: boolean;
   onChange: (draft: Draft) => void;
@@ -243,7 +249,11 @@ function ValueFields({ draft, value, label, signed, onChange }: {
       <div className="space-y-1">
         <div className="flex flex-wrap items-start gap-x-4 gap-y-1">
           <ValueInput label={label} parameter={parameter} amount={{ value: value.value, by, percent_of }} decision={{ classes: {}, words: draft.words as Decision["words"] ?? {} }} signed={signed}
-            onChange={(amount) => { onChange(withValue(draft, name, { value: amount.value, ...(amount.by ? { by: amount.by } : {}) })); }} />
+            onChange={(amount) => {
+              // The source of the old number does not hold for the new one
+              const source = value.source === opened?.source && say(value.source) !== t.editor.noSource ? "" : value.source;
+              onChange(withValue(draft, name, { value: amount.value, source, ...(amount.by ? { by: amount.by } : {}) }));
+            }} />
           {single ? (
             <span className="flex flex-wrap items-center gap-1 text-slate-600">
               {t.editor.rangeFrom} {end("low", t.editor.lowest)} {t.editor.rangeTo} {end("high", t.editor.highest)}

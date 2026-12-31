@@ -17,6 +17,7 @@ import os
 from pathlib import Path
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
 FIXTURES = Path(__file__).resolve().parents[2] / "frontend/src/__tests__/fixtures"
@@ -79,13 +80,14 @@ def test_the_screen_is_tested_on_what_the_server_answers(api: TestClient) -> Non
     check_recorded_answers(api, "server-answers.json", run)
 
 
-def test_the_screen_is_tested_on_what_the_server_answers_of_an_energy_voucher(api: TestClient) -> None:
-    """The run is what the screen sends: see ``energy-voucher.test.tsx``."""
-    sent = json.loads((FIXTURES / "voucher-run.json").read_text(encoding="utf-8"))
+@pytest.mark.parametrize("policy", ["voucher", "aid"])
+def test_the_screen_is_tested_on_what_the_server_answers_of(api: TestClient, policy: str) -> None:
+    """The run is what the screen sends: see ``energy-voucher.test.tsx`` and ``aid-for-a-purchase.test.tsx``."""
+    sent = json.loads((FIXTURES / f"{policy}-run.json").read_text(encoding="utf-8"))
 
     answer = api.post("/api/runs", json=sent)
 
-    check_recorded_answers(api, "voucher-answers.json", answer.json()["run_id"])
+    check_recorded_answers(api, f"{policy}-answers.json", answer.json()["run_id"])
 
 
 def test_the_screen_is_tested_on_a_tax_paid_back_with_and_without_an_energy_voucher(api: TestClient) -> None:

@@ -17,7 +17,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { useAppState } from "@/contexts/AppContext";
 import { say, t } from "@/language";
-import { type AidChanges, changeable, decidedIn, decisionOf, eachDecision, isAid, optionText, uncapital, whyNotDecided } from "@/utils/decisions";
+import { type AidChanges, askedFirst, changeable, decidedIn, decisionOf, eachDecision, isAid, optionText, uncapital, whyNotDecided } from "@/utils/decisions";
 import { changesOf, policyFromTemplate } from "@/utils/policies";
 import { saveFile } from "@/utils/save-file";
 import { type Draft, takenBefore } from "@/utils/written-decision";
@@ -29,16 +29,18 @@ export function Decisions() {
 
   const known = eachDecision(decisions, populationId);
   const taken = decidedIn(policies, settings.decisions, decisions);
-  const all = known.map(({ written }) => written);
+  const all = askedFirst(policies, settings.decisions, known).map(({ written }) => written);
   const able = (decision: Decision) => whyNotDecided(decision, populationId, populations) === null;
   const turnOn = (id: string, on: boolean) => {
     changeScenario({ settings: { ...settings, decisions: on ? [...settings.decisions, id] : settings.decisions.filter((other) => other !== id) } });
   };
+  // A copy takes the place of its original: with both, households would choose twice
   const keep = (draft: Draft) => {
+    const original = writing?.start && "copy" in writing.start ? writing.start.copy.id : null;
     const others = ownDecisions.some(({ id }) => id === draft.id);
     changeScenario({
       ownDecisions: others ? ownDecisions.map((own) => (own.id === draft.id ? draft : own)) : [...ownDecisions, draft],
-      settings: { ...settings, decisions: [...new Set([...settings.decisions, draft.id])] },
+      settings: { ...settings, decisions: [...new Set([...settings.decisions.filter((id) => id !== original), draft.id])] },
     });
     setWriting(null);
   };
