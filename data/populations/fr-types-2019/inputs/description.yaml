@@ -4,11 +4,11 @@ id: fr-types-2019
 title: {en: "French households from published tables, 2019", fr: "Ménages français d'après des tableaux publiés, 2019"}
 description:
   en: >-
-    100,000 households of mainland France, each with its persons, home, heating, cars, energy and incomes. No
+    200,000 households of mainland France, each with its persons, home, heating, cars, energy and incomes. No
     real household is copied: they are made so as to give, all at once, the tables that INSEE and SDES publish.
     What no table shows is left without a link, and the recipe says which pairs.
   fr: >-
-    100 000 ménages de France métropolitaine, chacun avec ses personnes, son logement, son chauffage, ses
+    200 000 ménages de France métropolitaine, chacun avec ses personnes, son logement, son chauffage, ses
     voitures, son énergie et ses revenus. Aucun ménage réel n'est copié : ils sont faits pour redonner tous à
     la fois les tableaux publiés par l'INSEE et le SDES. Ce qu'aucun tableau ne montre reste sans lien, et la
     recette dit pour quels couples.
@@ -222,6 +222,29 @@ assumptions:
   assumption:
     en: "Middle of each band. The last one, 120 m² or more, has no middle."
     fr: "Milieu de chaque tranche. La dernière, 120 m² ou plus, n'a pas de milieu."
+- name: voucher_received
+  label: {en: Households that receive the voucher, fr: Ménages qui reçoivent le chèque}
+  value: {en: all those entitled to it, fr: tous ceux qui y ont droit}
+  unit: null
+  range:
+    en: >-
+      Not tested. In mainland France, about 3.9 million were sent in 2025: 4.2 million less those sent overseas,
+      by our calculation
+    fr: >-
+      Non testé. En métropole, environ 3,9 millions ont été envoyés en 2025 : 4,2 millions moins ceux envoyés
+      outre-mer, selon notre calcul
+  source:
+    en: "N for the number sent, L for the share of the households with a voucher overseas, G for their number"
+    fr: "N pour le nombre envoyé, L pour la part des ménages ayant le chèque outre-mer, G pour leur nombre"
+  assumption:
+    en: >-
+      Since 2025, a part of the households must ask for it. N says that 1.3 million households entitled to it did
+      not get it in 2025. It counts them from the 5.5 million vouchers sent before, under the former rule: see
+      the check on this number.
+    fr: >-
+      Depuis 2025, une partie des ménages doit le demander. N dit que 1,3 million de ménages qui y avaient droit
+      ne l'ont pas eu en 2025. Ce nombre part des 5,5 millions de chèques envoyés avant, avec l'ancienne règle :
+      voir le contrôle sur ce nombre.
 
 warnings:
 - en: >-
@@ -231,10 +254,32 @@ warnings:
     Les années sont mêlées : voitures et kilomètres de mai 2018 à avril 2019, énergie du logement, chauffage et
     niveaux de vie de 2019, logements du recensement de 2020, revenus fiscaux de 2023.
 - {en: Mainland France only. Motorcycles are not counted., fr: France métropolitaine seulement. Les deux-roues motorisés ne sont pas comptés.}
+- en: "Tenths 9 and 10 pay less here than in a published study (S12): do not conclude on them."
+  fr: "Les 9e et 10e dixièmes paient ici moins que dans une étude publiée (S12) : ne tirez pas de conclusion à leur sujet."
+- en: >-
+    No public file gives both the income and the heating of a household: here, heating does not depend directly on
+    income. Do not conclude on the two together.
+  fr: >-
+    Aucun fichier public ne donne à la fois le revenu et le chauffage d'un ménage : ici, le chauffage ne dépend pas
+    directement du revenu. Ne tirez pas de conclusion sur les deux à la fois.
+- en: >-
+    Energy voucher: no table gives the tax income of a household with its car, home or heating. Do not conclude on
+    who is entitled to it by one of them.
+  fr: >-
+    Chèque énergie : aucun tableau ne donne le revenu fiscal d'un ménage avec sa voiture, son logement ou son
+    chauffage. Ne concluez pas sur ceux qui y ont droit selon l'un d'eux.
+- en: >-
+    Energy voucher: a ceiling moved by less than 50 EUR by tax unit means nothing here. Compared with a table four
+    times larger, a change of the ceilings is right to within 20,000 households and 1.3 million EUR. This is on top
+    of the range.
+  fr: >-
+    Chèque énergie : déplacer un plafond de moins de 50 € par unité ne veut rien dire ici. Par rapport à une table
+    quatre fois plus grande, l'effet d'un changement de plafonds est juste à 20 000 ménages et 1,3 million d'euros
+    près. Cette erreur s'ajoute à la fourchette.
 
 names:
   age: {en: Age of the reference person, fr: Âge de la personne de référence}
-  age_group: {en: Age of the reference person, fr: Âge de la personne de référence}
+  age_band: {en: Age of the reference person, fr: Âge de la personne de référence}
   car_fuel: {en: Fuel of the cars, fr: Énergie des voitures}
   cars: {en: "Cars, 3 for 3 or more", fr: "Voitures, 3 pour 3 ou plus"}
   cars_counted: {en: Number of cars, fr: Nombre de voitures}
@@ -266,7 +311,7 @@ values:
     couple with children: {en: couple with children, fr: couple avec enfants}
     one parent: {en: one parent, fr: famille monoparentale}
     other: {en: other, fr: autre}
-  age_group:
+  age_band:
     under 30: {en: under 30, fr: moins de 30 ans}
     30 to 39: {en: 30 to 39, fr: 30 à 39 ans}
     40 to 49: {en: 40 to 49, fr: 40 à 49 ans}
@@ -301,10 +346,10 @@ start:
   weight: homes
   sorted_by: [family, age, tenure, persons, consumption_units, tax_units, others_part]
   households: households_in_2019
-  rows: 100000
+  rows: 200000
 steps:
 - {band: size, of: persons, classes: {1: 1, 2: 2, 3: 3, 4: 4, 5: 5}}
-- band: age_group
+- band: age_band
   of: age
   classes: {under 30: [under 30], 30 to 39: [30 to 39], 40 to 49: [40 to 49], 50 to 59: [50 to 59],
     60 to 74: [60 to 64, 65 to 74], 75 or more: [75 or more]}
@@ -364,5 +409,5 @@ rules:
   must: {energy_heating_fuel: 0}
 
 columns: [income, consumption_units, energy_transport_fuel, energy_transport_diesel, energy_heating_fuel,
-  energy_natural_gas, tax_income, tax_units, income_decile, persons, family, age_group, tenure, cars, dwelling,
+  energy_natural_gas, tax_income, tax_units, income_decile, persons, family, age_band, tenure, cars, dwelling,
   heating, surface_band]

@@ -321,8 +321,8 @@ def test_a_run_says_what_it_computed_whatever_its_name(api: TestClient) -> None:
     (run,) = api.get("/api/results").json()
     assert (run["run_id"], run["portfolio_name"]) == (_run_id(asked), "At 100")
     assert run["population_name"] == {
-        "en": "French households in 1,680 types, 2019",
-        "fr": "Ménages français en 1\u00a0680 types, 2019",
+        "en": "French households from published tables, 2019",
+        "fr": "Ménages français d'après des tableaux publiés, 2019",
     }
     (computed,) = run["policies"]
     assert (computed["name"], computed["rate_schedule"]) == ("policy 0", {"2026": 80})

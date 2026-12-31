@@ -130,7 +130,7 @@ def test_a_population_that_does_not_say_who_is_entitled_is_refused(api: TestClie
 
     assert answer.status_code == 422, answer.text
     assert "tax_income" in answer.json()["why"]["en"] and "tax_income" in answer.json()["why"]["fr"]
-    assert "Ménages français en 1\u00a0680 types, 2019" in answer.json()["fix"]["fr"]
+    assert "Ménages français d'après des tableaux publiés, 2019" in answer.json()["fix"]["fr"]
 
 
 def test_an_income_tax_and_a_voucher_are_not_simulated_together(api: TestClient) -> None:
@@ -230,7 +230,7 @@ def test_the_range_of_a_voucher_on_ones_own_table_advises_a_population_that_has_
     api: TestClient, table: str
 ) -> None:
     answer = api.post("/api/indicators/sensitivity", json={"run_id": _run(api, table, _voucher())})
-    assert "French households in 1,680 types, 2019" in answer.json()["fix"]["en"]
+    assert "French households from published tables, 2019" in answer.json()["fix"]["en"]
 
 
 def test_a_tax_at_100_euros_and_doubled_vouchers_on_french_households(api: TestClient) -> None:

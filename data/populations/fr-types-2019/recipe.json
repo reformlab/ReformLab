@@ -5,8 +5,8 @@
     "fr": "Ménages français d'après des tableaux publiés, 2019"
   },
   "description": {
-    "en": "100,000 households of mainland France, each with its persons, home, heating, cars, energy and incomes. No real household is copied: they are made so as to give, all at once, the tables that INSEE and SDES publish. What no table shows is left without a link, and the recipe says which pairs.",
-    "fr": "100 000 ménages de France métropolitaine, chacun avec ses personnes, son logement, son chauffage, ses voitures, son énergie et ses revenus. Aucun ménage réel n'est copié : ils sont faits pour redonner tous à la fois les tableaux publiés par l'INSEE et le SDES. Ce qu'aucun tableau ne montre reste sans lien, et la recette dit pour quels couples."
+    "en": "200,000 households of mainland France, each with its persons, home, heating, cars, energy and incomes. No real household is copied: they are made so as to give, all at once, the tables that INSEE and SDES publish. What no table shows is left without a link, and the recipe says which pairs.",
+    "fr": "200 000 ménages de France métropolitaine, chacun avec ses personnes, son logement, son chauffage, ses voitures, son énergie et ses revenus. Aucun ménage réel n'est copié : ils sont faits pour redonner tous à la fois les tableaux publiés par l'INSEE et le SDES. Ce qu'aucun tableau ne montre reste sans lien, et la recette dit pour quels couples."
   },
   "years": [
     2019
@@ -243,8 +243,8 @@
         "fr": "Les premiers ménages"
       },
       "description": {
-        "en": "Take 100,000 homes at even distance in homes_2020.parquet, sorted by 'Family', 'Age of the reference person', 'Tenure', 'Persons, 8 for 8 or more', 'Consumption units of the household', 'Consumption units of this tax household: 1 for the first person, 0.5 for the second, 0.3 for each other one' and 'Part of the earners in other tax households'. Nothing is drawn at random. Values and amounts are given by an even sequence over the households sorted by their other characteristics, so an amount between two limits is never put at the middle.",
-        "fr": "Prendre 100 000 logements à intervalle régulier dans homes_2020.parquet, triés par « Famille », « Âge de la personne de référence », « Statut d'occupation », « Personnes, 8 pour 8 ou plus », « Unités de consommation du ménage », « Unités de consommation de ce foyer fiscal : 1 pour la première personne, 0,5 pour la deuxième, 0,3 pour chacune des autres » et « Part des personnes ayant un revenu dans d'autres foyers fiscaux ». Rien n'est tiré au hasard. Les valeurs et les montants sont donnés par une suite régulière sur les ménages triés selon leurs autres caractéristiques : un montant entre deux limites n'est donc jamais mis au milieu."
+        "en": "Take 200,000 homes at even distance in homes_2020.parquet, sorted by 'Family', 'Age of the reference person', 'Tenure', 'Persons, 8 for 8 or more', 'Consumption units of the household', 'Consumption units of this tax household: 1 for the first person, 0.5 for the second, 0.3 for each other one' and 'Part of the earners in other tax households'. Nothing is drawn at random. Values and amounts are given by an even sequence over the households sorted by their other characteristics, so an amount between two limits is never put at the middle.",
+        "fr": "Prendre 200 000 logements à intervalle régulier dans homes_2020.parquet, triés par « Famille », « Âge de la personne de référence », « Statut d'occupation », « Personnes, 8 pour 8 ou plus », « Unités de consommation du ménage », « Unités de consommation de ce foyer fiscal : 1 pour la première personne, 0,5 pour la deuxième, 0,3 pour chacune des autres » et « Part des personnes ayant un revenu dans d'autres foyers fiscaux ». Rien n'est tiré au hasard. Les valeurs et les montants sont donnés par une suite régulière sur les ménages triés selon leurs autres caractéristiques : un montant entre deux limites n'est donc jamais mis au milieu."
       },
       "counts": [
         {
@@ -252,14 +252,14 @@
             "en": "rows",
             "fr": "lignes"
           },
-          "value": 100000
+          "value": 200000
         },
         {
           "label": {
             "en": "real households for each row",
             "fr": "ménages réels par ligne"
           },
-          "value": 292.5312
+          "value": 146.2656
         }
       ],
       "seed": null
@@ -303,42 +303,42 @@
             "en": "% of households misplaced in living_2019_all.csv",
             "fr": "% de ménages mal placés dans living_2019_all.csv"
           },
-          "value": 0.057
+          "value": 0.032
         },
         {
           "label": {
             "en": "% of households misplaced in living_2019_family.csv",
             "fr": "% de ménages mal placés dans living_2019_family.csv"
           },
-          "value": 0.123
+          "value": 0.076
         },
         {
           "label": {
             "en": "% of households misplaced in living_2019_age.csv",
             "fr": "% de ménages mal placés dans living_2019_age.csv"
           },
-          "value": 0.151
+          "value": 0.061
         },
         {
           "label": {
             "en": "% of households misplaced in living_2019_tenure.csv",
             "fr": "% de ménages mal placés dans living_2019_tenure.csv"
           },
-          "value": 0.118
+          "value": 0.043
         },
         {
           "label": {
             "en": "% of households misplaced in living_2019_size.csv",
             "fr": "% de ménages mal placés dans living_2019_size.csv"
           },
-          "value": 0.131
+          "value": 0.06
         },
         {
           "label": {
             "en": "smallest move of a threshold that this table can answer, between the first and last deciles",
             "fr": "plus petit déplacement d'un seuil auquel ce tableau répond, entre premier et dernier déciles"
           },
-          "value": 120.0
+          "value": 62.0
         }
       ],
       "seed": null
@@ -358,42 +358,42 @@
             "en": "% of households misplaced in declared_2019_all.csv",
             "fr": "% de ménages mal placés dans declared_2019_all.csv"
           },
-          "value": 0.044
+          "value": 0.019
         },
         {
           "label": {
             "en": "% of households misplaced in declared_2019_family.csv",
             "fr": "% de ménages mal placés dans declared_2019_family.csv"
           },
-          "value": 0.114
+          "value": 0.041
         },
         {
           "label": {
             "en": "% of households misplaced in declared_2019_age.csv",
             "fr": "% de ménages mal placés dans declared_2019_age.csv"
           },
-          "value": 0.095
+          "value": 0.059
         },
         {
           "label": {
             "en": "% of households misplaced in declared_2019_tenure.csv",
             "fr": "% de ménages mal placés dans declared_2019_tenure.csv"
           },
-          "value": 0.075
+          "value": 0.042
         },
         {
           "label": {
             "en": "% of households misplaced in declared_2019_size.csv",
             "fr": "% de ménages mal placés dans declared_2019_size.csv"
           },
-          "value": 0.102
+          "value": 0.054
         },
         {
           "label": {
             "en": "smallest move of a threshold that this table can answer, between the first and last deciles",
             "fr": "plus petit déplacement d'un seuil auquel ce tableau répond, entre premier et dernier déciles"
           },
-          "value": 160.0
+          "value": 77.0
         }
       ],
       "seed": null
@@ -413,42 +413,42 @@
             "en": "% of households misplaced in declared_2023_all.csv",
             "fr": "% de ménages mal placés dans declared_2023_all.csv"
           },
-          "value": 0.038
+          "value": 0.023
         },
         {
           "label": {
             "en": "% of households misplaced in declared_2023_family.csv",
             "fr": "% de ménages mal placés dans declared_2023_family.csv"
           },
-          "value": 0.109
+          "value": 0.04
         },
         {
           "label": {
             "en": "% of households misplaced in declared_2023_age.csv",
             "fr": "% de ménages mal placés dans declared_2023_age.csv"
           },
-          "value": 0.091
+          "value": 0.053
         },
         {
           "label": {
             "en": "% of households misplaced in declared_2023_tenure.csv",
             "fr": "% de ménages mal placés dans declared_2023_tenure.csv"
           },
-          "value": 0.082
+          "value": 0.04
         },
         {
           "label": {
             "en": "% of households misplaced in declared_2023_size.csv",
             "fr": "% de ménages mal placés dans declared_2023_size.csv"
           },
-          "value": 0.092
+          "value": 0.053
         },
         {
           "label": {
             "en": "smallest move of a threshold that this table can answer, between the first and last deciles",
             "fr": "plus petit déplacement d'un seuil auquel ce tableau répond, entre premier et dernier déciles"
           },
-          "value": 170.0
+          "value": 89.0
         }
       ],
       "seed": null
@@ -480,7 +480,7 @@
             "en": "mean",
             "fr": "moyenne"
           },
-          "value": 37623.0
+          "value": 37611.8
         }
       ],
       "seed": null
@@ -520,7 +520,7 @@
             "en": "mean",
             "fr": "moyenne"
           },
-          "value": 0.0801525
+          "value": 0.0801373
         }
       ],
       "seed": null
@@ -540,7 +540,7 @@
             "en": "mean",
             "fr": "moyenne"
           },
-          "value": 0.919848
+          "value": 0.919863
         }
       ],
       "seed": null
@@ -560,7 +560,7 @@
             "en": "mean",
             "fr": "moyenne"
           },
-          "value": 35460.6
+          "value": 35484.9
         }
       ],
       "seed": null
@@ -580,21 +580,21 @@
             "en": "% of households misplaced in size_cars.csv",
             "fr": "% de ménages mal placés dans size_cars.csv"
           },
-          "value": 3.303
+          "value": 3.301
         },
         {
           "label": {
             "en": "% of households misplaced in tenure_cars.csv",
             "fr": "% de ménages mal placés dans tenure_cars.csv"
           },
-          "value": 3.302
+          "value": 3.301
         },
         {
           "label": {
             "en": "% of households misplaced in tenth_cars.csv",
             "fr": "% de ménages mal placés dans tenth_cars.csv"
           },
-          "value": 0.325
+          "value": 0.313
         }
       ],
       "seed": null
@@ -614,21 +614,21 @@
             "en": "% of households misplaced in size_dwelling.csv",
             "fr": "% de ménages mal placés dans size_dwelling.csv"
           },
-          "value": 0.477
+          "value": 0.469
         },
         {
           "label": {
             "en": "% of households misplaced in tenure_dwelling.csv",
             "fr": "% de ménages mal placés dans tenure_dwelling.csv"
           },
-          "value": 0.476
+          "value": 0.47
         },
         {
           "label": {
             "en": "% of households misplaced in cars_dwelling.csv",
             "fr": "% de ménages mal placés dans cars_dwelling.csv"
           },
-          "value": 0.137
+          "value": 0.142
         }
       ],
       "seed": null
@@ -648,21 +648,21 @@
             "en": "% of households misplaced in size_surface_band.csv",
             "fr": "% de ménages mal placés dans size_surface_band.csv"
           },
-          "value": 0.237
+          "value": 0.238
         },
         {
           "label": {
             "en": "% of households misplaced in tenure_surface_band.csv",
             "fr": "% de ménages mal placés dans tenure_surface_band.csv"
           },
-          "value": 0.236
+          "value": 0.24
         },
         {
           "label": {
             "en": "% of households misplaced in dwelling_surface_band.csv",
             "fr": "% de ménages mal placés dans dwelling_surface_band.csv"
           },
-          "value": 0.072
+          "value": 0.057
         }
       ],
       "seed": null
@@ -682,28 +682,28 @@
             "en": "% of households misplaced in tenure_heating.csv",
             "fr": "% de ménages mal placés dans tenure_heating.csv"
           },
-          "value": 3.305
+          "value": 3.298
         },
         {
           "label": {
             "en": "% of households misplaced in dwelling_heating.csv",
             "fr": "% de ménages mal placés dans dwelling_heating.csv"
           },
-          "value": 3.196
+          "value": 3.202
         },
         {
           "label": {
             "en": "% of households misplaced in surface_band_heating.csv",
             "fr": "% de ménages mal placés dans surface_band_heating.csv"
           },
-          "value": 3.207
+          "value": 3.211
         },
         {
           "label": {
             "en": "% of households misplaced in heating_2019.csv",
             "fr": "% de ménages mal placés dans heating_2019.csv"
           },
-          "value": 0.32
+          "value": 0.325
         }
       ],
       "seed": null
@@ -730,7 +730,7 @@
             "en": "mean",
             "fr": "moyenne"
           },
-          "value": 85.0771
+          "value": 85.07
         }
       ],
       "seed": null
@@ -750,14 +750,14 @@
             "en": "factor",
             "fr": "coefficient"
           },
-          "value": 14.54
+          "value": 14.5435
         },
         {
           "label": {
             "en": "mean",
             "fr": "moyenne"
           },
-          "value": 1217.1
+          "value": 1217.37
         }
       ],
       "seed": null
@@ -777,14 +777,14 @@
             "en": "factor",
             "fr": "coefficient"
           },
-          "value": 16.8923
+          "value": 16.8866
         },
         {
           "label": {
             "en": "mean",
             "fr": "moyenne"
           },
-          "value": 1703.74
+          "value": 1703.16
         }
       ],
       "seed": null
@@ -811,7 +811,7 @@
             "en": "mean",
             "fr": "moyenne"
           },
-          "value": 1.23908
+          "value": 1.23918
         }
       ],
       "seed": null
@@ -838,7 +838,7 @@
             "en": "mean",
             "fr": "moyenne"
           },
-          "value": 1.53124
+          "value": 1.53125
         }
       ],
       "seed": null
@@ -858,21 +858,21 @@
             "en": "% of households misplaced in km_all.csv",
             "fr": "% de ménages mal placés dans km_all.csv"
           },
-          "value": 0.168
+          "value": 0.191
         },
         {
           "label": {
             "en": "% of households misplaced in tenth_km.csv",
             "fr": "% de ménages mal placés dans tenth_km.csv"
           },
-          "value": 0.125
+          "value": 0.103
         },
         {
           "label": {
             "en": "smallest move of a threshold that this table can answer, between the first and last deciles",
             "fr": "plus petit déplacement d'un seuil auquel ce tableau répond, entre premier et dernier déciles"
           },
-          "value": 90.0
+          "value": 44.0
         }
       ],
       "seed": null
@@ -911,7 +911,7 @@
             "en": "% of households misplaced in tenth_fuel.csv",
             "fr": "% de ménages mal placés dans tenth_fuel.csv"
           },
-          "value": 0.108
+          "value": 0.066
         }
       ],
       "seed": null
@@ -938,7 +938,7 @@
             "en": "mean",
             "fr": "moyenne"
           },
-          "value": 17197.8
+          "value": 17197.9
         }
       ],
       "seed": null
@@ -958,7 +958,7 @@
             "en": "mean",
             "fr": "moyenne"
           },
-          "value": 860.439
+          "value": 860.027
         }
       ],
       "seed": null
@@ -978,7 +978,7 @@
             "en": "mean",
             "fr": "moyenne"
           },
-          "value": 1246.6
+          "value": 1247.22
         }
       ],
       "seed": null
@@ -1012,7 +1012,7 @@
             "en": "% of households that break 'A living standard above 1,000 EUR a year'",
             "fr": "% de ménages hors de la règle « Un niveau de vie supérieur à 1 000 € par an »"
           },
-          "value": 0.002
+          "value": 0.003
         },
         {
           "label": {
@@ -1087,28 +1087,28 @@
             "en": "SHA-256 of voucher_all_income.parquet",
             "fr": "SHA-256 de voucher_all_income.parquet"
           },
-          "value": "6bfc92c34c4dcc31062a9ab81103e3c1e042c03ad5d840d9bfd52abf13926c3c"
+          "value": "dfbd8f1d63adfae51a1a42fd291dcebbfc616b0c6fe3885b8aaff3c484ec6fd8"
         },
         {
           "label": {
             "en": "SHA-256 of voucher_taxed_85.parquet",
             "fr": "SHA-256 de voucher_taxed_85.parquet"
           },
-          "value": "043e89f5ec58197e0a57a2d58d741e1398cef1db61bb1e452de11c9b9cb04f72"
+          "value": "f47532cb31dae22bfe456c223a47b87c75a47983e869137f7b2b4832a6cd18e1"
         },
         {
           "label": {
             "en": "SHA-256 of voucher_taxed_95.parquet",
             "fr": "SHA-256 de voucher_taxed_95.parquet"
           },
-          "value": "f590a128dc25cf5250ee899070b6fa6e03582220e821bc457e64e2a3f40c2b6f"
+          "value": "3f792d18ae65488b3abf7d0640c689f29e245d713aae3936f4d14dd275422126"
         },
         {
           "label": {
             "en": "SHA-256 of voucher_other_ranks.parquet",
             "fr": "SHA-256 de voucher_other_ranks.parquet"
           },
-          "value": "0402f909fcc3bb53bf52752c5136d4803e98bb52693b4105a2d4e7761326dd7c"
+          "value": "a4db111a3c2255e04189fc9f77ac5467658039345dbfe1598bbec1d27945a78e"
         }
       ],
       "seed": null
@@ -1365,6 +1365,30 @@
         "en": "Middle of each band. The last one, 120 m² or more, has no middle.",
         "fr": "Milieu de chaque tranche. La dernière, 120 m² ou plus, n'a pas de milieu."
       }
+    },
+    {
+      "name": "voucher_received",
+      "label": {
+        "en": "Households that receive the voucher",
+        "fr": "Ménages qui reçoivent le chèque"
+      },
+      "value": {
+        "en": "all those entitled to it",
+        "fr": "tous ceux qui y ont droit"
+      },
+      "unit": null,
+      "range": {
+        "en": "Not tested. In mainland France, about 3.9 million were sent in 2025: 4.2 million less those sent overseas, by our calculation",
+        "fr": "Non testé. En métropole, environ 3,9 millions ont été envoyés en 2025 : 4,2 millions moins ceux envoyés outre-mer, selon notre calcul"
+      },
+      "source": {
+        "en": "N for the number sent, L for the share of the households with a voucher overseas, G for their number",
+        "fr": "N pour le nombre envoyé, L pour la part des ménages ayant le chèque outre-mer, G pour leur nombre"
+      },
+      "assumption": {
+        "en": "Since 2025, a part of the households must ask for it. N says that 1.3 million households entitled to it did not get it in 2025. It counts them from the 5.5 million vouchers sent before, under the former rule: see the check on this number.",
+        "fr": "Depuis 2025, une partie des ménages doit le demander. N dit que 1,3 million de ménages qui y avaient droit ne l'ont pas eu en 2025. Ce nombre part des 5,5 millions de chèques envoyés avant, avec l'ancienne règle : voir le contrôle sur ce nombre."
+      }
     }
   ],
   "checks": [
@@ -1373,7 +1397,7 @@
         "en": "Mean disposable income",
         "fr": "Revenu disponible moyen"
       },
-      "obtained": 37623,
+      "obtained": 37612,
       "published": 37670.0,
       "unit": {
         "en": "EUR a year",
@@ -1392,7 +1416,7 @@
         "en": "Tax paid on motor fuels",
         "fr": "Taxe payée sur les carburants"
       },
-      "obtained": 2.9104,
+      "obtained": 2.911,
       "published": 3.1313,
       "unit": {
         "en": "bn EUR a year",
@@ -1433,7 +1457,7 @@
         "en": "Tax paid in total",
         "fr": "Taxe payée au total"
       },
-      "obtained": 4.7952,
+      "obtained": 4.7958,
       "published": 5.2,
       "unit": {
         "en": "bn EUR a year",
@@ -1452,7 +1476,7 @@
         "en": "Tax paid by household",
         "fr": "Taxe payée par ménage"
       },
-      "obtained": 163.9201,
+      "obtained": 163.943,
       "published": 176.0,
       "unit": {
         "en": "EUR a year",
@@ -1471,7 +1495,7 @@
         "en": "Tax paid by tenth 1",
         "fr": "Taxe payée par le 1er dixième"
       },
-      "obtained": 100.4686,
+      "obtained": 100.9885,
       "published": 96.1,
       "unit": {
         "en": "EUR a year",
@@ -1490,7 +1514,7 @@
         "en": "Tax paid by tenth 2",
         "fr": "Taxe payée par le 2e dixième"
       },
-      "obtained": 121.3277,
+      "obtained": 120.4915,
       "published": 123.3,
       "unit": {
         "en": "EUR a year",
@@ -1509,7 +1533,7 @@
         "en": "Tax paid by tenth 3",
         "fr": "Taxe payée par le 3e dixième"
       },
-      "obtained": 141.2157,
+      "obtained": 142.0204,
       "published": 138.4,
       "unit": {
         "en": "EUR a year",
@@ -1528,7 +1552,7 @@
         "en": "Tax paid by tenth 4",
         "fr": "Taxe payée par le 4e dixième"
       },
-      "obtained": 156.9006,
+      "obtained": 156.2968,
       "published": 151.8,
       "unit": {
         "en": "EUR a year",
@@ -1547,7 +1571,7 @@
         "en": "Tax paid by tenth 5",
         "fr": "Taxe payée par le 5e dixième"
       },
-      "obtained": 167.9581,
+      "obtained": 168.167,
       "published": 167.9,
       "unit": {
         "en": "EUR a year",
@@ -1566,7 +1590,7 @@
         "en": "Tax paid by tenth 6",
         "fr": "Taxe payée par le 6e dixième"
       },
-      "obtained": 174.0104,
+      "obtained": 174.3539,
       "published": 191.8,
       "unit": {
         "en": "EUR a year",
@@ -1585,7 +1609,7 @@
         "en": "Tax paid by tenth 7",
         "fr": "Taxe payée par le 7e dixième"
       },
-      "obtained": 191.4458,
+      "obtained": 191.2881,
       "published": 194.8,
       "unit": {
         "en": "EUR a year",
@@ -1604,7 +1628,7 @@
         "en": "Tax paid by tenth 8",
         "fr": "Taxe payée par le 8e dixième"
       },
-      "obtained": 192.9467,
+      "obtained": 193.1658,
       "published": 205.5,
       "unit": {
         "en": "EUR a year",
@@ -1623,7 +1647,7 @@
         "en": "Tax paid by tenth 9",
         "fr": "Taxe payée par le 9e dixième"
       },
-      "obtained": 199.066,
+      "obtained": 199.1366,
       "published": 241.4,
       "unit": {
         "en": "EUR a year",
@@ -1645,7 +1669,7 @@
         "en": "Tax paid by tenth 10",
         "fr": "Taxe payée par le 10e dixième"
       },
-      "obtained": 193.8619,
+      "obtained": 193.5213,
       "published": 250.3,
       "unit": {
         "en": "EUR a year",
@@ -1667,7 +1691,7 @@
         "en": "Households entitled to the energy voucher in 2021",
         "fr": "Ménages ayant droit au chèque énergie en 2021"
       },
-      "obtained": 5305.3,
+      "obtained": 5301.0,
       "published": 5615.6,
       "unit": {
         "en": "thousand households",
@@ -1687,7 +1711,7 @@
         "en": "Cost of the energy voucher in 2021",
         "fr": "Coût du chèque énergie en 2021"
       },
-      "obtained": 788.5,
+      "obtained": 788.2,
       "published": 831.1,
       "unit": {
         "en": "million EUR",
@@ -1707,7 +1731,7 @@
         "en": "Mean energy voucher in 2021",
         "fr": "Chèque énergie moyen en 2021"
       },
-      "obtained": 148.6,
+      "obtained": 148.7,
       "published": 148.0,
       "unit": {
         "en": "EUR a year",
@@ -1747,7 +1771,7 @@
         "en": "Households of tenth 2 entitled to the energy voucher in 2021",
         "fr": "Ménages du 2e dixième ayant droit au chèque énergie en 2021"
       },
-      "obtained": 74.5,
+      "obtained": 74.4,
       "published": 59.9,
       "unit": {
         "en": "% of the households",
@@ -1770,7 +1794,7 @@
         "en": "Households of tenth 3 entitled to the energy voucher in 2021",
         "fr": "Ménages du 3e dixième ayant droit au chèque énergie en 2021"
       },
-      "obtained": 6.8,
+      "obtained": 6.7,
       "published": 19.6,
       "unit": {
         "en": "% of the households",
@@ -1793,7 +1817,7 @@
         "en": "Mean energy voucher in 2025",
         "fr": "Chèque énergie moyen en 2025"
       },
-      "obtained": 147.7,
+      "obtained": 147.9,
       "published": 151.43,
       "unit": {
         "en": "EUR a year",
@@ -1813,7 +1837,7 @@
         "en": "Households entitled to the energy voucher in 2025",
         "fr": "Ménages ayant droit au chèque énergie en 2025"
       },
-      "obtained": 5107.9,
+      "obtained": 5104.7,
       "published": 5228.5,
       "unit": {
         "en": "thousand households",
@@ -1833,7 +1857,7 @@
         "en": "Losers in tenth 1 with a carbon tax of 100 EUR/tCO2 and every voucher doubled",
         "fr": "Perdants du 1er dixième avec une taxe carbone à 100 €/tCO2 et un chèque énergie doublé"
       },
-      "obtained": 23.9,
+      "obtained": 24.2,
       "published": 24.6,
       "unit": {
         "en": "% of the households",
@@ -1844,10 +1868,7 @@
         "fr": "notre calcul sur fr-households-2019"
       },
       "tolerance": 0.12195121951219512,
-      "explanation": {
-        "en": "LOSERS",
-        "fr": "PERDANTS"
-      },
+      "explanation": null,
       "policy": "energy_voucher",
       "passed": true
     }
@@ -1860,6 +1881,22 @@
     {
       "en": "Mainland France only. Motorcycles are not counted.",
       "fr": "France métropolitaine seulement. Les deux-roues motorisés ne sont pas comptés."
+    },
+    {
+      "en": "Tenths 9 and 10 pay less here than in a published study (S12): do not conclude on them.",
+      "fr": "Les 9e et 10e dixièmes paient ici moins que dans une étude publiée (S12) : ne tirez pas de conclusion à leur sujet."
+    },
+    {
+      "en": "No public file gives both the income and the heating of a household: here, heating does not depend directly on income. Do not conclude on the two together.",
+      "fr": "Aucun fichier public ne donne à la fois le revenu et le chauffage d'un ménage : ici, le chauffage ne dépend pas directement du revenu. Ne tirez pas de conclusion sur les deux à la fois."
+    },
+    {
+      "en": "Energy voucher: no table gives the tax income of a household with its car, home or heating. Do not conclude on who is entitled to it by one of them.",
+      "fr": "Chèque énergie : aucun tableau ne donne le revenu fiscal d'un ménage avec sa voiture, son logement ou son chauffage. Ne concluez pas sur ceux qui y ont droit selon l'un d'eux."
+    },
+    {
+      "en": "Energy voucher: a ceiling moved by less than 50 EUR by tax unit means nothing here. Compared with a table four times larger, a change of the ceilings is right to within 20,000 households and 1.3 million EUR. This is on top of the range.",
+      "fr": "Chèque énergie : déplacer un plafond de moins de 50 € par unité ne veut rien dire ici. Par rapport à une table quatre fois plus grande, l'effet d'un changement de plafonds est juste à 20 000 ménages et 1,3 million d'euros près. Cette erreur s'ajoute à la fourchette."
     }
   ],
   "values": {
@@ -1889,7 +1926,7 @@
         "fr": "autre"
       }
     },
-    "age_group": {
+    "age_band": {
       "under 30": {
         "en": "under 30",
         "fr": "moins de 30 ans"
@@ -2006,8 +2043,8 @@
   },
   "output": {
     "file": "data.parquet",
-    "sha256": "fd87e1c8eebbf67e4c9ae06e5f116118a925b7a628f0d77395f87b48f89e330a",
-    "rows": 100000,
+    "sha256": "9aab44a7ca4376f5cf6e5cc27e8b4cd2268889e0ce1ac36eb878aa4c0fe5cd2e",
+    "rows": 200000,
     "households": 29253120,
     "unit": "household"
   }

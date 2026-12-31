@@ -48,7 +48,7 @@ INPUTS = FOLDER / "inputs"
 NATIONAL = national_figures(FOLDER)
 FUELS = {"petrol": "energy_transport_fuel", "diesel": "energy_transport_diesel"}
 HEATING = {"oil": "energy_heating_fuel", "gas": "energy_natural_gas"}
-# Nothing links these columns to the income directly, so they say little about who is entitled to the voucher
+# No table gives them with the tax income, so they say little about who is entitled to the voucher
 SAYS_LITTLE = ("cars", "dwelling", "heating", "surface_band")
 
 
@@ -66,7 +66,7 @@ def income_tables() -> Iterator[tuple[str, list[str], list[tuple[Any, ...]]]]:
     prices = NATIONAL["consumer_prices_2023"] / NATIONAL["consumer_prices_2019"]
     growth = index["index_2023"].to_numpy() / index["index_2019"].to_numpy() * prices
     everyone = deciles["declared", "all", "all"]
-    keys = {"all": [], "family": ["family"], "age": ["age_group"], "tenure": ["tenure"], "size": ["size"]}
+    keys = {"all": [], "family": ["family"], "age": ["age_band"], "tenure": ["tenure"], "size": ["size"]}
     for name, income in (
         ("living_2019", "disposable"),
         ("declared_2019", "declared"),
