@@ -85,6 +85,8 @@ def about_run(
     return {
         "population_name": metadata.population_name or metadata.population_id,
         "population_years": recipe.get("years") or [],
+        # Few rows are then enough to stand for a group
+        "averages": bool(recipe.get("averages")),
         # Without weights, revenue covers the rows of the file, not a country
         "weighted": bool(weighted),
         "unit": unit_of(columns),

@@ -268,7 +268,7 @@ export const fr: Texts = {
     same: (value) => `La valeur est la même partout : ${value}.`,
     histogram: (column) => `Répartition de ${column}`,
     percentiles: "Centiles",
-    box: "Le trait couvre 80 % des cas : 10 % sont au-dessous et 10 % au-dessus. Le rectangle couvre la moitié centrale, et le trait épais à l'intérieur est la médiane.",
+    box: "Le trait couvre au moins 80 % des cas : au plus 10 % sont au-dessous, et au plus 10 % au-dessus. Le rectangle couvre la moitié centrale, et le trait épais à l'intérieur est la médiane.",
     column: "Colonne",
     number: "nombre",
     min: "min",
@@ -655,15 +655,19 @@ export const fr: Texts = {
     outside: (share) => `Les cas les plus extrêmes, ${share} de l'ensemble, sont hors du cadre.`,
     noGroupRange: "Il n'y a pas de fourchette par groupe : elle n'est calculée que par dixième.",
     fewRows: (most, few, all) =>
-      `Groupes de moins de ${most} lignes de la population : ${few} sur ${all}. Leurs chiffres sont fragiles, et le tableau dit lesquels.`,
-    furtherApart: (column, lowest, highest) =>
-      `L'écart entre ménages est plus grand selon « ${column} » que selon le dixième : de ${lowest} à ${highest} en moyenne.`,
+      `Groupes de moins de ${most} lignes de la population : ${few} sur ${all}. Une ligne est un ménage, ou plusieurs ménages semblables. ` +
+      "Les chiffres de ces groupes sont fragiles, et le tableau dit lesquels.",
+    blackLine: "Le trait noir est la fourchette : du résultat le plus bas au plus élevé quand une hypothèse change.",
+    dependsMore: (column, lowest, highest) =>
+      `L'effet varie davantage selon « ${column} » que selon le dixième : de ${lowest} à ${highest} en moyenne.`,
     seeIt: "Le voir",
     alone: "Cette population n'a qu'une ligne par groupe : elle ne permet pas de voir les écarts à l'intérieur d'un groupe.",
 
     rows: "Lignes de la population",
     households: "Nombre de ménages",
     ofAll: "Part des ménages",
+    losing: "Ménages dont le revenu baisse",
+    many: (count) => `${count} ménages`,
     lose: "Le revenu baisse",
     same: "Le revenu ne change pas",
     gain: "Le revenu augmente",

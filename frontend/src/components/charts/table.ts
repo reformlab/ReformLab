@@ -50,6 +50,8 @@ export interface Parts extends Column {
 export type Measure = Column & Partial<Part> & {
   /** Both ends of its range, when it has one. Not drawn on bars that are on each other. */
   range?: [low: Column, high: Column];
+  /** Another figure on the same thing, said beside this one under the mouse: how many, for a share. */
+  beside?: Column;
   /** How the axis writes round amounts. Default: as the others. */
   tick?: (value: number) => string;
 };

@@ -201,7 +201,6 @@ def changes(groups: pa.Table, *keys: str) -> pa.Table:
         "households": households,
         "mean_income": before / households,
         "mean_effect": total / households,
-        "total_effect": total,
         "winners": numbers(table, "winners"),
         "losers": numbers(table, "losers"),
         "mean_gain": _mean(table, "gains", "winners"),
@@ -229,7 +228,7 @@ def effects(groups: pa.Table, *columns: str) -> pa.Table:
     for name in ("households", "winners", "losers"):
         whole = pa.array(numbers(table, name).round().astype(np.int64))
         table = table.set_column(table.column_names.index(name), name, whole)
-    return table.drop_columns(["rows", "total_effect"])
+    return table.drop_columns(["rows"])
 
 
 def _mean(table: pa.Table, amount: str, among: str) -> np.ndarray:

@@ -120,7 +120,8 @@ class Recipe:
     """All there is to know about a population.
 
     ``values`` gives the words for the values of a column of the table, by column then by value. A
-    value without words, such as a number, is shown as it is.
+    value without words, such as a number, is shown as it is. ``averages``: each row is the average of
+    many households, not one of them or households all alike, so that few rows can stand for a group.
     """
 
     id: str
@@ -133,6 +134,7 @@ class Recipe:
     checks: Sequence[Check]
     warnings: Sequence[Text] = ()
     values: Mapping[str, Mapping[str, Text]] = field(default_factory=dict)
+    averages: bool = False
 
 
 def split_by_shares(

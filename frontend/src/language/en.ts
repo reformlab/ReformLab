@@ -287,7 +287,7 @@ export const en = {
     same: (value: string) => `The value is the same everywhere: ${value}.`,
     histogram: (column: string) => `Distribution of ${column}`,
     percentiles: "Percentiles",
-    box: "The line covers 80%: 10% are below it and 10% above. The box covers the middle half, and the thick line inside is the median.",
+    box: "The line covers at least 80%: at most 10% are below it, and at most 10% above. The box covers the middle half, and the thick line inside is the median.",
     column: "Column",
     number: "count",
     min: "min",
@@ -682,15 +682,19 @@ export const en = {
     outside: (share: string) => `The most extreme, ${share} of all, are out of the frame.`,
     noGroupRange: "There is no range by group: it is computed by tenth only.",
     fewRows: (most: number, few: number, all: number) =>
-      `Groups of fewer than ${most} rows of the population: ${few} of ${all}. Their figures are fragile, and the table tells which ones they are.`,
-    furtherApart: (column: string, lowest: string, highest: string) =>
-      `Households are further apart by "${column}" than by tenth: from ${lowest} to ${highest} on average.`,
+      `Groups of fewer than ${most} rows of the population: ${few} of ${all}. A row is one household, or several that are alike. ` +
+      "The figures of these groups are fragile, and the table tells which ones they are.",
+    blackLine: "The black line is the range: from the lowest to the highest result when one assumption changes.",
+    dependsMore: (column: string, lowest: string, highest: string) =>
+      `The effect varies more with "${column}" than with the tenth: from ${lowest} to ${highest} on average, depending on the group.`,
     seeIt: "Show it",
     alone: "This population has a single row in each group: it cannot tell how much households of the same group differ.",
 
     rows: "Rows of the population",
     households: "Number of households",
     ofAll: "Share of households",
+    losing: "Households whose income falls",
+    many: (count: string) => `${count} households`,
     lose: "Income falls",
     same: "Income stays the same",
     gain: "Income rises",

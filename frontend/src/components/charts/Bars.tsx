@@ -20,6 +20,7 @@ interface Series {
   stack: string;
   amount: (lines: Line[]) => number | null;
   range: (lines: Line[]) => [number, number] | null;
+  beside: (lines: Line[]) => string;
 }
 
 type Row = { name: string } & Record<string, number | string | null | [number, number]>;
@@ -44,8 +45,10 @@ export function Bars({ lines, panels, drawing, width }: ChartOf<"bars">) {
       amount: (group) => number(group, measure.key),
       range: (group) => {
         const [low, high] = measure.range?.map((end) => number(group, end.key)) ?? [];
-        return low == null || high == null ? null : [low, high];
+        // Ends that are written alike say nothing, and their line would be read as a minus sign
+        return low == null || high == null || measure.text(low) === measure.text(high) ? null : [low, high];
       },
+      beside: (group) => (measure.beside && part.of(group) ? ` (${measure.beside.text(part.of(group)![measure.beside.key])})` : ""),
     };
   });
   const stacks = [...new Set(series.map(({ stack }) => stack))];
@@ -58,6 +61,7 @@ export function Bars({ lines, panels, drawing, width }: ChartOf<"bars">) {
       const amount = one.amount(group);
       row[one.key] = stacked ? amount ?? 0 : amount;
       row[`${one.key} range`] = one.range(group);
+      row[`${one.key} beside`] = one.beside(group);
     }
     for (const stack of stacks) row[`${stack} total`] = totalOf(group, stack);
     return row;
@@ -91,7 +95,7 @@ export function Bars({ lines, panels, drawing, width }: ChartOf<"bars">) {
             const amount = row[key] as number | null;
             return {
               name,
-              text: amount === null ? "—" : `${text(amount)}${range ? ` (${t.to(text(range[0]), text(range[1]))})` : ""}`,
+              text: amount === null ? "—" : `${text(amount)}${range ? ` (${t.to(text(range[0]), text(range[1]))})` : ""}${row[`${key} beside`] as string}`,
               color: tones ? { ...color, fill: row.tone as string } : color,
               pale,
             };
