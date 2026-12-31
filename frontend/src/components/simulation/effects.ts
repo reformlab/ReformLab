@@ -129,8 +129,10 @@ function byVariant(sensitivity: SensitivityResponse, column: RangeColumn, year: 
 const ends = (values: number[]): Range | null => (values.length > 0 ? [Math.min(...values), Math.max(...values)] : null);
 
 export function rangeOf(sensitivity: SensitivityResponse | null, column: RangeColumn, year: number): Range | null {
-  // Without a tax among its policies, a run has no revenue: this is not a tax of 0
-  if (!sensitivity || (column === "revenue" && sensitivity.data.revenue.includes(null))) return null;
+  if (!sensitivity) return null;
+  // Without a tax among its policies, a run has no revenue, and without an aid no cost of it: this is not 0
+  const amounts = column === "cost" ? [] : (sensitivity.data[column] as (number | null)[] | undefined);
+  if (!amounts || amounts.includes(null)) return null;
   return ends([...byVariant(sensitivity, column, year).values()]);
 }
 
