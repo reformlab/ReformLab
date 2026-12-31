@@ -406,6 +406,20 @@ WHY_BENEFITS = {
     "ab": _INCOMES,
 }
 
+# What is said beside the result of a reform. Both reforms are measured by the study, ``two_reforms``
+GAP = Text(
+    "With the law of 2019, before any reform, the money paid here is 10 to 29% below what the CNAF counts, "
+    "depending on the benefit. If the reform changes an amount, read its change in % rather than in euros: "
+    "10% more on the higher family supplement adds 5.7% here, and about 6.5% with the published figures. If "
+    "it moves a ceiling, neither is right: the family allowances in full at every income add 9.9% here, and "
+    "about 6.3% with the published figures.",
+    "Avec la loi de 2019, avant toute réforme, la dépense est ici 10 à 29 % sous celle que compte la CNAF, "
+    "selon la prestation. Si la réforme change un montant, lisez sa variation en % plutôt qu'en euros : 10 % "
+    "de plus sur le complément familial majoré ajoutent ici 5,7 %, contre environ 6,5 % avec les chiffres "
+    "publiés. Si elle déplace un plafond, ni l'une ni l'autre n'est juste : les allocations familiales "
+    "entières à tous les revenus ajoutent ici 9,9 %, contre environ 6,3 % avec les chiffres publiés.",
+)
+
 
 def benefits_judged(table: pa.Table) -> list[Check]:
     """Compare four benefits with those that the CNAF counts.
@@ -583,8 +597,10 @@ def main(folder: Path = FOLDER, inputs: Path = INPUTS, *, judge: bool = True) ->
     built = build(read_description(inputs / DESCRIPTION))
     folder.mkdir(parents=True, exist_ok=True)
     complete = replace(built, steps=(*built.steps, write_range(folder, built.table, inputs)))
-    judged = benefits_judged(built.table) if judge else []
-    complete.write(folder, [*checks_of(built.table), *judged], SOURCES)
+    checks, said = checks_of(built.table), {}
+    if judge:
+        checks, said = [*checks, *benefits_judged(built.table)], {"gap": GAP}
+    complete.write(folder, checks, SOURCES, family_benefits=said)
     print(f"{built.table.num_rows} families written to {folder}")
     print("\n".join(shown(json.loads((folder / RECIPE_FILE).read_text(encoding="utf-8"))["checks"])))
 

@@ -96,7 +96,7 @@ Calculées une fois, par OpenFisca, avec la loi de 2019 et avant CRDS, puis comp
 | Allocation de rentrée scolaire | 2 956,8 / 2 294,8 | **-22,4 %** | 1 930,5 / 1 509,6 | **-21,8 %** | 10 % |
 | Allocation de base de la Paje | 1 555,1 / 1 384,6 | **-11,0 %** | 3 235,6 / 2 714,6 | **-16,1 %** | 10 % |
 
-Une réforme tourne quand même, avec cet écart écrit à côté de son résultat. Aucun bout de la fourchette ne ramène une dépense dans sa tolérance.
+Une réforme tourne quand même, avec cet écart écrit à côté de son résultat. **Si elle change un montant, sa variation en % est plus juste que son coût en euros. Si elle déplace un plafond, ni l'un ni l'autre n'est juste** : verser les allocations familiales entières à tous les revenus ajoute ici 9,9 % de dépense, contre environ 6,3 % avec les chiffres de la CNAF. Aucun bout de la fourchette ne ramène une dépense dans sa tolérance.
 
 - **La table a bien le nombre de familles du recensement.** L'écart vient de ce que chacun appelle une famille, de la date et des revenus, pas de la construction.
 - **Il manque des parents séparés.** La CNAF compte les deux parents d'un enfant en résidence alternée qui partagent les allocations : 119 800 familles fin 2017, France entière. Le recensement met l'enfant dans un seul logement. En décembre 2019, les couples de la table sont proches de ceux de la CNAF ; les parents seuls sont trop peu nombreux.
@@ -126,7 +126,7 @@ L'ordre des étapes est aussi un choix : le changer déplace les médianes d'env
 - **Le revenu est celui des parents.** 6 % des familles ont un enfant de moins de 21 ans qui travaille, et 4 % un enfant plus âgé qui travaille : leurs parents ont en réalité moins.
 - **Parents seuls de quatre enfants ou plus : 727 lignes** sur 100 000. Une part de ce groupe est connue à 4 points près environ, dans 95 % des cas.
 - **Tout le revenu est traité comme un salaire** : une pension, une allocation de chômage et le bénéfice d'un indépendant aussi. Cela décide de l'abattement de 10 % et du plafond relevé pour deux revenus.
-- **Familles du 1er janvier 2020.** Un enfant parti en 2019 manque toute l'année, et un étudiant de 18 ou 19 ans est compté là où il loge : @AWAY@ d'entre eux vivent sans parent. Certains restent à charge pour la CNAF.
+- **Familles du 1er janvier 2020.** Un enfant parti en 2019 manque toute l'année, et un étudiant de 18 ou 19 ans est compté là où il loge : environ 354 000 d'entre eux vivent sans parent. Certains restent à charge pour la CNAF.
 - **Emplois de janvier 2020, revenus de 2017.** Un parent a pu changer d'emploi entre les deux.
 - **Résidence alternée** : un enfant est compté dans un seul logement. L'INSEE en compte environ 480 000 en 2020 (INSEE Première 1841).
 - **Mois de naissance** : ceux de 2019 pour toutes les années. Deux enfants de la même année sont supposés jumeaux. 2,0 % des familles de deux enfants ou plus ont moins de neuf mois entre les deux premiers, ce qui est impossible.

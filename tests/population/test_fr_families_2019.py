@@ -360,7 +360,8 @@ def test_the_files_are_those_that_the_script_writes(built: Path, tmp_path: Path)
 
     recipe = _recipe(built)
     assert (recipe["output"]["rows"], recipe["output"]["households"]) == (100_000, 8_376_400)
-    assert _recipe(tmp_path) == recipe | {"checks": _checks(recipe, benefits=False)}
+    without = {name: part for name, part in recipe.items() if name != "family_benefits"}
+    assert _recipe(tmp_path) == without | {"checks": _checks(recipe, benefits=False)}
     for path in tmp_path.iterdir():
         if path.name != "recipe.json":
             assert path.read_bytes() == (built / path.name).read_bytes(), path.name
@@ -420,7 +421,9 @@ def test_a_reform_of_benefits_runs_with_its_gap_beside_it(
     assert about["gap"] == _recipe(built)["family_benefits"]["gap"]
     allowances = about["benefits"][0]
     assert allowances["by_law"] / 1e6 == pytest.approx(10_923.2, abs=1)
-
+    # What the words beside the result say of this very reform
+    assert allowances["with_policy"] / allowances["by_law"] - 1 == pytest.approx(0.099, abs=5e-4)
+    assert "add 9.9% here" in about["gap"]["en"] and "ajoutent ici 9,9 %" in about["gap"]["fr"]
 
 
 def test_the_real_deciles_and_medians_are_the_published_ones(built: Path) -> None:

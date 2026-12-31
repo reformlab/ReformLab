@@ -198,7 +198,7 @@ def _limits(manifest: RunManifest, recipe: Answer, types: set[str]) -> list[str]
         limits += assumptions_of(decisions, bought["changes"])
     limits += manifest.warnings
     gaps = {policy: gap for policy in types if (gap := recipe.get(policy, {}).get("gap"))}
-    limits += gaps.values()  # one sentence for all the checks of a policy
+    limits += gaps.values()  # said once for all the checks of a policy
     for check in recipe.get("checks", []):
         if not check["passed"] and check.get("policy") in {None, *types} - gaps.keys():
             whose = "in another calculation of ours" if check.get("ours") else "published"

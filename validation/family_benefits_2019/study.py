@@ -275,7 +275,7 @@ def known_errors(table: pa.Table, months: Mapping[str, np.ndarray]) -> dict[str,
         "baby_families_december": float(weights[whole[-1] | half[-1]].sum()),
         "baby_million_eur": float((excess @ weights).sum() / 1e6),
         "twins_families_december": families,
-        "twins_million_eur": lost / 1e6,
+        "twins_million_eur": float(lost / 1e6),
     }
 
 

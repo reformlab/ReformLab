@@ -216,14 +216,14 @@ Quatre causes possibles, regardées après le calcul et sans changer un résulta
 **1. Le champ est le même. La date, non.** Les deux comptent la métropole et tous les régimes, MSA comprise : avec l'outre-mer, la CNAF en compte 5 101,2 milliers, et 4 639,4 avec les seules CAF de métropole. Mais :
 
 - le chiffre annuel de la CNAF est celui de juin (section 1). Le nôtre est la moyenne des douze mois ;
-- notre table décrit le 1er janvier 2020. Un enfant parti de chez ses parents en 2019 y manque dès janvier 2019. Nos familles montent donc de 4 452 milliers en janvier à 4 565 en décembre, quand celles de la CNAF restent stables (4 920 et 4 909, CAF, France entière). C'est une limite de la table.
+- notre table décrit le 1er janvier 2020. Un enfant parti de chez ses parents en 2019 y manque dès janvier 2019. Nos familles montent donc d'environ 4 450 milliers en janvier à 4 568 en décembre, quand celles de la CNAF restent stables (4 920 et 4 909, CAF, France entière). C'est une limite de la table.
 
 | Allocations familiales, à la même date | La table | CNAF | Écart |
 |---|---|---|---|
 | Comme jugé : moyenne de l'année contre chiffre annuel | 4 511,7 | 4 798,8 | -6,0 % |
-| Juin contre juin | @JUNE@ | 4 798,8 | @JUNEGAP@ |
-| Décembre contre décembre, estimé | @DEC@ | environ 4 771 | @DECGAP@ |
-| Dépense de décembre, estimée, M€ | @DECEUR@ | environ 1 014 | @DECEURGAP@ |
+| Juin contre juin | 4 506,1 | 4 798,8 | -6,1 % |
+| Décembre contre décembre, estimé | 4 568,3 | environ 4 771 | -4,2 % |
+| Dépense de décembre, estimée, M€ | 932,6 | environ 1 014 | -8,0 % |
 
 La CNAF ne publie décembre que pour les CAF : je l'ai relevé au total des régimes par le rapport des deux totaux de l'année. **En décembre, le nombre de familles serait dans la tolérance, la dépense non.** Le verdict ne change pas, et le tableau du juge n'est pas corrigé ici.
 
@@ -231,15 +231,15 @@ La CNAF ne publie décembre que pour les CAF : je l'ai relevé au total des rég
 
 | Familles qui touchent les AF, milliers | La table | CNAF | Écart |
 |---|---|---|---|
-| Couple, 2 enfants | @C2@ | @C2P@ | @C2G@ |
-| Couple, 3 enfants ou plus | @C3@ | @C3P@ | @C3G@ |
-| Parent seul, 2 enfants | @A2@ | @A2P@ | @A2G@ |
-| Parent seul, 3 enfants ou plus | @A3@ | @A3P@ | @A3G@ |
-| Moins de 2 enfants à charge, d'après la CNAF | @F@ | @FP@ | |
+| Couple, 2 enfants | 2 570,0 | 2 551,4 | +0,7 % |
+| Couple, 3 enfants ou plus | 1 161,5 | 1 181,1 | -1,7 % |
+| Parent seul, 2 enfants | 606,5 | 675,6 | -10,2 % |
+| Parent seul, 3 enfants ou plus | 229,0 | 290,3 | -21,1 % |
+| Moins de 2 enfants à charge, d'après la CNAF | 1,3 | 72,4 | |
 
 Les couples sont presque justes, à cette date. Il manque des parents seuls. La source ne dit pas qui sont les familles de moins de deux enfants à charge : des parents qui se partagent des enfants peuvent en faire partie. Le recensement met un enfant en résidence alternée dans un seul logement. La CNAF compte ses deux parents quand ils partagent les AF : **119 800 familles et 239 000 enfants fin 2017**, CAF, France entière, en hausse d'environ 11 % par an depuis 2015 [13]. Je n'ai pas trouvé le chiffre de 2019. Il manquerait donc à la table jusqu'à une famille sur deux de celles-là, soit 60 000 en 2017, un peu plus de 1 % des AF. Cela touche peu la dépense : chaque parent ne reçoit que sa part.
 
-**3. Les familles de deux enfants : la table a bien le nombre du recensement.** L'INSEE publie 3 541 400 familles de deux enfants de moins de 25 ans en métropole en 2019, et 1 620 300 de trois ou plus [14]. Le fichier de 2020 dont vient la table, compté de la même façon, en a 3 519 700 et 1 602 900, soit 0,6 et 1,1 % de moins un an plus tard (`census_2020.csv`). La table garde ce nombre : 4 605 100 familles de deux enfants ou plus de moins de 20 ans, dans le fichier comme dans la table. **L'écart est donc dans ce que chacun appelle une famille, et non dans la construction.** Autre différence de définition : le recensement compte un étudiant majeur là où il loge [15], alors qu'il peut rester à charge pour la CNAF, avant 20 ans, tant qu'il n'est pas lui-même allocataire [16]. Le recensement a @AWAY@ étudiants de 18 et 19 ans qui vivent sans parent. On ne sait pas combien ouvrent encore un droit.
+**3. Les familles de deux enfants : la table a bien le nombre du recensement.** L'INSEE publie 3 541 400 familles de deux enfants de moins de 25 ans en métropole en 2019, et 1 620 300 de trois ou plus [14]. Le fichier de 2020 dont vient la table, compté de la même façon, en a 3 519 700 et 1 602 900, soit 0,6 et 1,1 % de moins un an plus tard (`census_2020.csv`). La table garde ce nombre : 4 605 100 familles de deux enfants ou plus de moins de 20 ans, dans le fichier comme dans la table. **L'écart est donc dans ce que chacun appelle une famille, et non dans la construction.** Autre différence de définition : le recensement compte un étudiant majeur là où il loge [15], alors qu'il peut rester à charge pour la CNAF, avant 20 ans, tant qu'il n'est pas lui-même allocataire [16]. Le recensement a environ 354 000 étudiants de 18 et 19 ans qui vivent sans parent. On ne sait pas combien ouvrent encore un droit.
 
 **4. Les revenus.** La dépense manque plus que les familles : par famille, les AF sont trop basses d'environ 4 %, car trop de familles dépassent un plafond (14,0 % pour 10,0 %) et trop peu ont un enfant de 14 ans. Pour les trois prestations sous plafond, c'est l'inverse : trop peu de familles sont en dessous. Le haut et le bas sont donc tous deux trop aisés, ce que les contrôles de la table disaient déjà pour les couples sans emploi (+43 %). Une règle y ajoute, qu'OpenFisca n'applique pas : après une séparation, la CNAF ne compte plus le revenu du parent parti, et elle réduit de 30 % ou ignore les salaires d'un chômeur [17]. L'effet n'est pas mesuré.
 
@@ -249,12 +249,14 @@ Les couples sont presque justes, à cette date. Il manque des parents seuls. La 
 
 Une réforme y tourne, comme sur toute table de familles, et reste marquée « non vérifiée ». Faut-il la lire en % plutôt qu'en euros ? Deux réformes que les chiffres de la CNAF permettent de calculer à la main, en décembre (`study.py`) :
 
-| Ce que la réforme ajoute à la dépense de la prestation | La table | Chiffres de la CNAF | Le coût en euros, à lui seul |
+| Ce que la réforme ajoute à la dépense de la prestation | La table | Chiffres de la CNAF | Le même en euros, par an : la table, puis la CNAF |
 |---|---|---|---|
-| Compléments familiaux majorés augmentés de 10 % | @R2@ % | 6,5 % | @R2E@ |
-| Allocations familiales entières à tous les revenus | @R1@ % | 6,3 % | @R1E@ |
+| Compléments familiaux majorés augmentés de 10 % | 5,7 % | 6,5 % | 92 M€, pour 147 : 38 % de moins |
+| Allocations familiales entières à tous les revenus | 9,9 % | 6,3 % | 1 082 M€, pour 767 : 41 % de trop |
 
-@ADVICE@
+**Non, pas toujours.** Pour un montant, la variation en % est bien plus proche que le coût en euros (13 % d'écart au lieu de 38 %). **Pour un plafond, c'est l'inverse** : trop de familles sont ici au-dessus, et le % est encore plus faux que les euros (58 % de trop au lieu de 41 %). Le conseil écrit à côté d'un résultat distingue donc les deux. Il ne repose que sur ces deux réformes : la CNAF ne publie pas de quoi en vérifier d'autres.
+
+La dernière colonne applique le % de décembre, connu pour les seules CAF, à la dépense de l'année de tous les régimes : c'est une estimation.
 
 Deux erreurs connues d'OpenFisca sont affichées. Sur cette table, elles pèsent peu : 32 M€ de trop pour les bébés nés avant avril 2018 (537 000 familles en décembre), 30 M€ de moins pour 40 000 familles de deux enfants jumeaux de 14 ans ou plus.
 

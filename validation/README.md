@@ -89,14 +89,15 @@ Not compared:
 
 ## Gaps of the French family benefits of 2019
 
-ReformLab applies the law exactly: eight families computed by hand from the official amounts are found again. On [families](../examples/populations/fr-families-2019/_sources.md) made from the census and the tables of INSEE, it pays 10 to 29 % less than the CNAF counted. 33 figures of 54 are within their tolerance. The eight totals are not.
+Eight families computed by hand are found again within 0.1 EUR. OpenFisca is known to depart from the law in two cases, which each result says: children born before April 2018, and twins of 14 or over. On [families](../examples/populations/fr-families-2019/_sources.md) made from the census and the tables of INSEE, it pays 10 to 29 % less than the CNAF counted. 33 figures of 54 are within their tolerance. The eight totals are not.
 
 The figures and the tolerances were written before the table was built, and the benefits were computed once. A reform runs on this population all the same, marked not verified, with the gap beside its result. The rule written before said that it would be refused: the owner of the project changed it afterwards, and the verdict did not move.
 
 - **Family allowances: 6.0 % too few families, 10.4 % too little money, for 5 % allowed.** Counted by hand without OpenFisca, the table gives the same: the calculation is not the cause.
 - **The table has as many families as the census, so the gap is in what is counted.** The CNAF pays both parents of a child in alternating residence who share the allowance: 119,800 families at the end of 2017, in the whole of France. The census puts the child in one home. We found no figure for 2019.
-- **The date matters too.** The published number is the one of June, ours is the mean of twelve months, on a table of 1 January 2020. In December, our own estimate brings the families to @DECGAPEN@, within the tolerance, and the money to @DECEURGAPEN@, still out of it. We compare as we wrote we would, so the result stays.
-- **Family supplement, back-to-school allowance and base allowance: 11 to 26 % too few families.** Too few are under the ceilings. The poorest couples are too well off in this table, by 43 % at the median when nobody works. The CNAF also ignores the income of a parent who left, and all or part of the earnings of the unemployed. OpenFisca does not.
+- **The date matters too.** The published number is the one of June, ours is the mean of twelve months, on a table of 1 January 2020. In December, our own estimate brings the families to 4.2 % too few, within the tolerance, and the money to 8.0 % too little, still out of it. We compare as we wrote we would, so the result stays.
+- **Family supplement, back-to-school allowance and base allowance: 11 to 26 % too few families.** Too few are under the ceilings. The poorest couples are too well off in this table: by 43 % at the median when neither works. The CNAF also ignores the income of a parent who left, and all or part of the earnings of the unemployed. OpenFisca does not.
+- **A change in % is not always better than a change in euros.** We could check two reforms with published figures. 10 % more on the higher family supplement adds 5.7 % here, against 6.5 %: the change in % is closer than the euros. Family allowances in full at every income add 9.9 % here, against 6.3 %: too many families are over the ceilings, and the change in % is further off than the euros. The words beside a result say so.
 - **How much each cause explains is not measured**, and take-up is not either.
 
 ## Gaps of the aid to buy an electric car in France

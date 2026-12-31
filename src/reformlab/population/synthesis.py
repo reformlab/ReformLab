@@ -132,7 +132,7 @@ class Recipe:
     ``energy_voucher`` says what cannot be asked about this policy: a ceiling above ``highest_ceiling``, or
     who is entitled to it by one of the columns ``not_by``. ``precision`` says what a small move of a ceiling
     is worth. ``family_benefits`` says in ``gap`` how far this policy is from the published figures and how to
-    read a result: one sentence, shown beside it instead of each check. ``averages``: each row is the average
+    read a result: a few words, shown beside it instead of each check. ``averages``: each row is the average
     of many households, not one of them or households all alike, so that few rows can stand for a group.
     """
 
