@@ -126,6 +126,7 @@ def figures(law: Any) -> list[tuple[str, float, float, int, str]]:
 if __name__ == "__main__":
     from openfisca_france import FranceTaxBenefitSystem
 
+    from reformlab.computation.openfisca_corrections import corrected
     from reformlab.interfaces.api import create_adapter
 
     sys.path.insert(0, str(HERE.parent))
@@ -136,5 +137,5 @@ if __name__ == "__main__":
         "Example families: ours against the published figures",
         HERE / "published.csv",
         f"ReformLab, `computation/example_families.py`, with {create_adapter().version()}",
-        [Figure(*figure) for figure in figures(FranceTaxBenefitSystem())],
+        [Figure(*figure) for figure in figures(corrected(FranceTaxBenefitSystem()))],
     )

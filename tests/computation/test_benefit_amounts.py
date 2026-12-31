@@ -16,6 +16,7 @@ import pytest
 from openfisca_core.simulation_builder import SimulationBuilder
 from openfisca_france import FranceTaxBenefitSystem
 
+from reformlab.computation.openfisca_corrections import corrected
 from reformlab.computation.tax_households import place_of
 from reformlab.templates.benefits import read_amounts
 
@@ -24,7 +25,7 @@ _SHEETS = "https://www.service-public.gouv.fr/particuliers/vosdroits/"
 
 @pytest.fixture(scope="module")
 def france() -> Any:
-    return FranceTaxBenefitSystem()
+    return corrected(FranceTaxBenefitSystem())
 
 
 @pytest.mark.parametrize("line", read_amounts()["amounts"], ids=lambda line: line["path"])

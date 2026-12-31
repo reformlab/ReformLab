@@ -26,6 +26,8 @@ from reformlab.computation.example_families import (
     points_of,
     with_value,
 )
+from reformlab.computation.example_family_notes import not_compared, remarks
+from reformlab.computation.openfisca_corrections import corrected
 from reformlab.templates.benefits import LINES, MONTH, benefit_parameters, monthly_minimum_wage, new_values
 from reformlab.templates.exceptions import PolicyError
 from reformlab.text import Refusal
@@ -45,6 +47,9 @@ def _lodged(*wages: float, children: tuple[int, ...] = ()) -> Family:
     return Family(tuple(Adult(wage=wage * _SMIC) for wage in wages), children, "lodged")
 
 
+_TENANT = Family(rent=500)
+
+
 def _aged(*adults: Adult) -> Family:
     return Family(adults, home="lodged")
 
@@ -53,19 +58,20 @@ def _aged(*adults: Adult) -> Family:
     ("families", "message"),
     [
         ([], "Describe 1 to 4 families"),
-        ([Family()] * 5, "Describe 1 to 4 families"),
-        ([Family(()), Family()], "Give one or two adults"),
+        ([_TENANT] * 5, "Describe 1 to 4 families"),
+        ([Family(()), _TENANT], "Give one or two adults"),
         (
-            [Family(), Family(children=(8, 22))],
+            [_TENANT, Family(children=(8, 22))],
             "Family 2 cannot be computed — At 22, a person is not a child",
         ),
+        ([Family()], "Give the rent, or choose a free home"),
         ([Family(children=(-1,))], "Give up to 10 ages from 0 to 19"),
         ([Family((Adult(age=12),))], "Give an age from 18 to 110"),
         ([Family((Adult(wage=float("nan")),))], "The income of an adult is negative"),
         ([Family((Adult(wage=20_000, pension=6_000),))], "above 25,000 EUR a month"),
         ([Family(rent=-1)], "Give 0 to 5,000 EUR a month"),
         ([Family(home="owner", rent=500)], "Remove the rent, or choose tenant"),
-        ([Family(zone=4)], "Choose zone 1, 2 or 3"),
+        ([Family(rent=500, zone=4)], "Choose zone 1, 2 or 3"),
     ],
 )
 def test_a_family_that_cannot_be_computed_is_refused_with_a_reason(
@@ -91,6 +97,59 @@ def test_only_the_wage_the_rent_or_the_number_of_children_varies() -> None:
         with_value(_lodged(1), "rent", 300)
 
 
+def test_only_the_kinds_of_family_compared_with_a_published_figure_are_verified() -> None:
+    study = runpy.run_path(str(_STUDIES / "example_families" / "study.py"))
+    for line in study["published"]():
+        # Those of the year 2026 that nobody published are by hand from the law, or a reform
+        if line["change"] or "by hand" in line["source"] or line["benefit"] not in LINES:
+            continue
+        family = study["_family"](line, float(line["wage"] or 0) * _SMIC)
+        assert line["benefit"] not in not_compared(family).lines, line
+
+    def of(family: Family) -> tuple[list[str], list[str]]:
+        found = not_compared(family)
+        return found.lines, [why.en for why in found.because]
+
+    assert of(_one((1, 0), (4, 8))) == ([], [])
+    everything = [name for name in LINES if name != "net_wages"]
+    assert of(_one((1, 0.5))) == (everything, ["two wages"])
+    lines, why = of(Family((Adult(70, 0, 1200),), rent=500))
+    assert why == ["a pension"] and lines == [name for name in everything if name != "old_age_minimum"]
+    assert of(Family((_disabled(),), rent=700)) == (["activity_bonus", "income_tax"], ["a disability"])
+    assert of(Family((_disabled(),), (5, 8, 11), rent=700))[0] == everything
+    assert of(Family((_disabled(70),), rent=700))[0] == everything
+    assert of(_one((1,), rent=900)) == (
+        ["housing_aid"],
+        ["a rent under 400 or above 700, or another zone than 2"],
+    )
+    assert of(_one(children=(1, 1))) == (
+        ["young_child", "rsa", "activity_bonus"], ["a child under 3", "twins under 3"],
+    )  # fmt: skip
+    assert of(_one((1.5,))) == (["net_wages"], ["a wage above the minimum wage"])
+    assert of(_one((2,))) == (
+        ["net_wages", "income_tax"],
+        ["a wage above the minimum wage", "a wage above 3,400 EUR"],
+    )
+
+
+def test_what_looks_like_a_mistake_is_said() -> None:
+    a_year = remarks([_TENANT, Family((Adult(wage=22_400),), rent=500)], {})
+    assert [text.en for text in a_year] == [
+        "Family 2: is 22,400 EUR the income of a month? If it is the one of a year, divide it by twelve"
+    ]
+    assert "22\xa0400 €, est-ce le revenu d'un mois ?" in a_year[0].fr
+    young = Adult(22)
+    assert "the RSA starts at 25" in remarks([Family((young,), rent=400)], {})[0].en
+    assert remarks([Family((young,), (1,), rent=400), Family((young, Adult(26)), rent=400)], {}) == []
+
+    alone, both = (
+        {"old_age_amount_one": 13_000},
+        {"old_age_amount_one": 13_000, "old_age_ceiling_one": 13_000},
+    )
+    assert "To raise it, change both" in remarks([], alone)[0].en
+    assert remarks([], both) == remarks([], {"old_age_amount_one": 12_000}) == []
+
+
 def test_what_can_be_changed_has_its_value_its_text_and_both_languages() -> None:
     offered = benefit_parameters()
 
@@ -102,7 +161,7 @@ def test_what_can_be_changed_has_its_value_its_text_and_both_languages() -> None
         assert one.lowest <= one.in_force <= one.highest, name
         assert one.source and one.label.en != one.label.fr, name
     with pytest.raises(PolicyError, match="'rsa' cannot be changed — Only the amounts compared"):
-        compare(None, [Family()], {"rsa": 700})
+        compare(None, [_TENANT], {"rsa": 700})
 
 
 @pytest.mark.parametrize(
@@ -119,7 +178,7 @@ def test_what_can_be_changed_has_its_value_its_text_and_both_languages() -> None
 )
 def test_a_value_that_would_give_a_false_amount_is_refused(changes: dict[str, float], message: str) -> None:
     with pytest.raises(PolicyError, match=message):
-        compare(None, [Family()], changes)
+        compare(None, [_TENANT], changes)
     assert new_values({"allowances_1st_ceiling": 120_000, "allowances_2nd_ceiling": 130_000})
 
 
@@ -128,7 +187,7 @@ def test_a_value_that_would_give_a_false_amount_is_refused(changes: dict[str, fl
 
 @pytest.fixture(scope="module")
 def france() -> Any:
-    return FranceTaxBenefitSystem()
+    return corrected(FranceTaxBenefitSystem())
 
 
 @pytest.fixture(scope="module")
@@ -226,9 +285,9 @@ _BY_LAW: dict[str, tuple[Family, dict[str, float]]] = {
         {"net_pensions": 600, "old_age_minimum": 443.59, "disability_aid": 0},
     ),
     "pension and AAH": (_aged(_disabled(62, 600)), {"old_age_minimum": 0, "disability_aid": 441.59}),
-    # with a wage of 500, the ceiling of income leaves more
-    "pension, wage and AAH": (
-        _aged(Adult(62, 500, 600, disabled=True)), {"old_age_minimum": 0, "disability_aid": 441.59},
+    # the income of the partner does not count
+    "pension and AAH, partner with a wage": (
+        _aged(_disabled(62, 500), Adult(50, 3000)), {"old_age_minimum": 0, "disability_aid": 541.59},
     ),
     # D. 815-1: a couple that receives the Aspa for two receives half of it each, 810.09
     "Aspa for two and AAH": (
@@ -251,6 +310,20 @@ _BY_LAW: dict[str, tuple[Family, dict[str, float]]] = {
     "supplement from 3": (
         _lodged(1, 0, children=(3, *_OLDER)), {"young_child": 0, "family_supplement": 297.26},
     ),
+    # L. 531-3: children born together receive one allowance each. The RSA of four, 651.69 x 2.1, less 16.5 %
+    # of the RSA of three for a free home, 153.01 of family allowances and 398.31 of these two
+    "twins of 1": (_lodged(0, 0, children=(1, 1)), {"young_child": 396.32, "rsa": 623.68}),
+    "children of 1 and 2": (_lodged(0, 0, children=(1, 2)), {"young_child": 198.16}),
+    # The months at each end of a right: everyone was born on 1 January, and the month is November
+    "child of 0": (_lodged(0, 0, children=(0,)), {"young_child": 198.16}),
+    "child of 2": (_lodged(0, 0, children=(2,)), {"young_child": 198.16, "school_start": 0}),
+    "child of 3": (_lodged(0, 0, children=(3,)), {"young_child": 0, "school_start": 0}),
+    "children of 10 and 19": (_lodged(0, 0, children=(10, 19)), {"family_allowances": 152.25}),
+    # R. 543-2: by the age reached in the year. 89.72 %, 94.67 % and 97.95 % of 478.16, less CRDS, by twelve
+    "child of 5": (_lodged(0, 0, children=(5,)), {"school_start": 0}),
+    "child of 6": (_lodged(0, 0, children=(6,)), {"school_start": 35.57}),
+    "child of 11": (_lodged(0, 0, children=(11,)), {"school_start": 37.53}),
+    "child of 15": (_lodged(0, 0, children=(15,)), {"school_start": 38.83}),
     # Housing code, D. 823-16: the aid does not fall with the rent if one of the two receives the AAH
     "rent of 700 and AAH": (Family((_disabled(),), rent=700), {"housing_aid": 308}),
     "rent of 900 and AAH": (Family((_disabled(),), rent=900), {"housing_aid": 308}),

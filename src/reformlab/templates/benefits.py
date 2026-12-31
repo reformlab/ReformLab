@@ -27,16 +27,10 @@ MONTH = "2026-11"
 
 @dataclass(frozen=True)
 class Line:
-    """An income, a benefit or a tax of a family.
-
-    ``verified``: today's amount was compared with a published figure, for some families. They are in
-    ``validation/example_families/`` and ``tests/computation/test_benefit_amounts.py``. ``gap`` is what
-    OpenFisca is known to compute otherwise than the law.
-    """
+    """An income, a benefit or a tax of a family. ``gap`` says where the figure is known to leave the law."""
 
     label: Text
     gap: Text | None = None
-    verified: bool = True
 
 
 _BEFORE_CRDS = Text(
@@ -48,7 +42,7 @@ _BEFORE_CRDS = Text(
 #: In the order a person reads them. ``income_tax`` is what the family pays, all others are what it receives.
 LINES = {
     "net_wages": Line(Text("Net wages", "Salaires nets")),
-    "net_pensions": Line(Text("Net pensions", "Retraites nettes"), verified=False),
+    "net_pensions": Line(Text("Net pensions", "Retraites nettes")),
     "family_allowances": Line(
         Text("Family allowances", "Allocations familiales"),
         Text(
@@ -58,7 +52,15 @@ LINES = {
     ),
     "family_supplement": Line(Text("Family supplement", "Complément familial")),
     "young_child": Line(Text("Young child allowance", "Allocation de base de la Paje")),
-    "school_start": Line(Text("School start allowance", "Allocation de rentrée scolaire")),
+    "school_start": Line(
+        Text("School start allowance", "Allocation de rentrée scolaire"),
+        Text(
+            "The law counts the age reached by 31 December, or by 31 January for a child of 5. Here, a child "
+            "with a birthday before then receives the amount of the age that you give",
+            "La loi compte l'âge atteint au 31 décembre, ou au 31 janvier pour un enfant de 5 ans. Ici, un "
+            "enfant dont l'anniversaire tombe avant reçoit le montant de l'âge que vous donnez",
+        ),
+    ),
     "single_parent_support": Line(Text("Single-parent support", "Allocation de soutien familial")),
     "housing_aid": Line(
         Text("Housing aid", "Aide au logement"),
@@ -78,7 +80,16 @@ LINES = {
             "de novembre est compté, et la loi prend celui du 1er janvier",
         ),
     ),
-    "disability_aid": Line(Text("Disability allowance (AAH)", "Allocation aux adultes handicapés (AAH)")),
+    "disability_aid": Line(
+        Text("Disability allowance (AAH)", "Allocation aux adultes handicapés (AAH)"),
+        Text(
+            "With a wage: too low, as we read the law. The 10% deduction for work expenses is not taken off: "
+            "8 EUR a month for a gross wage of 500, 44 for 900, 74 for 1,500",
+            "Avec un salaire : trop bas, selon notre lecture de la loi. La déduction de 10 % pour frais "
+            "professionnels n'est pas retirée : 8 € par mois pour un salaire brut de 500, 44 pour 900, 74 "
+            "pour 1 500",
+        ),
+    ),
     "income_tax": Line(Text("Income tax", "Impôt sur le revenu")),
 }
 

@@ -42,6 +42,8 @@ def test_a_rise_of_the_rsa_goes_to_those_who_receive_it(api: TestClient) -> None
         for after, before in zip(curve["disposable_income_after"], curve["disposable_income"], strict=True)
     ]
     assert gains[0] == pytest.approx(117.5, abs=0.02) and gains[60] == 0
+    assert found["not_compared"] == [{"lines": [], "because": []}, {"lines": [], "because": []}]
+    assert found["remarks"] == []
     assert "openfisca-france" in found["computed_by"] and found["month"] == "2026-11"
     assert api.get("/api/results").json() == [], "nothing is saved"
 
@@ -81,7 +83,16 @@ def test_the_assistant_reads_the_figures_of_the_screen(api: TestClient) -> None:
         *("family", "rent", "housing_aid", "housing_aid_after"),
         *("disposable_income", "disposable_income_after"),
     }
-    assert answer["not_verified"] == ["net_pensions"]
+    assert answer["not_verified"] == [{"lines": [], "because": []}]
+    assert "remarks" not in answer
+
+
+def test_the_answer_says_what_was_never_compared_and_asks_about_a_yearly_wage() -> None:
+    parents = {"adults": [{"wage": 1867.02}, {"wage": 22400}], "rent": 700}
+    answer = ask("example_families", families=[parents])
+    assert answer["not_verified"][0]["because"] == ["two wages", "a wage above the minimum wage"]
+    assert {"net_wages", "activity_bonus", "income_tax"} < set(answer["not_verified"][0]["lines"])
+    assert answer["remarks"][0].startswith("Family 1: is 22,400 EUR the income of a month?")
 
 
 def _is_in_both_languages(value: Any) -> bool:
@@ -97,6 +108,7 @@ def _is_in_both_languages(value: Any) -> bool:
     [
         ({"families": [_PARENTS | {"children": [8, 22]}]}, "At 22, a person is not a child here"),
         ({"families": [_PARENTS | {"childs": [8]}]}, "families.0.childs: "),
+        ({"families": [{"children": [8]}]}, "A tenant pays a rent, and this one is missing"),
         ({"changes": {"rsa": 700}}, "'rsa' cannot be changed"),
         ({"changes": {"rsa_base": -5}}, "Amount for one person: -5 is out of bounds"),
         ({"vary": "age"}, "'wage', 'rent' or 'children'"),
