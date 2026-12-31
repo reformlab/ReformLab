@@ -29,7 +29,7 @@ from reformlab.data.weights import (
 )
 from reformlab.indicators.groups import DECILE, amounts, put_together, years
 from reformlab.orchestrator.panel import is_kind
-from reformlab.templates.household_policies import state_columns
+from reformlab.templates.household_policies import POLICIES, state_columns
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
@@ -113,17 +113,17 @@ def budget(
     table of groups gives the same amounts as the one of households.
     """
     if not revenue_fields and not cost_fields:
-        revenue_fields, cost_fields = state_columns(panel.column_names)
+        revenue_fields, cost_fields = (
+            [name for names in columns.values() for name in names]
+            for columns in state_columns(panel.column_names)
+        )
     if missing := [name for name in (*revenue_fields, *cost_fields) if name not in panel.column_names]:
         raise ValueError(f"The results have no column {missing}. They have {panel.column_names}")
-
-    def total(rows: pa.Table, names: Sequence[str]) -> float:
-        return sum(float(np.nansum(numbers(rows, name) * household_weights(rows))) for name in names)
 
     figures: list[dict[str, Any]] = []
     so_far = {"revenue": 0.0, "cost": 0.0, "balance": 0.0}
     for year, rows in years(panel):
-        revenue, cost = total(rows, revenue_fields), total(rows, cost_fields)
+        revenue, cost = _total(rows, revenue_fields), _total(rows, cost_fields)
         of_year = {"revenue": revenue, "cost": cost, "balance": revenue - cost}
         so_far = {name: so_far[name] + value for name, value in of_year.items()}
         metrics = of_year | {f"cumulative_{name}": value for name, value in so_far.items()}
@@ -132,6 +132,22 @@ def budget(
             for metric, value in metrics.items()
         ]
     return IndicatorResult(_table(figures, panel, ["year"]))
+
+
+def payments(table: pa.Table) -> pa.Table:
+    """Return what each type of policy pays to households, in EUR: one line by year, one column by type.
+
+    A tax that gives nothing back pays nobody: it has no column.
+    """
+    paid = state_columns(table.column_names)[1]
+    of_years = [*years(table)]
+    amounts = {type_: [_total(rows, names) for _, rows in of_years] for type_, names in paid.items()}
+    pay = {type_: given for type_, given in amounts.items() if any(given) or not POLICIES[type_].collects}
+    return pa.table({"year": [year for year, _ in of_years], **pay})
+
+
+def _total(rows: pa.Table, names: Sequence[str]) -> float:
+    return sum(float(np.nansum(numbers(rows, name) * household_weights(rows))) for name in names)
 
 
 def winners_and_losers(

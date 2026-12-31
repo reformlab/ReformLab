@@ -12,6 +12,8 @@ import { beforeEach, expect, it } from "vitest";
 
 import { mockPolicy, mockRun, text } from "../mock-library";
 import serverAnswers from "../fixtures/server-answers.json";
+import paidBackAnswers from "../fixtures/tax-paid-back-answers.json";
+import paidBackAndVoucherAnswers from "../fixtures/tax-paid-back-and-voucher-answers.json";
 import voucherAnswers from "../fixtures/voucher-answers.json";
 import voucherRun from "../fixtures/voucher-run.json";
 import { answer, button, click, openApp, sentTo, simulated } from "../open-app";
@@ -70,6 +72,45 @@ it("the results say what a move of a ceiling is worth, when the run moves one", 
   answer({ ...voucherAnswers, "GET /api/results": [mockRun()], "POST /api/indicators/effects": moved });
   await openApp("#results/run-1");
   expect(await screen.findByText("A move of less than 50 EUR means nothing.")).toBeInTheDocument();
+});
+
+const [EFFECTS, RANGE] = ["POST /api/indicators/effects", "POST /api/indicators/sensitivity"] as const;
+/** The figures at the top of a run, by name. */
+const figure = (name: string) => screen.getAllByText(name)[0].parentElement?.textContent;
+
+it("what a tax gives back is not in the cost of the vouchers", async () => {
+  answer({ ...paidBackAndVoucherAnswers, "GET /api/results": [mockRun()] });
+  const { unmount } = await openApp("#results/run-1");
+  expect(await screen.findByText(/^from €656 M\s+to €816 M$/)).toBeInTheDocument();
+  expect(figure("Cost of the vouchers")).toMatch(/^Cost of the vouchers€765 M/);
+  expect(figure("Carbon tax given back to households")).toMatch(/€10\.7 bnfrom €10\.\d bn\s+to €11\.\d bn$/);
+  expect(figure("Paid to households")).toMatch(/€11\.5 bnfrom €11\.\d bn\s+to €12\.\d bn$/);
+  unmount();
+
+  // One policy pays: its line says it all
+  answer(paidBackAnswers);
+  await openApp("#results/run-1");
+  expect((await screen.findAllByText("Carbon tax given back to households")).length).toBeGreaterThan(0);
+  expect(screen.queryByText("Paid to households")).not.toBeInTheDocument();
+  expect(screen.queryByText("Cost of the vouchers")).not.toBeInTheDocument();
+});
+
+it("a tax paid back with and without a voucher: only one of them pays for vouchers", async () => {
+  const of = (request: typeof EFFECTS | typeof RANGE) => (body: { run_id: string }) =>
+    (body.run_id === "without" ? paidBackAnswers : paidBackAndVoucherAnswers)[request];
+  answer({
+    "GET /api/results": [mockRun({ run_id: "without", portfolio_name: "Without" }), mockRun({ run_id: "with", portfolio_name: "With" })],
+    [EFFECTS]: of(EFFECTS), [RANGE]: of(RANGE),
+  });
+  await openApp("#results");
+  for (const box of await screen.findAllByRole("checkbox")) await userEvent.click(box);
+  const line = (name: string) => within(screen.getByRole("cell", { name }).closest("tr")!).getAllByRole("cell").slice(1, 3).map((cell) => cell.textContent?.replace("\n", " "));
+  expect((await screen.findAllByRole("cell", { name: "Cost of the vouchers" })).length).toBe(1);
+  expect(line("Cost of the vouchers")).toEqual(["—", "€765 Mfrom €656 M to €816 M"]);
+  const [without, both] = line("Carbon tax given back to households");
+  expect(without).toMatch(/^€10\.7 bn/);
+  expect(both).toBe(without);
+  expect(line("Paid to households").map((text) => text?.slice(0, 8))).toEqual(["€10.7 bn", "€11.5 bn"]);
 });
 
 it("a ceiling is changed by hand, is told in words, and one click puts back the law", async () => {

@@ -32,7 +32,8 @@ _NAMES_OF_THE_RUN = {
     "year", "decile", "rows", "households", "winners", "losers", "gains", "losses",
     ENTITLED, "entitled", "disposable_income", CURRENT_LAW_INCOME, "mean_income", "mean_effect",
     "total_effect", "mean_gain", "mean_loss", "revenue", "spending", "budget",
-    *(name for one in POLICIES.values() for name in (one.collects, one.gives) if name),
+    *(one.collects for one in POLICIES.values() if one.collects),
+    *(one.gives.column for one in POLICIES.values() if one.gives), *(f"paid_{type_}" for type_ in POLICIES),
 }  # fmt: skip
 
 # What the usual columns mean. Of another one, the screen can only show the name.

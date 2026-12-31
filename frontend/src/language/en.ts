@@ -490,6 +490,7 @@ export const en = {
     year: "Year shown",
     tax: "Tax paid by households, before VAT",
     taxOfFile: "Tax paid by the households of the file, before VAT",
+    paid: "Paid to households",
     budget: "Change in the State budget, before VAT",
     everyone: "All households, on average",
     oneTenth: (number: number, which: string | null) => `Tenth ${number}${which === null ? "" : ` (${which})`}`,
@@ -553,21 +554,24 @@ export const en = {
     notVerified: "Not verified: ReformLab has no official costing to compare this result with.",
   },
 
-  /** What the results of an energy voucher say. */
-  voucher: {
-    /** Instead of the same ones of `effects`, then only when there is no carbon tax with it. */
-    effects: {
+  /** Instead of the same words of `effects`, which are those of a carbon tax: `beside` one, or `alone`. */
+  otherPolicies: {
+    beside: {
       allGain: (statePays: boolean) => `every tenth of households gains income${statePays ? ": the State pays" : ""}`,
     },
     alone: {
       title: "Who gains, who loses?",
       budget: "Change in the State budget",
       leftOut: "Taxes and the other benefits do not change.",
-      taxByInput: "Households entitled to the voucher with each input",
+      taxByInput: "Change in the State budget with each input",
       estimates: (years: string) =>
         `The population describes ${years}, whatever the year simulated: the range does not cover what changed since.`,
     },
-    cost: "Cost of the vouchers",
+  },
+
+  /** What the results of an energy voucher say. */
+  voucher: {
+    byInput: "Households entitled to the voucher with each input",
     entitled: "Households entitled to the voucher",
     haveRight: "Entitled to the voucher",
     lose: "Lose income",

@@ -2,7 +2,7 @@
 // Copyright 2026 Lucas Vivier
 /** How the effects of a run, and their range, are read and written on screen. */
 
-import type { EffectsResponse, Policy, SensitivityResponse } from "@/api/types";
+import type { EffectsResponse, PaidColumn, Policy, SensitivityResponse } from "@/api/types";
 import { say, t, textsOf } from "@/language";
 import type { Tenths } from "@/language/en";
 import { formatCurrency, formatRate, formatTotal } from "@/utils/formatters";
@@ -10,14 +10,25 @@ import { FUELS, fuelsOf, fuelsText, kindsOf, listText, pointText } from "@/utils
 
 export type Range = [low: number, high: number];
 /** The cost is the budget seen from the other side. */
-export type RangeColumn = "revenue" | "spending" | "budget" | "cost" | "entitled_households" | `mean_effect_d${number}`;
+export type RangeColumn = "revenue" | "spending" | PaidColumn | "budget" | "cost" | "entitled_households" | `mean_effect_d${number}`;
 
-/** The words for the effects of a run: a reform of the income tax and an energy voucher have some of their own. */
-export function wordsOf({ unit, compared_with, policy_types }: EffectsResponse["metadata"]): typeof t.effects {
+/** The words for the effects of one or several runs. Those of a carbon tax are only for runs that have one. */
+export function wordsOf({ unit, compared_with, policy_types }: Pick<EffectsResponse["metadata"], "unit" | "compared_with" | "policy_types">): typeof t.effects {
   const words = textsOf(unit).effects;
   if (compared_with === "tax_law") return { ...words, ...t.taxReform.effects };
-  const { tax, voucher } = kindsOf(policy_types);
-  return { ...words, ...(voucher ? t.voucher.effects : {}), ...(voucher && !tax ? t.voucher.alone : {}) };
+  const { tax, onlyTax, voucher } = kindsOf(policy_types);
+  return {
+    ...words,
+    ...(onlyTax ? {} : t.otherPolicies.beside),
+    ...(tax ? {} : t.otherPolicies.alone),
+    ...(voucher && !tax ? { taxByInput: t.voucher.byInput } : {}),
+  };
+}
+
+/** What each type of policy pays to households, then all of them when several do. */
+export function paymentsText(payments: EffectsResponse["metadata"]["payments"]): { label: string; column: PaidColumn | "spending" }[] {
+  const each = payments.map(({ column, name }) => ({ label: say(name), column }));
+  return each.length > 1 ? [...each, { label: t.effects.paid, column: "spending" }] : each;
 }
 
 /**
@@ -79,7 +90,8 @@ export function rangeText(range: Range | null, format: (value: number) => string
 /** The value of each variant of the inputs, for one year. */
 function byVariant(sensitivity: SensitivityResponse, column: RangeColumn, year: number): Map<string, number> {
   const { data } = sensitivity;
-  const value = (i: number) => (column === "cost" ? -data.budget[i] : data[column][i] ?? 0);
+  // Without a policy that pays, the run has no column for it
+  const value = (i: number) => (column === "cost" ? -data.budget[i] : (data[column] as (number | null)[] | undefined)?.[i] ?? 0);
   return new Map(data.variant.flatMap((variant, i) => (data.year[i] === year ? [[variant, value(i)] as const] : [])));
 }
 

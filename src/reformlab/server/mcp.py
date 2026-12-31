@@ -323,11 +323,12 @@ async def read_run(
 ) -> Answer:
     """Read the results of a run, made here or on the screen: totals of each year, and groups of one year.
 
-    In million EUR a year, `revenue` is what the taxes collect, `spending` what the policies give to
-    households, energy vouchers included, and `budget` what the State gains, compared with the law. Other
-    amounts are in EUR a year for one household, or tax household. Winners and losers are those who gain or
-    lose more than one cent a year. `entitled`: those who have a right to an energy voucher. `equipment` is in
-    % of cars and of homes, and its `effect` in points. A figure is [result, lowest, highest].
+    In million EUR a year, `revenue` is what the taxes collect, `spending` what all the policies pay to
+    households, what a carbon tax gives back included, and `budget` what the State gains, compared with the
+    law. `spending_by_policy` says what each of them pays. Other amounts are in EUR a year for one household,
+    or tax household. Winners and losers are those who gain or lose more than one cent a year. `entitled`:
+    those who have a right to an energy voucher. `equipment` is in % of cars and of homes, and its `effect`
+    in points. A figure is [result, lowest, highest].
     """
     run = await anyio.to_thread.run_sync(read, run_id, group_by, limiter=_ONE_BY_ONE)
     first, last = run.about["years"]
@@ -391,7 +392,9 @@ async def list_runs(
 
 
 def _unreadable(run: ResultListItem) -> Answer:
-    return {"run_id": run.run_id, "timestamp": run.timestamp, "problem": english(run.problem)}
+    kept = {"run_id": run.run_id, "timestamp": run.timestamp, "problem": english(run.problem)}
+    policies = [policy.model_dump() for policy in run.policies]
+    return kept | ({"policies": english(policies)} if policies else {})
 
 
 def _combinations(policies: list[Policy], vary: dict[str, list[Any]]) -> list[tuple[Answer, list[Policy]]]:

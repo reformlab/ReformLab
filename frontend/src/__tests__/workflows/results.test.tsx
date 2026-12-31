@@ -63,14 +63,17 @@ describe("the list of runs", () => {
       { run_id: "three", portfolio_name: null, policies: [], status: "failed" },
       { run_id: "four", data_available: false },
       { ...UNREADABLE, run_id: "five" },
+      { ...UNREADABLE, run_id: "six", policies: [mockPolicy("Carbon tax", 80)] },
     ]);
-    await waitFor(() => { expect(list().getAllByRole("listitem")).toHaveLength(5); });
+    await waitFor(() => { expect(list().getAllByRole("listitem")).toHaveLength(6); });
     const lines = list().getAllByRole("listitem").map((item) => item.textContent);
     expect(lines[0]).toMatch(/^My taxCarbon tax, €80 per tonneA hundred made-up households · 2026–2030 · Mar 0\d, 2026/);
     expect(lines[1]).toMatch(/^Carbon tax, €80 per tonnedeleted\.csv · 2026 · /);
     expect(lines[2]).toMatch(/^Run without a name.* · did not finish$/);
     expect(lines[3]).toMatch(/ · results no longer on the server$/);
     expect(lines[4]).toMatch(/^My taxMar 0\d, 2026, .* · Made with an earlier version: run it again$/);
+    // What tells it apart from another one of the same name
+    expect(lines[5]).toMatch(/^My taxCarbon tax, €80 per tonneMar 0\d, 2026, .* · Made with an earlier version: run it again$/);
   });
 
   it("opens a run at its own address and at its top, and deletes one", async () => {

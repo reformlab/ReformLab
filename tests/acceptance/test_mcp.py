@@ -137,6 +137,15 @@ def test_an_energy_voucher_is_tried_with_a_tax_and_says_who_is_entitled() -> Non
         ours = "our calculation" in check["source"]
         assert ("our_other_calculation" in check, "published" in check) == (ours, not ours)
 
+    assert everyone["spending_by_policy"] == {"Cost of the vouchers": everyone["spending"]}
+    given_back = _TAX | {"parameters": _TAX["parameters"] | {"redistribution_type": "lump_sum"}}
+    run = ask("simulate", **_STUDY | {"policies": [given_back, double]})["runs"][0]["run_id"]
+    everyone = ask("read_run", run_id=run)["all_households"]["2026"]
+    assert everyone["spending_by_policy"]["Cost of the vouchers"] == [spending, lowest, highest]
+    back = everyone["spending_by_policy"]["Carbon tax given back to households"]
+    assert back == everyone["revenue"]
+    assert everyone["spending"][0] == pytest.approx(back[0] + spending, abs=1)
+
     tax = ask("simulate", **_STUDY)
     assert "entitled" not in tax["runs"][0]
     assert not any("entitled to the energy voucher in 2021" in limit for limit in tax["limits"])

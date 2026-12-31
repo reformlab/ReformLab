@@ -4,12 +4,14 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
 import reformlab.server.dependencies as deps
+from reformlab.server.routes.indicators import _about_vouchers
 
 # Ten thousand households. Their vouchers, read by hand in the scale of 2025: 194, 176, 76 and 0 EUR
 _TABLE = """\
@@ -20,6 +22,7 @@ household_id,household_weight,income,energy_transport_fuel,energy_transport_dies
 4,1000,80000,900,900,0,70000,1.5
 """
 _FUELS = {"covered_categories": ["transport_fuel", "heating_fuel", "natural_gas"]}
+_PAID_BACK = {"extra_params": {"redistribution_type": "lump_sum"}}  # equally, to every household
 
 
 def _voucher(times: float = 1, **changes: float) -> dict[str, Any]:
@@ -113,6 +116,30 @@ def test_the_carbon_tax_does_not_change_when_a_voucher_is_added(api: TestClient,
     assert revenue[0] > 0
 
 
+def test_what_each_policy_pays_to_households_is_told_apart(api: TestClient, table: str) -> None:
+    vouchers = 4000 * 194 + 3000 * 176 + 2000 * 76
+    kept, given = _tax(100), _tax(100) | _PAID_BACK
+    collected = _effects(api, _run(api, table, kept))["data"]["revenue"][0]
+    for policies, payments in (
+        ((kept,), {}),
+        ((kept, _voucher()), {"paid_energy_voucher": vouchers}),
+        ((given,), {"paid_carbon_tax": collected}),
+        ((given, _voucher(2)), {"paid_carbon_tax": collected, "paid_energy_voucher": 2 * vouchers}),
+        ((given, given), {"paid_carbon_tax": 2 * collected}),
+        ((_voucher(0),), {"paid_energy_voucher": 0}),
+    ):
+        run_id = _run(api, table, *policies, compare_with="none")
+        effects = _effects(api, run_id)
+        data = effects["data"]
+        named = [payment["column"] for payment in effects["metadata"]["payments"]]
+        assert named == [name for name in data if name.startswith("paid_")] == [*payments]
+        assert {name: data[name][0] for name in named} == pytest.approx(payments)
+        assert data["spending"][0] == (pytest.approx(sum(payments.values())) if payments else None)
+        # Compared with none of them, the State gains what it collects minus what it pays
+        balance = (data["revenue"][0] or 0) - sum(payments.values())
+        assert data["budget"][0] == pytest.approx(balance, abs=0.01)
+
+
 def test_the_record_says_the_law_and_what_is_not_counted(api: TestClient, table: str) -> None:
     result = deps.get_result_cache().get(_run(api, table, _tax(100), _voucher(2)))
     assert result is not None
@@ -186,6 +213,33 @@ def test_on_french_households_it_gives_the_cost_its_range_and_its_known_errors(a
     assert len(ranges["variant"]) == 6  # those of the carbon tax change nothing here
 
 
+def test_a_tax_paid_back_is_not_counted_in_the_cost_of_the_vouchers(api: TestClient) -> None:
+    """Today's vouchers cost 0.76 billion EUR, with a tax of 100 EUR paid back equally as without it."""
+    tax = _tax(100) | _PAID_BACK
+
+    def paid(*policies: dict[str, Any]) -> dict[str, tuple[float, float, float]]:
+        run_id = _run(api, "fr-types-2019", *policies)
+        effects = _effects(api, run_id)
+        ranges = api.post("/api/indicators/sensitivity", json={"run_id": run_id}).json()["data"]
+        columns = {"Versé aux ménages": "spending"} | {
+            payment["name"]["fr"]: payment["column"] for payment in effects["metadata"]["payments"]
+        }
+        return {
+            name: (effects["data"][column][0] / 1e9, min(ranges[column]) / 1e9, max(ranges[column]) / 1e9)
+            for name, column in columns.items()
+        }
+
+    both, tax_alone, voucher_alone = paid(tax, _voucher()), paid(tax), paid(_voucher())
+    assert both["Coût des chèques"] == pytest.approx((0.7645, 0.6562, 0.8164), abs=1e-4)
+    assert both["Coût des chèques"] == voucher_alone["Coût des chèques"] == voucher_alone["Versé aux ménages"]
+    assert both["Taxe carbone rendue aux ménages"] == tax_alone["Taxe carbone rendue aux ménages"]
+    assert [*tax_alone] == ["Versé aux ménages", "Taxe carbone rendue aux ménages"]
+    assert both["Versé aux ménages"][0] == pytest.approx(11.5, abs=0.05)
+    assert both["Versé aux ménages"][0] == pytest.approx(
+        both["Coût des chèques"][0] + both["Taxe carbone rendue aux ménages"][0]
+    )
+
+
 def test_a_small_rise_of_a_ceiling_helps_the_households_just_above_it(api: TestClient) -> None:
     """As in 2021. A calculation every 10 EUR gives 53,500 households more, and 3.09 million EUR."""
     data = _effects(api, _run(api, "fr-types-2019", _voucher(ceiling_4=11_100)))["data"]
@@ -203,6 +257,18 @@ def test_the_results_say_what_a_move_of_a_ceiling_is_worth(api: TestClient) -> N
     assert moved["en"].startswith("Energy voucher: a ceiling moved by less than 50 EUR")
     assert moved in api.get("/api/populations/fr-types-2019").json()["warnings"]
     assert [said(amount_1_1=300), said(ceiling_4=11_000)] == [None, None]  # no ceiling moves
+
+
+def test_a_ceiling_of_another_policy_says_nothing_of_the_vouchers() -> None:
+    recipe = {"energy_voucher": {"precision": "A move of less than 50 EUR means nothing."}}
+
+    def said(policy_type: str) -> Any:
+        changed = {"policy_type": policy_type, "parameters": {"changes": {"ceiling_rent": 500}}}
+        voucher = {"policy_type": "energy_voucher", "parameters": {"changes": {}}}
+        return _about_vouchers(recipe, SimpleNamespace(policies=[voucher, changed]))["precision"]
+
+    assert said("energy_voucher") == recipe["energy_voucher"]["precision"]
+    assert said("rent_aid") is None
 
 
 def test_a_ceiling_above_what_the_population_tells_apart_is_refused(api: TestClient, table: str) -> None:

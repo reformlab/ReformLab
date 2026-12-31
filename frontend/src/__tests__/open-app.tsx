@@ -15,7 +15,7 @@ import { runRequest } from "@/utils/scenario";
 import { loadScenario } from "@/utils/storage";
 import { mockPopulation, text } from "./mock-library";
 
-/** What the server answers to "GET /api/results": a value, or a function when it changes or comes late. */
+/** What the server answers to "GET /api/results": a value, or a function of what is sent when it changes or comes late. */
 type Answers = Record<string, unknown>;
 
 let answers: Answers = {};
@@ -55,13 +55,12 @@ beforeEach(() => {
   };
   vi.stubGlobal("fetch", vi.fn(async (address: string, options?: RequestInit) => {
     const request = `${options?.method ?? "GET"} ${address}`;
-    if (!request.startsWith("GET")) {
-      sent.push({ request, body: typeof options?.body === "string" ? JSON.parse(options.body) : options?.body });
-    }
+    const body: unknown = typeof options?.body === "string" ? JSON.parse(options.body) : options?.body;
+    if (!request.startsWith("GET")) sent.push({ request, body });
     // What the test forgot gets a 404, as an old server would give
     if (!(request in answers)) return Response.json({ detail: "None" }, { status: 404 });
     const value: unknown = answers[request];
-    const answered: unknown = typeof value === "function" ? await value() : value;
+    const answered: unknown = typeof value === "function" ? await value(body) : value;
     return answered instanceof Response ? answered : Response.json(answered ?? null);
   }));
 });

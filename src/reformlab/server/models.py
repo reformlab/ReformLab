@@ -345,7 +345,8 @@ class ResultListItem(BaseModel):
     model_config = {"from_attributes": True}
     run_id: str
     timestamp: str
-    # Why the run cannot be read. All that follows is then empty, except its name in portfolio_name
+    # Why the run cannot be read. All that follows is then empty, except its name in portfolio_name, and its
+    # policies when its record still gives them
     problem: Written | None = None
     run_kind: str  # "scenario" | "portfolio"
     start_year: int | None
