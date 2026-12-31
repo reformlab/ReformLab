@@ -480,7 +480,7 @@ export const en = {
 
   /** What households decide, and what a policy changes in it. */
   decisions: {
-    aidFor: (name: string) => `Aid: ${name}`,
+    aidFor: (name: string) => `Aid or tax: ${name}`,
     about: (who: string, options: string) => `Who chooses: ${who}. Between: ${options}.`,
     who: (who: string) => `Who chooses: ${who}`,
     between: (options: string) => `Between: ${options}`,
@@ -488,7 +488,6 @@ export const en = {
     cannot: (name: string, why: string, able: string) =>
       `“${name}” is not possible with this population. ${why}.${able ? ` Possible with: ${able}.` : ""}`,
     otherAmounts: "It does not say there what this policy changes",
-    noCost: "This decision gives neither price nor aid, so a policy cannot change it. Copy it in step 3 to give it some.",
     other: "Another purchase, or other works?",
     writeOne: "Write the decision in step 3",
 
@@ -498,6 +497,10 @@ export const en = {
     choose: (share: string) => `${share} choose it today`,
     price: "Price",
     aidOf: { state: "Aid of the State", energy_suppliers: "Aid of energy suppliers (certificates)" },
+    tax: "Tax",
+    added: { aid: "Aid added", tax: "Tax added" },
+    addOne: { aid: "Add an aid of the State", tax: "Add a tax" },
+    forAllBuyers: "For all those who choose this option, unless you add a condition.",
     bill: "Energy bill a year",
     spared: "Energy savings a year",
     asToday: (label: string) => `Put back the value of today: ${label}`,
@@ -613,11 +616,13 @@ export const en = {
     title: (name: string) => `${name}: what households choose`,
     loading: "Computing what households choose: a few seconds, or up to two minutes for a large population…",
     notAvailable: (why: string) => `What households choose is not available: ${why}.`,
-    cost: { state: (year: number) => `Cost for the State in ${year}`, energy_suppliers: (year: number) => `Cost for energy suppliers in ${year}` },
+    cost: { state: (year: number) => `Cost for the State in ${year}`, energy_suppliers: (year: number) => `Cost for energy suppliers in ${year}`, buyers: (year: number) => `Tax paid by buyers in ${year}` },
     notState: "Certificates: not money of the State",
     more: (first: number, last: number) => (first === last ? `More purchases in ${first}` : `More purchases from ${first} to ${last}`),
+    moreTaxed: (first: number, last: number) => (first === last ? `More taxed purchases in ${first}` : `More taxed purchases from ${first} to ${last}`),
     moreInYear: (year: number, count: string) => `${count} of them in ${year} alone`,
     moreOf: "Counts the options whose aid the policy changes. So a household that would have taken another one is counted too.",
+    moreOfTaxed: "Counts the options whose tax the policy changes. Below zero, fewer are bought.",
     perMore: { state: "Cost for the State of each one more", energy_suppliers: "Cost for energy suppliers of each one more" },
     perLess: { state: "Saved by the State for each one less", energy_suppliers: "Saved by energy suppliers for each one less" },
     since: (first: number) => `all costs since ${first}`,
@@ -626,11 +631,13 @@ export const en = {
     windfallFrom: {
       state: "From the State, to those who would have bought the same",
       energy_suppliers: "From energy suppliers, to those who would have bought the same",
+      buyers: "Tax paid by those who buy the same in spite of it",
     },
     atMost: (amount: string) => `at most ${amount}`,
     withdrawn: {
       state: (amount: string) => `The State gives at most ${amount} less to those who choose the same all the same.`,
       energy_suppliers: (amount: string) => `Energy suppliers give at most ${amount} less to those who choose the same all the same.`,
+      buyers: (amount: string) => `Those who choose the same pay at most ${amount} less in tax.`,
     },
     changedMind: "The rest of the cost comes from households whose choice changes.",
     range: "The ranges are the lowest and the highest results when one documented value changes at a time.",
@@ -647,7 +654,7 @@ export const en = {
       taxByInput: "Cost for the State with each assumption that changes it",
       listed: "The other values and their sources are in step 3, under the decision.",
     },
-    ofAids: (year: number) => `What the aid changes in ${year}`,
+    ofAids: (year: number, taxed: boolean) => `What the aid${taxed ? " or the tax" : ""} changes in ${year}`,
     notIncome:
       "An aid is not a gain of income: those who receive it spend more than that on what they choose. So it is neither in the effect on incomes nor " +
       "among the winners. “Who receives the aid?” says to whom it goes.",
@@ -922,7 +929,9 @@ export const en = {
       distribution: () => "How many gain or lose each amount?",
       points: (_byYear: boolean, sorted: TenthsBy): string =>
         `With the same ${{ standard_of_living: "standard of living", income: "income", income_per_part: "income per part" }[sorted]}, is the effect the same?`,
-      aid: (byYear: boolean): string => (byYear ? "Does the aid paid change over the years?" : "Who receives the aid?"),
+      aid: (byYear: boolean, _: unknown, taxed: boolean): string => (taxed
+        ? byYear ? "Does the aid or the tax on purchases change over the years?" : "Who receives the aid, or pays the tax on purchases?"
+        : byYear ? "Does the aid paid change over the years?" : "Who receives the aid?"),
       budget: () => "What does the State receive, and what does it gain or lose?",
     },
 
@@ -968,6 +977,7 @@ export const en = {
     households: "Number of households",
     paidBy: "Paid by",
     aidNote: (payers: string, law: boolean) => `Aid paid by ${payers}${law ? ": with today's law (pale) and with the policies" : ""}.`,
+    taxNote: (law: boolean) => `Below zero: the tax paid on purchases${law ? ", with today's law (pale) and with the policies" : ""}.`,
     aidByLaw: "With today's law",
     aidWithPolicies: "With the policies",
     aided: "Households that receive it",

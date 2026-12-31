@@ -99,7 +99,7 @@ export interface AboutRun {
   /** Whether households decide something during the run, such as buying a car. */
   investment_decisions: boolean;
   /** Who pays an aid for it, each with its name. Empty when nobody does. */
-  aid_paid_by: Partial<Record<Payer, Written>>;
+  aid_paid_by: Partial<Record<WhoPays, Written>>;
   tenths_by: TenthsBy;
   keep: Keep;
   group_columns: GroupColumn[];
@@ -172,6 +172,8 @@ export interface InvestmentResponse {
 
 /** Who pays an aid. The part of energy suppliers is not money of the State. */
 export type Payer = "state" | "energy_suppliers";
+/** The same, with those who pay a tax on what they choose. */
+export type WhoPays = Payer | "buyers";
 
 /** One number for all, ten for the tenths, or one for each year or group. Null for one that was typed and cannot be read. */
 export type Numbers = number | null | (number | null)[] | Record<string, number | null>;
@@ -199,10 +201,12 @@ export interface InvestmentParameter extends Amount {
 /** One of the choices. `values` and `aid` name the values behind its share today and what it costs. */
 export interface DecisionOption {
   id: string;
+  /** What a policy writes before ".aid" or ".tax" to add one to this option. */
+  key: string;
   /** The market, such as "New car", when there are several. */
   way: Text | null;
   name: Written;
-  values: Partial<Record<"share" | "price" | "bill", string>>;
+  values: Partial<Record<"share" | "price" | "tax" | "bill", string>>;
   aid: Partial<Record<Payer, string>>;
 }
 
@@ -234,6 +238,7 @@ export interface Decision {
 /** In EUR, on average for those who can take the option. Null for what the decision does not say. */
 export interface OptionCost {
   price: number | null;
+  tax: number;
   aid: Partial<Record<Payer, number>>;
   bill: number | null;
 }
@@ -252,11 +257,11 @@ export interface Offer {
 /** [result, lowest, highest]. */
 type Ranged<T = number> = [T, T, T];
 
-/** What the policies change in the aid of one payer for one decision, in one year. */
+/** What the policies change in the aid of one payer for one decision, or in the tax of the buyers, in one year. */
 export interface AidOfYear {
   year: number;
   decision: string;
-  paid_by: Payer;
+  paid_by: WhoPays;
   cost: Ranged;
   /** At most, how much more goes to those who would choose the same anyway, and how much less. */
   windfall: Ranged;
@@ -281,7 +286,7 @@ export interface ChoicesResponse {
       by_group: Text | null;
     }>;
     aid: AidOfYear[];
-    payers: Record<Payer, Text>;
+    payers: Record<WhoPays, Text>;
     barriers: InvestmentParameter[];
     assumptions: Text[];
   };

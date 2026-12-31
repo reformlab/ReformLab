@@ -181,17 +181,26 @@ function columnText(name: string, about: About): string {
 const valueText = (value: unknown, column: string, about: About): string =>
   labelOf(about?.columns.find(({ name }) => name === column)?.labels, value);
 
-/** Who, how much and how many of them, in one line each. */
-export function rulesText(policy: Policy, about: About = null): string[] {
-  const rules = rulesOf(policy);
-  const { who = {}, amount = null, take_up = 1, values = [] } = rules;
-  const conditions = Object.entries(who).map(([column, given]) => {
+/** "Tenth: at most 3; Heating: gas", or nothing for all households. */
+function whoText(rules: Rules, about: About): string {
+  const { who = {}, values = [] } = rules;
+  return Object.entries(who).map(([column, given]) => {
     const name = values.some((value) => value.name === column) ? nameText(column, values) : columnText(column, about);
     return Array.isArray(given) ? `${name}${t.colon}${given.map((value) => valueText(value, column, about)).join(", ")}`
       : `${name}${t.colon}${Object.entries(given as Condition).map(([limit, number]) => `${t.rules.limits[limit as keyof typeof t.rules.limits]} ${numberText(number as RuleNumber, rules, about)}`).join(", ")}`;
-  });
+  }).join(" ; ");
+}
+
+/** "2 000 € (Dixième : au plus 5)": how much, and for whom. */
+export const ruleText = (rule: Pick<Rules, "amount" | "who">, about: About): string =>
+  [numberText(rule.amount ?? null, rule, about, formatRate), whoText(rule, about)].filter(Boolean).map((part, i) => (i === 0 ? part : `(${part})`)).join(" ");
+
+/** Who, how much and how many of them, in one line each. */
+export function rulesText(policy: Policy, about: About = null): string[] {
+  const rules = rulesOf(policy);
+  const { amount = null, take_up = 1 } = rules;
   return [
-    `${t.rules.who}${t.colon}${conditions.join(" ; ") || t.rules.everybody}`,
+    `${t.rules.who}${t.colon}${whoText(rules, about) || t.rules.everybody}`,
     `${t.rules.howMuch[rules.paid_by ?? "state"]}${t.colon}${numberText(amount, rules, about, formatRate)}`,
     ...(take_up === 1 ? [] : [`${t.rules.takeUp[rules.paid_by ?? "state"]}${t.colon}${numberText(take_up, rules, about, (share) => t.percent(formatExact(toPercent(share))))}`]),
   ];

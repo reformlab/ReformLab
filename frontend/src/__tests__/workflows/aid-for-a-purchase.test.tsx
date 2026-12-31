@@ -32,9 +32,9 @@ const chooseTypes = async () => {
 /** The run as it was sent last. */
 const run = () => sentTo("POST /api/runs").at(-1) as { decisions: (string | WrittenDecision)[]; policies: { extra_params: { changes: unknown } }[] };
 
-const cost = (price: number, aid: number) => ({ price, aid: { state: aid }, bill: null });
+const cost = (price: number, aid: number) => ({ price, tax: 0, aid: { state: aid }, bill: null });
 const OFFERS: Offer[] = [
-  { decision: "solar_panels", way: "", option: "nothing", deciders: 16e6, share: 0.99375, today: { price: null, aid: {}, bill: null }, with_policies: { price: null, aid: {}, bill: null } },
+  { decision: "solar_panels", way: "", option: "nothing", deciders: 16e6, share: 0.99375, today: { price: null, tax: 0, aid: {}, bill: null }, with_policies: { price: null, tax: 0, aid: {}, bill: null } },
   { decision: "solar_panels", way: "", option: "small", deciders: 16e6, share: 0.00192, today: cost(9000, 0), with_policies: cost(9000, 1000) },
   { decision: "solar_panels", way: "", option: "large", deciders: 16e6, share: 0.00433, today: cost(16000, 0), with_policies: cost(16000, 1000) },
 ];

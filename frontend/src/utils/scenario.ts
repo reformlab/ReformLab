@@ -6,9 +6,9 @@ import type { Decision, GroupColumnsResponse, Policy, PopulationLibraryItem, Run
 import { example } from "@/data/example";
 import { both, say, t, type Written } from "@/language";
 import type { RunSettings, Scenario } from "@/types/workspace";
-import { type AidChanges, aidOf, amountIn, decidedIn, decisionOf, findDecision, hasOtherGroups, isAid, whyNotAided, whyNotDecided } from "@/utils/decisions";
+import { type AidChanges, aidOf, amountIn, decidedIn, decisionOf, findDecision, hasOtherGroups, isAid, notFilled, whyNotAided, whyNotDecided } from "@/utils/decisions";
 import {
-  changesOf, fuelsOf, hasYearlyValues, isTaxReform, listText, missingRates, policiesRequest, policiesText, whyNotOn, wrongValues, yearsOf,
+  changesOf, decisionIn, fuelsOf, hasYearlyValues, isTaxReform, listText, missingRates, policiesRequest, policiesText, whyNotOn, wrongValues, yearsOf,
 } from "@/utils/policies";
 import { isTransfer, isWritten, rulesOf } from "@/utils/rules";
 import { missingColumns } from "@/utils/results-kept";
@@ -215,9 +215,13 @@ export const whatPoliciesLack = (scenario: Scenario, templates: Template[], deci
     if (noDecision) return [noDecision];
     const { settings } = scenario;
     const years = hasYearlyValues(policy, templates) ? missingRates(policy, settings) : [];
+    const lacking = whatValuesLack(policy, templates);
+    const decision = decisionIn(policy, templates);
+    const notEveryYear = isTransfer(policy) ? !isWritten(rulesOf(policy), yearsOf(settings))
+      : decision !== undefined && notFilled(decision, changesOf(policy) as AidChanges, yearsOf(settings)).length > 0;
     return [
-      ...whatValuesLack(policy, templates),
-      ...(isTransfer(policy) && isWritten(rulesOf(policy)) && !isWritten(rulesOf(policy), yearsOf(settings)) ? [t.whyNoRun.notEveryYear(say(policy.name))] : []),
+      ...lacking,
+      ...(lacking.length === 0 && notEveryYear ? [t.whyNoRun.notEveryYear(say(policy.name))] : []),
       ...(years.length > 0 ? [t.whyNoRun.noRate(say(policy.name), listText(years))] : []),
       ...(policy.policy_type === "carbon_tax" && fuelsOf([policy]).length === 0 ? [t.whyNoRun.noFuel(say(policy.name))] : []),
     ];

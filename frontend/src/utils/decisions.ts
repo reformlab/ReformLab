@@ -2,17 +2,48 @@
 // Copyright 2026 Lucas Vivier
 /** What households can decide, and the aid that a policy gives for it: who can take part, and each value in words. */
 
-import type { Amount, Decision, GroupColumnsResponse, InvestmentParameter, Numbers, Payer, Policy, PopulationLibraryItem, Template } from "@/api/types";
+import type { Amount, Decision, DecisionOption, GroupColumnsResponse, InvestmentParameter, Numbers, Payer, Policy, PopulationLibraryItem, Template } from "@/api/types";
 import { both, say, t, type Written } from "@/language";
 import { formatExact, formatRate } from "@/utils/formatters";
-import { columnsRead, type Draft, isTaken, takenBefore } from "@/utils/written-decision";
+import { type About, isComputed, isWritten, type RuleNumber, ruleText } from "@/utils/rules";
+import { columnsRead, type Condition, type Draft, isTaken, takenBefore } from "@/utils/written-decision";
 
 export const PURCHASE_AID = "purchase_aid";
 export const PAYERS: readonly Payer[] = ["state", "energy_suppliers"];
 export const isAid = ({ policy_type }: Pick<Policy, "policy_type">): boolean => policy_type === PURCHASE_AID;
 
-/** What a policy gives to some values of a decision, by name. */
+/** What a policy gives to some values of a decision, by name, and what it adds to an option: see `ADDED`. */
 export type AidChanges = Record<string, Numbers | Amount>;
+
+/** What a policy can add to any option: an aid of the State, or a tax that it receives. "electric.aid" is its name. */
+export const ADDED = ["aid", "tax"] as const;
+export type AddedKind = (typeof ADDED)[number];
+
+/** How much is added, for those who meet the conditions. */
+export interface AddedRule { amount: RuleNumber; who?: Condition }
+export interface Added extends AddedRule { name: string; option: DecisionOption; kind: AddedKind }
+
+/** What a policy adds to the options of a decision. A file can give several rules to one option. */
+export const addedIn = ({ options }: Decision, changes: AidChanges): Added[] =>
+  options.flatMap((option) => ADDED.flatMap((kind) => {
+    const name = `${option.key}.${kind}`;
+    if (!(name in changes)) return [];
+    const given = changes[name] as RuleNumber | AddedRule | AddedRule[];
+    const rules = Array.isArray(given) && given.some(isComputed) ? given as AddedRule[] : [given as RuleNumber | AddedRule];
+    return rules.map((rule) => ({ name, option, kind, ...(isComputed(rule) && "amount" in rule ? rule as AddedRule : { amount: rule as RuleNumber }) }));
+  }));
+
+/** The changes once this is added to an option, or nothing any more. */
+export function withAdded(changes: AidChanges, name: string, rule: AddedRule | null): AidChanges {
+  const others = Object.fromEntries(Object.entries(changes).filter(([other]) => other !== name));
+  return rule === null ? others : { ...others, [name]: (rule.who ? rule : rule.amount) as Numbers };
+}
+
+const addedText = ({ option, kind }: Added): string => `${optionText(option)}, ${uncapital(t.decisions.added[kind])}`;
+
+/** What has a number or a condition to fill, for one of these years too. */
+export const notFilled = (decision: Decision, changes: AidChanges, years: number[] = []): string[] =>
+  addedIn(decision, changes).filter(({ amount, who }) => !isWritten({ amount, who }, years)).map(addedText);
 
 /** The decision that an aid is for. */
 export const decisionOf = ({ parameters }: Pick<Policy, "parameters">): string => String(parameters.decision ?? "");
@@ -62,19 +93,19 @@ export function whyNotDecided(decision: Decision, populationId: string, populati
   return t.decisions.cannot(say(decision.name), why, able.join(t.or));
 }
 
-/** What a policy can change in what the options cost: a decision without any cannot be aided. */
+/** What a policy can change in what the options cost, besides what it can add to each of them. */
 export const changeable = ({ parameters }: Decision): InvestmentParameter[] => parameters.filter(({ can_change }) => can_change);
 
 /** Why a policy cannot change these values of a decision, or null. With the populations that describe them, if any does. */
 export function whyNotAided(decision: Decision, changes: AidChanges, decisions: Decision[], populations: PopulationLibraryItem[]): string | null {
   const hasThem = (one: Decision) => {
-    const names = changeable(one).map(({ name }) => name);
-    return names.length > 0 && Object.keys(changes).every((name) => names.includes(name));
+    const names = [...changeable(one).map(({ name }) => name), ...one.options.flatMap(({ key }) => ADDED.map((kind) => `${key}.${kind}`))];
+    return Object.keys(changes).every((name) => names.includes(name));
   };
   if (hasThem(decision)) return null;
   const able = decisions.filter((one) => one.id === decision.id && hasThem(one)).flatMap((one) => one.populations);
   const names = populations.filter(({ id }) => able.includes(id)).map(({ name }) => say(name));
-  return names.length > 0 ? t.decisions.cannot(say(decision.name), t.decisions.otherAmounts, names.join(t.or)) : t.decisions.noCost;
+  return t.decisions.cannot(say(decision.name), t.decisions.otherAmounts, names.join(t.or));
 }
 
 /** "Aide : panneaux solaires", from "Panneaux solaires". */
@@ -83,8 +114,7 @@ export const uncapital = (name: string): string => (/^\p{Lu}\p{Ll}/u.test(name) 
 const aidName = (decision: Written) => both(() => t.decisions.aidFor(uncapital(say(decision))));
 
 /**
- * The aid of the server, once for each decision that has a price or an aid to change: this is what the list of policies
- * shows. The values of its example are kept for the decision that they are about.
+ * The aid of the server, once for each decision: this is what the list of policies shows. The values of its example are kept for the decision that they are about.
  */
 export function withAids(templates: Template[], decisions: Decision[], populationId: string): Template[] {
   const start = (id: string) => templates.find(({ type, default_policy }) => type === PURCHASE_AID && default_policy.decision === id);
@@ -103,8 +133,8 @@ export function withAids(templates: Template[], decisions: Decision[], populatio
 }
 
 /** The same aid for a copy of its decision, which can have lost some options. */
-export const aidOf = (policy: Policy, { id, name, values }: Draft): Policy => {
-  const known = new Set(values.map((value) => value.name));
+export const aidOf = (policy: Policy, { id, name, values, options = [] }: Draft): Policy => {
+  const known = new Set([...values.map((value) => value.name), ...options.flatMap((option) => ADDED.map((kind) => `${option.id}.${kind}`))]);
   const changes = Object.fromEntries(Object.entries((policy.parameters.changes ?? {}) as AidChanges).filter(([changed]) => known.has(changed)));
   return { ...policy, name: aidName(name), parameters: { ...policy.parameters, decision: id, changes } };
 };
@@ -186,14 +216,18 @@ export function hasOtherGroups({ value, by }: Amount, { classes }: Decision, { c
 
 export const wordOf = (name: string, words: Decision["words"]): string => (name in words ? say(words[name]) : name);
 
-/** "Aide pour 3 kWc : 1 000 € au lieu de 0 €", for each value that an aid changes. */
-export function aidText(policy: Policy, decision: Decision | undefined): string[] {
+/** "Aide pour 3 kWc : 1 000 € au lieu de 0 €" for each value that a policy changes, and what it adds to the options. */
+export function aidText(policy: Policy, decision: Decision | undefined, about: About = null): string[] {
   const changes = (policy.parameters.changes ?? {}) as AidChanges;
-  return (decision?.parameters ?? []).filter(({ name }) => name in changes).map((parameter) => t.policies.changed(
-    say(parameter.label),
-    amountText(parameter, amountIn(parameter, changes), decision!),
-    amountText(parameter, amountIn(parameter, {}), decision!),
-  ));
+  if (!decision) return [];
+  return [
+    ...decision.parameters.filter(({ name }) => name in changes).map((parameter) => t.policies.changed(
+      say(parameter.label),
+      amountText(parameter, amountIn(parameter, changes), decision),
+      amountText(parameter, amountIn(parameter, {}), decision),
+    )),
+    ...addedIn(decision, changes).map((added) => `${addedText(added)}${t.colon}${ruleText(added, about)}`),
+  ];
 }
 
 /** "1 000 €", or "500 € à 1 000 €": how much this policy gives, when it only changes aid and always in the same unit. */

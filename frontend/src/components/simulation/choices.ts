@@ -19,7 +19,7 @@ export interface AidFigure {
 
 /** What each more purchase costs, or what each one less saves. The range has no end when nobody more buys in a part of it. */
 function each({ cost_per_more: cost, more_so_far: more, paid_by }: AidOfYear, first: number): AidFigure[] {
-  if (!cost || !more || cost[0] === null || more[0] === 0) return [];
+  if (paid_by === "buyers" || !cost || !more || cost[0] === null || more[0] === 0) return [];
   const [, low, high] = cost;
   const range = low === null ? null : high === null ? t.choices.noEnd(formatCurrency(low)) : rangeText([low, high], formatCurrency);
   return [{
@@ -35,20 +35,22 @@ export function figuresOf(rows: AidOfYear[], year: number): AidFigure[] {
   const ofYear = rows.filter((row) => row.year === year);
   const paid = ofYear.filter(({ cost, windfall, withdrawn, cost_per_more: changed }) => changed !== undefined || [cost, windfall, withdrawn].some(([result]) => result !== 0));
   const about = ([, low, high]: [number, number, number], format: (value: number) => string) => rangeText([low, high], format);
-  const brought = ofYear.find(({ more_so_far }) => more_so_far !== undefined);
+  // The options whose aid changes are not those whose tax does. The payers of an aid share theirs
+  const aided = ofYear.find(({ paid_by, more_so_far }) => paid_by !== "buyers" && more_so_far !== undefined);
+  const taxed = ofYear.find(({ paid_by, more_so_far }) => paid_by === "buyers" && more_so_far !== undefined);
   return [
     ...paid.map(({ paid_by, cost }): AidFigure => ({
       label: t.choices.cost[paid_by](year),
       value: formatTotal(cost[0]),
-      about: [about(cost, formatTotal), paid_by === "state" ? null : t.choices.notState].filter(Boolean).join("\n") || null,
+      about: [about(cost, formatTotal), paid_by === "energy_suppliers" ? t.choices.notState : null].filter(Boolean).join("\n") || null,
     })),
-    ...(brought?.more && brought.more_so_far ? [{
-      label: t.choices.more(first, year),
+    ...([[aided, t.choices.more, t.choices.moreOf], [taxed, t.choices.moreTaxed, t.choices.moreOfTaxed]] as const).flatMap(([brought, label, whose]): AidFigure[] => (brought?.more && brought.more_so_far ? [{
+      label: label(first, year),
       value: signedCount(brought.more_so_far[0]),
-      about: [about(brought.more_so_far, signedCount), year > first ? t.choices.moreInYear(year, signedCount(brought.more[0])) : null, t.choices.moreOf].filter(Boolean).join("\n") || null,
-    }] : []),
+      about: [about(brought.more_so_far, signedCount), year > first ? t.choices.moreInYear(year, signedCount(brought.more[0])) : null, whose].filter(Boolean).join("\n") || null,
+    }] : [])),
     ...paid.filter(({ windfall }) => windfall[0] > 0).map(({ paid_by, windfall }): AidFigure => ({
-      label: paid.length > 1 ? t.choices.windfallFrom[paid_by] : t.choices.windfall,
+      label: paid.length > 1 || paid_by === "buyers" ? t.choices.windfallFrom[paid_by] : t.choices.windfall,
       value: t.choices.atMost(formatTotal(windfall[0])),
       about: about(windfall, formatTotal),
     })),

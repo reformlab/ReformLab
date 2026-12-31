@@ -104,7 +104,8 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
     ? [{ label: words.everyone, column: "mean_effect_d0", value: everyone.effect, format: signed }]
     : [];
   const figures: KeyFigure[] = aids ? (
-    metadata.aid_paid_by.state && budget !== null ? [{ label: t.choices.cost.state(year), column: "cost", value: -budget, format: formatTotal }] : []
+    budget === null ? [] : metadata.aid_paid_by.buyers ? [{ label: words.budget, column: "budget", value: budget, format: signedTotal }]
+      : metadata.aid_paid_by.state ? [{ label: t.choices.cost.state(year), column: "cost", value: -budget, format: formatTotal }] : []
   ) : reform ? [
     ...(budget === null ? [] : [budget > 0
       ? { label: t.taxReform.gain, column: "budget" as const, value: budget, format: formatTotal }
@@ -150,7 +151,7 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
   return (
     <div className="space-y-3">
       <div className="flex items-start justify-between gap-3">
-        <h2 className="text-base text-slate-900">{aids ? t.choices.ofAids(year) : tenths.length > 1 ? whoPays(year, tenths, budget, words) : words.title}</h2>
+        <h2 className="text-base text-slate-900">{aids ? t.choices.ofAids(year, "buyers" in metadata.aid_paid_by) : tenths.length > 1 ? whoPays(year, tenths, budget, words) : words.title}</h2>
         {years.length > 1 ? (
           <Select
             aria-label={words.year}
