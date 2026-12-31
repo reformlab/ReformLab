@@ -493,10 +493,9 @@ export const en = {
     aid: (payer: "state" | "energy_suppliers", year: number, cost: string, range: string) =>
       `${payer === "state" ? "Aid from the State" : "Aid from energy suppliers, outside the State budget,"} ` +
       `for what households choose: ${cost} in ${year}, ${range}.`,
-    windfall: (amount: string, less: boolean) =>
-      (less
-        ? `At most ${amount} is taken from households that choose the same in both cases.`
-        : `At most ${amount} goes to households that would choose the same in the same year without this policy.`),
+    windfall: (amount: string) =>
+      `Up to ${amount} more goes to households that would choose the same in the same year without this policy.`,
+    withdrawn: (amount: string) => `Up to ${amount} is taken from households that still choose the same in the same year.`,
     everyone: "All households, on average",
     oneTenth: (number: number, which: string | null) => `Tenth ${number}${which === null ? "" : ` (${which})`}`,
 

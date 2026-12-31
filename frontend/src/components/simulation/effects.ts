@@ -76,18 +76,21 @@ export function rangeText(range: Range | null, format: (value: number) => string
   return t.range(format(range[0]), format(range[1]), "\n");
 }
 
-interface Aid { payer: "state" | "energy_suppliers"; cost: number; lowest: number; highest: number; windfall: number }
+interface Aid {
+  payer: "state" | "energy_suppliers"; cost: number; lowest: number; highest: number; windfall: number; withdrawn: number;
+}
 
-/** What the policies add to the aid that each payer gives for what households choose, on one line of the effects. */
+/** What the policies change in the aid that each payer gives for what households choose, on one line of the effects. */
 export function aidOf(data: EffectsResponse["data"], i: number): Aid[] {
   const paid = (["state", "energy_suppliers"] as const).map((payer) => {
     const of = payer === "state" ? "" : (`_${payer}` as const);
-    const [cost, lowest, highest, windfall] = [
-      data[`aid_cost${of}`], data[`aid_cost${of}_lowest`], data[`aid_cost${of}_highest`], data[`aid_windfall${of}`],
+    const [cost, lowest, highest, windfall, withdrawn] = [
+      data[`aid_cost${of}`], data[`aid_cost${of}_lowest`], data[`aid_cost${of}_highest`],
+      data[`aid_windfall${of}`], data[`aid_withdrawn${of}`],
     ].map((amounts) => amounts?.[i] ?? 0);
-    return { payer, cost, lowest, highest, windfall };
+    return { payer, cost, lowest, highest, windfall, withdrawn };
   });
-  return paid.filter(({ cost, windfall }) => cost !== 0 || windfall !== 0);
+  return paid.filter(({ cost, windfall, withdrawn }) => cost !== 0 || windfall !== 0 || withdrawn !== 0);
 }
 
 /** The value of each variant of the inputs, for one year. */

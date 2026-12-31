@@ -121,7 +121,7 @@ def compute_effects(
     recipe = recipe_of(metadata, library)
     aid: dict[str, list[float]] = {}
     for payer, of_year in recorded_aid(result.manifest.assumptions).items():
-        for name in ("cost", "windfall"):
+        for name in ("cost", "windfall", "withdrawn"):
             for i, end in enumerate(("", "_lowest", "_highest")):
                 column = f"aid_{name}{end}" if payer == STATE else f"aid_{name}_{payer}{end}"
                 aid[column] = [of_year[row["year"]][name][i] for row in rows]

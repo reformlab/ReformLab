@@ -41,7 +41,8 @@ Answer = dict[str, Any]
 DECILE = "decile"
 EVERYONE = "all"
 # The columns of ``Reading.rows`` that are amounts, with the ends of their ranges
-_COUNTRY = ("revenue", "spending", "budget", "aid_cost", "aid_windfall")  # not for one household
+AID = ("aid_cost", "aid_windfall", "aid_withdrawn")
+_COUNTRY = ("revenue", "spending", "budget", *AID)  # not for one household
 _AMOUNTS = ("mean_income", "mean_effect", "mean_gain", "mean_loss", *_COUNTRY)
 IN_EUR = {f"{name}{end}" for name in _AMOUNTS for end in ("", "_lowest", "_highest")}
 # Sentences of a run that say how it is computed. The other ones say what it leaves out
@@ -256,8 +257,8 @@ def choices(run_id: str, year: int, group_by: str = DECILE) -> Answer:
 def aid(run_id: str, year: int) -> Answer:
     """Return what the policies change in the aid of each decision: what it costs, and what it brings.
 
-    For the State and for each other payer, in million EUR in the year: ``cost`` and ``windfall``. In EUR,
-    ``cost_per_more`` is the cost since the first year for each one ``more_so_far``.
+    For the State and for each other payer, in million EUR in the year: ``cost``, ``windfall`` and
+    ``withdrawn``. In EUR, ``cost_per_more`` is the cost since the first year for each one ``more_so_far``.
     """
     asked = IndicatorRequest(run_id=run_id)
     response = read_choices(asked, get_result_cache(), get_result_store(), get_population_library())
@@ -266,7 +267,7 @@ def aid(run_id: str, year: int) -> Answer:
         if row["year"] == year:
             of_decision = found.setdefault(row["decision"], {})
             of_decision |= {key: _range(row[key]) for key in ("more", "more_so_far") if key in row}
-            paid = {key: _range(row[key], 1e6) for key in ("cost", "windfall")}
+            paid = {key: _range(row[key], 1e6) for key in ("cost", "windfall", "withdrawn")}
             if "cost_per_more" in row:
                 paid["cost_per_more"] = _range(row["cost_per_more"])
             of_decision[row["paid_by"]] = paid
