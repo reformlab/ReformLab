@@ -9,6 +9,7 @@ households that rows stand for (see ``data/weights.py``).
 
 from __future__ import annotations
 
+import heapq
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -104,13 +105,24 @@ def statistics_of_groups(groups: pa.Table, group: str = DECILE) -> IndicatorResu
     return IndicatorResult(_table(rows, together, [group]), warnings)
 
 
+def sums(rows: pa.Table) -> pa.Table:
+    """Add up each amount over all the households of one year, in a table of one row."""
+    weights = household_weights(rows)
+    added = {name: [float(np.nansum(numbers(rows, name) * weights))] for name in amounts(rows.schema)}
+    return pa.table({"year": rows["year"][:1], **added})
+
+
 def budget(
-    panel: pa.Table, revenue_fields: Sequence[str] = (), cost_fields: Sequence[str] = ()
+    panel: pa.Table,
+    revenue_fields: Sequence[str] = (),
+    cost_fields: Sequence[str] = (),
+    left_out: pa.Table | None = None,
 ) -> IndicatorResult:
     """Revenue, cost and balance of the State each year, and their totals since the first year.
 
     Without fields, they are the columns that the policies of ``household_policies.py`` collect and give. The
-    table of groups gives the same amounts as the one of households.
+    table of groups gives the same amounts as the one of households. ``left_out`` has the ``sums`` of the
+    years that the table does not have: they only count in the totals.
     """
     if not revenue_fields and not cost_fields:
         revenue_fields, cost_fields = (
@@ -122,7 +134,9 @@ def budget(
 
     figures: list[dict[str, Any]] = []
     so_far = {"revenue": 0.0, "cost": 0.0, "balance": 0.0}
-    for year, rows in years(panel):
+    others = [] if left_out is None else [years(left_out)]
+    only_in_totals = set() if left_out is None else {*left_out["year"].to_pylist()}
+    for year, rows in heapq.merge(years(panel), *others, key=lambda of_year: of_year[0]):
         revenue, cost = _total(rows, revenue_fields), _total(rows, cost_fields)
         of_year = {"revenue": revenue, "cost": cost, "balance": revenue - cost}
         so_far = {name: so_far[name] + value for name, value in of_year.items()}
@@ -130,6 +144,7 @@ def budget(
         figures += [
             {"field_name": "fiscal_summary", "year": year, "metric": metric, "value": value}
             for metric, value in metrics.items()
+            if year not in only_in_totals
         ]
     return IndicatorResult(_table(figures, panel, ["year"]))
 

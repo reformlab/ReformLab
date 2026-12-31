@@ -16,6 +16,8 @@ export const isStage = (key: string): key is StageKey => STAGES.some((stage) => 
 export interface RunSettings {
   startYear: number;
   endYear: number;
+  /** The results keep one year in so many, and the last one. Without it, they keep every year. */
+  stepYears?: number;
   compareWith: ComparisonPoint;
   /** What households decide over the years, such as buying a car, besides what an aid is for: the policies change it. */
   decisions: string[];

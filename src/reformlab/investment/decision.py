@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from math import inf, isfinite
@@ -175,6 +175,12 @@ class Condition:
     """Which households: the values accepted in each column named, or a ceiling. All of them must be met."""
 
     accepted: Mapping[str, tuple[str | float, ...] | Number]
+
+    @property
+    def columns(self) -> set[str]:
+        """The columns that decide whether a household meets it."""
+        limits = (of.columns for of in self.accepted.values() if isinstance(of, Number))
+        return {*self.accepted}.union(*limits)
 
     def met(self, situations: Situations) -> np.ndarray:
         """Say of each row whether it meets the condition."""
@@ -437,6 +443,15 @@ class Decision:
     def count(self) -> Number:
         """How many of the things decided on each household has: cars, for example."""
         return self.owned.count if self.owned else ONE
+
+
+def read_exactly(decisions: Sequence[Decision]) -> set[str]:
+    """Return the columns that a condition reads, and the energy from which a choice makes one of these."""
+    columns = {column for one in decisions for asked in one.conditions for column in asked.columns}
+    made = [item for one in decisions for option in one.options for item in option.energy.items()]
+    while more := {before for name, of in made if name in columns for before in of.columns} - columns:
+        columns |= more
+    return columns
 
 
 @contextmanager

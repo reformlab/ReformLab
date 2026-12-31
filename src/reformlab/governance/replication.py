@@ -88,7 +88,10 @@ def import_replication_package(path: Path) -> ReplicationPackage:
     except (OSError, KeyError, ValueError, zipfile.BadZipFile) as exc:
         raise ReplicationPackageError(f"{path} is not a replication package: {exc}") from exc
     except (ManifestValidationError, ManifestIntegrityError) as exc:
-        raise ReplicationPackageError(f"The manifest in {path} cannot be trusted: {exc}") from exc
+        raise ReplicationPackageError(
+            f"{path} cannot be used: somebody changed the record of the run, or an older version of "
+            f"ReformLab wrote it. Simulate the run again and export it with this version ({exc})"
+        ) from exc
     if hash_bytes(panel) != manifest.output_hashes.get(_PANEL):
         raise ReplicationPackageError(f"The results in {path} were changed after the export")
     return ReplicationPackage(manifest, pq.read_table(io.BytesIO(panel)))
@@ -152,6 +155,7 @@ def _run_again(
                 adapter,
                 start_year=years[0],
                 end_year=years[-1],
+                step_years=manifest.step_years,
                 seed=seed,
                 population_path=population_path,
                 skip_memory_check=True,
@@ -162,14 +166,14 @@ def _run_again(
             policy_type=policy.get("policy_type"),
             start_year=years[0],
             end_year=years[-1],
+            step_years=manifest.step_years,
             seed=seed,
             population_path=population_path,
         )
         return run_scenario(scenario, adapter, steps=steps, skip_memory_check=True)
 
     if decisions := recorded_investment(manifest.assumptions):
-        simulated = range(years[0], years[-1] + 1)
-        investment = _recorded_purchases(decisions, policy, population_path, simulated, laws)
+        investment = _recorded_purchases(decisions, policy, population_path, years, laws)
         return run_with_decisions(simulate, investment, adapter, population_path=population_path, seed=seed)
     result = simulate(adapter)
     if not laws:
@@ -200,7 +204,7 @@ def _recorded_purchases(
     decisions: dict[str, Any],
     policy: dict[str, Any],
     population_path: Path | None,
-    years: range,
+    years: Sequence[int],
     laws: Sequence[PolicyParameters],
 ) -> InvestmentRun:
     """Rebuild what households bought during the run, from the values in its manifest."""

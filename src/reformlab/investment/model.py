@@ -46,6 +46,7 @@ from reformlab.investment.decision import (
     check_limits,
     named,
     names_of,
+    read_exactly,
     wrong,
 )
 from reformlab.investment.situations import Situations, joined
@@ -178,6 +179,7 @@ class Model:
         decisions: Sequence[Decision],
         households: Situations,
         energies: Collection[str] = (),
+        changed: Sequence[Decision] = (),
     ) -> None:
         """Split average households between what they own, then read the constants of each choice.
 
@@ -190,6 +192,7 @@ class Model:
                 households own: see ``households_read``.
             energies: Energy columns of the population. The others only count what changes: they can be
                 below 0.
+            changed: The same decisions as policies change them: their limits matter too.
 
         Raises:
             ValueError: If nobody decides, if shares do not add up, or if no constants give them.
@@ -197,8 +200,12 @@ class Model:
         self.decisions = decisions
         self.owned = [decision.owned for decision in decisions if decision.owned]
         options = [option for decision in decisions for option in decision.options]
-        self._things = sorted({column for option in options for column in option.sets})
         self._energies = {column for option in options for column in option.energy}
+        # What tells the situations of a household apart: things, and energies that have a limit. The mean of
+        # two amounts could be on the other side of it.
+        limited = self._energies.union(*(owned.energies for owned in self.owned))
+        limited &= read_exactly([*decisions, *changed])
+        self._told_apart = sorted({column for option in options for column in option.sets} | limited)
         self._if_burnt: dict[str, np.ndarray] = {}  # energy of a household that owns what burns it
         self._measured = set(energies)
         self.weight = households.weight
@@ -395,7 +402,7 @@ class Model:
                 self._check_energy(option, parts[-1])
             now.taken.append(self._taken(decision, way, rows, chances, now.policies))
         parts.append(rows.with_chance(as_before))
-        return joined(parts).merged(self._things)
+        return joined(parts).merged(self._told_apart)
 
     def _taken(
         self, decision: Decision, way: Way, rows: Situations, chances: np.ndarray, policies: Policies | None
