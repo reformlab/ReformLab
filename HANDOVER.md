@@ -23,9 +23,9 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 8 bis | L'écran en français et en anglais, avec un bouton | Fait |
 | 9 | Une réforme fiscale hors environnement, pour valider la plateforme | Fait |
 | 10 | Chèque énergie, seul ou avec une taxe carbone | Fait, avec une barre par loi remplacée dans le budget de l'État |
-| 10 bis | Un seul cadre de décision : options, barrières, préférences | Moteur et aide à un achat : faits. Écran (écrire une décision, lui donner une aide, lire qui la reçoit) : fini, troisième lecture du juge |
-| 10 ter | Fabriquer des ménages synthétiques à partir de tableaux agrégés | Chaîne, page d'aide et `fr-types-2019` refaite (200 000 ménages) : fait. En cours : la France détaillée, script seulement, et la fabrication depuis l'écran, qui modifie la même description que la ligne de commande |
-| 10 quater | Plusieurs graphiques clairs pour un même résultat | Fait : sept vues, acceptées par le juge |
+| 10 bis | Un seul cadre de décision : options, barrières, préférences | Fait, moteur et écran : écrire une décision, lui donner une aide, lire qui la reçoit |
+| 10 ter | Fabriquer des ménages synthétiques à partir de tableaux agrégés | Chaîne, page d'aide, `fr-types-2019` refaite (200 000 ménages) et France détaillée, script seulement : fait. En cours : la fabrication depuis l'écran, qui modifie la même description que la ligne de commande |
+| 10 quater | Plusieurs graphiques clairs pour un même résultat | Fait : huit vues, acceptées par le juge |
 | 10 quinquies | Serveur MCP, pour essayer beaucoup de combinaisons | Fait |
 | 11 | Aide à l'achat d'une voiture | Fait, acceptée par le juge : 143 M€ par an pour l'État, pour 3 000 € sous le plafond (non vérifié : pas de chiffrage officiel) |
 | 11 bis | Malus automobile | À modéliser sans attendre les données (décision 13), par le lot 18. Pour des chiffres français : le service de l'Agence européenne pour l'environnement était en panne les 30 et 31 décembre 2026. À réessayer |
@@ -37,7 +37,7 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 17 | Familles types : l'utilisateur décrit une famille et lit ses droits avant et après une réforme, pour toutes les prestations d'OpenFisca. Aucune population à fabriquer | Conçu (`design/lot-17.md`), en cours : le calcul, puis l'écran |
 | 18 | **Aide ciblée générale** : qui, combien, quand, sur n'importe quelle colonne ; à recevoir ou à payer, chaque année ou à l'achat. Remplace subvention, remise, bonus-malus, malus et aide à la précarité, encore refusés | **Prioritaire**, en cours |
 
-Un lot à la fois, dans cet ordre. Un lot marqué « Fait » l'est quand cette ligne est dans `master`.
+Un lot marqué « Fait » l'est quand cette ligne est dans `master`.
 
 ## Décisions de Lucas
 
@@ -306,7 +306,7 @@ Demande de Lucas du 30 décembre 2026 : « Il faut l'ensemble des politiques pub
 
 ### Lot 10 bis. Un seul cadre de décision
 
-**Aujourd'hui** : deux choix seulement (voiture électrique ou non, garder le gaz ou non), à deux options, pour dix ménages moyens. Les barrières ne sont pas séparées des préférences : tout est dans une constante calée sur les parts observées. Ni isolation, ni type de pompe à chaleur, ni locataire, ni crédit.
+**Avant** : deux choix seulement (voiture électrique ou non, garder le gaz ou non), à deux options, pour dix ménages moyens. Les barrières ne sont pas séparées des préférences : tout est dans une constante calée sur les parts observées. Ni isolation, ni type de pompe à chaleur, ni locataire, ni crédit.
 
 **Le cadre** : une décision est un ensemble d'options, chacune avec une probabilité pour chaque ménage (logit). L'utilisateur définit les options, une ou plusieurs décisions, et des choix conditionnels (« si le ménage rénove, quels travaux ? »). Toute décision se décrit par les mêmes questions. Une politique change un coût, une condition ou une barrière, donc les probabilités.
 
