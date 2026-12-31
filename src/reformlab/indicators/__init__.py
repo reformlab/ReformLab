@@ -6,6 +6,7 @@ from reformlab.indicators.groups import effects, group_columns, group_households
 from reformlab.indicators.tables import (
     IndicatorResult,
     budget,
+    payments,
     side_by_side,
     state_budget,
     statistics_by_group,
@@ -19,6 +20,7 @@ __all__ = [
     "effects",
     "group_columns",
     "group_households",
+    "payments",
     "side_by_side",
     "state_budget",
     "statistics_by_group",

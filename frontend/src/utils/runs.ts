@@ -5,9 +5,11 @@
 import type { ResultListItem, Template } from "@/api/types";
 import { say, t } from "@/language";
 import { formatTimestamp } from "@/utils/formatters";
-import { policiesText, policiesValues } from "@/utils/policies";
+import { pointText, policiesText, policiesValues } from "@/utils/policies";
 
-const yearsOf = (run: ResultListItem) => ({ startYear: run.start_year, endYear: run.end_year });
+/** The years of a run, or null when it cannot be read. */
+const yearsOf = ({ start_year, end_year }: ResultListItem) =>
+  (start_year === null || end_year === null ? null : { startYear: start_year, endYear: end_year });
 
 /** What a run computed: its policies, with their rates and their fuels, or with the values they change. */
 export const computedText = (run: ResultListItem, templates: Template[]): string => policiesText(run.policies, yearsOf(run), templates);
@@ -24,7 +26,7 @@ export const underTitle = (run: ResultListItem, templates: Template[]): string |
   return computed && computed !== runTitle(run) ? computed : null;
 };
 
-export const yearsText = (first: number, last: number): string => (first === last ? String(first) : `${first}–${last}`);
+export const yearsText = (first: number | null, last: number | null): string => (first === last ? String(first ?? "") : `${first}–${last}`);
 
 const populationText = (run: ResultListItem): string =>
   say(run.population_name ?? run.population_id ?? t.runs.noPopulation);
@@ -32,11 +34,14 @@ const populationText = (run: ResultListItem): string =>
 /** The choices of step 3 that are not the usual ones. */
 const choicesOf = (run: ResultListItem): string[] => [
   ...(run.investment_decisions ? [t.runs.purchases] : []),
-  ...(run.compare_with === "no_carbon_tax" ? [t.runs.noTax] : []),
+  ...(run.compare_with === "none"
+    ? [t.runs.comparedWith(pointText(run.compare_with, run.policy_names))]
+    : []),
 ];
 
-/** The population, the years simulated, the choices of step 3 and when the run was made. */
+/** The population, the years simulated, the choices of step 3 and when the run was made. Only its date when it cannot be read. */
 export function aboutRun(run: ResultListItem): string {
+  if (run.problem) return formatTimestamp(run.timestamp);
   return [
     populationText(run),
     yearsText(run.start_year, run.end_year),

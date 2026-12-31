@@ -19,6 +19,7 @@ import math
 import re
 import sys
 from collections.abc import Awaitable, Callable
+from datetime import date
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -44,6 +45,7 @@ from reformlab.server.models import (
     MemoryCheckRequest,
     PopulationLibraryItem,
     PortfolioPolicyRequest,
+    ResultListItem,
     RunRequest,
     wrong_fields,
 )
@@ -62,10 +64,10 @@ from reformlab.server.routes.populations import list_populations
 from reformlab.server.routes.results import list_results
 from reformlab.server.routes.runs import group_columns, memory_check, simulate_and_save
 from reformlab.server.routes.templates import list_templates
-from reformlab.templates.carbon_tax.current_law import ComparisonPoint, comparison_entry
-from reformlab.templates.carbon_tax.sensitivity import SENSITIVITY_FILE
+from reformlab.templates.current_law import ComparisonPoint, comparison_entry, law_in_force
 from reformlab.templates.policy_format import policy_to_dict
 from reformlab.templates.schema import parameters_class
+from reformlab.templates.sensitivity import SENSITIVITY_FILE
 from reformlab.text import Refusal, Text
 
 MAX_COMBINATIONS = 60
@@ -158,12 +160,7 @@ async def list_policies_and_populations() -> Answer:
     A population says whom it describes, and the columns that can group its results (`group_by`).
     """
     policies: dict[str, Answer] = {}
-    not_simulated: dict[str, list[str]] = {}
     for item in (await list_templates())["templates"]:
-        if item.availability_reason:
-            others = not_simulated.setdefault(item.availability_reason.en, [])
-            others += [item.type] if item.type not in others else []
-            continue
         about = inspect.getdoc(parameters_class(item.type)) or ""
         policy: Answer = {"about": about.replace("``", "`"), "examples": []}
         if item.parameters:
@@ -173,12 +170,11 @@ async def list_policies_and_populations() -> Answer:
         given = {name: value for name, value in item.default_policy.items() if value not in ((), [], {}, "")}
         example = {"id": item.id, "about": item.description, "years": [item.start_year, item.end_year]}
         policies.setdefault(item.type, policy)["examples"].append(example | {"parameters": given})
-    law = comparison_entry("current_law")
+    law = comparison_entry(law_in_force(policies, [date.today().year]))
     library = get_population_library()
     return {
         "policies": policies,
-        "law_in_force": {**law["value"], "source": law["source"]},
-        "not_simulated": not_simulated,
+        "law_in_force": {**law["value"]["laws"], "source": law["source"]},
         "populations": [await _population(item) for item in list_populations(library)["populations"]],
     }
 
@@ -246,8 +242,8 @@ async def simulate(
     household, gains (+) or loses (-) in a year, in EUR, on average and by group. `winners_pct` and
     `losers_pct`: those who gain and those who lose more than one cent a year, in %. `equipment`, with
     `investment_decisions`: what households own on 1 January, such as electric cars, in %, and the `effect` of
-    the policies on it, in points. A figure is [result, lowest, highest]. `official_cost`: what the State
-    expected this very policy to cost.
+    the policies on it, in points. `entitled`: households that have a right to an energy voucher. A figure is
+    [result, lowest, highest]. `official_cost`: what the State expected this very policy to cost.
 
     The range changes the same input in every combination: two ranges can overlap when one combination is
     better than the other whatever the input. After five minutes, the rest is in `not_tried`: call again.
@@ -294,7 +290,8 @@ async def simulate(
             runs.append(tried | {"refused": _words(exc)})
         else:
             everyone, groups = run.shown(last)
-            row = {key: everyone[key] for key in ("budget", "mean_effect", "winners_pct", "losers_pct")}
+            told = ("budget", "mean_effect", "winners_pct", "losers_pct", "entitled")
+            row = {key: everyone[key] for key in told if key in everyone}
             row["effects"] = {
                 name: group["mean_effect"]
                 for name, group in groups.items()
@@ -326,10 +323,12 @@ async def read_run(
 ) -> Answer:
     """Read the results of a run, made here or on the screen: totals of each year, and groups of one year.
 
-    `revenue` is what the policies collect, and `budget` what the State gains, both in million EUR a year.
-    Other amounts are in EUR a year for one household, or tax household. Winners and losers are those who gain
-    or lose more than one cent a year. `equipment` is in % of cars and of homes, and its `effect` in points. A
-    figure is [result, lowest, highest].
+    In million EUR a year, `revenue` is what the taxes collect, `spending` what all the policies pay to
+    households, what a carbon tax gives back included, and `budget` what the State gains, compared with the
+    law. `spending_by_policy` says what each of them pays. Other amounts are in EUR a year for one household,
+    or tax household. Winners and losers are those who gain or lose more than one cent a year. `entitled`:
+    those who have a right to an energy voucher. `equipment` is in % of cars and of homes, and its `effect`
+    in points. A figure is [result, lowest, highest].
     """
     run = await anyio.to_thread.run_sync(read, run_id, group_by, limiter=_ONE_BY_ONE)
     first, last = run.about["years"]
@@ -366,8 +365,9 @@ async def explain_run(run_id: str) -> Answer:
         **run.about,
         "range": causes_of_range(run),
         "assumptions": assumptions,
-        "published_figures": [
-            {key: check.get(key) for key in ("name", "obtained", "published", "unit", "source", "passed")}
+        "checks": [
+            {key: check[key] for key in ("name", "obtained", "unit", "source", "passed")}
+            | {"our_other_calculation" if check.get("ours") else "published": check["published"]}
             for check in recipe.get("checks", [])
         ],
         "sources": {one["id"]: [one["title"], one["url"]] for one in recipe.get("sources", [])},
@@ -383,11 +383,18 @@ async def list_runs(
     """List the runs saved on this computer, by an assistant or on the screen, the last one first."""
     kept = {"run_id", "timestamp", "population_id", "start_year", "end_year", "status"}
     runs = [
-        {"title": english(run.portfolio_name or run.template_name or "")} | run.model_dump(include=kept)
+        {"title": english(run.portfolio_name or run.template_name or "")}
+        | (run.model_dump(include=kept) if run.problem is None else _unreadable(run))
         for run in await list_results(get_result_cache(), get_result_store())
     ]
     found = [run for run in runs if contains.lower() in run["title"].lower()]
     return {"runs": found[:limit], "not_shown": max(0, len(found) - limit)}
+
+
+def _unreadable(run: ResultListItem) -> Answer:
+    kept = {"run_id": run.run_id, "timestamp": run.timestamp, "problem": english(run.problem)}
+    policies = [policy.model_dump() for policy in run.policies]
+    return kept | ({"policies": english(policies)} if policies else {})
 
 
 def _combinations(policies: list[Policy], vary: dict[str, list[Any]]) -> list[tuple[Answer, list[Policy]]]:

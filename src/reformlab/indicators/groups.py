@@ -34,7 +34,8 @@ from reformlab.orchestrator.panel import (
     kinds_of_household,
     why_not_a_kind,
 )
-from reformlab.templates.carbon_tax.current_law import CURRENT_LAW_INCOME
+from reformlab.templates.current_law import CURRENT_LAW_INCOME
+from reformlab.templates.energy_voucher import ENTITLED
 from reformlab.text import Text, listed
 
 # The group of households that is computed from their income, instead of read from a column.
@@ -190,7 +191,8 @@ def changes(groups: pa.Table, *keys: str) -> pa.Table:
     """Return what the policy changes for each group that these columns make, in EUR per year.
 
     Income without the policy is the income under current law when the run computed it,
-    else the income without any carbon tax. The mean gain of nobody has no value.
+    else the income without any of its policies. The mean gain of nobody has no value. With an energy
+    voucher, ``entitled`` counts the households that have a right to it.
     """
     table = put_together(groups, *keys)
     households, before = numbers(table, "households"), numbers(table, income_without(table))
@@ -205,6 +207,7 @@ def changes(groups: pa.Table, *keys: str) -> pa.Table:
         "losers": numbers(table, "losers"),
         "mean_gain": _mean(table, "gains", "winners"),
         "mean_loss": _mean(table, "losses", "losers"),
+        **({"entitled": numbers(table, ENTITLED)} if ENTITLED in table.column_names else {}),
     }
     answer = table.select(list(keys))
     for name, values in figures.items():
@@ -216,8 +219,9 @@ def effects(groups: pa.Table, *columns: str) -> pa.Table:
     """Return what the policy changes for households, in EUR per year, by year and group.
 
     Without ``columns``, groups are tenths. With several, they are all their combinations.
-    Tenths do not depend on the policy: households are sorted before any carbon tax. Tenth 0
-    stands for all households. A tenth without households has no row.
+
+    Tenths do not depend on the policy: households are sorted before any policy. Tenth 0 stands for
+    all households. A tenth without households has no row.
     """
     columns = columns or (DECILE,)
     table = changes(groups, "year", *columns)
@@ -225,7 +229,7 @@ def effects(groups: pa.Table, *columns: str) -> pa.Table:
         everyone = changes(groups, "year")
         everyone = everyone.add_column(1, DECILE, pa.array([0] * everyone.num_rows))
         table = pa.concat_tables([everyone, table]).sort_by([("year", "ascending"), (DECILE, "ascending")])
-    for name in ("households", "winners", "losers"):
+    for name in {"households", "winners", "losers", "entitled"} & {*table.column_names}:
         whole = pa.array(numbers(table, name).round().astype(np.int64))
         table = table.set_column(table.column_names.index(name), name, whole)
     return table.drop_columns(["rows"])

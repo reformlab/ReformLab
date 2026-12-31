@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
 /**
- * The rate of a tax for each year simulated. A year without a rate that can be read has none, and says so:
- * a run without a rate for a year is refused.
+ * The rate of a tax, or what multiplies the amounts of a voucher, for each year simulated. A year without a rate that
+ * can be read has none, and says so: a run without a rate for a year is refused.
  */
 
 import { useId, useState } from "react";
@@ -16,12 +16,14 @@ import { readRate } from "@/utils/read-rate";
 const shownRate = (rate: number | undefined): string => (rate === undefined ? "" : formatTyped(rate));
 
 interface RateEditorProps {
+  /** What the rate is, with its unit. */
+  label: string;
   rates: Policy["rate_schedule"];
   years: number[];
   onChange: (rates: Policy["rate_schedule"]) => void;
 }
 
-export function RateEditor({ rates, years, onChange }: RateEditorProps) {
+export function RateEditor({ label, rates, years, onChange }: RateEditorProps) {
   const id = useId();
   // What is being typed, such as "44.": shown as long as it does not contradict the rates
   const [typed, setTyped] = useState<Record<string, string>>({});
@@ -63,7 +65,7 @@ export function RateEditor({ rates, years, onChange }: RateEditorProps) {
 
   return (
     <fieldset className="space-y-2">
-      <legend className="text-xs font-medium text-slate-700">{t.policies.rate}</legend>
+      <legend className="text-xs font-medium text-slate-700">{label}</legend>
       <div className="flex items-center gap-2 text-xs text-slate-700">
         <label htmlFor={`${id}-every`}>{t.policies.everyYear}</label>
         <Input

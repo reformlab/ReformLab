@@ -12,7 +12,6 @@ from reformlab.templates.exceptions import PolicyError, TemplateError
 from reformlab.templates.schema import (
     CarbonTaxParameters,
     PolicyParameters,
-    RebateParameters,
     TaxBenefitParameters,
     parameters_class,
     policy_types,
@@ -21,10 +20,7 @@ from reformlab.templates.tax_benefit import TAX_PARAMETERS
 from reformlab.text import Text, said
 
 # In files, what is done with the revenue can be a block: ``redistribution: {type: lump_sum}``.
-_REDISTRIBUTION_FIELDS: dict[type[PolicyParameters], dict[str, str]] = {
-    CarbonTaxParameters: {"type": "redistribution_type", "income_weights": "income_weights"},
-    RebateParameters: {"type": "rebate_type", "income_weights": "income_weights"},
-}
+_REDISTRIBUTION_FIELDS = {"type": "redistribution_type", "income_weights": "income_weights"}
 
 
 def policy_to_dict(policy: PolicyParameters) -> dict[str, Any]:
@@ -65,12 +61,11 @@ def policy_from_dict(
         raise _wrong(f"{where}_type", said(exc), fix) from None
 
     data = _mapping(data, where)
-    if "redistribution" in data and cls in _REDISTRIBUTION_FIELDS:
+    if "redistribution" in data and cls is CarbonTaxParameters:
         block = _mapping(data["redistribution"], f"{where}.redistribution")
-        names = _REDISTRIBUTION_FIELDS[cls]
-        _check_names(block, names, f"{where}.redistribution")
+        _check_names(block, _REDISTRIBUTION_FIELDS, f"{where}.redistribution")
         data = {key: value for key, value in data.items() if key != "redistribution"}
-        data |= {names[key]: value for key, value in block.items()}
+        data |= {_REDISTRIBUTION_FIELDS[key]: value for key, value in block.items()}
 
     kinds = get_type_hints(cls)
     if policy_type:
@@ -84,6 +79,9 @@ def policy_from_dict(
             )
         # The manifest of a run writes the type among the parameters
         _check_names([name for name in data if name != "policy_type"], names_known, where)
+    if cls.can_change and "changes" in data:
+        one = cls.can_change[0]
+        _mapping(data["changes"], f"{where}.changes", f'{{"{one.name}": {one.in_force:g}}}')
     values = {
         field.name: _read(data[field.name], kinds[field.name], f"{where}.{field.name}")
         for field in fields(cls)
@@ -156,23 +154,22 @@ EXAMPLES = {
     "thresholds": '[{"name": "progressive_rate_multipliers", "decile_1": 0.5}]',
     "covered_categories": '["transport_fuel", "heating_fuel"]',
     "income_weights": '{"decile_1": 1.5}',
-    "changes": '{"first_rate": 0.11}',
 }
 
 
-def _mapping(value: Any, where: str) -> Mapping[str, Any]:
+def _mapping(value: Any, where: str, example: str = "") -> Mapping[str, Any]:
     if not isinstance(value, Mapping):
         why = Text(
             f"It must give names or years with their values, not {value!r}",
             f"Il faut des noms ou des années avec leur valeur, pas {value!r}",
         )
-        raise _wrong(where, why, _written_like(where))
+        raise _wrong(where, why, _written_like(where, example))
     return value
 
 
-def _written_like(where: str) -> Text:
-    example = EXAMPLES.get(where.rpartition(".")[2])
-    if example is None:
+def _written_like(where: str, example: str = "") -> Text:
+    example = example or EXAMPLES.get(where.rpartition(".")[2], "")
+    if not example:
         return Text(
             "Look at an example of this type of policy", "Regardez un exemple de ce type de politique"
         )

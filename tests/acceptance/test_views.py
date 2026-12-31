@@ -39,7 +39,7 @@ def _run(api: TestClient, **request: Any) -> str:
         "policy": {"rate_schedule": {"2026": 100.0, "2027": 200.0}},
         "start_year": 2026,
         "end_year": 2027,
-        "compare_with": "no_carbon_tax",
+        "compare_with": "none",
         "group_by": ["tenure"],
     }
     answer = api.post("/api/runs", json=body | request)
@@ -76,8 +76,8 @@ def test_each_view_of_a_run_checked_by_hand(api: TestClient) -> None:
     assert points["metadata"]["rows"] == 4 and "drawn" not in points["metadata"]
     state = _view(api, run_id, "budget")["data"]
     assert state["received"] == pytest.approx([3000, 6000])
-    assert state["given_back"] == pytest.approx([-3000, -6000])
-    assert state["already_paid"] == state["change"] == [0, 0]
+    assert state["paid_carbon_tax"] == pytest.approx([-3000, -6000])
+    assert state["replaced"] == state["change"] == [0, 0]
     # Given back in full: no mean effect, to the last digit
     by_year = _view(api, run_id, "means", by=["year"])["data"]
     assert by_year["mean_effect"] == by_year["share_of_income"] == [0, 0]

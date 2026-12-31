@@ -1,0 +1,14 @@
+key,value,unit,tolerance,points,source
+households,5615.6,thousand households,0.10,,L
+spending,831.1,million EUR,0.10,,L
+mean,148,EUR a year,0.05,,L
+band_1,45,% of the vouchers,,5,L
+band_2,9,% of the vouchers,,5,L
+band_3,9,% of the vouchers,,5,L
+band_4,36,% of the vouchers,,5,L
+size_1,46,% of the vouchers,,5,L
+size_2,34,% of the vouchers,,5,L
+size_3,20,% of the vouchers,,5,L
+tenth_1,99.0,% of the households,0.15,,M
+tenth_2,59.9,% of the households,0.15,,M
+tenth_3,19.6,% of the households,0.15,,M

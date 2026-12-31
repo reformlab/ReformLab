@@ -168,7 +168,7 @@ def test_several_taxes_and_no_comparison_work_too(api: TestClient) -> None:
     fuels = ["transport_fuel", "heating_fuel", "natural_gas"]
     tax = {"policy_type": "carbon_tax", "rate_schedule": years, "covered_categories": fuels}
     policies = [{"name": "one", **tax}, {"name": "two", **tax}]
-    request = _request(100.0, 2026, 2030, investment_decisions=True, compare_with="no_carbon_tax")
+    request = _request(100.0, 2026, 2030, investment_decisions=True, compare_with="none")
     del request["template_name"], request["policy"]
     response = api.post("/api/runs", json={**request, "policies": policies})
     assert response.status_code == 200, response.text
@@ -230,7 +230,7 @@ def test_a_year_without_a_rate_is_refused_with_or_without_purchases(api: TestCli
         response = api.post("/api/runs", json={**request, "start_year": start, "end_year": 2040})
         assert response.status_code == 422, response.text
         problem = response.json()
-        assert problem["what"]["en"] == "The carbon tax cannot be computed"
+        assert problem["what"]["en"] == "A policy cannot be computed"
         assert f"no rate for {2024 if start == 2024 else 2037}" in problem["why"]["en"]
         assert problem["fix"]["en"]
 

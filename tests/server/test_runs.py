@@ -18,6 +18,7 @@ from tests.populations import make_population
 
 RUN = {
     "template_name": "carbon_tax",
+    "policy_type": "carbon_tax",
     "policy": {"rate_schedule": {"2025": 44}},
     "start_year": 2025,
     "end_year": 2026,

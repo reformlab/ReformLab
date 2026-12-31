@@ -53,8 +53,34 @@ def show_view(
         indicator_type=body.view,
         data=view.table.to_pydict(),
         metadata={**about_run(result, metadata, library), **view.about, "by": body.by},
-        warnings=[],
+        warnings=not_by(metadata, library, body.by),
     )
+
+
+def recipe_of(metadata: ResultMetadata, library: PopulationLibrary) -> dict[str, Any]:
+    """Return the recipe of the population of a run. Deleted since, it is empty: the figures still hold."""
+    from reformlab.population.table import PopulationError
+
+    try:
+        return library.find(metadata.population_id or "").recipe
+    except PopulationError:
+        return {}
+
+
+def not_by(metadata: ResultMetadata, library: PopulationLibrary, columns: list[str]) -> list[Text]:
+    """Warn when a run has vouchers, and these columns say nothing about who is entitled to one."""
+    if all(policy["policy_type"] != "energy_voucher" for policy in metadata.policies):
+        return []
+    if not {*columns} & {*recipe_of(metadata, library).get("energy_voucher", {}).get("not_by", [])}:
+        return []
+    return [
+        Text(
+            "Energy voucher: do not conclude on who is entitled to it in these groups. In a tenth, this "
+            "population gives them all the same tax incomes.",
+            "Chèque énergie : ne concluez pas sur ceux qui y ont droit dans ces groupes. Dans un dixième, "
+            "cette population leur donne à tous les mêmes revenus fiscaux.",
+        )
+    ]
 
 
 def about_run(
@@ -65,14 +91,11 @@ def about_run(
     from reformlab.indicators import group_columns
     from reformlab.investment import recorded_investment
     from reformlab.orchestrator.panel import PanelOutput, meaning
-    from reformlab.population.table import PopulationError
-    from reformlab.templates.carbon_tax.current_law import comparison_point, current_law_rate
+    from reformlab.templates.current_law import comparison_point, current_law_rate
+    from reformlab.templates.household_policies import POLICIES
 
     assert result.kept is not None
-    try:
-        recipe = library.find(metadata.population_id or "").recipe
-    except PopulationError:  # deleted since the run: the figures still hold
-        recipe = {}
+    recipe = recipe_of(metadata, library)
     table = result.kept.table if isinstance(result.kept, PanelOutput) else result.kept
     columns = table.column_names
     if "households" in columns:
@@ -82,6 +105,8 @@ def about_run(
             "household_weight" in columns and pc.any(pc.not_equal(table["household_weight"], 1)).as_py()
         )
     assumptions = result.manifest.assumptions
+    types = sorted({policy["policy_type"] for policy in metadata.policies})
+    kinds = [POLICIES[type_] for type_ in types]
     return {
         "population_name": metadata.population_name or metadata.population_id,
         "population_years": recipe.get("years") or [],
@@ -96,6 +121,9 @@ def about_run(
             for name in group_columns(table.schema)
         ],
         "keep": "groups" if result.panel_output is None else "households",
+        "policy_types": types,
+        "policy_names": [kind.name for kind in kinds],
+        "law_names": [kind.law.name for kind in kinds if kind.law],
         "compared_with": comparison_point(assumptions),
         "current_law_rate": current_law_rate(assumptions),
         "investment_decisions": recorded_investment(assumptions) is not None,

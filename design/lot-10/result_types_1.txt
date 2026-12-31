@@ -1,5 +1,0 @@
-lines 53760  by tenth [11088 11592  9072  8400  6552  4032  1512   504   504   504]
-cheques 5418 k = 0.1852 of homes, direct 0.1801; amount 26.99 EUR a home, direct 27.16
-extra carbon tax, MEUR 5946.06576228962 before the split 5946.065762289619
-% losers, tax and cheque doubled [27.3 71.9 85.5 89.2 91.2 92.3 94.8 94.2 95.  92.9]
-size, kB 44

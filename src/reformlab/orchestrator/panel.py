@@ -19,7 +19,9 @@ from reformlab.data.weights import CONSUMPTION_UNITS, WEIGHT_COLUMN
 from reformlab.orchestrator.runner import YearState
 from reformlab.orchestrator.steps import COMPUTATION_RESULT_KEY
 from reformlab.population.table import PERSONS, columns_by_name
-from reformlab.templates.carbon_tax.current_law import CURRENT_LAW_INCOME
+from reformlab.templates.current_law import CURRENT_LAW_INCOME
+from reformlab.templates.energy_voucher import ENTITLED, TAX_INCOME, TAX_UNITS
+from reformlab.templates.household_policies import POLICIES
 from reformlab.text import Text, number
 
 # A column of the population with more values than this makes groups that nobody can read.
@@ -28,9 +30,11 @@ MAX_VALUES = 50
 # What a run computes or adds up, in the table of households, in the one of groups or in its views.
 _NAMES_OF_THE_RUN = {
     "year", "decile", "rows", "households", "winners", "losers", "gains", "losses",
-    "carbon_tax", "income_tax", "redistribution", "disposable_income", CURRENT_LAW_INCOME,
-    "mean_income", "mean_effect", "mean_gain", "mean_loss", "revenue", "budget",
+    ENTITLED, "entitled", "disposable_income", CURRENT_LAW_INCOME, "mean_income", "mean_effect",
+    "mean_gain", "mean_loss", "revenue", "spending", "budget",
     "share_of_income", "unchanged", "effect", "sorted_by", "band", "from", "to", "share",
+    *(one.collects for one in POLICIES.values() if one.collects),
+    *(one.gives.column for one in POLICIES.values() if one.gives), *(f"paid_{type_}" for type_ in POLICIES),
 }  # fmt: skip
 
 # What the usual columns mean. Of another one, the screen can only show the name.
@@ -171,7 +175,8 @@ def _different_values(column: pa.ChunkedArray) -> int:
 def describe_households(panel: pa.Table, population: pa.Table) -> tuple[pa.Table, list[Text]]:
     """Add to the results what the population says of each household, and say which columns were renamed.
 
-    Added: the weight, the consumption units and the columns of ``kinds_of_household``. Results that
+    Added: the weight, the consumption units, what decides an energy voucher when the results have one, and
+    the columns of ``kinds_of_household``. Results that
     do not follow the households of the population, year after year, come back unchanged.
     """
     years = panel.num_rows // population.num_rows if population.num_rows else 0
@@ -179,7 +184,8 @@ def describe_households(panel: pa.Table, population: pa.Table) -> tuple[pa.Table
     if "household_id" not in given or not given["household_id"].equals(panel["household_id"]):
         return panel, []
 
-    for name in (WEIGHT_COLUMN, CONSUMPTION_UNITS):
+    of_vouchers = (TAX_INCOME, TAX_UNITS) if ENTITLED in panel.column_names else ()
+    for name in (WEIGHT_COLUMN, CONSUMPTION_UNITS, *of_vouchers):
         if name in given and name not in panel.column_names:
             panel = panel.append_column(name, given[name])
     # An engine may return the columns it received: they are not amounts that it computed.

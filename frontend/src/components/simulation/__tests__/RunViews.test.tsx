@@ -134,7 +134,8 @@ it("puts the range of each year next to its amount, and says when a group has no
   await choose("Look at", "State budget");
   await question("What does the State receive, and what does it gain or lose?");
   expect(await figures()).toEqual([
-    ["2026", "+€3,000", "+€2,026", "+€4,052", "-€3,000", "€0"], ["2027", "+€6,000", "+€2,027", "+€4,054", "-€6,000", "€0"],
+    ["2026", "+€3,000", "+€2,026", "+€4,052", "-€3,000", "-€4,052", "-€2,026", "€0"],
+    ["2027", "+€6,000", "+€2,027", "+€4,054", "-€6,000", "-€4,054", "-€2,027", "€0"],
   ]);
 });
 
@@ -176,7 +177,7 @@ it("counts two runs in the same bands of amounts, face to face", async () => {
 
 /** Answer with these lines, whatever is asked. */
 const answerWith = (data: Record<string, unknown[]>, more: Record<string, unknown>) => {
-  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data, metadata: { ...metadata, ...more } })));
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data, metadata: { ...metadata, ...more }, warnings: [] })));
 };
 const MEANS = { rows: [300, 12], households: [5, 5], mean_income: [1, 1], mean_effect: [10, -400], share_of_income: [1, -4], losers: [0, 100], unchanged: [0, 0], winners: [100, 0] };
 
@@ -231,7 +232,7 @@ it("keeps the chart in hand until the next answer, from one column to another", 
   expect((await figures()).map(([name]) => name)).toEqual(["owner", "tenant"]);
   const data: Record<string, unknown> = { ...ofTenure.data, zone: ["north", "south"] };
   delete data.tenure;
-  answer(Response.json({ data, metadata: both }));
+  answer(Response.json({ data, metadata: both, warnings: [] }));
   await waitFor(async () => { expect((await figures()).map((row) => [row[0], row.at(-1)])).toEqual([["north", "-€200"], ["south", "+€133"]]); });
 });
 
@@ -240,7 +241,7 @@ it("keeps the page when a chart cannot be drawn, and draws the next one", async 
   const played = fetch;
   // An answer without its table
   vi.stubGlobal("fetch", vi.fn(async (address: string, options: RequestInit) =>
-    ((options.body as string).includes("spread") ? Response.json({ data: null, metadata }) : played(address, options))));
+    ((options.body as string).includes("spread") ? Response.json({ data: null, metadata, warnings: [] }) : played(address, options))));
   show();
   await choose("Look at", "Spread");
   expect(await screen.findByRole("alert")).toHaveTextContent(/^This chart could not be drawn/);
