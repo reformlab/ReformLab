@@ -105,6 +105,17 @@ def test_an_aid_that_goes_down_is_taken_from_those_who_still_buy() -> None:
     assert found["cost_per_more"] == pytest.approx(found["cost"] / found["more"])  # saved for each one less
 
 
+def test_those_who_ignore_an_aid_still_count_the_tax() -> None:
+    barrier = {"name": "Nobody claims it", "share": "ignoring", "ignores": "aid"}
+    pump = _purchase("pump", 10, barriers=[barrier])
+    pump["values"].append(_value("ignoring", 100, "%", "barrier"))
+    run = _run([pump], {"pump": {"yes.aid": 500, "yes.tax": 500}}, _FIRST)
+    buy = 1000 * _with_aid(0.1, -500)
+    state, buyers = (_aid(run, "pump", _FIRST, payer) for payer in ("state", "buyers"))
+    assert (state["cost"], buyers["cost"]) == pytest.approx((500 * buy, 500 * buy))
+    assert state["more"] == buyers["more"] == pytest.approx(buy - 100)
+
+
 def test_what_is_given_to_some_and_taken_from_others_is_never_netted() -> None:
     """An aid of 300 EUR for all becomes 500 EUR for the five lowest tenths, and nothing for the others."""
     run = _run([_purchase("pump", 10, given=300)], {"pump": {"aid": [500] * 5 + [0] * 5}}, _FIRST)

@@ -141,8 +141,9 @@ def aid_by_year(
 
     rows: list[dict[str, Any]] = []
     for name in [None, *(decision.id for decision in decisions)]:
-        paying = {payer for (_, of, _), one in outcomes[0].items() if name in (None, of) for payer in one.paid}
-        changed = {payer for (_, of, _), one in outcomes[0].items() if of == name for payer, _ in one.changed}
+        own = [one for (_, decision, _), one in outcomes[0].items() if name in (None, decision)]
+        paying = {payer for one in own for payer in one.paid}
+        changed = {payer for one in own for payer, _ in one.changed} if name else set()
         for payer in (one for one in WHO_PAYS if one in paying or (one == STATE and name is None)):
             figures = {what: of_payer(name, what, payer) for what in ("cost", "windfall", "withdrawn")}
             alike = {one for one in changed if (one == BUYERS) == (payer == BUYERS)}
