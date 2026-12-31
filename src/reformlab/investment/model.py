@@ -478,7 +478,7 @@ class Model:
                 "Des ménages ne peuvent prendre aucune option : laissez-en une sans « only_if »",
             )
         for i, option in enumerate(way.options):
-            costs[:, i] = option.price.read(rows)
+            costs[:, i] = option.price.read(rows) + option.hurdle.read(rows)
             if "aid" not in ignored:
                 costs[:, i] -= way.aid_weight.read(rows) * option.all_aid(rows)
             if "bills" not in ignored:
