@@ -5,8 +5,8 @@
     "fr": "Ménages français en 1 680 types, 2019"
   },
   "description": {
-    "en": "Households of mainland France by standard of living, number of cars, home and heating. Each line stands for up to 208,000 households, all alike. Built from tables published by SDES and INSEE, so it does not show the differences inside a type.",
-    "fr": "Ménages de France métropolitaine selon leur niveau de vie, leur nombre de voitures, leur logement et leur chauffage. Chaque ligne représente jusqu'à 208 000 ménages, tous semblables. Construite à partir de tableaux publiés par le SDES et l'INSEE : elle ne montre donc pas les différences à l'intérieur d'un type."
+    "en": "Households of mainland France by standard of living, number of cars, home and heating. A type stands for up to 208,000 households that burn as much. Each type is then split between tax incomes, for the energy voucher: one line for each. Built from tables published by SDES and INSEE, and from the census, so it does not show the other differences inside a type.",
+    "fr": "Ménages de France métropolitaine selon leur niveau de vie, leur nombre de voitures, leur logement et leur chauffage. Un type représente jusqu'à 208 000 ménages, qui consomment tous autant. Chaque type est ensuite réparti entre des revenus fiscaux, pour le chèque énergie : une ligne pour chacun. Construite à partir de tableaux publiés par le SDES et l'INSEE, et du recensement : elle ne montre donc pas les autres différences à l'intérieur d'un type."
   },
   "years": [
     2019
@@ -143,6 +143,114 @@
       "licence": {
         "en": "not checked",
         "fr": "non vérifiée"
+      },
+      "file": null,
+      "sha256": null
+    },
+    {
+      "id": "G",
+      "title": "INSEE, recensement de la population 2020, individus localisés au canton-ou-ville",
+      "url": "https://www.insee.fr/fr/statistiques/7706119",
+      "published": "2023-10-24",
+      "downloaded": "2026-12-30",
+      "licence": "Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)",
+      "file": "https://static.data.gouv.fr/resources/recensement-de-la-population-fichiers-detail-individus-localises-au-canton-ou-ville-2020-1/20231023-122841/fd-indcvi-2020.parquet",
+      "sha256": "f6f79f42b3d27b5e2fd94addafd5473354f6260c80e3829780737769a6fddc38"
+    },
+    {
+      "id": "H",
+      "title": "INSEE, Filosofi 2019, déciles du revenu déclaré et du revenu disponible par unité de consommation, France métropolitaine",
+      "url": "https://www.insee.fr/fr/statistiques/6036907",
+      "published": {
+        "en": "not given",
+        "fr": "date non donnée"
+      },
+      "downloaded": "2026-12-30",
+      "licence": "Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)",
+      "file": "https://www.insee.fr/fr/statistiques/fichier/6036907/indic-struct-distrib-revenu-2019-SUPRA_csv.zip",
+      "sha256": "8d22206f90f9d624e9402940d51fdfa2a6bbbe771b151fc276fe623219dca052"
+    },
+    {
+      "id": "I",
+      "title": "INSEE, Niveau de vie et pauvreté en 2023, Insee Première 2063, tableau complémentaire 1",
+      "url": "https://www.insee.fr/fr/statistiques/8600989",
+      "published": "2025-07-07",
+      "downloaded": "2026-12-30",
+      "licence": "Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)",
+      "file": "https://www.insee.fr/fr/statistiques/fichier/8600989/IP2063.xlsx",
+      "sha256": "0dea3c4c18360c6437f77662735b67b51aebd3b359663514341a596421b1c8e3"
+    },
+    {
+      "id": "J",
+      "title": "INSEE, Indice des prix à la consommation, base 2015, ensemble des ménages, série 001759970",
+      "url": "https://bdm.insee.fr/series/sdmx/data/SERIES_BDM/001759970?startPeriod=2019&endPeriod=2025",
+      "published": "2026-01-15",
+      "downloaded": "2026-12-30",
+      "licence": "Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)",
+      "file": null,
+      "sha256": null
+    },
+    {
+      "id": "K",
+      "title": "Service-public.gouv.fr, Chèque énergie (F33667)",
+      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F33667",
+      "published": "2025-10-17",
+      "downloaded": "2026-12-30",
+      "licence": {
+        "en": "not given: the figures are quoted",
+        "fr": "non donnée : les chiffres sont cités"
+      },
+      "file": null,
+      "sha256": null
+    },
+    {
+      "id": "L",
+      "title": "DREES, Minima sociaux et prestations sociales 2022, fiche 35, Le chèque énergie",
+      "url": "https://drees.solidarites-sante.gouv.fr/sites/default/files/2022-11/MINIMA22-MAJ%20Fiche%2035%20-%20Le%20ch%C3%A8que%20%C3%A9nergie.pdf",
+      "published": "2022-11",
+      "downloaded": "2026-12-30",
+      "licence": {
+        "en": "not given: the figures are quoted",
+        "fr": "non donnée : les chiffres sont cités"
+      },
+      "file": null,
+      "sha256": null
+    },
+    {
+      "id": "M",
+      "title": "Cour des comptes, Le chèque énergie, tableau 12, page 63",
+      "url": "https://www.ccomptes.fr/sites/default/files/2022-02/20220224-rapport-cheque-energie.pdf",
+      "published": "2022-02-24",
+      "downloaded": "2026-12-30",
+      "licence": {
+        "en": "not given: the figures are quoted",
+        "fr": "non donnée : les chiffres sont cités"
+      },
+      "file": null,
+      "sha256": null
+    },
+    {
+      "id": "N",
+      "title": "Sénat, projet de loi de finances pour 2027, rapport général n° 156, tome III, annexe 11, volume 1",
+      "url": "https://www.senat.fr/rap/l26-156-311-1/l26-156-311-1_mono.html",
+      "published": "2026-11-19",
+      "downloaded": "2026-12-30",
+      "licence": {
+        "en": "not given: the figures are quoted",
+        "fr": "non donnée : les chiffres sont cités"
+      },
+      "file": null,
+      "sha256": null
+    },
+    {
+      "id": "P",
+      "title": "Sénat, projet de loi de finances pour 2027, avis n° 157, tome II",
+      "url": "https://www.senat.fr/rap/a26-157-2/a26-157-2_mono.html",
+      "published": "2026-11-19",
+      "downloaded": "2026-12-30",
+      "licence": {
+        "en": "not given: the figures are quoted",
+        "fr": "non donnée : les chiffres sont cités"
       },
       "file": null,
       "sha256": null
@@ -370,6 +478,142 @@
             "fr": "revenu moyen en €"
           },
           "value": 37670.0
+        }
+      ],
+      "seed": null
+    },
+    {
+      "method": {
+        "en": "Count the homes by tax household",
+        "fr": "Comptage des logements par foyer fiscal"
+      },
+      "description": {
+        "en": "The census of 2020 (G) is reduced once by census_2020_tax_households.py: homes by family, age, tenure and persons, with the tax household of the reference person.",
+        "fr": "Le recensement de 2020 (G) est réduit une fois par census_2020_tax_households.py : logements par famille, âge, statut d'occupation et nombre de personnes, avec le foyer fiscal de la personne de référence."
+      },
+      "counts": [
+        {
+          "label": {
+            "en": "homes",
+            "fr": "logements"
+          },
+          "value": 28849026
+        },
+        {
+          "label": {
+            "en": "SHA-256 of homes_2020.parquet",
+            "fr": "SHA-256 de homes_2020.parquet"
+          },
+          "value": "91c3b52c11aada4d43e62d6696badf06e2f5091eb2212d12520f89427d7a3d07"
+        },
+        {
+          "label": {
+            "en": "SHA-256 of published_deciles.csv",
+            "fr": "SHA-256 de published_deciles.csv"
+          },
+          "value": "c95c06cec2a1a1fe019de615addf082c1504958ea6d0773830b687179b4ff1ca"
+        },
+        {
+          "label": {
+            "en": "SHA-256 of published_growth.csv",
+            "fr": "SHA-256 de published_growth.csv"
+          },
+          "value": "ceec826cfa55b52cd8370069dbf04ad14d8b60d394113cde31a0838dcbf978c9"
+        }
+      ],
+      "seed": null
+    },
+    {
+      "method": {
+        "en": "Spread each kind of home over incomes",
+        "fr": "Répartition de chaque type de logement par revenu"
+      },
+      "description": {
+        "en": "A tenth of the persons of each family, age, tenure and size is between two deciles of H, for the declared and for the disposable income. Homes of a kind have the same rank by both. The declared income gives the tax income (assumptions tax_income_share, contract_holder and tax_income_year), the disposable income gives the tenth.",
+        "fr": "Un dixième des personnes de chaque famille, âge, statut d'occupation et taille se trouve entre deux déciles de H, pour le revenu déclaré comme pour le revenu disponible. Les logements d'un même type ont le même rang selon les deux. Le revenu déclaré donne le revenu fiscal (hypothèses tax_income_share, contract_holder et tax_income_year), le revenu disponible donne le dixième."
+      },
+      "counts": [
+        {
+          "label": {
+            "en": "kinds of homes",
+            "fr": "types de logements"
+          },
+          "value": 327
+        },
+        {
+          "label": {
+            "en": "largest gap to a published decile, in points",
+            "fr": "plus grand écart à un décile, en points"
+          },
+          "value": 0.07
+        }
+      ],
+      "seed": null
+    },
+    {
+      "method": {
+        "en": "Split each type by tax income",
+        "fr": "Répartition de chaque type par revenu fiscal"
+      },
+      "description": {
+        "en": "Each type is split like the homes of its tenth: by size of the tax household and by tax income, in cells of 250 EUR by tax unit. The number of households of a type does not change, nor what they burn. A share under 0.01 % of a tenth is left to the others. The lines of a cell are then spread evenly between its two limits, and lines alike are put far apart: their order follows the multiples of the golden ratio.",
+        "fr": "Chaque type est réparti comme les logements de son dixième : par taille du foyer fiscal et par revenu fiscal, en tranches de 250 € par unité. Le nombre de ménages d'un type ne change pas, ni ce qu'ils consomment. Une part inférieure à 0,01 % d'un dixième est laissée aux autres. Les lignes d'une même tranche sont ensuite réparties régulièrement entre ses deux bornes, et des lignes semblables sont éloignées : leur ordre suit les multiples du nombre d'or."
+      },
+      "counts": [
+        {
+          "label": {
+            "en": "lines",
+            "fr": "lignes"
+          },
+          "value": 168284
+        }
+      ],
+      "seed": null
+    },
+    {
+      "method": {
+        "en": "Make the population again for the range",
+        "fr": "Population refaite pour la fourchette"
+      },
+      "description": {
+        "en": "The same steps with another assumption: sensitivity.json says which one.",
+        "fr": "Les mêmes étapes avec une autre hypothèse : sensitivity.json dit laquelle."
+      },
+      "counts": [
+        {
+          "label": {
+            "en": "SHA-256 of voucher_half_of_income.parquet",
+            "fr": "SHA-256 de voucher_half_of_income.parquet"
+          },
+          "value": "9d473161a5c1488c59288f0078ddb539ca3eec543d3365ad90bc6a80fe71ae1b"
+        },
+        {
+          "label": {
+            "en": "SHA-256 of voucher_all_income.parquet",
+            "fr": "SHA-256 de voucher_all_income.parquet"
+          },
+          "value": "325fe6dd7e556694dc1b7d3b51fe37a24e1a814cc74a4ea904f64eecf8d7b997"
+        },
+        {
+          "label": {
+            "en": "SHA-256 of voucher_taxed_85.parquet",
+            "fr": "SHA-256 de voucher_taxed_85.parquet"
+          },
+          "value": "ad0f530b1f50759a34aacedba3cc053b8ec70e2ff41584427253fc9eed922d6e"
+        },
+        {
+          "label": {
+            "en": "SHA-256 of voucher_taxed_95.parquet",
+            "fr": "SHA-256 de voucher_taxed_95.parquet"
+          },
+          "value": "e51272c0d8c425bb32dfedb07bf21fcb062afc17a0e88032d2a1182dd7999560"
+        },
+        {
+          "label": {
+            "en": "SHA-256 of voucher_other_ranks.parquet",
+            "fr": "SHA-256 de voucher_other_ranks.parquet"
+          },
+          "value": "5cfa77d4d6ea9a233468bfcc42015d2c94b41693f69b482f1a136e6b75250988"
         }
       ],
       "seed": null
@@ -675,6 +919,117 @@
       "assumption": {
         "en": "The tenths of the survey come from declared incomes, often rounded. Without this step the tool would show no household in some tenths.",
         "fr": "Les dixièmes de l'enquête viennent de revenus déclarés, souvent arrondis. Sans cette étape, l'outil ne montrerait aucun ménage dans certains dixièmes."
+      }
+    },
+    {
+      "name": "tax_income_share",
+      "label": {
+        "en": "Reference tax income over declared income",
+        "fr": "Revenu fiscal de référence rapporté au revenu déclaré"
+      },
+      "value": 0.9,
+      "unit": null,
+      "range": {
+        "en": "0.85 to 0.95: variants voucher_taxed_85 and voucher_taxed_95",
+        "fr": "0,85 à 0,95 : variantes voucher_taxed_85 et voucher_taxed_95"
+      },
+      "source": null,
+      "assumption": {
+        "en": "Wages and pensions lose the usual allowance of 10 %. Other incomes and the highest allowance are not counted.",
+        "fr": "Les salaires et les pensions ont l'abattement habituel de 10 %. Les autres revenus et le plafond de l'abattement ne sont pas comptés."
+      }
+    },
+    {
+      "name": "contract_holder",
+      "label": {
+        "en": "Who holds the electricity contract, and with what part of the income of the home",
+        "fr": "Qui a le contrat d'électricité, et avec quelle part du revenu du logement"
+      },
+      "value": {
+        "en": "the reference person of the census; the part is that of the persons at work, unemployed or retired",
+        "fr": "la personne de référence du recensement ; la part est celle des personnes qui travaillent, sont au chômage ou à la retraite"
+      },
+      "unit": null,
+      "range": {
+        "en": "half to all of the income of homes with several tax households: variants voucher_half_of_income and voucher_all_income",
+        "fr": "de la moitié à la totalité du revenu des logements où vivent plusieurs foyers fiscaux : variantes voucher_half_of_income et voucher_all_income"
+      },
+      "source": {
+        "en": "K for the rule since 2025: one voucher by home, for the tax household of the contract",
+        "fr": "K pour la règle depuis 2025 : un chèque par logement, selon le foyer fiscal du contrat"
+      },
+      "assumption": {
+        "en": "The census does not say who holds the contract, nor who earns what. A child of 18 or less, or a student of 25 or less, is on the declaration of the parents. Homes of students alone are left out.",
+        "fr": "Le recensement ne dit ni qui a le contrat, ni qui gagne quoi. Un enfant de 18 ans ou moins, ou un étudiant de 25 ans ou moins, est sur la déclaration de ses parents. Les logements d'étudiants seuls ne sont pas comptés."
+      }
+    },
+    {
+      "name": "tax_income_year",
+      "label": {
+        "en": "Year of the tax incomes",
+        "fr": "Année des revenus fiscaux"
+      },
+      "value": 2023,
+      "unit": null,
+      "range": {
+        "en": "not tested. If ceilings do not change while incomes grow, fewer households are entitled each year",
+        "fr": "non testé. Si les plafonds ne changent pas quand les revenus augmentent, moins de ménages ont droit au chèque chaque année"
+      },
+      "source": {
+        "en": "I for the growth of each decile from 2019 to 2023 before taxes and benefits, J for prices",
+        "fr": "I pour la croissance de chaque décile de 2019 à 2023 avant impôts et prestations, J pour les prix"
+      },
+      "assumption": {
+        "en": "The voucher of 2025 depends on the incomes of 2023. Those of the years after are not known: they stay the same, and so does the scale. The disposable incomes are those of 2018.",
+        "fr": "Le chèque de 2025 dépend des revenus de 2023. Ceux des années suivantes ne sont pas connus : ils restent les mêmes, et le barème aussi. Les revenus disponibles sont ceux de 2018."
+      }
+    },
+    {
+      "name": "same_rank",
+      "label": {
+        "en": "Rank of a home by declared income, then by disposable income",
+        "fr": "Rang d'un ménage selon le revenu déclaré, puis selon le revenu disponible"
+      },
+      "value": {
+        "en": "the same in each kind of home",
+        "fr": "le même dans chaque type de logement"
+      },
+      "unit": null,
+      "range": {
+        "en": "correlation of 0.9 to 1: variant voucher_other_ranks",
+        "fr": "corrélation de 0,9 à 1 : variante voucher_other_ranks"
+      },
+      "source": {
+        "en": "H for the deciles of both incomes",
+        "fr": "H pour les déciles des deux revenus"
+      },
+      "assumption": {
+        "en": "It changes who is entitled in each tenth, not how many. See the checks on tenths 2 and 3.",
+        "fr": "Cela change qui a droit au chèque dans chaque dixième, pas combien. Voir les contrôles des 2e et 3e dixièmes."
+      }
+    },
+    {
+      "name": "voucher_received",
+      "label": {
+        "en": "Households that receive the voucher",
+        "fr": "Ménages qui reçoivent le chèque"
+      },
+      "value": {
+        "en": "all those entitled to it",
+        "fr": "tous ceux qui y ont droit"
+      },
+      "unit": null,
+      "range": {
+        "en": "not tested. In mainland France, about 3.9 million were sent in 2025: 4.2 million less those sent overseas, by our calculation",
+        "fr": "non testé. En métropole, environ 3,9 millions ont été envoyés en 2025 : 4,2 millions moins ceux envoyés outre-mer, selon notre calcul"
+      },
+      "source": {
+        "en": "N for the number sent, L for the share of the households with a voucher overseas, G for their number",
+        "fr": "N pour le nombre envoyé, L pour la part des ménages ayant le chèque outre-mer, G pour leur nombre"
+      },
+      "assumption": {
+        "en": "Since 2025, a part of the households must ask for it. N says that 1.3 million households entitled to it did not get it in 2025. It counts them from the 5.5 million vouchers sent before, under the former rule: see the check on this number.",
+        "fr": "Depuis 2025, une partie des ménages doit le demander. N dit que 1,3 million de ménages qui y avaient droit ne l'ont pas eu en 2025. Ce nombre part des 5,5 millions de chèques envoyés avant, avec l'ancienne règle : voir le contrôle sur ce nombre."
       }
     }
   ],
@@ -997,6 +1352,195 @@
         "fr": "Presque vrai par construction : les parts ont été ramenées à celles de cette source. Cette comparaison vérifie l'étape, pas la population."
       },
       "passed": true
+    },
+    {
+      "name": {
+        "en": "Households entitled to the energy voucher in 2021",
+        "fr": "Ménages ayant droit au chèque énergie en 2021"
+      },
+      "obtained": 5197.0,
+      "published": 5615.6,
+      "unit": {
+        "en": "thousand households",
+        "fr": "milliers de ménages"
+      },
+      "source": {
+        "en": "DREES (L), page 280, less the vouchers sent overseas: our calculation",
+        "fr": "DREES (L), page 280, moins les chèques envoyés outre-mer : notre calcul"
+      },
+      "tolerance": 0.1,
+      "explanation": null,
+      "policy": "energy_voucher",
+      "passed": true
+    },
+    {
+      "name": {
+        "en": "Cost of the energy voucher in 2021",
+        "fr": "Coût du chèque énergie en 2021"
+      },
+      "obtained": 783.5,
+      "published": 831.1,
+      "unit": {
+        "en": "million EUR",
+        "fr": "millions d'euros"
+      },
+      "source": {
+        "en": "DREES (L), page 280, less the vouchers sent overseas: our calculation",
+        "fr": "DREES (L), page 280, moins les chèques envoyés outre-mer : notre calcul"
+      },
+      "tolerance": 0.1,
+      "explanation": null,
+      "policy": "energy_voucher",
+      "passed": true
+    },
+    {
+      "name": {
+        "en": "Mean energy voucher in 2021",
+        "fr": "Chèque énergie moyen en 2021"
+      },
+      "obtained": 150.8,
+      "published": 148.0,
+      "unit": {
+        "en": "EUR a year",
+        "fr": "€ par an"
+      },
+      "source": {
+        "en": "DREES (L), page 280",
+        "fr": "DREES (L), page 280"
+      },
+      "tolerance": 0.05,
+      "explanation": null,
+      "policy": "energy_voucher",
+      "passed": true
+    },
+    {
+      "name": {
+        "en": "Households of tenth 1 entitled to the energy voucher in 2021",
+        "fr": "Ménages du 1er dixième ayant droit au chèque énergie en 2021"
+      },
+      "obtained": 100.0,
+      "published": 99.0,
+      "unit": {
+        "en": "% of the households",
+        "fr": "% des ménages"
+      },
+      "source": {
+        "en": "Cour des comptes (M), table 12: a model of the ministry, for the voucher of 2019",
+        "fr": "Cour des comptes (M), tableau 12 : un modèle du ministère, pour le chèque de 2019"
+      },
+      "tolerance": 0.15,
+      "explanation": null,
+      "policy": "energy_voucher",
+      "passed": true
+    },
+    {
+      "name": {
+        "en": "Households of tenth 2 entitled to the energy voucher in 2021",
+        "fr": "Ménages du 2e dixième ayant droit au chèque énergie en 2021"
+      },
+      "obtained": 73.4,
+      "published": 59.9,
+      "unit": {
+        "en": "% of the households",
+        "fr": "% des ménages"
+      },
+      "source": {
+        "en": "Cour des comptes (M), table 12: a model of the ministry, for the voucher of 2019",
+        "fr": "Cour des comptes (M), tableau 12 : un modèle du ministère, pour le chèque de 2019"
+      },
+      "tolerance": 0.15,
+      "explanation": {
+        "en": "Known error, not corrected. In a kind of home, the declared and the disposable incomes give the same order here. In real life benefits change it, so that vouchers go beyond tenth 2. With a correlation of 0.9 between the two orders, this figure would be 57 %. The published one is itself the result of a model.",
+        "fr": "Erreur connue, non corrigée. Dans un type de logement, le revenu déclaré et le revenu disponible donnent ici le même ordre. En réalité, les prestations le changent, et des chèques vont au-delà du 2e dixième. Avec une corrélation de 0,9 entre les deux ordres, ce chiffre serait de 57 %. Le chiffre publié est lui-même le résultat d'un modèle."
+      },
+      "policy": "energy_voucher",
+      "passed": false
+    },
+    {
+      "name": {
+        "en": "Households of tenth 3 entitled to the energy voucher in 2021",
+        "fr": "Ménages du 3e dixième ayant droit au chèque énergie en 2021"
+      },
+      "obtained": 6.8,
+      "published": 19.6,
+      "unit": {
+        "en": "% of the households",
+        "fr": "% des ménages"
+      },
+      "source": {
+        "en": "Cour des comptes (M), table 12: a model of the ministry, for the voucher of 2019",
+        "fr": "Cour des comptes (M), tableau 12 : un modèle du ministère, pour le chèque de 2019"
+      },
+      "tolerance": 0.15,
+      "explanation": {
+        "en": "Known error, not corrected. In a kind of home, the declared and the disposable incomes give the same order here. In real life benefits change it, so that vouchers go beyond tenth 2. With a correlation of 0.9 between the two orders, this figure would be 23 %. The published one is itself the result of a model.",
+        "fr": "Erreur connue, non corrigée. Dans un type de logement, le revenu déclaré et le revenu disponible donnent ici le même ordre. En réalité, les prestations le changent, et des chèques vont au-delà du 2e dixième. Avec une corrélation de 0,9 entre les deux ordres, ce chiffre serait de 23 %. Le chiffre publié est lui-même le résultat d'un modèle."
+      },
+      "policy": "energy_voucher",
+      "passed": false
+    },
+    {
+      "name": {
+        "en": "Mean energy voucher in 2025",
+        "fr": "Chèque énergie moyen en 2025"
+      },
+      "obtained": 149.5,
+      "published": 151.43,
+      "unit": {
+        "en": "EUR a year",
+        "fr": "€ par an"
+      },
+      "source": {
+        "en": "Sénat (P), vouchers sent",
+        "fr": "Sénat (P), chèques envoyés"
+      },
+      "tolerance": 0.05,
+      "explanation": null,
+      "policy": "energy_voucher",
+      "passed": true
+    },
+    {
+      "name": {
+        "en": "Households entitled to the energy voucher in 2025",
+        "fr": "Ménages ayant droit au chèque énergie en 2025"
+      },
+      "obtained": 5115.4,
+      "published": 5228.5,
+      "unit": {
+        "en": "thousand households",
+        "fr": "milliers de ménages"
+      },
+      "source": {
+        "en": "Sénat (N), about 5.5 million, less overseas: our calculation. It is the number of vouchers sent before 2025, under the former rule",
+        "fr": "Sénat (N), environ 5,5 millions, moins l'outre-mer : notre calcul. C'est le nombre de chèques envoyés avant 2025, avec l'ancienne règle"
+      },
+      "tolerance": 0.1,
+      "explanation": null,
+      "policy": "energy_voucher",
+      "passed": true
+    },
+    {
+      "name": {
+        "en": "Losers in tenth 1 with a carbon tax of 100 EUR/tCO2 and every voucher doubled",
+        "fr": "Perdants du 1er dixième avec une taxe carbone à 100 €/tCO2 et un chèque énergie doublé"
+      },
+      "obtained": 28.6,
+      "published": 24.6,
+      "unit": {
+        "en": "% of the households",
+        "fr": "% des ménages"
+      },
+      "source": {
+        "en": "our calculation on fr-households-2019",
+        "fr": "notre calcul sur fr-households-2019"
+      },
+      "tolerance": 0.12195121951219512,
+      "explanation": {
+        "en": "Known error, not corrected. Here every type of household of a tenth has the same tax incomes. fr-households-2019 gives them by number of persons, tenure and age. The tolerance is 3 points.",
+        "fr": "Erreur connue, non corrigée. Ici, tous les types de ménages d'un dixième ont les mêmes revenus fiscaux. fr-households-2019 les donne selon le nombre de personnes, le statut d'occupation et l'âge. La tolérance est de 3 points."
+      },
+      "policy": "energy_voucher",
+      "passed": false
     }
   ],
   "warnings": [
@@ -1015,6 +1559,14 @@
     {
       "en": "No public file gives both the income and the heating of a household: here, heating does not depend directly on income. Do not conclude on the two together.",
       "fr": "Aucun fichier public ne donne à la fois le revenu et le chauffage d'un ménage : ici, le chauffage ne dépend pas directement du revenu. Ne tirez pas de conclusion sur les deux à la fois."
+    },
+    {
+      "en": "Energy voucher: in a tenth, all types of households have the same tax incomes. Do not conclude on who is entitled to it by car, home or heating.",
+      "fr": "Chèque énergie : dans un dixième, tous les types de ménages ont les mêmes revenus fiscaux. Ne concluez pas sur ceux qui y ont droit selon la voiture, le logement ou le chauffage."
+    },
+    {
+      "en": "Energy voucher: a ceiling moved by less than 50 EUR by tax unit means nothing here. Compared with a calculation every 10 EUR, a change of the ceilings is right to within 20,000 households and 1.3 million EUR. This is on top of the range.",
+      "fr": "Chèque énergie : déplacer un plafond de moins de 50 € par unité ne veut rien dire ici. Par rapport à un calcul tous les 10 €, l'effet d'un changement de plafonds est juste à 20 000 ménages et 1,3 million d'euros près. Cette erreur s'ajoute à la fourchette."
     }
   ],
   "values": {
@@ -1073,10 +1625,19 @@
       }
     }
   },
+  "energy_voucher": {
+    "highest_ceiling": 20000,
+    "not_by": [
+      "cars",
+      "dwelling",
+      "heating",
+      "surface_band"
+    ]
+  },
   "output": {
     "file": "data.parquet",
-    "sha256": "6954260f240e2e3f5ffae5f0a329fc86e4b235841daa0785ddf14a80aada83bc",
-    "rows": 1680,
+    "sha256": "0a53386f924e70ddc8f256a26b8e5c3b0e676d05eda57d74cc99912741555b50",
+    "rows": 168284,
     "households": 29253125,
     "unit": "household"
   }

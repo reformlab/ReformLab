@@ -13,7 +13,7 @@ import {
 } from "@/components/simulation/views";
 import { Safe } from "@/components/ui/safe";
 import { Select } from "@/components/ui/select";
-import { t } from "@/language";
+import { say, t } from "@/language";
 import { describeError } from "@/utils/errors";
 
 export interface RunViewsProps {
@@ -105,7 +105,14 @@ export function RunViews({ runs, years, year, rangeOf = () => null, source }: Ru
 }
 
 const Drawn = ({ choice, answers, rangeOf, source }: { choice: Choice; answers: Answer[]; rangeOf: RangeOf; source?: string }) =>
-  <Chart {...chartOf(choice, answers, rangeOf)} source={source} />;
+  (
+    <>
+      <Chart {...chartOf(choice, answers, rangeOf)} source={source} />
+      {[...new Set(answers.flatMap(({ view }) => view.warnings.map(say)))].map((warning) => (
+        <p key={warning} className="mt-2 text-xs font-medium text-amber-800">{warning}</p>
+      ))}
+    </>
+  );
 
 function Choose({ label, value, options, onChange }: {
   label: string;

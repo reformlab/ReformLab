@@ -33,7 +33,7 @@ The first page offers two ways in: an example, a higher carbon tax paid back in 
 
 ## What works today
 
-Carbon taxes are simulated, alone or several together, with or without a dividend, on French households. From Python and the server, not yet from the screen, so is a reform of the French income tax on the tax households of 2019. Results show the revenue, the change in household income by tenth of households, and how far they move when a documented input changes. Nothing else is simulated: no subsidy, rebate, feebate, vehicle malus or energy aid.
+Carbon taxes are simulated, alone or several together, with or without a dividend, on French households. So are the energy voucher (chèque énergie), alone or with carbon taxes, with its amounts and its ceilings, and a reform of the French income tax, alone, on the tax households of 2019. Results show the revenue, the change in household income by tenth of households, and how far they move when a documented input changes. Nothing else is simulated: no subsidy for homes or cars, no vehicle malus.
 
 Households can also buy electric cars and leave gas and oil over the years, a little faster with a higher tax. This option is off by default, and each of its values has its source or its range.
 

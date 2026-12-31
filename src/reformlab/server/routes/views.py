@@ -49,12 +49,23 @@ def show_view(
                 "Choisissez une autre vue ou une autre année, ou une simulation avec une ligne par ménage",
             ),
         ) from exc
+    entitled = "entitled" in view.table.column_names
     return IndicatorResponse(
         indicator_type=body.view,
         data=view.table.to_pydict(),
         metadata={**about_run(result, metadata, library), **view.about, "by": body.by},
-        warnings=[],
+        warnings=not_by(recipe_of(metadata, library), body.by) if entitled else [],
     )
+
+
+def recipe_of(metadata: ResultMetadata, library: PopulationLibrary) -> dict[str, Any]:
+    """Return what the population of a run says of itself, nothing if it was deleted since."""
+    from reformlab.population.table import PopulationError
+
+    try:
+        return library.find(metadata.population_id or "").recipe
+    except PopulationError:  # the figures of the run still hold
+        return {}
 
 
 def about_run(
@@ -65,14 +76,10 @@ def about_run(
     from reformlab.indicators import group_columns
     from reformlab.investment import recorded_investment
     from reformlab.orchestrator.panel import PanelOutput, meaning
-    from reformlab.population.table import PopulationError
-    from reformlab.templates.carbon_tax.current_law import comparison_point, current_law_rate
+    from reformlab.templates.current_law import comparison_point, current_law_rate
 
     assert result.kept is not None
-    try:
-        recipe = library.find(metadata.population_id or "").recipe
-    except PopulationError:  # deleted since the run: the figures still hold
-        recipe = {}
+    recipe = recipe_of(metadata, library)
     table = result.kept.table if isinstance(result.kept, PanelOutput) else result.kept
     columns = table.column_names
     if "households" in columns:
@@ -94,7 +101,22 @@ def about_run(
             for name in group_columns(table.schema)
         ],
         "keep": "groups" if result.panel_output is None else "households",
+        "policy_types": sorted({policy["policy_type"] for policy in metadata.policies}),
         "compared_with": comparison_point(assumptions),
         "current_law_rate": current_law_rate(assumptions),
         "investment_decisions": recorded_investment(assumptions) is not None,
     }
+
+
+def not_by(recipe: dict[str, Any], columns: list[str]) -> list[Text]:
+    """Warn when the groups of these columns say nothing about who is entitled to a voucher."""
+    if not {*columns} & {*recipe.get("energy_voucher", {}).get("not_by", [])}:
+        return []
+    return [
+        Text(
+            "Energy voucher: do not conclude on who is entitled to it in these groups. In a tenth, this "
+            "population gives them all the same tax incomes.",
+            "Chèque énergie : ne concluez pas sur ceux qui y ont droit dans ces groupes. Dans un dixième, "
+            "cette population leur donne à tous les mêmes revenus fiscaux.",
+        )
+    ]

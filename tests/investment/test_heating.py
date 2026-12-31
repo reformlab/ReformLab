@@ -18,7 +18,7 @@ from reformlab.investment import Decision, InvestmentRun, load_decisions, read_d
 from reformlab.investment.model import Model, Year
 from reformlab.investment.model import Path as Years
 from reformlab.investment.run import columns_read
-from reformlab.templates.carbon_tax.current_law import current_law
+from reformlab.templates.current_law import current_law
 from reformlab.text import Refusal
 
 _REPO = Path(__file__).parents[2]

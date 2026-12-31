@@ -27,7 +27,7 @@ from reformlab.investment import (
     with_variant,
 )
 from reformlab.investment.model import calibrate, shares
-from reformlab.templates.carbon_tax.current_law import current_law
+from reformlab.templates.current_law import current_law
 from reformlab.templates.schema import CarbonTaxParameters
 from reformlab.text import Refusal
 

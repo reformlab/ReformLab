@@ -245,7 +245,7 @@ def test_the_effect_is_the_one_without_reaction_plus_the_reaction(api: TestClien
 
     def paid(rate: float) -> list[float]:
         """What a tax costs once households have reacted to it: nobody reacts to the tax in force."""
-        alone = _run(api, _TENTHS, years, **_tax(rate, years), **more, compare_with="no_carbon_tax")
+        alone = _run(api, _TENTHS, years, **_tax(rate, years), **more, compare_with="none")
         return [-row["mean_effect"] for row in _rows(api, "effects", alone)]
 
     for row, in_force, new in zip(effects, paid(44.6), paid(100), strict=True):

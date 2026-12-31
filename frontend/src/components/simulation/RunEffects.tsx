@@ -23,12 +23,14 @@ import { Source } from "@/components/population/Source";
 import { Select } from "@/components/ui/select";
 import { say, t } from "@/language";
 import { reasonOf } from "@/utils/errors";
-import { formatCount, formatNumber, formatPercent, formatTotal } from "@/utils/formatters";
+import { formatCount, formatExact, formatNumber, formatPercent, formatTotal } from "@/utils/formatters";
+import { kindsOf } from "@/utils/policies";
 
 /** One of the figures at the top. */
 interface KeyFigure {
   label: string;
-  column: RangeColumn;
+  /** What gives its range, or null when it has none. */
+  column: RangeColumn | null;
   value: number;
   format: (value: number) => string;
 }
@@ -90,6 +92,8 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
   const { data, metadata } = effects;
   const words = wordsOf(metadata);
   const reform = metadata.compared_with === "tax_law";
+  const { tax, voucher } = kindsOf(metadata.policy_types);
+  const takeUp = metadata.energy_voucher?.take_up;
   const years = [...new Set(data.year)];
   const year = chosenYear !== null && years.includes(chosenYear) ? chosenYear : years[0];
   const first = data.year.indexOf(year);
@@ -100,8 +104,9 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
   const tenths = ofYear.filter((row) => row.group !== 0);
   const sorted = t.sorted[metadata.tenths_by];
   const households = data.households[first];
-  const revenue = data.revenue[first];
-  const budget = metadata.compared_with !== "no_carbon_tax" && metadata.weighted ? data.budget[first] : null;
+  const [revenue, spending, entitled] = [data.revenue[first], data.spending[first], data.entitled?.[first] ?? null];
+  const rangeAt = (name: RangeColumn | null) => (name === null ? null : rangeOf(sensitivity, name, year));
+  const budget = metadata.compared_with !== "none" && metadata.weighted ? data.budget[first] : null;
   const average: KeyFigure[] = everyone
     ? [{ label: words.everyone, column: "mean_effect_d0", value: everyone.effect, format: signed }]
     : [];
@@ -115,8 +120,12 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
       label: metadata.weighted ? words.tax : words.taxOfFile,
       column: "revenue" as const, value: revenue, format: formatTotal,
     }]),
+    ...(voucher && spending !== null ? [{ label: t.voucher.cost, column: null, value: spending, format: formatTotal }] : []),
     ...(budget === null ? [] : [{
       label: words.budget, column: "budget" as const, value: budget, format: signedTotal,
+    }]),
+    ...(entitled === null ? [] : [{
+      label: t.voucher.entitled, column: "entitled_households" as const, value: entitled, format: formatCount,
     }]),
     ...average,
   ];
@@ -158,10 +167,10 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
         {figures.map(({ label, column: name, value, format }, i) => (
           <Figure
-            key={name}
+            key={label}
             label={label}
             value={format(value)}
-            about={i === 0 && !sensitivity && !noRange ? words.loadingRange : rangeText(rangeOf(sensitivity, name, year), format)}
+            about={i === 0 && !sensitivity && !noRange ? words.loadingRange : rangeText(rangeAt(name), format)}
           />
         ))}
         {reform ? ([
@@ -194,7 +203,20 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
           {words.official(formatTotal(official.amount, 2), formatPercent(Math.abs(official.gap)), official.gap > 0, outside)}{" "}
           <Source text={official.source} />
         </p>
-      ) : reform ? <p className="text-xs font-medium text-amber-800">{words.notVerified}</p> : null}
+      ) : reform || voucher ? <p className="text-xs font-medium text-amber-800">{words.notVerified}</p> : null}
+      {takeUp ? (
+        <p className="text-xs text-slate-700">{say(takeUp.text)} (<Source text={takeUp.source} />)</p>
+      ) : null}
+      {metadata.energy_voucher && metadata.energy_voucher.failed_checks.length > 0 ? (
+        <div className="text-xs text-amber-800">
+          <p>{t.voucher.knownErrors}</p>
+          <ul className="list-disc pl-4">
+            {metadata.energy_voucher.failed_checks.map(({ name, obtained, published, unit: measure }) => (
+              <li key={say(name)}>{t.voucher.knownError(say(name), formatExact(obtained), formatExact(published), say(measure))}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       <div className="rounded-lg border border-slate-200 bg-white p-3">
         <RunViews runs={[{ id: runId, label: "", metadata }]} years={years} year={year} source={source} rangeOf={(_, column, one) => rangeOf(sensitivity, column, one)} />
@@ -239,10 +261,10 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
             </thead>
             <tbody>
               {ranged.map(({ label, column: name, format }) => {
-                const range = rangeOf(sensitivity, name, year);
-                const inputs = endsOf(sensitivity, name, year);
+                const range = rangeAt(name);
+                const inputs = name && endsOf(sensitivity, name, year);
                 return range && inputs ? (
-                  <tr key={name} className="border-t border-slate-100 align-top text-slate-700">
+                  <tr key={label} className="border-t border-slate-100 align-top text-slate-700">
                     <th className="py-1 font-normal">{label}</th>
                     {inputs.map((input, i) => (
                       <td key={i} className="py-1 pl-3">
@@ -262,7 +284,9 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
                   <span className="text-slate-700">
                     {say(sensitivity.data.label[i])} <span className="text-slate-500">(<Source text={say(sensitivity.data.source[i])} />)</span>
                   </span>
-                  <span className="shrink-0 tabular-nums">{formatTotal(reform ? -sensitivity.data.budget[i] : sensitivity.data.revenue[i])}</span>
+                  <span className="shrink-0 tabular-nums">{tax || reform
+                    ? formatTotal(reform ? -sensitivity.data.budget[i] : sensitivity.data.revenue[i])
+                    : formatCount(sensitivity.data.entitled_households[i] ?? 0)}</span>
                 </li>
               ) : null
             ))}

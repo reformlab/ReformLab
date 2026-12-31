@@ -4,6 +4,7 @@
 
 import type { Value } from "@/components/charts/table";
 import { apiFetch } from "./client";
+import type { Written } from "@/language";
 import type { AboutRun } from "./types";
 
 /** `by` takes `year`, `decile` and columns of the population: two at most, the second one for the colours. */
@@ -30,6 +31,8 @@ export interface ViewResponse {
     outside?: number;
     step?: number | null;
   };
+  /** What these groups cannot say. */
+  warnings: Written[];
 }
 
 /** What the server calls the values without a colour of their own. */

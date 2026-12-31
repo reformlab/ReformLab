@@ -136,12 +136,12 @@ def _run_again(
         run_with_decisions,
     )
     from reformlab.investment import recorded_investment
-    from reformlab.templates.carbon_tax.current_law import current_law_rate
+    from reformlab.templates.current_law import recorded_law
 
     manifest, policy = package.manifest, package.manifest.policy
     years = sorted(set(package.panel["year"].to_pylist()))
     seed = manifest.seeds.get("master")
-    law_rate = current_law_rate(manifest.assumptions)
+    laws = recorded_law(manifest.assumptions, years)
 
     def simulate(adapter: ComputationAdapter) -> SimulationResult:
         if "policies" in policy:
@@ -172,13 +172,14 @@ def _run_again(
             adapter,
             population_path=population_path,
             seed=seed,
-            compare_with="no_carbon_tax" if law_rate is None else "current_law",
+            compare_with="current_law" if laws else "none",
+            laws=laws,
         )
     result = simulate(adapter)
-    if law_rate is None:
+    if not laws:
         return result
     return compare_with_current_law(
-        result, adapter, population_path=population_path, seed=seed, rate=law_rate
+        result, adapter, population_path=population_path, seed=seed, laws=laws
     )
 
 

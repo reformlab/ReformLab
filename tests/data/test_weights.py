@@ -28,9 +28,9 @@ from reformlab.templates.portfolios.portfolio import PolicyPortfolio
 from reformlab.templates.portfolios.store import PolicySetStore
 from reformlab.templates.schema import (
     CarbonTaxParameters,
+    EnergyVoucherParameters,
     PolicyConfig,
     PolicyParameters,
-    RebateParameters,
 )
 
 _RNG = np.random.default_rng(7)
@@ -167,8 +167,8 @@ def test_two_taxes_on_the_same_households_add_up() -> None:
             rate_schedule={2026: 50.0},
             thresholds=({"name": "progressive_rate_multipliers", "decile_1": 0.5},),
         ),
-        RebateParameters(rate_schedule={2026: 50.0}),
-        RebateParameters(rate_schedule={2026: 50.0}, rebate_type="lump_sum"),
+        CarbonTaxParameters(rate_schedule={2026: 50.0}, redistribution_type="lump_sum"),
+        EnergyVoucherParameters(rate_schedule={2026: 1.0}),
     ],
 )
 def test_a_saved_policy_is_read_back_unchanged(tmp_path: Path, policy: PolicyParameters) -> None:

@@ -35,6 +35,7 @@ from reformlab.server.models import (
     IndicatorResponse,
 )
 from reformlab.server.routes.populations import parameters_of
+from reformlab.templates.energy_voucher import POPULATION, TAKE_UP, TAKE_UP_SOURCE
 from reformlab.text import Refusal, Text, said
 
 if TYPE_CHECKING:
@@ -75,7 +76,7 @@ def compute_effects(
     """
     from reformlab.indicators import budget, effects
     from reformlab.investment import recorded_investment
-    from reformlab.server.routes.views import about_run
+    from reformlab.server.routes.views import about_run, not_by, recipe_of
 
     metadata = metadata_of(body.run_id, store)
     result = result_of(body.run_id, cache, store)
@@ -92,13 +93,20 @@ def compute_effects(
             ),
         ) from exc
     fiscal = budget(groups).table.to_pylist()
-    revenue = {row["year"]: row["value"] for row in fiscal if row["metric"] == "revenue"}
+    revenue, spending = (
+        {row["year"]: row["value"] for row in fiscal if row["metric"] == metric}
+        for metric in ("revenue", "cost")
+    )
+    types = {policy["policy_type"] for policy in metadata.policies}
+    if types == {"energy_voucher"}:
+        revenue = {}  # no policy of the run is a tax: this is not a tax of 0
     # What households gain is what the State loses, and the other way round.
     balance: dict[int, float] = defaultdict(float)
     for row in rows:
         effect = row.pop("total_effect")
         if row.get("decile") != 0:  # it stands for the others together
             balance[row["year"]] -= effect
+    recipe = recipe_of(metadata, library)
     decided = recorded_investment(result.manifest.assumptions)
     aid = {}
     if decided:  # what the policies add to the aid of the State is not in the results of households
@@ -111,6 +119,7 @@ def compute_effects(
         data={
             **{key: [row[key] for row in rows] for key in rows[0]},
             "revenue": [revenue.get(row["year"]) for row in rows],
+            "spending": [spending.get(row["year"]) for row in rows],
             "budget": [balance[row["year"]] for row in rows],
             **aid,
         },
@@ -118,8 +127,9 @@ def compute_effects(
             **about_run(result, metadata, library),
             "group_by": body.group_by,
             "official_cost": _official_cost(metadata, -balance[rows[0]["year"]]),
+            "energy_voucher": _about_vouchers(recipe) if "entitled" in rows[0] else None,
         },
-        warnings=[],
+        warnings=not_by(recipe, body.group_by) if "entitled" in rows[0] else [],
     )
 
 
@@ -141,6 +151,15 @@ def _official_cost(metadata: ResultMetadata, cost: float) -> dict[str, Any] | No
         "gap": cost / official.amount - 1,
         "source": official.source,
         "losers": official.losers or None,
+    }
+
+
+def _about_vouchers(recipe: dict[str, Any]) -> dict[str, Any]:
+    """Return what must be read next to the vouchers of a run: who gets one, and what is known to be wrong."""
+    checks = [check for check in recipe.get("checks", []) if check.get("policy") == "energy_voucher"]
+    return {
+        "take_up": {"text": TAKE_UP, "source": TAKE_UP_SOURCE},
+        "failed_checks": [check for check in checks if not check["passed"]],
     }
 
 
@@ -286,18 +305,16 @@ def compute_sensitivity(
     from reformlab.investment import recorded_investment, recorded_run
     from reformlab.population.library import BEST_DOCUMENTED
     from reformlab.population.table import PopulationError
-    from reformlab.templates.carbon_tax import (
-        SENSITIVITY_FILE,
-        carbon_tax_sensitivity,
-        load_variants,
-    )
-    from reformlab.templates.carbon_tax.current_law import (
-        comparison_point,
-        current_law,
-        current_law_rate,
-    )
+    from reformlab.templates.current_law import comparison_point, recorded_law
+    from reformlab.templates.household_policies import FORMULAS
     from reformlab.templates.policy_format import policy_from_dict
     from reformlab.templates.schema import CarbonTaxParameters, PolicyConfig, TaxBenefitParameters
+    from reformlab.templates.sensitivity import (
+        SENSITIVITY_FILE,
+        concerning,
+        household_sensitivity,
+        load_variants,
+    )
 
     metadata = metadata_of(body.run_id, store)
     result = result_of(body.run_id, cache, store)
@@ -316,33 +333,26 @@ def compute_sensitivity(
             Text("This run did not record its policies", "Cette simulation n'a pas conservé ses politiques")
         )
     given = [policy_from_dict(entry["policy"], entry["policy_type"]) for entry in entries]
-    policies = [policy for policy in given if isinstance(policy, CarbonTaxParameters)]
+    policies = [policy for policy in given if policy.policy_type in FORMULAS]
     reforms = [policy for policy in given if isinstance(policy, TaxBenefitParameters)]
-    if len(policies) + len(reforms) < len(given):
-        raise unavailable(
-            Text(
-                "Only carbon taxes and reforms of the income tax have one",
-                "Seules les taxes carbone et les réformes de l'impôt sur le revenu en ont une",
-            ),
-            Text("Choose a run with only these", "Choisissez une simulation qui n'a rien d'autre"),
-        )
     data_path = _population_of(metadata, result, library, unavailable)
     variants_path = data_path.parent / SENSITIVITY_FILE
     if not variants_path.exists():
+        voucher = any(policy.policy_type == "energy_voucher" for policy in policies)
+        advised = POPULATION if voucher else BEST_DOCUMENTED
         raise unavailable(
             Text(
                 "This population documents no alternative inputs",
                 "Cette population ne documente aucune autre valeur possible de ses données",
             ),
             Text(
-                f"Simulate on a population that documents some, such as {BEST_DOCUMENTED.en}",
-                f"Simulez sur une population qui en documente, comme {BEST_DOCUMENTED.fr}",
+                f"Simulate on a population that documents some, such as {advised.en}",
+                f"Simulez sur une population qui en documente, comme {advised.fr}",
             ),
         )
 
     years = range(metadata.start_year, metadata.end_year + 1)
-    law_rate = current_law_rate(result.manifest.assumptions)
-    reference = [] if law_rate is None else [current_law(years, law_rate)]
+    reference = recorded_law(result.manifest.assumptions, years)
     recorded_decisions = recorded_investment(result.manifest.assumptions)
     try:
         population = load_population(data_path).tables["default"]
@@ -355,13 +365,29 @@ def compute_sensitivity(
                 for year, of_year in years_of(groups)
             }
         elif recorded_decisions:
-            run = recorded_run(recorded_decisions, population, policies, years)
-            outcomes = run.sensitivity(variants, reference)
+            taxes = [policy for policy in policies if isinstance(policy, CarbonTaxParameters)]
+            run = recorded_run(recorded_decisions, population, taxes, years)
+            outcomes = run.sensitivity(concerning(variants, taxes), reference)
         else:
-            outcomes = {
-                year: carbon_tax_sensitivity(population, policies, year, variants, reference=reference)
-                for year in years
+            variants = concerning(variants, policies)
+            if not variants:
+                raise unavailable(
+                    Text(
+                        "This population gives no other value for what decides who is entitled to a voucher",
+                        "Cette population ne donne pas d'autre valeur pour ce qui décide du droit au chèque",
+                    ),
+                    Text(
+                        f"Choose the population {POPULATION.en}",
+                        f"Choisissez la population {POPULATION.fr}",
+                    ),
+                )
+            made_again = {
+                name: load_population(data_path.parent / name).tables["default"]
+                for name in {variant.data for variant in variants} - {""}
             }
+            outcomes = household_sensitivity(
+                population, policies, years, variants, reference=reference, made_again=made_again
+            )
     except (ValueError, KeyError, PopulationError) as exc:
         fix = Text(
             f"Correct the population or its {SENSITIVITY_FILE}",
@@ -379,6 +405,7 @@ def compute_sensitivity(
                     "source": outcome.variant.source,
                     "revenue": outcome.revenue,
                     "budget": outcome.budget,
+                    "entitled_households": outcome.entitled_households,
                     "mean_tax": outcome.mean_tax,
                     "mean_effect_d0": outcome.mean_effect,
                     **{f"mean_tax_d{i}": tax for i, tax in enumerate(outcome.mean_tax_by_decile, 1)},

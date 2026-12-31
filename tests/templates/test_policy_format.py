@@ -14,18 +14,16 @@ import yaml
 
 from reformlab.templates import (
     CarbonTaxParameters,
-    FeebateParameters,
+    EnergyVoucherParameters,
     PolicyError,
     PolicyParameters,
-    RebateParameters,
-    SubsidyParameters,
     policy_from_dict,
     policy_to_dict,
 )
 from reformlab.templates.carbon_tax.compute import simulate_household_carbon_tax
 from reformlab.templates.packs import list_templates, load_template
 from reformlab.templates.policy_format import EXAMPLES
-from reformlab.templates.schema import EnergyPovertyAidParameters, VehicleMalusParameters
+from reformlab.templates.schema import TaxBenefitParameters
 
 _POLICIES: dict[str, PolicyParameters] = {
     "carbon_tax": CarbonTaxParameters(
@@ -35,17 +33,11 @@ _POLICIES: dict[str, PolicyParameters] = {
         redistribution_type="progressive_dividend",
         income_weights={"decile_1": 1.5},
     ),
-    "subsidy": SubsidyParameters(
-        rate_schedule={2026: 1000.0}, eligible_categories=("electric_vehicle",), income_caps={2026: 50000.0}
+    "energy_voucher": EnergyVoucherParameters(
+        rate_schedule={2026: 1.0, 2027: 2.0},
+        changes={"ceiling_4": 12000.0, "amount_1_1": 200.0},
     ),
-    "rebate": RebateParameters(
-        rate_schedule={2026: 1.0}, rebate_type="lump_sum", income_weights={"decile_1": 2.0}
-    ),
-    "feebate": FeebateParameters(
-        rate_schedule={2026: 1.0}, pivot_point=120.0, fee_rate=50.0, rebate_rate=0.0
-    ),
-    "vehicle_malus": VehicleMalusParameters(rate_schedule={2026: 50.0}, threshold_schedule={2026: 100.0}),
-    "energy_poverty_aid": EnergyPovertyAidParameters(rate_schedule={2026: 0.0}, aid_schedule={2027: 200.0}),
+    "tax_benefit": TaxBenefitParameters(changes={"first_rate": 0.12}),
 }
 
 
@@ -82,20 +74,12 @@ def test_numbers_and_years_can_be_text_or_whole() -> None:
     }
 
 
-@pytest.mark.parametrize(
-    ("policy_type", "expected"),
-    [
-        (
-            "carbon_tax",
-            CarbonTaxParameters({}, redistribution_type="lump_sum", income_weights={"decile_1": 1.0}),
-        ),
-        ("rebate", RebateParameters({}, rebate_type="lump_sum", income_weights={"decile_1": 1.0})),
-    ],
-)
-def test_the_redistribution_can_be_a_block(policy_type: str, expected: PolicyParameters) -> None:
+def test_the_redistribution_can_be_a_block() -> None:
     block = {"redistribution": {"type": "lump_sum", "income_weights": {"decile_1": 1}}}
 
-    assert policy_from_dict(block, policy_type) == expected
+    assert policy_from_dict(block, "carbon_tax") == CarbonTaxParameters(
+        {}, redistribution_type="lump_sum", income_weights={"decile_1": 1.0}
+    )
 
 
 def test_without_a_type_only_what_all_policies_have_is_read() -> None:
@@ -113,13 +97,12 @@ def test_without_a_type_only_what_all_policies_have_is_read() -> None:
         ("carbon_tax", {"covered_categories": "transport_fuel"}, "policy.covered_categories"),
         ("carbon_tax", {"redistribution": "lump_sum"}, "policy.redistribution"),
         ("carbon_tax", {"redistribution": {"income_weights": {"decile_1": None}}}, "policy.income_weights"),
-        ("subsidy", {"income_caps": {2026: "none"}}, "policy.income_caps"),
-        ("feebate", {"pivot_point": "average"}, "policy.pivot_point"),
-        ("energy_poverty_aid", {"income_ceiling": -1}, "policy"),
+        ("energy_voucher", {"changes": {"ceiling_1": "none"}}, "policy.changes"),
+        ("energy_voucher", {"changes": [194, 146, 98, 48]}, "policy.changes"),
         ("window_tax", {}, "policy_type"),
         ("carbon_tax", {"rates": {2026: 50}}, "policy.rates"),
         ("carbon_tax", {"redistribution": {"kind": "lump_sum"}}, "policy.redistribution.kind"),
-        ("subsidy", {"income_cap": {2026: 1}}, "policy.income_cap"),
+        ("energy_voucher", {"ceiling": [1]}, "policy.ceiling"),
         ("tax_benefit", {"changees": {"first_rate": 0.11}}, "policy.changees"),
         ("tax_benefit", {}, "policy.changes"),
         ("tax_benefit", {"changes": {}}, "policy.changes"),
@@ -137,15 +120,22 @@ def test_a_wrong_value_names_its_field(policy_type: str, data: dict[str, Any], f
 
 @pytest.mark.parametrize("name", EXAMPLES)
 def test_a_wrong_form_is_refused_with_an_example_of_the_same_field(name: str) -> None:
-    policy_type = "tax_benefit" if name == "changes" else "carbon_tax"
     with pytest.raises(PolicyError) as error:
-        policy_from_dict({name: 0.1}, policy_type)
+        policy_from_dict({name: 0.1}, "carbon_tax")
     assert EXAMPLES[name] in error.value.fix.en
 
-    policy = policy_from_dict({name: json.loads(EXAMPLES[name])}, policy_type)
-    if isinstance(policy, CarbonTaxParameters):
-        others: dict[str, Any] = {"rate_schedule": {2026: 44.6}, "covered_categories": ("transport_fuel",)}
-        others["redistribution_type"] = "progressive_dividend" if name == "income_weights" else ""
-        others.pop(name, None)
-        home = {"household_id": [0], "income": [3e4], "energy_transport_fuel": [1e3]}
-        simulate_household_carbon_tax(pa.table(home), replace(policy, **others), 2026)
+    policy = policy_from_dict({name: json.loads(EXAMPLES[name])}, "carbon_tax")
+    assert isinstance(policy, CarbonTaxParameters)
+    others: dict[str, Any] = {"rate_schedule": {2026: 44.6}, "covered_categories": ("transport_fuel",)}
+    others["redistribution_type"] = "progressive_dividend" if name == "income_weights" else ""
+    others.pop(name, None)
+    home = {"household_id": [0], "income": [3e4], "energy_transport_fuel": [1e3]}
+    simulate_household_carbon_tax(pa.table(home), replace(policy, **others), 2026)
+
+
+@pytest.mark.parametrize("policy_type", ["tax_benefit", "energy_voucher"])
+def test_changes_without_names_are_refused_with_an_example_of_this_policy(policy_type: str) -> None:
+    with pytest.raises(PolicyError) as error:
+        policy_from_dict({"changes": 0.1}, policy_type)
+    example = json.loads(error.value.fix.en.removeprefix("Write it as "))
+    assert policy_from_dict({"changes": example}, policy_type).changes == example  # type: ignore[attr-defined]

@@ -39,7 +39,7 @@ def _run(api: TestClient, **request: Any) -> str:
         "policy": {"rate_schedule": {"2026": 100.0, "2027": 200.0}},
         "start_year": 2026,
         "end_year": 2027,
-        "compare_with": "no_carbon_tax",
+        "compare_with": "none",
         "group_by": ["tenure"],
     }
     answer = api.post("/api/runs", json=body | request)
