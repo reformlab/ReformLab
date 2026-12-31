@@ -101,8 +101,11 @@ def test_a_shipped_template(name: str) -> None:
     "name",
     [name for name in _SHIPPED if name.startswith("carbon-tax") and "progressive" in name],
 )
-def test_a_rate_or_a_dividend_by_income_gives_a_weight_to_each_tenth(name: str) -> None:
-    assert len(load_template(name).policy.income_weights) == 10
+def test_a_rate_or_a_dividend_by_income_gives_a_value_to_each_tenth(name: str) -> None:
+    policy = load_template(name).policy
+    scales = [scale for scale in (*policy.thresholds, policy.income_weights) if scale]
+    assert scales
+    assert all(scale.keys() >= {f"decile_{tenth}" for tenth in range(1, 11)} for scale in scales)
 
 
 def test_an_unknown_name() -> None:

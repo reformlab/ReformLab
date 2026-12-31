@@ -478,10 +478,16 @@ def shared_warnings() -> list[Text]:
             "France métropolitaine seulement. Les deux-roues motorisés ne sont pas comptés.",
         ),
         Text(
-            "Tenths 9 and 10 pay 18 to 25% less here than in a published study (S12): do not conclude on "
-            "them.",
-            "Les 9e et 10e dixièmes paient ici 18 à 25 % de moins que dans une étude publiée (S12) : ne "
-            "tirez pas de conclusion à leur sujet.",
+            "Tenths 9 and 10 pay less here than in a published study (S12): do not conclude on them.",
+            "Les 9e et 10e dixièmes paient ici moins que dans une étude publiée (S12) : ne tirez pas de "
+            "conclusion à leur sujet.",
+        ),
+        Text(
+            "No public file gives both the income and the heating of a household: here, heating does not "
+            "depend directly on income. Do not conclude on the two together.",
+            "Aucun fichier public ne donne à la fois le revenu et le chauffage d'un ménage : ici, le "
+            "chauffage ne dépend pas directement du revenu. Ne tirez pas de conclusion sur les deux à la "
+            "fois.",
         ),
     ]
 

@@ -42,21 +42,16 @@ policy:
 
   exemptions: []
 
-  # Note: Progressive rate structure is defined via income_weights
-  # but applied to the tax rate rather than redistribution
-  redistribution:
-    type: ""  # No redistribution
-    income_weights:
-      # Illustrative weights, not an official or proposed scale.
-      # These weights are applied as rate multipliers for progressive taxation
-      # Effective rate = base_rate * weight
-      decile_1: 0.5     # Bottom 10% pays 50% of base rate
+  # What multiplies the rate of each tenth. Illustrative values, not an official or proposed scale.
+  thresholds:
+    - name: "progressive_rate_multipliers"
+      decile_1: 0.5     # the lowest tenth of incomes pays half of the rate
       decile_2: 0.6
       decile_3: 0.7
       decile_4: 0.8
       decile_5: 0.9
-      decile_6: 1.0     # Median pays base rate
+      decile_6: 1.0
       decile_7: 1.1
       decile_8: 1.2
       decile_9: 1.4
-      decile_10: 1.5    # Top 10% pays 150% of base rate
+      decile_10: 1.5    # the highest one pays one and a half times the rate
