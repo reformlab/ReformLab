@@ -91,8 +91,8 @@ const PAGES: Record<string, () => Promise<unknown>> = {
   },
   "the values of an aid for a purchase": async () => {
     await openApp("#policies");
-    await click("Aid for a purchase");
-    await click("Add Aid: solar panels");
+    await click("Aid or tax on a purchase");
+    await click("Add Aid or tax: solar panels");
     openAll();
   },
   "the choices of a run with an aid": async () => {

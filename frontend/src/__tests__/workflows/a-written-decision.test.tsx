@@ -94,8 +94,8 @@ describe("a decision kept in a scenario", () => {
 
 it("a copy takes the place of its original in the run, with its aid, and gives it back", async () => {
   await openApp("#policies");
-  await click("Aid for a purchase");
-  await click("Add Aid: solar panels");
+  await click("Aid or tax on a purchase");
+  await click("Add Aid or tax: solar panels");
   await click(/^Step 3/);
   const cheaper = async (value: string) => {
     await click("Copy Solar panels");
@@ -111,15 +111,15 @@ it("a copy takes the place of its original in the run, with its aid, and gives i
 
   await cheaper("8000");
   expect(main()).toHaveTextContent("It replaces “Solar panels” in this run, with its aid.");
-  expect(inRun()).toEqual({ on: [own()[0].id], aids: [["Aid: solar panels (copy)", own()[0].id, changes]] });
+  expect(inRun()).toEqual({ on: [own()[0].id], aids: [["Aid or tax: solar panels (copy)", own()[0].id, changes]] });
   expect(screen.getByRole("checkbox", { name: "Solar panels" })).not.toBeChecked();
 
   // Another copy takes the place of the first one
   await cheaper("7000");
-  expect(inRun()).toMatchObject({ on: [own()[1].id], aids: [["Aid: solar panels (copy)", own()[1].id, changes]] });
+  expect(inRun()).toMatchObject({ on: [own()[1].id], aids: [["Aid or tax: solar panels (copy)", own()[1].id, changes]] });
 
   await userEvent.click(screen.getByRole("checkbox", { name: "Solar panels" }));
-  expect(inRun()).toEqual({ on: ["solar_panels"], aids: [["Aid: solar panels", "solar_panels", changes]] });
+  expect(inRun()).toEqual({ on: ["solar_panels"], aids: [["Aid or tax: solar panels", "solar_panels", changes]] });
 });
 
 it("is deleted with its aid and its drafts, after a question that says so", async () => {
@@ -253,8 +253,8 @@ it("an aid never applies to the decision of another scenario: the run waits, and
   await click(/^Step 1/);
   await click("Open saved policies");
   await click(/^Oil aid/);
-  await screen.findByRole("article", { name: "Aid: oil heating" });
-  const why = "“Aid: oil heating” is for a decision that is not in this scenario";
+  await screen.findByRole("article", { name: "Aid or tax: oil heating" });
+  const why = "“Aid or tax: oil heating” is for a decision that is not in this scenario";
   expect(main()).toHaveTextContent(why);
   await click(/^Step 3/);
   expect(main()).toHaveTextContent(why);

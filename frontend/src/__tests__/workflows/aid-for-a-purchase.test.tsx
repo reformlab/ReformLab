@@ -17,12 +17,12 @@ import serverAnswers from "../fixtures/server-answers.json";
 import { mockRun, text } from "../mock-library";
 import { answer, button, click, openApp, sentTo } from "../open-app";
 
-const PANELS = "Aid: solar panels";
+const PANELS = "Aid or tax: solar panels";
 const type = (label: string | RegExp, value: string) => { fireEvent.change(screen.getByLabelText(label), { target: { value } }); };
 const main = () => screen.getByRole("main");
 const add = async () => {
   await openApp("#policies");
-  await click("Aid for a purchase");
+  await click("Aid or tax on a purchase");
   await click(`Add ${PANELS}`);
 };
 const chooseTypes = async () => {
@@ -106,7 +106,7 @@ it("an aid is for some households by any column of the population, said in its w
   await openApp("#population");
   await chooseTypes();
   await click(/^Step 1/);
-  await click("Aid for a purchase");
+  await click("Aid or tax on a purchase");
   await click(`Add ${PANELS}`);
   const amount = "Small installation, 3 kWp, Aid of the State";
   await userEvent.selectOptions(screen.getByLabelText(`The same for all or not: ${amount}`), "by owner or tenant");
@@ -122,7 +122,7 @@ it("an aid is for some households by any column of the population, said in its w
   await click(/^Step 1/);
   await waitFor(() => { expect(main()).toHaveTextContent("The population does not have these groups of households"); });
   await click(/^Step 3/);
-  await waitFor(() => { expect(main()).toHaveTextContent("“Aid: solar panels” depends on groups that this population does not have"); });
+  await waitFor(() => { expect(main()).toHaveTextContent("“Aid or tax: solar panels” depends on groups that this population does not have"); });
   expect(button("Run the simulation")).toBeDisabled();
 });
 
@@ -175,7 +175,7 @@ it("a user writes a decision from a copy: a value, an option and a condition, th
   expect(screen.getByRole("checkbox", { name: "Solar panels" })).not.toBeChecked();
   await click("Give an aid: Panels or balcony kit");
   type("Balcony kit, Aid of the State", "200");
-  expect(shown).toEqual([`decision-${loadScenario()!.ownDecisions[0].id}`, "Aid: panels or balcony kit"]); // on a phone, both are far down
+  expect(shown).toEqual([`decision-${loadScenario()!.ownDecisions[0].id}`, "Aid or tax: panels or balcony kit"]); // on a phone, both are far down
   await click(/^Step 3/);
   answer({ "POST /api/runs": aidAnswers["GET /api/results/run-1"] });
   await click("Run the simulation");
@@ -192,14 +192,15 @@ it("a user writes a decision from a copy: a value, an option and a condition, th
 
 it("two populations describe the same decision: the aid is for the one that says what the options cost", async () => {
   await openApp("#policies");
-  await click("Aid for a purchase");
-  await click("Add Aid: car");
+  await click("Aid or tax on a purchase");
+  await click("Add Aid or tax: car");
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   // Energy suppliers pay for a number of certificates: it is not to be typed as an aid in euros
   const card = within(screen.getByRole("region", { name: "Policies of this scenario" }));
   expect(within(card.getByRole("rowgroup", { name: "New car, electric" })).getAllByRole("textbox").map((box) => box.getAttribute("aria-label")))
     .toEqual(["New car, electric, Aid of the State, income under the ceiling", "New car, electric, Aid of the State, income above the ceiling"]);
   expect(card.getByRole("row", { name: /^Energy certificates given for a new electric car/, hidden: true })).toHaveTextContent("MWh cumac");
+  type("New car, electric, Aid of the State, income under the ceiling", "7000");
   await click(/^Step 2/);
   const deciles = within(screen.getByRole("article", { name: /by standard of living/ }));
   const why = "“Car” is not possible with this population. It does not say there what this policy changes. Possible with: French households from published tables, 2019.";
@@ -209,18 +210,23 @@ it("two populations describe the same decision: the aid is for the one that says
 
   // The other way round: the population first
   await click(/^Step 1/);
-  await click("Remove Aid: car");
+  await click("Remove Aid or tax: car");
   await click(/^Step 2/);
   await userEvent.click(within(screen.getByRole("article", { name: /by standard of living/ })).getByRole("button", { name: "Choose" }));
   await click(/^Step 1/);
-  await click("Aid for a purchase");
-  expect(main()).toHaveTextContent(why);
-  expect(button("Add Aid: car")).toBeDisabled();
+  await click("Aid or tax on a purchase");
+  await click("Add Aid or tax: car");
+  // It gives there neither a price nor an aid: a policy can still add one to each option
+  await click("Add a tax: New car, petrol or diesel");
+  type("New car, petrol or diesel, Tax added", "500");
+  await click(/^Step 3/);
+  expect(main()).not.toHaveTextContent(why);
+  expect(main()).toHaveTextContent(/New car, petrol or diesel, tax added: €500/);
 });
 
 it("step 1 opens the window to write a decision, once", async () => {
   await openApp("#policies");
-  await click("Aid for a purchase");
+  await click("Aid or tax on a purchase");
   await click("Write the decision in step 3");
   expect(await screen.findByRole("dialog")).toHaveAccessibleName("Write a decision");
   await click("Close");

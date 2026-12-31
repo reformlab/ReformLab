@@ -1,13 +1,13 @@
 {
   "portfolio_name": {
-    "en": "Aid: solar panels, €1,000",
-    "fr": "Aide : panneaux solaires, 1 000 €"
+    "en": "Aid or tax: solar panels, €1,000 of aid",
+    "fr": "Aide ou taxe : panneaux solaires, 1 000 € d'aide"
   },
   "policies": [
     {
       "name": {
-        "en": "Aid: solar panels",
-        "fr": "Aide : panneaux solaires"
+        "en": "Aid or tax: solar panels",
+        "fr": "Aide ou taxe : panneaux solaires"
       },
       "policy_type": "purchase_aid",
       "rate_schedule": {},

@@ -113,7 +113,7 @@ export function Conditions({ condition = {}, columns, own, label, empty, terms, 
         <details ref={more}>
           <summary aria-label={`${t.editor.addCondition}${t.colon}${label}`} className="w-fit cursor-pointer text-blue-700">{t.editor.addCondition}</summary>
           {addable.map((kind) => (
-            <div key={kind.title} role="group" aria-label={kind.title} className="mt-1 flex flex-wrap items-center gap-1">
+            <div key={kind.title} role={terms && "group"} aria-label={terms && kind.title} className="mt-1 flex flex-wrap items-center gap-1">
               {terms ? <span className="basis-full text-slate-600">{kind.title}</span> : null}
               {kind.columns.map(({ name, title }) => (
                 <Button key={name} size="sm" variant="outline" className="h-auto min-h-7 whitespace-normal text-left" onClick={() => { add(name, kind.given); }}>{title}</Button>

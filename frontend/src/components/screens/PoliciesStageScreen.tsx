@@ -13,7 +13,7 @@ import { PolicyCard } from "@/components/simulation/PolicyCard";
 import { Button } from "@/components/ui/button";
 import { useAppState } from "@/contexts/AppContext";
 import { both, say, t, type Written } from "@/language";
-import { decisionOf, isAid, whyNotAided, whyNotDecided, WRITE } from "@/utils/decisions";
+import { decisionOf, isAid, whyNotDecided, WRITE } from "@/utils/decisions";
 import { toastError } from "@/utils/errors";
 import { capital, isTaxReform, policiesRequest, policyFromTemplate, taxReformWith, whyNotWith, yearsOf } from "@/utils/policies";
 import { isTransfer } from "@/utils/rules";
@@ -58,7 +58,7 @@ function startsOf(templates: Template[], policies: Policy[]): Start[] {
 }
 
 export function PoliciesStageScreen() {
-  const { templates, decisions, populations, scenario, savedScenarios, changeScenario, setScenario, replace, navigateTo, detail } = useAppState();
+  const { templates, populations, scenario, savedScenarios, changeScenario, setScenario, replace, navigateTo, detail } = useAppState();
   const { policies, populationId, settings } = scenario;
   const [dialog, setDialog] = useState<"save" | "open" | null>(null);
   const [opening, setOpening] = useState(false);
@@ -81,11 +81,7 @@ export function PoliciesStageScreen() {
   const types = [...new Set(templates.map(({ type }) => type))];
   const kind = picked ?? policies.find(({ policy_type }) => types.includes(policy_type))?.policy_type ?? types[0] ?? "";
   const ofKind = templates.filter(({ type }) => type === kind);
-  const cannotBeAided = ({ decision }: Start) => (decision ? whyNotAided(decision, {}, decisions, populations) : null);
-  const all = startsOf(ofKind, policies);
-  // What can be added comes first
-  const starts = [...all.filter((start) => !cannotBeAided(start)), ...all.filter(cannotBeAided)]
-    .map((start) => ({ ...start, refused: whyNotWith(start.policy, policies, templates) }));
+  const starts = startsOf(ofKind, policies).map((start) => ({ ...start, refused: whyNotWith(start.policy, policies, templates) }));
   // Said once when it is the same for all of them
   const refused = starts.length > 0 && starts.every((start) => start.refused === starts[0].refused) ? starts[0].refused : null;
   const reform = isTaxReform(policies);
@@ -136,21 +132,20 @@ export function PoliciesStageScreen() {
             <p className="text-xs text-slate-600">{t.policies.aboutTaxReform(ofKind[0].start_year)}</p>
           ) : null}
           {refused ? <p className="text-xs text-amber-800">{refused}</p> : null}
-          {starts.map(({ refused: why, ...start }) => ({ ...start, why, noCost: cannotBeAided(start) })).map(({ name, description, policy, decision, why, noCost }) => (
+          {starts.map(({ name, description, policy, decision, refused: why }) => (
             <article key={say(name)} aria-label={say(name)} className="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
               <div className="min-w-0 flex-1 space-y-1">
                 <h3 className="text-sm font-medium text-slate-900">{say(name)}</h3>
                 <p className="text-xs text-slate-600">{say(description)}</p>
                 {[
                   why === refused ? null : why,
-                  noCost,
                   decision && whyNotDecided(decision, populationId, populations),
                 ].filter(Boolean).map((line) => <p key={line} className="text-xs text-amber-800">{line}</p>)}
               </div>
               <Button
                 size="sm"
                 variant="outline"
-                disabled={why !== null || noCost !== null}
+                disabled={why !== null}
                 aria-label={t.policies.addOne(say(name))}
                 onClick={() => { changeScenario({ policies: [...policies, policy] }); }}
               >
