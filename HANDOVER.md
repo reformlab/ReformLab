@@ -25,7 +25,7 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 10 | Chèque énergie, seul ou avec une taxe carbone | Calcul, écran et assistant écrits ; correction des plafonds à rejuger |
 | 10 bis | Un seul cadre de décision : options, barrières, préférences | Étape 1 faite ; étapes 2 et 3 corrigées, à rejuger ; écran en cours |
 | 10 ter | Fabriquer des ménages synthétiques à partir de tableaux agrégés | Étude faite ; chaîne écrite et prouvée sur l'Espagne ; France en cours |
-| 10 quater | Plusieurs graphiques clairs pour un même résultat | Sept vues écrites, à juger |
+| 10 quater | Plusieurs graphiques clairs pour un même résultat | Fait : sept vues, acceptées par le juge |
 | 10 quinquies | Serveur MCP, pour essayer beaucoup de combinaisons | Fait |
 | 11 | Aide à l'achat d'une voiture | En cours |
 | 11 bis | Malus automobile | À faire, selon les données |
@@ -337,9 +337,9 @@ Choix faits en l'absence de Lucas, à revoir s'il le souhaite :
 
 ### Lot 10 quater. Des graphiques clairs
 
-**Aujourd'hui** : un seul graphique par résultat, l'effet moyen par groupe.
+**Fait** : 8 202 valeurs recalculées par le juge, aucune différence. Jamais essayé : Firefox, Safari, un lecteur d'écran.
 
-**Fini quand** : un même résultat se lit de plusieurs façons : effet moyen en euros ou en part du revenu, gagnants et perdants, dispersion dans un groupe, évolution par année, recettes et dépenses de l'État, deux dimensions croisées. Formes : barres groupées et empilées, nuage de points (un point par ménage ou par type, taille selon le poids), distributions et déciles. Chaque vue répond à une question écrite en titre, dans les deux langues, et se télécharge en image et en CSV.
+**Demandé** : un même résultat se lit de plusieurs façons : effet moyen en euros ou en part du revenu, gagnants et perdants, dispersion dans un groupe, évolution par année, recettes et dépenses de l'État, deux dimensions croisées. Formes : barres groupées et empilées, nuage de points (un point par ménage ou par type, taille selon le poids), distributions et déciles. Chaque vue répond à une question écrite en titre, dans les deux langues, et se télécharge en image et en CSV.
 
 ### Lot 10 quinquies. Serveur MCP
 
