@@ -14,11 +14,13 @@ import {
   rangeText,
   sameSize,
   signed,
+  signedCount,
   signedTotal,
   startingPoint,
   wordsOf,
 } from "@/components/simulation/effects";
 import { Computed } from "@/components/simulation/Computed";
+import { RunChoices } from "@/components/simulation/RunChoices";
 import { RunViews } from "@/components/simulation/RunViews";
 import { FIRST_CHOICE } from "@/components/simulation/views";
 import { Button } from "@/components/ui/button";
@@ -26,7 +28,7 @@ import { Select } from "@/components/ui/select";
 import { say, t, textsOf } from "@/language";
 import { reasonOf } from "@/utils/errors";
 import { formatCount, formatRate, formatTotal } from "@/utils/formatters";
-import { kindsOf, pointText } from "@/utils/policies";
+import { kindsOf, onlyAids, pointText } from "@/utils/policies";
 import { saveCsv } from "@/utils/save-file";
 
 export interface ComparedRun {
@@ -77,8 +79,6 @@ interface Line {
 /** The types of policy that at least one of the runs has. */
 const typesOf = (runs: LoadedRun[]): string[] => [...new Set(runs.flatMap((run) => run.effects.metadata.policy_types))];
 
-const signedCount = (value: number): string => `${value > 0 ? "+" : ""}${formatCount(value)}`;
-
 /** What several runs start from, with the policies of all of them. */
 function ofAll(runs: LoadedRun[], current_law_rate: number | null): Parameters<typeof startingPoint>[0] {
   const once = (names: "policy_names" | "law_names") =>
@@ -93,6 +93,7 @@ function linesFor(runs: LoadedRun[]): Line[] {
   const { lowest, highest } = t.sorted[metadata.tenths_by];
   const reform = metadata.compared_with === "tax_law";
   const { tax, voucher } = kindsOf(typesOf(runs));
+  const aids = onlyAids(runs.map((run) => run.effects.metadata));
   const budget: Line = reform
     ? { label: t.taxReform.costOrGain, column: "cost", format: formatTotal, difference: signedTotal }
     : { label: t.effects.budget, column: "budget", format: signedTotal };
@@ -103,12 +104,15 @@ function linesFor(runs: LoadedRun[]): Line[] {
       { label: t.voucher.cost, column: "spending" as const, format: formatTotal, difference: signedTotal },
       { label: t.voucher.entitled, column: "entitled_households" as const, format: formatCount, difference: signedCount },
     ] : []),
-    { label: textsOf(metadata.unit).comparison.everyone, column: "mean_effect_d0", format: signed },
-    ...TENTHS.map((tenth): Line => ({
-      label: t.effects.oneTenth(tenth, tenth === 1 ? lowest : tenth === 10 ? highest : null),
-      column: `mean_effect_d${tenth}`,
-      format: signed,
-    })),
+    // An aid changes no income
+    ...(aids ? [] : [
+      { label: textsOf(metadata.unit).comparison.everyone, column: "mean_effect_d0" as const, format: signed },
+      ...TENTHS.map((tenth): Line => ({
+        label: t.effects.oneTenth(tenth, tenth === 1 ? lowest : tenth === 10 ? highest : null),
+        column: `mean_effect_d${tenth}`,
+        format: signed,
+      })),
+    ]),
   ];
 }
 
@@ -190,6 +194,12 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
   const brief = lines.filter(({ column }) => column === "mean_effect_d1" || column === "budget" || column === "cost").reverse();
   const figure = (run: LoadedRun, column: RangeColumn, format: Line["format"]) =>
     ({ value: valueOf(run, column, year), format, range: rangeText(rangeOf(run.sensitivity, column, year), format) });
+  const shown = {
+    runs: loaded.map(({ id, label, effects: { metadata: about } }) => ({ id, label, metadata: about })),
+    years,
+    year,
+    source: [...loaded.map(({ label, computed }) => (label.includes(computed) ? label : `${label}${t.colon}${computed}`)), "ReformLab"].join(" · "),
+  };
   /** What tells a run apart comes first: a long list shows it, and folds the values that all the runs share. */
   const ownFirst = ({ values }: LoadedRun) => {
     const [own, shared] = [false, true].map((is) => values.filter((value) => loaded.every((run) => run.values.includes(value)) === is));
@@ -253,12 +263,11 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
 
       <RunViews
         looking={looking}
-        runs={loaded.map(({ id, label, effects }) => ({ id, label, metadata: effects.metadata }))}
-        years={years}
-        year={year}
-        source={[...loaded.map(({ label, computed }) => (label.includes(computed) ? label : `${label}${t.colon}${computed}`)), "ReformLab"].join(" · ")}
+        {...shown}
         rangeOf={(id, column, one) => rangeOf(ranges[id]?.sensitivity ?? null, column, one)}
       />
+
+      {loaded.every((run) => run.effects.metadata.investment_decisions) ? <RunChoices {...shown} /> : null}
 
       <div className="flex items-center justify-between gap-3 border-t border-slate-200 pt-3">
         <h3 className="text-base font-semibold text-slate-900">{t.comparison.table}</h3>
@@ -307,6 +316,7 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
       <p className="text-xs text-slate-500">
         {[
           startingPoint(ofAll(loaded, rates[0] ?? null)),
+          ...(loaded.some((run) => Object.keys(run.effects.metadata.aid_paid_by).length > 0) ? [t.choices.notIncome] : []),
           t.comparison.ranges,
           t.sorted[sortedBy].note,
           ...loaded.flatMap((run) => (run.noRange ? [t.comparison.noRange(run.label, reasonOf(run.noRange))] : [])),

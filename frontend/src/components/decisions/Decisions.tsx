@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright 2026 Lucas Vivier
+/**
+ * In step 3, what households can decide: which decisions are turned on, who takes them, and those of the user. An aid
+ * turns its decision on, and its values are changed in step 1.
+ */
+
+import { Copy, Download, Pencil, PenLine } from "lucide-react";
+import { useState } from "react";
+
+import type { Decision, Policy } from "@/api/types";
+import { DecisionEditor } from "@/components/decisions/DecisionEditor";
+import { DecisionTable } from "@/components/decisions/DecisionTable";
+import { Parameter } from "@/components/decisions/Parameter";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { DeleteButton } from "@/components/ui/delete-button";
+import { useAppState } from "@/contexts/AppContext";
+import { say, t } from "@/language";
+import { type AidChanges, changeable, decidedIn, decisionOf, eachDecision, isAid, optionText, uncapital, whyNotDecided } from "@/utils/decisions";
+import { changesOf, policyFromTemplate } from "@/utils/policies";
+import { saveFile } from "@/utils/save-file";
+import type { Draft } from "@/utils/written-decision";
+
+export function Decisions() {
+  const { scenario, decisions, populations, changeScenario } = useAppState();
+  const { policies, populationId, settings, ownDecisions } = scenario;
+  const [writing, setWriting] = useState<{ start: { own: Draft } | { copy: Decision } | null } | null>(null);
+
+  const known = eachDecision(decisions, populationId);
+  const able = (decision: Decision) => whyNotDecided(decision, populationId, populations) === null;
+  const turnOn = (id: string, on: boolean) => {
+    changeScenario({ settings: { ...settings, decisions: on ? [...settings.decisions, id] : settings.decisions.filter((other) => other !== id) } });
+  };
+  const keep = (draft: Draft) => {
+    const others = ownDecisions.some(({ id }) => id === draft.id);
+    changeScenario({
+      ownDecisions: others ? ownDecisions.map((own) => (own.id === draft.id ? draft : own)) : [...ownDecisions, draft],
+      settings: { ...settings, decisions: [...new Set([...settings.decisions, draft.id])] },
+    });
+    setWriting(null);
+  };
+
+  return (
+    <section aria-labelledby="decisions-title" className="space-y-2">
+      <h2 id="decisions-title" className="text-sm font-semibold text-slate-700">{t.decisions.title}</h2>
+      <p className="text-xs text-slate-600">{t.decisions.intro}</p>
+      {known.length === 0 ? <p className="text-xs text-slate-600">{t.decisions.none}</p> : null}
+      <ul className="space-y-2">
+        {[...known.filter(able), ...known.filter((decision) => !able(decision))].map((decision) => (
+          <DecisionLine
+            key={decision.id}
+            decision={decision}
+            own={ownDecisions.find(({ id }) => id === decision.id) as Draft | undefined}
+            on={settings.decisions.includes(decision.id)}
+            onTurn={(on) => { turnOn(decision.id, on); }}
+            onWrite={(start) => { setWriting({ start }); }}
+            onDelete={() => {
+              changeScenario({
+                ownDecisions: ownDecisions.filter(({ id }) => id !== decision.id),
+                settings: { ...settings, decisions: settings.decisions.filter((id) => id !== decision.id) },
+              });
+            }}
+            taken={decidedIn(policies, settings.decisions).includes(decision.id)}
+            aid={policies.find((policy) => isAid(policy) && decisionOf(policy) === decision.id)}
+          />
+        ))}
+      </ul>
+      {/* One that the server no longer accepts can still be corrected */}
+      {ownDecisions.filter(({ id }) => !known.some((decision) => decision.id === id)).map((own) => (
+        <Button key={own.id} size="sm" variant="outline" onClick={() => { setWriting({ start: { own: own as Draft } }); }}><Pencil className="h-3.5 w-3.5" /> {t.decisions.edit(say(own.name))}</Button>
+      ))}
+      <Button size="sm" variant="outline" onClick={() => { setWriting({ start: null }); }}><PenLine className="h-3.5 w-3.5" /> {t.decisions.write}</Button>
+      {writing ? <DecisionEditor start={writing.start} onKeep={keep} onClose={() => { setWriting(null); }} /> : null}
+    </section>
+  );
+}
+
+interface DecisionLineProps {
+  decision: Decision;
+  /** What the user wrote, when it is theirs. */
+  own: Draft | undefined;
+  /** Whether the user turned it on, and whether it is on: an aid also does it. */
+  on: boolean;
+  taken: boolean;
+  aid: Policy | undefined;
+  onTurn: (on: boolean) => void;
+  onWrite: (start: { own: Draft } | { copy: Decision }) => void;
+  onDelete: () => void;
+}
+
+function DecisionLine({ decision, own, on, taken, aid, onTurn, onWrite, onDelete }: DecisionLineProps) {
+  const { scenario: { policies, populationId }, templates, populations, changeScenario, navigateTo } = useAppState();
+  const start = templates.find((template) => template.decision?.id === decision.id);
+  const name = say(decision.name);
+  const impossible = whyNotDecided(decision, populationId, populations);
+  const box = `decision-${decision.id}`;
+  return (
+    <li className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 text-xs">
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
+        <Checkbox id={box} className="mt-0.5" checked={taken} disabled={aid !== undefined || (impossible !== null && !on)} aria-describedby={`${box}-text`}
+          onChange={(event) => { onTurn(event.target.checked); }} />
+        <div id={`${box}-text`} className="min-w-0 flex-1 space-y-0.5 text-slate-600">
+          <label htmlFor={box} className="text-sm font-medium text-slate-900">{name}</label>
+          <p>{t.decisions.who(uncapital(say(decision.who)))}</p>
+          <p>{t.decisions.between(decision.options.map(optionText).join(" / "))}</p>
+          {impossible ? <p className="text-amber-800">{impossible}</p> : null}
+          {aid ? (
+            <p className="text-slate-900">
+              {t.decisions.byAnAid}.{" "}
+              <button type="button" className="text-blue-700 underline" onClick={() => { navigateTo("policies"); }}>{t.decisions.changeInStep1}</button>
+            </p>
+          ) : start && changeable(decision).length > 0 ? (
+            <button type="button" className="text-blue-700 underline" aria-label={t.decisions.aidIt(name)}
+              onClick={() => { changeScenario({ policies: [...policies, policyFromTemplate(start, policies)] }); navigateTo("policies"); }}>
+              {t.decisions.addAid}
+            </button>
+          ) : null}
+        </div>
+        {own ? <DeleteButton name={name} onDelete={onDelete} /> : null}
+      </div>
+      {taken && !impossible ? (
+        <>
+          <details>
+            <summary className="cursor-pointer font-medium text-slate-700">{t.decisions.costs}</summary>
+            <div className="mt-2"><DecisionTable decision={decision} changes={aid ? changesOf(aid) as AidChanges : {}} /></div>
+          </details>
+          <Values decision={decision} />
+        </>
+      ) : null}
+      <div className="flex flex-wrap gap-1">
+        {own ? <Button size="sm" variant="outline" aria-label={t.decisions.edit(name)} onClick={() => { onWrite({ own }); }}><Pencil className="h-3.5 w-3.5" /> {t.decisions.editIt}</Button> : null}
+        <Button size="sm" variant="ghost" aria-label={t.decisions.copy(name)} onClick={() => { onWrite({ copy: decision }); }}><Copy className="h-3.5 w-3.5" /> {t.decisions.copyIt}</Button>
+        <Button size="sm" variant="ghost" aria-label={t.decisions.export(name)} onClick={() => { exportDecision(decision); }}><Download className="h-3.5 w-3.5" /> {t.decisions.exportIt}</Button>
+      </div>
+    </li>
+  );
+}
+
+/** Every value behind a decision, with its source and its range, then what no value says. */
+function Values({ decision: { parameters, words, assumptions } }: { decision: Decision }) {
+  const roles = [...new Set(parameters.map(({ role }) => say(role)))];
+  return (
+    <details>
+      <summary className="cursor-pointer font-medium text-slate-700">{t.investment.values(parameters.length)}</summary>
+      {roles.map((role) => (
+        <section key={role} className="mt-2">
+          <h3 className="font-semibold text-slate-900">{role}</h3>
+          <ul>
+            {parameters.filter((parameter) => say(parameter.role) === role).map((parameter) => <Parameter key={parameter.name} parameter={parameter} words={words} />)}
+          </ul>
+        </section>
+      ))}
+      <ul className="mt-2 list-disc space-y-1 pl-4 text-slate-700">
+        {assumptions.map((assumption) => <li key={say(assumption)}>{say(assumption)}</li>)}
+      </ul>
+    </details>
+  );
+}
+
+/** The same JSON as `examples/solar_panels.json` on the server, and as the window that writes a decision reads. */
+function exportDecision({ id, written }: Decision) {
+  saveFile(new Blob([JSON.stringify(written, null, 2)], { type: "application/json" }), `${id}.json`);
+}

@@ -2,7 +2,7 @@
 // Copyright 2026 Lucas Vivier
 /** The four steps of the screen, and the scenario that they fill in. */
 
-import type { ComparisonPoint, Keep, Policy } from "@/api/types";
+import type { ComparisonPoint, Keep, Policy, WrittenDecision } from "@/api/types";
 import type { Written } from "@/language";
 
 export type StageKey = "policies" | "population" | "run" | "results";
@@ -16,8 +16,8 @@ export interface RunSettings {
   startYear: number;
   endYear: number;
   compareWith: ComparisonPoint;
-  /** Households buy cars and heating systems over the years, and the policies change what they buy. */
-  investmentDecisions: boolean;
+  /** What households decide over the years, such as buying a car, besides what an aid is for: the policies change it. */
+  decisions: string[];
   keep: Keep;
   /** Columns that group the results, when only groups are kept. */
   groupBy: string[];
@@ -38,6 +38,8 @@ export interface Scenario {
   policiesChanged: boolean;
   /** Empty until the user chooses one. */
   populationId: string;
+  /** The decisions that the user wrote, as a file holds them, turned on or not. */
+  ownDecisions: WrittenDecision[];
   settings: RunSettings;
   /** The run of this scenario as it is now: a change forgets it. */
   lastRunId: string | null;

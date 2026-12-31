@@ -2,11 +2,11 @@
 // Copyright 2026 Lucas Vivier
 /** How a scenario starts, changes, is called and is sent to the server. */
 
-import type { GroupColumnsResponse, InvestmentDecisions, Policy, PopulationLibraryItem, RunRequest, Template } from "@/api/types";
+import type { Decision, GroupColumnsResponse, Policy, PopulationLibraryItem, RunRequest, Template, WrittenDecision } from "@/api/types";
 import { example } from "@/data/example";
 import { both, say, t, type Written } from "@/language";
 import type { RunSettings, Scenario } from "@/types/workspace";
-import { whyNoInvestment } from "@/utils/investment";
+import { decidedIn, findDecision, isAid, whyNotDecided } from "@/utils/decisions";
 import {
   changesOf, fuelsOf, hasYearlyValues, isTaxReform, listText, missingRates, policiesRequest, policiesText, whyNotOn, wrongValues,
 } from "@/utils/policies";
@@ -18,7 +18,7 @@ const newSettings = (): RunSettings => ({
   startYear: 2026, // First year of the carbon taxes shipped with the server
   endYear: 2030,
   compareWith: "current_law",
-  investmentDecisions: false,
+  decisions: [],
   keep: "households",
   groupBy: [],
 });
@@ -30,6 +30,7 @@ export function newScenario(): Scenario {
     savedSet: null,
     policiesChanged: false,
     populationId: "",
+    ownDecisions: [],
     settings: newSettings(),
     lastRunId: null,
   };
@@ -51,7 +52,7 @@ const samePolicies = (a: Policy[], b: Policy[]): boolean => {
   return one === other;
 };
 
-export type ScenarioChange = Partial<Pick<Scenario, "policies" | "populationId" | "settings">>;
+export type ScenarioChange = Partial<Pick<Scenario, "policies" | "populationId" | "ownDecisions" | "settings">>;
 
 /**
  * The scenario after a change of the user: its last run no longer shows it. A name that the screen made
@@ -81,18 +82,26 @@ export function changed(scenario: Scenario, change: ScenarioChange, templates: T
 
 /** Whether two scenarios simulate the same thing. For an answer that comes late: what it is about may have changed. */
 export const sameInputs = (a: Scenario, b: Scenario): boolean =>
-  a.policies === b.policies && a.populationId === b.populationId && a.settings === b.settings;
+  a.policies === b.policies && a.populationId === b.populationId && a.ownDecisions === b.ownDecisions && a.settings === b.settings;
 
 /** The saved set that the policies come from, and whether they still are the ones of the set. */
 export const savedSetText = ({ savedSet, policiesChanged }: Scenario): string | null =>
   savedSet && (policiesChanged ? t.sets.modified(savedSet.name) : savedSet.name);
 
 /** What the screen and the results call a scenario, or empty when there is nothing to simulate. */
-export const scenarioTitle = (scenario: Scenario): string =>
-  say(scenario.name) || savedSetText(scenario) || policiesText(scenario.policies, scenario.settings);
+export function scenarioTitle(scenario: Scenario, templates: Template[]): string {
+  // The values of a reform of the income tax are too many for a title
+  const known = isTaxReform(scenario.policies) ? [] : templates.filter(({ decision }) => decision);
+  return say(scenario.name) || savedSetText(scenario) || policiesText(scenario.policies, scenario.settings, known);
+}
 
 /** The same for a run or a saved scenario, which keep it: the words of the user, or a name in both languages. */
-export const keptTitle = (scenario: Scenario): Written => both(() => scenarioTitle(scenario));
+export const keptTitle = (scenario: Scenario, templates: Template[]): Written => both(() => scenarioTitle(scenario, templates));
+
+/** The decisions of a run as the server receives them: the user's own ones in full. */
+export function decisionsRequest({ policies, ownDecisions, settings }: Scenario): (string | WrittenDecision)[] {
+  return decidedIn(policies, settings.decisions).map((id) => ownDecisions.find((own) => own.id === id) ?? id);
+}
 
 /** Where the policies are saved: in a set, with a scenario or nowhere. Opening something else then loses them. */
 export function whereSaved(scenario: Scenario, saved: Scenario[]): { text: string | null; nowhere: boolean } {
@@ -105,16 +114,16 @@ export function whereSaved(scenario: Scenario, saved: Scenario[]): { text: strin
   };
 }
 
-export function runRequest(scenario: Scenario): RunRequest {
+export function runRequest(scenario: Scenario, templates: Template[]): RunRequest {
   const { policies, populationId, settings } = scenario;
   return {
-    portfolio_name: keptTitle(scenario),
+    portfolio_name: keptTitle(scenario, templates),
     policies: policiesRequest(policies),
     start_year: settings.startYear,
     end_year: settings.endYear,
     population_id: populationId,
     compare_with: settings.compareWith,
-    investment_decisions: settings.investmentDecisions,
+    decisions: decisionsRequest(scenario),
     keep: settings.keep,
     group_by: settings.keep === "groups" ? settings.groupBy : [],
   };
@@ -122,8 +131,9 @@ export function runRequest(scenario: Scenario): RunRequest {
 
 interface Known {
   populations: PopulationLibraryItem[];
-  /** What the server says of the population, or null while it is unknown: the run then says what is wrong. */
-  investment: InvestmentDecisions | null;
+  /** What households can decide. While one is unknown, the run says what is wrong with it. */
+  decisions: Decision[];
+  /** What the server says of the population, or null while it is unknown. */
   groupColumns: GroupColumnsResponse | null;
   templates: Template[];
 }
@@ -131,7 +141,7 @@ interface Known {
 /** What the values changed by a policy lack: the server neither runs nor keeps such a policy. */
 export const whatValuesLack = (policy: Policy, templates: Template[]): string[] =>
   !hasYearlyValues(policy, templates) && Object.keys(changesOf(policy)).length === 0
-    ? [t.whyNoRun.noChange]
+    ? [isAid(policy) ? t.whyNoRun.noAid(say(policy.name)) : t.whyNoRun.noChange]
     : wrongValues(policy, templates).map(({ label }) => t.whyNoRun.wrongValue(say(label)));
 
 /** What the policies lack to be simulated. */
@@ -149,18 +159,34 @@ export const whatPoliciesLack = ({ policies, settings }: Scenario, templates: Te
 export const populationIsGone = ({ populationId }: Scenario, populations: PopulationLibraryItem[]): boolean =>
   populationId !== "" && populations.length > 0 && !populations.some(({ id }) => id === populationId);
 
-/** Why the population chosen does not suit the policies, or null. */
-export function whyNotThisPopulation({ policies, populationId }: Scenario, populations: PopulationLibraryItem[]): string | null {
+/** Why a population does not suit the policies, or an aid among them, or null. */
+export function whyNotThisPopulation(
+  policies: Policy[], populationId: string, populations: PopulationLibraryItem[], decisions: Decision[],
+): string | null {
   const population = populations.find(({ id }) => id === populationId);
-  return population ? whyNotOn(population, policies) : null;
+  if (!population) return null;
+  return whyNotOn(population, policies) ?? whyNotTaken(decidedIn(policies, []), populationId, populations, decisions);
+}
+
+/** Why households of this population cannot take one of these decisions, or null. */
+function whyNotTaken(ids: string[], populationId: string, populations: PopulationLibraryItem[], decisions: Decision[]): string | null {
+  for (const id of ids) {
+    const decision = findDecision(id, decisions, populationId);
+    const why = decision ? whyNotDecided(decision, populationId, populations) : null;
+    if (why) return why;
+  }
+  return null;
 }
 
 /** What prevents the run, and where to fix it. */
 export function whyNoRun(scenario: Scenario, known: Known): string[] {
   const { policies, populationId, settings } = scenario;
-  const { startYear, endYear, investmentDecisions, keep, groupBy } = settings;
-  const noInvestment = investmentDecisions && known.investment ? whyNoInvestment(known.investment, startYear) : null;
-  const unsuited = whyNotThisPopulation(scenario, known.populations);
+  const { startYear, endYear, compareWith, keep, groupBy } = settings;
+  const taken = decidedIn(policies, settings.decisions);
+  const late = taken.map((id) => findDecision(id, known.decisions, populationId))
+    .filter((decision) => decision && decision.first_year !== null && startYear < decision.first_year);
+  const unsuited = whyNotThisPopulation(policies, populationId, known.populations, known.decisions);
+  const undecided = unsuited ? null : whyNotTaken(taken, populationId, known.populations, known.decisions);
   const missing = keep === "groups" && known.groupColumns ? missingColumns(groupBy, known.groupColumns) : [];
   return [
     ...(policies.length === 0 ? [t.whyNoRun.noPolicy] : []),
@@ -168,9 +194,11 @@ export function whyNoRun(scenario: Scenario, known: Known): string[] {
     ...(populationId === "" ? [t.whyNoRun.noPopulation] : []),
     ...(populationIsGone(scenario, known.populations) ? [t.whyNoRun.populationGone] : []),
     ...(unsuited ? [t.whyNoRun.otherPopulation(unsuited)] : []),
+    ...(undecided ? [t.whyNoRun.turnOff(undecided)] : []),
     ...(startYear > endYear ? [t.whyNoRun.yearsReversed] : []),
     ...(endYear - startYear >= MAX_YEARS ? [t.whyNoRun.tooManyYears(MAX_YEARS)] : []),
-    ...(noInvestment ? [noInvestment] : []),
+    ...late.map((decision) => t.whyNoRun.decidedFrom(say(decision!.name), decision!.first_year!)),
+    ...(compareWith === "none" && taken.length > 0 && !policies.some(({ policy_type }) => policy_type === "carbon_tax") ? [t.whyNoRun.aidFromLaw] : []),
     ...(missing.length > 0 ? [t.whyNoRun.noColumn(missing.join(", "))] : []),
   ];
 }

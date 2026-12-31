@@ -2,7 +2,7 @@
 // Copyright 2026 Lucas Vivier
 /** The results of one run or of several: the reader chooses what to look at and by which groups. */
 
-import { type Dispatch, type SetStateAction, useEffect, useId, useState } from "react";
+import { type Dispatch, type SetStateAction, useEffect, useState } from "react";
 
 import type { AboutRun } from "@/api/types";
 import { getViews } from "@/api/views";
@@ -10,10 +10,10 @@ import { Chart } from "@/components/charts/Chart";
 import { signed } from "@/components/simulation/effects";
 import { ErrorAlert } from "@/components/simulation/ErrorAlert";
 import {
-  type Answer, chartOf, type Choice, columnOf, type Look, LOOKS, NOTHING, type RangeOf, requestOf, TENTH, YEAR,
+  type Answer, chartOf, type Choice, columnOf, type Look, LOOKS, looksOf, NOTHING, type RangeOf, requestOf, TENTH, YEAR,
 } from "@/components/simulation/views";
+import { Choose, CHOICES } from "@/components/ui/choose";
 import { Safe } from "@/components/ui/safe";
-import { Select } from "@/components/ui/select";
 import { say, t, textsOf } from "@/language";
 import { describeError } from "@/utils/errors";
 
@@ -43,16 +43,16 @@ export function RunViews({ runs, looking: [chosen, setChosen], years, year, rang
   const [problem, setProblem] = useState<Error | null>(null);
   const [waiting, setWaiting] = useState(true);
 
-  const { look } = chosen;
-  const { groups } = LOOKS[look];
   const [{ metadata }] = runs;
+  const looks = looksOf(runs.map((run) => run.metadata));
+  const look = looks.includes(chosen.look) ? chosen.look : looks[0];
   const columns = metadata.group_columns
     .filter(({ name }) => runs.every((run) => run.metadata.group_columns.some((column) => column.name === name)))
     .map(({ name }) => columnOf(name, metadata));
   const firstGroups = [columnOf(TENTH, metadata), ...(years.length > 1 ? [columnOf(YEAR, metadata)] : []), ...columns];
   // Another run may not have the column of the last one
   const by = firstGroups.some(({ key }) => key === chosen.by) ? chosen.by : TENTH;
-  const others = groups === 2 ? firstGroups.filter(({ key }) => key !== by) : columns;
+  const others = LOOKS[look].by ? firstGroups.filter(({ key }) => key !== by) : columns;
   const then = others.some(({ key }) => key === chosen.then) ? chosen.then : NOTHING;
   const choice: Choice = { look, by, then, year };
 
@@ -83,14 +83,14 @@ export function RunViews({ runs, looking: [chosen, setChosen], years, year, rang
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 sm:flex sm:gap-3">
+      <div className={CHOICES}>
         <Choose label={t.views.look} value={look} onChange={(next) => { setChosen({ ...chosen, look: next as Look }); }}
-          options={(Object.keys(LOOKS) as Look[]).map((key) => ({ key, name: t.views.looks[key] }))} />
-        {groups === 2 ? (
+          options={looks.map((key) => ({ key, name: t.views.looks[key] }))} />
+        {LOOKS[look].by ? (
           <Choose label={t.effects.by} value={by} options={firstGroups} onChange={(next) => { setChosen({ ...chosen, by: next }); }} />
         ) : null}
-        {groups > 0 && others.length > 0 ? (
-          <Choose label={groups === 2 ? t.views.then : t.views.colour} value={then} onChange={(next) => { setChosen({ ...chosen, then: next }); }}
+        {LOOKS[look].then && others.length > 0 ? (
+          <Choose label={LOOKS[look].by ? t.views.then : t.views.colour} value={then} onChange={(next) => { setChosen({ ...chosen, then: next }); }}
             options={[{ key: NOTHING, name: t.views.nothing }, ...others]} />
         ) : null}
       </div>
@@ -128,20 +128,3 @@ const Drawn = ({ choice, answers, rangeOf, source }: { choice: Choice; answers: 
       ))}
     </>
   );
-
-function Choose({ label, value, options, onChange }: {
-  label: string;
-  value: string;
-  options: { key: string; name: string }[];
-  onChange: (value: string) => void;
-}) {
-  const id = useId();
-  return (
-    <div className="contents sm:flex sm:min-w-0 sm:max-w-72 sm:flex-1 sm:items-center sm:gap-2">
-      <label htmlFor={id} className="shrink-0 text-xs text-slate-500">{label}</label>
-      <Select id={id} className="min-w-0 px-1" value={value} onChange={(event) => { onChange(event.target.value); }}>
-        {options.map(({ key, name }) => <option key={key} value={key}>{name}</option>)}
-      </Select>
-    </div>
-  );
-}

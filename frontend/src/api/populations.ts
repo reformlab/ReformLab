@@ -5,7 +5,6 @@
 import { apiFetch } from "./client";
 import type {
   CountOf,
-  InvestmentDecisions,
   PopulationCrosstabResponse,
   PopulationDetail,
   PopulationLibraryItem,
@@ -40,11 +39,6 @@ export async function getPopulationPreview(id: string): Promise<PopulationPrevie
 /** Get per-column profile statistics for a population. */
 export async function getPopulationProfile(id: string): Promise<PopulationProfileResponse> {
   return apiFetch<PopulationProfileResponse>(`/api/populations/${id}/profile`);
-}
-
-/** Say whether households of a population can buy cars and heating systems, and with which values. */
-export async function getInvestmentDecisions(id: string): Promise<InvestmentDecisions> {
-  return apiFetch<InvestmentDecisions>(`/api/populations/${id}/investment-decisions`);
 }
 
 /** Get cross-tabulation of two columns for a population. */
