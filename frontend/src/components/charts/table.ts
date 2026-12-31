@@ -5,8 +5,6 @@
  * The figures come from the server. A chart, its table and its files show the same lines.
  */
 
-import { escapeCsvField } from "@/utils/save-file";
-
 export type Value = string | number | boolean | null;
 export type Line = Record<string, Value>;
 
@@ -26,7 +24,7 @@ export interface Color {
 const dark = (name: string): Color => ({ fill: `var(--chart-${name})`, ink: "white" });
 const light = (name: string): Color => ({ fill: `var(--chart-${name})`, ink: "#0f172a" });
 
-/** For groups without any order of their own. Always given in this order. */
+/** For groups without any order of their own. Always given in this order: a colour-blind reader tells any two of them apart. */
 export const COLORS = [dark("1"), light("2"), dark("3"), light("4"), dark("5")];
 /** For numbers: the higher, the darker. */
 const SHADES = [light("first"), light("second"), dark("third"), dark("fourth"), dark("last")];
@@ -50,7 +48,7 @@ export interface Parts extends Column {
 
 /** An amount that bars measure. */
 export type Measure = Column & Partial<Part> & {
-  /** Both ends of its range, when it has one. */
+  /** Both ends of its range, when it has one. Not drawn on bars that are on each other. */
   range?: [low: Column, high: Column];
   /** How the axis writes round amounts. Default: as the others. */
   tick?: (value: number) => string;
@@ -108,19 +106,36 @@ export function linesOf(data: Record<string, Value[]>): Line[] {
 /** The different values of a column, in the order of the lines. */
 export const valuesOf = (lines: Line[], key: string): Value[] => [...new Set(lines.map((line) => line[key]))];
 
-/** An axis that holds all the values, and zero, with a mark at each round amount. */
+/** The smallest amount, 1, 10, 100, 0.1..., that this text tells from zero: 1 for whole euros. */
+const smallestOf = (text: (value: number) => string) =>
+  Array.from({ length: 24 }, (_, i) => 10 ** (i - 9)).find((amount) => text(amount) !== text(0)) ?? 1;
+
+/**
+ * An axis that holds all the values, and zero, with a mark at each round amount.
+ * Marks that `text` would write alike say nothing: the axis is longer than that, and tiny amounts look tiny.
+ */
 export function scaleOf(
-  values: number[], about = 5, withoutZero = false,
+  values: number[], text: (value: number) => string, about = 5, withoutZero = false,
 ): { domain: [low: number, high: number]; ticks: number[] } {
   const start = (withoutZero && values[0]) || 0;
-  const low = values.reduce((least, value) => Math.min(least, value), start);
-  const high = values.reduce((most, value) => Math.max(most, value), start);
-  if (low === high) return { domain: [0, 1], ticks: [0] };
+  let low = values.reduce((least, value) => Math.min(least, value), start);
+  let high = values.reduce((most, value) => Math.max(most, value), start);
+  const shortest = about * smallestOf(text);
+  if (high - low < shortest) {
+    if (low < 0 && high === 0) low = -shortest;
+    else high = low + shortest;
+  }
   const rough = (high - low) / about;
   const size = 10 ** Math.floor(Math.log10(rough));
-  const step = [1, 2, 5, 10].map((times) => times * size).find((one) => one >= rough * (1 - 1e-9))!;
-  const [first, last] = [Math.ceil(low / step - 1e-6), Math.floor(high / step + 1e-6)];
-  return { domain: [low, high], ticks: Array.from({ length: last - first + 1 }, (_, i) => (first + i) * step) };
+  const marksOf = (step: number) => {
+    const [first, last] = [Math.ceil(low / step - 1e-6), Math.floor(high / step + 1e-6)];
+    return Array.from({ length: last - first + 1 }, (_, i) => (first + i) * step);
+  };
+  const steps = [0.5, 1, 2, 5, 10].map((times) => times * size);
+  const chosen = steps.findIndex((step) => step >= rough * (1 - 1e-9));
+  // One mark alone gives no measure
+  const [ticks, closer] = [marksOf(steps[chosen]), marksOf(steps[Math.max(0, chosen - 1)])];
+  return { domain: [low, high], ticks: ticks.length > 1 ? ticks : closer };
 }
 
 /** Cut a text in lines of at most so many letters, between words. */
@@ -132,18 +147,22 @@ export function wrap(text: string, letters: number): string[] {
   }, []);
 }
 
-/** A colour for each value of a column: shades for numbers, which have an order, and different colours for words. */
-export function partsOf(column: Column, lines: Line[], others?: Value): Parts {
-  const values = valuesOf(lines, column.key).sort((a, b) =>
-    (a === others ? 1 : b === others ? -1 : typeof a === "number" && typeof b === "number" ? a - b : 0));
-  const shades = values.length > 1 && values.every((value) => typeof value === "number");
+/**
+ * A colour for each value of a column: shades for numbers, which have an order, and different colours for words.
+ * `coloured` are the values that have one, in order, even when some are not in these lines: each keeps its own from
+ * a chart to the next. The others, such as those put together, are grey and come last.
+ */
+export function partsOf(column: Column, lines: Line[], coloured = valuesOf(lines, column.key)): Parts {
+  const values = valuesOf(lines, column.key);
+  const known = [...coloured].sort((a, b) => (typeof a === "number" && typeof b === "number" ? a - b : 0));
+  const shades = known.length > 1 && known.every((value) => typeof value === "number");
+  const colorOf = (i: number) => (shades ? SHADES[Math.round((i * (SHADES.length - 1)) / (known.length - 1))] : COLORS[i]) ?? OTHERS;
   return {
     ...column,
-    values: values.map((value, i) => ({
-      value,
-      name: column.text(value),
-      color: value === others ? OTHERS : shades ? SHADES[Math.round((i * (SHADES.length - 1)) / (values.length - 1))] : COLORS[i] ?? OTHERS,
-    })),
+    values: [
+      ...known.flatMap((value, i) => (values.includes(value) ? [{ value, name: column.text(value), color: colorOf(i) }] : [])),
+      ...values.filter((value) => !known.includes(value)).map((value) => ({ value, name: column.text(value), color: OTHERS })),
+    ],
   };
 }
 
@@ -167,10 +186,4 @@ export function legendOf(drawing: Drawing, lines: Line[]): Part[] {
   if (!drawing.parts) return measures.map(({ name, color }, i) => ({ name, color: color ?? COLORS[i] }));
   // With both, the colours are for the parts, and the measures are told apart by being pale or not
   return [...drawing.parts.values, ...measures.map(({ name, pale }) => ({ name, pale, color: OTHERS }))];
-}
-
-/** The table as the server gave it: the names of the columns are for programs. */
-export function csvOf(lines: Line[]): string {
-  const names = Object.keys(lines[0] ?? {});
-  return [names, ...lines.map((line) => names.map((name) => line[name]))].map((cells) => cells.map(escapeCsvField).join(",")).join("\n");
 }

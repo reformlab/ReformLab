@@ -5,10 +5,10 @@
   "classes": {
     "aid_income": [
       {
-        "name": "under the ceiling",
+        "name": "under_ceiling",
         "who": {"tax_income_per_part": {"at_most": {"value": "aid_ceiling", "of": "income_ratio"}}}
       },
-      {"name": "above the ceiling"}
+      {"name": "above_ceiling"}
     ]
   },
   "ways": [
@@ -254,7 +254,7 @@
       },
       "unit": {"en": "EUR, by income", "fr": "euros, selon le revenu"},
       "by": "aid_income",
-      "value": {"under the ceiling": 0, "above the ceiling": 0},
+      "value": {"under_ceiling": 0, "above_ceiling": 0},
       "source": {
         "en": "None: the aid of energy suppliers replaced it on 1 July 2025, SDES, https://www.statistiques.developpement-durable.gouv.fr/media/9057/download?inline",
         "fr": "Aucune : celle des fournisseurs d'énergie l'a remplacée le 1er juillet 2025, SDES, https://www.statistiques.developpement-durable.gouv.fr/media/9057/download?inline"
@@ -302,14 +302,14 @@
       },
       "unit": {"en": "EUR per MWh cumac, by income", "fr": "euros par MWh cumac, selon le revenu"},
       "by": "aid_income",
-      "value": {"under the ceiling": 13, "above the ceiling": 8},
+      "value": {"under_ceiling": 13, "above_ceiling": 8},
       "source": {
         "en": "Ministry, press release of 26 November 2025, https://www.ecologie.gouv.fr/presse/bonus-ecologique-gouvernement-poursuit-soutien-lachat-voitures-particulieres-100-electriques",
         "fr": "Ministère, communiqué du 26 novembre 2025, https://www.ecologie.gouv.fr/presse/bonus-ecologique-gouvernement-poursuit-soutien-lachat-voitures-particulieres-100-electriques"
       },
       "assumption": {
-        "en": "No rule fixes the aid: each supplier chooses it. With these prices it is 5,745 EUR under the ceiling and 3,535 EUR above. The lowest value is 30% less: at the end of October 2026 suppliers had paid 816 million EUR for certificates worth about 1,170 at these prices, https://www.ecologie.gouv.fr/sites/default/files/documents/2026-11%20lettre%20d%27infos%20CEE%20vf.pdf, page 8, a part of them being paid later.",
-        "fr": "Aucune règle ne fixe l'aide : chaque fournisseur la choisit. Avec ces prix, elle est de 5 745 € sous le plafond et de 3 535 € au-dessus. La valeur la plus basse est inférieure de 30 % : fin octobre 2026, les fournisseurs avaient versé 816 millions d'euros pour des certificats qui en valent environ 1 170 à ces prix, https://www.ecologie.gouv.fr/sites/default/files/documents/2026-11%20lettre%20d%27infos%20CEE%20vf.pdf, page 8, une partie étant versée plus tard."
+        "en": "No rule fixes the aid: each supplier chooses it. With these prices it is 5,745 EUR under the ceiling and 3,535 EUR above. The lowest value is 30% less: at the end of October 2026 suppliers had paid 816 million EUR for certificates worth about 1,170 at these prices, https://www.ecologie.gouv.fr/sites/default/files/documents/2026-11%20lettre%20d%27infos%20CEE%20vf.pdf, page 8, a part of them being paid later. The price is 13 months old. The highest value is the market price of October 2026 for 2027, 17.06 and 8.92.",
+        "fr": "Aucune règle ne fixe l'aide : chaque fournisseur la choisit. Avec ces prix, elle est de 5 745 € sous le plafond et de 3 535 € au-dessus. La valeur la plus basse est inférieure de 30 % : fin octobre 2026, les fournisseurs avaient versé 816 millions d'euros pour des certificats qui en valent environ 1 170 à ces prix, https://www.ecologie.gouv.fr/sites/default/files/documents/2026-11%20lettre%20d%27infos%20CEE%20vf.pdf, page 8, une partie étant versée plus tard. Ce prix a 13 mois. La valeur la plus haute est le prix de marché d'octobre 2026 pour 2027, 17,06 et 8,92."
       }
     },
     {
@@ -599,7 +599,7 @@
         "en": "Ministry, letter on certificates, November 2026, page 8, https://www.ecologie.gouv.fr/sites/default/files/documents/2026-11%20lettre%20d%27infos%20CEE%20vf.pdf: our calculation",
         "fr": "Ministère, lettre d'information CEE, novembre 2026, page 8, https://www.ecologie.gouv.fr/sites/default/files/documents/2026-11%20lettre%20d%27infos%20CEE%20vf.pdf : notre calcul"
       },
-      "set": {"certificate_price": {"under the ceiling": 9.1, "above the ceiling": 5.6}}
+      "set": {"certificate_price": {"under_ceiling": 9.1, "above_ceiling": 5.6}}
     },
     {
       "name": "aid_at_market_price",
@@ -611,7 +611,7 @@
         "en": "Ministry, note of 13 November 2026, https://www.ecologie.gouv.fr/sites/default/files/documents/2026-11-13%20Flash%20Info%20Indices%20de%20prix%20%C3%A0%20terme.pdf: certificates traded in October 2026, to be delivered in 2027",
         "fr": "Ministère, note du 13 novembre 2026, https://www.ecologie.gouv.fr/sites/default/files/documents/2026-11-13%20Flash%20Info%20Indices%20de%20prix%20%C3%A0%20terme.pdf : certificats échangés en octobre 2026, à livrer en 2027"
       },
-      "set": {"certificate_price": {"under the ceiling": 17.06, "above the ceiling": 8.92}}
+      "set": {"certificate_price": {"under_ceiling": 17.06, "above_ceiling": 8.92}}
     },
     {
       "name": "aid_every_car",
@@ -701,7 +701,7 @@
     }
   ],
   "words": {
-    "under the ceiling": {"en": "income under the ceiling", "fr": "revenu sous le plafond"},
-    "above the ceiling": {"en": "income above the ceiling", "fr": "revenu au-dessus du plafond"}
+    "under_ceiling": {"en": "income under the ceiling", "fr": "revenu sous le plafond"},
+    "above_ceiling": {"en": "income above the ceiling", "fr": "revenu au-dessus du plafond"}
   }
 }

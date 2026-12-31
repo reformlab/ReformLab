@@ -8,7 +8,7 @@
 |---|---|
 | Voitures neuves par CO2 **et** masse (malus) | **Toujours rien.** Le site de l'EEA est en panne, sans copie officielle trouvée. Le malus attend |
 | Loyers | **Trouvé** : privé par commune, social par commune, loyers observés dans 59 agglomérations, bénéficiaires et montants d'aides par zone |
-| MaPrimeRénov' 2024 | **Trouvé** : barème complet. L'aide par geste a pris fin le 10 décembre 2026 |
+| MaPrimeRénov' 2024 | **Trouvé** : barème complet. **23 à 30 %** des gestes de 2024 existent encore en 2026 |
 | RSA, prime d'activité, familles, logement en 2026 | **Trouvé, et déjà dans OpenFisca-France 177.1.10**, la version du projet |
 | Droit de réutiliser l'INSEE | **Oui**, Licence Ouverte 2.0. Une réserve sur la copie de data.gouv.fr |
 
@@ -40,9 +40,7 @@ Juin 2026, aides au logement : zone 1, 998 175 foyers ; zone 2 (et outre-mer), 2
 
 **Conseil pour le lot 15** : social = RPLS 2019 par département ; privé = carte de 2018 par commune, ramenée au niveau du parc avec les observatoires. Ce dernier rapport sera une hypothèse, avec sa fourchette.
 
-## 3. MaPrimeRénov' par geste : 2024 contre septembre 2026
-
-**Ces aides ont pris fin le 10 décembre 2026** : voir [`lot-10.md`](../lot-10.md), 5.10. Cette partie garde les deux derniers barèmes.
+## 3. MaPrimeRénov' par geste : 2024 contre 2026
 
 Guide de l'Anah de février 2024, sur le site de la préfecture du Cantal, `359e64f0b862` (62 p.). Guide de septembre 2026, anah.gouv.fr, `7cc1eb26dd88` (65 p.). Licences non lues. L'arrêté lui-même : non ouvert, Légifrance refuse.
 
@@ -63,13 +61,13 @@ Primes en €, ménages très modestes / modestes / intermédiaires ; rien pour 
 
 Plafonds de revenu, une personne hors Île-de-France : 17 009 / 21 805 / 30 549 € en 2024 ; 17 363 / 22 259 / 31 185 € en 2026.
 
-**Ce qui restait en septembre 2026 des dossiers de 2024** (SDES `media/9635`, `a353664065e2`, tableaux 2 et 7 ; dossiers soldés, hors rénovation d'ampleur, France hors outre-mer) :
+**Ce qui reste des dossiers de 2024** (SDES `media/9635`, `a353664065e2`, tableaux 2 et 7 ; dossiers soldés, hors rénovation d'ampleur, France hors outre-mer) :
 
 - Pompes à chaleur : 66 600 gestes sur 295 500, soit **22,5 %**. Avec toute la ligne « Autres » (22 100), où se cachent réseau, cuve et audit : **30,0 % au plus**.
 - En argent : **32 %** des aides (247 sur 774 M€) et 34 % des travaux. Mes calculs : nombre × moyenne arrondie.
 - C'est un maximum pour les pompes air/eau : je n'ai pas trouvé combien de celles de 2024 étaient hybrides.
 
-**Conséquence pour le lot 12** : la comparaison avec 2024 se fait avec le barème de 2024, geste par geste. La règle d'aujourd'hui, elle, ne compte plus que des certificats.
+**Conséquence pour le lot 12** : la comparaison avec 2024 se fait avec le barème de 2024, geste par geste. La réforme simulée part de celui de 2026, où deux gestes font presque tout.
 
 ## 4. Prestations votées pour 2026, et 2027
 

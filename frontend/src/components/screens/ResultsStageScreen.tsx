@@ -13,7 +13,7 @@ import { RunsList } from "@/components/simulation/RunsList";
 import { Button } from "@/components/ui/button";
 import { Safe } from "@/components/ui/safe";
 import { useAppState } from "@/contexts/AppContext";
-import { t } from "@/language";
+import { say, t } from "@/language";
 import { aboutRun, computedText, computedValues, distinctTitles, runTitle, underTitle } from "@/utils/runs";
 
 export function ResultsStageScreen() {
@@ -36,10 +36,12 @@ export function ResultsStageScreen() {
             <p className="text-xs text-slate-600">{aboutRun(run)}</p>
           </div>
           <ExampleNote name={runTitle(run)} />
-          {run.status !== "completed" ? (
+          {run.problem ? (
+            <p className="text-sm text-slate-700">{say(run.problem)}.</p>
+          ) : run.status !== "completed" ? (
             <p className="text-sm text-slate-700">{t.results.notFinished}</p>
           ) : run.data_available ? (
-            <Safe of={run.run_id}>
+            <Safe>
               <RunEffects
                 runId={run.run_id}
                 policies={run.policies}
@@ -50,7 +52,7 @@ export function ResultsStageScreen() {
           ) : (
             <p className="text-sm text-slate-700">{t.results.gone}</p>
           )}
-          <RunDetails key={run.run_id} run={run} />
+          {run.problem ? null : <RunDetails key={run.run_id} run={run} />}
         </>
       ) : (
         <div className="space-y-3">
@@ -64,7 +66,7 @@ export function ResultsStageScreen() {
 
       <RunsList shownId={run?.run_id ?? null} compared={comparedIds} onCompare={setComparedIds} />
       {compared.length > 1 ? (
-        <Safe of={comparedIds.join(" ")}>
+        <Safe>
           <RunsCompared
             runs={compared.map((one, i) => ({
               id: one.run_id, label: titles[i], computed: computedText(one, templates), values: computedValues(one, templates),

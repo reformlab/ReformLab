@@ -348,14 +348,14 @@ def with_the_voucher(
     recipe: Recipe,
     variants: Sequence[Mapping[str, Any]],
     make: Callable[[Choices], pa.Table],
-    describe: Callable[[pa.Table], tuple[Step, Sequence[Check], Sequence[Text]]],
+    describe: Callable[[pa.Table], tuple[Step, Sequence[Check], Sequence[Text], Text]],
     not_by: Sequence[str] = (),
 ) -> pa.Table:
     """Write a population with the columns of the energy voucher, its range and its recipe.
 
     ``recipe`` and ``variants`` are those of the population without them. ``make`` adds the columns, and
-    ``describe`` says how, what the checks give, and what to know. ``not_by`` names the columns that say
-    nothing about who is entitled to the voucher.
+    ``describe`` says how, what the checks give, what to know, and what a move of a ceiling is worth.
+    ``not_by`` names the columns that say nothing about who is entitled to the voucher.
     """
     folder.mkdir(parents=True, exist_ok=True)
     split = make(Choices())
@@ -374,7 +374,7 @@ def with_the_voucher(
             ),
         ],
     )
-    step, checks, warnings = describe(split)
+    step, checks, warnings, precision = describe(split)
     again = Step(
         Text("Make the population again for the range", "Population refaite pour la fourchette"),
         Text(
@@ -389,8 +389,8 @@ def with_the_voucher(
         steps=[*recipe.steps, *_homes_steps(), step, _by_part(table), again],
         assumptions=[*recipe.assumptions, *ASSUMPTIONS],
         checks=[*recipe.checks, *checks],
-        warnings=[*recipe.warnings, *warnings],
-        energy_voucher={"highest_ceiling": HIGHEST_CEILING, "not_by": [*not_by]},
+        warnings=[*recipe.warnings, *warnings, precision],
+        energy_voucher={"highest_ceiling": HIGHEST_CEILING, "not_by": [*not_by], "precision": precision},
     )
     write_recipe(folder, complete, DATA_FILE)
     return table
@@ -595,6 +595,7 @@ def checks_with_published_figures(households: pa.Table) -> list[Check]:
                 float(published[key]["tolerance"]),
                 explanation,
                 POLICY,
+                ours=source == mainland,
             )
             for key, (name, unit, source, explanation) in campaign.items()
         ),
@@ -623,6 +624,7 @@ def checks_with_published_figures(households: pa.Table) -> list[Check]:
             ),
             float(published["households"]["tolerance"]),
             policy=POLICY,
+            ours=True,
         ),
         Check(
             Text(
@@ -643,5 +645,6 @@ def checks_with_published_figures(households: pa.Table) -> list[Check]:
                 "d'occupation et l'âge. La tolérance est de 3 points.",
             ),
             POLICY,
+            ours=True,
         ),
     ]

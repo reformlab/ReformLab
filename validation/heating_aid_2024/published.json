@@ -39,10 +39,6 @@
     "value": 66600,
     "source": "SDES, L'aide à la rénovation énergétique MaPrimeRénov' en 2024, https://www.statistiques.developpement-durable.gouv.fr/media/9635/download?inline, sheet Tableau 2. The amounts for an air to water heat pump are the same in the guides of April 2022 and February 2024: the scale does not explain that half of the files are gone"
   },
-  "suppliers_in_2022": {
-    "value": {"very modest": 4360, "modest": 4360, "intermediate": 2730, "higher": 2730},
-    "source": "Ministry in charge of energy, guide MaPrimeRénov', April 2022, https://www.ecologie.gouv.fr/sites/default/files/Guide%20MaPrimeR%C3%A9nov%27%20(Avril%202022).pdf: premium of energy suppliers for an air to water heat pump, the example of the guide. An input of heat_pumps_a_year and files_by_tenth, not a figure to find"
-  },
   "scale_of_2024": {
     "source": "Anah, Les aides financières en 2024, February 2024, https://www.cantal.gouv.fr/sites/default/files/contenu/telechargement/17405/140366/file/202402_Guide_des_aides.pdf. Amounts until 31 March 2024: we assume that the files paid in 2024 were lodged before. From April the amounts for wood are 25 to 33 % lower",
     "works": {

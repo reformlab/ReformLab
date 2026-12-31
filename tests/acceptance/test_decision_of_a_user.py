@@ -89,14 +89,21 @@ def _choices(api: TestClient, run_id: str, decision: str, year: int = 2026, **mo
 
 
 def _tax(rate: float, years: tuple[int, int]) -> dict[str, Any]:
+    fuels = ["transport_fuel", "heating_fuel", "natural_gas"]
     rates = {str(year): rate for year in range(years[0], years[1] + 1)}
-    return {"template_name": "carbon-tax-flat-no-redistribution", "policy": {"rate_schedule": rates}}
+    return {"name": "Tax", "policy_type": "carbon_tax", "rate_schedule": rates, "covered_categories": fuels}
+
+
+def _aid(decision: str, **changes: Any) -> dict[str, Any]:
+    """The policy that changes some values of a decision, such as an aid."""
+    extra = {"decision": decision, "changes": changes}
+    return {"name": f"Aid for {decision}", "policy_type": "purchase_aid", "extra_params": extra}
 
 
 def test_an_aid_for_solar_panels_moves_the_choice_of_two_houses(api: TestClient) -> None:
     """Without another policy: 1,000 euros for the small installation, and 2,000 for the large one."""
-    aid = {"solar_panels": {"small_aid": 1000, "large_aid": 2000}}
-    run_id = _run(api, _HOMES, decisions=[_solar_panels()], decision_changes=aid)
+    policy = _aid("solar_panels", small_aid=1000, large_aid=2000)
+    run_id = _run(api, _HOMES, decisions=[_solar_panels()], policies=[policy])
     chosen = _choices(api, run_id, "solar_panels")
     options = ("nothing", "small", "large")
 
@@ -140,7 +147,7 @@ def test_an_aid_for_solar_panels_moves_the_choice_of_two_houses(api: TestClient)
         (-effects["aid_cost_highest"], -effects["aid_cost_lowest"])
     )
     drawn = api.post("/api/views", json={"run_id": run_id, "view": "budget"}).json()["data"]
-    assert (drawn["aid"][0], drawn["change"][0]) == pytest.approx((cost, -cost))
+    assert (drawn["aid"][0], drawn["change"][0]) == pytest.approx((-cost, -cost))
     assert effects["mean_effect"] == 0
     about = api.post("/api/indicators/choices", json={"run_id": run_id}).json()["metadata"]
     aid = about["aid"][0]
@@ -171,7 +178,7 @@ def test_a_choice_of_those_who_took_the_one_before_it(api: TestClient) -> None:
             *(_value("price", 6000, "EUR", "cost"), _value("aid", 0, "EUR", "cost")),
         ],
     }
-    more = {"decisions": [_solar_panels(), battery], "decision_changes": {"battery": {"aid": 1000}}}
+    more = {"decisions": [_solar_panels(), battery], "policies": [_aid("battery", aid=1000)]}
     run_id = _run(api, _HOMES, **more)
 
     after = 0.1 * exp(0.2) / (0.9 + 0.1 * exp(0.2))
@@ -194,10 +201,9 @@ def test_a_choice_of_those_who_took_the_one_before_it(api: TestClient) -> None:
 
 def test_the_aid_and_the_tax_add_up_in_the_budget(api: TestClient) -> None:
     """Solar panels change no fuel that is taxed."""
-    aid = {"decision_changes": {"solar_panels": {"small_aid": 1000}}}
-    tax = _tax(100, (2026, 2027))
-    alone = _rows(api, "effects", _run(api, _HOMES, **tax))
-    both = _rows(api, "effects", _run(api, _HOMES, **tax, **aid, decisions=[_solar_panels()]))
+    tax, aid = _tax(100, (2026, 2027)), _aid("solar_panels", small_aid=1000)
+    alone = _rows(api, "effects", _run(api, _HOMES, policies=[tax]))
+    both = _rows(api, "effects", _run(api, _HOMES, policies=[tax, aid], decisions=[_solar_panels()]))
     for without, with_aid in zip(alone, both, strict=True):
         assert with_aid["budget"] == pytest.approx(without["budget"] - with_aid["aid_cost"])
         assert with_aid["aid_cost"] > with_aid["aid_windfall"] > 0
@@ -218,16 +224,16 @@ def test_nobody_burns_less_than_nothing(api: TestClient) -> None:
 
 def test_a_mistake_of_the_policy_is_not_blamed_on_a_variant(api: TestClient) -> None:
     for aid, why in {-500: "'aid' is -500", 9500: "is 9,500 EUR, more than its price, 9,000 EUR"}.items():
-        change = {"solar_panels": {"small_aid": aid}}
-        problem = _post(api, _HOMES, decisions=[_solar_panels()], decision_changes=change).json()
+        policies = [_aid("solar_panels", small_aid=aid)]
+        problem = _post(api, _HOMES, decisions=[_solar_panels()], policies=policies).json()
         assert problem["what"]["en"] == "The decision 'Solar panels' cannot be used"
         assert why in problem["why"]["en"]
 
 
 def test_a_choice_that_depends_on_the_car_bought_before_it(api: TestClient) -> None:
     """The charging point comes after the car of the population: those who buy one in the year choose too."""
-    more = {"investment_decisions": True, "decisions": [_charger()]}
-    run_id = _run(api, _TENTHS, decision_changes={"charger": {"aid": 500}}, **more)
+    more = {"decisions": ["car", "heating", _charger()]}
+    run_id = _run(api, _TENTHS, policies=[_aid("charger", aid=500)], **more)
 
     values = {v["name"]: v["value"] for v in json.loads(_CARS.read_text(encoding="utf-8"))["values"]}
     owned = next(r for r in _rows(api, "investment", run_id) if r["equipment"] == "electric_cars")
@@ -249,16 +255,16 @@ def test_a_choice_that_depends_on_the_car_bought_before_it(api: TestClient) -> N
 def test_the_effect_is_the_one_without_reaction_plus_the_reaction(api: TestClient) -> None:
     """From 44.6 to 100 euros a tonne, without redistribution."""
     years = (2026, 2030)
-    more = {"investment_decisions": True, "decisions": [_charger()]}
-    run_id = _run(api, _TENTHS, years, **_tax(100, years), **more)
-    by_group = _run(api, _TENTHS, years, **_tax(100, years), **more, keep="groups")
+    more = {"decisions": ["car", "heating", _charger()]}
+    run_id = _run(api, _TENTHS, years, policies=[_tax(100, years)], **more)
+    by_group = _run(api, _TENTHS, years, policies=[_tax(100, years)], **more, keep="groups")
     effects = _rows(api, "effects", run_id)
     for saved, again in zip(effects, _rows(api, "effects", by_group), strict=True):
         assert again == pytest.approx(saved)
 
     def paid(rate: float) -> list[float]:
         """What a tax costs once households have reacted to it: nobody reacts to the tax in force."""
-        alone = _run(api, _TENTHS, years, **_tax(rate, years), **more, compare_with="none")
+        alone = _run(api, _TENTHS, years, policies=[_tax(rate, years)], **more, compare_with="none")
         return [-row["mean_effect"] for row in _rows(api, "effects", alone)]
 
     for row, in_force, new in zip(effects, paid(44.6), paid(100), strict=True):
@@ -292,8 +298,8 @@ def test_each_decision_starts_in_its_own_year(api: TestClient) -> None:
 
 
 def test_a_run_with_such_a_decision_is_done_again_from_its_package(api: TestClient, tmp_path: Path) -> None:
-    more = {"decisions": [_solar_panels()], "decision_changes": {"solar_panels": {"small_aid": 1000}}}
-    run_id = _run(api, _HOMES, **_tax(100, (2026, 2027)), **more)
+    policies = [_tax(100, (2026, 2027)), _aid("solar_panels", small_aid=1000)]
+    run_id = _run(api, _HOMES, policies=policies, decisions=[_solar_panels()])
     package = tmp_path / "package.zip"
     package.write_bytes(api.get(f"/api/results/{run_id}/export/replication").content)
     households = tmp_path / "uploaded" / _HOMES / "data.csv"
@@ -344,10 +350,11 @@ def _in(part: str, **changed: Any) -> Callable[[dict[str, Any]], None]:
         (_in("reaction", value=0.5), "must be 0 or less"),
         (_in("option", id="none"), "'none' is twice in 'options'"),
         # What a policy cannot change, or must not
-        (_in("request", decision_changes={"charger": {"slow": 50}}), "cannot change slow"),
-        (_in("request", decision_changes={"charger": {"aid": -500}}), "'aid' is -500"),
-        (_in("request", decision_changes={"heating": {"aid": 500}}), "it is not there"),
-        (_in("request", start_year=2022, **_tax(100, (2022, 2027))), "known from 2023"),
+        (_in("request", policies=[_aid("charger", slow=50)]), "cannot change slow"),
+        (_in("request", policies=[_aid("charger", aid=-500)]), "'aid' is -500"),
+        (_in("request", policies=[_aid("charger", aid={"value": 5, "for": "all"})]), "has a 'for'"),
+        (_in("request", policies=[_aid("boat", aid=500)]), "This population does not have it"),
+        (_in("request", start_year=2022, policies=[_tax(100, (2022, 2027))]), "known from 2023"),
     ],
 )
 def test_a_mistake_is_refused_before_the_run_in_both_languages(
@@ -360,7 +367,7 @@ def test_a_mistake_is_refused_before_the_run_in_both_languages(
     assert answer.status_code == 422, answer.text
     problem = answer.json()
     assert why in problem["why"]["en"]
-    name = "heating" if "heating" in request.get("decision_changes", {}) else "Borne de recharge"
+    name = "boat" if why == "This population does not have it" else "Borne de recharge"
     assert problem["what"]["fr"] == f"La décision « {name} » ne peut pas être utilisée"
     for text in (problem["what"], problem["why"], problem["fix"]):
         assert text["en"] != text["fr"] and "{'" not in text["en"] + text["fr"]

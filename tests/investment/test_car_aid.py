@@ -17,7 +17,7 @@ from reformlab.investment import Decision, InvestmentRun, load_decisions
 from reformlab.templates.current_law import current_law
 
 _FOLDER = Path(__file__).parents[2] / "data" / "populations" / "fr-types-2019"
-_UNDER, _ABOVE = "under the ceiling", "above the ceiling"
+_UNDER, _ABOVE = "under_ceiling", "above_ceiling"
 _CEILING = 16_880  # EUR by tax part, of the incomes of 2024: order of 5 November 2026
 _OLD_CEILING = 16_300  # that of the State bonus from December 2024, read as the same rank of incomes in 2023
 # SDES, cars bought by households in 2022, https://www.statistiques.developpement-durable.gouv.fr/media/7186

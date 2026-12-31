@@ -78,12 +78,12 @@ const PAGES: Record<string, () => Promise<unknown>> = {
   },
   "the values of a reform": async () => {
     await openApp("#policies");
-    await click(en.policies.kinds.tax_benefit);
+    await click("Income tax");
     await click("Add Income tax cut of 2020 (France)");
   },
   "the values of an energy voucher": async () => {
     await openApp("#policies");
-    await click(en.policies.kinds.energy_voucher);
+    await click("Energy voucher");
     await click("Add Energy voucher (chèque énergie)");
     openAll();
     fireEvent.change(screen.getByLabelText("4th ceiling"), { target: { value: "12000" } });

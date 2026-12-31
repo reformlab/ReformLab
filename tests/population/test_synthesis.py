@@ -240,6 +240,12 @@ def test_real_households_are_rebuilt_from_the_public_files(tmp_path: Path) -> No
     ]
 
 
+@pytest.mark.parametrize("name", ["fr-deciles-2017", "fr-types-2019", "fr-foyers-2019"])
+def test_a_figure_that_we_calculated_is_never_called_published(name: str) -> None:
+    for check in _read_recipe(POPULATIONS / name)["checks"]:
+        assert check.get("ours", False) == ("our calculation" in check["source"]["en"]), check["name"]["en"]
+
+
 def _compare_with_published_amounts(folder: Path) -> None:
     """Run the real engine at 44.6 EUR/tCO2 and compare what households pay, VAT excluded."""
     table = pq.read_table(folder / "data.parquet")

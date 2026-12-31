@@ -110,9 +110,22 @@ def test_the_example_shows_who_gains_and_who_loses(api: TestClient) -> None:
     # Low incomes gain and high incomes lose: what the text of the example says on screen
     assert all(effect > 0 for effect in tenths[:4]) and all(effect < 0 for effect in tenths[4:])
     assert tenths[0] == pytest.approx(73, abs=1)
-    # The State gives back exactly what the extra tax brings in
-    assert everyone == pytest.approx(0, abs=0.01)
-    assert effects["budget"] == pytest.approx([0] * len(effects["budget"]), abs=1)
+    # The State gives back exactly what the extra tax brings in: no year has a mean effect, to the last digit
+    assert everyone == 0 and set(effects["budget"]) == {0}
+
+    def view(name: str, by: list[str]) -> dict[str, Any]:
+        response = api.post("/api/views", json={"run_id": run_id, "view": name, "by": by, "year": 2026})
+        return dict(response.json())
+
+    by_year = view("means", ["year"])["data"]
+    assert by_year["mean_effect"] == by_year["share_of_income"] == [0] * 5
+    # In billions of euros: 10.7 paid, 5.9 given back, 4.8 that households already pay today
+    state = view("budget", [])["data"]
+    parts = [state[name][0] / 1e9 for name in ("received", "given_back", "already_paid", "change")]
+    assert parts == pytest.approx([10.73, -5.95, -4.79, 0], abs=0.01) and abs(sum(parts)) < 1e-6
+    # The tenths are not the groups that are the furthest apart, and the answer says which are
+    apart = view("means", ["decile"])["metadata"]["further_apart"]
+    assert apart["highest"] - apart["lowest"] > max(tenths) - min(tenths)
 
     # It has a range, and by heating the losses are the largest for homes heated with oil
     assert api.post("/api/indicators/sensitivity", json={"run_id": run_id}).status_code == 200
@@ -126,6 +139,7 @@ def test_every_template_can_be_saved_then_run(api: TestClient) -> None:
     """On households. The other one needs tax households: ``tests/computation/test_income_tax_reform.py``."""
     templates = [t["id"] for t in api.get("/api/templates").json()["templates"]]
     templates.remove("income-tax-cut-2020")
+    templates.remove("aid-solar-panels")  # it is not in the results of households: see the next test
     assert len(templates) >= 6
     for template in templates:
         voucher = template == "energy-voucher-france"
@@ -135,6 +149,16 @@ def test_every_template_can_be_saved_then_run(api: TestClient) -> None:
         direct = _total(api, _run_id(_launch(api, population, template_name=template)), metric)
         assert saved == pytest.approx(direct)
         assert min(saved) > (0.5e9 if voucher else 1e9)
+
+
+def test_the_aid_of_the_catalogue_costs_the_same_once_saved(api: TestClient) -> None:
+    _save(api, "aid", [_add_template(api, "aid-solar-panels")])
+    costs = []
+    for asked in ({"portfolio_name": "aid"}, {"template_name": "aid-solar-panels"}):
+        run_id = _run_id(_launch(api, "fr-types-2019", **asked))
+        effects = api.post("/api/indicators/effects", json={"run_id": run_id}).json()
+        costs.append(effects["data"]["aid_cost"])
+    assert costs[0] == costs[1] and 106e6 < costs[0][0] < 107e6
 
 
 def test_a_policy_set_opened_and_saved_again_gives_the_same_result(api: TestClient) -> None:
@@ -297,8 +321,8 @@ def test_a_run_is_reproduced_from_its_package(api: TestClient, tmp_path: Path) -
         "template": {"template_name": template},
         "one": {"portfolio_name": "one"},
         "two": {"portfolio_name": "two"},
-        "purchases": {"template_name": template, "investment_decisions": True},
-        "two with purchases": {"portfolio_name": "two", "investment_decisions": True},
+        "purchases": {"template_name": template, "decisions": ["car", "heating"]},
+        "two with purchases": {"portfolio_name": "two", "decisions": ["car", "heating"]},
     }.items():
         run_id = _run_id(_launch(api, **policy))
         file = tmp_path / "package.zip"
@@ -365,9 +389,9 @@ def test_a_setting_that_a_run_would_ignore_is_refused(api: TestClient) -> None:
     }
     assert response.json()["what"]["en"] and response.json()["fix"]["en"]
 
-    wrong = _launch(api, seed="a", keep="all", investment_decisions=3, **_composed([tax]))
+    wrong = _launch(api, seed="a", keep="all", decisions=3, **_composed([tax]))
     assert wrong.json()["why"]["fr"] == (
-        "seed : il faut un nombre entier ; investment_decisions : il faut true ou false ; "
+        "seed : il faut un nombre entier ; decisions : il faut une liste ; "
         "keep : il faut 'households' ou 'groups'"
     )
 

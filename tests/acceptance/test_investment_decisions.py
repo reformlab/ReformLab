@@ -57,7 +57,7 @@ def _equipment(api: TestClient, run_id: str) -> dict[tuple[str, int], dict[str, 
 
 def test_the_equipment_of_past_years_is_the_published_one(api: TestClient) -> None:
     """The tax in force since 2018, simulated from 2023: electric cars, homes on gas and on oil."""
-    owned = _equipment(api, _run(api, 44.6, 2023, 2026, investment_decisions=True))
+    owned = _equipment(api, _run(api, 44.6, 2023, 2026, decisions=["car", "heating"]))
 
     for year, published in _PUBLISHED_ELECTRIC_CARS.items():
         # The tenths leave out owners whose standard of living is unknown: 1.25 % and not 1.20 in 2023
@@ -68,7 +68,7 @@ def test_the_equipment_of_past_years_is_the_published_one(api: TestClient) -> No
 
 
 def test_a_higher_tax_leads_to_more_electric_cars_and_fewer_homes_on_gas(api: TestClient) -> None:
-    owned = _equipment(api, _run(api, 100.0, investment_decisions=True))
+    owned = _equipment(api, _run(api, 100.0, decisions=["car", "heating"]))
 
     first, last = owned["electric_cars", 2026], owned["electric_cars", 2035]
     assert first["policies"] == first["current_law"]  # bought in 2026, on the road in 2027
@@ -85,7 +85,7 @@ def test_a_higher_tax_leads_to_more_electric_cars_and_fewer_homes_on_gas(api: Te
 
 def test_the_effect_has_its_own_range(api: TestClient) -> None:
     """How fast cars become electric is unknown, tax or no tax: the effect of the tax is better known."""
-    owned = _equipment(api, _run(api, 150.0, 2026, 2036, investment_decisions=True))
+    owned = _equipment(api, _run(api, 150.0, 2026, 2036, decisions=["car", "heating"]))
     cars, gas, oil = (owned[name, 2036] for name in ("electric_cars", "gas_homes", "oil_homes"))
     assert (cars["lowest"], cars["highest"]) == pytest.approx((8.79, 18.86), abs=0.01)
     assert (cars["effect_lowest"], cars["effect_highest"]) == pytest.approx((0.13, 0.42), abs=0.01)
@@ -97,7 +97,7 @@ def test_the_effect_has_its_own_range(api: TestClient) -> None:
 
 
 def test_the_tax_in_force_changes_no_purchase_and_no_income(api: TestClient) -> None:
-    run_id = _run(api, 44.6, investment_decisions=True)
+    run_id = _run(api, 44.6, decisions=["car", "heating"])
     for row in _equipment(api, run_id).values():
         assert row["policies"] == pytest.approx(row["current_law"])
     effects = _indicator(api, "effects", run_id)["data"]
@@ -107,7 +107,7 @@ def test_the_tax_in_force_changes_no_purchase_and_no_income(api: TestClient) -> 
 def test_revenue_follows_what_still_burns_fuel(api: TestClient) -> None:
     """By hand for 2030: the energy of 2017, times the part of the equipment that still burns it."""
     without = _indicator(api, "effects", _run(api, 100.0))["data"]
-    run_id = _run(api, 100.0, investment_decisions=True)
+    run_id = _run(api, 100.0, decisions=["car", "heating"])
     with_purchases = _indicator(api, "effects", run_id)["data"]
     owned = _equipment(api, run_id)
 
@@ -137,7 +137,7 @@ def test_revenue_follows_what_still_burns_fuel(api: TestClient) -> None:
 
 
 def test_the_range_covers_the_data_and_the_purchases(api: TestClient) -> None:
-    run_id = _run(api, 100.0, investment_decisions=True)
+    run_id = _run(api, 100.0, decisions=["car", "heating"])
     data = _indicator(api, "sensitivity", run_id)["data"]
     rows = [i for i, year in enumerate(data["year"]) if year == 2035]
     names = [data["variant"][i] for i in rows]
@@ -152,7 +152,7 @@ def test_the_range_covers_the_data_and_the_purchases(api: TestClient) -> None:
 
 
 def test_a_run_of_an_older_version_says_to_run_it_again(api: TestClient) -> None:
-    run_id = _run(api, 100.0, end=2027, investment_decisions=True)
+    run_id = _run(api, 100.0, end=2027, decisions=["car", "heating"])
     file = deps.get_result_store().folder / run_id / "metadata.json"
     saved = json.loads(file.read_text(encoding="utf-8"))
     del saved["version"]  # what a run of an older version does not have
@@ -172,32 +172,34 @@ def test_several_taxes_and_no_comparison_work_too(api: TestClient) -> None:
     fuels = ["transport_fuel", "heating_fuel", "natural_gas"]
     tax = {"policy_type": "carbon_tax", "rate_schedule": years, "covered_categories": fuels}
     policies = [{"name": "one", **tax}, {"name": "two", **tax}]
-    request = _request(100.0, 2026, 2030, investment_decisions=True, compare_with="none")
+    request = _request(100.0, 2026, 2030, decisions=["car", "heating"], compare_with="none")
     del request["template_name"], request["policy"]
     response = api.post("/api/runs", json={**request, "policies": policies})
     assert response.status_code == 200, response.text
     two = _equipment(api, response.json()["run_id"])
-    one = _equipment(api, _run(api, 100.0, 2026, 2030, investment_decisions=True))
+    one = _equipment(api, _run(api, 100.0, 2026, 2030, decisions=["car", "heating"]))
     assert two["electric_cars", 2030]["policies"] == pytest.approx(one["electric_cars", 2030]["policies"])
 
 
 def test_the_manifest_holds_every_value_with_its_source(api: TestClient) -> None:
-    run_id = _run(api, 100.0, investment_decisions=True)
+    run_id = _run(api, 100.0, decisions=["car", "heating"])
     result = deps.get_result_cache().get(run_id)
     assert result is not None
     (entry,) = [e for e in result.manifest.assumptions if e["key"] == "investment_decisions"]
-    shown = api.get(f"/api/populations/{_POPULATION}/investment-decisions").json()
+    listed = api.get("/api/decisions").json()["decisions"]
+    car, heating = [one for one in listed if one["population"] == _POPULATION]
+    shown = [*car["parameters"], *heating["parameters"]]
 
-    assert shown["available"] is True
     recorded = {value["name"]: value for d in entry["value"]["decisions"] for value in d["values"]}
     recorded["vat"] = entry["value"]["vat"]
-    assert {p["name"] for p in shown["parameters"]} == set(recorded)
-    for parameter in shown["parameters"]:
+    assert {parameter["name"] for parameter in shown} == set(recorded)
+    for parameter in shown:
         assert parameter["source"]["en"].strip()
         assert recorded[parameter["name"]]["value"] == parameter["value"]
     assert set(entry["value"]["equipment"]) == {str(year) for year in range(2026, 2036)}
     left_out = [text["en"] for text in _indicator(api, "investment", run_id)["metadata"]["assumptions"]]
-    assert left_out == [text["en"] for text in shown["assumptions"]]
+    said = {text["en"] for one in (car, heating) for text in one["assumptions"]}
+    assert set(left_out) == said
     assert len(left_out) == 8 and "neither the price of what is chosen" in " ".join(left_out)
 
     without = deps.get_result_cache().get(_run(api, 100.0))
@@ -208,18 +210,17 @@ def test_the_manifest_holds_every_value_with_its_source(api: TestClient) -> None
 @pytest.mark.parametrize(
     ("change", "why"),
     [
-        ({"population_id": "made-up-100"}, "does not describe"),
-        ({"population_id": None}, "population"),
+        ({"population_id": "made-up-100"}, "This population does not have it"),
+        ({"population_id": None}, "No population was chosen"),
     ],
 )
 def test_what_cannot_be_simulated_is_refused_with_a_reason(
     api: TestClient, change: dict[str, Any], why: str
 ) -> None:
-    request = _request(100.0, 2026, 2027, investment_decisions=True)
+    request = _request(100.0, 2026, 2027, decisions=["car", "heating"])
     response = api.post("/api/runs", json={**request, **change})
     assert response.status_code == 422, response.text
     problem = response.json()
-    assert problem["what"]["en"] == "The investment decisions of households cannot be simulated"
     assert why in problem["why"]["en"]
     assert problem["fix"]["en"]
 
@@ -228,11 +229,11 @@ def test_what_cannot_be_simulated_is_refused_with_a_reason(
 def test_a_year_without_a_rate_is_refused_with_or_without_purchases(api: TestClient, start: int) -> None:
     """The templates have rates from 2026 to 2036 only: a longer run used to crash with purchases."""
     for purchases in (False, True):
-        request = _request(100.0, 2026, 2036, investment_decisions=purchases)
+        request = _request(100.0, 2026, 2036, decisions=["car", "heating"] if purchases else [])
         response = api.post("/api/runs", json={**request, "start_year": start, "end_year": 2040})
         assert response.status_code == 422, response.text
         problem = response.json()
-        assert problem["what"]["en"] == "The carbon tax cannot be computed"
+        assert problem["what"]["en"] == "A policy cannot be computed"
         assert f"no rate for {2024 if start == 2024 else 2037}" in problem["why"]["en"]
         assert problem["fix"]["en"]
 
@@ -242,19 +243,17 @@ def test_a_run_without_decisions_has_no_equipment_to_show(api: TestClient) -> No
     assert _indicator(api, "effects", run_id)["metadata"]["investment_decisions"] is False
     response = api.post("/api/indicators/investment", json={"run_id": run_id})
     assert response.status_code == 422
-    other = api.get("/api/populations/made-up-100/investment-decisions").json()
-    assert (other["available"], other["parameters"]) == (False, [])
-    assert "does not describe" in other["why"]["en"]
 
 
 def test_houses_on_gas_choose_between_four_heating_systems(api: TestClient, tmp_path: Path) -> None:
     """On invented homes: 15 houses on gas out of 30 homes, 4.07 % of them a year."""
     _give_heating_decision(tmp_path / "uploaded" / "made-up-homes")
-    shown = api.get("/api/populations/made-up-homes/investment-decisions").json()
-    assert shown["available"] is True and shown["first_year"] == 2023
+    listed = api.get("/api/decisions").json()["decisions"]
+    (shown,) = [one for one in listed if one["population"] == "made-up-homes"]
+    assert shown["first_year"] == 2023
     grouped = {word for p in shown["parameters"] if isinstance(p["value"], dict) for word in p["value"]}
     assert {word for word in grouped if not word.isdigit()} == set(shown["words"])
-    run_id = _run(api, 100.0, population_id="made-up-homes", investment_decisions=True)
+    run_id = _run(api, 100.0, population_id="made-up-homes", decisions=["heating"])
 
     # The result says beside its figures what has no source, and what must not be read in them
     about = _indicator(api, "investment", run_id)["metadata"]
@@ -282,7 +281,7 @@ def test_the_tax_moves_real_homes_as_the_study_says(api: TestClient, tmp_path: P
         pytest.skip("fr-households-2019 is not in the repository: see validation/heating_france/homes.py")
     shutil.copytree(homes, tmp_path / "uploaded" / homes.name)
     _give_heating_decision(tmp_path / "uploaded" / homes.name)
-    owned = _equipment(api, _run(api, 100.0, population_id=homes.name, investment_decisions=True))
+    owned = _equipment(api, _run(api, 100.0, population_id=homes.name, decisions=["heating"]))
     for name, change in {"heat_pumps_from_gas": 0.113, "gas_homes": -0.150}.items():
         last = owned[name, 2035]
         assert last["policies"] - last["current_law"] == pytest.approx(change, abs=0.002)
@@ -295,13 +294,17 @@ def _give_heating_decision(population: Path) -> None:
 
 def test_the_budget_of_the_state_leaves_out_what_energy_suppliers_pay_for_a_car(api: TestClient) -> None:
     """3,000 EUR of the State for an electric car under 16,880 EUR by tax part, on top of the aid of today."""
-    aid = {"state_aid": {"under the ceiling": 3000, "above the ceiling": 0}}
+    aid = {"state_aid": {"under_ceiling": 3000, "above_ceiling": 0}}
+    policy = {
+        "name": "Aid for an electric car",
+        "policy_type": "purchase_aid",
+        "extra_params": {"decision": "car", "changes": aid},
+    }
     request = {
         "population_id": "fr-types-2019",
         "start_year": 2026,
         "end_year": 2027,
-        "investment_decisions": True,
-        "decision_changes": {"car": aid},
+        "policies": [policy],
     }
     run = api.post("/api/runs", json=request)
     assert run.status_code == 200, run.text

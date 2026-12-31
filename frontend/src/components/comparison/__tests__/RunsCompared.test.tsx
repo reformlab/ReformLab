@@ -7,10 +7,12 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/api/indicators", () => ({ getEffects: vi.fn(), getSensitivity: vi.fn() }));
+vi.mock("@/utils/save-file", async (original) => ({ ...(await original<object>()), saveCsv: vi.fn() }));
 
 import { ApiError } from "@/api/client";
 import { getEffects, getSensitivity } from "@/api/indicators";
 import { RunsCompared } from "@/components/comparison/RunsCompared";
+import { saveCsv } from "@/utils/save-file";
 import { effectsOf, sensitivityOf } from "./run-figures";
 
 type Figures = Parameters<typeof effectsOf>[0];
@@ -50,7 +52,7 @@ describe("RunsCompared", () => {
     expect(await line("Tax paid by households, before VAT")).toEqual([
       "€5.0 bnfrom €4.5 bn to €5.0 bn",
       "€10.0 bnfrom €9.0 bn to €10.0 bn",
-      "€5.0 bnfrom €4.5 bn to €5.0 bn",
+      "+€5.0 bnfrom +€4.5 bn to +€5.0 bn",
     ]);
     expect(await line("Change in the State budget, before VAT")).toEqual([
       "+€3,000from +€2,700 to +€3,000",
@@ -59,6 +61,31 @@ describe("RunsCompared", () => {
     ]);
     expect(screen.getByText("Policy B minus Policy A")).toBeInTheDocument();
     expect(screen.getByText(/Compared with today's law/)).toBeInTheDocument();
+  });
+
+  it("puts what each run costs the State beside its effect on the poorest, before the chart", async () => {
+    compare();
+    const [brief] = await screen.findAllByRole("table");
+    const rows = within(brief).getAllByRole("row").map((row) => [...row.children].map((cell) => cell.textContent?.replace(/\s+/g, " ")));
+    expect(rows).toEqual([
+      ["2026", "Tenth 1 (lowest incomes)", "Change in the State budget, before VAT"],
+      ["Policy A", "-€100from -€100 to -€90", "+€3,000from +€2,700 to +€3,000"],
+      ["Policy B", "-€200from -€200 to -€180", "+€6,000from +€5,400 to +€6,000"],
+    ]);
+  });
+
+  it("saves every year and line of each run in one table", async () => {
+    vi.mocked(saveCsv).mockClear();
+    compare();
+    const save = await screen.findByRole("button", { name: "Export CSV" });
+    await waitFor(() => { expect(save).toBeEnabled(); });
+    await userEvent.click(save);
+    const [lines, name] = vi.mocked(saveCsv).mock.calls[0];
+    expect(name).toBe("comparison");
+    expect(lines[0]).toEqual({
+      run: "Policy A", policies: "Carbon tax, €80 per tonne", run_id: "run-a", compared_with: "today's law (€44.6 per tonne)",
+      year: 2026, line: "Tax paid by households, before VAT", value: 5e9, low: 4.5e9, high: 5e9,
+    });
   });
 
   it("shows the effects before the ranges, which can take a minute", async () => {
@@ -109,7 +136,7 @@ describe("RunsCompared", () => {
     serve({ ...withB(reform), "run-a": { ...FIGURES["run-a"], ...reform, effects: { central: [0, 100], survey: [0, 90] } } });
     compare();
     expect(await line("Cost to the State (below zero, a gain)")).toEqual([
-      "€1,000from €900 to €1,000", "€2,000from €1,800 to €2,000", "€1,000from €900 to €1,000",
+      "€1,000from €900 to €1,000", "€2,000from €1,800 to €2,000", "+€1,000from +€900 to +€1,000",
     ]);
     expect(screen.queryByText("Change in the State budget, before VAT")).not.toBeInTheDocument();
   });
@@ -118,7 +145,7 @@ describe("RunsCompared", () => {
     serve(withB({ policyTypes: ["energy_voucher"] }));
     const { unmount } = compare();
     expect(await screen.findByText(/^Compared with today's law/)).toHaveTextContent(
-      "Today's law also has the energy voucher of 2025. Each run replaces the tax, the voucher or both, depending on its policies.",
+      "the carbon tax of today and the energy voucher of today. The policies replace it. Each run only replaces the part of the law that its policies change.",
     );
     expect(await line("Households entitled to the voucher")).toEqual(["—", "20", "—"]);
     // No range where there is no figure

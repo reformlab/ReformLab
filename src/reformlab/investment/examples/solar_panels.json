@@ -394,5 +394,23 @@
       "en": "The large installation is only for homes of 100 m² or more: an assumption, without a source.",
       "fr": "La grande installation n'est possible que dans les logements de 100 m² ou plus : une hypothèse, sans source."
     }
-  ]
+  ],
+  "words": {
+    "panels": {
+      "en": "Solar panels",
+      "fr": "Panneaux solaires"
+    },
+    "none": {
+      "en": "none",
+      "fr": "aucun"
+    },
+    "small": {
+      "en": "3 kWp",
+      "fr": "3 kWc"
+    },
+    "large": {
+      "en": "6 kWp",
+      "fr": "6 kWc"
+    }
+  }
 }

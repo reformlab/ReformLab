@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
     from reformlab.governance.manifest import RunManifest
     from reformlab.indicators import IndicatorResult
-    from reformlab.indicators.views import View
+    from reformlab.indicators.views import Bands, View
     from reformlab.orchestrator.panel import PanelOutput
     from reformlab.orchestrator.runner import YearState
 
@@ -75,16 +75,17 @@ class SimulationResult:
         return group_households(households, others)
 
     def view(
-        self, name: str, by: Sequence[str] = (), year: int | None = None, step: float | None = None
+        self, name: str, by: Sequence[str] = (), year: int | None = None, bands: Bands | None = None
     ) -> View:
         """Return the table of a chart: ``means``, ``spread``, ``distribution``, ``points`` or ``budget``.
 
         See ``indicators/views.py``. ``by`` takes ``year``, ``decile`` and the columns of the
-        population that make groups. ``step`` is the width of the bands of ``distribution``, in EUR.
+        population that make groups. ``bands`` gives the lowest limit of ``distribution``, the highest and
+        what separates two of them, in EUR.
         """
         from reformlab.indicators.views import view_of
 
-        return view_of(self, name, by, year, step)
+        return view_of(self, name, by, year, bands)
 
     def households(self, need: Text = Text("This", "Ceci")) -> PanelOutput:
         """Return the table of households, or say why ``need`` cannot be done without it."""
