@@ -135,19 +135,16 @@ def check_income_and_parts(households: pa.Table, computed: pa.Table) -> None:
             )
 
 
-def with_changes(law: Any, changes: Mapping[str, float], year: int) -> Any:
-    """Return the same law with other values of some parameters for the year."""
+def with_changes(law: Any, values: Mapping[str, float], first_year: int, last_year: int) -> Any:
+    """Return the same law with other values of some parameters, by their place, during these years."""
     from openfisca_core.periods import period
     from openfisca_core.reforms import Reform
 
+    years = period(f"year:{first_year}:{last_year - first_year + 1}")
+
     def change(parameters: Any) -> Any:
-        for name, value in changes.items():
-            node = parameters
-            for part in TAX_PARAMETERS[name].path.split("."):
-                key, _, rank = part.partition("[")
-                node = getattr(node, key)
-                node = node.brackets[int(rank[:-1])] if rank else node
-            node.update(period=period(year), value=value)
+        for path, value in values.items():
+            place_of(parameters, path).update(period=years, value=value)
         return parameters
 
     class Changed(Reform):  # type: ignore[misc]
@@ -155,6 +152,16 @@ def with_changes(law: Any, changes: Mapping[str, float], year: int) -> Any:
             self.modify_parameters(modifier_function=change)
 
     return Changed(law)
+
+
+def place_of(parameters: Any, path: str) -> Any:
+    """Return a parameter of OpenFisca by its place, such as ``impot_revenu.bareme[1].rate``."""
+    node = parameters
+    for part in path.split("."):
+        key, _, rank = part.partition("[")
+        node = getattr(node, key)
+        node = node.brackets[int(rank[:-1])] if rank else node
+    return node
 
 
 def assumptions(changes: Mapping[str, float]) -> dict[str, Any]:

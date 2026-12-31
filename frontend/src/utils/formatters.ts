@@ -47,6 +47,14 @@ export function formatTotal(value: number, decimals = 1): string {
   return `${value < 0 ? "-" : ""}${total}`;
 }
 
+/** A mark on the axis of such amounts, with its own decimals: 1.5e9 → "€1.5 bn", 1e9 → "€1 bn", 2.5e6 → "€2.5 M". */
+export function formatMark(value: number): string {
+  const size = Math.abs(value);
+  if (size < 1e6) return formatCurrency(value);
+  const exact = (unit: number) => formatExact(Number((size / unit).toPrecision(6)));
+  return `${value < 0 ? "-" : ""}${size < 1e9 ? t.euros(exact(1e6), "M") : t.euros(exact(1e9), "bn")}`;
+}
+
 /** 17942540 → "17.9 million" or "17,9 millions", 82394 → "82,000": how many, no more precisely than it is known. */
 export const formatCount = (value: number): string =>
   (value >= 1e6 ? t.millions(formatNumber(value / 1e6, { decimals: 1 })) : formatNumber(Number(value.toPrecision(2))));

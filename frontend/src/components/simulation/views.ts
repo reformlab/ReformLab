@@ -9,7 +9,7 @@ import {
 } from "@/components/charts/table";
 import { type Range, type RangeColumn, signed, signedShare, signedTotal, together as aboutAll, wordsOf } from "@/components/simulation/effects";
 import { say, t, textsOf } from "@/language";
-import { formatCurrency, formatNumber, formatPercent, formatTotal } from "@/utils/formatters";
+import { formatCurrency, formatMark, formatNumber, formatPercent } from "@/utils/formatters";
 import { listText, underText } from "@/utils/policies";
 import { labelOf } from "@/utils/population";
 import { columnLabel } from "@/utils/results-kept";
@@ -206,7 +206,7 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
           { key: "change", name: words.change, color: COLORS[2] },
         ]
           .filter(({ key }) => key === "change" || lines.some((line) => (line[key] ?? 0) !== 0))
-          .map(({ key, name, color }) => ({ key, name, color, text: total, tick: (value: number) => formatTotal(value, 0), ...range(key, total) })),
+          .map(({ key, name, color }) => ({ key, name, color, text: total, tick: formatMark, ...range(key, total) })),
       },
     }),
   };
