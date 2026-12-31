@@ -26,6 +26,7 @@ from reformlab.server.auth import AuthMiddleware
 from reformlab.server.auth import router as auth_router
 from reformlab.server.models import wrong_fields
 from reformlab.server.routes.decisions import router as decisions_router
+from reformlab.server.routes.families import router as families_router
 from reformlab.server.routes.indicators import comparison_router
 from reformlab.server.routes.indicators import router as indicators_router
 from reformlab.server.routes.populations import router as populations_router
@@ -93,6 +94,7 @@ def create_app() -> FastAPI:
     app.include_router(comparison_router, prefix="/api/comparison")
     app.include_router(views_router, prefix="/api/views")
     app.include_router(templates_router, prefix="/api/templates")
+    app.include_router(families_router, prefix="/api/families")
     app.include_router(populations_router, prefix="/api/populations")
     app.include_router(decisions_router, prefix="/api/decisions")
     app.include_router(portfolios_router, prefix="/api/portfolios", tags=["portfolios"])

@@ -22,7 +22,7 @@ from __future__ import annotations
 import difflib
 import gc
 import importlib.metadata
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
@@ -30,7 +30,9 @@ import numpy as np
 import pyarrow as pa
 import pyarrow.compute as pc
 
+from reformlab.computation.example_families import Family, Varied, compare
 from reformlab.computation.exceptions import ApiMappingError, EngineNotInstalledError
+from reformlab.computation.openfisca_corrections import corrected
 from reformlab.computation.tax_households import (
     as_openfisca_reads_it,
     assumptions,
@@ -43,7 +45,7 @@ from reformlab.population.table import check_table
 from reformlab.templates.current_law import CURRENT_LAW_INCOME, given_by_law
 from reformlab.templates.household_policies import POLICIES
 from reformlab.templates.schema import PolicyConfig, TaxBenefitParameters
-from reformlab.templates.tax_benefit import INCOME_YEAR
+from reformlab.templates.tax_benefit import INCOME_YEAR, TAX_PARAMETERS
 from reformlab.text import Text, Written, in_both, listed, said
 
 # OpenFisca adds up these periods to give the amount of a year.
@@ -225,10 +227,17 @@ class OpenFiscaApiAdapter:
         """
         return _ONE_AT_A_TIME.submit(self._income_tax, households, changes).result()
 
+    def example_families(
+        self, families: Sequence[Family], changes: Mapping[str, float], varied: Varied | None = None
+    ) -> tuple[pa.Table, pa.Table | None]:
+        """Compute what families receive and pay: see ``example_families.py``. A second request waits."""
+        return _ONE_AT_A_TIME.submit(lambda: compare(self._system(), families, changes, varied)).result()
+
     def _income_tax(self, households: pa.Table, changes: Mapping[str, float] | None) -> pa.Table:
         law = self._system()
         if changes:
-            law = with_changes(law, changes, INCOME_YEAR)
+            values = {TAX_PARAMETERS[name].path: value for name, value in changes.items()}
+            law = with_changes(law, values, INCOME_YEAR, INCOME_YEAR)
         due = "impot_revenu_restant_a_payer"  # nothing is asked for when the tax is under 61 EUR
         persons = as_openfisca_reads_it(households, INCOME_YEAR)
         # The contribution on high incomes can be smoothed over three years, if the tax household asks for
@@ -281,7 +290,8 @@ class OpenFiscaApiAdapter:
                 package = importlib.import_module(self._country_package)
             except ImportError as exc:
                 raise EngineNotInstalledError(self._country_package) from exc
-            self._loaded_system = package.CountryTaxBenefitSystem()
+            system = package.CountryTaxBenefitSystem()
+            self._loaded_system = corrected(system) if self._country_package == "openfisca_france" else system
         return self._loaded_system
 
     def _check_outputs(self, system: Any) -> None:

@@ -10,6 +10,7 @@ Every comparison between ReformLab and figures published by others, kept with it
 | Tomás et al. 2023: tax on diesel in Spain | A tax on a survey of real households, in another country: loss by tenth, revenue paid back, inequality | Yes | [Result](spain_diesel/result.md), checked by the same file, in `check.sh full` |
 | Sénat, report 140 of 2019-2020: French income tax cut of 2020 | A reform outside the environment, on tax households: cost, winners, gain by tenth, nine families | Yes, with OpenFisca | [Result](income_tax_2020/result.md), checked by `tests/computation/test_income_tax_reform.py`, in `check.sh full` |
 | DREES and Cour des comptes, 2022: French energy voucher of 2021 | An aid under ceilings of tax income: households entitled, cost, mean, bands of income, sizes, first tenths | Yes | [Result](energy_voucher_2021/result.md), checked by `tests/acceptance/test_open_studies.py` |
+| DREES and service-public.gouv.fr: example families under French law | Benefits and income tax of families that a user describes, by law and with a reform: 239 figures | Yes, with OpenFisca | [Result](example_families/result.md), checked by `tests/computation/test_example_families.py`, in `check.sh full` |
 | Institut des politiques publiques, June 2026, and SDES: bonus for electric cars in France, 2022 and 2024 | An aid to buy a car: what is sold without it, its mean, who buys under the median income and in flats. **The two checks are weak** | Yes, with the decision on cars of `fr-types-2019` | [Result](electric_cars_2022/result.md), checked by the same file |
 | INE, household budget survey of Spain, 2019 | Households made from tables only: do they show what no table gave? | Yes, `population/pipeline/` | [Result](spain_households/result.md), checked by `tests/population/test_pipeline.py`, and the tables by `check.sh full` |
 
@@ -117,3 +118,27 @@ Missed:
 
 - **Motor fuel by number of persons**: 39 % too high for one person, 22 % too low for five or more. The tables say who buys fuel by number of persons, and how much by tenth, but not how much by number of persons. A pair that no table shows, and that no link gives, comes out too flat.
 - **A strength does not travel.** It is 0.4 in Spain, where gas is the heating of the towns and of the better off. In another country it is an assumption, with its range.
+
+## Gaps of the example families
+
+**165 of the 167 figures that say something are within their tolerance.** The file has 239: for the 72 others, the published figure is zero, and so is ours. A benefit has a tolerance of 2 EUR a month, a disposable income 4, the wage where a benefit stops one step of 2.5 % of the minimum wage, a figure computed by hand 1 EUR. The tolerances were set before any calculation and have not moved.
+
+The figures come from the example families of the DREES, [*Minima sociaux et prestations de solidarité*, 2025, sheet 04](https://www.drees.solidarites-sante.gouv.fr/sites/default/files/2025-12/Drees-Pano-MS%202025.pdf), from the pages of its model Edifis for July 2025 and June 2026, and from service-public.gouv.fr (F1419 and F2300). 23 others, for November 2026, nobody published as they are: nine cases of `tests/computation/test_benefit_amounts.py`, and fourteen reforms computed by hand from the law. That file also holds eleven examples of the income tax, from F1419 and F34328. Edifis computes with its own programs in R. Whether sheet 04 comes from Edifis is not checked.
+
+Out of the tolerance:
+
+- **Activity bonus of a couple, stops at 200 % of the minimum wage instead of 195 %: a misprint of the DREES.** Its table 2 prints 195.0 % and 2,853 EUR. The minimum wage is 1,426 EUR: 2,853 is 200.0 %.
+- **RSA of a lone parent of two in June 2026, 3.69 EUR lower: half explained.** As we read the law, the RSA takes off the family benefits after the CRDS tax, and OpenFisca takes them before: by hand we find 613.15 EUR, and ReformLab 611.31. The DREES prints 615. The last 1.85 EUR are not explained. Benefits at the scale before April, for the months that the RSA reads, would give 615.08, but the public code of Edifis reads no earlier month.
+
+Within the tolerance, but always on the same side:
+
+- **The income at half the minimum wage, about 3 EUR a month higher for each of the eight families.** Likely cause: the individual part of the activity bonus, about 3 EUR at this wage. The law pays it from 59 hourly minimum wages (article D. 843-2 of the social security code), 700.92 EUR in January 2025, and the wage is 713.15. The DREES seems not to count it: we could not check.
+- **The housing aid stops one step later in four families**, after a last aid of 6 or 8 EUR: the law pays nothing under 10 EUR once 5 EUR are taken off, and OpenFisca checks it before.
+- The activity bonus of a lone parent of three stops one step later too: we pay 15.18 EUR there, and it is paid from 15.
+- The housing aid of June 2026 is 492 EUR, also by hand, and 490 on the page of Edifis: not explained.
+
+**Never compared with a published figure**, among others: two wages, a pension with any benefit other than the old-age minimum income, a disability with an income, a child or from 64, more than three children, an adult under 25, a rent under 400 or above 700, zones 1 and 3, a net wage above the minimum wage. The answer says it for each family. The income tax was never compared with a pension or a disability, nor from a wage above 3,400 EUR a month. For a couple with two incomes, it follows F1419 from a taxable income, never from two wages. `computation/example_family_notes.py` holds the list, and a test compares it with `published.csv`.
+
+Where no figure is published, forty-five families follow the text of law by hand: rights that cannot be added in full, the AAH with a wage, twins, ages at the edge of a right, and the housing aid of someone who receives the AAH (`tests/computation/test_example_families.py`).
+
+One amount that OpenFisca holds cannot be changed: the partial rate of the young child allowance. OpenFisca does not read it and takes half of the full rate, which is the law today. Fourteen others are not offered. These families never receive ten of them: birth and adoption grants, parental leave, orphans, a child of 20, social housing. OpenFisca reads two ceilings of the family supplement elsewhere. The minimum wage is not a benefit. A test checks that every number offered changes a figure.
