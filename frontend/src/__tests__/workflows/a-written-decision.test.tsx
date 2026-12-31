@@ -2,7 +2,7 @@
 // Copyright 2026 Lucas Vivier
 /** What a user writes about a decision: it is not lost, and nothing breaks the form. */
 
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -120,6 +120,36 @@ it("a copy takes the place of its original in the run, with its aid, and gives i
 
   await userEvent.click(screen.getByRole("checkbox", { name: "Solar panels" }));
   expect(inRun()).toEqual({ on: ["solar_panels"], aids: [["Aid: solar panels", "solar_panels", changes]] });
+});
+
+it("is deleted with its aid and its drafts, after a question that says so", async () => {
+  await openApp("#run");
+  await write("Heat pump");
+  await click("Write a decision");
+  await fill("Water tank");
+  await userEvent.selectOptions(screen.getByLabelText("Add a condition: Who chooses"), "after the decision “Heat pump”");
+  await userEvent.click(within(screen.getByRole("region", { name: "Who chooses" })).getAllByRole("checkbox")[1]);
+  await keep();
+  await click("Copy Heat pump");
+  type("Price", "9000");
+  await click("Close");
+  await click("Give an aid: Heat pump");
+  type(/, Aid of the State$/, "4000");
+  await click(/^Step 3/);
+
+  await click("Delete Heat pump");
+  expect(screen.getByRole("group", { name: "Delete Heat pump" }))
+    .toHaveTextContent("Delete, with its aid of step 1 and what you started to write from it? “Water tank” comes after it, and will no longer be possible.");
+  answer({ "POST /api/decisions": ({ written }: { written: Draft }) =>
+    ({ ...read({ written }), populations: [], problems: { "fr-types-2019": text(`The population has no ${Object.keys(written.who!).join(", ")}`) } }) });
+  await click("Delete");
+  const { policies, ownDecisions, settings, drafts } = loadScenario()!;
+  expect([policies, ownDecisions.map(({ name }) => name), settings.decisions, drafts]).toEqual([[], ["Water tank"], [ownDecisions[0].id], undefined]);
+  await click(/^Step 2/);
+  await userEvent.click(within(screen.getByRole("article", { name: /from published tables/ })).getByRole("button", { name: "Choose" }));
+  await click(/^Step 3/);
+  await waitFor(() => { expect(main()).toHaveTextContent("It comes after a decision that is no longer in this scenario: change who chooses."); });
+  expect(main()).not.toHaveTextContent("_taken");
 });
 
 describe("what is typed about a decision", () => {

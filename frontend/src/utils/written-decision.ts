@@ -69,7 +69,7 @@ export interface Form {
 }
 
 /** Tells one form of a scenario from another. */
-export const formKey = (start: Start): string => (start === null ? "new" : "own" in start ? `change ${start.own.id}` : `copy ${start.copy.id}`);
+export const formKey = (start: { own: Pick<Draft, "id"> } | { copy: Pick<Decision, "id"> } | null): string => (start === null ? "new" : "own" in start ? `change ${start.own.id}` : `copy ${start.copy.id}`);
 
 /**
  * The id of a decision that starts here: no other one has it, in any scenario. An aid saved elsewhere names it, and must
@@ -246,17 +246,21 @@ export function samePurchase(one: WrittenDecision, other: WrittenDecision): bool
   });
 }
 
+/** The columns that its conditions read, without those that it fills. */
+export function columnsRead(draft: Draft): string[] {
+  const own = ownColumns(draft);
+  const conditions = [draft.who, ...(draft.options ?? []).map(({ only_if }) => only_if)];
+  return [...new Set(conditions.flatMap((condition) => Object.keys(condition ?? {})))].filter((column) => !own.includes(column));
+}
+
 /**
  * What households decide before this decision, from the first to the last: the decisions that fill the columns it reads,
  * and what comes before these. A copy fills the same column as its original: the first of `all` counts. `after` stops a
  * circle: the server refuses it.
  */
 export function takenBefore(written: WrittenDecision, all: WrittenDecision[], after: string[] = []): string[] {
-  const { who, options } = written as Draft;
-  const read = new Set([who, ...(options ?? []).map(({ only_if }) => only_if)].flatMap((condition) => Object.keys(condition ?? {})));
   const later = [...after, written.id];
-  const own = ownColumns(written as Draft);
-  return [...new Set([...read].filter((column) => !own.includes(column)).flatMap((column) => {
+  return [...new Set(columnsRead(written as Draft).flatMap((column) => {
     const filling = all.find((other) => !later.includes(other.id) && ownColumns(other as Draft).includes(column));
     return filling ? [...takenBefore(filling, all, later), filling.id] : [];
   }))];

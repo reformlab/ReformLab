@@ -129,6 +129,10 @@ export const en = {
   deletion: {
     of: (name: string) => `Delete ${name}`,
     question: "Delete?",
+    withMore: (what: string) => `Delete, with ${what}?`,
+    itsAid: "its aid of step 1",
+    itsDrafts: "what you started to write from it",
+    follower: (name: string) => `“${name}” comes after it, and will no longer be possible.`,
     forEveryone: "Delete for everyone?",
     keep: "Keep",
   },
@@ -456,6 +460,7 @@ export const en = {
       "A household keeps what it has, unless you let it choose. A tax or an aid then makes each option more or less likely: it does " +
       "not decide for anyone.",
     byAnAid: "On because of an aid of step 1",
+    followsNothing: "It comes after a decision that is no longer in this scenario: change who chooses",
     followedBy: (name: string) => `On because “${name}” comes after it.`,
     addAid: "Give it an aid in step 1",
     aidIt: (name: string) => `Give an aid: ${name}`,

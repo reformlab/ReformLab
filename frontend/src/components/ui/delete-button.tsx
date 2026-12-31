@@ -18,20 +18,22 @@ interface DeleteButtonProps {
   name: string;
   /** Whether it is on the server, where the others lose it too. */
   shared?: boolean;
+  /** What else goes with it, in the question. */
+  question?: string;
   onDelete: () => void;
 }
 
-export function DeleteButton({ name, shared = false, onDelete }: DeleteButtonProps) {
-  const [question, setQuestion] = useState<"none" | "asked" | "refused">("none");
-  if (question !== "asked") {
+export function DeleteButton({ name, shared = false, question = shared ? t.deletion.forEveryone : t.deletion.question, onDelete }: DeleteButtonProps) {
+  const [state, setState] = useState<"none" | "asked" | "refused">("none");
+  if (state !== "asked") {
     return (
       <Button
         variant="ghost"
         size="sm"
-        autoFocus={question === "refused"}
+        autoFocus={state === "refused"}
         aria-label={t.deletion.of(name)}
         title={t.delete}
-        onClick={() => { setQuestion("asked"); }}
+        onClick={() => { setState("asked"); }}
       >
         <Trash2 className="h-3.5 w-3.5 text-red-600" />
       </Button>
@@ -39,13 +41,13 @@ export function DeleteButton({ name, shared = false, onDelete }: DeleteButtonPro
   }
   return (
     <Question
-      text={shared ? t.deletion.forEveryone : t.deletion.question}
+      text={question}
       label={t.deletion.of(name)}
       yes={t.delete}
-      onKeep={() => { setQuestion("refused"); }}
+      onKeep={() => { setState("refused"); }}
       onYes={(event) => {
         event.currentTarget.closest<HTMLElement>("[tabindex]")?.focus();
-        setQuestion("none");
+        setState("none");
         onDelete();
       }}
     />

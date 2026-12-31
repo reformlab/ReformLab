@@ -11,7 +11,7 @@ import {
   changesOf, fuelsOf, hasYearlyValues, isTaxReform, listText, missingRates, policiesRequest, policiesText, whyNotOn, wrongValues,
 } from "@/utils/policies";
 import { missingColumns } from "@/utils/results-kept";
-import { type Draft, type Form, formKey, samePurchase, type Start } from "@/utils/written-decision";
+import { type Draft, type Form, samePurchase } from "@/utils/written-decision";
 
 const MAX_YEARS = 50;
 
@@ -124,10 +124,19 @@ function decisionsRequest({ policies, ownDecisions, settings }: Scenario, decisi
   return decidedIn(policies, settings.decisions, decisions).map((id) => ownDecisions.find((own) => own.id === id) ?? id);
 }
 
-/** What is typed about a decision, kept in the scenario. Null forgets it. */
-export function withDraft(scenario: Scenario, start: Start, form: Form | null): Scenario {
+/** What changes when the user deletes a decision that they wrote: its aid goes with it. */
+export function withoutDecision({ policies, ownDecisions, settings }: Scenario, id: string): ScenarioChange {
+  const others = policies.filter((policy) => !(isAid(policy) && decisionOf(policy) === id));
+  return {
+    ...(others.length < policies.length ? { policies: others } : {}),
+    ownDecisions: ownDecisions.filter((own) => own.id !== id),
+    settings: { ...settings, decisions: settings.decisions.filter((other) => other !== id) },
+  };
+}
+
+/** What is typed about a decision, kept in the scenario by its `formKey`. Null forgets it. */
+export function withDraft(scenario: Scenario, key: string, form: Form | null): Scenario {
   const { drafts = {}, ...rest } = scenario;
-  const key = formKey(start);
   if ((drafts[key] ?? null) === form) return scenario;
   const next = Object.entries({ ...drafts, [key]: form }).filter((entry): entry is [string, Form] => entry[1] !== null);
   return next.length > 0 ? { ...rest, drafts: Object.fromEntries(next) } : rest;
@@ -190,17 +199,6 @@ export const whatValuesLack = (policy: Policy, templates: Template[]): string[] 
     ? [isAid(policy) ? t.whyNoRun.noAid(say(policy.name)) : t.whyNoRun.noChange]
     : wrongValues(policy, templates).map(({ label }) => t.whyNoRun.wrongValue(say(label)));
 
-/** What the policies lack to be simulated. */
-export const whatPoliciesLack = ({ policies, settings }: Scenario, templates: Template[]): string[] =>
-  policies.flatMap((policy) => {
-    const years = hasYearlyValues(policy, templates) ? missingRates(policy, settings) : [];
-    return [
-      ...whatValuesLack(policy, templates),
-      ...(years.length > 0 ? [t.whyNoRun.noRate(say(policy.name), listText(years))] : []),
-      ...(policy.policy_type === "carbon_tax" && fuelsOf([policy]).length === 0 ? [t.whyNoRun.noFuel(say(policy.name))] : []),
-    ];
-  });
-
 /**
  * Why an aid is for nothing, or null: a set of policies holds the aid, not the decision that a user wrote. Not known while
  * the list of decisions is empty.
@@ -208,6 +206,20 @@ export const whatPoliciesLack = ({ policies, settings }: Scenario, templates: Te
 export const whyNoDecision = (policy: Policy, { ownDecisions }: Scenario, decisions: Decision[]): string | null =>
   isAid(policy) && decisions.length > 0 && ![...ownDecisions, ...decisions].some(({ id }) => id === decisionOf(policy))
     ? t.whyNoRun.noDecision(say(policy.name)) : null;
+
+/** What the policies lack to be simulated. */
+export const whatPoliciesLack = (scenario: Scenario, templates: Template[], decisions: Decision[]): string[] =>
+  scenario.policies.flatMap((policy) => {
+    const noDecision = whyNoDecision(policy, scenario, decisions);
+    if (noDecision) return [noDecision];
+    const { settings } = scenario;
+    const years = hasYearlyValues(policy, templates) ? missingRates(policy, settings) : [];
+    return [
+      ...whatValuesLack(policy, templates),
+      ...(years.length > 0 ? [t.whyNoRun.noRate(say(policy.name), listText(years))] : []),
+      ...(policy.policy_type === "carbon_tax" && fuelsOf([policy]).length === 0 ? [t.whyNoRun.noFuel(say(policy.name))] : []),
+    ];
+  });
 
 /** Whether the population chosen was deleted since. Not known while the library is empty: it may still be loading. */
 export const populationIsGone = ({ populationId }: Scenario, populations: PopulationLibraryItem[]): boolean =>
@@ -255,8 +267,7 @@ export function whyNoRun(scenario: Scenario, known: Known): string[] {
   });
   return [
     ...(policies.length === 0 ? [t.whyNoRun.noPolicy] : []),
-    ...policies.flatMap((policy) => whyNoDecision(policy, scenario, known.decisions) ?? []),
-    ...whatPoliciesLack(scenario, known.templates),
+    ...whatPoliciesLack(scenario, known.templates, known.decisions),
     ...(populationId === "" ? [t.whyNoRun.noPopulation] : []),
     ...(populationIsGone(scenario, known.populations) ? [t.whyNoRun.populationGone] : []),
     ...(unsuited ? [t.whyNoRun.otherPopulation(unsuited)] : []),

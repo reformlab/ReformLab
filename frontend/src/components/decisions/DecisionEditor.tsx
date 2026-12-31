@@ -69,12 +69,13 @@ export function DecisionEditor({ start, onKeep, onClose }: DecisionEditorProps) 
   const known = askedFirst(scenario.policies, scenario.settings.decisions, eachDecision(decisions, scenario.populationId));
   const others = known.filter(({ id }) => !start || !("own" in start) || id !== start.own.id);
   const begun = (from: string, opened: Draft): Form => ({ from, opened, draft: opened });
-  const [found] = useState(scenario.drafts?.[formKey(start)]);
+  const key = formKey(start);
+  const [found] = useState(scenario.drafts?.[key]);
   const [form, setForm] = useState(() => found
     ?? (start === null ? begun(EMPTY, emptyDecision()) : "own" in start ? begun(EMPTY, start.own) : begun(start.copy.id, copyOf(start.copy))));
   const { from, opened, draft } = form;
   const setDraft = (next: Draft) => { setForm({ ...form, draft: next }); };
-  useEffect(() => { setScenario((now) => withDraft(now, start, form.draft === form.opened ? null : form)); }, [setScenario, start, form]);
+  useEffect(() => { setScenario((now) => withDraft(now, key, form.draft === form.opened ? null : form)); }, [setScenario, key, form]);
   const [losing, setLosing] = useState<(() => void) | null>(null); // what waits for an answer: it replaces what is typed
   const [reading, setReading] = useState(false);
   const [wrongFile, setWrongFile] = useState<Problem | null>(null);
@@ -238,7 +239,7 @@ export function DecisionEditor({ start, onKeep, onClose }: DecisionEditorProps) 
         <p className="text-slate-600">{t.editor.advanced}</p>
         {problem && !shownBeside ? <ErrorAlert {...problem} /> : null}
         <div className="flex flex-wrap items-center gap-3 border-t border-slate-200 pt-3">
-          <Button disabled={!read} onClick={() => { setScenario((now) => withDraft(now, start, null)); onKeep(sent(draft)); }}>{t.editor.keep}</Button>
+          <Button disabled={!read} onClick={() => { setScenario((now) => withDraft(now, key, null)); onKeep(sent(draft)); }}>{t.editor.keep}</Button>
           <p role="status" className={read && possible.length === 0 ? "text-amber-800" : "text-slate-600"}>
             {!isComplete(draft) ? t.editor.incomplete : checking ? t.editor.checking : read ? (possible.length > 0 ? t.editor.readyWith(possible.join(", ")) : t.editor.nowhere) : null}
           </p>
