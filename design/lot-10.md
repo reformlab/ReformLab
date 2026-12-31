@@ -375,6 +375,17 @@ Le coefficient 15 ou 20 de ceux qui roulent beaucoup pour leur travail finit le 
 
 **Habiter un appartement** réduit les chances de choisir l'électrique, à revenu, âge, famille et lieu égaux [SDES, acheteurs de 2022]. Tout cet écart est attribué à la recharge, avec une fourchette qui descend à 0. Dans le fichier, il est dans la formule du prix, divisé par la sensibilité au prix : le logit perd ainsi exactement 0,43, quel que soit le dixième.
 
+**Ce que cela donne.** 3 000 € de l'État sous le plafond, en plus de l'aide d'aujourd'hui, première année, avec la fourchette :
+
+| | Résultat | Fourchette |
+|---|---|---|
+| Voitures électriques neuves en plus | 5 700 | 1 400 à 6 900 |
+| Coût pour l'État | 122 M€ | 107 à 152 |
+| dont pour des ménages qui l'auraient achetée sans cette aide, au plus | 108 M€ | 94 à 132 |
+| Coût pour les fournisseurs d'énergie, à cause des voitures en plus | 27 M€ | 6 à 40 |
+
+Aucun chiffrage officiel de cette aide : résultat **non vérifié**. Le coût ne compte pas les acheteurs venus de l'occasion.
+
 Écarts avec les chiffres publiés, bons et mauvais : [`validation/README.md`](../validation/README.md).
 
 ## 6. L'ordre des lots
