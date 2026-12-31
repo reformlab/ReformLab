@@ -64,6 +64,7 @@ Prises le 30 décembre 2026. Elles ne sont plus à redemander.
     - l'absence de données ouvertes, ou un écart avec un chiffre officiel, **ne ferme plus une politique**. Elle tourne, et l'écart connu est écrit une fois à côté du résultat ;
     - ne sont refusés que les calculs impossibles : une colonne absente, des règles qui se contredisent, un nombre qui n'a pas de sens. Le refus dit quoi ajouter ;
     - remplace la règle fixée au lot 13 (« une prestation hors tolérance reste refusée ») et l'attente de données pour les lots 11 bis et 12.
+14. **Les années s'enchaînent** (Lucas, 31 décembre 2026) : les ménages investissent, la population change en N+1, on doit le voir, puis on recommence en N+2. L'utilisateur choisit le pas (tous les ans, tous les 5 ans…). La mémoire est un critère à part entière : plusieurs décisions, 200 000 ménages et des dizaines d'années doivent tenir sur un petit serveur. État ce jour-là : l'enchaînement annuel marche ; il manque le choix du pas, ce que possède chaque ménage chaque année dans les résultats détaillés (seulement des parts, pour le pays et par dixième), et la mémoire (voitures et panneaux ensemble : plus de 10 Go avec la fourchette, 1,4 Go sans). Revenus et nombre de ménages ne bougent pas d'une année à l'autre : à voir après.
 
 Plus anciennes :
 
