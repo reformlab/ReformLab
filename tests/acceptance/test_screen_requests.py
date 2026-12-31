@@ -109,7 +109,7 @@ def test_the_example_shows_who_gains_and_who_loses(api: TestClient) -> None:
     everyone, *tenths = effects["mean_effect"][first_year : first_year + 11]
     # Low incomes gain and high incomes lose: what the text of the example says on screen
     assert all(effect > 0 for effect in tenths[:4]) and all(effect < 0 for effect in tenths[4:])
-    assert tenths[0] == pytest.approx(73, abs=1)
+    assert tenths[0] == pytest.approx(91, abs=1)
     # The State gives back exactly what the extra tax brings in: no year has a mean effect, to the last digit
     assert everyone == 0 and set(effects["budget"]) == {0}
 
@@ -119,11 +119,11 @@ def test_the_example_shows_who_gains_and_who_loses(api: TestClient) -> None:
 
     by_year = view("means", ["year"])["data"]
     assert by_year["mean_effect"] == by_year["share_of_income"] == [0] * 5
-    # In billions of euros: 10.7 paid, 5.9 given back, 4.8 that households already pay today
+    # In billions of euros: 10.75 paid, 5.96 given back, 4.79 that households already pay today
     state = view("budget", [])["data"]
     names = ("received", "paid_carbon_tax", "replaced_carbon_tax", "change")
     parts = [state[name][0] / 1e9 for name in names]
-    assert parts == pytest.approx([10.73, -5.95, -4.79, 0], abs=0.01) and abs(sum(parts)) < 1e-6
+    assert parts == pytest.approx([10.75, -5.96, -4.79, 0], abs=0.01) and abs(sum(parts)) < 1e-6
     # The effect depends more on the cars of a household than on its tenth, and the answer says so
     by_cars = view("means", ["cars"])["data"]["mean_effect"]
     assert view("means", ["decile"])["metadata"]["depends_more_on"] == {
@@ -163,7 +163,7 @@ def test_the_aid_of_the_catalogue_costs_the_same_once_saved(api: TestClient) -> 
         run_id = _run_id(_launch(api, "fr-types-2019", **asked))
         effects = api.post("/api/indicators/effects", json={"run_id": run_id}).json()
         costs.append(effects["data"]["aid_cost"])
-    assert costs[0] == costs[1] and 106e6 < costs[0][0] < 107e6
+    assert costs[0] == costs[1] and 108e6 < costs[0][0] < 109e6
 
 
 def test_a_policy_set_opened_and_saved_again_gives_the_same_result(api: TestClient) -> None:
@@ -350,16 +350,16 @@ def test_a_run_says_what_it_computed_whatever_its_name(api: TestClient) -> None:
     (run,) = api.get("/api/results").json()
     assert (run["run_id"], run["portfolio_name"]) == (_run_id(asked), "At 100")
     assert run["population_name"] == {
-        "en": "French households in 1,680 types, 2019",
-        "fr": "Ménages français en 1\u00a0680 types, 2019",
+        "en": "French households from published tables, 2019",
+        "fr": "Ménages français d'après des tableaux publiés, 2019",
     }
     (computed,) = run["policies"]
     assert (computed["name"], computed["rate_schedule"]) == ("policy 0", {"2026": 80})
     assert computed["parameters"]["covered_categories"] == ["transport_fuel"]
     # 80 EUR on petrol and diesel only, all paid back: the first tenth also gains from the end of today's tax
     effects = api.post("/api/indicators/effects", json={"run_id": run["run_id"]}).json()["data"]
-    assert effects["revenue"][0] == pytest.approx(5.206e9, rel=1e-3)
-    assert effects["mean_effect"][1] == pytest.approx(197, abs=1)
+    assert effects["revenue"][0] == pytest.approx(5.222e9, rel=1e-3)
+    assert effects["mean_effect"][1] == pytest.approx(182, abs=1)
 
 
 def test_a_composed_policy_set_is_simulated_without_being_saved(api: TestClient) -> None:

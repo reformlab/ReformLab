@@ -338,6 +338,7 @@ def compute_sensitivity(
         concerning,
         household_sensitivity,
         load_variants,
+        made_again,
     )
 
     metadata = metadata_of(body.run_id, store)
@@ -404,16 +405,16 @@ def compute_sensitivity(
                         f"Choisissez la population {POPULATION.fr}",
                     ),
                 )
-            made_again = {
-                name: load_population(data_path.parent / name).tables["default"]
+            others = {
+                name: made_again(population, data_path.parent / name)
                 for name in {variant.data for variant in variants} - {""}
             }
             if recorded_decisions:
                 run = recorded_run(recorded_decisions, population, policies, years)
-                outcomes = run.sensitivity(variants, reference, made_again)
+                outcomes = run.sensitivity(variants, reference, others)
             else:
                 outcomes = household_sensitivity(
-                    population, policies, years, variants, reference=reference, made_again=made_again
+                    population, policies, years, variants, reference=reference, made_again=others
                 )
     except (ValueError, KeyError, PopulationError) as exc:
         fix = Text(

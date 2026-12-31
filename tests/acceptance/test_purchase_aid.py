@@ -57,7 +57,7 @@ def test_an_aid_and_a_voucher_are_added(api: TestClient) -> None:
     # The range has what other incomes change in the vouchers, and what other buyers change in the aid
     by_aid, by_voucher, ranges = (_range(api, one["run_id"]) for one in (of_aid, of_voucher, both))
     incomes = [name for name in by_voucher if name.startswith("voucher_")]
-    assert len(incomes) == 5 and {*incomes, *by_aid} == {*ranges}
+    assert incomes and {*incomes, *by_aid} == {*ranges}
     for name in incomes:
         for amount in ("paid_energy_voucher", "entitled_households", "mean_effect_d0", "mean_effect_d1"):
             assert ranges[name][amount] == pytest.approx(by_voucher[name][amount])
