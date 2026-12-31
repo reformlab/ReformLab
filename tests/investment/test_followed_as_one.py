@@ -136,7 +136,7 @@ def test_limits_are_those_of_each_household_followed_alone(
         if where == "who":
             one["who"] |= under
         elif where == "option":
-            more = {"id": "more", "only_if": under, "share": "few"}
+            more = {"id": "more", "name": "more", "only_if": under, "share": "few"}
             one["options"].append(one["options"][1] | more)
             one["values"].append(_value("few", 1, "%", "chosen"))
         else:

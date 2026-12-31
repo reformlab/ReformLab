@@ -445,6 +445,7 @@ def run_with_decisions(
         investment: The decisions, with the policies, the households and the years of ``simulate``, and the
             laws that the effects are compared with.
     """
+    from reformlab.data.weights import household_weights
     from reformlab.orchestrator.panel import PanelOutput
     from reformlab.templates.current_law import UNCHANGED_INCOME, comparison_entry
 
@@ -454,8 +455,17 @@ def run_with_decisions(
     need = Text("The effect of what households decide", "L'effet de ce que les ménages décident")
     panel, other = (run.households(need).table for run in (result, unchanged))
     panel = panel.append_column(UNCHANGED_INCOME, other.column("disposable_income"))
-    for name, values in {**investment.owned(), **investment.aid_received()}.items():
+    for name, values in investment.of_households(investment.years).items():
         panel = panel.append_column(name, [values])
+    left_out = result.left_out
+    if left_out is not None:  # the budget of the State counts the aid of these years too
+        weights = household_weights(investment.population)
+        totals = [
+            {name: float(values @ weights) for name, values in investment.of_households([year]).items()}
+            for year in left_out["year"].to_pylist()
+        ]
+        for name in totals[0]:
+            left_out = left_out.append_column(name, [[of_year[name] for of_year in totals]])
     assumptions = [*result.manifest.assumptions, entry]
     if not investment.reference:
         assumptions.append(comparison_entry())
@@ -464,6 +474,7 @@ def run_with_decisions(
         panel_output=PanelOutput(panel),
         manifest=replace(result.manifest, assumptions=assumptions),
         groups=None,
+        left_out=left_out,
     )
     if not investment.reference:
         return result
