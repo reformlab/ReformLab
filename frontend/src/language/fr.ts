@@ -659,7 +659,7 @@ export const fr: Texts = {
       "Les chiffres de ces groupes sont fragiles, et le tableau dit lesquels.",
     blackLine: "Le trait noir est la fourchette : du résultat le plus bas au plus élevé quand une hypothèse change.",
     dependsMore: (column, lowest, highest) =>
-      `L'effet dépend davantage de « ${column} » que du dixième : de ${lowest} à ${highest} en moyenne selon le groupe.`,
+      `L'effet varie davantage selon « ${column} » que selon le dixième : de ${lowest} à ${highest} en moyenne.`,
     seeIt: "Le voir",
     alone: "Cette population n'a qu'une ligne par groupe : elle ne permet pas de voir les écarts à l'intérieur d'un groupe.",
 
