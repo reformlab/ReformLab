@@ -17,7 +17,7 @@ Everything is the difference between two paths of the same households, under the
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import cached_property
 from math import inf, isfinite
@@ -105,13 +105,35 @@ class TwoPaths:
         )
 
 
+# For each decision and payer, a row for each of ``_OF_A_PAYER``. Without payer, what is taken more
+AidTotals = Mapping[tuple[str | None, str | None], np.ndarray]
+_OF_A_PAYER = {"cost": TwoPaths.cost, "windfall": TwoPaths.windfall, "withdrawn": TwoPaths.withdrawn}
+
+
+def aid_totals(groups: Sequence[TwoPaths], decisions: Sequence[Decision], years: Sequence[int]) -> AidTotals:
+    """Return what ``aid_by_year`` needs of the paths of each group of decisions, for each year (columns)."""
+
+    def over_time(read: Callable[..., float], *about: str | None) -> list[float]:
+        return [sum(read(both, year, *about) for both in groups) for year in years]
+
+    totals: dict[tuple[str | None, str | None], np.ndarray] = {}
+    for name in (None, *(one.id for one in decisions)):
+        totals[name, None] = np.array(over_time(TwoPaths.more, name))
+        for payer in PAYERS:
+            totals[name, payer] = np.array([over_time(read, payer, name) for read in _OF_A_PAYER.values()])
+    return totals
+
+
 def aid_by_year(
-    paths: Sequence[TwoPaths], decisions: Sequence[Decision], years: Sequence[int]
+    central: Sequence[TwoPaths],
+    totals: Sequence[AidTotals],
+    decisions: Sequence[Decision],
+    years: Sequence[int],
 ) -> list[dict[str, Any]]:
     """Return the figures of each year, for all decisions together (``decision`` is None) then for each one.
 
     One row for each payer. A figure is [result, lowest, highest]: the result comes from the first of
-    ``paths``, and the range from all of them.
+    ``totals``, that of the paths of ``central``, and the range from all of them.
 
     - ``cost``: what the policies change in the aid paid, in EUR. ``windfall``: how much more, at most, goes
       to households that would take the same option the same year anyway. ``withdrawn``: how much less, at
@@ -125,9 +147,6 @@ def aid_by_year(
       bought later anyway.
     """
 
-    def over_time(read: Callable[..., float], **about: Any) -> np.ndarray:
-        return np.array([[read(both, year, **about) for year in years] for both in paths])
-
     def figure(of_each_path: np.ndarray) -> list[float | None] | None:
         ends = (of_each_path[0], of_each_path.min(), of_each_path.max())
         return [float(end) if isfinite(end) else None for end in ends] if isfinite(ends[0]) else None
@@ -135,23 +154,21 @@ def aid_by_year(
     rows: list[dict[str, Any]] = []
     for name, some in [(None, decisions), *((one.id, [one]) for one in decisions)]:
         paying = {payer for one in some for option in one.options for payer in option.aid}
-        changed = {payer for of, _, payer, _ in paths[0].changed_aids if of == name}
-        more = over_time(TwoPaths.more, decision=name)
+        changed = {payer for both in central for of, _, payer, _ in both.changed_aids if of == name}
+        more = np.array([one[name, None] for one in totals])
         so_far = more.cumsum(axis=1)
         for payer in (one for one in PAYERS if one in paying or (one == STATE and name is None)):
-            cost = over_time(TwoPaths.cost, payer=payer, decision=name)
-            windfall = over_time(TwoPaths.windfall, payer=payer, decision=name)
-            withdrawn = over_time(TwoPaths.withdrawn, payer=payer, decision=name)
-            spent = cost.cumsum(axis=1)
+            of_payer = zip(*(one[name, payer] for one in totals), strict=True)
+            figures = {key: np.array(of_each) for key, of_each in zip(_OF_A_PAYER, of_payer, strict=True)}
+            spent = figures["cost"].cumsum(axis=1)
             for_something = (so_far > 0) | (spent * so_far > 0)
             each = np.divide(spent, so_far, out=np.full(spent.shape, inf), where=for_something)
+            if changed:
+                figures |= {"more": more, "more_so_far": so_far}
+            if payer in changed:
+                figures["cost_per_more"] = each
             for i, year in enumerate(years):
                 row = {"year": year, "decision": name, "paid_by": payer}
-                figures = {"cost": cost, "windfall": windfall, "withdrawn": withdrawn}
-                if changed:
-                    figures |= {"more": more, "more_so_far": so_far}
-                if payer in changed:
-                    figures["cost_per_more"] = each
                 rows.append(row | {key: figure(values[:, i]) for key, values in figures.items()})
     return sorted(rows, key=lambda row: row["year"])
 
