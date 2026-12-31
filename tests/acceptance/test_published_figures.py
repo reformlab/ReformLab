@@ -101,9 +101,9 @@ def test_gaps_with_the_published_amounts_are_the_documented_ones(
     ("covered", "published", "gap", "lowest", "highest"),
     [
         # The same publications. The range goes up to the official total, by construction. The other
-        # split between tenths keeps the total of all fuels, not the one of homes alone.
+        # splits between tenths keep the total.
         pytest.param(_FUELS, 3.1313e9, -0.070, -0.100, 0.0, id="motor fuels"),
-        pytest.param(_HOMES, 2.1e9, -0.102, -0.107, 0.0, id="homes"),
+        pytest.param(_HOMES, 2.1e9, -0.102, -0.102, 0.0, id="homes"),
         pytest.param([*_FUELS, *_HOMES], 176.0 * 29_253_120, -0.069, -0.087, 0.016, id="mean"),
     ],
 )

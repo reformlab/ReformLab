@@ -6,12 +6,13 @@ description:
   en: >-
     200,000 households of mainland France, each with its persons, home, heating, cars, energy and incomes. No
     real household is copied: they are made so as to give, all at once, the tables that INSEE and SDES publish.
-    What no table shows is left without a link, and the recipe says which pairs.
+    One link that no table shows is assumed, between income and heating. The others are left out, and the recipe
+    says which pairs.
   fr: >-
     200 000 ménages de France métropolitaine, chacun avec ses personnes, son logement, son chauffage, ses
     voitures, son énergie et ses revenus. Aucun ménage réel n'est copié : ils sont faits pour redonner tous à
-    la fois les tableaux publiés par l'INSEE et le SDES. Ce qu'aucun tableau ne montre reste sans lien, et la
-    recette dit pour quels couples.
+    la fois les tableaux publiés par l'INSEE et le SDES. Un lien qu'aucun tableau ne montre est supposé, entre le
+    revenu et le chauffage. Les autres sont laissés de côté, et la recette dit pour quels couples.
 years: [2019]
 
 sources:
@@ -77,6 +78,14 @@ sources:
   file: https://www.statistiques.developpement-durable.gouv.fr/media/6410/download?inline
   sha256: ac766d1f06f1d51c3a2a666fe298d5e78f7d0927acd8e7d1597bda2a8923e7cc
   tables: [heating_2019.csv]
+- id: Q
+  title: INSEE, enquête Budget de famille 2017, tableau TM106, dépenses selon le niveau de vie, France métropolitaine
+  url: https://www.insee.fr/fr/statistiques/4648319
+  published: "2020-09-15"
+  downloaded: "2026-12-30"
+  licence: Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)
+  file: https://www.insee.fr/fr/statistiques/fichier/4648319/TM106.csv
+  sha256: 53ffa2cdf70f66787ceab316199e5b111398d395f61e6b72b5a5276aa2bfeb78
 - id: A
   title: SDES, Enquête mobilité des personnes 2018-2019, données individuelles anonymisées
   url: "https://www.statistiques.developpement-durable.gouv.fr/\
@@ -163,6 +172,23 @@ assumptions:
       lequel : on retient la personne de référence. Il ne dit pas non plus qui gagne quoi : chaque personne ayant
       un revenu a la même part. Un enfant de 18 ans ou moins, ou un étudiant de 25 ans ou moins, est sur la
       déclaration de ses parents.
+- name: income_and_heating
+  label: {en: Strength of the link between living standard and heating, fr: Force du lien entre niveau de vie et chauffage}
+  value: 0.2
+  unit: {en: "from -1 to 1", fr: "de -1 à 1"}
+  range: {en: "0 to 0.4", fr: "de 0 à 0,4"}
+  assumption:
+    en: >-
+      No open file gives both for one household. The order is ours: wood or other, district heating, electricity,
+      oil, then gas, as in Spain, where a survey shows it. With 0.2, the gas burnt goes from 0.71 times the mean
+      in tenth 1 to 1.38 in tenth 10. The budget survey of INSEE (Q) gives 0.66 to 1.53 for the spending on gas,
+      without the gas paid in the charges of a building. Without a link, it would be 0.97 to 1.03.
+    fr: >-
+      Aucun fichier ouvert ne donne les deux pour un même ménage. L'ordre est le nôtre : bois ou autre, chauffage
+      urbain, électricité, fioul, puis gaz, comme en Espagne, où une enquête le montre. Avec 0,2, le gaz consommé
+      va de 0,71 fois la moyenne dans le 1er dixième à 1,38 dans le 10e. L'enquête Budget de famille de l'INSEE
+      (Q) donne 0,66 à 1,53 pour la dépense de gaz, sans le gaz payé dans les charges d'un immeuble. Sans lien,
+      on aurait 0,97 à 1,03.
 - name: petrol_by_km
   label: {en: Petrol burnt by kilometre, fr: Essence consommée par kilomètre}
   value: 0.067
@@ -254,14 +280,16 @@ warnings:
     Les années sont mêlées : voitures et kilomètres de mai 2018 à avril 2019, énergie du logement, chauffage et
     niveaux de vie de 2019, logements du recensement de 2020, revenus fiscaux de 2023.
 - {en: Mainland France only. Motorcycles are not counted., fr: France métropolitaine seulement. Les deux-roues motorisés ne sont pas comptés.}
-- en: "Tenths 9 and 10 pay less here than in a published study (S12): do not conclude on them."
-  fr: "Les 9e et 10e dixièmes paient ici moins que dans une étude publiée (S12) : ne tirez pas de conclusion à leur sujet."
+- en: "Tenth 10 pays less here than in a published study (S12): do not conclude on it."
+  fr: "Le 10e dixième paie ici moins que dans une étude publiée (S12) : ne tirez pas de conclusion à son sujet."
 - en: >-
-    No public file gives both the income and the heating of a household: here, heating does not depend directly on
-    income. Do not conclude on the two together.
+    No public file gives both the income and the heating of a household: the link between them is an assumption,
+    with its range. Its strength was chosen with the budget survey of 2017 in view (Q), so this survey no longer
+    checks the result.
   fr: >-
-    Aucun fichier public ne donne à la fois le revenu et le chauffage d'un ménage : ici, le chauffage ne dépend pas
-    directement du revenu. Ne tirez pas de conclusion sur les deux à la fois.
+    Aucun fichier public ne donne à la fois le revenu et le chauffage d'un ménage : le lien entre les deux est une
+    hypothèse, avec sa fourchette. Sa force a été choisie en regardant l'enquête Budget de famille 2017 (Q), qui
+    ne vérifie donc plus le résultat.
 - en: >-
     Energy voucher: no table gives the tax income of a household with its car, home or heating. Do not conclude on
     who is entitled to it by one of them.
@@ -382,7 +410,9 @@ steps:
 - {add: cars, tables: [size_cars.csv, tenure_cars.csv, tenth_cars.csv]}
 - {add: dwelling, tables: [size_dwelling.csv, tenure_dwelling.csv, cars_dwelling.csv]}
 - {add: surface_band, tables: [size_surface_band.csv, tenure_surface_band.csv, dwelling_surface_band.csv]}
-- {add: heating, tables: [tenure_heating.csv, dwelling_heating.csv, surface_band_heating.csv, heating_2019.csv]}
+- add: heating
+  tables: [tenure_heating.csv, dwelling_heating.csv, surface_band_heating.csv, heating_2019.csv]
+  link: {to: living, strength: income_and_heating, order: [wood or other, district, electricity, oil, gas]}
 - {amount: surface, means: [surface.csv]}
 - {amount: energy_natural_gas, when: {heating: gas}, multiply: [surface], total: gas_burnt}
 - {amount: energy_heating_fuel, when: {heating: oil}, multiply: [surface], total: oil_burnt}

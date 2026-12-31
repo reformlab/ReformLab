@@ -5,8 +5,8 @@
     "fr": "Ménages français d'après des tableaux publiés, 2019"
   },
   "description": {
-    "en": "200,000 households of mainland France, each with its persons, home, heating, cars, energy and incomes. No real household is copied: they are made so as to give, all at once, the tables that INSEE and SDES publish. What no table shows is left without a link, and the recipe says which pairs.",
-    "fr": "200 000 ménages de France métropolitaine, chacun avec ses personnes, son logement, son chauffage, ses voitures, son énergie et ses revenus. Aucun ménage réel n'est copié : ils sont faits pour redonner tous à la fois les tableaux publiés par l'INSEE et le SDES. Ce qu'aucun tableau ne montre reste sans lien, et la recette dit pour quels couples."
+    "en": "200,000 households of mainland France, each with its persons, home, heating, cars, energy and incomes. No real household is copied: they are made so as to give, all at once, the tables that INSEE and SDES publish. One link that no table shows is assumed, between income and heating. The others are left out, and the recipe says which pairs.",
+    "fr": "200 000 ménages de France métropolitaine, chacun avec ses personnes, son logement, son chauffage, ses voitures, son énergie et ses revenus. Aucun ménage réel n'est copié : ils sont faits pour redonner tous à la fois les tableaux publiés par l'INSEE et le SDES. Un lien qu'aucun tableau ne montre est supposé, entre le revenu et le chauffage. Les autres sont laissés de côté, et la recette dit pour quels couples."
   },
   "years": [
     2019
@@ -74,6 +74,16 @@
       "licence": "Licence Ouverte (https://www.statistiques.developpement-durable.gouv.fr/mentions-legales)",
       "file": "https://www.statistiques.developpement-durable.gouv.fr/media/6410/download?inline",
       "sha256": "ac766d1f06f1d51c3a2a666fe298d5e78f7d0927acd8e7d1597bda2a8923e7cc"
+    },
+    {
+      "id": "Q",
+      "title": "INSEE, enquête Budget de famille 2017, tableau TM106, dépenses selon le niveau de vie, France métropolitaine",
+      "url": "https://www.insee.fr/fr/statistiques/4648319",
+      "published": "2020-09-15",
+      "downloaded": "2026-12-30",
+      "licence": "Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)",
+      "file": "https://www.insee.fr/fr/statistiques/fichier/4648319/TM106.csv",
+      "sha256": "53ffa2cdf70f66787ceab316199e5b111398d395f61e6b72b5a5276aa2bfeb78"
     },
     {
       "id": "A",
@@ -673,8 +683,8 @@
         "fr": "Ajouter « Chauffage »"
       },
       "description": {
-        "en": "Give each household its 'Heating', with the shares that come closest to tenure_heating.csv, dwelling_heating.csv, surface_band_heating.csv and heating_2019.csv.",
-        "fr": "Donner à chaque ménage « Chauffage », avec les parts qui respectent au mieux tenure_heating.csv, dwelling_heating.csv, surface_band_heating.csv et heating_2019.csv."
+        "en": "Give each household its 'Heating', with the shares that come closest to tenure_heating.csv, dwelling_heating.csv, surface_band_heating.csv and heating_2019.csv. Linked with 'Living standard': strength 0.2, on a scale from -1 to 1.",
+        "fr": "Donner à chaque ménage « Chauffage », avec les parts qui respectent au mieux tenure_heating.csv, dwelling_heating.csv, surface_band_heating.csv et heating_2019.csv. Lien avec « Niveau de vie » : force 0,2, sur une échelle de -1 à 1."
       },
       "counts": [
         {
@@ -682,28 +692,28 @@
             "en": "% of households misplaced in tenure_heating.csv",
             "fr": "% de ménages mal placés dans tenure_heating.csv"
           },
-          "value": 3.298
+          "value": 3.299
         },
         {
           "label": {
             "en": "% of households misplaced in dwelling_heating.csv",
             "fr": "% de ménages mal placés dans dwelling_heating.csv"
           },
-          "value": 3.202
+          "value": 3.2
         },
         {
           "label": {
             "en": "% of households misplaced in surface_band_heating.csv",
             "fr": "% de ménages mal placés dans surface_band_heating.csv"
           },
-          "value": 3.211
+          "value": 3.21
         },
         {
           "label": {
             "en": "% of households misplaced in heating_2019.csv",
             "fr": "% de ménages mal placés dans heating_2019.csv"
           },
-          "value": 0.325
+          "value": 0.322
         }
       ],
       "seed": null
@@ -750,14 +760,14 @@
             "en": "factor",
             "fr": "coefficient"
           },
-          "value": 14.5435
+          "value": 14.5423
         },
         {
           "label": {
             "en": "mean",
             "fr": "moyenne"
           },
-          "value": 1217.37
+          "value": 1217.21
         }
       ],
       "seed": null
@@ -777,14 +787,14 @@
             "en": "factor",
             "fr": "coefficient"
           },
-          "value": 16.8866
+          "value": 16.8903
         },
         {
           "label": {
             "en": "mean",
             "fr": "moyenne"
           },
-          "value": 1703.16
+          "value": 1703.6
         }
       ],
       "seed": null
@@ -958,7 +968,7 @@
             "en": "mean",
             "fr": "moyenne"
           },
-          "value": 860.027
+          "value": 860.063
         }
       ],
       "seed": null
@@ -978,7 +988,7 @@
             "en": "mean",
             "fr": "moyenne"
           },
-          "value": 1247.22
+          "value": 1247.14
         }
       ],
       "seed": null
@@ -1037,8 +1047,8 @@
         "fr": "Ce qui va avec quoi"
       },
       "description": {
-        "en": "'Living standard' and 'Declared income of 2019 by consumption unit': strength 1, assumed. 'Declared income of 2019 by consumption unit' and 'Declared income of 2023 by consumption unit': strength 1, assumed. No source shows these pairs, linked only through the other columns: 'Living standard' with 'Consumption units of the household', 'Consumption units of this tax household: 1 for the first person, 0.5 for the second, 0.3 for each other one' and 'Part of the earners in other tax households'; 'Declared income of 2019 by consumption unit' with 'Consumption units of the household', 'Consumption units of this tax household: 1 for the first person, 0.5 for the second, 0.3 for each other one' and 'Part of the earners in other tax households'; 'Declared income of 2023 by consumption unit' with 'Consumption units of the household', 'Consumption units of this tax household: 1 for the first person, 0.5 for the second, 0.3 for each other one', 'Part of the earners in other tax households' and 'Living standard'; 'Cars, 3 for 3 or more' with 'Family', 'Age of the reference person', 'Consumption units of the household', 'Consumption units of this tax household: 1 for the first person, 0.5 for the second, 0.3 for each other one', 'Part of the earners in other tax households', 'Declared income of 2019 by consumption unit' and 'Declared income of 2023 by consumption unit'; 'House or flat' with 'Family', 'Age of the reference person', 'Consumption units of the household', 'Consumption units of this tax household: 1 for the first person, 0.5 for the second, 0.3 for each other one', 'Part of the earners in other tax households', 'Living standard', 'Declared income of 2019 by consumption unit' and 'Declared income of 2023 by consumption unit'; 'Surface' with 'Family', 'Age of the reference person', 'Consumption units of the household', 'Consumption units of this tax household: 1 for the first person, 0.5 for the second, 0.3 for each other one', 'Part of the earners in other tax households', 'Living standard', 'Declared income of 2019 by consumption unit', 'Declared income of 2023 by consumption unit' and 'Cars, 3 for 3 or more'; 'Heating' with 'Family', 'Age of the reference person', 'Persons, 8 for 8 or more', 'Consumption units of the household', 'Consumption units of this tax household: 1 for the first person, 0.5 for the second, 0.3 for each other one', 'Part of the earners in other tax households', 'Living standard', 'Declared income of 2019 by consumption unit', 'Declared income of 2023 by consumption unit' and 'Cars, 3 for 3 or more'; 'Kilometres of each car' with 'Family', 'Age of the reference person', 'Tenure', 'Persons, 8 for 8 or more', 'Consumption units of the household', 'Consumption units of this tax household: 1 for the first person, 0.5 for the second, 0.3 for each other one', 'Part of the earners in other tax households', 'Declared income of 2019 by consumption unit', 'Declared income of 2023 by consumption unit', 'Cars, 3 for 3 or more', 'House or flat', 'Surface' and 'Heating'; 'Fuel of the cars' with 'Family', 'Age of the reference person', 'Tenure', 'Persons, 8 for 8 or more', 'Consumption units of the household', 'Consumption units of this tax household: 1 for the first person, 0.5 for the second, 0.3 for each other one', 'Part of the earners in other tax households', 'Declared income of 2019 by consumption unit', 'Declared income of 2023 by consumption unit', 'Cars, 3 for 3 or more', 'House or flat', 'Surface' and 'Heating'.",
-        "fr": "« Niveau de vie » et « Revenu déclaré de 2019 par unité de consommation » : force 1, supposée. « Revenu déclaré de 2019 par unité de consommation » et « Revenu déclaré de 2023 par unité de consommation » : force 1, supposée. Aucune source ne montre ces paires, liées seulement par les autres colonnes : « Niveau de vie » avec « Unités de consommation du ménage », « Unités de consommation de ce foyer fiscal : 1 pour la première personne, 0,5 pour la deuxième, 0,3 pour chacune des autres » et « Part des personnes ayant un revenu dans d'autres foyers fiscaux » ; « Revenu déclaré de 2019 par unité de consommation » avec « Unités de consommation du ménage », « Unités de consommation de ce foyer fiscal : 1 pour la première personne, 0,5 pour la deuxième, 0,3 pour chacune des autres » et « Part des personnes ayant un revenu dans d'autres foyers fiscaux » ; « Revenu déclaré de 2023 par unité de consommation » avec « Unités de consommation du ménage », « Unités de consommation de ce foyer fiscal : 1 pour la première personne, 0,5 pour la deuxième, 0,3 pour chacune des autres », « Part des personnes ayant un revenu dans d'autres foyers fiscaux » et « Niveau de vie » ; « Voitures, 3 pour 3 ou plus » avec « Famille », « Âge de la personne de référence », « Unités de consommation du ménage », « Unités de consommation de ce foyer fiscal : 1 pour la première personne, 0,5 pour la deuxième, 0,3 pour chacune des autres », « Part des personnes ayant un revenu dans d'autres foyers fiscaux », « Revenu déclaré de 2019 par unité de consommation » et « Revenu déclaré de 2023 par unité de consommation » ; « Maison ou appartement » avec « Famille », « Âge de la personne de référence », « Unités de consommation du ménage », « Unités de consommation de ce foyer fiscal : 1 pour la première personne, 0,5 pour la deuxième, 0,3 pour chacune des autres », « Part des personnes ayant un revenu dans d'autres foyers fiscaux », « Niveau de vie », « Revenu déclaré de 2019 par unité de consommation » et « Revenu déclaré de 2023 par unité de consommation » ; « Surface » avec « Famille », « Âge de la personne de référence », « Unités de consommation du ménage », « Unités de consommation de ce foyer fiscal : 1 pour la première personne, 0,5 pour la deuxième, 0,3 pour chacune des autres », « Part des personnes ayant un revenu dans d'autres foyers fiscaux », « Niveau de vie », « Revenu déclaré de 2019 par unité de consommation », « Revenu déclaré de 2023 par unité de consommation » et « Voitures, 3 pour 3 ou plus » ; « Chauffage » avec « Famille », « Âge de la personne de référence », « Personnes, 8 pour 8 ou plus », « Unités de consommation du ménage », « Unités de consommation de ce foyer fiscal : 1 pour la première personne, 0,5 pour la deuxième, 0,3 pour chacune des autres », « Part des personnes ayant un revenu dans d'autres foyers fiscaux », « Niveau de vie », « Revenu déclaré de 2019 par unité de consommation », « Revenu déclaré de 2023 par unité de consommation » et « Voitures, 3 pour 3 ou plus » ; « Kilomètres de chaque voiture » avec « Famille », « Âge de la personne de référence », « Statut d'occupation », « Personnes, 8 pour 8 ou plus », « Unités de consommation du ménage », « Unités de consommation de ce foyer fiscal : 1 pour la première personne, 0,5 pour la deuxième, 0,3 pour chacune des autres », « Part des personnes ayant un revenu dans d'autres foyers fiscaux », « Revenu déclaré de 2019 par unité de consommation », « Revenu déclaré de 2023 par unité de consommation », « Voitures, 3 pour 3 ou plus », « Maison ou appartement », « Surface » et « Chauffage » ; « Énergie des voitures » avec « Famille », « Âge de la personne de référence », « Statut d'occupation », « Personnes, 8 pour 8 ou plus », « Unités de consommation du ménage », « Unités de consommation de ce foyer fiscal : 1 pour la première personne, 0,5 pour la deuxième, 0,3 pour chacune des autres », « Part des personnes ayant un revenu dans d'autres foyers fiscaux », « Revenu déclaré de 2019 par unité de consommation », « Revenu déclaré de 2023 par unité de consommation », « Voitures, 3 pour 3 ou plus », « Maison ou appartement », « Surface » et « Chauffage »."
+        "en": "'Living standard' and 'Declared income of 2019 by consumption unit': strength 1, assumed. 'Living standard' and 'Heating': strength 0.2, assumed. 'Declared income of 2019 by consumption unit' and 'Declared income of 2023 by consumption unit': strength 1, assumed. No source shows these pairs, linked only through the other columns: 'Living standard' with 'Consumption units of the household', 'Consumption units of this tax household: 1 for the first person, 0.5 for the second, 0.3 for each other one' and 'Part of the earners in other tax households'; 'Declared income of 2019 by consumption unit' with 'Consumption units of the household', 'Consumption units of this tax household: 1 for the first person, 0.5 for the second, 0.3 for each other one' and 'Part of the earners in other tax households'; 'Declared income of 2023 by consumption unit' with 'Consumption units of the household', 'Consumption units of this tax household: 1 for the first person, 0.5 for the second, 0.3 for each other one', 'Part of the earners in other tax households' and 'Living standard'; 'Cars, 3 for 3 or more' with 'Family', 'Age of the reference person', 'Consumption units of the household', 'Consumption units of this tax household: 1 for the first person, 0.5 for the second, 0.3 for each other one', 'Part of the earners in other tax households', 'Declared income of 2019 by consumption unit' and 'Declared income of 2023 by consumption unit'; 'House or flat' with 'Family', 'Age of the reference person', 'Consumption units of the household', 'Consumption units of this tax household: 1 for the first person, 0.5 for the second, 0.3 for each other one', 'Part of the earners in other tax households', 'Living standard', 'Declared income of 2019 by consumption unit' and 'Declared income of 2023 by consumption unit'; 'Surface' with 'Family', 'Age of the reference person', 'Consumption units of the household', 'Consumption units of this tax household: 1 for the first person, 0.5 for the second, 0.3 for each other one', 'Part of the earners in other tax households', 'Living standard', 'Declared income of 2019 by consumption unit', 'Declared income of 2023 by consumption unit' and 'Cars, 3 for 3 or more'; 'Heating' with 'Family', 'Age of the reference person', 'Persons, 8 for 8 or more', 'Consumption units of the household', 'Consumption units of this tax household: 1 for the first person, 0.5 for the second, 0.3 for each other one', 'Part of the earners in other tax households', 'Declared income of 2019 by consumption unit', 'Declared income of 2023 by consumption unit' and 'Cars, 3 for 3 or more'; 'Kilometres of each car' with 'Family', 'Age of the reference person', 'Tenure', 'Persons, 8 for 8 or more', 'Consumption units of the household', 'Consumption units of this tax household: 1 for the first person, 0.5 for the second, 0.3 for each other one', 'Part of the earners in other tax households', 'Declared income of 2019 by consumption unit', 'Declared income of 2023 by consumption unit', 'Cars, 3 for 3 or more', 'House or flat', 'Surface' and 'Heating'; 'Fuel of the cars' with 'Family', 'Age of the reference person', 'Tenure', 'Persons, 8 for 8 or more', 'Consumption units of the household', 'Consumption units of this tax household: 1 for the first person, 0.5 for the second, 0.3 for each other one', 'Part of the earners in other tax households', 'Declared income of 2019 by consumption unit', 'Declared income of 2023 by consumption unit', 'Cars, 3 for 3 or more', 'House or flat', 'Surface' and 'Heating'.",
+        "fr": "« Niveau de vie » et « Revenu déclaré de 2019 par unité de consommation » : force 1, supposée. « Niveau de vie » et « Chauffage » : force 0,2, supposée. « Revenu déclaré de 2019 par unité de consommation » et « Revenu déclaré de 2023 par unité de consommation » : force 1, supposée. Aucune source ne montre ces paires, liées seulement par les autres colonnes : « Niveau de vie » avec « Unités de consommation du ménage », « Unités de consommation de ce foyer fiscal : 1 pour la première personne, 0,5 pour la deuxième, 0,3 pour chacune des autres » et « Part des personnes ayant un revenu dans d'autres foyers fiscaux » ; « Revenu déclaré de 2019 par unité de consommation » avec « Unités de consommation du ménage », « Unités de consommation de ce foyer fiscal : 1 pour la première personne, 0,5 pour la deuxième, 0,3 pour chacune des autres » et « Part des personnes ayant un revenu dans d'autres foyers fiscaux » ; « Revenu déclaré de 2023 par unité de consommation » avec « Unités de consommation du ménage », « Unités de consommation de ce foyer fiscal : 1 pour la première personne, 0,5 pour la deuxième, 0,3 pour chacune des autres », « Part des personnes ayant un revenu dans d'autres foyers fiscaux » et « Niveau de vie » ; « Voitures, 3 pour 3 ou plus » avec « Famille », « Âge de la personne de référence », « Unités de consommation du ménage », « Unités de consommation de ce foyer fiscal : 1 pour la première personne, 0,5 pour la deuxième, 0,3 pour chacune des autres », « Part des personnes ayant un revenu dans d'autres foyers fiscaux », « Revenu déclaré de 2019 par unité de consommation » et « Revenu déclaré de 2023 par unité de consommation » ; « Maison ou appartement » avec « Famille », « Âge de la personne de référence », « Unités de consommation du ménage », « Unités de consommation de ce foyer fiscal : 1 pour la première personne, 0,5 pour la deuxième, 0,3 pour chacune des autres », « Part des personnes ayant un revenu dans d'autres foyers fiscaux », « Niveau de vie », « Revenu déclaré de 2019 par unité de consommation » et « Revenu déclaré de 2023 par unité de consommation » ; « Surface » avec « Famille », « Âge de la personne de référence », « Unités de consommation du ménage », « Unités de consommation de ce foyer fiscal : 1 pour la première personne, 0,5 pour la deuxième, 0,3 pour chacune des autres », « Part des personnes ayant un revenu dans d'autres foyers fiscaux », « Niveau de vie », « Revenu déclaré de 2019 par unité de consommation », « Revenu déclaré de 2023 par unité de consommation » et « Voitures, 3 pour 3 ou plus » ; « Chauffage » avec « Famille », « Âge de la personne de référence », « Personnes, 8 pour 8 ou plus », « Unités de consommation du ménage », « Unités de consommation de ce foyer fiscal : 1 pour la première personne, 0,5 pour la deuxième, 0,3 pour chacune des autres », « Part des personnes ayant un revenu dans d'autres foyers fiscaux », « Revenu déclaré de 2019 par unité de consommation », « Revenu déclaré de 2023 par unité de consommation » et « Voitures, 3 pour 3 ou plus » ; « Kilomètres de chaque voiture » avec « Famille », « Âge de la personne de référence », « Statut d'occupation », « Personnes, 8 pour 8 ou plus », « Unités de consommation du ménage », « Unités de consommation de ce foyer fiscal : 1 pour la première personne, 0,5 pour la deuxième, 0,3 pour chacune des autres », « Part des personnes ayant un revenu dans d'autres foyers fiscaux », « Revenu déclaré de 2019 par unité de consommation », « Revenu déclaré de 2023 par unité de consommation », « Voitures, 3 pour 3 ou plus », « Maison ou appartement », « Surface » et « Chauffage » ; « Énergie des voitures » avec « Famille », « Âge de la personne de référence », « Statut d'occupation », « Personnes, 8 pour 8 ou plus », « Unités de consommation du ménage », « Unités de consommation de ce foyer fiscal : 1 pour la première personne, 0,5 pour la deuxième, 0,3 pour chacune des autres », « Part des personnes ayant un revenu dans d'autres foyers fiscaux », « Revenu déclaré de 2019 par unité de consommation », « Revenu déclaré de 2023 par unité de consommation », « Voitures, 3 pour 3 ou plus », « Maison ou appartement », « Surface » et « Chauffage »."
       },
       "counts": [
         {
@@ -1060,14 +1070,14 @@
             "en": "pairs assumed, with a range",
             "fr": "paires supposées, avec une fourchette"
           },
-          "value": 2
+          "value": 3
         },
         {
           "label": {
             "en": "pairs that nothing links directly",
             "fr": "paires que rien ne lie directement"
           },
-          "value": 70
+          "value": 69
         }
       ],
       "seed": null
@@ -1215,6 +1225,27 @@
       "assumption": {
         "en": "Since 2025 the voucher depends on the tax household that holds the electricity contract. The census does not say who does: it is taken to be the reference person. Nor who earns what: each earner of a home has the same part. A child of 18 or less, or a student of 25 or less, is on the declaration of the parents.",
         "fr": "Depuis 2025, le chèque dépend du foyer fiscal qui a le contrat d'électricité. Le recensement ne dit pas lequel : on retient la personne de référence. Il ne dit pas non plus qui gagne quoi : chaque personne ayant un revenu a la même part. Un enfant de 18 ans ou moins, ou un étudiant de 25 ans ou moins, est sur la déclaration de ses parents."
+      }
+    },
+    {
+      "name": "income_and_heating",
+      "label": {
+        "en": "Strength of the link between living standard and heating",
+        "fr": "Force du lien entre niveau de vie et chauffage"
+      },
+      "value": 0.2,
+      "unit": {
+        "en": "from -1 to 1",
+        "fr": "de -1 à 1"
+      },
+      "range": {
+        "en": "0 to 0.4",
+        "fr": "de 0 à 0,4"
+      },
+      "source": null,
+      "assumption": {
+        "en": "No open file gives both for one household. The order is ours: wood or other, district heating, electricity, oil, then gas, as in Spain, where a survey shows it. With 0.2, the gas burnt goes from 0.71 times the mean in tenth 1 to 1.38 in tenth 10. The budget survey of INSEE (Q) gives 0.66 to 1.53 for the spending on gas, without the gas paid in the charges of a building. Without a link, it would be 0.97 to 1.03.",
+        "fr": "Aucun fichier ouvert ne donne les deux pour un même ménage. L'ordre est le nôtre : bois ou autre, chauffage urbain, électricité, fioul, puis gaz, comme en Espagne, où une enquête le montre. Avec 0,2, le gaz consommé va de 0,71 fois la moyenne dans le 1er dixième à 1,38 dans le 10e. L'enquête Budget de famille de l'INSEE (Q) donne 0,66 à 1,53 pour la dépense de gaz, sans le gaz payé dans les charges d'un immeuble. Sans lien, on aurait 0,97 à 1,03."
       }
     },
     {
@@ -1416,7 +1447,7 @@
         "en": "Tax paid on motor fuels",
         "fr": "Taxe payée sur les carburants"
       },
-      "obtained": 2.911,
+      "obtained": 2.9109,
       "published": 3.1313,
       "unit": {
         "en": "bn EUR a year",
@@ -1457,7 +1488,7 @@
         "en": "Tax paid in total",
         "fr": "Taxe payée au total"
       },
-      "obtained": 4.7958,
+      "obtained": 4.7957,
       "published": 5.2,
       "unit": {
         "en": "bn EUR a year",
@@ -1476,7 +1507,7 @@
         "en": "Tax paid by household",
         "fr": "Taxe payée par ménage"
       },
-      "obtained": 163.943,
+      "obtained": 163.9396,
       "published": 176.0,
       "unit": {
         "en": "EUR a year",
@@ -1495,7 +1526,7 @@
         "en": "Tax paid by tenth 1",
         "fr": "Taxe payée par le 1er dixième"
       },
-      "obtained": 100.9885,
+      "obtained": 90.4252,
       "published": 96.1,
       "unit": {
         "en": "EUR a year",
@@ -1514,7 +1545,7 @@
         "en": "Tax paid by tenth 2",
         "fr": "Taxe payée par le 2e dixième"
       },
-      "obtained": 120.4915,
+      "obtained": 112.9409,
       "published": 123.3,
       "unit": {
         "en": "EUR a year",
@@ -1533,7 +1564,7 @@
         "en": "Tax paid by tenth 3",
         "fr": "Taxe payée par le 3e dixième"
       },
-      "obtained": 142.0204,
+      "obtained": 135.5259,
       "published": 138.4,
       "unit": {
         "en": "EUR a year",
@@ -1552,7 +1583,7 @@
         "en": "Tax paid by tenth 4",
         "fr": "Taxe payée par le 4e dixième"
       },
-      "obtained": 156.2968,
+      "obtained": 151.6929,
       "published": 151.8,
       "unit": {
         "en": "EUR a year",
@@ -1571,7 +1602,7 @@
         "en": "Tax paid by tenth 5",
         "fr": "Taxe payée par le 5e dixième"
       },
-      "obtained": 168.167,
+      "obtained": 165.3943,
       "published": 167.9,
       "unit": {
         "en": "EUR a year",
@@ -1590,7 +1621,7 @@
         "en": "Tax paid by tenth 6",
         "fr": "Taxe payée par le 6e dixième"
       },
-      "obtained": 174.3539,
+      "obtained": 174.0265,
       "published": 191.8,
       "unit": {
         "en": "EUR a year",
@@ -1609,7 +1640,7 @@
         "en": "Tax paid by tenth 7",
         "fr": "Taxe payée par le 7e dixième"
       },
-      "obtained": 191.2881,
+      "obtained": 193.8191,
       "published": 194.8,
       "unit": {
         "en": "EUR a year",
@@ -1628,7 +1659,7 @@
         "en": "Tax paid by tenth 8",
         "fr": "Taxe payée par le 8e dixième"
       },
-      "obtained": 193.1658,
+      "obtained": 199.0698,
       "published": 205.5,
       "unit": {
         "en": "EUR a year",
@@ -1647,7 +1678,7 @@
         "en": "Tax paid by tenth 9",
         "fr": "Taxe payée par le 9e dixième"
       },
-      "obtained": 199.1366,
+      "obtained": 209.3225,
       "published": 241.4,
       "unit": {
         "en": "EUR a year",
@@ -1658,18 +1689,15 @@
         "fr": "S12, graphique 6, 2011"
       },
       "tolerance": 0.15,
-      "explanation": {
-        "en": "Not explained in full. What a household burns by square metre does not depend on its income here. S12 describes the survey of 2011, not 2019.",
-        "fr": "Écart expliqué en partie seulement. La consommation par mètre carré ne dépend pas du revenu ici. S12 décrit l'enquête de 2011, pas l'année 2019."
-      },
-      "passed": false
+      "explanation": null,
+      "passed": true
     },
     {
       "name": {
         "en": "Tax paid by tenth 10",
         "fr": "Taxe payée par le 10e dixième"
       },
-      "obtained": 193.5213,
+      "obtained": 207.1786,
       "published": 250.3,
       "unit": {
         "en": "EUR a year",
@@ -1857,7 +1885,7 @@
         "en": "Losers in tenth 1 with a carbon tax of 100 EUR/tCO2 and every voucher doubled",
         "fr": "Perdants du 1er dixième avec une taxe carbone à 100 €/tCO2 et un chèque énergie doublé"
       },
-      "obtained": 24.2,
+      "obtained": 21.1,
       "published": 24.6,
       "unit": {
         "en": "% of the households",
@@ -1868,9 +1896,12 @@
         "fr": "notre calcul sur fr-households-2019"
       },
       "tolerance": 0.12195121951219512,
-      "explanation": null,
+      "explanation": {
+        "en": "Known gap: fr-households-2019 has no link between income and heating. With the link chosen here, fewer homes of tenth 1 have gas, so fewer lose. Without it, it would be 24 %. No published figure says which one is right. The tolerance is 3 points.",
+        "fr": "Écart connu : fr-households-2019 n'a pas de lien entre le revenu et le chauffage. Avec le lien choisi ici, moins de ménages du 1er dixième ont le gaz, donc moins sont perdants. Sans lui, ce chiffre serait de 24 %. Aucun chiffre publié ne dit lequel est juste. La tolérance est de 3 points."
+      },
       "policy": "energy_voucher",
-      "passed": true
+      "passed": false
     }
   ],
   "warnings": [
@@ -1883,12 +1914,12 @@
       "fr": "France métropolitaine seulement. Les deux-roues motorisés ne sont pas comptés."
     },
     {
-      "en": "Tenths 9 and 10 pay less here than in a published study (S12): do not conclude on them.",
-      "fr": "Les 9e et 10e dixièmes paient ici moins que dans une étude publiée (S12) : ne tirez pas de conclusion à leur sujet."
+      "en": "Tenth 10 pays less here than in a published study (S12): do not conclude on it.",
+      "fr": "Le 10e dixième paie ici moins que dans une étude publiée (S12) : ne tirez pas de conclusion à son sujet."
     },
     {
-      "en": "No public file gives both the income and the heating of a household: here, heating does not depend directly on income. Do not conclude on the two together.",
-      "fr": "Aucun fichier public ne donne à la fois le revenu et le chauffage d'un ménage : ici, le chauffage ne dépend pas directement du revenu. Ne tirez pas de conclusion sur les deux à la fois."
+      "en": "No public file gives both the income and the heating of a household: the link between them is an assumption, with its range. Its strength was chosen with the budget survey of 2017 in view (Q), so this survey no longer checks the result.",
+      "fr": "Aucun fichier public ne donne à la fois le revenu et le chauffage d'un ménage : le lien entre les deux est une hypothèse, avec sa fourchette. Sa force a été choisie en regardant l'enquête Budget de famille 2017 (Q), qui ne vérifie donc plus le résultat."
     },
     {
       "en": "Energy voucher: no table gives the tax income of a household with its car, home or heating. Do not conclude on who is entitled to it by one of them.",
@@ -2043,7 +2074,7 @@
   },
   "output": {
     "file": "data.parquet",
-    "sha256": "9aab44a7ca4376f5cf6e5cc27e8b4cd2268889e0ce1ac36eb878aa4c0fe5cd2e",
+    "sha256": "d8eb7cdcdfb3d1d1256f7c3258283bef7a81366137c4babe310803871a9c23a1",
     "rows": 200000,
     "households": 29253120,
     "unit": "household"

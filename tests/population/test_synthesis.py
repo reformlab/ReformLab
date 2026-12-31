@@ -39,7 +39,7 @@ from reformlab.text import Text
 
 POPULATIONS = Path(__file__).resolve().parents[2] / "data" / "populations"
 _TEXT = Text.same("words")
-OUT_OF_TOLERANCE = {"energy at home", "tenth 9", "tenth 10"}
+OUT_OF_TOLERANCE = {"energy at home", "tenth 10"}
 
 # 3 census lines of owners in the north and 1 of tenants there; none in the south for tenants.
 OBSERVED = pa.table(
