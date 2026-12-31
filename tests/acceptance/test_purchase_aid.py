@@ -138,7 +138,9 @@ def test_an_aid_that_says_nothing_clear_is_refused(
 def test_the_decisions_and_who_can_take_them(api: TestClient) -> None:
     listed = {(d["id"], d["population"]): d for d in api.get("/api/decisions").json()["decisions"]}
     solar = listed["solar_panels", None]
-    assert solar["who"]["fr"] == "Maison ou appartement : maison ; Panneaux solaires : aucun"
+    assert solar["who"]["fr"] == (
+        "Les ménages avec « Maison ou appartement » = maison et « Panneaux solaires » = aucun"
+    )
     assert {_HOMES, _TYPES} <= set(solar["populations"])
     assert "has no dwelling" in solar["problems"]["fr-deciles-2017"]["en"]
     small = solar["options"][1]
