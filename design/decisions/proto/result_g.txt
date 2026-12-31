@@ -1,3 +1,0 @@
-rows 81708 -> 611: largest gap 2.5e-14 points, time 0.42 -> 0.006 s
-heat pumps after 3 years, %, rows: merged (np.float64(2.235805617119747), 2400) never merged (np.float64(2.2361084963647304), 50446)
-loan at zero interest over 15 years, worth for 1,000 EUR borrowed, at 3.9 %: 254 ; at 19 %: 675

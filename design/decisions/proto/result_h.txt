@@ -1,2 +1,0 @@
-electric in flats / in houses: 0.76 if only the place stops them ; 0.58 observed ; 0.73 observed, all else equal
-constant of the heat pump as euros: 14931 ; roof aid of 2,000 EUR, paid to households who would insulate anyway: 85 %
