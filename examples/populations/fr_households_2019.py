@@ -37,7 +37,7 @@ DESCRIPTION = Path(__file__).with_name("fr-households-2019") / "description.yaml
 SAYS_LITTLE = {
     # No table gives them with the tax income, which decides who is entitled to the voucher
     "energy_voucher": (*types.SAYS_LITTLE["energy_voucher"],
-                       "occupation", "built", "energy_label", "main_car_energy", "parking"),
+                       "occupation", "built", "energy_label", "main_car_energy", "parking", "municipality"),
     # The energy burnt was given without them: no insulation, no climate, no distance to work
     "carbon_tax": ("energy_label", "built", "occupation", "department", "region"),
 }  # fmt: skip

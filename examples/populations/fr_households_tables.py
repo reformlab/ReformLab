@@ -127,6 +127,10 @@ def census_homes(path: Path) -> pa.Table:
     for name, code in (("department", "DEPT"), ("region", "REGION")):
         column = pq.read_table(path, columns=[code])[code].cast(pa.string())
         columns[name] = pc.dictionary_encode(column.take(pa.array(homes.row)).combine_chunks())
+    # Only the municipalities that INSEE divides into districts, called IRIS, have more than Zs here
+    in_town = pc.invert(pc.starts_with(pq.read_table(path, columns=["IRIS"])["IRIS"], "Z"))
+    in_town = in_town.combine_chunks().to_numpy(zero_copy_only=False)[homes.row]
+    columns["municipality"] = _in_words(np.array(["village", "town"]), in_town)
     of_homes = homes.columns
     columns["family"] = _in_words(np.array(FAMILIES), of_homes["family"])
     columns["tenure"] = _in_words(np.array(TENURES), of_homes["tenure"])
@@ -158,7 +162,7 @@ def donors(path: Path) -> pa.Table:
     counts as part petrol, part diesel, like the others.
     """
     with zipfile.ZipFile(path) as archive:
-        of_homes = "ident_men pond_menC decile_rev_uc NPERS DEP_RES AGEPR"
+        of_homes = "ident_men pond_menC decile_rev_uc NPERS DEP_RES AGEPR DENSITECOM_RES"
         of_cars = "IDENT_MEN pond_veh energie_agrege energie_fin KVROUL KVKM1ANV KVCONS ANNEE_acq"
         homes = _read(archive, "tcm_men_public_V3.csv", ",", of_homes.split())
         cars = _read(archive, "q_voitvul_public_V3.csv", ";", of_cars.split())
@@ -194,6 +198,8 @@ def donors(path: Path) -> pa.Table:
             "weight": _numbers(homes["pond_menC"])[with_car],
             "cars": np.minimum(np.bincount(owner)[with_car], 3),
             "income_decile": _numbers(homes["decile_rev_uc"])[with_car].astype(np.int64),
+            # 1 is dense and 2 intermediate: see the assumption 'towns'
+            "municipality": np.where(_text(homes["DENSITECOM_RES"])[with_car] < "3", "town", "village"),
             "age_of_driver": np.select([age >= 65, age >= 40], ["65 or more", "40 to 64"], "under 40"),
             "size": np.minimum(_numbers(homes["NPERS"])[with_car], 5).astype(np.int64),
             "paris_region": np.where(np.isin(_text(homes["DEP_RES"])[with_car], PARIS_REGION), "yes", "no"),

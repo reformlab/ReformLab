@@ -6,12 +6,12 @@ title: {en: "French households, 2019", fr: "Ménages français, 2019"}
 description:
   en: >-
     300,000 homes of the census of 2020, with all that it says of each one together: the persons, their age and
-    occupation, the department, the home, its heating and its cars. The rest comes from published tables, and the
+    occupation, the department, town or village, the home, its heating and its cars. The rest comes from published tables, and the
     fuel of the cars from a similar household of a survey: incomes, energy, energy label, rent, spending and
     wealth.
   fr: >-
     300 000 logements du recensement de 2020, avec tout ce qu'il dit de chacun ensemble : les personnes, leur âge
-    et leur métier, le département, le logement, son chauffage et ses voitures. Le reste vient de tableaux
+    et leur métier, le département, la ville ou le village, le logement, son chauffage et ses voitures. Le reste vient de tableaux
     publiés, et le carburant des voitures d'un ménage semblable d'une enquête : revenus, énergie, étiquette
     énergie, loyer, dépenses et patrimoine.
 years: [2019]
@@ -167,12 +167,30 @@ assumptions:
   range: *not_tested
   assumption:
     en: >-
-      Similar by the number of cars, the tenth, the age, the persons, and living or not in the Paris region. The
-      department, the occupation and the kind of family are not used: who drives most among them is not known here.
+      Similar by the number of cars, the tenth, living in a town or a village, the age, the persons, and living or
+      not in the Paris region. The department, the occupation and the kind of family are not used: who drives most
+      among them is not known here.
     fr: >-
-      Semblable par le nombre de voitures, le dixième, l'âge, les personnes, et le fait d'habiter ou non en
-      Île-de-France. Le département, le métier et le type de famille ne servent pas : on ne sait pas ici qui roule
-      le plus selon eux.
+      Semblable par le nombre de voitures, le dixième, le fait d'habiter une ville ou un village, l'âge, les
+      personnes, et le fait d'habiter ou non en Île-de-France. Le département, le métier et le type de famille ne
+      servent pas : on ne sait pas ici qui roule le plus selon eux.
+- name: towns
+  label: {en: Town or village, fr: Ville ou village}
+  value:
+    en: "a town is a municipality that INSEE divides into districts, called IRIS"
+    fr: "une ville est une commune que l'INSEE découpe en quartiers, appelés IRIS"
+  unit: null
+  range: *not_tested
+  source:
+    en: "G, field IRIS. INSEE divides the municipalities of 10,000 inhabitants or more, and a large part of those of 5,000 to 10,000: https://www.insee.fr/fr/metadonnees/definition/c1523"
+    fr: "G, champ IRIS. L'INSEE découpe les communes d'au moins 10 000 habitants et une forte proportion de celles de 5 000 à 10 000 : https://www.insee.fr/fr/metadonnees/definition/c1523"
+  assumption:
+    en: >-
+      The survey of the cars (A) does not give the districts. A municipality of dense or intermediate density, in
+      the sense of INSEE, counts there as a town. This makes a few more towns than in the census.
+    fr: >-
+      L'enquête sur les voitures (A) ne donne pas ces quartiers. Une commune dense ou de densité intermédiaire, au
+      sens de l'INSEE, y compte comme une ville. Cela fait un peu plus de villes que dans le recensement.
 - name: litres_not_known
   label:
     en: "Fuel used by a car whose household does not know it"
@@ -357,6 +375,7 @@ names:
   income_quarter: {en: Quarter of income, fr: Quart de revenu}
   main_car_acquired: {en: Year when the main car was bought, fr: Année d'achat de la voiture principale}
   main_car_energy: {en: Energy of the main car, fr: Énergie de la voiture principale}
+  municipality: {en: Town or village, fr: Ville ou village}
   occupation: {en: Occupation of the reference person, fr: Métier de la personne de référence}
   owns: {en: Owner of the home, fr: Propriétaire du logement}
   paris_region: {en: Lives in the Paris region, fr: Habite en Île-de-France}
@@ -391,6 +410,9 @@ values:
     worker: {en: worker, fr: ouvrier}
     retired: {en: retired, fr: retraité}
     other: {en: without occupation, fr: sans activité professionnelle}
+  municipality:
+    town: {en: town, fr: ville}
+    village: {en: village or small town, fr: village ou petite ville}
   parking:
     "yes": {en: "yes", fr: oui}
     "no": {en: "no", fr: non}
@@ -486,7 +508,7 @@ steps:
   classes: {"yes": ["11"], "no": ["24", "27", "28", "32", "44", "52", "53", "75", "76", "84", "93", "94"]}
 - match: donors.parquet
   when: {cars: {min: 1}}
-  keys: [cars, income_decile, age_of_driver, size, paris_region]
+  keys: [cars, income_decile, municipality, age_of_driver, size, paris_region]
   copy: [energy_transport_fuel, energy_transport_diesel, main_car_energy, main_car_acquired]
 # The rent of the tenants
 - {amount: rent_asked, when: {tenure: private tenant}, means: [rent_asked.csv]}
@@ -554,6 +576,6 @@ rules:
 
 columns: [income, consumption_units, energy_transport_fuel, energy_transport_diesel, energy_heating_fuel,
   energy_natural_gas, declared_income, tax_income, tax_units, tax_income_per_part, tax_income_of_home,
-  income_decile, persons, dependent_children, family, age, age_band, occupation, department, region, tenure,
-  tenure_in_detail, rent, dwelling, surface_band, heating, built, energy_label, parking, cars, main_car_energy,
+  income_decile, persons, dependent_children, family, age, age_band, occupation, department, region,
+  municipality, tenure, tenure_in_detail, rent, dwelling, surface_band, heating, built, energy_label, parking, cars, main_car_energy,
   main_car_acquired, spending, spending_motor_fuels, spending_gas_and_oil, wealth]
