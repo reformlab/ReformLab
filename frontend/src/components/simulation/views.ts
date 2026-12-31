@@ -217,13 +217,14 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
       const byLaw: Measure = { key: "aid_by_law", name: t.views.aidByLaw, text: number(formatTotal), color: COLORS[3], pale: true };
       // Side by side, runs share the law: their colours are for the policies of each
       const law = !together && lines.some((line) => line.aid_by_law !== 0);
+      const taxed = metadata.aid_paid_by.buyers !== undefined;
       const aiding = Object.entries(metadata.aid_paid_by).filter(([payer]) => payer !== "buyers").map(([, name]) => say(name));
       return {
         note: [
           ...(aiding.length > 0 ? [t.views.aidNote(listText(aiding), law)] : []),
-          ...(metadata.aid_paid_by.buyers ? [t.views.taxNote(law && aiding.length === 0)] : []),
+          ...(taxed ? [t.views.taxNote(law && aiding.length === 0)] : []),
         ].join(" "),
-        drawing: { form: "bars", by: across!, parts, values: law ? [byLaw, aid] : [aid], ...(payers ? { stacked: "parts" } : {}) },
+        drawing: { form: "bars", by: across!, parts, values: law ? [byLaw, aid] : [aid], ...(payers && !taxed ? { stacked: "parts" } : {}) },
         more: [
           ...(law ? [{ key: "aid_change", name: t.views.aidChange, text: total }] : [byLaw]),
           { key: "aided", name: t.views.aided, text: count },

@@ -53,8 +53,9 @@ export interface Draft extends WrittenDecision {
   who?: Condition;
   /** What the decision fills, and holds at first. */
   start?: Record<string, unknown>;
-  /** Absent when there are several markets. */
+  /** Absent when there are several markets, which then have them. */
   options?: WrittenOption[];
+  ways?: { id: string; options: WrittenOption[] }[];
   values: WrittenValue[];
   variants?: Variant[];
 }
@@ -243,7 +244,7 @@ export const isComplete = ({ who, options = [], values, variants = [] }: Draft):
  */
 export function samePurchase(one: WrittenDecision, other: WrittenDecision): boolean {
   const [given, givenByOther] = [one, other].map((written) => {
-    const { options = [], ways = [] } = written as Draft & { ways?: { options: WrittenOption[] }[] };
+    const { options = [], ways = [] } = written as Draft;
     return [...options, ...ways.flatMap((way) => way.options)].flatMap(({ sets = {} }) => Object.keys(sets));
   });
   return given.filter((column) => givenByOther.includes(column)).some((column) => {

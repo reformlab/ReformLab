@@ -94,8 +94,8 @@ describe("a decision kept in a scenario", () => {
 
 it("a copy takes the place of its original in the run, with its aid, and gives it back", async () => {
   await openApp("#policies");
-  await click("Aid for a purchase");
-  await click("Add Aid: solar panels");
+  await click("Aid or tax on a purchase");
+  await click("Add Aid or tax: solar panels");
   await click(/^Step 3/);
   const cheaper = async (value: string) => {
     await click("Copy Solar panels");
@@ -111,15 +111,15 @@ it("a copy takes the place of its original in the run, with its aid, and gives i
 
   await cheaper("8000");
   expect(main()).toHaveTextContent("It replaces “Solar panels” in this run, with its aid.");
-  expect(inRun()).toEqual({ on: [own()[0].id], aids: [["Aid: solar panels (copy)", own()[0].id, changes]] });
+  expect(inRun()).toEqual({ on: [own()[0].id], aids: [["Aid or tax: solar panels (copy)", own()[0].id, changes]] });
   expect(screen.getByRole("checkbox", { name: "Solar panels" })).not.toBeChecked();
 
   // Another copy takes the place of the first one
   await cheaper("7000");
-  expect(inRun()).toMatchObject({ on: [own()[1].id], aids: [["Aid: solar panels (copy)", own()[1].id, changes]] });
+  expect(inRun()).toMatchObject({ on: [own()[1].id], aids: [["Aid or tax: solar panels (copy)", own()[1].id, changes]] });
 
   await userEvent.click(screen.getByRole("checkbox", { name: "Solar panels" }));
-  expect(inRun()).toEqual({ on: ["solar_panels"], aids: [["Aid: solar panels", "solar_panels", changes]] });
+  expect(inRun()).toEqual({ on: ["solar_panels"], aids: [["Aid or tax: solar panels", "solar_panels", changes]] });
 });
 
 it("is deleted with its aid and its drafts, after a question that says so", async () => {
@@ -135,7 +135,7 @@ it("is deleted with its aid and its drafts, after a question that says so", asyn
   await click("Copy Heat pump");
   type("Price", "9000");
   await click("Close");
-  await click("Give an aid: Heat pump");
+  await click("Give an aid or a tax: Heat pump");
   type(/, Aid of the State$/, "4000");
   await click(/^Step 3/);
 
@@ -240,7 +240,7 @@ describe("what is typed about a decision", () => {
 it("an aid never applies to the decision of another scenario: the run waits, and says what to do", async () => {
   const page = await openApp("#run");
   await write("Oil heating");
-  await click("Give an aid: Oil heating");
+  await click("Give an aid or a tax: Oil heating");
   type(/, Aid of the State$/, "4000");
   const { policies } = loadScenario()!;
   page.unmount();
@@ -253,13 +253,13 @@ it("an aid never applies to the decision of another scenario: the run waits, and
   await click(/^Step 1/);
   await click("Open saved policies");
   await click(/^Oil aid/);
-  await screen.findByRole("article", { name: "Aid: oil heating" });
-  const why = "“Aid: oil heating” is for a decision that is not in this scenario";
+  await screen.findByRole("article", { name: "Aid or tax: oil heating" });
+  const why = "“Aid or tax: oil heating” is for a decision that is not in this scenario";
   expect(main()).toHaveTextContent(why);
   await click(/^Step 3/);
   expect(main()).toHaveTextContent(why);
   expect(button("Run the simulation")).toBeDisabled();
-  expect(main()).not.toHaveTextContent("On because of an aid of step 1.");
+  expect(main()).not.toHaveTextContent("On because of an aid or a tax of step 1.");
 });
 
 it("a mistake is said beside what the user typed", async () => {
@@ -313,6 +313,16 @@ it("the keyboard stays in the form, and never loses its place", async () => {
   expect(form.getByRole("group", { name: "Do nothing" })).toContainElement(document.activeElement as HTMLElement);
   await userEvent.keyboard("{Escape}");
   expect(document.body).not.toHaveFocus();
+});
+
+it("says who chooses in words, even when the population chosen cannot take it", async () => {
+  answer({ "GET /api/runs/group-columns?population_id=fr-types-2019": {
+    rows: 1680, columns: [{ name: "dwelling", meaning: text("House or flat"), values: ["house", "flat"], labels: {} }],
+  } });
+  storeScenario({ ...newScenario(), populationId: "fr-foyers-2019", ownDecisions: [{ ...solar.written, id: "own_roof", name: "Roof" }] });
+  await openApp("#run");
+  await click("Change Roof");
+  expect(await within(screen.getByRole("region", { name: "Who chooses" })).findByRole("group", { name: /^House or flat/ })).toBeVisible();
 });
 
 it("the next step has the focus once the button that opened it is gone", async () => {

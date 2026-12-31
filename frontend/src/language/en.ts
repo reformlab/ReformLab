@@ -93,7 +93,7 @@ export const en = {
   },
 
   welcome: {
-    title: "ReformLab estimates what a carbon tax, an energy voucher, an aid to buy something or a reform of the income tax changes in France: who gains, who loses, and how sure these figures are.",
+    title: "ReformLab estimates what a carbon tax, an energy voucher, a targeted aid, an aid to buy something or a reform of the income tax changes in France: who gains, who loses, and how sure these figures are.",
     example: (name: string) => `${name}. Everything is chosen: you only have to run it.`,
     start: "Start with my own policy",
     startText: "Choose a policy and its values, then a population, then run it.",
@@ -204,7 +204,7 @@ export const en = {
     newName: "Targeted aid",
     name: "Name",
     kind: "What it is",
-    kinds: { state: "An aid: households receive it each year", households: "A levy: households pay it each year" },
+    kinds: { state: "An aid, received each year", households: "A levy, paid each year" },
     who: "Who",
     households: "Households", // then "who meet the conditions"
     everybody: "All households",
@@ -460,7 +460,7 @@ export const en = {
     noColumn: (names: string) => `This population has no column ${names} to group the results by.`,
     notWritten: (name: string) => `“${name}”: fill in the empty boxes in step 1.`,
     notEveryYear: (name: string) => `“${name}” has no number for one of the years simulated: fill it in in step 1.`,
-    noAid: (name: string) => `“${name}” changes nothing yet: give an aid or a price in step 1.`,
+    noAid: (name: string) => `“${name}” changes nothing yet: give an aid, a tax or a price in step 1.`,
     turnOff: (why: string) => `${why} Turn it off here, or choose another population in step 2.`,
     aidFromLaw: "Without a carbon tax among the policies, compare with today's law: what households decide starts from it.",
     noDecision: (name: string) => `“${name}” is for a decision that is not in this scenario: import its file in step 3, or remove this aid in step 1.`,
@@ -497,6 +497,7 @@ export const en = {
     choose: (share: string) => `${share} choose it today`,
     price: "Price",
     aidOf: { state: "Aid of the State", energy_suppliers: "Aid of energy suppliers (certificates)" },
+    amountOf: { aid: (amount: string) => `${amount} of aid`, tax: (amount: string) => `${amount} of tax` },
     tax: "Tax",
     added: { aid: "Aid added", tax: "Tax added" },
     addOne: { aid: "Add an aid of the State", tax: "Add a tax" },
@@ -524,11 +525,11 @@ export const en = {
     intro:
       "A household keeps what it has, unless you let it choose. A tax or an aid then makes each option more or less likely: it does " +
       "not decide for anyone.",
-    byAnAid: "On because of an aid of step 1",
+    byAnAid: "On because of an aid or a tax of step 1",
     followsNothing: "It comes after a decision that is no longer in this scenario: change who chooses",
     followedBy: (name: string) => `On because “${name}” comes after it.`,
-    addAid: "Give it an aid in step 1",
-    aidIt: (name: string) => `Give an aid: ${name}`,
+    addAid: "Give it an aid or a tax in step 1",
+    aidIt: (name: string) => `Give an aid or a tax: ${name}`,
     changeInStep1: "Change these values in step 1",
     costs: "What each option costs",
     write: "Write a decision",
@@ -626,6 +627,7 @@ export const en = {
     perMore: { state: "Cost for the State of each one more", energy_suppliers: "Cost for energy suppliers of each one more" },
     perLess: { state: "Saved by the State for each one less", energy_suppliers: "Saved by energy suppliers for each one less" },
     since: (first: number) => `all costs since ${first}`,
+    lessTax: "less the tax received: below zero, the State gains",
     noEnd: (low: string) => `from ${low}, without a highest value: in a part of the range, nobody more buys`,
     windfall: "To those who would have bought the same",
     windfallFrom: {
@@ -656,8 +658,8 @@ export const en = {
     },
     ofAids: (year: number, taxed: boolean) => `What the aid${taxed ? " or the tax" : ""} changes in ${year}`,
     notIncome:
-      "An aid is not a gain of income: those who receive it spend more than that on what they choose. So it is neither in the effect on incomes nor " +
-      "among the winners. “Who receives the aid?” says to whom it goes.",
+      "An aid for a purchase is not a gain of income: those who receive it spend more than that on what they choose. Nor is a tax on a purchase a loss of income. " +
+      "So they are neither in the effect on incomes nor among the winners and losers. “Aid or tax on a purchase” says who receives or pays them.",
   },
 
   kept: {
@@ -918,7 +920,7 @@ export const en = {
       spread: "Spread",
       distribution: "Number by amount",
       points: "One point per row",
-      aid: "Who receives the aid?",
+      aid: "Aid or tax on a purchase",
       budget: "State budget",
     },
     questions: {
@@ -1043,7 +1045,7 @@ export const en = {
     welcome: {
       summary: "A study takes four steps, in the panel on the left. You can go back to any of them.",
       tips: [
-        "Policy: the carbon taxes, the energy voucher, the aid for a purchase or the reform of the income tax to simulate, and their values",
+        "Policy: the carbon taxes, the energy voucher, the targeted aid or levy, the aid or tax on a purchase, or the reform of the income tax to simulate, and their values",
         "Population: the households or tax households they apply to",
         "Run: the years, and what the effects are compared with",
         "Results: who pays, who gains, and the range of the figures",
@@ -1087,7 +1089,7 @@ export const en = {
       words: [],
     } as HelpEntry,
     results: {
-      summary: "On a chart of incomes, above zero is a gain and below zero a loss. An aid for a purchase does not change incomes: read what it costs, how many more purchases it brings and who receives it.",
+      summary: "On a chart of incomes, above zero is a gain and below zero a loss. An aid or a tax on a purchase does not change incomes: read what it costs or brings in, how many more or fewer purchases it makes, and who receives or pays it.",
       tips: [
         "Choose above the chart what it shows, and by which groups: by tenth, by year, or by what the population says of its households, such as their heating",
         "Under each chart: its figures in a table, and the chart as an image or its figures as a CSV file",

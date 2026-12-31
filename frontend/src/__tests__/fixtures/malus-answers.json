@@ -1,0 +1,1 @@
+{"GET /api/results": null, "GET /api/results/run-1": null, "POST /api/indicators/effects": null, "POST /api/indicators/sensitivity": null, "POST /api/indicators/choices {\"group_by\":\"decile\"}": null, "POST /api/views {\"view\":\"aid\",\"by\":[\"decile\"],\"year\":2026}": null}

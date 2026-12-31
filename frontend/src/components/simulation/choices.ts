@@ -18,14 +18,14 @@ export interface AidFigure {
 }
 
 /** What each more purchase costs, or what each one less saves. The range has no end when nobody more buys in a part of it. */
-function each({ cost_per_more: cost, more_so_far: more, paid_by }: AidOfYear, first: number): AidFigure[] {
+function each({ cost_per_more: cost, more_so_far: more, paid_by }: AidOfYear, first: number, taxed: boolean): AidFigure[] {
   if (paid_by === "buyers" || !cost || !more || cost[0] === null || more[0] === 0) return [];
   const [, low, high] = cost;
   const range = low === null ? null : high === null ? t.choices.noEnd(formatCurrency(low)) : rangeText([low, high], formatCurrency);
   return [{
     label: (more[0] > 0 ? t.choices.perMore : t.choices.perLess)[paid_by],
     value: formatCurrency(cost[0]),
-    about: [t.choices.since(first), range].filter(Boolean).join("\n"),
+    about: [t.choices.since(first), taxed && paid_by === "state" ? t.choices.lessTax : null, range].filter(Boolean).join("\n"),
   }];
 }
 
@@ -54,7 +54,7 @@ export function figuresOf(rows: AidOfYear[], year: number): AidFigure[] {
       value: t.choices.atMost(formatTotal(windfall[0])),
       about: about(windfall, formatTotal),
     })),
-    ...paid.flatMap((row) => each(row, first)),
+    ...paid.flatMap((row) => each(row, first, paid.some(({ paid_by }) => paid_by === "buyers"))),
   ];
 }
 

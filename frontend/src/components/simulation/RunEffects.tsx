@@ -168,7 +168,7 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
         <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">{words.uneven}</p>
       )}
 
-      {aids ? null : <div className={FIGURES}>
+      {aids && !metadata.aid_paid_by.buyers ? null : <div className={FIGURES}>
         {figures.map(({ label, column: name, value, format }, i) => (
           <Figure
             key={label}
