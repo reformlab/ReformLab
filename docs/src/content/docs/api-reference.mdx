@@ -16,7 +16,7 @@ Everything the app does goes through these two interfaces.
 | `reformlab.interfaces.api.compare_with_current_law(result, population_path=…)` | Adds the income of the same households with the carbon tax in force |
 | `reformlab.interfaces.api.keep_groups(result, group_by=…)` | Adds up the households by group, and leaves them out |
 | `reformlab.load_population(path)` | Reads a [table](/your-own-table/), CSV or Parquet, with one row per household |
-| `reformlab.check_memory_requirements(config)` | Says before a run if it needs too much memory. Add `households_choose=True` when they take decisions |
+| `reformlab.check_memory_requirements(config)` | Says before a run if it needs too much memory. Add the decisions of households, `investment=…`, and the number of `policies` when there are several |
 
 A `SimulationResult` has `panel_output.table` (one row per household and year), `groups` (one row per year, tenth and combination of the columns chosen), `manifest`, `indicators("distributional" | "fiscal" | "welfare")`, `export_csv`, `export_parquet` and `export_replication_package`. `reformlab.indicators.effects(result.by_group("tenure"), "tenure")` gives what the policy changes for each group.
 
@@ -138,7 +138,7 @@ Every error says `what` happened, `why`, and how to `fix` it. A run saved by an 
 | `POST /api/runs` | Simulates policies on a population. `policies` sends them, `portfolio_name` names a saved set, `template_name` a template. `decisions` says what households decide, by id or as JSON. A year before the data of the population is refused. `keep` and `group_by` say what is saved |
 | `POST /api/runs/options` | For the same request as a run: what each option of each decision costs those who choose in the first year, today and with the policies |
 | `GET /api/runs/group-columns` | Columns of a population, `population_id`, that can group the results |
-| `POST /api/runs/memory-check` | Says if a run needs too much memory, before it starts. It takes the same request as `POST /api/runs`, and counts what households decide |
+| `POST /api/runs/memory-check` | Says if a run needs too much memory or takes more than about 15 minutes, before it starts, and how to make it smaller. It takes the same request as `POST /api/runs`. A few kinds of households are followed first, over all the years: they say what all of them would take |
 | `GET /api/results` | Lists the saved runs: status, policies computed, years, population, number of rows |
 | `GET /api/results/{run_id}` | Gives one run, with the columns of its results and the identifier of its manifest |
 | `DELETE /api/results/{run_id}` | Deletes a run |

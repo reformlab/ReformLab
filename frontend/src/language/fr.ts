@@ -358,8 +358,6 @@ export const fr: Texts = {
     change: "Modifier",
     running: "Simulation en cours…",
     wait: "Les résultats s'ouvrent d'eux-mêmes dès qu'ils sont prêts.",
-    noMemory: "Cette simulation demande plus de mémoire que le serveur n'en a",
-    lessMemory: "Simulez moins d'années, ou choisissez une population qui a moins de lignes",
     notFinished: "La simulation ne s'est pas terminée",
   },
 

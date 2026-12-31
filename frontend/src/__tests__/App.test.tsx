@@ -139,10 +139,12 @@ describe("step 3", () => {
   });
 
   it("does not run what needs more memory than the server has", async () => {
-    answer({ "POST /api/runs/memory-check": { should_warn: true, message: text("It needs 12 GB, and 8 are free") } });
+    const message = text("It needs 12 GB, and 8 are free");
+    const told = { should_warn: true, what: text("Too large"), message, fix: text("Fewer years") };
+    answer({ "POST /api/runs/memory-check": told });
     await openRun();
     await click("Run the simulation");
-    expect(await screen.findByRole("alert")).toHaveTextContent("It needs 12 GB, and 8 are free");
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Too large.*It needs 12 GB, and 8 are free.*Fewer years/);
     expect(sentTo("POST /api/runs")).toEqual([]);
   });
 

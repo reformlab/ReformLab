@@ -114,6 +114,21 @@ def test_nor_does_a_limit_cut_what_one_household_may_burn(houses: pa.Table) -> N
     assert owned[-1] == pytest.approx(1 - without.sum(axis=0), rel=1e-9)
 
 
+def test_what_a_run_takes_is_known_before_it(houses: pa.Table) -> None:
+    """A few houses say in how many situations all of them end: here one more for each saving."""
+    save, pump = _saves_gas(_purchase("save", 20), 0.7), _purchase("pump", 10)
+    del save["start"], save["options"][1]["sets"]
+    pump["who"] |= {"energy_natural_gas": {"at_most": "limit"}}
+    pump["values"].append(_value("limit", 1400, "kWh", "barrier"))
+    many = pa.concat_tables([houses.set_column(0, "household_id", [np.arange(1000) + i]) for i in (0, 1000)])
+    run = _run(many, save | {"who": {}}, pump, years=range(2026, 2036))
+    size, (of,) = run.size(), map(run._followed, run._apart)
+    rows = [len(path.january) for paths in of.model.follow(run._every_year, of.changed) for path in paths]
+    assert size.kinds == 1000 and size.exact == ("energy_natural_gas",)
+    assert (size.situations, size.followed) == pytest.approx((max(rows), sum(rows)), rel=0.05)
+    assert max(rows) > 10 * 1000
+
+
 @pytest.mark.parametrize("seed", range(12))
 def test_limits_are_those_of_each_household_followed_alone(
     houses: pa.Table, seed: int, monkeypatch: pytest.MonkeyPatch

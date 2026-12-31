@@ -142,26 +142,6 @@ def test_memory_is_estimated_before_a_run(runs_api: TestClient, populations: Non
     assert 0 < answer["estimated_gb"] < answer["available_gb"]
 
 
-def test_a_run_too_large_with_what_households_choose_says_so(
-    runs_api: TestClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """100,000 households over two years, without a population: 0.15 GB, and 0.4 GB when they choose."""
-    monkeypatch.setattr("reformlab.governance.memory.get_available_memory", lambda: 200_000_000)
-    aid = {"policy_type": "purchase_aid", "extra_params": {"decision": "panels", "changes": {"aid": 1000}}}
-    tax = {"policy_type": "carbon_tax", "rate_schedule": {"2026": 100}}
-
-    def asked(policy: dict[str, Any], *decisions: str) -> dict[str, Any]:
-        years = {"start_year": 2026, "end_year": 2027}
-        body = {"policies": [{"name": "one", **policy}], "decisions": decisions, **years}
-        return dict(runs_api.post("/api/runs/memory-check", json=body).json())
-
-    assert not asked(tax)["should_warn"]
-    for answer in (asked(tax, "solar_panels"), asked(aid)):
-        assert answer["should_warn"]
-        assert "over 2 years, with what households choose, need about 0.4 GB" in answer["message"]["en"]
-        assert "avec ce que les ménages choisissent, demandent environ 0,4 Go" in answer["message"]["fr"]
-
-
 def test_without_openfisca_nothing_is_computed(monkeypatch: pytest.MonkeyPatch, runs_api: TestClient) -> None:
     """A mock would answer with made-up figures that look like results."""
     import sys

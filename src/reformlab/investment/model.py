@@ -202,9 +202,9 @@ class Model:
         self._energies = {column for option in options for column in option.energy}
         # What tells the situations of a household apart: things, and energies that have a limit. The mean of
         # two amounts could be on the other side of it.
-        limited = self._energies.union(*(owned.energies for owned in self.owned))
-        limited &= read_exactly([*decisions, *changed])
-        self._told_apart = sorted({column for option in options for column in option.sets} | limited)
+        self.limited = self._energies.union(*(owned.energies for owned in self.owned))
+        self.limited &= read_exactly([*decisions, *changed])
+        self._told_apart = sorted({column for option in options for column in option.sets} | self.limited)
         self._if_burnt: dict[str, np.ndarray] = {}  # energy of a household that owns what burns it
         self._measured = set(energies)
         self.weight = households.weight
@@ -233,17 +233,20 @@ class Model:
             with named(decision):
                 households = self._decide(decision, households, Year(None, self.start))
 
-    def follow(self, years: range, policies: Policies) -> Iterator[tuple[Year, Year]]:
+    def follow(
+        self, years: range, policies: Policies, only: np.ndarray | None = None
+    ) -> Iterator[tuple[Year, Year]]:
         """Follow households from the first year known, and yield each year simulated: see ``Year``.
 
         First under the law, then with the policies, which are there from the first year simulated on.
+        ``only``: a few households, to know what all of them would take.
         """
         for decision in policies.decisions:
             rows = policies.applied(self._first[decision.id])
             _check_numbers(decision, rows.where(decision.who.met(rows)))
         first = min(decision.first_year or years[0] for decision in self.decisions)
         owners: dict[tuple[str, str, str], float] = {}
-        law = changed = self.start
+        law = changed = self.start if only is None else self.start.where(np.isin(self.start.household, only))
         for year in range(first, years[-1] + 1):
             owners = {**self._owners(year, law), **owners}
             now = [Year(year, law, owners, policies=policies if year in years else None)]

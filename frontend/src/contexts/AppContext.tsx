@@ -173,11 +173,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // When the server cannot say, the run itself does
       const memory = await checkMemory(request).catch(() => null);
       if (memory?.should_warn) {
-        setRunProblem({
-          what: both(() => t.run.noMemory),
-          why: memory.message,
-          fix: both(() => t.run.lessMemory),
-        });
+        setRunProblem({ what: memory.what, why: memory.message, fix: memory.fix });
         return;
       }
       const { run_id } = await runScenario(request);

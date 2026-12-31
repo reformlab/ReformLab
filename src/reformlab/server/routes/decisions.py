@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -204,7 +204,7 @@ def investment_run(
     population_path: Path | None,
     years: Sequence[int],
     reference: Sequence[PolicyParameters],
-    with_range: bool = True,
+    first: Callable[[InvestmentRun], object] = lambda run: run.entry,
 ) -> InvestmentRun:
     """Prepare what households decide during a run, or refuse it with the reason.
 
@@ -213,7 +213,7 @@ def investment_run(
         changes: What the policies change in each decision.
         policies: Those computed on the table of households.
         reference: The laws that the effects are compared with, if any.
-        with_range: Whether every documented variant is needed: one calculation for each.
+        first: What to compute at once, so that what is wrong is refused before the run starts.
     """
     from reformlab.interfaces.api import load_population
 
@@ -248,8 +248,7 @@ def investment_run(
         decisions, households, tuple(policies), years, changes=changes, reference=tuple(reference)
     )
     try:
-        # Computed here, it is kept: what is wrong is refused before the run starts
-        run.entry if with_range else run.offers()
+        first(run)
     except ValueError as exc:  # a year without a rate: the same answer as without these decisions
         fix = Text(
             "Correct the policy or the years simulated", "Corrigez la politique ou les années simulées"

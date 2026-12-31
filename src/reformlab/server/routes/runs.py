@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -436,7 +436,11 @@ class _Prepared:
     investment: InvestmentRun | None = None
 
 
-def _prepare(body: RunRequest, population_path: Path | None, with_range: bool = True) -> _Prepared:
+def _prepare(
+    body: RunRequest,
+    population_path: Path | None,
+    first: Callable[[InvestmentRun], object] = lambda run: run.entry,
+) -> _Prepared:
     """Read the policies of a request, and leave to ``investment/`` those that change what households choose.
 
     When households decide, their energy changes what the carbon tax takes: without one among the policies,
@@ -477,7 +481,7 @@ def _prepare(body: RunRequest, population_path: Path | None, with_range: bool = 
     laws = law_in_force([policy.policy_type for policy in simulated], every_year)
     reference = laws if body.compare_with == "current_law" else ()
     investment = investment_run(
-        body.decisions, changes, simulated, population_path, body.years, reference, with_range
+        body.decisions, changes, simulated, population_path, body.years, reference, first
     )
     return _Prepared(policies, policy_set, investment)
 
@@ -494,7 +498,7 @@ def compare_options(body: RunRequest) -> list[OptionItem]:
     """
     path = get_population_library().find(body.population_id).data_path if body.population_id else None
     first_year = body.model_copy(update={"end_year": body.start_year})
-    investment = _prepare(first_year, path, with_range=False).investment
+    investment = _prepare(first_year, path, first=lambda run: run.offers()).investment
     return [
         OptionItem(
             decision=offer.decision.id,
@@ -527,11 +531,11 @@ async def group_columns(population_id: str) -> GroupColumnsResponse:
 
 
 @router.post("/memory-check", response_model=MemoryCheckResponse)
-async def memory_check(body: RunRequest) -> MemoryCheckResponse:
+def memory_check(body: RunRequest) -> MemoryCheckResponse:
     """Say whether a run would need more memory than the server has. Nothing is simulated."""
     from reformlab.interfaces.api import ScenarioConfig, check_memory_requirements
+    from reformlab.interfaces.errors import MemoryWarning
     from reformlab.population.table import PopulationError
-    from reformlab.templates.purchase_aid import changes_by_decision
 
     # Resolve population path from population_id so memory estimate uses
     # the actual row count instead of the 100k default.
@@ -547,7 +551,7 @@ async def memory_check(body: RunRequest) -> MemoryCheckResponse:
             population_path = population.data_path
 
     scenario_config = ScenarioConfig(
-        template_name="",  # The policy does not change the size of a run
+        template_name="",
         policy={},
         start_year=body.start_year,
         end_year=body.end_year,
@@ -555,13 +559,15 @@ async def memory_check(body: RunRequest) -> MemoryCheckResponse:
         population_path=population_path,
     )
 
-    policy_set = _requested_policy_set(body)
-    aid = changes_by_decision(config.policy for config in policy_set.policies) if policy_set else {}
-    result = check_memory_requirements(scenario_config, households_choose=bool(body.decisions or aid))
-
+    try:
+        run = _prepare(body, population_path, first=lambda run: None)
+        result = check_memory_requirements(scenario_config, run.investment, len(run.policies))
+    except (Refusal, ValueError):  # the run itself will say why
+        result = check_memory_requirements(scenario_config)
+    told = MemoryWarning(result.estimate) if result.should_warn else None
     return MemoryCheckResponse(
         should_warn=result.should_warn,
         estimated_gb=result.estimate.estimated_gb,
         available_gb=result.estimate.available_gb,
-        message=result.message,
+        **({"what": told.what, "message": told.text, "fix": told.fix} if told else {}),
     )

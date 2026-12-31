@@ -16,6 +16,7 @@ import pyarrow as pa
 
 from reformlab.data.emission_factors import KG_CO2_PER_UNIT
 from reformlab.data.weights import household_tenths, household_weights
+from reformlab.governance.memory import Choices
 from reformlab.indicators.groups import DECILE, check_group_by
 from reformlab.investment.aid import INVESTMENT_DECISIONS, Added, AddedByYear, added, aid_by_year
 from reformlab.investment.decision import ONE, Decision, named, names_of, read_exactly, refusal
@@ -51,6 +52,7 @@ if TYPE_CHECKING:
     from reformlab.templates.schema import PolicyConfig
 
 TENTHS = range(1, 11)
+_A_FEW = 100  # kinds of households that say, within a few %, how many situations all of them make
 
 # A documented value like those of the decisions, but that belongs to none of them
 VAT: dict[str, Any] = {
@@ -558,6 +560,22 @@ class InvestmentRun:
             if any(of["aid", payer].any() for of in given if ("aid", payer) in of)
             for name, (what, path) in zip(names, product(("aid", "aided"), _PATHS), strict=True)
         }
+
+    def size(self) -> Choices:
+        """Say what it takes to follow the households before the run does: a few of them say it of all."""
+        size = Choices()
+        for group in self._apart:
+            of = self._followed(group)
+            kinds, groups = of.grouped.shape
+            few = np.linspace(0, kinds - 1, min(kinds, _A_FEW)).astype(int)
+            years = of.model.follow(self._every_year, of.changed, few)
+            rows = np.array([len(path.january) for paths in years for path in paths]) * (kinds / len(few))
+            passes = 1 + sum(len(decision.variants) for decision in group)
+            followed, exact = int(rows.sum() * passes), tuple(sorted(of.model.limited))
+            size += Choices(
+                kinds, kinds * groups, int(rows.max()), followed, len(self._every_year), exact
+            )
+        return size
 
     def offers(self) -> list[Offer]:
         """Say what each option costs those who choose in the first year, today and with the policies."""

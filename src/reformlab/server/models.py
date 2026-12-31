@@ -229,7 +229,9 @@ class MemoryCheckResponse(BaseModel):
     should_warn: bool
     estimated_gb: float
     available_gb: float
-    message: Written  # empty without a warning
+    what: Written = ""  # these three are empty without a warning
+    message: Written = ""
+    fix: Written = ""
 
 
 class GroupColumn(BaseModel):

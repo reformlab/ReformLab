@@ -92,22 +92,56 @@ class HouseholdsNotKept(SimulationError):
 
 
 class MemoryWarning(UserWarning):
-    """A run may need more memory than the computer has. ``text`` says it in both languages."""
+    """A run may need more memory than the computer has, or too much time: ``what``, ``text`` and ``fix``."""
 
     def __init__(self, estimate: MemoryEstimate) -> None:
-        rows, years = number(estimate.population_size), estimate.projection_years
-        needed = number(estimate.estimated_gb, ".1f")
-        possible = number(min(estimate.available_gb, estimate.threshold_gb), ".1f")
-        choices = Text(", with what households choose,", ", avec ce que les ménages choisissent,")
-        if not estimate.households_choose:
-            choices = Text("", "")
         self.estimate = estimate
-        self.text = Text(
-            f"{rows.en} rows over {years} years{choices.en} need about {needed.en} GB of memory, more than "
-            f"the {possible.en} GB that a run can take on this computer",
-            f"{rows.fr} lignes sur {years} ans{choices.fr} demandent environ {needed.fr} Go de mémoire, plus "
-            f"que les {possible.fr} Go qu'une simulation peut occuper sur cette machine",
-        )
+        choices, apart = estimate.choices, Text("", "")
+        if choices and choices.exact:
+            names = listed([*choices.exact])
+            apart = Text(
+                f". Or sort households once, with 'classes', by what they burn at first: a condition on "
+                f"{names.en} follows each of them apart",
+                ". Ou rangez une fois les ménages, avec « classes », selon ce qu'ils consomment au début : "
+                f"une condition sur {names.fr} suit chacun d'eux à part",
+            )
+        if estimate.too_long and choices and not estimate.exceeds_threshold:
+            minutes, situations = number(estimate.minutes, ".0f"), number(choices.situations)
+            self.what = Text("This run would take too long", "Cette simulation serait trop longue")
+            self.text = Text(
+                f"Choices split households between {situations.en} situations, by what they own and burn: to "
+                f"follow them every year takes about {minutes.en} minutes",
+                f"Les choix répartissent les ménages entre {situations.fr} situations, selon ce qu'ils "
+                f"possèdent et consomment : les suivre chaque année prend environ {minutes.fr} minutes",
+            )
+            self.fix = Text(
+                "Simulate fewer years: to keep one in 5 is not shorter, households choose every "
+                f"year{apart.en}",
+                f"Simulez moins d'années : en garder une sur 5 n'est pas plus court, les ménages choisissent "
+                f"chaque année{apart.fr}",
+            )
+        else:
+            rows, years = number(estimate.population_size), estimate.projection_years
+            needed = number(estimate.estimated_gb, ".1f")
+            possible = number(min(estimate.available_gb, estimate.threshold_gb), ".1f")
+            choose = Text(", with what households choose,", ", avec ce que les ménages choisissent,")
+            choose = choose if choices else Text("", "")
+            self.what = Text(
+                "This run needs more memory than the server has",
+                "Cette simulation demande plus de mémoire que le serveur n'en a",
+            )
+            self.text = Text(
+                f"{rows.en} rows over {years} years{choose.en} need about {needed.en} GB of memory, more "
+                f"than the {possible.en} GB that a run can take on this computer",
+                f"{rows.fr} lignes sur {years} ans{choose.fr} demandent environ {needed.fr} Go de mémoire, "
+                f"plus que les {possible.fr} Go qu'une simulation peut occuper sur cette machine",
+            )
+            self.fix = Text(
+                "Simulate fewer years, keep one in 2, 5 or 10, or take a population with fewer "
+                f"rows{apart.en}",
+                "Simulez moins d'années, gardez-en une sur 2, 5 ou 10, ou prenez une population qui a moins "
+                f"de lignes{apart.fr}",
+            )
         # The estimate, not the text: Python rebuilds an exception from these arguments when it
         # passes from one process to another.
         super().__init__(estimate)

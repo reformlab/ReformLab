@@ -62,7 +62,9 @@ export interface GroupColumnsResponse {
 
 export interface MemoryCheckResponse {
   should_warn: boolean;
+  what: Written;
   message: Written;
+  fix: Written;
 }
 
 /** What the effects of a run start from: the choice of the user, or the income tax before a reform. */

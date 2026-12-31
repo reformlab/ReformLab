@@ -377,8 +377,6 @@ export const en = {
     change: "Change",
     running: "Running…",
     wait: "The results open by themselves when they are ready.",
-    noMemory: "This run needs more memory than the server has",
-    lessMemory: "Simulate fewer years, or choose a population with fewer rows",
     notFinished: "The simulation did not finish",
   },
 

@@ -356,6 +356,34 @@ def test_each_decision_starts_in_its_own_year(api: TestClient) -> None:
         assert share == pytest.approx(100 - 100 * (1 - 0.2 * 0.4) ** (years[name] + year - 2026)), name
 
 
+def test_what_choices_take_is_said_before_the_run(api: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    written, limit = _solar_panels()["values"], _value("limit", 5000, "kWh", "barrier")
+    under = {**_solar_panels()["who"], "energy_electricity": {"at_most": "limit"}}
+    asked = {"population_id": _HOMES, "start_year": 2026, "end_year": 2030, "policies": []}
+
+    def check(**more: Any) -> Any:
+        response = api.post("/api/runs/memory-check", json=asked | more)
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    alone, panels = check(), {"decisions": [_solar_panels()]}
+    fits = check(**panels)
+    assert not fits["should_warn"] and fits["estimated_gb"] > alone["estimated_gb"]
+    with monkeypatch.context() as small:
+        small.setattr("reformlab.governance.memory.get_available_memory", lambda: 1000)
+        told = check(**panels)
+    assert told["what"]["en"] == "This run needs more memory than the server has"
+    assert "over 5 years, with what households choose, need about" in told["message"]["en"]
+    assert "avec ce que les ménages choisissent, demandent environ" in told["message"]["fr"]
+    monkeypatch.setattr("reformlab.governance.memory._LONGEST_MINUTES", 0)
+    told = check(**panels)
+    assert told["should_warn"] and told["what"]["en"] == "This run would take too long"
+    assert "Simulate fewer years" in told["fix"]["en"] and "classes" not in told["fix"]["en"]
+    told = check(decisions=[_solar_panels() | {"who": under, "values": [*written, limit]}])
+    assert "sort households once, with 'classes'" in told["fix"]["en"]
+    assert "une condition sur energy_electricity suit chacun d'eux à part" in told["fix"]["fr"]
+
+
 @pytest.mark.parametrize("keep", ["households", "groups"])
 def test_the_budget_counts_the_aid_of_the_years_left_out(api: TestClient, keep: str) -> None:
     given = {"policies": [_aid("solar_panels", small_aid=1000)], "decisions": [_solar_panels()]}

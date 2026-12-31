@@ -82,7 +82,7 @@ from reformlab.templates.current_law import ComparisonPoint, comparison_entry, l
 from reformlab.templates.policy_format import policy_to_dict
 from reformlab.templates.schema import parameters_class
 from reformlab.templates.sensitivity import SENSITIVITY_FILE
-from reformlab.text import Refusal, Text
+from reformlab.text import Refusal, Text, in_both
 
 MAX_COMBINATIONS = 60
 MAX_SECONDS = 300  # then no other combination starts. An income tax reform and its range take about 35 s
@@ -362,10 +362,11 @@ async def simulate(
         )
         for tried, kept in combinations
     ]
-    size = await memory_check(asked[0][1])
+    # The one with the most policies: an aid that some combinations leave out makes households choose
+    largest = max((request for _, request in asked), key=lambda request: len(request.policies or []))
+    size = await anyio.to_thread.run_sync(memory_check, largest, limiter=_ONE_BY_ONE)
     if size.should_warn:
-        fix = "Simulate fewer years, or raise `step_years`"
-        raise _refusal("There is not enough memory", str(size.message), fix)
+        raise Refusal(in_both(size.what), in_both(size.message), in_both(size.fix))
     path = _table_path(save_table) if save_table else None
     runs: list[Answer] = []
     table: list[Answer] = []
