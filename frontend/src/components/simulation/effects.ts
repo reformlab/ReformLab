@@ -2,7 +2,7 @@
 // Copyright 2026 Lucas Vivier
 /** How the effects of a run, and their range, are read and written on screen. */
 
-import type { AboutRun, Policy, SensitivityResponse } from "@/api/types";
+import type { AboutRun, EffectsResponse, Policy, SensitivityResponse } from "@/api/types";
 import { say, t, textsOf } from "@/language";
 import type { Tenths } from "@/language/en";
 import { formatCurrency, formatRate, formatTotal } from "@/utils/formatters";
@@ -68,6 +68,20 @@ export function signedTotal(value: number): string {
 export function rangeText(range: Range | null, format: (value: number) => string): string | null {
   if (!range || format(range[0]) === format(range[1])) return null;
   return t.range(format(range[0]), format(range[1]), "\n");
+}
+
+interface Aid { payer: "state" | "energy_suppliers"; cost: number; lowest: number; highest: number; windfall: number }
+
+/** What the policies add to the aid that each payer gives for what households choose, on one line of the effects. */
+export function aidOf(data: EffectsResponse["data"], i: number): Aid[] {
+  const paid = (["state", "energy_suppliers"] as const).map((payer) => {
+    const of = payer === "state" ? "" : (`_${payer}` as const);
+    const [cost, lowest, highest, windfall] = [
+      data[`aid_cost${of}`], data[`aid_cost${of}_lowest`], data[`aid_cost${of}_highest`], data[`aid_windfall${of}`],
+    ].map((amounts) => amounts?.[i] ?? 0);
+    return { payer, cost, lowest, highest, windfall };
+  });
+  return paid.filter(({ cost, windfall }) => cost !== 0 || windfall !== 0);
 }
 
 /** The value of each variant of the inputs, for one year. */

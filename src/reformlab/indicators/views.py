@@ -91,6 +91,11 @@ def view_of(
     draw, most_groups, needs_households = _VIEWS[name]
     if name == "distribution":
         draw = partial(_distribution, step=step)
+    if name == "budget":
+        from reformlab.investment import STATE, recorded_aid  # it reads the groups of this package
+
+        aid = recorded_aid(result.manifest.assumptions).get(STATE, {})
+        draw = partial(_budget, aid={year: row["cost"][0] for year, row in aid.items()})
     by = tuple(by) or ((YEAR,) if name in ("means", "spread") else ())
     _check_groups(result, name, by, most_groups)
     if YEAR in by or name == "budget":
@@ -286,8 +291,12 @@ def _points(households: pa.Table, by: Sequence[str]) -> View:
     return View(_table(drawn.select(["household_id", YEAR, *by]), figures), about)
 
 
-def _budget(groups: pa.Table, by: Sequence[str]) -> View:
-    """Return what households pay and get back each year, and what the State gains with the policy."""
+def _budget(groups: pa.Table, by: Sequence[str], aid: Mapping[int, float] = {}) -> View:  # noqa: B006
+    """Return what households pay and get back each year, and what the State gains with the policy.
+
+    ``aid`` is what the policies add each year to the aid for what households choose. It is not in their
+    incomes.
+    """
     figures: dict[str, dict[int, float]] = {"revenue": {}, "cost": {}}
     for row in budget(groups).table.to_pylist():
         if row["metric"] in figures:
@@ -296,11 +305,14 @@ def _budget(groups: pa.Table, by: Sequence[str]) -> View:
     of_years = table[YEAR].to_pylist()
     # What households gain is what the State loses, and the other way round
     change = numbers(table, _income_without(table)) - numbers(table, "disposable_income")
-    paid = {
+    paid: dict[str, Any] = {
         "received": [figures["revenue"].get(year) for year in of_years],
         "given_back": [figures["cost"].get(year) for year in of_years],
         "change": change,
     }
+    if any(aid.values()):
+        paid["aid"] = np.array([aid[year] for year in of_years])
+        paid["change"] = change - paid["aid"]
     return View(_table(table.select([YEAR]), paid))
 
 

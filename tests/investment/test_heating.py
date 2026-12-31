@@ -17,7 +17,9 @@ from reformlab.interfaces.api import load_population
 from reformlab.investment import Decision, InvestmentRun, load_decisions, read_decision, with_variant
 from reformlab.investment.model import Model, Year
 from reformlab.investment.model import Path as Years
+from reformlab.investment.reader import with_policy
 from reformlab.investment.run import columns_read
+from reformlab.investment.situations import Situations
 from reformlab.templates.current_law import current_law
 from reformlab.text import Refusal
 
@@ -96,6 +98,21 @@ def test_the_choice_of_one_house_by_hand(heating: Decision, homes: pa.Table, ten
         odds = np.exp(constants - 0.0964 * (prices - aid * known + annuity * bills) / 1000)
         expected += part * odds / odds.sum()
     np.testing.assert_allclose(_chances(heating, homes, tax)[found], expected, rtol=1e-9)
+
+
+def test_the_state_pays_what_suppliers_leave_under_the_ceiling(heating: Decision, homes: pa.Table) -> None:
+    """The guide: MaPrimeRénov' is cut when all aid goes above 40 % of the price, for higher incomes."""
+    more = with_policy(heating, {"heat_pump_aid": {**_value(heating, "heat_pump_aid"), "higher": 5000}})
+    rows = Situations.of(columns_read(homes, [more]), homes["household_weight"].to_numpy())
+    pump = more.options[1].aid
+    amounts = np.round([pump["state"].read(rows), pump["energy_suppliers"].read(rows)], 1)
+    of_each_class = dict(zip(rows.columns["aid_class"].tolist(), amounts.T.tolist(), strict=True))
+    assert of_each_class == {
+        "very modest": [5000, 4360],
+        "modest": [4000, 4360],
+        "intermediate": [3000, 2730],
+        "higher": [round(0.4 * 14_992 - 2730, 1), 2730],
+    }
 
 
 def test_who_does_not_pay_the_bill_does_not_react_to_the_tax(heating: Decision, homes: pa.Table) -> None:

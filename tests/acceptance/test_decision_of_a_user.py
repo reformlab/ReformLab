@@ -134,8 +134,21 @@ def test_an_aid_for_solar_panels_moves_the_choice_of_two_houses(api: TestClient)
     assert effects["aid_cost"] == pytest.approx(cost) == -effects["budget"]
     assert effects["aid_windfall"] == pytest.approx(1700 * (0.00192 * 1000 + 0.00433 * 2000))
     assert effects["aid_cost_lowest"] < cost < effects["aid_cost_highest"]
+    # The range and the chart of the budget say the same, for a run with an aid and no other policy
+    ranges = [row["budget"] for row in _rows(api, "sensitivity", run_id) if row["year"] == 2026]
+    assert (min(ranges), max(ranges)) == pytest.approx(
+        (-effects["aid_cost_highest"], -effects["aid_cost_lowest"])
+    )
+    drawn = api.post("/api/views", json={"run_id": run_id, "view": "budget"}).json()["data"]
+    assert (drawn["aid"][0], drawn["change"][0]) == pytest.approx((cost, -cost))
     assert effects["mean_effect"] == 0
     about = api.post("/api/indicators/choices", json={"run_id": run_id}).json()["metadata"]
+    aid = about["aid"][0]
+    more = 1700 * (everybody[1]["after"] + everybody[2]["after"] - 0.00625)
+    assert (aid["year"], aid["decision"], aid["paid_by"]) == (2026, "solar_panels", "state")
+    assert (aid["cost"][0], aid["more"][0]) == pytest.approx((cost, more))
+    assert aid["cost_per_more"][0] == pytest.approx(cost / more)
+    assert sum(row["more"] for row in everybody[1:]) == pytest.approx(more)
     assert about["decisions"]["solar_panels"]["options"]["small"]["fr"] == "Petite installation, 3 kWc"
     said = " ".join(text["en"] for text in about["assumptions"])
     assert "nor the aid received" in said and "No carbon tax changes 'Solar panels'" in said

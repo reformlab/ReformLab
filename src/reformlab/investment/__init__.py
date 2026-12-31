@@ -4,10 +4,12 @@
 
 ``reader.py`` reads a decision, written as a JSON file, and ``decision.py`` holds it. ``model.py`` says how
 likely each option is, and what households own after some years; ``situations.py`` holds these households.
-``run.py`` puts them in a simulation, under its policies and under the law.
+``run.py`` puts them in a simulation, under its policies and under the law, and ``aid.py`` counts what the
+difference costs.
 """
 
-from reformlab.investment.decision import ROLES, Decision
+from reformlab.investment.aid import INVESTMENT_DECISIONS, recorded_aid, recorded_investment
+from reformlab.investment.decision import PAYERS, ROLES, STATE, Decision
 from reformlab.investment.reader import (
     list_examples,
     load_decisions,
@@ -18,13 +20,15 @@ from reformlab.investment.reader import (
 from reformlab.investment.run import (
     InvestmentRun,
     assumptions_of,
-    recorded_investment,
     recorded_run,
     values_of,
 )
 
 __all__ = [
+    "INVESTMENT_DECISIONS",
+    "PAYERS",
     "ROLES",
+    "STATE",
     "Decision",
     "InvestmentRun",
     "assumptions_of",
@@ -32,6 +36,7 @@ __all__ = [
     "load_decisions",
     "load_example",
     "read_decision",
+    "recorded_aid",
     "recorded_investment",
     "recorded_run",
     "values_of",

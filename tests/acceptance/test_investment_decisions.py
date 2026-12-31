@@ -291,3 +291,36 @@ def test_the_tax_moves_real_homes_as_the_study_says(api: TestClient, tmp_path: P
 def _give_heating_decision(population: Path) -> None:
     decisions = Path(__file__).resolve().parents[2] / "examples/populations/fr-households-2019/decisions"
     shutil.copytree(decisions, population / "decisions")
+
+
+def test_the_budget_of_the_state_leaves_out_what_energy_suppliers_pay_for_a_car(api: TestClient) -> None:
+    """3,000 EUR of the State for an electric car under 16,880 EUR by tax part, on top of the aid of today."""
+    aid = {"state_aid": {"under the ceiling": 3000, "above the ceiling": 0}}
+    request = {
+        "population_id": "fr-types-2019",
+        "start_year": 2026,
+        "end_year": 2027,
+        "investment_decisions": True,
+        "decision_changes": {"car": aid},
+    }
+    run = api.post("/api/runs", json=request)
+    assert run.status_code == 200, run.text
+    run_id = run.json()["run_id"]
+
+    paid = {
+        (row["year"], row["paid_by"]): row
+        for row in _indicator(api, "choices", run_id)["metadata"]["aid"]
+        if row["decision"] == "car"
+    }
+    state, suppliers = paid[2026, "state"], paid[2026, "energy_suppliers"]
+    assert 100e6 < state["cost"][0] < 150e6
+    assert state["cost"][1] < state["cost"][0] < state["cost"][2]
+    # Most of it goes to those who would buy an electric car anyway: IPP finds 81 % for the bonus of 2022
+    assert 0.8 < state["windfall"][0] / state["cost"][0] < 0.95
+    # Suppliers pay the aid of today for the cars that the State adds, and nothing more for the others
+    assert 0 < suppliers["cost"][0] < state["more"][0] * 5745
+    assert suppliers["windfall"][0] == 0
+
+    effects = _indicator(api, "effects", run_id)["data"]
+    assert effects["aid_cost"][0] == pytest.approx(state["cost"][0])
+    assert effects["budget"][0] == pytest.approx(-state["cost"][0], rel=0.01)
