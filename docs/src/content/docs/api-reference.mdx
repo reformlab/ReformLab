@@ -67,15 +67,24 @@ How to write the numbers:
 - One number holds for everyone. Ten numbers are for the ten tenths of households, from the lowest incomes. For the groups of a column, write one number for each: `"value": {"owner": 1000, "private tenant": 0}`, with `"by": "tenure"`.
 - `classes` makes such a group from other columns, such as the income class of an aid. A household is in the first class whose condition it meets, and the last class takes all others.
 - The energies of the table have fixed units: `energy_natural_gas` in m³ a year, `energy_heating_fuel`, `energy_transport_fuel` and `energy_transport_diesel` in litres. A price is for one unit of its column. To write it for another unit, convert it with `times`: `{"value": "gas_price_per_mwh", "times": "mwh_in_a_m3"}`, where one m³ of gas gives about 0.01037 MWh. For any other column, such as `energy_electricity`, use the same unit in the table and in the prices.
-- A number can also be a `column`, and have factors (`times`), a divisor (`of`), an addition (`plus`) and a ceiling (`at_most`).
+- A number can also be a `column`, and have factors (`times`), a divisor (`of`), an addition (`plus`), a subtraction (`minus`) and a ceiling (`at_most`).
 
-[`heating.json`](https://github.com/reformlab/reformlab/blob/master/examples/populations/fr-households-2019/decisions/heating.json) uses all of them: four heating systems, aid by income class, ceilings and barriers. The head of [`reader.py`](https://github.com/reformlab/reformlab/blob/master/src/reformlab/investment/reader.py) describes every field.
+An `aid` is one of these numbers, paid by the State. When others pay a part of it, write a list: `"aid": [{"paid_by": "state", "amount": "bonus"}, {"paid_by": "energy_suppliers", "amount": "premium"}]`. Households count the sum, and the budget of the State its own part only.
+
+[`heating.json`](https://github.com/reformlab/reformlab/blob/master/examples/populations/fr-households-2019/decisions/heating.json) uses all of them: four heating systems, aid by income class from the State and from energy suppliers, ceilings and barriers. The head of [`reader.py`](https://github.com/reformlab/reformlab/blob/master/src/reformlab/investment/reader.py) describes every field.
 
 A policy can change a cost or a barrier. What households own, what they chose and how they react are read before it, and stay. Several decisions are taken in their order, after those of the population: a decision can then depend on what an earlier one gave, with `"who": {"car": ["electric"]}` for example.
 
-`/api/indicators/choices` gives one row for each year, option and group: the chance of the option `before` the policies and `after`, the `effect` between both with its range, and `weight`, the number of those who choose in the year. `weight` × `effect` is how many more take the option.
+`/api/indicators/choices` gives one row for each year, option and group: the chance of the option `before` the policies and `after`, the `effect` between both with its range, and `weight`, the number of those who choose in the year. These are the same households, those who choose under the law. `more` is how many more take the option in the year, with its range: it also counts those who choose, or no longer have to, because of the years and the decisions before.
 
-In `/api/indicators/effects`, `aid_cost` is what the policies add to the aid that the State pays in the year, with its range, and `aid_windfall` the part of it for those who would take the same option without them. `budget` counts this cost beside the tax. The change in income `mean_effect` is the sum of `mean_effect_unchanged`, if households decided as before, and `mean_reaction`.
+`aid` in the metadata has one row for each year, decision and payer. Each figure is `[result, lowest, highest]`:
+
+- `cost`: what the policies add to the aid.
+- `windfall`: how much of it, at most, goes to households that would take the same option the same year anyway.
+- `more`: how many more take the options whose aid changes. After some years it can be below zero: those who bought earlier thanks to the aid do not buy again. `more_so_far` counts since the first year, so what was only brought forward ends up counting for nothing.
+- `cost_per_more`: the cost since the first year, for each of these. `null` when nothing more is taken for this money, or as the highest value when this is so in a part of the range.
+
+In `/api/indicators/effects`, `aid_cost` and `aid_windfall` are the `cost` and the `windfall` of the State for all decisions, with their range, and `aid_cost_energy_suppliers` and `aid_windfall_energy_suppliers` those of energy suppliers. `budget` counts the cost of the State beside the tax. The change in income `mean_effect` is the sum of `mean_effect_unchanged`, if households decided as before, and `mean_reaction`.
 
 ## Errors and routes
 

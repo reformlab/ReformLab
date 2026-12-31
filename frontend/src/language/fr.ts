@@ -481,9 +481,13 @@ export const fr: Texts = {
     tax: "Taxe payée par les ménages, hors TVA",
     taxOfFile: "Taxe payée par les ménages du fichier, hors TVA",
     budget: "Variation du budget de l'État, hors TVA",
-    aid: (year, cost, range, windfall) =>
-      `Aides que l'État verse pour ce que les ménages choisissent : ${cost} en ${year}, ${range}. ` +
-      `Sur ce montant, ${windfall} vont à des ménages qui feraient le même choix sans cette politique.`,
+    aid: (payer, year, cost, range) =>
+      `${payer === "state" ? "Aides de l'État" : "Aides des fournisseurs d'énergie, hors budget de l'État,"} ` +
+      `pour ce que les ménages choisissent : ${cost} en ${year}, ${range}.`,
+    windfall: (amount, less) =>
+      (less
+        ? `Au plus ${amount} sont retirés à des ménages qui font le même choix dans les deux cas.`
+        : `Au plus ${amount} vont à des ménages qui feraient le même choix la même année sans cette politique.`),
     everyone: "Ensemble des ménages, en moyenne",
     oneTenth: (number, which) => `${ordinal(number)} dixième${which === null ? "" : ` (${which})`}`,
 
@@ -715,6 +719,7 @@ export const fr: Texts = {
     gainsBetween: (low, high) => `Gain de ${low} à ${high}`,
     received: "Payé par les ménages",
     givenBack: "Rendu aux ménages",
+    aid: "Aides ajoutées par l'État pour ce qu'ils choisissent",
     change: "Variation du budget de l'État",
   },
 

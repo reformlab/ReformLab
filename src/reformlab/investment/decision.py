@@ -57,6 +57,11 @@ LIMITS = {
     ),
 }
 BARRIERS = ("bills", "aid")  # what some households ignore
+STATE = "state"
+PAYERS = {  # who pays an aid
+    STATE: Text("the State", "l'État"),
+    "energy_suppliers": Text("energy suppliers", "les fournisseurs d'énergie"),
+}
 CHANGED_BY_A_POLICY = ("cost", "barrier")  # the others say what households own and like, whatever the policy
 
 
@@ -76,9 +81,10 @@ def wrong(en: str, fr: str) -> ValueError:
 
 @dataclass(frozen=True)
 class Number:
-    """A number of a decision, for each household: ``value * times / of + plus``, and ``at_most`` a ceiling.
+    """A number of a decision, for each household: ``value * times / of + plus - minus``, up to ``at_most``.
 
     ``value`` is the same for all, or one for each value of the column ``by``. None: that of ``column``.
+    A ceiling below 0 is 0: nothing is left for this aid once the others have reached the most allowed.
     """
 
     value: float | Mapping[str, float] | None
@@ -87,6 +93,7 @@ class Number:
     times: tuple[Number, ...] = ()
     of: Number | None = None
     plus: tuple[Number, ...] = ()
+    minus: tuple[Number, ...] = ()
     at_most: Number | None = None
 
     def read(self, situations: Situations) -> np.ndarray:
@@ -98,7 +105,11 @@ class Number:
             result = result / self.of.read(situations)
         for term in self.plus:
             result = result + term.read(situations)
-        return np.minimum(result, self.at_most.read(situations)) if self.at_most else result
+        for term in self.minus:
+            result = result - term.read(situations)
+        if self.at_most:
+            result = np.minimum(result, np.maximum(self.at_most.read(situations), 0))
+        return result
 
     def _alone(self, situations: Situations) -> np.ndarray:
         if self.value is None:
@@ -193,7 +204,7 @@ class Option:
         share: Share of those who chose it, in the year observed. None: it takes the rest.
         by_year: The same share in the whole country, year after year.
         price: What it costs on the day of the choice, in EUR.
-        aid: What is paid back of this price, in EUR.
+        aid: What each payer gives back of this price, in EUR: see ``PAYERS``.
         bill: What it adds to the bills of a year besides the energy, in EUR. Below 0: what it earns.
         energy: What the household burns in a year once it took the option, from what it burnt before.
         uses: Energy it uses in a year for its bill, when it is not what the household then burns: a new car
@@ -207,12 +218,16 @@ class Option:
     share: Number | None = None
     by_year: ShareByYear | None = None
     price: Number = ZERO
-    aid: Number = ZERO
+    aid: Mapping[str, Number] = field(default_factory=dict)
     bill: Number = ZERO
     energy: Mapping[str, Number] = field(default_factory=dict)
     uses: Mapping[str, Number] | None = None
     sets: Mapping[str, str] = field(default_factory=dict)
     only_if: Condition = Condition({})
+
+    def all_aid(self, situations: Situations) -> np.ndarray:
+        """Return what each row receives from all payers together, in EUR."""
+        return sum((aid.read(situations) for aid in self.aid.values()), np.zeros(len(situations)))
 
 
 @dataclass(frozen=True)
