@@ -16,7 +16,7 @@ Everything the app does goes through these two interfaces.
 | `reformlab.interfaces.api.compare_with_current_law(result, population_path=…)` | Adds the income of the same households with the carbon tax in force |
 | `reformlab.interfaces.api.keep_groups(result, group_by=…)` | Adds up the households by group, and leaves them out |
 | `reformlab.load_population(path)` | Reads a [table](/your-own-table/), CSV or Parquet, with one row per household |
-| `reformlab.check_memory_requirements(config)` | Says before a run if it needs too much memory |
+| `reformlab.check_memory_requirements(config)` | Says before a run if it needs too much memory. Add `households_choose=True` when they take decisions |
 
 A `SimulationResult` has `panel_output.table` (one row per household and year), `groups` (one row per year, tenth and combination of the columns chosen), `manifest`, `indicators("distributional" | "fiscal" | "welfare")`, `export_csv`, `export_parquet` and `export_replication_package`. `reformlab.indicators.effects(result.by_group("tenure"), "tenure")` gives what the policy changes for each group.
 
@@ -186,6 +186,8 @@ An `aid` is one of these numbers, paid by the State. When others pay a part of i
 
 A policy can change a cost or a barrier. What households own, what they chose and how they react are read before it, and stay. Several decisions are taken in order: those of the population, the examples, then yours. A decision can then depend on what an earlier one gave, with `"who": {"car": ["electric"]}` for example.
 
+What households own changes year after year: what is chosen in a year counts from the next 1 January. The results have it for each household and year. With the decision on cars, `own_electric_cars` is how many electric cars a household can expect to own on 1 January with the policies, `own_electric_cars_by_law` the same under today's law, and `own_electric_cars_out_of` how many cars it has. When it has one of something, such as a heating system, the third column is not there and the first two are chances: 0.03 for 3 households out of 100 like this one. Nobody is drawn at random. By group, these columns are sums, and the view `owned` gives the shares in %.
+
 `/api/indicators/choices` gives one row for each year, option and group: the chance of the option `before` the policies and `after`, the `effect` between both with its range, and `weight`, the number of those who choose in the year. These are the same households, those who choose under the law. `more` is how many more take the option in the year, with its range: it also counts those who choose, or no longer have to, because of the years and the decisions before.
 
 `aid` in the metadata has one row for each year, decision and payer. Each figure is `[result, lowest, highest]`:
@@ -209,12 +211,12 @@ Every error says `what` happened, `why`, and how to `fix` it. A run saved by an 
 | `POST /api/runs` | Simulates policies on a population. `policies` sends them, `portfolio_name` names a saved set, `template_name` a template. `decisions` says what households decide, by id or as JSON. A year before the data of the population is refused. `keep` and `group_by` say what is saved |
 | `POST /api/runs/options` | For the same request as a run: what each option of each decision costs those who choose in the first year, today and with the policies |
 | `GET /api/runs/group-columns` | Columns of a population, `population_id`, that can group the results, and those that hold numbers |
-| `POST /api/runs/memory-check` | Says if a run needs too much memory |
+| `POST /api/runs/memory-check` | Says if a run needs too much memory, before it starts. It takes the same request as `POST /api/runs`, and counts what households decide |
 | `GET /api/results` | Lists the saved runs: status, policies computed, years, population, number of rows |
 | `GET /api/results/{run_id}` | Gives one run, with the columns of its results and the identifier of its manifest |
 | `DELETE /api/results/{run_id}` | Deletes a run |
 | `GET /api/results/{run_id}/export/{file_format}` | Every row of a run, in `csv` or `parquet`, or its `replication` package: these rows and the manifest, to check the run or do it again |
-| `POST /api/views` | The table of one chart of a run: `view` is `means`, `spread`, `distribution`, `points`, `budget` or `aid`; `by` takes `year`, `decile` or a column of the population, two at most; `year`; `bands` sets the amounts of `distribution`: lowest, highest and width |
+| `POST /api/views` | The table of one chart of a run: `view` is `means`, `spread`, `distribution`, `points`, `budget`, `aid` or `owned`; `by` takes `year`, `decile` or a column of the population, two at most; `year`; `bands` sets the amounts of `distribution`: lowest, highest and width |
 | `POST /api/indicators/effects` | Change in income by year and tenth, or by year and `group_by`, a column or a list of columns to cross, and change in the State budget |
 | `POST /api/indicators/sensitivity` | The same effects with each documented variant of the inputs, computed once then saved with the run |
 | `POST /api/indicators/investment` | What households own by year, for a run with investment decisions, and the `effect` of the policies with its range |

@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from math import isfinite
 from typing import TYPE_CHECKING
@@ -16,7 +16,8 @@ from reformlab.text import Text, listed
 if TYPE_CHECKING:
     from reformlab.investment.situations import Situations
 
-TENTH = "income_decile"  # the column of the tenths of households, that the calculation always has
+# Columns that the calculation adds to those of the population: the tenth of a household, the year simulated
+TENTH, YEAR = "income_decile", "year"
 
 
 def wrong(en: str, fr: str) -> ValueError:
@@ -80,8 +81,8 @@ class Number:
             return self.value.read(situations)
         if not isinstance(self.value, Mapping):
             return np.full(len(situations), self.value)
-        found, group = np.unique(situations.columns[self.by], return_inverse=True)
-        names = names_of(found)
+        found, group = situations.values(self.by)
+        names = names_of(found.tolist())
         if missing := [name for name in names if name not in self.value]:
             raise wrong(
                 f"No number is given for {self.by} = {listed(missing).en}",
@@ -93,22 +94,21 @@ class Number:
             if isinstance(one, Number):
                 rows = group == i
                 result[rows] = one.read(situations.where(rows))
-        return result
+        return np.asarray(result)
 
 
 ZERO, ONE = Number(0.0), Number(1.0)
 
 
-def names_of(values: np.ndarray) -> list[str]:
+def names_of(values: Iterable[str | float]) -> list[str]:
     """Write the values of a column as the files do: 2 and not 2.0."""
-    return [value if isinstance(value, str) else f"{value:g}" for value in values.tolist()]
+    return [value if isinstance(value, str) else f"{value:g}" for value in values]
 
 
 def _numbers_in(column: str, situations: Situations) -> np.ndarray:
-    found = situations.columns[column]
-    if found.dtype.kind == "U":
+    if column in situations.words:
         raise wrong(f"'{column}' holds words", f"« {column} » contient des mots")
-    return found
+    return situations.columns[column]
 
 
 @dataclass(frozen=True)
@@ -154,8 +154,13 @@ class Condition:
     def columns(self) -> set[str]:
         """The columns that it reads."""
         limits = (one.columns for one in self.accepted.values() if isinstance(one, Limits))
-        computed = (number.columns for number in self.computed.values())
+        computed = (self.computed[name].columns for name in self.accepted.keys() & self.computed.keys())
         return (self.accepted.keys() - self.computed.keys()).union(*limits, *computed)
+
+    @property
+    def parts(self) -> list[Condition]:
+        """The same condition, one name at a time."""
+        return [Condition({name: accepted}, self.computed) for name, accepted in self.accepted.items()]
 
     def met(self, situations: Situations) -> np.ndarray:
         """Say of each row whether it meets the condition."""
@@ -167,10 +172,10 @@ class Condition:
                 met &= accepted.met(found, situations)
                 continue
             found = number.read(situations) if number else situations.columns[name]
-            if found.dtype.kind == "U":
-                met &= np.isin(found, [str(value) for value in accepted])
-            else:
-                met &= np.isin(found, [float(value) for value in accepted if is_a_number(value)])
+            known = [float(value) for value in accepted if is_a_number(value)]
+            if not number and name in situations.words:
+                known = np.flatnonzero(np.isin(situations.words[name], names_of(accepted))).tolist()
+            met &= np.isin(found, known)
         return met
 
 

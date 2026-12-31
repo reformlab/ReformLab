@@ -8,6 +8,7 @@
 ``distribution``  households by amount that they gain or lose
 ``points``        one line per household, 2,000 at most: its standard of living and its effect
 ``aid``           who receives the aid for what households choose: one line for each group and payer
+``owned``         what households own, such as electric cars: one line for each group and thing
 ``budget``        what the State gains each year, and the amounts that add up to it
 ================  ==============================================================================
 
@@ -46,6 +47,7 @@ from reformlab.indicators.groups import (
 )
 from reformlab.indicators.tables import payments, state_budget
 from reformlab.interfaces.errors import GroupingRefused
+from reformlab.orchestrator.panel import own_columns, things_owned
 from reformlab.templates.household_policies import (
     as_columns,
     name_counts,
@@ -112,7 +114,7 @@ def view_of(
         draw = partial(_budget, policies=policies)
     if name == "means":
         draw = partial(_means, policies=policies or ())
-    by = tuple(by) or ((YEAR,) if name in ("means", "spread", "aid") else ())
+    by = tuple(by) or ((YEAR,) if name in _BY_YEAR else ())
     _check_groups(result, name, by, most_groups)
     whole = _table_of(result)
     if YEAR in by or name == "budget":
@@ -125,7 +127,7 @@ def view_of(
         about["rows"] = round(numbers(table, "rows").sum())
     else:
         table = _only(result.by_group(*(column for column in by if column != YEAR)), year)
-    if 0 < len(by) == most_groups and name != "aid":  # there, the colours are those who pay
+    if 0 < len(by) == most_groups and name not in ("aid", "owned"):  # there, colours are payers and things
         table, colours = _with_few_colours(table, by[-1], whole)
         about |= colours
     if name == "means" and by == (DECILE,) and result.panel_output is not None:
@@ -135,7 +137,7 @@ def view_of(
 
 
 def _check_groups(result: SimulationResult, name: str, by: Sequence[str], most: int) -> None:
-    possible = [YEAR, DECILE] if name in ("means", "spread", "aid") else []
+    possible = [YEAR, DECILE] if name in _BY_YEAR else []
     possible += group_columns(_table_of(result).schema)
     if len(by) > most or len(set(by)) < len(by) or not set(by) <= set(possible):
         given = listed(by)
@@ -396,6 +398,44 @@ def _aid(groups: pa.Table, by: Sequence[str]) -> View:
     return View(pa.concat_tables(lines), {"few_rows": FEW_ROWS, "no_range": no_range})
 
 
+def _owned(groups: pa.Table, by: Sequence[str]) -> View:
+    """Say how many of each thing the households of each group own on 1 January, out of how many.
+
+    With the policies, under today's law, and the change. Shares are in %, their change in points. A car is
+    counted among cars, a heat pump among homes: see ``own_columns``.
+    """
+    table = put_together(groups, *by)
+    lines = []
+    for thing in things_owned(table.column_names):
+        of_policies, of_law, out_of = own_columns(thing)
+        own, by_law = numbers(table, of_policies), numbers(table, of_law)
+        all_ = numbers(table, out_of if out_of in table.column_names else "households")
+        figures = {
+            "thing": [thing] * table.num_rows,
+            "households": numbers(table, "households").round().astype(np.int64),
+            "own": own,
+            "own_by_law": by_law,
+            "own_change": own - by_law,
+            "out_of": all_,
+            "share": _over(100 * own, all_),
+            "share_by_law": _over(100 * by_law, all_),
+            "share_change": _over(100 * (own - by_law), all_),
+        }
+        lines.append(_table(table.select([*by, "rows"]), figures))
+    if not lines:
+        raise ValueError(
+            Text(
+                "In this run, households do not decide what they own",
+                "Dans cette simulation, les ménages ne décident pas de ce qu'ils possèdent",
+            )
+        )
+    no_range = Text(
+        "These are central values: the range is only known for all households.",
+        "Ce sont des valeurs centrales : la fourchette n'est connue que pour l'ensemble des ménages.",
+    )
+    return View(pa.concat_tables(lines), {"few_rows": FEW_ROWS, "no_range": no_range})
+
+
 def _over(amounts: np.ndarray, counts: np.ndarray) -> pa.Array:
     """Divide, without a value where nobody is counted."""
     none = np.full(len(amounts), np.nan)
@@ -417,8 +457,13 @@ _VIEWS: dict[str, tuple[Callable[..., View], int, Text | None]] = {
     "distribution": (_distribution, 1, Text("The number by amount", "La répartition des montants")),
     "points": (_points, 1, Text("One point per row", "Un point par ligne")),
     "aid": (_aid, 1, None),
+    "owned": (_owned, 1, None),
     "budget": (_budget, 0, None),
 }
+
+
+# Those that can be read by year or by tenth
+_BY_YEAR = ("means", "spread", "aid", "owned")
 
 
 def _below(values: np.ndarray, weights: np.ndarray, *shares: float) -> list[float]:

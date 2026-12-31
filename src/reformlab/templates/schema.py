@@ -19,12 +19,13 @@ from dataclasses import dataclass, field, replace
 from functools import cached_property
 from typing import Any, ClassVar
 
+from reformlab.rules.numbers import YEAR
 from reformlab.templates.energy_voucher import VOUCHER_PARAMETERS, check_scale
 from reformlab.templates.energy_voucher import WHY_NO_OTHER as ONLY_THE_SCALE
 from reformlab.templates.exceptions import PolicyError, TemplateError
 from reformlab.templates.parameters import Parameter, check_changes
 from reformlab.templates.tax_benefit import TAX_PARAMETERS, WHY_NO_OTHER
-from reformlab.templates.transfer import HOUSEHOLDS, STATE, YEAR, Rules, read_rules
+from reformlab.templates.transfer import HOUSEHOLDS, STATE, Rules, read_rules
 from reformlab.text import Text, Written, listed
 
 _CLASSES: dict[str, type[PolicyParameters]] = {}
