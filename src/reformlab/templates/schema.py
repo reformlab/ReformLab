@@ -14,9 +14,12 @@ the possible values of each parameter there.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any, ClassVar
 
+from reformlab.templates.energy_voucher import VOUCHER_PARAMETERS, check_scale
+from reformlab.templates.energy_voucher import WHY_NO_OTHER as ONLY_THE_SCALE
 from reformlab.templates.exceptions import PolicyError, TemplateError
 from reformlab.templates.parameters import Parameter, check_changes
 from reformlab.templates.tax_benefit import TAX_PARAMETERS, WHY_NO_OTHER
@@ -66,6 +69,18 @@ def parameters_class(policy_type: str) -> type[PolicyParameters]:
     return _CLASSES[policy_type]
 
 
+def _refuse_unread(policy: PolicyParameters, names: Iterable[str], what: Text, instead: Text) -> None:
+    """Refuse the fields that this type of policy does not read: they would be left out without a word."""
+    for name in names:
+        if getattr(policy, name):
+            raise PolicyError(
+                Text(f"{what.en} has no '{name}'", f"{what.fr} n'a pas de paramètre « {name} »"),
+                Text("It would be left out of the calculation", "Le calcul n'en tiendrait pas compte"),
+                instead,
+                invalid_fields=(f"policy.{name}",),
+            )
+
+
 @dataclass(frozen=True)
 class CarbonTaxParameters(PolicyParameters, policy_type="carbon_tax"):
     """A tax on the CO2 of the energies that households burn. It replaces the one in force.
@@ -104,73 +119,39 @@ class TaxBenefitParameters(PolicyParameters, policy_type="tax_benefit"):
     source: str = ""
 
     def __post_init__(self) -> None:
-        for name in ("rate_schedule", "exemptions", "thresholds", "covered_categories"):
-            if getattr(self, name):  # it would be left out without a word
-                raise PolicyError(
-                    Text(
-                        f"A reform of the income tax has no {name}",
-                        f"Une réforme de l'impôt sur le revenu n'a pas de {name}",
-                    ),
-                    Text("Its new values are in changes, by name", "Ses nouvelles valeurs sont dans changes"),
-                    Text("Give changes instead", "Donnez plutôt changes"),
-                    invalid_fields=(f"policy.{name}",),
-                )
+        _refuse_unread(
+            self,
+            ("rate_schedule", "exemptions", "thresholds", "covered_categories"),
+            Text("A reform of the income tax", "Une réforme de l'impôt sur le revenu"),
+            Text("Give the new values in changes, by name", "Donnez les nouvelles valeurs dans changes"),
+        )
         check_changes(self.changes, self.can_change, WHY_NO_OTHER)
 
 
-# The server refuses to simulate the policies below: their amounts have no source yet.
-
-
 @dataclass(frozen=True)
-class SubsidyParameters(PolicyParameters, policy_type="subsidy"):
-    """A subsidy, with the highest income that gives a right to it."""
+class EnergyVoucherParameters(PolicyParameters, policy_type="energy_voucher"):
+    """A voucher for homes with a low income. By default, the French scale since 2025 (chèque énergie).
 
-    eligible_categories: tuple[str, ...] = ()
-    income_caps: dict[int, float] = field(default_factory=dict)
+    ``rate_schedule``: for each simulated year, the number that multiplies the amounts, from 0, no voucher, to
+    10. 1 keeps those of the scale.
+    ``changes``: other ceilings and amounts by name, such as {"ceiling_4": 12000}. The law keeps the others. A
+    ceiling is an income divided by consumption units: 1 for the first person, 0.5 for the second, 0.3 for
+    each other one. A household under it is entitled to the amounts.
+    """
 
+    can_change: ClassVar[tuple[Parameter, ...]] = VOUCHER_PARAMETERS
 
-@dataclass(frozen=True)
-class RebateParameters(PolicyParameters, policy_type="rebate"):
-    """An amount given to households, equal or by tenth of households."""
-
-    rebate_type: str = ""
-    income_weights: dict[str, float] = field(default_factory=dict)
-
-
-@dataclass(frozen=True)
-class FeebateParameters(PolicyParameters, policy_type="feebate"):
-    """A fee above a pivot, which pays for a rebate below it."""
-
-    pivot_point: float = 0.0
-    fee_rate: float = 0.0
-    rebate_rate: float = 0.0
-
-
-@dataclass(frozen=True)
-class VehicleMalusParameters(PolicyParameters, policy_type="vehicle_malus"):
-    """A penalty on cars that emit more than a threshold, in gCO2/km. A year can have its own."""
-
-    emission_threshold: float = 118.0
-    malus_rate_per_gkm: float = 50.0
-    threshold_schedule: dict[int, float] = field(default_factory=dict)
-
-
-@dataclass(frozen=True)
-class EnergyPovertyAidParameters(PolicyParameters, policy_type="energy_poverty_aid"):
-    """An aid for low incomes that spend a large share on energy. A year can have its own values."""
-
-    income_ceiling: float = 11000.0
-    energy_share_threshold: float = 0.08
-    base_aid_amount: float = 150.0
-    max_energy_factor: float = 2.0
-    income_ceiling_schedule: dict[int, float] = field(default_factory=dict)
-    energy_share_schedule: dict[int, float] = field(default_factory=dict)
-    aid_schedule: dict[int, float] = field(default_factory=dict)
+    changes: dict[str, float] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        for name in ("income_ceiling", "energy_share_threshold", "max_energy_factor"):
-            if getattr(self, name) <= 0:
-                raise TemplateError(f"{name} must be above 0, not {getattr(self, name)}.")
+        _refuse_unread(
+            self,
+            ("covered_categories", "exemptions", "thresholds"),
+            Text("An energy voucher", "Un chèque énergie"),
+            Text("Give rate_schedule and changes only", "Donnez seulement rate_schedule et changes"),
+        )
+        check_changes(self.changes, self.can_change, ONLY_THE_SCALE)
+        check_scale(self.rate_schedule, self.changes)
 
 
 @dataclass(frozen=True)

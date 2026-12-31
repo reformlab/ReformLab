@@ -21,6 +21,7 @@ import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
+from energy_voucher_recipe import losers_of_tenth_1
 
 from reformlab.data.weights import weighted_deciles
 from reformlab.governance.hashing import hash_file
@@ -179,7 +180,9 @@ def test_same_inputs_give_the_same_files(tmp_path: Path) -> None:
 
 def test_the_shipped_types_are_what_their_builder_produces(tmp_path: Path) -> None:
     fr_types_2019.main(tmp_path)
-    for file in ("data.parquet", "recipe.json", "sensitivity.json"):
+    written = sorted(path.name for path in tmp_path.iterdir())
+    assert {"data.parquet", "recipe.json", "sensitivity.json"} < set(written)
+    for file in written:
         assert (tmp_path / file).read_bytes() == (POPULATIONS / "fr-types-2019" / file).read_bytes(), file
 
 
@@ -228,6 +231,19 @@ def test_real_households_are_rebuilt_from_the_public_files(tmp_path: Path) -> No
     assert units / np.bincount(tenths, weights)[1:] == pytest.approx(expected, abs=6e-4)
     for fuel in ("petrol", "diesel"):
         assert means[f"mean litres per 100 km, {fuel}"] == used[f"litres_per_100km_{fuel}"]
+    assert losers_of_tenth_1(table) == pytest.approx(used["losers_tenth_1_households"], abs=0.05)
+
+    # A known error: fewer households entitled to the energy voucher than in fr-types-2019, by 2.8 %
+    joined = [check for check in recipe["checks"] if "policy" in check]
+    assert [(check["obtained"], check["published"], check["passed"]) for check in joined] == [
+        (4974.5, 5115.4, False)
+    ]
+
+
+@pytest.mark.parametrize("name", ["fr-deciles-2017", "fr-types-2019", "fr-foyers-2019"])
+def test_a_figure_that_we_calculated_is_never_called_published(name: str) -> None:
+    for check in _read_recipe(POPULATIONS / name)["checks"]:
+        assert check.get("ours", False) == ("our calculation" in check["source"]["en"]), check["name"]["en"]
 
 
 def _compare_with_published_amounts(folder: Path) -> None:
@@ -262,7 +278,8 @@ def _compare_with_published_amounts(folder: Path) -> None:
     checks = {
         name.split(maxsplit=3 if name.startswith("Tax") else 2)[-1]: check
         for check in _read_recipe(folder)["checks"]
-        if (name := check["name"]["en"])
+        # Those of one policy: tests/population/test_tax_income_of_homes.py
+        if (name := check["name"]["en"]) and "policy" not in check
     }
     assert len(checks) == len(gaps)
     assert {name for name, check in checks.items() if not check["passed"]} == OUT_OF_TOLERANCE

@@ -26,7 +26,7 @@ export interface RunRequest {
 export type Keep = "households" | "groups";
 
 /** What the effects of a run are compared with: the carbon tax in force, or none. */
-export type ComparisonPoint = "current_law" | "no_carbon_tax";
+export type ComparisonPoint = "current_law" | "none";
 
 export type MemoryCheckRequest = Pick<RunRequest, "start_year" | "end_year" | "population_id">;
 
@@ -70,14 +70,23 @@ export type StartingPoint = ComparisonPoint | "tax_law";
 /** What sorts households into tenths: income by consumption unit, by part of the income tax, or income alone. */
 export type TenthsBy = "standard_of_living" | "income_per_part" | "income";
 
+/** What the policies of a type pay to households, such as `paid_energy_voucher`. */
+export type PaidColumn = `paid_${string}`;
+/** The policies that pay households, one for each type. */
+export type Payments = { column: PaidColumn; name: Written }[];
+
 /** What the server says of a run next to its figures. */
 export interface AboutRun {
   population_name: Written | null;
   population_years: number[];
   weighted: boolean;
   unit: Unit;
+  policy_types: string[];
+  /** "carbon tax", one for each type, then what they replace in the law. */
+  policy_names: Written[];
+  law_names: Written[];
   compared_with: StartingPoint;
-  /** EUR per tonne of CO2; null when the run is not compared with current law. */
+  /** EUR per tonne of CO2; null when the run is not compared with the carbon tax in force. */
   current_law_rate: number | null;
   /** Whether households buy cars and heating systems during the run. */
   investment_decisions: boolean;
@@ -99,11 +108,24 @@ export interface EffectsResponse {
     losers: number[];
     mean_gain: (number | null)[];
     mean_loss: (number | null)[];
+    /** The tax of the policies. Null without a tax among them. */
     revenue: (number | null)[];
+    /** What the policies pay to households, in all: null when none pays. Each has its own column, that `payments` names. */
+    spending: (number | null)[];
+    /** How many households are entitled to an energy voucher, when the run has one. */
+    entitled?: number[];
     /** What the State gains compared with the starting point. */
     budget: number[];
-  };
+  } & Record<PaidColumn, number[]>;
   metadata: AboutRun & {
+    payments: Payments;
+    /** Who gets the vouchers here and in real life, and what this population is known to get wrong. */
+    energy_voucher: {
+      take_up: { text: Text; source: string };
+      failed_checks: RecipeCheck[];
+      /** What a move of a ceiling is worth on this population. Null when the policies move none. */
+      precision: Text | null;
+    } | null;
     /**
      * What the State expected the policy to cost, in EUR, and how far from it this run is. Null when no figure is known.
      * `losers` is what to know before reading how many lose, when this number misleads.
@@ -160,7 +182,10 @@ export interface SensitivityResponse {
     source: Text[];
     revenue: number[];
     budget: number[];
-  } & Record<`mean_effect_d${number}`, number[]>;
+    /** What the policies pay to households, as in the effects. */
+    spending: (number | null)[];
+    entitled_households: (number | null)[];
+  } & Record<`mean_effect_d${number}` | PaidColumn, number[]>;
   metadata: { population_id: string | null };
 }
 
@@ -169,10 +194,10 @@ export interface Template {
   id: string;
   name: Written;
   type: string;
+  /** "carbon tax", and what it replaces in the law. Null for a policy that comes with its own comparison. */
+  type_name: Written;
+  law_name: Written | null;
   description: Written;
-  runtime_availability: "live_ready" | "live_unavailable";
-  /** Why a run cannot simulate it. */
-  availability_reason: Text | null;
   default_policy: { rate_schedule: Record<string, number> } & Record<string, unknown>;
   /** What a user changes one number at a time. Empty for a carbon tax, which has another form. */
   parameters: Parameter[];
@@ -256,8 +281,10 @@ export interface PortfolioDetailResponse extends PortfolioListItem {
 export interface ResultListItem {
   run_id: string;
   timestamp: string;
-  start_year: number;
-  end_year: number;
+  /** Why the run cannot be read, and what to do: it then has its name and its date, and nothing else. */
+  problem: Written | null;
+  start_year: number | null;
+  end_year: number | null;
   row_count: number;
   status: string;
   data_available: boolean;
@@ -265,6 +292,8 @@ export interface ResultListItem {
   portfolio_name: Written | null; // what the screen called the policies
   /** As they were computed, whatever the name says. */
   policies: Policy[];
+  /** "carbon tax", one for each type. */
+  policy_names: Written[];
   population_id: string | null;
   population_name: Written | null;
   /** Whether households bought cars and heating systems, and the starting point; null when it was not recorded. */
@@ -400,6 +429,8 @@ export interface RecipeCheck {
   name: Text;
   obtained: number;
   published: number;
+  /** Nobody published the figure to compare with: we calculated it. */
+  ours?: boolean;
   unit: Text;
   source: Text;
   /** Largest gap accepted, as a share of the published figure. */

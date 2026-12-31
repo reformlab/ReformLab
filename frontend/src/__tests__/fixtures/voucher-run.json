@@ -1,0 +1,41 @@
+{
+  "portfolio_name": {
+    "en": "Energy voucher (chèque énergie), amounts × 2",
+    "fr": "Chèque énergie, montants × 2"
+  },
+  "policies": [
+    {
+      "name": {
+        "en": "Energy voucher (chèque énergie)",
+        "fr": "Chèque énergie"
+      },
+      "policy_type": "energy_voucher",
+      "rate_schedule": {
+        "2026": 2,
+        "2027": 2,
+        "2028": 2,
+        "2029": 2,
+        "2030": 2,
+        "2031": 2,
+        "2032": 2,
+        "2033": 2,
+        "2034": 2,
+        "2035": 2,
+        "2036": 2
+      },
+      "exemptions": [],
+      "thresholds": [],
+      "covered_categories": [],
+      "extra_params": {
+        "changes": {}
+      }
+    }
+  ],
+  "start_year": 2026,
+  "end_year": 2026,
+  "population_id": "fr-types-2019",
+  "compare_with": "current_law",
+  "investment_decisions": false,
+  "keep": "households",
+  "group_by": []
+}
