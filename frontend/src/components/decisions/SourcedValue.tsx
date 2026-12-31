@@ -10,7 +10,6 @@ import { say, t, type Written } from "@/language";
 import { cn } from "@/lib/utils";
 import type { End } from "@/utils/written-decision";
 
-
 interface SourcedValueProps {
   label: string;
   /** The boxes of the value. */
@@ -32,7 +31,7 @@ export function SourcedValue({ label, children, range, source, needsRange, onSou
       onChange={(number) => { range?.onChange(which, number); }} />
   );
   return (
-    <div className="grid gap-x-3 gap-y-1 sm:grid-cols-[12rem_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 gap-x-3 gap-y-1 sm:grid-cols-[12rem_minmax(0,1fr)]">
       <p className="pt-1 font-medium text-slate-900">{label}</p>
       <div className="space-y-1">
         <div className="flex flex-wrap items-start gap-x-4 gap-y-1">
@@ -46,7 +45,12 @@ export function SourcedValue({ label, children, range, source, needsRange, onSou
         <div className="flex flex-wrap items-center gap-2">
           <Input aria-label={t.editor.sourceOf(label)} placeholder={t.editor.source} aria-invalid={empty} value={say(source)}
             className={cn("h-7 min-w-40 flex-1 text-xs", empty && "border-red-400")} onChange={(event) => { onSource(event.target.value); }} />
-          {empty ? <button type="button" className="text-blue-700 underline" onClick={onNoSource}>{t.editor.noSource}</button> : null}
+          {empty ? (
+            <button type="button" className="text-blue-700 underline" onClick={(event) => {
+              event.currentTarget.parentElement?.querySelector("input")?.focus(); // this button goes away
+              onNoSource();
+            }}>{t.editor.noSource}</button>
+          ) : null}
         </div>
         {needsRange ? <p className="text-amber-800">{t.editor.giveRange}</p> : null}
       </div>

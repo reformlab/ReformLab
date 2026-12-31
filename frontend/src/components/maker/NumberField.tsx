@@ -37,7 +37,7 @@ export function NumberField({ number, signed, onChange }: NumberFieldProps) {
         {/* The source of the old number does not hold for the new one */}
         <NumberInput label={label} value={value} signed={signed} className="w-28"
           onChange={(next = null) => { onChange({ value: next, ...(assumption === undefined && next !== value ? { source: "" } : {}) }); }} />
-        <span className="text-slate-600">{value !== null && value >= LARGE ? t.maker.inFull(formatExact(value), say(number.unit)) : say(number.unit)}</span>
+        <span className="text-slate-600">{value !== null && value >= LARGE ? `= ${formatExact(value)} ${say(number.unit)}` : say(number.unit)}</span>
       </span>
       {Array.isArray(range) ? null : <span className="pt-1 text-slate-600">{t.maker.rangeInWords(say(range))}</span>}
     </SourcedValue>

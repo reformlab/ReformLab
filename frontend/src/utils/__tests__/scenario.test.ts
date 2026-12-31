@@ -7,7 +7,7 @@ import serverAnswers from "@/__tests__/fixtures/server-answers.json";
 import type { Decision, Policy } from "@/api/types";
 import type { Scenario } from "@/types/workspace";
 import { policyFromTemplate } from "@/utils/policies";
-import { changed, exampleScenario, newScenario, runRequest, whyNoRun } from "@/utils/scenario";
+import { changed, exampleScenario, newScenario, notSaved, runRequest, whereSaved, whyNoRun } from "@/utils/scenario";
 
 const { decisions: DECISIONS } = serverAnswers["GET /api/decisions"] as unknown as { decisions: Decision[] };
 const POLICY = policyFromTemplate(mockTemplate("Tax A"), []);
@@ -44,6 +44,17 @@ describe("whyNoRun", () => {
       .toContain("“Car” is simulated from 2023 on: change the first year, or turn it off.");
   });
 
+  it("says when the same households would choose the same purchase twice", () => {
+    const solar = DECISIONS.find(({ id }) => id === "solar_panels")!;
+    const copy = { ...solar, id: "copy", name: "Copy", written: { ...solar.written, id: "copy" } };
+    const renters = { ...copy, id: "sold", name: "Sold", written: { ...copy.written, id: "sold", who: { panels: ["large"] } } };
+    const decisions = [solar, copy, renters].map((one) => ({ ...one, populations: ["made-up-100"], problems: {} }));
+    expect(whyNoRun(settings({ decisions: ["solar_panels", "copy"] }), { ...NOTHING_KNOWN, decisions }))
+      .toEqual(["“Solar panels” and “Copy” are the same purchase: households would choose twice. Turn off one of them, or remove its aid."]);
+    // Those who already have panels are others than those who have none
+    expect(whyNoRun(settings({ decisions: ["solar_panels", "sold"] }), { ...NOTHING_KNOWN, decisions })).toEqual([]);
+  });
+
   it("limits the number of years", () => {
     const century = { ...POLICY, rate_schedule: Object.fromEntries(Array.from({ length: 100 }, (_, i) => [2026 + i, 50])) };
     expect(whyNoRun({ ...settings({ endYear: 2076 }), policies: [century] }, NOTHING_KNOWN)).toEqual(["A run covers 50 years at most."]);
@@ -55,6 +66,22 @@ it("a scenario that changes forgets its last run, and its name unless the user w
   const run = { ...exampleScenario(), lastRunId: "run-1" };
   expect(changed(run, { populationId: "other" }, [])).toMatchObject({ name: "", lastRunId: null, policiesChanged: false });
   expect(changed({ ...run, name: "Mine" }, { populationId: "other" }, []).name).toBe("Mine");
+});
+
+it("what is saved nowhere is known for the policies and for the decisions, which no set holds", () => {
+  const own = (price: number) => [{ id: "mine", name: "Mine", values: [{ value: price }] }];
+  const set = { name: "Set", description: "", policies: [POLICY] };
+  const inSet: Scenario = { ...READY, savedSet: set, ownDecisions: own(15_000) };
+  expect(notSaved(inSet, [])).toEqual(["decisions"]);
+  expect(whereSaved(inSet, [])).toBe("Set · your decisions are not saved");
+  const saved = [{ ...READY, name: "Kept", ownDecisions: own(15_000) }];
+  expect(notSaved(inSet, saved)).toEqual([]);
+  expect(whereSaved({ ...inSet, savedSet: null, policiesChanged: true }, saved)).toBe('Saved with the scenario "Kept"');
+  const changedSince = { ...READY, policiesChanged: true, ownDecisions: own(12_345) };
+  expect(notSaved(changedSince, saved)).toEqual(["decisions"]);
+  expect(whereSaved(changedSince, saved)).toBe("Not saved");
+  expect(notSaved({ ...changedSince, policies: [] }, [])).toEqual(["policies", "decisions"]);
+  expect(notSaved(exampleScenario(), [])).toEqual([]);
 });
 
 it("a run has the decision of each aid, and what this decision follows, in the order in which households take them", () => {

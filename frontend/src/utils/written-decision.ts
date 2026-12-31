@@ -56,13 +56,30 @@ export interface Draft extends WrittenDecision {
 const EUR = { en: "EUR", fr: "euros" };
 const PERCENT = { en: "%", fr: "%" };
 
-/** An id that no other decision has. */
-export function freeId(wanted: string, decisions: Decision[]): string {
-  const taken = new Set(decisions.map(({ id }) => id));
-  let [id, number] = [wanted, 1];
-  while (taken.has(id)) id = `${wanted}_${++number}`;
-  return id;
+/** What the form starts from: a decision of the user to change, one to copy, or null for a new one. */
+export type Start = { own: Draft } | { copy: Decision } | null;
+
+/** What the form holds. The scenario remembers it until the user keeps the decision, or starts again. */
+export interface Form {
+  /** What a new decision was started from. */
+  from: string;
+  /** The decision before the user typed anything, and as it is now. */
+  opened: Draft;
+  draft: Draft;
 }
+
+/** Tells one form of a scenario from another. */
+export const formKey = (start: { own: Pick<Draft, "id"> } | { copy: Pick<Decision, "id"> } | null): string => (start === null ? "new" : "own" in start ? `change ${start.own.id}` : `copy ${start.copy.id}`);
+
+/**
+ * The id of a decision that starts here: no other one has it, in any scenario. An aid saved elsewhere names it, and must
+ * never find another decision. No screen shows it.
+ */
+export const newId = (): string => `own_${[...crypto.getRandomValues(new Uint8Array(6))].map((byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+
+/** The end of the name of a column that this form made. */
+const TAKEN = "_taken";
+export const isTaken = (column: string): boolean => column.endsWith(TAKEN);
 
 /** The value of a new option. */
 function valueOf(option: WrittenOption, field: Field): WrittenValue {
@@ -82,8 +99,9 @@ const labelOf = (field: Field, option: WrittenOption): string =>
 const HOW_MUCH_MORE = "more_sales";
 
 /** Something that households buy once: nothing, or one option, whose numbers the user gives. */
-export function emptyDecision(id: string): Draft {
-  const column = `${id}_taken`;
+export function emptyDecision(): Draft {
+  const id = newId();
+  const column = id + TAKEN;
   const start: Draft = {
     id,
     name: t.editor.newName,
@@ -96,19 +114,19 @@ export function emptyDecision(id: string): Draft {
   return withOption(start);
 }
 
-/** What the server reads: a decision that started empty also says how to call the column that it fills. */
+/** What the server reads: a decision that started empty, or a copy of one, also says how to call the column that it fills. */
 export function sent(draft: Draft): Draft {
-  const column = `${draft.id}_taken`;
-  if (!(column in (draft.start ?? {}))) return draft;
+  const column = ownColumns(draft).find(isTaken);
+  if (!column) return draft;
   const options = Object.fromEntries((draft.options ?? []).map(({ id, name }) => [id, name]));
   return { ...draft, words: { [column]: draft.name, ...options, none: { en: "not yet", fr: "pas encore" } } };
 }
 
-/** A copy of a decision that is known, to be changed. */
-export const copyOf = ({ written }: Pick<Decision, "written">, id: string): Draft => {
+/** A copy of a decision that is known, to be changed. It fills the same column: it is the same purchase. */
+export const copyOf = ({ written }: Pick<Decision, "written">): Draft => {
   const name = written.name;
   const copied = typeof name === "string" ? t.editor.copyOf(name) : { en: `${name.en} (copy)`, fr: `${name.fr} (copie)` };
-  return { ...(structuredClone(written) as Draft), id, name: copied };
+  return { ...(structuredClone(written) as Draft), id: newId(), name: copied };
 };
 
 /** The decision with one option more, which has a share, a price and an aid. */
@@ -214,26 +232,45 @@ export const isComplete = ({ who, options = [], values, variants = [] }: Draft):
     .some((value) => value === null || (value instanceof Object && Object.values(value).includes(null)));
 
 /**
+ * Whether two decisions are the same purchase, as a copy and its original: they give the same thing, and who has not
+ * chosen in one has not chosen in the other. With both, the same households would choose twice.
+ */
+export function samePurchase(one: WrittenDecision, other: WrittenDecision): boolean {
+  const [given, givenByOther] = [one, other].map((written) => {
+    const { options = [], ways = [] } = written as Draft & { ways?: { options: WrittenOption[] }[] };
+    return [...options, ...ways.flatMap((way) => way.options)].flatMap(({ sets = {} }) => Object.keys(sets));
+  });
+  return given.filter((column) => givenByOther.includes(column)).some((column) => {
+    const [who, whoOther] = [one, other].map((written) => (written as Draft).who?.[column]);
+    return !Array.isArray(who) || !Array.isArray(whoOther) || who.some((value) => whoOther.includes(value));
+  });
+}
+
+/** The columns that its conditions read, without those that it fills. */
+export function columnsRead(draft: Draft): string[] {
+  const own = ownColumns(draft);
+  const conditions = [draft.who, ...(draft.options ?? []).map(({ only_if }) => only_if)];
+  return [...new Set(conditions.flatMap((condition) => Object.keys(condition ?? {})))].filter((column) => !own.includes(column));
+}
+
+/**
  * What households decide before this decision, from the first to the last: the decisions that fill the columns it reads,
  * and what comes before these. A copy fills the same column as its original: the first of `all` counts. `after` stops a
  * circle: the server refuses it.
  */
 export function takenBefore(written: WrittenDecision, all: WrittenDecision[], after: string[] = []): string[] {
-  const { who, options } = written as Draft;
-  const read = new Set([who, ...(options ?? []).map(({ only_if }) => only_if)].flatMap((condition) => Object.keys(condition ?? {})));
   const later = [...after, written.id];
-  const own = ownColumns(written as Draft);
-  return [...new Set([...read].filter((column) => !own.includes(column)).flatMap((column) => {
+  return [...new Set(columnsRead(written as Draft).flatMap((column) => {
     const filling = all.find((other) => !later.includes(other.id) && ownColumns(other as Draft).includes(column));
     return filling ? [...takenBefore(filling, all, later), filling.id] : [];
   }))];
 }
 
-/** Read a file. Null when it is not a decision: the server says what is wrong with one that has mistakes. */
-export function readDecision(text: string): Draft | null {
+/** What a file holds, or null when it is no object in JSON: the server says what is wrong with the rest. */
+export function readFile(text: string): WrittenDecision | null {
   try {
-    const found = JSON.parse(text) as Partial<Draft> | null;
-    return found && typeof found.id === "string" && found.name && Array.isArray(found.values) ? found as Draft : null;
+    const found: unknown = JSON.parse(text);
+    return found instanceof Object && !Array.isArray(found) ? found as WrittenDecision : null;
   } catch {
     return null;
   }

@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+from functools import reduce
+from operator import getitem
 from typing import Any
 
 import pytest
@@ -246,7 +248,8 @@ def test_every_group_of_a_value_is_said_in_words(api: TestClient) -> None:
     values = [(one, value) for one in decisions for value in one["parameters"] if value["by"]]
     assert {value["by"] for _, value in values} >= {"aid_income", "dwelling"}
     for decision, value in values:
-        assert {value["by"], *value["value"]} <= {*decision["words"]}, value["name"]
+        words = decision["columns"].get(value["by"], decision["words"])
+        assert {value["by"], *value["value"]} <= {*words}, value["name"]
 
 
 def test_a_decision_is_checked_while_it_is_written(api: TestClient) -> None:
@@ -263,11 +266,87 @@ def test_a_decision_is_checked_while_it_is_written(api: TestClient) -> None:
     assert "has no panels" in alone["problems"][_TYPES]["en"] and _TYPES in following["populations"]
     assert following["who"]["en"] == "Households with “Solar panels” = 6 kWp"
 
-    # What is wrong says where
-    mine["options"][1]["price"] = 9000
+    # The format can go without ids and without values, not the form of the screen
+    options = [{"name": "Nothing"}, {"name": "Insulation", "share": 1, "price": 1000}]
+    short = {"name": "Works", "options": options, "sensitivity": 0}
+    written = api.post("/api/decisions", json={"written": short}).json()["written"]
+    assert [one["id"] for one in (written, *written["options"])] == ["Works", "Nothing", "Insulation"]
+    assert written["values"] == []
+
+
+def _end(name: str, end: str, value: float) -> dict[str, Any]:
+    return {"name": f"{name}_{end}", "label": "Another value", "source": "A quote", "set": {name: value}}
+
+
+@pytest.mark.parametrize(
+    ("place", "wrong", "where", "why"),
+    [
+        (("options", 1, "price"), 9000, "options.1.price", "has no source"),
+        (("options", 1, "name"), None, "options.1", "It does not say 'name'"),
+        (("values", 2, "source"), None, "values.2", "'small_price' has no 'source'"),
+        (("values", 2, "unit"), None, "values.2", "'small_price' has no 'unit'"),
+        (("values", 2, "value"), None, "values.2.value", "It does not say 'value'"),
+        (("values", 2, "source"), {"en": "A quote"}, "values.2", "source is not given in both languages"),
+        (("variants", 0, "set"), None, "variants.0", "It does not say 'set'"),
+        (("options", 1), "small", "options.1", "What is here must be an object, between { }"),
+        (("variants",), {}, "", "'variants' must be a list, between [ ]"),
+        # What a user can type
+        (("name",), "", "name", "The name is empty"),
+        (("options", 1, "name"), {"en": "", "fr": ""}, "options.1.name", "The name is empty"),
+        (("options", 1, "name"), "Nothing", "options.1.name", "Two options are called 'Nothing'"),
+        (("values", 0, "value"), 150, "values.0.value", "is 150%, and must be between 0 and 100%"),
+        (
+            ("values", 0, "value"),
+            99.6,
+            "values.1.value",
+            "add up to 100.033%, and must",
+        ),
+        (("values", 2, "value"), -9000, "values.2.value", "is -9000, and must be 0 or more"),
+        (("variants",), [_end("small_price", "low", 9500)], "values.2", "9500, is above 9000"),
+        (("variants",), [_end("small_price", "high", 8000)], "values.2", "8000, is below 9000"),
+        (("variants",), [_end("small_price", "low", -1)], "values.2.value", "must be 0 or more"),
+    ],
+)
+def test_a_mistake_in_a_decision_says_where_it_is(
+    api: TestClient, place: tuple[str | int, ...], wrong: Any, where: str, why: str
+) -> None:
+    """``None``: it is missing. The screen shows these words, for what is typed as for a file."""
+    mine: Any = load_example("solar_panels")
+    *path, key = place
+    part = reduce(getitem, path, mine)
+    if wrong is None:
+        del part[key]
+    else:
+        part[key] = wrong
     refused = api.post("/api/decisions", json={"written": mine})
     assert refused.status_code == 422
-    assert refused.json()["where"] == "options.1.price" and "has no source" in refused.json()["why"]["en"]
+    assert refused.json().get("where", "") == where and why in refused.json()["why"]["en"]
+
+
+def test_the_words_of_a_decision_stay_its_own(api: TestClient) -> None:
+    """Every decision written on screen calls its first option ``option_1``: none renames another."""
+
+    def written(name: str, option: str, **more: Any) -> dict[str, Any]:
+        column = f"{name}_taken"
+        value = {"unit": "EUR", "source": "Made up", "label": "Price", "role": "cost"}
+        return {
+            "id": name,
+            "name": name.capitalize(),
+            "who": {column: ["none"]} | more,
+            "start": {column: "none"},
+            "options": [
+                {"id": "none", "name": "Nothing"},
+                {"id": "option_1", "name": option, "share": 1, "price": "cost", "sets": {column: "option_1"}},
+            ],
+            "sales_if_10_percent_cheaper": 0.1,
+            "values": [{"name": "cost", "value": 5000, **value}],
+            "words": {column: name.capitalize(), "option_1": option, "none": "not yet"},
+        }
+
+    battery = written("battery", "Battery of 5 kWh")
+    control = written("control", "Box", battery_taken=["option_1"])
+    said = api.post("/api/decisions", json={"written": control, "before": [battery]}).json()
+    assert said["who"]["en"] == "Households with “Control” = not yet and “Battery” = Battery of 5 kWh"
 
 
 def test_what_each_option_costs_today_and_with_the_policy(

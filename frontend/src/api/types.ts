@@ -210,9 +210,11 @@ export interface Decision {
   first_year: number | null;
   options: DecisionOption[];
   parameters: InvestmentParameter[];
-  /** The groups that some values name, by column, and how to say them. */
+  /** The groups that it makes of households, by column, and how it says them, with its options and its columns. */
   classes: Record<string, string[]>;
   words: Record<string, Text>;
+  /** The words for each column of the populations, and for its values. */
+  columns: Record<string, Record<string, Text>>;
   assumptions: Text[];
   /** Those that can take it, and why each other one cannot. */
   populations: string[];

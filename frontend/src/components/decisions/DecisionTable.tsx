@@ -7,13 +7,16 @@
 
 import type { ReactNode } from "react";
 
+import { getGroupColumns } from "@/api/runs";
 import type { Decision, DecisionOption, InvestmentParameter, Offer, OptionCost } from "@/api/types";
 import { useOffers } from "@/components/decisions/useOffers";
 import { ValueInput } from "@/components/decisions/ValueInput";
 import { useAppState } from "@/contexts/AppContext";
+import { useAboutPopulation } from "@/hooks/useAboutPopulation";
 import { say, t } from "@/language";
 import { cn } from "@/lib/utils";
-import { type AidChanges, amountBehind, amountIn, amountText, changeable, optionText, PAYERS, withAmount } from "@/utils/decisions";
+import { columnsOf } from "@/utils/columns";
+import { type AidChanges, amountBehind, amountIn, amountText, changeable, hasOtherGroups, optionText, PAYERS, withAmount } from "@/utils/decisions";
 import { formatCount, formatCurrency, formatPercent } from "@/utils/formatters";
 
 interface DecisionTableProps {
@@ -36,6 +39,7 @@ export function DecisionTable({ decision, changes, onChange }: DecisionTableProp
   const { populations } = useAppState();
   const { offers, populationId } = useOffers(decision);
   const population = populations.find(({ id }) => id === populationId);
+  const about = useAboutPopulation(onChange ? populationId : "", getGroupColumns);
 
   function rowsOf({ values, aid }: DecisionOption, offer: Offer | undefined): CostLine[] {
     const today = offer?.today;
@@ -57,8 +61,9 @@ export function DecisionTable({ decision, changes, onChange }: DecisionTableProp
 
   const input = (parameter: InvestmentParameter, label: string, more: { price?: InvestmentParameter; signed?: boolean }) => (
     <>
-      <ValueInput label={label} parameter={parameter} amount={amountIn(parameter, changes)} decision={decision}
+      <ValueInput label={label} parameter={parameter} amount={amountIn(parameter, changes)} decision={decision} columns={columnsOf(about)}
         onChange={(amount) => { onChange?.(withAmount(changes, parameter, amount)); }} {...more} />
+      {about && hasOtherGroups(amountIn(parameter, changes), decision, about) ? <p role="alert" className="text-amber-800">{t.decisions.otherGroups}</p> : null}
       {parameter.name in changes ? (
         <button type="button" className="mt-0.5 text-left text-blue-700 underline" aria-label={t.decisions.asToday(label)}
           onClick={() => { onChange?.(withAmount(changes, parameter, amountIn(parameter, {}))); }}>

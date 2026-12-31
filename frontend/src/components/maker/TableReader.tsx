@@ -142,7 +142,7 @@ export function TableReader({ inputs, columns, file, onKeep, onClose }: TableRea
                 </label>
               ) : null}
               <p role="status" className={does && !wrong ? "font-medium text-slate-900" : "text-red-600"}>
-                {wrong ? t.maker.table.notANumber(wrong.filter(Boolean).join(", ")) : does ? t.maker.table.does(does.gives, does.by, aside) : t.maker.table.noFigures}
+                {wrong ? t.maker.table.notANumber(wrong.filter(Boolean).join(", ")) : does ? t.maker.table.does(does.gives, does.by.join(t.and), aside) : t.maker.table.noFigures}
               </p>
               <label className="flex items-center gap-1.5">
                 <Checkbox checked={aside} onChange={(event) => { setAside(event.target.checked); }} /> {t.maker.table.aside}

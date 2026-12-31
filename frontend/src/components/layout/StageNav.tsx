@@ -17,7 +17,7 @@ export function StageNav({ layout }: { layout: "full" | "compact" | "row" }) {
   const { policies, populationId, settings, lastRunId } = scenario;
   const gone = populationIsGone(scenario, populations);
   const toFix: Partial<Record<StageKey, boolean>> = {
-    policies: whatPoliciesLack(scenario, templates).length > 0,
+    policies: whatPoliciesLack(scenario, templates, decisions).length > 0,
     population: gone || whyNotThisPopulation(policies, populationId, populations, decisions) !== null,
   };
   // What was chosen in each step, or null when nothing was
