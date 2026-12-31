@@ -367,8 +367,21 @@ def _save_what_households_decide(
         save_range(store.get_metadata(run_id), result, store, get_population_library(), investment)
     except Refusal as exc:  # nothing gives a range: the screen says why when somebody asks for it
         logger.info("event=no_range run_id=%s why=%s", run_id, exc)
-    except Exception:
+    except Exception as exc:
         logger.exception("event=choices_save_failed run_id=%s", run_id)
+        raise Refusal(
+            Text(
+                "What households choose could not be saved with the run",
+                "Ce que choisissent les ménages n'a pas pu être enregistré avec la simulation",
+            ),
+            Text(f"The server met this problem: {exc}", f"Le serveur a rencontré ce problème : {exc}"),
+            Text(
+                "The other results of the run are saved. Give this text to whoever runs the server",
+                "Les autres résultats de la simulation sont enregistrés. "
+                "Donnez ce texte à la personne qui gère le serveur",
+            ),
+            status_code=500,
+        ) from exc
 
 
 def _build_run_response(

@@ -10,7 +10,7 @@ import {
 } from "@/components/charts/table";
 import { type Range, type RangeColumn, signed, signedCount, signedShare, signedTotal, together as aboutAll, wordsOf } from "@/components/simulation/effects";
 import { say, t, textsOf, type Written } from "@/language";
-import { formatCount, formatCurrency, formatMark, formatNumber, formatPercent, formatTotal } from "@/utils/formatters";
+import { formatCount, formatCurrency, formatExact, formatMark, formatNumber, formatPercent, formatTotal } from "@/utils/formatters";
 import { listText, onlyAids, underText } from "@/utils/policies";
 import { labelOf } from "@/utils/population";
 import { columnLabel } from "@/utils/results-kept";
@@ -241,8 +241,9 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
     },
     owned: () => {
       const percent = number((value) => formatPercent(value / 100, { decimals: 2 }));
-      const own: Measure = { key: "share", name: t.views.withPolicies, text: percent, color: COLORS[0], ...range("share", percent) };
-      const byLaw: Measure = { key: "share_by_law", name: t.views.withLaw, text: percent, color: COLORS[0], pale: true };
+      const tick = (value: number) => t.percent(formatExact(Number(value.toFixed(2))));
+      const own: Measure = { key: "share", name: t.views.withPolicies, text: percent, tick, color: COLORS[0], ...range("share", percent) };
+      const byLaw: Measure = { key: "share_by_law", name: t.views.withLaw, text: percent, tick, color: COLORS[0], pale: true };
       const count = number(formatCount);
       return {
         note: t.views.ownedNote(!together),

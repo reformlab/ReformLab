@@ -6,7 +6,7 @@
 
 **Ce qui manquait.** Le seul graphique donnait une moyenne par dixième. Avec l'exemple de l'accueil, le premier dixième gagne 73 € en moyenne, mais 26 % de ses ménages perdent, et un sur dix perd plus de 94 €. Rien à l'écran ne le montrait.
 
-## Les huit vues
+## Les neuf vues
 
 Un choix « Regarder », dans l'ordre où les questions viennent. Le titre du graphique est la question.
 
@@ -19,11 +19,12 @@ Un choix « Regarder », dans l'ordre où les questions viennent. Le titre du gr
 | Répartition des montants | Combien gagnent ou perdent chaque montant ? | Une barre couchée par tranche de montant | `distribution` |
 | Un point par ligne | À niveau de vie égal, l'effet est-il le même ? | Nuage de points, taille selon le poids | `points` |
 | Qui reçoit l'aide ? | Qui reçoit l'aide ? | Une barre par groupe, pâle pour l'aide de la loi actuelle ; empilée par payeur quand il y en a deux. Seulement avec une aide à l'achat | `aid` |
+| Ce que possèdent les ménages | Ce que possèdent les ménages change-t-il au fil des années ? | Un graphique par objet suivi (voitures électriques, logements au gaz…), chacun à son échelle. Pour chaque année, une barre pâle avec la loi actuelle et une avec les politiques, avec sa fourchette. Seulement quand les ménages décident | `owned` |
 | Budget de l'État | Que reçoit l'État, et que gagne-t-il ou perd-il ? | Payé par les ménages, une barre pour ce que verse chaque politique, une barre pour chaque loi remplacée (pâle : au-dessous de zéro, un impôt que l'État percevait déjà ; au-dessus, une aide qu'il versait déjà), et la variation, qui est leur somme | `budget` |
 
-**« Par »** : dixième, année, puis chaque colonne de la population. **« Puis par »** croise avec une seconde dimension : barres groupées, ou rectangles côte à côte. L'année et le croisement sont donc des choix, pas des graphiques de plus. Pour la répartition des montants et le nuage, une colonne donne la couleur.
+**« Par »** : dixième, année (choisie d'abord pour ce que possèdent les ménages), puis chaque colonne de la population. **« Puis par »** croise avec une seconde dimension : barres groupées, ou rectangles côte à côte. L'année et le croisement sont donc des choix, pas des graphiques de plus. Pour la répartition des montants et le nuage, une colonne donne la couleur.
 
-**Une aide à l'achat** : elle ne change pas les revenus, donc une simulation qui n'a que des aides ne montre que « Qui reçoit l'aide ? » et le budget de l'État. Avant eux, chaque décision a ses chiffres et un graphique « qui choisit quoi ? », sans les politiques et avec elles (`POST /api/indicators/choices`). Une option prise par au moins 90 % de chaque groupe, sans les politiques et avec elles, n'est que dans le tableau : elle écraserait les autres.
+**Une aide à l'achat** : elle ne change pas les revenus, donc une simulation qui n'a que des aides ne montre que « Qui reçoit l'aide ? », ce que possèdent les ménages et le budget de l'État. Avant eux, chaque décision a ses chiffres et un graphique « qui choisit quoi ? », sans les politiques et avec elles (`POST /api/indicators/choices`). Une option prise par au moins 90 % de chaque groupe, sans les politiques et avec elles, n'est que dans le tableau : elle écraserait les autres.
 
 **Une réforme de l'impôt sur le revenu** : les mêmes vues, qui parlent de foyers fiscaux. Elle ne porte que sur une année : « Par année » n'est alors pas proposé.
 
@@ -48,8 +49,8 @@ Un choix « Regarder », dans l'ordre où les questions viennent. Le titre du gr
 
 ## Ce que j'ai choisi de ne pas faire
 
-- **Courbes.** Une simulation dure cinq ou dix ans : des barres par année se lisent avec les mêmes règles et gardent le zéro.
+- **Courbes.** Des barres par année se lisent avec les mêmes règles et gardent le zéro. Pour une longue simulation, les résultats d'une année sur cinq suffisent.
 - **Carte, camembert, second axe, animation.** Aucune question ne les demande.
 - **Trois dimensions croisées.** Personne ne les lit. Le CSV et l'API Python les donnent.
 - **Un réglage des couleurs, des tranches ou des axes.** Le CSV sert à refaire un graphique ailleurs.
-- **La fourchette partout.** Elle n'est calculée que par dixième, en euros, et pour les montants de l'État. Ailleurs, le graphique ne l'invente pas. Elle peut demander une demi-minute : les effets s'affichent d'abord, et l'écran dit qu'elle est en cours de calcul.
+- **La fourchette partout.** Elle n'est calculée que par dixième, en euros, pour les montants de l'État, et chaque année pour ce que possède l'ensemble des ménages. Ailleurs, le graphique ne l'invente pas. Elle peut demander une demi-minute : les effets s'affichent d'abord, et l'écran dit qu'elle est en cours de calcul.

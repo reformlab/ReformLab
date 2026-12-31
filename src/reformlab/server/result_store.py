@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING, Any
 
 import pyarrow as pa
 import pyarrow.parquet as pq
+from pydantic_core import to_json
 
 from reformlab.governance.manifest import RunManifest
 from reformlab.orchestrator.panel import PanelOutput
@@ -157,7 +158,8 @@ class ResultStore:
         """Save the same table made with several kinds of groups, by name."""
         parts = []
         for by, table in tables.items():
-            groups = pa.array([json.dumps(group) for group in table["group"].to_pylist()])  # words or numbers
+            # Words, numbers or dates, written as in the answers of the server
+            groups = pa.array([to_json(group).decode() for group in table["group"].to_pylist()])
             table = table.set_column(table.schema.get_field_index("group"), "group", groups)
             parts.append(table.append_column("by", pa.array([by] * table.num_rows)))
         self._write(run_id, "choices.parquet", lambda path: pq.write_table(pa.concat_tables(parts), path))
