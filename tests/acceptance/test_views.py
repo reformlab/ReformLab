@@ -77,7 +77,7 @@ def test_each_view_of_a_run_checked_by_hand(api: TestClient) -> None:
     state = _view(api, run_id, "budget")["data"]
     assert state["received"] == pytest.approx([3000, 6000])
     assert state["paid_carbon_tax"] == pytest.approx([-3000, -6000])
-    assert state["replaced"] == state["change"] == [0, 0]
+    assert state["change"] == [0, 0] and "replaced_carbon_tax" not in state
     # Given back in full: no mean effect, to the last digit
     by_year = _view(api, run_id, "means", by=["year"])["data"]
     assert by_year["mean_effect"] == by_year["share_of_income"] == [0, 0]

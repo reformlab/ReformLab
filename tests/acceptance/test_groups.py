@@ -271,7 +271,8 @@ def test_a_set_of_policies_keeps_the_same_columns(api: TestClient, population: s
     assert pa.types.is_dictionary(panel.schema.field("tenure").type)
     kept = pq.read_table(_folder(groups) / "groups.parquet").filter(pc.field("year") == 2026)
     emissions = 4760  # tCO2 per year of the twelve lines, each with its weight
-    taxes_paid = [name for name in kept.column_names if name.endswith("_carbon_tax")]
+    names = [name for name in kept.column_names if name.startswith("carbon_tax_")]
+    taxes_paid = [name for name in names if name.endswith("_carbon_tax")]
     assert [pc.sum(kept[name]).as_py() for name in taxes_paid] == pytest.approx(
         [30 * emissions, 70 * emissions]
     )
@@ -281,7 +282,7 @@ def test_the_range_does_not_need_the_households(api: TestClient) -> None:
     full, groups = (_run(api, "fr-deciles-2017", keep=keep) for keep in ("households", "groups"))
     assert _ask(api, "sensitivity", full) == _ask(api, "sensitivity", groups)
     decided = [
-        _run(api, "fr-deciles-2017", keep=keep, investment_decisions=True)
+        _run(api, "fr-deciles-2017", keep=keep, decisions=["car", "heating"])
         for keep in ("households", "groups")
     ]
     for what in ("effects", "investment", "sensitivity"):

@@ -133,6 +133,7 @@ def _run_again(
         compare_with_current_law,
         run_policy_set,
         run_scenario,
+        run_with_decisions,
     )
     from reformlab.investment import recorded_investment
     from reformlab.templates.current_law import recorded_law
@@ -140,21 +141,19 @@ def _run_again(
     manifest, policy = package.manifest, package.manifest.policy
     years = sorted(set(package.panel["year"].to_pylist()))
     seed = manifest.seeds.get("master")
-    law_adapter = adapter
-    if decisions := recorded_investment(manifest.assumptions):
-        purchases = _recorded_purchases(decisions, policy, population_path, range(years[0], years[-1] + 1))
-        adapter, law_adapter = purchases.adapters(adapter)
-    if "policies" in policy:
-        result = run_policy_set(
-            _recorded_policy_set(policy),
-            adapter,
-            start_year=years[0],
-            end_year=years[-1],
-            seed=seed,
-            population_path=population_path,
-            skip_memory_check=True,
-        )
-    else:
+    laws = recorded_law(manifest.assumptions)
+
+    def simulate(adapter: ComputationAdapter) -> SimulationResult:
+        if "policies" in policy:
+            return run_policy_set(
+                _recorded_policy_set(policy),
+                adapter,
+                start_year=years[0],
+                end_year=years[-1],
+                seed=seed,
+                population_path=population_path,
+                skip_memory_check=True,
+            )
         scenario = ScenarioConfig(
             template_name="reproduction",
             policy=policy,
@@ -164,12 +163,23 @@ def _run_again(
             seed=seed,
             population_path=population_path,
         )
-        result = run_scenario(scenario, adapter, steps=steps, skip_memory_check=True)
-    laws = recorded_law(manifest.assumptions)
+        return run_scenario(scenario, adapter, steps=steps, skip_memory_check=True)
+
+    if decisions := recorded_investment(manifest.assumptions):
+        return run_with_decisions(
+            simulate,
+            recorded_purchases(decisions, policy, population_path, range(years[0], years[-1] + 1)),
+            adapter,
+            population_path=population_path,
+            seed=seed,
+            compare_with="current_law" if laws else "none",
+            laws=laws,
+        )
+    result = simulate(adapter)
     if not laws:
         return result
     return compare_with_current_law(
-        result, law_adapter, population_path=population_path, seed=seed, laws=laws
+        result, adapter, population_path=population_path, seed=seed, laws=laws
     )
 
 
@@ -190,21 +200,19 @@ def _recorded_policy_set(recorded: dict[str, Any]) -> PolicyPortfolio:
     )
 
 
-def _recorded_purchases(
+def recorded_purchases(
     decisions: dict[str, Any], policy: dict[str, Any], population_path: Path | None, years: range
 ) -> InvestmentRun:
     """Rebuild what households bought during the run, from the values in its manifest."""
     from reformlab.interfaces.api import load_population
     from reformlab.investment import recorded_run
     from reformlab.templates.policy_format import policy_from_dict
-    from reformlab.templates.schema import CarbonTaxParameters
 
     if population_path is None:
         raise ValueError("this run has investment decisions: give the population file it used")
     entries = policy.get("policies") or [{"policy": policy, "policy_type": policy.get("policy_type")}]
     policies = [policy_from_dict(entry["policy"], entry["policy_type"]) for entry in entries]
-    taxes = [tax for tax in policies if isinstance(tax, CarbonTaxParameters)]
-    return recorded_run(decisions, load_population(population_path).tables["default"], taxes, years)
+    return recorded_run(decisions, load_population(population_path).tables["default"], policies, years)
 
 
 def _differences(original: pa.Table, again: pa.Table, tolerance: float) -> list[str]:

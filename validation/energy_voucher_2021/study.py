@@ -14,16 +14,17 @@ Published:
 The addresses are in ``design/lot-10/sources.tsv``, the figures in ``published.csv``, with the tolerances,
 set before any calculation: in %, or in points for the shares of the vouchers.
 
-The population is that of ``fr-types-2019``, before it is joined to the energy of the households, with the
-rule and the incomes of 2021: the income of the whole home, in 2019.
+The households are those of ``fr-types-2019``, with the rule and the incomes of 2021: the income of the whole
+home, in 2019.
 
-    uv run python validation/energy_voucher_2021/study.py    # no download, a few seconds
+    uv run python validation/energy_voucher_2021/study.py    # no download, about 20 seconds
 """
 
 from __future__ import annotations
 
 import csv
 import sys
+from dataclasses import replace
 from functools import cache
 from pathlib import Path
 
@@ -35,20 +36,15 @@ REPOSITORY = HERE.parents[1]
 if (builders := str(REPOSITORY / "examples" / "populations")) not in sys.path:
     sys.path.insert(0, builders)
 
-from french_figures import DECILES_2017, figures_by_tenth  # noqa: E402
-from tax_income_of_homes import (  # noqa: E402
-    CEILINGS_2021,
-    LIMITS,
-    UNITS,
-    Choices,
-    homes_by_tax_income,
-    incomes_between,
-)
+from census_2020_tax_households import tax_units  # noqa: E402
 
 from reformlab.computation.types import PopulationData  # noqa: E402
 from reformlab.interfaces.api import ScenarioConfig, run_scenario  # noqa: E402
+from reformlab.population.pipeline import build, read_description  # noqa: E402
 
 YEAR = 2021
+CEILINGS_2021 = (5600.0, 6700.0, 7700.0, 10800.0)
+DESCRIPTION = REPOSITORY / "data" / "populations" / "fr-types-2019" / "inputs" / "description.yaml"
 # The scale of 2025 with the ceilings of 2021: the amounts are the same
 CHANGES = {f"ceiling_{rank}": ceiling for rank, ceiling in enumerate(CEILINGS_2021, start=1)}
 SCALE_OF_2021 = {"rate_schedule": {YEAR: 1.0}, "changes": CHANGES}
@@ -66,23 +62,18 @@ _LABELS = {
 
 
 def homes(same_rank: float = 1.0) -> pa.Table:
-    """Return the homes of mainland France with the tax income of 2019, as a user could upload them.
+    """Return the households with the tax income of the whole home in 2019, as a user could upload them.
 
-    ``same_rank`` is the correlation between their ranks by declared and by disposable income.
+    ``same_rank`` is the strength of the link between living standard and declared income.
     """
-    rule_of_2021 = Choices(contract_holder=False, incomes_of_2023=False, same_rank=same_rank)
-    number = homes_by_tax_income(rule_of_2021)[0]
-    tenth, size, cell = np.nonzero(number)
-    living = figures_by_tenth(DECILES_2017 / "published_by_decile.csv")["standard_of_living_eur"]
-    return pa.table(
-        {
-            "household_id": np.arange(1, len(tenth) + 1),
-            "household_weight": number[tenth, size, cell],
-            "income": living[tenth],  # by consumption unit: it only sorts the households here
-            "tax_income": incomes_between(LIMITS)[cell] * UNITS[size],
-            "tax_units": UNITS[size],
-        }
+    description = replace(read_description(DESCRIPTION), columns=())  # all of them
+    table = build(description, {"same_rank": same_rank}).table
+    whole_home = (
+        description.number("taxed") * table["declared"].to_numpy() * table["consumption_units"].to_numpy()
     )
+    units = tax_units(table["persons"].to_numpy())
+    kept = table.select(["household_id", "household_weight", "income", "consumption_units", "income_decile"])
+    return kept.append_column("tax_income", pa.array(whole_home)).append_column("tax_units", pa.array(units))
 
 
 @cache
@@ -93,9 +84,9 @@ def obtained(same_rank: float = 1.0) -> dict[str, float]:
     run = run_scenario(scenario, population=PopulationData.from_table(table)).panel_output.table
     weights, voucher = table["household_weight"].to_numpy(), run["energy_voucher"].to_numpy()
     entitled = weights * (voucher > 0)
-    units, income = table["tax_units"].to_numpy(), table["income"].to_numpy()
+    units, tenth = table["tax_units"].to_numpy(), table["income_decile"].to_numpy() - 1
     band = np.digitize(table["tax_income"].to_numpy() / units, CEILINGS_2021)
-    size, tenth = np.searchsorted(UNITS, units), np.unique(income, return_inverse=True)[1]
+    size = np.digitize(units, (1 + 1e-9, 2 - 1e-9))  # 1 unit, less than 2, 2 or more
     count = entitled.sum()
     return {
         "households": count / 1e3,
@@ -139,7 +130,7 @@ if __name__ == "__main__":
     write(
         HERE / "result.md",
         "French energy voucher of 2021: ours against the published figures",
-        REPOSITORY / "data" / "populations" / "fr-types-2019" / "homes_2020.parquet",
+        DESCRIPTION,
         "ReformLab, `run_scenario` with the policy `energy-voucher-france` and the ceilings of 2021",
         [Figure(*figure) for figure in figures()],
     )

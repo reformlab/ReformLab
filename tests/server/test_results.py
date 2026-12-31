@@ -412,3 +412,21 @@ class TestComparison:
 
         assert answer.status_code == 422
         assert text in answer.json()["what"]["en"]
+
+
+def test_the_server_keeps_in_memory_only_the_runs_read_last() -> None:
+    """The limit is a size: ten runs of a large population would not hold in the memory of a small server."""
+    from reformlab.interfaces.result import SimulationResult
+    from reformlab.server.dependencies import ResultCache
+
+    panel = _panel()
+    cache = ResultCache(max_bytes=2 * panel.table.nbytes)
+    for run_id in ("a", "b"):
+        cache.store(run_id, SimulationResult(True, {}, [], panel, MANIFEST))
+    assert cache.get("a") is not None  # read again: "b" is now the oldest
+    cache.store("c", SimulationResult(True, {}, [], panel, MANIFEST))
+    assert [cache.has_results(run_id) for run_id in ("a", "b", "c")] == [True, False, True]
+
+    alone = ResultCache(max_bytes=0)
+    alone.store("a", SimulationResult(True, {}, [], panel, MANIFEST))
+    assert alone.has_results("a")  # the run that is being read always stays

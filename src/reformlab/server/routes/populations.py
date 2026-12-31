@@ -26,8 +26,6 @@ from reformlab.server.models import (
     ColumnProfileCategorical,
     ColumnProfileEntry,
     ColumnProfileNumeric,
-    InvestmentDecisionsResponse,
-    InvestmentParameter,
     PopulationCrosstabResponse,
     PopulationDetailResponse,
     PopulationLibraryItem,
@@ -204,33 +202,6 @@ def crosstab_population(
             {col_a: row["a"], col_b: row["b"], f"{col_a}_count": round(row["weight_sum"])} for row in shown
         ],
         truncated=counted.num_rows > CROSSTAB_MAX_COMBINATIONS,
-    )
-
-
-@router.get("/{population_id}/investment-decisions", response_model=InvestmentDecisionsResponse)
-def describe_investment_decisions(
-    population_id: str, library: PopulationLibrary = Depends(get_population_library)
-) -> InvestmentDecisionsResponse:
-    """Say whether households can buy cars and heating systems, and with which values."""
-    from reformlab.investment import ROLES, assumptions_of, load_decisions, values_of
-
-    decisions = load_decisions(library.find(population_id).data_path.parent)
-    if not decisions:
-        return InvestmentDecisionsResponse(
-            available=False,
-            why=Text(
-                "This population does not describe cars and heating systems.",
-                "Cette population ne décrit pas les voitures et les chauffages.",
-            ),
-        )
-    return InvestmentDecisionsResponse(
-        available=True,
-        first_year=max(decision.first_year or 0 for decision in decisions) or None,
-        parameters=[
-            InvestmentParameter(**{**entry, "role": ROLES[entry["role"]]}, tested_range=tested)
-            for entry, tested in values_of(decisions)
-        ],
-        assumptions=assumptions_of(decisions),
     )
 
 

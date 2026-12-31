@@ -16,7 +16,8 @@ export interface RunRequest {
   end_year: number;
   population_id: string;
   compare_with: ComparisonPoint;
-  investment_decisions: boolean;
+  /** What households decide: the id of each decision. */
+  decisions: string[];
   keep: Keep;
   /** Columns of the population, three at most, that group the results besides the tenth. */
   group_by: string[];
@@ -116,6 +117,19 @@ export interface EffectsResponse {
     entitled?: number[];
     /** What the State gains compared with the starting point. */
     budget: number[];
+    /** When households decide, what the policies change in the aid for what they choose, in EUR. At most, how much more
+     * goes to those who would choose the same the same year anyway, and how much less to those who choose the same all
+     * the same. `budget` counts the part of the State. */
+    aid_cost?: number[];
+    aid_cost_lowest?: number[];
+    aid_cost_highest?: number[];
+    aid_windfall?: number[];
+    aid_withdrawn?: number[];
+    aid_cost_energy_suppliers?: number[];
+    aid_cost_energy_suppliers_lowest?: number[];
+    aid_cost_energy_suppliers_highest?: number[];
+    aid_windfall_energy_suppliers?: number[];
+    aid_withdrawn_energy_suppliers?: number[];
   } & Record<PaidColumn, number[]>;
   metadata: AboutRun & {
     payments: Payments;
@@ -134,13 +148,11 @@ export interface EffectsResponse {
   };
 }
 
-export type Equipment = "electric_cars" | "gas_homes" | "oil_homes";
-
-/** Shares in %, one entry per year and equipment. `lowest` and `highest` are for the policies, `effect_*` for the
- * difference with the law, in points. */
+/** Shares in %, one entry per year and equipment, whose names are in `metadata`. `lowest` and `highest` are for the
+ * policies, `effect_*` for the difference with the law, in points. */
 export interface InvestmentResponse {
   data: {
-    equipment: Equipment[];
+    equipment: string[];
     year: number[];
     policies: number[];
     current_law: number[];
@@ -150,10 +162,17 @@ export interface InvestmentResponse {
     effect_lowest: number[];
     effect_highest: number[];
   } & Record<`policies_d${number}` | `current_law_d${number}`, number[]>;
-  metadata: { current_law_rate: number; assumptions: Text[] };
+  metadata: {
+    current_law_rate: number;
+    names: Record<string, Text>;
+    barriers: InvestmentParameter[]; // What some households leave out when they choose
+    checks: Text[]; // What to know before reading the results: what was predicted, and what was observed
+    by_group: Text[]; // The same for the results by tenth
+    assumptions: Text[];
+  };
 }
 
-/** A value behind what households buy: one for all, one per tenth, or one per year. */
+/** A value behind what households buy: one for all, one per tenth, or one per year or group. */
 export interface InvestmentParameter {
   name: string;
   role: Text; // What the value is for
@@ -170,6 +189,7 @@ export interface InvestmentDecisions {
   why: Text | null;
   first_year: number | null;
   parameters: InvestmentParameter[];
+  words: Record<string, Text>; // The groups of households that some values name
   assumptions: Text[];
 }
 
@@ -180,7 +200,7 @@ export interface SensitivityResponse {
     variant: string[];
     label: Text[];
     source: Text[];
-    revenue: number[];
+    revenue: (number | null)[];
     budget: number[];
     /** What the policies pay to households, as in the effects. */
     spending: (number | null)[];

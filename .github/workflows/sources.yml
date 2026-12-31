@@ -1,0 +1,23 @@
+name: Sources
+
+# Each Monday: are the public files behind the populations still there, unchanged? It only reads. GitHub
+# writes to the owner when it fails: a source changed, or no longer answers. The page of the run says which.
+on:
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sources:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60 # only what can have changed is downloaded; the largest file, 547 MB, takes about 12 minutes
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+      - run: uv python install 3.13
+      - run: uv sync --locked
+      - run: uv run python examples/populations/check_sources.py | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash # stops on the failure of the script, and not only of tee

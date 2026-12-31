@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -75,17 +75,23 @@ class SimulationResult:
         return group_households(households, others)
 
     def view(
-        self, name: str, by: Sequence[str] = (), year: int | None = None, bands: Bands | None = None
+        self,
+        name: str,
+        by: Sequence[str] = (),
+        year: int | None = None,
+        bands: Bands | None = None,
+        asked: Collection[str] | None = None,
     ) -> View:
         """Return the table of a chart: ``means``, ``spread``, ``distribution``, ``points`` or ``budget``.
 
         See ``indicators/views.py``. ``by`` takes ``year``, ``decile`` and the columns of the
         population that make groups. ``bands`` gives the lowest limit of ``distribution``, the highest and
-        what separates two of them, in EUR.
+        what separates two of them, in EUR. ``asked`` gives the types of policy that the ``budget`` compares
+        with the law, all of them by default.
         """
         from reformlab.indicators.views import view_of
 
-        return view_of(self, name, by, year, bands)
+        return view_of(self, name, by, year, bands, asked)
 
     def households(self, need: Text = Text("This", "Ceci")) -> PanelOutput:
         """Return the table of households, or say why ``need`` cannot be done without it."""

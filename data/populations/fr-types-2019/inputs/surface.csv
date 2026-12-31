@@ -1,0 +1,8 @@
+surface_band,mean
+under 30 m2,25
+30 to 39 m2,35
+40 to 59 m2,50
+60 to 79 m2,70
+80 to 99 m2,90
+100 to 119 m2,110
+120 m2 or more,140

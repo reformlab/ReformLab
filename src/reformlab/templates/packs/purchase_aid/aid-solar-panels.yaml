@@ -1,0 +1,28 @@
+name:
+  en: "Aid for a purchase or for works at home"
+  fr: "Aide à un achat ou à des travaux"
+description:
+  en: >
+    An aid for households that buy solar panels, a heating system or a car, or for any other purchase that you
+    describe. You can also change the price of an option, or what stops some households. Each household still
+    chooses: the aid changes how likely each option is. The results say what the aid costs, how many more
+    purchases it brings, and how much of it goes to those who would have bought anyway. This example gives
+    1,000 EUR for solar panels.
+  fr: >
+    Une aide pour les ménages qui achètent des panneaux solaires, un chauffage ou une voiture, ou pour tout
+    autre achat que vous décrivez. Vous pouvez aussi changer le prix d'une option, ou ce qui freine certains
+    ménages. Chaque ménage choisit toujours : l'aide change la probabilité de chaque option. Les résultats
+    disent ce que coûte l'aide, combien d'achats elle ajoute, et quelle part va à ceux qui auraient acheté
+    sans elle. Cet exemple donne 1 000 € pour des panneaux solaires.
+policy_type: purchase_aid
+
+year_schedule:
+  start_year: 2026
+  end_year: 2036
+
+policy:
+  decision: solar_panels
+  # An illustration: no official text gives this amount
+  changes:
+    small_aid: 1000
+    large_aid: 1000

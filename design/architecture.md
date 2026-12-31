@@ -27,7 +27,7 @@ flowchart LR
 5. `compare_with_current_law` simulates the same households with the law in force for the types of policy of the run: the carbon tax, the energy voucher, or both. The effect of a policy is the difference. A reform of the income tax already has both: the engine computes the law of the year with and without the changes, on the same incomes.
 6. The tables of all years become one panel. It also carries what the population says of each household: its weight, its consumption units and every column with 50 different values or fewer. The manifest records the policies, the SHA-256 of the data, the versions and each assumption with its source.
 7. `keep_groups` adds up the households by year, tenth and the columns chosen. A run asked with `keep="groups"` then leaves its households out.
-8. The server saves the groups, the panel if it is kept, and the manifest in one folder per run. Effects and budget are read from the groups. A median, another column or an export reads the panel.
+8. The server saves the groups, the panel if it is kept, and the manifest in one folder per run, with the `version` of its format: a run of an older one is refused, and has to be done again. Effects and budget are read from the groups. A median, another column or an export reads the panel.
 
 ## The screen
 
@@ -54,14 +54,15 @@ React, in `frontend/src`. Everything the user chooses is one object, the `Scenar
 |---|---|---|
 | `templates/` | Policies: one class of values per type, their files, the sets saved by a user. Those computed on households are listed in `household_policies.py`, their law in force is in `current_law.py` and the range of their results in `sensitivity.py` | `schema.py`, `policy_format.py`, `household_policies.py` |
 | `templates/carbon_tax/`, `templates/energy_voucher.py` | Formula of the carbon taxes, and scale and formula of the energy voucher | `compute.py` |
+| `templates/purchase_aid.py` | The aids for what households buy, put together by decision for `investment/` | |
 | `templates/parameters.py`, `tax_benefit.py` | What a user can change in a policy, one number at a time, and the list of the income tax | |
 | `computation/` | Engines. `openfisca_api_adapter.py` applies the formula of a policy to a table of households, and calls OpenFisca for the income tax. `tax_households.py` turns a table of tax households into what OpenFisca reads, `tax_sensitivity.py` gives the range | `adapter.py`, `types.py` |
 | `orchestrator/` | The loop over the years and the panel | `runner.py`, `steps.py`, `panel.py` |
-| `investment/` | Decisions of households over the years | `model.py`, `decision.py` |
+| `investment/` | Decisions of households over the years | `model.py`, `decision.py`, `aid.py` |
 | `indicators/` | Results by group of households and the effects read from them, statistics, budget, winners and losers, and the table of each chart | `groups.py`, `tables.py`, `views.py` |
 | `governance/` | Manifest, hashes, replication package, memory check | `manifest.py`, `replication.py` |
 | `data/` | Weights of households, emission factors | `weights.py`, `emission_factors.py` |
-| `population/` | Columns and units of a table, what is refused, the folder of each population, methods to build one | `table.py`, `library.py`, `synthesis.py` |
+| `population/` | Columns and units of a table, what is refused, the folder of each population, methods to build one. `pipeline/` makes households from tables or a survey, as a description in YAML says | `table.py`, `library.py`, `synthesis.py`, `pipeline/description.py` |
 | `interfaces/` | Python API | `api.py`, `result.py` |
 | `server/` | HTTP routes over the Python API, saved runs, uploaded populations, and the tools of an assistant, which call the functions of the routes | `app.py`, `routes/`, `mcp.py` |
 | `visualization/` | Charts and tables for notebooks | `plotting.py` |
@@ -82,30 +83,35 @@ React, in `frontend/src`. Everything the user chooses is one object, the `Scenar
 
 ## The investment model
 
-A decision is a JSON file in the folder `decisions/` of a population: who decides, at what rate each year, between which options, at what cost. The chance of each option is a logit, in `model.py`:
+A decision is a JSON object: who decides, at what rate each year, between which options, at what cost. It is a file in the folder `decisions/` of a population, or a user sends it with a run. `reader.py` describes the format, and `examples/solar_panels.json` is a short one. The chance of each option is a logit, in `model.py`:
 
 ```
 chance of an option = exp(value) / sum of exp(values), with value = constant + sensitivity × cost
+cost = price − aid + bills of the years to come, discounted
 ```
 
-Constants are read on observed shares. All the rest is calibration: each value of the file has its source or its range, and one of the five roles that `decision.py` names:
+Constants are read on observed shares, among those who decide when each decision before it has been taken once: a battery is for those who have panels. They then stay as they are. All the rest is calibration: each value of the file has its source or its range, and one of the seven roles that `decision.py` names:
 
 | Role | What the values say |
 |---|---|
 | `owned` | What households own, and how much of it they replace each year |
 | `chosen` | What buyers chose: this sets the constants |
 | `reaction` | How buyers react to a cost: this is the sensitivity, taken from published studies only |
+| `cost` | Prices, aid, bills, and what turns one unit into another |
+| `barrier` | What some households leave out when they choose: a landlord does not count the bill, an aid is not known |
 | `tax` | What the tax adds to the cost of a car or of heating |
 | `later` | What comes after the last year observed |
 
-Each household is split between its possible situations (`situations.py`): nobody is drawn at random. `run.py` follows the same years under the law, then under the policies, and gives the range from the variants of each file. The option is off unless the user turns it on.
+Each household is split between its possible situations (`situations.py`): nobody is drawn at random. Households that the decisions cannot tell apart are followed as one, and so are those that burn the same energy to two digits: without this, a table of 200,000 households takes 5 GB. Decisions are taken in the order of `order.json`, then those of the user: each one sees what the ones before it changed. `run.py` follows the same years under the law, then under the policies, and gives the range from the variants of each file. Two kinds of policy change what is chosen: a carbon tax, through the price of energy, and a `purchase_aid`, which gives new values to a `cost` or to a `barrier` of one decision: an aid, a price, better informed households. The route of runs takes the aids out of the set and gives them to `InvestmentRun`; the other policies are computed on the table of households, with the energy that these then burn. Without a carbon tax among them, the one in force stays on both sides. A decision is off unless the user turns it on or an aid changes it.
+
+What the policies add to the aid is counted in `aid.py`, by payer: the State, or energy suppliers with their certificates. It is what those who take an option receive, minus the same under the law, each on its own path: after some years, those who choose are not the same on both. The manifest keeps it for each decision, with its range, and with three figures: how much goes at most to households that would take the same the same year anyway, how many more take the option in the year and since the first year, and the cost of each of these. `budget` counts the part of the State beside the tax. The effect on incomes does not: it says neither the price of what is chosen, nor the aid.
 
 ## How to add something
 
 **A type of policy.** `templates/energy_voucher.py` is the example to follow. Each amount needs a source.
 
 1. A class with its values and its name in `templates/schema.py`. Files, saved sets and manifests then know it.
-2. Its record in `POLICIES` of `templates/household_policies.py`: its name, its formula, the law in force with its source, the column that the State receives, the one that it pays to households with the name of this amount, and the inputs that change its results. The comparison with the law, the budget, the range, the refusals and the sentences of the screen read this record: none has the name of a type in it. What each policy pays to households has its own line, with its range, on the page of a run, in the comparison and for an assistant. A total follows when several policies pay. A formula is a function `(households, policy, year) -> (results, assumptions)`. A policy computed elsewhere has neither formula nor law here: it comes with its own comparison, as the reform of the income tax does. A type without a record is refused.
+2. Its record in `POLICIES` of `templates/household_policies.py`: its name, its formula, the law in force with its source, the column that the State receives, the one that it pays to households with the name of this amount, and the inputs that change its results. The comparison with the law, the budget, the range, the refusals and the sentences of the screen read this record: none has the name of a type in it. What each policy pays to households has its own line, with its range, on the page of a run, in the comparison and for an assistant. A total follows when several policies pay. A formula is a function `(households, policy, year) -> (results, assumptions)`. A policy computed elsewhere has neither formula nor law here: it comes with its own comparison, as the reform of the income tax and the aid for a purchase do, and its record only names what it replaces. A run keeps what each law gives, `current_law_<type>`, below zero for a tax: the budget has one bar by law replaced. A law that no policy of the user is about has a bar of its own when new choices change what it takes or gives (`moved_<type>`): it is neither paid nor replaced. A type without a record is refused.
 3. The text of the class says the unit, the bounds and the possible values of each value: an assistant reads it to use the policy.
 4. The columns it needs from a population, in `population/table.py`.
 5. An example in `templates/packs/`: the catalogue of the screen shows it.
@@ -118,7 +124,7 @@ class ParkingLevyParameters(PolicyParameters, policy_type="parking_levy"):
     levy: float = 50.0
 ```
 
-**A population.** A folder in `data/populations/` with `data.csv` or `data.parquet`, and `recipe.json`: title, years, sources, steps, assumptions, comparison with published figures. `energy_voucher` in the recipe gives the highest ceiling that the table can answer, the columns that say nothing about who is entitled, and what a small move of a ceiling is worth. The screen shows the recipe, and the manifest of a run copies its assumptions and its SHA-256. `population/table.py` is the only list of columns, units and refusals, for shipped and uploaded tables alike. `sensitivity.json` gives other values of its uncertain inputs, as one factor or one per tenth, or names another file of the folder where the whole population is made with another assumption: this is the range on screen. `decisions/` allows investment decisions. A script in `examples/populations/` writes these files, with the methods of `population/synthesis.py` (split by shares, scale to a total, calibrate on several totals) and `population/download.py`: `fr_types_2019.py` is the example to follow, with the `_sources.md` of its population, and `fr_foyers_2019.py` for tax households. Three files are shared: `census_2020_tax_households.py` reads the census once, `tax_income_of_homes.py` gives each home the tax income that decides on an energy voucher, and `energy_voucher_recipe.py` holds the words and the checks. A check that says something about one policy only has its type in `policy`: when it fails, the results of this policy show it. A check against a figure that we calculated has `ours`: nothing then calls this figure published. `averages` in `recipe.json` says that each row is the average of many households. If it gives the SHA-256 of the data, a table changed since is refused: build the recipe again.
+**A population.** A description in YAML and its tables can make the whole folder: `build(read_description(path)).write(folder)`, see `docs/src/content/docs/make-a-population.mdx`. A folder in `data/populations/` with `data.csv` or `data.parquet`, and `recipe.json`: title, years, sources, steps, assumptions, comparison with published figures. `energy_voucher` in the recipe gives the highest ceiling that the table can answer, the columns that say nothing about who is entitled, and what a small move of a ceiling is worth. The screen shows the recipe, and the manifest of a run copies its assumptions and its SHA-256. `population/table.py` is the only list of columns, units and refusals, for shipped and uploaded tables alike. `sensitivity.json` gives other values of its uncertain inputs, as one factor or one per tenth, or names another file of the folder where the whole population is made with another assumption: this is the range on screen. `decisions/` allows investment decisions. A script in `examples/populations/` writes these files, with the methods of `population/synthesis.py` (split by shares, scale to a total, calibrate on several totals) and `population/download.py`: `fr_types_2019.py` is the example to follow, with the `_sources.md` of its population, and `fr_foyers_2019.py` for tax households. Three files are shared: `census_2020_tax_households.py` reads the census once, `tax_income_of_homes.py` gives each home the tax income that decides on an energy voucher, and `energy_voucher_recipe.py` holds the words and the checks. A check that says something about one policy only has its type in `policy`: when it fails, the results of this policy show it. A check against a figure that we calculated has `ours`: nothing then calls this figure published. `averages` in `recipe.json` says that each row is the average of many households. If it gives the SHA-256 of the data, a table changed since is refused: build the recipe again.
 
 **A step of the yearly loop.** A function `(year, state) -> state`, given to `run_scenario(steps=...)`. It runs after the computation.
 
