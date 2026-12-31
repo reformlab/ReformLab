@@ -6,6 +6,7 @@ import { Fragment, useEffect, useState } from "react";
 import { getEffects, getSensitivity } from "@/api/indicators";
 import type { EffectsResponse, Policy, SensitivityResponse } from "@/api/types";
 import {
+  aidOf,
   endsOf,
   type RangeColumn,
   rangeOf,
@@ -187,16 +188,12 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
         )) : null}
       </div>
 
-      {data.aid_cost?.[first] ? (
-        <p className="text-xs text-slate-700">
-          {words.aid(
-            year,
-            signedTotal(data.aid_cost[first]),
-            t.range(signedTotal(data.aid_cost_lowest?.[first] ?? 0), signedTotal(data.aid_cost_highest?.[first] ?? 0)),
-            signedTotal(data.aid_windfall?.[first] ?? 0),
-          )}
+      {aidOf(data, first).map(({ payer, cost, lowest, highest, windfall }) => (
+        <p key={payer} className="text-xs text-slate-700">
+          {words.aid(payer, year, signedTotal(cost), t.range(signedTotal(lowest), signedTotal(highest)))}
+          {windfall ? ` ${words.windfall(formatTotal(Math.abs(windfall)), windfall < 0)}` : null}
         </p>
-      ) : null}
+      ))}
 
       {official ? (
         <p className="text-xs text-slate-700">

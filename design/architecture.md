@@ -57,7 +57,7 @@ React, in `frontend/src`. Everything the user chooses is one object, the `Scenar
 | `templates/parameters.py`, `tax_benefit.py` | What a user can change in a policy, one number at a time, and the list of the income tax | |
 | `computation/` | Engines. `openfisca_api_adapter.py` applies the formula of a policy to a table of households, and calls OpenFisca for the income tax. `tax_households.py` turns a table of tax households into what OpenFisca reads, `tax_sensitivity.py` gives the range | `adapter.py`, `types.py` |
 | `orchestrator/` | The loop over the years and the panel | `runner.py`, `steps.py`, `panel.py` |
-| `investment/` | Decisions of households over the years | `model.py`, `decision.py` |
+| `investment/` | Decisions of households over the years | `model.py`, `decision.py`, `aid.py` |
 | `indicators/` | Results by group of households and the effects read from them, statistics, budget, winners and losers, and the table of each chart | `groups.py`, `tables.py`, `views.py` |
 | `governance/` | Manifest, hashes, replication package, memory check | `manifest.py`, `replication.py` |
 | `data/` | Weights of households, emission factors | `weights.py`, `emission_factors.py` |
@@ -103,7 +103,7 @@ Constants are read on observed shares, among those who decide when each decision
 
 Each household is split between its possible situations (`situations.py`): nobody is drawn at random. Decisions are taken in the order of `order.json`, then those of the user: each one sees what the ones before it changed. `run.py` follows the same years under the law, then under the policies, and gives the range from the variants of each file. The policies are carbon taxes, and new values of a `cost` or of a `barrier`: an aid, a price, better informed households. The decisions of the population are off unless the user turns them on.
 
-The aid that the policies add is a cost for the State: households that take the option × the aid of each, minus the same under the law. The manifest keeps it with its range, and with the part for those who would take the option anyway. `budget` counts it beside the tax. The effect on incomes does not: it says neither the price of what is chosen, nor the aid.
+What the policies add to the aid is counted in `aid.py`, by payer: the State, or energy suppliers with their certificates. It is what those who take an option receive, minus the same under the law, each on its own path: after some years, those who choose are not the same on both. The manifest keeps it for each decision, with its range, and with three figures: how much goes at most to households that would take the same the same year anyway, how many more take the option in the year and since the first year, and the cost of each of these. `budget` counts the part of the State beside the tax. The effect on incomes does not: it says neither the price of what is chosen, nor the aid.
 
 ## How to add something
 

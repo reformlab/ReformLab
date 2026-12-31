@@ -501,9 +501,13 @@ export const en = {
     tax: "Tax paid by households, before VAT",
     taxOfFile: "Tax paid by the households of the file, before VAT",
     budget: "Change in the State budget, before VAT",
-    aid: (year: number, cost: string, range: string, windfall: string) =>
-      `Aid that the State pays for what households choose: ${cost} in ${year}, ${range}. ` +
-      `Of this, ${windfall} is for households that would choose the same without this policy.`,
+    aid: (payer: "state" | "energy_suppliers", year: number, cost: string, range: string) =>
+      `${payer === "state" ? "Aid from the State" : "Aid from energy suppliers, outside the State budget,"} ` +
+      `for what households choose: ${cost} in ${year}, ${range}.`,
+    windfall: (amount: string, less: boolean) =>
+      (less
+        ? `At most ${amount} is taken from households that choose the same in both cases.`
+        : `At most ${amount} goes to households that would choose the same in the same year without this policy.`),
     everyone: "All households, on average",
     oneTenth: (number: number, which: string | null) => `Tenth ${number}${which === null ? "" : ` (${which})`}`,
 
@@ -742,6 +746,7 @@ export const en = {
     gainsBetween: (low: string, high: string) => `Gain of ${low} to ${high}`,
     received: "Paid by households",
     givenBack: "Given back to households",
+    aid: "Aid added by the State for what they choose",
     change: "Change in the State budget",
   },
 

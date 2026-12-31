@@ -3,14 +3,15 @@
 """What a run says, in few words and figures: its effects, their range and their limits, for the MCP server.
 
 The figures come from the functions behind the routes, those of the screen. Here they are only put together
-and rounded to whole numbers, in million EUR for the country and in EUR for a household. Below 1, one decimal
-is kept.
+and rounded, in million EUR for the country and in EUR for a household: to whole numbers, and below 100 to
+three digits.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from math import floor, log10
 from typing import Any
 
 from pydantic import BaseModel
@@ -99,10 +100,12 @@ def read(run_id: str, group_by: Sequence[str]) -> Reading:
         rows += [{"group": ", ".join(str(row.pop(name)) for name in group_by)} | row for row in _rows(asked)]
     variants: list[Answer] = []
     try:
-        variants = _rows(compute_sensitivity(IndicatorRequest(run_id=run_id), cache, store, library))
+        ranges = compute_sensitivity(IndicatorRequest(run_id=run_id), cache, store, library)
+        variants = _rows(ranges)
         limits = [
             "The range is the lowest and the highest result when one documented input changes at a time. "
-            "It is not a confidence interval."
+            "It is not a confidence interval.",
+            *english(ranges.warnings),
         ]
         limits += [] if by_tenth else ["Groups other than tenths have no range."]
     except Refusal as exc:
@@ -195,7 +198,11 @@ def _figure(row: Answer, name: str, unit: float = 1) -> Any:
 
 
 def _rounded(value: float) -> float:
-    return round(value) if abs(value) >= 1 else round(value, 1) or 0
+    """Keep three digits or all those before the decimal point, but not the rounding of the computer."""
+    if round(value, 4) == 0:
+        return 0
+    decimals = min(2 - floor(log10(abs(value))), 4)
+    return round(value, decimals) if decimals > 0 else round(value)
 
 
 def causes_of_range(run: Reading) -> Answer:
@@ -216,9 +223,9 @@ def equipment(run_id: str, year: int) -> Answer:
     response = read_investment(IndicatorRequest(run_id=run_id), get_result_cache(), get_result_store())
     return {
         row["equipment"]: {
-            "with_policies": [round(row[key], 1) for key in ("policies", "lowest", "highest")],
-            "with_current_law": round(row["current_law"], 1),
-            "effect": [round(row[key], 1) or 0 for key in ("effect", "effect_lowest", "effect_highest")],
+            "with_policies": [_rounded(row[key]) for key in ("policies", "lowest", "highest")],
+            "with_current_law": _rounded(row["current_law"]),
+            "effect": _figure(row, "effect"),
         }
         for row in _rows(response)
         if row["year"] == year
@@ -228,7 +235,8 @@ def equipment(run_id: str, year: int) -> Answer:
 def choices(run_id: str, year: int, group_by: str = DECILE) -> Answer:
     """Return, for each group, how many choose in the year, and the chances of each option, in %.
 
-    They are ``before`` the policies and ``after``. ``more`` is how many more take the option, with its range.
+    They are ``before`` the policies and ``after``, among those who choose under the law. ``more`` is how many
+    more take the option in the year, with its range.
     """
     asked = IndicatorRequest(run_id=run_id, group_by=group_by)
     response = read_choices(asked, get_result_cache(), get_result_store(), get_population_library())
@@ -240,13 +248,35 @@ def choices(run_id: str, year: int, group_by: str = DECILE) -> Answer:
             alone = row["way"] == row["decision"]
             market = row["decision"] if alone else f"{row['decision']}, {row['way']}"
             chosen = group.setdefault(market, {"choosing": round(row["weight"]), "options": {}})
-            effects = (row[name] for name in ("effect", "effect_lowest", "effect_highest"))
             chosen["options"][row["option"]] = {
-                # Three digits, not one decimal: few households choose some options, such as solar panels
-                **{name: float(f"{100 * row[name]:.3g}") for name in ("before", "after")},
-                "more": [round(row["weight"] * effect) for effect in effects],
+                **{name: _rounded(100 * row[name]) for name in ("before", "after")},
+                "more": _figure(row, "more"),
             }
     return groups
+
+
+def aid(run_id: str, year: int) -> Answer:
+    """Return what the policies change in the aid of each decision: what it costs, and what it brings.
+
+    For the State and for each other payer, in million EUR in the year: ``cost`` and ``windfall``. In EUR,
+    ``cost_per_more`` is the cost since the first year for each one ``more_so_far``.
+    """
+    asked = IndicatorRequest(run_id=run_id)
+    response = read_choices(asked, get_result_cache(), get_result_store(), get_population_library())
+    found: Answer = {}
+    for row in response.metadata["aid"]:
+        if row["year"] == year:
+            of_decision = found.setdefault(row["decision"], {})
+            of_decision |= {key: _range(row[key]) for key in ("more", "more_so_far") if key in row}
+            paid = {key: _range(row[key], 1e6) for key in ("cost", "windfall")}
+            if "cost_per_more" in row:
+                paid["cost_per_more"] = _range(row["cost_per_more"])
+            of_decision[row["paid_by"]] = paid
+    return found
+
+
+def _range(figure: Sequence[float | None] | None, unit: float = 1) -> list[float | None] | None:
+    return [None if end is None else _rounded(end / unit) for end in figure] if figure else None
 
 
 def english(value: Any) -> Any:

@@ -14,6 +14,9 @@ and barriers.
   what it does not name stays as it is) at the ``prices`` of the decision, for each energy it names, plus its
   ``bill``, any other amount paid or earned each year. A cost left out is part of what the share says, as long
   as no policy changes it.
+- An ``aid`` is a number, that the State pays, or a list with each payer: ``{"paid_by": "energy_suppliers",
+  "amount": "premium"}`` and ``{"paid_by": "state", "amount": "bonus"}``. Households count the sum, and the
+  budget of the State its own part only.
 - ``only_if``: the households that can take an option, when some cannot.
 - ``sales_if_10_percent_cheaper``: how much more is sold when all options cost 10 % less. Or ``sensitivity``:
   how a cost of 1,000 euros changes the choice, in log-odds.
@@ -38,7 +41,7 @@ decision sees what the ones before it changed.
 A number is written as it is, or by the name of one of the ``values`` of the file, where it has its unit, its
 source and its assumption. Only 0, 1 and conversions of units go without a source. It can also be a
 ``column`` of the population, and have factors (``times``), what divides it (``of``), what is added to it
-(``plus``) and a ceiling (``at_most``).
+(``plus``) or taken from it (``minus``), and a ceiling (``at_most``).
 
 - A value whose unit starts with % is read as a share: write 19.2 for 19.2 %.
 - Ten numbers are for the ten tenths of households, from the lowest incomes. One number for each value of a
@@ -61,7 +64,9 @@ from typing import Any
 
 from reformlab.investment.decision import (
     BARRIERS,
+    PAYERS,
     ROLES,
+    STATE,
     ZERO,
     Barrier,
     Condition,
@@ -264,8 +269,7 @@ class _Reader:
     REACTION = ("sales_if_10_percent_cheaper", "sensitivity")
     NUMBERS = ("rate", *REACTION, "interest", "years", "bill_weight", "aid_weight")
     WAY = ("id", "name", "group", "observed_in", "options", *NUMBERS)
-    COSTS = ("price", "aid", "bill")
-    OPTION = ("id", "name", "share", "by_year", *COSTS, "energy", "uses", "sets", "only_if")
+    OPTION = ("id", "name", "share", "by_year", "price", "aid", "bill", "energy", "uses", "sets", "only_if")
     OWN = (
         *("ways", "who", "prices", "barriers", "classes", "start", "first_year", "owned", "shown"),
         *("values", "variants", "assumptions", "check", "by_group", "words"),
@@ -303,7 +307,7 @@ class _Reader:
             start={key: value if isinstance(value, str) else float(value) for key, value in start.items()},
             first_year=self._if_given(self._year, data, "first_year"),
             owned=owned,
-            shown=self._each(self._shown, data["shown"]) if "shown" in data else _taken(ways),
+            shown=self._each(self._shown, data["shown"]) if "shown" in data else self._taken(ways),
             values=tuple(self.values.values()),
             variants=variants,
             assumptions=tuple(in_both(read_written(text)) for text in data.get("assumptions", ())),
@@ -333,7 +337,9 @@ class _Reader:
             )
         for energy in (energy for energy in decision.energies if isinstance(decision.start.get(energy), str)):
             raise wrong(f"'{energy}' must start with a number", f"« {energy} » doit commencer par un nombre")
-        costs = [getattr(option, cost) for option in decision.options for cost in self.COSTS]
+        costs = [
+            cost for option in decision.options for cost in (option.price, option.bill, *option.aid.values())
+        ]
         if not decision.energies and all(cost == ZERO for cost in costs):
             raise wrong(
                 "No option has a price, an aid, a bill or an energy: no policy can change this choice",
@@ -385,8 +391,18 @@ class _Reader:
             uses=uses,
             sets=sets,
             only_if=self._condition(data.get("only_if", {})),
-            **{cost: self._number(data.get(cost, 0)) for cost in self.COSTS},
+            price=self._number(data.get("price", 0)),
+            aid=self._aid(data.get("aid", [])),
+            bill=self._number(data.get("bill", 0)),
         )
+
+    def _aid(self, data: Any) -> dict[str, Number]:
+        """Read an aid: a number, or what each payer gives."""
+        parts = data if isinstance(data, list) else [{"paid_by": STATE, "amount": data}]
+        for part in parts:
+            _one_of("paid_by", self._known(part, ("paid_by", "amount"))["paid_by"], PAYERS)
+        _once("aid", [part["paid_by"] for part in parts])
+        return {part["paid_by"]: self._number(part["amount"]) for part in parts}
 
     def _barrier(self, data: Mapping[str, Any]) -> Barrier:
         self._known(data, ("name", "who", "share", "ignores"))
@@ -407,6 +423,16 @@ class _Reader:
     def _shown(self, data: Mapping[str, Any]) -> Shown:
         self._known(data, ("name", "who"))
         return Shown(read_written(data["name"]), self._condition(data["who"]))
+
+    def _taken(self, ways: Sequence[Way]) -> dict[str, Shown]:
+        """Return the shares to follow by default: those who own what each option gives, "yes" for some."""
+        taken = {}
+        for option in (option for way in ways for option in way.options if option.sets):
+            decision, thing = in_both(self.name), in_both(option.name)
+            name = Text(f"{decision.en}: {thing.en}", f"{decision.fr} : {thing.fr}")
+            owners = Condition({column: (thing,) for column, thing in option.sets.items()})
+            taken[f"{self._id(self.data)}_{option.id}"] = Shown(name, owners)
+        return taken
 
     def _owned(self, data: Mapping[str, Any]) -> Owned:
         self._known(data, ("column", "count", "states"))
@@ -437,7 +463,7 @@ class _Reader:
             return Number(float(data))
         if isinstance(data, str):
             data = {"value": data}
-        self._known(data, ("value", "year", "column", "times", "of", "plus", "at_most"))
+        self._known(data, ("value", "year", "column", "times", "of", "plus", "minus", "at_most"))
         value, by, column = None, "", data.get("column", "")
         if not column:
             value = self._value(data["value"])
@@ -459,6 +485,7 @@ class _Reader:
             times=several("times"),
             of=self._if_given(self._number, data, "of"),
             plus=several("plus"),
+            minus=several("minus"),
             at_most=self._if_given(self._number, data, "at_most"),
         )
 
@@ -575,16 +602,6 @@ class _Reader:
     def _id(data: Mapping[str, Any]) -> str:
         """Return the short name that the rest of the file uses: the name itself if none is given."""
         return str(data.get("id") or read_written(data["name"]))
-
-
-def _taken(ways: Sequence[Way]) -> dict[str, Shown]:
-    """Return the shares of households to follow by default: those who own what each option gives."""
-    return {
-        option.id: Shown(option.name, Condition({column: (thing,) for column, thing in option.sets.items()}))
-        for way in ways
-        for option in way.options
-        if option.sets
-    }
 
 
 def _once(word: str, names: Iterable[str]) -> None:

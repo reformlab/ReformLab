@@ -32,6 +32,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from reformlab import __version__
 from reformlab.interfaces.api import ScenarioConfig, resolve_policy
 from reformlab.investment import (
+    INVESTMENT_DECISIONS,
     Decision,
     list_examples,
     load_decisions,
@@ -40,7 +41,6 @@ from reformlab.investment import (
     reader,
     values_of,
 )
-from reformlab.investment.run import INVESTMENT_DECISIONS
 from reformlab.server.dependencies import (
     get_population_library,
     get_result_cache,
@@ -61,6 +61,7 @@ from reformlab.server.reading import (
     IN_EUR,
     Answer,
     Reading,
+    aid,
     causes_of_range,
     choices,
     english,
@@ -312,9 +313,12 @@ async def simulate(
 
     When households decide: `equipment` is what they own on 1 January, such as electric cars, in %, and the
     `effect` of the policies on it, in points. `choices` is what those who choose in the year do, in %, before
-    the policies and after, and how many `more` take each option in a year. `aid_cost` is what the State pays
-    more for the aid of these choices, already in `budget`, and `aid_windfall` the part of it for those who
-    would take the same option without the policies.
+    the policies and after, and how many `more` take each option in the year. `aid_cost` is what the State
+    pays more for the aid of these choices, already in `budget`, and `aid_windfall` the part of it, at most,
+    for those who would take the same option the same year anyway. `aid` gives both for each decision, with
+    what others such as energy suppliers pay, which is not public money. `more` goes down once a policy has
+    only brought forward what would have come later: read `more_so_far`, since the first year, and
+    `cost_per_more`, the cost of each of these in EUR. None there: nothing more is taken for this money.
 
     The range changes the same input in every combination: two ranges can overlap when one combination is
     better than the other whatever the input. After five minutes, the rest is in `not_tried`: call again.
@@ -384,6 +388,7 @@ async def simulate(
             if run.about["investment_decisions"]:
                 row["equipment"] = equipment(run.id, last)
                 row["choices"] = choices(run.id, last).get(EVERYONE, {})
+                row["aid"] = aid(run.id, last)
             if "official_cost" in run.about:
                 row["official_cost"] = run.about["official_cost"]
             runs.append(tried | {"run_id": run.id} | row)
@@ -414,7 +419,8 @@ async def read_run(
     lose more than one cent a year. `entitled`: those who have a right to an energy voucher. A figure is
     [result, lowest, highest].
 
-    When households decide, `equipment`, `choices`, `aid_cost` and `aid_windfall` say the same as in simulate.
+    When households decide, `equipment`, `choices`, `aid_cost`, `aid_windfall` and `aid` say the same as in
+    simulate.
     `choices` are by group for one column, and by tenth when several are crossed.
     """
     run = await anyio.to_thread.run_sync(read, run_id, group_by, limiter=_ONE_BY_ONE)
@@ -434,7 +440,11 @@ async def read_run(
 
 def _decided(run_id: str, year: int, columns: list[str]) -> Answer:
     by = columns[0] if len(columns) == 1 else DECILE
-    return {"equipment": equipment(run_id, year), "choices": choices(run_id, year, by)}
+    return {
+        "equipment": equipment(run_id, year),
+        "choices": choices(run_id, year, by),
+        "aid": aid(run_id, year),
+    }
 
 
 @_tool("Explain a run")

@@ -102,7 +102,8 @@ def test_the_effect_on_what_households_own_has_its_own_range() -> None:
     answer = ask("simulate", **study, vary={"tax.rate_schedule": [44.6, 150]})
     law, high = (run["equipment"]["electric_cars"] for run in answer["runs"])
     assert law["effect"] == [0, 0, 0]
-    assert high == {"with_policies": [9.1, 8.8, 18.9], "with_current_law": 8.8, "effect": [0.3, 0.1, 0.4]}
+    assert high["with_policies"] == [9.11, 8.79, 18.9] and high["with_current_law"] == 8.79
+    assert high["effect"] == [0.322, 0.131, 0.415]
     assert sum("20.8% of electric cars" in limit for limit in answer["limits"]) == 1
 
 
@@ -120,11 +121,16 @@ def test_an_aid_for_solar_panels_is_costed_and_tried_at_several_levels() -> None
     houses, options = both["choices"]["solar_panels"]["choosing"], both["choices"]["solar_panels"]["options"]
     assert houses == pytest.approx(16.3e6, rel=0.01)
     assert (options["small"]["before"], options["large"]["before"]) == (0.192, 0.433)
-    assert both["aid_windfall"] == round(houses * 0.00625 * 1000 / 1e6)
+    assert both["aid_windfall"] == [round(houses * 0.00625 * 1000 / 1e6)] * 3
     more, *ends = (sum(options[size]["more"][i] for size in ("small", "large")) for i in range(3))
     assert more == pytest.approx(houses * 0.00625 * 0.046, rel=0.02)  # 4.6 % more, for 7.2 % of the price
     assert both["aid_cost"] == [round(houses * 0.00625 / 1e3 + n / 1e3) for n in (more, *ends)]
     assert both["budget"] == [-both["aid_cost"][i] for i in (0, 2, 1)]
+    # What one more costs the State: 107 M EUR for 4,724 installations
+    aid = both["aid"]["solar_panels"]
+    assert aid["more"] == aid["more_so_far"] == pytest.approx([more, *ends], abs=2)
+    assert aid["state"]["cost"] == both["aid_cost"] == [107, 104, 111]
+    assert aid["state"]["cost_per_more"] == [22561, 11875, 43928]
 
     assert ask("read_run", run_id=both["run_id"])["decision_changes"] == {
         "solar_panels": {"small_aid": 1000, "large_aid": 1000}
