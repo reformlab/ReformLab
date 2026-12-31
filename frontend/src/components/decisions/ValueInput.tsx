@@ -3,17 +3,18 @@
 /** One value of a decision: the same number for all, one by tenth or one by group, in euros or in % of a price. */
 
 import type { Amount, Decision, InvestmentParameter, Numbers } from "@/api/types";
+import { type Choice, Choices } from "@/components/decisions/Choices";
 import { NumberInput } from "@/components/ui/number-input";
 import { Select } from "@/components/ui/select";
 import { say, t } from "@/language";
-import { signOf, wordOf } from "@/utils/decisions";
+import { mapped, signOf, wordOf } from "@/utils/decisions";
 
 /** How the numbers are given. A column names the last one. */
 const [ALL, TENTHS, YEARS] = ["", "tenths", "year"];
 
 interface ValueInputProps {
   label: string;
-  parameter: InvestmentParameter;
+  parameter: Pick<InvestmentParameter, "unit">;
   amount: Required<Amount>;
   /** For its groups, and how they are said. */
   decision: Pick<Decision, "classes" | "words">;
@@ -21,20 +22,18 @@ interface ValueInputProps {
   price?: InvestmentParameter;
   /** Whether it can be below zero, such as what is earned each year. */
   signed?: boolean;
+  /** What it can be instead of a number, such as a column of the population. */
+  more?: Choice[];
+  onMore?: (key: string) => void;
+  /** Whether the list of forms is only an arrow while the number is the same for all. */
+  narrow?: boolean;
   onChange: (amount: Required<Amount>) => void;
 }
-
-/** The same groups, each with another number. */
-const mapped = (value: Numbers, change: (number: number | null, key: string) => number | null): Numbers => {
-  if (value === null || typeof value === "number") return change(value, "");
-  if (Array.isArray(value)) return value.map((number, i) => change(number, String(i)));
-  return Object.fromEntries(Object.entries(value).map(([key, number]) => [key, change(number, key)]));
-};
 
 const firstOf = (value: Numbers): number | null =>
   (value !== null && typeof value === "object" ? Object.values(value)[0] ?? null : value);
 
-export function ValueInput({ label, parameter, amount, decision, price, signed, onChange }: ValueInputProps) {
+export function ValueInput({ label, parameter, amount, decision, price, signed, more = [], onMore, narrow, onChange }: ValueInputProps) {
   const { value, by, percent_of } = amount;
   const { classes, words } = decision;
   const groups = value !== null && typeof value === "object" && !Array.isArray(value) ? Object.keys(value) : null;
@@ -48,7 +47,8 @@ export function ValueInput({ label, parameter, amount, decision, price, signed, 
   ];
   const changeForm = (next: string) => {
     const first = firstOf(value);
-    if (next === ALL) onChange({ ...amount, value: first });
+    if (more.some(({ key }) => key === next)) onMore?.(next);
+    else if (next === ALL) onChange({ ...amount, value: first });
     else if (next === TENTHS) onChange({ ...amount, value: Array.from({ length: 10 }, () => first) });
     else onChange({ ...amount, value: Object.fromEntries(classes[next].map((group) => [group, first])), by: next });
   };
@@ -69,16 +69,9 @@ export function ValueInput({ label, parameter, amount, decision, price, signed, 
     </Select>
   ) : null;
 
-  const forWhom = (
-    <Select
-      className="h-7 w-auto max-w-full px-1 text-xs"
-      aria-label={t.decisions.whoGets(label)}
-      value={form}
-      onChange={(event) => { changeForm(event.target.value); }}
-    >
-      {forms.map(({ key, name }) => <option key={key} value={key}>{name}</option>)}
-    </Select>
-  );
+  const forWhom = <Choices label={t.decisions.whoGets(label)} value={form} choices={[...forms, ...more]} narrow={narrow && form === ALL}
+    // The longest of the other choices would make it too wide to stay beside the number
+    className={more.length > 0 ? "max-w-44" : undefined} onChange={changeForm} />;
 
   return (
     <div className="space-y-1">

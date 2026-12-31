@@ -26,6 +26,7 @@ from reformlab.investment.reader import (
 from reformlab.investment.run import (
     InvestmentRun,
     assumptions_of,
+    names_of_things,
     recorded_run,
     values_of,
 )
@@ -45,6 +46,7 @@ __all__ = [
     "list_examples",
     "load_decisions",
     "load_example",
+    "names_of_things",
     "read_decision",
     "recorded_aid",
     "recorded_investment",

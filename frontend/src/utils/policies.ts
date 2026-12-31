@@ -7,6 +7,7 @@ import { both, say, t, type Written } from "@/language";
 import type { RunSettings } from "@/types/workspace";
 import { aidGiven, aidText, amountIn, changeable, decisionOf, isAid, isRead } from "@/utils/decisions";
 import { formatExact, formatPercent, formatRate, toPercent } from "@/utils/formatters";
+import { type About, isTransfer, rulesOf, rulesText } from "@/utils/rules";
 
 export type Years = Pick<RunSettings, "startYear" | "endYear">;
 
@@ -198,6 +199,10 @@ export const policiesValues = (policies: Policy[], years: Years | null, template
       const given = aidGiven(policy, decision);
       return [given ? t.policies.withRate(say(policy.name), given, null) : [say(policy.name), ...aidText(policy, decision)].join(" · ")];
     }
+      if (isTransfer(policy)) {
+      const { amount } = rulesOf(policy);
+      return [typeof amount === "number" ? t.policies.withRate(say(policy.name), formatRate(amount), null) : say(policy.name)];
+    }
     const values = changesText(policy, parametersOf(policy, templates));
     if (!hasYearlyValues(policy, templates)) return values.length > 0 ? values : [say(policy.name)];
     const only = policy.policy_type === "carbon_tax" && fuelsOf([policy], false).length > 0;
@@ -228,9 +233,10 @@ function revenueText(redistribution: string, shares: Record<string, unknown>): s
 }
 
 /** How a carbon tax changes with fuels and with income, and what becomes of its revenue; or what another policy changes. */
-export function policyText(policy: Policy, templates: Template[] = []): string[] {
+export function policyText(policy: Policy, templates: Template[] = [], about: About = null): string[] {
   const { policy_type, parameters } = policy;
   if (isAid(policy)) return aidText(policy, decisionIn(policy, templates));
+  if (isTransfer(policy)) return rulesText(policy, about);
   if (policy_type !== "carbon_tax") return changesText(policy, parametersOf(policy, templates));
   const exemptions = (parameters.exemptions ?? []) as { category?: string; rate_reduction?: number }[];
   const thresholds = (parameters.thresholds ?? []) as Record<string, unknown>[];

@@ -6,20 +6,20 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pyarrow as pa
+import pyarrow.compute as pc
 import pytest
 
 from reformlab.interfaces.api import load_population
 from reformlab.investment import Decision, InvestmentRun, load_decisions, read_decision, with_variant
 from reformlab.investment.model import Model, Year
-from reformlab.investment.model import Path as Years
 from reformlab.investment.reader import with_policy
-from reformlab.investment.run import columns_read
-from reformlab.investment.situations import Situations
+from reformlab.investment.run import households_read
 from reformlab.templates.current_law import current_law
 from reformlab.text import Refusal
 
@@ -44,11 +44,11 @@ def _chances(
     decision: Decision, homes: pa.Table, tax: float = 0.0, now: Decision | None = None
 ) -> np.ndarray:
     """Return the chance of each option for each house on gas, with a tax or with ``now`` for the costs."""
-    model = Model((decision,), columns_read(homes, [decision]), homes["household_weight"].to_numpy())
+    model = Model((decision,), households_read(homes, [decision]))
     rows = model.start.where(decision.who.met(model.start))
     added = {"energy_natural_gas": np.full(homes.num_rows, tax)}
     asked = now or decision
-    return model.chances(asked, asked.ways[0], rows, Year(2023, model.start, Years(), added))
+    return model.chances(asked, asked.ways[0], rows, Year(2023, model.start, prices=added))
 
 
 def _houses(homes: pa.Table) -> list[dict[str, Any]]:
@@ -91,7 +91,7 @@ def test_the_choice_of_one_house_by_hand(heating: Decision, homes: pa.Table, ten
         [gas * 0.84 / 1.06 * price_of_gas, heat / 3 * 236.45, heat / 0.8 * 113, heat * 236.45]
     ) * (tenure == "owner")
 
-    model = Model((heating,), columns_read(homes, [heating]), homes["household_weight"].to_numpy())
+    model = Model((heating,), households_read(homes, [heating]))
     constants = model.constants["heating", "heating"]["all"]
     expected = np.zeros(4)
     for part, known in ((0.81, 1), (0.19, 0)):
@@ -103,10 +103,11 @@ def test_the_choice_of_one_house_by_hand(heating: Decision, homes: pa.Table, ten
 def test_the_state_pays_what_suppliers_leave_under_the_ceiling(heating: Decision, homes: pa.Table) -> None:
     """The guide: MaPrimeRénov' is cut when all aid goes above 40 % of the price, for higher incomes."""
     more = with_policy(heating, {"heat_pump_aid": {**_value(heating, "heat_pump_aid"), "higher": 5000}})
-    rows = Situations.of(columns_read(homes, [more]), homes["household_weight"].to_numpy())
+    rows = households_read(homes, [more])
     pump = more.options[1].aid
     amounts = np.round([pump["state"].read(rows), pump["energy_suppliers"].read(rows)], 1)
-    of_each_class = dict(zip(rows.columns["aid_class"].tolist(), amounts.T.tolist(), strict=True))
+    classes, of_row = rows.values("aid_class")
+    of_each_class = dict(zip(classes[of_row].tolist(), amounts.T.tolist(), strict=True))
     assert of_each_class == {
         "very modest": [5000, 4360],
         "modest": [4000, 4360],
@@ -145,7 +146,7 @@ def test_a_house_that_took_an_option_burns_what_goes_with_it(heating: Decision, 
     """With 4.07 % of replacements in 2023: the gas of the houses in 2024, then no second gain in 2030."""
     years = range(2023, 2031)
     run = InvestmentRun((heating,), homes, (current_law(years, 100.0),), years)
-    burnt = run._scales(run._central, run._central.law)
+    burnt = {year: run._scale(run._central, "law", year) for year in (2024, 2030)}
     at = [i for i, h in enumerate(homes.to_pylist()) if h["dwelling"] == "house" and h["heating"] == "gas"]
     before, weight = (homes[c].to_numpy()[at] for c in ("energy_natural_gas", "household_weight"))
     in_2024 = np.average(burnt[2024]["energy_natural_gas"][at], weights=weight * before)
@@ -153,6 +154,37 @@ def test_a_house_that_took_an_option_burns_what_goes_with_it(heating: Decision, 
     assert in_2024 == pytest.approx(1 - 0.0407 * (1 - kept * 0.84 / 1.06), rel=1e-9)
     last = burnt[2030]["energy_natural_gas"]
     assert last[at].min() > (1 - 0.0407) ** 7 and set(np.delete(last, at)) == {1.0}
+
+
+def test_houses_followed_as_one_choose_almost_as_if_alone(
+    heating: Decision, homes: pa.Table, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Their bill is that of houses within 10 % of them, some of which weigh a thousand times more."""
+    drawn, years = np.random.default_rng(1), range(2023, 2026)
+    many = homes.take(np.tile(np.arange(homes.num_rows), 100))
+    of_each = {
+        "household_id": np.arange(many.num_rows),
+        "household_weight": 10 ** drawn.uniform(0, 3, many.num_rows),
+        "energy_natural_gas": many["energy_natural_gas"].to_numpy() * drawn.lognormal(0, 0.5, many.num_rows),
+        "income": many["income"].to_numpy() * drawn.lognormal(0, 0.1, many.num_rows),
+    }
+    for name, amounts in of_each.items():
+        many = many.set_column(many.column_names.index(name), name, pa.array(amounts))
+    taxed = (current_law(years, 200.0),)
+
+    def results() -> tuple[int, list[np.ndarray]]:
+        run = InvestmentRun((replace(heating, variants=()),), many, taxed, years)
+        rows = run.choices().filter((pc.field("option") == "gas") & (pc.field("year") == 2025))
+        in_all, *by_tenth = rows["after"].to_pylist()
+        burnt = run._scale(run._central, "policies", 2025)["energy_natural_gas"]
+        return int(run._central[2025, 0].kind.max()), [np.array(one) for one in (in_all, by_tenth, burnt)]
+
+    kinds, together = results()
+    monkeypatch.setattr("reformlab.investment.run._about", lambda amounts: amounts)
+    every_house, alone = results()
+    assert kinds < 0.8 * every_house
+    for found, exact, gap in zip(together, alone, (1e-5, 1e-4, 2e-3), strict=True):
+        np.testing.assert_allclose(found, exact, rtol=gap)
 
 
 def _free_electricity(data: dict[str, Any]) -> None:

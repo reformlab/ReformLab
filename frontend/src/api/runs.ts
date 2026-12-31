@@ -5,7 +5,6 @@
 import { apiFetch } from "./client";
 import type {
   GroupColumnsResponse,
-  MemoryCheckRequest,
   MemoryCheckResponse,
   RunRequest,
   RunResponse,
@@ -24,10 +23,14 @@ export async function getGroupColumns(populationId: string): Promise<GroupColumn
   return apiFetch<GroupColumnsResponse>(`/api/runs/group-columns?population_id=${encodeURIComponent(populationId)}`);
 }
 
-/** Pre-flight memory estimation for a simulation configuration. */
-export async function checkMemory(
-  request: MemoryCheckRequest,
-): Promise<MemoryCheckResponse> {
+/** How many households meet the conditions of each policy in the first year. Null for a policy without conditions. */
+export async function countConcerned(request: RunRequest): Promise<(number | null)[]> {
+  return apiFetch<(number | null)[]>("/api/runs/concerned", { method: "POST", body: JSON.stringify(request) });
+}
+
+
+/** Say whether a run would need more memory than the server has. */
+export async function checkMemory(request: RunRequest): Promise<MemoryCheckResponse> {
   return apiFetch<MemoryCheckResponse>("/api/runs/memory-check", {
     method: "POST",
     body: JSON.stringify(request),

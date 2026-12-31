@@ -206,6 +206,7 @@ def investment_run(
     policies: Sequence[PolicyParameters],
     population_path: Path | None,
     years: range,
+    reference: tuple[PolicyParameters, ...] | None,
     with_range: bool = True,
 ) -> InvestmentRun:
     """Prepare what households decide during a run, or refuse it with the reason.
@@ -214,6 +215,7 @@ def investment_run(
         asked: See ``decisions_taken``. A decision that a policy changes is taken too.
         changes: What the policies change in each decision.
         policies: Those computed on the table of households.
+        reference: The laws that the effects are compared with. None: the absence of these policies.
         with_range: Whether every documented variant is needed: one calculation for each.
     """
     from reformlab.interfaces.api import load_population
@@ -245,7 +247,7 @@ def investment_run(
     written = {read_decision(one).id for one in asked if isinstance(one, Mapping)}
     decisions = decisions_taken([*asked, *(name for name in changes if name not in written)], own)
     households = load_population(population_path).tables["default"]
-    run = InvestmentRun(decisions, households, tuple(policies), years, changes=changes)
+    run = InvestmentRun(decisions, households, tuple(policies), years, changes=changes, reference=reference)
     try:
         # Computed here, it is kept: what is wrong is refused before the run starts
         run.entry if with_range else run.offers()

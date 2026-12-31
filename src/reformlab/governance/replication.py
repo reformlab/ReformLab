@@ -34,6 +34,7 @@ if TYPE_CHECKING:
     from reformlab.investment import InvestmentRun
     from reformlab.orchestrator.runner import Step
     from reformlab.templates.portfolios.portfolio import PolicyPortfolio
+    from reformlab.templates.schema import PolicyParameters
 
 _MANIFEST = "manifest.json"
 _PANEL = "panel.parquet"
@@ -166,15 +167,10 @@ def _run_again(
         return run_scenario(scenario, adapter, steps=steps, skip_memory_check=True)
 
     if decisions := recorded_investment(manifest.assumptions):
-        return run_with_decisions(
-            simulate,
-            recorded_purchases(decisions, policy, population_path, range(years[0], years[-1] + 1)),
-            adapter,
-            population_path=population_path,
-            seed=seed,
-            compare_with="current_law" if compared == "current_law" else "none",
-            laws=laws,
-        )
+        simulated = range(years[0], years[-1] + 1)
+        reference = laws if compared == "current_law" else None
+        investment = _recorded_purchases(decisions, policy, population_path, simulated, reference)
+        return run_with_decisions(simulate, investment, adapter, population_path=population_path, seed=seed)
     result = simulate(adapter)
     if compared != "current_law":
         return result
@@ -200,8 +196,12 @@ def _recorded_policy_set(recorded: dict[str, Any]) -> PolicyPortfolio:
     )
 
 
-def recorded_purchases(
-    decisions: dict[str, Any], policy: dict[str, Any], population_path: Path | None, years: range
+def _recorded_purchases(
+    decisions: dict[str, Any],
+    policy: dict[str, Any],
+    population_path: Path | None,
+    years: range,
+    reference: tuple[PolicyParameters, ...] | None,
 ) -> InvestmentRun:
     """Rebuild what households bought during the run, from the values in its manifest."""
     from reformlab.interfaces.api import load_population
@@ -212,7 +212,8 @@ def recorded_purchases(
         raise ValueError("this run has investment decisions: give the population file it used")
     entries = policy.get("policies") or [{"policy": policy, "policy_type": policy.get("policy_type")}]
     policies = [policy_from_dict(entry["policy"], entry["policy_type"]) for entry in entries]
-    return recorded_run(decisions, load_population(population_path).tables["default"], policies, years)
+    households = load_population(population_path).tables["default"]
+    return recorded_run(decisions, households, policies, years, reference)
 
 
 def _differences(original: pa.Table, again: pa.Table, tolerance: float) -> list[str]:
