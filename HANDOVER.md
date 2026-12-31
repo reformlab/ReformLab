@@ -229,10 +229,10 @@ But donné par Lucas le 30 décembre 2026 : l'outil ne dépend pas des données 
 
 - **Table d'un utilisateur.** Le bouton « Upload » envoie le fichier au serveur, qui le garde ou dit quoi corriger, ligne par ligne. Colonnes, unités et refus sont dans `population/table.py` ; la page publique `your-own-table.mdx` les explique. Rien n'est converti. Preuve : `tests/acceptance/test_own_table.py`.
 - **Une recette par population** (`recipe.json`) : empreinte et date de chaque source, étapes, hypothèses, comparaison avec des chiffres publiés, ratés compris. L'écran la montre et le manifeste en copie les hypothèses et l'empreinte.
-- **Deux populations nouvelles**, faites par des scripts (`examples/populations/`) avec les méthodes de `population/synthesis.py` : `fr-types-2019`, tirée de tableaux publiés, dans le dépôt (1 680 types au lot 6, 200 000 ménages depuis le lot 10 ter) ; `fr-households-2019`, 485 602 lignes tirées de l'enquête mobilité et du recensement, hors du dépôt. Total payé à 8 % sous l'estimation officielle. **Hors tolérance** : le logement (-10,2 %) et les dixièmes 9 et 10 (-18 à -25 %), non expliqués en entier.
+- **Deux populations nouvelles**, faites par des scripts (`examples/populations/`) avec les méthodes de `population/synthesis.py` : `fr-types-2019`, tirée de tableaux publiés, dans le dépôt (1 680 types au lot 6, 200 000 ménages depuis le lot 10 ter) ; `fr-households-2019`, hors du dépôt, faite ici de 485 602 lignes de l'enquête mobilité et du recensement, puis refaite sur le recensement au lot 10 ter. Total payé à 8 % sous l'estimation officielle. **Hors tolérance** : le logement (-10,2 %) et les dixièmes 9 et 10 (-18 à -25 %), non expliqués en entier.
 - **Fourchette** : `sensitivity.json`, écrit par les mêmes scripts. Un facteur s'applique à tous ou par dixième.
 - **Logements ramenés à 2019** : le recensement lu décrit 2021 à 2025, et le fioul reculait vite. Un facteur par énergie de chauffage, tiré du SDES, corrige le nombre de logements avant de les répartir.
-- **Résultats complets ou groupés** : `keep` et `group_by`, à l'écran, en Python et par l'API. Les effets se lisent par dixième ou par une colonne de la population. Preuve : `tests/acceptance/test_groups.py`. Pour 485 602 ménages et 10 ans : 100 à 120 Mo si on garde tout, moins de 0,2 Mo par groupes, 5 à 9 secondes dans les deux cas. La fourchette de cette simulation prend jusqu'à 35 secondes ; le serveur répond aux autres pendant ce temps.
+- **Résultats complets ou groupés** : `keep` et `group_by`, à l'écran, en Python et par l'API. Les effets se lisent par dixième ou par une colonne de la population. Preuve : `tests/acceptance/test_groups.py`. Pour 485 602 ménages, l'ancienne France détaillée, et 10 ans : 100 à 120 Mo si on garde tout, moins de 0,2 Mo par groupes, 5 à 9 secondes dans les deux cas. La fourchette de cette simulation prend jusqu'à 35 secondes ; le serveur répond aux autres pendant ce temps.
 - **Dixièmes de niveau de vie** quand la population donne `consumption_units`, de revenu sinon. L'écran dit lesquels.
 - **Retirés** : l'écran de fusion des sources et ses lecteurs (INSEE, Eurostat, ADEME, SDES), les populations inventées, les badges de confiance.
 
@@ -333,18 +333,18 @@ Les lots 11 et 12 s'écrivent dans ce cadre.
 
 ### Lot 10 ter. Fabriquer des ménages synthétiques
 
-**Aujourd'hui** : un script par population, long (370 à 670 lignes), avec trois opérations communes (`population/synthesis.py`). Personne d'autre ne peut en faire une facilement.
+**Avant** : un script par population, long (370 à 670 lignes), avec trois opérations communes. Personne d'autre ne pouvait en faire une facilement.
 
 **Le but** : décrire une population (d'où partent les ménages, quels tableaux agrégés les complètent, quels totaux respecter), et obtenir des ménages un par un, cohérents, avec leur recette. **Étude faite** (`design/synthetic.md`, prototype dans `design/synthetic/`). Des tableaux publiés seuls donnent 100 000 ménages entiers en 1,3 s, sans tirage au sort. Le même code fait l'Espagne et une France riche (département, âge, métier, étiquette énergie, patrimoine). Le danger est un lien que personne n'a donné : la recette dira de chaque paire de colonnes si elle est vue, estimée ou supposée.
 
-Code, dans cet ordre :
+Code, dans cet ordre. **Les étapes 1 à 4 sont faites.**
 
-1. `population/pipeline.py`, avec une population dont on connaît la vérité comme test.
-2. `fr-types-2019` par une description, à la place de son script. Attend le lot 10. Le lien entre revenu et chauffage y passe de 0 à 0,2, avec une fourchette de 0 à 0,4.
-3. La France riche, sur le recensement : script seulement, comme `fr-households-2019`.
-4. Un contrôle des sources chaque semaine, sur GitHub.
+1. `population/pipeline/`, avec une population dont on connaît la vérité comme test.
+2. `fr-types-2019` par une description, à la place de son script. Le lien entre revenu et chauffage y passe de 0 à 0,2, avec une fourchette de 0 à 0,4.
+3. La France détaillée, `fr-households-2019` : 300 000 logements du recensement et 39 colonnes, par une description (`examples/populations/fr-households-2019/description.yaml`). Script seulement : `fr_households_2019.py DOSSIER FICHIERS`, 4 Go et 20 minutes, à partir de fichiers publics déjà téléchargés, qu'il nomme. Contrôles et tolérances fixés avant la première construction (`bd1dd49`) ; ceux qui échouent sont dans la recette avec leur raison. La condition d'entrée du lot 15 sur les ménages pauvres n'est pas remplie en entier. L'ancienne façon (`fr_households_steps.py`, `tax_income_of_homes.py`) est supprimée.
+4. Un contrôle des sources chaque semaine, sur GitHub. Les fichiers de l'INSEE et de `static.data.gouv.fr` sont fermés aux robots : personne ne les surveille.
 5. La route du serveur, puis l'écran : une population à partir de ses propres tableaux.
-6. Revenu par métier, climat et altitude : les deux premiers manques.
+6. Revenu par métier, climat et altitude : les deux premiers manques. Dans la France détaillée, l'énergie du logement ne dépend donc ni de l'étiquette, ni du département : l'écran prévient.
 
 Choix faits en l'absence de Lucas, à revoir s'il le souhaite :
 
