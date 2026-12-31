@@ -123,10 +123,10 @@ it("counts households by amount, and draws one point per row", async () => {
 });
 
 it("puts the range of each year next to its amount, and says when a group has none", async () => {
-  const rangeOf = (_: string, column: string, year: number): [number, number] | null => (column === "budget" ? null : [year, 2 * year]);
+  const rangeOf = (_: string, column: string, year: number): [number, number] | null => (column === "budget" ? null : [year - 2000, 2 * (year - 2000)]);
   show({ rangeOf });
   await question("Who gains and who loses, on average?");
-  expect((await figures())[0]).toEqual(["1", "1", "4", "€10,000", "+€200", "+€2,026", "+€4,052"]);
+  expect((await figures())[0]).toEqual(["1", "1", "4", "€10,000", "+€200", "+€26", "+€52"]);
   expect(screen.getByText(/The black line is the range/)).toBeInTheDocument();
   await choose("By", "Owner or tenant");
   expect(await screen.findByText(/There is no range by group/)).toBeInTheDocument();
@@ -134,8 +134,8 @@ it("puts the range of each year next to its amount, and says when a group has no
   await choose("Look at", "State budget");
   await question("What does the State receive, and what does it gain or lose?");
   expect(await figures()).toEqual([
-    ["2026", "+€3,000", "+€2,026", "+€4,052", "-€3,000", "-€4,052", "-€2,026", "€0"],
-    ["2027", "+€6,000", "+€2,027", "+€4,054", "-€6,000", "-€4,054", "-€2,027", "€0"],
+    ["2026", "+€3,000", "+€26", "+€52", "-€3,000", "-€52", "-€26", "€0"],
+    ["2027", "+€6,000", "+€27", "+€54", "-€6,000", "-€54", "-€27", "€0"],
   ]);
 });
 
@@ -261,4 +261,19 @@ it("tries a chart again when it is given something else, with the same choice", 
   broken = false;
   rerender(<Safe chart><Part /></Safe>);
   expect(screen.getByText("drawn")).toBeInTheDocument();
+});
+
+it("what new choices change in a law that no policy replaces has its own bar, and a sentence", async () => {
+  const law = [
+    { column: "moved_carbon_tax", name: { en: "Effect of new choices: the carbon tax", fr: "" }, tax: true },
+    { column: "moved_purchase_aid", name: { en: "Effect of new choices: the aid in force", fr: "" }, tax: false },
+  ];
+  const payments = [{ column: "paid_energy_voucher", name: { en: "Cost of the vouchers", fr: "" } }];
+  const data = { year: [2026], received: [0], paid_energy_voucher: [-3e9], moved_carbon_tax: [-2e9], moved_purchase_aid: [0], change: [-5e9] };
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data, metadata: { ...metadata, payments, law, by: [] }, warnings: [] })));
+  show();
+  await choose("Look at", "State budget");
+  // No tax was asked for, and no aid changes: neither has a bar
+  await waitFor(async () => { expect(await figures()).toEqual([["2026", "-€3.0 bn", "-€2.0 bn", "-€5.0 bn"]]); });
+  expect(screen.getByText(/“Effect of new choices” is what changes in a law/)).toBeInTheDocument();
 });

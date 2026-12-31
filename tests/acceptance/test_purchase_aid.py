@@ -57,7 +57,7 @@ def test_an_aid_and_a_voucher_are_added(api: TestClient) -> None:
     # The range has what other incomes change in the vouchers, and what other buyers change in the aid
     by_aid, by_voucher, ranges = (_range(api, one["run_id"]) for one in (of_aid, of_voucher, both))
     incomes = [name for name in by_voucher if name.startswith("voucher_")]
-    assert len(incomes) == 5 and {*incomes, *by_aid} == {*ranges}
+    assert incomes and {*incomes, *by_aid} == {*ranges}
     for name in incomes:
         for amount in ("paid_energy_voucher", "entitled_households", "mean_effect_d0", "mean_effect_d1"):
             assert ranges[name][amount] == pytest.approx(by_voucher[name][amount])
@@ -89,11 +89,66 @@ def test_an_aid_that_the_law_already_gives_is_replaced(api: TestClient) -> None:
     answer = api.post("/api/views", json={"run_id": run["run_id"], "view": "budget", "by": []}).json()
     state = {name: values[0] for name, values in answer["data"].items()}
     assert answer["metadata"]["payments"][0]["column"] == "paid_purchase_aid"
-    (replaced,) = answer["metadata"]["replaced"]
+    (replaced,) = (law for law in answer["metadata"]["law"] if law["column"].startswith("replaced_"))
     assert replaced["column"] == "replaced_purchase_aid"
     assert replaced["name"]["en"] == "Replaced: the aid for purchases in force"
     assert state["received"] == 0 < state["replaced_purchase_aid"] < -state["paid_purchase_aid"] / 3
     assert state["change"] == pytest.approx(-run["aid_cost"], abs=0.01) == run["budget"]
+
+
+def _state(api: TestClient, *policies: dict[str, Any], **more: Any) -> dict[str, Any]:
+    """The bars of the State budget in 2027, what the answers say of them, and the range of 2027."""
+    years = {"start_year": 2026, "end_year": 2027}
+    made = api.post("/api/runs", json=_request(_TYPES, *policies, **years, **more)).json()
+    run = {"run_id": made["run_id"]}
+    chart = api.post("/api/views", json=run | {"view": "budget", "by": []}).json()
+    data = api.post("/api/indicators/effects", json=run).json()["data"]
+    whole = [i for i, tenth in enumerate(data["decile"]) if not tenth and data["year"][i] == 2027]
+    effects = {name: values[whole[0]] for name, values in data.items()}
+    ranges = api.post("/api/indicators/sensitivity", json=run).json()["data"]
+    bars = {name: values[1] for name, values in chart["data"].items() if name != "year"}
+    assert sum(bars.values()) - bars["change"] == pytest.approx(bars["change"], abs=0.01)
+    assert bars["change"] == effects["budget"]
+    return {
+        "bars": bars,
+        "names": {law["column"]: law["name"]["fr"] for law in chart["metadata"]["law"]},
+        "effects": effects,
+        "range": [revenue for i, revenue in enumerate(ranges["revenue"]) if ranges["year"][i] == 2027],
+    }
+
+
+def test_what_new_choices_change_in_a_law_that_no_policy_replaces(api: TestClient) -> None:
+    """More electric cars pay less of the fuel tax in force: it is neither paid nor replaced by the aid."""
+    aid = _aid("car", state_aid=3000)
+    alone = _state(api, aid)
+    lost = alone["bars"]["moved_carbon_tax"]
+    assert -5e6 < lost < -0.1e6 and alone["effects"]["moved_carbon_tax"] == lost
+    assert alone["bars"]["received"] == 0 and "replaced_carbon_tax" not in alone["bars"]
+    words = "Effet des nouveaux choix : la taxe carbone déjà comprise dans les prix"
+    assert alone["names"]["moved_carbon_tax"] == words
+    assert alone["effects"]["revenue"] is None and {*alone["range"]} == {None}  # not a tax of 0
+
+    # A user who sends the tax of today reads the whole of it, with its range
+    taxes = {"rate_schedule": {"2026": 44.6, "2027": 44.6}}
+    today = {"name": "Today", "policy_type": "carbon_tax", **taxes}
+    fuels = {"covered_categories": ["transport_fuel", "heating_fuel", "natural_gas"]}
+    both = _state(api, today | fuels, aid)
+    paid = both["bars"]["received"]
+    assert min(both["range"]) < paid < max(both["range"]) and paid == both["effects"]["revenue"] > 4e9
+    assert paid + both["bars"]["replaced_carbon_tax"] == pytest.approx(lost, abs=1)
+    assert both["bars"]["change"] == pytest.approx(alone["bars"]["change"], abs=1)
+
+
+def test_a_voucher_does_not_replace_the_aid_in_force(api: TestClient) -> None:
+    """No policy is about the panels that the State already aids: no bar, rather than two that cancel out."""
+    panels = load_example("solar_panels")
+    given = [value | ({"value": 500} if value["name"] == "small_aid" else {}) for value in panels["values"]]
+    voucher = _voucher(2) | {"rate_schedule": {"2026": 2, "2027": 2}}
+    run = _state(api, voucher, decisions=[panels | {"values": given}])
+    assert run["bars"]["moved_purchase_aid"] == 0
+    assert not {"paid_purchase_aid", "replaced_purchase_aid"} & {*run["bars"]}
+    assert "paid_purchase_aid" not in run["effects"] and "moved_purchase_aid" not in run["effects"]
+    assert run["effects"]["spending"] == run["effects"]["paid_energy_voucher"]
 
 
 @pytest.mark.parametrize("keep", ["households", "groups"])

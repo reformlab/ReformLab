@@ -33,8 +33,8 @@ import pyarrow.compute as pc
 import pyarrow.csv as pa_csv
 import pyarrow.parquet as pq
 from energy_voucher_recipe import POLICY, entitled, in_a_cell, with_the_voucher
-from fr_types_2019 import FOLDER as TYPES
-from fr_types_2019 import (
+from fr_households_steps import FOLDER as TYPES
+from fr_households_steps import (
     FUEL_NAMES,
     FUELS,
     RANGE_OF_LITRES,

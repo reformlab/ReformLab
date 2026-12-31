@@ -9,7 +9,7 @@ households that rows stand for (see ``data/weights.py``).
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -134,12 +134,14 @@ def budget(
     return IndicatorResult(_table(figures, panel, ["year"]))
 
 
-def payments(table: pa.Table) -> pa.Table:
+def payments(table: pa.Table, asked: Collection[str] | None = None) -> pa.Table:
     """Return what each type of policy pays to households, in EUR: one line by year, one column by type.
 
-    A tax that gives nothing back pays nobody: it has no column.
+    A tax that gives nothing back pays nobody: it has no column. Neither has a type that the user has not
+    ``asked`` for: see ``state_budget``.
     """
     paid = state_columns(table.column_names)[1]
+    paid = {type_: names for type_, names in paid.items() if asked is None or type_ in asked}
     of_years = [*years(table)]
     amounts = {type_: [_total(rows, names) for _, rows in of_years] for type_, names in paid.items()}
     pay = {type_: given for type_, given in amounts.items() if any(given) or not POLICIES[type_].collects}
@@ -150,7 +152,7 @@ def _total(rows: pa.Table, names: Sequence[str]) -> float:
     return sum(float(np.nansum(numbers(rows, name) * household_weights(rows))) for name in names)
 
 
-def state_budget(groups: pa.Table, tax_stays: bool = False) -> pa.Table:
+def state_budget(groups: pa.Table, asked: Collection[str] | None = None) -> pa.Table:
     """Return what the State gains with the policies each year, and what adds up to it, in EUR.
 
     Households pay what it ``received``. What each type of policy pays to them has its own column,
@@ -159,21 +161,27 @@ def state_budget(groups: pa.Table, tax_stays: bool = False) -> pa.Table:
     budget is the sum of them all: all that households lose, less what the policies add to the aid for what
     they choose, which is not in their incomes.
 
-    When no policy is a carbon tax, the one in force is computed for households that choose: ``tax_stays``. It
-    is then not replaced, and households only pay what their new choices change in it.
+    ``asked`` is the types of policy that the user asked for, None for all those of the run. When households
+    choose, the law of another type can still take or give something else, though nothing replaces it: a tax
+    on fuel takes less from those who leave gas. This difference is ``moved_<type>``, in place of the others.
     """
     table = put_together(groups, "year")
     income = numbers(table, "income")
     fiscal = budget(groups).table.to_pylist()
     received = np.array([row["value"] for row in fiscal if row["metric"] == "revenue"])
     paid = payments(groups)
+    given = {type_: 0.0 - numbers(paid, type_) for type_ in paid.column_names[1:]}  # never -0
     replaced = {type_: numbers(table, name) for type_, name in columns_by_law(table.column_names).items()}
-    if tax_stays:
-        received = received + replaced.pop("carbon_tax")
+    moved = {}
+    for type_ in [] if asked is None else [type_ for type_ in replaced if type_ not in asked]:
+        moved[type_] = replaced.pop(type_) + given.pop(type_, 0.0)
+        if POLICIES[type_].collects:  # a run has one type of tax
+            moved[type_], received = moved[type_] + received, np.zeros(len(received))
     flows = {
         "received": received,
-        **{f"paid_{type_}": 0.0 - numbers(paid, type_) for type_ in paid.column_names[1:]},  # never -0
-        **{f"replaced_{type_}": given for type_, given in replaced.items()},
+        **{f"paid_{type_}": amounts for type_, amounts in given.items()},
+        **{f"replaced_{type_}": amounts for type_, amounts in replaced.items()},
+        **{f"moved_{type_}": amounts for type_, amounts in moved.items()},
     }
     flows["change"] = np.sum([*flows.values()], axis=0)
     # Added up over a whole country, incomes lose their last digits: what is left of nothing is not an amount

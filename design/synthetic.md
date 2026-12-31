@@ -1,6 +1,6 @@
 # Fabriquer des ménages un par un à partir de tableaux publiés
 
-Étude et prototype du lot 10 ter, 30 décembre 2026. Rien n'a changé dans le dépôt. Détail, choix fixés avant les calculs et essais ratés : `journal.md`. Chiffres : mes calculs, sauf mention.
+Étude et prototype du lot 10 ter, 30 décembre 2026. Le code du produit qui en vient est `src/reformlab/population/pipeline/`, écrit ensuite. Détail, choix fixés avant les calculs et essais ratés : `journal.md`. Chiffres : mes calculs, sauf mention.
 
 **En bref**
 1. **Ça marche.** Des tableaux publiés seuls donnent 100 000 ménages entiers et cohérents en 1,3 s et 230 Mo. Leur taxe carbone par dixième est à -2 à +6 % de celle de la population bâtie sur l'enquête.
@@ -88,7 +88,7 @@ rules:
 sources: [...]   # comme dans les recettes d'aujourd'hui : adresse, date, licence, SHA-256, tableaux qui en viennent
 ```
 
-Coupé ici : nombre exact de personnes, classes, surface moyenne, gazole, fioul, noms en deux langues. A a couru avec une force de 0 ; 0,2 est la proposition du § 5. L'Espagne, avec les mêmes mots, d'autres tableaux et un autre ordre :
+Coupé ici : nombre exact de personnes, classes, surface moyenne, gazole, fioul, noms en deux langues. La description complète, avec 0,2, est `data/populations/fr-types-2019/inputs/description.yaml`. L'Espagne, avec les mêmes mots, d'autres tableaux et un autre ordre :
 
 ```yaml
 id: es-tables-2019
@@ -145,7 +145,9 @@ La recette donne un tableau de toutes les paires : **vu** (avec la source), **es
 | Extrêmes possibles, -1 à 1 | 51 à 171 | 124 à 307 |
 | Étude de l'OFCE, sur une enquête de 2011 | 96 | 250 |
 
-Je propose 0,2. La dépense de gaz va alors de 0,70 à 1,38 fois la moyenne du 1er au 10e dixième ; « Budget de famille 2017 » donne 0,66 à 1,53, sans voir le gaz payé dans les charges. À 0, elle va de 0,95 à 1,05.
+**0,2 est retenu pour la France**, avec la fourchette de 0 à 0,4. Le gaz consommé va alors de 0,71 à 1,38 fois la moyenne du 1er au 10e dixième ; « Budget de famille 2017 » donne 0,66 à 1,53, sans voir le gaz payé dans les charges. À 0, il va de 0,97 à 1,03.
+
+**Ces deux forces ont été choisies en regardant un tableau, qui ne vérifie donc plus le résultat.** En Espagne, 0,4 et sa fourchette de 0,3 à 0,5 viennent du croisement de l'enquête entre revenu et chauffage. En France, 0,2 a été choisi avec « Budget de famille 2017 » sous les yeux. Chaque recette le dit. Ce que l'Espagne prouve encore : un seul nombre suffit à décrire ce lien, et le chauffage par occupation, jamais regardé pour choisir, s'améliore avec lui (5,6 % puis 3,6 % de ménages mal placés).
 
 **Deux avertissements.** Les deux extrêmes encadrent la pente entre pauvres et riches, pas chaque dixième : en Espagne la vérité n'y est que 7 fois sur 10. Et une force entre voitures et revenu se mesure, elle : 0,3 en France, réglée sur le tableau de l'enquête de mobilité.
 

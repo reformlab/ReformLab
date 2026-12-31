@@ -4,11 +4,11 @@ import { describe, expect, it } from "vitest";
 
 import { text } from "@/__tests__/mock-library";
 import type { SensitivityResponse } from "@/api/types";
-import { rangeOfDifference, signedTotal, whoPays } from "@/components/simulation/effects";
+import { rangeOf, rangeOfDifference, signedTotal, whoPays } from "@/components/simulation/effects";
 import { setLanguage } from "@/language";
 import { formatTotal } from "@/utils/formatters";
 
-const run = (revenue: Record<string, number>, population = "p"): SensitivityResponse => ({
+const run = (revenue: Record<string, number | null>, population = "p"): SensitivityResponse => ({
   data: {
     year: Object.keys(revenue).map(() => 2030),
     variant: Object.keys(revenue),
@@ -35,6 +35,11 @@ describe("rangeOfDifference", () => {
   it("gives no range for two populations", () => {
     expect(difference(run({ central: 10 }), run({ central: 6 }, "other"))).toBeNull();
   });
+});
+
+it("a run without a tax has no range of revenue, rather than one of zero", () => {
+  expect(rangeOf(run({ central: 10, survey: 8 }), "revenue", 2030)).toEqual([8, 10]);
+  expect(rangeOf(run({ central: null, survey: null }), "revenue", 2030)).toBeNull();
 });
 
 describe("amounts", () => {

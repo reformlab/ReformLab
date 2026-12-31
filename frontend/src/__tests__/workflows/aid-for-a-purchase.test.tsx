@@ -146,7 +146,7 @@ it("a user writes a decision from a copy: a value, an option and a condition, th
   expect(screen.getByRole("checkbox", { name: "Solar panels" })).not.toBeChecked();
   await click("Give an aid: Panels or balcony kit");
   type("Balcony kit, Aid of the State", "200");
-  expect(shown).toEqual(["decision-solar_panels_2", "Aid: Panels or balcony kit"]); // on a phone, both are far down
+  expect(shown).toEqual(["decision-solar_panels_2", "Aid: panels or balcony kit"]); // on a phone, both are far down
   await click(/^Step 3/);
   answer({ "POST /api/runs": aidAnswers["GET /api/results/run-1"] });
   await click("Run the simulation");

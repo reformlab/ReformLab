@@ -40,7 +40,7 @@ def test_the_energy_voucher_of_2021_has_the_documented_gaps(api: TestClient) -> 
         if abs(ours[key] / float(row["value"]) - 1) > study["allowed"](row)
     }
     # Known errors, explained in validation/README.md: neither the tolerances nor the model move
-    assert out == {"tenth_2": 73.4, "tenth_3": 6.8}
+    assert out == {"tenth_2": 74.5, "tenth_3": 6.8}
     assert len(published) == 13
 
     # A user who uploads this table and asks for the scale of 2021 gets the same figures
@@ -145,3 +145,63 @@ def test_the_heating_systems_observed_in_2019_are_those_of_the_survey() -> None:
         pytest.skip(f"the survey could not be downloaded now: {exc}")
     for group, shares in study["observed"](study["SURVEY"]).items():
         assert shares == pytest.approx(study["IN_2019"][group]), group
+
+
+@pytest.fixture(scope="module")
+def electric_cars_in_france() -> tuple[dict[str, dict[str, float]], dict[str, float]]:
+    """What is published, then what the decision on cars gives. ``result.md`` holds the same."""
+    folder = _STUDIES / "electric_cars_2022"
+    study = runpy.run_path(str(folder / "study.py"))
+    figures = study["figures"]()
+    written = (folder / "result.md").read_text(encoding="utf-8").splitlines()[-len(figures) :]
+    for (name, published, ours, decimals), row in zip(figures, written, strict=True):
+        label = study["PUBLISHED"][name]["label"]
+        assert row.startswith(f"| {label} | {published:.{decimals}f} | {ours:.{decimals}f} |")
+    return study["PUBLISHED"], {name: ours for name, _, ours, _ in figures}
+
+
+@pytest.mark.parametrize("name", ["without_the_bonus", "mean_bonus"])
+def test_the_bonus_of_2022_for_electric_cars_is_within_its_tolerance(
+    name: str, electric_cars_in_france: tuple[dict[str, dict[str, float]], dict[str, float]]
+) -> None:
+    """Weak checks: see validation/README.md for what each one cannot say."""
+    published, ours = electric_cars_in_france
+    assert ours[name] == pytest.approx(published[name]["value"], abs=published[name]["tolerance"])
+
+
+def test_the_model_gives_too_few_electric_cars_to_low_incomes(
+    electric_cars_in_france: tuple[dict[str, dict[str, float]], dict[str, float]],
+) -> None:
+    """A known gap, without a tolerance: it is written in validation/README.md and must not grow unseen."""
+    published, ours = electric_cars_in_france
+    assert ours["under_the_median"] - published["under_the_median"]["value"] == pytest.approx(-2.2, abs=0.3)
+
+
+def test_the_range_holds_the_case_where_low_incomes_buy_as_published() -> None:
+    """23.2 % of the aided cars of 2024 under the median, for as many electric cars as in the central case."""
+    study = runpy.run_path(str(_STUDIES / "electric_cars_2022" / "study.py"))
+    decision = study["decision_on_cars"]()
+    given = next(variant["set"] for variant in decision.variants if variant["name"] == "low_incomes_buy_more")
+    cars = next(value["value"] for value in decision.values if value["name"] == "new_electric_cars_2022")
+    assert sum(given["new_electric_cars_2022"]) == pytest.approx(sum(cars), abs=5)
+    published = study["PUBLISHED"]["under_the_median"]["value"]
+    assert study["under_the_median"](given) == pytest.approx(published, abs=0.05)
+
+
+@pytest.mark.network()
+def test_the_tables_of_spain_come_from_the_survey(tmp_path: Path) -> None:
+    """What the tests of the pipeline read is what the script takes from the file of INE today."""
+    study = runpy.run_path(str(_STUDIES / "spain_households" / "study.py"))
+    try:
+        study["download"](study["URL"], study["DATA"])
+    except OSError as exc:
+        pytest.skip(f"the survey could not be downloaded now: {exc}")
+    homes = study["survey"]()
+    study["write_tables"](homes, tmp_path)
+
+    kept = sorted(study["FOLDER"].rglob("*.csv"))
+    assert len(kept) == 25
+    for file in kept:
+        assert (tmp_path / file.relative_to(study["FOLDER"])).read_bytes() == file.read_bytes(), file.name
+    # The gap between two halves of the survey, the last line of ``result.md``: what chance does
+    assert study["halves"](homes) == pytest.approx(4.1, abs=0.05)

@@ -1,0 +1,86 @@
+# Spanish households of 2019, made from small tables only. The survey behind the tables is known, so the tests
+# can say what is found again and what is not. The words of this file are explained in
+# src/reformlab/population/pipeline/__init__.py
+id: es-tables-2019
+title: {en: "Households of Spain, 2019, from tables only", fr: "Ménages d'Espagne, 2019, à partir de tableaux seulement"}
+description:
+  en: "Made to test the method, on 20 tables computed from the household budget survey of INE."
+  fr: "Faits pour tester la méthode, sur 20 tableaux calculés d'après l'enquête de budget des ménages de l'INE."
+years: [2019]
+
+sources:
+- id: INE
+  title: Encuesta de Presupuestos Familiares 2019, microdatos
+  url: https://www.ine.es/dyngs/INEbase/es/operacion.htm?c=Estadistica_C&cid=1254736176806&menu=resultados&idp=1254735976608
+  published: {en: "INE, files dated 10 June 2026", fr: "INE, fichiers datés du 10 juin 2026"}
+  downloaded: "2026-12-30"
+  licence: >-
+    CC BY 4.0. Elaboración propia con datos extraídos del sitio web del INE: www.ine.es
+  file: https://www.ine.es/ftp/microdatos/epf2006/datos_2019.zip
+  sha256: 19e852490500a2f143c8cb0ef98df7d6a12c5abac7185113c6ad7b8db7778618
+  tables: [community.csv, community_town.csv, persons.csv, units_by_persons.csv, people_by_persons.csv,
+    community_tenure.csv, persons_tenure.csv, living_all.csv, living_persons.csv, living_tenure.csv,
+    town_dwelling.csv, tenure_dwelling.csv, community_heating.csv, dwelling_heating.csv, persons_motor.csv,
+    town_motor.csv, tenth_motor.csv, motor_all.csv, motor_tenth.csv, gas_by_heating.csv]
+
+assumptions:
+- name: households_in_2019
+  label: {en: Households in Spain, fr: Ménages en Espagne}
+  value: 18742156
+  unit: {en: households, fr: ménages}
+  range: {en: "None: it is the total of the survey", fr: "Aucune : c'est le total de l'enquête"}
+  source: {en: "INE, sum of the weights of the survey", fr: "INE, somme des poids de l'enquête"}
+- name: income_and_heating
+  label: {en: Strength of the link between living standard and heating, fr: Force du lien entre niveau de vie et chauffage}
+  value: 0.4
+  unit: {en: "from -1 to 1", fr: "de -1 à 1"}
+  range: {en: "0.3 to 0.5", fr: "0,3 à 0,5"}
+  source:
+    en: >-
+      INE survey: the strength, in steps of 0.1, that misplaces the fewest households by tenth and heating. So
+      this table no longer checks the result
+    fr: >-
+      Enquête de l'INE : la force, par pas de 0,1, qui place mal le moins de ménages par dixième et chauffage.
+      Ce tableau ne vérifie donc plus le résultat
+
+names:
+  community: {en: Autonomous community, fr: Communauté autonome}
+  town: {en: Size of the town, fr: Taille de la commune}
+  persons: {en: "Persons, 5 for 5 or more", fr: "Personnes, 5 pour 5 ou plus"}
+  people: {en: Number of persons, fr: Nombre de personnes}
+  tenure: {en: Tenure, fr: Statut d'occupation}
+  living: {en: Living standard, fr: Niveau de vie}
+  income_decile: {en: Tenth of living standard, fr: Dixième de niveau de vie}
+  dwelling: {en: House or flat, fr: Maison ou appartement}
+  heating: {en: Heating, fr: Chauffage}
+  motor: {en: Motor fuel bought, fr: Carburant acheté}
+  motor_spending: {en: Spending on motor fuel, fr: Dépense de carburant}
+  gas: {en: Spending on gas, fr: Dépense de gaz}
+
+start: {households: households_in_2019, rows: 40000}
+steps:
+- {add: community, tables: [community.csv]}
+- {add: town, tables: [community_town.csv]}
+- {add: persons, tables: [persons.csv]}
+- {amount: people, means: [people_by_persons.csv]}
+- {amount: consumption_units, means: [units_by_persons.csv]}
+- {add: tenure, tables: [community_tenure.csv, persons_tenure.csv]}
+# The deciles of living standard count persons, not households
+- {add: living, tables: [living_all.csv, living_persons.csv, living_tenure.csv], counted: people, shape: logistic}
+- {rank: income_decile, of: living, into: 10}
+- {amount: income, multiply: [living, consumption_units]}
+- {add: dwelling, tables: [town_dwelling.csv, tenure_dwelling.csv]}
+# No table says who heats with what by income: the link does
+- add: heating
+  tables: [community_heating.csv, dwelling_heating.csv]
+  link: {to: living, strength: income_and_heating, order: [none, wood or other, electricity, oil or bottled gas, gas]}
+- {add: motor, tables: [persons_motor.csv, town_motor.csv, tenth_motor.csv]}
+- {add: motor_spending, when: {motor: [petrol, diesel, both]}, tables: [motor_all.csv, motor_tenth.csv], shape: logistic}
+- {amount: gas, means: [gas_by_heating.csv]}
+
+rules:
+- name: {en: "No motor fuel bought, no spending", fr: "Pas de carburant acheté, pas de dépense"}
+  when: {motor: none}
+  must: {motor_spending: 0}
+- name: {en: "A living standard above 0", fr: "Un niveau de vie supérieur à 0"}
+  must: {living: {min: 1}}

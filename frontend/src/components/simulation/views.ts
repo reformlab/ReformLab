@@ -95,10 +95,13 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
   const metadata = { ...answers[0].view.metadata, ...aboutAll(answers.map(({ view }) => view.metadata)) };
   const [several, words] = [answers.length > 1, textsOf(metadata.unit).views];
   const under = underText(metadata.compared_with, metadata.policy_names);
-  // One bar for what each type of policy pays, and one for what it replaces
+  // One bar for what each type of policy pays, and one for what comes from each law
   const paid = allOf(answers.map(({ view }) => view.metadata.payments));
-  const replaced = allOf(answers.map(({ view }) => view.metadata.replaced));
-  const paidColor = (column: string) => PAID[paid.findIndex((one) => one.column === column) % PAID.length];
+  const law = allOf(answers.map(({ view }) => view.metadata.law));
+  const paidColor = (type: string) => {
+    const rank = paid.findIndex(({ column }) => column === `paid_${type}`);
+    return PAID[(rank < 0 ? paid.length : rank) % PAID.length];
+  };
   // The range is known by tenth, for all, and for the State
   const ranged = look === "budget" || (look === "effect" && groups.every((name) => name === YEAR || name === TENTH));
 
@@ -227,7 +230,11 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
       };
     },
     budget: () => ({
-      note: words.budget(under, metadata.weighted) + (several && replaced.length > 1 ? ` ${t.effects.eachReplaces}` : ""),
+      note: [
+        words.budget(under, metadata.weighted),
+        ...(several && law.length > 1 ? [t.effects.eachReplaces] : []),
+        ...(lines.some((line) => law.some(({ column }) => column.startsWith("moved_") && line[column])) ? [words.newChoices] : []),
+      ].join(" "),
       drawing: {
         form: "bars",
         by: columnOf(YEAR, metadata),
@@ -236,11 +243,10 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
         // Those that are always possible keep their colour when another is not there
         values: [
           { key: "received", name: words.received, color: COLORS[0] },
-          ...paid.map(({ column, name }) => ({ key: column, name: say(name), color: paidColor(column) })),
-          // Pale, what each policy replaces: a tax, below zero, in the colour of what households pay, and an aid in its own
-          ...replaced.map(({ column, name }) => ({
-            key: column, name: say(name), pale: true,
-            color: lines.some((line) => Number(line[column]) < 0) ? COLORS[0] : paidColor(column.replace("replaced_", "paid_")),
+          ...paid.map(({ column, name }) => ({ key: column, name: say(name), color: paidColor(column.replace("paid_", "")) })),
+          // Pale: a tax in the colour of what households pay, and an aid in its own
+          ...law.map(({ column, name, tax }) => ({
+            key: column, name: say(name), pale: true, color: tax ? COLORS[0] : paidColor(column.replace(/^[a-z]+_/, "")),
           })),
           { key: "change", name: words.change, color: COLORS[2] },
         ]

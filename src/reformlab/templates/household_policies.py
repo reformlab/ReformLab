@@ -158,11 +158,23 @@ def columns_by_law(names: Iterable[str]) -> dict[str, str]:
     return {type_: column for type_, column in columns.items() if column in names}
 
 
-def name_replaced(types: Iterable[str]) -> list[dict[str, Any]]:
-    """Say what these types of policy replace in today's law: the column of the answers, and its name."""
+def name_laws(columns: Iterable[str]) -> list[dict[str, Any]]:
+    """Name what comes from today's law in ``state_budget``, and say whether it is a tax.
+
+    ``replaced_<type>`` is what the policies replace, ``moved_<type>`` what new choices change in the rest.
+    """
     laws = {type_: about.law.name if about.law else about.replaces for type_, about in POLICIES.items()}
+    words = {
+        "replaced_": Text("Replaced", "Remplacé"),
+        "moved_": Text("Effect of new choices", "Effet des nouveaux choix"),
+    }
     return [
-        {"column": f"replaced_{type_}", "name": Text(f"Replaced: {law.en}", f"Remplacé : {law.fr}")}
-        for type_ in types
-        if (law := laws[type_])
+        {
+            "column": column,
+            "name": Text(f"{word.en}: {law.en}", f"{word.fr} : {law.fr}"),
+            "tax": bool(POLICIES[column.removeprefix(start)].collects),
+        }
+        for column in columns
+        for start, word in words.items()
+        if column.startswith(start) and (law := laws[column.removeprefix(start)])
     ]

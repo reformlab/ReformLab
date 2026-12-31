@@ -13,7 +13,8 @@ export function MainContent({ children }: { children: ReactNode }) {
   useLayoutEffect(() => { if (scrolled.current) scrolled.current.scrollTop = 0; }, [stage, detail]);
   return (
     <main className="h-full min-w-0 bg-white">
-      <div ref={scrolled} className="h-full overflow-auto p-3">{children}</div>
+      {/* relative: words for screen readers only, far down, would make the page itself scroll */}
+      <div ref={scrolled} className="relative h-full overflow-auto p-3">{children}</div>
     </main>
   );
 }

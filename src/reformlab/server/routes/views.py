@@ -39,7 +39,8 @@ def show_view(
     metadata = metadata_of(body.run_id, store)
     result = result_of(body.run_id, cache, store)
     try:
-        view = result.view(body.view, body.by, body.year, body.bands)
+        asked = {policy["policy_type"] for policy in metadata.policies}
+        view = result.view(body.view, body.by, body.year, body.bands, asked)
     except ValueError as exc:
         raise Refusal(
             Text("This view cannot be drawn", "Cette vue ne peut pas être tracée"),
@@ -75,10 +76,10 @@ def not_by(metadata: ResultMetadata, library: PopulationLibrary, columns: list[s
         return []
     return [
         Text(
-            "Energy voucher: do not conclude on who is entitled to it in these groups. In a tenth, this "
-            "population gives them all the same tax incomes.",
-            "Chèque énergie : ne concluez pas sur ceux qui y ont droit dans ces groupes. Dans un dixième, "
-            "cette population leur donne à tous les mêmes revenus fiscaux.",
+            "Energy voucher: do not conclude on who is entitled to it in these groups. No table that made "
+            "this population gives their tax incomes.",
+            "Chèque énergie : ne concluez pas sur ceux qui y ont droit dans ces groupes. Aucun des tableaux "
+            "qui ont fait cette population ne donne leurs revenus fiscaux.",
         )
     ]
 

@@ -1,0 +1,68 @@
+{
+  "heat_pump_aid": {
+    "label": "2024, mean aid of the State for an air to water heat pump, EUR",
+    "value": 3600,
+    "tolerance": 360,
+    "why": "10 %, as fixed in design/lot-10.md before any calculation",
+    "source": "SDES, L'aide à la rénovation énergétique MaPrimeRénov' en 2024, https://www.statistiques.developpement-durable.gouv.fr/media/9635/download?inline, sheet Tableau 7"
+  },
+  "aid_by_tenth": {
+    "label": "2024, mean aid of a file, over the mean of all files",
+    "value": [1.48, 1.417, 1.282, 1.125, 0.972, 0.834, 0.759, 0.743, 0.755, 0.771],
+    "tolerance": 0.1,
+    "why": "10 % of the figure in each tenth, as fixed in design/lot-10.md before any calculation. The aid itself is by file, and a file has 1.2 works on average: only its profile can be compared",
+    "source": "SDES, L'aide à la rénovation énergétique MaPrimeRénov' en 2024, https://www.statistiques.developpement-durable.gouv.fr/media/9635/download?inline, sheet Tableau 6: 4,720 EUR in the first tenth, 3,190 EUR for all"
+  },
+  "heating_works": {
+    "label": "2024, aid of the State for the works with one amount by income class, million EUR",
+    "value": 615.5,
+    "tolerance": 61.5,
+    "why": "10 %, as in design/lot-10.md. There it was 10 % of the 784.7 million EUR of all works: insulation and windows are paid by m2 or by window, which SDES does not publish",
+    "source": "SDES, L'aide à la rénovation énergétique MaPrimeRénov' en 2024, https://www.statistiques.developpement-durable.gouv.fr/media/9635/download?inline, sheet Tableau 7: number of works times mean aid, our calculation"
+  },
+  "files_by_tenth": {
+    "label": "2024, files by tenth of living standard, %",
+    "value": [5.68, 7.32, 10.8, 12.78, 14.24, 15.25, 14.89, 10.94, 5.75, 2.37],
+    "tolerance": 1.9,
+    "why": "Mean gap over the ten tenths. The same number in each tenth, which needs no model, gives 3.8: a model that does not halve it says too little",
+    "source": "SDES, L'aide à la rénovation énergétique MaPrimeRénov' en 2024, https://www.statistiques.developpement-durable.gouv.fr/media/9635/download?inline, sheet Graphique 2. All works: those with a heat pump are not published apart"
+  },
+  "heat_pumps_a_year": {
+    "label": "2022 and 2023, heat pumps paid with an aid of the State, a year",
+    "value": 137100,
+    "tolerance": 34300,
+    "why": "25 %, the gap between the two rates of replacement that SDES gives: 4.07 % and 5.1 % of heating systems a year. We expected ours 15 to 30 % too low before computing: this check was not blind",
+    "source": "SDES, L'aide à la rénovation énergétique MaPrimeRénov' en 2024, https://www.statistiques.developpement-durable.gouv.fr/media/9635/download?inline, sheet Tableau 2: 125,400 and 148,800"
+  },
+  "heat_pumps_2024": {
+    "label": "2024, heat pumps paid with an aid of the State",
+    "value": 66600,
+    "source": "SDES, L'aide à la rénovation énergétique MaPrimeRénov' en 2024, https://www.statistiques.developpement-durable.gouv.fr/media/9635/download?inline, sheet Tableau 2. The amounts for an air to water heat pump are the same in the guides of April 2022 and February 2024: the scale does not explain that half of the files are gone"
+  },
+  "scale_of_2024": {
+    "source": "Anah, Les aides financières en 2024, February 2024, https://www.cantal.gouv.fr/sites/default/files/contenu/telechargement/17405/140366/file/202402_Guide_des_aides.pdf. Amounts until 31 March 2024: we assume that the files paid in 2024 were lodged before. From April the amounts for wood are 25 to 33 % lower",
+    "works": {
+      "air to water heat pump": {"number": 64800, "aid": {"very modest": 5000, "modest": 4000, "intermediate": 3000}},
+      "ground heat pump": {"number": 1800, "aid": {"very modest": 11000, "modest": 9000, "intermediate": 6000}},
+      "pellet stove": {"number": 50500, "aid": {"very modest": 2500, "modest": 2000, "intermediate": 1500}},
+      "log stove": {"number": 42400, "aid": {"very modest": 2500, "modest": 2000, "intermediate": 1000}},
+      "closed fireplace": {"number": 10700, "aid": {"very modest": 2500, "modest": 1500, "intermediate": 800}},
+      "pellet boiler": {"number": 7500, "aid": {"very modest": 10000, "modest": 8000, "intermediate": 4000}},
+      "log boiler": {"number": 2200, "aid": {"very modest": 8000, "modest": 6500, "intermediate": 3000}},
+      "solar heating": {"number": 6500, "aid": {"very modest": 10000, "modest": 8000, "intermediate": 4000}},
+      "solar water heater": {"number": 8000, "aid": {"very modest": 4000, "modest": 3000, "intermediate": 2000}},
+      "heat pump water heater": {"number": 23400, "aid": {"very modest": 1200, "modest": 800, "intermediate": 400}},
+      "ventilation": {"number": 3200, "aid": {"very modest": 2500, "modest": 2000, "intermediate": 1500}}
+    },
+    "highest_income": {
+      "very modest": {"1": 17009, "2": 24875, "3": 29917, "4": 34948, "5": 40002, "6": 45047, "7": 50092, "8": 55137},
+      "modest": {"1": 21805, "2": 31889, "3": 38349, "4": 44802, "5": 51281, "6": 57743, "7": 64205, "8": 70667},
+      "intermediate": {"1": 30549, "2": 44907, "3": 54071, "4": 63235, "5": 72400, "6": 81565, "7": 90730, "8": 99895}
+    },
+    "highest_income_paris_region": {
+      "very modest": {"1": 23541, "2": 34551, "3": 41493, "4": 48447, "5": 55427, "6": 62397, "7": 69367, "8": 76337},
+      "modest": {"1": 28657, "2": 42058, "3": 50513, "4": 58981, "5": 67473, "6": 75959, "7": 84445, "8": 92931},
+      "intermediate": {"1": 40018, "2": 58827, "3": 70382, "4": 82839, "5": 94844, "6": 106850, "7": 118856, "8": 130862}
+    }
+  }
+}
