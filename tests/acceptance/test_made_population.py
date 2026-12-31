@@ -358,6 +358,7 @@ def test_the_process_that_makes_it_receives_no_setting_of_the_server(
                 continue
     work.join()
     assert seen and all(set(one) <= {"OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "LC_CTYPE"} for one in seen)
+    assert all(one["OPENBLAS_NUM_THREADS"] == "1" for one in seen)  # a dozen threads would slow the others
 
 
 def test_a_population_too_long_to_make_is_stopped(

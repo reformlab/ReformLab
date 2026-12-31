@@ -85,6 +85,12 @@ describe("a table", () => {
     expect(roles("Heating\tcount\ngas\t10\noil\t20\nwood\tsecret")).toEqual(["new", "count"]);
   });
 
+  it("of standards of living does not give the incomes: they are divided by the consumption units", () => {
+    const roles = (heading: string) => guess(readCells(`${heading}\tMénages\nmoins de 15 000 €\t40\n15 000 € ou plus\t60`).cells, emptyPopulation(), COLUMNS);
+    expect(roles("Revenu disponible du ménage")).toEqual(["limits:income", "count"]);
+    expect(roles("Niveau de vie")).toEqual(["limits:", "count"]);
+  });
+
   it("kept aside only checks", () => {
     const next = add(add(homes, AREAS), AREAS, {}, { aside: true });
     expect(steps(next).at(-1)).toEqual({ check: "area", tables: ["area_by_home_2.csv"] });

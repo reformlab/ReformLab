@@ -288,7 +288,7 @@ export const en = {
     stillMissing: "Still missing:",
     missing: {
       name: "the name of the population;",
-      income: "the incomes: a table of households, or of their shares, by range of income;",
+      income: "the incomes: a table of households, or of their shares, by range of the income of the whole household;",
       energy: "an energy: what the households burn, further down;",
       table: (name: string) => `a table that says how many households are in each case of “${name}”: another table reads it;`,
       boxes: "the boxes marked in red.",
@@ -1191,6 +1191,7 @@ export const en = {
       tips: [
         "Give a table for each thing that matters: incomes, homes, heating, cars, and how much energy each kind of household burns",
         "Copy the cells from the publication: spaces, commas, euros and ranges such as “10,000 to 20,000” are understood. The page proposes what each column is, and you correct it",
+        "Incomes are those of the whole household, in a year, after taxes and benefits. A standard of living is this income divided by consumption units: only a file can turn it into an income",
         "Read the checks. A figure far from its table says that two tables contradict each other, or that a column was not understood",
         "Nothing is drawn at random: the same tables always give the same households",
       ],

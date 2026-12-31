@@ -268,7 +268,7 @@ export const fr: Texts = {
     stillMissing: "Il manque encore :",
     missing: {
       name: "le nom de la population ;",
-      income: "les revenus : un tableau du nombre ou de la part des ménages par tranche de revenu ;",
+      income: "les revenus : un tableau du nombre ou de la part des ménages par tranche de revenu du ménage entier ;",
       energy: "une énergie : ce que les ménages consomment, plus bas ;",
       table: (name: string) => `un tableau du nombre de ménages dans chaque cas de « ${name} » : un autre tableau s'en sert ;`,
       boxes: "les cases signalées en rouge.",
@@ -1153,6 +1153,7 @@ export const fr: Texts = {
       tips: [
         "Donnez un tableau pour chaque chose qui compte : les revenus, les logements, le chauffage, les voitures, et l'énergie que consomme chaque sorte de ménage",
         "Copiez les cellules de la publication : les espaces, les virgules, les euros et les tranches comme « 10 000 à 20 000 » sont compris. La page propose ce que contient chaque colonne, et vous corrigez",
+        "Les revenus sont ceux du ménage entier, sur un an, après impôts et prestations. Un niveau de vie est ce revenu divisé par les unités de consommation : seul un fichier peut en refaire un revenu",
         "Lisez les vérifications. Un chiffre loin de son tableau dit que deux tableaux se contredisent, ou qu'une colonne a été mal comprise",
         "Rien n'est tiré au hasard : les mêmes tableaux donnent toujours les mêmes ménages",
       ],

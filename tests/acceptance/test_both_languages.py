@@ -22,6 +22,7 @@ from fastapi.testclient import TestClient
 
 from reformlab.computation.tax_households import assumptions
 from reformlab.server.dependencies import get_result_cache
+from tests.acceptance.test_made_population import send_population
 from tests.tax_households import tax_households
 
 _ENGLISH = {
@@ -106,6 +107,12 @@ def test_what_describes_policies_and_populations(api: TestClient, address: str, 
     answer = api.get(address)
     assert answer.status_code == 200, answer.text
     assert _check(answer.json()) >= at_least
+
+
+def test_what_describes_a_population_made_from_tables(api: TestClient) -> None:
+    example = api.get("/api/populations/example").json()
+    assert _check(example["description"]) >= 25
+    assert _check(send_population(api, example).json()) >= 90
 
 
 def test_what_a_run_says(api: TestClient) -> None:

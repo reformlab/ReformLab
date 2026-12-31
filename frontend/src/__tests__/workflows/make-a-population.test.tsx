@@ -115,7 +115,7 @@ it("makes a population from three tables pasted from a spreadsheet, an energy an
   await click("Give my tables");
   expect(button("Make the households")).toBeDisabled();
   expect(part("Result").getAllByRole("listitem").map((one) => one.textContent)).toEqual([
-    "the name of the population;", "the incomes: a table of households, or of their shares, by range of income;",
+    "the name of the population;", "the incomes: a table of households, or of their shares, by range of the income of the whole household;",
     "an energy: what the households burn, further down;", "the boxes marked in red.",
   ]);
 

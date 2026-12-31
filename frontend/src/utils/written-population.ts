@@ -272,14 +272,16 @@ export function guess(cells: Cells, inputs: Inputs, columns: TableColumn[], file
     if (lower === "proportion") return "proportion";
     const same = known(inputs).find((name) => name === heading || nameOf(description, name, columns).toLowerCase() === lower);
     if (same) return columnLimits(values) && !values.some((value) => wordsOf(inputs, same).includes(value)) ? `limits:${same}` : `is:${same}`;
-    const isIncome = /revenu|income|niveau de vie|living standard/i.test(heading);
+    // Not a standard of living: it is the income divided by the consumption units
+    const isIncome = /revenu|income/i.test(heading);
+    const isStandard = /niveau de vie|standard of living|living standard/i.test(heading);
     if (/d[ée]cile|dixi[èe]me|quintile|quartile|tenth|fifth|cinqui[èe]me/i.test(heading) || values.every((value) => /^[DQ]\d+$/.test(value))) return `groups:${INCOME}`;
     if (values.every((value) => numberOf(value) !== null)) {
       const figures = figuresOf(heading);
       if (figures === "mean") return `mean:${reader ? givenBy(reader) : energyIn(heading, columns) ?? ""}`;
       if (figures) return figures;
     }
-    return isIncome && columnLimits(values) ? `limits:${INCOME}` : "new";
+    return (isIncome || isStandard) && columnLimits(values) ? (isStandard ? "limits:" : `limits:${INCOME}`) : "new";
   });
   // The last column holds the figures, whatever it is called
   const last = roles.length - 1;
