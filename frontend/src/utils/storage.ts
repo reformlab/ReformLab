@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/** What the browser remembers: the language, the scenario in progress, the last step open and the scenarios saved. */
+/**
+ * What the browser remembers: the language, the scenario in progress, the last step open, the scenarios saved, and what
+ * is typed about a decision that the user has not kept yet.
+ */
 
 import type { Language } from "@/language";
 import { isStage, type Scenario, type StageKey } from "@/types/workspace";
+import { type Form, formKey, type Start } from "@/utils/written-decision";
 
 export const SCENARIO_KEY = "reformlab-scenario";
 export const SAVED_SCENARIOS_KEY = "reformlab-scenarios";
 export const STAGE_KEY = "reformlab-stage";
+const FORMS_KEY = "reformlab-decision-forms";
 const LANGUAGE_KEY = "reformlab-language";
 
 function read<T>(key: string): T | null {
@@ -52,3 +57,11 @@ export function loadStage(): StageKey | null {
   return stage && isStage(stage) ? stage : null;
 }
 export const storeStage = (stage: StageKey) => write(STAGE_KEY, stage);
+
+const loadForms = () => read<Record<string, Form>>(FORMS_KEY) ?? {};
+export const loadForm = (start: Start): Form | null => loadForms()[formKey(start)] ?? null;
+/** Null forgets it. */
+export function storeForm(start: Start, form: Form | null) {
+  const others = Object.entries(loadForms()).filter(([key]) => key !== formKey(start));
+  write(FORMS_KEY, Object.fromEntries(form ? [...others, [formKey(start), form]] : others));
+}

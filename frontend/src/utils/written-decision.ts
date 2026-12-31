@@ -56,13 +56,34 @@ export interface Draft extends WrittenDecision {
 const EUR = { en: "EUR", fr: "euros" };
 const PERCENT = { en: "%", fr: "%" };
 
-/** An id that no other decision has. */
-export function freeId(wanted: string, decisions: Decision[]): string {
-  const taken = new Set(decisions.map(({ id }) => id));
+/** What the form starts from: a decision of the user to change, one to copy, or null for a new one. */
+export type Start = { own: Draft } | { copy: Decision } | null;
+
+/** What the form holds. The browser remembers it until the user keeps the decision, or starts again. */
+export interface Form {
+  /** What a new decision was started from. */
+  from: string;
+  /** The decision before the user typed anything, and as it is now. */
+  opened: Draft;
+  draft: Draft;
+  /** Whether the user typed it before the window was closed. */
+  found?: true;
+}
+
+/** Tells one form from another. Two scenarios can each have a `my_decision`: what it was before the changes counts. */
+export const formKey = (start: Start): string => JSON.stringify(start && ("own" in start ? start.own : { copy: start.copy.id }));
+
+/** An id that none of these decisions has. */
+export function freeId(wanted: string, others: Pick<WrittenDecision, "id">[]): string {
+  const taken = new Set(others.map(({ id }) => id));
   let [id, number] = [wanted, 1];
   while (taken.has(id)) id = `${wanted}_${++number}`;
   return id;
 }
+
+/** The same decision under another id. The column that `emptyDecision` calls after it follows. */
+export const withId = (draft: Draft, id: string): Draft =>
+  ({ ...(JSON.parse(JSON.stringify(draft).replaceAll(`"${draft.id}_taken"`, `"${id}_taken"`)) as Draft), id });
 
 /** The value of a new option. */
 function valueOf(option: WrittenOption, field: Field): WrittenValue {
@@ -229,11 +250,11 @@ export function takenBefore(written: WrittenDecision, all: WrittenDecision[], af
   }))];
 }
 
-/** Read a file. Null when it is not a decision: the server says what is wrong with one that has mistakes. */
-export function readDecision(text: string): Draft | null {
+/** What a file holds, or null when it is no object in JSON: the server says what is wrong with the rest. */
+export function readFile(text: string): WrittenDecision | null {
   try {
-    const found = JSON.parse(text) as Partial<Draft> | null;
-    return found && typeof found.id === "string" && found.name && Array.isArray(found.values) ? found as Draft : null;
+    const found: unknown = JSON.parse(text);
+    return found instanceof Object && !Array.isArray(found) ? found as WrittenDecision : null;
   } catch {
     return null;
   }

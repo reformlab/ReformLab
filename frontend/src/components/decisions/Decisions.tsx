@@ -20,12 +20,16 @@ import { say, t } from "@/language";
 import { type AidChanges, askedFirst, changeable, decidedIn, decisionOf, eachDecision, isAid, optionText, uncapital, whyNotDecided, WRITE } from "@/utils/decisions";
 import { changesOf, policyFromTemplate } from "@/utils/policies";
 import { saveFile } from "@/utils/save-file";
-import { type Draft, takenBefore } from "@/utils/written-decision";
+import { loadForm } from "@/utils/storage";
+import { type Draft, type Start, takenBefore } from "@/utils/written-decision";
+
+/** What a button that opens the form says: whether the user already typed something there, and did not keep it. */
+const begun = (start: Start, name: string): string => (loadForm(start) ? t.decisions.withDraft(name) : name);
 
 export function Decisions() {
   const { scenario, decisions, populations, changeScenario, navigateTo, detail } = useAppState();
   const { policies, populationId, settings, ownDecisions } = scenario;
-  const [writing, setWriting] = useState<{ start: { own: Draft } | { copy: Decision } | null } | null>(detail === WRITE ? { start: null } : null);
+  const [writing, setWriting] = useState<{ start: Start } | null>(detail === WRITE ? { start: null } : null);
   const [kept, setKept] = useState<string | null>(null);
   const close = () => {
     setWriting(null);
@@ -80,9 +84,9 @@ export function Decisions() {
       </ul>
       {/* One that the server no longer accepts can still be corrected */}
       {ownDecisions.filter(({ id }) => !known.some((decision) => decision.id === id)).map((own) => (
-        <Button key={own.id} size="sm" variant="outline" onClick={() => { setWriting({ start: { own: own as Draft } }); }}><Pencil className="h-3.5 w-3.5" /> {t.decisions.edit(say(own.name))}</Button>
+        <Button key={own.id} size="sm" variant="outline" onClick={() => { setWriting({ start: { own: own as Draft } }); }}><Pencil className="h-3.5 w-3.5" /> {begun({ own: own as Draft }, t.decisions.edit(say(own.name)))}</Button>
       ))}
-      <Button size="sm" variant="outline" onClick={() => { setWriting({ start: null }); }}><PenLine className="h-3.5 w-3.5" /> {t.decisions.write}</Button>
+      <Button size="sm" variant="outline" onClick={() => { setWriting({ start: null }); }}><PenLine className="h-3.5 w-3.5" /> {begun(null, t.decisions.write)}</Button>
       {writing ? <DecisionEditor start={writing.start} onKeep={keep} onClose={close} /> : null}
     </section>
   );
@@ -100,7 +104,7 @@ interface DecisionLineProps {
   aid: Policy | undefined;
   follower: Decision | undefined;
   onTurn: (on: boolean) => void;
-  onWrite: (start: { own: Draft } | { copy: Decision }) => void;
+  onWrite: (start: Start) => void;
   onDelete: () => void;
 }
 
@@ -148,8 +152,8 @@ function DecisionLine({ decision, own, on, taken, kept, aid, follower, onTurn, o
         </>
       ) : null}
       <div className="flex flex-wrap gap-1">
-        {own ? <Button size="sm" variant="outline" aria-label={t.decisions.edit(name)} onClick={() => { onWrite({ own }); }}><Pencil className="h-3.5 w-3.5" /> {t.decisions.editIt}</Button> : null}
-        <Button size="sm" variant="ghost" aria-label={t.decisions.copy(name)} onClick={() => { onWrite({ copy: decision }); }}><Copy className="h-3.5 w-3.5" /> {t.decisions.copyIt}</Button>
+        {own ? <Button size="sm" variant="outline" aria-label={begun({ own }, t.decisions.edit(name))} onClick={() => { onWrite({ own }); }}><Pencil className="h-3.5 w-3.5" /> {begun({ own }, t.decisions.editIt)}</Button> : null}
+        <Button size="sm" variant="ghost" aria-label={begun({ copy: decision }, t.decisions.copy(name))} onClick={() => { onWrite({ copy: decision }); }}><Copy className="h-3.5 w-3.5" /> {begun({ copy: decision }, t.decisions.copyIt)}</Button>
         <Button size="sm" variant="ghost" aria-label={t.decisions.export(name)} onClick={() => { exportDecision(decision); }}><Download className="h-3.5 w-3.5" /> {t.decisions.exportIt}</Button>
       </div>
     </li>
