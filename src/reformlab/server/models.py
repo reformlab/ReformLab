@@ -239,9 +239,18 @@ class GroupColumn(BaseModel):
     labels: dict[str, Text]  # the words for these values, when the recipe of the population gives them
 
 
+class NumberColumn(BaseModel):
+    """A column of a population that holds numbers: a targeted aid can depend on it."""
+
+    name: str
+    meaning: Text | None
+    unit: Text | None
+
+
 class GroupColumnsResponse(BaseModel):
     rows: int  # of the population
     columns: list[GroupColumn]
+    numbers: list[NumberColumn]
 
 
 class IndicatorResponse(BaseModel):

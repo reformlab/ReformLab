@@ -28,6 +28,7 @@ from reformlab.server.models import (
     GroupColumnsResponse,
     MemoryCheckRequest,
     MemoryCheckResponse,
+    NumberColumn,
     OptionCost,
     OptionItem,
     RunRequest,
@@ -471,8 +472,8 @@ def compare_options(body: RunRequest) -> list[OptionItem]:
 
 @router.get("/group-columns", response_model=GroupColumnsResponse)
 async def group_columns(population_id: str) -> GroupColumnsResponse:
-    """List the columns of a population that can group the results of a run."""
-    from reformlab.orchestrator.panel import kinds_of_household, meaning, values_of
+    """List the columns of a population that can group the results of a run, and those that hold numbers."""
+    from reformlab.orchestrator.panel import kinds_of_household, meaning, numbers_of, values_of
 
     found = get_population_library().find(population_id)
     population, words = _households(found.data_path), found.recipe.get("values", {})
@@ -483,7 +484,11 @@ async def group_columns(population_id: str) -> GroupColumnsResponse:
         )
         for shown, name in kinds_of_household(population).items()
     ]
-    return GroupColumnsResponse(rows=population.num_rows, columns=columns)
+    numbers = [
+        NumberColumn(name=name, meaning=about, unit=unit)
+        for name, (about, unit) in numbers_of(population).items()
+    ]
+    return GroupColumnsResponse(rows=population.num_rows, columns=columns, numbers=numbers)
 
 
 @router.post("/memory-check", response_model=MemoryCheckResponse)

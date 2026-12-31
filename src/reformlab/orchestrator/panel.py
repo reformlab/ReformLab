@@ -36,6 +36,7 @@ _NAMES_OF_THE_RUN = {
     "share_of_income", "unchanged", "effect", "sorted_by", "band", "from", "to", "share",
     *(one.collects for one in POLICIES.values() if one.collects),
     *(one.gives.column for one in POLICIES.values() if one.gives), *(f"paid_{type_}" for type_ in POLICIES),
+    *(count.column for one in POLICIES.values() for count in one.counts),
     *(given_by_law(type_) for type_ in POLICIES),
     *(name for names in AID_RECEIVED.values() for name in names),
 }  # fmt: skip
@@ -112,6 +113,24 @@ def kinds_of_household(population: pa.Table, taken: Collection[str] = ()) -> dic
             shown = f"population_{shown}"
         kept[shown] = name
     return kept
+
+
+def numbers_of(population: pa.Table) -> dict[str, tuple[Text | None, Text | None]]:
+    """Return the columns of a population that hold numbers, with their meaning and their unit when known.
+
+    A targeted aid can depend on each of them.
+    """
+    known = columns_by_name(population.column_names)
+    found: dict[str, tuple[Text | None, Text | None]] = {}
+    for name in population.column_names:
+        type_ = population[name].type
+        if name in ("household_id", WEIGHT_COLUMN) or not (
+            pa.types.is_floating(type_) or pa.types.is_integer(type_)
+        ):
+            continue
+        about = known.get(name)
+        found[name] = (about.label, about.unit) if about else (meaning(name), None)
+    return found
 
 
 def _quantities(population: pa.Table) -> set[str]:

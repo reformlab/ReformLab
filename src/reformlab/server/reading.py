@@ -33,9 +33,8 @@ from reformlab.server.routes.indicators import (
     read_choices,
     read_investment,
 )
-from reformlab.server.routes.views import show_view
+from reformlab.server.routes.views import checked_types, show_view
 from reformlab.templates.current_law import COMPARISON_POINT
-from reformlab.templates.household_policies import POLICIES
 from reformlab.templates.sensitivity import CENTRAL
 from reformlab.text import Refusal, Text
 
@@ -45,11 +44,15 @@ EVERYONE = "all"
 # The columns of ``Reading.rows`` that are amounts, with the ends of their ranges
 AID = ("aid_cost", "aid_windfall", "aid_withdrawn")
 _COUNTRY = ("revenue", "spending", "budget", *AID)  # not for one household
-_AMOUNTS = ("mean_income", "mean_effect", "mean_gain", "mean_loss", *_COUNTRY,
-            *(f"{what}_{type_}" for what in ("paid", "moved") for type_ in POLICIES))  # fmt: skip
-IN_EUR = {f"{name}{end}" for name in _AMOUNTS for end in ("", "_lowest", "_highest")}
+_AMOUNTS = ("mean_income", "mean_effect", "mean_gain", "mean_loss", *_COUNTRY)
 # Sentences of a run that say how it is computed. The other ones say what it leaves out
 _HOW_IT_IS_COMPUTED = {"emission_factors_source", "household_weights", "income_concept", "tenths"}
+
+
+def in_eur(column: str) -> bool:
+    """Say whether a column of ``Reading.rows`` is an amount: the others count households, or name the row."""
+    name = column.removesuffix("_lowest").removesuffix("_highest")
+    return name in _AMOUNTS or name.startswith(("paid_", "moved_"))
 
 
 @dataclass(frozen=True)
@@ -64,7 +67,8 @@ class Reading:
     rows: list[Answer]
     variants: list[Answer]  # one row for each year and value of the inputs, none without a range
     limits: list[str]
-    payments: Mapping[str, str]  # what each type of policy pays to households: its column, and its name
+    payments: Mapping[str, str]  # what each policy pays to households: its column, and its name
+    counts: Mapping[str, str]  # who a targeted aid concerns, in the same way
     moved: Mapping[str, str]  # what new choices change in the law that no policy replaces, in the same way
 
     def shown(self, year: int) -> tuple[Answer, dict[str, Answer]]:
@@ -85,6 +89,7 @@ class Reading:
     def _figures(self, row: Answer) -> Answer:
         unit = self.about["unit"]
         income, count = row["mean_income"], row[unit]
+        concerned = {name: _rounded(row[column]) for column, name in self.counts.items()}
         return {
             unit: count,
             "mean_income": _rounded(income),
@@ -95,6 +100,7 @@ class Reading:
             "mean_gain": _figure(row, "mean_gain"),
             "mean_loss": _figure(row, "mean_loss"),
             **({"entitled": _figure(row, "entitled")} if "entitled" in row else {}),
+            **({"concerned": concerned} if concerned else {}),
         }
 
 
@@ -127,9 +133,9 @@ def read(run_id: str, group_by: Sequence[str]) -> Reading:
     limits += [] if by_tenth else english(asked.warnings)
     unit = f"{effects.metadata['unit']}s"
     rows = [{"group": row["group"], "year": row["year"], unit: row.pop("households")} | row for row in rows]
-    payments, moved = (
-        {amount["column"]: english(amount["name"]) for amount in effects.metadata[key]}
-        for key in ("payments", "moved")
+    payments, moved, counts = (
+        {column["column"]: english(column["name"]) for column in effects.metadata[key]}
+        for key in ("payments", "moved", "counts")
     )
     for row in rows if variants else ():
         columns = {name: name for name in ("revenue", "spending", "budget", *payments)}
@@ -167,9 +173,8 @@ def read(run_id: str, group_by: Sequence[str]) -> Reading:
             "very policies to cost."
         )
     manifest = result_of(run_id, cache, store).manifest
-    types = {policy["policy_type"] for policy in metadata.policies}
-    limits += _limits(manifest, recipe_of(metadata.population_id), types)
-    return Reading(run_id, about, rows, variants, limits, payments, moved)
+    limits += _limits(manifest, recipe_of(metadata.population_id), checked_types(metadata))
+    return Reading(run_id, about, rows, variants, limits, payments, counts, moved)
 
 
 def _limits(manifest: RunManifest, recipe: Answer, types: set[str]) -> list[str]:

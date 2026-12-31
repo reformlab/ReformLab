@@ -42,6 +42,7 @@ from reformlab.investment import (
     reader,
     values_of,
 )
+from reformlab.rules import reader as rules
 from reformlab.server.dependencies import (
     get_population_library,
     get_result_cache,
@@ -61,7 +62,6 @@ from reformlab.server.reading import (
     AID,
     DECILE,
     EVERYONE,
-    IN_EUR,
     Answer,
     Reading,
     aid,
@@ -69,6 +69,7 @@ from reformlab.server.reading import (
     choices,
     english,
     equipment,
+    in_eur,
     read,
     received,
     recipe_of,
@@ -121,6 +122,9 @@ mcp = _Server(
         "give replace that law. A figure is [result, lowest, highest]: always give this range with the "
         "result. A single number has no range. Say the `limits` once in your answer. The results are orders "
         "of magnitude, not a forecast. Never fill a gap with a figure of your own: say what is missing.\n"
+        "Any aid that households receive each year, or any levy that they pay, is the policy transfer: who, "
+        "how much and how many claim it, from any column of the population. Without a public source, say "
+        "that the amounts are assumptions.\n"
         "An aid for something that households buy is the policy purchase_aid: it changes a value of a "
         "decision, such as solar_panels. describe_decision shows how to write another decision.\n"
         "`unit` says what a population counts: households, or tax_households, the persons on one tax "
@@ -140,7 +144,8 @@ class Policy(BaseModel):
     parameters: dict[str, Any] = Field(
         {},
         description="Values by name. The others stay as in the example, or as in the law for a reform. "
-        "`changes.first_rate` is one value inside `changes`. `rate_schedule` can be one number for all years",
+        "`changes.first_rate` is one value inside `changes`, `values.claims` one of the `values` of a "
+        "targeted aid. `rate_schedule` can be one number for all years",
     )
 
 
@@ -172,9 +177,11 @@ async def list_policies_and_populations() -> Answer:
 
     A policy says what its parameters mean, their units and possible values, and gives examples to start
     from. `changes` lists the values that a reform can change by name, with the one of the law (`in_force`).
-    A population says whom it describes, and the columns that can group its results (`group_by`). `decisions`
-    are what its households can decide. `can_change` lists what a `purchase_aid` can change in a decision,
-    with its value today. `decision_examples` can be used with a population that has the columns they read.
+    A population says whom it describes, the columns that can group its results (`group_by`), and those that
+    hold `numbers`. A targeted aid (`transfer`) can depend on all of them: `format_of_rules` says how to write
+    its conditions and amounts. `decisions` are what its households can decide. `can_change` lists what a
+    `purchase_aid` can change in a decision, with its value today. `decision_examples` can be used with a
+    population that has the columns they read.
     """
     policies: dict[str, Answer] = {}
     for item in (await list_templates())["templates"]:
@@ -191,6 +198,7 @@ async def list_policies_and_populations() -> Answer:
     library = get_population_library()
     return {
         "policies": policies,
+        "format_of_rules": inspect.getdoc(rules),
         "law_in_force": {**law["value"]["laws"], "source": law["source"]},
         "populations": [await _population(item) for item in list_populations(library)["populations"]],
         "decision_examples": _decisions([read_decision(load_example(name)) for name in list_examples()]),
@@ -217,12 +225,16 @@ async def _population(item: PopulationLibraryItem) -> Answer:
     if item.problem:
         return about
     folder = get_population_library().find(item.id).data_path.parent
+    columns = await group_columns(item.id)
     return about | {
         f"{item.unit}s": item.households,
         "checks_passed": f"{item.checks_passed} of {item.checks_total}",
         "group_by": {
-            column.name: {"about": column.meaning, "values": column.values}
-            for column in (await group_columns(item.id)).columns
+            column.name: {"about": column.meaning, "values": column.values} for column in columns.columns
+        },
+        "numbers": {
+            column.name: ", ".join(word.en for word in (column.meaning, column.unit) if word)
+            for column in columns.numbers
         },
         "has_range": (folder / SENSITIVITY_FILE).exists(),
         "decisions": _decisions(load_decisions(folder)),
@@ -236,14 +248,15 @@ async def describe_decision(
 ) -> Answer:
     """Give a decision in full, and the format of all decisions: to write another one for `simulate`.
 
-    Every number has a unit and a source. When there is no source, say that it is an assumption.
+    `format_of_rules` says how its numbers and its conditions are written. Every number has a unit and a
+    source. When there is no source, say that it is an assumption.
     """
     known = {}
     if population:
         folder = get_population_library().find(population).data_path.parent
         known = {one.id: dict(one.written) for one in load_decisions(folder)}
     written = known.get(decision) or load_example(decision)
-    return {"format": inspect.getdoc(reader), "decision": written}
+    return {"format": inspect.getdoc(reader), "format_of_rules": inspect.getdoc(rules), "decision": written}
 
 
 @_tool("Simulate policies", reads=False)
@@ -267,7 +280,7 @@ async def simulate(
             description="Values to try, in every combination. A key is `name.parameter`, with the names of "
             "`parameters`, or `name` alone with [true, false], to try with and without it beside another "
             "policy. Example: {'tax.rate_schedule': [60, 80], 'cut.changes.first_rate': [0.1, 0.11], "
-            "'aid.changes.small_aid': [0, 1000]}"
+            "'aid.changes.small_aid': [0, 1000], 'heat.amount': [100, 200]}"
         ),
     ] = {},  # noqa: B006
     title: Annotated[str, Field(description="What is tried, for the list of runs on screen")] = "Assistant",
@@ -302,7 +315,8 @@ async def simulate(
     back and of the taxes that the policies replace. `mean_effect` and `effects`: what a household, or a tax
     household, gains (+) or loses (-) in a year, in EUR, on average and by group. `winners_pct` and
     `losers_pct`: those who gain and those who lose more than one cent a year, in %. `entitled`: households
-    that have a right to an energy voucher. A figure is [result, lowest, highest]. `official_cost`: what the
+    that have a right to an energy voucher. `concerned`: those who meet the conditions of each targeted aid or
+    levy, and those who claim or pay it. A figure is [result, lowest, highest]. `official_cost`: what the
     State expected this very policy to cost.
 
     When households decide: `equipment` is what they own on 1 January, such as electric cars, in %, and the
@@ -373,7 +387,7 @@ async def simulate(
         else:
             everyone, groups = run.shown(last)
             told = ("budget", *AID, "mean_effect", "winners_pct", "losers_pct")
-            row = {key: everyone[key] for key in (*told, "entitled") if key in everyone}
+            row = {key: everyone[key] for key in (*told, "entitled", "concerned") if key in everyone}
             row["effects"] = {
                 name: group["mean_effect"]
                 for name, group in groups.items()
@@ -418,7 +432,8 @@ async def read_run(
     that comes from a law that no policy replaces: homes that leave gas pay less of the tax in force. Other
     amounts are in EUR a year for one household, or tax household.
     Winners and losers are those who gain or lose more than one cent a year. `entitled`: those who have a
-    right to an energy voucher. A figure is [result, lowest, highest].
+    right to an energy voucher. `concerned`: those who meet the conditions of a targeted aid, and those who
+    claim it. A figure is [result, lowest, highest].
 
     When households decide, `equipment`, `choices`, `aid` and the amounts named `aid_…` say the same as
     in simulate. `aid_received` says who receives the aid: for each payer and group, the amount and the
@@ -574,7 +589,7 @@ def _write_table(path: Path, rows: list[Answer]) -> None:
     with path.open("x", newline="", encoding="utf-8") as file:
         columns = dict.fromkeys(name for row in rows for name in row)
         writer = csv.DictWriter(file, columns)
-        writer.writerow({name: f"{name}_eur" if name in IN_EUR else name for name in columns})
+        writer.writerow({name: f"{name}_eur" if in_eur(name) else name for name in columns})
         writer.writerows(rows)
 
 
