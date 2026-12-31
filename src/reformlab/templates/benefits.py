@@ -157,7 +157,8 @@ def _parameters() -> Iterator[LawParameter]:
             group = LINES["income_tax"].label
             yield replace(of_the_tax[one["path"]], group=group, in_force=value, source=source)
         elif "name" in one:
-            lowest, highest = sorted((0, 10 * value))
+            # OpenFisca divides by the highest rents counted: their lines give a lowest value above zero
+            lowest, highest = sorted((one.get("lowest", 0), 10 * value))
             unit = _UNITS[one["unit"]]
             if unit is SHARE and value > 0:
                 highest = max(1, highest)

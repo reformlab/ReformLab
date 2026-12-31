@@ -106,16 +106,19 @@ def test_what_can_be_changed_has_its_value_its_text_and_both_languages() -> None
 
 
 @pytest.mark.parametrize(
-    "changes",
+    ("changes", "message"),
     [
-        {"allowances_1st_ceiling": 120_000},  # OpenFisca would pay the full amount and a quarter of it
-        {"bonus_individual_from": 138},  # it would divide by zero
-        {"housing_rent_no_aid_zone_2": 2},
-        {"housing_rent_middle_from": 0.9},
+        # OpenFisca would pay the full amount and a quarter of it
+        ({"allowances_1st_ceiling": 120_000}, "Two limits are in the wrong order"),
+        # and here, divide by zero
+        ({"bonus_individual_from": 138}, "Two limits are in the wrong order"),
+        ({"housing_rent_no_aid_zone_2": 2}, "Two limits are in the wrong order"),
+        ({"housing_rent_middle_from": 0.9}, "Two limits are in the wrong order"),
+        ({"housing_rent_zone_2_alone": 0}, "0 is out of bounds"),
     ],
 )
-def test_two_limits_in_the_wrong_order_are_refused(changes: dict[str, float]) -> None:
-    with pytest.raises(PolicyError, match="Two limits are in the wrong order"):
+def test_a_value_that_would_give_a_false_amount_is_refused(changes: dict[str, float], message: str) -> None:
+    with pytest.raises(PolicyError, match=message):
         compare(None, [Family()], changes)
     assert new_values({"allowances_1st_ceiling": 120_000, "allowances_2nd_ceiling": 130_000})
 
