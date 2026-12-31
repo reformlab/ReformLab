@@ -152,6 +152,8 @@ export const mapped = (value: Numbers, change: (number: number | null, key: stri
   return Object.fromEntries(Object.entries(value).map(([key, number]) => [key, change(number, key)]));
 };
 
+const isByGroup = (value: Numbers): value is Record<string, number | null> => value !== null && typeof value === "object" && !Array.isArray(value);
+
 const numbersIn = (value: Numbers): (number | null)[] =>
   (value !== null && typeof value === "object" ? Object.values(value) : [value]);
 
@@ -189,9 +191,9 @@ export function amountText(parameter: InvestmentParameter, { value, by, percent_
   return whole ? t.decisions.shareOf(written, say(whole.label)) : written;
 }
 
-/** The words for the groups of an amount: those of a column of the populations, or of the decision. */
+/** The words for the groups of an amount: those of the column in the populations, then those of the decision, which can fill it with others. */
 export const wordsBy = (by: string | undefined, decision: Decision | undefined): Decision["words"] =>
-  decision?.columns[by ?? ""] ?? decision?.words ?? {};
+  ({ ...decision?.words, ...decision?.columns[by ?? ""] });
 
 /**
  * Whether these changes give an amount by groups that this population does not have. Those that the decision makes are
@@ -206,14 +208,23 @@ export function hasOtherGroups(parameter: InvestmentParameter, changes: AidChang
 
 export const wordOf = (name: string, words: Decision["words"]): string => (name in words ? say(words[name]) : name);
 
-/** "Aide pour 3 kWc : 1 000 € au lieu de 0 €", for each value that an aid changes. */
+/**
+ * "Aide pour 3 kWc : 1 000 € au lieu de 0 €", for each value that an aid changes. When today's value has the same groups,
+ * only those that change are said, each beside its own change: "revenus modestes : 4 000 € au lieu de 0 €".
+ */
 export function aidText(policy: Policy, decision: Decision | undefined): string[] {
   const changes = (policy.parameters.changes ?? {}) as AidChanges;
-  return (decision?.parameters ?? []).filter(({ name }) => name in changes).map((parameter) => t.policies.changed(
-    say(parameter.label),
-    amountText(parameter, amountIn(parameter, changes), decision!),
-    amountText(parameter, amountIn(parameter, {}), decision!),
-  ));
+  return (decision?.parameters ?? []).filter(({ name }) => name in changes).map((parameter) => {
+    const [given, today] = [amountIn(parameter, changes), amountIn(parameter, {})];
+    const changed = (label: string, now: Numbers, before: Numbers) => t.policies.changed(
+      label, amountText(parameter, { ...given, value: now }, decision!), amountText(parameter, { ...today, value: before }, decision!),
+    );
+    const [now, before] = [given.value, today.value];
+    if (given.by !== today.by || !isByGroup(now) || !isByGroup(before)) return changed(say(parameter.label), now, before);
+    const other = Object.keys(now).filter((group) => now[group] !== before[group] || given.percent_of !== today.percent_of);
+    const groups = other.map((group) => changed(wordOf(group, wordsBy(given.by, decision)), now[group], before[group]));
+    return `${say(parameter.label)}${t.colon}${groups.join(" · ")}`;
+  });
 }
 
 /** Whether what an aid changes is too long for a title: more than one number, that no range sums up. */

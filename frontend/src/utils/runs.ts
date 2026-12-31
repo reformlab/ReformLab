@@ -22,8 +22,9 @@ export const runTitle = (run: ResultListItem): string =>
 
 /** What a run computed, when its title does not already say it. */
 export const underTitle = (run: ResultListItem, templates: Template[]): string | null => {
-  const computed = computedText(run, templates);
-  return computed && !runTitle(run).startsWith(computed) ? computed : null;
+  const [title, computed] = [runTitle(run), computedText(run, templates)];
+  if (!computed || title.startsWith(computed)) return null;
+  return computed.startsWith(`${title} · `) ? computed.slice(title.length + 3) : computed;
 };
 
 export const yearsText = (first: number | null, last: number | null): string => (first === last ? String(first ?? "") : `${first}–${last}`);
