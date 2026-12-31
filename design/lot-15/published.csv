@@ -1,0 +1,202 @@
+benefit,date,scheme,group,homes_thousand,eur_million,file,lines,columns
+housing,2019,all schemes,APL: Aide personnalisée au logement (APL),,7567.9,dep_tr_nat,1037,dep_ts_regimes_metro
+housing,2019,all schemes,APL: Aide personnalisée au logement (APL),2893.7,,ben_tr_nat,98,ben_ts_regimes_metro
+housing,2019,all schemes,ALF: Allocation logement familiale (ALF),,3509.8,dep_tr_nat,46,dep_ts_regimes_metro
+housing,2019,all schemes,ALF: Allocation logement familiale (ALF),1051.1,,ben_tr_nat,97,ben_ts_regimes_metro
+housing,2019,all schemes,ALS: Allocation logement sociale (ALS),,4810.2,dep_tr_nat,51,dep_ts_regimes_metro
+housing,2019,all schemes,ALS: Allocation logement sociale (ALS),2107.8,,ben_tr_nat,499,ben_ts_regimes_metro
+housing,2019,all schemes,all three: Total prestation logement,,15915.7,dep_tr_nat,45,dep_ts_regimes_metro
+housing,2019,all schemes,all three: Total logement,6052.6,,ben_tr_nat,294,ben_ts_regimes_metro
+housing,2019,all schemes,APL in a residence (foyer): Aide personnalisée au logement (APL) Foyer,,755.3,dep_tr_nat,1040,dep_ts_regimes_metro
+housing,2019,all schemes,ALS of tenants who study: Allocation logement sociale (ALS) Location étudiant,,1224.0,dep_tr_nat,1041,dep_ts_regimes_metro
+rsa,2019,all schemes,"with the Christmas bonus: Revenu solidarité active (RSA versé yc prime, créances, indus)",,10364.3,dep_tr_nat,1047,dep_ts_regimes_metro
+rsa,2019,all schemes,with the Christmas bonus: Revenu de solidarité active - droit commun (RSA),1695.2,,ben_tr_nat,101,ben_ts_regimes_metro
+rsa,2019,all schemes,Christmas bonus alone: Prime exceptionnelle décembre RSA (Etat),,369.8,dep_tr_nat,61,dep_ts_regimes_metro
+rsa,2019,all schemes,single parent supplement: RSA socle majoré  (hors RSA Jeunes),,1352.9,dep_tr_nat,1049,dep_ts_regimes_metro
+rsa,2019,all schemes,single parent supplement: Dont RSA avec majoration isolement,196.7,,ben_tr_nat,299,ben_ts_regimes_metro
+ppa,2019,all schemes,all: Prime d'activité,,9401.3,dep_tr_nat,465,dep_ts_regimes_metro
+ppa,2019,all schemes,all: Prime d'activité,4178.3,,ben_tr_nat,504,ben_ts_regimes_metro
+ppa,2019,all schemes,single parent supplement: Prime d'activité majorée,203.0,,ben_tr_nat,106,ben_ts_regimes_metro
+housing,2019-12,CAF,Accession / Zone 1,34.9,6.51,al_s_type_log_zonegeo_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Accession / Zone 2 et 9 (DOM),84.0,13.01,al_s_type_log_zonegeo_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Accession / Zone 3,183.3,25.8,al_s_type_log_zonegeo_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Foyers / Inconnu,0.0,,al_s_type_log_zonegeo_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Foyers / Zone 1,72.7,16.51,al_s_type_log_zonegeo_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Foyers / Zone 2 et 9 (DOM),173.4,33.46,al_s_type_log_zonegeo_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Foyers / Zone 3,190.4,34.41,al_s_type_log_zonegeo_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Inconnu / Inconnu,1.8,0.44,al_s_type_log_zonegeo_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Inconnu / Zone 1,0.0,,al_s_type_log_zonegeo_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Inconnu / Zone 2 et 9 (DOM),0.0,,al_s_type_log_zonegeo_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Inconnu / Zone 3,0.0,,al_s_type_log_zonegeo_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Location / Zone 1,931.8,224.94,al_s_type_log_zonegeo_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Location / Zone 2 et 9 (DOM),2593.0,570.33,al_s_type_log_zonegeo_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Location / Zone 3,1877.8,410.18,al_s_type_log_zonegeo_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Accession / Apprenti,0.1,0.02,al_s_statuetu_type_log_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Accession / Etudiant boursier,0.0,,al_s_statuetu_type_log_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Accession / Etudiant non boursier,0.2,0.04,al_s_statuetu_type_log_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Accession / Etudiant salarié,0.1,0.01,al_s_statuetu_type_log_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Accession / Pas étudiant,301.8,45.26,al_s_statuetu_type_log_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Foyers / Apprenti,9.4,2.85,al_s_statuetu_type_log_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Foyers / Etudiant boursier,27.3,3.66,al_s_statuetu_type_log_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Foyers / Etudiant non boursier,28.8,3.28,al_s_statuetu_type_log_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Foyers / Etudiant salarié,5.0,0.93,al_s_statuetu_type_log_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Foyers / Pas étudiant,366.0,73.67,al_s_statuetu_type_log_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Inconnu / Apprenti,0.0,0.01,al_s_statuetu_type_log_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Inconnu / Etudiant boursier,0.1,0.02,al_s_statuetu_type_log_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Inconnu / Etudiant non boursier,0.2,0.03,al_s_statuetu_type_log_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Inconnu / Etudiant salarié,0.0,0.01,al_s_statuetu_type_log_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Inconnu / Pas étudiant,1.5,0.39,al_s_statuetu_type_log_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Location / Apprenti,75.4,17.74,al_s_statuetu_type_log_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Location / Etudiant boursier,232.7,46.2,al_s_statuetu_type_log_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Location / Etudiant non boursier,494.1,78.62,al_s_statuetu_type_log_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Location / Etudiant salarié,49.3,11.45,al_s_statuetu_type_log_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Location / Pas étudiant,4551.0,1051.43,al_s_statuetu_type_log_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Parc privé,3645.2,787.46,al_s_type_parc_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Parc public,2497.8,548.15,al_s_type_parc_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Couple avec 1 enfant à charge,248.0,55.92,s_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Couple avec 2 enfants à charge,338.9,79.29,s_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Couple avec 3 enfants ou plus à charge,475.3,138.41,s_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Couple sans enfant à charge,387.7,82.43,s_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Seul avec 1 enfant à charge,599.9,146.82,s_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Seul avec 2 enfants à charge,402.9,115.84,s_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Seul avec 3 enfants ou plus à charge,229.7,88.9,s_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Seul sans enfant à charge,3460.6,628.01,s_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,65 ans ou plus,787.4,114.45,s_age_5_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Age indéterminé,6.3,1.11,s_age_5_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Entre 20 et 24 ans,962.3,194.82,s_age_5_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Entre 25 et 29 ans,577.6,130.01,s_age_5_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Entre 30 et 34 ans,574.5,144.03,s_age_5_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Entre 35 et 39 ans,621.7,159.91,s_age_5_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Entre 40 et 44 ans,575.0,144.88,s_age_5_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Entre 45 et 49 ans,562.9,133.39,s_age_5_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Entre 50 et 54 ans,471.6,107.08,s_age_5_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Entre 55 et 59 ans,390.9,84.92,s_age_5_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Entre 60 et 64 ans,331.8,68.42,s_age_5_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+housing,2019-12,CAF,Moins de 20 ans,281.1,52.58,s_age_5_dep,"2019-12, metropolitan","Nombre foyers NDURAL, Montant total NDURAL"
+rsa,2019-12,CAF,Inconnu / Inconnu,0.0,,rsa_s_type_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,RSA majoré / Inconnu,0.0,,rsa_s_type_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,RSA majoré / Seul avec 1 enfant à charge,70.0,40.76,rsa_s_type_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,RSA majoré / Seul avec 2 enfants à charge,55.6,32.4,rsa_s_type_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,RSA majoré / Seul avec 3 enfants ou plus à charge,55.5,33.06,rsa_s_type_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,RSA majoré / Seul sans enfant à charge,15.0,9.01,rsa_s_type_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,RSA non majoré / Couple avec 1 enfant à charge,47.7,28.8,rsa_s_type_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,RSA non majoré / Couple avec 2 enfants à charge,55.2,34.6,rsa_s_type_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,RSA non majoré / Couple avec 3 enfants ou plus à charge,74.2,48.09,rsa_s_type_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,RSA non majoré / Couple sans enfant à charge,45.3,24.53,rsa_s_type_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,RSA non majoré / Inconnu,0.0,0.02,rsa_s_type_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,RSA non majoré / Seul avec 1 enfant à charge,166.7,87.32,rsa_s_type_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,RSA non majoré / Seul avec 2 enfants à charge,101.7,51.17,rsa_s_type_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,RSA non majoré / Seul avec 3 enfants ou plus à charge,75.7,32.87,rsa_s_type_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,RSA non majoré / Seul sans enfant à charge,917.9,418.05,rsa_s_type_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,65 ans ou plus,22.3,9.17,s_age_5_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,Age indéterminé,0.4,0.18,s_age_5_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,Entre 20 et 24 ans,63.6,37.47,s_age_5_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,Entre 25 et 29 ans,300.1,150.18,s_age_5_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,Entre 30 et 34 ans,270.5,136.42,s_age_5_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,Entre 35 et 39 ans,232.4,116.57,s_age_5_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,Entre 40 et 44 ans,189.2,95.6,s_age_5_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,Entre 45 et 49 ans,183.9,92.66,s_age_5_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,Entre 50 et 54 ans,165.2,81.93,s_age_5_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,Entre 55 et 59 ans,138.8,66.41,s_age_5_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,Entre 60 et 64 ans,102.8,47.07,s_age_5_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,Moins de 20 ans,11.2,7.02,s_age_5_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,0 euro,1066.7,,rsa_s_revtrim_200_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,1400 euros ou plus,186.5,,rsa_s_revtrim_200_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,Entre 0 et 199 euros,67.1,,rsa_s_revtrim_200_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,Entre 1000 et 1199 euros,49.3,,rsa_s_revtrim_200_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,Entre 1200 et 1399 euros,48.8,,rsa_s_revtrim_200_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,Entre 200 et 399 euros,78.3,,rsa_s_revtrim_200_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,Entre 400 et 599 euros,64.4,,rsa_s_revtrim_200_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,Entre 600 et 799 euros,63.4,,rsa_s_revtrim_200_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,Entre 800 et 999 euros,56.1,,rsa_s_revtrim_200_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,800 € ou plus,102.5,,rsa_s_type_mtt_200_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,Entre 200 et 399 €,187.9,,rsa_s_type_mtt_200_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,Entre 400 et 599 €,949.8,,rsa_s_type_mtt_200_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,Entre 600 et 799 €,288.7,,rsa_s_type_mtt_200_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+rsa,2019-12,CAF,Moins de 200 €,151.7,,rsa_s_type_mtt_200_dep,"2019-12, metropolitan","Nombre foyers RSA, Montant total RSA"
+ppa,2019-12,CAF,PA majoré / Couple avec 2 enfants à charge,0.0,,ppa_s_type_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers PPA, Montant total PPA"
+ppa,2019-12,CAF,PA majoré / Inconnu,2.5,0.7,ppa_s_type_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers PPA, Montant total PPA"
+ppa,2019-12,CAF,PA majoré / Seul avec 1 enfant à charge,92.5,27.39,ppa_s_type_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers PPA, Montant total PPA"
+ppa,2019-12,CAF,PA majoré / Seul avec 2 enfants à charge,66.7,22.38,ppa_s_type_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers PPA, Montant total PPA"
+ppa,2019-12,CAF,PA majoré / Seul avec 3 enfants ou plus à charge,29.7,8.46,ppa_s_type_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers PPA, Montant total PPA"
+ppa,2019-12,CAF,PA majoré / Seul sans enfant à charge,16.2,4.11,ppa_s_type_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers PPA, Montant total PPA"
+ppa,2019-12,CAF,PA non majoré / Couple avec 1 enfant à charge,278.6,60.18,ppa_s_type_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers PPA, Montant total PPA"
+ppa,2019-12,CAF,PA non majoré / Couple avec 2 enfants à charge,315.1,72.27,ppa_s_type_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers PPA, Montant total PPA"
+ppa,2019-12,CAF,PA non majoré / Couple avec 3 enfants ou plus à charge,230.9,55.47,ppa_s_type_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers PPA, Montant total PPA"
+ppa,2019-12,CAF,PA non majoré / Couple sans enfant à charge,273.0,48.89,ppa_s_type_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers PPA, Montant total PPA"
+ppa,2019-12,CAF,PA non majoré / Inconnu,39.9,5.92,ppa_s_type_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers PPA, Montant total PPA"
+ppa,2019-12,CAF,PA non majoré / Seul avec 1 enfant à charge,387.9,92.93,ppa_s_type_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers PPA, Montant total PPA"
+ppa,2019-12,CAF,PA non majoré / Seul avec 2 enfants à charge,198.2,44.37,ppa_s_type_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers PPA, Montant total PPA"
+ppa,2019-12,CAF,PA non majoré / Seul avec 3 enfants ou plus à charge,49.2,9.18,ppa_s_type_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers PPA, Montant total PPA"
+ppa,2019-12,CAF,PA non majoré / Seul sans enfant à charge,2220.1,319.9,ppa_s_type_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers PPA, Montant total PPA"
+ppa,2019-12,CAF,65 ans ou plus,13.0,2.4,s_age_5_dep,"2019-12, metropolitan","Nombre foyers PPA, Montant total PPA"
+ppa,2019-12,CAF,Age indéterminé,0.4,0.08,s_age_5_dep,"2019-12, metropolitan","Nombre foyers PPA, Montant total PPA"
+ppa,2019-12,CAF,Entre 20 et 24 ans,686.2,106.29,s_age_5_dep,"2019-12, metropolitan","Nombre foyers PPA, Montant total PPA"
+ppa,2019-12,CAF,Entre 25 et 29 ans,719.8,114.7,s_age_5_dep,"2019-12, metropolitan","Nombre foyers PPA, Montant total PPA"
+ppa,2019-12,CAF,Entre 30 et 34 ans,576.2,106.76,s_age_5_dep,"2019-12, metropolitan","Nombre foyers PPA, Montant total PPA"
+ppa,2019-12,CAF,Entre 35 et 39 ans,510.0,102.18,s_age_5_dep,"2019-12, metropolitan","Nombre foyers PPA, Montant total PPA"
+ppa,2019-12,CAF,Entre 40 et 44 ans,436.7,90.67,s_age_5_dep,"2019-12, metropolitan","Nombre foyers PPA, Montant total PPA"
+ppa,2019-12,CAF,Entre 45 et 49 ans,453.6,94.82,s_age_5_dep,"2019-12, metropolitan","Nombre foyers PPA, Montant total PPA"
+ppa,2019-12,CAF,Entre 50 et 54 ans,381.5,76.43,s_age_5_dep,"2019-12, metropolitan","Nombre foyers PPA, Montant total PPA"
+ppa,2019-12,CAF,Entre 55 et 59 ans,269.0,50.28,s_age_5_dep,"2019-12, metropolitan","Nombre foyers PPA, Montant total PPA"
+ppa,2019-12,CAF,Entre 60 et 64 ans,103.9,19.02,s_age_5_dep,"2019-12, metropolitan","Nombre foyers PPA, Montant total PPA"
+ppa,2019-12,CAF,Moins de 20 ans,50.2,8.52,s_age_5_dep,"2019-12, metropolitan","Nombre foyers PPA, Montant total PPA"
+ppa,2019-12,CAF,400 € ou plus,265.7,,ppa_s_type_mtt_200_dep,"2019-12, metropolitan","Nombre foyers PPA, Montant total PPA"
+ppa,2019-12,CAF,Entre 200 et 399 €,1284.5,,ppa_s_type_mtt_200_dep,"2019-12, metropolitan","Nombre foyers PPA, Montant total PPA"
+ppa,2019-12,CAF,Moins de 200 €,2650.3,,ppa_s_type_mtt_200_dep,"2019-12, metropolitan","Nombre foyers PPA, Montant total PPA"
+rsa or ppa,2019-12,CAF,PA seule,3826.7,,rsa_ppa_s_agg_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers RSA_PPA, Montant total RSA_PPA"
+rsa or ppa,2019-12,CAF,RSA et PA,373.9,,rsa_ppa_s_agg_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers RSA_PPA, Montant total RSA_PPA"
+rsa or ppa,2019-12,CAF,RSA seul,1306.7,,rsa_ppa_s_agg_sitfam_d_dep,"2019-12, metropolitan","Nombre foyers RSA_PPA, Montant total RSA_PPA"
+rsa,"2018, mean of quarters",DREES estimate,entitled,1760,2310,"Les Dossiers de la DREES n° 92, February 2022","table 8, line 1",
+rsa,"2018, mean of quarters",DREES estimate,do not ask,600,750,"Les Dossiers de la DREES n° 92, February 2022","table 8, line 5",
+rsa,"2018, mean of quarters",DREES estimate,"entitled, woman alone",339,,"Les Dossiers de la DREES n° 92, February 2022","table 11, column 2",
+rsa,"2018, mean of quarters",DREES estimate,"entitled, man alone",591,,"Les Dossiers de la DREES n° 92, February 2022","table 11, column 2",
+rsa,"2018, mean of quarters",DREES estimate,"entitled, woman with children",465,,"Les Dossiers de la DREES n° 92, February 2022","table 11, column 2",
+rsa,"2018, mean of quarters",DREES estimate,"entitled, man with children",50,,"Les Dossiers de la DREES n° 92, February 2022","table 11, column 2",
+rsa,"2018, mean of quarters",DREES estimate,"entitled, couple",81,,"Les Dossiers de la DREES n° 92, February 2022","table 11, column 2",
+rsa,"2018, mean of quarters",DREES estimate,"entitled, couple with children",235,,"Les Dossiers de la DREES n° 92, February 2022","table 11, column 2",
+rsa,"2018, mean of quarters",DREES estimate,"entitled, owner",259,,"Les Dossiers de la DREES n° 92, February 2022","table 11, column 2",
+rsa,"2018, mean of quarters",DREES estimate,"entitled, tenant, HLM",559,,"Les Dossiers de la DREES n° 92, February 2022","table 11, column 2",
+rsa,"2018, mean of quarters",DREES estimate,"entitled, tenant, private",616,,"Les Dossiers de la DREES n° 92, February 2022","table 11, column 2",
+rsa,"2018, mean of quarters",DREES estimate,"entitled, housed for free",328,,"Les Dossiers de la DREES n° 92, February 2022","table 11, column 2",
+rsa,"2018, mean of quarters",DREES estimate,"entitled, under 25",34,,"Les Dossiers de la DREES n° 92, February 2022","table 11, column 2",
+rsa,"2018, mean of quarters",DREES estimate,"entitled, 25 to 29",320,,"Les Dossiers de la DREES n° 92, February 2022","table 11, column 2",
+rsa,"2018, mean of quarters",DREES estimate,"entitled, 30 to 39",448,,"Les Dossiers de la DREES n° 92, February 2022","table 11, column 2",
+rsa,"2018, mean of quarters",DREES estimate,"entitled, 40 to 49",431,,"Les Dossiers de la DREES n° 92, February 2022","table 11, column 2",
+rsa,"2018, mean of quarters",DREES estimate,"entitled, 50 to 59",389,,"Les Dossiers de la DREES n° 92, February 2022","table 11, column 2",
+rsa,"2018, mean of quarters",DREES estimate,"entitled, 60 to 64",140,,"Les Dossiers de la DREES n° 92, February 2022","table 11, column 2",
+rsa,"2018, mean of quarters",DREES estimate,"entitled, employee",315,,"Les Dossiers de la DREES n° 92, February 2022","table 11, column 2",
+rsa,"2018, mean of quarters",DREES estimate,"entitled, self-employed",126,,"Les Dossiers de la DREES n° 92, February 2022","table 11, column 2",
+rsa,"2018, mean of quarters",DREES estimate,"entitled, unemployed, with benefit",165,,"Les Dossiers de la DREES n° 92, February 2022","table 11, column 2",
+rsa,"2018, mean of quarters",DREES estimate,"entitled, unemployed, without",657,,"Les Dossiers de la DREES n° 92, February 2022","table 11, column 2",
+rsa,"2018, mean of quarters",DREES estimate,"entitled, inactive",340,,"Les Dossiers de la DREES n° 92, February 2022","table 11, column 2",
+rsa,"2018, mean of quarters",DREES estimate,"entitled, work and unemployment",159,,"Les Dossiers de la DREES n° 92, February 2022","table 11, column 2",
+rsa,"2018, mean of quarters",DREES estimate,"entitled, under 150 EUR per unit",329,,"Les Dossiers de la DREES n° 92, February 2022","table 11, column 2",
+rsa,"2018, mean of quarters",DREES estimate,"entitled, 150 to 299 EUR",361,,"Les Dossiers de la DREES n° 92, February 2022","table 11, column 2",
+rsa,"2018, mean of quarters",DREES estimate,"entitled, 300 to 449 EUR",367,,"Les Dossiers de la DREES n° 92, February 2022","table 11, column 2",
+rsa,"2018, mean of quarters",DREES estimate,"entitled, over 449 EUR",704,,"Les Dossiers de la DREES n° 92, February 2022","table 11, column 2",
+rsa,"2018, mean of quarters",DREES estimate,"entitled, with housing aid",1046,,"Les Dossiers de la DREES n° 92, February 2022","table 11, column 2",
+rsa,"2018, mean of quarters",DREES estimate,"entitled, with prime d'activité",391,,"Les Dossiers de la DREES n° 92, February 2022","table 11, column 2",
+ppa,"2021, 4th quarter",DREES estimate,"entitled, low estimate",6630,2904,"Études et Résultats n° 1379, July 2026","table 1, line 1",
+ppa,"2021, 4th quarter",DREES estimate,"entitled, high estimate",7099,3059,"Études et Résultats n° 1379, July 2026","table 1, line 1",
+ppa,"2021, 4th quarter",DREES estimate,do not ask,3426,1334,"Études et Résultats n° 1379, July 2026","table 1, line 3",
+ppa,"2021, 4th quarter",DREES estimate,"entitled, woman with children",718,,"Études et Résultats n° 1379, July 2026",table 2,
+ppa,"2021, 4th quarter",DREES estimate,"entitled, man with children",167,,"Études et Résultats n° 1379, July 2026",table 2,
+ppa,"2021, 4th quarter",DREES estimate,"entitled, woman alone",1518,,"Études et Résultats n° 1379, July 2026",table 2,
+ppa,"2021, 4th quarter",DREES estimate,"entitled, man alone",1899,,"Études et Résultats n° 1379, July 2026",table 2,
+ppa,"2021, 4th quarter",DREES estimate,"entitled, couple with children",1627,,"Études et Résultats n° 1379, July 2026",table 2,
+ppa,"2021, 4th quarter",DREES estimate,"entitled, couple",699,,"Études et Résultats n° 1379, July 2026",table 2,
+ppa,"2021, 4th quarter",DREES estimate,"entitled, owner",1805,,"Études et Résultats n° 1379, July 2026",table 2,
+ppa,"2021, 4th quarter",DREES estimate,"entitled, tenant",3589,,"Études et Résultats n° 1379, July 2026",table 2,
+ppa,"2021, 4th quarter",DREES estimate,"entitled, housed for free",1234,,"Études et Résultats n° 1379, July 2026",table 2,
+ppa,"2021, 4th quarter",DREES estimate,"entitled, housed by the parents",1136,,"Études et Résultats n° 1379, July 2026",table 2,
+ppa,"2021, 4th quarter",DREES estimate,"entitled, tenth 1",953,,"Études et Résultats n° 1379, July 2026",table 2,
+ppa,"2021, 4th quarter",DREES estimate,"entitled, tenth 2",1049,,"Études et Résultats n° 1379, July 2026",table 2,
+ppa,"2021, 4th quarter",DREES estimate,"entitled, tenth 3",1152,,"Études et Résultats n° 1379, July 2026",table 2,
+ppa,"2021, 4th quarter",DREES estimate,"entitled, tenth 4",1026,,"Études et Résultats n° 1379, July 2026",table 2,
+ppa,"2021, 4th quarter",DREES estimate,"entitled, tenth 5",903,,"Études et Résultats n° 1379, July 2026",table 2,
+ppa,"2021, 4th quarter",DREES estimate,"entitled, tenth 6",638,,"Études et Résultats n° 1379, July 2026",table 2,
+ppa,"2021, 4th quarter",DREES estimate,"entitled, tenths 7 to 10",941,,"Études et Résultats n° 1379, July 2026",table 2,
+ppa,"2021, 4th quarter",DREES estimate,"entitled, with housing aid",2328,,"Études et Résultats n° 1379, July 2026",table 2,
+ppa,"2021, 4th quarter",DREES estimate,"entitled, with RSA",652,,"Études et Résultats n° 1379, July 2026",table 2,
+ppa,"2021, 4th quarter",DREES estimate,"entitled, couple, both work",1337,,"Études et Résultats n° 1379, July 2026",table 2,
