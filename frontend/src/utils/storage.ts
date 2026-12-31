@@ -35,10 +35,16 @@ export function loadLanguage(): Language | null {
 }
 export const storeLanguage = (language: Language) => write(LANGUAGE_KEY, language);
 
-export const loadScenario = () => read<Scenario>(SCENARIO_KEY);
+/** Whether an earlier version of the screen kept it: it cannot be read any more. */
+const isOld = ({ settings, ownDecisions }: Scenario) => !settings.decisions || !ownDecisions;
+
+export function loadScenario(): Scenario | null {
+  const scenario = read<Scenario>(SCENARIO_KEY);
+  return scenario && !isOld(scenario) ? scenario : null;
+}
 export const storeScenario = (scenario: Scenario) => write(SCENARIO_KEY, scenario);
 
-export const loadSavedScenarios = () => read<Scenario[]>(SAVED_SCENARIOS_KEY) ?? [];
+export const loadSavedScenarios = () => (read<Scenario[]>(SAVED_SCENARIOS_KEY) ?? []).filter((scenario) => !isOld(scenario));
 export const storeSavedScenarios = (scenarios: Scenario[]) => write(SAVED_SCENARIOS_KEY, scenarios);
 
 export function loadStage(): StageKey | null {

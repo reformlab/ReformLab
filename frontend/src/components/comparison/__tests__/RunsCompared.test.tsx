@@ -177,10 +177,10 @@ describe("RunsCompared", () => {
     expect((await line("Tenth 1 (lowest incomes)"))[2]).toBe("-€100");
   });
 
-  it("says when households buy cars and heating in one run only", async () => {
+  it("says when households decide what to buy in one run only", async () => {
     serve(withB({ purchases: true }));
     compare();
-    expect(await screen.findByText(/buy cars and heating systems in Policy B only/)).toBeInTheDocument();
+    expect(await screen.findByText(/decide what to buy in Policy B only/)).toBeInTheDocument();
   });
 
   it("says when the runs do not sort households in the same way", async () => {

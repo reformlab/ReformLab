@@ -1,19 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/** One policy of the scenario: what it does in words, the fuels it taxes, its value for each year and what it changes in the law. */
+/** One policy of the scenario: what it does in words, the fuels it taxes, its value for each year and what it changes in the law or in a decision. */
 
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
 
 import type { Policy } from "@/api/types";
 import { Source } from "@/components/population/Source";
+import { DecisionTable } from "@/components/decisions/DecisionTable";
 import { ParametersForm } from "@/components/simulation/ParametersForm";
 import { RateEditor } from "@/components/simulation/RateEditor";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useAppState } from "@/contexts/AppContext";
 import { say, t } from "@/language";
-import { changesOf, type Fuel, FUELS, fuelsOf, hasYearlyValues, parametersOf, policyText, withChanges } from "@/utils/policies";
+import { type AidChanges, whyNotAided, whyNotDecided } from "@/utils/decisions";
+import { changesOf, decisionIn, type Fuel, FUELS, fuelsOf, hasYearlyValues, parametersOf, policyText, withChanges } from "@/utils/policies";
 
 interface PolicyCardProps {
   policy: Policy;
@@ -23,7 +25,7 @@ interface PolicyCardProps {
 }
 
 export function PolicyCard({ policy, years, onChange, onRemove }: PolicyCardProps) {
-  const { templates } = useAppState();
+  const { templates, decisions, populations, scenario } = useAppState();
   // Once, so that the list does not close while the user puts back the last value
   const [startsOpen] = useState(() => Object.keys(changesOf(policy)).length > 0);
   const name = say(policy.name);
@@ -34,12 +36,24 @@ export function PolicyCard({ policy, years, onChange, onRemove }: PolicyCardProp
   };
   const isTax = policy.policy_type === "carbon_tax";
   const parameters = parametersOf(policy, templates);
+  const decision = decisionIn(policy, templates);
+  const impossible = decision
+    && (whyNotDecided(decision, scenario.populationId, populations) ?? whyNotAided(decision, changesOf(policy) as AidChanges, decisions, populations));
   const form = parameters.length > 0 ? (
     <ParametersForm
       parameters={parameters}
       changes={changesOf(policy)}
       onChange={(changes) => { onChange(withChanges(policy, changes, templates)); }}
     />
+  ) : decision ? (
+    <>
+      {impossible ? <p role="alert" className="text-xs text-amber-800">{impossible}</p> : null}
+      <DecisionTable
+        decision={decision}
+        changes={changesOf(policy) as AidChanges}
+        onChange={(changes) => { onChange({ ...policy, parameters: { ...policy.parameters, changes } }); }}
+      />
+    </>
   ) : null;
   return (
     <article aria-label={name} className="space-y-3 rounded-lg border border-slate-200 bg-white p-3">

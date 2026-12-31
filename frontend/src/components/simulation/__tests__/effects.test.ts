@@ -37,9 +37,11 @@ describe("rangeOfDifference", () => {
   });
 });
 
-it("a run without a tax has no range of revenue, rather than one of zero", () => {
+it("an amount that a run does not have has no range, rather than one of zero", () => {
   expect(rangeOf(run({ central: 10, survey: 8 }), "revenue", 2030)).toEqual([8, 10]);
   expect(rangeOf(run({ central: null, survey: null }), "revenue", 2030)).toBeNull();
+  expect(rangeOf(run({ central: 10, survey: 8 }), "paid_purchase_aid", 2030)).toBeNull(); // nor of an aid that it does not have
+  expect(rangeOf(run({ central: 10, survey: 8 }), "cost", 2030)).toEqual([-10, -8]);
 });
 
 describe("amounts", () => {

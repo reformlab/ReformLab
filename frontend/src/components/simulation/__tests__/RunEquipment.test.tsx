@@ -45,7 +45,7 @@ describe("RunEquipment", () => {
   beforeEach(() => { vi.mocked(getInvestment).mockResolvedValue(equipment); });
 
   it("compares the policy with today's law for the chosen year, with a range", async () => {
-    render(<RunEquipment runId="run-1" year={2030} />);
+    render(<RunEquipment runId="run-1" year={2030} tax />);
     const row = within((await screen.findByText("Electric cars, among cars owned", { selector: "td" })).closest("tr")!);
     expect(row.getAllByRole("cell").slice(1).map((cell) => cell.textContent)).toEqual(["5.03%", "5.09%", "5.04% to 6.83%", "+0.06", "+0.02 to +0.08"]);
     expect(screen.getByText(/carbon tax of €44.6 per tonne/)).toBeInTheDocument();
@@ -53,16 +53,17 @@ describe("RunEquipment", () => {
   });
 
   it("says beside the result which check fails, which assumption has no source, and what not to read by tenth", async () => {
-    render(<RunEquipment runId="run-1" year={2030} />);
+    render(<RunEquipment runId="run-1" year={2030} tax />);
     const barrier = (await screen.findByText("Landlords who do not count the bill")).closest("li");
     expect(barrier).toHaveTextContent(/assumption.*100 \(% of rented homes\).*0 to 100.*No source found/);
-    expect(barrier?.closest("details")).toBeNull();
-    expect(screen.getByText("8.8% of heat pumps predicted, 18.7% observed.").closest("details")).toBeNull();
+    // Open with a tax, which moves what households own. Folded with an aid alone
+    expect(barrier?.closest("details")).toHaveAttribute("open");
+    expect(screen.getByText("8.8% of heat pumps predicted, 18.7% observed.").closest("details")).toHaveAttribute("open");
     expect(screen.getByText("Do not compare groups here.").closest("details")).toHaveTextContent("By tenth of income");
   });
 
   it("lists every year, and cars and heating by tenth", async () => {
-    render(<RunEquipment runId="run-1" year={2030} />);
+    render(<RunEquipment runId="run-1" year={2030} tax />);
     const years = within((await screen.findByText("Every year")).closest("details")!);
     expect(years.getByText("2026").closest("tr")).toHaveTextContent("20262.81%33.89%—");
     const tenths = within(screen.getByText("By tenth of income").closest("details")!);
@@ -71,7 +72,7 @@ describe("RunEquipment", () => {
 
   it("says why there is nothing to show", async () => {
     vi.mocked(getInvestment).mockRejectedValue(new ApiError({ what: "w", why: "It was run without them", fix: "f" }));
-    render(<RunEquipment runId="run-1" year={2030} />);
+    render(<RunEquipment runId="run-1" year={2030} tax />);
     expect(await screen.findByText(/It was run without them/)).toBeInTheDocument();
   });
 });

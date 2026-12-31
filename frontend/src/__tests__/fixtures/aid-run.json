@@ -1,0 +1,35 @@
+{
+  "portfolio_name": {
+    "en": "Aid: solar panels, €1,000",
+    "fr": "Aide : panneaux solaires, 1 000 €"
+  },
+  "policies": [
+    {
+      "name": {
+        "en": "Aid: solar panels",
+        "fr": "Aide : panneaux solaires"
+      },
+      "policy_type": "purchase_aid",
+      "rate_schedule": {},
+      "exemptions": [],
+      "thresholds": [],
+      "covered_categories": [],
+      "extra_params": {
+        "decision": "solar_panels",
+        "changes": {
+          "small_aid": 1000,
+          "large_aid": 1000
+        }
+      }
+    }
+  ],
+  "start_year": 2026,
+  "end_year": 2026,
+  "population_id": "fr-types-2019",
+  "compare_with": "current_law",
+  "decisions": [
+    "solar_panels"
+  ],
+  "keep": "households",
+  "group_by": []
+}

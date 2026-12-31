@@ -92,6 +92,12 @@ def test_a_flat_is_a_barrier_that_a_policy_can_remove(car: Decision, households:
     assert np.log(odds[1] / odds[0]) == pytest.approx(0.43, abs=0.02)
 
 
+def test_the_price_shown_is_the_one_paid(car: Decision, households: pa.Table) -> None:
+    """What a flat adds to the difficulty weighs on the choice as a cost, but nobody pays it."""
+    electric = next(offer for offer in _run(car, households, {}).offers() if offer.option.id == "electric")
+    assert electric.today and electric.today.price == pytest.approx(_value(car, "electric_car_price"))
+
+
 def test_the_income_of_the_population_is_brought_to_the_year_of_the_ceiling(car: Decision) -> None:
     assert _value(car, "income_ratio") == pytest.approx(_CEILING / _OLD_CEILING, abs=0.001)
 

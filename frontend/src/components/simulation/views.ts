@@ -2,15 +2,16 @@
 // Copyright 2026 Lucas Vivier
 /** The questions that the results of a run answer: for each, what to ask the server and what to draw. */
 
+import type { AboutRun, Payer } from "@/api/types";
 import { OTHER_VALUES, type ViewRequest, type ViewResponse } from "@/api/views";
 import type { ChartProps } from "@/components/charts/Chart";
 import {
   COLORS, type Column, GAIN, type Line, linesOf, LOSS, type Measure, type Parts, partsOf, SAME, type Value,
 } from "@/components/charts/table";
-import { type Range, type RangeColumn, signed, signedShare, signedTotal, together as aboutAll, wordsOf } from "@/components/simulation/effects";
+import { type Range, type RangeColumn, signed, signedCount, signedShare, signedTotal, together as aboutAll, wordsOf } from "@/components/simulation/effects";
 import { say, t, textsOf } from "@/language";
-import { formatCurrency, formatMark, formatNumber, formatPercent } from "@/utils/formatters";
-import { underText } from "@/utils/policies";
+import { formatCount, formatCurrency, formatMark, formatNumber, formatPercent, formatTotal } from "@/utils/formatters";
+import { listText, onlyAids, underText } from "@/utils/policies";
 import { labelOf } from "@/utils/population";
 import { columnLabel } from "@/utils/results-kept";
 
@@ -20,17 +21,25 @@ export const NOTHING = "";
 /** The colours of what policies pay to households: those that the other bars of the State budget do not have. */
 const PAID = [COLORS[1], COLORS[3], COLORS[4]];
 
-/** In the order in which a reader asks them. `groups` is how many can be chosen; one alone gives the colours. */
+/** In the order in which a reader asks them: what each reads `by` which group, and which other group gives its colours. */
 export const LOOKS = {
-  effect: { view: "means", groups: 2 },
-  winners: { view: "means", groups: 2 },
-  share: { view: "means", groups: 2 },
-  spread: { view: "spread", groups: 2 },
-  distribution: { view: "distribution", groups: 1 },
-  points: { view: "points", groups: 1 },
-  budget: { view: "budget", groups: 0 },
-} as const satisfies Record<string, { view: ViewRequest["view"]; groups: number }>;
+  effect: { view: "means", by: true, then: true },
+  winners: { view: "means", by: true, then: true },
+  share: { view: "means", by: true, then: true },
+  spread: { view: "spread", by: true, then: true },
+  distribution: { view: "distribution", by: false, then: true },
+  points: { view: "points", by: false, then: true },
+  aid: { view: "aid", by: true, then: false },
+  budget: { view: "budget", by: false, then: false },
+} as const satisfies Record<string, { view: ViewRequest["view"]; by: boolean; then: boolean }>;
 export type Look = keyof typeof LOOKS;
+
+/** What these runs can show. With aids alone, the effect on incomes is zero for all. */
+export function looksOf(runs: AboutRun[]): Look[] {
+  const looks = Object.keys(LOOKS) as Look[];
+  const aids = runs.every((run) => Object.keys(run.aid_paid_by).length > 0);
+  return onlyAids(runs) ? looks.filter((look) => look === "budget" || (look === "aid" && aids)) : looks.filter((look) => look !== "aid" || aids);
+}
 
 /** What is looked at, by which groups and in which year. `then` can be `NOTHING`. */
 export interface Choice {
@@ -44,9 +53,7 @@ export const FIRST_CHOICE: Omit<Choice, "year"> = { look: "effect", by: TENTH, t
 
 /** The groups that this choice reads. */
 export function groupsOf({ look, by, then }: Choice): string[] {
-  const { groups } = LOOKS[look];
-  const second = then === NOTHING ? [] : [then];
-  return groups === 0 ? [] : groups === 1 ? second : [by, ...second];
+  return [...(LOOKS[look].by ? [by] : []), ...(LOOKS[look].then && then !== NOTHING ? [then] : [])];
 }
 
 export const requestOf = (choice: Choice): ViewRequest => ({ view: LOOKS[choice.look].view, by: groupsOf(choice), year: choice.year });
@@ -82,7 +89,9 @@ const allOf = <One extends { column: string }>(lists: (One[] | undefined)[]): On
 /** What to draw for a choice. Several runs share a chart when the colours are free, else each has its own. */
 export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Omit<ChartProps, "source"> {
   const { look, year } = choice;
-  const [by, then] = groupsOf(choice);
+  const groups = groupsOf(choice);
+  const by = LOOKS[look].by ? groups[0] : undefined;
+  const second = LOOKS[look].by ? groups[1] : groups[0];
   const metadata = { ...answers[0].view.metadata, ...aboutAll(answers.map(({ view }) => view.metadata)) };
   const [several, words] = [answers.length > 1, textsOf(metadata.unit).views];
   const under = underText(metadata.compared_with, metadata.policy_names);
@@ -94,12 +103,11 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
     return PAID[(rank < 0 ? paid.length : rank) % PAID.length];
   };
   // The range is known by tenth, for all, and for the State
-  const ranged = look === "budget" || (look === "effect" && [by, then].every((name) => name === undefined || name === YEAR || name === TENTH));
+  const ranged = look === "budget" || (look === "effect" && groups.every((name) => name === YEAR || name === TENTH));
 
   // Two runs can have the same name, and still have to be told apart
   const named = answers.map(({ label }, i) => (answers.findIndex((other) => other.label === label) === i ? label : `${label} (${i + 1})`));
   // The values that have a colour are the same in every view. Put together with others, numbers come as text
-  const second = LOOKS[look].groups === 1 ? by : then;
   const known = second === undefined ? [] : inOrder(
     [...new Map(answers.flatMap(({ view }) => view.metadata.colours ?? []).map((value) => [String(value), value])).values()].map((value) => ({ [second]: value })),
     [second], metadata,
@@ -130,9 +138,13 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
       ? { range: [{ key: `${name}_low`, name: words.lowest, text: write }, { key: `${name}_high`, name: words.highest, text: write }] }
       : {});
 
-  const colours = second === undefined ? undefined : partsOf(columnOf(second, metadata), lines, known);
+  // An aid is told apart by who pays it, when several do
+  const payers = look === "aid" && new Set(lines.map((line) => line.paid_by)).size > 1
+    ? partsOf({ key: "paid_by", name: t.views.paidBy, text: (payer) => say(metadata.aid_paid_by[payer as Payer] ?? String(payer)) }, lines)
+    : undefined;
+  const colours = second === undefined ? payers : partsOf(columnOf(second, metadata), lines, known);
   const runs: Parts | undefined = several ? partsOf({ key: "run", name: words.run, text }, lines) : undefined;
-  const together = runs !== undefined && colours === undefined && LOOKS[look].groups === 2;
+  const together = runs !== undefined && colours === undefined && LOOKS[look].by;
   const parts = together ? runs : colours;
 
   const rows: Column = { key: "rows", name: words.rows, text: number(formatNumber) };
@@ -199,6 +211,24 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
         size: households,
       },
     }),
+    aid: () => {
+      const count = number(formatCount);
+      const aid: Measure = { key: "aid", name: t.views.aidWithPolicies, text: number(formatTotal), color: COLORS[3] };
+      const byLaw: Measure = { key: "aid_by_law", name: t.views.aidByLaw, text: number(formatTotal), color: COLORS[3], pale: true };
+      // Side by side, runs share the law: their colours are for the policies of each
+      const law = !together && lines.some((line) => line.aid_by_law !== 0);
+      return {
+        note: t.views.aidNote(listText(Object.values(metadata.aid_paid_by).map(say)), law),
+        drawing: { form: "bars", by: across!, parts, values: law ? [byLaw, aid] : [aid], ...(payers ? { stacked: "parts" } : {}) },
+        more: [
+          ...(law ? [{ key: "aid_change", name: t.views.aidChange, text: total }] : [byLaw]),
+          { key: "aided", name: t.views.aided, text: count },
+          { key: "aided_change", name: t.views.aidedMore, text: number(signedCount) },
+          { key: "mean_aid", name: t.views.meanAid, text: number(formatCurrency) },
+          ...(by === YEAR ? [] : [{ key: "share", name: t.views.aidShare, text: share }]),
+        ],
+      };
+    },
     budget: () => ({
       note: [
         words.budget(under, metadata.weighted),
@@ -234,7 +264,7 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
     lines,
     ...drawing,
     panels: together ? undefined : runs,
-    file: [look, ...groupsOf(choice), ...(by === YEAR || look === "budget" ? [] : [String(year)])].join("-"),
+    file: [look, ...groups, ...(by === YEAR || look === "budget" ? [] : [String(year)])].join("-"),
   };
 }
 
@@ -270,8 +300,7 @@ function band(from: number | null, to: number | null, step: number): string {
 
 /** In which year, and by which groups. */
 function whom(choice: Choice, lines: Line[], metadata: ViewResponse["metadata"], across: Column | undefined, colours: Parts | undefined): string {
-  const { groups } = LOOKS[choice.look];
-  if (groups === 0) return "";
+  if (choice.look === "budget") return "";
   const years = groupsOf(choice).includes(YEAR);
   // A small population does not have all ten
   const tenths = lines.map((line) => line[TENTH] as number);
@@ -280,22 +309,24 @@ function whom(choice: Choice, lines: Line[], metadata: ViewResponse["metadata"],
     : `${column.name.charAt(0).toLowerCase()}${column.name.slice(1)}`);
   return t.views.whom(
     years ? null : choice.year,
-    groups === 2 && across ? inWords(across) : null,
-    colours ? inWords(colours) : null,
+    across ? inWords(across) : null,
+    colours && choice.look !== "aid" ? inWords(colours) : null, // the note already names those who pay the aid
   );
 }
 
 /** What the reader could get wrong: values put together, some years only, some points only, groups of few rows. */
 function remarks(answers: Answer[], lines: Line[], look: Look, colours: Parts | undefined): string[] {
-  const { put_together: merged, shown, rows, drawn, outside, averages, few_rows: few = 0, unit } = answers[0].view.metadata;
+  const { put_together: merged, shown, rows, drawn, outside, no_range, averages, few_rows: few = 0, unit } = answers[0].view.metadata;
   const alone = lines.length > 0 && lines.every((line) => line.rows === 1);
-  const small = averages ? 0 : lines.filter((line) => (line.rows as number) < few).length;
+  const groups = lines.filter((line) => line.paid_by === lines[0].paid_by);
+  const small = averages ? 0 : groups.filter((line) => (line.rows as number) < few).length;
   return [
+    ...(no_range ? [say(no_range)] : []),
     ...(merged && colours ? [t.views.merged(merged)] : []),
     ...(shown && colours ? [t.views.someOnly(colours.name, shown.join(", "))] : []),
     ...(drawn !== undefined && rows !== undefined ? [t.views.sampled(formatNumber(drawn), formatNumber(rows))] : []),
     ...(outside ? [t.views.outside(formatPercent(outside / 100, { decimals: 1 }))] : []),
     ...(alone && (look === "winners" || look === "spread") ? [textsOf(unit).views.alone] : []),
-    ...(small > 0 && !alone ? [textsOf(unit).views.fewRows(few, small, lines.length)] : []),
+    ...(small > 0 && !alone ? [textsOf(unit).views.fewRows(few, small, groups.length)] : []),
   ];
 }

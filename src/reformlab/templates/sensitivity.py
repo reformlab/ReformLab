@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -88,6 +88,19 @@ class VariantResult:
     mean_effect_by_decile: tuple[float, ...]
     paid: Mapping[str, float] = field(default_factory=dict)  # to households, by type of policy
     entitled_households: float | None = None  # to the energy voucher, None without one
+
+    def with_change(self, before: VariantResult, after: VariantResult) -> VariantResult:
+        """Return this result with what a variant changes in vouchers, computed apart before and after it."""
+        effects = (self.mean_effect_by_decile, before.mean_effect_by_decile, after.mean_effect_by_decile)
+        return replace(
+            self,
+            variant=after.variant,
+            budget=self.budget + after.budget - before.budget,
+            mean_effect=self.mean_effect + after.mean_effect - before.mean_effect,
+            mean_effect_by_decile=tuple(own + new - old for own, old, new in zip(*effects, strict=True)),
+            paid={**self.paid, **after.paid},
+            entitled_households=after.entitled_households,
+        )
 
 
 CENTRAL = Variant(

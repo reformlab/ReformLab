@@ -6,13 +6,14 @@ import { useEffect, useRef, useState } from "react";
 import { FolderOpen, Plus, Save } from "lucide-react";
 
 import { findOverlaps, getPortfolio } from "@/api/portfolios";
-import type { Policy, PolicyOverlap, Template } from "@/api/types";
+import type { Decision, Policy, PolicyOverlap, Template } from "@/api/types";
 import { NextStep } from "@/components/layout/NextStep";
 import { OpenPolicySet, SavePolicySet } from "@/components/scenario/PolicySets";
 import { PolicyCard } from "@/components/simulation/PolicyCard";
 import { Button } from "@/components/ui/button";
 import { useAppState } from "@/contexts/AppContext";
 import { say, t, type Written } from "@/language";
+import { decisionOf, isAid, whyNotAided, whyNotDecided, WRITE } from "@/utils/decisions";
 import { toastError } from "@/utils/errors";
 import { capital, isTaxReform, policiesRequest, policyFromTemplate, taxReformWith, whyNotWith, yearsOf } from "@/utils/policies";
 import { yearsText } from "@/utils/runs";
@@ -39,6 +40,8 @@ interface Start {
   name: Written;
   description: Written;
   policy: Policy;
+  /** What an aid is for. */
+  decision?: Decision;
 }
 
 /** The policies of one type to add: those of the server, and for the income tax the law itself, to be changed by hand. */
@@ -50,8 +53,8 @@ function startsOf(templates: Template[], policies: Policy[]): Start[] {
 }
 
 export function PoliciesStageScreen() {
-  const { templates, scenario, savedScenarios, changeScenario, setScenario, replacePolicies } = useAppState();
-  const { policies, settings } = scenario;
+  const { templates, decisions, populations, scenario, savedScenarios, changeScenario, setScenario, replacePolicies, navigateTo, detail } = useAppState();
+  const { policies, populationId, settings } = scenario;
   const [dialog, setDialog] = useState<"save" | "open" | null>(null);
   const [opening, setOpening] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
@@ -64,11 +67,20 @@ export function PoliciesStageScreen() {
     if (policies.length > count.current) chosen.current?.lastElementChild?.scrollIntoView({ block: "nearest", behavior: "smooth" });
     count.current = policies.length;
   }, [policies.length]);
+  // Step 3 sends here to the aid for a decision
+  const aided = policies.findIndex((policy) => isAid(policy) && decisionOf(policy) === detail);
+  useEffect(() => { chosen.current?.querySelectorAll("article")[aided]?.scrollIntoView({ block: "nearest" }); }, [aided]);
 
   const types = [...new Set(templates.map(({ type }) => type))];
   const kind = picked ?? policies.find(({ policy_type }) => types.includes(policy_type))?.policy_type ?? types[0] ?? "";
   const ofKind = templates.filter(({ type }) => type === kind);
-  const refused = whyNotWith(kind, policies, templates);
+  const cannotBeAided = ({ decision }: Start) => (decision ? whyNotAided(decision, {}, decisions, populations) : null);
+  const all = startsOf(ofKind, policies);
+  // What can be added comes first
+  const starts = [...all.filter((start) => !cannotBeAided(start)), ...all.filter(cannotBeAided)]
+    .map((start) => ({ ...start, refused: whyNotWith(start.policy, policies, templates) }));
+  // Said once when it is the same for all of them
+  const refused = starts.length > 0 && starts.every((start) => start.refused === starts[0].refused) ? starts[0].refused : null;
   const reform = isTaxReform(policies);
   const cannotBeSaved = policies.length === 0 || policies.some((policy) => whatValuesLack(policy, templates).length > 0);
 
@@ -101,7 +113,7 @@ export function PoliciesStageScreen() {
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <section aria-label={t.policies.toAdd} className="space-y-2">
           <h2 className="text-sm font-semibold text-slate-700">{t.policies.toAdd}</h2>
           {types.length > 1 ? (
@@ -117,16 +129,21 @@ export function PoliciesStageScreen() {
             <p className="text-xs text-slate-600">{t.policies.aboutTaxReform(ofKind[0].start_year)}</p>
           ) : null}
           {refused ? <p className="text-xs text-amber-800">{refused}</p> : null}
-          {startsOf(ofKind, policies).map(({ name, description, policy }) => (
+          {starts.map(({ refused: why, ...start }) => ({ ...start, why, noCost: cannotBeAided(start) })).map(({ name, description, policy, decision, why, noCost }) => (
             <article key={say(name)} aria-label={say(name)} className="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
               <div className="min-w-0 flex-1 space-y-1">
                 <h3 className="text-sm font-medium text-slate-900">{say(name)}</h3>
                 <p className="text-xs text-slate-600">{say(description)}</p>
+                {[
+                  why === refused ? null : why,
+                  noCost,
+                  decision && whyNotDecided(decision, populationId, populations),
+                ].filter(Boolean).map((line) => <p key={line} className="text-xs text-amber-800">{line}</p>)}
               </div>
               <Button
                 size="sm"
                 variant="outline"
-                disabled={refused !== null}
+                disabled={why !== null || noCost !== null}
                 aria-label={t.policies.addOne(say(name))}
                 onClick={() => { changeScenario({ policies: [...policies, policy] }); }}
               >
@@ -134,6 +151,12 @@ export function PoliciesStageScreen() {
               </Button>
             </article>
           ))}
+          {isAid({ policy_type: kind }) ? (
+            <p className="text-xs text-slate-700">
+              {t.decisions.other}{" "}
+              <button type="button" className="text-blue-700 underline" onClick={() => { navigateTo("run", WRITE); }}>{t.decisions.writeOne}</button>
+            </p>
+          ) : null}
         </section>
 
         <section ref={chosen} aria-label={t.policies.ofScenario} className="space-y-2">
