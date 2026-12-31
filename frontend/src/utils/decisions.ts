@@ -166,12 +166,15 @@ export const signOf = ({ unit }: Pick<InvestmentParameter, "unit">, percent_of: 
 export const amountBehind = (name: string | undefined, decision: Decision): InvestmentParameter | undefined =>
   changeable(decision).find((parameter) => parameter.name === name && signOf(parameter, parameter.percent_of ?? null) !== null);
 
+/** "MWh cumac", from "MWh cumac, par catégorie de revenu": each group is named beside its number. */
+export const unitText = ({ unit }: InvestmentParameter): string => say(unit).replace(/, (by|par|selon) [^,]*$/, "");
+
 /** "1 000 €", "30 % de Prix de 3 kWc" or "10 000 km" for one number. */
 function numberText(number: number | null, parameter: InvestmentParameter, percent_of: string | null): string {
   if (number === null) return "?";
   const sign = signOf(parameter, percent_of);
   if (sign === "€") return formatRate(number);
-  return sign === "%" ? t.percent(formatExact(number)) : `${formatExact(number)}\u00a0${say(parameter.unit)}`;
+  return sign === "%" ? t.percent(formatExact(number)) : `${formatExact(number)}\u00a0${unitText(parameter)}`;
 }
 
 /** An amount in words: for all, by tenth, or for each group. */
@@ -212,6 +215,12 @@ export function aidText(policy: Policy, decision: Decision | undefined): string[
     amountText(parameter, amountIn(parameter, {}), decision!),
   ));
 }
+
+/** Whether what an aid changes is too long for a title: more than one number, that no range sums up. */
+export const tooLongForATitle = (policy: Policy, decision: Decision | undefined): boolean => {
+  const changes = Object.values((policy.parameters.changes ?? {}) as AidChanges);
+  return aidGiven(policy, decision) === null && changes.flatMap((change) => numbersIn(isAmount(change) ? change.value : change)).length > 1;
+};
 
 /** "1 000 €", or "500 € à 1 000 €": how much this policy gives, when it only changes aid and always in the same unit. */
 export function aidGiven(policy: Policy, decision: Decision | undefined): string | null {

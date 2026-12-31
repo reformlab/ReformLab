@@ -6,9 +6,9 @@ import type { Decision, GroupColumnsResponse, Policy, PopulationLibraryItem, Run
 import { example } from "@/data/example";
 import { both, say, t, type Written } from "@/language";
 import type { RunSettings, Scenario } from "@/types/workspace";
-import { type AidChanges, aidOf, decidedIn, decisionOf, findDecision, hasOtherGroups, isAid, whyNotAided, whyNotDecided } from "@/utils/decisions";
+import { type AidChanges, aidOf, decidedIn, decisionOf, findDecision, hasOtherGroups, isAid, tooLongForATitle, whyNotAided, whyNotDecided } from "@/utils/decisions";
 import {
-  changesOf, fuelsOf, hasYearlyValues, isTaxReform, listText, missingRates, policiesRequest, policiesText, whyNotOn, wrongValues,
+  changesOf, decisionIn, fuelsOf, hasYearlyValues, isTaxReform, listText, missingRates, policiesRequest, policiesText, whyNotOn, wrongValues,
 } from "@/utils/policies";
 import { missingColumns } from "@/utils/results-kept";
 import { type Draft, type Form, samePurchase } from "@/utils/written-decision";
@@ -111,9 +111,11 @@ export const savedSetText = ({ savedSet, policiesChanged }: Scenario): string | 
 
 /** What the screen and the results call a scenario, or empty when there is nothing to simulate. */
 export function scenarioTitle(scenario: Scenario, templates: Template[]): string {
-  // The values of a reform of the income tax are too many for a title
-  const known = isTaxReform(scenario.policies) ? [] : templates.filter(({ decision }) => decision);
-  return say(scenario.name) || savedSetText(scenario) || policiesText(scenario.policies, scenario.settings, known);
+  const { name, policies, settings } = scenario;
+  // The values of a reform of the income tax, and those of many aids, are too many for a title: only the name is left
+  const known = isTaxReform(policies) ? [] : templates.filter(({ decision }) => decision);
+  const textOf = (policy: Policy) => policiesText([policy], settings, isAid(policy) && tooLongForATitle(policy, decisionIn(policy, known)) ? [] : known);
+  return say(name) || savedSetText(scenario) || policies.map(textOf).join(" + ");
 }
 
 /** The same for a run or a saved scenario, which keep it: the words of the user, or a name in both languages. */

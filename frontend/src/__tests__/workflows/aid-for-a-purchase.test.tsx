@@ -228,6 +228,8 @@ it("what if the State paid for heat pumps again? Each of the two answers is one 
   const state_aid = { "very modest": 5000, modest: 4000, intermediate: 3000, higher: 0 };
   expect(changes("Heat pumps: back to the aid before 11 December 2026"))
     .toEqual({ state_aid, fixed_certificates: { "very modest": 0, modest: 0, intermediate: 0, higher: 0 } });
+  // Eight amounts are too many for a title
+  expect(screen.getByRole("banner")).not.toHaveTextContent("cumac");
   await click("Remove Heat pumps: back to the aid before 11 December 2026");
   await click("Add Heat pumps: the State pays again");
   expect(changes("Heat pumps: the State pays again")).toEqual({ state_aid });

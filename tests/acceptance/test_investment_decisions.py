@@ -252,8 +252,9 @@ def test_houses_on_gas_choose_between_four_heating_systems(api: TestClient, tmp_
     (shown,) = [one for one in listed if one["population"] == "made-up-homes"]
     assert shown["first_year"] == 2023
     grouped = [p for p in shown["parameters"] if isinstance(p["value"], dict)]
-    said = {word for p in grouped for word in (p["by"], *p["value"]) if word and not word.isdigit()}
-    assert said == set(shown["words"])
+    # The population names its own columns: only the classes that the decision makes need a name here
+    classes = {p["by"] for p in grouped} & {*shown["classes"]}
+    assert classes | {word for p in grouped for word in p["value"] if not word.isdigit()} == {*shown["words"]}
     run_id = _run(api, 100.0, population_id="made-up-homes", decisions=["heating"])
 
     # The result says beside its figures what has no source, and what must not be read in them

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""What if the State paid for heat pumps again? The two examples of the list of policies, on the real server."""
+"""What if the State paid for heat pumps again? The two examples of the list, by the real server."""
 
 from __future__ import annotations
 
@@ -54,7 +54,7 @@ def test_the_state_that_pays_again_costs_more_or_less_with_what_suppliers_do(api
 
     # What is wrong is said beside the result, and the date of the rules with it
     said = about["decisions"]["heating"]
-    assert "58,400" in said["check"]["en"] and "137 100 publiées par le SDES" in said["check"]["fr"]
+    assert "58,400" in said["check"]["en"] and "137\u00a0100 publiées par le SDES" in said["check"]["fr"]
     assert said["by_group"]["fr"].startswith("Ne comparez pas les dixièmes.")
     assert "Règles en vigueur le 11 décembre 2026" in str(about["assumptions"])
 

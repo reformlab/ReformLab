@@ -5,9 +5,9 @@
 import type { Amount, Decision, InvestmentParameter } from "@/api/types";
 import { AmountByGroup } from "@/components/decisions/AmountByGroup";
 import { Select } from "@/components/ui/select";
-import { say, t } from "@/language";
+import { t } from "@/language";
 import { classesOf, type Column } from "@/utils/columns";
-import { mapped, signOf } from "@/utils/decisions";
+import { mapped, signOf, unitText } from "@/utils/decisions";
 
 interface ValueInputProps {
   label: string;
@@ -41,7 +41,7 @@ export function ValueInput({ label, parameter, amount, decision, columns, price,
           <option value="">€</option>
           <option value={price.name}>{t.decisions.ofPrice}</option>
         </Select>
-      ) : <span className="text-slate-600">{sign ?? say(parameter.unit)}</span>}
+      ) : <span className="text-slate-600">{sign ?? unitText(parameter)}</span>}
     />
   );
 }
