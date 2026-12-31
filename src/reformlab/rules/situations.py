@@ -13,8 +13,6 @@ from dataclasses import dataclass, field, replace
 
 import numpy as np
 
-TENTH = "income_decile"
-
 
 @dataclass(frozen=True)
 class Situations:
@@ -27,6 +25,7 @@ class Situations:
         columns: What is known of the row: what the household is, what it owns, the energy it burns.
         words: Each word that a column of words can hold, once. The column then holds positions among them:
             they are ten times faster to compare, and take less memory.
+        known: Each number with a name, once it is computed for these rows. Other rows start without any.
     """
 
     household: np.ndarray
@@ -34,6 +33,7 @@ class Situations:
     weight: np.ndarray
     columns: Mapping[str, np.ndarray]
     words: Mapping[str, np.ndarray] = field(default_factory=dict)
+    known: dict[str, np.ndarray] = field(default_factory=dict, init=False, repr=False)
 
     @classmethod
     def of(cls, columns: Mapping[str, np.ndarray], weight: np.ndarray) -> Situations:

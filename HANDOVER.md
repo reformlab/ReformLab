@@ -200,7 +200,7 @@ Une case dans l'étape Scénario : les ménages achètent des voitures électriq
 
 **Contrôlé** : 18 simulations de référence, refaites sur le vrai serveur après chaque étape, donnent les mêmes lignes de résultats au chiffre près. Seule la médiane change (0,09 % au plus) : elle était approchée, elle est exacte.
 
-**Modèle d'investissement.** Lucas : c'est un logit, donc un module à part ; tout le reste est dans le calibrage, c'est-à-dire quels paramètres on prend et ce qu'on utilise. Depuis le lot 10 bis, le modèle est dans `investment/model.py`, la lecture d'une décision et le rôle de ses valeurs dans `decision.py`, les ménages répartis entre leurs situations dans `situations.py`, le calcul dans `run.py`.
+**Modèle d'investissement.** Lucas : c'est un logit, donc un module à part ; tout le reste est dans le calibrage, c'est-à-dire quels paramètres on prend et ce qu'on utilise. Depuis le lot 10 bis, le modèle est dans `investment/model.py`, la lecture d'une décision et le rôle de ses valeurs dans `decision.py`, les ménages répartis entre leurs situations dans `rules/situations.py`, le calcul dans `run.py`.
 
 - `discrete_choice/`, `calibration/` et `vintage/` refaisaient ce logit ménage par ménage, en 7 100 lignes, avec des coûts et des valeurs sans source. Le dernier commit qui les contient est `4859c9e`.
 - Repris dans `model.py` : le choix entre plusieurs options (`shares`) et les constantes calées sur des parts observées (`calibrate`). Le tirage reproductible (`draw`), qu'aucun calcul n'utilisait, est dans le commit `695dd6d`. Mêmes probabilités que l'ancien code à 10⁻¹⁵ près. Calé sur 2022 et 2023, le modèle annonce le parc électrique de 2026 (`tests/investment/`).

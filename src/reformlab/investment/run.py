@@ -28,10 +28,10 @@ from reformlab.investment.reader import (
     with_policy,
     with_variant,
 )
-from reformlab.investment.situations import TENTH, Situations, alike
 from reformlab.orchestrator.panel import kinds_of_household, own_columns
 from reformlab.orchestrator.panel import values_of as values_of_column
-from reformlab.rules.numbers import ONE, YEAR, class_of, names_of
+from reformlab.rules.numbers import ONE, TENTH, YEAR, class_of, names_of
+from reformlab.rules.situations import Situations, alike
 from reformlab.templates.carbon_tax.compute import ENERGY_COLUMN_TO_FACTOR
 from reformlab.templates.current_law import CURRENT_LAW_RATE, CURRENT_LAW_SOURCE, current_law
 from reformlab.templates.household_policies import POLICIES

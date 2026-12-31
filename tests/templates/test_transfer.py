@@ -24,6 +24,7 @@ from reformlab.interfaces.api import (
     run_policy_set,
     run_scenario,
 )
+from reformlab.rules.situations import Situations
 from reformlab.templates.exceptions import PolicyError
 from reformlab.templates.household_policies import POLICIES
 from reformlab.templates.policy_format import policy_from_dict
@@ -254,11 +255,32 @@ def test_who_receives_how_much(homes: Path, policy: dict[str, Any], expected: li
     assert amounts(simulated(homes, policy)) == expected
 
 
+def test_a_value_is_computed_once_for_the_same_households(homes: Path) -> None:
+    policy = policy_from_dict({"amount": "v8", "values": _each_twice_the_last(8)}, "transfer")
+    assert amounts(simulated(homes, {"amount": "v8", "values": _each_twice_the_last(8)})) == [256] * 5
+    households = Situations.of({}, np.ones(5))
+    policy.rules.amount.read(households)  # type: ignore[attr-defined]
+    assert {name: one[0] for name, one in households.known.items()} == {f"v{i}": 2**i for i in range(9)}
+
+
+def _each_twice_the_last(count: int) -> list[dict[str, Any]]:
+    """Values v0 = 1, v1 = v0 + v0, and so on."""
+    others = [{"name": f"v{i}", "value": f"v{i - 1}", "plus": f"v{i - 1}"} for i in range(1, count + 1)]
+    return [{"name": "v0", "value": 1}, *others]
+
+
+def _inside_one_another(count: int) -> Any:
+    written: Any = 1
+    for _ in range(count):
+        written = {"value": 1, "times": written}
+    return written
+
+
 @pytest.mark.parametrize(
     ("policy", "place", "why", "pourquoi"),
     [
         ({}, "policy.amount", "does not say how much", "ne dit pas combien"),
-        ({"amount": "a lot"}, "policy.amount", "'a lot', which is not a number", "n'est pas un nombre"),
+        ({"amount": "a lot"}, "policy.amount", "'a lot' is not a number", "n'est pas un nombre"),
         (
             {"amount": {"value": 1, "column": "income"}},
             "policy.amount",
@@ -266,6 +288,14 @@ def test_who_receives_how_much(homes: Path, policy: dict[str, Any], expected: li
             "« value »",
         ),
         ({"amount": {"value": 1, "time": 2}}, "policy.amount", "no 'time'", "pas de « time »"),
+        ({"amount": "income"}, "policy.amount", 'write {"column": "income"}', "écrivez {"),
+        ({"amount": {"value": {"gas": 1}}}, "policy.amount", "say in 'by'", "dites dans « by »"),
+        (
+            {"amount": "a", "values": [{"name": "a", "value": "b"}, {"name": "b", "value": 1}]},
+            *("policy.values.0", "'b' comes after", "« b » vient après"),
+        ),
+        ({"amount": _inside_one_another(900)}, "policy.amount", "too long", "trop long"),
+        ({"amount": "v13", "values": _each_twice_the_last(13)}, "policy.values.12", "too long", "trop long"),
         ({"amount": [1, 2]}, "policy.amount", "ten tenths", "dix dixièmes"),
         (
             {"amount": {"value": 1, "at_least": 5, "at_most": 2}},
@@ -297,7 +327,7 @@ def test_who_receives_how_much(homes: Path, policy: dict[str, Any], expected: li
         (
             {"amount": 1, "replaces": {"amount": "?"}},
             "policy.replaces",
-            "'?', which is not a number",
+            "'?' is not a number",
             "n'est pas un nombre",
         ),
         ({"amount": 1, "rate_schedule": {2026: 1}}, "policy.rate_schedule", "left out", "n'en tiendrait pas"),

@@ -19,7 +19,7 @@ changes who takes what, and how a policy moves them.
 constants and the sensitivity stay those read before them.
 
 **The years.** Each year, those who can decide do so at a given rate. The others keep what they have. Nobody
-is drawn at random: each household is split between its situations, see ``situations.py``.
+is drawn at random: each household is split between its situations, see ``rules/situations.py``.
 
 **The two paths.** Each year is followed under the law, then under the policies. What the country did, or
 will do, without the policies is given by published series: the path under the law goes through them, and the
@@ -43,9 +43,9 @@ from reformlab.investment.decision import (
     Way,
     named,
 )
-from reformlab.investment.situations import Situations, joined
 from reformlab.population.table import columns_by_name
 from reformlab.rules.numbers import YEAR, ZERO, Condition, Number, names_of, wrong
+from reformlab.rules.situations import Situations, joined
 from reformlab.templates.purchase_aid import BUYERS
 from reformlab.text import Text, in_both, listed, number
 
@@ -405,9 +405,7 @@ class Model:
         parts.append(rows.with_chance(as_before))
         return joined(parts).merged(self._things)
 
-    def _taken(
-        self, decision: Decision, way: Way, rows: Situations, chances: np.ndarray, now: Year
-    ) -> Taken:
+    def _taken(self, decision: Decision, way: Way, rows: Situations, chances: np.ndarray, now: Year) -> Taken:
         """Count what those who choose take, and the aid that goes with it."""
         number = (rows.chance * way.rate.read(rows) * decision.count.read(rows))[:, None] * chances
         payers = sorted({payer for option in way.options for payer in option.paid})

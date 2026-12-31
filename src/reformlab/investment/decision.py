@@ -15,8 +15,8 @@ from typing import Any
 
 import numpy as np
 
-from reformlab.investment.situations import Situations
 from reformlab.rules.numbers import ONE, ZERO, Condition, Number, wrong
+from reformlab.rules.situations import Situations
 from reformlab.templates.purchase_aid import BUYERS
 from reformlab.text import Refusal, Text, Written, in_both, said
 

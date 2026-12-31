@@ -39,6 +39,14 @@ def _run(api: TestClient, population: str, *policies: dict[str, Any], **more: An
     return str(answer.json()["run_id"])
 
 
+def _sent(api: TestClient, table: str) -> str:
+    """Send a table as a user does, with commas or spaces between its cells, and return its name."""
+    content = "\n".join(",".join(line.split()) for line in table.strip().splitlines())
+    answer = api.post("/api/populations/upload", files={"file": ("mine.csv", content.encode())})
+    assert answer.status_code == 200, answer.text
+    return str(answer.json()["id"])
+
+
 def _effects(api: TestClient, run_id: str, **more: Any) -> dict[str, Any]:
     answer = api.post("/api/indicators/effects", json={"run_id": run_id} | more)
     assert answer.status_code == 200, answer.text
@@ -152,6 +160,34 @@ def test_households_can_decide_what_they_buy_at_the_same_time(api: TestClient) -
     assert ranges["revenue"][0] == pytest.approx(_effects(api, levy)["data"]["revenue"][0])
 
 
+def test_words_that_look_like_numbers_are_words(api: TestClient) -> None:
+    """Departments 75 and 2A, and a size of 1, 2 or 3+: written as the table has them, or as a number."""
+    table = _sent(
+        api,
+        """
+        household_id household_weight income department size
+        1            10               9000   75         1
+        2            20               12000  2A         2
+        3            40               15000  974        3+
+        4            80               20000  75         3+
+        """,
+    )
+    for who, households in (
+        ({"department": ["75"]}, 90),
+        ({"department": [75]}, 90),
+        ({"department": ["2A", "974"]}, 60),
+        ({"size": ["1", "3+"]}, 130),
+        ({"size": [2]}, 20),
+    ):
+        data = _effects(api, _run(api, table, _policy("Aid", amount=1, who=who)))["data"]
+        assert data["budget"][0] == pytest.approx(-households), who
+    aid = _policy("Aid", amount=1, who={"department": ["13"]})
+    refused = api.post(
+        "/api/runs", json={"population_id": table, "start_year": 2026, "end_year": 2026, "policies": [aid]}
+    )
+    assert "never '13': it can be 2A, 75 and 974" in refused.json()["why"]["en"]
+
+
 def test_its_own_assumption_is_in_the_range(api: TestClient) -> None:
     aid = _policy(
         "Low incomes",
@@ -174,6 +210,15 @@ def test_a_missing_column_is_refused_and_the_others_are_named(api: TestClient) -
     assert answer.status_code == 422
     assert "The population has no column tenure. It has energy_heating_fuel" in answer.json()["why"]["en"]
     assert "La population n'a pas de colonne tenure" in answer.json()["why"]["fr"]
+
+
+def test_a_calculation_too_long_is_refused_in_words(api: TestClient) -> None:
+    amount: Any = 1
+    for _ in range(900):
+        amount = {"value": 1, "times": amount}
+    request = {"population_id": _DECILES, "start_year": 2026, "end_year": 2026}
+    answer = api.post("/api/runs", json=request | {"policies": [_policy("Long", amount=amount)]})
+    assert answer.status_code == 422 and "too long" in answer.json()["why"]["en"]
 
 
 def test_what_a_policy_can_depend_on_is_listed(api: TestClient) -> None:

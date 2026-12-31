@@ -12,8 +12,9 @@ and losers of ``indicators/groups.py`` with its two parts: those who receive the
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -21,13 +22,24 @@ import pyarrow as pa
 import pyarrow.compute as pc
 
 from reformlab.data.weights import WEIGHT_COLUMN, household_tenths, household_weights, numbers
-from reformlab.rules.numbers import TENTH, YEAR, Classes, Condition, Number, class_of, is_a_number, wrong
-from reformlab.rules.reader import Reader, once, one_of
+from reformlab.rules.numbers import (
+    TENTH,
+    YEAR,
+    Classes,
+    Condition,
+    Number,
+    class_of,
+    is_a_number,
+    names_of,
+    some_of,
+    wrong,
+)
+from reformlab.rules.reader import Reader, once
+from reformlab.rules.situations import Situations
 from reformlab.templates.exceptions import PolicyError
-from reformlab.text import Text, in_both, listed, number, read_written, said
+from reformlab.text import Text, listed, number, said
 
 if TYPE_CHECKING:
-    from reformlab.investment.situations import Situations
     from reformlab.templates.schema import TransferParameters
 
 LAW = "current_law_"  # starts the name of the columns that say what the law gives, below zero for a tax
@@ -97,9 +109,12 @@ class _Reader(Reader):
 
     def rules(self, policy: TransferParameters) -> Rules:
         self.known: dict[str, Number] = {}
+        self.after = [entry.get("name") for entry in policy.values]
         for i, entry in enumerate(policy.values):
             with self._at("values", i):
-                self.known[self._word(entry["name"])] = self._entry(entry)
+                name = self._word(entry["name"])
+                self.known[name] = self._entry(entry)
+                self.after.remove(name)
         once("values", [entry["name"] for entry in policy.values])
         with self._at("who"):
             who = self._condition(policy.who)
@@ -129,12 +144,25 @@ class _Reader(Reader):
         self._known(entry, (*self.ABOUT, *self.NUMBER))
         read = self._number({key: entry[key] for key in entry if key in self.NUMBER})
         whole = [self._look_up(entry["percent_of"])] if entry.get("percent_of") else []
-        if whole or in_both(read_written(entry.get("unit", ""), "unit")).en.startswith("%"):
-            return Number(read, times=tuple(whole), of=Number(100.0))
-        return read
+        if (unit := self._unit(entry)) != 1:
+            read = Number(read, times=(*whole,), of=Number(unit))
+        return replace(read, name=entry["name"])
 
     def _look_up(self, name: str) -> Number:
-        one_of("value", name, self.known)  # those before it only: a number cannot depend on itself
+        if name in self.after:  # a number cannot depend on itself
+            raise wrong(
+                f"'{name}' comes after in 'values': put it before what uses it",
+                f"« {name} » vient après dans « values » : placez-le avant ce qui l'utilise",
+            )
+        if name not in self.known:
+            known = some_of([*self.known]) if self.known else Text("none", "aucune")
+            column = json.dumps({"column": name}, ensure_ascii=False)
+            raise wrong(
+                f"{name!r} is not a number, nor one of the values: {known.en}. For a column of the "
+                f"population, write {column}",
+                f"{name!r} n'est pas un nombre, ni une des valeurs : {known.fr}. Pour une colonne de la "
+                f"population, écrivez {column}",
+            )
         self.used.add(name)
         return self.known[name]
 
@@ -219,8 +247,6 @@ def _households(population: pa.Table, rules: Rules, year: int) -> Situations:
 
     An empty cell meets no condition.
     """
-    from reformlab.investment.situations import Situations  # its package reads the policies
-
     has = population.column_names
     needed = rules.columns - {YEAR, TENTH, *rules.classes}
     if missing := sorted(needed - {*has}):
@@ -230,32 +256,37 @@ def _households(population: pa.Table, rules: Rules, year: int) -> Situations:
             f"The population has no column {names.en}. It has {possible.en}",
             f"La population n'a pas de colonne {names.fr}. Elle a {possible.fr}",
         )
-    for condition in rules.conditions:
-        _check_words(condition, population, rules)
-    columns = {name: population[name].to_numpy() for name in needed}
-    columns = {name: found.astype(str if found.dtype == object else float) for name, found in columns.items()}
+    columns = {name: _as_read(population[name]) for name in needed}
     columns |= {TENTH: household_tenths(population), YEAR: np.full(population.num_rows, float(year))}
     households = Situations.of(columns, household_weights(population))
     for name, classes in rules.classes.items():
         households = households.with_read({name: class_of(classes, households)})
+        households = households.with_words((name, one) for one, _ in classes)
+    for condition in rules.conditions:
+        _check_words(condition, households)
     return households
 
 
-def _check_words(condition: Condition, population: pa.Table, rules: Rules) -> None:
+def _as_read(column: pa.ChunkedArray) -> np.ndarray:
+    """Return a column of numbers, or of words, where an empty cell has none."""
+    if pa.types.is_dictionary(column.type):
+        column = column.cast(column.type.value_type)
+    if pa.types.is_string(column.type) or pa.types.is_large_string(column.type):
+        return np.asarray(column.fill_null("").to_numpy().astype(str))
+    return np.asarray(column.to_numpy().astype(float))
+
+
+def _check_words(condition: Condition, households: Situations) -> None:
     """Refuse a value that a column never has: with a typing mistake, nobody would meet the condition."""
     for column, accepted in condition.accepted.items():
         if not isinstance(accepted, tuple) or column in condition.computed or column == YEAR:
             continue
-        if column in rules.classes:
-            known = [name for name, _ in rules.classes[column]]
-        elif column == TENTH:
-            known = [*range(1, 11)]
-        else:
-            known = pc.unique(population[column]).drop_null().to_pylist()
-        words = [f"{value:g}" if is_a_number(value) else str(value) for value in known]
-        for value in accepted:
-            if (f"{float(value):g}" if is_a_number(value) else str(value)) not in words:
-                shown = listed(sorted(words)[:20])
+        words = column in households.words
+        held = households.words[column] if words else np.unique(households.columns[column])
+        known = {*range(1, 11)} if column == TENTH else {*held.tolist()} - {""}
+        for value, name in zip(accepted, names_of(accepted), strict=True):
+            if (float(value) if not words and is_a_number(value) else name) not in known:
+                shown = some_of(names_of(sorted(one for one in known if one == one)))
                 raise wrong(
                     f"'{column}' is never '{value}': it can be {shown.en}",
                     f"« {column} » ne vaut jamais « {value} » : il y a {shown.fr}",

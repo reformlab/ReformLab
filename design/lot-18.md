@@ -23,7 +23,7 @@ who: {income_decile: {at_most: 3}, heating: [gas]}
 amount: 200
 ```
 
-**C'est la langue des décisions des ménages**, déplacée dans `reformlab/rules/` : mêmes nombres (une valeur, une par groupe, une colonne, `times`, `of`, `plus`, `minus`, `at_most`), mêmes conditions, mêmes classes. Ajouts, pour les deux : un plancher (`at_least`), les limites ci-dessus, et un nombre par groupe qui peut être lui-même un calcul. Deux colonnes existent toujours : `income_decile`, le dixième, et `year`, l'année simulée. Tout peut donc changer d'une année à l'autre sans mot de plus. `situations.py` reste dans `investment/`.
+**C'est la langue des décisions des ménages**, déplacée dans `reformlab/rules/` : mêmes nombres (une valeur, une par groupe, une colonne, `times`, `of`, `plus`, `minus`, `at_most`), mêmes conditions, mêmes classes. Ajouts, pour les deux : un plancher (`at_least`), les limites ci-dessus, et un nombre par groupe qui peut être lui-même un calcul. Deux colonnes existent toujours : `income_decile`, le dixième, et `year`, l'année simulée. Tout peut donc changer d'une année à l'autre sans mot de plus.
 
 **Une politique écrit ses nombres directement** : ce sont ses choix. Une décision garde sa règle, une source par nombre.
 
