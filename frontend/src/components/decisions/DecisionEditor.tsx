@@ -182,7 +182,7 @@ export function DecisionEditor({ start, onKeep, onClose }: DecisionEditorProps) 
           {options.map((option, i) => {
             const name = say(option.name);
             return (
-              <fieldset key={option.id} className="space-y-2 rounded border border-slate-200 p-3">
+              <fieldset key={option.id} className="min-w-0 space-y-2 rounded border border-slate-200 p-3">
                 <legend className="sr-only">{name}</legend>
                 <div className="flex items-center gap-2">
                   <Input aria-label={t.editor.optionName} className="h-7 text-xs font-medium" value={name} onChange={(event) => { setDraft(withNamedOption(draft, i, event.target.value)); }} />
@@ -206,7 +206,7 @@ export function DecisionEditor({ start, onKeep, onClose }: DecisionEditorProps) 
                   ) : null;
                 })}
                 {(columns.length > 0 && option.share !== undefined) || option.only_if ? (
-                  <div className="grid gap-x-3 gap-y-1 sm:grid-cols-[12rem_minmax(0,1fr)]">
+                  <div className="grid grid-cols-1 gap-x-3 gap-y-1 sm:grid-cols-[12rem_minmax(0,1fr)]">
                     <p className="pt-1 font-medium text-slate-900">{t.editor.onlyFor}</p>
                     <Conditions condition={option.only_if} columns={columns} own={own} label={name} empty={t.editor.allWhoChoose}
                       onChange={(only_if) => { setDraft({ ...draft, options: options.map((other) => (other === option ? { ...option, only_if } : other)) }); }} />
@@ -283,7 +283,7 @@ function ValueFields({ draft, value, columns, opened, label, signed, onChange }:
       onChange={(number) => { onChange(withRangeEnd(draft, name, which, number)); }} />
   );
   return (
-    <div className="grid gap-x-3 gap-y-1 sm:grid-cols-[12rem_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 gap-x-3 gap-y-1 sm:grid-cols-[12rem_minmax(0,1fr)]">
       <p className="pt-1 font-medium text-slate-900">{label}</p>
       <div className="space-y-1">
         <div className="flex flex-wrap items-start gap-x-4 gap-y-1">
