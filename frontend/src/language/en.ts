@@ -756,7 +756,7 @@ export const en = {
     table: "Difference from the first run",
     notPossible: (why: string) => `These runs cannot be compared. ${why}.`,
     otherStart: (starts: string) =>
-      `These runs do not have the same starting point, so their effects cannot be compared: ${starts}. Run them again with the same one.`,
+      `These runs do not have the same starting point, so their effects cannot be compared: ${starts}. Run them again against today's law.`,
     start: (run: string, point: string) => `${run} is compared with ${point}`,
     point: (point: string, rate: string) => `${point} (${rate} per tonne)`,
     otherUnits: "A reform of the income tax and a carbon tax cannot be compared: one counts tax households, the other households.",

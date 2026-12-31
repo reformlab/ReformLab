@@ -22,18 +22,19 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 8 | Un écran clair pour une administration | Fait |
 | 8 bis | L'écran en français et en anglais, avec un bouton | Fait |
 | 9 | Une réforme fiscale hors environnement, pour valider la plateforme | Fait |
-| 10 | Chèque énergie, seul ou avec une taxe carbone | Calcul juste ; à l'écran, « coût des chèques » compte aussi le remboursement de la taxe : en correction |
-| 10 bis | Un seul cadre de décision : options, barrières, préférences | Moteur, décisions de l'utilisateur et coût des aides acceptés ; écran et aide à un achat en cours |
-| 10 ter | Fabriquer des ménages synthétiques à partir de tableaux agrégés | Chaîne écrite, prouvée sur l'Espagne ; France refaite (200 000 ménages), refusée pour des hypothèses non dites : en correction |
+| 10 | Chèque énergie, seul ou avec une taxe carbone | Accepté par le juge. Reste : deux barres au lieu d'une pour ce que les politiques remplacent (taxe et chèque actuels), dans le budget de l'État |
+| 10 bis | Un seul cadre de décision : options, barrières, préférences | Moteur accepté, avec l'aide à un achat comme politique et qui la reçoit ; écran en cours |
+| 10 ter | Fabriquer des ménages synthétiques à partir de tableaux agrégés | Chaîne, page d'aide et `fr-types-2019` refaite (200 000 ménages) acceptées. En cours : la France détaillée, script seulement. Reste : la fabriquer depuis l'écran |
 | 10 quater | Plusieurs graphiques clairs pour un même résultat | Fait : sept vues, acceptées par le juge |
 | 10 quinquies | Serveur MCP, pour essayer beaucoup de combinaisons | Fait |
 | 11 | Aide à l'achat d'une voiture | Acceptée par le juge ; attend le 10 bis pour être intégrée |
 | 11 bis | Malus automobile | Bloqué : le service de l'Agence européenne pour l'environnement était en panne les 30 et 31 décembre 2026. À réessayer |
 | 12 | Aide au chauffage. L'État ne paie plus les pompes à chaleur par MaPrimeRénov' depuis le 10 décembre 2026 : les certificats des fournisseurs d'énergie les remplacent | Juge écrit, calcul en cours |
-| 13 | Une population avec personnes, familles et foyers fiscaux | Table des familles construite, chez le juge ; sa publication est à décider par Lucas |
+| 13 | Une population avec personnes, familles et foyers fiscaux | Table des familles refusée au premier tour pour un chiffre de l'INSEE mal lu (la table est saine), en correction ; sa publication est à décider par Lucas |
 | 14 | Prestations familiales | Juge et tolérances fixés avant le calcul (`design/lot-13.md`), à coder après le 13 |
-| 15 | Aides au logement | Chiffres du juge en préparation |
-| 16 | RSA, puis prime d'activité | Chiffres du juge en préparation ; dire si les données ouvertes suffisent |
+| 15 | Aides au logement | Étudié (`design/lot-15.md`) : à tenter quand la population a tous les ménages, le statut du logement et assez de ménages pauvres |
+| 16 | RSA, puis prime d'activité | Étudié (`design/lot-15.md`) : les données ouvertes ne suffisent pas pour un total. À la place, le lot 17 |
+| 17 | Familles types : l'utilisateur décrit une famille et lit ses droits avant et après une réforme, pour toutes les prestations d'OpenFisca. Aucune population à fabriquer | À concevoir, puis à coder |
 
 Un lot à la fois, dans cet ordre. Un lot marqué « Fait » l'est quand cette ligne est dans `master`.
 
@@ -96,11 +97,11 @@ Lucas demande au moins 12 heures de travail sans lui : « si jamais tu es bloqu�
 
 Un travail bloqué : écrire ici pourquoi, puis passer à un autre de la liste.
 
-**Téléchargements.** Le fichier `robots.txt` de l'INSEE ferme aux programmes ses `.xls`, `.xlsx`, `.csv` et `.zip` ; ceux de data.caf.fr et de data.drees.solidarites-sante.gouv.fr ferment `/api/` et `/explore/dataset/*/download` (lus le 31 décembre 2026). Des agents en ont téléchargé avant de lire cette règle. Depuis, aucun agent n'en prend de nouveau : utiliser les copies déjà là, avec leur date et leur empreinte, ou celles que data.gouv.fr sert lui-même. **À décider par Lucas** : `examples/populations/fr_foyers_2019.py` et `design/lot-13/judge.py` peuvent-ils garder ces téléchargements, quand une personne les lance à la main ?
+**Téléchargements.** Le fichier `robots.txt` de l'INSEE ferme aux programmes ses `.xls`, `.xlsx`, `.csv` et `.zip` ; ceux de data.caf.fr et de data.drees.solidarites-sante.gouv.fr ferment `/api/` et `/explore/dataset/*/download` ; celui de static.data.gouv.fr ferme `/resources`, donc aussi les copies que data.gouv.fr sert lui-même (lus le 31 décembre 2026). Des agents en ont téléchargé avant de lire cette règle. Depuis, aucun agent n'en prend de nouveau : utiliser les copies déjà là, avec leur date et leur empreinte. Le contrôle hebdomadaire des sources lit ces règles et s'y tient. **À décider par Lucas** : `examples/populations/fr_foyers_2019.py`, `census_2020_tax_households.py`, `design/lot-13/judge.py` et `design/lot-15/judge.py` (option `--download`) peuvent-ils garder ces téléchargements, quand une personne les lance à la main ? Et une personne peut-elle télécharger la *Base tous salariés* 2019 de l'INSEE (55 Mo, un `.zip`) ? Elle donnerait les mois sans salaire qu'il faut pour le RSA.
 
 Le travail en cours de chaque agent est sauvegardé toutes les 20 minutes dans une branche `claude/wip-…` (accord de Lucas). Elles se fusionnent dans la branche de travail quand leur lot est fini. Le cloud n'a pas le droit de supprimer une branche (refus 403) : celles qui ne servent plus restent, à supprimer par Lucas sur GitHub : d'abord `claude/wip-decisions-code`, puis `claude/wip-openfisca`, `claude/wip-decisions`, `claude/wip-corrections-8bis`, `claude/wip-synthetic`. Aucun fichier de données tiré de `fr-households-2019`, même en moyennes, ne part dans le dépôt : ni commit, ni sauvegarde. Ne pas en ouvrir de pull request vers `master`.
 
-**À décider par Lucas : publier `fr-families-2019` ?** Chaque ligne suit une famille du fichier du recensement que l'INSEE publie sous Licence Ouverte 2.0, sans aucun lieu, avec l'âge des parents par tranche de 5 ans, et avec un revenu fabriqué. La licence semble le permettre, mais `fr-households-2019`, semblable, n'est pas publiée. En attendant : script seulement, et la table reste hors du dépôt. **Erreur** : la sauvegarde automatique l'a envoyée le 31 décembre à 02:24 dans `claude/wip-lot-13`, branche publique. Elle n'y est plus depuis 04:30, mais reste dans l'historique de la branche : si la réponse est non, supprimer cette branche.
+**À décider par Lucas : publier `fr-families-2019` ?** Chaque ligne suit une famille du fichier du recensement que l'INSEE publie sous Licence Ouverte 2.0, sans aucun lieu, avec l'âge des parents par tranche de 5 ans, et avec un revenu fabriqué. D'après le juge, 12 777 lignes sur 100 000 ne correspondent qu'à une seule famille de ce fichier, qui donne aussi le lieu : le risque est qu'on prenne le revenu inventé pour le vrai. La licence semble le permettre, mais `fr-households-2019`, semblable, n'est pas publiée. En attendant : script seulement, et la table reste hors du dépôt. **Erreur** : la sauvegarde automatique l'a envoyée le 31 décembre à 02:24 dans `claude/wip-lot-13`, branche publique. Elle n'y est plus depuis 04:30, mais reste dans l'historique de la branche : si la réponse est non, supprimer cette branche.
 
 ### Le juge
 
@@ -113,7 +114,7 @@ Un sous-agent qui n'a pas vu le travail se faire. Lui donner le lot tel qu'écri
 
 Il ne refuse que pour un chiffre faux, un travail perdu ou une action courante cassée, dans un usage normal. Tout le reste (cas rares, réponses artificiellement lentes, formulations) est une remarque : la corriger si c'est court, sinon la noter ici.
 
-**Écart à la règle des trois refus, le 31 décembre 2026** : les décisions (10 bis) ont eu trois refus, puis ont été acceptées ; le chèque (10) en a eu trois et reste en correction. À chaque fois, une cause nouvelle et courte, corrigée ensuite. Un quatrième refus du chèque : le mettre de côté.
+**Écart à la règle des trois refus, le 31 décembre 2026** : les décisions (10 bis) ont eu trois refus, puis ont été acceptées ; le chèque (10) en a eu quatre. À chaque fois, une cause nouvelle et courte. Le quatrième portait sur une ligne, un axe qui écrivait -2 Md€ pour -1,5 : le juge a donné la correction et accepté le lot avec elle, sans nouvelle lecture. Elle est faite, avec son test, et les deux simulations qu'il voulait revoir ont été regardées à l'écran.
 
 Un juge LLM partage les angles morts de l'auteur. Pour l'économie, l'arbitre final est `tests/acceptance/test_published_figures.py`, pas son avis.
 

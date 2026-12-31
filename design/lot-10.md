@@ -361,8 +361,8 @@ L'État gagne 5,18 Md€ de plus qu'avec la loi : 5,95 de taxe, moins 0,76 de ch
 | **12** | `renovation_aid`, à dossiers constants | Barème de 2024 : aide par dixième à 10 % du SDES, total à 10 % de 784,7 M€ | 10. Barème de 2024, à retrouver | **Moyen.** Règle instable |
 | **13** | Tronc complet : personnes, familles, foyers. OpenFisca par paquets | Impôt du lot 9 à l'identique de ses tolérances ; `fr-foyers-2019` retirée ; couverture D2 et D3 du chèque recalculée | 9, 10 | **Fort.** Le plus gros lot |
 | **14** | Prestations familiales, sauf ASF | AF, complément familial, rentrée : nombre et total à 10 % | 13 | **Faible** |
-| **15** | Aides au logement | Nombre et total à 15 % de 2019 ; part par dixième à 3 points | 13. Loyers trouvés : carte 2018 par commune et parc social 2019 ([`data.md`](lot-10/data.md), partie 2) | **Fort** |
-| **16** | RSA, puis prime d'activité | Éligibles au RSA à 15 % de 1,76 M (2018) ; à la prime, dans 6,6 à 7,1 M (2021) | 13, revenus mensuels, non-recours | **Fort.** « Non vérifié » probable |
+| **15** | Aides au logement | Tolérances fixées dans `lot-15.md` | 13, loyers par zone. Loyers trouvés (`lot-15.md`) | **Fort** |
+| **16** | RSA, puis prime d'activité | Tolérances fixées dans `lot-15.md` : la cible de 1,76 M pour le RSA était trop basse | 13, revenus mensuels, non-recours | **Fort.** « Non vérifié » probable |
 
 Les tolérances des lots 11 bis, 12 et 13 sont fixées avant tout calcul. Celles des lots 11, 14, 15 et 16 le sont **après** les essais grossiers de cette étude : le dire dans ces lots.
 
