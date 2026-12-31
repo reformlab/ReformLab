@@ -75,11 +75,11 @@ def not_by(metadata: ResultMetadata, library: PopulationLibrary, columns: list[s
         return []
     return [
         Text(
-            "Do not conclude on who has a right to the voucher, or to an aid that depends on tax incomes, in "
-            "these groups. No table that made this population gives their tax incomes.",
-            "Ne concluez pas sur ceux qui ont droit au chèque, ou à une aide qui dépend des revenus fiscaux, "
-            "dans ces groupes. Aucun des tableaux qui ont fait cette population ne donne leurs revenus "
-            "fiscaux.",
+            "Aid that depends on tax incomes, such as the energy voucher: do not conclude on who is entitled "
+            "to it in these groups. No table that made this population gives their tax incomes.",
+            "Aide qui dépend des revenus fiscaux, comme le chèque énergie : ne concluez pas sur ceux qui y "
+            "ont droit dans ces groupes. Aucun des tableaux qui ont fait cette population ne donne leurs "
+            "revenus fiscaux.",
         )
     ]
 
@@ -106,7 +106,7 @@ def about_run(
     from reformlab.orchestrator.panel import PanelOutput, meaning
     from reformlab.templates.current_law import comparison_point, current_law_rate
     from reformlab.templates.household_policies import POLICIES, types_asked
-    from reformlab.templates.purchase_aid import AID_RECEIVED, PAYERS
+    from reformlab.templates.purchase_aid import AID_RECEIVED, WHO_PAYS
 
     assert result.kept is not None
     recipe = recipe_of(metadata, library)
@@ -142,6 +142,8 @@ def about_run(
         "compared_with": comparison_point(assumptions),
         "current_law_rate": current_law_rate(assumptions),
         "investment_decisions": recorded_investment(assumptions) is not None,
-        # Those whose aid households receive: the view "aid" says who
-        "aid_paid_by": {payer: PAYERS[payer] for payer, names in AID_RECEIVED.items() if names[0] in columns},
+        # Those whose aid households receive, and the tax on what they buy: the view "aid" says who
+        "aid_paid_by": {
+            payer: WHO_PAYS[payer] for payer, names in AID_RECEIVED.items() if names[0] in columns
+        },
     }

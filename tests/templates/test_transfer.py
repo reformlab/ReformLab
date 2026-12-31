@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -435,3 +436,14 @@ def test_an_aid_can_be_given_to_tax_households(tmp_path: Path) -> None:
     under = zip(families["income"].to_pylist(), families["tax_parts"].to_pylist(), strict=True)
     expected = [100 if income < 20_000 * parts else 0 for income, parts in under]
     assert amounts(result) == expected and 0 < sum(expected) < 900
+
+
+def test_the_examples_of_the_documentation_are_read() -> None:
+    """Each JSON example of the page is a whole request, or the parameters of a policy."""
+    page = (Path(__file__).resolve().parents[2] / "docs/src/content/docs/api-reference.mdx").read_text()
+    section = page.split("## A targeted aid or levy")[1].split("\n## ")[0]
+    examples = [json.loads(block.split("```")[0]) for block in section.split("```json")[1:]]
+    assert len(examples) == 5
+    for example in examples:
+        given = example["policies"][0]["extra_params"] if "policies" in example else example
+        assert isinstance(policy_from_dict(given, "transfer"), TransferParameters)

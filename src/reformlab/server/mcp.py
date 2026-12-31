@@ -125,8 +125,8 @@ mcp = _Server(
         "Any aid that households receive each year, or any levy that they pay, is the policy transfer: who, "
         "how much and how many claim it, from any column of the population. Without a public source, say "
         "that the amounts are assumptions.\n"
-        "An aid for something that households buy is the policy purchase_aid: it changes a value of a "
-        "decision, such as solar_panels. describe_decision shows how to write another decision.\n"
+        "An aid or a tax on something that households buy is the policy purchase_aid: it changes a decision, "
+        "such as solar_panels. describe_decision shows how to write another decision.\n"
         "`unit` says what a population counts: households, or tax_households, the persons on one tax "
         "declaration. Say it in your answer, never one for the other. `tenths_by` says what sorts them.\n"
         "Runs stay on this computer, and the user finds them on the screen of ReformLab."
@@ -180,7 +180,8 @@ async def list_policies_and_populations() -> Answer:
     A population says whom it describes, the columns that can group its results (`group_by`), and those that
     hold `numbers`. A targeted aid (`transfer`) can depend on all of them: `format_of_rules` says how to write
     its conditions and amounts. `decisions` are what its households can decide. `can_change` lists what a
-    `purchase_aid` can change in a decision, with its value today. `decision_examples` can be used with a
+    `purchase_aid` can change in a decision, with its value today. It can also add an aid or a tax to one of
+    the `options`, for the households that meet a condition. `decision_examples` can be used with a
     population that has the columns they read.
     """
     policies: dict[str, Answer] = {}
@@ -210,6 +211,9 @@ def _decisions(decisions: Iterable[Decision]) -> Answer:
     return {
         decision.id: {
             "about": decision.name,
+            "options": dict(
+                zip(decision.names_of_options, (one.name for one in decision.options), strict=True)
+            ),
             "can_change": {
                 entry["name"]: {key: entry[key] for key in entry.keys() - left_out}
                 for entry in decision.changeable
@@ -325,15 +329,16 @@ async def simulate(
     pays more for the aid of these choices, already in `budget`. `aid_windfall` is how much more, at most,
     goes to those who would take the same option the same year anyway, and `aid_withdrawn` how much less goes
     to those who take the same all the same: a policy can do both, and the rest of `aid_cost` comes from those
-    whose choice changes. `aid` gives them for each decision, with
-    what others such as energy suppliers pay, which is not public money. `more` goes down once a policy has
+    whose choice changes. `purchase_tax` is what the State receives more from the taxes on these choices,
+    already in `budget` too. `aid` gives them for each decision, with what others such as energy suppliers
+    pay, which is not public money, and what the `buyers` pay in taxes. `more` goes down once a policy has
     only brought forward what would have come later: read `more_so_far`, since the first year, and
     `cost_per_more`, the cost of each of these in EUR. Below 0, more is taken and the payer saves money. When
     `more_so_far` is below 0 too, it is what the payer saves for each one less. None: more is paid and
     nothing more is taken. It is higher over more years, when households would have bought later anyway.
     `aid_share_by_tenth` says who receives the aid of each payer, in %, from the lowest incomes, without a
-    range: only the whole aid has one. An aid is never in `mean_effect` nor in the winners: those who
-    receive it spend much more on what they choose.
+    range: only the whole aid has one. An aid or a tax on a choice is never in `mean_effect` nor in the
+    winners: those who receive an aid spend much more on what they choose.
 
     The range changes the same input in every combination: two ranges can overlap when one combination is
     better than the other whatever the input. After five minutes, the rest is in `not_tried`: call again.
@@ -437,8 +442,8 @@ async def read_run(
 
     When households decide, `equipment`, `choices`, `aid` and the amounts named `aid_…` say the same as
     in simulate. `aid_received` says who receives the aid: for each payer and group, the amount and the
-    households, with the policies and the change. It and `choices` are by group for one column, and by tenth
-    when several are crossed.
+    households, with the policies and the change. For the `buyers`, who pay a tax, it is below 0. It and
+    `choices` are by group for one column, and by tenth when several are crossed.
     """
     run = await anyio.to_thread.run_sync(read, run_id, group_by, limiter=_ONE_BY_ONE)
     first, last = run.about["years"]

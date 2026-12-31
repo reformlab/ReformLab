@@ -485,10 +485,11 @@ class DecisionOption(BaseModel):
     """One of the choices. ``values`` and ``aid`` name the documented values behind what it costs."""
 
     id: str
+    key: str  # what a policy writes before ".aid" or ".tax", to add one to this option
     way: Text | None  # the market, such as "New car", when the decision has several
     name: Written
-    values: dict[str, str]  # by "share", "price" and "bill"
-    aid: dict[str, str]  # by payer: see PAYERS in templates/purchase_aid.py
+    values: dict[str, str]  # by "share", "price", "tax" and "bill"
+    aid: dict[str, str]  # by payer: see WHO_PAYS in templates/purchase_aid.py
 
 
 class DecisionItem(BaseModel):
@@ -510,11 +511,12 @@ class DecisionItem(BaseModel):
 
 
 class OptionCost(BaseModel):
-    """What an option costs, in EUR: its price, the aid of each payer and the bills of a year."""
+    """What an option costs, in EUR: its price, the tax on it, the aid of each payer, the bills of a year."""
 
     model_config = ConfigDict(from_attributes=True)
 
     price: float | None  # None: the decision does not give it
+    tax: float
     aid: dict[str, float]
     bill: float | None
 

@@ -56,7 +56,11 @@ _SHIPPED: dict[str, tuple[str, type[PolicyParameters], dict[str, Any]]] = {
         {"who": {"income_decile": {"at_most": 3}, "heating": ["gas"]}, "amount": 200},
     ),
     "rebate-by-tenth": ("transfer", TransferParameters, {"amount": [*range(200, 0, -20)]}),
-    "aid-falling-with-income": ("transfer", TransferParameters, {"who": {"income_by_unit": {"below": 13000}}}),
+    "aid-falling-with-income": (
+        "transfer",
+        TransferParameters,
+        {"who": {"income_by_unit": {"below": 13000}}},
+    ),
     "aid-high-energy-bills": ("transfer", TransferParameters, {"take_up": "claims"}),
     "levy-second-car": ("transfer", TransferParameters, {"paid_by": "households"}),
     "income-tax-cut-2020": (

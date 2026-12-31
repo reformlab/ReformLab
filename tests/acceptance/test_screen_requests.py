@@ -25,6 +25,7 @@ from reformlab.governance.replication import (
 )
 from reformlab.server import dependencies as deps
 from reformlab.templates import schema
+from reformlab.templates.packs import list_templates
 
 _FIXTURES = Path(__file__).resolve().parents[2] / "frontend/src/__tests__/fixtures"
 _POPULATION = "fr-deciles-2017"
@@ -147,13 +148,15 @@ def test_every_template_can_be_saved_then_run(api: TestClient) -> None:
     templates.remove("aid-solar-panels")  # it is not in the results of households: see the next test
     assert len(templates) >= 6
     for template in templates:
-        voucher = template == "energy-voucher-france"
-        metric, population = ("cost", "fr-types-2019") if voucher else ("revenue", _POPULATION)
+        voucher, levy = template == "energy-voucher-france", template == "levy-second-car"
+        targeted = template in list_templates("transfer")
+        metric = "cost" if voucher or (targeted and not levy) else "revenue"
+        population = "fr-types-2019" if voucher or targeted else _POPULATION
         _save(api, template, [_add_template(api, template)])
         saved = _total(api, _run_id(_launch(api, population, portfolio_name=template)), metric)
         direct = _total(api, _run_id(_launch(api, population, template_name=template)), metric)
         assert saved == pytest.approx(direct)
-        assert min(saved) > (0.5e9 if voucher else 1e9)
+        assert min(saved) > (0.1e9 if targeted else 0.5e9 if voucher else 1e9)
 
 
 def test_the_aid_of_the_catalogue_costs_the_same_once_saved(api: TestClient) -> None:

@@ -10,13 +10,14 @@ and barriers.
   each year. Without it, all of them.
 - ``options``: the choices. The ``share`` who took each one in a year observed sets how much households like
   it, all that is not a cost. One option may leave its share out: it takes the rest.
-- An option costs its ``price``, less its ``aid``, plus the bills of the energy burnt afterwards (``energy``,
-  what it does not name stays as it is) at the ``prices`` of the decision, for each energy it names, plus its
-  ``bill``, any other amount paid or earned each year. A cost left out is part of what the share says, as long
-  as no policy changes it.
+- An option costs its ``price``, plus its ``tax``, less its ``aid``, plus the bills of the energy burnt
+  afterwards (``energy``, what it does not name stays as it is) at the ``prices`` of the decision, for each
+  energy it names, plus its ``bill``, any other amount paid or earned each year. A cost left out is part of
+  what the share says, as long as no policy changes it.
 - An ``aid`` is a number, that the State pays, or a list with each payer: ``{"paid_by": "energy_suppliers",
   "amount": "premium"}`` and ``{"paid_by": "state", "amount": "bonus"}``. Households count the sum, and the
   budget of the State its own part only. With a ``share``, a part of those who take the option receive it.
+- A ``tax`` is what those who take the option pay to the State on top of its price.
 - ``hurdle``: what else holds some households back, such as a flat where a car is hard to charge. In euros, as
   if the option cost that much more: nobody pays it, and a policy can lower it.
 - ``only_if``: the households that can take an option, when some cannot.
@@ -46,6 +47,10 @@ it is one of the ``values`` of the file, with its unit, its source and its assum
 its name. Only 0, 1 and conversions of units go without a source.
 
 - A value whose unit starts with % is read as a share: write 19.2 for 19.2 %.
+- A policy adds an aid of the State or a tax to an option under the name ``<option>.aid`` or
+  ``<option>.tax``, ``<way>.<option>.aid`` when there are several markets. It gives an amount, or rules with
+  their ``amount`` and ``who`` is concerned. Its numbers are choices, that need no source, and they can use
+  the ``values`` of the decision, such as a price. They can depend on the ``year`` as on any other column.
 - A value that is a share of another one, such as an aid of 30 % of the price, names it in ``percent_of``.
   A policy that gives euros instead writes ``null`` there.
 - Among the ``values``, one number for each value of a column has this column in ``by``, beside ``value``.
@@ -66,11 +71,12 @@ from typing import Any
 from reformlab.investment.decision import (
     BARRIERS,
     ROLES,
-    Aid,
+    Added,
     Barrier,
     Decision,
     Option,
     Owned,
+    Paid,
     ShareByYear,
     Shown,
     State,
@@ -80,7 +86,7 @@ from reformlab.investment.decision import (
 from reformlab.orchestrator.panel import meaning
 from reformlab.rules.numbers import ONE, ZERO, Condition, wrong
 from reformlab.rules.reader import Reader, once, one_of, twice
-from reformlab.templates.purchase_aid import PAYERS, STATE
+from reformlab.templates.purchase_aid import PAYERS, STATE, adds_to_an_option, rules_added
 from reformlab.text import Refusal, Text, Written, in_both, listed, read_written, said
 
 DECISIONS_FOLDER = "decisions"
@@ -207,25 +213,30 @@ def with_policy(decision: Decision, changes: Mapping[str, Any]) -> Decision:
     """Return the same decision once a policy changes some of its values.
 
     A change is the new number or numbers, or an object that holds them in ``value`` and says ``by`` which
-    column they go, or ``percent_of`` which other value they are.
+    column they go, or ``percent_of`` which other value they are. One named after an option, such as
+    ``electric.aid``, adds to its aid or to its tax: see ``rules_added``.
 
     Raises:
         Refusal: If one is not a cost or a barrier: the others are read before any policy. If one is a share
             of the price today, and the change does not say whether it is a share too, or euros.
     """
     possible = [entry["name"] for entry in decision.changeable]
-    if others := sorted(changes.keys() - possible):
+    more = {name: rules_added(new) for name, new in changes.items() if adds_to_an_option(name)}
+    if others := sorted(changes.keys() - possible - more.keys()):
         names, choice = listed(others), listed(possible)
         raise refusal(
             decision.name,
             Text(f"A policy cannot change {names.en}", f"Une politique ne peut pas changer {names.fr}"),
             Text(
-                f"Change a cost or a barrier among its values: {choice.en or 'it has none yet'}",
-                f"Changez un coût ou un frein parmi ses valeurs : {choice.fr or 'elle n’en a pas encore'}",
+                f"Change a cost or a barrier among its values: {choice.en or 'it has none yet'}. Or add an "
+                f"aid or a tax to an option, such as '{next(iter(decision.names_of_options))}.aid'",
+                f"Changez un coût ou un frein parmi ses valeurs : {choice.fr or 'elle n’en a pas encore'}. "
+                "Ou ajoutez une aide ou une taxe à une option, comme "
+                f"« {next(iter(decision.names_of_options))}.aid »",
             ),
         )
     changed = {}
-    for key, new in changes.items():
+    for key, new in ((key, new) for key, new in changes.items() if key not in more):
         changed[key] = new if isinstance(new, Mapping) and "value" in new else {"value": new}
         if unknown := sorted(changed[key].keys() - set(_OF_A_CHANGE)):
             why = Text(
@@ -249,7 +260,37 @@ def with_policy(decision: Decision, changes: Mapping[str, Any]) -> Decision:
                     f"Écrivez {in_percent} pour une part en %, ou {in_euros} pour des euros",
                 ),
             )
-    return _with_values(decision, changed, decision.name)
+    changed_decision = _with_values(decision, changed, decision.name)
+    return _with_rules(changed_decision, more) if more else changed_decision
+
+
+def _with_rules(decision: Decision, more: Mapping[str, Sequence[Mapping[str, Any]]]) -> Decision:
+    """Return the same decision with the aid and the taxes that a policy adds to its options."""
+    reader = _OfAPolicy(decision.written)
+    reader.values = {entry["name"]: dict(entry) for entry in decision.values}
+    try:
+        added = reader.in_words(lambda: reader.added(more, decision.names_of_options))
+    except ValueError as exc:
+        fix = Text(
+            f"Correct {'.'.join(map(str, reader.place))} in the policy",
+            f"Corrigez {'.'.join(map(str, reader.place))} dans la politique",
+        )
+        raise refusal(decision.name, said(exc), fix) from exc
+
+    def option(name: str, one: Option) -> Option:
+        aid, tax = (added.get(f"{name}.{kind}", ()) for kind in ("aid", "tax"))
+        by_state = one.aid.get(STATE, Paid())
+        return replace(
+            one,
+            tax=replace(one.tax, added=tax),
+            aid={**one.aid, STATE: replace(by_state, added=aid)} if aid else one.aid,
+        )
+
+    names = iter(decision.names_of_options)
+    ways = tuple(
+        replace(way, options=tuple(option(next(names), o) for o in way.options)) for way in decision.ways
+    )
+    return replace(decision, ways=ways, columns=decision.columns | reader.columns)
 
 
 def _with_values(decision: Decision, changed: Mapping[str, Mapping[str, Any]], name: Written) -> Decision:
@@ -335,7 +376,7 @@ class _Reader(Reader):
     REACTION = ("sales_if_10_percent_cheaper", "sensitivity")
     NUMBERS = ("rate", *REACTION, "interest", "years", "bill_weight", "aid_weight")
     WAY = ("id", "name", "group", "observed_in", "options", *NUMBERS)
-    COSTS = ("price", "hurdle", "aid", "bill")
+    COSTS = ("price", "tax", "hurdle", "aid", "bill")
     OPTION = ("id", "name", "share", "by_year", *COSTS, "energy", "uses", "sets", "only_if")
     OWN = (
         *("ways", "who", "prices", "barriers", "classes", "start", "first_year", "owned", "shown"),
@@ -390,7 +431,7 @@ class _Reader(Reader):
         return read
 
     def _check_costs(self, decision: Decision) -> None:
-        """Refuse an energy without a price, which would be free, and a choice that no cost can change."""
+        """Refuse an energy without a price, which would be free."""
         energies = listed(sorted(decision.energies))
         if decision.prices and decision.prices.keys() != decision.energies:
             raise wrong(
@@ -399,20 +440,6 @@ class _Reader(Reader):
             )
         for energy in (energy for energy in decision.energies if isinstance(decision.start.get(energy), str)):
             raise wrong(f"'{energy}' must start with a number", f"« {energy} » doit commencer par un nombre")
-        costs = [
-            cost
-            for option in decision.options
-            for cost in (
-                *(option.price, option.hurdle, option.bill),
-                *(aid.amount for aid in option.aid.values()),
-            )
-        ]
-        if not decision.energies and all(cost == ZERO for cost in costs):
-            raise wrong(
-                "No option has a price, an aid, a bill or an energy: no policy can change this choice",
-                "Aucune option n'a de prix, d'aide, de facture ou d'énergie : aucune politique ne peut "
-                "changer ce choix",
-            )
 
     def _way(self, data: Mapping[str, Any]) -> Way:
         self._known(data, self.WAY)
@@ -460,11 +487,12 @@ class _Reader(Reader):
             only_if=self._if_given(self._condition, data, "only_if") or Condition({}),
             price=self._if_given(self._number, data, "price") or ZERO,
             hurdle=self._if_given(self._number, data, "hurdle") or ZERO,
+            tax=Paid(self._if_given(self._number, data, "tax") or ZERO),
             aid=self._if_given(self._aid, data, "aid") or {},
             bill=self._if_given(self._number, data, "bill") or ZERO,
         )
 
-    def _aid(self, data: Any) -> dict[str, Aid]:
+    def _aid(self, data: Any) -> dict[str, Paid]:
         """Read an aid: a number, or what each payer gives."""
         parts = data if isinstance(data, list) else [{"paid_by": STATE, "amount": data}]
         for part in parts:
@@ -472,7 +500,7 @@ class _Reader(Reader):
         once("aid", [part["paid_by"] for part in parts])
         shares = [self._if_given(self._number, part, "share") or ONE for part in parts]
         return {
-            part["paid_by"]: Aid(self._number(part["amount"]), share)
+            part["paid_by"]: Paid(self._number(part["amount"]), share)
             for part, share in zip(parts, shares, strict=True)
         }
 
@@ -543,3 +571,23 @@ class _Reader(Reader):
             target_year=until or 0,
             as_owned=then.get("as_owned", False),
         )
+
+
+class _OfAPolicy(_Reader):
+    """Reads what a policy adds to the options of a decision. Its numbers are choices: they have no source."""
+
+    SOURCED = False
+
+    def added(
+        self, more: Mapping[str, Sequence[Mapping[str, Any]]], options: Collection[str]
+    ) -> dict[str, tuple[Added, ...]]:
+        for name in more:
+            with self._at(name):
+                one_of("option", name.rpartition(".")[0], options)
+        return {name: tuple(self._each_of(self._rule, more, name)) for name in more}
+
+    def _rule(self, data: Mapping[str, Any]) -> Added:
+        self._known(data, ("amount", "who"))
+        who = self._if_given(self._condition, data, "who") or Condition({})
+        with self._at("amount"):
+            return Added(self._number(data["amount"]), who)

@@ -16,11 +16,20 @@
 | `variants` | D'autres valeurs possibles d'une hypothèse : elles font la fourchette | Aucune |
 | `source` | Le texte officiel | Le résultat dit que c'est un choix de l'utilisateur |
 
-**C'est la langue des décisions des ménages**, déplacée dans `reformlab/rules/` : mêmes nombres (une valeur, une par groupe, une colonne, `times`, `of`, `plus`, `minus`, `at_most`), mêmes conditions, mêmes classes. Ajouts, pour les deux : un plancher (`at_least`), les limites ci-dessus, et un nombre par groupe qui peut être lui-même un calcul. Deux colonnes existent toujours : `income_decile`, le dixième, et `year`, l'année simulée. Tout peut donc changer d'une année à l'autre sans mot de plus.
+**Le plus court** : « 200 € par an pour les trois premiers dixièmes chauffés au gaz » tient en deux lignes, tout le reste a une valeur par défaut (`aid-gas-homes.yaml`).
+
+```yaml
+who: {income_decile: {at_most: 3}, heating: [gas]}
+amount: 200
+```
+
+**C'est la langue des décisions des ménages**, déplacée dans `reformlab/rules/` : mêmes nombres (une valeur, une par groupe, une colonne, `times`, `of`, `plus`, `minus`, `at_most`), mêmes conditions, mêmes classes. Ajouts, pour les deux : un plancher (`at_least`), les limites ci-dessus, et un nombre par groupe qui peut être lui-même un calcul. Deux colonnes existent toujours : `income_decile`, le dixième, et `year`, l'année simulée. Tout peut donc changer d'une année à l'autre sans mot de plus. `situations.py` reste dans `investment/`.
 
 **Une politique écrit ses nombres directement** : ce sont ses choix. Une décision garde sa règle, une source par nombre.
 
-**Ceux qui ne demandent pas leur aide.** Rien n'est tiré au sort. Un ménage compte pour une part qui reçoit et une part qui ne reçoit pas : les gagnants et les perdants sont donc justes. Hypothèse affichée : ceux qui ne demandent pas une aide sont aussi ceux qui ne demandent pas les autres.
+**Ceux qui ne demandent pas leur aide.** Rien n'est tiré au sort. Un ménage compte pour une part qui reçoit et une part qui ne reçoit pas : les gagnants et les perdants sont donc justes. Avec plusieurs aides de ce genre, une hypothèse est affichée : ceux qui ne demandent pas l'une sont ceux qui ne demandent pas les autres. Elle ne change ni le coût ni l'effet moyen. Elle pousse les gagnants et les perdants vers les deux bouts : le plus de ménages possible ne reçoivent rien, et le plus possible reçoivent tout. Pour une seule aide, elle ne change rien et n'est pas affichée.
+
+**Ce que les résultats disent en plus** : `transfer`, ce que chaque ménage peut attendre, `transfer_levy` pour un prélèvement, `transfer_concerned`, ceux qui remplissent les conditions, et `transfer_receivers`, ceux qui demandent l'aide ou paient. Dans un ensemble, chaque aide garde sa propre ligne, avec son nom.
 
 ## B. Un achat taxé
 
@@ -62,4 +71,4 @@ Une colonne absente (celles qui existent sont citées), un mot que la colonne ne
 
 ## Ce que le format ne dira pas
 
-Une règle qui dépend de tous les ménages à la fois (enveloppe fermée, bonus-malus équilibré, 60 % du revenu médian), d'une autre politique du même ensemble, de plusieurs années d'un même ménage, ou de chaque personne d'un ménage. Personne ne change son revenu ni son énergie à cause d'une aide annuelle.
+Une règle qui dépend de tous les ménages à la fois (enveloppe fermée, bonus-malus équilibré, 60 % du revenu médian : l'assistant peut essayer plusieurs montants et lire le budget), d'une autre politique du même ensemble, de plusieurs années d'un même ménage, ou de chaque personne d'un ménage. Personne ne change son revenu ni son énergie à cause d'une aide annuelle.

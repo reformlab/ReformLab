@@ -17,6 +17,7 @@ import numpy as np
 
 from reformlab.investment.situations import Situations
 from reformlab.rules.numbers import ONE, ZERO, Condition, Number, wrong
+from reformlab.templates.purchase_aid import BUYERS
 from reformlab.text import Refusal, Text, Written, in_both, said
 
 # What each documented value is for. Only ``chosen`` calibrates the logit model: it sets its constants.
@@ -54,7 +55,8 @@ LIMITS = {
     "sensitivity": (-inf, 0, Text("0 or less", "0 ou moins")),
     "years": (1, inf, Text("1 or more", "1 ou plus")),
     **dict.fromkeys(
-        ("price", "aid", "sales_if_10_percent_cheaper", "interest", "bill_weight", "aid_weight"), _POSITIVE
+        ("price", "tax", "aid", "sales_if_10_percent_cheaper", "interest", "bill_weight", "aid_weight"),
+        _POSITIVE,
     ),
 }
 BARRIERS = ("bills", "aid")  # what some households ignore
@@ -103,23 +105,50 @@ class ShareByYear:
 
 
 @dataclass(frozen=True)
-class Aid:
-    """What one payer gives, in EUR, to a ``share`` of those who take an option: all of them by default.
-
-    Nobody knows who is left out: each household counts on what it can expect.
-    """
+class Added:
+    """What a policy adds to an aid or to a tax, in EUR, for the households that meet a condition."""
 
     amount: Number
-    share: Number = ONE
+    who: Condition = Condition({})
 
     @property
     def columns(self) -> set[str]:
-        """The columns that decide how much a household receives."""
-        return self.amount.columns | self.share.columns
+        """The columns that decide who is concerned, and how much."""
+        return self.amount.columns | self.who.columns
+
+    def read(self, situations: Situations) -> np.ndarray:
+        """Return the amount of each row, 0 for those who do not meet the condition."""
+        met, amounts = self.who.met(situations), np.zeros(len(situations))
+        amounts[met] = self.amount.read(situations.where(met))
+        return amounts
+
+
+@dataclass(frozen=True)
+class Paid:
+    """What one payer pays, in EUR, when an option is taken: an aid, or the tax for the buyers.
+
+    A decision gives the ``amount``, for a ``share`` of those who take the option: all of them by default.
+    Nobody knows who is left out: each household counts on what it can expect. Policies add the rest.
+    """
+
+    amount: Number = ZERO
+    share: Number = ONE
+    added: tuple[Added, ...] = ()
+
+    @property
+    def columns(self) -> set[str]:
+        """The columns that decide how much is paid."""
+        return (self.amount.columns | self.share.columns).union(*(one.columns for one in self.added))
 
     def read(self, situations: Situations) -> np.ndarray:
         """Return what each row can expect."""
-        return np.asarray(self.amount.read(situations) * self.share.read(situations))
+        own = self.amount.read(situations) * self.share.read(situations)
+        return np.asarray(sum((one.read(situations) for one in self.added), own))
+
+    def concerned(self, situations: Situations) -> np.ndarray:
+        """Return the chance that something is paid for each row."""
+        share = self.share.read(situations) * (self.amount.read(situations) > 0)
+        return np.where(sum(one.read(situations) for one in self.added) > 0, 1.0, share)
 
 
 @dataclass(frozen=True)
@@ -131,6 +160,7 @@ class Option:
         by_year: The same share in the whole country, year after year.
         price: What it costs on the day of the choice, in EUR.
         hurdle: What else holds households back, as if the option cost that much more. Nobody pays it.
+        tax: What those who take it pay to the State on top of the price.
         aid: What each payer gives back of this price: see ``PAYERS``.
         bill: What it adds to the bills of a year besides the energy, in EUR. Below 0: what it earns.
         energy: What the household burns in a year once it took the option, from what it burnt before.
@@ -146,7 +176,8 @@ class Option:
     by_year: ShareByYear | None = None
     price: Number = ZERO
     hurdle: Number = ZERO
-    aid: Mapping[str, Aid] = field(default_factory=dict)
+    tax: Paid = Paid()
+    aid: Mapping[str, Paid] = field(default_factory=dict)
     bill: Number = ZERO
     energy: Mapping[str, Number] = field(default_factory=dict)
     uses: Mapping[str, Number] | None = None
@@ -156,6 +187,11 @@ class Option:
     def all_aid(self, situations: Situations) -> np.ndarray:
         """Return what each row receives from all payers together, in EUR."""
         return sum((aid.read(situations) for aid in self.aid.values()), np.zeros(len(situations)))
+
+    @property
+    def paid(self) -> dict[str, Paid]:
+        """What is paid when it is taken, besides its price: the aid by payer, then the tax by the buyers."""
+        return {**self.aid, **({BUYERS: self.tax} if self.tax != Paid() else {})}
 
 
 @dataclass(frozen=True)
@@ -287,6 +323,12 @@ class Decision:
     def options(self) -> list[Option]:
         """All the options, whatever the way."""
         return [option for way in self.ways for option in way.options]
+
+    @property
+    def names_of_options(self) -> list[str]:
+        """The names that a policy gives to the options: with the way in front when there are several."""
+        alone = len(self.ways) == 1
+        return [one.id if alone else f"{way.id}.{one.id}" for way in self.ways for one in way.options]
 
     @property
     def energies(self) -> set[str]:

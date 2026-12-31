@@ -53,7 +53,7 @@ from reformlab.templates.household_policies import (
     name_payments,
     types_asked,
 )
-from reformlab.templates.purchase_aid import AID_RECEIVED
+from reformlab.templates.purchase_aid import AID_RECEIVED, BUYERS
 from reformlab.text import Text, listed
 
 if TYPE_CHECKING:
@@ -361,20 +361,24 @@ def _aid(groups: pa.Table, by: Sequence[str]) -> View:
     """Say what each group receives from each payer, in EUR, and how many of its households do.
 
     With the policies, under today's law, and the change. ``share``: the part of the aid of the year that
-    goes to the group, in %. It is apart from the effect on incomes: see ``AID_RECEIVED``.
+    goes to the group, in %. It is apart from the effect on incomes: see ``AID_RECEIVED``. The tax on what
+    they choose is there too, ``paid_by`` the buyers and below 0.
     """
     table = put_together(groups, *by)
     paid = {payer: names for payer, names in AID_RECEIVED.items() if names[0] in table.column_names}
     if not paid:
         raise ValueError(
             Text(
-                "In this run, households receive no aid for what they choose",
-                "Dans cette simulation, les ménages ne reçoivent aucune aide pour ce qu'ils choisissent",
+                "In this run, households receive no aid and pay no tax for what they choose",
+                "Dans cette simulation, les ménages ne reçoivent aucune aide et ne paient aucune taxe pour "
+                "ce qu'ils choisissent",
             )
         )
     lines = []
     for payer, names in paid.items():
         aid, by_law, aided, aided_by_law = (numbers(table, name) for name in names)
+        if payer == BUYERS:
+            aid = 0.0 - aid
         figures = {
             "paid_by": [payer] * table.num_rows,
             "households": numbers(table, "households").round().astype(np.int64),
@@ -407,7 +411,7 @@ def _budget(groups: pa.Table, by: Sequence[str], policies: Sequence[Mapping[str,
     table = state_budget(groups, asked)
     names = name_payments(groups.column_names, policies or ())
     paid = {key: names[key] for key in payments(groups, asked).column_names[1:]}
-    return View(table, {"payments": as_columns(paid, "paid_"), "law": name_laws(table.column_names)})
+    return View(table, {"payments": as_columns(paid, "paid_"), "law": name_laws(table.to_pydict())})
 
 
 # How each view is made, how many groups it takes, and what it is called if it needs every household

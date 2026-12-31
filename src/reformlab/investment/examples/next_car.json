@@ -1,0 +1,316 @@
+{
+  "id": "next_car",
+  "name": {
+    "en": "The next car, an invented example",
+    "fr": "La prochaine voiture, un exemple inventé"
+  },
+  "start": {
+    "next_car": "none"
+  },
+  "rate": "replaced",
+  "options": [
+    {
+      "id": "electric",
+      "name": {
+        "en": "Electric car",
+        "fr": "Voiture électrique"
+      },
+      "share": "electric_share",
+      "price": "electric_price",
+      "sets": {
+        "next_car": "electric"
+      }
+    },
+    {
+      "id": "light",
+      "name": {
+        "en": "Light petrol car",
+        "fr": "Voiture légère à essence"
+      },
+      "price": "light_price",
+      "sets": {
+        "next_car": "light"
+      }
+    },
+    {
+      "id": "heavy",
+      "name": {
+        "en": "Heavy petrol car",
+        "fr": "Voiture lourde à essence"
+      },
+      "share": "heavy_share",
+      "price": "heavy_price",
+      "sets": {
+        "next_car": "heavy"
+      }
+    }
+  ],
+  "sensitivity": "reaction",
+  "values": [
+    {
+      "name": "replaced",
+      "role": "owned",
+      "label": {
+        "en": "Households that buy a car in a year",
+        "fr": "Ménages qui achètent une voiture dans l'année"
+      },
+      "unit": {
+        "en": "% of households",
+        "fr": "% des ménages"
+      },
+      "value": 5,
+      "source": {
+        "en": "No source: an assumption. Invented, to try a policy.",
+        "fr": "Pas de source : une hypothèse. Inventée, pour essayer une politique."
+      }
+    },
+    {
+      "name": "electric_share",
+      "role": "chosen",
+      "label": {
+        "en": "Cars bought that are electric",
+        "fr": "Voitures achetées qui sont électriques"
+      },
+      "unit": {
+        "en": "% of cars bought",
+        "fr": "% des voitures achetées"
+      },
+      "value": 20,
+      "source": {
+        "en": "No source: an assumption. Invented, to try a policy.",
+        "fr": "Pas de source : une hypothèse. Inventée, pour essayer une politique."
+      }
+    },
+    {
+      "name": "heavy_share",
+      "role": "chosen",
+      "label": {
+        "en": "Cars bought that are petrol and heavy",
+        "fr": "Voitures achetées qui sont à essence et lourdes"
+      },
+      "unit": {
+        "en": "% of cars bought",
+        "fr": "% des voitures achetées"
+      },
+      "value": 30,
+      "source": {
+        "en": "No source: an assumption. Invented, to try a policy.",
+        "fr": "Pas de source : une hypothèse. Inventée, pour essayer une politique."
+      }
+    },
+    {
+      "name": "electric_price",
+      "role": "cost",
+      "label": {
+        "en": "Price of an electric car",
+        "fr": "Prix d'une voiture électrique"
+      },
+      "unit": {
+        "en": "EUR",
+        "fr": "euros"
+      },
+      "value": 35000,
+      "source": {
+        "en": "No source: an assumption. Invented, to try a policy.",
+        "fr": "Pas de source : une hypothèse. Inventée, pour essayer une politique."
+      }
+    },
+    {
+      "name": "light_price",
+      "role": "cost",
+      "label": {
+        "en": "Price of a light petrol car",
+        "fr": "Prix d'une voiture légère à essence"
+      },
+      "unit": {
+        "en": "EUR",
+        "fr": "euros"
+      },
+      "value": 22000,
+      "source": {
+        "en": "No source: an assumption. Invented, to try a policy.",
+        "fr": "Pas de source : une hypothèse. Inventée, pour essayer une politique."
+      }
+    },
+    {
+      "name": "heavy_price",
+      "role": "cost",
+      "label": {
+        "en": "Price of a heavy petrol car",
+        "fr": "Prix d'une voiture lourde à essence"
+      },
+      "unit": {
+        "en": "EUR",
+        "fr": "euros"
+      },
+      "value": 38000,
+      "source": {
+        "en": "No source: an assumption. Invented, to try a policy.",
+        "fr": "Pas de source : une hypothèse. Inventée, pour essayer une politique."
+      }
+    },
+    {
+      "name": "reaction",
+      "role": "reaction",
+      "label": {
+        "en": "Change in the choice when a car costs 1,000 EUR more",
+        "fr": "Changement du choix quand une voiture coûte 1 000 euros de plus"
+      },
+      "unit": {
+        "en": "change in log-odds",
+        "fr": "variation du logit"
+      },
+      "value": -0.05,
+      "source": {
+        "en": "No source: an assumption. When one car in two is of this kind, 1,000 EUR more take away about 1.25 points.",
+        "fr": "Pas de source : une hypothèse. Quand une voiture sur deux est de ce type, 1 000 euros de plus en retirent environ 1,25 point."
+      }
+    }
+  ],
+  "variants": [
+    {
+      "name": "cars_fewer",
+      "label": {
+        "en": "Fewer households buy a car",
+        "fr": "Moins de ménages achètent une voiture"
+      },
+      "source": {
+        "en": "No source: an assumption. Invented, to try a policy.",
+        "fr": "Pas de source : une hypothèse. Inventée, pour essayer une politique."
+      },
+      "set": {
+        "replaced": 3
+      }
+    },
+    {
+      "name": "cars_more",
+      "label": {
+        "en": "More households buy a car",
+        "fr": "Plus de ménages achètent une voiture"
+      },
+      "source": {
+        "en": "No source: an assumption. Invented, to try a policy.",
+        "fr": "Pas de source : une hypothèse. Inventée, pour essayer une politique."
+      },
+      "set": {
+        "replaced": 8
+      }
+    },
+    {
+      "name": "cars_less_electric",
+      "label": {
+        "en": "Fewer electric cars today",
+        "fr": "Moins de voitures électriques aujourd'hui"
+      },
+      "source": {
+        "en": "No source: an assumption. Invented, to try a policy.",
+        "fr": "Pas de source : une hypothèse. Inventée, pour essayer une politique."
+      },
+      "set": {
+        "electric_share": 10
+      }
+    },
+    {
+      "name": "cars_more_electric",
+      "label": {
+        "en": "More electric cars today",
+        "fr": "Plus de voitures électriques aujourd'hui"
+      },
+      "source": {
+        "en": "No source: an assumption. Invented, to try a policy.",
+        "fr": "Pas de source : une hypothèse. Inventée, pour essayer une politique."
+      },
+      "set": {
+        "electric_share": 35
+      }
+    },
+    {
+      "name": "cars_fewer_heavy",
+      "label": {
+        "en": "Fewer heavy cars today",
+        "fr": "Moins de voitures lourdes aujourd'hui"
+      },
+      "source": {
+        "en": "No source: an assumption. Invented, to try a policy.",
+        "fr": "Pas de source : une hypothèse. Inventée, pour essayer une politique."
+      },
+      "set": {
+        "heavy_share": 20
+      }
+    },
+    {
+      "name": "cars_more_heavy",
+      "label": {
+        "en": "More heavy cars today",
+        "fr": "Plus de voitures lourdes aujourd'hui"
+      },
+      "source": {
+        "en": "No source: an assumption. Invented, to try a policy.",
+        "fr": "Pas de source : une hypothèse. Inventée, pour essayer une politique."
+      },
+      "set": {
+        "heavy_share": 45
+      }
+    },
+    {
+      "name": "cars_react_less",
+      "label": {
+        "en": "Buyers react half as much to a price",
+        "fr": "Les acheteurs réagissent deux fois moins à un prix"
+      },
+      "source": {
+        "en": "No source: an assumption. Invented, to try a policy.",
+        "fr": "Pas de source : une hypothèse. Inventée, pour essayer une politique."
+      },
+      "set": {
+        "reaction": -0.025
+      }
+    },
+    {
+      "name": "cars_react_more",
+      "label": {
+        "en": "Buyers react twice as much to a price",
+        "fr": "Les acheteurs réagissent deux fois plus à un prix"
+      },
+      "source": {
+        "en": "No source: an assumption. Invented, to try a policy.",
+        "fr": "Pas de source : une hypothèse. Inventée, pour essayer une politique."
+      },
+      "set": {
+        "reaction": -0.1
+      }
+    }
+  ],
+  "assumptions": [
+    {
+      "en": "Every figure of this decision is invented, to try an aid or a tax on a car. None describes France.",
+      "fr": "Tous les chiffres de cette décision sont inventés, pour essayer une aide ou une taxe sur une voiture. Aucun ne décrit la France."
+    },
+    {
+      "en": "Fuel and electricity are left out: they are part of what the shares say.",
+      "fr": "Le carburant et l'électricité sont laissés de côté : ils font partie de ce que disent les parts."
+    }
+  ],
+  "words": {
+    "next_car": {
+      "en": "Car bought since the first year",
+      "fr": "Voiture achetée depuis la première année"
+    },
+    "none": {
+      "en": "None yet",
+      "fr": "Aucune encore"
+    },
+    "electric": {
+      "en": "Electric",
+      "fr": "Électrique"
+    },
+    "light": {
+      "en": "Light, petrol",
+      "fr": "Légère, à essence"
+    },
+    "heavy": {
+      "en": "Heavy, petrol",
+      "fr": "Lourde, à essence"
+    }
+  }
+}
