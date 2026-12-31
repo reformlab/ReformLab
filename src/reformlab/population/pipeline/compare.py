@@ -103,10 +103,12 @@ class Check:
 
 
 def compare(homes: Households, description: Description) -> tuple[Compared, ...]:
-    """Compare every table of a description with the finished households."""
+    """Compare every table of a description with the finished households, once each."""
     asked = [_Asked(one, name) for name, some in description.start.margins.items() for one in some]
     asked += [one for _, step in description.steps for one in _asked(step)]
-    return tuple(_compared(homes, description.names, description.values, one) for one in asked)
+    # The last step that reads a table reads all of it
+    whole = {(one.table, one.used): one for one in asked}
+    return tuple(_compared(homes, description.names, description.values, one) for one in whole.values())
 
 
 def closeness(tables: Sequence[Compared]) -> tuple[Closeness, ...]:

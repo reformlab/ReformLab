@@ -417,7 +417,7 @@ _HEATING, _LINE = _TABLES["tenure_heating.csv"], "tenant,electricity,70\n"
 REFUSED = {
     "a word of a step": (
         lambda description, tables: description["steps"].insert(0, {"draw": "persons"}),
-        ("A step starts with 'draw'", "Start each step with add, match, amount, rank, band and mix"),
+        ("A step starts with 'draw'", "Start each step with add, match, amount, rank, band, mix and check"),
     ),
     "an option of a step": (
         _step(0, table="persons.csv"),

@@ -57,6 +57,7 @@ class Households:
         elsewhere: For each amount given by limits, what the households would have further in their kind.
         assumed: What the steps suppose by themselves, for the recipe.
         of_file: The columns of the file that the households come from.
+        later: For each table, what the next steps give with it too.
     """
 
     def __init__(
@@ -73,6 +74,7 @@ class Households:
         self.elsewhere: dict[str, Callable[[float], np.ndarray]] = {}
         self.assumed: dict[str, Assumption] = {}
         self.of_file: Collection[str] = ()
+        self.later: Mapping[str, Collection[str]] = {}
         self.now = ""  # the step that runs, for a refusal
         self._numbers, self._names = numbers, names
 
@@ -162,7 +164,9 @@ class Households:
 
     def read(self, table: str, adds: str, *, mean: bool = False) -> PublishedTable:
         """Read a table next to the description. What it shows together is then known."""
-        published = read_published(self.folder / table, adds, self.known, mean=mean)
+        published = read_published(
+            self.folder / table, adds, self.known, mean=mean, later=self.later.get(table, ())
+        )
         self.show_together([adds, *published.keys])
         return published
 
