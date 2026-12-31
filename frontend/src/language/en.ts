@@ -5,7 +5,7 @@
  * A sentence with values is a function, so that each language keeps its own order of words.
  */
 
-import type { ComparisonPoint, StartingPoint, TenthsBy, Unit } from "@/api/types";
+import type { TenthsBy, Unit } from "@/api/types";
 import type { StageKey } from "@/types/workspace";
 import type { Fuel } from "@/utils/policies";
 
@@ -92,7 +92,7 @@ export const en = {
   },
 
   welcome: {
-    title: "ReformLab estimates who gains and who loses with a carbon tax or a reform of the income tax in France, and how sure these figures are.",
+    title: "ReformLab estimates who gains and who loses with a carbon tax, an energy voucher or a reform of the income tax in France, and how sure these figures are.",
     example: (name: string) => `${name}. Everything is chosen: you only have to run it.`,
     start: "Start with my own policy",
     startText: "Choose a policy and its values, then a population, then run it.",
@@ -143,7 +143,6 @@ export const en = {
     save: "Save these policies",
     toAdd: "Policies to add",
     kind: "Kind of policy",
-    kinds: { carbon_tax: "Carbon tax", energy_voucher: "Energy voucher", tax_benefit: "Income tax" } as Record<string, string>,
     aboutTaxReform: (year: number) => `Simulated alone, for ${year} only, with a population of tax households.`,
     alone: "A reform of the income tax is simulated alone: remove what this scenario has first.",
     already: "This scenario already has this policy: change its values, or remove it first.",
@@ -328,13 +327,14 @@ export const en = {
 
   recipe: {
     uploaded: "This is a file that you sent. ReformLab checked its format. It does not know where its figures come from.",
-    checks: "Checks against published figures",
+    checks: "Checks against other figures",
     noChecks: "This population has not been compared with a published figure.",
     pass: (passed: number, total: number) => `${passed} of ${total} pass.`,
     doNotRely: "Do not rely on this population for the figures that fail.",
     figure: "Figure",
     obtained: "This population",
-    published: "Published",
+    comparedWith: "Compared with",
+    ours: "our calculation",
     unit: "Unit",
     gap: "Gap",
     accepted: "Accepted",
@@ -364,14 +364,7 @@ export const en = {
     lastYear: "Last year",
     onlyYear: (year: number) => `${year} only: the population has the incomes of that year.`,
     comparedWith: "Effects compared with",
-    compareWith: {
-      tax: { current_law: "Today's law: the carbon tax already in fuel prices", none: "No carbon tax at all" },
-      voucher: { current_law: "Today's law: the energy voucher of 2025", none: "No energy voucher at all" },
-      both: {
-        current_law: "Today's law: the carbon tax already in fuel prices and the energy voucher of 2025",
-        none: "No carbon tax and no energy voucher at all",
-      },
-    } as Record<"tax" | "voucher" | "both", Record<ComparisonPoint, string>>,
+    todaysLaw: (laws: string) => `Today's law${laws && `: ${laws}`}`,
     comparedWithLaw: (year: number) => `The law applied to the incomes of ${year}, without the reform`,
     keptOnServer: "Results kept on the server",
     what: "What will be simulated",
@@ -462,14 +455,10 @@ export const en = {
   },
 
   /** What the effects start from, as a thing then in a sentence, and how tenths are sorted. */
-  points: {
-    current_law: "today's law", no_tax: "no carbon tax", no_voucher: "no energy voucher",
-    no_tax_nor_voucher: "no carbon tax and no energy voucher", tax_law: "the law before the reform",
-  } as Record<Exclude<StartingPoint, "none"> | "no_tax" | "no_voucher" | "no_tax_nor_voucher", string>,
-  under: {
-    current_law: "under today's law", no_tax: "without a carbon tax", no_voucher: "without an energy voucher",
-    no_tax_nor_voucher: "without a carbon tax or an energy voucher", tax_law: "before the reform",
-  } as Record<Exclude<StartingPoint, "none"> | "no_tax" | "no_voucher" | "no_tax_nor_voucher", string>,
+  points: { current_law: "today's law", tax_law: "the law before the reform", none: (missing: string) => `${missing}` },
+  under: { current_law: "under today's law", tax_law: "before the reform", none: (missing: string) => `with ${missing}` },
+  /** The policies that a comparison with none of them leaves out, one after the other: "no carbon tax and no energy voucher". */
+  missing: { one: (name: string) => `no ${name}`, between: " and ", any: "none of these policies" },
   sorted: {
     standard_of_living: {
       lowest: "lowest standard of living",
@@ -523,11 +512,12 @@ export const en = {
     loseAndGain: (lose: Tenths, gain: Tenths) =>
       `${tenths(lose)} ${lose.many ? "lose" : "loses"} income and ${tenths(gain)} ${gain.many ? "gain" : "gains"} some`,
 
-    noTaxStart: "Compared with no carbon tax at all, not with today's law: French fuel prices already include a carbon tax.",
-    todayStart: (rate: string, fuels: string) =>
-      `Compared with today's law, counted as a carbon tax of ${rate} per tonne on ${fuels}, without dividend, in every year simulated.`,
-    replaced: "The policies replace this tax.",
-    replacedEverywhere: "The policies replace this tax, also on the fuels that they leave out.",
+    /** `laws` are the parts of today's law that the policies replace, empty when a policy adds to it. */
+    noneStart: (none: string, laws: string) => `Compared with ${none}, not with today's law${laws && `: ${laws}`}.`,
+    todayStart: (laws: string) => `Compared with today's law, the same in every year simulated${laws && `: ${laws}. The policies replace it`}.`,
+    eachReplaces: "Each run only replaces the part of the law that its policies change.",
+    taxToday: (rate: string, fuels: string) => `Today's carbon tax is ${rate} per tonne on ${fuels}, and none of it is paid back to households.`,
+    replacedEverywhere: "A carbon tax also replaces the one of today on the fuels that it leaves out.",
     onlyTax: (fuels: string) => `The policies only tax ${fuels}.`,
     onlyTaxNow: (fuels: string, others: string) => `The policies only tax ${fuels}: there is no longer any tax on ${others}.`,
     laterRises: "Later rises of the excise on heating fuels are not counted.",
@@ -574,18 +564,14 @@ export const en = {
       estimates: (years: string) =>
         `The population describes ${years}, whatever the year simulated: the range does not cover what changed since.`,
     },
-    todayStart: "Compared with today's law, counted as the energy voucher of 2025 in every year simulated. The policy replaces it.",
-    noneStart: "Compared with no energy voucher at all, not with today's law, which has one.",
-    neitherStart: "Compared with no carbon tax and no energy voucher at all, not with today's law, which has both.",
-    alsoToday: "Today's law also has the energy voucher of 2025.",
-    bothReplaced: "The policies replace this tax and this voucher.",
-    eachReplaces: "Each run replaces the tax, the voucher or both, depending on its policies. A tax also replaces the one of today on the fuels that it leaves out.",
     cost: "Cost of the vouchers",
     entitled: "Households entitled to the voucher",
     haveRight: "Entitled to the voucher",
     lose: "Lose income",
     knownErrors: "Known errors on the energy voucher, explained in step 2 under Sources and checks:",
-    knownError: (name: string, ours: string, published: string, unit: string) => `${name}: ${ours} here, ${published} published (${unit})`,
+    knownError: (name: string, here: string, other: string, unit: string) => `${name}: ${here} here, ${other} (${unit})`,
+    published: (figure: string) => `${figure} published`,
+    calculated: (figure: string) => `${figure} in another calculation of ours`,
   },
 
   /** What the results of a reform of the income tax say. */
@@ -783,7 +769,7 @@ export const en = {
     welcome: {
       summary: "A study takes four steps, in the panel on the left. You can go back to any of them.",
       tips: [
-        "Policy: the carbon taxes or the reform of the income tax to simulate, and their values",
+        "Policy: the carbon taxes, the energy voucher or the reform of the income tax to simulate, and their values",
         "Population: the households or tax households they apply to",
         "Run: the years, and what the effects are compared with",
         "Results: who pays, who gains, and the range of the figures",
@@ -814,7 +800,7 @@ export const en = {
       ],
       words: [
         { word: "Row", meaning: "One row can stand for many households, or tax households, that are alike. Its weight (household_weight) says how many." },
-        { word: "Check", meaning: "A total computed on the population, next to the figure that a public institution published. It fails when the gap is larger than the tolerance." },
+        { word: "Check", meaning: "A total computed on the population, next to the figure that a public institution published, or that we calculated another way: it is then marked 'our calculation'. It fails when the gap is larger than the tolerance." },
       ],
     } as HelpEntry,
     run: {

@@ -18,7 +18,7 @@ import { useAppState } from "@/contexts/AppContext";
 import { say, t } from "@/language";
 import { useAboutPopulation } from "@/hooks/useAboutPopulation";
 import type { RunSettings, StageKey } from "@/types/workspace";
-import { fuelsOf, fuelsText, hasYearlyValues, isTaxReform, kindsOf, policyText, rateText } from "@/utils/policies";
+import { capital, fuelsOf, fuelsText, hasYearlyValues, isTaxReform, listText, namesOf, pointText, policyText, rateText } from "@/utils/policies";
 import { sizeOf } from "@/utils/population";
 import { scenarioTitle, whyNoRun } from "@/utils/scenario";
 
@@ -43,8 +43,10 @@ export function RunStageScreen() {
   const population = populations.find(({ id }) => id === populationId);
   const problems = whyNoRun(scenario, { populations, investment, groupColumns, templates });
   const reform = isTaxReform(policies);
-  const { tax, voucher } = kindsOf(policies.map(({ policy_type }) => policy_type));
-  const pointsText = t.run.compareWith[!voucher ? "tax" : tax ? "both" : "voucher"];
+  const pointsText: Record<ComparisonPoint, string> = {
+    current_law: t.run.todaysLaw(listText(namesOf(policies, templates, "law_name").map(say))),
+    none: capital(pointText("none", namesOf(policies, templates, "type_name"))),
+  };
 
   return (
     <div className="space-y-4">

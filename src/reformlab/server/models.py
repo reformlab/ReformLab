@@ -367,9 +367,11 @@ class ResultListItem(BaseModel):
     model_config = {"from_attributes": True}
     run_id: str
     timestamp: str
+    # Why the run cannot be read. All that follows is then empty, except its name in portfolio_name
+    problem: Written | None = None
     run_kind: str  # "scenario" | "portfolio"
-    start_year: int
-    end_year: int
+    start_year: int | None
+    end_year: int | None
     population_id: str | None
     row_count: int  # of the table that the run kept
     status: str
@@ -601,6 +603,7 @@ class RecipeCheck(BaseModel):
     passed: bool
     explanation: Text | None = None
     policy: str = ""  # the type of the only policy that this check is about
+    ours: bool = False  # ``published`` is then our own calculation: nobody published it
 
 
 class PopulationDetailResponse(PopulationLibraryItem):

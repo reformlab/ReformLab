@@ -114,7 +114,7 @@ def read(run_id: str, group_by: Sequence[str]) -> Reading:
     unit = f"{effects.metadata['unit']}s"
     rows = [{"group": row["group"], "year": row["year"], unit: row.pop("households")} | row for row in rows]
     for row in rows if variants else ():
-        columns = {"revenue": "revenue", "budget": "budget"}
+        columns = {name: name for name in ("revenue", "spending", "budget")}
         if row["group"] == EVERYONE or by_tenth:
             columns["mean_effect"] = f"mean_effect_d{row['group'].replace(EVERYONE, '0')}"
         if row["group"] == EVERYONE:
@@ -171,7 +171,8 @@ def _limits(manifest: RunManifest, recipe: Answer, types: set[str]) -> list[str]
     limits += manifest.warnings
     for check in recipe.get("checks", []):
         if not check["passed"] and check.get("policy") in (None, *types):
-            figures = f"{check['obtained']:.3g} here, {check['published']:.3g} published"
+            whose = "in another calculation of ours" if check.get("ours") else "published"
+            figures = f"{check['obtained']:.3g} here, {check['published']:.3g} {whose}"
             limits.append(f"{english(check['name'])}: {figures}, in {english(check['unit'])}.")
     return [*dict.fromkeys(english(limit) for limit in limits)]  # the population can say one of them too
 

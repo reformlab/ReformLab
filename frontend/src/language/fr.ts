@@ -75,7 +75,7 @@ export const fr: Texts = {
   },
 
   welcome: {
-    title: "ReformLab estime qui gagne et qui perd avec une taxe carbone ou une réforme de l'impôt sur le revenu en France, et à quel point ces chiffres sont sûrs.",
+    title: "ReformLab estime qui gagne et qui perd avec une taxe carbone, un chèque énergie ou une réforme de l'impôt sur le revenu en France, et à quel point ces chiffres sont sûrs.",
     example: (name) => `${name}. Tout est déjà choisi : il ne reste qu'à lancer la simulation.`,
     start: "Partir de ma propre politique",
     startText: "Choisissez une politique et ses valeurs, puis une population, et lancez la simulation.",
@@ -125,7 +125,6 @@ export const fr: Texts = {
     save: "Enregistrer ces politiques",
     toAdd: "Politiques à ajouter",
     kind: "Type de politique",
-    kinds: { carbon_tax: "Taxe carbone", energy_voucher: "Chèque énergie", tax_benefit: "Impôt sur le revenu" },
     aboutTaxReform: (year) => `Se simule seule, pour ${year} uniquement, avec une population de foyers fiscaux.`,
     alone: "Une réforme de l'impôt sur le revenu se simule seule : retirez d'abord ce que contient ce scénario.",
     already: "Ce scénario contient déjà cette politique : changez ses valeurs, ou retirez-la d'abord.",
@@ -309,13 +308,14 @@ export const fr: Texts = {
 
   recipe: {
     uploaded: "Ce fichier a été envoyé par un utilisateur. ReformLab a vérifié son format, mais ne sait pas d'où viennent ses chiffres.",
-    checks: "Comparaison avec les chiffres publiés",
+    checks: "Comparaison avec d'autres chiffres",
     noChecks: "Cette population n'a été comparée à aucun chiffre publié.",
     pass: (passed, total) => `${passed} vérifications réussies sur ${total}.`,
     doNotRely: "N'utilisez pas cette population pour les chiffres dont la vérification échoue.",
     figure: "Chiffre",
     obtained: "Cette population",
-    published: "Publié",
+    comparedWith: "Comparé à",
+    ours: "notre calcul",
     unit: "Unité",
     gap: "Écart",
     accepted: "Accepté",
@@ -345,14 +345,7 @@ export const fr: Texts = {
     lastYear: "Dernière année",
     onlyYear: (year) => `${year} uniquement : la population a les revenus de cette année-là.`,
     comparedWith: "Effets mesurés par rapport à",
-    compareWith: {
-      tax: { current_law: "La loi actuelle : la taxe carbone déjà comprise dans les prix", none: "L'absence de toute taxe carbone" },
-      voucher: { current_law: "La loi actuelle : le chèque énergie de 2025", none: "L'absence de tout chèque énergie" },
-      both: {
-        current_law: "La loi actuelle : la taxe carbone déjà comprise dans les prix et le chèque énergie de 2025",
-        none: "L'absence de toute taxe carbone et de tout chèque énergie",
-      },
-    },
+    todaysLaw: (laws) => `La loi actuelle${laws && ` : ${laws}`}`,
     comparedWithLaw: (year) => `La loi appliquée aux revenus de ${year}, sans la réforme`,
     keptOnServer: "Résultats conservés sur le serveur",
     what: "Ce qui sera simulé",
@@ -442,14 +435,9 @@ export const fr: Texts = {
     goToRun: "Aller à l'étape 3",
   },
 
-  points: {
-    current_law: "la loi actuelle", no_tax: "l'absence de taxe carbone", no_voucher: "l'absence de chèque énergie",
-    no_tax_nor_voucher: "l'absence de taxe carbone et de chèque énergie", tax_law: "la loi avant la réforme",
-  },
-  under: {
-    current_law: "avec la loi actuelle", no_tax: "sans taxe carbone", no_voucher: "sans chèque énergie",
-    no_tax_nor_voucher: "sans taxe carbone ni chèque énergie", tax_law: "avant la réforme",
-  },
+  points: { current_law: "la loi actuelle", tax_law: "la loi avant la réforme", none: (missing) => `une situation sans ${missing}` },
+  under: { current_law: "avec la loi actuelle", tax_law: "avant la réforme", none: (missing) => `sans ${missing}` },
+  missing: { one: (name) => `${name}`, between: " ni ", any: "ces politiques" },
   sorted: {
     standard_of_living: {
       lowest: "niveau de vie le plus bas",
@@ -502,11 +490,11 @@ export const fr: Texts = {
     gain: (some) => `le revenu augmente ${inTenths(some)}`,
     loseAndGain: (lose, gain) => `le revenu baisse ${inTenths(lose)} et augmente ${inTenths(gain)}`,
 
-    noTaxStart: "Effets mesurés par rapport à l'absence de toute taxe carbone, et non à la loi actuelle : en France, les prix de l'énergie comprennent déjà une taxe carbone.",
-    todayStart: (rate, fuels) =>
-      `Effets mesurés par rapport à la loi actuelle, comptée pour chaque année simulée comme une taxe carbone de ${rate} par tonne sur ${fuels}, dont rien n'est rendu aux ménages.`,
-    replaced: "Les politiques remplacent cette taxe.",
-    replacedEverywhere: "Les politiques remplacent cette taxe, y compris sur les énergies qu'elles ne taxent pas.",
+    noneStart: (none, laws) => `Effets mesurés par rapport à ${none}, et non à la loi actuelle${laws && ` : ${laws}`}.`,
+    todayStart: (laws) => `Effets mesurés par rapport à la loi actuelle, la même chaque année simulée${laws && ` : ${laws}. Les politiques la remplacent`}.`,
+    eachReplaces: "Chaque simulation ne remplace que la partie de la loi que ses politiques changent.",
+    taxToday: (rate, fuels) => `La taxe carbone actuelle est de ${rate} par tonne sur ${fuels}, et rien n'en est rendu aux ménages.`,
+    replacedEverywhere: "Une taxe carbone remplace aussi l'actuelle sur les énergies qu'elle ne taxe pas.",
     onlyTax: (fuels) => `Les politiques ne taxent que ${fuels}.`,
     onlyTaxNow: (fuels, others) => `Les politiques ne taxent que ${fuels} : il n'y a plus de taxe sur ${others}.`,
     laterRises: "Les hausses ultérieures de l'accise sur les énergies de chauffage ne sont pas comptées.",
@@ -551,18 +539,14 @@ export const fr: Texts = {
       estimates: (years) =>
         `La population décrit ${years}, quelle que soit l'année simulée : la fourchette ne tient pas compte de ce qui a changé depuis.`,
     },
-    todayStart: "Effets mesurés par rapport à la loi actuelle, comptée pour chaque année simulée comme le chèque énergie de 2025. La politique le remplace.",
-    noneStart: "Effets mesurés par rapport à l'absence de tout chèque énergie, et non à la loi actuelle, qui en prévoit un.",
-    neitherStart: "Effets mesurés par rapport à l'absence de toute taxe carbone et de tout chèque énergie, et non à la loi actuelle, qui prévoit les deux.",
-    alsoToday: "La loi actuelle comprend aussi le chèque énergie de 2025.",
-    bothReplaced: "Les politiques remplacent cette taxe et ce chèque.",
-    eachReplaces: "Chaque simulation remplace la taxe, le chèque ou les deux, selon ses politiques. Une taxe remplace aussi l'actuelle sur les énergies qu'elle ne taxe pas.",
     cost: "Coût des chèques",
     entitled: "Ménages qui ont droit au chèque",
     haveRight: "Ont droit au chèque",
     lose: "Perdent du revenu",
     knownErrors: "Erreurs connues sur le chèque énergie, expliquées à l'étape 2, sous « Sources et vérifications » :",
-    knownError: (name, ours, published, unit) => `${name} : ${ours} ici, ${published} publié (${unit})`,
+    knownError: (name, here, other, unit) => `${name} : ${here} ici, ${other} (${unit})`,
+    published: (figure) => `${figure} publié`,
+    calculated: (figure) => `${figure} selon un autre de nos calculs`,
   },
 
   taxReform: {
@@ -755,7 +739,7 @@ export const fr: Texts = {
     welcome: {
       summary: "Une étude se fait en quatre étapes, dans le panneau de gauche. Vous pouvez revenir à chacune.",
       tips: [
-        "Politique : les taxes carbone ou la réforme de l'impôt sur le revenu à simuler, et leurs valeurs",
+        "Politique : les taxes carbone, le chèque énergie ou la réforme de l'impôt sur le revenu à simuler, et leurs valeurs",
         "Population : les ménages ou les foyers fiscaux auxquels elles s'appliquent",
         "Simulation : les années, et la situation à laquelle on compare",
         "Résultats : qui paie, qui gagne, et la fourchette des chiffres",
@@ -786,7 +770,7 @@ export const fr: Texts = {
       ],
       words: [
         { word: "Ligne", meaning: "Une ligne peut représenter de nombreux ménages ou foyers fiscaux semblables. Son poids (household_weight) dit combien." },
-        { word: "Vérification", meaning: "Un total calculé sur la population, à côté du chiffre publié par une institution publique. Elle échoue quand l'écart dépasse la tolérance." },
+        { word: "Vérification", meaning: "Un total calculé sur la population, à côté du chiffre publié par une institution publique, ou que nous avons calculé autrement : la mention « notre calcul » le dit alors. Elle échoue quand l'écart dépasse la tolérance." },
       ],
     },
     run: {

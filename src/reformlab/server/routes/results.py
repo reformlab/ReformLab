@@ -24,6 +24,7 @@ import pyarrow.csv as pa_csv
 import pyarrow.parquet as pq
 from fastapi import APIRouter, Depends
 from fastapi.responses import Response
+from pydantic import ValidationError
 
 from reformlab.governance.replication import export_replication_package
 from reformlab.interfaces.result import A_FILE
@@ -33,16 +34,28 @@ from reformlab.server.dependencies import (
     get_result_cache,
     get_result_store,
     metadata_of,
+    no_run,
     result_of,
+    unreadable,
 )
 from reformlab.server.models import PortfolioPolicyItem, ResultDetailResponse, ResultListItem
-from reformlab.server.result_store import ResultMetadata, ResultStore
+from reformlab.server.result_store import (
+    VERSION,
+    ResultMetadata,
+    ResultNotFound,
+    ResultStore,
+    UnreadableRun,
+)
 from reformlab.templates.current_law import ComparisonPoint
 from reformlab.templates.household_policies import POLICIES
+from reformlab.text import Text
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+_OLDER = Text("Made with an earlier version: run it again", "Faite avec une version antérieure : relancez-la")
+_DAMAGED = Text("Its files are damaged: run it again", "Ses fichiers sont abîmés : relancez-la")
 
 _FILES = {
     "csv": ("text/csv", "csv"),
@@ -78,13 +91,43 @@ def _metadata_to_list_item(
     )
 
 
+def _list_item(run: ResultMetadata | UnreadableRun, cache: ResultCache, store: ResultStore) -> ResultListItem:
+    if isinstance(run, ResultMetadata):
+        available = store.has_results(run.run_id) or cache.has_results(run.run_id)
+        try:
+            return _metadata_to_list_item(run, available)
+        except (ValueError, TypeError, KeyError) as exc:  # a record with values that no run has
+            logger.warning("event=saved_run_unreadable run_id=%s error=%s", run.run_id, exc)
+            name = run.portfolio_name or run.template_name
+            run = UnreadableRun(run.run_id, run.timestamp, name, older=False)
+    return ResultListItem(
+        run_id=run.run_id,
+        timestamp=run.timestamp,
+        problem=_OLDER if run.older else _DAMAGED,
+        run_kind="",
+        start_year=None,
+        end_year=None,
+        population_id=None,
+        row_count=0,
+        status="unreadable",
+        data_available=False,
+        keep="",
+        portfolio_name=run.name,
+        policies=[],
+        policy_names=[],
+        population_name=None,
+        investment_decisions=None,
+        compare_with=None,
+    )
+
+
 def _metadata_to_detail(
     meta: ResultMetadata,
     cache: ResultCache,
     store: ResultStore,
 ) -> ResultDetailResponse:
     """Build a ResultDetailResponse, enriching with cache/disk data if available."""
-    result = cache.get_or_load(meta.run_id, store)
+    result = cache.get_or_load(meta.run_id, store) if meta.version == VERSION else None
     kept = result.kept if result is not None else None
     columns = kept.schema.names if kept is not None else None
 
@@ -131,13 +174,9 @@ async def list_results(
     """List all saved simulation results in reverse chronological order.
 
     data_available is True for any run whose results are on disk or in memory. They are not read.
+    A run that cannot be read is there too, with its name, its date and what to do.
     """
-    return [
-        _metadata_to_list_item(
-            meta, data_available=store.has_results(meta.run_id) or cache.has_results(meta.run_id)
-        )
-        for meta in store.list_results()
-    ]
+    return [_list_item(run, cache, store) for run in store.list_results()]
 
 
 # ---------------------------------------------------------------------------
@@ -157,7 +196,10 @@ async def get_result(
     columns) is included with data_available=True. Otherwise metadata-only
     with data_available=False.
     """
-    return _metadata_to_detail(metadata_of(run_id, store), cache, store)
+    try:
+        return _metadata_to_detail(metadata_of(run_id, store), cache, store)
+    except ValidationError as exc:
+        raise unreadable() from exc
 
 
 # ---------------------------------------------------------------------------
@@ -171,9 +213,11 @@ async def delete_result(
     cache: ResultCache = Depends(get_result_cache),
     store: ResultStore = Depends(get_result_store),
 ) -> None:
-    """Delete a simulation result from the persistent store and cache."""
-    metadata_of(run_id, store)
-    store.delete_result(run_id)
+    """Delete a simulation result from the persistent store and cache, even one that cannot be read."""
+    try:
+        store.delete_result(run_id)
+    except ResultNotFound as exc:
+        raise no_run(run_id) from exc
     cache.delete(run_id)
     logger.info("event=result_deleted run_id=%s", run_id)
 

@@ -10,7 +10,7 @@ import {
 import { type Range, type RangeColumn, signed, signedTotal, wordsOf } from "@/components/simulation/effects";
 import { t, textsOf } from "@/language";
 import { formatCurrency, formatNumber, formatPercent, formatTotal } from "@/utils/formatters";
-import { pointOf } from "@/utils/policies";
+import { underText } from "@/utils/policies";
 import { labelOf } from "@/utils/population";
 import { columnLabel } from "@/utils/results-kept";
 
@@ -77,8 +77,7 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
   const [by, then] = groupsOf(choice);
   const { metadata } = answers[0].view;
   const [several, words] = [answers.length > 1, textsOf(metadata.unit).views];
-  const types = answers.flatMap(({ view }) => view.metadata.policy_types);
-  const under = t.under[pointOf(metadata.compared_with, types)];
+  const under = underText(metadata.compared_with, answers.flatMap(({ view }) => view.metadata.policy_names));
   // The range is known by tenth, for all, and for the State
   const ranged = look === "budget" || (look === "effect" && [by, then].every((name) => name === undefined || name === YEAR || name === TENTH));
 

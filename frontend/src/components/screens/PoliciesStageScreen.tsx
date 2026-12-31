@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { useAppState } from "@/contexts/AppContext";
 import { say, t, type Written } from "@/language";
 import { toastError } from "@/utils/errors";
-import { isTaxReform, policiesRequest, policyFromTemplate, taxReformWith, whyNotWith, yearsOf } from "@/utils/policies";
+import { capital, isTaxReform, policiesRequest, policyFromTemplate, taxReformWith, whyNotWith, yearsOf } from "@/utils/policies";
 import { yearsText } from "@/utils/runs";
 import { changed, whatValuesLack, whereSaved } from "@/utils/scenario";
 
@@ -108,7 +108,7 @@ export function PoliciesStageScreen() {
             <div role="group" aria-label={t.policies.kind} className="flex flex-wrap gap-1.5">
               {types.map((one) => (
                 <Button key={one} size="sm" variant={one === kind ? "default" : "outline"} aria-pressed={one === kind} onClick={() => { setPicked(one); }}>
-                  {t.policies.kinds[one] ?? one}
+                  {capital(say(templates.find(({ type }) => type === one)?.type_name ?? one))}
                 </Button>
               ))}
             </div>

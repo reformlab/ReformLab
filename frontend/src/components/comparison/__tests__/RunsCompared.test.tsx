@@ -50,7 +50,7 @@ describe("RunsCompared", () => {
     expect(await line("Tax paid by households, before VAT")).toEqual([
       "€5.0 bnfrom €4.5 bn to €5.0 bn",
       "€10.0 bnfrom €9.0 bn to €10.0 bn",
-      "€5.0 bnfrom €4.5 bn to €5.0 bn",
+      "+€5.0 bnfrom +€4.5 bn to +€5.0 bn",
     ]);
     expect(await line("Change in the State budget, before VAT")).toEqual([
       "+€3,000from +€2,700 to +€3,000",
@@ -109,7 +109,7 @@ describe("RunsCompared", () => {
     serve({ ...withB(reform), "run-a": { ...FIGURES["run-a"], ...reform, effects: { central: [0, 100], survey: [0, 90] } } });
     compare();
     expect(await line("Cost to the State (below zero, a gain)")).toEqual([
-      "€1,000from €900 to €1,000", "€2,000from €1,800 to €2,000", "€1,000from €900 to €1,000",
+      "€1,000from €900 to €1,000", "€2,000from €1,800 to €2,000", "+€1,000from +€900 to +€1,000",
     ]);
     expect(screen.queryByText("Change in the State budget, before VAT")).not.toBeInTheDocument();
   });
@@ -118,7 +118,7 @@ describe("RunsCompared", () => {
     serve(withB({ policyTypes: ["energy_voucher"] }));
     const { unmount } = compare();
     expect(await screen.findByText(/^Compared with today's law/)).toHaveTextContent(
-      "Today's law also has the energy voucher of 2025. Each run replaces the tax, the voucher or both, depending on its policies.",
+      "the carbon tax of today and the energy voucher of today. The policies replace it. Each run only replaces the part of the law that its policies change.",
     );
     expect(await line("Households entitled to the voucher")).toEqual(["—", "20", "—"]);
     // No range where there is no figure

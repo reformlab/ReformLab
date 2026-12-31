@@ -10,7 +10,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it } from "vitest";
 
-import { mockPolicy } from "../mock-library";
+import { mockPolicy, mockRun, text } from "../mock-library";
 import serverAnswers from "../fixtures/server-answers.json";
 import voucherAnswers from "../fixtures/voucher-answers.json";
 import voucherRun from "../fixtures/voucher-run.json";
@@ -36,7 +36,7 @@ it("a user doubles the voucher and reads who is entitled, what it costs, and wha
   await userEvent.click(within(screen.getByRole("article", { name: /1,680 types/ })).getByRole("button", { name: "Choose" }));
   await click(/^Step 3/);
   type("Last year", "2026");
-  expect(points()).toEqual(["Today's law: the energy voucher of 2025", "No energy voucher at all"]);
+  expect(points()).toEqual(["Today's law: the energy voucher of 2025", "No energy voucher"]);
   expect(screen.getByText(`${VOUCHER}: amounts × 2`)).toBeInTheDocument();
   answer({ ...voucherAnswers, "POST /api/runs": voucherAnswers["GET /api/results/run-1"] });
   await click("Run the simulation");
@@ -45,13 +45,15 @@ it("a user doubles the voucher and reads who is entitled, what it costs, and wha
   const said = screen.getByRole("main");
   await waitFor(() => { expect(said).toHaveTextContent("Households entitled to the voucher5.1 millionfrom 4.3 million to 5.5 million"); });
   expect(said).toHaveTextContent("On average in 2026, tenths 1 to 4 gain income.");
-  expect(said).toHaveTextContent("Compared with today's law, counted as the energy voucher of 2025 in every year simulated.");
-  expect(said).toHaveTextContent("Cost of the vouchers€1.5 bn");
+  expect(said).toHaveTextContent("Compared with today's law, the same in every year simulated: the energy voucher of 2025. The policies replace it.");
+  expect(said).toHaveTextContent("Cost of the vouchers€1.5 bnfrom €1.3 bn to €1.6 bn");
   expect(said).toHaveTextContent("Change in the State budget-€765 M");
   expect(said).toHaveTextContent("Households entitled to the voucher5.1 million");
   expect(said).toHaveTextContent("Not verified: ReformLab has no official costing to compare this result with.");
   expect(said).toHaveTextContent("The State sent 4.2 million vouchers in 2025, for 632 million EUR");
   expect(said).toHaveTextContent("Households of tenth 2 entitled to the energy voucher in 2021: 73.4 here, 59.9 published");
+  expect(said).toHaveTextContent("every voucher doubled: 28.6 here, 24.6 in another calculation of ours");
+  expect(said).not.toHaveTextContent("24.6 published");
   // Who is entitled and who loses, that an average hides
   await click("Show the figures");
   const [names, ...tenths] = within(screen.getAllByRole("table")[0]).getAllByRole("row").slice(0, 4).map((row) =>
@@ -60,6 +62,15 @@ it("a user doubles the voucher and reads who is entitled, what it costs, and wha
   expect(tenths.map((row) => shares.map((i) => row[i]))).toEqual([["99%", "0%"], ["61%", "0%"], ["11%", "0%"]]);
   // The words of a carbon tax: this run has none
   expect(said.textContent?.match(/VAT|€0 per tonne|Tax paid/gi)).toBeNull();
+});
+
+it("the results say what a move of a ceiling is worth, when the run moves one", async () => {
+  const effects = voucherAnswers["POST /api/indicators/effects"];
+  const about = { ...effects.metadata.energy_voucher, precision: text("A move of less than 50 EUR means nothing.") };
+  const moved = { ...effects, metadata: { ...effects.metadata, energy_voucher: about } };
+  answer({ ...voucherAnswers, "GET /api/results": [mockRun()], "POST /api/indicators/effects": moved });
+  await openApp("#results/run-1");
+  expect(await screen.findByText("A move of less than 50 EUR means nothing.")).toBeInTheDocument();
 });
 
 it("a ceiling is changed by hand, is told in words, and one click puts back the law", async () => {
@@ -92,7 +103,7 @@ it("a voucher is simulated with a carbon tax, and both are compared with the law
   await click("Add Carbon tax, paid back equally");
   await click(/^Step 3/);
   expect(points()).toEqual([
-    "Today's law: the carbon tax already in fuel prices and the energy voucher of 2025", "No carbon tax and no energy voucher at all",
+    "Today's law: the energy voucher of 2025 and the carbon tax already in fuel prices", "No energy voucher and no carbon tax",
   ]);
   expect(simulated().policies.map(({ policy_type }) => policy_type)).toEqual(["energy_voucher", "carbon_tax"]);
 });

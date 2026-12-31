@@ -48,6 +48,8 @@ const effects: EffectsResponse = {
     unit: "household",
     official_cost: null,
     policy_types: ["carbon_tax"],
+    policy_names: ["carbon tax"],
+    law_names: ["the carbon tax already in fuel prices"],
     compared_with: "current_law",
     energy_voucher: null,
     current_law_rate: 44.6,
@@ -65,6 +67,7 @@ const sensitivity: SensitivityResponse = {
     source: ["population file", "S1", "population file", "S1"].map((source) => text(source)),
     revenue: [5.5e9, 4.6e9, 11e9, 9.2e9],
     budget: [-2.1e9, -1.7e9, 3.2e9, 2.6e9],
+    spending: [null, null, null, null],
     entitled_households: [null, null, null, null],
     mean_effect_d0: [0, 0, 0, 0],
     mean_effect_d1: [80, 65, 160, 130],
@@ -111,7 +114,7 @@ describe("RunEffects", () => {
 
   it("says that it starts from today's law, and what the State gains or loses", async () => {
     render(page());
-    expect(await screen.findByText(/Compared with today's law, counted as a carbon tax of €44.6 per tonne/)).toBeInTheDocument();
+    expect(await screen.findByText(/Compared with today's law, the same .*: the carbon tax already in fuel prices\..* Today's carbon tax is €44.6 per tonne/)).toBeInTheDocument();
     expect(await figure("Change in the State budget, before VAT")).toHaveTextContent("-€2.1 bnfrom -€2.1 bn to -€1.7 bn");
     await userEvent.selectOptions(screen.getByLabelText("Year shown"), "2027");
     expect(screen.getByText("+€3.2 bn", { selector: "p" })).toBeInTheDocument();
@@ -140,7 +143,7 @@ describe("RunEffects", () => {
     const metadata = { ...effects.metadata, compared_with: "none" as const, current_law_rate: null };
     vi.mocked(getEffects).mockResolvedValue({ ...effects, metadata });
     render(page());
-    expect(await screen.findByText(/Compared with no carbon tax at all, not with today's law/)).toBeInTheDocument();
+    expect(await screen.findByText(/Compared with no carbon tax, not with today's law: the carbon tax already in fuel prices/)).toBeInTheDocument();
     expect(screen.queryByText(/State budget/)).not.toBeInTheDocument();
   });
 

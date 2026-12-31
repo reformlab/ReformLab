@@ -76,10 +76,10 @@ describe("PopulationExplorer", () => {
 describe("Sources and checks", () => {
   const openRecipe = async () => {
     render(<PopulationExplorer populationId="ten-rows" firstTab="recipe" onBack={vi.fn()} />);
-    await screen.findByText("Checks against published figures");
+    await screen.findByText("Checks against other figures");
   };
 
-  it("shows every check next to the published figure, those that fail with their explanation", async () => {
+  it("shows every check next to the figure it is compared with, those that fail with their explanation", async () => {
     await openRecipe();
     expect(screen.getByText(/1 of 2 pass/)).toHaveTextContent("Do not rely on this population for the figures that fail.");
     const passes = screen.getByRole("row", { name: /tax on fuel/i });
@@ -90,6 +90,9 @@ describe("Sources and checks", () => {
     const fails = screen.getByRole("row", { name: /tax at home/i });
     expect(fails).toHaveTextContent("-10.2%±10%");
     expect(within(fails).getByText("Fails")).toBeInTheDocument();
+    // A figure that nobody published says so
+    expect(passes).not.toHaveTextContent("our calculation");
+    expect(fails).toHaveTextContent("2.1our calculation");
     expect(screen.getByRole("row", { name: "Not explained." })).toBeInTheDocument();
   });
 

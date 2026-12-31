@@ -35,7 +35,7 @@ from reformlab.server.models import (
     IndicatorResponse,
 )
 from reformlab.server.routes.decisions import parameters_of
-from reformlab.templates.energy_voucher import POPULATION, TAKE_UP, TAKE_UP_SOURCE
+from reformlab.templates.energy_voucher import POPULATION, TAKE_UP, TAKE_UP_SOURCE, scale
 from reformlab.text import Refusal, Text, said
 
 if TYPE_CHECKING:
@@ -141,7 +141,7 @@ def compute_effects(
             **about_run(result, metadata, library),
             "group_by": body.group_by,
             "official_cost": _official_cost(metadata, -balance[rows[0]["year"]]),
-            "energy_voucher": _about_vouchers(recipe) if "entitled" in rows[0] else None,
+            "energy_voucher": _about_vouchers(recipe, metadata) if "entitled" in rows[0] else None,
         },
         warnings=not_by(recipe, body.group_by) if "entitled" in rows[0] else [],
     )
@@ -168,11 +168,22 @@ def _official_cost(metadata: ResultMetadata, cost: float) -> dict[str, Any] | No
     }
 
 
-def _about_vouchers(recipe: dict[str, Any]) -> dict[str, Any]:
-    """Return what must be read next to the vouchers of a run: who gets one, and what is known to be wrong."""
+def _about_vouchers(recipe: dict[str, Any], run: ResultMetadata) -> dict[str, Any]:
+    """Return what must be read next to the vouchers of a run: who gets one, and what is known to be wrong.
+
+    And what a move of a ceiling is worth, when the run moves one.
+    """
+    law = scale({})
+    moved = any(
+        name.startswith("ceiling") and value != law.get(name)
+        for policy in run.policies
+        if policy["policy_type"] == "energy_voucher"
+        for name, value in policy["parameters"].get("changes", {}).items()
+    )
     checks = [check for check in recipe.get("checks", []) if check.get("policy") == "energy_voucher"]
     return {
         "take_up": {"text": TAKE_UP, "source": TAKE_UP_SOURCE},
+        "precision": recipe.get("energy_voucher", {}).get("precision") if moved else None,
         "failed_checks": [check for check in checks if not check["passed"]],
     }
 
