@@ -105,7 +105,7 @@ def test_the_results_are_those_of_the_first_version(
         "two_taxes_from_2023": InvestmentRun(decisions, population, two_taxes, years),
     }
     for name, run in runs.items():
-        effects = run.sensitivity((), [current_law(run.years)])[run.years[-1]]
+        effects = replace(run, reference=(current_law(run.years),)).sensitivity(())[run.years[-1]]
         now = {
             "equipment": run.equipment(),
             "range": {
@@ -235,8 +235,7 @@ def test_households_of_a_tenth_share_its_equipment(
 
     one, two = (_run(decisions, table, 100.0) for table in (population, halves))
     np.testing.assert_allclose(_by_tenth(one, 2035, "gas_homes"), _by_tenth(two, 2035, "gas_homes"))
-    law = [current_law(_YEARS)]
-    revenues = [run.sensitivity((), law)[2035][0].revenue for run in (one, two)]
+    revenues = [run.sensitivity(())[2035][0].revenue for run in (one, two)]
     assert revenues[0] == pytest.approx(revenues[1])
 
 

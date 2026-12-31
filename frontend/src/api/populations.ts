@@ -5,7 +5,6 @@
 import { apiFetch } from "./client";
 import type {
   CountOf,
-  InvestmentDecisions,
   PopulationCrosstabResponse,
   PopulationDetail,
   PopulationLibraryItem,
@@ -40,25 +39,6 @@ export async function getPopulationPreview(id: string): Promise<PopulationPrevie
 /** Get per-column profile statistics for a population. */
 export async function getPopulationProfile(id: string): Promise<PopulationProfileResponse> {
   return apiFetch<PopulationProfileResponse>(`/api/populations/${id}/profile`);
-}
-
-/** Say whether households of a population can buy cars and heating systems, and with which values. */
-export async function getInvestmentDecisions(id: string): Promise<InvestmentDecisions> {
-  type Described = Omit<InvestmentDecisions, "available" | "why"> & { population: string | null };
-  const { decisions } = await apiFetch<{ decisions: Described[] }>("/api/decisions");
-  const described = decisions.filter(({ population }) => population === id);
-  const available = described.length > 0;
-  return {
-    available,
-    why: available ? null : {
-      en: "This population does not describe cars and heating systems.",
-      fr: "Cette population ne décrit pas les voitures et les chauffages.",
-    },
-    first_year: Math.max(...described.map(({ first_year }) => first_year ?? 0)) || null,
-    parameters: described.flatMap(({ parameters }) => parameters),
-    words: Object.assign({}, ...described.map(({ words }) => words)) as InvestmentDecisions["words"],
-    assumptions: [...new Map(described.flatMap(({ assumptions }) => assumptions).map((one) => [one.en, one])).values()],
-  };
 }
 
 /** Get cross-tabulation of two columns for a population. */

@@ -8,8 +8,8 @@ year becomes two rows, 0.97 with gas and 0.03 with a heat pump. The rows of a ho
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass, replace
+from collections.abc import Collection, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
@@ -25,17 +25,21 @@ class Situations:
         chance: Probability that the household is in this situation.
         weight: Number of households that it stands for.
         columns: What is known of the row: what the household is, what it owns, the energy it burns.
+        words: Each word that a column of words can hold, once. The column then holds positions among them:
+            they are ten times faster to compare, and take less memory.
     """
 
     household: np.ndarray
     chance: np.ndarray
     weight: np.ndarray
     columns: Mapping[str, np.ndarray]
+    words: Mapping[str, np.ndarray] = field(default_factory=dict)
 
     @classmethod
     def of(cls, columns: Mapping[str, np.ndarray], weight: np.ndarray) -> Situations:
         """Start with one row for each household: its situation is known."""
-        return cls(np.arange(len(weight)), np.ones(len(weight)), np.asarray(weight, dtype=float), columns)
+        weight = np.asarray(weight, dtype=float)
+        return cls(np.arange(len(weight)), np.ones(len(weight)), weight, {}).with_read(columns)
 
     def __len__(self) -> int:
         return len(self.household)
@@ -43,11 +47,45 @@ class Situations:
     def where(self, kept: np.ndarray) -> Situations:
         """Keep some rows."""
         columns = {name: column[kept] for name, column in self.columns.items()}
-        return Situations(self.household[kept], self.chance[kept], self.weight[kept], columns)
+        return Situations(self.household[kept], self.chance[kept], self.weight[kept], columns, self.words)
+
+    def only(self, names: Collection[str]) -> Situations:
+        """Keep some columns."""
+        columns, words = ({k: v for k, v in of.items() if k in names} for of in (self.columns, self.words))
+        return replace(self, columns=columns, words=words)
 
     def with_columns(self, columns: Mapping[str, np.ndarray]) -> Situations:
-        """Change some columns, or add them."""
+        """Change some columns, or add numbers. Words are already positions."""
         return replace(self, columns={**self.columns, **columns})
+
+    def with_read(self, columns: Mapping[str, np.ndarray]) -> Situations:
+        """Add columns of numbers or of words, as they are read."""
+        of_words = {name: column for name, column in columns.items() if column.dtype.kind == "U"}
+        found = {name: np.unique(column, return_inverse=True) for name, column in of_words.items()}
+        words, positions = ({name: pair[i] for name, pair in found.items()} for i in range(2))
+        return replace(self.with_columns({**columns, **positions}), words={**self.words, **words})
+
+    def with_columns_of(self, households: Situations) -> Situations:
+        """Change some columns, or add them: those of ``households``, which has one row for each."""
+        columns = {name: of[self.household] for name, of in households.columns.items()}
+        return replace(self.with_columns(columns), words={**self.words, **households.words})
+
+    def with_words(self, words: Iterable[tuple[str, str]]) -> Situations:
+        """Let columns hold words that no row has yet."""
+        known = dict(self.words)
+        for column, word in words:
+            if word not in (held := known.get(column, np.empty(0, dtype=str))):
+                known[column] = np.append(held, word)
+        return replace(self, words=known)
+
+    def position(self, column: str, word: str) -> int:
+        """Return what stands for a word in a column."""
+        return int(np.flatnonzero(self.words[column] == word)[0])
+
+    def values(self, column: str) -> tuple[np.ndarray, np.ndarray]:
+        """Return the different values of a column, and which one each row has."""
+        found, which = np.unique(self.columns[column], return_inverse=True)
+        return self.words[column][found] if column in self.words else found, which
 
     def with_chance(self, factor: np.ndarray) -> Situations:
         """Multiply the chance of each row. Those without a chance any more go away."""
@@ -66,18 +104,18 @@ class Situations:
     def merged(self, columns: Collection[str]) -> Situations:
         """Add up the rows of a household that hold the same things, so that they stay few over the years.
 
-        Text columns named here tell the rows apart. The numbers of rows put together, such as the energy
+        The columns named here tell the rows apart. The amounts of rows put together, such as the energy
         burnt, become their mean.
         """
         first, group = alike([self.household, *(self.columns[name] for name in columns)])
         chance = np.bincount(group, self.chance)
 
         def together(column: np.ndarray) -> np.ndarray:
-            is_a_number = column.dtype.kind == "f"
-            return np.bincount(group, self.chance * column) / chance if is_a_number else column[first]
+            is_an_amount = column.dtype.kind == "f"
+            return np.bincount(group, self.chance * column) / chance if is_an_amount else column[first]
 
         merged = {name: together(column) for name, column in self.columns.items()}
-        return Situations(self.household[first], chance, self.weight[first], merged)
+        return Situations(self.household[first], chance, self.weight[first], merged, self.words)
 
 
 def alike(columns: Sequence[np.ndarray]) -> tuple[np.ndarray, np.ndarray]:
@@ -99,4 +137,5 @@ def joined(parts: Sequence[Situations]) -> Situations:
         np.concatenate([part.chance for part in parts]),
         np.concatenate([part.weight for part in parts]),
         {name: np.concatenate([part.columns[name] for part in parts]) for name in parts[0].columns},
+        parts[0].words,
     )

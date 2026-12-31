@@ -256,7 +256,7 @@ def choices(run_id: str, year: int, group_by: str = DECILE) -> Answer:
     more take the option in the year, with its range.
     """
     asked = IndicatorRequest(run_id=run_id, group_by=group_by)
-    response = read_choices(asked, get_result_cache(), get_result_store(), get_population_library())
+    response = read_choices(asked, get_result_cache(), get_result_store())
     groups: Answer = {}
     for row in _rows(response):
         if row["year"] == year:
@@ -279,7 +279,7 @@ def aid(run_id: str, year: int) -> Answer:
     ``withdrawn``. In EUR, ``cost_per_more`` is the cost since the first year for each one ``more_so_far``.
     """
     asked = IndicatorRequest(run_id=run_id)
-    response = read_choices(asked, get_result_cache(), get_result_store(), get_population_library())
+    response = read_choices(asked, get_result_cache(), get_result_store())
     found: Answer = {}
     for row in response.metadata["aid"]:
         if row["year"] == year:

@@ -30,11 +30,10 @@ import numpy as np
 import pyarrow.parquet as pq
 
 from reformlab.investment import Decision, load_decisions, with_variant
+from reformlab.investment.decision import Condition
 from reformlab.investment.model import Model, Year
-from reformlab.investment.model import Path as Years
 from reformlab.investment.reader import with_policy
-from reformlab.investment.run import columns_read
-from reformlab.investment.situations import Situations
+from reformlab.investment.run import households_read
 
 HERE = Path(__file__).resolve().parent
 POPULATION = HERE.parents[1] / "data" / "populations" / "fr-types-2019"
@@ -67,22 +66,20 @@ class Buyers:
         values = {**ONLY_THE_STATE, **given, **moved}
         self.decision: Decision = with_variant(decision, {"set": values})
         table = pq.read_table(POPULATION / "data.parquet")
-        columns = columns_read(table, [self.decision])
-        weights = table["household_weight"].to_numpy()
-        self._model = Model([self.decision], columns, weights)
-        self.rows = Situations.of(columns, weights)
+        self.rows = households_read(table, [self.decision])
+        self._model = Model([self.decision], self.rows)
         self.new = self.decision.ways[0]
-        self.cars = weights * self.new.rate.read(self.rows) * self.decision.count.read(self.rows)
+        self.cars = self.rows.weight * self.new.rate.read(self.rows) * self.decision.count.read(self.rows)
 
     def electric(self, changes: Mapping[str, Any]) -> np.ndarray:
         """Return how many electric cars each row buys once a policy changes the aid."""
         asked = with_policy(self.decision, changes)
-        chances = self._model.chances(asked, asked.ways[0], self.rows, Year(None, self.rows, Years()))
+        chances = self._model.chances(asked, asked.ways[0], self.rows, Year(None, self.rows))
         return np.asarray(self.cars * chances[:, 0])
 
     def share(self, taken: np.ndarray, column: str, value: str) -> np.ndarray:
         """Return the part of ``taken`` by the households with this value in a column."""
-        return np.asarray(taken[self.rows.columns[column] == value].sum())
+        return np.asarray(taken[Condition({column: (value,)}).met(self.rows)].sum())
 
 
 def without_the_bonus(given: Mapping[str, Any] | None = None) -> float:

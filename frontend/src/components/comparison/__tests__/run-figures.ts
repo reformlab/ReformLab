@@ -57,6 +57,7 @@ export function effectsOf({
       energy_voucher: null,
       current_law_rate: comparedWith === "current_law" && policyTypes.includes("carbon_tax") ? 44.6 : null,
       investment_decisions: purchases,
+      aid_paid_by: {},
       tenths_by: tenthsBy,
       keep: "households",
       group_columns: [],

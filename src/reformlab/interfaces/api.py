@@ -31,7 +31,6 @@ if TYPE_CHECKING:
     from reformlab.interfaces.errors import SimulationError
     from reformlab.investment import InvestmentRun
     from reformlab.orchestrator.runner import Step, StepError, YearState
-    from reformlab.templates.current_law import ComparisonPoint
     from reformlab.templates.portfolios.portfolio import PolicyPortfolio
     from reformlab.templates.schema import PolicyParameters, Scenario
 
@@ -418,8 +417,6 @@ def run_with_decisions(
     *,
     population_path: Path | None,
     seed: int | None = None,
-    compare_with: ComparisonPoint = "current_law",
-    laws: Sequence[PolicyParameters] = (),
 ) -> SimulationResult:
     """Run policies while households decide what they buy, and say what their reaction changes.
 
@@ -428,8 +425,8 @@ def run_with_decisions(
 
     Args:
         simulate: Runs the policies with the adapter that it receives: ``run_policy_set``, for example.
-        investment: The decisions, with the policies, the households and the years of ``simulate``.
-        laws: See ``compare_with_current_law``.
+        investment: The decisions, with the policies, the households and the years of ``simulate``, and the
+            laws that the effects are compared with.
     """
     from reformlab.orchestrator.panel import PanelOutput
     from reformlab.templates.current_law import UNCHANGED_INCOME, comparison_entry
@@ -443,7 +440,7 @@ def run_with_decisions(
     for name, values in investment.aid_received().items():
         panel = panel.append_column(name, [values])
     assumptions = [*result.manifest.assumptions, entry]
-    if compare_with == "none":
+    if not investment.reference:
         assumptions.append(comparison_entry())
     result = replace(
         result,
@@ -451,9 +448,11 @@ def run_with_decisions(
         manifest=replace(result.manifest, assumptions=assumptions),
         groups=None,
     )
-    if compare_with == "none":
+    if not investment.reference:
         return result
-    return compare_with_current_law(result, before, population_path=population_path, seed=seed, laws=laws)
+    return compare_with_current_law(
+        result, before, population_path=population_path, seed=seed, laws=investment.reference
+    )
 
 
 def _simulate(

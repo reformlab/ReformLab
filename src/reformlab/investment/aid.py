@@ -17,16 +17,16 @@ Everything is the difference between two paths of the same households, under the
 
 from __future__ import annotations
 
+from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from functools import cached_property
 from math import inf, isfinite
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
 from reformlab.investment.decision import Decision
-from reformlab.investment.model import ByOption, Path, Taken
+from reformlab.investment.model import ByOption, Taken
 from reformlab.templates.purchase_aid import PAYERS, STATE
 
 if TYPE_CHECKING:
@@ -36,104 +36,59 @@ INVESTMENT_DECISIONS = "investment_decisions"  # key of the manifest entry
 
 
 @dataclass(frozen=True)
-class TwoPaths:
-    """What households take under the law, then with the policies.
+class Added:
+    """What the policies change in one market during a year, for the whole country.
 
-    ``weight`` is the number of households behind each one. ``decision`` keeps one of them, None all.
+    Attributes:
+        cost: What they add to the aid that each payer gives, in EUR. ``paid``: this aid with the policies.
+        windfall: At most how much more goes to those who would take the same in the same year.
+        withdrawn: At most how much less goes to those who take the same in the same year.
+        more: How many more take each option.
+        changed: The payers and the options (by their position) whose aid they change.
     """
 
-    law: Path
-    policies: Path
-    weight: np.ndarray
+    cost: Mapping[str, float]
+    paid: Mapping[str, float]
+    windfall: Mapping[str, float]
+    withdrawn: Mapping[str, float]
+    more: Sequence[float]
+    changed: frozenset[tuple[str, int]]
 
-    @cached_property
-    def changed_aids(self) -> frozenset[tuple[str, str, str, int]]:
-        """Return the aids that the policies change in any year: decision, market, payer, option."""
-        return frozenset(
-            (one.decision.id, one.way.id, payer, i)
-            for in_a_year in self.policies.taken.values()
-            for one in in_a_year
-            for payer, i in {*one.added, *one.removed}
-        )
 
-    def taken(self, year: int, decision: str | None = None) -> list[tuple[Taken, Taken]]:
-        """Pair what is taken in each market in a year: under the law, then with the policies."""
-        markets = zip(self.law.taken[year], self.policies.taken[year], strict=True)
-        return [pair for pair in markets if decision in (None, pair[0].decision.id)]
+# By year, decision and way
+AddedByYear = Mapping[tuple[int, str, str], Added]
 
-    def cost(self, year: int, payer: str = STATE, decision: str | None = None) -> float:
-        """Return what the policies add to the aid that one pays in a year, in EUR."""
-        return sum(
-            float(self.weight @ (policies.aid[payer] - law.aid[payer]))
-            for law, policies in self.taken(year, decision)
-            if payer in law.aid
-        )
 
-    def paid_with_policies(self, year: int) -> float:
-        """Return the aid that the State pays in a year with the policies, in EUR."""
-        taken = (one.aid.get(STATE) for one in self.policies.taken[year])
-        return sum(float(self.weight @ aid) for aid in taken if aid is not None)
+def added(weight: np.ndarray, law: Taken, policies: Taken) -> Added:
+    """Compare what households take in one market under the law, then with the policies.
 
-    def windfall(self, year: int, payer: str = STATE, decision: str | None = None) -> float:
-        """Return at most how much more goes to those who would take the same in the same year, in EUR."""
-        return sum(
-            self._of_the_same(law.added, policies.added, payer)
-            for law, policies in self.taken(year, decision)
-        )
+    ``weight`` is the number of households behind each one.
+    """
 
-    def withdrawn(self, year: int, payer: str = STATE, decision: str | None = None) -> float:
-        """Return at most how much less goes to those who take the same in the same year, in EUR."""
-        return sum(
-            self._of_the_same(law.removed, policies.removed, payer)
-            for law, policies in self.taken(year, decision)
-        )
-
-    def _of_the_same(self, law: ByOption, policies: ByOption, payer: str) -> float:
+    def of_the_same(without: ByOption, with_them: ByOption) -> dict[str, float]:
         """Return at most how much of what an aid changes is for those who take the same on both paths."""
-        return sum(
-            float(self.weight @ np.minimum(law[one], policies[one]))
-            for one in policies
-            if one[0] == payer and one in law
-        )
+        found = dict.fromkeys(policies.aid, 0.0)
+        for one in (one for one in with_them if one in without):
+            found[one[0]] += float(weight @ np.minimum(without[one], with_them[one]))
+        return found
 
-    def more(self, year: int, decision: str | None = None) -> float:
-        """Return how many more take the options whose aid the policies change in one of the years."""
-        return sum(
-            float(self.weight @ (policies.number[i] - law.number[i]))
-            for law, policies in self.taken(year, decision)
-            for i in {i for *market, _, i in self.changed_aids if market == [law.decision.id, law.way.id]}
-        )
-
-
-# For each decision and payer, a row for each of ``_OF_A_PAYER``. Without payer, what is taken more
-AidTotals = Mapping[tuple[str | None, str | None], np.ndarray]
-_OF_A_PAYER = {"cost": TwoPaths.cost, "windfall": TwoPaths.windfall, "withdrawn": TwoPaths.withdrawn}
-
-
-def aid_totals(groups: Sequence[TwoPaths], decisions: Sequence[Decision], years: Sequence[int]) -> AidTotals:
-    """Return what ``aid_by_year`` needs of the paths of each group of decisions, for each year (columns)."""
-
-    def over_time(read: Callable[..., float], *about: str | None) -> list[float]:
-        return [sum(read(both, year, *about) for both in groups) for year in years]
-
-    totals: dict[tuple[str | None, str | None], np.ndarray] = {}
-    for name in (None, *(one.id for one in decisions)):
-        totals[name, None] = np.array(over_time(TwoPaths.more, name))
-        for payer in PAYERS:
-            totals[name, payer] = np.array([over_time(read, payer, name) for read in _OF_A_PAYER.values()])
-    return totals
+    return Added(
+        cost={payer: float(weight @ (aid - law.aid[payer])) for payer, aid in policies.aid.items()},
+        paid={payer: float(weight @ aid) for payer, aid in policies.aid.items()},
+        windfall=of_the_same(law.added, policies.added),
+        withdrawn=of_the_same(law.removed, policies.removed),
+        more=((policies.number - law.number) @ weight).tolist(),
+        changed=frozenset({*policies.added, *policies.removed}),
+    )
 
 
 def aid_by_year(
-    central: Sequence[TwoPaths],
-    totals: Sequence[AidTotals],
-    decisions: Sequence[Decision],
-    years: Sequence[int],
+    outcomes: Sequence[AddedByYear], decisions: Sequence[Decision], years: Sequence[int]
 ) -> list[dict[str, Any]]:
     """Return the figures of each year, for all decisions together (``decision`` is None) then for each one.
 
     One row for each payer. A figure is [result, lowest, highest]: the result comes from the first of
-    ``totals``, that of the paths of ``central``, and the range from all of them.
+    ``outcomes``, and the range from all of them.
 
     - ``cost``: what the policies change in the aid paid, in EUR. ``windfall``: how much more, at most, goes
       to households that would take the same option the same year anyway. ``withdrawn``: how much less, at
@@ -147,26 +102,41 @@ def aid_by_year(
       bought later anyway.
     """
 
-    def figure(of_each_path: np.ndarray) -> list[float | None] | None:
-        ends = (of_each_path[0], of_each_path.min(), of_each_path.max())
+    def over_time(name: str | None, read: Callable[[Added, set[int]], float]) -> np.ndarray:
+        """Add up what is read of each market of a decision, for each outcome (rows) and year (columns).
+
+        ``read`` also receives the options of the market whose aid the policies change in one of the years.
+        """
+        found = np.zeros((len(outcomes), len(years)))
+        for row, outcome in zip(found, outcomes, strict=True):
+            changed = defaultdict[tuple[str, str], set[int]](set)
+            for (_, decision, way), one in outcome.items():
+                changed[decision, way] |= {option for _, option in one.changed}
+            for (year, decision, way), one in outcome.items():
+                if name in (None, decision):
+                    row[years.index(year)] += read(one, changed[decision, way])
+        return found
+
+    def of_payer(name: str | None, what: str, payer: str) -> np.ndarray:
+        return over_time(name, lambda one, _: getattr(one, what).get(payer, 0.0))
+
+    def figure(of_each_outcome: np.ndarray) -> list[float | None] | None:
+        ends = (of_each_outcome[0], of_each_outcome.min(), of_each_outcome.max())
         return [float(end) if isfinite(end) else None for end in ends] if isfinite(ends[0]) else None
 
     rows: list[dict[str, Any]] = []
     for name, some in [(None, decisions), *((one.id, [one]) for one in decisions)]:
         paying = {payer for one in some for option in one.options for payer in option.aid}
-        changed = {payer for both in central for of, _, payer, _ in both.changed_aids if of == name}
-        more = np.array([one[name, None] for one in totals])
+        changed = {payer for (_, of, _), one in outcomes[0].items() if of == name for payer, _ in one.changed}
+        more = over_time(name, lambda one, options: sum(one.more[option] for option in options))
         so_far = more.cumsum(axis=1)
         for payer in (one for one in PAYERS if one in paying or (one == STATE and name is None)):
-            of_payer = zip(*(one[name, payer] for one in totals), strict=True)
-            figures = {key: np.array(of_each) for key, of_each in zip(_OF_A_PAYER, of_payer, strict=True)}
+            figures = {what: of_payer(name, what, payer) for what in ("cost", "windfall", "withdrawn")}
             spent = figures["cost"].cumsum(axis=1)
             for_something = (so_far > 0) | (spent * so_far > 0)
             each = np.divide(spent, so_far, out=np.full(spent.shape, inf), where=for_something)
-            if changed:
-                figures |= {"more": more, "more_so_far": so_far}
-            if payer in changed:
-                figures["cost_per_more"] = each
+            figures |= {"more": more, "more_so_far": so_far} if changed else {}
+            figures |= {"cost_per_more": each} if payer in changed else {}
             for i, year in enumerate(years):
                 row = {"year": year, "decision": name, "paid_by": payer}
                 rows.append(row | {key: figure(values[:, i]) for key, values in figures.items()})

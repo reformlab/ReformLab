@@ -15,6 +15,8 @@ The first page offers an example, with everything already chosen: a carbon tax r
 
    Add one carbon tax of the list, or several, then set the rate of each year and the fuels taxed. Each one says what becomes of the revenue. The taxes you choose replace the one in force today: to raise it, choose the new total rate.
 
+   An aid for a purchase, such as solar panels, shows what each option costs today, and what you change: a price or an aid, in euros or in % of the price, the same for all or one for each tenth. Aids add to each other and to a carbon tax.
+
    See all [policy types in the domain model](/domain-model/#policy).
 
 2. **Choose a population**
@@ -25,11 +27,13 @@ The first page offers an example, with everything already chosen: a carbon tax r
 
 3. **Run**
 
-   Set the first and the last year, and what the effects are compared with: the carbon tax in force in France, or none. Turn on investment decisions if households may change their car or heating system.
+   Set the first and the last year, and what the effects are compared with: the carbon tax in force in France, or none. Turn on a decision if households may change their car, their heating system or something else. An aid turns its own on.
+
+   A decision says who chooses between what, and at what cost. To write yours, copy one and change it, or start from an empty one. Each value needs its source, or is shown as an assumption. The decision stays with your scenario, and you can export it to a file.
 
 4. **Read the results**
 
-   A sentence says which tenths of households pay and which gain, then a chart shows by how much and how far each figure can move. Tick several runs to compare them. The details of a run give its downloads: every row in CSV or Parquet, or a replication package that lets someone else check it.
+   A sentence says which tenths of households pay and which gain, then a chart shows by how much and how far each figure can move. An aid does not change incomes, so the page says something else: what it costs, how many more purchases it brings, how much goes to those who would have bought anyway, and who receives it. Tick several runs to compare them. The details of a run give its downloads: every row in CSV or Parquet, or a replication package that lets someone else check it.
 
    See how [results](/domain-model/#results) and [indicators](/domain-model/#indicators) work in the domain model.
 

@@ -35,18 +35,17 @@ from reformlab.server.models import (
 )
 from reformlab.server.routes.decisions import parameters_of
 from reformlab.templates.energy_voucher import POPULATION, TAKE_UP, TAKE_UP_SOURCE, scale
-from reformlab.text import Refusal, Text, said
+from reformlab.text import Refusal, Text, listed, said
 
 if TYPE_CHECKING:
     from reformlab.interfaces.result import SimulationResult
+    from reformlab.investment import InvestmentRun
     from reformlab.population.library import PopulationLibrary
     from reformlab.server.result_store import ResultMetadata, ResultStore
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
-
-
 
 
 _NOTHING_DECIDED = Refusal(
@@ -62,15 +61,13 @@ _NOTHING_DECIDED = Refusal(
 )
 
 
+_NO_CHOICES = Text("No choices for this run", "Pas de choix pour cette simulation")
+
 _ONLY_THE_DECISIONS = Text(
     "The range comes from the decisions of households only: this population documents no other value of its "
     "own data.",
     "La fourchette vient des seules décisions des ménages : cette population ne documente aucune autre "
     "valeur de ses propres données.",
-)
-_NOT_THE_VOUCHER = Text(
-    "The range does not change the incomes, which decide who receives the energy voucher.",
-    "La fourchette ne change pas les revenus, qui décident de qui reçoit le chèque énergie.",
 )
 
 
@@ -275,7 +272,6 @@ def read_choices(
     body: IndicatorRequest,
     cache: ResultCache = Depends(get_result_cache),
     store: ResultStore = Depends(get_result_store),
-    library: PopulationLibrary = Depends(get_population_library),
 ) -> IndicatorResponse:
     """How likely each option of each decision is, by group: before the policies, and after.
 
@@ -283,25 +279,25 @@ def read_choices(
     in the year, and ``more``, how many more take the option. The tenth 0 stands for all. ``aid`` in the
     metadata says what the policies add to the aid of each decision, and what each one more costs.
     """
-    from reformlab.governance.replication import recorded_purchases
-    from reformlab.investment import PAYERS, assumptions_of, recorded_investment
+    from reformlab.investment import PAYERS, assumptions_of, read_decision, recorded_investment
 
-    metadata = metadata_of(body.run_id, store)
-    result = result_of(body.run_id, cache, store)
-    recorded = recorded_investment(result.manifest.assumptions)
+    metadata_of(body.run_id, store)
+    recorded = recorded_investment(result_of(body.run_id, cache, store).manifest.assumptions)
     if recorded is None:
         raise _NOTHING_DECIDED
-
-    def unavailable(why: Text, fix: Text = RUN_AGAIN) -> Refusal:
-        return Refusal(Text("No choices for this run", "Pas de choix pour cette simulation"), why, fix)
-
-    path = _population_of(metadata, result, library, unavailable)
-    years = range(metadata.start_year, metadata.end_year + 1)
-    run = recorded_purchases(recorded, result.manifest.policy, path, years)
-    table = run.choices(body.group_by)
+    kept = store.load_choices(body.run_id)
+    if body.group_by not in kept:
+        why = Text(
+            f"What households choose was not saved by '{body.group_by}'",
+            f"Ce que choisissent les ménages n'a pas été enregistré par « {body.group_by} »",
+        )
+        names = listed([*kept])
+        choose = Text(f"Choose among {names.en}", f"Choisissez parmi {names.fr}")
+        raise Refusal(_NO_CHOICES, why, choose if kept else RUN_AGAIN)
+    decisions = [read_decision(written) for written in recorded["decisions"]]
     return IndicatorResponse(
         indicator_type="choices",
-        data=table.to_pydict(),
+        data=kept[body.group_by].to_pydict(),
         metadata={
             "group_by": body.group_by,
             "decisions": {
@@ -312,13 +308,13 @@ def read_choices(
                     "check": decision.check,
                     "by_group": decision.by_group,
                 }
-                for decision in run.decisions
+                for decision in decisions
             },
             "changes": recorded["changes"],
             "aid": [row for row in recorded["aid"] if row["decision"]],
             "payers": PAYERS,
-            "barriers": parameters_of(run.decisions, "barrier"),
-            "assumptions": assumptions_of(run.decisions, run.changes),
+            "barriers": parameters_of(decisions, "barrier"),
+            "assumptions": assumptions_of(decisions, recorded["changes"]),
         },
         warnings=[],
     )
@@ -334,6 +330,24 @@ def compute_sensitivity(
     """Rerun the policies with each documented variant of the population's inputs.
 
     It is computed once: for a reform of the income tax, this takes longer than the run.
+    """
+    metadata = metadata_of(body.run_id, store)
+    result = result_of(body.run_id, cache, store)
+    if kept := store.load_range(body.run_id):
+        return IndicatorResponse.model_validate_json(kept)
+    return save_range(metadata, result, store, library)
+
+
+def save_range(
+    metadata: ResultMetadata,
+    result: SimulationResult,
+    store: ResultStore,
+    library: PopulationLibrary,
+    investment: InvestmentRun | None = None,
+) -> IndicatorResponse:
+    """Compute the range of a run, and save it with the run.
+
+    ``investment``: what households decided, just after the run. It is otherwise computed again.
     """
     from reformlab.computation.tax_sensitivity import tax_reform_sensitivity
     from reformlab.indicators import payments
@@ -354,11 +368,6 @@ def compute_sensitivity(
         load_variants,
         made_again,
     )
-
-    metadata = metadata_of(body.run_id, store)
-    result = result_of(body.run_id, cache, store)
-    if kept := store.load_range(body.run_id):
-        return IndicatorResponse.model_validate_json(kept)
 
     def unavailable(why: Text, fix: Text = RUN_AGAIN) -> Refusal:
         return Refusal(Text("No range for this run", "Pas de fourchette pour cette simulation"), why, fix)
@@ -405,14 +414,9 @@ def compute_sensitivity(
                 year: tax_reform_sensitivity(get_adapter(), data_path.parent, reform, year, variants, of_year)
                 for year, of_year in years_of(groups)
             }
-        elif recorded_decisions:
-            run = recorded_run(recorded_decisions, population, policies, years)
-            # Another file of incomes has other households: the energy only
-            energy = [variant for variant in concerning(variants, policies) if not variant.data]
-            outcomes = run.sensitivity(energy, reference)
         else:
             variants = concerning(variants, policies)
-            if not variants:
+            if not variants and not recorded_decisions:
                 raise unavailable(
                     Text(
                         "This population gives no other value for what decides the amounts of these policies",
@@ -428,9 +432,15 @@ def compute_sensitivity(
                 name: made_again(population, data_path.parent / name)
                 for name in {variant.data for variant in variants} - {""}
             }
-            outcomes = household_sensitivity(
-                population, policies, years, variants, reference=reference, made_again=others
-            )
+            if recorded_decisions:
+                investment = investment or recorded_run(
+                    recorded_decisions, population, policies, years, reference
+                )
+                outcomes = investment.sensitivity(variants, others)
+            else:
+                outcomes = household_sensitivity(
+                    population, policies, years, variants, reference=reference, made_again=others
+                )
     except (ValueError, KeyError, PopulationError) as exc:
         fix = Text(
             f"Correct the population or its {SENSITIVITY_FILE}",
@@ -462,8 +472,6 @@ def compute_sensitivity(
     payers = payments(result.by_group(), asked).column_names[1:]
     paid = [outcome.paid for year in years for outcome in outcomes[year]]
     warnings = [] if documented else [_ONLY_THE_DECISIONS]
-    if recorded_decisions and any("incomes" in POLICIES[one.policy_type].depends_on for one in policies):
-        warnings.append(_NOT_THE_VOUCHER)
     answer = IndicatorResponse(
         indicator_type="sensitivity",
         data={**{key: [row[key] for row in rows] for key in rows[0]}, **_spending(paid, payers)},
@@ -475,9 +483,9 @@ def compute_sensitivity(
         warnings=warnings,
     )
     try:
-        store.save_range(body.run_id, answer.model_dump_json())
+        store.save_range(metadata.run_id, answer.model_dump_json())
     except OSError:  # a full disk does not lose the answer
-        logger.exception("event=range_save_failed run_id=%s", body.run_id)
+        logger.exception("event=range_save_failed run_id=%s", metadata.run_id)
     return answer
 
 

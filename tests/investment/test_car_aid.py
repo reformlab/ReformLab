@@ -92,6 +92,12 @@ def test_a_flat_is_a_barrier_that_a_policy_can_remove(car: Decision, households:
     assert np.log(odds[1] / odds[0]) == pytest.approx(0.43, abs=0.02)
 
 
+def test_the_price_shown_is_the_one_paid(car: Decision, households: pa.Table) -> None:
+    """What a flat adds to the difficulty weighs on the choice as a cost, but nobody pays it."""
+    electric = next(offer for offer in _run(car, households, {}).offers() if offer.option.id == "electric")
+    assert electric.today and electric.today.price == pytest.approx(_value(car, "electric_car_price"))
+
+
 def test_the_income_of_the_population_is_brought_to_the_year_of_the_ceiling(car: Decision) -> None:
     assert _value(car, "income_ratio") == pytest.approx(_CEILING / _OLD_CEILING, abs=0.001)
 
@@ -134,9 +140,10 @@ def test_households_that_burn_about_the_same_are_followed_as_one(
 
     def results() -> tuple[int, list[float], np.ndarray]:
         run = InvestmentRun((replace(car, variants=()),), some, (tax,), years, changes=aid)
-        burnt = run._scales(run._central, run._central.policies)[2030]["energy_transport_diesel"]
+        burnt = run._scale(run._central, "policies", 2030)["energy_transport_diesel"]
         state = _paid(run, "state")
-        return len(run._central.weight), [state[name][0] for name in ("cost", "windfall", "more")], burnt
+        kinds = run._central[2030, 0].kind.max() + 1
+        return kinds, [state[name][0] for name in ("cost", "windfall", "more")], burnt
 
     kinds, paid, burnt = results()
     monkeypatch.setattr("reformlab.investment.run._about", lambda amounts: amounts)

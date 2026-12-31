@@ -24,10 +24,8 @@
           "name": {"en": "electric", "fr": "électrique"},
           "share": {"value": "new_electric_cars_2022", "of": "new_cars_2022"},
           "by_year": {"value": "new_electric_share", "then": {"share": "new_electric_share_2035", "in": 2035}},
-          "price": {
-            "value": "electric_car_price",
-            "plus": {"value": "flat_effect", "times": 1000, "of": "car_sensitivity"}
-          },
+          "price": "electric_car_price",
+          "hurdle": {"value": "flat_effect", "times": 1000, "of": "car_sensitivity"},
           "aid": [
             {
               "paid_by": "energy_suppliers",
@@ -701,6 +699,7 @@
     }
   ],
   "words": {
+    "aid_income": {"en": "income", "fr": "revenu"},
     "under_ceiling": {"en": "income under the ceiling", "fr": "revenu sous le plafond"},
     "above_ceiling": {"en": "income above the ceiling", "fr": "revenu au-dessus du plafond"}
   }
