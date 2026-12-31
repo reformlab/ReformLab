@@ -69,12 +69,13 @@ export function DecisionEditor({ start, onKeep, onClose }: DecisionEditorProps) 
   const known = askedFirst(scenario.policies, scenario.settings.decisions, eachDecision(decisions, scenario.populationId));
   const others = known.filter(({ id }) => !start || !("own" in start) || id !== start.own.id);
   const begun = (from: string, opened: Draft): Form => ({ from, opened, draft: opened });
-  const [found] = useState(scenario.drafts?.[formKey(start)]);
+  const key = formKey(start);
+  const [found] = useState(scenario.drafts?.[key]);
   const [form, setForm] = useState(() => found
     ?? (start === null ? begun(EMPTY, emptyDecision()) : "own" in start ? begun(EMPTY, start.own) : begun(start.copy.id, copyOf(start.copy))));
   const { from, opened, draft } = form;
   const setDraft = (next: Draft) => { setForm({ ...form, draft: next }); };
-  useEffect(() => { setScenario((now) => withDraft(now, start, form.draft === form.opened ? null : form)); }, [setScenario, start, form]);
+  useEffect(() => { setScenario((now) => withDraft(now, key, form.draft === form.opened ? null : form)); }, [setScenario, key, form]);
   const [losing, setLosing] = useState<(() => void) | null>(null); // what waits for an answer: it replaces what is typed
   const [reading, setReading] = useState(false);
   const [wrongFile, setWrongFile] = useState<Problem | null>(null);
@@ -124,8 +125,8 @@ export function DecisionEditor({ start, onKeep, onClose }: DecisionEditorProps) 
     ) : null;
   };
 
-  // The columns are those of the population chosen, or else of the first one that can take the decision copied
-  const possibleWith = known.find(({ id }) => id === from)?.populations ?? (scenario.populationId ? [] : known.flatMap((one) => one.populations));
+  // The columns are those of the population chosen, or else of the first one that can take the decision copied or changed
+  const possibleWith = known.find(({ id }) => id === (start && "own" in start ? start.own.id : from))?.populations ?? (scenario.populationId ? [] : known.flatMap((one) => one.populations));
   const ofPopulation = columnsOf(useAboutPopulation(possibleWith.includes(scenario.populationId) ? scenario.populationId : possibleWith[0] ?? scenario.populationId, getGroupColumns));
   const columns = [...filledBy(others), ...ofPopulation];
   const own = ownColumns(draft);
@@ -181,7 +182,7 @@ export function DecisionEditor({ start, onKeep, onClose }: DecisionEditorProps) 
           {options.map((option, i) => {
             const name = say(option.name);
             return (
-              <fieldset key={option.id} className="space-y-2 rounded border border-slate-200 p-3">
+              <fieldset key={option.id} className="min-w-0 space-y-2 rounded border border-slate-200 p-3">
                 <legend className="sr-only">{name}</legend>
                 <div className="flex items-center gap-2">
                   <Input aria-label={t.editor.optionName} className="h-7 text-xs font-medium" value={name} onChange={(event) => { setDraft(withNamedOption(draft, i, event.target.value)); }} />
@@ -205,7 +206,7 @@ export function DecisionEditor({ start, onKeep, onClose }: DecisionEditorProps) 
                   ) : null;
                 })}
                 {(columns.length > 0 && option.share !== undefined) || option.only_if ? (
-                  <div className="grid gap-x-3 gap-y-1 sm:grid-cols-[12rem_minmax(0,1fr)]">
+                  <div className="grid grid-cols-1 gap-x-3 gap-y-1 sm:grid-cols-[12rem_minmax(0,1fr)]">
                     <p className="pt-1 font-medium text-slate-900">{t.editor.onlyFor}</p>
                     <Conditions condition={option.only_if} columns={columns} own={own} label={name} empty={t.editor.allWhoChoose}
                       onChange={(only_if) => { setDraft({ ...draft, options: options.map((other) => (other === option ? { ...option, only_if } : other)) }); }} />
@@ -238,7 +239,7 @@ export function DecisionEditor({ start, onKeep, onClose }: DecisionEditorProps) 
         <p className="text-slate-600">{t.editor.advanced}</p>
         {problem && !shownBeside ? <ErrorAlert {...problem} /> : null}
         <div className="flex flex-wrap items-center gap-3 border-t border-slate-200 pt-3">
-          <Button disabled={!read} onClick={() => { setScenario((now) => withDraft(now, start, null)); onKeep(sent(draft)); }}>{t.editor.keep}</Button>
+          <Button disabled={!read} onClick={() => { setScenario((now) => withDraft(now, key, null)); onKeep(sent(draft)); }}>{t.editor.keep}</Button>
           <p role="status" className={read && possible.length === 0 ? "text-amber-800" : "text-slate-600"}>
             {!isComplete(draft) ? t.editor.incomplete : checking ? t.editor.checking : read ? (possible.length > 0 ? t.editor.readyWith(possible.join(", ")) : t.editor.nowhere) : null}
           </p>
@@ -282,7 +283,7 @@ function ValueFields({ draft, value, columns, opened, label, signed, onChange }:
       onChange={(number) => { onChange(withRangeEnd(draft, name, which, number)); }} />
   );
   return (
-    <div className="grid gap-x-3 gap-y-1 sm:grid-cols-[12rem_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 gap-x-3 gap-y-1 sm:grid-cols-[12rem_minmax(0,1fr)]">
       <p className="pt-1 font-medium text-slate-900">{label}</p>
       <div className="space-y-1">
         <div className="flex flex-wrap items-start gap-x-4 gap-y-1">
@@ -303,7 +304,10 @@ function ValueFields({ draft, value, columns, opened, label, signed, onChange }:
             className={cn("h-7 min-w-40 flex-1 text-xs", say(value.source) === "" && "border-red-400")}
             onChange={(event) => { onChange(withValue(draft, name, { source: event.target.value })); }} />
           {say(value.source) === "" ? (
-            <button type="button" className="text-blue-700 underline" onClick={() => { onChange(withValue(draft, name, { source: t.editor.noSource })); }}>{t.editor.noSource}</button>
+            <button type="button" className="text-blue-700 underline" onClick={(event) => {
+              event.currentTarget.parentElement?.querySelector("input")?.focus(); // this button goes away
+              onChange(withValue(draft, name, { source: t.editor.noSource }));
+            }}>{t.editor.noSource}</button>
           ) : null}
         </div>
         {say(value.source) === t.editor.noSource && single && value.value && (["low", "high"] as const).some((which) => rangeEnd(draft, name, which) === undefined) ? (

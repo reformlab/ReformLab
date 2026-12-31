@@ -21,14 +21,14 @@ import type { Scenario } from "@/types/workspace";
 import { type AidChanges, askedFirst, changeable, decidedIn, decisionOf, eachDecision, isAid, optionText, uncapital, whyNotDecided, WRITE } from "@/utils/decisions";
 import { changesOf, listText, policyFromTemplate } from "@/utils/policies";
 import { saveFile } from "@/utils/save-file";
-import { type ScenarioChange, turnedOn } from "@/utils/scenario";
+import { type ScenarioChange, turnedOn, withDraft, withoutDecision } from "@/utils/scenario";
 import { type Draft, formKey, type Start, takenBefore } from "@/utils/written-decision";
 
 /** What a button that opens the form says: whether the user already typed something there, and did not keep it. */
 const begun = ({ drafts }: Scenario, start: Start, name: string): string => (drafts?.[formKey(start)] ? t.decisions.withDraft(name) : name);
 
 export function Decisions() {
-  const { scenario, decisions, populations, changeScenario, navigateTo, detail } = useAppState();
+  const { scenario, decisions, populations, changeScenario, setScenario, navigateTo, detail } = useAppState();
   const { policies, populationId, settings, ownDecisions } = scenario;
   const [writing, setWriting] = useState<{ start: Start } | null>(detail === WRITE ? { start: null } : null);
   const [last, setLast] = useState<Last | null>(null);
@@ -68,10 +68,9 @@ export function Decisions() {
             onTurn={(on) => { if (on) turnOn(decision.written as Draft); else turnOff(decision.id); }}
             onWrite={(start) => { setWriting({ start }); }}
             onDelete={() => {
-              changeScenario({
-                ownDecisions: ownDecisions.filter(({ id }) => id !== decision.id),
-                settings: { ...settings, decisions: settings.decisions.filter((id) => id !== decision.id) },
-              });
+              // What was typed about it or from it could no longer be opened
+              setScenario((now) => [{ own: decision }, { copy: decision }].reduce((next, start) => withDraft(next, formKey(start), null), now));
+              changeScenario(withoutDecision(scenario, decision.id));
             }}
             taken={taken.includes(decision.id)}
             last={decision.id === last?.id ? last : null}
@@ -120,6 +119,12 @@ function DecisionLine({ decision, own, on, taken, last, aid, follower, onTurn, o
   const name = say(decision.name);
   const impossible = whyNotDecided(decision, populationId, populations);
   const box = `decision-${decision.id}`;
+  const drafts = [{ own: decision }, { copy: decision }].some((one) => scenario.drafts?.[formKey(one)]);
+  const withIt = [aid ? t.deletion.itsAid : null, drafts ? t.deletion.itsDrafts : null].filter((what) => what !== null);
+  const whatGoes = [
+    withIt.length > 0 ? t.deletion.withMore(listText(withIt)) : t.deletion.question,
+    follower ? t.deletion.follower(say(follower.name)) : null,
+  ].filter(Boolean).join(" ");
   const line = useRef<HTMLLIElement>(null);
   useEffect(() => { if (last?.kept) line.current?.scrollIntoView({ block: "center" }); }, [last]);
   return (
@@ -150,7 +155,7 @@ function DecisionLine({ decision, own, on, taken, last, aid, follower, onTurn, o
             </button>
           ) : null}
         </div>
-        {own ? <DeleteButton name={name} onDelete={onDelete} /> : null}
+        {own ? <DeleteButton name={name} question={whatGoes} onDelete={onDelete} /> : null}
       </div>
       {taken && !impossible ? (
         <>

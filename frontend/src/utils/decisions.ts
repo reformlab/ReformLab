@@ -5,7 +5,7 @@
 import type { Amount, Decision, GroupColumnsResponse, InvestmentParameter, Numbers, Payer, Policy, PopulationLibraryItem, Template } from "@/api/types";
 import { both, say, t, type Written } from "@/language";
 import { formatExact, formatRate } from "@/utils/formatters";
-import { type Draft, takenBefore } from "@/utils/written-decision";
+import { columnsRead, type Draft, isTaken, takenBefore } from "@/utils/written-decision";
 
 export const PURCHASE_AID = "purchase_aid";
 export const PAYERS: readonly Payer[] = ["state", "energy_suppliers"];
@@ -55,7 +55,10 @@ export const eachDecision = (decisions: Decision[], populationId: string): Decis
 export function whyNotDecided(decision: Decision, populationId: string, populations: PopulationLibraryItem[]): string | null {
   if (populationId === "" || decision.populations.includes(populationId)) return null;
   const able = populations.filter(({ id }) => decision.populations.includes(id)).map(({ name }) => say(name));
-  const why = populationId in decision.problems ? say(decision.problems[populationId]) : t.decisions.notDescribed;
+  const problem = populationId in decision.problems ? say(decision.problems[populationId]) : t.decisions.notDescribed;
+  // The server only knows the name of the column that the other decision filled
+  const gone = columnsRead(decision.written as Draft).some((column) => isTaken(column) && problem.includes(column));
+  const why = gone ? t.decisions.followsNothing : problem;
   return t.decisions.cannot(say(decision.name), why, able.join(t.or));
 }
 

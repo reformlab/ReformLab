@@ -112,6 +112,10 @@ export const fr: Texts = {
   deletion: {
     of: (name) => `Supprimer ${name}`,
     question: "Supprimer ?",
+    withMore: (what) => `Supprimer, avec ${what} ?`,
+    itsAid: "son aide de l'étape 1",
+    itsDrafts: "ce que vous avez commencé à écrire à partir d'elle",
+    follower: (name) => `« ${name} » vient après elle, et ne sera plus possible.`,
     forEveryone: "Supprimer pour tout le monde ?",
     keep: "Garder",
   },
@@ -434,6 +438,7 @@ export const fr: Texts = {
       "Un ménage garde ce qu'il a, sauf si vous le laissez choisir. Une taxe ou une aide rend alors chaque option plus ou moins " +
       "probable : elle ne décide pas à la place des ménages.",
     byAnAid: "Activée par une aide de l'étape 1",
+    followsNothing: "Elle vient après une décision qui n'est plus dans ce scénario : changez qui choisit",
     followedBy: (name) => `Activée parce que « ${name} » vient après elle.`,
     addAid: "Lui donner une aide à l'étape 1",
     aidIt: (name) => `Donner une aide : ${name}`,
@@ -525,6 +530,7 @@ export const fr: Texts = {
     notState: "Certificats : ce n'est pas de l'argent de l'État",
     more: (first, last) => (first === last ? `Achats en plus en ${first}` : `Achats en plus de ${first} à ${last}`),
     moreInYear: (year, count) => `dont ${count} pour la seule année ${year}`,
+    moreOf: "Compte les options dont la politique change l'aide. Un ménage qui en aurait pris une autre y est donc compté aussi.",
     perMore: { state: "Coût pour l'État de chaque achat en plus", energy_suppliers: "Coût pour les fournisseurs d'énergie de chaque achat en plus" },
     perLess: { state: "Économie de l'État pour chaque achat en moins", energy_suppliers: "Économie des fournisseurs d'énergie pour chaque achat en moins" },
     since: (first) => `tous les coûts depuis ${first}`,

@@ -129,6 +129,10 @@ export const en = {
   deletion: {
     of: (name: string) => `Delete ${name}`,
     question: "Delete?",
+    withMore: (what: string) => `Delete, with ${what}?`,
+    itsAid: "its aid of step 1",
+    itsDrafts: "what you started to write from it",
+    follower: (name: string) => `“${name}” comes after it, and will no longer be possible.`,
     forEveryone: "Delete for everyone?",
     keep: "Keep",
   },
@@ -456,6 +460,7 @@ export const en = {
       "A household keeps what it has, unless you let it choose. A tax or an aid then makes each option more or less likely: it does " +
       "not decide for anyone.",
     byAnAid: "On because of an aid of step 1",
+    followsNothing: "It comes after a decision that is no longer in this scenario: change who chooses",
     followedBy: (name: string) => `On because “${name}” comes after it.`,
     addAid: "Give it an aid in step 1",
     aidIt: (name: string) => `Give an aid: ${name}`,
@@ -550,6 +555,7 @@ export const en = {
     notState: "Certificates: not money of the State",
     more: (first: number, last: number) => (first === last ? `More purchases in ${first}` : `More purchases from ${first} to ${last}`),
     moreInYear: (year: number, count: string) => `${count} of them in ${year} alone`,
+    moreOf: "Counts the options whose aid the policy changes. So a household that would have taken another one is counted too.",
     perMore: { state: "Cost for the State of each one more", energy_suppliers: "Cost for energy suppliers of each one more" },
     perLess: { state: "Saved by the State for each one less", energy_suppliers: "Saved by energy suppliers for each one less" },
     since: (first: number) => `all costs since ${first}`,

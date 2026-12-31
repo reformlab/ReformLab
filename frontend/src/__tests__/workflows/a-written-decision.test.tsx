@@ -2,7 +2,7 @@
 // Copyright 2026 Lucas Vivier
 /** What a user writes about a decision: it is not lost, and nothing breaks the form. */
 
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -120,6 +120,38 @@ it("a copy takes the place of its original in the run, with its aid, and gives i
 
   await userEvent.click(screen.getByRole("checkbox", { name: "Solar panels" }));
   expect(inRun()).toEqual({ on: ["solar_panels"], aids: [["Aid: solar panels", "solar_panels", changes]] });
+});
+
+it("is deleted with its aid and its drafts, after a question that says so", async () => {
+  await openApp("#run");
+  await write("Heat pump");
+  await click("Write a decision");
+  await fill("Water tank");
+  const who = within(screen.getByRole("region", { name: "Who chooses" }));
+  await userEvent.click(who.getByText("Add a condition"));
+  await userEvent.click(who.getByRole("button", { name: "after the decision “Heat pump”" }));
+  await userEvent.click(within(screen.getByRole("region", { name: "Who chooses" })).getAllByRole("checkbox")[1]);
+  await keep();
+  await click("Copy Heat pump");
+  type("Price", "9000");
+  await click("Close");
+  await click("Give an aid: Heat pump");
+  type(/, Aid of the State$/, "4000");
+  await click(/^Step 3/);
+
+  await click("Delete Heat pump");
+  expect(screen.getByRole("group", { name: "Delete Heat pump" }))
+    .toHaveTextContent("Delete, with its aid of step 1 and what you started to write from it? “Water tank” comes after it, and will no longer be possible.");
+  answer({ "POST /api/decisions": ({ written }: { written: Draft }) =>
+    ({ ...read({ written }), populations: [], problems: { "fr-types-2019": text(`The population has no ${Object.keys(written.who!).join(", ")}`) } }) });
+  await click("Delete");
+  const { policies, ownDecisions, settings, drafts } = loadScenario()!;
+  expect([policies, ownDecisions.map(({ name }) => name), settings.decisions, drafts]).toEqual([[], ["Water tank"], [ownDecisions[0].id], undefined]);
+  await click(/^Step 2/);
+  await userEvent.click(within(screen.getByRole("article", { name: /from published tables/ })).getByRole("button", { name: "Choose" }));
+  await click(/^Step 3/);
+  await waitFor(() => { expect(main()).toHaveTextContent("It comes after a decision that is no longer in this scenario: change who chooses."); });
+  expect(main()).not.toHaveTextContent("_taken");
 });
 
 describe("what is typed about a decision", () => {
@@ -244,6 +276,51 @@ it("a mistake is said beside what the user typed", async () => {
     expect(screen.getAllByText(/^Wrong/)).toHaveLength(1);
     expect(button("Keep this decision")).toBeDisabled();
   }
+});
+
+it("the keyboard stays in the form, and never loses its place", async () => {
+  answer({ "GET /api/runs/group-columns?population_id=fr-types-2019": {
+    rows: 1680, columns: [{ name: "cars", meaning: text("Number of cars"), values: [0, 1], labels: {} }, { name: "dwelling", meaning: text("House or flat"), values: ["house", "flat"], labels: {} }],
+  } });
+  await openApp("#run/write");
+  const form = within(screen.getByRole("dialog"));
+  const name = screen.getByLabelText("Name");
+  expect(name).toHaveFocus();
+  await userEvent.tab({ shift: true });
+  while (document.activeElement !== button("Close")) await userEvent.tab({ shift: true });
+  await userEvent.tab({ shift: true });
+  expect(screen.getByRole("dialog")).toContainElement(document.activeElement as HTMLElement);
+  await userEvent.tab();
+  expect(button("Close")).toHaveFocus();
+
+  // What was used goes away, the place stays
+  const [first, second] = form.getAllByPlaceholderText("Source");
+  await userEvent.click(form.getAllByRole("button", { name: /^No source/ })[0]);
+  expect(first).toHaveFocus();
+  expect(second).toHaveValue("");
+  const who = within(form.getByRole("region", { name: "Who chooses" }));
+  await userEvent.click(who.getByText("Add a condition"));
+  await userEvent.click(await who.findByRole("button", { name: "House or flat" }));
+  expect(who.getByRole("checkbox", { name: "house" })).toHaveFocus();
+  expect(who.getAllByRole("group")).toHaveLength(2); // the condition, and the list to add another one
+  await userEvent.click(who.getByRole("button", { name: "Remove the condition on House or flat" }));
+  expect(who.getByText("Add a condition")).toHaveFocus();
+  const [bills] = form.getAllByRole("button", { name: /^Added to the bills/ });
+  bills.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(bills).not.toBeInTheDocument();
+  await userEvent.tab();
+  expect(form.getByRole("group", { name: "Do nothing" })).toContainElement(document.activeElement as HTMLElement);
+  await userEvent.keyboard("{Escape}");
+  expect(document.body).not.toHaveFocus();
+});
+
+it("the next step has the focus once the button that opened it is gone", async () => {
+  await openApp("#population");
+  await userEvent.click(within(screen.getByRole("article", { name: /from published tables/ })).getByRole("button", { name: "Choose" }));
+  await click(/^Next/);
+  await screen.findByRole("heading", { name: "Run the simulation" });
+  expect(main()).toContainElement(document.activeElement as HTMLElement);
 });
 
 describe("a file", () => {

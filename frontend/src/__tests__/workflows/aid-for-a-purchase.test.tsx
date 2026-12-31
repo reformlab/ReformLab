@@ -70,6 +70,7 @@ it("a user gives 1,000 euros for solar panels, and reads what it costs, what it 
 
   await waitFor(() => { expect(main()).toHaveTextContent("Cost for the State in 2026€108 Mfrom €106 M to €113 M"); });
   expect(main()).toHaveTextContent("More purchases in 2026+4,800from +2,400 to +9,500");
+  expect(main()).toHaveTextContent("So a household that would have taken another one is counted too.");
   expect(main()).toHaveTextContent("at most €103 M");
   expect(main()).toHaveTextContent("Cost for the State of each one more€22,566");
   expect(main()).toHaveTextContent("Not verified: ReformLab has no official costing to compare this result with.");
@@ -161,7 +162,8 @@ it("a user writes a decision from a copy: a value, an option and a condition, th
   fireEvent.change(kit.getByLabelText("Share who choose it each year today"), { target: { value: "0.5" } });
   fireEvent.change(kit.getByLabelText("Price"), { target: { value: "700" } });
   for (let left = kit.queryAllByRole("button", { name: /^No source/ }); left.length > 0; left = kit.queryAllByRole("button", { name: /^No source/ })) await userEvent.click(left[0]);
-  await userEvent.selectOptions(kit.getByLabelText("Add a condition: Balcony kit"), "Surface");
+  await userEvent.click(kit.getByText("Add a condition"));
+  await userEvent.click(kit.getByRole("button", { name: "Surface" }));
   expect(kit.getByRole("alert")).toHaveTextContent("Tick at least one value.");
   await userEvent.click(kit.getByLabelText("under 60 m²"));
   await waitFor(() => { expect(editor.getByRole("status")).toHaveTextContent(/^This decision can be used with: French households from published tables/); });
