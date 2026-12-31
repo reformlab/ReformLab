@@ -102,17 +102,19 @@ def even_places(kind: np.ndarray, others: Sequence[np.ndarray]) -> np.ndarray:
 
 
 def linked_places(
-    kind: np.ndarray, even: np.ndarray, other: np.ndarray, strength: float, counts: np.ndarray
+    kind: np.ndarray, even: np.ndarray, links: Sequence[tuple[np.ndarray, float]], counts: np.ndarray
 ) -> np.ndarray:
-    """Place the households of each kind so that their place rises with another characteristic.
+    """Place the households of each kind so that their place rises with other characteristics.
 
-    With a ``strength`` of 1, they are in the order of the other characteristic. With 0, in the order of
-    ``even``, and with -1 in the opposite order. The shares of each kind do not change: a household takes as
-    much room as it counts for in the tables. If a table counts persons, a tenth of a kind is a tenth of its
-    persons, even when the link puts the large households at the bottom.
+    Each link is a characteristic and its strength. With a strength of 1, the households are in the order of
+    the characteristic. With 0, in the order of ``even``, and with -1 in the opposite order. The shares of
+    each kind do not change: a household takes as much room as it counts for in the tables. If a table counts
+    persons, a tenth of a kind is a tenth of its persons, even when a link puts the large households at the
+    bottom.
     """
-    rank = _rank_in_kind(kind, other, even)
-    mixed = strength * rank + (1 - abs(strength)) * even
+    mixed = (1 - sum(abs(strength) for _, strength in links)) * even
+    for other, strength in links:
+        mixed = mixed + strength * _rank_in_kind(kind, other, even)
     # In a small kind, the first household is not always at the same place, or a rare case would be lost
     return _rank_in_kind(kind, mixed, even, _evenly(kind.max() + 1)[kind], counts)
 

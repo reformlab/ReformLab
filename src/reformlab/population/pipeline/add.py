@@ -45,7 +45,8 @@ class Link:
 
     Attributes:
         strength: Name of a number from -1 to 1. With a source, the link is estimated. Without, it is assumed.
-        order: The words of the new characteristic, from the lowest to the highest.
+        order: The words of the new characteristic, from the lowest to the highest. Once is enough: in the
+            first link, when there are several.
     """
 
     to: str
@@ -72,6 +73,7 @@ class Add:
         partial: Tables that lack some groups on purpose. They then say nothing of the households of these
             groups.
         separately_by: Column whose values are treated one after the other: tables by department.
+        link: One link or several, see ``Link``. Without their signs, their strengths add up to 1 at most.
     """
 
     name: str
@@ -81,7 +83,7 @@ class Add:
     shape: Shape = "even"
     mean_at_top: str | None = None
     highest: str | None = None
-    link: Link | None = None
+    link: tuple[Link, ...] = ()
     partial: tuple[str, ...] = ()
     separately_by: str | None = None
 
@@ -89,7 +91,7 @@ class Add:
         homes.new(self.name)
         concerned = homes.concerned(self.when)
         tables = [homes.read(table, self.name) for table in self.tables]
-        homes.need([name for name in (self.counted, self.link and self.link.to) if name])
+        homes.need([*([self.counted] if self.counted else ()), *(link.to for link in self.link)])
         if self.highest:
             tables = [table.closed_at(homes.number(self.highest)) for table in tables]
         column = homes.column(self.separately_by) if self.separately_by else np.zeros(len(homes), dtype=int)
@@ -111,8 +113,7 @@ class Add:
 
         homes.write(self.name, concerned, values()[concerned])
         homes.given.append(self.name)
-        if self.link:
-            homes.links[frozenset((self.name, self.link.to))] = self.link.strength
+        homes.links |= {frozenset((self.name, link.to)): link.strength for link in self.link}
         gaps = np.average([placed.gaps for _, placed in parts], axis=0, weights=[r.sum() for r, _ in parts])
         figures = [misplaced(table, 100 * gap) for table, gap in zip(self.tables, gaps, strict=True)]
         if tables[0].has_limits:
@@ -137,8 +138,8 @@ class Add:
             end = homes.called(self.highest)
             english.append(f"The last interval, open in the source, ends at {end.en}.")
             french.append(f"Le dernier intervalle, ouvert dans la source, s'arrête à {end.fr}.")
-        if self.link:
-            other, strength = homes.called(self.link.to), number(homes.number(self.link.strength), "g")
+        for link in self.link:
+            other, strength = homes.called(link.to), number(homes.number(link.strength), "g")
             english.append(f"Linked with {other.en}: strength {strength.en}, on a scale from -1 to 1.")
             french.append(f"Lien avec {other.fr} : force {strength.fr}, sur une échelle de -1 à 1.")
         return Step(
@@ -253,16 +254,21 @@ class _Fit:
         targets = [self._target(table) for table in self.tables]
         shares = self._shares(targets)
         places = even_places(self.kind, [self.columns[name] for name in self.homes.sorting])
-        link = self.step.link
-        if link and (strength := self.homes.number(link.strength)):
-            if abs(strength) > 1:
-                self.homes.refuse(
-                    Text(
-                        f"The strength of its link is {strength:g}", f"La force de son lien est {strength:g}"
-                    ),
-                    Text("Give a number from -1 to 1", "Donnez un nombre de -1 à 1"),
-                )
-            places = linked_places(self.kind, places, self.columns[link.to], strength, self.counts)
+        links = [(self.columns[link.to], self.homes.number(link.strength)) for link in self.step.link]
+        links = [(other, strength) for other, strength in links if strength]
+        if (whole := sum(abs(strength) for _, strength in links)) > 1 + 1e-9:
+            self.homes.refuse(
+                Text(
+                    f"The strengths of its links add up to {whole:g}, without their signs",
+                    f"Les forces de ses liens font {whole:g} en tout, sans leur signe",
+                ),
+                Text(
+                    "Give numbers from -1 to 1. Without their signs, they add up to 1 at most",
+                    "Donnez des nombres de -1 à 1. Sans leur signe, leur somme ne dépasse pas 1",
+                ),
+            )
+        if links:
+            places = linked_places(self.kind, places, links, self.counts)
         case, inside = pick(shares, self.kind, places)
         if self.step.mean_at_top and isinstance(self.cases, _Intervals):
             mean = self.homes.number(self.step.mean_at_top)
@@ -443,7 +449,7 @@ class _Values:
     def of(cls, homes: Households, step: Add, tables: Sequence[PublishedTable]) -> _Values:
         values = np.unique(np.concatenate([table.cases for table in tables]))
         if step.link and values.dtype.kind == "U":
-            order = [str(value) for value in step.link.order]
+            order = [str(value) for value in step.link[0].order]
             if sorted(order) != values.tolist():
                 words = listed(values.tolist())
                 homes.refuse(
