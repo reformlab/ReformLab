@@ -170,6 +170,32 @@ def test_an_assistant_writes_another_decision_from_the_example() -> None:
     assert "There is no example with this name" in ask("describe_decision", decision="boat")
 
 
+def test_an_assistant_makes_a_population_from_tables_and_simulates_on_it(api: TestClient) -> None:
+    given = ask("describe_population")
+    assert {"start", "add", "link", "check"} <= given["words"].keys() and "tables" in given["words"]["add"]
+    inputs = {name: given[name] for name in ("description", "tables")}
+
+    tried = ask("make_population", **inputs)
+    assert tried["id"] is None and (tried["rows"], tried["households"]) == (10_000, 1_800_000)
+    assert [(one["used"], one["compared"]) for one in tried["closeness"]] == [(True, 38), (False, 9)]
+    assert tried["tables"]["gas.csv"]["lines"]["Persons in the home: 1"] == [900, 900]
+    assert "persons and income" in tried["pairs"]["apart"]
+
+    wrong = inputs["tables"] | {
+        "heating.csv": inputs["tables"]["heating.csv"].replace("owner,gas,45", "owner,gas,40")
+    }
+    assert "heating.csv" in ask("make_population", **inputs | {"tables": wrong})
+    kept = ask("make_population", **inputs, keep=True)["id"]
+    listed = {one["id"]: one for one in ask("list_policies_and_populations")["populations"]}
+    assert listed[kept]["has_range"] and listed[kept]["group_by"]["heating"]["about"] == "Heating"
+    assert {name: ask("describe_population", population=kept)[name] for name in inputs} == inputs
+    # 700 litres for each of the cars, from 600 to 800
+    study = {"population": kept, "start_year": 2024, "compare_with": "none"}
+    tax = _TAX | {"parameters": {"covered_categories": ["transport_fuel"], "rate_schedule": 100}}
+    budget, low, high = ask("simulate", **study, policies=[tax])["runs"][0]["budget"]
+    assert (low / budget, high / budget) == pytest.approx((6 / 7, 8 / 7), rel=0.01)
+
+
 def test_an_energy_voucher_is_tried_with_a_tax_and_says_who_is_entitled() -> None:
     law = ask("list_policies_and_populations")["law_in_force"]
     assert [*law["carbon_tax"]["policy"]["rate_schedule"].values()] == [44.6]

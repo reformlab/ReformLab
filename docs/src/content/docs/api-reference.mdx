@@ -157,6 +157,11 @@ Every error says `what` happened, `why`, and how to `fix` it. A run saved by an 
 | `GET /api/populations` | Lists the populations shipped and uploaded. One that cannot be used gives the reason |
 | `GET /api/populations/columns` | Lists the columns of a table, with their unit and rule. `unit=tax_household` gives those of tax households |
 | `POST /api/populations/upload` | Adds a CSV or Parquet file, or refuses it with the lines to correct. See [Your Own Table](/your-own-table/) |
+| `GET /api/populations/example` | A description and its tables that can be made as they are: the example of [Make a Population](/make-a-population/) |
+| `POST /api/populations/read` | Reads `files`, a description in YAML with its tables in CSV, or a ZIP of them, and gives them in JSON. Makes nothing |
+| `POST /api/populations/build` | Makes the households from the same `files`, and compares each figure of the tables with them. A mistake is refused with its line. `keep=false` only tries, in under a second for 10,000 rows. By default the population goes in the library, with the range of its numbers. 100,000 rows at most, and one population at a time |
+| `POST /api/populations/archive` | Gives the same `files` back in a ZIP, for the command line |
+| `GET /api/populations/{population_id}/inputs` | The description and the tables of a population made on this server, to change them |
 | `GET /api/populations/{population_id}` | Gives the recipe: sources, steps, assumptions, checks against published figures, warnings |
 | `DELETE /api/populations/{population_id}` | Deletes an uploaded population |
 | `GET /api/populations/{population_id}/preview` | Rows of the table |

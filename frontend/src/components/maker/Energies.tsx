@@ -41,7 +41,7 @@ export function Energies({ inputs, columns, onChange, onTable }: EnergiesProps) 
         const [per = ""] = step.multiply ?? [];
         const give = (by: "total" | "each", multiply: string) => { onChange(withAmount(inputs, column, { by, ...(multiply ? { multiply } : {}) }, columns)); };
         return (
-          <fieldset key={column} className="space-y-2 rounded border border-slate-200 px-3 pb-3 pt-1">
+          <fieldset key={column} className="min-w-0 space-y-2 rounded border border-slate-200 px-3 pb-3 pt-1">
             <legend className="flex items-center gap-1 px-1 text-sm font-medium text-slate-900">
               {name}
               <button type="button" aria-label={t.maker.energy.remove(name)} onClick={() => { onChange(withoutAmount(inputs, column)); }}><Trash2 className="h-3.5 w-3.5 text-red-600" /></button>

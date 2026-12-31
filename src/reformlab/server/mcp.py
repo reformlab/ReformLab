@@ -15,6 +15,7 @@ import csv
 import functools
 import inspect
 import itertools
+import json
 import math
 import re
 import sys
@@ -42,12 +43,17 @@ from reformlab.investment import (
     reader,
     values_of,
 )
+from reformlab.population import pipeline
+from reformlab.population.pipeline.add import Link
+from reformlab.population.pipeline.description import WORDS
+from reformlab.population.pipeline.steps import Start
 from reformlab.server.dependencies import (
     get_population_library,
     get_result_cache,
     get_result_store,
     result_of,
 )
+from reformlab.server.making import example, inputs_of, read_sent
 from reformlab.server.models import (
     GroupBy,
     MemoryCheckRequest,
@@ -73,6 +79,7 @@ from reformlab.server.reading import (
     received,
     recipe_of,
 )
+from reformlab.server.routes.making import make
 from reformlab.server.routes.populations import list_populations
 from reformlab.server.routes.results import list_results
 from reformlab.server.routes.runs import group_columns, memory_check, simulate_and_save
@@ -123,6 +130,7 @@ mcp = _Server(
         "of magnitude, not a forecast. Never fill a gap with a figure of your own: say what is missing.\n"
         "An aid for something that households buy is the policy purchase_aid: it changes a value of a "
         "decision, such as solar_panels. describe_decision shows how to write another decision.\n"
+        "Another place or year: describe_population shows how to make its households from published tables.\n"
         "`unit` says what a population counts: households, or tax_households, the persons on one tax "
         "declaration. Say it in your answer, never one for the other. `tenths_by` says what sorts them.\n"
         "Runs stay on this computer, and the user finds them on the screen of ReformLab."
@@ -244,6 +252,76 @@ async def describe_decision(
         known = {one.id: dict(one.written) for one in load_decisions(folder)}
     written = known.get(decision) or load_example(decision)
     return {"format": inspect.getdoc(reader), "decision": written}
+
+
+@_tool("Read what makes a population")
+async def describe_population(
+    population: Annotated[
+        str, Field(description="Id of a population made here. By default, an example")
+    ] = "",
+) -> Answer:
+    """Give the description and the tables that make a population, and their format: to write another one.
+
+    ReformLab makes households from published tables, for a place or a year that no population describes.
+    Every table has a source, and every number a source or a reason, with its range.
+    """
+    library = get_population_library()
+    sent = inputs_of(library.find(population)) if population else example()
+    words = {"start": Start, **WORDS, "link": Link}
+    return {
+        "format": inspect.getdoc(pipeline),
+        "words": {word: inspect.getdoc(step) for word, step in words.items()},
+        "description": sent.description,
+        "tables": sent.tables,
+    }
+
+
+@_tool("Make a population", reads=False)
+async def make_population(
+    description: Annotated[dict[str, Any], Field(description="As describe_population shows")],
+    tables: Annotated[dict[str, str], Field(description="The CSV text of each table, by its name")],
+    keep: Annotated[
+        bool, Field(description="Put it in the library, to simulate on it. False: only try, and compare")
+    ] = False,
+) -> Answer:
+    """Make households from published tables, and compare each figure of the tables with what they give.
+
+    Give only figures that the user or a source gave you, never your own. Try first, correct, then keep.
+    `closeness` says how many figures the households give back `within` so many points, or % for a mean.
+    `used` false: a table kept aside, which says more on the quality. In `lines`: [published, obtained], in
+    % of all households (`count`), in % of each group (`share`) or in the unit of the amount (`mean`).
+    `pairs` says what links two columns: `seen` in a table, `estimated` from a source, `assumed`, or `apart`,
+    when nothing says that they go together: do not read a result by such a pair. `id` is for simulate.
+    """
+    files = {"description.json": json.dumps(description), **tables}
+    sent = read_sent((name, text.encode()) for name, text in files.items())
+    library = get_population_library()
+    made = await anyio.to_thread.run_sync(make, sent, keep, library, limiter=_ONE_BY_ONE)
+    pairs: dict[str, list[str]] = {}
+    for pair in made.pairs:
+        pairs.setdefault(pair.known, []).append(" and ".join(pair.columns))
+    return {
+        "id": made.id if keep else None,
+        "rows": made.rows,
+        f"{made.unit}s": made.households,
+        "closeness": [one.model_dump() for one in made.closeness],
+        "tables": {
+            one.table: {
+                "about": one.about,
+                "gives": one.gives,
+                "used": one.used,
+                "lines": {
+                    str(line.case): [_short(line.published), _short(line.obtained)] for line in one.lines
+                },
+            }
+            for one in made.tables
+        },
+        "pairs": pairs,
+    }
+
+
+def _short(number: float | None) -> float | None:
+    return None if number is None else float(f"{number:.4g}")
 
 
 @_tool("Simulate policies", reads=False)

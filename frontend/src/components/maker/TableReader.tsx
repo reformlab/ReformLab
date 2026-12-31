@@ -83,7 +83,7 @@ export function TableReader({ inputs, columns, file, onKeep, onClose }: TableRea
           </DropZone>
           <label className="block space-y-1 font-medium">
             {t.maker.table.paste}
-            <textarea data-first rows={6} value={text} spellCheck={false} placeholder={t.maker.table.placeholder}
+            <textarea data-first rows={6} wrap="off" value={text} spellCheck={false} placeholder={t.maker.table.placeholder}
               className="block w-full rounded-md border border-slate-300 bg-white p-2 font-mono text-xs font-normal outline-none focus:border-blue-500"
               onChange={(event) => { change(event.target.value); }} />
           </label>
@@ -134,9 +134,9 @@ export function TableReader({ inputs, columns, file, onKeep, onClose }: TableRea
                 {t.maker.table.lines(cells.length - 1)}{leftOut > 0 ? ` ${t.maker.table.leftOut(leftOut)}` : null}
               </p>
               {roles.some((role) => /^(limits|from|to):/.test(role)) ? (
-                <label className="flex items-center gap-1.5">
+                <label className="flex flex-wrap items-center gap-1.5">
                   {t.maker.table.amountsIn}
-                  <Select className="h-7 w-auto text-xs" value={times} onChange={(event) => { setTimes(Number(event.target.value)); }}>
+                  <Select className="h-7 w-auto max-w-full text-xs" value={times} onChange={(event) => { setTimes(Number(event.target.value)); }}>
                     {TIMES.map((one) => <option key={one} value={one}>{t.maker.table.times[one]}</option>)}
                   </Select>
                 </label>

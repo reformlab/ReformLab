@@ -34,6 +34,9 @@ import {
 
 export const GUIDE = "https://docs.reform-lab.eu/make-a-population/";
 
+/** A policy can be simulated with one of these in place of an energy: a carbon tax, or an energy voucher. */
+const USED = ["carbon_emissions", "tax_income"];
+
 interface PopulationMakerProps {
   /** A population of the library to change, with its name, or null. */
   from: { id: string; name: string } | null;
@@ -126,7 +129,7 @@ export function PopulationMaker({ from, onBack, onKept }: PopulationMakerProps) 
     ...(say(description.title) === "" ? [t.maker.missing.name] : []),
     ...(given.includes(INCOME) || description.start.file ? [] : [t.maker.missing.income]),
     ...lacking(inputs).map((column) => t.maker.missing.table(name(column))),
-    ...(columns.length === 0 || description.start.file || columns.some(({ name: column, energy }) => energy && given.includes(column)) || given.includes("carbon_emissions") ? [] : [t.maker.missing.energy]),
+    ...(columns.length === 0 || description.start.file || given.some((column) => USED.includes(column) || columns.some(({ name: one, energy }) => energy && one === column)) ? [] : [t.maker.missing.energy]),
     ...(isComplete(inputs) ? [] : [t.maker.missing.boxes]),
   ];
   const isOld = made !== null && made.inputs !== inputs;
@@ -176,7 +179,7 @@ export function PopulationMaker({ from, onBack, onKept }: PopulationMakerProps) 
       <Part title={t.maker.parts.tables} text={t.maker.parts.tablesText}>
         <ul>
           {tablesOf(inputs).map(({ file, source, gives, by, aside, isSurvey }) => (
-            <li key={file} className="flex flex-wrap items-start justify-between gap-2 border-t border-slate-100 py-2">
+            <li key={file} className="flex items-start justify-between gap-2 border-t border-slate-100 py-2">
               <div className="min-w-0 space-y-0.5">
                 <p className="text-slate-900">
                   {isSurvey ? t.maker.survey : gives.length === 0 ? t.maker.unused : t.maker.table.does(gives.map(name).join(t.maker.and), by.map(name), aside)}{" "}
@@ -186,7 +189,7 @@ export function PopulationMaker({ from, onBack, onKept }: PopulationMakerProps) 
                 {refused === file && problem ? <p role="alert" className="text-red-600">{say(problem.why)}. {say(problem.fix)}.</p> : null}
               </div>
               {isSurvey ? null : (
-                <div className="flex">
+                <div className="flex shrink-0">
                   <Button size="sm" variant="ghost" aria-label={t.maker.changeTable(file)} onClick={() => { setTable(file); }}><Pencil className="h-3.5 w-3.5" /></Button>
                   <Button size="sm" variant="ghost" aria-label={t.maker.removeTable(file)} onClick={() => { change(withoutTable(inputs, file)); }}><Trash2 className="h-3.5 w-3.5 text-red-600" /></Button>
                 </div>
