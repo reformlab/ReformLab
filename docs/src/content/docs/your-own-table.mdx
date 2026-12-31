@@ -81,7 +81,7 @@ These three tax households are invented. The second one is a couple with two chi
 
 The message names the first lines to correct. Nothing is kept until the table is right.
 
-- A required column is missing, or no column gives what a policy needs: the energy, or the tax income with the tax units.
+- `household_id`, `household_weight` or `income` is missing, or only one of `tax_income` and `tax_units` is there.
 - A cell of a column above is empty, or is not a number. An empty cell is never read as zero.
 - A weight is zero or negative, or a quantity of energy is negative.
 - Two lines have the same `household_id`. This often means one line per person: bring each household together on one line.
@@ -91,7 +91,8 @@ The message names the first lines to correct. Nothing is kept until the table is
 
 The table is used as it is, and the warning stays with the population and with each of its runs.
 
-- **An energy column is absent.** That fuel counts as zero for every household.
+- **No column gives the energy, nor the emissions.** Every policy that does not need them runs. A carbon tax is refused.
+- **An energy column is absent, beside others.** That fuel counts as zero for every household.
 - **Half of the households have less than 3,000 EUR of income.** It is probably a monthly amount.
 - **A household uses more than 20,000 litres.** It is probably in kWh.
 - **The table has both energy columns and `carbon_emissions`.** Only the energy is used.

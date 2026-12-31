@@ -36,6 +36,8 @@ from reformlab.rules.numbers import TENTH, Condition, Limits, Number, wrong
 from reformlab.text import Text, Written, in_both, listed, read_written, said
 
 _WITHOUT_A_SOURCE = {0, 1, 0.001, 0.01, 0.1, 10, 100, 1000}
+# The numbers that one calculation can take, and how many inside one another: no example needs more than 20
+MOST_STEPS, MOST_LEVELS = 10_000, 40
 
 
 class Reader:
@@ -55,6 +57,7 @@ class Reader:
         self.values: dict[str, dict[str, Any]] = {}
         self.used: set[str] = set()
         self.columns: set[str] = set()
+        self.level = 0  # how many numbers are being read, one inside another
 
     def in_words[T](self, read: Callable[[], T]) -> T:
         """Read, and say what is wrong for the person who wrote it, as a ``ValueError``."""
@@ -88,6 +91,19 @@ class Reader:
 
     def _number(self, data: Any) -> Number:
         """Read a number: as it is, by the name of a value or of a column, or computed from others."""
+        self.level += 1
+        read = self._read_number(data) if self.level <= MOST_LEVELS else None
+        self.level -= 1
+        if read is None or read.levels > MOST_LEVELS or read.steps > MOST_STEPS:
+            raise wrong(
+                f"This calculation is too long: it can take {MOST_STEPS:,} numbers, and {MOST_LEVELS} inside "
+                "one another",
+                f"Ce calcul est trop long : il peut demander {MOST_STEPS} nombres, et {MOST_LEVELS} les uns "
+                "dans les autres",
+            )
+        return read
+
+    def _read_number(self, data: Any) -> Number:
         if isinstance(data, (int, float)) and not isinstance(data, bool) and isfinite(data):
             if self.SOURCED and data not in _WITHOUT_A_SOURCE:
                 raise wrong(
@@ -139,6 +155,13 @@ class Reader:
         if isinstance(given, list):
             return self._each_number(self._by_tenth(given)), TENTH, []
         if isinstance(given, Mapping):
+            if "by" not in data:
+                raise wrong(
+                    "'value' gives several numbers: say in 'by' for which column. A number to compute is "
+                    "written without 'value' around it",
+                    "« value » donne plusieurs nombres : dites dans « by » pour quelle colonne. Un nombre à "
+                    "calculer s'écrit sans « value » autour",
+                )
             return self._each_number(given), self._word(data["by"]), []
         return self._simplest(given), "", []
 
@@ -173,6 +196,15 @@ class Reader:
             by = TENTH if isinstance(entry["value"], list) else self._word(entry["by"])
         return value, by, self._whole(name)
 
+    @staticmethod
+    def _unit(entry: Mapping[str, Any]) -> float:
+        """Return what divides a value: 100 when it is in %.
+
+        A policy that turns a share of the price into euros says ``percent_of: null``: the unit stays in %.
+        """
+        in_percent = in_both(read_written(entry.get("unit", ""), "unit")).en.startswith("%")
+        return 100.0 if (entry["percent_of"] if "percent_of" in entry else in_percent) else 1.0
+
     def _whole(self, name: str) -> list[str]:
         """Return the name of the value that this one is a share of, if it is one."""
         whole = self.values[name].get("percent_of")
@@ -191,9 +223,7 @@ class Reader:
         self.used.add(name)
         reading, self.place = self.place, ["values", [*self.values].index(name), "value"]
         entry = self.values[name]
-        # A policy that turns a share of the price into euros says ``percent_of: null``: the unit stays in %
-        in_percent = entry["percent_of"] if "percent_of" in entry else entry["unit"].en.startswith("%")
-        value, unit = entry["value"], 100 if in_percent else 1
+        value, unit = entry["value"], self._unit(entry)
         if isinstance(value, list):
             value = self._by_tenth(value, name)
         for number in value.values() if isinstance(value, dict) else [value]:

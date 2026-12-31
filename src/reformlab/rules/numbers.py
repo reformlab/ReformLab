@@ -6,18 +6,19 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import cached_property
 from math import isfinite
-from typing import TYPE_CHECKING
 
 import numpy as np
 
+from reformlab.rules.situations import Situations
 from reformlab.text import Text, listed
-
-if TYPE_CHECKING:
-    from reformlab.investment.situations import Situations
 
 # Columns that the calculation adds to those of the population: the tenth of a household, the year simulated
 TENTH, YEAR = "income_decile", "year"
+# Ends the name of a column of the population for what it held before any choice, such as heating_at_first
+AT_FIRST = "_at_first"
+_FEW = 20  # names that a message can list
 
 
 def wrong(en: str, fr: str) -> ValueError:
@@ -32,6 +33,8 @@ class Number:
     ``value`` is the same for all, or one for each value of the column ``by``. None: that of ``column``.
     Each of them can be computed too. The ceiling comes last, so it wins over the floor. Below 0, it is 0:
     nothing is left for this aid once the others have reached the most allowed.
+
+    A number with a ``name`` is used by others: it is computed once for the same households.
     """
 
     value: float | Number | Mapping[str, float | Number] | None
@@ -43,14 +46,29 @@ class Number:
     minus: tuple[Number, ...] = ()
     at_least: Number | None = None
     at_most: Number | None = None
+    name: str = ""
 
     @property
-    def columns(self) -> set[str]:
-        """The columns that it reads."""
+    def parts(self) -> list[Number]:
+        """The numbers that it is computed from."""
         values = self.value.values() if isinstance(self.value, Mapping) else [self.value]
         parts = (*values, *self.times, *self.plus, *self.minus, self.of, self.at_least, self.at_most)
-        read = (part.columns for part in parts if isinstance(part, Number))
-        return ({self.by, self.column} - {""}).union(*read)
+        return [part for part in parts if isinstance(part, Number)]
+
+    @cached_property
+    def columns(self) -> set[str]:
+        """The columns that it reads."""
+        return ({self.by, self.column} - {""}).union(*(part.columns for part in self.parts))
+
+    @cached_property
+    def steps(self) -> int:
+        """How many numbers it takes to compute it, itself included."""
+        return 1 + sum(part.steps for part in self.parts)
+
+    @cached_property
+    def levels(self) -> int:
+        """How many numbers are inside one another."""
+        return 1 + max((part.levels for part in self.parts), default=0)
 
     @property
     def constant(self) -> float | None:
@@ -59,6 +77,13 @@ class Number:
 
     def read(self, situations: Situations) -> np.ndarray:
         """Return the number of each row."""
+        if not self.name:
+            return self._computed(situations)
+        if self.name not in situations.known:
+            situations.known[self.name] = self._computed(situations)
+        return situations.known[self.name]
+
+    def _computed(self, situations: Situations) -> np.ndarray:
         result = self._alone(situations)
         for factor in self.times:
             result = result * factor.read(situations)
@@ -85,8 +110,8 @@ class Number:
         names = names_of(found.tolist())
         if missing := [name for name in names if name not in self.value]:
             raise wrong(
-                f"No number is given for {self.by} = {listed(missing).en}",
-                f"Aucun nombre n'est donné pour {self.by} = {listed(missing).fr}",
+                f"No number is given for {self.by} = {some_of(missing).en}",
+                f"Aucun nombre n'est donné pour {self.by} = {some_of(missing).fr}",
             )
         of_group = [self.value[name] for name in names]
         result = np.array([0.0 if isinstance(one, Number) else one for one in of_group])[group]
@@ -103,6 +128,11 @@ ZERO, ONE = Number(0.0), Number(1.0)
 def names_of(values: Iterable[str | float]) -> list[str]:
     """Write the values of a column as the files do: 2 and not 2.0."""
     return [value if isinstance(value, str) else f"{value:g}" for value in values]
+
+
+def some_of(names: Sequence[str]) -> Text:
+    """List the first names, when there are too many to read."""
+    return listed([*names[:_FEW], *(["…"] if len(names) > _FEW else [])])
 
 
 def _numbers_in(column: str, situations: Situations) -> np.ndarray:

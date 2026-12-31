@@ -40,6 +40,7 @@ from reformlab.computation.tax_households import (
 from reformlab.computation.types import ComputationResult, PopulationData
 from reformlab.data.weights import TAX_PARTS, unit_of
 from reformlab.population.table import check_table
+from reformlab.templates.context import Context
 from reformlab.templates.current_law import CURRENT_LAW_INCOME, given_by_law
 from reformlab.templates.household_policies import POLICIES
 from reformlab.templates.schema import PolicyConfig, TaxBenefitParameters
@@ -100,10 +101,12 @@ class OpenFiscaApiAdapter:
         if households is not None and isinstance(policy.policy, TaxBenefitParameters):
             return self._tax_reform(households, policy.name, policy.policy, period)
         if households is not None:
-            return self._on_households(households, policy, period)
+            return self._on_households(households, policy, period, population.context)
         return self._current_law(population, policy, period)
 
-    def _on_households(self, households: pa.Table, policy: PolicyConfig, year: int) -> ComputationResult:
+    def _on_households(
+        self, households: pa.Table, policy: PolicyConfig, year: int, context: Context
+    ) -> ComputationResult:
         type_, name = policy.policy.policy_type, in_both(policy.name)
         if type_ == "carbon_tax" and unit_of(households.column_names) == "tax_household":
             raise ApiMappingError(
@@ -122,8 +125,8 @@ class OpenFiscaApiAdapter:
                     "Choisissez une population de ménages, ou une réforme de l'impôt sur le revenu",
                 ),
             )
-        formula = POLICIES[type_].formula if type_ in POLICIES else None
-        if formula is None:
+        about = POLICIES.get(type_)
+        if about is None or about.formula is None:
             computed = listed([about.name for about in POLICIES.values() if about.formula])
             raise ApiMappingError(
                 Text(f"'{name.en}' cannot be simulated", f"« {name.fr} » ne peut pas être simulée"),
@@ -134,7 +137,7 @@ class OpenFiscaApiAdapter:
                 Text("Keep only these policies", "Ne gardez que ces politiques"),
             )
         try:
-            output, assumptions = formula(households, policy.policy, year)
+            output, assumptions = about.compute(households, policy.policy, year, context)
         except ValueError as exc:
             why = said(exc)
             raise ApiMappingError(

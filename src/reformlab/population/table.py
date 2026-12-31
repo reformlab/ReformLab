@@ -425,42 +425,19 @@ def _check_names(names: list[str]) -> None:
             ),
             Text(f"Add {other}, or remove {given}", f"Ajoutez {other}, ou retirez {given}"),
         )
-    fuels = [column for column in COLUMNS if column.energy]
-    if not of_vouchers and not {"carbon_emissions", *(column.name for column in fuels)} & {*names}:
-        declared = [column.name for column in TAX_HOUSEHOLD_COLUMNS if column.name in names]
-        if declared := [name for name in declared if name not in known]:
-            several, are = listed(declared), len(declared) > 1
-            raise PopulationError(
-                Text(f"The table has no {TAX_PARTS}", f"Il manque au tableau {TAX_PARTS}"),
-                Text(
-                    f"{several.en} {'are' if are else 'is'} in tables of tax households, which need "
-                    f"{TAX_PARTS}: the parts that divide the income (quotient familial)",
-                    f"{several.fr} {'sont des colonnes' if are else 'est une colonne'} des tableaux de "
-                    f"foyers fiscaux, qui ont besoin de {TAX_PARTS} : les parts qui divisent le revenu "
-                    "(quotient familial)",
-                ),
-                Text(
-                    f"Add {TAX_PARTS} to simulate the income tax. For a carbon tax, add the energy used "
-                    "instead, or carbon_emissions",
-                    f"Ajoutez {TAX_PARTS} pour simuler l'impôt sur le revenu. Pour une taxe carbone, ajoutez "
-                    "plutôt les énergies consommées, ou carbon_emissions",
-                ),
-            )
-        columns = [_described(column) for column in fuels]
+    of_declarations = {column.name for column in TAX_HOUSEHOLD_COLUMNS if column.required} - {TAX_PARTS}
+    if of_declarations <= {*names}:
         raise PopulationError(
-            Text("The table says nothing about energy", "Le tableau ne dit rien de l'énergie"),
+            Text(f"The table has no {TAX_PARTS}", f"Il manque au tableau {TAX_PARTS}"),
             Text(
-                "A carbon tax is computed from the energy that each household uses, and no column gives it",
-                "Une taxe carbone se calcule à partir de l'énergie que chaque ménage consomme, et aucune "
-                "colonne ne la donne",
+                f"It has all the other columns of a table of tax households, which need {TAX_PARTS}: the "
+                "parts that divide the income (quotient familial)",
+                "Il a toutes les autres colonnes d'un tableau de foyers fiscaux, qui ont besoin de "
+                f"{TAX_PARTS} : les parts qui divisent le revenu (quotient familial)",
             ),
             Text(
-                f"Add at least one of these columns: {', '.join(column.en for column in columns)}. "
-                "If you only know the emissions, add carbon_emissions (tCO2 per year). For an energy "
-                f"voucher alone, add {TAX_INCOME} and {TAX_UNITS}",
-                f"Ajoutez au moins une de ces colonnes : {', '.join(column.fr for column in columns)}. "
-                "Si vous ne connaissez que les émissions, ajoutez carbon_emissions (tCO2 par an). Pour un "
-                f"chèque énergie seul, ajoutez {TAX_INCOME} et {TAX_UNITS}",
+                f"Add {TAX_PARTS}. If the rows are households, remove half_part_box",
+                f"Ajoutez {TAX_PARTS}. Si les lignes sont des ménages, retirez half_part_box",
             ),
         )
 
@@ -621,6 +598,16 @@ def _warnings(table: pa.Table, lines: Lines) -> list[Text]:
     names = table.column_names
     fuels = [column for column in COLUMNS if column.energy]
     absent = [column for column in fuels if column.name not in names]
+    if absent == fuels and "carbon_emissions" not in names and unit_of(names) == "household":
+        columns = listed([_described(column) for column in fuels])
+        found.append(
+            Text(
+                "The table says nothing about energy: no carbon tax can be computed on it. These columns "
+                f"would allow it: {columns.en}. Or carbon_emissions (tCO2 per year)",
+                "Le tableau ne dit rien de l'énergie : aucune taxe carbone ne peut y être calculée. Ces "
+                f"colonnes le permettraient : {columns.fr}. Ou carbon_emissions (tCO2 par an)",
+            )
+        )
     if len(absent) < len(fuels):
         found += [
             Text(

@@ -16,6 +16,7 @@ from typing import Any, Literal
 import pyarrow as pa
 
 from reformlab.templates.carbon_tax import simulate_household_carbon_tax
+from reformlab.templates.context import Context, scale_energy
 from reformlab.templates.current_law import (
     CURRENT_LAW_ASSUMPTION,
     CURRENT_LAW_SOURCE,
@@ -29,8 +30,8 @@ from reformlab.templates.transfer import AID, CONCERNED, LAW, LEVY, RECEIVERS, s
 from reformlab.text import Text, in_both
 
 # From the households, the policy and the year: their results, with ``income`` and ``disposable_income``,
-# and the assumptions behind them for the manifest
-Formula = Callable[[pa.Table, Any, int], tuple[pa.Table, dict[str, Any]]]
+# and the assumptions behind them for the manifest. See ``HouseholdPolicy.compute``
+Formula = Callable[..., tuple[pa.Table, dict[str, Any]]]
 
 
 @dataclass(frozen=True)
@@ -69,7 +70,8 @@ class HouseholdPolicy:
     policy of the type has its own line in what is paid, instead of one for the type. ``counts``: the columns
     that count households, such as those who have a right to an aid.
     ``depends_on`` says which inputs of a ``sensitivity.json`` change its results: the energy that households
-    use, or their incomes.
+    use, or their incomes. ``in_context``: its formula reads what households have become, and not only the
+    mean of what they burn.
     """
 
     name: Text
@@ -83,10 +85,21 @@ class HouseholdPolicy:
     apart: bool = False
     counts: tuple[Column, ...] = ()
     depends_on: tuple[Literal["energy", "incomes"], ...] = ()
+    in_context: bool = False
 
     def __post_init__(self) -> None:
         if (self.formula is None) == (self.law is not None or self.adds):
             raise ValueError(f"{self.name}: without a law, its effect would be compared with nothing")
+
+    def compute(
+        self, households: pa.Table, policy: PolicyParameters, year: int, context: Context = Context()
+    ) -> tuple[pa.Table, dict[str, Any]]:
+        """Compute a policy in a year, on a table that says what households burnt before any choice."""
+        assert self.formula
+        if self.in_context:
+            return self.formula(households, policy, year, context)
+        scales = context.choices.scales if context.choices else {}
+        return self.formula(scale_energy(households, scales), policy, year)
 
 
 POLICIES: dict[str, HouseholdPolicy] = {
@@ -147,6 +160,7 @@ POLICIES: dict[str, HouseholdPolicy] = {
             Column(RECEIVERS, Text("Who claim the aid or pay the levy", "Qui demandent l'aide ou paient")),
         ),
         depends_on=("energy", "incomes"),
+        in_context=True,
     ),
 }
 
@@ -241,7 +255,8 @@ def types_asked(policies: Iterable[Mapping[str, Any]]) -> set[str]:
     """Return the types of policy that a run is about: those of its policies, and of what they replace."""
     asked = set()
     for policy in policies:
-        asked |= {policy["policy_type"], policy["parameters"].get("replaces")} & POLICIES.keys()
+        replaced = policy["parameters"].get("replaces")  # a law in force, or rules of the same type
+        asked |= {policy["policy_type"], replaced if isinstance(replaced, str) else ""} & POLICIES.keys()
     return asked
 
 

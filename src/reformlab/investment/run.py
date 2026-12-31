@@ -28,10 +28,10 @@ from reformlab.investment.reader import (
     with_policy,
     with_variant,
 )
-from reformlab.investment.situations import TENTH, Situations, alike
 from reformlab.orchestrator.panel import kinds_of_household, own_columns
 from reformlab.orchestrator.panel import values_of as values_of_column
-from reformlab.rules.numbers import ONE, YEAR, class_of, names_of
+from reformlab.rules.numbers import ONE, TENTH, YEAR, class_of, names_of
+from reformlab.rules.situations import Situations, alike
 from reformlab.templates.carbon_tax.compute import ENERGY_COLUMN_TO_FACTOR
 from reformlab.templates.current_law import CURRENT_LAW_RATE, CURRENT_LAW_SOURCE, current_law
 from reformlab.templates.household_policies import POLICIES
@@ -104,19 +104,16 @@ ANOTHER_AID_OPENED = Text(
     "règle.",
 )
 
-# What the energy of each household is multiplied by, for each energy column
-Scale = Mapping[str, np.ndarray]
-
 
 _PATHS = ("policies", "law")
 
 
 class InvestmentAdapter:
-    """Run an adapter on the energy that households still burn each year."""
+    """Run an adapter on what households have become each year."""
 
-    def __init__(self, adapter: ComputationAdapter, scales: Callable[[int], Scale]) -> None:
+    def __init__(self, adapter: ComputationAdapter, choices: Callable[[int], Choices]) -> None:
         self._adapter = adapter
-        self._scales = scales
+        self._choices = choices
 
     def version(self) -> str:
         """Return the version of the adapter that computes the taxes."""
@@ -124,9 +121,8 @@ class InvestmentAdapter:
 
     def compute(self, population: PopulationData, policy: PolicyConfig, period: int) -> ComputationResult:
         """Compute one year of a policy."""
-        table = scale_energy(population.tables["default"], self._scales(period))
-        tables = {**population.tables, "default": table}
-        return self._adapter.compute(replace(population, tables=tables), policy, period)
+        context = replace(population.context, choices=self._choices(period))
+        return self._adapter.compute(replace(population, context=context), policy, period)
 
 
 @dataclass(frozen=True)
@@ -135,12 +131,14 @@ class OnAPath:
 
     Attributes:
         scales: What its energy is multiplied by.
+        situations: Those that it may be in, with what the policies read: see ``Became``.
         own: How many of each thing followed it can expect to own on 1 January, such as electric cars, and
             ``out_of`` how many, such as its cars. ``shares``: this share among all households.
         given: What each payer gives it (``aid``), and for how many of the options taken (``aided``).
     """
 
-    scales: Scale
+    scales: Mapping[str, np.ndarray]
+    situations: Situations
     own: Mapping[str, np.ndarray]
     out_of: Mapping[str, np.ndarray]
     shares: Mapping[str, float]
@@ -190,6 +188,7 @@ class Followed:
         kind: The one of each household of the population.
         burnt: The energy of each kind before any choice.
         grouped: How many households each kind (rows) has in each group (columns).
+        read: The columns that the policies read, whether a decision changes them or not.
     """
 
     model: Model
@@ -197,6 +196,7 @@ class Followed:
     kind: np.ndarray
     burnt: Mapping[str, np.ndarray]
     grouped: np.ndarray
+    read: Collection[str]
 
     def keep(self, law: Year, policies: Year) -> OfAYear:
         """Take from a year all that the results need."""
@@ -225,22 +225,40 @@ class Followed:
             for name, shown in decision.shown.items():
                 own[name] = rows.by_household(count * shown.who.met(rows))
                 out_of[name] = rows.by_household(count)
+        scales = {
+            name: _divided(burnt[name], before) for name, before in self.burnt.items() if name in burnt
+        }
         given: dict[tuple[str, str], np.ndarray] = {}
         for one in now.taken:
             for what, by_payer in (("aid", one.aid), ("aided", one.aided)):
                 for payer, amounts in by_payer.items():
                     given[what, payer] = given.get((what, payer), 0) + amounts
         return OnAPath(
-            {
-                name: np.divide(burnt[name], before, out=np.ones(len(before)), where=before != 0)
-                for name, before in self.burnt.items()
-                if name in burnt
-            },
+            scales,
+            self._read_by_policies(rows),
             own,
             out_of,
             {name: float(weight @ own[name] / (weight @ out_of[name])) for name in own},
             given,
         )
+
+    def _read_by_policies(self, rows: Situations) -> Situations:
+        """Keep what the policies read of what the decisions change, for each situation that a kind may be in.
+
+        A household without a car has no kind of car: the column is then empty.
+        """
+        changed = set().union(*(decision.changes for decision in self.model.decisions))
+        absent = {name for name in changed if name.startswith("energy_")} - self.burnt.keys()
+        names = self.read & changed - absent
+        rows = rows.only(names | self.model.counted(names))
+        for decision in self.model.decisions:
+            if decision.owned and decision.owned.column in names and decision.count != ONE:
+                rows = _without_any(rows, decision.owned.column, np.minimum(decision.count.read(rows), 1))
+        burnt = {
+            name: _divided(rows.columns[name], self.burnt[name][rows.household])
+            for name in names & self.burnt.keys()
+        }
+        return rows.only(names).with_columns(burnt).merged(names)
 
 
 @dataclass(frozen=True)

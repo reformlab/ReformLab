@@ -420,13 +420,18 @@ def _prepare(body: RunRequest, population_path: Path | None, with_range: bool = 
     """Read the policies of a request, and leave to ``investment/`` those that change what households choose.
 
     When households decide, their energy changes what the carbon tax takes: without one among the policies,
-    the tax in force stays, with and without the policies.
+    the tax in force stays, with and without the policies, unless one of them says that it replaces it.
     """
     from reformlab.templates.current_law import current_law, law_replaced
     from reformlab.templates.policy_format import policy_to_dict
     from reformlab.templates.portfolios.portfolio import PolicyPortfolio
     from reformlab.templates.purchase_aid import changes_by_decision
-    from reformlab.templates.schema import CarbonTaxParameters, PolicyConfig, PurchaseAidParameters
+    from reformlab.templates.schema import (
+        CarbonTaxParameters,
+        PolicyConfig,
+        PurchaseAidParameters,
+        TransferParameters,
+    )
 
     _validate_run_dispatch(body)
     policy_set = _requested_policy_set(body)
@@ -437,7 +442,12 @@ def _prepare(body: RunRequest, population_path: Path | None, with_range: bool = 
 
     computed = [config for config in policies if not isinstance(config.policy, PurchaseAidParameters)]
     years = range(body.start_year, body.end_year + 1)
-    if not any(isinstance(config.policy, CarbonTaxParameters) for config in computed):
+    changed_tax = any(
+        isinstance(policy, CarbonTaxParameters)
+        or (isinstance(policy, TransferParameters) and policy.replaced == CarbonTaxParameters.policy_type)
+        for policy in (config.policy for config in computed)
+    )
+    if not changed_tax:
         if body.compare_with == "none":
             raise Refusal(
                 Text("There is nothing to compare with", "Il n'y a rien à quoi comparer"),
