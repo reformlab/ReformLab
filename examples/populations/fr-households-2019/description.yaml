@@ -187,10 +187,12 @@ assumptions:
   assumption:
     en: >-
       The survey of the cars (A) does not give the districts. A municipality of dense or intermediate density, in
-      the sense of INSEE, counts there as a town. This makes a few more towns than in the census.
+      the sense of INSEE, counts there as a town. This makes more towns: 68 % of households in the survey, 61 % in
+      the census. The gap in motor fuel between town and village is therefore a little wide.
     fr: >-
       L'enquête sur les voitures (A) ne donne pas ces quartiers. Une commune dense ou de densité intermédiaire, au
-      sens de l'INSEE, y compte comme une ville. Cela fait un peu plus de villes que dans le recensement.
+      sens de l'INSEE, y compte comme une ville. Cela fait plus de villes : 68 % des ménages dans l'enquête, 61 %
+      dans le recensement. L'écart de carburant entre ville et village est donc un peu large.
 - name: litres_not_known
   label:
     en: "Fuel used by a car whose household does not know it"
@@ -338,11 +340,13 @@ warnings:
     ménages.
 - en: >-
     Wealth: no source used here gives it by tenure, and its means by occupation are far from the published ones.
-    Do not use wealth crossed with tenure or occupation for a policy on wealth.
+    Do not use wealth crossed with tenure or occupation for a policy on wealth. The means by occupation and by
+    quarter of income are compared since the first gaps were known, with the tolerance already set for ages.
   fr: >-
     Patrimoine : aucune source utilisée ici ne le donne par statut d'occupation, et ses moyennes par métier sont
     loin de celles publiées. N'utilisez pas le patrimoine croisé avec le statut d'occupation ou le métier pour une
-    politique sur le patrimoine.
+    politique sur le patrimoine. Les moyennes par métier et par quart de revenu sont comparées depuis que les
+    premiers écarts sont connus, avec la tolérance déjà fixée pour les âges.
 - en: >-
     Energy voucher: a ceiling moved by less than 50 EUR by tax unit means nothing here. As in fr-types-2019, the
     effect of a move of 50 to 250 EUR is right to within 3,000 households and 0.3 million EUR, compared here with a
