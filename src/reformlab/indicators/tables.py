@@ -27,7 +27,7 @@ from reformlab.data.weights import (
     numbers,
     weighted_median,
 )
-from reformlab.indicators.groups import DECILE, amounts, put_together, years
+from reformlab.indicators.groups import DECILE, amounts, income_without, put_together, years
 from reformlab.orchestrator.panel import is_kind
 from reformlab.templates.household_policies import POLICIES, state_columns
 
@@ -148,6 +148,29 @@ def payments(table: pa.Table) -> pa.Table:
 
 def _total(rows: pa.Table, names: Sequence[str]) -> float:
     return sum(float(np.nansum(numbers(rows, name) * household_weights(rows))) for name in names)
+
+
+def state_budget(groups: pa.Table) -> pa.Table:
+    """Return what the State gains with the policies each year, and what adds up to it, in EUR.
+
+    Households pay what it ``received``. What each type of policy pays to them has its own column,
+    ``paid_<type>``, below zero. ``replaced`` is what the State loses of the situation that the run is
+    compared with: below zero for a tax already in force, above zero for an aid. The ``change`` of the budget
+    is the sum of them all: all that households lose.
+    """
+    table = put_together(groups, "year")
+    fiscal = budget(groups).table.to_pylist()
+    received = np.array([row["value"] for row in fiscal if row["metric"] == "revenue"])
+    paid = payments(groups)
+    flows = {
+        "received": received,
+        **{f"paid_{type_}": 0.0 - numbers(paid, type_) for type_ in paid.column_names[1:]},  # never -0
+        "replaced": 0.0 + numbers(table, income_without(table)) - numbers(table, "income"),
+    }
+    change = np.sum([*flows.values()], axis=0)
+    # Added up over a whole country, incomes lose their last digits: what is left of nothing is not a change
+    change[np.abs(change) <= 1e-12 * np.abs(numbers(table, "income"))] = 0.0
+    return pa.table({"year": table["year"], **flows, "change": change.round(2) + 0.0})
 
 
 def winners_and_losers(

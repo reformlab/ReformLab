@@ -72,6 +72,28 @@ export type TenthsBy = "standard_of_living" | "income_per_part" | "income";
 
 /** What the policies of a type pay to households, such as `paid_energy_voucher`. */
 export type PaidColumn = `paid_${string}`;
+/** The policies that pay households, one for each type. */
+export type Payments = { column: PaidColumn; name: Written }[];
+
+/** What the server says of a run next to its figures. */
+export interface AboutRun {
+  population_name: Written | null;
+  population_years: number[];
+  weighted: boolean;
+  unit: Unit;
+  policy_types: string[];
+  /** "carbon tax", one for each type, then what they replace in the law. */
+  policy_names: Written[];
+  law_names: Written[];
+  compared_with: StartingPoint;
+  /** EUR per tonne of CO2; null when the run is not compared with the carbon tax in force. */
+  current_law_rate: number | null;
+  /** Whether households buy cars and heating systems during the run. */
+  investment_decisions: boolean;
+  tenths_by: TenthsBy;
+  keep: Keep;
+  group_columns: GroupColumn[];
+}
 
 /** One entry per year and tenth of households; tenth 0 stands for all households. */
 export interface EffectsResponse {
@@ -95,18 +117,8 @@ export interface EffectsResponse {
     /** What the State gains compared with the starting point. */
     budget: number[];
   } & Record<PaidColumn, number[]>;
-  metadata: {
-    population_name: Written | null;
-    population_years: number[];
-    weighted: boolean;
-    unit: Unit;
-    policy_types: string[];
-    /** "carbon tax", one for each type, then what they replace in the law. */
-    policy_names: Written[];
-    law_names: Written[];
-    /** The policies that pay households, one for each type. */
-    payments: { column: PaidColumn; name: Written }[];
-    compared_with: StartingPoint;
+  metadata: AboutRun & {
+    payments: Payments;
     /** Who gets the vouchers here and in real life, and what this population is known to get wrong. */
     energy_voucher: {
       take_up: { text: Text; source: string };
@@ -114,28 +126,12 @@ export interface EffectsResponse {
       /** What a move of a ceiling is worth on this population. Null when the policies move none. */
       precision: Text | null;
     } | null;
-    /** What the State expected the policy to cost, in EUR, and how far from it this run is. Null when no figure is known. */
-    official_cost: { amount: number; gap: number; source: string } | null;
-    /** EUR per tonne of CO2; null when the run is not compared with the carbon tax in force. */
-    current_law_rate: number | null;
-    /** Whether households buy cars and heating systems during the run. */
-    investment_decisions: boolean;
-    tenths_by: TenthsBy;
-    keep: Keep;
-    group_columns: GroupColumn[];
+    /**
+     * What the State expected the policy to cost, in EUR, and how far from it this run is. Null when no figure is known.
+     * `losers` is what to know before reading how many lose, when this number misleads.
+     */
+    official_cost: { amount: number; gap: number; source: string; losers: Written | null } | null;
   };
-}
-
-/** One entry per year and value of a column, which has the name of this column. */
-export interface GroupEffectsResponse {
-  data: Record<string, (string | number | boolean | null)[]> & {
-    year: number[];
-    households: number[];
-    mean_income: number[];
-    mean_effect: number[];
-  };
-  /** What these groups cannot say. */
-  warnings: Written[];
 }
 
 export type Equipment = "electric_cars" | "gas_homes" | "oil_homes";

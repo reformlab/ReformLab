@@ -191,7 +191,7 @@ def test_what_needs_every_household_says_so(api: TestClient, population: str) ->
     for answer in refused:
         assert answer.status_code == 409, answer.text
         assert "needs every household" in answer.json()["what"]["en"]
-        assert "tenure" in answer.json()["why"]["en"]
+        assert "owner or tenant" in answer.json()["why"]["en"]
         assert answer.json()["fix"]["en"] == "Run the simulation again and keep every household"
 
 

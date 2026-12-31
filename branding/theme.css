@@ -56,14 +56,22 @@
 /* ── Chart Palette (application) ───────────────────────────────────── */
 
 :root {
-  --chart-baseline: var(--color-slate-400);
-  --chart-reform-a: var(--color-blue-500);
-  --chart-reform-b: var(--color-violet-500);
-  --chart-reform-c: var(--color-emerald-500);
-  --chart-reform-d: var(--color-amber-500);
-  --chart-positive: var(--color-emerald-500);
-  --chart-negative: var(--color-red-500);
-  --chart-neutral: var(--color-slate-400);
+  /* Dark and light in turn, so that neighbours differ in black and white. Checked for colour-blind readers,
+     the first three for any two of them. Gains and losses keep their own two colours. */
+  --chart-1: var(--color-blue-700);
+  --chart-2: var(--color-teal-500);
+  --chart-3: var(--color-fuchsia-800);
+  --chart-4: var(--color-purple-400);
+  --chart-5: var(--color-amber-800);
+  --chart-others: var(--color-slate-400);
+  --chart-first: var(--color-blue-400);
+  --chart-second: var(--color-blue-500);
+  --chart-third: var(--color-blue-600);
+  --chart-fourth: var(--color-blue-800);
+  --chart-last: var(--color-blue-950);
+  --chart-gain: var(--color-emerald-700);
+  --chart-loss: var(--color-orange-400);
+  --chart-same: var(--color-slate-300);
 }
 
 /* ── Chart Palette (presentations — emerald leads) ─────────────────── */

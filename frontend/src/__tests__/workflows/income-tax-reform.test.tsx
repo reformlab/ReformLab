@@ -5,7 +5,7 @@
  * sent here is replayed on that server by tests/computation/test_income_tax_reform.py, which records `reform-answers`.
  */
 
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it } from "vitest";
 
@@ -38,12 +38,17 @@ it("a user runs the cut of 2020 and reads what it costs, who gains, and how far 
   await click("Run the simulation");
   expect(sentTo("POST /api/runs")).toEqual([reformRun]);
 
-  expect(await screen.findByText(/^from €5\.2 bn\s+to €5\.6 bn$/)).toBeInTheDocument();
   const said = screen.getByRole("main");
-  expect(said).toHaveTextContent("Cost to the State€5.5 bn");
+  await waitFor(() => { expect(said).toHaveTextContent("Cost to the State€5.5 bnfrom €5.2 bn to €5.6 bn"); });
   expect(said).toHaveTextContent("Tax households that gain17.9 million+€307 a year on average");
-  expect(said).toHaveTextContent("Tax households that lose82,000-€44 a year on average");
-  expect(said).toHaveTextContent("Compared with an official costing, gap of 9%: €5.04 bn. Source: Direction de la législation fiscale");
+  expect(said).toHaveTextContent("Tax households that lose82,000-€44 a year on averageNot real: they come from an assumption.");
+  expect(said).toHaveTextContent("Official costing: €5.04 bn, outside the range. This result is 9% above it. Source: Direction de la législation fiscale");
+  // Its charts speak of tax households, by the groups of this population
+  expect(await screen.findByText(/^Income with the policies minus income before the reform, in euros per tax household and year/)).toBeInTheDocument();
+  expect(within(screen.getByLabelText("By")).getAllByRole("option").map((option) => option.textContent).slice(0, 2))
+    .toEqual(["Tenth of tax households", "Single person, couple or widowed person"]);
+  await userEvent.selectOptions(screen.getByLabelText("Look at"), "State budget");
+  expect(await screen.findByText(/compared with the situation before the reform/)).toBeInTheDocument();
   // The words of another policy, except in the title of a table of INSEE
   expect(said.textContent?.match(/VAT|carbon tax|validated|(?<!tax )household(?!s together)/gi)).toBeNull();
 });
