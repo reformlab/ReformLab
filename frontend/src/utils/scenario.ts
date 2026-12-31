@@ -37,6 +37,20 @@ export function newScenario(): Scenario {
 
 export const exampleScenario = (): Scenario => ({ ...newScenario(), ...example() });
 
+const isEmpty = (value: unknown) => value === "" || (value instanceof Object && Object.keys(value).length === 0);
+
+/**
+ * Whether two lists hold the same policies with the same values, whatever the order in which they were typed. A
+ * template gives its empty parameters, a saved set does not.
+ */
+const samePolicies = (a: Policy[], b: Policy[]): boolean => {
+  const [one, other] = [a, b].map((policies) => JSON.stringify(policies, (_, value: unknown) =>
+    (value instanceof Object && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).filter(([, inside]) => !isEmpty(inside)).sort())
+      : value)));
+  return one === other;
+};
+
 export type ScenarioChange = Partial<Pick<Scenario, "policies" | "populationId" | "settings">>;
 
 /**
@@ -58,7 +72,9 @@ export function changed(scenario: Scenario, change: ScenarioChange, templates: T
     name: typeof scenario.name === "string" ? scenario.name : "",
     // Without any policy left, there is nothing to save in the set
     savedSet: policies?.length === 0 ? null : scenario.savedSet,
-    policiesChanged: policies ? policies.length > 0 : scenario.policiesChanged,
+    policiesChanged: policies
+      ? policies.length > 0 && (scenario.savedSet === null || !samePolicies(policies, scenario.savedSet.policies))
+      : scenario.policiesChanged,
     lastRunId: null,
   };
 }
@@ -81,8 +97,7 @@ export const keptTitle = (scenario: Scenario): Written => both(() => scenarioTit
 /** Where the policies are saved: in a set, with a scenario or nowhere. Opening something else then loses them. */
 export function whereSaved(scenario: Scenario, saved: Scenario[]): { text: string | null; nowhere: boolean } {
   const { policies, policiesChanged } = scenario;
-  const same = JSON.stringify(policies);
-  const withScenario = saved.find((other) => JSON.stringify(other.policies) === same);
+  const withScenario = saved.find((other) => samePolicies(other.policies, policies));
   const nowhere = policiesChanged && !withScenario;
   return {
     nowhere,

@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/** Send a table of households. The server checks it, and what it answers is shown as it is. */
+/**
+ * Send a table of households, or of tax households for a reform of the income tax. The server checks it, and what it
+ * answers is shown as it is.
+ */
 
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Upload } from "lucide-react";
 
 import { getTableColumns, uploadPopulation } from "@/api/populations";
-import type { PopulationLibraryItem, Problem, TableColumn } from "@/api/types";
+import type { PopulationLibraryItem, Problem, TableColumn, Unit } from "@/api/types";
 import { ErrorAlert } from "@/components/simulation/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { both, say, t } from "@/language";
+import { both, say, t, textsOf } from "@/language";
 import { describeError } from "@/utils/errors";
 import { sizeOf } from "@/utils/population";
 import { PopulationWarnings } from "./PopulationWarnings";
@@ -18,6 +21,8 @@ import { PopulationWarnings } from "./PopulationWarnings";
 const GUIDE = "https://docs.reform-lab.eu/your-own-table/";
 
 export interface PopulationUploadZoneProps {
+  /** What each row stands for: the columns shown are those of this kind of table. The server accepts both. */
+  unit: Unit;
   onClose: () => void;
   /** The server has accepted the file: the population is in the library. */
   onUploaded: (population: PopulationLibraryItem) => void;
@@ -31,10 +36,10 @@ type Step =
   | { name: "refused"; error: Problem }
   | { name: "added"; population: PopulationLibraryItem };
 
-function ExpectedColumns({ columns }: { columns: TableColumn[] }) {
+function ExpectedColumns({ unit, columns }: { unit: Unit; columns: TableColumn[] }) {
   return (
     <table className="w-full text-xs text-slate-700">
-      <caption className="pb-1 text-left text-slate-700">{t.upload.columns}</caption>
+      <caption className="pb-1 text-left text-slate-700">{textsOf(unit).upload.columns}</caption>
       <tbody>
         {columns.map(({ name, label, unit, rule, required, energy }) => (
           <tr key={name} className="border-t border-slate-100 align-top">
@@ -48,7 +53,7 @@ function ExpectedColumns({ columns }: { columns: TableColumn[] }) {
   );
 }
 
-export function PopulationUploadZone({ onClose, onUploaded, onSelect }: PopulationUploadZoneProps) {
+export function PopulationUploadZone({ unit, onClose, onUploaded, onSelect }: PopulationUploadZoneProps) {
   const [step, setStep] = useState<Step>({ name: "choose" });
   const [dragging, setDragging] = useState(false);
   const [columns, setColumns] = useState<TableColumn[]>([]);
@@ -57,9 +62,9 @@ export function PopulationUploadZone({ onClose, onUploaded, onSelect }: Populati
   useEffect(() => {
     let current = true;
     // Without the list, a file can still be sent and the server says what it lacks
-    getTableColumns().then((list) => { if (current) setColumns(list); }).catch(() => {});
+    getTableColumns(unit).then((list) => { if (current) setColumns(list); }).catch(() => {});
     return () => { current = false; };
-  }, []);
+  }, [unit]);
 
   async function send(file: File | undefined) {
     if (!file) return;
@@ -106,11 +111,11 @@ export function PopulationUploadZone({ onClose, onUploaded, onSelect }: Populati
               ref={fileInputRef}
               type="file"
               accept=".csv,.parquet"
-              aria-label={t.upload.file}
+              aria-label={textsOf(unit).upload.file}
               className="hidden"
               onChange={(e) => { void send(e.target.files?.[0]); }}
             />
-            {columns.length > 0 ? <ExpectedColumns columns={columns} /> : null}
+            {columns.length > 0 ? <ExpectedColumns unit={unit} columns={columns} /> : null}
             <p className="text-xs text-slate-600">
               {t.upload.shared}{" "}
               <a href={GUIDE} target="_blank" rel="noreferrer" className="text-blue-700 underline">{t.upload.guide}</a>

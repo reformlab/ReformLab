@@ -19,6 +19,7 @@ import math
 import re
 import sys
 from collections.abc import Awaitable, Callable
+from datetime import date
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -168,11 +169,11 @@ async def list_policies_and_populations() -> Answer:
         given = {name: value for name, value in item.default_policy.items() if value not in ((), [], {}, "")}
         example = {"id": item.id, "about": item.description, "years": [item.start_year, item.end_year]}
         policies.setdefault(item.type, policy)["examples"].append(example | {"parameters": given})
-    law = comparison_entry(law_in_force(policies, [0]))  # the same for every year
+    law = comparison_entry(law_in_force(policies, [date.today().year]))
     library = get_population_library()
     return {
         "policies": policies,
-        "law_in_force": {**law["value"], "source": law["source"]},
+        "law_in_force": {**law["value"]["laws"], "source": law["source"]},
         "populations": [await _population(item) for item in list_populations(library)["populations"]],
     }
 

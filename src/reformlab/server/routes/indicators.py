@@ -70,6 +70,7 @@ def compute_effects(
     from reformlab.orchestrator.panel import meaning
     from reformlab.population.table import PopulationError
     from reformlab.templates.current_law import comparison_point, current_law_rate
+    from reformlab.templates.household_policies import POLICIES
 
     metadata = metadata_of(body.run_id, store)
     result = result_of(body.run_id, cache, store)
@@ -96,7 +97,7 @@ def compute_effects(
         for metric in ("revenue", "cost")
     )
     types = {policy["policy_type"] for policy in metadata.policies}
-    if types == {"energy_voucher"}:
+    if not any(POLICIES[type_].collects for type_ in types):
         revenue = {}  # no policy of the run is a tax: this is not a tax of 0
     # What households gain is what the State loses, and the other way round.
     balance: dict[int, float] = defaultdict(float)
@@ -242,7 +243,7 @@ def compute_sensitivity(
     from reformlab.population.library import BEST_DOCUMENTED
     from reformlab.population.table import PopulationError
     from reformlab.templates.current_law import comparison_point, recorded_law
-    from reformlab.templates.household_policies import FORMULAS
+    from reformlab.templates.household_policies import POLICIES
     from reformlab.templates.policy_format import policy_from_dict
     from reformlab.templates.schema import CarbonTaxParameters, PolicyConfig, TaxBenefitParameters
     from reformlab.templates.sensitivity import (
@@ -271,7 +272,7 @@ def compute_sensitivity(
             Text("This run did not record its policies", "Cette simulation n'a pas conservé ses politiques")
         )
     given = [policy_from_dict(entry["policy"], entry["policy_type"]) for entry in entries]
-    policies = [policy for policy in given if policy.policy_type in FORMULAS]
+    policies = [policy for policy in given if POLICIES[policy.policy_type].formula]
     reforms = [policy for policy in given if isinstance(policy, TaxBenefitParameters)]
     try:
         data_path = library.find(metadata.population_id or "").data_path
@@ -281,8 +282,8 @@ def compute_sensitivity(
         ) from exc
     variants_path = data_path.parent / SENSITIVITY_FILE
     if not variants_path.exists():
-        voucher = any(policy.policy_type == "energy_voucher" for policy in policies)
-        advised = POPULATION if voucher else BEST_DOCUMENTED
+        incomes = any("incomes" in POLICIES[policy.policy_type].depends_on for policy in policies)
+        advised = POPULATION if incomes else BEST_DOCUMENTED
         raise unavailable(
             Text(
                 "This population documents no alternative inputs",
@@ -312,7 +313,7 @@ def compute_sensitivity(
         )
 
     years = range(metadata.start_year, metadata.end_year + 1)
-    reference = recorded_law(result.manifest.assumptions, years)
+    reference = recorded_law(result.manifest.assumptions)
     recorded_decisions = recorded_investment(result.manifest.assumptions)
     if recorded_decisions and "decisions" not in recorded_decisions:
         raise unavailable(_OLDER_VERSION)
@@ -335,8 +336,9 @@ def compute_sensitivity(
             if not variants:
                 raise unavailable(
                     Text(
-                        "This population gives no other value for what decides who is entitled to a voucher",
-                        "Cette population ne donne pas d'autre valeur pour ce qui décide du droit au chèque",
+                        "This population gives no other value for what decides the amounts of these policies",
+                        "Cette population ne donne pas d'autre valeur pour ce qui décide des montants de ces "
+                        "politiques",
                     ),
                     Text(
                         f"Choose the population {POPULATION.en}",
@@ -367,6 +369,7 @@ def compute_sensitivity(
                     "source": outcome.variant.source,
                     "revenue": outcome.revenue,
                     "budget": outcome.budget,
+                    "spending": outcome.spending,
                     "entitled_households": outcome.entitled_households,
                     "mean_tax": outcome.mean_tax,
                     "mean_effect_d0": outcome.mean_effect,
