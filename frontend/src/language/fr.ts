@@ -502,7 +502,7 @@ export const fr: Texts = {
 
   choices: {
     title: (name) => `${name} : ce que choisissent les ménages`,
-    loading: "Chargement de ce que choisissent les ménages…",
+    loading: "Calcul de ce que choisissent les ménages : quelques secondes, ou jusqu'à deux minutes pour une grande population…",
     notAvailable: (why) => `Ce que choisissent les ménages n'est pas disponible : ${why}.`,
     cost: { state: (year) => `Coût pour l'État en ${year}`, energy_suppliers: (year) => `Coût pour les fournisseurs d'énergie en ${year}` },
     notState: "Certificats : ce n'est pas de l'argent de l'État",

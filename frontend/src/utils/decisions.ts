@@ -130,6 +130,10 @@ export const isRead = (value: Numbers): boolean => numbersIn(value).every((numbe
 export const signOf = ({ unit }: Pick<InvestmentParameter, "unit">, percent_of: string | null): "€" | "%" | null =>
   (percent_of !== null || unit.en.startsWith("%") ? "%" : /^EUR(,|$)/.test(unit.en) ? "€" : null);
 
+/** The value of a price or an aid that a person can type in euros or in %: not a number of certificates, for example. */
+export const amountBehind = (name: string | undefined, decision: Decision): InvestmentParameter | undefined =>
+  changeable(decision).find((parameter) => parameter.name === name && signOf(parameter, parameter.percent_of ?? null) !== null);
+
 /** "1 000 €", "30 % de Prix de 3 kWc" or "10 000 km" for one number. */
 function numberText(number: number | null, parameter: InvestmentParameter, percent_of: string | null): string {
   if (number === null) return "?";
@@ -164,7 +168,7 @@ export function aidText(policy: Policy, decision: Decision | undefined): string[
 /** "1 000 €", or "500 € à 1 000 €": how much this policy gives, when it only changes aid and always in the same unit. */
 export function aidGiven(policy: Policy, decision: Decision | undefined): string | null {
   const changes = (policy.parameters.changes ?? {}) as AidChanges;
-  const aids = new Set(decision?.options.flatMap(({ aid }) => Object.values(aid)));
+  const aids = new Set(decision?.options.flatMap(({ aid }) => Object.values(aid)).filter((name) => amountBehind(name, decision)));
   const changed = Object.keys(changes).map((name) => decision?.parameters.find((parameter) => parameter.name === name));
   if (changed.length === 0 || changed.some((parameter) => !parameter || !aids.has(parameter.name))) return null;
   const given = (changed as InvestmentParameter[]).map((parameter) => ({ parameter, ...amountIn(parameter, changes) }));

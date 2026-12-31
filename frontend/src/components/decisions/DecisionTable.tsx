@@ -13,7 +13,7 @@ import { ValueInput } from "@/components/decisions/ValueInput";
 import { useAppState } from "@/contexts/AppContext";
 import { say, t } from "@/language";
 import { cn } from "@/lib/utils";
-import { type AidChanges, amountIn, amountText, changeable, optionText, PAYERS, withAmount } from "@/utils/decisions";
+import { type AidChanges, amountBehind, amountIn, amountText, changeable, optionText, PAYERS, withAmount } from "@/utils/decisions";
 import { formatCount, formatCurrency, formatPercent } from "@/utils/formatters";
 
 interface DecisionTableProps {
@@ -36,14 +36,13 @@ export function DecisionTable({ decision, changes, onChange }: DecisionTableProp
   const { populations } = useAppState();
   const { offers, populationId } = useOffers(decision);
   const population = populations.find(({ id }) => id === populationId);
-  const parameterOf = (name: string | undefined) => changeable(decision).find((parameter) => parameter.name === name);
 
   function rowsOf({ values, aid }: DecisionOption, offer: Offer | undefined): CostLine[] {
     const today = offer?.today;
     const payers = PAYERS.filter((payer) => payer in aid || payer in (today?.aid ?? {}));
     return [
-      ...(today?.price ? [{ name: t.decisions.price, costOf: (cost: OptionCost) => cost.price, parameter: parameterOf(values.price) }] : []),
-      ...payers.map((payer): CostLine => ({ name: t.decisions.aidOf[payer], costOf: (cost) => cost.aid[payer], parameter: parameterOf(aid[payer]), aid: true })),
+      ...(today?.price ? [{ name: t.decisions.price, costOf: (cost: OptionCost) => cost.price, parameter: amountBehind(values.price, decision) }] : []),
+      ...payers.map((payer): CostLine => ({ name: t.decisions.aidOf[payer], costOf: (cost) => cost.aid[payer], parameter: amountBehind(aid[payer], decision), aid: true })),
       // Below zero, it is what is spared: a reader does not have to guess it
       ...(today?.bill ? [today.bill < 0
         ? { name: t.decisions.spared, costOf: (cost: OptionCost) => (cost.bill == null ? null : -cost.bill) }
@@ -52,7 +51,7 @@ export function DecisionTable({ decision, changes, onChange }: DecisionTableProp
   }
 
   // The aid is what a policy most often changes: the rest is apart, so that it does not hide it
-  const inTable = new Set(decision.options.flatMap(({ aid }) => Object.values(aid)));
+  const inTable = new Set(decision.options.flatMap(({ aid }) => Object.values(aid)).filter((name) => amountBehind(name, decision)));
   const prices = new Set(decision.options.map(({ values }) => values.price));
   const others = changeable(decision).filter(({ name }) => !inTable.has(name) && (onChange || name in changes));
 
@@ -95,7 +94,7 @@ export function DecisionTable({ decision, changes, onChange }: DecisionTableProp
                 const [today, then] = [offer?.today, offer?.with_policies].map((side) => (side ? formatCurrency(costOf(side)) : "—"));
                 return (
                   <Row key={cost} label={cost} today={today} changed={parameter && parameter.name in changes}
-                    then={aid && parameter && onChange ? input(parameter, `${name}, ${cost}`, { price: parameterOf(option.values.price) }) : <span className="tabular-nums">{then}</span>} />
+                    then={aid && parameter && onChange ? input(parameter, `${name}, ${cost}`, { price: amountBehind(option.values.price, decision) }) : <span className="tabular-nums">{then}</span>} />
                 );
               })}
             </tbody>

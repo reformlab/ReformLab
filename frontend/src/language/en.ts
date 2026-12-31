@@ -527,7 +527,7 @@ export const en = {
   /** What the policies change in what households choose, in the results. */
   choices: {
     title: (name: string) => `${name}: what households choose`,
-    loading: "Loading what households choose…",
+    loading: "Computing what households choose: a few seconds, or up to two minutes for a large population…",
     notAvailable: (why: string) => `What households choose is not available: ${why}.`,
     cost: { state: (year: number) => `Cost for the State in ${year}`, energy_suppliers: (year: number) => `Cost for energy suppliers in ${year}` },
     notState: "Certificates: not money of the State",
