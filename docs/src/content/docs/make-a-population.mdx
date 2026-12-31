@@ -14,7 +14,7 @@ The figures of this page are invented. `data/populations/fr-types-2019/inputs/` 
 
 ## From tables
 
-Make a folder, here `my-region/`. It holds one CSV file for each table, and one file that says what to do with them.
+Make a folder, here `my-region/`, inside the folder where you have [installed ReformLab](/getting-started/). It holds one CSV file for each table, and one file that says what to do with them.
 
 ### 1. The tables
 
@@ -60,6 +60,8 @@ from,to,share
 34000,50000,20
 50000,,20
 ```
+
+Incomes are in EUR a year for one household, never in thousands: ReformLab cannot see the difference, and says nothing. The same goes for the number of households in the description below.
 
 The heating of owners and tenants:
 
@@ -153,6 +155,10 @@ steps:
 - {amount: energy_transport_diesel, multiply: [cars], by: diesel_by_car}
 
 columns: [income, energy_transport_diesel, energy_heating_fuel, energy_natural_gas, persons, tenure, heating, cars]
+
+# What a person reads instead of the names of the columns, and of their words
+names: {persons: Persons in the home, tenure: Owner or tenant}
+values: {tenure: {owner: Owns the home, tenant: Rents the home}}
 ```
 
 The steps are done in order. A table can only use columns that the households already have: `income_fifth` is made before `cars.csv` reads it. The names of the columns that a carbon tax or a voucher needs are on the page [Your Own Table](/your-own-table/).
@@ -161,7 +167,9 @@ A text shown on the screen can be written in two languages: `title: {en: "My reg
 
 ### 3. The households
 
-```python
+Write this in a file, here `make.py`, in the folder of ReformLab, and run it from there: `uv run python make.py`.
+
+```python title="make.py"
 from pathlib import Path
 
 from reformlab.population.pipeline import build, read_description
@@ -315,12 +323,14 @@ persons,count
 
 `amount` also spreads the incomes near the ceilings of a policy: with `threshold_by`, a ceiling moved a little concerns the right number of households.
 
-Four cases that you will meet with `add`:
+Six cases that you will meet with `add`:
 
 - **An amount whose last interval is open.** `shape: logistic` draws a smooth curve, without a highest amount: it suits incomes. `mean_at_top` then names the mean of those above the last limit, when it is published. For other amounts, `highest` names the number where the last interval ends.
 - **A table of persons, not of households.** `counted: persons` says so. The deciles of incomes often count persons.
 - **A characteristic that only some have.** `when: {cars: {min: 1}}` limits the step to the households with a car.
-- **Two characteristics that no table shows together.** They are then linked only through the others. If you know better, `link: {to: income, strength: my_number}` makes one rise with the other. The strength goes from -1 to 1, and it is an assumption, with its range.
+- **Two characteristics that no table shows together.** They are then linked only through the others. If you know better, `link: {to: income, strength: my_number}` makes one rise with the other. The strength goes from -1 to 1, and it is an assumption, with its range. When the characteristic is a word, `order` gives its words from the lowest to the highest: `link: {to: income, strength: my_number, order: [electricity, oil, gas]}` gives gas more often to the higher incomes.
+- **A table that leaves some groups out**, such as incomes by tenure without the homes free of charge. `partial: [income_tenure.csv]` says that it is on purpose: the table then says nothing of these households. Without it, a missing group is refused.
+- **Tables by region or by department**, each with its own limits. `separately_by: region` makes the step once for each region, with its own lines. Every table of the step needs the column `region`.
 
 `rules` lists what must be true of each household. A case that a rule forbids is never given:
 

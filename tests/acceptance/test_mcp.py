@@ -251,7 +251,7 @@ def test_a_mistake_is_refused_with_its_reason_before_anything_runs() -> None:
         "It has no argument 'compared_with'": {"compared_with": "none"},
         "start_year: Input should be a valid integer": {"start_year": "soon"},
         "tenths.0: Input should be greater than or equal to 1": {"tenths": [0]},
-        "Start in 2019 or later": {"start_year": 2018, "end_year": 2026},
+        "Start in 2019 or later": {"start_year": 1990, "end_year": 2026},
         "Use one of: carbon_tax, tax_benefit, energy_voucher": {"policies": [{"policy": "vat"}]},
         "Give changes.first_rate": {"policies": [cut]},
         'Write it as {"2026": 44.6}': {"policies": [wrong_rate]},
