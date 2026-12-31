@@ -51,14 +51,16 @@ export function findDecision(id: string, decisions: Decision[], populationId: st
 export const eachDecision = (decisions: Decision[], populationId: string): Decision[] =>
   [...new Set(decisions.map(({ id }) => id))].flatMap((id) => findDecision(id, decisions, populationId) ?? []);
 
+/** Whether it comes after a decision that is gone: the server then only knows the name of the column that it filled. */
+export const followsNothing = ({ written, problems }: Decision): boolean =>
+  columnsRead(written as Draft).some((column) => isTaken(column) && Object.values(problems).some((problem) => say(problem).includes(column)));
+
 /** Why households of this population cannot take this decision, or null. With the populations that can. */
 export function whyNotDecided(decision: Decision, populationId: string, populations: PopulationLibraryItem[]): string | null {
+  if (followsNothing(decision)) return t.decisions.followsNothing(say(decision.name));
   if (populationId === "" || decision.populations.includes(populationId)) return null;
   const able = populations.filter(({ id }) => decision.populations.includes(id)).map(({ name }) => say(name));
-  const problem = populationId in decision.problems ? say(decision.problems[populationId]) : t.decisions.notDescribed;
-  // The server only knows the name of the column that the other decision filled
-  const gone = columnsRead(decision.written as Draft).some((column) => isTaken(column) && problem.includes(column));
-  const why = gone ? t.decisions.followsNothing : problem;
+  const why = populationId in decision.problems ? say(decision.problems[populationId]) : t.decisions.notDescribed;
   return t.decisions.cannot(say(decision.name), why, able.join(t.or));
 }
 
@@ -82,6 +84,12 @@ export const uncapital = (name: string): string => (/^\p{Lu}\p{Ll}/u.test(name) 
 
 const aidName = (decision: Written) => both(() => t.decisions.aidFor(uncapital(say(decision))));
 
+/** Who chooses, and between what. Whoever comes after a decision that is gone cannot be said in words. */
+const aboutText = (decision: Decision): string => [
+  followsNothing(decision) ? null : t.decisions.who(uncapital(say(decision.who))),
+  t.decisions.between(decision.options.map(optionText).join(" / ")),
+].filter(Boolean).map((sentence) => `${sentence}.`).join(" ");
+
 /**
  * The aid of the server, once for each decision that has a price or an aid to change: this is what the list of policies
  * shows. The values of its example are kept for the decision that they are about.
@@ -95,7 +103,7 @@ export function withAids(templates: Template[], decisions: Decision[], populatio
       ...template,
       id: `aid-${decision.id}`,
       name: aidName(decision.name),
-      description: both(() => t.decisions.about(uncapital(say(decision.who)), decision.options.map(optionText).join(" / "))),
+      description: both(() => aboutText(decision)),
       default_policy: { rate_schedule: {}, decision: decision.id, changes: start(decision.id)?.default_policy.changes ?? {} },
       decision,
     }));

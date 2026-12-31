@@ -419,7 +419,6 @@ export const en = {
   /** What households decide, and what a policy changes in it. */
   decisions: {
     aidFor: (name: string) => `Aid: ${name}`,
-    about: (who: string, options: string) => `Who chooses: ${who}. Between: ${options}.`,
     who: (who: string) => `Who chooses: ${who}`,
     between: (options: string) => `Between: ${options}`,
     notDescribed: "It is written for another one",
@@ -460,7 +459,7 @@ export const en = {
       "A household keeps what it has, unless you let it choose. A tax or an aid then makes each option more or less likely: it does " +
       "not decide for anyone.",
     byAnAid: "On because of an aid of step 1",
-    followsNothing: "It comes after a decision that is no longer in this scenario: change who chooses",
+    followsNothing: (name: string) => `“${name}” is not possible: it comes after a decision that is no longer in this scenario. Change who chooses.`,
     followedBy: (name: string) => `On because “${name}” comes after it.`,
     addAid: "Give it an aid in step 1",
     aidIt: (name: string) => `Give an aid: ${name}`,
@@ -501,6 +500,9 @@ export const en = {
     addCondition: "Add a condition",
     once: "Those who have already bought do not choose again. The others choose again every year.",
     tickOne: "Tick at least one value.",
+    followsNothing: "after a decision that is no longer in this scenario",
+    aidAbovePrice: "This aid is higher than the price: the run will be refused.",
+    ofAnother: (name: string) => `The population chosen cannot take this decision. The conditions offered are those of “${name}”.`,
     onlyFor: "Who can choose it",
     allWhoChoose: "All those who choose.",
     shareOfAll: "The share above is still that of all those who choose, even when some cannot take this option.",

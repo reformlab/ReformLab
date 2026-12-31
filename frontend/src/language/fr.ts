@@ -398,7 +398,6 @@ export const fr: Texts = {
 
   decisions: {
     aidFor: (name) => `Aide : ${name}`,
-    about: (who, options) => `Qui choisit : ${who}. Entre : ${options}.`,
     who: (who) => `Qui choisit : ${who}`,
     between: (options) => `Entre : ${options}`,
     notDescribed: "Elle est écrite pour une autre",
@@ -438,7 +437,7 @@ export const fr: Texts = {
       "Un ménage garde ce qu'il a, sauf si vous le laissez choisir. Une taxe ou une aide rend alors chaque option plus ou moins " +
       "probable : elle ne décide pas à la place des ménages.",
     byAnAid: "Activée par une aide de l'étape 1",
-    followsNothing: "Elle vient après une décision qui n'est plus dans ce scénario : changez qui choisit",
+    followsNothing: (name) => `« ${name} » n'est pas possible : elle vient après une décision qui n'est plus dans ce scénario. Changez qui choisit.`,
     followedBy: (name) => `Activée parce que « ${name} » vient après elle.`,
     addAid: "Lui donner une aide à l'étape 1",
     aidIt: (name) => `Donner une aide : ${name}`,
@@ -478,6 +477,9 @@ export const fr: Texts = {
     addCondition: "Ajouter une condition",
     once: "Ceux qui ont déjà fait un achat ne choisissent plus. Les autres choisissent de nouveau chaque année.",
     tickOne: "Cochez au moins une valeur.",
+    followsNothing: "après une décision qui n'est plus dans ce scénario",
+    aidAbovePrice: "Cette aide dépasse le prix : la simulation sera refusée.",
+    ofAnother: (name) => `La population choisie ne permet pas cette décision. Les conditions proposées sont celles de « ${name} ».`,
     onlyFor: "Qui peut la choisir",
     allWhoChoose: "Tous ceux qui choisissent.",
     shareOfAll: "La part ci-dessus reste celle de tous ceux qui choisissent, même quand certains ne peuvent pas prendre cette option.",

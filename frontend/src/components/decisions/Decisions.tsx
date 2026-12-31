@@ -18,7 +18,7 @@ import { DeleteButton } from "@/components/ui/delete-button";
 import { useAppState } from "@/contexts/AppContext";
 import { say, t, type Written } from "@/language";
 import type { Scenario } from "@/types/workspace";
-import { type AidChanges, askedFirst, changeable, decidedIn, decisionOf, eachDecision, isAid, optionText, uncapital, whyNotDecided, WRITE } from "@/utils/decisions";
+import { type AidChanges, askedFirst, changeable, decidedIn, decisionOf, eachDecision, followsNothing, isAid, optionText, uncapital, whyNotDecided, WRITE } from "@/utils/decisions";
 import { changesOf, listText, policyFromTemplate } from "@/utils/policies";
 import { saveFile } from "@/utils/save-file";
 import { type ScenarioChange, turnedOn, withDraft, withoutDecision } from "@/utils/scenario";
@@ -134,7 +134,7 @@ function DecisionLine({ decision, own, on, taken, last, aid, follower, onTurn, o
           onChange={(event) => { onTurn(event.target.checked); }} />
         <div id={`${box}-text`} className="min-w-0 flex-1 space-y-0.5 text-slate-600">
           <label htmlFor={box} className="text-sm font-medium text-slate-900">{name}</label>
-          <p>{t.decisions.who(uncapital(say(decision.who)))}</p>
+          {followsNothing(decision) ? null : <p>{t.decisions.who(uncapital(say(decision.who)))}</p>}
           <p>{t.decisions.between(decision.options.map(optionText).join(" / "))}</p>
           {last && (last.kept || last.replaced.length > 0) ? (
             <p role="status" className="font-medium text-emerald-700">

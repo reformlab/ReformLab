@@ -246,6 +246,13 @@ export function samePurchase(one: WrittenDecision, other: WrittenDecision): bool
   });
 }
 
+/** Whether an aid is higher than the price, each being one number in euros: a run then refuses it. */
+export function aidAbovePrice({ values }: Draft, option: WrittenOption): boolean {
+  const [aid, price] = (["aid", "price"] as const).map((field) => values.find(({ name }) => name === behind(option[field])));
+  if (typeof aid?.value !== "number" || typeof price?.value !== "number" || aid.percent_of) return false;
+  return price.value > 0 && aid.value > price.value;
+}
+
 /** The columns that its conditions read, without those that it fills. */
 export function columnsRead(draft: Draft): string[] {
   const own = ownColumns(draft);

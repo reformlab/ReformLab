@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { t } from "@/language";
 import type { Column } from "@/utils/columns";
-import type { Condition } from "@/utils/written-decision";
+import { type Condition, isTaken } from "@/utils/written-decision";
 
 interface ConditionsProps {
   condition: Condition | undefined;
@@ -44,8 +44,9 @@ export function Conditions({ condition = {}, columns, own, label, empty, onChang
       {shown.map((column) => {
         const known = columns.find(({ name }) => name === column);
         const accepted = Array.isArray(condition[column]) ? (condition[column] as unknown[]) : null;
-        const title = known?.title ?? column;
-        const values = known?.values ?? accepted?.map((value) => ({ value, title: String(value) })) ?? [];
+        const gone = !known && isTaken(column); // the decision before this one was deleted, with its words
+        const title = gone ? t.editor.followsNothing : known?.title ?? column;
+        const values = gone ? [] : known?.values ?? accepted?.map((value) => ({ value, title: String(value) })) ?? [];
         return (
           <fieldset key={column} className="min-w-0 rounded border border-slate-200 px-3 pb-2">
             <legend className="flex items-center gap-1 px-1 font-medium">

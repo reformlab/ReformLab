@@ -30,7 +30,7 @@ import { askedFirst, eachDecision } from "@/utils/decisions";
 import { describeError } from "@/utils/errors";
 import { withDraft } from "@/utils/scenario";
 import {
-  behind, copyOf, type Draft, emptyDecision, type End, type Field, FIELDS, type Form, formKey, isComplete, newId, ownColumns, rangeEnd,
+  aidAbovePrice, behind, copyOf, type Draft, emptyDecision, type End, type Field, FIELDS, type Form, formKey, isComplete, newId, ownColumns, rangeEnd,
   readFile, sent, type Start, takenBefore, withField, withNamedOption, withOption, withoutOption, withRangeEnd, withValue,
   type WrittenValue,
 } from "@/utils/written-decision";
@@ -127,7 +127,9 @@ export function DecisionEditor({ start, onKeep, onClose }: DecisionEditorProps) 
 
   // The columns are those of the population chosen, or else of the first one that can take the decision copied or changed
   const possibleWith = known.find(({ id }) => id === (start && "own" in start ? start.own.id : from))?.populations ?? (scenario.populationId ? [] : known.flatMap((one) => one.populations));
-  const ofPopulation = columnsOf(useAboutPopulation(possibleWith.includes(scenario.populationId) ? scenario.populationId : possibleWith[0] ?? scenario.populationId, getGroupColumns));
+  const described = possibleWith.includes(scenario.populationId) ? scenario.populationId : possibleWith[0] ?? scenario.populationId;
+  const another = scenario.populationId && described !== scenario.populationId ? populations.find(({ id }) => id === described) : undefined;
+  const ofPopulation = columnsOf(useAboutPopulation(described, getGroupColumns));
   const columns = [...filledBy(others), ...ofPopulation];
   const own = ownColumns(draft);
   const options = draft.options ?? [];
@@ -173,6 +175,7 @@ export function DecisionEditor({ start, onKeep, onClose }: DecisionEditorProps) 
         <Refusal of={at("name")} />
 
         <Section title={t.editor.whoChooses}>
+          {another ? <p className="text-amber-800">{t.editor.ofAnother(say(another.name))}</p> : null}
           <Conditions condition={draft.who} columns={columns} own={own} label={t.editor.whoChooses} empty={t.editor.everybody} onChange={(who = {}) => { setDraft({ ...draft, who }); }} />
           {own.some((column) => column in (draft.who ?? {})) ? <p className="text-slate-600">{t.editor.once}</p> : null}
           <Refusal of={at("who")} />
@@ -197,7 +200,10 @@ export function DecisionEditor({ start, onKeep, onClose }: DecisionEditorProps) 
                   const value = behind(option[field]);
                   const label = FIELD_NAMES[field]();
                   return value ? (
-                    <div key={field}>{fields(value, label, { signed: field === "bill" })}</div>
+                    <div key={field}>
+                      {fields(value, label, { signed: field === "bill" })}
+                      {field === "aid" && aidAbovePrice(draft, option) ? <p role="alert" className="text-amber-800">{t.editor.aidAbovePrice}</p> : null}
+                    </div>
                   ) : option[field] === undefined && field !== "share" ? (
                     <button key={field} type="button" className="mr-4 inline-flex items-center gap-1 text-blue-700 underline"
                       aria-label={t.editor.ofOption(label, name)} onClick={() => { setDraft(withField(draft, i, field)); }}>

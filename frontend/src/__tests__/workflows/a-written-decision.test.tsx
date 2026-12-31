@@ -143,15 +143,27 @@ it("is deleted with its aid and its drafts, after a question that says so", asyn
   expect(screen.getByRole("group", { name: "Delete Heat pump" }))
     .toHaveTextContent("Delete, with its aid of step 1 and what you started to write from it? “Water tank” comes after it, and will no longer be possible.");
   answer({ "POST /api/decisions": ({ written }: { written: Draft }) =>
-    ({ ...read({ written }), populations: [], problems: { "fr-types-2019": text(`The population has no ${Object.keys(written.who!).join(", ")}`) } }) });
+    ({
+      ...read({ written }), populations: [], who: text(`Households with “${Object.keys(written.who!).join(", ")}” = Pump`),
+      problems: { "fr-types-2019": text(`The population has no ${Object.keys(written.who!).join(", ")}`) },
+    }) });
   await click("Delete");
   const { policies, ownDecisions, settings, drafts } = loadScenario()!;
   expect([policies, ownDecisions.map(({ name }) => name), settings.decisions, drafts]).toEqual([[], ["Water tank"], [ownDecisions[0].id], undefined]);
-  await click(/^Step 2/);
-  await userEvent.click(within(screen.getByRole("article", { name: /from published tables/ })).getByRole("button", { name: "Choose" }));
-  await click(/^Step 3/);
-  await waitFor(() => { expect(main()).toHaveTextContent("It comes after a decision that is no longer in this scenario: change who chooses."); });
-  expect(main()).not.toHaveTextContent("_taken");
+  await waitFor(() => { expect(main()).toHaveTextContent("“Water tank” is not possible: it comes after a decision that is no longer in this scenario. Change who chooses."); });
+  expect(main()).not.toHaveTextContent(/_taken|Pump/);
+  await click("Change Water tank");
+  expect(screen.getByRole("region", { name: "Who chooses" })).toHaveTextContent("after a decision that is no longer in this scenario");
+  expect(screen.getByRole("dialog")).not.toHaveTextContent(/_taken|option_1/);
+});
+
+it("an aid higher than the price is said beside it", async () => {
+  await openApp("#run/write");
+  type("Price", "4000");
+  type("Aid of the State today", "5000");
+  expect(screen.getByRole("group", { name: "Option 1" })).toHaveTextContent("This aid is higher than the price: the run will be refused.");
+  type("Aid of the State today", "4000");
+  expect(screen.queryByText(/^This aid is higher/)).not.toBeInTheDocument();
 });
 
 describe("what is typed about a decision", () => {
@@ -322,7 +334,9 @@ it("says who chooses in words, even when the population chosen cannot take it", 
   storeScenario({ ...newScenario(), populationId: "fr-foyers-2019", ownDecisions: [{ ...solar.written, id: "own_roof", name: "Roof" }] });
   await openApp("#run");
   await click("Change Roof");
-  expect(await within(screen.getByRole("region", { name: "Who chooses" })).findByRole("group", { name: /^House or flat/ })).toBeVisible();
+  const who = screen.getByRole("region", { name: "Who chooses" });
+  expect(await within(who).findByRole("group", { name: /^House or flat/ })).toBeVisible();
+  expect(who).toHaveTextContent("The population chosen cannot take this decision. The conditions offered are those of “French households from published tables, 2019”.");
 });
 
 it("the next step has the focus once the button that opened it is gone", async () => {
