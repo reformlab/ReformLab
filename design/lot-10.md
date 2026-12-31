@@ -373,7 +373,7 @@ Le coefficient 15 ou 20 de ceux qui roulent beaucoup pour leur travail finit le 
 
 **Une part n'est pas une unité de consommation.** `tax_units` compte des unités ; le plafond de la voiture est par part. La nouvelle colonne les tire des personnes du recensement. Lire l'un pour l'autre donnerait 34 % des ménages sous le plafond au lieu de 44 %. Les revenus sont répartis dans chaque tranche : quand un plafond bouge de 500 à 2 000 €, la part des ménages change comme au recensement, à 1,6 point près.
 
-**Habiter un appartement** réduit les chances de choisir l'électrique, à revenu, âge, famille et lieu égaux [SDES, acheteurs de 2022]. Tout cet écart est attribué à la recharge, avec une fourchette qui descend à 0.
+**Habiter un appartement** réduit les chances de choisir l'électrique, à revenu, âge, famille et lieu égaux [SDES, acheteurs de 2022]. Tout cet écart est attribué à la recharge, avec une fourchette qui descend à 0. Dans le fichier, il est dans la formule du prix, divisé par la sensibilité au prix : le logit perd ainsi exactement 0,43, quel que soit le dixième.
 
 Écarts avec les chiffres publiés, bons et mauvais : [`validation/README.md`](../validation/README.md).
 

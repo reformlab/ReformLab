@@ -1,109 +1,54 @@
 {
   "id": "car",
-  "name": {
-    "en": "Car",
-    "fr": "Voiture"
-  },
+  "name": {"en": "Car", "fr": "Voiture"},
   "first_year": 2023,
   "classes": {
     "aid_income": [
       {
         "name": "under the ceiling",
-        "who": {
-          "tax_income_per_part": {
-            "at_most": {
-              "value": "aid_ceiling",
-              "of": "income_ratio"
-            }
-          }
-        }
+        "who": {"tax_income_per_part": {"at_most": {"value": "aid_ceiling", "of": "income_ratio"}}}
       },
-      {
-        "name": "above the ceiling"
-      }
+      {"name": "above the ceiling"}
     ]
   },
   "ways": [
     {
       "id": "new",
-      "name": {
-        "en": "New car",
-        "fr": "Voiture neuve"
-      },
-      "rate": {
-        "value": "new_cars_2022",
-        "of": "cars_2023"
-      },
+      "name": {"en": "New car", "fr": "Voiture neuve"},
+      "rate": {"value": "new_cars_2022", "of": "cars_2023"},
       "group": "income_decile",
       "observed_in": 2022,
       "options": [
         {
           "id": "electric",
-          "name": {
-            "en": "electric",
-            "fr": "électrique"
-          },
-          "share": {
-            "value": "new_electric_cars_2022",
-            "of": "new_cars_2022"
-          },
-          "by_year": {
-            "value": "new_electric_share",
-            "then": {
-              "share": "new_electric_share_2035",
-              "in": 2035
-            }
-          },
+          "name": {"en": "electric", "fr": "électrique"},
+          "share": {"value": "new_electric_cars_2022", "of": "new_cars_2022"},
+          "by_year": {"value": "new_electric_share", "then": {"share": "new_electric_share_2035", "in": 2035}},
           "price": {
             "value": "electric_car_price",
-            "plus": {
-              "value": "flat_effect",
-              "times": 1000,
-              "of": "car_sensitivity"
-            }
+            "plus": {"value": "flat_effect", "times": 1000, "of": "car_sensitivity"}
           },
-          "aid": {
-            "value": "certificates",
-            "times": [
-              "certificate_multiplier",
-              "certificate_price",
-              "aided_cars"
-            ],
-            "plus": {
-              "value": "state_aid",
-              "times": "aided_cars"
-            }
-          },
+          "aid": [
+            {
+              "paid_by": "energy_suppliers",
+              "amount": {
+                "value": "certificates",
+                "times": ["certificate_multiplier", "certificate_price", "aided_cars"]
+              }
+            },
+            {"paid_by": "state", "amount": {"value": "state_aid", "times": "aided_cars"}}
+          ],
           "uses": {},
-          "sets": {
-            "car": "electric"
-          }
+          "sets": {"car": "electric"}
         },
         {
           "id": "fuel",
-          "name": {
-            "en": "petrol or diesel",
-            "fr": "essence ou gazole"
-          },
+          "name": {"en": "petrol or diesel", "fr": "essence ou gazole"},
           "uses": {
-            "energy_transport_fuel": {
-              "value": "km_per_car",
-              "times": [
-                "petrol_per_100_km",
-                0.01
-              ]
-            },
-            "energy_transport_diesel": {
-              "value": "km_per_car",
-              "times": [
-                "diesel_per_100_km",
-                0.01
-              ]
-            }
+            "energy_transport_fuel": {"value": "km_per_car", "times": ["petrol_per_100_km", 0.01]},
+            "energy_transport_diesel": {"value": "km_per_car", "times": ["diesel_per_100_km", 0.01]}
           },
-          "sets": {
-            "car": "fuel"
-          }
+          "sets": {"car": "fuel"}
         }
       ],
       "sensitivity": "car_sensitivity",
@@ -113,70 +58,33 @@
     },
     {
       "id": "used",
-      "name": {
-        "en": "Used car",
-        "fr": "Voiture d'occasion"
-      },
-      "rate": {
-        "value": "used_cars_2022",
-        "of": "cars_2023"
-      },
+      "name": {"en": "Used car", "fr": "Voiture d'occasion"},
+      "rate": {"value": "used_cars_2022", "of": "cars_2023"},
       "group": "income_decile",
       "observed_in": 2022,
       "sensitivity": 0,
       "options": [
         {
           "id": "electric",
-          "name": {
-            "en": "electric",
-            "fr": "électrique"
-          },
-          "share": {
-            "value": "used_electric_cars_2022",
-            "of": "used_cars_2022"
-          },
-          "by_year": {
-            "value": "used_electric_share",
-            "then": {
-              "as_owned": true
-            }
-          },
-          "sets": {
-            "car": "electric"
-          }
+          "name": {"en": "electric", "fr": "électrique"},
+          "share": {"value": "used_electric_cars_2022", "of": "used_cars_2022"},
+          "by_year": {"value": "used_electric_share", "then": {"as_owned": true}},
+          "sets": {"car": "electric"}
         },
         {
           "id": "fuel",
-          "name": {
-            "en": "petrol or diesel",
-            "fr": "essence ou gazole"
-          },
-          "sets": {
-            "car": "fuel"
-          }
+          "name": {"en": "petrol or diesel", "fr": "essence ou gazole"},
+          "sets": {"car": "fuel"}
         }
       ]
     }
   ],
   "owned": {
     "column": "car",
-    "count": {
-      "column": "cars"
-    },
+    "count": {"column": "cars"},
     "states": {
-      "electric": {
-        "share": {
-          "value": "electric_cars_2023",
-          "of": "cars_2023"
-        },
-        "in_the_data": "electric_cars_2019"
-      },
-      "fuel": {
-        "burns": [
-          "energy_transport_fuel",
-          "energy_transport_diesel"
-        ]
-      }
+      "electric": {"share": {"value": "electric_cars_2023", "of": "cars_2023"}, "in_the_data": "electric_cars_2019"},
+      "fuel": {"burns": ["energy_transport_fuel", "energy_transport_diesel"]}
     }
   },
   "shown": {
@@ -185,37 +93,16 @@
         "en": "Electric cars, among cars owned",
         "fr": "Voitures électriques, parmi les voitures des ménages"
       },
-      "who": {
-        "car": [
-          "electric"
-        ]
-      }
+      "who": {"car": ["electric"]}
     }
   },
   "values": [
     {
       "name": "cars_2023",
       "role": "owned",
-      "label": {
-        "en": "Cars owned by each tenth",
-        "fr": "Voitures possédées par chaque dixième"
-      },
-      "unit": {
-        "en": "cars, 1 January 2023",
-        "fr": "voitures, au 1er janvier 2023"
-      },
-      "value": [
-        1736710,
-        2112921,
-        2632229,
-        2977993,
-        3317962,
-        3602971,
-        3825203,
-        3956107,
-        4050558,
-        3988988
-      ],
+      "label": {"en": "Cars owned by each tenth", "fr": "Voitures possédées par chaque dixième"},
+      "unit": {"en": "cars, 1 January 2023", "fr": "voitures, au 1er janvier 2023"},
+      "value": [1736710, 2112921, 2632229, 2977993, 3317962, 3602971, 3825203, 3956107, 4050558, 3988988],
       "source": {
         "en": "SDES, cars on the road on 1 January 2023 by standard of living, sheet Moto_DNV, https://www.statistiques.developpement-durable.gouv.fr/media/7449/download?inline",
         "fr": "SDES, voitures en circulation au 1er janvier 2023 selon le niveau de vie, feuille Moto_DNV, https://www.statistiques.developpement-durable.gouv.fr/media/7449/download?inline"
@@ -224,26 +111,9 @@
     {
       "name": "electric_cars_2023",
       "role": "owned",
-      "label": {
-        "en": "Electric cars owned by each tenth",
-        "fr": "Voitures électriques possédées par chaque dixième"
-      },
-      "unit": {
-        "en": "cars, 1 January 2023",
-        "fr": "voitures, au 1er janvier 2023"
-      },
-      "value": [
-        10618,
-        10101,
-        14906,
-        19497,
-        25917,
-        34288,
-        44983,
-        56495,
-        75280,
-        110791
-      ],
+      "label": {"en": "Electric cars owned by each tenth", "fr": "Voitures électriques possédées par chaque dixième"},
+      "unit": {"en": "cars, 1 January 2023", "fr": "voitures, au 1er janvier 2023"},
+      "value": [10618, 10101, 14906, 19497, 25917, 34288, 44983, 56495, 75280, 110791],
       "source": {
         "en": "SDES, cars on the road on 1 January 2023 by standard of living, sheet Moto_DNV, https://www.statistiques.developpement-durable.gouv.fr/media/7449/download?inline",
         "fr": "SDES, voitures en circulation au 1er janvier 2023 selon le niveau de vie, feuille Moto_DNV, https://www.statistiques.developpement-durable.gouv.fr/media/7449/download?inline"
@@ -256,10 +126,7 @@
         "en": "Electric cars among cars owned by households",
         "fr": "Part des voitures électriques parmi les voitures des ménages"
       },
-      "unit": {
-        "en": "% of cars, 1 January 2019",
-        "fr": "% des voitures, au 1er janvier 2019"
-      },
+      "unit": {"en": "% of cars, 1 January 2019", "fr": "% des voitures, au 1er janvier 2019"},
       "value": 0.182,
       "source": {
         "en": "SDES, cars on the road 2011-2026, sheet Carburant détaillé, private owners, provisional, https://www.statistiques.developpement-durable.gouv.fr/media/9530/download?inline",
@@ -273,26 +140,9 @@
     {
       "name": "new_cars_2022",
       "role": "owned",
-      "label": {
-        "en": "New cars bought by each tenth",
-        "fr": "Voitures neuves achetées par chaque dixième"
-      },
-      "unit": {
-        "en": "cars in 2022",
-        "fr": "voitures en 2022"
-      },
-      "value": [
-        18081,
-        22381,
-        32469,
-        41803,
-        53009,
-        66148,
-        81471,
-        96834,
-        118382,
-        150396
-      ],
+      "label": {"en": "New cars bought by each tenth", "fr": "Voitures neuves achetées par chaque dixième"},
+      "unit": {"en": "cars in 2022", "fr": "voitures en 2022"},
+      "value": [18081, 22381, 32469, 41803, 53009, 66148, 81471, 96834, 118382, 150396],
       "source": {
         "en": "SDES, cars bought by households in 2022 by standard of living, https://www.statistiques.developpement-durable.gouv.fr/media/7271/download?inline, sheet Neuf_Moto_DNV",
         "fr": "SDES, voitures achetées par les ménages en 2022 selon le niveau de vie, https://www.statistiques.developpement-durable.gouv.fr/media/7271/download?inline, feuille Neuf_Moto_DNV"
@@ -305,26 +155,9 @@
     {
       "name": "used_cars_2022",
       "role": "owned",
-      "label": {
-        "en": "Used cars bought by each tenth",
-        "fr": "Voitures d'occasion achetées par chaque dixième"
-      },
-      "unit": {
-        "en": "cars in 2022",
-        "fr": "voitures en 2022"
-      },
-      "value": [
-        392978,
-        406133,
-        432601,
-        438073,
-        440354,
-        451561,
-        453326,
-        436494,
-        423225,
-        416104
-      ],
+      "label": {"en": "Used cars bought by each tenth", "fr": "Voitures d'occasion achetées par chaque dixième"},
+      "unit": {"en": "cars in 2022", "fr": "voitures en 2022"},
+      "value": [392978, 406133, 432601, 438073, 440354, 451561, 453326, 436494, 423225, 416104],
       "source": {
         "en": "SDES, cars bought by households in 2022 by standard of living, https://www.statistiques.developpement-durable.gouv.fr/media/7271/download?inline, sheet Occ_Moto_DNV",
         "fr": "SDES, voitures achetées par les ménages en 2022 selon le niveau de vie, https://www.statistiques.developpement-durable.gouv.fr/media/7271/download?inline, feuille Occ_Moto_DNV"
@@ -337,22 +170,8 @@
         "en": "New electric cars bought by each tenth",
         "fr": "Voitures électriques neuves achetées par chaque dixième"
       },
-      "unit": {
-        "en": "cars in 2022",
-        "fr": "voitures en 2022"
-      },
-      "value": [
-        2818,
-        3158,
-        4850,
-        6430,
-        8435,
-        11197,
-        14818,
-        17936,
-        23356,
-        32490
-      ],
+      "unit": {"en": "cars in 2022", "fr": "voitures en 2022"},
+      "value": [2818, 3158, 4850, 6430, 8435, 11197, 14818, 17936, 23356, 32490],
       "source": {
         "en": "SDES, cars bought by households in 2022 by standard of living, https://www.statistiques.developpement-durable.gouv.fr/media/7271/download?inline, sheet Neuf_Moto_DNV",
         "fr": "SDES, voitures achetées par les ménages en 2022 selon le niveau de vie, https://www.statistiques.developpement-durable.gouv.fr/media/7271/download?inline, feuille Neuf_Moto_DNV"
@@ -365,22 +184,8 @@
         "en": "Used electric cars bought by each tenth",
         "fr": "Voitures électriques d'occasion achetées par chaque dixième"
       },
-      "unit": {
-        "en": "cars in 2022",
-        "fr": "voitures en 2022"
-      },
-      "value": [
-        2353,
-        2230,
-        2840,
-        3348,
-        4214,
-        5290,
-        6534,
-        7695,
-        9374,
-        12535
-      ],
+      "unit": {"en": "cars in 2022", "fr": "voitures en 2022"},
+      "value": [2353, 2230, 2840, 3348, 4214, 5290, 6534, 7695, 9374, 12535],
       "source": {
         "en": "SDES, cars bought by households in 2022 by standard of living, https://www.statistiques.developpement-durable.gouv.fr/media/7271/download?inline, sheet Occ_Moto_DNV",
         "fr": "SDES, voitures achetées par les ménages en 2022 selon le niveau de vie, https://www.statistiques.developpement-durable.gouv.fr/media/7271/download?inline, feuille Occ_Moto_DNV"
@@ -393,17 +198,8 @@
         "en": "Electric cars among new cars bought by households",
         "fr": "Part des voitures électriques parmi les voitures neuves achetées par les ménages"
       },
-      "unit": {
-        "en": "% of purchases, by year",
-        "fr": "% des achats, par année"
-      },
-      "value": {
-        "2022": 18.3,
-        "2023": 22.23,
-        "2024": 22.2,
-        "2025": 20.79,
-        "2026": 33.65
-      },
+      "unit": {"en": "% of purchases, by year", "fr": "% des achats, par année"},
+      "value": {"2022": 18.3, "2023": 22.23, "2024": 22.2, "2025": 20.79, "2026": 33.65},
       "source": {
         "en": "SDES, registrations 2010-2025, https://www.statistiques.developpement-durable.gouv.fr/media/7226/download?inline, sheet type d'utilisateurs; 2026: SDES, registrations by month, January to November, all buyers, https://www.statistiques.developpement-durable.gouv.fr/media/9923/download?inline",
         "fr": "SDES, immatriculations de 2010 à 2025, https://www.statistiques.developpement-durable.gouv.fr/media/7226/download?inline, feuille type d'utilisateurs ; 2026 : SDES, immatriculations par mois, de janvier à novembre, tous acheteurs, https://www.statistiques.developpement-durable.gouv.fr/media/9923/download?inline"
@@ -420,16 +216,8 @@
         "en": "Electric cars among used cars bought by households",
         "fr": "Part des voitures électriques parmi les voitures d'occasion achetées par les ménages"
       },
-      "unit": {
-        "en": "% of purchases, by year",
-        "fr": "% des achats, par année"
-      },
-      "value": {
-        "2022": 1.21,
-        "2023": 1.48,
-        "2024": 2.21,
-        "2025": 2.85
-      },
+      "unit": {"en": "% of purchases, by year", "fr": "% des achats, par année"},
+      "value": {"2022": 1.21, "2023": 1.48, "2024": 2.21, "2025": 2.85},
       "source": {
         "en": "SDES, cars bought by households in 2022 by standard of living, https://www.statistiques.developpement-durable.gouv.fr/media/7271/download?inline for 2022; SDES, registrations 2010-2025, https://www.statistiques.developpement-durable.gouv.fr/media/7226/download?inline, sheet VP_energie, for the following years",
         "fr": "SDES, voitures achetées par les ménages en 2022 selon le niveau de vie, https://www.statistiques.developpement-durable.gouv.fr/media/7271/download?inline pour 2022 ; SDES, immatriculations de 2010 à 2025, https://www.statistiques.developpement-durable.gouv.fr/media/7226/download?inline, feuille VP_energie, pour les années suivantes"
@@ -446,10 +234,7 @@
         "en": "Price of a new electric car, before the aid",
         "fr": "Prix d'une voiture électrique neuve, avant l'aide"
       },
-      "unit": {
-        "en": "EUR",
-        "fr": "euros"
-      },
+      "unit": {"en": "EUR", "fr": "euros"},
       "value": 36150,
       "source": {
         "en": "SDES, State aid to buy an electric car in 2024: mean cost of the new electric cars aided, https://www.statistiques.developpement-durable.gouv.fr/media/9057/download?inline",
@@ -467,15 +252,9 @@
         "en": "Aid of the State for a new electric car",
         "fr": "Aide de l'État pour une voiture électrique neuve"
       },
-      "unit": {
-        "en": "EUR, by income",
-        "fr": "euros, selon le revenu"
-      },
+      "unit": {"en": "EUR, by income", "fr": "euros, selon le revenu"},
       "by": "aid_income",
-      "value": {
-        "under the ceiling": 0,
-        "above the ceiling": 0
-      },
+      "value": {"under the ceiling": 0, "above the ceiling": 0},
       "source": {
         "en": "None: the aid of energy suppliers replaced it on 1 July 2025, SDES, https://www.statistiques.developpement-durable.gouv.fr/media/9057/download?inline",
         "fr": "Aucune : celle des fournisseurs d'énergie l'a remplacée le 1er juillet 2025, SDES, https://www.statistiques.developpement-durable.gouv.fr/media/9057/download?inline"
@@ -492,10 +271,7 @@
         "en": "Energy certificates given for a new electric car, before the multiplier",
         "fr": "Certificats d'économies d'énergie donnés pour une voiture électrique neuve, avant le coefficient"
       },
-      "unit": {
-        "en": "MWh cumac",
-        "fr": "MWh cumac"
-      },
+      "unit": {"en": "MWh cumac", "fr": "MWh cumac"},
       "value": 49.1,
       "source": {
         "en": "Ministry, sheet TRA-EQ-117 version A83-6, from 1 June 2026, https://www.ecologie.gouv.fr/sites/default/files/documents/TRA-EQ-117%20vA83-6%20%C3%A0%20compter%20du%2001-06-2026.pdf",
@@ -505,14 +281,8 @@
     {
       "name": "certificate_multiplier",
       "role": "cost",
-      "label": {
-        "en": "Multiplier of the certificates",
-        "fr": "Coefficient qui multiplie les certificats"
-      },
-      "unit": {
-        "en": "times",
-        "fr": "fois"
-      },
+      "label": {"en": "Multiplier of the certificates", "fr": "Coefficient qui multiplie les certificats"},
+      "unit": {"en": "times", "fr": "fois"},
       "value": 9,
       "source": {
         "en": "Service-public.gouv.fr, F39188, checked on 20 November 2026, for cars ordered up to 31 August 2029, https://www.service-public.gouv.fr/particuliers/vosdroits/F34014",
@@ -530,15 +300,9 @@
         "en": "What energy suppliers pay for a certificate",
         "fr": "Ce que les fournisseurs d'énergie paient pour un certificat"
       },
-      "unit": {
-        "en": "EUR per MWh cumac, by income",
-        "fr": "euros par MWh cumac, selon le revenu"
-      },
+      "unit": {"en": "EUR per MWh cumac, by income", "fr": "euros par MWh cumac, selon le revenu"},
       "by": "aid_income",
-      "value": {
-        "under the ceiling": 13,
-        "above the ceiling": 8
-      },
+      "value": {"under the ceiling": 13, "above the ceiling": 8},
       "source": {
         "en": "Ministry, press release of 26 November 2025, https://www.ecologie.gouv.fr/presse/bonus-ecologique-gouvernement-poursuit-soutien-lachat-voitures-particulieres-100-electriques",
         "fr": "Ministère, communiqué du 26 novembre 2025, https://www.ecologie.gouv.fr/presse/bonus-ecologique-gouvernement-poursuit-soutien-lachat-voitures-particulieres-100-electriques"
@@ -551,10 +315,7 @@
     {
       "name": "aid_ceiling",
       "role": "cost",
-      "label": {
-        "en": "Highest income for the higher aid",
-        "fr": "Revenu maximal pour l'aide la plus élevée"
-      },
+      "label": {"en": "Highest income for the higher aid", "fr": "Revenu maximal pour l'aide la plus élevée"},
       "unit": {
         "en": "EUR of reference tax income by tax part",
         "fr": "euros de revenu fiscal de référence par part"
@@ -572,10 +333,7 @@
         "en": "Reference tax incomes that decide the aid, over those of the population",
         "fr": "Revenus fiscaux de référence qui décident de l'aide, rapportés à ceux de la population"
       },
-      "unit": {
-        "en": "ratio",
-        "fr": "rapport"
-      },
+      "unit": {"en": "ratio", "fr": "rapport"},
       "value": 1.036,
       "source": {
         "en": "Our calculation: the ceiling of today, 16,880 EUR, over the one of the State bonus from 2 December 2024, 16,300 EUR, SDES, sheet Annexe 1, https://www.statistiques.developpement-durable.gouv.fr/media/9058/download?inline",
@@ -593,10 +351,7 @@
         "en": "New electric cars that receive an aid",
         "fr": "Voitures électriques neuves qui reçoivent une aide"
       },
-      "unit": {
-        "en": "% of those bought by households",
-        "fr": "% de celles achetées par les ménages"
-      },
+      "unit": {"en": "% of those bought by households", "fr": "% de celles achetées par les ménages"},
       "value": 82.7,
       "source": {
         "en": "SDES, aid to buy a car in 2024: 169,508 cars aided out of 205,071, sheets Graphique 4 and Graphique 5, https://www.statistiques.developpement-durable.gouv.fr/media/9058/download?inline",
@@ -614,15 +369,9 @@
         "en": "Living in a flat, where it is harder to charge a car",
         "fr": "Habiter un appartement, où il est plus difficile de recharger une voiture"
       },
-      "unit": {
-        "en": "change in log-odds, by dwelling",
-        "fr": "variation du logit, par type de logement"
-      },
+      "unit": {"en": "change in log-odds, by dwelling", "fr": "variation du logit, par type de logement"},
       "by": "dwelling",
-      "value": {
-        "flat": -0.43,
-        "house": 0
-      },
+      "value": {"flat": -0.43, "house": 0},
       "source": {
         "en": "SDES, who bought an electric car in 2022, https://www.statistiques.developpement-durable.gouv.fr/media/7186/download?inline: buyers of a new car, at the same age, income, family and place",
         "fr": "SDES, qui a acheté une voiture électrique en 2022, https://www.statistiques.developpement-durable.gouv.fr/media/7186/download?inline : acheteurs de voitures neuves, à âge, revenu, famille et lieu égaux"
@@ -639,22 +388,8 @@
         "en": "How a cost of 1,000 euros changes the choice of a new car",
         "fr": "Effet d'un coût de 1 000 euros sur le choix d'une voiture neuve"
       },
-      "unit": {
-        "en": "change in log-odds",
-        "fr": "variation du logit"
-      },
-      "value": [
-        -0.045,
-        -0.077,
-        -0.079,
-        -0.081,
-        -0.078,
-        -0.063,
-        -0.055,
-        -0.045,
-        -0.034,
-        -0.0152
-      ],
+      "unit": {"en": "change in log-odds", "fr": "variation du logit"},
+      "value": [-0.045, -0.077, -0.079, -0.081, -0.078, -0.063, -0.055, -0.045, -0.034, -0.0152],
       "source": {
         "en": "Institut des politiques publiques, Perspectives budgétaires, June 2026, chapter 4, table A4.1, https://www.ipp.eu/wp-content/uploads/2026/06/chapitre_Bonus_malus_eco.pdf",
         "fr": "Institut des politiques publiques, Perspectives budgétaires, juin 2026, chapitre 4, tableau A4.1, https://www.ipp.eu/wp-content/uploads/2026/06/chapitre_Bonus_malus_eco.pdf"
@@ -671,10 +406,7 @@
         "en": "Weight buyers give to future fuel costs, against the price of the car",
         "fr": "Poids que les acheteurs donnent aux dépenses futures de carburant, par rapport au prix de la voiture"
       },
-      "unit": {
-        "en": "euro per euro",
-        "fr": "euro pour un euro"
-      },
+      "unit": {"en": "euro per euro", "fr": "euro pour un euro"},
       "value": 0.91,
       "source": {
         "en": "Grigolon, Reynaert and Verboven, American Economic Journal: Economic Policy, 2018, online appendix, table B.4 (RC Logit II)",
@@ -688,10 +420,7 @@
         "en": "Interest rate applied to future fuel costs",
         "fr": "Taux d'intérêt appliqué aux dépenses futures de carburant"
       },
-      "unit": {
-        "en": "% a year",
-        "fr": "% par an"
-      },
+      "unit": {"en": "% a year", "fr": "% par an"},
       "value": 6,
       "source": {
         "en": "Grigolon, Reynaert and Verboven, American Economic Journal: Economic Policy, 2018, online appendix, table B.4 (RC Logit II). It goes with the weight above",
@@ -705,10 +434,7 @@
         "en": "Years of fuel costs that count",
         "fr": "Nombre d'années de dépenses de carburant prises en compte"
       },
-      "unit": {
-        "en": "years",
-        "fr": "ans"
-      },
+      "unit": {"en": "years", "fr": "ans"},
       "value": 15,
       "source": {
         "en": "Grigolon, Reynaert and Verboven, American Economic Journal: Economic Policy, 2018, online appendix, table B.4 (RC Logit II). It goes with the weight above",
@@ -718,26 +444,9 @@
     {
       "name": "km_per_car",
       "role": "tax",
-      "label": {
-        "en": "Distance driven by a car in a year",
-        "fr": "Distance parcourue par une voiture en un an"
-      },
-      "unit": {
-        "en": "km",
-        "fr": "km"
-      },
-      "value": [
-        9714,
-        10266,
-        11122,
-        11003,
-        11450,
-        10908,
-        11577,
-        11793,
-        11489,
-        11732
-      ],
+      "label": {"en": "Distance driven by a car in a year", "fr": "Distance parcourue par une voiture en un an"},
+      "unit": {"en": "km", "fr": "km"},
+      "value": [9714, 10266, 11122, 11003, 11450, 10908, 11577, 11793, 11489, 11732],
       "source": {
         "en": "SDES and INSEE, mobility survey 2018-2019, table 4.2, https://www.statistiques.developpement-durable.gouv.fr/media/5038/download?inline",
         "fr": "SDES et INSEE, enquête mobilité 2018-2019, tableau 4.2, https://www.statistiques.developpement-durable.gouv.fr/media/5038/download?inline"
@@ -754,10 +463,7 @@
         "en": "Petrol burnt by the average new car that is not electric",
         "fr": "Essence consommée par la voiture neuve moyenne, hors voitures électriques"
       },
-      "unit": {
-        "en": "litres per 100 km",
-        "fr": "litres aux 100 km"
-      },
+      "unit": {"en": "litres per 100 km", "fr": "litres aux 100 km"},
       "value": 5.47,
       "source": {
         "en": "Consumption by engine: SDES, Bilan annuel des transports en 2025, table 7.3-b, year 2022, https://www.statistiques.developpement-durable.gouv.fr/media/9879/download?inline. Engines of the new cars of 2022: SDES, cars bought by households in 2022 by standard of living, https://www.statistiques.developpement-durable.gouv.fr/media/7271/download?inline",
@@ -775,15 +481,9 @@
         "en": "Diesel burnt by the average new car that is not electric",
         "fr": "Gazole consommé par la voiture neuve moyenne, hors voitures électriques"
       },
-      "unit": {
-        "en": "litres per 100 km",
-        "fr": "litres aux 100 km"
-      },
+      "unit": {"en": "litres per 100 km", "fr": "litres aux 100 km"},
       "value": 0.62,
-      "source": {
-        "en": "Same sources as petrol",
-        "fr": "Mêmes sources que pour l'essence"
-      }
+      "source": {"en": "Same sources as petrol", "fr": "Mêmes sources que pour l'essence"}
     },
     {
       "name": "new_electric_share_2035",
@@ -792,10 +492,7 @@
         "en": "Electric cars among new cars in 2035, without a change of policy",
         "fr": "Part des voitures électriques parmi les voitures neuves en 2035, sans changement de politique"
       },
-      "unit": {
-        "en": "% of purchases",
-        "fr": "% des achats"
-      },
+      "unit": {"en": "% of purchases", "fr": "% des achats"},
       "value": 33.65,
       "source": {
         "en": "January to November 2026: SDES, registrations by month, all buyers, https://www.statistiques.developpement-durable.gouv.fr/media/9923/download?inline",
@@ -818,9 +515,7 @@
         "en": "Malgouyres, Mayer and Nolden, The Trade-Off Between Decarbonization and Reshoring, preliminary draft, October 2026, table C.3.1, https://events.bse.eu/live/files/6489-t-mayerpdf, lower bound at 95%",
         "fr": "Malgouyres, Mayer et Nolden, The Trade-Off Between Decarbonization and Reshoring, version préliminaire, octobre 2026, tableau C.3.1, https://events.bse.eu/live/files/6489-t-mayerpdf, borne basse à 95 %"
       },
-      "set": {
-        "car_sensitivity": -0.0183
-      }
+      "set": {"car_sensitivity": -0.0183}
     },
     {
       "name": "car_buyers_same",
@@ -832,9 +527,7 @@
         "en": "Malgouyres, Mayer and Nolden, The Trade-Off Between Decarbonization and Reshoring, preliminary draft, October 2026, table C.3.1, https://events.bse.eu/live/files/6489-t-mayerpdf",
         "fr": "Malgouyres, Mayer et Nolden, The Trade-Off Between Decarbonization and Reshoring, version préliminaire, octobre 2026, tableau C.3.1, https://events.bse.eu/live/files/6489-t-mayerpdf"
       },
-      "set": {
-        "car_sensitivity": -0.0367
-      }
+      "set": {"car_sensitivity": -0.0367}
     },
     {
       "name": "car_buyers_high",
@@ -846,9 +539,7 @@
         "en": "Malgouyres, Mayer and Nolden, The Trade-Off Between Decarbonization and Reshoring, preliminary draft, October 2026, table C.3.1, https://events.bse.eu/live/files/6489-t-mayerpdf, upper bound at 95%",
         "fr": "Malgouyres, Mayer et Nolden, The Trade-Off Between Decarbonization and Reshoring, version préliminaire, octobre 2026, tableau C.3.1, https://events.bse.eu/live/files/6489-t-mayerpdf, borne haute à 95 %"
       },
-      "set": {
-        "car_sensitivity": -0.0569
-      }
+      "set": {"car_sensitivity": -0.0569}
     },
     {
       "name": "electric_cars_slow",
@@ -860,9 +551,7 @@
         "en": "SDES, registrations 2010-2025, https://www.statistiques.developpement-durable.gouv.fr/media/7226/download?inline",
         "fr": "SDES, immatriculations de 2010 à 2025, https://www.statistiques.developpement-durable.gouv.fr/media/7226/download?inline"
       },
-      "set": {
-        "new_electric_share_2035": 20.79
-      }
+      "set": {"new_electric_share_2035": 20.79}
     },
     {
       "name": "electric_cars_fast",
@@ -874,9 +563,7 @@
         "en": "Regulation (EU) 2023/851, before its revision",
         "fr": "Règlement (UE) 2023/851, avant sa révision"
       },
-      "set": {
-        "new_electric_share_2035": 100
-      }
+      "set": {"new_electric_share_2035": 100}
     },
     {
       "name": "used_electric_cars_more",
@@ -888,14 +575,7 @@
         "en": "SDES, registrations 2010-2025, https://www.statistiques.developpement-durable.gouv.fr/media/7226/download?inline, sheet VP_energie",
         "fr": "SDES, immatriculations de 2010 à 2025, https://www.statistiques.developpement-durable.gouv.fr/media/7226/download?inline, feuille VP_energie"
       },
-      "set": {
-        "used_electric_share": {
-          "2022": 1.21,
-          "2023": 1.7,
-          "2024": 2.55,
-          "2025": 3.29
-        }
-      }
+      "set": {"used_electric_share": {"2022": 1.21, "2023": 1.7, "2024": 2.55, "2025": 3.29}}
     },
     {
       "name": "aid_european_cars",
@@ -907,9 +587,7 @@
         "en": "Service-public.gouv.fr, F39188, checked on 20 November 2026, for cars ordered up to 31 August 2029, https://www.service-public.gouv.fr/particuliers/vosdroits/F34014",
         "fr": "Service-public.gouv.fr, F39188, vérifié le 20 novembre 2026, pour les voitures commandées jusqu'au 31 août 2029, https://www.service-public.gouv.fr/particuliers/vosdroits/F34014"
       },
-      "set": {
-        "certificate_multiplier": 12
-      }
+      "set": {"certificate_multiplier": 12}
     },
     {
       "name": "aid_partly_paid",
@@ -921,12 +599,7 @@
         "en": "Ministry, letter on certificates, November 2026, page 8, https://www.ecologie.gouv.fr/sites/default/files/documents/2026-11%20lettre%20d%27infos%20CEE%20vf.pdf: our calculation",
         "fr": "Ministère, lettre d'information CEE, novembre 2026, page 8, https://www.ecologie.gouv.fr/sites/default/files/documents/2026-11%20lettre%20d%27infos%20CEE%20vf.pdf : notre calcul"
       },
-      "set": {
-        "certificate_price": {
-          "under the ceiling": 9.1,
-          "above the ceiling": 5.6
-        }
-      }
+      "set": {"certificate_price": {"under the ceiling": 9.1, "above the ceiling": 5.6}}
     },
     {
       "name": "aid_every_car",
@@ -938,9 +611,7 @@
         "en": "Assumption: no open file gives this value",
         "fr": "Hypothèse : aucun fichier ouvert ne donne cette valeur"
       },
-      "set": {
-        "aided_cars": 100
-      }
+      "set": {"aided_cars": 100}
     },
     {
       "name": "aid_lower_incomes",
@@ -952,9 +623,7 @@
         "en": "Assumption: no open file gives this value",
         "fr": "Hypothèse : aucun fichier ouvert ne donne cette valeur"
       },
-      "set": {
-        "income_ratio": 0.978
-      }
+      "set": {"income_ratio": 0.978}
     },
     {
       "name": "aid_higher_incomes",
@@ -966,9 +635,7 @@
         "en": "Assumption: no open file gives this value",
         "fr": "Hypothèse : aucun fichier ouvert ne donne cette valeur"
       },
-      "set": {
-        "income_ratio": 1.094
-      }
+      "set": {"income_ratio": 1.094}
     },
     {
       "name": "flats_as_houses",
@@ -980,12 +647,7 @@
         "en": "Assumption: no open file gives this value",
         "fr": "Hypothèse : aucun fichier ouvert ne donne cette valeur"
       },
-      "set": {
-        "flat_effect": {
-          "flat": 0,
-          "house": 0
-        }
-      }
+      "set": {"flat_effect": {"flat": 0, "house": 0}}
     }
   ],
   "assumptions": [
@@ -1011,13 +673,7 @@
     }
   ],
   "words": {
-    "under the ceiling": {
-      "en": "income under the ceiling",
-      "fr": "revenu sous le plafond"
-    },
-    "above the ceiling": {
-      "en": "income above the ceiling",
-      "fr": "revenu au-dessus du plafond"
-    }
+    "under the ceiling": {"en": "income under the ceiling", "fr": "revenu sous le plafond"},
+    "above the ceiling": {"en": "income above the ceiling", "fr": "revenu au-dessus du plafond"}
   }
 }

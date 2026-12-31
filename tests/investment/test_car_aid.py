@@ -93,3 +93,30 @@ def test_a_flat_is_a_barrier_that_a_policy_can_remove(car: Decision, households:
 
 def test_the_income_of_the_population_is_brought_to_the_year_of_the_ceiling(car: Decision) -> None:
     assert _value(car, "income_ratio") == pytest.approx(_CEILING / _OLD_CEILING, abs=0.001)
+
+
+def _paid(run: InvestmentRun, payer: str) -> dict[str, Any]:
+    """Return what one payer adds in 2026, for the car."""
+    rows = run.entry["value"]["aid"]
+    return next(row for row in rows if (row["decision"], row["paid_by"]) == ("car", payer))
+
+
+def test_the_state_pays_its_aid_and_energy_suppliers_theirs(car: Decision, households: pa.Table) -> None:
+    """3,000 EUR of the State for everyone: it pays that, and suppliers pay for the cars it adds."""
+    run = _run(car, households, {"state_aid": {_UNDER: 3000, _ABOVE: 3000}})
+    everyone = _electric(run)[0]
+    aided = everyone["weight"] * _value(car, "aided_cars") / 100
+    state, suppliers = _paid(run, "state"), _paid(run, "energy_suppliers")
+
+    assert state["cost"][0] == pytest.approx(aided * everyone["after"] * 3000, rel=1e-6)
+    assert state["windfall"][0] == pytest.approx(aided * everyone["before"] * 3000, rel=1e-6)
+    more = aided * everyone["effect"]
+    assert more * 3535 < suppliers["cost"][0] < more * 5745
+    assert suppliers["windfall"][0] == 0
+
+
+def test_what_energy_suppliers_pay_is_not_public_money(car: Decision, households: pa.Table) -> None:
+    run = _run(car, households, {"certificate_price": {_UNDER: 0, _ABOVE: 0}})
+    assert _paid(run, "state")["cost"] == [0, 0, 0]
+    lost, _, _ = _paid(run, "energy_suppliers")["cost"]
+    assert -1000e6 < lost < -600e6
