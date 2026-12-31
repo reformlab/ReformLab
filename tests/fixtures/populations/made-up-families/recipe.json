@@ -10,7 +10,7 @@
   },
   "output": {
     "file": "data.csv",
-    "sha256": "e095fb0c6ed9d440cc67cd84cc21fbf7131dd2564c3d94789916bfa1531eb6b5",
+    "sha256": "38c1959b0133a98fed839037144b7f8bc96bb45a36b28c6748888a5085d1c73e",
     "rows": 6,
     "households": 6000,
     "unit": "family"

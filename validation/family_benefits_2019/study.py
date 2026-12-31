@@ -19,7 +19,8 @@ What was decided before the first calculation:
   one child for the allocations familiales, which need two;
 - the parent whose age counts is parent 1.
 
-The families are those of ``fr-families-2019``, which is not in the repository.
+The families are those of ``fr-families-2019``, which is not in the repository. ``result.md`` gives the
+published figures and our gap to each, in % or in points, never an amount or a count of this table.
 
     uv run python validation/family_benefits_2019/study.py    # no download, about 3 minutes, 1.5 GB
 """
@@ -175,7 +176,8 @@ def obtained(table: pa.Table, months: Mapping[str, np.ndarray] | None = None) ->
             "reduced amount": supplement < 172,
         },
         "ars": {"full amount": full, "reduced amount": ~full},
-        "ab": {"full amount": baby > 100, "half amount": baby < 100},
+        "ab": {"full amount": baby > 100 * _born_together(table),
+               "half amount": baby < 100 * _born_together(table)},
     }  # fmt: skip
     figures = {}
     for benefit, of_month in amounts.items():
@@ -187,6 +189,18 @@ def obtained(table: pa.Table, months: Mapping[str, np.ndarray] | None = None) ->
             for name, count in counts.items():
                 figures[benefit, name] = 100 * count / sum(counts.values())
     return figures
+
+
+def _born_together(table: pa.Table) -> np.ndarray:
+    """Give how many children under 3 have the same birth in December: each of them has an allowance."""
+    years, months = (
+        np.stack([np.asarray(table[f"{name}_{child}"]) for child in range(1, 7)]) for name in ("born", "month")
+    )
+    births = 12 * years + months
+    young = (births < 12 * 2019 + 12) & (births > 12 * 2016 + 12)
+    same = np.stack([((births == birth) & young).sum(axis=0) for birth in births])
+    most: np.ndarray = np.where(young, same, 1).max(axis=0)
+    return most
 
 
 def _whole_amounts() -> Iterator[float]:
@@ -221,62 +235,42 @@ def in_december(table: pa.Table, months: Mapping[str, np.ndarray]) -> Iterator[t
     yield "fewer than 2 dependent children", float(paid[children < 2].sum()), sum(theirs.values())
 
 
-def two_reforms(table: pa.Table) -> Iterator[tuple[str, float, float]]:
-    """Give what two reforms add to their benefit, in %: ours, then with the published figures.
+def four_reforms(table: pa.Table) -> Iterator[tuple[str, float, float, float]]:
+    """Give what four reforms add to their benefit, in %: ours, then with the published figures.
 
     The CNAF gives the money by ceiling for the first benefit, and the families by amount for the second one:
-    enough to compute both by hand. It says if a change in % can be trusted when the totals cannot.
+    enough to compute these four by hand, in December. Last comes the gap in euros, in %, when both changes
+    apply to the spending of the year.
     """
     with PUBLISHED.open(encoding="utf-8") as file:
         rows = [row for row in csv.DictReader(file) if row["date"] == "2019-12"]
     money = {row["group"]: float(row["eur_million"]) for row in rows if row["file"] == "af_s_tx_dep"}
     half, quarter = money["Tranche 2"], money["Tranche 3"] + money["Tranche 3 pour ressources inconnues"]
-    whole = 100 * (half + 3 * quarter) / sum(money.values())
-    higher = next(row for row in rows if row["group"] == "CF avec majoration du montant")
     supplement = sum(float(row["eur_million"]) for row in rows
                      if (row["benefit"], row["file"]) == ("cf", "s_sitfam_d_dep"))  # fmt: skip
-    raised = 10 * float(higher["families_thousand"]) / 1e3 * 0.6248 * 413.16 / supplement
-    adapter, weights = create_adapter(), household_weights(table)
+
+    def raised(group: str, share: float) -> float:
+        (families,) = (float(row["families_thousand"]) for row in rows if row["group"] == group)
+        return 10 * families / 1e3 * share * 413.16 / supplement
+
+    adapter, weights, spent = create_adapter(), household_weights(table), published()
     law = adapter.family_benefits(table)
-    for name, benefit, changes, published in (
-        ("first benefit in full at every income", 0, {"allowance_over_1": 1, "allowance_over_2": 1}, whole),
-        ("10% more for the higher amount of the second", 1, {"supplement_high": 1.1 * 0.6248}, raised),
-    ):
-        column = BENEFITS[benefit].column
+    for name, key, changes, theirs in (
+        ("first benefit in full at every income", "af", {"allowance_over_1": 1, "allowance_over_2": 1},
+         100 * (half + 3 * quarter) / sum(money.values())),
+        ("three quarters of it between the ceilings", "af", {"allowance_over_1": 0.75},
+         100 * half / 2 / sum(money.values())),
+        ("10% more for the higher amount of the second", "cf", {"supplement_high": 1.1 * 0.6248},
+         raised("CF avec majoration du montant", 0.6248)),
+        ("10% more for its other amount", "cf", {"supplement": 1.1 * 0.4165},
+         raised("CF sans majoration du montant", 0.4165)),
+    ):  # fmt: skip
+        column = BENEFITS[[*TOTALS].index(key)].column
         after = adapter.family_benefits(table, FamilyBenefitsParameters(changes=changes))
-        ours = np.asarray(after[column]) @ weights / (np.asarray(law[column]) @ weights) - 1
-        yield name, 100 * float(ours), published
-
-
-def known_errors(table: pa.Table, months: Mapping[str, np.ndarray]) -> dict[str, float]:
-    """Measure what OpenFisca pays otherwise than the law: too much for a baby, not enough for twins."""
-    weights = household_weights(table)
-    base = np.array([411.92] * 3 + [413.16] * 9)[:, None]
-    # For a child born before April 2018, the official amount is 185.54 EUR
-    given, baby = 0.4595 * base, months["paje_base"]
-    whole, half = np.abs(baby - given) < 0.02, np.abs(baby - given / 2) < 0.02
-    excess = np.where(whole, given - 185.54, 0) + np.where(half, (given - 185.54) / 2, 0)
-    # Years of age as the law counts them, from the month after the birthday: born on the 15th
-    born = np.stack([np.asarray(table[f"born_{child}"]) for child in range(1, 7)])
-    month = np.stack([np.asarray(table[f"month_{child}"]) for child in range(1, 7)])
-    lost_right = np.stack([np.asarray(table[f"child_work_{child}"]) for child in range(1, 7)]) == 2
-    lost, families = 0.0, 0.0
-    for rank, monthly_base in enumerate(base[:, 0]):
-        old = (2019 - born) * 12 + rank + 1 - month - 1  # full months on the 1st of the month
-        ages = np.where((born > 0) & ~lost_right & (old >= 0), old // 12, -1)
-        counted = (ages >= 0) & (ages < 20)
-        two = (counted.sum(axis=0) == 2) & (months["af_nbenf"][rank].round() == 2)
-        oldest = np.where(counted, ages, -1).max(axis=0)
-        twins = two & (oldest >= 14) & (np.where(counted, ages, 99).min(axis=0) == oldest)
-        twins &= (months["af"][rank] > 0) & (months["af_majoration"][rank] <= 0)
-        lost += float((weights * twins) @ months["af_taux_modulation"][rank]) * 0.16 * monthly_base
-        families = float(weights[twins].sum())
-    return {
-        "baby_families_december": float(weights[whole[-1] | half[-1]].sum()),
-        "baby_million_eur": float((excess @ weights).sum() / 1e6),
-        "twins_families_december": families,
-        "twins_million_eur": float(lost / 1e6),
-    }
+        before, more = (float(np.asarray(one[column]) @ weights) for one in (law, after))
+        added = more - before
+        in_euros = added / 1e6 / (theirs / 100 * spent[key, "spending"].published) - 1
+        yield name, 100 * added / before, theirs, 100 * in_euros
 
 
 def read_families() -> pa.Table:
@@ -289,7 +283,7 @@ def read_families() -> pa.Table:
 
 
 def main() -> None:
-    from report import Figure, write
+    from report import Gap, write
 
     table = read_families()
     months = by_month(table)
@@ -306,20 +300,23 @@ def main() -> None:
     }
     figures = []
     for key, line in expected.items():
-        gap, share = central[key] - line.published, line.unit.startswith("%")
-        within = abs(gap) <= line.tolerance
-        said = f"{gap:+.1f} points" if share else f"{gap / line.published:+.1%}"
+        share = line.unit.startswith("%")
+
+        def said(ours: float, line: Line = line, share: bool = share) -> str:
+            gap = ours - line.published
+            return f"{gap:+.1f} points" if share else f"{gap / line.published:+.1%}"
+
+        within = abs(central[key] - line.published) <= line.tolerance
         allowed = f"{line.tolerance:.0f} points" if share else f"{line.tolerance / line.published:.0%}"
         ends = sorted((other[key], name) for name, other in every.items())
         (low, with_low), (high, with_high) = ends[0], ends[-1]
         figures.append(
-            Figure(
+            Gap(
                 f"{NAMES[line.benefit]}: {line.group}, {line.unit}",
                 line.published,
-                central[key],
-                1,
-                f"CNAF; {said}, {'within' if within else '**out of**'} the tolerance of {allowed}; "
-                f"range {low:.1f} ({with_low}) to {high:.1f} ({with_high})",
+                said(central[key]),
+                f"CNAF; {'within' if within else '**out of**'} the tolerance of {allowed}; "
+                f"range {said(low)} ({with_low}) to {said(high)} ({with_high})",
             )
         )
     write(
@@ -337,10 +334,9 @@ def main() -> None:
     print("\nAllocations familiales in December, thousand families: ours, then the CNAF")
     for group, ours, theirs in in_december(table, months):
         print(f"{group}: {ours:.1f}, {theirs:.1f}")
-    print("\nWhat two reforms add to their benefit, in %: ours, then with the published figures")
-    for reform, ours, theirs in two_reforms(table):
-        print(f"{reform}: {ours:.2f}, {theirs:.2f}")
-    print(known_errors(table, months))
+    print("\nWhat a reform adds to its benefit, in %: ours, with the published figures, and the gap in euros")
+    for reform, ours, theirs, in_euros in four_reforms(table):
+        print(f"{reform}: {ours:.2f}, {theirs:.2f}, {in_euros:+.0f}%")
 
 
 if __name__ == "__main__":

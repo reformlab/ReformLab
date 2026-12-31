@@ -132,10 +132,9 @@ export interface EffectsResponse {
       /** What a move of a ceiling is worth on this population. Null when the policies move none. */
       precision: Text | null;
     } | null;
-    /** What each benefit costs in a year with the law and with the reform, in EUR, and what is known to be wrong. */
+    /** What each benefit costs in a year with the law and with the reform, in EUR. */
     family_benefits: {
       benefits: { name: Text; by_law: number; with_policy: number }[];
-      known_errors: Text;
       /** What this population gives instead of the published figures, in a few words. It replaces `failed_checks`. */
       gap: Text | null;
       failed_checks: RecipeCheck[];

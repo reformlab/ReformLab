@@ -56,7 +56,6 @@ export function RunBenefits({ about }: { about: NonNullable<EffectsResponse["met
       </table>
       <p className="text-xs text-amber-800">{about.gap ? say(about.gap) : t.benefits.notVerified}</p>
       <KnownErrors title={t.benefits.knownErrors} checks={about.failed_checks} />
-      <p className="text-xs text-slate-700">{say(about.known_errors)}</p>
     </>
   );
 }

@@ -47,15 +47,14 @@ it("a user changes two benefits and reads what it costs, who gains, and what eac
   expect(sentTo("POST /api/runs")).toEqual([benefitsRun]);
 
   const said = screen.getByRole("main");
-  expect(said).toHaveTextContent("Cost to the State€1.5 Mfrom €450,000 to €1.5 M");
+  expect(said).toHaveTextContent("Cost to the State€620,000from €450,000 to €620,000");
   expect(said).toHaveTextContent("Families that gain4,000+€396 a year on average");
-  expect(said).toHaveTextContent("Families that lose1,000-€70 a year on average");
+  expect(said).toHaveTextContent("Families that lose2,000-€482 a year on average");
   expect(said).toHaveTextContent("Not verified: ReformLab has no official costing");
   const paid = within(screen.getByRole("table", { name: "What each benefit costs in a year" }));
   expect(paid.getByRole("row", { name: /^Allocations familiales/ })).toHaveTextContent("€13 M€14 M+€1.8 M (+14.2%)");
-  expect(paid.getByRole("row", { name: /^Complément familial/ })).toHaveTextContent("€2.1 M€2.1 M€0");
+  expect(paid.getByRole("row", { name: /^Complément familial/ })).toHaveTextContent("€2.3 M€2.3 M€0");
   expect(said).toHaveTextContent("compare the amounts before the reform with those that the CNAF publishes");
-  expect(said).toHaveTextContent("For two children of the same age, 14 or over");
   expect(within(screen.getByLabelText("By")).getAllByRole("option").map((option) => option.textContent))
     .toEqual(["Tenth of families", "Number of children under 21", "Kind of family"]);
 });

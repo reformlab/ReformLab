@@ -10,7 +10,6 @@ from typing import Any
 import pytest
 
 from reformlab.computation.openfisca_api_adapter import OpenFiscaApiAdapter
-from reformlab.computation.tax_households import with_changes
 
 pytestmark = pytest.mark.integration
 
@@ -68,6 +67,7 @@ def test_the_family_supplement_wants_every_child_to_be_three(france: Any) -> Non
     assert supplement == pytest.approx(0.6248 * _BASE, abs=0.01)
     assert _of(france, "cf", [*three, "2027-03-15"]) == supplement  # a child expected takes nothing away
     assert _of(france, "cf", [*three, "2024-06-15"]) == 0
-    rate = "prestations_sociales.prestations_familiales.petite_enfance.paje.paje_cm.montant"
-    ended = with_changes(france, {f"{rate}.allocation_base_taux_plein.apres_2018.taux": 0}, 2026, 2026)
+    ended = france.clone()
+    amount = ended.parameters.prestations_sociales.prestations_familiales.petite_enfance.paje.paje_cm.montant
+    amount.allocation_base_taux_plein.apres_2018.taux.update(start="2026-01-01", value=0)
     assert _of(ended, "paje_base", [*three, "2024-06-15"]) == _of(ended, "cf", [*three, "2024-06-15"]) == 0

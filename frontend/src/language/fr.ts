@@ -761,7 +761,7 @@ export const fr: Texts = {
     byLaw: "Avant la réforme",
     withReform: "Avec la réforme",
     change: "Variation",
-    notVerified: "Les montants de la loi sont vérifiés famille par famille, pas les totaux. Avant de conclure, comparez les montants d'avant la réforme à ceux que publie la CNAF.",
+    notVerified: "Les montants sont vérifiés sur des familles calculées à la main d'après la loi, pas les totaux. Avant de conclure, comparez les montants d'avant la réforme à ceux que publie la CNAF.",
     knownErrors: "Erreurs connues sur les prestations familiales, expliquées à l'étape 2, sous « Sources et vérifications » :",
   },
 

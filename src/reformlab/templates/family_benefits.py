@@ -54,7 +54,8 @@ BENEFITS = (
     ),
 )
 
-_ALL = Text("Base of all the amounts", "Base de tous les montants")
+# But for a child born before April 2018, whose allocation de base does not follow it
+_ALL = Text("Base of the amounts", "Base des montants")
 _ALLOWANCES = Text(
     "Allocations familiales, for two children or more", "Allocations familiales, dès deux enfants"
 )

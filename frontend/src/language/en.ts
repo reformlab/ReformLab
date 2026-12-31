@@ -801,7 +801,7 @@ export const en = {
     byLaw: "Before the reform",
     withReform: "With the reform",
     change: "Change",
-    notVerified: "The amounts of the law are checked family by family, not the totals. Before you conclude, compare the amounts before the reform with those that the CNAF publishes.",
+    notVerified: "The amounts are checked on families computed by hand from the law, not the totals. Before you conclude, compare the amounts before the reform with those that the CNAF publishes.",
     knownErrors: "Known errors on family benefits, explained in step 2 under Sources and checks:",
   },
 

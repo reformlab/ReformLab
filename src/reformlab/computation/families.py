@@ -30,15 +30,15 @@ FAMILY = Text(
     "pas d'enfant ne sont pas comptés, et un dixième est un dixième de ces familles, classées selon le "
     "revenu déclaré de 2017 divisé par leurs unités de consommation.",
 )
-KNOWN_ERRORS = Text(
-    "OpenFisca differs from the law in two cases. For a child born before April 2018, it pays 189.85 EUR a "
-    "month of allocation de base instead of 185.54, or half of both, and raises it with the monthly base, "
-    "which the law does not. For two children of the same age, 14 or over, it does not pay the 66.11 EUR a "
-    "month that one of them seems to give (French social security code, L. 521-3).",
-    "OpenFisca s'écarte de la loi dans deux cas. Pour un enfant né avant avril 2018, il verse 189,85 € par "
-    "mois d'allocation de base au lieu de 185,54 €, ou la moitié des deux, et l'augmente avec la base "
-    "mensuelle, ce que la loi ne fait pas. Pour deux enfants du même âge, de 14 ans ou plus, il ne verse pas "
-    "les 66,11 € par mois que l'un des deux semble donner (code de la sécurité sociale, L. 521-3).",
+CORRECTED = Text(
+    "The amounts come from OpenFisca-France, corrected where it leaves the law of 2019: the months in which "
+    "a right starts and ends, children born together, two children of the same age from 14 on, children born "
+    "before April 2018, a child of 20 near a ceiling, a job before 16, and the age for the allocation de "
+    "rentrée scolaire.",
+    "Les montants viennent d'OpenFisca-France, corrigé là où il s'écarte de la loi de 2019 : les mois où un "
+    "droit commence et finit, les enfants nés ensemble, deux enfants du même âge à partir de 14 ans, les "
+    "enfants nés avant avril 2018, un enfant de 20 ans près d'un plafond, un emploi avant 16 ans, et l'âge "
+    "pour l'allocation de rentrée scolaire.",
 )
 CLAIMED = Text(
     "Every family that has the right to a benefit receives it here. How many do not ask for it is not known.",
@@ -112,12 +112,12 @@ def assumptions(reform: LawReform) -> dict[str, Any]:
             "Rien d'autre ne change. Or le RSA et la prime d'activité comptent une partie de ces prestations "
             "comme un revenu : une famille qui les reçoit perdrait une partie de son gain, ou de sa perte.",
         ),
-        "family_benefits.known_errors": KNOWN_ERRORS,
+        "family_benefits.corrected": CORRECTED,
         "family_benefits.verified": Text(
-            "The amounts of the law are checked family by family. The totals are only as good as the "
-            "population.",
-            "Les montants de la loi sont vérifiés famille par famille. Les totaux valent ce que vaut la "
-            "population.",
+            "Families computed by hand from the law have the same amounts here, to 0.1 EUR. The totals are "
+            "only as good as the population.",
+            "Des familles calculées à la main d'après la loi ont ici les mêmes montants, à 0,1 € près. Les "
+            "totaux valent ce que vaut la population.",
         ),
         "family_benefits.behaviour": Text(
             "Nobody works more or less, or has another child, because of the reform.",
@@ -140,8 +140,9 @@ def as_openfisca_reads_it(families: pa.Table, year: int) -> PopulationData:
       Article R. 513-1 of the French code of social security names her when the couple does not choose.
     - A child whose job is paid too much, ``child_work`` 2, gives no right during the whole year. No other job
       changes anything, and no child has an income.
-    - A child is born on the 15th. The rights then start the month after the birth, as in the law, and end
-      with the month of the 20th birthday, one month too late.
+    - A child is born on the 15th. Only the month decides of a right (``openfisca_corrections.py``), but for
+      one: a child born in September 2001 is 18 on 15 September 2019, and gives no allocation de rentrée
+      scolaire. By law, those born later in the month still do.
     - A parent is born on 1 July, in the middle of the 5 years that ``age_1`` and ``age_2`` stand for.
     """
     parents = np.array(families["family_type"].to_pylist())

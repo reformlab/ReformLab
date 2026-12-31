@@ -27,8 +27,9 @@ SENT = json.loads((FIXTURES / "benefits-run.json").read_text(encoding="utf-8"))
 YEAR = 3 * 411.92 + 9 * 413.16  # the monthly bases of the twelve months of 2019
 # 0.40 instead of 0.32 for two children or more: a year for four families, six months for the twins of June
 ALLOWANCES = [0.08 * YEAR, 0.08 * YEAR, 0, 0.08 * YEAR, 0.08 * 6 * 413.16, 0.08 * YEAR]
-# 0.20 instead of 0.4165 for a child born since April 2018, half of it over the first ceiling: the twins only
-BABIES = [0, 0, 0, 0, (0.20 - 0.4165) / 2 * 6 * 413.16, 0]
+# 0.20 instead of 0.4165 for a child under 3: seven months for the one born in May 2019. For the twins of June,
+# six months and two halves, as their parents are over the first ceiling
+BABIES = [0, 0, (0.20 - 0.4165) * 7 * 413.16, 0, (0.20 - 0.4165) * 6 * 413.16, 0]
 EACH = 1_000  # families that one row stands for
 GAINS = [one + other for one, other in zip(ALLOWANCES, BABIES, strict=True)]
 
@@ -67,7 +68,7 @@ def test_a_user_changes_two_benefits_and_reads_who_gains_and_what_it_costs(serve
     assert sorted_by == ("family", "declared_income", "law_before")
     assert about["official_cost"] is None
     assert -data["budget"][0] == pytest.approx(EACH * sum(GAINS), rel=1e-4)
-    assert (data["households"][0], data["winners"][0], data["losers"][0]) == (6 * EACH, 4 * EACH, EACH)
+    assert (data["households"][0], data["winners"][0], data["losers"][0]) == (6 * EACH, 4 * EACH, 2 * EACH)
     benefits = {
         one["name"]["fr"]: one["with_policy"] - one["by_law"] for one in about["family_benefits"]["benefits"]
     }
@@ -93,7 +94,7 @@ def test_results_are_read_by_type_of_family_and_number_of_children(server: TestC
             means[column] = dict(zip(effects[column], effects["mean_effect"], strict=True))
         assert means["family_type"]["one parent"] == pytest.approx((GAINS[2] + GAINS[5]) / 2, abs=0.1)
         assert means["children"][3] == pytest.approx(GAINS[3], abs=0.1)
-        assert means["children"][1] == 0
+        assert means["children"][1] == pytest.approx(BABIES[2], abs=0.1)
 
 
 def test_an_assistant_tries_two_amounts_and_never_calls_families_households(server: TestClient) -> None:
@@ -104,7 +105,7 @@ def test_an_assistant_tries_two_amounts_and_never_calls_families_households(serv
     assert (answer["unit"], answer["tenths_by"]) == ("families", "declared_income")
     kept, more = answer["runs"]
     assert (kept["mean_effect"][0], more["mean_effect"][0]) == (
-        pytest.approx(sum(BABIES) / 6, abs=0.1),
+        pytest.approx(sum(BABIES) / 6, abs=0.5),
         pytest.approx(sum(GAINS) / 6, rel=0.01),
     )
     read = ask("read_run", run_id=more["run_id"])

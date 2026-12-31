@@ -89,10 +89,10 @@ def test_the_law_of_2019_gives_each_benefit_of_a_family(france: OpenFiscaApiAdap
         # 72,000 EUR, then 108,000: the two ceilings are 68,217 and 90,926 with two children
         "over the first ceiling": (0.32 * YEAR / 2, 0, 0, 0),
         "over the second ceiling": (0.32 * YEAR / 4, 0, 0, 0),
-        # Three children until June and the older one is over 14, then two and the flat amount for a year.
+        # Three children until May and the older one is over 14, then two and the flat amount for a year.
         # The complément familial counts a child until 21 years. 45,000 EUR: under 46,679
         "20 years in June": (
-            (0.32 + 0.41 + 0.16) * (YEAR - 6 * 413.16) + (0.32 + 0.20234) * 6 * 413.16, 0.4165 * YEAR, 0, 0,
+            (0.32 + 0.41 + 0.16) * (YEAR - 7 * 413.16) + (0.32 + 0.20234) * 7 * 413.16, 0.4165 * YEAR, 0, 0,
         ),
     }  # fmt: skip
     for name, amounts in expected.items():
@@ -103,11 +103,75 @@ def test_the_law_of_2019_gives_each_benefit_of_a_family(france: OpenFiscaApiAdap
     assert all(result[one.column] == result[given_by_law(one.column)] for one in BENEFITS)
 
 
+# Where the month of a birth or of a birthday decides, and children born together
+_ONE = {"family_type": "one parent"}
+BIRTHS: dict[str, tuple[dict[str, Any], tuple[float, float, float, float]]] = {
+    # From the month after the birth: June to December
+    "born in May": ({"born": ("2019-05",), "income_2017": 15_000.0} | _ONE, (0, 0, 0, 7 * 0.4165 * 413.16)),
+    # Nothing for this child in 2019, and nothing taken from the three others: 22,500 EUR, under 23,340
+    "fourth child in December": (
+        {"born": ("2008-05", "2011-03", "2014-02", "2019-12"), "income_2017": 25_000.0} | _ONE,
+        ((0.32 + 0.41) * YEAR, 0.6248 * YEAR, (0.9467 + 0.8972) * OCTOBER, 0),
+    ),
+    # One allowance for each, and the allocations familiales, for nine months
+    "twins born in March": (
+        {"born": ("2019-03", "2019-03"), "income_2017": 25_000.0},
+        (9 * 0.32 * 413.16, 0, 0, 2 * 9 * 0.4165 * 413.16),
+    ),
+    # Until the month before: January to March, at the amount of the children born before April 2018
+    "3 years in April": ({"born": ("2016-04",), "income_2017": 28_000.0}, (0, 0, 0, 3 * 185.54)),
+    # This amount does not rise in April
+    "born in February 2018": ({"born": ("2018-02",), "income_2017": 28_000.0}, (0, 0, 0, 12 * 185.54)),
+    # The complément familial takes over in the month of the birthday
+    "the last of three is 3 in April": (
+        {"born": ("2009-05", "2011-03", "2016-04"), "income_2017": 30_000.0},
+        ((0.32 + 0.41) * YEAR, 9 * 0.4165 * 413.16, 2 * 0.8972 * OCTOBER, 3 * 185.54),
+    ),
+    # 68,499 EUR: over the first ceiling with two children, 68,217, and under it with the one of 20, 73,901
+    "20 years, just over a ceiling": (
+        {"born": ("1999-01", "2010-05", "2013-02"), "income_2017": 76_110.0},
+        (0.32 * YEAR - (68_499 - 68_217) + 0.20234 * YEAR, 0, 0, 0),
+    ),
+    # Of two children of the same age, one gives the increase
+    "twins of 15": (
+        {"born": ("2004-03", "2004-03"), "income_2017": 60_000.0}, ((0.32 + 0.16) * YEAR, 0, 0, 0),
+    ),
+    # The age that the child reaches in the year
+    "6 years in December": ({"born": ("2013-12",), "income_2017": 20_000.0}, (0, 0, 0.8972 * OCTOBER, 0)),
+    # 18 years on 15 September ends the right, 18 years later does not
+    "18 years in September and in October": (
+        {"born": ("2001-09", "2001-10"), "income_2017": 20_000.0},
+        ((0.32 + 0.16) * YEAR, 0, 0.9795 * OCTOBER, 0),
+    ),
+    # A job takes nothing away before 16 years: January to May. Then one child is left, who goes to school
+    "at work, 16 years in June": (
+        {"born": ("2003-06", "2010-05"), "income_2017": 20_000.0, "jobs": (2,)},
+        (0.32 * (YEAR - 7 * 413.16), 0, 0.8972 * OCTOBER, 0),
+    ),
+}  # fmt: skip
+
+
+def test_each_right_starts_and_ends_in_the_month_of_the_law(france: OpenFiscaApiAdapter) -> None:
+    table = families(*(family for family, _ in BIRTHS.values()))
+    result = _compute(france, table, FamilyBenefitsParameters(changes={})).output_fields
+
+    for row, (name, (_, amounts)) in enumerate(BIRTHS.items()):
+        assert [result[one.column][row].as_py() for one in BENEFITS] == pytest.approx(amounts, abs=0.1), name
+
+
+def test_a_reform_gives_nothing_for_a_child_who_is_not_born_yet(france: OpenFiscaApiAdapter) -> None:
+    table = families(*(BIRTHS[name][0] for name in ("born in May", "fourth child in December")))
+    result = _compute(france, table, FamilyBenefitsParameters(changes={"baby": 0.5})).output_fields
+
+    gain = np.subtract(result["disposable_income"], result["income"])
+    assert gain == pytest.approx([7 * (0.5 - 0.4165) * 413.16, 0], abs=0.01)
+
+
 CHANGES: list[tuple[str, float, str, str, float]] = [
     ("allowance_two_children", 0.40, "two children", _ALLOWANCES, 0.08 * YEAR),
     ("allowance_next_child", 0.50, "three children, one parent", _ALLOWANCES, 0.09 * YEAR),
     ("allowance_from_14", 0.0, "three children, one parent", _ALLOWANCES, -0.16 * YEAR),
-    ("allowance_at_20", 0.30, "20 years in June", _ALLOWANCES, (0.30 - 0.20234) * 6 * 413.16),
+    ("allowance_at_20", 0.30, "20 years in June", _ALLOWANCES, (0.30 - 0.20234) * 7 * 413.16),
     ("allowance_ceiling_1", 62_000, "over the first ceiling", _ALLOWANCES, 0.32 * YEAR / 2),
     ("allowance_ceiling_2", 100_000, "over the second ceiling", _ALLOWANCES, 0.32 * YEAR / 4),
     ("allowance_ceiling_per_child", 8_000, "over the first ceiling", _ALLOWANCES, 0.32 * YEAR / 2),
@@ -151,6 +215,9 @@ def test_the_monthly_base_changes_all_the_benefits_from_april(france: OpenFiscaA
     more = 450 - 413.16
     assert gain[ROW["two children"]] == pytest.approx((9 * 0.32 + 2 * 0.8972) * more, abs=0.1)
     assert gain[ROW["baby"]] == pytest.approx(9 * 0.4165 * more, abs=0.1)
+    table = families(BIRTHS["born in February 2018"][0])
+    raised = _compute(france, table, FamilyBenefitsParameters(changes={"monthly_base": 450}))
+    assert raised.output_fields["disposable_income"] == table["income"]
     assert {name for name, *_ in CHANGES} | {"monthly_base"} == set(FAMILY_PARAMETERS)
 
 

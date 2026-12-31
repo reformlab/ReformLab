@@ -198,8 +198,7 @@ def _about_vouchers(recipe: dict[str, Any], run: ResultMetadata) -> dict[str, An
 
 
 def _about_benefits(recipe: dict[str, Any], groups: pa.Table) -> dict[str, Any]:
-    """Return what each family benefit costs with the law and with the reform, and its known errors."""
-    from reformlab.computation.families import KNOWN_ERRORS
+    """Return what each family benefit costs with the law and with the reform, and the known gap."""
     from reformlab.data.weights import numbers
     from reformlab.indicators.groups import put_together
     from reformlab.templates.current_law import given_by_law
@@ -217,7 +216,6 @@ def _about_benefits(recipe: dict[str, Any], groups: pa.Table) -> dict[str, Any]:
             }
             for one in BENEFITS
         ],
-        "known_errors": KNOWN_ERRORS,
         "gap": gap,
         "failed_checks": [] if gap else [check for check in checks if not check["passed"]],
     }

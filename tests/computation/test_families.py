@@ -14,6 +14,7 @@ import pytest
 
 from reformlab.computation.families import as_openfisca_reads_it
 from reformlab.computation.openfisca_api_adapter import _simulation
+from reformlab.computation.openfisca_corrections import corrected
 from reformlab.population.table import PopulationError, check_table
 from tests.families import families
 
@@ -69,7 +70,7 @@ def simulation() -> Any:
     from openfisca_france import FranceTaxBenefitSystem
 
     persons = as_openfisca_reads_it(families(*CASES.values(), PARENTS_OF_TWO_AGES), 2019)
-    return _simulation(persons, FranceTaxBenefitSystem(), "2019")
+    return _simulation(persons, corrected(FranceTaxBenefitSystem()), "2019")
 
 
 @pytest.fixture(scope="module")
@@ -94,12 +95,12 @@ def test_the_law_reads_the_income_of_both_parents_married_or_not(of_month: Any) 
 
 
 @pytest.mark.integration
-def test_a_child_counts_from_the_month_after_an_age(of_month: Any) -> None:
+def test_a_child_counts_from_the_month_after_the_birth_to_the_month_before_20_years(of_month: Any) -> None:
     dependents = {
         name: [round(of_month("af_nbenf", name, month)) for month in (5, 6, 7)]
         for name in ("twins born in June", "child of 20 in June")
     }
-    assert dependents == {"twins born in June": [0, 0, 2], "child of 20 in June": [3, 3, 2]}
+    assert dependents == {"twins born in June": [0, 0, 2], "child of 20 in June": [3, 2, 2]}
     assert [of_month("af", "twins born in June", month) for month in (6, 7)] == pytest.approx([0, 132.21])
     # 14 years in March: more from April on, for a child who is not the first one
     # OpenFisca does not round this part to the cent
@@ -108,7 +109,7 @@ def test_a_child_counts_from_the_month_after_an_age(of_month: Any) -> None:
     )
     assert of_month("af_majoration", "second child of 14 in March", 3) == 0
     # Three children, with more for the one of 19, then two and the flat amount for the one of 20 who left
-    assert [of_month("af", "child of 20 in June", month) for month in (6, 7)] == pytest.approx(
+    assert [of_month("af", "child of 20 in June", month) for month in (5, 6)] == pytest.approx(
         [301.61 + 66.11, 132.21 + 83.60], abs=0.005
     )
 
