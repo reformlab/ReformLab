@@ -16,6 +16,19 @@ from reformlab.templates.exceptions import PolicyError
 from reformlab.templates.schema import PolicyParameters, PurchaseAidParameters
 from reformlab.text import Text
 
+STATE = "state"
+PAYERS = {  # who pays an aid
+    STATE: Text("the State", "l'État"),
+    "energy_suppliers": Text("energy suppliers", "les fournisseurs d'énergie"),
+}
+
+# What a run says of each household, by payer: the aid that it receives in the year, in EUR, and how many
+# aids, each with the policies then under today's law. It is not in its income: the choice costs much more.
+AID_RECEIVED = {
+    payer: tuple(f"{name}_{payer}{path}" for name in ("aid", "aided") for path in ("", "_by_law"))
+    for payer in PAYERS
+}
+
 
 def changes_by_decision(policies: Iterable[PolicyParameters]) -> dict[str, dict[str, Any]]:
     """Return the new values that the policies give in each decision, all together.

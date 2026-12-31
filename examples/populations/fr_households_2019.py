@@ -403,7 +403,7 @@ def recipe_of(
     )
 
 
-def about_the_voucher(table: pa.Table) -> tuple[Step, list[Check], list[Text]]:
+def about_the_voucher(table: pa.Table) -> tuple[Step, list[Check], list[Text], Text]:
     """Say how each line got a tax income, and what the result is worth."""
     step = Step(
         Text("Draw a tax income for each line", "Tirage d'un revenu fiscal pour chaque ligne"),
@@ -441,6 +441,7 @@ def about_the_voucher(table: pa.Table) -> tuple[Step, list[Check], list[Text]]:
             "2,8 % de ménages en moins.",
         ),
         POLICY,
+        ours=True,
     )
     precision = Text(
         "Energy voucher: a ceiling moved by less than 50 EUR by tax unit means nothing here. Compared "
@@ -450,7 +451,7 @@ def about_the_voucher(table: pa.Table) -> tuple[Step, list[Check], list[Text]]:
         "rapport à un calcul tous les 10 €, l'effet d'un déplacement de 50 à 250 € est juste à "
         "35\u00a0000 ménages et 4 millions d'euros près. Cette erreur s'ajoute à la fourchette.",
     )
-    return step, [join], [precision]
+    return step, [join], [], precision
 
 
 def main(folder: Path, downloads: Path = DOWNLOADS) -> None:

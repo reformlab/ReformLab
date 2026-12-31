@@ -5,12 +5,12 @@
 import type { AboutRun, EffectsResponse, Policy, SensitivityResponse } from "@/api/types";
 import { say, t, textsOf } from "@/language";
 import type { Tenths } from "@/language/en";
-import { formatCurrency, formatRate, formatTotal } from "@/utils/formatters";
-import { FUELS, fuelsOf, fuelsText, kindsOf, listText } from "@/utils/policies";
+import { formatCurrency, formatPercent, formatRate, formatTotal } from "@/utils/formatters";
+import { FUELS, fuelsOf, fuelsText, kindsOf, listText, pointText } from "@/utils/policies";
 
 export type Range = [low: number, high: number];
 /** The cost is the budget seen from the other side. */
-export type RangeColumn = "revenue" | "budget" | "cost" | "entitled_households" | `mean_effect_d${number}`;
+export type RangeColumn = "revenue" | "spending" | "budget" | "cost" | "entitled_households" | `mean_effect_d${number}`;
 
 /** The words for the effects of a run: a reform of the income tax and an energy voucher have some of their own. */
 export function wordsOf({ unit, compared_with, policy_types }: AboutRun): typeof t.effects {
@@ -21,29 +21,35 @@ export function wordsOf({ unit, compared_with, policy_types }: AboutRun): typeof
 }
 
 /**
- * What the effects start from, what this leaves out, and the fuels that `policies` tax when it is not all of them.
- * Without policies (several runs, or an old one that did not record them), the text holds for any.
+ * What the effects start from, from the names of the policies and of what they replace in the law, then what is only
+ * true of a carbon tax: its rate today, and the fuels that `policies` tax when it is not all of them. Without policies
+ * (several runs), the text holds for any.
  */
 export function startingPoint(
-  { compared_with, current_law_rate, policy_types }: Pick<AboutRun, "compared_with" | "current_law_rate" | "policy_types">,
+  { compared_with, current_law_rate, policy_types, policy_names, law_names }: Pick<
+    AboutRun, "compared_with" | "current_law_rate" | "policy_types" | "policy_names" | "law_names"
+  >,
   policies: Policy[] = [],
 ): string {
   if (compared_with === "tax_law") return t.taxReform.start;
   const known = policies.length > 0;
-  const { tax, voucher } = kindsOf(policy_types);
-  if (!tax) return compared_with === "none" ? t.voucher.noneStart : t.voucher.todayStart;
-  const [taxed, untaxed] = [fuelsText(fuelsOf(policies)), known ? fuelsOf(policies, false) : []];
+  const { tax } = kindsOf(policy_types);
+  const laws = listText(law_names.map(say));
+  const [taxed, untaxed] = [fuelsText(fuelsOf(policies)), tax && known ? fuelsOf(policies, false) : []];
   const some = untaxed.length > 0;
   return (compared_with === "none"
-    ? [voucher ? t.voucher.neitherStart : t.effects.noTaxStart, ...(some ? [t.effects.onlyTax(taxed)] : [])]
+    ? [t.effects.noneStart(pointText(compared_with, policy_names), laws), ...(some ? [t.effects.onlyTax(taxed)] : [])]
     : [
-      t.effects.todayStart(formatRate(current_law_rate ?? 0), fuelsText(FUELS)),
-      ...(voucher ? [t.voucher.alsoToday] : []),
-      voucher
-        ? known ? t.voucher.bothReplaced : t.voucher.eachReplaces
-        : known ? t.effects.replaced : t.effects.replacedEverywhere,
-      ...(some ? [t.effects.onlyTaxNow(taxed, fuelsText(untaxed))] : []),
-      t.effects.laterRises,
+      t.effects.todayStart(laws),
+      ...(!known && policy_types.length > 1 ? [t.effects.eachReplaces] : []),
+      ...(tax
+        ? [
+          t.effects.taxToday(formatRate(current_law_rate ?? 0), fuelsText(FUELS)),
+          ...(known ? [] : [t.effects.replacedEverywhere]),
+          ...(some ? [t.effects.onlyTaxNow(taxed, fuelsText(untaxed))] : []),
+          t.effects.laterRises,
+        ]
+        : []),
     ]).join(" ");
 }
 
@@ -64,24 +70,32 @@ export function signedTotal(value: number): string {
   return `${value >= 0.5 ? "+" : ""}${formatTotal(value)}`;
 }
 
+/** 0.68 → "+0.68%" or "+0,68 %": a share given in %. */
+export function signedShare(value: number): string {
+  return `${value >= 0.005 ? "+" : ""}${formatPercent(value / 100, { decimals: 2 })}`;
+}
+
 /** Both ends in words, or null when they would print the same. The line can break between them, not after a sign. */
 export function rangeText(range: Range | null, format: (value: number) => string): string | null {
   if (!range || format(range[0]) === format(range[1])) return null;
   return t.range(format(range[0]), format(range[1]), "\n");
 }
 
-interface Aid { payer: "state" | "energy_suppliers"; cost: number; lowest: number; highest: number; windfall: number }
+interface Aid {
+  payer: "state" | "energy_suppliers"; cost: number; lowest: number; highest: number; windfall: number; withdrawn: number;
+}
 
-/** What the policies add to the aid that each payer gives for what households choose, on one line of the effects. */
+/** What the policies change in the aid that each payer gives for what households choose, on one line of the effects. */
 export function aidOf(data: EffectsResponse["data"], i: number): Aid[] {
   const paid = (["state", "energy_suppliers"] as const).map((payer) => {
     const of = payer === "state" ? "" : (`_${payer}` as const);
-    const [cost, lowest, highest, windfall] = [
-      data[`aid_cost${of}`], data[`aid_cost${of}_lowest`], data[`aid_cost${of}_highest`], data[`aid_windfall${of}`],
+    const [cost, lowest, highest, windfall, withdrawn] = [
+      data[`aid_cost${of}`], data[`aid_cost${of}_lowest`], data[`aid_cost${of}_highest`],
+      data[`aid_windfall${of}`], data[`aid_withdrawn${of}`],
     ].map((amounts) => amounts?.[i] ?? 0);
-    return { payer, cost, lowest, highest, windfall };
+    return { payer, cost, lowest, highest, windfall, withdrawn };
   });
-  return paid.filter(({ cost, windfall }) => cost !== 0 || windfall !== 0);
+  return paid.filter(({ cost, windfall, withdrawn }) => cost !== 0 || windfall !== 0 || withdrawn !== 0);
 }
 
 /** The value of each variant of the inputs, for one year. */

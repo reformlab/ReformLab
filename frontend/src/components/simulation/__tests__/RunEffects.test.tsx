@@ -48,6 +48,8 @@ const effects: EffectsResponse = {
     unit: "household",
     official_cost: null,
     policy_types: ["carbon_tax"],
+    policy_names: ["carbon tax"],
+    law_names: ["the carbon tax already in fuel prices"],
     compared_with: "current_law",
     energy_voucher: null,
     current_law_rate: 44.6,
@@ -65,6 +67,7 @@ const sensitivity: SensitivityResponse = {
     source: ["population file", "S1", "population file", "S1"].map((source) => text(source)),
     revenue: [5.5e9, 4.6e9, 11e9, 9.2e9],
     budget: [-2.1e9, -1.7e9, 3.2e9, 2.6e9],
+    spending: [null, null, null, null],
     entitled_households: [null, null, null, null],
     mean_effect_d0: [0, 0, 0, 0],
     mean_effect_d1: [80, 65, 160, 130],
@@ -111,28 +114,30 @@ describe("RunEffects", () => {
 
   it("says that it starts from today's law, and what the State gains or loses", async () => {
     render(page());
-    expect(await screen.findByText(/Compared with today's law, counted as a carbon tax of €44.6 per tonne/)).toBeInTheDocument();
+    expect(await screen.findByText(/Compared with today's law, the same .*: the carbon tax already in fuel prices\..* Today's carbon tax is €44.6 per tonne/)).toBeInTheDocument();
     expect(await figure("Change in the State budget, before VAT")).toHaveTextContent("-€2.1 bnfrom -€2.1 bn to -€1.7 bn");
     await userEvent.selectOptions(screen.getByLabelText("Year shown"), "2027");
     expect(screen.getByText("+€3.2 bn", { selector: "p" })).toBeInTheDocument();
   });
 
-  it("says what an aid costs, who pays it, and how much of it changes no choice", async () => {
+  it("says what an aid costs, who pays it, and what is given and taken without changing a choice", async () => {
     const all = (value: number) => effects.data.year.map(() => value);
     const aid = { aid_cost: all(107e6), aid_cost_lowest: all(104e6), aid_cost_highest: all(111e6), aid_windfall: all(102e6) };
     const others = {
       aid_cost_energy_suppliers: all(-12e6), aid_cost_energy_suppliers_lowest: all(-15e6),
-      aid_cost_energy_suppliers_highest: all(-9e6), aid_windfall_energy_suppliers: all(-8e6),
+      aid_cost_energy_suppliers_highest: all(-9e6), aid_windfall_energy_suppliers: all(21e6),
+      aid_withdrawn: all(0), aid_withdrawn_energy_suppliers: all(34e6),
     };
     vi.mocked(getEffects).mockResolvedValue({ ...effects, data: { ...effects.data, ...aid, ...others } });
     render(page());
     expect(await screen.findByText(
       "Aid from the State for what households choose: +€107 M in 2026, from +€104 M to +€111 M. " +
-      "At most €102 M goes to households that would choose the same in the same year without this policy.",
+      "Up to €102 M more goes to households that would choose the same in the same year without this policy.",
     )).toBeInTheDocument();
     expect(screen.getByText(
       "Aid from energy suppliers, outside the State budget, for what households choose: -€12 M in 2026, from -€15 M to -€9 M. " +
-      "At most €8 M is taken from households that choose the same in both cases.",
+      "Up to €21 M more goes to households that would choose the same in the same year without this policy. " +
+      "Up to €34 M is taken from households that still choose the same in the same year.",
     )).toBeInTheDocument();
   });
 
@@ -140,7 +145,7 @@ describe("RunEffects", () => {
     const metadata = { ...effects.metadata, compared_with: "none" as const, current_law_rate: null };
     vi.mocked(getEffects).mockResolvedValue({ ...effects, metadata });
     render(page());
-    expect(await screen.findByText(/Compared with no carbon tax at all, not with today's law/)).toBeInTheDocument();
+    expect(await screen.findByText(/Compared with no carbon tax, not with today's law: the carbon tax already in fuel prices/)).toBeInTheDocument();
     expect(screen.queryByText(/State budget/)).not.toBeInTheDocument();
   });
 

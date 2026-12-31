@@ -8,8 +8,13 @@ likely each option is, and what households own after some years; ``situations.py
 difference costs.
 """
 
-from reformlab.investment.aid import INVESTMENT_DECISIONS, recorded_aid, recorded_investment
-from reformlab.investment.decision import PAYERS, ROLES, STATE, Decision
+from reformlab.investment.aid import (
+    INVESTMENT_DECISIONS,
+    aid_of_the_state,
+    recorded_aid,
+    recorded_investment,
+)
+from reformlab.investment.decision import ROLES, Decision
 from reformlab.investment.reader import (
     check_together,
     decisions_taken,
@@ -25,6 +30,7 @@ from reformlab.investment.run import (
     recorded_run,
     values_of,
 )
+from reformlab.templates.purchase_aid import PAYERS, STATE
 
 __all__ = [
     "INVESTMENT_DECISIONS",
@@ -33,6 +39,7 @@ __all__ = [
     "STATE",
     "Decision",
     "InvestmentRun",
+    "aid_of_the_state",
     "assumptions_of",
     "check_together",
     "decisions_taken",

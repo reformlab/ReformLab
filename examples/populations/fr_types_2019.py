@@ -802,7 +802,7 @@ def build() -> tuple[pa.Table, Recipe, list[dict[str, Any]]]:
     return table, recipe, variants
 
 
-def about_the_voucher(table: pa.Table) -> tuple[Step, list[Check], list[Text]]:
+def about_the_voucher(table: pa.Table) -> tuple[Step, list[Check], list[Text], Text]:
     """Say how the types were split between tax incomes, and what the result is worth."""
     step = Step(
         Text("Split each type by tax income", "Répartition de chaque type par revenu fiscal"),
@@ -819,23 +819,21 @@ def about_the_voucher(table: pa.Table) -> tuple[Step, list[Check], list[Text]]:
         ),
         [Figure(Text("lines", "lignes"), table.num_rows)],
     )
-    warnings = [
-        Text(
-            "Energy voucher: in a tenth, all types of households have the same tax incomes. Do not conclude "
-            "on who is entitled to it by car, home or heating.",
-            "Chèque énergie : dans un dixième, tous les types de ménages ont les mêmes revenus fiscaux. Ne "
-            "concluez pas sur ceux qui y ont droit selon la voiture, le logement ou le chauffage.",
-        ),
-        Text(
-            "Energy voucher: a ceiling moved by less than 50 EUR by tax unit means nothing here. Compared "
-            "with a calculation every 10 EUR, a change of the ceilings is right to within 20,000 households "
-            "and 1.3 million EUR. This is on top of the range.",
-            "Chèque énergie : déplacer un plafond de moins de 50 € par unité ne veut rien dire ici. Par "
-            "rapport à un calcul tous les 10 €, l'effet d'un changement de plafonds est juste à 20 000 "
-            "ménages et 1,3 million d'euros près. Cette erreur s'ajoute à la fourchette.",
-        ),
-    ]
-    return step, checks_with_published_figures(table), warnings
+    same = Text(
+        "Energy voucher: in a tenth, all types of households have the same tax incomes. Do not conclude "
+        "on who is entitled to it by car, home or heating.",
+        "Chèque énergie : dans un dixième, tous les types de ménages ont les mêmes revenus fiscaux. Ne "
+        "concluez pas sur ceux qui y ont droit selon la voiture, le logement ou le chauffage.",
+    )
+    precision = Text(
+        "Energy voucher: a ceiling moved by less than 50 EUR by tax unit means nothing here. Compared "
+        "with a calculation every 10 EUR, the effect of a move of 50 to 250 EUR is right to within 20,000 "
+        "households and 1.3 million EUR. This is on top of the range.",
+        "Chèque énergie : déplacer un plafond de moins de 50 € par unité ne veut rien dire ici. Par "
+        "rapport à un calcul tous les 10 €, l'effet d'un déplacement de 50 à 250 € est juste à 20 000 "
+        "ménages et 1,3 million d'euros près. Cette erreur s'ajoute à la fourchette.",
+    )
+    return step, checks_with_published_figures(table), [same], precision
 
 
 def main(folder: Path = FOLDER) -> None:

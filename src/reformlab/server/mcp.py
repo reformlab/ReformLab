@@ -53,10 +53,12 @@ from reformlab.server.models import (
     MemoryCheckRequest,
     PopulationLibraryItem,
     PortfolioPolicyRequest,
+    ResultListItem,
     RunRequest,
     wrong_fields,
 )
 from reformlab.server.reading import (
+    AID,
     DECILE,
     EVERYONE,
     IN_EUR,
@@ -68,6 +70,7 @@ from reformlab.server.reading import (
     english,
     equipment,
     read,
+    received,
     recipe_of,
 )
 from reformlab.server.routes.populations import list_populations
@@ -305,11 +308,16 @@ async def simulate(
     When households decide: `equipment` is what they own on 1 January, such as electric cars, in %, and the
     `effect` of the policies on it, in points. `choices` is what those who choose in the year do, in %, before
     the policies and after, and how many `more` take each option in the year. `aid_cost` is what the State
-    pays more for the aid of these choices, already in `budget`, and `aid_windfall` the part of it, at most,
-    for those who would take the same option the same year anyway. `aid` gives both for each decision, with
+    pays more for the aid of these choices, already in `budget`. `aid_windfall` is how much more, at most,
+    goes to those who would take the same option the same year anyway, and `aid_withdrawn` how much less goes
+    to those who take the same all the same: a policy can do both. `aid` gives them for each decision, with
     what others such as energy suppliers pay, which is not public money. `more` goes down once a policy has
     only brought forward what would have come later: read `more_so_far`, since the first year, and
-    `cost_per_more`, the cost of each of these in EUR. None there: nothing more is taken for this money.
+    `cost_per_more`, the cost of each of these in EUR. Below 0, more is taken and the payer saves money. When
+    `more_so_far` is below 0 too, it is what the payer saves for each one less. None: more is paid and
+    nothing more is taken. It is higher over more years, when households would have bought later anyway.
+    `aid_share_by_tenth` says who receives the aid of each payer, in %, from the lowest incomes. An aid is
+    never in `mean_effect` nor in the winners: those who receive it spend much more on what they choose.
 
     The range changes the same input in every combination: two ranges can overlap when one combination is
     better than the other whatever the input. After five minutes, the rest is in `not_tried`: call again.
@@ -362,7 +370,7 @@ async def simulate(
             runs.append(tried | {"refused": _words(exc)})
         else:
             everyone, groups = run.shown(last)
-            told = ("budget", "aid_cost", "aid_windfall", "mean_effect", "winners_pct", "losers_pct")
+            told = ("budget", *AID, "mean_effect", "winners_pct", "losers_pct")
             row = {key: everyone[key] for key in (*told, "entitled") if key in everyone}
             row["effects"] = {
                 name: group["mean_effect"]
@@ -373,6 +381,10 @@ async def simulate(
                 row["equipment"] = equipment(run.id, last)
                 row["choices"] = choices(run.id, last).get(EVERYONE, {})
                 row["aid"] = aid(run.id, last)
+                row["aid_share_by_tenth"] = {
+                    payer: [group["share_pct"] for group in groups.values()]
+                    for payer, groups in (received(run.id, last) if run.about["aid_paid_by"] else {}).items()
+                }
             if "official_cost" in run.about:
                 row["official_cost"] = run.about["official_cost"]
             runs.append(tried | {"run_id": run.id} | row)
@@ -403,9 +415,10 @@ async def read_run(
     lose more than one cent a year. `entitled`: those who have a right to an energy voucher. A figure is
     [result, lowest, highest].
 
-    When households decide, `equipment`, `choices`, `aid_cost`, `aid_windfall` and `aid` say the same as in
-    simulate.
-    `choices` are by group for one column, and by tenth when several are crossed.
+    When households decide, `equipment`, `choices`, `aid` and the amounts named `aid_…` say the same as
+    in simulate. `aid_received` says who receives the aid: for each payer and group, the amount and the
+    households, with the policies and the change. It and `choices` are by group for one column, and by tenth
+    when several are crossed.
     """
     run = await anyio.to_thread.run_sync(read, run_id, group_by, limiter=_ONE_BY_ONE)
     first, last = run.about["years"]
@@ -417,17 +430,18 @@ async def read_run(
         **run.about,
         f"all_{run.about['unit']}": {one: run.shown(one)[0] for one in range(first, last + 1)},
         "groups": {"year": year, "by": group_by, "results": run.shown(year)[1]},
-        **(_decided(run_id, year, group_by) if run.about["investment_decisions"] else {}),
+        **(_decided(run, year, group_by) if run.about["investment_decisions"] else {}),
         "limits": run.limits,
     }
 
 
-def _decided(run_id: str, year: int, columns: list[str]) -> Answer:
+def _decided(run: Reading, year: int, columns: list[str]) -> Answer:
     by = columns[0] if len(columns) == 1 else DECILE
     return {
-        "equipment": equipment(run_id, year),
-        "choices": choices(run_id, year, by),
-        "aid": aid(run_id, year),
+        "equipment": equipment(run.id, year),
+        "choices": choices(run.id, year, by),
+        "aid": aid(run.id, year),
+        "aid_received": received(run.id, year, by) if run.about["aid_paid_by"] else {},
     }
 
 
@@ -451,8 +465,9 @@ async def explain_run(run_id: str) -> Answer:
         **run.about,
         "range": causes_of_range(run),
         "assumptions": assumptions,
-        "published_figures": [
-            {key: check.get(key) for key in ("name", "obtained", "published", "unit", "source", "passed")}
+        "checks": [
+            {key: check[key] for key in ("name", "obtained", "unit", "source", "passed")}
+            | {"our_other_calculation" if check.get("ours") else "published": check["published"]}
             for check in recipe.get("checks", [])
         ],
         "sources": {one["id"]: [one["title"], one["url"]] for one in recipe.get("sources", [])},
@@ -468,11 +483,16 @@ async def list_runs(
     """List the runs saved on this computer, by an assistant or on the screen, the last one first."""
     kept = {"run_id", "timestamp", "population_id", "start_year", "end_year", "status"}
     runs = [
-        {"title": english(run.portfolio_name or run.template_name or "")} | run.model_dump(include=kept)
+        {"title": english(run.portfolio_name or run.template_name or "")}
+        | (run.model_dump(include=kept) if run.problem is None else _unreadable(run))
         for run in await list_results(get_result_cache(), get_result_store())
     ]
     found = [run for run in runs if contains.lower() in run["title"].lower()]
     return {"runs": found[:limit], "not_shown": max(0, len(found) - limit)}
+
+
+def _unreadable(run: ResultListItem) -> Answer:
+    return {"run_id": run.run_id, "timestamp": run.timestamp, "problem": english(run.problem)}
 
 
 def _combinations(given: list[tuple[str, Answer]], vary: dict[str, list[Any]]) -> list[tuple[Answer, Answer]]:

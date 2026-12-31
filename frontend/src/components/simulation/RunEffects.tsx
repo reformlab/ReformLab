@@ -20,6 +20,7 @@ import {
 } from "@/components/simulation/effects";
 import { RunEquipment } from "@/components/simulation/RunEquipment";
 import { RunViews } from "@/components/simulation/RunViews";
+import { FIRST_CHOICE } from "@/components/simulation/views";
 import { Source } from "@/components/population/Source";
 import { Select } from "@/components/ui/select";
 import { say, t } from "@/language";
@@ -67,6 +68,7 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
   const [problem, setProblem] = useState<unknown>(null);
   const [noRange, setNoRange] = useState<unknown>(null);
   const [chosenYear, setChosenYear] = useState<number | null>(null);
+  const looking = useState(FIRST_CHOICE);
 
   useEffect(() => {
     let current = true;
@@ -121,7 +123,7 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
       label: metadata.weighted ? words.tax : words.taxOfFile,
       column: "revenue" as const, value: revenue, format: formatTotal,
     }]),
-    ...(voucher && spending !== null ? [{ label: t.voucher.cost, column: null, value: spending, format: formatTotal }] : []),
+    ...(voucher && spending !== null ? [{ label: t.voucher.cost, column: "spending" as const, value: spending, format: formatTotal }] : []),
     ...(budget === null ? [] : [{
       label: words.budget, column: "budget" as const, value: budget, format: signedTotal,
     }]),
@@ -188,10 +190,11 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
         )) : null}
       </div>
 
-      {aidOf(data, first).map(({ payer, cost, lowest, highest, windfall }) => (
+      {aidOf(data, first).map(({ payer, cost, lowest, highest, windfall, withdrawn }) => (
         <p key={payer} className="text-xs text-slate-700">
           {words.aid(payer, year, signedTotal(cost), t.range(signedTotal(lowest), signedTotal(highest)))}
-          {windfall ? ` ${words.windfall(formatTotal(Math.abs(windfall)), windfall < 0)}` : null}
+          {windfall ? ` ${words.windfall(formatTotal(windfall))}` : null}
+          {withdrawn ? ` ${words.withdrawn(formatTotal(withdrawn))}` : null}
         </p>
       ))}
 
@@ -204,19 +207,21 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
       {takeUp ? (
         <p className="text-xs text-slate-700">{say(takeUp.text)} (<Source text={takeUp.source} />)</p>
       ) : null}
+      {metadata.energy_voucher?.precision ? <p className="text-xs text-amber-800">{say(metadata.energy_voucher.precision)}</p> : null}
       {metadata.energy_voucher && metadata.energy_voucher.failed_checks.length > 0 ? (
         <div className="text-xs text-amber-800">
           <p>{t.voucher.knownErrors}</p>
           <ul className="list-disc pl-4">
-            {metadata.energy_voucher.failed_checks.map(({ name, obtained, published, unit: measure }) => (
-              <li key={say(name)}>{t.voucher.knownError(say(name), formatExact(obtained), formatExact(published), say(measure))}</li>
-            ))}
+            {metadata.energy_voucher.failed_checks.map(({ name, obtained, published, ours, unit: measure }) => {
+              const other = (ours ? t.voucher.calculated : t.voucher.published)(formatExact(published));
+              return <li key={say(name)}>{t.voucher.knownError(say(name), formatExact(obtained), other, say(measure))}</li>;
+            })}
           </ul>
         </div>
       ) : null}
 
       <div className="rounded-lg border border-slate-200 bg-white p-3">
-        <RunViews runs={[{ id: runId, label: "", metadata }]} years={years} year={year} source={source} rangeOf={(_, column, one) => rangeOf(sensitivity, column, one)} />
+        <RunViews looking={looking} runs={[{ id: runId, label: "", metadata }]} years={years} year={year} source={source} rangeOf={(_, column, one) => rangeOf(sensitivity, column, one)} />
       </div>
 
       <p className="text-xs text-slate-700">

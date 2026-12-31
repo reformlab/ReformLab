@@ -12,7 +12,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import type { ColumnProfile, CountOf, Labels, PopulationProfileResponse, PopulationCrosstabResponse } from "@/api/types";
 import { Chart } from "@/components/charts/Chart";
-import { COLORS, type Column, partsOf } from "@/components/charts/table";
+import { COLORS, type Column, partsOf, valuesOf } from "@/components/charts/table";
 import type { Dataset } from "@/hooks/useApi";
 import { t } from "@/language";
 import { formatNumber, formatPercent } from "@/utils/formatters";
@@ -188,6 +188,7 @@ function CrosstabChart({ crosstab, values }: { crosstab: PopulationCrosstabRespo
     text: (value) => (value === null ? t.profile.missing : value === OTHER ? t.profile.otherValues : labelOf(values?.[name], value)),
   });
   const lines = crossed(crosstab, COLORS.length);
+  const parts = partsOf(inWords("group", colB), lines, valuesOf(lines, "group").filter((group) => group !== OTHER));
 
   return (
     <div className="mt-4">
@@ -195,7 +196,7 @@ function CrosstabChart({ crosstab, values }: { crosstab: PopulationCrosstabRespo
         title={t.profile.cross(colA, colB)}
         note={truncated ? t.profile.truncated(formatNumber(crosstab.data.length)) : undefined}
         lines={lines}
-        drawing={{ form: "bars", stacked: "parts", by: inWords("value", colA), parts: partsOf(inWords("group", colB), lines, OTHER), values: [COUNT()] }}
+        drawing={{ form: "bars", stacked: "parts", by: inWords("value", colA), parts, values: [COUNT()] }}
         file={`${colA}-${colB}`}
       />
     </div>

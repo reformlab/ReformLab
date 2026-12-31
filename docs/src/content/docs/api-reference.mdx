@@ -103,7 +103,7 @@ How to write the numbers:
 - The energies of the table have fixed units: `energy_natural_gas` in m³ a year, `energy_heating_fuel`, `energy_transport_fuel` and `energy_transport_diesel` in litres. A price is for one unit of its column. To write it for another unit, convert it with `times`: `{"value": "gas_price_per_mwh", "times": "mwh_in_a_m3"}`, where one m³ of gas gives about 0.01037 MWh. For any other column, such as `energy_electricity`, use the same unit in the table and in the prices.
 - A number can also be a `column`, and have factors (`times`), a divisor (`of`), an addition (`plus`), a subtraction (`minus`) and a ceiling (`at_most`).
 
-An `aid` is one of these numbers, paid by the State. When others pay a part of it, write a list: `"aid": [{"paid_by": "state", "amount": "bonus"}, {"paid_by": "energy_suppliers", "amount": "premium"}]`. Households count the sum, and the budget of the State its own part only.
+An `aid` is one of these numbers, paid by the State. When others pay a part of it, write a list: `"aid": [{"paid_by": "state", "amount": "bonus"}, {"paid_by": "energy_suppliers", "amount": "premium"}]`. Households count the sum, and the budget of the State its own part only. When a part only of those who take the option receives the aid, such as buyers of a car under a limit of weight, say which with `"share"`, beside the amount.
 
 [`heating.json`](https://github.com/reformlab/reformlab/blob/master/examples/populations/fr-households-2019/decisions/heating.json) uses all of them: four heating systems, aid by income class from the State and from energy suppliers, ceilings and barriers. The head of [`reader.py`](https://github.com/reformlab/reformlab/blob/master/src/reformlab/investment/reader.py) describes every field.
 
@@ -113,12 +113,13 @@ A policy can change a cost or a barrier. What households own, what they chose an
 
 `aid` in the metadata has one row for each year, decision and payer. Each figure is `[result, lowest, highest]`:
 
-- `cost`: what the policies add to the aid.
-- `windfall`: how much of it, at most, goes to households that would take the same option the same year anyway.
+- `cost`: what the policies change in the aid paid.
+- `windfall`: how much more, at most, goes to households that would take the same option the same year anyway.
+- `withdrawn`: how much less, at most, goes to households that take the same option all the same. A policy that raises an aid for some and lowers it for others does both.
 - `more`: how many more take the options whose aid changes. After some years it can be below zero: those who bought earlier thanks to the aid do not buy again. `more_so_far` counts since the first year, so what was only brought forward ends up counting for nothing.
-- `cost_per_more`: the cost since the first year, for each of these. `null` when nothing more is taken for this money, or as the highest value when this is so in a part of the range.
+- `cost_per_more`: the cost since the first year, for each of these, when a policy changes the aid of this payer. Below zero, more is taken and the payer saves money. When `more_so_far` is below zero too, it is what the payer saves for each one less. It is `null` when more is paid and nothing more is taken, or as the highest value when this is so in a part of the range. The more years are counted, the higher it is when households would have bought later anyway.
 
-In `/api/indicators/effects`, `aid_cost` and `aid_windfall` are the `cost` and the `windfall` of the State for all decisions, with their range, and `aid_cost_energy_suppliers` and `aid_windfall_energy_suppliers` those of energy suppliers. `budget` counts the cost of the State beside the tax. The change in income `mean_effect` is the sum of `mean_effect_unchanged`, if households decided as before, and `mean_reaction`.
+In `/api/indicators/effects`, `aid_cost`, `aid_windfall` and `aid_withdrawn` are the figures of the State for all decisions, with their range, and `aid_cost_energy_suppliers` and the two others those of energy suppliers. `budget` counts the cost of the State beside the tax. The change in income `mean_effect` is the sum of `mean_effect_unchanged`, if households decided as before, and `mean_reaction`.
 
 ## Errors and routes
 
@@ -136,7 +137,7 @@ Every error says `what` happened, `why`, and how to `fix` it. A run saved by an 
 | `GET /api/results/{run_id}` | Gives one run, with the columns of its results and the identifier of its manifest |
 | `DELETE /api/results/{run_id}` | Deletes a run |
 | `GET /api/results/{run_id}/export/{file_format}` | Every row of a run, in `csv` or `parquet`, or its `replication` package: these rows and the manifest, to check the run or do it again |
-| `POST /api/views` | The table of one chart of a run: `view` is `means`, `spread`, `distribution`, `points` or `budget`; `by` takes `year`, `decile` or a column of the population, two at most; `year` |
+| `POST /api/views` | The table of one chart of a run: `view` is `means`, `spread`, `distribution`, `points` or `budget`; `by` takes `year`, `decile` or a column of the population, two at most; `year`; `bands` sets the amounts of `distribution`: lowest, highest and width |
 | `POST /api/indicators/effects` | Change in income by year and tenth, or by year and `group_by`, a column or a list of columns to cross, and change in the State budget |
 | `POST /api/indicators/sensitivity` | The same effects with each documented variant of the inputs, computed once then saved with the run |
 | `POST /api/indicators/investment` | What households own by year, for a run with investment decisions, and the `effect` of the policies with its range |

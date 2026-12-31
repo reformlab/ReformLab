@@ -20,7 +20,7 @@ import os
 import shutil
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field, fields
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -29,7 +29,7 @@ import pyarrow.parquet as pq
 
 from reformlab.governance.manifest import RunManifest
 from reformlab.orchestrator.panel import PanelOutput
-from reformlab.text import Written, read_written
+from reformlab.text import Text, Written, in_both, read_written
 
 if TYPE_CHECKING:
     from reformlab.interfaces.result import SimulationResult
@@ -37,7 +37,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 # Raise it when what is saved of a run changes: those saved before then have to be run again
-VERSION = 2
+VERSION = 3
 
 
 class ResultStoreError(Exception):
@@ -103,6 +103,16 @@ class SavedPanel(PanelOutput):
         return (about.num_rows, about.num_columns)
 
 
+@dataclass(frozen=True)
+class UnreadableRun:
+    """What the list still shows of a run that cannot be read, so that it can be run again or deleted."""
+
+    run_id: str
+    timestamp: str  # the date of its folder, when its record does not say it
+    name: Written | None
+    older: bool  # an older version made it. Otherwise its files are damaged
+
+
 class ResultStore:
     """The folder of saved runs."""
 
@@ -131,17 +141,18 @@ class ResultStore:
         return path.read_text(encoding="utf-8") if path.exists() else None
 
     def get_metadata(self, run_id: str) -> ResultMetadata:
-        return _read_metadata(self._file(run_id, "metadata.json"))
+        folder = self._folder(run_id)
+        if not folder.exists():
+            raise ResultNotFound(f"No saved run {run_id!r}")
+        try:
+            return _read_metadata(folder / "metadata.json")
+        except Exception as exc:
+            raise ResultStoreError(f"metadata.json of run {run_id!r} cannot be read: {exc}") from exc
 
-    def list_results(self) -> list[ResultMetadata]:
-        """Return all the runs, the last one first. One that cannot be read is left out."""
-        results = []
-        for path in self.folder.glob("*/metadata.json"):
-            try:
-                results.append(_read_metadata(path))
-            except Exception:
-                logger.warning("event=corrupt_metadata run_id=%s", path.parent.name)
-        return sorted(results, key=lambda run: datetime.fromisoformat(run.timestamp), reverse=True)
+    def list_results(self) -> list[ResultMetadata | UnreadableRun]:
+        """Return all the runs, the last one first. One that cannot be read never hides the others."""
+        runs = [_about(folder) for folder in self.folder.iterdir() if folder.is_dir()]
+        return sorted(runs, key=lambda run: _date(run.timestamp), reverse=True)
 
     def has_results(self, run_id: str) -> bool:
         """Say whether the results of a run are there, by household or by group."""
@@ -169,7 +180,10 @@ class ResultStore:
             raise ResultStoreError(f"manifest.json of run {run_id!r} cannot be read: {exc}") from exc
 
     def load_from_disk(self, run_id: str) -> SimulationResult | None:
-        """Return a saved run, without the state of each year. None when its results cannot be read."""
+        """Return a saved run, without the state of each year. None when it cannot be read.
+
+        Its record says what its effects are compared with: without it, its figures are not shown.
+        """
         from reformlab.interfaces.result import SimulationResult
 
         try:
@@ -177,17 +191,9 @@ class ResultStore:
         except ResultStoreError:
             return None
         panel, groups = self._read(run_id, self.load_panel), self._read(run_id, self.load_groups)
-        if panel is None and groups is None:
+        manifest = self._read(run_id, self.load_manifest)
+        if manifest is None or (panel is None and groups is None):
             return None
-        try:
-            manifest = self.load_manifest(run_id)
-        except ResultStoreError:
-            manifest = RunManifest(
-                manifest_id=metadata.manifest_id or "unknown",
-                created_at=metadata.started_at,
-                engine_version="unknown",
-                adapter_version=metadata.adapter_version,
-            )
         return SimulationResult(
             success=metadata.status == "completed",
             scenario_id=metadata.scenario_id,
@@ -197,8 +203,8 @@ class ResultStore:
             groups=groups,
         )
 
-    def _read[Table](self, run_id: str, load: Callable[[str], Table]) -> Table | None:
-        """Read a table of a run, or return None when it is not there or cannot be read."""
+    def _read[Part](self, run_id: str, load: Callable[[str], Part]) -> Part | None:
+        """Read a part of a run, or return None when it is not there or cannot be read."""
         try:
             return load(run_id)
         except ResultNotFound:
@@ -217,7 +223,7 @@ class ResultStore:
         """Return the folder of a run, which can only be directly in the store."""
         folder = (self.folder / run_id).resolve()
         if folder.parent != self.folder.resolve():
-            raise ResultStoreError(f"Invalid run_id: {run_id!r}")
+            raise ResultNotFound(f"Invalid run_id: {run_id!r}")
         return folder
 
     def _file(self, run_id: str, name: str) -> Path:
@@ -244,4 +250,45 @@ def _read_metadata(path: Path) -> ResultMetadata:
     for name in ("portfolio_name", "population_name"):
         if data.get(name) is not None:
             data[name] = read_written(data[name])
+    data["run_id"] = path.parent.name
     return ResultMetadata(**{name: value for name, value in data.items() if name in known})
+
+
+def _about(folder: Path) -> ResultMetadata | UnreadableRun:
+    """Read the record of a run, or what can still be read of it."""
+    path = folder / "metadata.json"
+    written: dict[str, Any] = {}
+    try:
+        written = dict(json.loads(path.read_text(encoding="utf-8")))
+        run = _read_metadata(path)
+        if run.version == VERSION and _date(run.timestamp):
+            return run
+    except Exception as exc:  # whatever is wrong with this one, the others are shown
+        logger.warning("event=saved_run_unreadable run_id=%s error=%s", folder.name, exc)
+    saved = _tried(_date, written.get("timestamp"))
+    return UnreadableRun(
+        folder.name,
+        (saved or datetime.fromtimestamp(folder.stat().st_mtime, UTC)).isoformat(),
+        _tried(read_written, written.get("portfolio_name") or written.get("template_name"))
+        or _tried(_names, written.get("policies")),
+        older=written.get("version") != VERSION if written else False,
+    )
+
+
+def _date(timestamp: str) -> datetime:
+    """Read a date. One without a time zone is in UTC."""
+    date = datetime.fromisoformat(timestamp)
+    return date if date.tzinfo else date.replace(tzinfo=UTC)
+
+
+def _names(policies: list[dict[str, Any]]) -> Text | None:
+    """Return the names of the policies of a run, to know one that has no name of its own."""
+    names = [in_both(read_written(policy["name"])) for policy in policies]
+    return Text(" + ".join(one.en for one in names), " + ".join(one.fr for one in names)) if names else None
+
+
+def _tried[Value](read: Callable[[Any], Value], written: Any) -> Value | None:
+    try:
+        return read(written)
+    except Exception:  # anything can be in a damaged file
+        return None

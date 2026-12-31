@@ -16,7 +16,7 @@ and barriers.
   as no policy changes it.
 - An ``aid`` is a number, that the State pays, or a list with each payer: ``{"paid_by": "energy_suppliers",
   "amount": "premium"}`` and ``{"paid_by": "state", "amount": "bonus"}``. Households count the sum, and the
-  budget of the State its own part only.
+  budget of the State its own part only. With a ``share``, a part of those who take the option receive it.
 - ``only_if``: the households that can take an option, when some cannot.
 - ``sales_if_10_percent_cheaper``: how much more is sold when all options cost 10 % less. Or ``sensitivity``:
   how a cost of 1,000 euros changes the choice, in log-odds.
@@ -67,10 +67,10 @@ from typing import Any
 
 from reformlab.investment.decision import (
     BARRIERS,
-    PAYERS,
+    ONE,
     ROLES,
-    STATE,
     ZERO,
+    Aid,
     Barrier,
     Condition,
     Decision,
@@ -86,6 +86,7 @@ from reformlab.investment.decision import (
 )
 from reformlab.investment.situations import TENTH
 from reformlab.orchestrator.panel import meaning
+from reformlab.templates.purchase_aid import PAYERS, STATE
 from reformlab.text import Refusal, Text, Written, in_both, listed, read_written, said
 
 DECISIONS_FOLDER = "decisions"
@@ -415,7 +416,9 @@ class _Reader:
         for energy in (energy for energy in decision.energies if isinstance(decision.start.get(energy), str)):
             raise wrong(f"'{energy}' must start with a number", f"« {energy} » doit commencer par un nombre")
         costs = [
-            cost for option in decision.options for cost in (option.price, option.bill, *option.aid.values())
+            cost
+            for option in decision.options
+            for cost in (option.price, option.bill, *(aid.amount for aid in option.aid.values()))
         ]
         if not decision.energies and all(cost == ZERO for cost in costs):
             raise wrong(
@@ -473,13 +476,17 @@ class _Reader:
             bill=self._if_given(self._number, data, "bill") or ZERO,
         )
 
-    def _aid(self, data: Any) -> dict[str, Number]:
+    def _aid(self, data: Any) -> dict[str, Aid]:
         """Read an aid: a number, or what each payer gives."""
         parts = data if isinstance(data, list) else [{"paid_by": STATE, "amount": data}]
         for part in parts:
-            _one_of("paid_by", self._known(part, ("paid_by", "amount"))["paid_by"], PAYERS)
+            _one_of("paid_by", self._known(part, ("paid_by", "amount", "share"))["paid_by"], PAYERS)
         _once("aid", [part["paid_by"] for part in parts])
-        return {part["paid_by"]: self._number(part["amount"]) for part in parts}
+        shares = [self._if_given(self._number, part, "share") or ONE for part in parts]
+        return {
+            part["paid_by"]: Aid(self._number(part["amount"]), share)
+            for part, share in zip(parts, shares, strict=True)
+        }
 
     def _barrier(self, data: Mapping[str, Any]) -> Barrier:
         self._known(data, ("name", "who", "share", "ignores"))

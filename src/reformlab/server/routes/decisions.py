@@ -23,7 +23,7 @@ from reformlab.investment import (
     read_decision,
     values_of,
 )
-from reformlab.investment.decision import CHANGED_BY_A_POLICY, ROLES, STATE
+from reformlab.investment.decision import CHANGED_BY_A_POLICY, ROLES
 from reformlab.investment.situations import TENTH
 from reformlab.orchestrator.panel import meaning
 from reformlab.population.library import PopulationLibrary
@@ -31,6 +31,7 @@ from reformlab.population.table import PopulationError, column_names
 from reformlab.server.dependencies import get_population_library
 from reformlab.server.models import DecisionItem, DecisionOption, DecisionRequest, InvestmentParameter
 from reformlab.templates.household_policies import POLICIES
+from reformlab.templates.purchase_aid import STATE
 from reformlab.text import Refusal, Text, in_both, listed, said
 
 if TYPE_CHECKING:

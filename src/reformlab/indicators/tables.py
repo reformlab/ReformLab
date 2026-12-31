@@ -27,7 +27,7 @@ from reformlab.data.weights import (
     numbers,
     weighted_median,
 )
-from reformlab.indicators.groups import DECILE, amounts, put_together, years
+from reformlab.indicators.groups import DECILE, amounts, changes, income_without, put_together, years
 from reformlab.orchestrator.panel import is_kind
 from reformlab.templates.household_policies import state_columns
 
@@ -132,6 +132,30 @@ def budget(
             for metric, value in metrics.items()
         ]
     return IndicatorResult(_table(figures, panel, ["year"]))
+
+
+def state_budget(groups: pa.Table, aid: Mapping[int, float]) -> pa.Table:
+    """Return what the State gains with the policies each year, and what adds up to it, in EUR.
+
+    Households pay what it ``received``. Two amounts are below zero: what is ``given_back`` to them, and
+    what they had ``already_paid`` in the situation that the run is compared with. The ``change`` of the
+    budget is all that households lose, less what the policies add each year to the ``aid`` for what they
+    choose: it is not in their incomes.
+    """
+    table = put_together(groups, "year")
+    figures = {(row["year"], row["metric"]): row["value"] for row in budget(groups).table.to_pylist()}
+    received, given_back = (
+        np.array([figures[year, metric] for year in table["year"].to_pylist()])
+        for metric in ("revenue", "cost")
+    )
+    paid = {
+        "received": received,
+        "given_back": 0.0 - given_back,
+        "already_paid": numbers(table, income_without(table)) - numbers(table, "income"),
+        "aid": np.array([0.0 - aid.get(year, 0.0) for year in table["year"].to_pylist()]),
+    }
+    change = paid["aid"] - numbers(changes(groups, "year"), "total_effect")
+    return pa.table({"year": table["year"], **paid, "change": change})
 
 
 def winners_and_losers(

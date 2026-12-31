@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ResultDetailResponse, ResultListItem } from "@/api/types";
 import { effectsOf, sensitivityOf } from "@/components/comparison/__tests__/run-figures";
 import { mockPolicy, mockRun } from "../mock-library";
-import { answer, button, click, openApp, refused, sent } from "../open-app";
+import { answer, button, click, openApp, refused, sent, sentTo } from "../open-app";
 
 const FIGURES = {
   effects: { central: [-100.5, 200] as [number, number], survey: [-90, 180] as [number, number] },
@@ -40,6 +40,13 @@ const openDetails = async () => {
   return within(details);
 };
 
+/** What the server still says of a run that this version cannot read. */
+const UNREADABLE: Partial<ResultListItem> = {
+  problem: { en: "Made with an earlier version: run it again", fr: "Faite avec une version antérieure : relancez-la" },
+  status: "unreadable", data_available: false, policies: [], policy_names: [], start_year: null, end_year: null,
+  population_id: null, population_name: null, investment_decisions: null, compare_with: null,
+};
+
 beforeEach(() => {
   answer({
     "POST /api/indicators/effects": effectsOf(FIGURES),
@@ -55,13 +62,15 @@ describe("the list of runs", () => {
       { run_id: "two", portfolio_name: null, population_id: "uploaded-1", population_name: "deleted.csv", start_year: 2026, end_year: 2026 },
       { run_id: "three", portfolio_name: null, policies: [], status: "failed" },
       { run_id: "four", data_available: false },
+      { ...UNREADABLE, run_id: "five" },
     ]);
-    await waitFor(() => { expect(list().getAllByRole("listitem")).toHaveLength(4); });
+    await waitFor(() => { expect(list().getAllByRole("listitem")).toHaveLength(5); });
     const lines = list().getAllByRole("listitem").map((item) => item.textContent);
     expect(lines[0]).toMatch(/^My taxCarbon tax, €80 per tonneA hundred made-up households · 2026–2030 · Mar 0\d, 2026/);
     expect(lines[1]).toMatch(/^Carbon tax, €80 per tonnedeleted\.csv · 2026 · /);
     expect(lines[2]).toMatch(/^Run without a name.* · did not finish$/);
     expect(lines[3]).toMatch(/ · results no longer on the server$/);
+    expect(lines[4]).toMatch(/^My taxMar 0\d, 2026, .* · Made with an earlier version: run it again$/);
   });
 
   it("stays when the figures of a run cannot be shown", async () => {
@@ -75,6 +84,13 @@ describe("the list of runs", () => {
     await click(/^Other tax/);
     expect(await screen.findByText(/^On average in 2026, /)).toBeInTheDocument();
     expect(screen.queryByText(/could not be shown/)).not.toBeInTheDocument();
+  });
+
+  it("keeps what the reader looks at from one run to the next", async () => {
+    await openResults([{ run_id: "one" }, { run_id: "two", portfolio_name: "Other tax" }], "#results/one");
+    await userEvent.selectOptions(await screen.findByLabelText("Look at"), "Winners and losers");
+    await click(/^Other tax/);
+    expect(await screen.findByLabelText("Look at")).toHaveValue("winners");
   });
 
   it("opens a run at its own address and at its top, and deletes one", async () => {
@@ -110,10 +126,18 @@ describe("a run", () => {
     expect(await screen.findByText(/The policies only tax motor fuels: there is no longer any tax on heating oil and natural gas/)).toBeInTheDocument();
   });
 
-  it("claims nothing of its fuels when it was made before the server kept the policies", async () => {
-    await openResults([{ policies: [] }], "#results/run-1");
-    expect(await screen.findByText(/The policies replace this tax, also on the fuels that they leave out/)).toBeInTheDocument();
-    expect(screen.queryByText(/only tax/)).not.toBeInTheDocument();
+  it("says to run it again when an earlier version made it, asks nothing of the server, and can be deleted", async () => {
+    await openResults([{ run_id: "good" }, UNREADABLE], "#results/run-1");
+    expect(await screen.findByText("Made with an earlier version: run it again.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("My tax");
+    expect(sentTo("POST /api/indicators/effects")).toEqual([]);
+    expect(screen.queryByText("Downloads and details of this run")).not.toBeInTheDocument();
+    expect(list().getAllByRole("checkbox").map((box) => (box as HTMLInputElement).disabled)).toEqual([false, true]);
+
+    answer({ "DELETE /api/results/run-1": () => { answer({ "GET /api/results": [mockRun({ run_id: "good" })] }); } });
+    await userEvent.click(screen.getAllByRole("button", { name: /^Delete My tax/ })[1]);
+    await click("Delete");
+    await waitFor(() => { expect(list().getAllByRole("listitem")).toHaveLength(1); });
   });
 
   it("shows no figure when it did not finish or when they are gone", async () => {

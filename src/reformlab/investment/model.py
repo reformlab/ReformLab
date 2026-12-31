@@ -56,21 +56,33 @@ Prices = Mapping[str, np.ndarray]
 
 
 @dataclass(frozen=True)
+class Change:
+    """What the policies change in an aid, by household: ``in_all``, and at most for ``one`` purchase."""
+
+    in_all: np.ndarray
+    one: np.ndarray
+
+
+@dataclass(frozen=True)
 class Taken:
     """What households take in one market during a year, on one path, and the aid that they receive for it.
 
     Attributes:
         number: How many each household (columns) can expect to take of each option (rows).
-        aid: What each payer gives in all, in EUR.
-        added: The part of this aid that the policies add, for each household: only for the payers and the
-            options, by their position, whose aid they change.
+        aid: What each payer gives to each household, in EUR.
+        aided: How many of the options taken by each household receive the aid of this payer.
+        added, removed: What the policies add to this aid, for the households whose aid they raise, and what
+            they take away from those whose aid they lower. Only for the payers and the options, by their
+            position, whose aid they change.
     """
 
     decision: Decision
     way: Way
     number: np.ndarray
-    aid: Mapping[str, float]
-    added: Mapping[tuple[str, int], np.ndarray]
+    aid: Mapping[str, np.ndarray]
+    aided: Mapping[str, np.ndarray]
+    added: Mapping[tuple[str, int], Change]
+    removed: Mapping[tuple[str, int], Change]
 
 
 @dataclass(frozen=True)
@@ -389,17 +401,23 @@ class Model:
         number = (rows.chance * way.rate.read(rows) * decision.count.read(rows))[:, None] * chances
         under_the_law = rows.with_columns({name: of[rows.household] for name, of in self._classes.items()})
         options = next(one.options for one in before.ways if one.id == way.id)
-        aid: dict[str, float] = {}
-        added: dict[tuple[str, int], np.ndarray] = {}
+        payers = sorted({payer for option in way.options for payer in option.aid})
+        aid, aided = ({payer: np.zeros(len(self.weight)) for payer in payers} for _ in range(2))
+        added: dict[tuple[str, int], Change] = {}
+        removed: dict[tuple[str, int], Change] = {}
         for i, (option, old) in enumerate(zip(way.options, options, strict=True)):
             for payer, given in option.aid.items():
                 amount = given.read(rows)
-                aid[payer] = aid.get(payer, 0.0) + float(rows.weight * number[:, i] @ amount)
+                aid[payer] += self._by_household(rows, number[:, i] * amount)
+                aided[payer] += self._by_household(rows, number[:, i] * given.share.read(rows) * (amount > 0))
                 more = amount - old.aid[payer].read(under_the_law)
-                if more.any():
-                    added[payer, i] = self._by_household(rows, number[:, i] * more)
+                for part, changes in ((np.maximum(more, 0), added), (np.maximum(-more, 0), removed)):
+                    if part.any():
+                        one = np.zeros(len(self.weight))
+                        np.maximum.at(one, rows.household, part)
+                        changes[payer, i] = Change(self._by_household(rows, number[:, i] * part), one)
         by_household = np.stack([self._by_household(rows, taken) for taken in number.T])
-        return Taken(decision, way, by_household, aid, added)
+        return Taken(decision, way, by_household, aid, aided, added, removed)
 
     def _check_energy(self, option: Option, taken: Situations) -> None:
         """Refuse an option after which households would burn less than nothing: their tax would be a gift."""
@@ -422,7 +440,8 @@ class Model:
         """Return the chance of each option (columns) for each row, when it decides in this year."""
         names, group = np.unique(_groups(way, rows), return_inverse=True)
         known = self.constants[decision.id, way.id]
-        constants = np.array([known[str(name)] for name in names])[group] + _moved(decision, way, now)
+        of_groups = np.array([known[str(name)] for name in names]).reshape(-1, len(way.options))
+        constants = of_groups[group] + _moved(decision, way, now)
         chances = np.zeros(constants.shape)
         for part, ignored in _by_barrier(decision, rows):
             values = self._values(decision, way, rows, now.prices, ignored)
@@ -497,7 +516,8 @@ def _check_numbers(decision: Decision, rows: Situations) -> None:
         for part, name in ((part, name) for part in parts for name in LIMITS):
             if isinstance(given := getattr(part, name, None), Number):
                 numbers.append((name, given.read(rows)))
-        numbers += [("aid", aid.read(rows)) for option in decision.options for aid in option.aid.values()]
+        for given in (aid for option in decision.options for aid in option.aid.values()):
+            numbers += [("aid", given.amount.read(rows)), ("share", given.share.read(rows))]
         for name, found in numbers:
             low, high, must_be = LIMITS[name]
             for out in found[~((found >= low) & (found <= high))][:1]:
