@@ -9,7 +9,7 @@ range that takes ten seconds blocks nobody.
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -85,9 +85,10 @@ def compute_effects(
 
     Tenth 0 stands for all households.
     """
-    from reformlab.indicators import effects, state_budget
-    from reformlab.investment import STATE, aid_of_the_state, recorded_aid
+    from reformlab.indicators import effects, payments, state_budget
+    from reformlab.investment import STATE, recorded_aid
     from reformlab.server.routes.views import about_run, not_by, recipe_of
+    from reformlab.templates.household_policies import POLICIES, name_laws, name_payments
 
     metadata = metadata_of(body.run_id, store)
     result = result_of(body.run_id, cache, store)
@@ -103,44 +104,56 @@ def compute_effects(
                 "Choisissez une autre colonne, ou une population qui donne les revenus",
             ),
         ) from exc
-    recipe = recipe_of(metadata, library)
     aid: dict[str, list[float]] = {}
     for payer, of_year in recorded_aid(result.manifest.assumptions).items():
         for name in ("cost", "windfall", "withdrawn"):
             for i, end in enumerate(("", "_lowest", "_highest")):
                 column = f"aid_{name}{end}" if payer == STATE else f"aid_{name}_{payer}{end}"
                 aid[column] = [of_year[row["year"]][name][i] for row in rows]
-    of_the_state = aid_of_the_state(result.manifest.assumptions)
-    state = {row["year"]: row for row in state_budget(groups, of_the_state).to_pylist()}
-    taxed, pays = _collects_and_gives(metadata)
+    asked = {policy["policy_type"] for policy in metadata.policies}
+    state = {row["year"]: row for row in state_budget(groups, asked).to_pylist()}
+    moved = [
+        name
+        for name in state[rows[0]["year"]]
+        if name.startswith("moved_") and any(of_year[name] for of_year in state.values())
+    ]
+    paid = {row.pop("year"): row for row in payments(groups, asked).to_pylist()}
+    payers = [*paid[rows[0]["year"]]]
+    # Without a tax among the policies, there is no revenue: this is not a tax of 0
+    taxed = any(POLICIES[type_].collects for type_ in asked)
     return IndicatorResponse(
         indicator_type="effects",
         data={
             **{key: [row[key] for row in rows] for key in rows[0]},
             "revenue": [state[row["year"]]["received"] if taxed else None for row in rows],
-            "spending": [0.0 - state[row["year"]]["given_back"] if pays else None for row in rows],
+            **_spending([paid[row["year"]] for row in rows], payers),
             "budget": [state[row["year"]]["change"] for row in rows],
+            **{name: [state[row["year"]][name] for row in rows] for name in moved},
             **aid,
         },
         metadata={
             **about_run(result, metadata, library),
             "group_by": body.group_by,
+            "payments": name_payments(payers),
+            "moved": name_laws(moved),
             "official_cost": _official_cost(metadata, -state[rows[0]["year"]]["change"]),
-            "energy_voucher": _about_vouchers(recipe, metadata) if "entitled" in rows[0] else None,
+            "energy_voucher": _about_vouchers(recipe_of(metadata, library), metadata)
+            if "entitled" in rows[0]
+            else None,
         },
-        warnings=not_by(recipe, body.group_by) if "entitled" in rows[0] else [],
+        warnings=not_by(metadata, library, body.group_by),
     )
 
 
-def _collects_and_gives(metadata: ResultMetadata) -> tuple[bool, bool]:
-    """Say whether a policy of the run is a tax, and whether one pays households.
+def _spending(paid: Sequence[Mapping[str, float]], payers: Sequence[str]) -> dict[str, list[float | None]]:
+    """Return what households receive, one amount by line of ``paid``: in all, then from each type of policy.
 
-    Without a tax among them, what the tax in force brings is not a result: it is neither theirs nor 0.
+    The total has no value when no policy of the run pays households: this is not a spending of 0.
     """
-    from reformlab.templates.household_policies import POLICIES
-
-    kinds = [POLICIES[policy["policy_type"]] for policy in metadata.policies]
-    return any(kind.collects for kind in kinds), any(kind.gives for kind in kinds)
+    return {
+        "spending": [sum(one[type_] for type_ in payers) if payers else None for one in paid],
+        **{f"paid_{type_}": [one[type_] for one in paid] for type_ in payers},
+    }
 
 
 def _official_cost(metadata: ResultMetadata, cost: float) -> dict[str, Any] | None:
@@ -216,7 +229,7 @@ def read_investment(
             "barriers": parameters_of(decisions, "barrier"),
             "checks": [decision.check for decision in decisions if decision.check],
             "by_group": [decision.by_group for decision in decisions if decision.by_group],
-            "assumptions": assumptions_of(decisions),
+            "assumptions": assumptions_of(decisions, recorded["changes"]),
             "reading": "lowest and highest: one documented value changed at a time",
         },
         warnings=[],
@@ -305,7 +318,7 @@ def read_choices(
             "aid": [row for row in recorded["aid"] if row["decision"]],
             "payers": PAYERS,
             "barriers": parameters_of(run.decisions, "barrier"),
-            "assumptions": assumptions_of(run.decisions),
+            "assumptions": assumptions_of(run.decisions, run.changes),
         },
         warnings=[],
     )
@@ -323,6 +336,7 @@ def compute_sensitivity(
     It is computed once: for a reform of the income tax, this takes longer than the run.
     """
     from reformlab.computation.tax_sensitivity import tax_reform_sensitivity
+    from reformlab.indicators import payments
     from reformlab.indicators.groups import DECILE, put_together
     from reformlab.indicators.groups import years as years_of
     from reformlab.interfaces.api import load_population
@@ -424,7 +438,7 @@ def compute_sensitivity(
         )
         raise unavailable(said(exc), fix) from exc
     rows: list[dict[str, Any]] = []
-    taxed, pays = _collects_and_gives(metadata)
+    taxed = any(POLICIES[policy["policy_type"]].collects for policy in metadata.policies)
     for year in years:
         for outcome in outcomes[year]:
             rows.append(
@@ -435,7 +449,6 @@ def compute_sensitivity(
                     "source": outcome.variant.source,
                     "revenue": outcome.revenue if taxed else None,
                     "budget": outcome.budget,
-                    "spending": outcome.spending if pays else None,
                     "entitled_households": outcome.entitled_households,
                     "mean_tax": outcome.mean_tax,
                     "mean_effect_d0": outcome.mean_effect,
@@ -444,12 +457,16 @@ def compute_sensitivity(
                 }
             )
 
+    # The policies that pay are those of the run itself: a tax that gives nothing back is not one of them
+    asked = {policy["policy_type"] for policy in metadata.policies}
+    payers = payments(result.by_group(), asked).column_names[1:]
+    paid = [outcome.paid for year in years for outcome in outcomes[year]]
     warnings = [] if documented else [_ONLY_THE_DECISIONS]
     if recorded_decisions and any("incomes" in POLICIES[one.policy_type].depends_on for one in policies):
         warnings.append(_NOT_THE_VOUCHER)
     answer = IndicatorResponse(
         indicator_type="sensitivity",
-        data={key: [row[key] for row in rows] for key in rows[0]},
+        data={**{key: [row[key] for row in rows] for key in rows[0]}, **_spending(paid, payers)},
         metadata={
             "population_id": metadata.population_id,
             "compared_with": comparison_point(result.manifest.assumptions),

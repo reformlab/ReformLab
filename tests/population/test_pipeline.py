@@ -279,6 +279,35 @@ def test_a_table_of_persons_holds_by_person_even_when_large_households_are_poore
     assert np.sign(round(poorest_are_large, 2)) == -np.sign(strength)
 
 
+def test_each_region_has_its_own_limits(tmp_path: Path) -> None:
+    """The median of the north is 20,000, that of the south 30,000: no line is common to the two tables."""
+
+    def change(description: dict[str, Any], tables: dict[str, str]) -> None:
+        tables["region.csv"] = "region,count\nnorth,60\nsouth,40\n"
+        tables["income.csv"] = (
+            "region,from,to,share\nnorth,,20000,50\nnorth,20000,,50\nsouth,,30000,50\nsouth,30000,,50\n"
+        )
+        tables["income_tenure.csv"] = (
+            "region,tenure,from,to,share\n"
+            "north,owner,,20000,40\nnorth,owner,20000,,60\nnorth,tenant,,20000,60\nnorth,tenant,20000,,40\n"
+            "south,owner,,30000,45\nsouth,owner,30000,,55\nsouth,tenant,,30000,55\nsouth,tenant,30000,,45\n"
+        )
+        description["sources"][0]["tables"] = list(tables)
+        description["steps"].insert(0, {"add": "region", "tables": ["region.csv"]})
+        (income,) = (step for step in description["steps"] if step.get("add") == "income")
+        income |= {"separately_by": "region", "tables": ["income.csv", "income_tenure.csv"]}
+        income |= {"shape": "even", "highest": "most"}
+        description["assumptions"].append({"name": "most", "value": 90_000, **_NUMBER})
+
+    built = build(read_description(_region(tmp_path, change)))
+    homes = _columns(built)
+    for region, median, owners_below in (("north", 20_000, 0.40), ("south", 30_000, 0.45)):
+        there = homes["region"] == region
+        assert (homes["income"][there] < median).mean() == pytest.approx(0.5, abs=0.001)
+        owners = there & (homes["tenure"] == "owner")
+        assert (homes["income"][owners] < median).mean() == pytest.approx(owners_below, abs=0.002)
+
+
 def test_a_rule_limits_an_amount_before_it_is_given(tmp_path: Path) -> None:
     """Nobody under 9,000: the quarter under 15,000 is spread from 9,000, and the table still holds."""
     change = _rule(must={"income": {"min": 9_000}})

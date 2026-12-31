@@ -86,7 +86,7 @@ class VariantResult:
     # Income with the policies minus income under the reference
     mean_effect: float
     mean_effect_by_decile: tuple[float, ...]
-    spending: float | None = None  # what the policies give to households, None when they do not say it
+    paid: Mapping[str, float] = field(default_factory=dict)  # to households, by type of policy
     entitled_households: float | None = None  # to the energy voucher, None without one
 
 
@@ -214,13 +214,14 @@ class _Amounts:
     """What policies do to each row in a year: the tax it pays, what it receives, the change in its income."""
 
     tax: np.ndarray
-    given: np.ndarray
+    given: Mapping[str, np.ndarray]  # by type of policy
     effect: np.ndarray
     entitled: np.ndarray | None  # to an energy voucher
 
 
 def _simulate(population: pa.Table, policies: Sequence[PolicyParameters], year: int) -> _Amounts:
-    tax, given, effect = (np.zeros(population.num_rows) for _ in range(3))
+    tax, effect = np.zeros(population.num_rows), np.zeros(population.num_rows)
+    given: dict[str, np.ndarray] = {}
     entitled = None
     for policy in policies:
         about = POLICIES[policy.policy_type]
@@ -229,7 +230,10 @@ def _simulate(population: pa.Table, policies: Sequence[PolicyParameters], year: 
         households, _ = about.formula(population, policy, year)
         effect += numbers(households, "disposable_income") - numbers(households, "income")
         tax += numbers(households, about.collects) if about.collects else 0.0
-        given += numbers(households, about.gives) if about.gives else 0.0
+        if about.gives:
+            given[policy.policy_type] = given.get(policy.policy_type, 0.0) + numbers(
+                households, about.gives.column
+            )
         if ENTITLED in households.column_names:
             entitled = numbers(households, ENTITLED)
     return _Amounts(tax, given, effect, entitled)
@@ -291,7 +295,7 @@ def outcome(
     weights: np.ndarray,
     deciles: np.ndarray,
     entitled: np.ndarray | None = None,
-    given: np.ndarray | None = None,
+    given: Mapping[str, np.ndarray] | None = None,
 ) -> VariantResult:
     """Add up what each row pays and receives, what the policy changes for it, and who has a voucher."""
     households = np.bincount(deciles, weights, 11)[1:]
@@ -308,6 +312,6 @@ def outcome(
         budget=-float(effect @ weights),
         mean_effect=float(np.average(effect, weights=weights)),
         mean_effect_by_decile=by_decile(effect),
-        spending=None if given is None else float(given @ weights),
+        paid={type_: float(amounts @ weights) for type_, amounts in (given or {}).items()},
         entitled_households=None if entitled is None else float(entitled @ weights),
     )

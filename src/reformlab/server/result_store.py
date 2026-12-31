@@ -37,7 +37,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 # Raise it when what is saved of a run changes: those saved before then have to be run again
-VERSION = 3
+VERSION = 4
 
 
 class ResultStoreError(Exception):
@@ -111,6 +111,7 @@ class UnreadableRun:
     timestamp: str  # the date of its folder, when its record does not say it
     name: Written | None
     older: bool  # an older version made it. Otherwise its files are damaged
+    policies: list[dict[str, Any]] = field(default_factory=list)  # none when its record does not give them
 
 
 class ResultStore:
@@ -272,6 +273,7 @@ def _about(folder: Path) -> ResultMetadata | UnreadableRun:
         _tried(read_written, written.get("portfolio_name") or written.get("template_name"))
         or _tried(_names, written.get("policies")),
         older=written.get("version") != VERSION if written else False,
+        policies=written.get("policies") or [],
     )
 
 

@@ -3,7 +3,7 @@
 """What the charts of a run show: one flat table per view, that a chart draws without computing anything.
 
 ================  ==============================================================================
-``means``         mean effect, share of income, winners and losers of each group
+``means``         mean effect, share of income, winners, losers and those entitled to a voucher, by group
 ``spread``        what a tenth, a quarter, a half... of the households of each group stay below
 ``distribution``  households by amount that they gain or lose
 ``points``        one line per household, 2,000 at most: its standard of living and its effect
@@ -18,7 +18,7 @@ is the income with the policy minus the income without it, in EUR per year. Shar
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import partial
 from typing import TYPE_CHECKING, Any
@@ -39,13 +39,14 @@ from reformlab.indicators.groups import (
     ONE_CENT,
     changes,
     group_columns,
+    group_households,
     income_without,
     put_together,
     years,
 )
-from reformlab.indicators.tables import state_budget
+from reformlab.indicators.tables import payments, state_budget
 from reformlab.interfaces.errors import GroupingRefused
-from reformlab.templates.energy_voucher import ENTITLED
+from reformlab.templates.household_policies import name_laws, name_payments
 from reformlab.templates.purchase_aid import AID_RECEIVED
 from reformlab.text import Text, listed
 
@@ -61,6 +62,8 @@ _MOST_COLOURS = 5
 # A group of fewer rows says little. Eurostat does not publish the figures of its survey on income that rest
 # on fewer than 20 observations: https://ec.europa.eu/eurostat/cache/metadata/EN/ilc_sieusilc.htm, 7.2
 FEW_ROWS = 20
+# A column says more than the tenths when its groups explain so much more of the variance of the effect
+_CLEARLY = 0.05
 _QUANTILES = {"p10": 0.10, "p25": 0.25, "p50": 0.50, "p75": 0.75, "p90": 0.90}
 _ABOUT_AS_MANY_BANDS = 12
 _MOST_BANDS = 60
@@ -81,13 +84,15 @@ def view_of(
     by: Sequence[str] = (),
     year: int | None = None,
     bands: Bands | None = None,
+    asked: Collection[str] | None = None,
 ) -> View:
     """Return a view of a run by at most two groups, for one year: the first one if none is given.
 
     By ``year``, or for the ``budget``, it has every year. The second group of ``means`` and
     ``spread``, and the only one of ``distribution`` and ``points``, gives the colours: the values
     that few households have are put together. ``bands`` gives the amounts of ``distribution``: two runs
-    can only be compared with the same ones. Default: round ones.
+    can only be compared with the same ones. Default: round ones. ``asked`` is for the ``budget``: the types
+    of policy that the user asked for, see ``state_budget``.
 
     Raises:
         GroupingRefused: If the view cannot be read by these groups.
@@ -98,9 +103,7 @@ def view_of(
     if name == "distribution":
         draw = partial(_distribution, bands=bands)
     if name == "budget":
-        from reformlab.investment import aid_of_the_state  # it reads the groups of this package
-
-        draw = partial(_budget, aid=aid_of_the_state(result.manifest.assumptions))
+        draw = partial(_budget, asked=asked)
     by = tuple(by) or ((YEAR,) if name in ("means", "spread", "aid") else ())
     _check_groups(result, name, by, most_groups)
     whole = _table_of(result)
@@ -117,8 +120,8 @@ def view_of(
     if 0 < len(by) == most_groups and name != "aid":  # there, the colours are those who pay
         table, colours = _with_few_colours(table, by[-1], whole)
         about |= colours
-    if name == "means" and by == (DECILE,):
-        about |= _further_apart(_only(whole, year))
+    if name == "means" and by == (DECILE,) and result.panel_output is not None:
+        about |= _depends_more_on(whole, year)
     view = draw(table, by)
     return View(view.table, {**about, **view.about})
 
@@ -191,41 +194,56 @@ def _means(groups: pa.Table, by: Sequence[str]) -> View:
         "mean_income": before,
         "mean_effect": effect,
         "share_of_income": _over(100 * effect, before),
+        "households_losing": numbers(table, "losers").round().astype(np.int64),
         "losers": losers,
         "unchanged": (100 - winners - losers).round(9) + 0.0,  # never -0
         "winners": winners,
     }
-    if ENTITLED in table.column_names:
-        figures["entitled"] = 100 * numbers(table, ENTITLED) / households
+    if "entitled" in table.column_names:
+        figures["entitled"] = 100 * numbers(table, "entitled") / households
     return View(_table(table.select([*by, "rows"]), figures), {"few_rows": FEW_ROWS})
 
 
-def _further_apart(whole: pa.Table) -> dict[str, Any]:
-    """Say which column of the population has groups further apart than the tenths, in mean effect.
+def _depends_more_on(panel: pa.Table, year: int | None) -> dict[str, Any]:
+    """Say which column of the population tells the effect better than the tenths do, if one clearly does.
 
-    It is the one with the largest gap between two groups of ``FEW_ROWS`` rows or more. ``whole`` holds
-    the households of one year, or their groups.
+    Its groups explain more of the differences between households: at least ``_CLEARLY`` of their variance
+    on top of what the tenths explain. The gap between the highest and the lowest group would not do: it
+    grows with the number of groups, even made at random.
     """
-    grouped = "households" in whole.column_names
-    each = np.ones(whole.num_rows) if grouped else household_weights(whole)
-    gain = (numbers(whole, "disposable_income") - numbers(whole, income_without(whole))) * each
-    amounts = {
-        "households": numbers(whole, "households") if grouped else each,
-        "gain": gain,
-        "rows": numbers(whole, "rows") if grouped else np.ones(whole.num_rows),
-    }
-    tenths = whole[DECILE] if grouped else pa.array(household_tenths(whole))
-    widest, found = 0.0, {}
-    for name in (DECILE, *group_columns(whole.schema)):
-        table = pa.table({name: tenths if name == DECILE else _plain(whole[name]), **amounts})
-        summed = table.group_by(name).aggregate([(amount, "sum") for amount in amounts])
-        households, gains, rows = (numbers(summed, f"{amount}_sum") for amount in amounts)
-        known = (households > 0) & ((rows >= FEW_ROWS) | (name == DECILE))
-        means = gains[known] / households[known]
-        if len(means) and np.ptp(means) > widest + ONE_CENT:
-            widest = np.ptp(means)
-            found = {"column": name, "lowest": float(means.min()), "highest": float(means.max())}
-    return {} if found.get("column", DECILE) == DECILE else {"further_apart": found}
+    columns = [DECILE, *group_columns(panel.schema)]
+    households = _households(panel, columns, year)
+    tenths, _ = _explained(households, DECILE, few_rows=1)
+    shares = {name: _explained(households, name, FEW_ROWS) for name in columns[1:]}
+    sure = {name: share - luck for name, (share, luck) in shares.items()}
+    best = max(sure, key=lambda name: sure[name], default=DECILE)
+    if sure.get(best, 0.0) < max(tenths, 0.0) + _CLEARLY:
+        return {}
+    groups = changes(group_households(_only(panel, year), [best]), best)
+    means = numbers(groups.filter(pc.greater_equal(groups["rows"], FEW_ROWS)), "mean_effect")
+    return {"depends_more_on": {"column": best, "lowest": float(means.min()), "highest": float(means.max())}}
+
+
+def _explained(households: pa.Table, name: str, few_rows: int) -> tuple[float, float]:
+    """Return the share of the variance of the effect that lies between groups, and how much luck can add.
+
+    The share is corrected for their number: it is zero on average for groups made at random. Luck is three
+    standard deviations of what such groups give. Those of fewer rows than ``few_rows`` count as unexplained.
+    """
+    effect, weights = numbers(households, "effect"), numbers(households, "households")
+    group = np.asarray(households[name].combine_chunks().dictionary_encode("encode").indices)
+    known = np.bincount(group) >= few_rows
+    away = effect - np.average(effect, weights=weights)
+    whole, held = weights @ away**2, np.bincount(group, weights)[known]
+    between = (np.bincount(group, weights * away)[known] ** 2 / held).sum()
+    # What one group adds by chance, as a number of households: 1 with equal weights, more without
+    chance = np.bincount(group, weights**2)[known] / held
+    left = weights.sum() - chance.sum()
+    if known.sum() < 2 or whole <= 0 or left <= 0:
+        return 0.0, 0.0
+    within = (whole - between) / left
+    expected = within * (chance.sum() - weights @ weights / weights.sum())
+    return (between - expected) / whole, 3 * within * math.sqrt(2 * (chance**2).sum()) / whole
 
 
 def _spread(households: pa.Table, by: Sequence[str]) -> View:
@@ -295,7 +313,8 @@ def _edges(effect: np.ndarray, weights: np.ndarray, bands: Bands | None) -> list
     else:
         return []
     first, last = math.ceil(low / step - 1e-9), math.floor(high / step + 1e-9)
-    return [step * i for i in range(min(first, 0), max(last, 0) + 1)]
+    # 0.3, not 0.30000000000000004: an amount of 0.30 is then in the right band
+    return [round(step * i, 9) for i in range(min(first, 0), max(last, 0) + 1)]
 
 
 def _points(households: pa.Table, by: Sequence[str]) -> View:
@@ -356,7 +375,11 @@ def _aid(groups: pa.Table, by: Sequence[str]) -> View:
         if YEAR not in by:
             figures["share"] = _over(100 * aid, np.full(len(aid), aid.sum()))
         lines.append(_table(table.select([*by, "rows"]), figures))
-    return View(pa.concat_tables(lines), {"few_rows": FEW_ROWS})
+    no_range = Text(
+        "These are central values: the range is only known for the whole aid.",
+        "Ce sont des valeurs centrales : la fourchette n'est connue que pour l'ensemble de l'aide.",
+    )
+    return View(pa.concat_tables(lines), {"few_rows": FEW_ROWS, "no_range": no_range})
 
 
 def _over(amounts: np.ndarray, counts: np.ndarray) -> pa.Array:
@@ -365,8 +388,10 @@ def _over(amounts: np.ndarray, counts: np.ndarray) -> pa.Array:
     return pa.array(np.divide(amounts, counts, out=none, where=counts > 0), from_pandas=True)
 
 
-def _budget(groups: pa.Table, by: Sequence[str], aid: Mapping[int, float]) -> View:
-    return View(state_budget(groups, aid))
+def _budget(groups: pa.Table, by: Sequence[str], asked: Collection[str] | None) -> View:
+    table = state_budget(groups, asked)
+    paid = payments(groups, asked).column_names[1:]
+    return View(table, {"payments": name_payments(paid), "law": name_laws(table.column_names)})
 
 
 # How each view is made, how many groups it takes, and what it is called if it needs every household

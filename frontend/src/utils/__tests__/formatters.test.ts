@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setLanguage } from "@/language";
 import {
-  formatCurrency, formatDate, formatExact, formatFileSize, formatNumber, formatPercent, formatRate, formatTimestamp, formatTotal, formatTyped,
+  formatCurrency, formatDate, formatExact, formatFileSize, formatMark, formatNumber, formatPercent, formatRate, formatTimestamp, formatTotal,
+  formatTyped,
 } from "@/utils/formatters";
 
 describe("formatters", () => {
@@ -36,6 +37,11 @@ describe("formatters", () => {
     expect(formatTimestamp("2026-05-13T14:48:07Z")).toMatch(/^May 13, 2026, \d\d:48 [AP]M$/);
     expect(formatTimestamp("2026-05-13T14:48:07Z", "full")).toMatch(/:48:07 [AP]M$/);
     expect(formatTimestamp("not a date")).toBe("not a date");
+  });
+
+  it("write the marks of an axis with their own decimals: -1.5 bn is not -2 bn", () => {
+    expect([-1.5e9, -1e9, -5e8, 0, 2.5e6, 1.25e9, 1.1e9].map(formatMark))
+      .toEqual(["-€1.5 bn", "-€1 bn", "-€500 M", "€0", "€2.5 M", "€1.25 bn", "€1.1 bn"]);
   });
 
   it("follow the language of the screen", () => {

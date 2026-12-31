@@ -91,6 +91,12 @@ class Number:
     minus: tuple[Number, ...] = ()
     at_most: Number | None = None
 
+    @property
+    def columns(self) -> set[str]:
+        """The columns that it reads."""
+        parts = (*self.times, *self.plus, *self.minus, *filter(None, (self.of, self.at_most)))
+        return ({self.by, self.column} - {""}).union(*(part.columns for part in parts))
+
     def read(self, situations: Situations) -> np.ndarray:
         """Return the number of each row."""
         result = self._alone(situations)
@@ -200,6 +206,11 @@ class Aid:
 
     amount: Number
     share: Number = ONE
+
+    @property
+    def columns(self) -> set[str]:
+        """The columns that decide how much a household receives."""
+        return self.amount.columns | self.share.columns
 
     def read(self, situations: Situations) -> np.ndarray:
         """Return what each row can expect."""

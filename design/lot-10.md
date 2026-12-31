@@ -34,7 +34,7 @@ Essais faits avec OpenFisca-France 175.0.18, la version d'alors. Chaque cas a é
 | **Aides au logement** | Loyer, zone, ressources, famille | `als`, seul, zone 2, loyer 400 : 291,98 = 291,98, avec les paramètres d'OpenFisca |
 | **Prestations familiales** | Nombre et âge des enfants, revenu de N-2 | `af`, 2 enfants : 149,26 ; `ars`, 6-10 ans, 2024 : 418,49 ; `asf`, 2 enfants : 393,68 brut (391,72 net à la main). Justes |
 
-Derniers paramètres présents : avril 2025 pour le RSA, la prime d'activité et la base des allocations familiales. Les montants et réformes de 2026 sont dans [`data.md`](lot-10/data.md), partie 4. La version 177.1.10 d'OpenFisca-France, celle du projet désormais, en a presque tout. Le budget de 2027 a été adopté le 18 décembre 2026, sa promulgation n'a pas été trouvée au 30 : revérifier avant chaque lot.
+Derniers paramètres présents : avril 2025 pour le RSA, la prime d'activité et la base des allocations familiales. Les montants et réformes de 2026 sont dans [`data.md`](lot-10/data.md), partie 4. La version 177.1.10 d'OpenFisca-France, celle du projet désormais, en a presque tout : voir [`benefits-2026.md`](benefits-2026.md). Le budget de 2027 a été adopté le 18 décembre 2026, sa promulgation n'a pas été trouvée au 30 : revérifier avant chaque lot.
 
 ### 1.2 Population, chiffre à comparer, réaction, limites
 
@@ -416,8 +416,8 @@ Dans l'ancienne table, tous les types d'un dixième avaient les mêmes revenus f
 | **12** | Aide aux pompes à chaleur : une décision sur le chauffage, sans nouveau type. **Conçu, pas codé** : [`lot-12.md`](lot-12.md) | Cinq contrôles, tolérances écrites avant tout calcul (`validation/heating_aid_2024/`). Trois échouent dans un essai hors du dépôt | 11 | **Fort.** La règle a changé le 11 décembre 2026 |
 | **13** | Tronc complet : personnes, familles, foyers. OpenFisca par paquets | Impôt du lot 9 à l'identique de ses tolérances ; `fr-foyers-2019` retirée ; couverture D2 et D3 du chèque recalculée | 9, 10 | **Fort.** Le plus gros lot |
 | **14** | Prestations familiales, sauf ASF | AF, complément familial, rentrée : nombre et total à 10 % | 13 | **Faible** |
-| **15** | Aides au logement | Nombre et total à 15 % de 2019 ; part par dixième à 3 points | 13. Loyers trouvés : carte 2018 par commune et parc social 2019 ([`data.md`](lot-10/data.md), partie 2) | **Fort** |
-| **16** | RSA, puis prime d'activité | Éligibles au RSA à 15 % de 1,76 M (2018) ; à la prime, dans 6,6 à 7,1 M (2021) | 13, revenus mensuels, non-recours | **Fort.** « Non vérifié » probable |
+| **15** | Aides au logement | Tolérances fixées dans `lot-15.md` | 13, loyers par zone. Loyers trouvés (`lot-15.md`) | **Fort** |
+| **16** | RSA, puis prime d'activité | Tolérances fixées dans `lot-15.md` : la cible de 1,76 M pour le RSA était trop basse | 13, revenus mensuels, non-recours | **Fort.** « Non vérifié » probable |
 
 Les tolérances des lots 11 bis, 12 et 13 sont fixées avant tout calcul. Celles des lots 11, 14, 15 et 16 le sont **après** les essais grossiers de cette étude : le dire dans ces lots.
 

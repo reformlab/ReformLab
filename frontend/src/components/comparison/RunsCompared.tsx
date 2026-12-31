@@ -8,6 +8,7 @@ import { Download } from "lucide-react";
 import { getEffects, getSensitivity } from "@/api/indicators";
 import type { EffectsResponse, SensitivityResponse } from "@/api/types";
 import {
+  paymentsText,
   type RangeColumn,
   rangeOf,
   rangeOfDifference,
@@ -16,6 +17,7 @@ import {
   signed,
   signedTotal,
   startingPoint,
+  together,
   wordsOf,
 } from "@/components/simulation/effects";
 import { Computed } from "@/components/simulation/Computed";
@@ -55,7 +57,8 @@ function valueOf(run: LoadedRun, column: RangeColumn, year: number): number | nu
   if (i < 0) return null;
   if (!total) return data.mean_effect[i];
   if (column === "entitled_households") return data.entitled?.[i] ?? null;
-  return column === "cost" ? -data.budget[i] : data[column as "revenue" | "budget"][i];
+  // Without a policy that pays, the run has no column for it
+  return column === "cost" ? -data.budget[i] : (data[column as "revenue"] as (number | null)[] | undefined)?.[i] ?? null;
 }
 
 /** Number of households in each tenth. */
@@ -74,35 +77,23 @@ interface Line {
   difference?: (value: number) => string;
 }
 
-/** The types of policy that at least one of the runs has. */
-const typesOf = (runs: LoadedRun[]): string[] => [...new Set(runs.flatMap((run) => run.effects.metadata.policy_types))];
-
 const signedCount = (value: number): string => `${value > 0 ? "+" : ""}${formatCount(value)}`;
-
-/** What several runs start from, with the policies of all of them. */
-function ofAll(runs: LoadedRun[], current_law_rate: number | null): Parameters<typeof startingPoint>[0] {
-  const once = (names: "policy_names" | "law_names") =>
-    [...new Map(runs.flatMap((run) => run.effects.metadata[names]).map((name) => [say(name), name])).values()];
-  const { compared_with } = runs[0].effects.metadata;
-  return { compared_with, current_law_rate, policy_types: typesOf(runs), policy_names: once("policy_names"), law_names: once("law_names") };
-}
 
 /** Without weights, the households of a file say nothing about the State budget. */
 function linesFor(runs: LoadedRun[]): Line[] {
-  const { metadata } = runs[0].effects;
+  const metadata = together(runs.map((run) => run.effects.metadata));
   const { lowest, highest } = t.sorted[metadata.tenths_by];
   const reform = metadata.compared_with === "tax_law";
-  const { tax, voucher } = kindsOf(typesOf(runs));
+  const { tax, voucher } = kindsOf(metadata.policy_types);
+  const payments = [...new Map(runs.flatMap((run) => run.effects.metadata.payments).map((one) => [one.column, one])).values()];
   const budget: Line = reform
     ? { label: t.taxReform.costOrGain, column: "cost", format: formatTotal, difference: signedTotal }
-    : { label: t.effects.budget, column: "budget", format: signedTotal };
+    : { label: wordsOf(metadata).budget, column: "budget", format: signedTotal };
   return [
     ...(tax && !reform ? [{ label: t.effects.tax, column: "revenue" as const, format: formatTotal, difference: signedTotal }] : []),
     ...(runs.every((run) => run.effects.metadata.weighted) ? [budget] : []),
-    ...(voucher ? [
-      { label: t.voucher.cost, column: "spending" as const, format: formatTotal, difference: signedTotal },
-      { label: t.voucher.entitled, column: "entitled_households" as const, format: formatCount, difference: signedCount },
-    ] : []),
+    ...paymentsText(payments).map((line) => ({ ...line, format: formatTotal, difference: signedTotal })),
+    ...(voucher ? [{ label: t.voucher.entitled, column: "entitled_households" as const, format: formatCount, difference: signedCount }] : []),
     { label: textsOf(metadata.unit).comparison.everyone, column: "mean_effect_d0", format: signed },
     ...TENTHS.map((tenth): Line => ({
       label: t.effects.oneTenth(tenth, tenth === 1 ? lowest : tenth === 10 ? highest : null),
@@ -161,7 +152,7 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
   if (new Set(loaded.map((run) => run.effects.metadata.unit)).size > 1) {
     return <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">{t.comparison.otherUnits}</p>;
   }
-  const { metadata } = loaded[0].effects;
+  const metadata = together(loaded.map((run) => run.effects.metadata));
   const points = new Set(loaded.map(({ effects: { metadata: one } }) => pointText(one.compared_with, one.policy_names)));
   // A run without a carbon tax has no rate: the tax in force is the same for all
   const rates = [...new Set(loaded.flatMap((run) => run.effects.metadata.current_law_rate ?? []))];
@@ -182,7 +173,7 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
   const [reference, ...others] = loaded;
   const populations = new Set(loaded.map((run) => say(run.effects.metadata.population_name ?? "")));
   const { tenths_by: sortedBy } = metadata;
-  const words = textsOf(reference.effects.metadata.unit).comparison;
+  const words = textsOf(metadata.unit).comparison;
   const purchases = new Set(loaded.map((run) => run.effects.metadata.investment_decisions));
   const waiting = loaded.some((run) => !(run.id in ranges));
   const lines = linesFor(loaded);
@@ -229,7 +220,7 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
       ) : null}
 
       {loaded.every((run) => sameSize(tenthsOf(run, year))) ? null : (
-        <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">{wordsOf(reference.effects.metadata).uneven}</p>
+        <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">{wordsOf(metadata).uneven}</p>
       )}
 
       {brief.length > 1 ? (
@@ -306,7 +297,7 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
 
       <p className="text-xs text-slate-500">
         {[
-          startingPoint(ofAll(loaded, rates[0] ?? null)),
+          startingPoint(metadata),
           t.comparison.ranges,
           t.sorted[sortedBy].note,
           ...loaded.flatMap((run) => (run.noRange ? [t.comparison.noRange(run.label, reasonOf(run.noRange))] : [])),

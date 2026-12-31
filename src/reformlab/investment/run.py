@@ -7,6 +7,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from functools import cached_property
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -88,14 +89,15 @@ LEFT_OUT = (
     ),
 )
 
-# One decision can change what another one gives right to
+# A purchase can change what a later one gives right to
 ANOTHER_AID_OPENED = Text(
     "What goes at most to those who would have chosen the same counts the aids whose rule a policy changes. "
-    "When a purchase that a policy helps, such as a new roof, opens a larger aid for another one, this other "
-    "aid is in the cost only.",
+    "When a purchase that a policy helps, such as a new roof, opens a larger aid for a later one, this "
+    "larger aid is in the cost only, even if a policy also changes its rule.",
     "Ce qui va au plus à ceux qui auraient fait le même choix compte les aides dont une politique change la "
     "règle. Quand un achat aidé par une politique, comme un toit neuf, ouvre une aide plus forte pour un "
-    "autre achat, cette autre aide n'est que dans le coût.",
+    "achat suivant, cette aide plus forte n'est que dans le coût, même si une politique change aussi sa "
+    "règle.",
 )
 
 # What the energy of each household is multiplied by, for each energy column
@@ -312,8 +314,10 @@ class InvestmentRun:
                 if entry is not None:
                     named = Variant(entry["name"], entry["label"], entry["source"])
                     effects = [replace(effect, variant=named) for effect in effects]
+                paid = {"purchase_aid": outcome.paid_with_policies(year)}
                 results[year] += [
-                    replace(effect, budget=effect.budget - outcome.cost(year)) for effect in effects
+                    replace(effect, budget=effect.budget - outcome.cost(year), paid={**effect.paid, **paid})
+                    for effect in effects
                 ]
         return results
 
@@ -502,8 +506,10 @@ def columns_read(population: pa.Table, decisions: Sequence[Decision]) -> dict[st
     return {name: column for name, column in households.columns.items() if name in chosen_on}
 
 
-def assumptions_of(decisions: Sequence[Decision]) -> list[Text]:
-    """Return what the decisions leave out, then what the model does."""
+def assumptions_of(
+    decisions: Sequence[Decision], changes: Mapping[str, Mapping[str, Any]] = MappingProxyType({})
+) -> list[Text]:
+    """Return what the decisions leave out, with these ``changes`` of policies, then what the model does."""
     said = [text for decision in decisions for text in decision.assumptions]
     for name in (in_both(d.name) for d in decisions if not d.energies & ENERGY_COLUMN_TO_FACTOR.keys()):
         said.append(
@@ -512,7 +518,10 @@ def assumptions_of(decisions: Sequence[Decision]) -> list[Text]:
                 f"Aucune taxe carbone ne change « {name.fr} » : aucune option ne change un carburant taxé.",
             )
         )
-    if len(decisions) > 1 and any(option.aid for decision in decisions for option in decision.options):
+    changed = [with_policy(decision, changes.get(decision.id, {})) for decision in decisions]
+    options = [option for decision in (*decisions, *changed) for option in decision.options]
+    bought = {column for option in options for column in option.sets}
+    if any(aid.columns & bought for option in options for aid in option.aid.values()):
         said.append(ANOTHER_AID_OPENED)
     return [*dict.fromkeys(said), *LEFT_OUT]
 

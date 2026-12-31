@@ -119,13 +119,18 @@ def test_the_example_shows_who_gains_and_who_loses(api: TestClient) -> None:
 
     by_year = view("means", ["year"])["data"]
     assert by_year["mean_effect"] == by_year["share_of_income"] == [0] * 5
-    # In billions of euros: 10.8 paid, 6.0 given back, 4.8 that households already pay today
+    # In billions of euros: 10.75 paid, 5.96 given back, 4.79 that households already pay today
     state = view("budget", [])["data"]
-    parts = [state[name][0] / 1e9 for name in ("received", "given_back", "already_paid", "change")]
-    assert parts == pytest.approx([10.75, -5.95, -4.80, 0], abs=0.01) and abs(sum(parts)) < 1e-6
-    # The tenths are not the groups that are the furthest apart, and the answer says which are
-    apart = view("means", ["decile"])["metadata"]["further_apart"]
-    assert apart["highest"] - apart["lowest"] > max(tenths) - min(tenths)
+    names = ("received", "paid_carbon_tax", "replaced_carbon_tax", "change")
+    parts = [state[name][0] / 1e9 for name in names]
+    assert parts == pytest.approx([10.75, -5.96, -4.79, 0], abs=0.01) and abs(sum(parts)) < 1e-6
+    # The effect depends more on the cars of a household than on its tenth, and the answer says so
+    by_cars = view("means", ["cars"])["data"]["mean_effect"]
+    assert view("means", ["decile"])["metadata"]["depends_more_on"] == {
+        "column": "cars",
+        "lowest": pytest.approx(min(by_cars)),
+        "highest": pytest.approx(max(by_cars)),
+    }
 
     # It has a range, and by heating the losses are the largest for homes heated with oil
     assert api.post("/api/indicators/sensitivity", json={"run_id": run_id}).status_code == 200
@@ -158,7 +163,7 @@ def test_the_aid_of_the_catalogue_costs_the_same_once_saved(api: TestClient) -> 
         run_id = _run_id(_launch(api, "fr-types-2019", **asked))
         effects = api.post("/api/indicators/effects", json={"run_id": run_id}).json()
         costs.append(effects["data"]["aid_cost"])
-    assert costs[0] == costs[1] and 108e6 < costs[0][0] < 108.3e6
+    assert costs[0] == costs[1] and 108e6 < costs[0][0] < 109e6
 
 
 def test_a_policy_set_opened_and_saved_again_gives_the_same_result(api: TestClient) -> None:

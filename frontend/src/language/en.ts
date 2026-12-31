@@ -289,7 +289,7 @@ export const en = {
     same: (value: string) => `The value is the same everywhere: ${value}.`,
     histogram: (column: string) => `Distribution of ${column}`,
     percentiles: "Percentiles",
-    box: "The line covers 80%: 10% are below it and 10% above. The box covers the middle half, and the thick line inside is the median.",
+    box: "The line covers at least 80%: at most 10% are below it, and at most 10% above. The box covers the middle half, and the thick line inside is the median.",
     column: "Column",
     number: "count",
     min: "min",
@@ -489,6 +489,7 @@ export const en = {
     year: "Year shown",
     tax: "Tax paid by households, before VAT",
     taxOfFile: "Tax paid by the households of the file, before VAT",
+    paid: "Paid to households",
     budget: "Change in the State budget, before VAT",
     aid: (payer: "state" | "energy_suppliers", year: number, cost: string, range: string) =>
       `${payer === "state" ? "Aid from the State" : "Aid from energy suppliers, outside the State budget,"} ` +
@@ -550,21 +551,24 @@ export const en = {
     notVerified: "Not verified: ReformLab has no official costing to compare this result with.",
   },
 
-  /** What the results of an energy voucher say. */
-  voucher: {
-    /** Instead of the same ones of `effects`, then only when there is no carbon tax with it. */
-    effects: {
+  /** Instead of the same words of `effects`, which are those of a carbon tax: `beside` one, or `alone`. */
+  otherPolicies: {
+    beside: {
       allGain: (statePays: boolean) => `every tenth of households gains income${statePays ? ": the State pays" : ""}`,
     },
     alone: {
       title: "Who gains, who loses?",
       budget: "Change in the State budget",
       leftOut: "Taxes and the other benefits do not change.",
-      taxByInput: "Households entitled to the voucher with each input",
+      taxByInput: "Change in the State budget with each input",
       estimates: (years: string) =>
         `The population describes ${years}, whatever the year simulated: the range does not cover what changed since.`,
     },
-    cost: "Cost of the vouchers",
+  },
+
+  /** What the results of an energy voucher say. */
+  voucher: {
+    byInput: "Households entitled to the voucher with each input",
     entitled: "Households entitled to the voucher",
     haveRight: "Entitled to the voucher",
     lose: "Lose income",
@@ -694,8 +698,10 @@ export const en = {
     from: { standard_of_living: "the standard of living rises", income: "incomes rise", income_per_part: "the income per part rises" } as Record<TenthsBy, string>,
     budget: (under: string, weighted: boolean) =>
       `Totals of each year. The change in the budget is compared with the situation ${under}: above zero, the State gains. ` +
-      "The other bars add up to it. What the State gives back, or already received in that situation, is below zero." +
+      "The other bars add up to it. What the State pays, or already received in that situation, is below zero. What it already paid is above." +
       (weighted ? "" : " The population has no weights: these are the totals of its rows, not of a country."),
+    newChoices:
+      "“Effect of new choices” is what changes in a law that no policy modifies, because households choose something else: with more electric cars, less tax on fuel.",
 
     whom: (year: number | null, by: string | null, then: string | null) => {
       const groups = [by, then].filter(Boolean).join(", then by ");
@@ -709,15 +715,19 @@ export const en = {
     outside: (share: string) => `The most extreme, ${share} of all, are out of the frame.`,
     noGroupRange: "There is no range by group: it is computed by tenth only.",
     fewRows: (most: number, few: number, all: number) =>
-      `Groups of fewer than ${most} rows of the population: ${few} of ${all}. Their figures are fragile, and the table tells which ones they are.`,
-    furtherApart: (column: string, lowest: string, highest: string) =>
-      `Households are further apart by "${column}" than by tenth: from ${lowest} to ${highest} on average.`,
+      `Groups of fewer than ${most} rows of the population: ${few} of ${all}. A row is one household, or several that are alike. ` +
+      "The figures of these groups are fragile, and the table tells which ones they are.",
+    blackLine: "The black line is the range: from the lowest to the highest result when one assumption changes.",
+    dependsMore: (column: string, lowest: string, highest: string) =>
+      `The effect varies more with "${column}" than with the tenth: from ${lowest} to ${highest} on average, depending on the group.`,
     seeIt: "Show it",
     alone: "This population has a single row in each group: it cannot tell how much households of the same group differ.",
 
     rows: "Rows of the population",
     households: "Number of households",
     ofAll: "Share of households",
+    losing: "Households whose income falls",
+    many: (count: string) => `${count} households`,
     lose: "Income falls",
     same: "Income stays the same",
     gain: "Income rises",
@@ -737,10 +747,6 @@ export const en = {
     losesBetween: (low: string, high: string) => `Loss of ${low} to less than ${high}`,
     gainsBetween: (low: string, high: string) => `Gain of ${low} to less than ${high}`,
     received: "Paid by households",
-    givenBack: "Given back to households",
-    alreadyPaid: (under: string) => `Already paid ${under}`,
-    alreadyGiven: (under: string) => `Already given to households ${under}`,
-    aid: "Aid of the State for what they choose",
     change: "Change in the State budget",
   },
 
@@ -749,7 +755,7 @@ export const en = {
     table: "Difference from the first run",
     notPossible: (why: string) => `These runs cannot be compared. ${why}.`,
     otherStart: (starts: string) =>
-      `These runs do not have the same starting point, so their effects cannot be compared: ${starts}. Run them again with the same one.`,
+      `These runs do not have the same starting point, so their effects cannot be compared: ${starts}. Run them again against today's law.`,
     start: (run: string, point: string) => `${run} is compared with ${point}`,
     point: (point: string, rate: string) => `${point} (${rate} per tonne)`,
     otherUnits: "A reform of the income tax and a carbon tax cannot be compared: one counts tax households, the other households.",

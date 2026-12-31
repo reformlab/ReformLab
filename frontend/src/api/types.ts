@@ -16,7 +16,8 @@ export interface RunRequest {
   end_year: number;
   population_id: string;
   compare_with: ComparisonPoint;
-  investment_decisions: boolean;
+  /** What households decide: the id of each decision. */
+  decisions: string[];
   keep: Keep;
   /** Columns of the population, three at most, that group the results besides the tenth. */
   group_by: string[];
@@ -70,13 +71,17 @@ export type StartingPoint = ComparisonPoint | "tax_law";
 /** What sorts households into tenths: income by consumption unit, by part of the income tax, or income alone. */
 export type TenthsBy = "standard_of_living" | "income_per_part" | "income";
 
+/** What the policies of a type pay to households, such as `paid_energy_voucher`. */
+export type PaidColumn = `paid_${string}`;
+/** The policies that pay households, one for each type. */
+export type Payments = { column: PaidColumn; name: Written }[];
+
 /** What the server says of a run next to its figures. */
 export interface AboutRun {
   population_name: Written | null;
   population_years: number[];
   weighted: boolean;
   unit: Unit;
-  /** Empty for an old run that did not record its policies. */
   policy_types: string[];
   /** "carbon tax", one for each type, then what they replace in the law. */
   policy_names: Written[];
@@ -106,8 +111,9 @@ export interface EffectsResponse {
     mean_loss: (number | null)[];
     /** The tax of the policies. Null without a tax among them. */
     revenue: (number | null)[];
-    /** What the energy vouchers cost, and how many households are entitled to one, when the run has a voucher. */
+    /** What the policies pay to households, in all: null when none pays. Each has its own column, that `payments` names. */
     spending: (number | null)[];
+    /** How many households are entitled to an energy voucher, when the run has one. */
     entitled?: number[];
     /** What the State gains compared with the starting point. */
     budget: number[];
@@ -124,8 +130,9 @@ export interface EffectsResponse {
     aid_cost_energy_suppliers_highest?: number[];
     aid_windfall_energy_suppliers?: number[];
     aid_withdrawn_energy_suppliers?: number[];
-  };
+  } & Record<PaidColumn, number[]>;
   metadata: AboutRun & {
+    payments: Payments;
     /** Who gets the vouchers here and in real life, and what this population is known to get wrong. */
     energy_voucher: {
       take_up: { text: Text; source: string };
@@ -193,12 +200,12 @@ export interface SensitivityResponse {
     variant: string[];
     label: Text[];
     source: Text[];
-    revenue: number[];
+    revenue: (number | null)[];
     budget: number[];
-    /** What the policies give to households. */
+    /** What the policies pay to households, as in the effects. */
     spending: (number | null)[];
     entitled_households: (number | null)[];
-  } & Record<`mean_effect_d${number}`, number[]>;
+  } & Record<`mean_effect_d${number}` | PaidColumn, number[]>;
   metadata: { population_id: string | null };
 }
 

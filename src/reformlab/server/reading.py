@@ -35,6 +35,7 @@ from reformlab.server.routes.indicators import (
 )
 from reformlab.server.routes.views import show_view
 from reformlab.templates.current_law import COMPARISON_POINT
+from reformlab.templates.household_policies import POLICIES
 from reformlab.templates.sensitivity import CENTRAL
 from reformlab.text import Refusal, Text
 
@@ -44,7 +45,8 @@ EVERYONE = "all"
 # The columns of ``Reading.rows`` that are amounts, with the ends of their ranges
 AID = ("aid_cost", "aid_windfall", "aid_withdrawn")
 _COUNTRY = ("revenue", "spending", "budget", *AID)  # not for one household
-_AMOUNTS = ("mean_income", "mean_effect", "mean_gain", "mean_loss", *_COUNTRY)
+_AMOUNTS = ("mean_income", "mean_effect", "mean_gain", "mean_loss", *_COUNTRY,
+            *(f"{what}_{type_}" for what in ("paid", "moved") for type_ in POLICIES))  # fmt: skip
 IN_EUR = {f"{name}{end}" for name in _AMOUNTS for end in ("", "_lowest", "_highest")}
 # Sentences of a run that say how it is computed. The other ones say what it leaves out
 _HOW_IT_IS_COMPUTED = {"emission_factors_source", "household_weights", "income_concept", "tenths"}
@@ -62,12 +64,22 @@ class Reading:
     rows: list[Answer]
     variants: list[Answer]  # one row for each year and value of the inputs, none without a range
     limits: list[str]
+    payments: Mapping[str, str]  # what each type of policy pays to households: its column, and its name
+    moved: Mapping[str, str]  # what new choices change in the law that no policy replaces, in the same way
 
     def shown(self, year: int) -> tuple[Answer, dict[str, Answer]]:
         """Return the rounded figures of a year: those of the whole country, then those of each group."""
         rows = {row["group"]: row for row in self.rows if row["year"] == year}
         figures = {group: self._figures(row) for group, row in rows.items()}
-        money = {name: _figure(rows[EVERYONE], name, 1e6) for name in _COUNTRY if name in rows[EVERYONE]}
+        whole = rows[EVERYONE]
+        money: Answer = {name: _figure(whole, name, 1e6) for name in _COUNTRY if name in whole}
+        if self.payments:
+            each = {name: _figure(whole, column, 1e6) for column, name in self.payments.items()}
+            money["spending_by_policy"] = each
+        if self.moved:
+            money["budget_by_new_choices"] = {
+                name: _figure(whole, column, 1e6) for column, name in self.moved.items()
+            }
         return figures.pop(EVERYONE) | money, figures
 
     def _figures(self, row: Answer) -> Answer:
@@ -115,8 +127,12 @@ def read(run_id: str, group_by: Sequence[str]) -> Reading:
     limits += [] if by_tenth else english(asked.warnings)
     unit = f"{effects.metadata['unit']}s"
     rows = [{"group": row["group"], "year": row["year"], unit: row.pop("households")} | row for row in rows]
+    payments, moved = (
+        {amount["column"]: english(amount["name"]) for amount in effects.metadata[key]}
+        for key in ("payments", "moved")
+    )
     for row in rows if variants else ():
-        columns = {name: name for name in ("revenue", "spending", "budget")}
+        columns = {name: name for name in ("revenue", "spending", "budget", *payments)}
         if row["group"] == EVERYONE or by_tenth:
             columns["mean_effect"] = f"mean_effect_d{row['group'].replace(EVERYONE, '0')}"
         if row["group"] == EVERYONE:
@@ -153,7 +169,7 @@ def read(run_id: str, group_by: Sequence[str]) -> Reading:
     manifest = result_of(run_id, cache, store).manifest
     types = {policy["policy_type"] for policy in metadata.policies}
     limits += _limits(manifest, recipe_of(metadata.population_id), types)
-    return Reading(run_id, about, rows, variants, limits)
+    return Reading(run_id, about, rows, variants, limits, payments, moved)
 
 
 def _limits(manifest: RunManifest, recipe: Answer, types: set[str]) -> list[str]:
@@ -170,7 +186,7 @@ def _limits(manifest: RunManifest, recipe: Answer, types: set[str]) -> list[str]
     if bought := recorded_investment(manifest.assumptions):
         decisions = [read_decision(written) for written in bought["decisions"]]
         limits += [text for one in decisions for text in (one.check, one.by_group) if text]
-        limits += assumptions_of(decisions)
+        limits += assumptions_of(decisions, bought["changes"])
     limits += manifest.warnings
     for check in recipe.get("checks", []):
         if not check["passed"] and check.get("policy") in (None, *types):

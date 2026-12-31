@@ -41,8 +41,7 @@ def _share(table: pa.Table, **values: object) -> float:
 
 
 def test_five_tables_make_a_population_that_the_library_shows_and_a_policy_can_use(folder: Path) -> None:
-    (code,) = re.findall(r"(?s)```python\n(.*?)```", _PAGE)
-    exec(compile(code, "the page", "exec"), {})
+    exec(compile(_FILES["make.py"], "make.py", "exec"), {})
 
     (folder / "uploaded").mkdir()
     library = PopulationLibrary(folder / "data" / "populations", folder / "uploaded")
@@ -56,6 +55,9 @@ def test_five_tables_make_a_population_that_the_library_shows_and_a_policy_can_u
     # Not one more table: 45 % of the owners, and 50 % of the tenants, heat with gas
     owner = _share(table, tenure="owner")
     assert _share(table, heating="gas") == pytest.approx(0.45 * owner + 0.50 * (100 - owner), abs=0.05)
+    recipe = library.find("my-region").recipe
+    assert recipe["values"]["tenure"]["owner"] == {"en": "Owns the home", "fr": "Owns the home"}
+    assert "Add 'Owner or tenant'" in [step["method"]["en"] for step in recipe["steps"]]
     burnt = 90 * np.sum(table["energy_natural_gas"].to_numpy())
     assert burnt == pytest.approx(900e6, rel=1e-4)  # whole m³ for each household
     policy = {"rate_schedule": {2024: 100}, "covered_categories": ["natural_gas"]}

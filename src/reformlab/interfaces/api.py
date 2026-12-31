@@ -344,12 +344,15 @@ def compare_with_current_law(
 
     ``laws`` are those in force, unless an earlier run is reproduced with its own.
     """
+    import pyarrow.compute as pc
+
     from reformlab.interfaces.errors import SimulationError
     from reformlab.orchestrator.panel import PanelOutput
     from reformlab.templates.current_law import (
         CURRENT_LAW_INCOME,
         comparison_entry,
         comparison_point,
+        given_by_law,
         law_in_force,
     )
     from reformlab.templates.portfolios.portfolio import PolicyPortfolio
@@ -395,6 +398,10 @@ def compare_with_current_law(
             status_code=500,
         )
     panel = panel.append_column(CURRENT_LAW_INCOME, law_panel.column("disposable_income"))
+    for one in laws:  # what each gives, below zero for a tax. Several laws each have their own income
+        alone = f"{one.policy_type}_disposable_income" if len(laws) > 1 else "disposable_income"
+        given = pc.subtract(law_panel[alone], law_panel["income"])
+        panel = panel.append_column(given_by_law(one.policy_type), given)
     assumptions = [*result.manifest.assumptions, comparison_entry(laws)]
     return replace(
         result,
@@ -446,9 +453,7 @@ def run_with_decisions(
     )
     if compare_with == "none":
         return result
-    return compare_with_current_law(
-        result, before, population_path=population_path, seed=seed, laws=laws
-    )
+    return compare_with_current_law(result, before, population_path=population_path, seed=seed, laws=laws)
 
 
 def _simulate(
